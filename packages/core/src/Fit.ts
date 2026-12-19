@@ -276,23 +276,16 @@ interface Ladder<M, P> {
   readonly tried: Array<Scene.Fit["tried"][number]>
   /** The authored keys a form wanted otherwise. */
   readonly blocked: Set<string>
-  /**
-   * The attempts drawn and passed, by the settings and patch each was drawn from, so an attempt drawn alike reuses its
-   * shot: those alike, and the very same last drawing (by reference: it is the run's own or none, never one made alike).
-   */
-  readonly drawnAs: MutableHashMap.MutableHashMap<DrawnFrom, DrawnAs<P>>
+  /** The attempts drawn and passed, filed by `drawnKey`, so one drawn alike reuses its shot (`drawnAlike`). */
+  readonly drawnAs: MutableHashMap.MutableHashMap<string, ReadonlyArray<DrawnAs<P>>>
   /** The last unturned attempt's scrolling ending, which a turned ladder that runs out falls back to. */
   last: (() => Shot<P>) | undefined
 }
 
-/** What an attempt is drawn from, as data. */
-interface DrawnFrom {
+/** An attempt drawn: the settings, patch and last drawing it was drawn from, and its shot. */
+interface DrawnAs<P> {
   readonly settings: Record<string, unknown>
   readonly patch: Patch.Patch | undefined
-}
-
-/** An attempt drawn: the last drawing it was drawn over, and its shot. */
-interface DrawnAs<P> {
   readonly previous: Visual.PreparedVisual | undefined
   readonly shot: Shot<P>
 }
@@ -483,11 +476,25 @@ const attemptAt = <M, P>(ladder: Ladder<M, P>, k: number): Attempt<M> => {
   return { k, rung, name: rungName(rung), settings, changes, remap, patch, drawn, previous }
 }
 
-/** The shot of an attempt drawn alike already, if any. */
-const drawnAlike = <M, P>({ drawnAs }: Ladder<M, P>, { patch, previous, settings }: Attempt<M>) => {
+/**
+ * What attempts drawn alike have in common that costs nothing to read: the settings forms turn on, and how long the
+ * patch is. Most attempts differ here, so few settings are compared whole, and none are hashed.
+ */
+const drawnKey = <M>({ patch, settings }: Attempt<M>): string =>
+  Array.join(Array.map([settings["direction"], settings["edgeLabels"], patch?.length], globalThis.String), " ")
+
+/**
+ * The shot of an attempt drawn alike already, if any: from settings and a patch alike, over the very same last drawing
+ * (by reference: it is the run's own or none, never one made alike).
+ */
+const drawnAlike = <M, P>({ drawnAs }: Ladder<M, P>, at: Attempt<M>): Shot<P> | undefined => {
   if (MutableHashMap.isEmpty(drawnAs)) return undefined
-  const was = Option.getOrUndefined(MutableHashMap.get(drawnAs, { settings, patch }))
-  return was?.previous === previous ? was?.shot : undefined
+  const filed = Option.getOrUndefined(MutableHashMap.get(drawnAs, drawnKey(at)))
+  const alike = Array.findFirst(
+    filed ?? [],
+    (was) => was.previous === at.previous && Patch.same(was.settings, at.settings) && Patch.same(was.patch, at.patch)
+  )
+  return Option.getOrUndefined(alike)?.shot
 }
 
 /**
@@ -548,7 +555,8 @@ const climb = /*#__PURE__*/ Effect.fnUntraced(function*<M, P, R>(ladder: Ladder<
     const done = judged(ladder, at, shot, alike !== undefined, next, lastRung)
     if (done !== undefined) return done
     const { patch, previous, settings } = at
-    MutableHashMap.set(ladder.drawnAs, { settings, patch }, { previous, shot })
+    const filed = Option.getOrElse(MutableHashMap.get(ladder.drawnAs, drawnKey(at)), () => [])
+    MutableHashMap.set(ladder.drawnAs, drawnKey(at), [...filed, { settings, patch, previous, shot }])
   }
 })
 

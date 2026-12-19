@@ -93,14 +93,17 @@ const compose = (
   Effect.withFiber((fiber) => {
     const sink = Observe.boundIn(fiber, SAID)
     const k = structure(engine, graph, spacing, at(graph), poolOf(options?.engines))
-    const levels = Effect.forEach(k.order, (id, i) =>
-      Effect.suspend(() => {
-        const level = build(k, id)
-        return Effect.map(
-          flat(level.engine).run(level.graph, spacingOf(level, spacing), options),
-          (placed) => settled(k, level, placed, i, sink)
-        )
-      }), { concurrency: 1, discard: true })
+    // One at a time, each built as its turn comes: from the levels inside it, settled by then.
+    let index = 0
+    let level: Level
+    const levels = Effect.whileLoop({
+      while: () => index < k.order.length,
+      body: () => {
+        level = build(k, k.order[index] ?? "")
+        return flat(level.engine).run(level.graph, spacingOf(level, spacing), options)
+      },
+      step: (placed) => settled(k, level, placed, index++, sink)
+    })
     const shown = fiber.getRef(Kernel.Provisional) === undefined
       ? levels
       : Effect.provideService(levels, Kernel.Provisional, undefined)

@@ -127,25 +127,25 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     prepared?: unknown
   ): Diagram.DrawAttempt => ({ look, style, measure, engines, settings, width, previous, prepared })
   const last = options.previous
+  // An attempt drawn costs a unit a mark and one more, beside its layout's.
+  const noted = (shot: Fitted): Effect.Effect<Fitted, Kernel.BudgetExceeded> => {
+    if (ran !== undefined) ranOn(ran, engines, shot.scene)
+    return charged(shot, shot.scene.marks.length + 1)
+  }
   // What an attempt's drawing gave, as its scene: a visual laid out, unless the scene it compiles to is known.
   const shotOf = (
     out: Diagram.Picture,
     previous: Visual.PreparedVisual | undefined
-  ): Effect.Effect<Fitted, Solver.LayoutError> => {
-    if (!Visual.isVisual(out)) return Effect.succeed({ scene: out, from: undefined })
+  ): Effect.Effect<Fitted, Solver.LayoutError | Kernel.BudgetExceeded> => {
+    if (!Visual.isVisual(out)) return noted({ scene: out, from: undefined })
     const known = Parts.compiled(out)
     if (known !== undefined) {
-      return Effect.succeed({ scene: known, from: { visual: out, prepared: undefined, previous } })
+      return noted({ scene: known, from: { visual: out, prepared: undefined, previous } })
     }
-    return Effect.map(
+    return Effect.flatMap(
       Visual.prepare(out, { look, measure, previous }),
-      (prepared) => ({ scene: prepared.scene, from: { visual: out, prepared, previous } })
+      (prepared) => noted({ scene: prepared.scene, from: { visual: out, prepared, previous } })
     )
-  }
-  // An attempt drawn costs a unit a mark and one more, beside its layout's.
-  const noted = (shot: Fitted): Effect.Effect<Fitted, Kernel.BudgetExceeded> => {
-    if (ran !== undefined) ranOn(ran, engines, shot.scene)
-    return Effect.as(charged(shot.scene.marks.length + 1), shot)
   }
   return {
     look,
@@ -165,11 +165,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
       width: number | undefined,
       previous?: Visual.PreparedVisual,
       prepared?: unknown
-    ) =>
-      Effect.flatMap(
-        Effect.flatMap(self.drawing(m, context(settings, width, previous, prepared)), (out) => shotOf(out, previous)),
-        noted
-      )
+    ) => Effect.flatMap(self.drawing(m, context(settings, width, previous, prepared)), (out) => shotOf(out, previous))
   }
 }
 

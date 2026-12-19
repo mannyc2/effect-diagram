@@ -37,15 +37,15 @@ export const rested: Effect.Effect<void> = /*#__PURE__*/ Effect.withFiber((fiber
   })
 })
 
-/** Charges `units` to the budget's meter, when it has one: past `maxUnits` it fails with `BudgetExceeded`. */
-export const charged = (units: number): Effect.Effect<void, Kernel.BudgetExceeded> =>
+/** `value`, its `units` charged to the budget's meter, when it has one: past `maxUnits` it fails with `BudgetExceeded`. */
+export const charged = <A>(value: A, units: number): Effect.Effect<A, Kernel.BudgetExceeded> =>
   Effect.withFiber((fiber) => {
     const budget = fiber.getRef(Kernel.Budget)
     const { meter } = budget
-    if (meter === undefined) return Effect.void
+    if (meter === undefined) return Effect.succeed(value)
     meter.units += units
     const max = Kernel.limits(budget).maxUnits
     return meter.units > max
       ? Effect.fail(new Kernel.BudgetExceeded({ over: Math.round(meter.units), max }))
-      : Effect.void
+      : Effect.succeed(value)
   })

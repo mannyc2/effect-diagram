@@ -8,6 +8,9 @@
  *   ED_OTLP_URL=<url>|config      traces, metrics and logs as OTLP to a collector (`--otlp[=url]`); `config` reads
  *                                 the standard OTEL_EXPORTER_OTLP_* variables (`Otlp.layerFromConfig`)
  *   ED_OTLP_FORMAT=json|protobuf  how OTLP is encoded (json)
+ *   ED_OTLP_EXEMPLARS=0           leave out what goes to the collector at `ED_OTLP_URL` when the program ends: each
+ *                                 span's time in a histogram whose buckets keep an exemplar (on unless set to 0; never
+ *                                 sent to one named by `config`)
  *   ED_LOG_FORMAT=json|logfmt|pretty  each log line on stderr as one line, with the W3C trace context of the span it
  *                                 was written in (`Observe.correlatedLogger`)
  *   ED_RUNTIME_METRICS=1          the fiber runtime's own metrics (`Metric.enableRuntimeMetricsLayer`)
@@ -39,7 +42,8 @@
  *
  * The exporters stack, each over the one below, so none takes the place of another: the log format (`ED_LOG_FORMAT`)
  * at the bottom, OTLP over it (its logger added to the correlated one), DevTools over OTLP (its tracer wrapping
- * OTLP's), then the metrics file and the observed run, each wrapping the tracer under it.
+ * OTLP's), then the metrics file and the observed run, each wrapping the tracer under it. The exemplars' histogram sits
+ * between OTLP and DevTools, and the metrics file prints that one rather than keep its own.
  *
  * The knobs are read through `effect/Config` from the `ConfigProvider` in context, the environment by default: the
  * library under `packages/` reads no environment and imports no exporter.
@@ -58,6 +62,8 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
@@ -102,6 +108,12 @@ export type OtlpFormat = "json" | "protobuf"
 export const otlpFormat: Config.Config<OtlpFormat> = /*#__PURE__*/ Config.withDefault(
   /*#__PURE__*/ Config.Literals(["json", "protobuf"], "ED_OTLP_FORMAT"),
   "json"
+)
+
+/** `ED_OTLP_EXEMPLARS`: whether a collector is sent each span's time with exemplars (`layerExemplars`). It is, unless `0`. */
+export const otlpExemplars: Config.Config<boolean> = /*#__PURE__*/ Config.withDefault(
+  /*#__PURE__*/ Config.Boolean("ED_OTLP_EXEMPLARS"),
+  true
 )
 
 /** How each log line is printed. */
@@ -183,6 +195,10 @@ const queueFromConfig = (most: number | undefined): Layer.Layer<never> =>
     env: { OTEL_BSP_MAX_QUEUE_SIZE: `${most}`, OTEL_BLRP_MAX_QUEUE_SIZE: `${most}` }
   }))
 
+/** Where a collector at `url` takes a signal. */
+const signalUrl = (url: string, signal: "traces" | "metrics"): string =>
+  `${String.replace(url, /\/+$/, "")}/v1/${signal}`
+
 /**
  * Traces, metrics and logs as OTLP to the collector at `url`, over fetch (`Otlp.layerJson`, `Otlp.layerProtobuf` for
  * `format: "protobuf"`), as the command `effect-diagram` unless `options` names another service; flushed when the
@@ -209,7 +225,7 @@ export const layerOtlp = (url: string, options?: OtlpOptions): Layer.Layer<OtlpE
     )
   }
   const sent = options?.signals === "traces"
-    ? OtlpTracer.layer({ url: `${String.replace(url, /\/+$/, "")}/v1/traces`, resource, ...queue }).pipe(
+    ? OtlpTracer.layer({ url: signalUrl(url, "traces"), resource, ...queue }).pipe(
       Layer.provide(serializationOf(format))
     )
     : format === "protobuf"
@@ -230,10 +246,16 @@ export interface Targets {
  * The exporters `targets` ask for, DevTools (at its default, ws://localhost:34437, for `undefined`) over OTLP: built
  * after it and with its tracer in effect, so DevTools' tracer wraps OTLP's and both see every span (merged side by
  * side, the one built last would take the other's place). OTLP's logger is added to the loggers in effect where it is
- * built, so a host builds its log format under this. Empty when they ask for none.
+ * built, so a host builds its log format under this. A collector named by its URL and sent every signal is sent the
+ * spans' times with exemplars too (`layerExemplars`), unless `ED_OTLP_EXEMPLARS` says not. Empty when they ask for none.
  */
 export const layerExporters = (targets: Targets, options?: OtlpOptions): Layer.Layer<never> => {
-  const otlp = Option.map(targets.otlp, (url) => layerOtlp(url, options))
+  const otlp = Option.map(targets.otlp, (url): Layer.Layer<never> => {
+    const sent = layerOtlp(url, options)
+    return url === OTLP_FROM_CONFIG || options?.signals === "traces"
+      ? sent
+      : Layer.provideMerge(exemplarsAsked(url, options?.serviceName), sent)
+  })
   const devtools = Option.map(targets.devtools, (url) => DevTools.layer(url))
   return Option.match(devtools, {
     onNone: () => Option.getOrElse(otlp, () => Layer.empty),
@@ -261,7 +283,7 @@ export const layerLogs = (format: LogFormat): Layer.Layer<never> =>
 
 // ── Metrics ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Milliseconds from 10 µs to about 10 s, each bound twice the last. */
+/** Milliseconds from 10 µs to about 5 s, each bound twice the last: 20 of them, and `+Inf`. */
 const MILLIS = /*#__PURE__*/ Metric.exponentialBoundaries({ start: 0.01, factor: 2, count: 21 })
 
 /** A span of the tracer underneath that tells `onEnd` when it ends. */
@@ -357,38 +379,120 @@ export const writeWhole = (
     )
   })
 
+/** Each span's time, as a histogram whose buckets keep exemplars, and its series as they stand. */
+interface SpanTimes {
+  readonly histogram: Observe.ExemplarHistogram
+  readonly snapshot: () => ReadonlyArray<Metric.Metric.Snapshot>
+}
+
+/** The spans' times already being kept, where they are (`layerExemplars`): what is over it reads these. */
+const CurrentSpanTimes = /*#__PURE__*/ Context.Reference<SpanTimes | undefined>("effect-diagram/cli/SpanTimes", {
+  defaultValue: () => undefined
+})
+
 /**
- * Every metric as OpenMetrics text in `file` when the program ends, with each span's time (`effect_diagram_span_ms`,
- * by span name and diagram type, at most 256 label sets) in a histogram whose buckets keep the trace of a span that
- * fell in them: the tracer in effect is wrapped to record it. A file that cannot be written is said on stderr.
+ * Each span's time (`effect_diagram_span_ms`, by span name and diagram type, at most 256 label sets) kept in a histogram
+ * whose buckets hold the trace of a span that fell in them, and the tracer in `context`, wrapped to record it. The
+ * histogram is in a registry of its own, so no exporter of the program's metrics sends it a second time with the
+ * exemplars left out.
+ */
+const timing = (context: Context.Context<never>) => {
+  const own = Context.add(context, Metric.MetricRegistry, new Map())
+  const histogram = Observe.exemplarHistogram("effect_diagram_span_ms", {
+    description: "How long each span took, in milliseconds, by span name and diagram type",
+    boundaries: MILLIS
+  })
+  const tracer = ending(Context.get(context, Tracer.Tracer), (span, endTime) => {
+    const type = span.attributes.get("type")
+    histogram.recordUnsafe(
+      Number(endTime - span.status.startTime) / 1_000_000,
+      Context.add(own, Tracer.ParentSpan, span),
+      { labels: { span: span.name, type: Predicate.isString(type) ? type : "" } }
+    )
+  })
+  const times: SpanTimes = { histogram, snapshot: () => Metric.snapshotUnsafe(own) }
+  return { times, tracer }
+}
+
+/** The longest the program's end waits for a collector to take the exemplars. */
+const EXEMPLARS_TIMEOUT = "3 seconds"
+
+/**
+ * Each span's time, sent when the program ends to the collector at `url` (`<url>/v1/metrics`) as OTLP/JSON, its
+ * histogram's buckets with their exemplars (`Observe.otlpJson`), which Effect's own exporter leaves out. Nothing is sent
+ * when no span was recorded. A collector that refuses it, or takes over `EXEMPLARS_TIMEOUT`, is said on stderr, and the
+ * run's exit left as it was.
+ */
+export const layerExemplars = (
+  url: string,
+  service: string = SERVICE
+): Layer.Layer<never, never, HttpClient.HttpClient> =>
+  Layer.effectContext(
+    Effect.gen(function*() {
+      const { times, tracer } = timing(yield* Effect.context<never>())
+      const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
+      const clock = yield* Clock.Clock
+      const started = clock.currentTimeNanosUnsafe()
+      const to = signalUrl(url, "metrics")
+      const post = Effect.suspend(() =>
+        client.execute(
+          HttpClientRequest.post(to).pipe(HttpClientRequest.bodyJsonUnsafe(
+            Observe.otlpJson(times.snapshot(), {
+              service,
+              startTimeUnixNano: `${started}`,
+              timeUnixNano: `${clock.currentTimeNanosUnsafe()}`,
+              histograms: [times.histogram]
+            })
+          ))
+        )
+      )
+      yield* Effect.addFinalizer(() =>
+        times.histogram.exemplars().length === 0 ? Effect.void : post.pipe(
+          // A finalizer cannot be interrupted, and the time limit has to be able to.
+          Effect.interruptible,
+          Effect.timeout(EXEMPLARS_TIMEOUT),
+          Effect.catchCause((cause) => Console.error(`otlp: exemplars not sent to ${to}: ${oneLine(cause)}`)),
+          Effect.withTracerEnabled(false),
+          Observe.without
+        )
+      )
+      return Context.make(Tracer.Tracer, tracer).pipe(Context.add(CurrentSpanTimes, times))
+    })
+  )
+
+/** `layerExemplars` over fetch, unless `ED_OTLP_EXEMPLARS` says not, or does not read, which is said on stderr. */
+const exemplarsAsked = (url: string, service: string | undefined): Layer.Layer<never> =>
+  Layer.unwrap(
+    otlpExemplars.pipe(
+      Effect.catchCause((cause) => Effect.as(Console.error(`otlp: no exemplars: ${oneLine(cause)}`), false)),
+      Effect.map((on) => on ? Layer.provide(layerExemplars(url, service), FetchHttpClient.layer) : Layer.empty)
+    )
+  )
+
+/**
+ * Every metric as OpenMetrics text in `file` when the program ends, with each span's time in a histogram whose buckets
+ * keep the trace of a span that fell in them (`timing`; the exemplars' own where a collector is sent them). A file that
+ * cannot be written is said on stderr.
  */
 export const layerMetricsFile = (file: string): Layer.Layer<never, never, FileSystem.FileSystem | Path.Path> =>
   Layer.effect(
     Tracer.Tracer,
     Effect.gen(function*() {
-      const inner = yield* Effect.service(Tracer.Tracer)
       const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
-      const spans = Observe.exemplarHistogram("effect_diagram_span_ms", {
-        description: "How long each span took, in milliseconds, by span name and diagram type",
-        boundaries: MILLIS
-      })
+      const kept = yield* CurrentSpanTimes
+      const { times, tracer } = kept === undefined
+        ? timing(context)
+        : { times: kept, tracer: yield* Effect.service(Tracer.Tracer) }
+      const text = () =>
+        Observe.openMetrics([...Metric.snapshotUnsafe(context), ...times.snapshot()], [times.histogram])
       yield* Effect.addFinalizer(() =>
-        Effect.suspend(() => writeWhole(file, Observe.openMetrics(Metric.snapshotUnsafe(context), [spans]))).pipe(
+        Effect.suspend(() => writeWhole(file, text())).pipe(
           Effect.andThen(Console.error(`metrics: ${file}`)),
           Effect.catchCause((cause) => Console.error(`metrics: not written to ${file}: ${oneLine(cause)}`)),
           Observe.without
         )
       )
-      return ending(inner, (span, endTime) => {
-        const type = span.attributes.get("type")
-        spans.recordUnsafe(
-          Number(endTime - span.status.startTime) / 1_000_000,
-          Context.add(context, Tracer.ParentSpan, span),
-          {
-            labels: { span: span.name, type: Predicate.isString(type) ? type : "" }
-          }
-        )
-      })
+      return tracer
     })
   )
 

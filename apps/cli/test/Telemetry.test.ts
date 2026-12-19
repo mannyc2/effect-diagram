@@ -10,11 +10,15 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"
@@ -23,6 +27,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as Tracer from "effect/Tracer"
 import * as Flame from "../src/dev/flamegraph.ts"
@@ -458,6 +463,151 @@ describe("exporters together", () => {
       // The queue holds one span; the two that came while it was full are dropped and told.
       expect(dropped).toBe(2)
     }))
+})
+
+describe("exemplars to a collector", () => {
+  /** A client that answers each request with `status`, and the requests it was given. */
+  const client = (answer: Effect.Effect<Response>) => {
+    const requests: Array<HttpClientRequest.HttpClientRequest> = []
+    const layer = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) => {
+        requests.push(request)
+        return Effect.map(answer, (response) => HttpClientResponse.fromWeb(request, response))
+      })
+    )
+    return { requests, layer }
+  }
+  /** A span of a flowchart's draw, 5 ms long by the test's clock. */
+  const drawn = Effect.currentSpan.pipe(
+    Effect.tap(() => TestClock.adjust("5 millis")),
+    Effect.withSpan("effect-diagram/draw", { attributes: { type: "flowchart" } })
+  )
+  const bodyOf = (request: HttpClientRequest.HttpClientRequest | undefined) =>
+    decodeJson(request?.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : undefined)
+
+  it.effect("are posted to /v1/metrics as OTLP/JSON when the scope closes, each with its trace, span, value and time", () =>
+    Effect.gen(function*() {
+      const { layer, requests } = client(Effect.sync(() => new Response("{}", { status: 200 })))
+      yield* TestClock.adjust("1 second")
+      const span = yield* Effect.gen(function*() {
+        const made = yield* drawn
+        yield* TestClock.adjust("2 millis")
+        expect(requests).toEqual([])
+        return made
+      }).pipe(Effect.provide(Layer.provide(Telemetry.layerExemplars("http://collector.test/"), layer)))
+      expect(Array.map(requests, (r) => [r.method, r.url, r.headers["content-type"]])).toEqual([
+        ["POST", "http://collector.test/v1/metrics", "application/json"]
+      ])
+      // 20 bounds from 10 µs, each twice the last: 5 ms is in the bucket that ends at 5.12.
+      const bounds = Array.makeBy(20, (i) => 0.01 * 2 ** i)
+      expect(yield* bodyOf(requests[0])).toEqual({
+        resourceMetrics: [{
+          resource: { attributes: [{ key: "service.name", value: { stringValue: "effect-diagram" } }] },
+          scopeMetrics: [{
+            scope: { name: "effect-diagram" },
+            metrics: [{
+              name: "effect_diagram_span_ms",
+              description: "How long each span took, in milliseconds, by span name and diagram type",
+              histogram: {
+                aggregationTemporality: 2,
+                dataPoints: [{
+                  attributes: [
+                    { key: "span", value: { stringValue: "effect-diagram/draw" } },
+                    { key: "type", value: { stringValue: "flowchart" } }
+                  ],
+                  startTimeUnixNano: "1000000000",
+                  timeUnixNano: "1007000000",
+                  count: "1",
+                  sum: 5,
+                  min: 5,
+                  max: 5,
+                  bucketCounts: Array.makeBy(21, (i) => i === 9 ? "1" : "0"),
+                  explicitBounds: bounds,
+                  exemplars: [{
+                    timeUnixNano: "1005000000",
+                    asDouble: 5,
+                    traceId: span.traceId,
+                    spanId: span.spanId,
+                    filteredAttributes: []
+                  }]
+                }]
+              }
+            }]
+          }]
+        }]
+      })
+    }))
+
+  it.effect("are not sent when no span was recorded", () =>
+    Effect.gen(function*() {
+      const { layer, requests } = client(Effect.die("nothing to answer"))
+      yield* Effect.void.pipe(Effect.provide(Layer.provide(Telemetry.layerExemplars("http://collector.test"), layer)))
+      expect(requests).toEqual([])
+    }))
+
+  it.effect("a collector that refuses them, or never answers, is said on stderr and the run's exit is left as it was", () =>
+    Effect.gen(function*() {
+      const ended = (answer: Effect.Effect<Response>) =>
+        Effect.gen(function*() {
+          const asked = yield* Deferred.make<void>()
+          const { layer } = client(Effect.andThen(Deferred.succeed(asked, undefined), answer))
+          const run = yield* Effect.forkChild(Effect.exit(
+            Effect.as(drawn, "drawn").pipe(
+              Effect.provide(Layer.provide(Telemetry.layerExemplars("http://collector.test"), layer))
+            )
+          ))
+          yield* Deferred.await(asked)
+          yield* TestClock.adjust("3 seconds")
+          return yield* Fiber.join(run)
+        })
+      expect(yield* ended(Effect.sync(() => new Response("no", { status: 503 })))).toEqual(Exit.succeed("drawn"))
+      expect(yield* ended(Effect.never)).toEqual(Exit.succeed("drawn"))
+      const said = Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line))
+      expect(said).toHaveLength(2)
+      for (const line of said) {
+        expect(line).toMatch(/^otlp: exemplars not sent to http:\/\/collector\.test\/v1\/metrics: \S/)
+      }
+    }).pipe(Effect.provide(TestConsole.layer)))
+
+  /** What a draw under `env` posts to the collector's `/v1/metrics` that names the spans' histogram. */
+  const timesSent = (env: Record<string, string>) =>
+    Effect.gen(function*() {
+      const sent = collector()
+      const span = yield* Effect.currentSpan.pipe(
+        Effect.withSpan("effect-diagram/draw"),
+        Effect.provide(hostUnder({ ED_OTLP_URL: "http://collector.test", ...env })),
+        Effect.provideService(FetchHttpClient.Fetch, sent.fetch),
+        Effect.provideService(Metric.MetricRegistry, new Map())
+      )
+      const posts = Array.filter(
+        sent.posts,
+        (post) => String.endsWith("/v1/metrics")(post.url) && String.includes("effect_diagram_span_ms")(post.body)
+      )
+      return { span, posts, paths: pathsOf(sent.posts) }
+    })
+
+  it.effect("go with ED_OTLP_URL once, the metrics file printing the same ones, unless ED_OTLP_EXEMPLARS=0", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const file = `${yield* fs.makeTempDirectoryScoped({ prefix: "metrics-" })}/metrics.txt`
+      const { posts, span } = yield* timesSent({ ED_METRICS: file })
+      expect(posts).toHaveLength(1)
+      expect(posts[0]?.body).toContain(`"traceId":"${span.traceId}","spanId":"${span.spanId}"`)
+      const text = yield* fs.readFileString(file)
+      expect(text).toContain(`# {trace_id="${span.traceId}",span_id="${span.spanId}"}`)
+      expect(text).toMatch(/^effect_diagram_span_ms_count\{span="effect-diagram\/draw",type=""\} 1$/m)
+
+      const off = yield* timesSent({ ED_OTLP_EXEMPLARS: "0" })
+      expect(off.posts).toEqual([])
+      expect(off.paths).toContain("/v1/traces")
+      // One that does not read is said, and the rest still sent.
+      const wrong = yield* timesSent({ ED_OTLP_EXEMPLARS: "maybe" })
+      expect(wrong.posts).toEqual([])
+      expect(wrong.paths).toContain("/v1/traces")
+      const said = Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line))
+      expect(Array.filter(said, String.startsWith("otlp: no exemplars: "))).toHaveLength(1)
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(platform, TestConsole.layer))))
 })
 
 describe("knobs at work", () => {

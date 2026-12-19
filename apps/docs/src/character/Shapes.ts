@@ -17,6 +17,7 @@ import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -25,6 +26,9 @@ import { LINE, type Rig } from "./Rig.ts"
 import type { State } from "./State.ts"
 
 export type Mark = Scene.Mark
+
+/** Whether a mark is a path, its outline its own. */
+export const isPath = /*#__PURE__*/ Data.taggedEnum<Mark>().$is("Path")
 export type Outline = Scene.Outline
 export type LookName = "ink" | "pencil"
 
@@ -412,7 +416,7 @@ export const scene = (ms: ReadonlyArray<Mark>): Scene.Scene => {
 
 /** A mark's drawn outline as path data, its transform baked in: what the overlay sets on its element each frame. */
 export const drawnD = (m: Mark): string => {
-  const o = m._tag === "Path" ? m.outline : Scene.outline(m)
+  const o = isPath(m) ? m.outline : Scene.outline(m)
   const t = m.transform
   if (t === undefined) return pathD(o)
   const contours = Array.map(o.contours, ({ closed, points: p }) => {
@@ -428,7 +432,7 @@ export const drawnD = (m: Mark): string => {
 
 /** A mark's points with its transform applied: what is drawn. */
 export const drawnPoints = (m: Mark): Array<number> => {
-  const o = m._tag === "Path" ? m.outline : Scene.outline(m)
+  const o = isPath(m) ? m.outline : Scene.outline(m)
   const v = vertices(o)
   const t = m.transform
   if (t === undefined) return v
@@ -503,7 +507,7 @@ export const role = (id: string): string =>
 export const paint = (ms: ReadonlyArray<Mark>, look: LookName): Array<Mark> =>
   Array.map(ms, (m) => {
     const p = PAINT[look][role(m.id)] ?? {}
-    const open = m._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed)
+    const open = isPath(m) && Array.every(m.outline.contours, (c) => !c.closed)
     const fill = open ? "none" : p.fill
     return { ...m, paint: { ...p, fill, ...(m.paint?.opacity === undefined ? {} : { opacity: m.paint.opacity }) } }
   })

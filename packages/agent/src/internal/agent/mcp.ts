@@ -6,6 +6,7 @@ import * as McpProtocol from "effect/ai/McpProtocol"
 import * as McpServer from "effect/ai/McpServer"
 import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as HttpRouter from "effect/http/HttpRouter"
 import * as Layer from "effect/Layer"
@@ -14,6 +15,7 @@ import * as Logger from "effect/Logger"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import type * as RcMap from "effect/RcMap"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -56,12 +58,19 @@ const encodeDiff = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCode
 const encodeSheet = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(FilmSheetResult))
 const encodeSheetMeta = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(FilmSheetPngMeta))
 
+/** Whether a drawing is a PNG, sent as an image beside its text. */
+const isDrawnPng = /*#__PURE__*/ Data.taggedEnum<DrawResult>().$is("Png")
+/** Whether a contact sheet is a PNG, sent as an image beside its text. */
+const isSheetPng = /*#__PURE__*/ Data.taggedEnum<FilmSheetResult>().$is("Png")
+/** Whether a session store's map is shut: it keeps no sessions to drop. */
+const isClosed = /*#__PURE__*/ Data.taggedEnum<RcMap.State<unknown, unknown, unknown>>().$is("Closed")
+
 const drawContent = /*#__PURE__*/ pictured<DrawResult>(
   (r) =>
-    r._tag === "Png"
+    isDrawnPng(r)
       ? encodePngMeta({ _tag: r._tag, problems: r.problems, words: r.words, ref: r.ref })
       : encodeDraw(r),
-  (r) => (r._tag === "Png" ? r.png : undefined)
+  (r) => (isDrawnPng(r) ? r.png : undefined)
 )
 
 const diffContent = /*#__PURE__*/ pictured<DiffResult>(
@@ -71,10 +80,10 @@ const diffContent = /*#__PURE__*/ pictured<DiffResult>(
 
 const sheetContent = /*#__PURE__*/ pictured<FilmSheetResult>(
   (r) =>
-    r._tag === "Png"
+    isSheetPng(r)
       ? encodeSheetMeta({ _tag: r._tag, problems: r.problems, line: r.line, stills: r.stills })
       : encodeSheet(r),
-  (r) => (r._tag === "Png" ? r.png : undefined)
+  (r) => (isSheetPng(r) ? r.png : undefined)
 )
 
 const PROTOCOLS = [
@@ -138,7 +147,7 @@ export const sessionStores = (most: number) =>
     /** The session idle the longest, if there are more than `most` and any is idle: every store idles the same time. */
     const surplus = (): Option.Option<string> => {
       const { state } = stores.rcMap
-      if (state._tag === "Closed" || MutableHashMap.size(state.map) <= most) return Option.none()
+      if (isClosed(state) || MutableHashMap.size(state.map) <= most) return Option.none()
       const idle = Array.filter(Array.fromIterable(state.map), ([, store]) => store.refCount === 0)
       return Array.match(idle, {
         onEmpty: () => Option.none(),

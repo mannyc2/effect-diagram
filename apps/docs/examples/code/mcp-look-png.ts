@@ -10,6 +10,7 @@ import * as Text from "effect-diagram/Text"
 import { mermaid } from "effect-diagram/types/sequence/mermaid"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import tls from "../sequence-tls13-handshake.ts"
 
 const host = Layer.mergeAll(
@@ -25,6 +26,12 @@ const sizeOf = (png: Uint8Array): readonly [number, number] => {
   return [view.getUint32(16), view.getUint32(20)]
 }
 
+/** A drawing's size in pixels, where the draw verb answered a PNG. */
+const pngSize = Match.type<Agent.DrawResult>().pipe(
+  Match.tag("Png", (drawn) => sizeOf(drawn.png)),
+  Match.orElse(() => undefined)
+)
+
 /** The agent's two looks: what each answered. */
 export const session = Effect.forEach(
   [390, 1440],
@@ -32,7 +39,7 @@ export const session = Effect.forEach(
     Agent.draw({ diagram: tls.text, width }).pipe(
       Effect.map((drawn) => ({
         agent: `draw it at ${width} px`,
-        answer: { words: drawn.words, png: drawn._tag === "Png" ? sizeOf(drawn.png) : undefined }
+        answer: { words: drawn.words, png: pngSize(drawn) }
       }))
     ),
   { concurrency: 1 }

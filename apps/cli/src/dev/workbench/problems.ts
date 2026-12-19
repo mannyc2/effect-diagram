@@ -110,7 +110,14 @@ interface Told {
 
 type Wide = Extract<Observe.Event, { readonly _tag: "WideEvent" }>
 
-const isCheck = (e: Observe.Event): e is Wide => e._tag === "WideEvent" && Array.contains(UNITS, e.unit)
+/** Whether an event is a unit of work's wide event. */
+const isWide = Observe.Event.isAnyOf(["WideEvent"])
+/** Whether an event is a rule's say over one property of a mark or part. */
+const isRuleEval = Observe.Event.isAnyOf(["RuleEval"])
+/** Whether an event is a route's try round its obstacles. */
+const isDetourStep = Observe.Event.isAnyOf(["DetourStep"])
+
+const isCheck = (e: Observe.Event): e is Wide => isWide(e) && Array.contains(UNITS, e.unit)
 
 /** A check's findings by code: its `code.<code>` fields. */
 const codesOf = (e: Wide): Readonly<Record<string, number>> =>
@@ -184,7 +191,7 @@ const toldByCheck = (entry: Observe.Entry, e: Wide): ReadonlyArray<Told> => {
 const toldBy = (entry: Observe.Entry): ReadonlyArray<Told> => {
   const e = entry.event
   if (isCheck(e)) return toldByCheck(entry, e)
-  if (e._tag === "RuleEval" && e.outcome === "unhonored") {
+  if (isRuleEval(e) && e.outcome === "unhonored") {
     const by = e.by === undefined ? "" : ` (${e.by})`
     const message = `the rule ${e.rule} could not set ${e.property} on ${e.target}${by}`
     return [{
@@ -197,7 +204,7 @@ const toldBy = (entry: Observe.Entry): ReadonlyArray<Told> => {
       name: e.target
     }]
   }
-  if (e._tag === "DetourStep" && e.exhausted) {
+  if (isDetourStep(e) && e.exhausted) {
     const message = `no way round ${e.obstacles} obstacles in ${e.tries} tries: ${e.edge} keeps its route through them`
     return [{
       entry,

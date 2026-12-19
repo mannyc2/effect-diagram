@@ -52,6 +52,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
+import * as NetAddress from "effect/net/NetAddress"
 import * as Number from "effect/Number"
 import * as OtlpProxy from "effect/observability/OtlpProxy"
 import * as PrometheusMetrics from "effect/observability/PrometheusMetrics"
@@ -334,7 +335,10 @@ const ask = (options: Options, roots: ReadonlyArray<string>) =>
       const input = yield* inputOf(q, params, options, roots)
       if (q.writes === "always") return yield* download(q, input)
       return yield* q.answer(input)
-    }).pipe(Effect.tapError((e) => counted(name, e._tag === "Refused" ? "refused" : e.reason ?? "unanswered")))
+    }).pipe(
+      Effect.tapErrorTag("Refused", () => counted(name, "refused")),
+      Effect.tapErrorTag("Unanswered", (e) => counted(name, e.reason ?? "unanswered"))
+    )
     yield* counted(name, "answered")
     if (HttpServerResponse.isHttpServerResponse(answer)) return answer
     return yield* etagged(yield* Effect.orDie(jsonText(answer.json)), "application/json")
@@ -490,7 +494,7 @@ const onTheMac = (port: number) =>
 const announce = Layer.effectDiscard(Effect.gen(function*() {
   const server = yield* HttpServer.HttpServer
   yield* Console.log(`workbench: ${HttpServer.formatAddress(server.address)}/`)
-  if (server.address._tag === "UnixPathAddress") return
+  if (NetAddress.isUnixPathAddress(server.address)) return
   const mac = yield* onTheMac(server.address.port)
   if (Option.isSome(mac)) yield* Console.log(mac.value)
 }))

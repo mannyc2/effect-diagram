@@ -20,6 +20,7 @@ import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Equal from "effect/Equal"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Number from "effect/Number"
@@ -161,6 +162,9 @@ export interface Pressed extends Drag.Press {
   readonly key: string
 }
 
+/** Whether a press fell across a part's box, rather than on a line's end. */
+const isBody = /*#__PURE__*/ Data.taggedEnum<Drag.Grab>().$is("Body")
+
 /**
  * Where a pressed part's grabbed point sits with Parcel drawn in a state, as the drag reads it off a render: as far
  * across and down the part's main mark's box, drawn where it is placed (Parcel's parts are shapes, so a grab is across
@@ -170,7 +174,7 @@ export const grabbedIn = (state: State, pressed: Pressed): Option.Option<Scene.P
   const scene = Parcel.draw(drawn(state))
   return Option.map(Option.fromNullishOr(Drag.mainMarks(scene).get(pressed.key)), (main) => {
     const box = Scene.boundsOf(scene, [main.id])
-    const [u, v] = pressed.grab._tag === "Body" ? [pressed.grab.u, pressed.grab.v] : [0.5, 0.5]
+    const [u, v] = isBody(pressed.grab) ? [pressed.grab.u, pressed.grab.v] : [0.5, 0.5]
     return { x: box.x + u * box.width, y: box.y + v * box.height }
   })
 }
@@ -525,25 +529,25 @@ const varying = <E>(type: Type<E>, v: Varied): Drag.Spec<State, Diagram.Choice> 
 const fixed = (states: ReadonlyArray<Onto>): ReadonlyArray<Drag.Spec<State, Diagram.Choice>> =>
   Array.map(states, ({ choice, guess }) => Drag.fixed<State, Diagram.Choice>(choice, { guess }))
 
+/** `Plan`'s variants, matched by tag. */
+const { $match: matchPlan } = /*#__PURE__*/ Data.taggedEnum<Plan>()
+
 /** A plan as a drag, its blends mixed by `join` (Parcel's, which the generated drags carry). */
 export const specOf = <E>(
   type: Type<E>,
   plan: Plan,
   join: Diagram.Join<State> | undefined
-): Drag.Spec<State, Diagram.Choice> => {
-  switch (plan._tag) {
-    case "Vary":
-      return varying(type, plan.varied)
-    case "Closest": {
-      const near = Drag.closest(fixed(plan.onto), { stickiness: 8 })
-      return plan.far === undefined
+): Drag.Spec<State, Diagram.Choice> =>
+  matchPlan(plan, {
+    Vary: (p) => varying(type, p.varied),
+    Closest: (p) => {
+      const near = Drag.closest(fixed(p.onto), { stickiness: 8 })
+      return p.far === undefined
         ? near
-        : Drag.whenFar(near, varying(type, plan.far), { gapIn: FREE, gapOut: FREE + 8 })
-    }
-    case "Between":
-      return Drag.onDrop(Drag.between(fixed(plan.onto), { join }), save(type))
-  }
-}
+        : Drag.whenFar(near, varying(type, p.far), { gapIn: FREE, gapOut: FREE + 8 })
+    },
+    Between: (p) => Drag.onDrop(Drag.between(fixed(p.onto), { join }), save(type))
+  })
 
 /**
  * Parcel's own drags (DESIGN-3 §10), over the generated ones, for the type a drop is checked against: each part's

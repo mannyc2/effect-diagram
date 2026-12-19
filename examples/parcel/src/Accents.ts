@@ -26,7 +26,7 @@
 import type * as Film from "effect-diagram/Film"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
-import type * as Script from "effect-diagram/Script"
+import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -151,6 +151,11 @@ const onContact = <R>(line: Line<R>, c: Script.Contact): On =>
     }
   )
 
+/** Whether a contact is a press. */
+const isPressed = /*#__PURE__*/ Script.ContactFact.isAnyOf(["Pressed"])
+/** Whether a contact is a hover, leaning out over a part. */
+const isHovered = /*#__PURE__*/ Script.ContactFact.isAnyOf(["Hovered"])
+
 /** The part a contact touches; none for a scroll. */
 const partOf = (fact: Script.ContactFact): string | undefined => ("part" in fact ? fact.part : undefined)
 
@@ -214,7 +219,7 @@ const middleOf = (snapshot: Page.Snapshot, fact: Script.ContactFact): Option.Opt
 const bursts = <R>(line: Line<R>, snapshot: Page.Snapshot): Effect.Effect<ReadonlyArray<Draft<R>>, never, R> =>
   Effect.forEach(
     Array.flatMap(line.contacts, (c) =>
-      c.fact._tag === "Pressed"
+      isPressed(c.fact)
         ? Option.toArray(Option.map(
           Option.orElse(middleOf(snapshot, c.fact), () => Option.fromNullishOr(c.point)),
           (at) => ({ on: onContact(line, c), at, c })
@@ -325,7 +330,7 @@ const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never,
     scale: 1,
     at
   })
-  const presses = Array.filter(line.contacts, (c) => c.fact._tag === "Pressed")
+  const presses = Array.filter(line.contacts, (c) => isPressed(c.fact))
   const words: ReadonlyArray<readonly [On, Word]> = [
     ...Array.flatMap(line.moments, (m) => {
       const [pose, before] = poses(line, m.fact)
@@ -341,8 +346,7 @@ const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never,
     }),
     ...Array.flatMap(
       presses,
-      (c) =>
-        c.fact._tag === "Pressed" && c.fact.by === "pound" ? [[onContact(line, c), LOOKS.emote.pound] as const] : []
+      (c) => isPressed(c.fact) && c.fact.by === "pound" ? [[onContact(line, c), LOOKS.emote.pound] as const] : []
     )
   ]
   return Effect.forEach(words, ([on, w]) => said(line, on, w), { concurrency: 1 })
@@ -351,7 +355,7 @@ const emotes = <R>(line: Line<R>): Effect.Effect<ReadonlyArray<Draft<R>>, never,
 /** A halo round the part a hover leans over, from just after the lean begins to just after the part is touched. */
 const halos = <R>(line: Line<R>, snapshot: Page.Snapshot): ReadonlyArray<Draft<R>> =>
   Array.flatMap(line.contacts, (c) => {
-    if (c.fact._tag !== "Hovered") return []
+    if (!isHovered(c.fact)) return []
     const part = c.fact.part
     const begun = Option.match(Array.findFirst(line.spans, (s) => s.fact === c.index), {
       onNone: () => ms(c.time),

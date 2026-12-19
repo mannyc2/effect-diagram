@@ -19,7 +19,7 @@ import * as Stats from "./stats.ts"
 import { SPAN_LOGS } from "./telemetry.ts"
 import * as Page from "./workbench/page.ts"
 import * as Report from "./workbench/report.ts"
-import { load, Unanswered } from "./workbench/source.ts"
+import { isUnanswered, load, Unanswered } from "./workbench/source.ts"
 import * as Text from "./workbench/text.ts"
 
 /** A run's name as a file's. */
@@ -103,7 +103,7 @@ const recorded = Effect.fnUntraced(function*(source: string | undefined) {
   if (source !== undefined && String.endsWith(".zip")(source)) {
     return yield* Effect.mapError(
       unzipped(source),
-      (error) => (error._tag === "Unanswered" ? error : unreadable(`no reproducer to read at ${source}`)(error))
+      (error) => (isUnanswered(error) ? error : unreadable(`no reproducer to read at ${source}`)(error))
     )
   }
   const bundle = yield* load(source)
@@ -150,7 +150,7 @@ export const reproRun = question({
     )
     return {
       ...compared,
-      recipe: { kind: ran._tag, type: ran.type, ...(ran._tag === "Laws" ? { seed: ran.seed } : {}) },
+      recipe: { kind: ran._tag, type: ran.type, ...(Repro.isLaws(ran) ? { seed: ran.seed } : {}) },
       freshBundle: file
     }
   }),

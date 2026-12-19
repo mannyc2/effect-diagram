@@ -2,9 +2,11 @@
 // the same value whichever Layer runs it: Geist's own glyph tables (`Text.layerTables` over the bundled fonts),
 // the fixed-advance test font (`Testing.fixedText`), or a browser canvas on a page (`Text.layerCanvas`).
 import * as Diagram from "effect-diagram/Diagram"
+import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -23,9 +25,12 @@ export const drawn = {
   testFont: Effect.runSync(program.pipe(Effect.provide(Testing.fixedText())))
 }
 
+/** Whether a mark is text: its lines, and each one's measured width. */
+const isText = Data.taggedEnum<Scene.Mark>().$is("Text")
+
 /** A label's measured width in one drawing. */
 export const widthOf = (scene: Diagram.Drawn["scene"], label: string): number | undefined =>
   Array.findFirst(
     scene.marks,
-    (m) => (m._tag === "Text" && Array.join(m.lines, " ") === label ? Option.some(m.widths[0]) : Option.none())
+    (m) => (isText(m) && Array.join(m.lines, " ") === label ? Option.some(m.widths[0]) : Option.none())
   ).pipe(Option.getOrUndefined)

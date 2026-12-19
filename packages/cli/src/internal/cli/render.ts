@@ -24,6 +24,7 @@ import * as Array from "effect/Array"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
@@ -53,11 +54,14 @@ const fromModule = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
   return { timeline: exported, problems: NONE }
 })
 
+/** Whether a drawing was answered as its scene. */
+const isScene = /*#__PURE__*/ Data.taggedEnum<Agent.DrawResult>().$is("Scene")
+
 /** A diagram file's build: its drawing, revealed part by part. */
 const fromDiagram = /*#__PURE__*/ Effect.fnUntraced(function*(file: string, type: string | undefined) {
   const read = yield* readDiagram(file, type)
   const drawn = yield* Agent.draw({ diagram: read.input, as: "scene" })
-  if (drawn._tag !== "Scene") {
+  if (!isScene(drawn)) {
     yield* refuse(drawn.problems)
     return yield* invalid([wrongValue("nothing was drawn")])
   }

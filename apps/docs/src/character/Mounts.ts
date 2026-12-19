@@ -14,6 +14,7 @@ import * as Script from "effect-diagram/Script"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -36,7 +37,7 @@ import { Msg, type Names, type Runtime } from "./Model.ts"
 import * as Offers from "./Offers.ts"
 import * as Shapes from "./Shapes.ts"
 import * as Site from "./Site.ts"
-import { type Fact, Saved, type State } from "./State.ts"
+import { Fact, Saved, type State } from "./State.ts"
 import * as Tour from "./Tour.ts"
 
 /** What the overlay plays: the run and what it starts, in which form, whether it shows, and the scroll it follows. */
@@ -72,6 +73,15 @@ interface Scrolled {
 }
 
 type Playing = Live | Scrolled
+
+/** `Playing`'s variants, told apart by tag. */
+const { $is: isPlaying } = /*#__PURE__*/ Data.taggedEnum<Playing>()
+/** Whether what plays is a live line. */
+const isLive = /*#__PURE__*/ isPlaying("Live")
+/** Whether what plays is a line that follows scroll. */
+const isScrolled = /*#__PURE__*/ isPlaying("Scroll")
+/** Whether a fact is a line said. */
+const isSaid = /*#__PURE__*/ Fact.isAnyOf(["Said"])
 
 /** The fact that ends a run's chapter: its last move done. */
 const REST: Fact = { _tag: "Waited", ms: 0, id: "rest" }
@@ -190,7 +200,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         if (touch !== undefined) Site.touch(rt, names, touch)
         if (m.name !== "leave") return
         if (rt.reading !== undefined) follow(fact, rt.reading, reduced)
-        yield* send(Msg.Stepped({ kind: Tour.kindOf(fact), said: fact._tag === "Said" ? fact.text : null }))
+        yield* send(Msg.Stepped({ kind: Tour.kindOf(fact), said: isSaid(fact) ? fact.text : null }))
       })
 
     /** A live line from home, drawn on the screen as it plays, its moments done as they are drawn. */
@@ -265,7 +275,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       const cut = Option.isSome(yield* FiberHandle.get(runner))
       yield* FiberHandle.clear(runner)
       const playing = yield* Ref.getAndSet(current, Option.none())
-      if (Option.isSome(playing) && playing.value._tag === "Live") yield* Scope.close(playing.value.scope, Exit.void)
+      if (Option.isSome(playing) && isLive(playing.value)) yield* Scope.close(playing.value.scope, Exit.void)
       if (!cut) return
       for (const el of rt.doc.querySelectorAll(".ch-building")) el.classList.remove("ch-building")
     })
@@ -275,7 +285,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       Effect.gen(function*() {
         const chapters = Tour.chaptersOf(stepsOf(s), names.order)
         const first = home(page)
-        const live = Option.filter(playing, (p): p is Live => p._tag === "Live" && p.reduced === a.reduced && !a.scroll)
+        const live = Option.filter(playing, (p): p is Live => isLive(p) && p.reduced === a.reduced && !a.scroll)
         const now = yield* Effect.transposeOption(Option.map(live, (p) => SubscriptionRef.get(p.live.current)))
         const same = Option.filter(live, () => Option.exists(now, (c) => samePoses(c.poses, first.poses)))
         if (Option.isNone(same)) {
@@ -310,7 +320,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         if (!a.shown || a.start === null || page === undefined) return yield* stop
         const p = Option.getOrUndefined(playing)
         if (p?.run !== a.run) return yield* begin(a, a.start, page, playing)
-        if (p._tag === "Scroll") yield* seek(p, a.top, page)
+        if (isScrolled(p)) yield* seek(p, a.top, page)
       })
   })
 

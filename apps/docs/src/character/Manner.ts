@@ -443,13 +443,16 @@ const fade = (from: State, to: State, keys: Keys, arrive: number): Keys => {
   )
 }
 
+/** Whether a fact is a wait: the character holds where it is. */
+const isWaited = /*#__PURE__*/ Fact.isAnyOf(["Waited"])
+
 /** The character's moves, in full motion or reduced, with its face on a layer of its own. */
 export const manner = (reduced: boolean): Manner.Manner<State> =>
   Manner.alongside(
     (from, to, room) =>
       Effect.gen(function*() {
         const act = to.act
-        const back = unwind(from, act?._tag !== "Waited")
+        const back = unwind(from, act === undefined || !isWaited(act))
         const own = act === undefined ? [key(to, 400, ease)] : yield* acts(back.state, to, act, room)
         const keys: Keys = [key(from, 0, undefined, "leave"), ...back.keys, ...own]
         if (!reduced) return moveOf(from, keys)

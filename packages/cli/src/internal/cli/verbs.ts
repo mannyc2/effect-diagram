@@ -13,6 +13,7 @@ import * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -186,6 +187,13 @@ const check = () =>
       )
   })
 
+/** `Agent.draw`'s answers, told apart by tag. */
+const { $is: isDrawn } = /*#__PURE__*/ Data.taggedEnum<Agent.DrawResult>()
+/** Whether a drawing was answered as PNG bytes. */
+const isPng = /*#__PURE__*/ isDrawn("Png")
+/** Whether a drawing was answered as SVG text. */
+const isSvg = /*#__PURE__*/ isDrawn("Svg")
+
 /** `Agent.draw`, through the host's kept pictures as `--cache-dir` and `--no-cache` say. */
 const drawn = (params: Agent.DrawParams, given: Given) =>
   drawCached({ params, dir: Option.fromUndefinedOr(some(given["cacheDir"])) }, given["cache"] !== false)
@@ -237,8 +245,8 @@ const draw = () =>
           : undefined)
         const picture = {
           problems: answer.problems,
-          png: answer._tag === "Png" ? answer.png : undefined,
-          svg: answer._tag === "Svg" ? answer.svg : undefined
+          png: isPng(answer) ? answer.png : undefined,
+          svg: isSvg(answer) ? answer.svg : undefined
         }
         return yield* writePicture(picture, svg, png)
       })

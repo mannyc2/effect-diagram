@@ -19,7 +19,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { Input, RefId, type Requirements } from "./agentTypes.ts"
 import { dedupeProblems, encoded, isRead, putRef, read, said } from "./read.ts"
-import { write } from "./verbs.ts"
+import { isSvg, write } from "./verbs.ts"
 
 const opt = Schema.optional
 const field = <S extends Schema.Top>(schema: S, description: string) => opt(schema).annotate({ description })
@@ -153,7 +153,7 @@ const framesOf = (compiled: Compiled, scheme: "light" | "dark" | undefined) => {
   return Effect.forEach(chosen, (atMs) =>
     Effect.map(write(compiled.timeline.sample(atMs), "svg", { scheme }), (w) => ({
       atMs,
-      svg: w._tag === "Svg" ? w.svg : "",
+      svg: isSvg(w) ? w.svg : "",
       problems: w.problems
     })), { concurrency: 1 })
 }

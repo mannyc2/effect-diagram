@@ -13,6 +13,7 @@ import type * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import type * as Option from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -170,21 +171,19 @@ export class Clash
 
 const quoted = (names: ReadonlyArray<string>): string => Array.join(Array.map(names, (n) => `"${n}"`), ", ")
 
-const configSaid = (file: string, r: NotLoaded | NotAConfig | BuildFailed | Missing | Clash): string => {
-  switch (r._tag) {
-    case "NotLoaded":
-      return `${file}: cannot import it: ${messageOf(r.cause)}`
-    case "NotAConfig":
-      return `${file}: not a config: ${r.message}`
-    case "BuildFailed":
-      return `${file}: the ${r.slot} slot failed: ${messageOf(r.cause)}`
-    case "Missing":
-      return `${file}: the ${r.slot} slot provides no ${r.service}`
-    case "Clash":
-      return `${file}: the ${r.slot} slot registers ${Array.join(r.names, ", ")}, which the host already serves; ` +
-        `to replace ${r.names.length === 1 ? "it" : "them"}, add override: { ${r.slot}: [${quoted(r.names)}] }`
-  }
-}
+/** Why a config file failed, after its name. */
+const configWhy = /*#__PURE__*/ Match.typeTags<NotLoaded | NotAConfig | BuildFailed | Missing | Clash, string>()({
+  NotLoaded: (r) => `cannot import it: ${messageOf(r.cause)}`,
+  NotAConfig: (r) => `not a config: ${r.message}`,
+  BuildFailed: (r) => `the ${r.slot} slot failed: ${messageOf(r.cause)}`,
+  Missing: (r) => `the ${r.slot} slot provides no ${r.service}`,
+  Clash: (r) =>
+    `the ${r.slot} slot registers ${Array.join(r.names, ", ")}, which the host already serves; ` +
+    `to replace ${r.names.length === 1 ? "it" : "them"}, add override: { ${r.slot}: [${quoted(r.names)}] }`
+})
+
+const configSaid = (file: string, r: NotLoaded | NotAConfig | BuildFailed | Missing | Clash): string =>
+  `${file}: ${configWhy(r)}`
 
 /**
  * The config file failed: it did not import, is not a record of slots, or a slot failed to build, broke its promise
@@ -268,27 +267,21 @@ export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<
   { readonly "~effect-diagram/cli/NoRasterizer": unique symbol }
 >()("NoRasterizer", {}) {}
 
-const renderSaid = (
-  r: NoEncoder | VideoFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer
-): string => {
-  switch (r._tag) {
-    case "NoEncoder":
-      return `${r.program} is not on PATH: install ${r.program}, or write PNG frames with --to png`
-    case "VideoFailed":
-      return `the video was not written: ${r.reason}`
-    case "NoFrames":
-      return "the animation has no frames"
-    case "NotAnimation":
-      return `${r.file}: ${r.why}`
-    case "ToTerminal":
-      return "--to rgba writes raw frames for a pipe, and stdout is a terminal: pipe it into a program, or use --to png"
-    case "OutTaken":
-      return `${r.path} ${r.why}`
-    case "NoRasterizer":
-      return "no rasterizer to film frames with: provide Png.layerWasm, Png.layerWasmPool or Png.layerNative " +
-        "(a config's rasterizer slot holds one)"
-  }
-}
+const renderSaid = /*#__PURE__*/ Match.typeTags<
+  NoEncoder | VideoFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer,
+  string
+>()({
+  NoEncoder: (r) => `${r.program} is not on PATH: install ${r.program}, or write PNG frames with --to png`,
+  VideoFailed: (r) => `the video was not written: ${r.reason}`,
+  NoFrames: () => "the animation has no frames",
+  NotAnimation: (r) => `${r.file}: ${r.why}`,
+  ToTerminal: () =>
+    "--to rgba writes raw frames for a pipe, and stdout is a terminal: pipe it into a program, or use --to png",
+  OutTaken: (r) => `${r.path} ${r.why}`,
+  NoRasterizer: () =>
+    "no rasterizer to film frames with: provide Png.layerWasm, Png.layerWasmPool or Png.layerNative " +
+    "(a config's rasterizer slot holds one)"
+})
 
 /**
  * Rendering or filming failed: no rasterizer, no encoder, the encoder failed, no frames, nothing to film in a module,

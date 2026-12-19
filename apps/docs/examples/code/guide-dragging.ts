@@ -2,10 +2,15 @@
 import * as Drag from "effect-diagram/Drag"
 import * as Layers from "effect-diagram/Layers"
 import type * as Scene from "effect-diagram/Scene"
+import type * as Stage from "effect-diagram/Stage"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { type Shelves, stage } from "../../guides/dragging/shelves.ts"
+
+/** Whether the stage's pointer is dragging a part over the shelves. */
+const isDragging = Data.taggedEnum<Stage.Interaction<Shelves>>().$is("Dragging")
 
 // Pressed at `from`, moved to `to` and released there: the state the stage is left in.
 export const dropped = (initial: Shelves, from: Scene.Point, to: Scene.Point) =>
@@ -17,7 +22,7 @@ export const dropped = (initial: Shelves, from: Scene.Point, to: Scene.Point) =>
     // A move is answered by a preview once its render lands, so a program waits for the preview that answers its
     // move (`pointerSeq`) and has settled before it lets go. A hand is never that fast.
     yield* SubscriptionRef.changes(made.interaction).pipe(
-      Stream.filter((now) => now._tag === "Dragging" && now.preview.pointerSeq >= 1 && now.preview.settled),
+      Stream.filter((now) => isDragging(now) && now.preview.pointerSeq >= 1 && now.preview.settled),
       Stream.runHead
     )
     yield* made.input({ _tag: "Up", pointer: 1, sample: Drag.sample(to, 2, 32) })

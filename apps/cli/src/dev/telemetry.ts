@@ -58,6 +58,7 @@ import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -196,6 +197,9 @@ export type Now = () => bigint
 
 const NO_EVENTS: ReadonlyArray<SpanEvent> = []
 
+/** Whether a span has ended. */
+const isEnded = Data.taggedEnum<Tracer.SpanStatus>().$is("Ended")
+
 /** A span of the tracer underneath that keeps its events, tells `onEvent` of each, and tells `onEnd` when it ends. */
 class Tapped implements Tracer.Span {
   readonly _tag = "Span"
@@ -241,7 +245,7 @@ class Tapped implements Tracer.Span {
     return this.inner.kind
   }
   end(endTime: bigint, exit: Exit.Exit<unknown, unknown>): void {
-    const ended = this.inner.status._tag === "Ended"
+    const ended = isEnded(this.inner.status)
     const at = this.now === undefined ? endTime : this.now()
     this.inner.end(at, exit)
     if (ended || !this.inner.sampled) return

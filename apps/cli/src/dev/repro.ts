@@ -20,8 +20,10 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -79,6 +81,18 @@ export const Recipe = Schema.Union([
 ])
 export type Recipe = typeof Recipe.Type
 
+/** `Step`'s variants, matched by tag. */
+const { $match: matchStep } = Data.taggedEnum<Step>()
+/** `Recipe`'s variants, told apart and matched by tag. */
+const { $is: isRecipe, $match: matchRecipe } = Data.taggedEnum<Recipe>()
+/** Whether a recipe runs a type's laws from a seed. */
+export const isLaws = isRecipe("Laws")
+
+/** Whether an event is a unit of work's wide event. */
+const isWide = Observe.Event.isAnyOf(["WideEvent"])
+/** Whether an event is a failure reported. */
+const isFailure = Observe.Event.isAnyOf(["Failure"])
+
 const RecipeJson = Schema.fromJsonString(Recipe)
 const encodeRecipe = Schema.encodeEffect(RecipeJson)
 /** A recipe read from its JSON text, as a bundle's meta or a reproducer's `RECIPE_FILE` holds it. */
@@ -126,7 +140,7 @@ const checkFrom = (attrs: Observe.Attrs, ok: boolean): ReadonlyArray<Check> => {
 const checksOf = (bundle: Observe.TraceBundle): ReadonlyArray<Check> => {
   const told = Array.flatMap(
     bundle.entries,
-    ({ event }) => event._tag === "WideEvent" && event.unit === "law/model" ? checkFrom(event.fields, event.ok) : []
+    ({ event }) => isWide(event) && event.unit === "law/model" ? checkFrom(event.fields, event.ok) : []
   )
   return told.length > 0
     ? told
@@ -206,7 +220,7 @@ const drawIn = (bundle: Observe.TraceBundle): Observe.Attrs | undefined =>
   Option.getOrUndefined(Array.findLast(
     Array.flatMap(
       bundle.entries,
-      ({ event }) => event._tag === "WideEvent" && event.unit === "draw" ? [event.fields] : []
+      ({ event }) => isWide(event) && event.unit === "draw" ? [event.fields] : []
     ),
     Predicate.isNotUndefined
   ))
@@ -272,31 +286,22 @@ const textLayer = (measured: "fixed" | "fonts" | undefined): Layer.Layer<Text.Te
 /** One step done to a board: a part the scene no longer has, or an edit refused, leaves the board as it was. */
 const played = <M>(session: Testing.TestSession.TestSession<M>, step: Step): Effect.Effect<void> => {
   const at = (where: typeof At.Type) => (Predicate.isString(where) ? session.at(where) : Effect.succeed(where))
-  switch (step._tag) {
-    case "Press":
-      return Effect.flatMap(at(step.at), session.press)
-    case "Drag":
-      return Effect.flatMap(
-        Effect.all([at(step.from), at(step.to)], { concurrency: 1 }),
-        ([from, to]) => session.drag(from, to, { steps: step.steps })
-      )
-    case "Move":
-      return Effect.flatMap(at(step.at), session.move)
-    case "Release":
-      return Effect.flatMap(at(step.at), session.release)
-    case "Cancel":
-      return session.cancel
-    case "Edit":
-      return Effect.andThen(Effect.ignore(session.board.edit(step.patch)), session.settle)
-    case "Resize":
-      return session.resize(step.width)
-    case "Frame":
-      return session.frame(step.ms)
-    case "Undo":
-      return Effect.andThen(session.board.undo, session.settle)
-    case "Redo":
-      return Effect.andThen(session.board.redo, session.settle)
-  }
+  return matchStep(step, {
+    Press: (s) => Effect.flatMap(at(s.at), session.press),
+    Drag: (s) =>
+      Effect.flatMap(
+        Effect.all([at(s.from), at(s.to)], { concurrency: 1 }),
+        ([from, to]) => session.drag(from, to, { steps: s.steps })
+      ),
+    Move: (s) => Effect.flatMap(at(s.at), session.move),
+    Release: (s) => Effect.flatMap(at(s.at), session.release),
+    Cancel: () => session.cancel,
+    Edit: (s) => Effect.andThen(Effect.ignore(session.board.edit(s.patch)), session.settle),
+    Resize: (s) => session.resize(s.width),
+    Frame: (s) => session.frame(s.ms),
+    Undo: () => Effect.andThen(session.board.undo, session.settle),
+    Redo: () => Effect.andThen(session.board.redo, session.settle)
+  })
 }
 
 /** What a recipe does, on the services it is given. */
@@ -304,20 +309,18 @@ const doing = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   recipe: Recipe
 ): Effect.Effect<unknown, never, Text.TextMetrics> => {
-  switch (recipe._tag) {
-    case "Draw":
-      return Diagram.drawUnknown(diagram, recipe.model, { width: recipe.width })
-    case "Laws":
-      return Testing.laws(diagram, { seed: recipe.seed, runs: recipe.runs })
-    case "Board":
-      return Effect.scoped(Effect.flatMap(
-        Testing.TestSession.make(diagram)(Diagram.salvage(diagram, recipe.model).model, {
-          width: recipe.width,
+  return matchRecipe(recipe, {
+    Draw: (r) => Diagram.drawUnknown(diagram, r.model, { width: r.width }),
+    Laws: (r) => Testing.laws(diagram, { seed: r.seed, runs: r.runs }),
+    Board: (r) =>
+      Effect.scoped(Effect.flatMap(
+        Testing.TestSession.make(diagram)(Diagram.salvage(diagram, r.model).model, {
+          width: r.width,
           replica: "repro"
         }),
-        (session) => Effect.forEach(recipe.steps, (step) => played(session, step), { concurrency: 1, discard: true })
+        (session) => Effect.forEach(r.steps, (step) => played(session, step), { concurrency: 1, discard: true })
       ))
-  }
+  })
 }
 
 /**
@@ -332,9 +335,9 @@ export const capture = Effect.fn("effect-diagram/dev/repro/capture")(function*(r
   )
   const observed = Observe.layerCapture({
     service: "effect-diagram-repro",
-    run: `rerun-${recipe._tag === "Laws" ? `seed-${recipe.seed}` : recipe.type}`,
+    run: `rerun-${isLaws(recipe) ? `seed-${recipe.seed}` : recipe.type}`,
     meta: yield* metaOf(recipe),
-    ...(recipe._tag === "Laws" ? { mask: Observe.WIDE, capacity: LAW_EVENTS } : { mask: Observe.ALL })
+    ...(isLaws(recipe) ? { mask: Observe.WIDE, capacity: LAW_EVENTS } : { mask: Observe.ALL })
   })
   // Set before the capture is made, which reads when it began.
   const clock = Layer.provideMerge(Layer.effectDiscard(TestClock.setTime(at)), TestClock.layer())
@@ -348,11 +351,11 @@ export const capture = Effect.fn("effect-diagram/dev/repro/capture")(function*(r
       Effect.as(late, "late" as const)
     ))
     const kept = yield* Observe.Captures
-    return kept.bundle({ exit: ran._tag === "Success" ? ran.value : "died" })
+    return kept.bundle({ exit: Exit.isSuccess(ran) ? ran.value : "died" })
   }).pipe(
     // @effect-diagnostics-next-line strictEffectProvide:off -- a run's own clock, sink and text, built for it alone
     Effect.provide(
-      Layer.provideMerge(Layer.merge(observed, textLayer(recipe._tag === "Laws" ? "fixed" : recipe.text)), clock)
+      Layer.provideMerge(Layer.merge(observed, textLayer(isLaws(recipe) ? "fixed" : recipe.text)), clock)
     )
   )
 })
@@ -372,7 +375,7 @@ interface Outcome {
 const defectsOf = (bundle: Observe.TraceBundle): ReadonlyArray<string> =>
   Array.flatMap(
     bundle.entries,
-    ({ event }) => event._tag === "Failure" && event.defect ? [`defect: ${event.tag}: ${event.message}`] : []
+    ({ event }) => isFailure(event) && event.defect ? [`defect: ${event.tag}: ${event.message}`] : []
   )
 
 /** What a draw's wide event says went wrong, and what it drew, where that is not a box. */
@@ -387,7 +390,7 @@ const drawn = (draw: Observe.Attrs | undefined): ReadonlyArray<string> => {
 
 /** What `bundle`'s run of `recipe` came to. `said` is whether a failed law is held to what it said, or to failing. */
 const outcomeOf = (bundle: Observe.TraceBundle, recipe: Recipe, said: boolean): Outcome => {
-  if (recipe._tag === "Laws") {
+  if (isLaws(recipe)) {
     const checks = Array.filter(
       checksOf(bundle),
       (c) => c.type === recipe.type && c.seed === recipe.seed && (recipe.law === undefined || c.law === recipe.law)

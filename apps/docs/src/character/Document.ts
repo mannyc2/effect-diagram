@@ -30,7 +30,7 @@ export type Edit = typeof Edit.Type
 
 /** A diagram source as one string: what the build checked, and what a patched page may hold. */
 export const sourceKey = (s: Page.Page["blocks"][number]): string | undefined =>
-  s._tag === "diagram" || s._tag === "example"
+  Page.isSourced(s)
     ? `${s.diagram.format}\n${s.diagram.type ?? ""}\n${s.diagram.text}`
     : undefined
 
@@ -59,9 +59,9 @@ export const accept = (
   page: Page.Page,
   checked: ReadonlySet<string>
 ): Result.Result<Page.Page, string> => {
-  const shown = new Map(Array.flatMap(doc.blocks, (b) => (b._tag === "shows" ? [[b.id, b.example] as const] : [])))
+  const shown = new Map(Array.flatMap(doc.blocks, (b) => (Page.isShows(b) ? [[b.id, b.example] as const] : [])))
   for (const b of page.blocks) {
-    if (b._tag === "shows" && shown.get(b.id) !== b.example) {
+    if (Page.isShows(b) && shown.get(b.id) !== b.example) {
       return Result.fail(`block ${b.id}: an example the page did not show, which only the build draws`)
     }
   }
@@ -123,7 +123,7 @@ export const inverse = (before: Page.Page, edit: Edit): Edit => {
 export const added = (before: Page.Page, after: Page.Page): ReadonlyArray<string> => {
   const had = new Set(Array.map(before.blocks, (b) => b.id))
   return Array.map(
-    Array.filter(after.blocks, (b) => !had.has(b.id) && (b._tag === "diagram" || b._tag === "example")),
+    Array.filter(after.blocks, (b) => !had.has(b.id) && Page.isSourced(b)),
     (b) => b.id
   )
 }

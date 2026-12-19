@@ -28,7 +28,7 @@ import {
   type Shown
 } from "../guidesPage.ts"
 import { pageMd } from "../markdown.ts"
-import type * as Page from "../Page.ts"
+import * as Page from "../Page.ts"
 import { isKey, type Key } from "../types.ts"
 import { extension, type Site } from "../views.ts"
 import type { Catalog } from "./catalog.ts"
@@ -58,7 +58,7 @@ export const showings: Effect.Effect<Guides, BuildError> = /*#__PURE__*/ Effect.
   const showing = new Map<string, { readonly doc: Page.Page; readonly block: string }>()
   for (const { doc } of docs) {
     for (const b of doc.blocks) {
-      if (b._tag !== "shows") continue
+      if (!Page.isShows(b)) continue
       const other = showing.get(b.example)
       if (other !== undefined) {
         return yield* new BuildError({
@@ -136,9 +136,9 @@ const typesOf = (
 ): ReadonlyArray<Key | typeof custom> => {
   const out: Array<Key | typeof custom> = []
   for (const b of doc.blocks) {
-    const type = b._tag === "shows"
+    const type = Page.isShows(b)
       ? byId.get(b.example)?.key
-      : b._tag !== "diagram" && b._tag !== "example"
+      : !Page.isSourced(b)
       ? undefined
       : b.diagram.type !== undefined && own[b.diagram.type] !== undefined
       ? custom

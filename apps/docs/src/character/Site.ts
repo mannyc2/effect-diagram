@@ -11,6 +11,7 @@
  */
 import * as Host from "effect-diagram/Host"
 import * as Page from "effect-diagram/Page"
+import * as Script from "effect-diagram/Script"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import type * as Clock from "effect/Clock"
@@ -27,7 +28,7 @@ import * as Dom from "./Dom.ts"
 import * as Geo from "./Geometry.ts"
 import type { Names, Runtime } from "./Model.ts"
 import * as Shapes from "./Shapes.ts"
-import { type Fact, State } from "./State.ts"
+import { Fact, State } from "./State.ts"
 import { pressed, type Touch } from "./Tour.ts"
 
 /** The page a line plays on, from the reference the overlay keeps its reading in. */
@@ -121,11 +122,15 @@ const input = (rt: Runtime, names: Names): Layer.Layer<Host.Input> => {
     Host.Input,
     Host.Input.of({
       perform: ({ fact, point }) =>
-        fact._tag === "Dropped" ? release(fact, point) : Effect.sync(() => {
-          if (fact._tag === "Pressed") touch(rt, names, pressed(fact.part, rt.reduced))
-          if (fact._tag === "Held") held = Option.getOrUndefined(Dom.boardOf(rt.doc, fact.part))?.island
-          if (fact._tag === "Held") send("pointerdown", point)
-        }),
+        Script.ContactFact.matchOrElse(fact, {
+          Dropped: (f) => release(f, point),
+          Pressed: (f) => Effect.sync(() => touch(rt, names, pressed(f.part, rt.reduced))),
+          Held: (f) =>
+            Effect.sync(() => {
+              held = Option.getOrUndefined(Dom.boardOf(rt.doc, f.part))?.island
+              send("pointerdown", point)
+            })
+        }, () => Effect.void),
       move: (point) => Effect.sync(() => send("pointermove", point))
     })
   )
@@ -141,6 +146,9 @@ export const posesOn = (doc: Document): State["poses"] =>
     island.dispatchEvent(new CustomEvent(MODEL, { detail }))
     return Option.match(decodeState(model), { onNone: () => poses, onSome: (s) => ({ ...poses, ...s.poses }) })
   })
+
+/** Whether a fact is a drop of a part held. */
+const isDropped = /*#__PURE__*/ Fact.isAnyOf(["Dropped"])
 
 /** Where a part dropped lands, its box in document px, as the live board it is on answers: none where it can't. */
 const dropAt = (rt: Runtime, parts: Page.Snapshot["parts"], f: Extract<Fact, { _tag: "Dropped" }>) => {
@@ -165,7 +173,7 @@ export const placeDrops = (rt: Runtime, facts: ReadonlyArray<Fact>) =>
   Effect.gen(function*() {
     const snapshot = yield* SubscriptionRef.get(rt.page)
     let parts = snapshot.parts
-    for (const f of Array.filter(facts, (f) => f._tag === "Dropped")) {
+    for (const f of Array.filter(facts, isDropped)) {
       const box = yield* dropAt(rt, snapshot.parts, f)
       if (Option.isSome(box)) parts = HashMap.set(parts, Geo.dropKey(f.part, f.into ?? ""), { box: box.value })
     }

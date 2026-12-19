@@ -4,6 +4,7 @@
  * across visits. An offer only offers: nothing plays until the reader presses it. Tested by replaying signals.
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as String from "effect/String"
 import type { Step } from "./Script.ts"
 
@@ -13,6 +14,13 @@ export type Signal =
   | { readonly _tag: "Selected"; readonly block: string; readonly at: number }
   | { readonly _tag: "EmptySearch"; readonly at: number }
   | { readonly _tag: "Tick"; readonly at: number }
+
+/** `Signal`'s variants, told apart by tag. */
+const { $is: isSignal } = /*#__PURE__*/ Data.taggedEnum<Signal>()
+const isInView = /*#__PURE__*/ isSignal("InView")
+const isOutOfView = /*#__PURE__*/ isSignal("OutOfView")
+const isSelected = /*#__PURE__*/ isSignal("Selected")
+const isEmptySearch = /*#__PURE__*/ isSignal("EmptySearch")
 
 export interface Offer {
   /** The rule that made it: what a dismissal puts away for the session. */
@@ -75,15 +83,15 @@ export const decide = (signals: ReadonlyArray<Signal>, page: Page, memory: Memor
   const allowed = (id: Rule["id"]) => !memory.dismissed.includes(id)
   const since = new Map<string, number>()
   for (const s of signals) {
-    if (s._tag === "InView" && page.diagrams.includes(s.block) && !since.has(s.block)) since.set(s.block, s.at)
-    if (s._tag === "OutOfView") since.delete(s.block)
-    if (s._tag === "Selected" && allowed("draw-code")) {
+    if (isInView(s) && page.diagrams.includes(s.block) && !since.has(s.block)) since.set(s.block, s.at)
+    if (isOutOfView(s)) since.delete(s.block)
+    if (isSelected(s) && allowed("draw-code")) {
       const block = page.codes[s.block]
       if (block !== undefined) {
         return { rule: "draw-code", label: "Draw what this makes", block, steps: drawSteps(block) }
       }
     }
-    if (s._tag === "EmptySearch" && allowed("tour") && page.tours[0] !== undefined) {
+    if (isEmptySearch(s) && allowed("tour") && page.tours[0] !== undefined) {
       return { rule: "tour", label: `Nothing here? ${page.tours[0].title}`, tour: page.tours[0].id }
     }
     if (allowed("build")) {

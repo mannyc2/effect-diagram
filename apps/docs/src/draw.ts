@@ -9,13 +9,14 @@ import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import type { Example, Format } from "./Example.ts"
-import type * as Page from "./Page.ts"
+import * as Page from "./Page.ts"
 import { read } from "./read.ts"
 import { isKey } from "./types.ts"
 import type { Key } from "./types.ts"
@@ -208,6 +209,11 @@ export type Drawing =
   | { readonly _tag: "forms"; readonly forms: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }> }
   | { readonly _tag: "at"; readonly width: number; readonly scene: Scene.Scene }
 
+/** `Drawing`'s variants, told apart and matched by tag. */
+export const { $is: isDrawing, $match: matchDrawing } = /*#__PURE__*/ Data.taggedEnum<Drawing>()
+/** Whether a drawing is one scene at a fixed width. */
+const isAt = /*#__PURE__*/ isDrawing("at")
+
 /**
  * Each diagram and example block of a page document drawn: every form, or one width when the block names it. `own`
  * holds a guide's own types, beyond the 33, by the name a block's source gives. A block that shows an example of the
@@ -220,18 +226,18 @@ export const drawBlocks = (
 ): ReadonlyMap<string, Drawing> => {
   const out = new Map<string, Drawing>()
   for (const block of doc.blocks) {
-    if (block._tag === "shows") {
+    if (Page.isShows(block)) {
       const d = shown?.(block.example)
       if (d !== undefined) out.set(block.id, d)
       continue
     }
-    if (block._tag !== "diagram" && block._tag !== "example") continue
+    if (!Page.isSourced(block)) continue
     const { format, text, type } = block.diagram
     const ownType = type === undefined ? undefined : own[type]
     const p = ownType === undefined
       ? prepare(format, text, type !== undefined && isKey(type) ? type : undefined)
       : prepareWith(ownType, text)
-    const width = block._tag === "diagram" ? block.width : undefined
+    const width = Page.isDiagram(block) ? block.width : undefined
     out.set(
       block.id,
       width === undefined ? { _tag: "forms", forms: forms(p) } : { _tag: "at", width, scene: at(p, width).scene }
@@ -253,14 +259,16 @@ export const drawAlso = (e: Example, p: Prepared) => {
     const drawing: Drawing = a.width === undefined
       ? { _tag: "forms", forms: forms(q) }
       : { _tag: "at", width: a.width, scene: at(q, a.width, previous).scene }
-    if (previous !== undefined && drawing._tag === "at") last.set(drawing.width, drawing.scene)
+    if (previous !== undefined && isAt(drawing)) last.set(drawing.width, drawing.scene)
     return { caption: a.caption, drawing, ...(a.scheme === undefined ? {} : { scheme: a.scheme }) }
   })
 }
 
 /** The scenes of a drawing: its forms, or its one scene. */
-export const scenesOf = (d: Drawing): ReadonlyArray<Scene.Scene> =>
-  d._tag === "forms" ? Array.map(d.forms, (f) => f.scene) : [d.scene]
+export const scenesOf: (d: Drawing) => ReadonlyArray<Scene.Scene> = /*#__PURE__*/ matchDrawing({
+  forms: (d) => Array.map(d.forms, (f) => f.scene),
+  at: (d) => [d.scene]
+})
 
 /**
  * The ids of the marks that draw a part: the `data-mark`s an anchor `<block>#<part>` finds. Most start with the part

@@ -18,6 +18,7 @@ import * as Drag from "effect-diagram/Drag"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { type BodyName, bodyNames, bodyOf, BodyPose, Face, faceOf, type Mood } from "./Rig.ts"
@@ -83,12 +84,15 @@ export const drawn = (s: State): Scene.Scene => {
   return { ...Scene.empty(Math.ceil(w), Math.ceil(h)), marks: ms }
 }
 
+/** Whether a press fell across a part's box, rather than on a line's end. */
+const isBody = /*#__PURE__*/ Data.taggedEnum<Drag.Grab>().$is("Body")
+
 /** Where the pressed point sits in a state as the board draws it: on the part's main mark, as the drag reads it. */
 export const pressedIn = (state: State, part: string, grab: Drag.Grab): Scene.Point | undefined => {
   const main = Drag.mainMarks(drawn(state)).get(part)
   if (main === undefined) return undefined
   const b = Scene.bounds([main])
-  const [u, v] = grab._tag === "Body" ? [grab.u, grab.v] : [0.5, 0.5]
+  const [u, v] = isBody(grab) ? [grab.u, grab.v] : [0.5, 0.5]
   return { x: b.x + u * b.width, y: b.y + v * b.height }
 }
 

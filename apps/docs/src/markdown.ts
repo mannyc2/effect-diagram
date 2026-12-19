@@ -9,7 +9,7 @@ import * as String from "effect/String"
 import { custom, dataHead, ownTypeHref } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import { guidePath } from "./guidesPage.ts"
-import type { Page } from "./Page.ts"
+import { Block, type Page } from "./Page.ts"
 import type { Entry } from "./search.ts"
 
 const fence = (lang: string, text: string): string => {
@@ -89,47 +89,41 @@ export const pageMd = (doc: Page, shown: (id: string) => Example | undefined = (
   Array.join([
     `# ${doc.title}`,
     `> ${doc.lede}`,
-    ...Array.map(doc.blocks, (b) => {
-      switch (b._tag) {
-        case "heading":
-          return `${String.repeat("#", b.level)} ${b.text}`
-        case "text":
-          return b.text
-        case "note":
-          return Array.join(Array.map(String.split(b.text, "\n"), (line) => `> ${line}`), "\n")
-        case "code":
-          return fence(b.lang, b.code)
-        case "diagram":
-          return Array.join(
-            Array.filter([b.caption ?? "", fence(langOf(b.diagram.format), b.diagram.text)], (s) => s !== ""),
+    ...Array.map(doc.blocks, (b) =>
+      Block.match(b, {
+        heading: (x) => `${String.repeat("#", x.level)} ${x.text}`,
+        text: (x) => x.text,
+        note: (x) => Array.join(Array.map(String.split(x.text, "\n"), (line) => `> ${line}`), "\n"),
+        code: (x) => fence(x.lang, x.code),
+        diagram: (x) =>
+          Array.join(
+            Array.filter([x.caption ?? "", fence(langOf(x.diagram.format), x.diagram.text)], (s) => s !== ""),
             "\n\n"
-          )
-        case "example":
-          return Array.join(
+          ),
+        example: (x) =>
+          Array.join(
             Array.filter(
-              [fence(b.lang, b.code), b.ref === undefined ? "" : `Its sheet: [/e/${b.ref}](/e/${b.ref}.md)`],
+              [fence(x.lang, x.code), x.ref === undefined ? "" : `Its sheet: [/e/${x.ref}](/e/${x.ref}.md)`],
               (s) => s !== ""
             ),
             "\n\n"
-          )
-        case "blank":
-          return `${b.prompt}${b.choices === undefined ? "" : ` (${Array.join(b.choices, ", ")})`}`
-        case "shows": {
-          const e = shown(b.example)
-          if (e === undefined) return `[${b.example}](/e/${b.example}.md)`
+          ),
+        blank: (x) => `${x.prompt}${x.choices === undefined ? "" : ` (${Array.join(x.choices, ", ")})`}`,
+        shows: (x) => {
+          const e = shown(x.example)
+          if (e === undefined) return `[${x.example}](/e/${x.example}.md)`
           return Array.join(
             Array.filter([
               `**${e.title}.** ${e.story} Where it comes from: [/e/${e.id}.md](/e/${e.id}.md).`,
               fence(langOf(e.format), e.text),
-              e.code === undefined || b.code === false
+              e.code === undefined || x.code === false
                 ? ""
                 : `The code, \`examples/code/${e.code.file}\`:\n\n${fence("ts", e.code.text)}`
             ], (s) => s !== ""),
             "\n\n"
           )
         }
-      }
-    })
+      }))
   ], "\n\n") + "\n"
 
 /** The gallery: drawn examples by type, then what is planned. */

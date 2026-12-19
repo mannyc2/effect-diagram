@@ -138,10 +138,13 @@ const fpsOf = (rate: string): Units.Fps => {
   return den === undefined ? (num ?? 0) : [num ?? 0, den]
 }
 
+/** Whether the system found nothing at a path: a program not on PATH. */
+const isNotFound = /*#__PURE__*/ Predicate.isTagged("NotFound")
+
 /** Why the host's encoder wrote no video: ffmpeg not there is `NoEncoder`, as the command's own run says it. */
 const videoFailed = (e: VideoModule.VideoError): RenderError =>
   new RenderError({
-    reason: PlatformError.isPlatformError(e.cause) && e.cause.reason._tag === "NotFound"
+    reason: PlatformError.isPlatformError(e.cause) && isNotFound(e.cause.reason)
       ? new NoEncoder({ program: "ffmpeg" })
       : new VideoFailed({ reason: e.reason })
   })

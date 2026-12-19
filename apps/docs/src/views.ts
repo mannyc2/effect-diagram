@@ -16,13 +16,13 @@ import * as String from "effect/String"
 import { Head } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html, HtmlHead, Markdown, MarkdownParser } from "effect/ui/html"
-import type { Drawing } from "./draw.ts"
+import { type Drawing, matchDrawing } from "./draw.ts"
 import { custom, dataHead, ownTypeHref, ownTypeName } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import { guidePath } from "./guidesPage.ts"
 import { fromLabel } from "./islands/Gallery.ts"
 import { box as roomBox } from "./islands/Room.ts"
-import type { Page } from "./Page.ts"
+import { Block, type Page } from "./Page.ts"
 import type { Key } from "./types.ts"
 
 /** Facts about the build every page states in its footer. */
@@ -64,11 +64,13 @@ export const drawing = (
   label: string,
   scheme: "light" | "dark" | "auto" = "auto"
 ): View.Content<never> =>
-  d._tag === "forms"
-    ? Responsive(h, d.forms, { label, scheme })
-    : h.div.attrs({ class: "fixed", style: `width:${d.width}px` }).children(
-      DiagramView(h, d.scene, { label, scheme })
-    )
+  matchDrawing(d, {
+    forms: (f) => Responsive(h, f.forms, { label, scheme }),
+    at: (a) =>
+      h.div.attrs({ class: "fixed", style: `width:${a.width}px` }).children(
+        DiagramView(h, a.scene, { label, scheme })
+      )
+  })
 
 const shell = (h: H, site: Site, ...main: ReadonlyArray<View.Content<never>>) =>
   h.div.attrs({ class: "site" }).children(
@@ -335,41 +337,36 @@ const block = (
   doc: Page,
   drawings: ReadonlyMap<string, Drawing>,
   b: Page["blocks"][number]
-): View.Content<never> => {
-  switch (b._tag) {
-    case "heading":
-      return (b.level === 2 ? h.h2 : h.h3).key(b.id).attrs({ id: b.id }).children(b.text)
-    case "text":
-      return h.div.key(b.id).attrs({ id: b.id, class: "text" }).children(prose(h, b.text))
-    case "note":
-      return h.aside.key(b.id).attrs({ id: b.id, class: "note" }).children(prose(h, b.text))
-    case "code":
-      return h.pre.key(b.id).attrs({ id: b.id, class: `code lang-${b.lang}` }).children(h.code(b.code))
-    case "diagram": {
-      const d = drawings.get(b.id)
-      return h.figure.key(b.id).attrs({ id: b.id, class: "drawing" }).children(
-        d === undefined ? null : drawing(h, d, b.caption ?? doc.title),
-        b.caption === undefined ? null : h.figcaption(b.caption)
+): View.Content<never> =>
+  Block.match(b, {
+    heading: (x): View.Content<never> => (x.level === 2 ? h.h2 : h.h3).key(x.id).attrs({ id: x.id }).children(x.text),
+    text: (x): View.Content<never> => h.div.key(x.id).attrs({ id: x.id, class: "text" }).children(prose(h, x.text)),
+    note: (x): View.Content<never> => h.aside.key(x.id).attrs({ id: x.id, class: "note" }).children(prose(h, x.text)),
+    code: (x): View.Content<never> =>
+      h.pre.key(x.id).attrs({ id: x.id, class: `code lang-${x.lang}` }).children(h.code(x.code)),
+    diagram: (x): View.Content<never> => {
+      const d = drawings.get(x.id)
+      return h.figure.key(x.id).attrs({ id: x.id, class: "drawing" }).children(
+        d === undefined ? null : drawing(h, d, x.caption ?? doc.title),
+        x.caption === undefined ? null : h.figcaption(x.caption)
       )
-    }
-    case "example": {
-      const d = drawings.get(b.id)
-      return h.div.key(b.id).attrs({ id: b.id, class: "example" }).children(
-        h.pre.attrs({ class: `code lang-${b.lang}` }).children(h.code(b.code)),
+    },
+    example: (x): View.Content<never> => {
+      const d = drawings.get(x.id)
+      return h.div.key(x.id).attrs({ id: x.id, class: "example" }).children(
+        h.pre.attrs({ class: `code lang-${x.lang}` }).children(h.code(x.code)),
         h.figure.attrs({ class: "drawing" }).children(d === undefined ? null : drawing(h, d, doc.title)),
-        b.ref === undefined ? null : h.p(h.a.attr("href", `/e/${b.ref}`).children("Its sheet"))
+        x.ref === undefined ? null : h.p(h.a.attr("href", `/e/${x.ref}`).children("Its sheet"))
       )
-    }
-    case "blank":
-      return h.div.key(b.id).attrs({ id: b.id, class: "blank" }).children(h.p(b.prompt))
-    case "shows": {
-      const d = drawings.get(b.id)
-      return h.figure.key(b.id).attrs({ id: b.id, class: "drawing" }).children(
+    },
+    blank: (x): View.Content<never> => h.div.key(x.id).attrs({ id: x.id, class: "blank" }).children(h.p(x.prompt)),
+    shows: (x): View.Content<never> => {
+      const d = drawings.get(x.id)
+      return h.figure.key(x.id).attrs({ id: x.id, class: "drawing" }).children(
         d === undefined ? null : drawing(h, d, doc.title)
       )
     }
-  }
-}
+  })
 
 /** One block of a page document alone, as its page renders it: the markup a character's edit puts in (step 14). */
 export const BlockView = (doc: Page, drawings: ReadonlyMap<string, Drawing>, b: Page["blocks"][number]) =>

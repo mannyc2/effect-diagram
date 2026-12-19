@@ -14,6 +14,7 @@ import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
@@ -184,6 +185,15 @@ export type Written =
   | { readonly _tag: "Svg"; readonly svg: string; readonly problems: ReadonlyArray<Problem.Problem> }
   | { readonly _tag: "Neither"; readonly problems: ReadonlyArray<Problem.Problem> }
 
+/** `Written`'s variants, told apart by tag. */
+const { $is: isWritten } = /*#__PURE__*/ Data.taggedEnum<Written>()
+/** Whether a scene was written as PNG bytes. */
+export const isPng = /*#__PURE__*/ isWritten("Png")
+/** Whether a scene was written as SVG text. */
+export const isSvg = /*#__PURE__*/ isWritten("Svg")
+/** Whether a mark is a picture, read through `Assets`. */
+const isImage = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Image")
+
 const NO_RASTERIZER = "PNG drawing unavailable: no rasterizer provided, so this is the SVG; provide Png.layerWasm or" +
   " Png.layerNative to draw PNGs"
 
@@ -197,7 +207,7 @@ export const write = /*#__PURE__*/ Effect.fnUntraced(function*(
   as: "png" | "svg",
   options: { readonly scheme?: "light" | "dark" | undefined; readonly look?: Look.Look | undefined }
 ) {
-  const images = Array.filter(scene.marks, (m): m is Scene.Image => m._tag === "Image")
+  const images = Array.filter(scene.marks, isImage)
   const found = yield* Assets.findAll(Array.dedupe(Array.map(images, (m) => m.href)))
   const missing = missingImages(images, found)
   const failed = (kind: string, more: ReadonlyArray<Problem.Problem>) => (e: { readonly reason: string }): Written => ({
@@ -255,9 +265,9 @@ export const draw: (params: DrawParams) => Effect.Effect<DrawResult, never, Requ
   }
   const written = yield* write(sheet(Array.map(drawn, (d) => d.scene)), as, { scheme: params.scheme, look })
   const problems = [...base.problems, ...written.problems]
-  return written._tag === "Png"
+  return isPng(written)
     ? { _tag: "Png", ...base, problems, png: written.png }
-    : written._tag === "Svg"
+    : isSvg(written)
     ? { _tag: "Svg", ...base, problems, svg: written.svg }
     : { _tag: "Refused", ...base, problems }
 })
@@ -325,9 +335,9 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
   const sides = yield* Effect.forEach([sx.model, sy.model], (m) => Diagram.drawTotal(a.diagram, m), { concurrency: 1 })
   const written = yield* write(sheet(Array.map(sides, (s) => s.scene)), "png", {})
   const problems = [...result.problems, ...written.problems]
-  return written._tag === "Png"
+  return isPng(written)
     ? { ...result, problems, png: written.png }
-    : written._tag === "Svg"
+    : isSvg(written)
     ? { ...result, problems, svg: written.svg }
     : { ...result, problems }
 })

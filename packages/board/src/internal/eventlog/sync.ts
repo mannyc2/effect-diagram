@@ -60,7 +60,7 @@ import { docOf, issue, type Live, liveOf, tell } from "../board/live.ts"
 import { stopwatch } from "../board/observed.ts"
 import { Origin, type Outgoing } from "../board/persistence.ts"
 import { lookBack } from "../board/rebase.ts"
-import { byTime, decodeEntry, type DiagramEvent, keyOf } from "./events.ts"
+import { byTime, decodeEntry, type DiagramEvent, isEvent, keyOf } from "./events.ts"
 import * as Hubs from "./hub.ts"
 import { replay } from "./replay.ts"
 
@@ -72,6 +72,9 @@ export interface Seams {
   readonly order: (own: string) => Order.Order<DiagramEvent>
   readonly accepts: boolean
 }
+
+/** Whether an event is a snapshot: no commit of a board's. */
+const isSnapshot = /*#__PURE__*/ isEvent("SnapshotCompacted")
 
 /** The library's sync: time order, `accept` asked. */
 export const SEAMS: Seams = { order: () => byTime, accepts: true }
@@ -122,7 +125,7 @@ const SPAN = { captureStackTrace: false } as const
 
 /** An entry of the board's own the log refused to write: counted as heard, and told on the board's bus. */
 const refusedOf = (s: Syncing, entry: Hubs.Heard): Effect.Effect<void> => {
-  if (entry._tag !== "WriteRefused" || entry.entry.hlc.replicaId !== s.own) return Effect.void
+  if (!Hubs.isRefused(entry) || entry.entry.hlc.replicaId !== s.own) return Effect.void
   s.refused += 1
   const { by = "user", patch } = entry.entry
   return tell(s.live, { _tag: "Refused", patch, problems: [issue("the event log refused the edit")], by })
@@ -147,7 +150,7 @@ const hearAll = (s: Syncing, theirs: ReadonlyArray<Hlc.Hlc>): Effect.Effect<void
 const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<void> => {
   const theirs: Array<Hlc.Hlc> = []
   for (const event of events) {
-    if (event._tag === "WriteRefused" || event.payload.documentId !== s.document) continue
+    if (Hubs.isRefused(event) || event.payload.documentId !== s.document) continue
     s.known.set(keyOf(event), event)
     if (event.payload.hlc.replicaId !== s.own) theirs.push(event.payload.hlc)
   }
@@ -159,7 +162,7 @@ const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<voi
 
 /** Whether what a sync heard is its document's, or a write of its board's the log refused. */
 const concerns = (s: Syncing, heard: Hubs.Heard): boolean =>
-  heard._tag === "WriteRefused" ? heard.entry.hlc.replicaId === s.own : heard.payload.documentId === s.document
+  Hubs.isRefused(heard) ? heard.entry.hlc.replicaId === s.own : heard.payload.documentId === s.document
 
 /** What a round's link to a commit says it is: its entry's way through the outbox to the log. */
 const LINK = { "ed.link": "eventlog.outbox" } as const
@@ -271,7 +274,7 @@ const mine = (s: Syncing): number =>
   Array.reduce(
     s.known.values(),
     0,
-    (n, event) => (event._tag !== "SnapshotCompacted" && event.payload.hlc.replicaId === s.own ? n + 1 : n)
+    (n, event) => (!isSnapshot(event) && event.payload.hlc.replicaId === s.own ? n + 1 : n)
   )
 
 /** A pull landed and counted, at once: a pull landed and not counted would stop every later one. */

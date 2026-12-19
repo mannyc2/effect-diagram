@@ -9,6 +9,7 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventLog from "effect/eventlog/EventLog"
@@ -48,6 +49,9 @@ export interface Syncer {
  * replica's the log refused to write (`write`), so its sync stops waiting for it.
  */
 export type Heard = DiagramEvent | { readonly _tag: "WriteRefused"; readonly entry: Entry }
+
+/** Whether what a sync heard is an entry the log refused to write. */
+export const isRefused = /*#__PURE__*/ Data.taggedEnum<Heard>().$is("WriteRefused")
 
 /** What a sync hears (`Heard`), with the span its commit landed in: a local write's alone (`Origin`). */
 export interface Telling {

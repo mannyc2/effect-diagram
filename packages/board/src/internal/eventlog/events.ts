@@ -7,6 +7,7 @@
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as SchemaBinary from "effect/encoding/SchemaBinary"
 import type * as Event from "effect/eventlog/Event"
 import * as EventGroup from "effect/eventlog/EventGroup"
@@ -64,6 +65,9 @@ export const schema = /*#__PURE__*/ EventLog.schema(DiagramEvents)
 
 /** One of the board's events, its tag and its payload (`EventLog.groupCompaction`'s `events`). */
 export type DiagramEvent = Event.TaggedPayload<EventGroup.Events<typeof DiagramEvents>>
+
+/** The board's events, told apart by tag. */
+export const { $is: isEvent } = /*#__PURE__*/ Data.taggedEnum<DiagramEvent>()
 
 /** Events in time order: by wall time, then counter, then replica (`Hlc.Order`). */
 export const byTime: Order.Order<DiagramEvent> = /*#__PURE__*/ Order.mapInput(

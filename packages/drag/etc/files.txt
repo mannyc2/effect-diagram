@@ -10,6 +10,8 @@ dist/internal/drag/between.d.ts
 dist/internal/drag/between.js
 dist/internal/drag/clock.d.ts
 dist/internal/drag/clock.js
+dist/internal/drag/cobyla.d.ts
+dist/internal/drag/cobyla.js
 dist/internal/drag/dragTypes.d.ts
 dist/internal/drag/dragTypes.js
 dist/internal/drag/engine.d.ts
@@ -72,6 +74,8 @@ dist/internal/drag/solve.d.ts
 dist/internal/drag/solve.js
 dist/internal/drag/trace.d.ts
 dist/internal/drag/trace.js
+dist/internal/drag/trustStep.d.ts
+dist/internal/drag/trustStep.js
 dist/internal/drag/velocity.d.ts
 dist/internal/drag/velocity.js
 dist/internal/drag/view.d.ts

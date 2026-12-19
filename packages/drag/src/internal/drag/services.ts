@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
+import { minimize } from "./cobyla.ts"
 import { type FeelConfig, tolerance, type VaryProblem } from "./dragTypes.ts"
 
 /**
@@ -292,35 +293,72 @@ export const levenbergMarquardt: VarySolverShape = {
   }
 }
 
+/** Where COBYLA's trust radius ends, in screen px, and the most points it values a number: the finish goes on from there. */
+const RHO_END = 5e-2
+const BUDGET = 60
+
+/** How far, in screen px, a solve short of the pointer must move the grabbed point to change the numbers. */
+const REST_PX = 1e-2
+
+/** The largest excess of the constraints at `q`: none below 0. */
+const excessAt = (p: VaryProblem, q: ReadonlyArray<number>): number =>
+  Array.reduce(p.constraints, 0, (most, c) => Math.max(most, c(q)))
+
 /**
- * Constrained optimisation by linear approximations, derivative-free: a linear model of the residual read off a
- * simplex of `n + 1` points, a step on it within a trust radius `ρ` (in px), and `ρ` halved where the step fails.
- * Constraints are held as the default solve holds them. Not Powell's COBYLA yet (v2.1): the constraints are
- * projected onto, not modelled.
+ * The end of a COBYLA solve, from the point its linear functions put least: the residual's two axes read as linear
+ * across a simplex a thousandth as wide, and the least of them taken along the constraints met there (`heldStep`,
+ * `landing`), a few times over. The length of a miss is too blunt a number to compare points by past the constraints:
+ * 100 px past a track, 1e-6 px along it changes the length by less than a double holds.
+ */
+const finish = (p: VaryProblem, from: ReadonlyArray<number>): ReadonlyArray<number> => {
+  let q = from
+  let r = p.residual(q)
+  for (let it = 0; it < 4 && finite(r) && norm2(r) > 1e-14; it++) {
+    const { dq, held } = heldStep(p, q, jacobian(p, q, r), r, 1e-12)
+    // Square to the constraints held once more: where they leave the two axes alike, the step's rounding is off them.
+    const x = along(Array.map(dq, (d, i) => d / unitsPerPx(p, i)), basisOf(held))
+    const [next, rn] = landing(p, q, Array.map(x, (xi, i) => xi * unitsPerPx(p, i)), held)
+    if (!(missOf([next, rn]) < norm2(r))) break
+    q = next
+    r = rn
+  }
+  return q
+}
+
+/**
+ * Powell's COBYLA (`cobyla.ts`) on the length of the grabbed point's miss, each number in screen px of the point's
+ * move, every constraint modelled as the miss is: from a trust radius of half the miss down to `RHO_END`, then
+ * `finish`. From numbers past a constraint it goes back within them first. It answers the numbers it was given where
+ * it finds none nearer, and, held off the pointer by the constraints, where it moves the point less than `REST_PX`: a
+ * pointer at rest asks nothing new, though more numbers than axes may put the point where it is many ways.
  */
 export const cobyla: VarySolverShape = {
   solve: (p) => {
-    let q = p.params
-    let r = p.residual(q)
-    if (!finite(r)) return p.params
-    let rho = Math.max(1, Math.sqrt(norm2(r)))
-    for (let it = 0; it < 40 && rho > 1e-6 && norm2(r) > 1e-12; it++) {
-      // The simplex: q and one vertex `rho` px along each number, on or back (`inward`).
-      const J = Array.map(q, (_, i) => {
-        const h = inward(p, q, i, rho / Math.max(1e-9, p.scale[i] ?? 1))
-        const r1 = p.residual(Array.map(q, (y, j) => (j === i ? y + h : y)))
-        return [(r[0] - r1[0]) / h, (r[1] - r1[1]) / h] as const
-      })
-      const { dq, held } = heldStep(p, q, J, r, 1e-12)
-      const len = Math.hypot(...Array.map(dq, (x, i) => x * (p.scale[i] ?? 1)))
-      const s = len > rho ? rho / len : 1
-      const [next, rn] = landing(p, q, Array.map(dq, (x) => x * s), held)
-      if (finite(next) && norm2(rn) < norm2(r)) {
-        q = next
-        r = rn
-      } else rho /= 2
-    }
-    return q
+    const r0 = p.residual(p.params)
+    const miss = Math.sqrt(norm2(r0))
+    const met = feasible(p, p.params)
+    if (!globalThis.Number.isFinite(miss) || (met && miss < 1e-6)) return p.params
+    const units = Array.map(p.params, (_, i) => unitsPerPx(p, i))
+    const numbers = (x: ReadonlyArray<number>) => Array.map(x, (xi, i) => xi * (units[i] ?? 1))
+    const { x } = minimize({
+      start: Array.map(p.params, (q, i) => q / (units[i] ?? 1)),
+      valuesAt: (at) => {
+        const q = numbers(at)
+        return [Math.sqrt(norm2(p.residual(q))), ...Array.map(p.constraints, (c) => c(q))]
+      },
+      // A start past its constraints is as far from them as its miss says nothing of.
+      rhoBeg: Math.max(miss / 2, met ? 2 * RHO_END : 8),
+      rhoEnd: RHO_END,
+      target: RHO_END,
+      budget: BUDGET * (p.params.length + 1)
+    })
+    const q = numbers(x)
+    const on = restore(p, q, boundsAt(p, q))
+    if (!met && !feasible(p, on)) return excessAt(p, on) < excessAt(p, p.params) ? on : p.params
+    const end = finish(p, within(p, met ? p.params : on, on))
+    const r = p.residual(end)
+    const moved = Math.hypot(r[0] - r0[0], r[1] - r0[1])
+    return met && (!(norm2(r) < norm2(r0)) || (moved < REST_PX && norm2(r) > 1e-8)) ? p.params : end
   }
 }
 
@@ -338,5 +376,5 @@ export const layerLevenbergMarquardt: Layer.Layer<VarySolver> = /*#__PURE__*/ La
   levenbergMarquardt
 )
 
-/** The derivative-free solve by linear approximations: p4's constrained solver, the real COBYLA being v2.1's. */
+/** Powell's COBYLA: derivative free, the miss and every constraint modelled as linear within a trust radius. */
 export const layerCobyla: Layer.Layer<VarySolver> = /*#__PURE__*/ Layer.succeed(VarySolver, cobyla)

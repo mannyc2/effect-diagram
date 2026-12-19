@@ -2,6 +2,7 @@ import * as Data from "effect-diagram/Data"
 import { Radar } from "effect-diagram/types/radar"
 import { mermaid } from "effect-diagram/types/radar/mermaid"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -43,9 +44,8 @@ const table = Array.join(
   "\n"
 )
 
-const read = Data.csv(Radar)(table)
-if (Result.isFailure(read)) throw read.failure
-const model = { ...read.success, title: "Share of electricity by source, 2024 (%)", max: 80, ticks: 4 }
+const read = Effect.runSync(Data.csv(Radar)(table))
+const model = { ...read, title: "Share of electricity by source, 2024 (%)", max: 80, ticks: 4 }
 
 export default Example.make({
   id: "radar-energy-mix",

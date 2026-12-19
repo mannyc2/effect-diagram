@@ -11,7 +11,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
@@ -124,14 +123,15 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/rows/1"]])
     }))
 
-  it("reads CSV: the first column names the rows, a `line:` header makes a line, an empty cell is a gap", () => {
-    const ok = Data.csv(XyChart)("month,revenue,line: target\njan,\"1,000\",900\nfeb,,950\n")
-    expect(Result.isSuccess(ok) && ok.success).toEqual({
-      x: { title: "month" },
-      series: [{ kind: "bar", title: "revenue" }, { kind: "line", title: "target" }],
-      rows: [{ label: "jan", values: [1000, 900] }, { label: "feb", values: [null, 950] }]
-    })
-  })
+  it.effect("reads CSV: the first column names the rows, a `line:` header makes a line, an empty cell is a gap", () =>
+    Effect.gen(function*() {
+      const read = yield* Data.csv(XyChart)("month,revenue,line: target\njan,\"1,000\",900\nfeb,,950\n")
+      expect(read).toEqual({
+        x: { title: "month" },
+        series: [{ kind: "bar", title: "revenue" }, { kind: "line", title: "target" }],
+        rows: [{ label: "jan", values: [1000, 900] }, { label: "feb", values: [null, 950] }]
+      })
+    }))
 
   it.effect("draws every input at 390, 768 and 1440 inside the room, every category labelled, nothing overlapping", () =>
     Effect.gen(function*() {

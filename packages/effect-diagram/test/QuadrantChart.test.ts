@@ -142,12 +142,13 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/points/1"]])
     }))
 
-  it("reads CSV as its points, by header", () => {
-    const ok = Data.csv(QuadrantChart)("label,x,y\nDocs,0.2,0.8\nRewrite,0.85,0.7\n")
-    expect(Result.isSuccess(ok) && ok.success).toEqual({
-      points: [{ label: "Docs", x: 0.2, y: 0.8 }, { label: "Rewrite", x: 0.85, y: 0.7 }]
-    })
-  })
+  it.effect("reads CSV as its points, by header", () =>
+    Effect.gen(function*() {
+      const read = yield* Data.csv(QuadrantChart)("label,x,y\nDocs,0.2,0.8\nRewrite,0.85,0.7\n")
+      expect(read).toEqual({
+        points: [{ label: "Docs", x: 0.2, y: 0.8 }, { label: "Rewrite", x: 0.85, y: 0.7 }]
+      })
+    }))
 
   it.effect("draws every input at 390, 768 and 1440 inside the room, every point and its label, nothing overlapping", () =>
     Effect.gen(function*() {

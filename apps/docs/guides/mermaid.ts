@@ -33,9 +33,10 @@ export const guide: Guide = {
         section("csv", "Tables from CSV"),
         text(
           "csv-series-what",
-          "`Data.csv` maps a table onto a type's model as the type's Schema says. For an XY chart, the first column " +
-            "names the rows and every other column is a series. NOAA's file of yearly CO₂ means reads as it is " +
-            "published, and its years become a numeric axis, so 67 of them fit a phone."
+          "`Data.csv` maps a table onto a type's model as the type's Schema says, in an Effect that fails with a " +
+            "`DiagramError` when the table does not read. For an XY chart, the first column names the rows and every " +
+            "other column is a series. NOAA's file of yearly CO₂ means reads as it is published, and its years become " +
+            "a numeric axis, so 67 of them fit a phone."
         ),
         shows("csv-series", "format-csv-series"),
         text(

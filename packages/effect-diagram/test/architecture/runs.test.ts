@@ -1,12 +1,10 @@
 /**
- * The library runs no Effect to its end in a plain function, but where a plain door stands over Effect's own code
- * (specs/01-effect-conventions.md §2.4, FINISH M6 Phase 0): `Effect.runSync` and `Effect.runSyncExit` are called in
- * the one module named here and in no other under any package's `src/`.
+ * The library runs no Effect to its end: no module under any package's `src/` calls `Effect.runSync` or
+ * `Effect.runSyncExit` (specs/01-effect-conventions.md §2.4). What an Effect computes is returned as an Effect, and
+ * the host runs it.
  *
- * - `packages/doc/src/Data.ts`: `Data.csv` is plain and Effect's CSV reader is a channel; the run is one string
- *   through a pure channel and cannot wait.
- *
- * `Figure` (`packages/board/src/ui/figure.ts`) left the list in M7: it takes the forms its host drew and runs none.
+ * Two modules were excepted and left the list: `Figure` (`packages/board/src/ui/figure.ts`) in M7, which takes the
+ * forms its host drew, and `Data.csv` (`packages/doc/src/Data.ts`) in 3.0, which returns an Effect.
  *
  * A call is read off the code's own lines: a line of a comment (`//`, `/*`, ` *`) is not one.
  */
@@ -20,8 +18,8 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as String from "effect/String"
 
-/** By hand: the one module above, by its path from `packages/`. */
-const ALLOWED: ReadonlyArray<string> = ["doc/src/Data.ts"]
+/** The modules that may run one, by path from `packages/`: none. */
+const ALLOWED: ReadonlyArray<string> = []
 
 const RUNS = /\bEffect\.runSync(Exit)?\b/
 const isComment = (line: string): boolean => /^\s*(\/\/|\/\*|\*)/.test(line)
@@ -48,7 +46,7 @@ const walk = (
 
 describe("Effect.runSync under packages/*/src", () => {
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
-    it.effect("is called in Data.ts (CSV), and nowhere else", () =>
+    it.effect("is called nowhere, nor is Effect.runSyncExit", () =>
       Effect.gen(function*() {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path

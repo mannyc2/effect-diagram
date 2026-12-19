@@ -184,21 +184,14 @@ const csvProblem = (error: Csv.CsvError): Problem.Problem => {
 /**
  * RFC 4180 rows, read by Effect's CSV reader: commas, quotes with `""` inside, CRLF, LF or CR; UTF-8 BOM stripped;
  * rows whose cells are all blank skipped (s4).
- *
- * The reader is a `Channel` and `csv` is plain (a type's own `csv`, a page and a test call it for a `Result`), so the
- * rows are collected here by `Effect.runSync`: the one Effect the library's own code runs to its end. It cannot wait:
- * one string in memory through a pure channel, with no service, no clock and no promise in it, and a failure comes
- * back as a value (`Effect.result`), so the run neither suspends nor throws.
  */
-const rowsOf = (raw: string): Result.Result<Array<Csv.Row>, Problem.Problem> =>
+const rowsOf = (raw: string): Effect.Effect<Array<Csv.Row>, Problem.Problem> =>
   pipe(
     Stream.succeed(stripBom(raw)),
     Stream.pipeThroughChannel(Csv.decodeString(CSV)),
     Stream.filter((row) => Array.some(row, (x) => String.trim(x) !== "")),
     Stream.runCollect,
-    Effect.result,
-    Effect.runSync,
-    Result.mapError(csvProblem)
+    Effect.mapError(csvProblem)
   )
 
 const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
@@ -212,7 +205,7 @@ const parseCell = (s: string): number | string => {
 }
 
 const unreadable = (problem: Problem.Problem) =>
-  Result.fail(new Problem.DiagramError({ reason: new Problem.Unreadable({ problems: [problem] }) }))
+  new Problem.DiagramError({ reason: new Problem.Unreadable({ problems: [problem] }) })
 
 /**
  * A text in a format read to the document it holds, not checked: what `JSON.parse` is to JSON, so each format's
@@ -230,12 +223,16 @@ export const parse = <M, E>(
   const r = parserOf(diagram, format, options?.maxSource)(text)
   if (Result.isSuccess(r)) return Result.succeed(r.success)
   const name = format === "lines" ? "line form" : String.toUpperCase(format)
-  return unreadable(Check.error("syntax", "", `the ${name} does not read: ${r.failure.message}`))
+  return Result.fail(unreadable(Check.error("syntax", "", `the ${name} does not read: ${r.failure.message}`)))
 }
 
 /**
  * CSV rows to a chart model: the type's `table` maps them when its rows are not the table's (an XY chart's series
  * are its columns); otherwise columns map to the first collection's fields by header or by `columns`.
+ *
+ * Needs no service and never waits (one string through Effect's CSV reader), so a host may run it with
+ * `Effect.runSync`. A text past `maxSource` fails `TooLarge`, one that is no CSV `Unreadable`, and rows the model's
+ * Schema refuses `Invalid`.
  */
 export const csv = <M, E>(
   diagram: Part.Cataloged<M, E> & { readonly table?: Option.Option<Table> | undefined },
@@ -243,26 +240,25 @@ export const csv = <M, E>(
     readonly columns?: Readonly<Record<string, string>> | undefined
     readonly maxSource?: number | undefined
   }
-) =>
-(text: string): Result.Result<M, Problem.DiagramError> => {
-  const over = tooLong(text, options?.maxSource)
-  if (over !== undefined) return over
-  const parsed = rowsOf(text)
-  if (Result.isFailure(parsed)) return unreadable(parsed.failure)
-  const [head = [], ...rows] = parsed.success
-  const cols = options?.columns
-  const header = Array.map(head, (raw) => {
-    const h = String.trim(raw)
-    return cols === undefined ? h : Option.getOrElse(Record.get(cols, h), () => h)
-  })
-  const table = diagram.table === undefined ? undefined : Option.getOrUndefined(diagram.table)
-  if (table !== undefined) return Check.check(diagram.schema, table(header, rows))
-  const coll = diagram.catalog.collections[0]
-  if (!coll) return unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
-  // Text has no types: a cell that reads as a finite number is one, except in the id and label columns.
-  const texts = new Set([coll.id, coll.label])
-  return Check.check(diagram.schema, {
-    [coll.key]: Array.map(
+): (text: string) => Effect.Effect<M, Problem.DiagramError> =>
+  Effect.fn("effect-diagram/Data/csv", { captureStackTrace: false })(function*(text: string) {
+    const over = tooLong(text, options?.maxSource)
+    if (over !== undefined) return yield* Effect.fromResult(over)
+    const [head = [], ...rows] = yield* Effect.mapError(rowsOf(text), unreadable)
+    const cols = options?.columns
+    const header = Array.map(head, (raw) => {
+      const h = String.trim(raw)
+      return cols === undefined ? h : Option.getOrElse(Record.get(cols, h), () => h)
+    })
+    const table = diagram.table === undefined ? undefined : Option.getOrUndefined(diagram.table)
+    if (table !== undefined) return yield* Effect.fromResult(Check.check(diagram.schema, table(header, rows)))
+    const coll = diagram.catalog.collections[0]
+    if (!coll) {
+      return yield* unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
+    }
+    // Text has no types: a cell that reads as a finite number is one, except in the id and label columns.
+    const texts = new Set([coll.id, coll.label])
+    const read = Array.map(
       rows,
       (r) =>
         Record.fromEntries(Array.flatMap(header, (h, i): Array<readonly [string, string | number]> => {
@@ -270,8 +266,8 @@ export const csv = <M, E>(
           return h === "" || s === "" ? [] : [[h, texts.has(h) ? s : parseCell(s)]]
         }))
     )
+    return yield* Effect.fromResult(Check.check(diagram.schema, { [coll.key]: read }))
   })
-}
 
 /** What a check reads besides the document. */
 export interface Checking {

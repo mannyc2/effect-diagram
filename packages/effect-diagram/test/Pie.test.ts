@@ -11,7 +11,6 @@ import { mermaid } from "effect-diagram/types/pie/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/pie-docs.json" with { type: "json" }
 import real from "./corpus/pie-real.json" with { type: "json" }
@@ -104,12 +103,13 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
     ]])
   })
 
-  it("reads CSV by header", () => {
-    const ok = Data.csv(Pie)("label,value\nDogs,386\n\"Cats, indoor\",\"1,085\"\n")
-    expect(Result.isSuccess(ok) && ok.success).toEqual({
-      slices: [{ label: "Dogs", value: 386 }, { label: "Cats, indoor", value: 1085 }]
-    })
-  })
+  it.effect("reads CSV by header", () =>
+    Effect.gen(function*() {
+      const read = yield* Data.csv(Pie)("label,value\nDogs,386\n\"Cats, indoor\",\"1,085\"\n")
+      expect(read).toEqual({
+        slices: [{ label: "Dogs", value: 386 }, { label: "Cats, indoor", value: 1085 }]
+      })
+    }))
 
   it.effect("draws every input at 390, 768 and 1440 inside the room, with no overlap and nothing outside", () =>
     Effect.gen(function*() {

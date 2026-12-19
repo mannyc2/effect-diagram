@@ -50,9 +50,8 @@ register("format", {
       "names no diagram type"
     )
   }),
-  "format-csv-flows": Effect.sync(() => {
+  "format-csv-flows": Effect.map(csvFlows.fromCsv, (fromCsv) => {
     // The file through Data.csv and the text through Mermaid's reader give one model.
-    const fromCsv = Result.getOrThrow(csvFlows.fromCsv)
     expect(fromCsv).toEqual(csvFlows.fromMermaid)
     expect([fromCsv.nodes.length, fromCsv.links.length]).toEqual([17, 42])
   }),

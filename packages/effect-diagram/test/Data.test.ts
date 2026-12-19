@@ -238,54 +238,57 @@ describe("Data", () => {
     for (const [name, text, format] of cases) expect(Data.detect(name, text), `${name} ${text}`).toBe(format)
   })
 
-  it("reads CSV rows into the first collection: by header or by columns, numbers except in id and label", () => {
-    expect(Data.csv(Rows)("id,label,value\r\na,\"Alpha, \"\"A\"\"\",1\n\nb,7,\"2,500\"\nc,,\n")).toEqual(
-      Result.succeed({
-        rows: [{ id: "a", label: "Alpha, \"A\"", value: 1 }, { id: "b", label: "7", value: 2500 }, { id: "c" }]
+  it.effect("reads CSV rows into the first collection: by header or by columns, numbers except in id and label", () =>
+    Effect.gen(function*() {
+      expect(yield* Data.csv(Rows)("id,label,value\r\na,\"Alpha, \"\"A\"\"\",1\n\nb,7,\"2,500\"\nc,,\n")).toEqual(
+        {
+          rows: [{ id: "a", label: "Alpha, \"A\"", value: 1 }, { id: "b", label: "7", value: 2500 }, { id: "c" }]
+        }
+      )
+      expect(yield* Data.csv(Rows, { columns: { name: "id", n: "value" } })("name,n\nx,-1.5e2")).toEqual(
+        { rows: [{ id: "x", value: -150 }] }
+      )
+      const open = yield* Effect.flip(Data.csv(Rows)("id\n\"a\nb"))
+      expect(open.reason).toMatchObject({
+        _tag: "Unreadable",
+        problems: [{ code: "syntax", message: "the quote opened on line 2 is never closed" }]
       })
-    )
-    expect(Data.csv(Rows, { columns: { name: "id", n: "value" } })("name,n\nx,-1.5e2")).toEqual(
-      Result.succeed({ rows: [{ id: "x", value: -150 }] })
-    )
-    const open = Data.csv(Rows)("id\n\"a\nb")
-    expect(Result.isFailure(open) && open.failure.reason).toMatchObject({
-      _tag: "Unreadable",
-      problems: [{ code: "syntax", message: "the quote opened on line 2 is never closed" }]
-    })
-    const wrong = Data.csv(Rows)("id,value\na,x")
-    expect(Result.isFailure(wrong) && wrong.failure.reason._tag).toBe("Invalid")
-  })
+      const wrong = yield* Effect.flip(Data.csv(Rows)("id,value\na,x"))
+      expect(wrong.reason._tag).toBe("Invalid")
+    }))
 
-  it("maps CSV through the type's table when it has one", () => {
-    const Columns = Diagram.make(Rows.schema, {
-      name: "columns",
-      drawing: Rows.drawing,
-      guide: { use: "Columns.", avoid: "Anything else.", example: { rows: [] } },
-      table: (header, rows) => ({
-        rows: Array.map(header, (h, i) => ({ id: h, value: rows.length === 0 ? 0 : Number(rows[0]?.[i]) }))
+  it.effect("maps CSV through the type's table when it has one", () =>
+    Effect.gen(function*() {
+      const Columns = Diagram.make(Rows.schema, {
+        name: "columns",
+        drawing: Rows.drawing,
+        guide: { use: "Columns.", avoid: "Anything else.", example: { rows: [] } },
+        table: (header, rows) => ({
+          rows: Array.map(header, (h, i) => ({ id: h, value: rows.length === 0 ? 0 : Number(rows[0]?.[i]) }))
+        })
       })
-    })
-    expect(Data.csv(Columns)("a,b\n1,2")).toEqual(
-      Result.succeed({ rows: [{ id: "a", value: 1 }, { id: "b", value: 2 }] })
-    )
-  })
+      expect(yield* Data.csv(Columns)("a,b\n1,2")).toEqual(
+        { rows: [{ id: "a", value: 1 }, { id: "b", value: 2 }] }
+      )
+    }))
 
-  // FINISH M6, Phase 0: `csv` is plain and Effect's CSV reader is a channel, so `csv` runs it to its end itself
-  // (`Effect.runSync`, the one such run in the library's own code). The run never waits: one string through a pure
-  // channel, so a long table reads within the call. By hand: row i is { id: r<i>, value: i }; 2,000 rows are the
+  // Every row is read before the parts are counted. By hand: row i is { id: r<i>, value: i }; 2,000 rows are the
   // default budget's `maxParts`, and 20,000 are all read and then refused as 20,000 parts past 2,000.
-  it("reads a long CSV within the one plain call: 2,000 rows, and 20,000 counted before they are refused", () => {
-    const table = (n: number) => `id,value\n${Array.join(Array.makeBy(n, (i) => `r${i},${i}`), "\n")}`
-    const read = Data.csv(Rows)(table(2_000))
-    const rows = Result.isSuccess(read) ? read.success.rows : []
-    expect([rows.length, rows[0], rows[1_999]]).toEqual([2_000, { id: "r0", value: 0 }, { id: "r1999", value: 1_999 }])
-    const over = Data.csv(Rows)(table(20_000))
-    expect(Result.isFailure(over) && over.failure.reason).toMatchObject({
-      _tag: "TooLarge",
-      actual: 20_000,
-      max: 2_000
-    })
-  })
+  it.effect("reads a long CSV whole: 2,000 rows, and 20,000 counted before they are refused", () =>
+    Effect.gen(function*() {
+      const table = (n: number) => `id,value\n${Array.join(Array.makeBy(n, (i) => `r${i},${i}`), "\n")}`
+      const { rows } = yield* Data.csv(Rows)(table(2_000))
+      expect([rows.length, rows[0], rows[1_999]]).toEqual([2_000, { id: "r0", value: 0 }, {
+        id: "r1999",
+        value: 1_999
+      }])
+      const over = yield* Effect.flip(Data.csv(Rows)(table(20_000)))
+      expect(over.reason).toMatchObject({
+        _tag: "TooLarge",
+        actual: 20_000,
+        max: 2_000
+      })
+    }))
 
   it("hardens line form: S3 __proto__, DEL/surrogates in quote, empty/comment input, nested JSON, edge targets, maxSource", () => {
     // S3: __proto__ creates an own data property without mutating prototype.
@@ -319,61 +322,62 @@ describe("Data", () => {
     expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name, { maxSource: 5 })("toy\na\nb\n"))).toBe(true)
   })
 
-  it("hardens CSV, detect, parse and streaming JSON reader (S4, S10, BOM, EOF comma, European decimals, mismatched brackets)", () => {
-    // Trailing comma at EOF keeps the last row; UTF-8 BOM + quoted header succeeds.
-    expect(Data.csv(Rows)("\uFEFF\"id\",label,value\na,Alpha,1\nb,,")).toEqual(
-      Result.succeed({ rows: [{ id: "a", label: "Alpha", value: 1 }, { id: "b" }] })
-    )
-    // CR-only unclosed quote reports accurate line number.
-    const cr = Data.csv(Rows)("id\ra\r\"unclosed")
-    expect(Result.isFailure(cr) && cr.failure.reason).toMatchObject({
-      _tag: "Unreadable",
-      problems: [{ code: "syntax", message: "the quote opened on line 3 is never closed" }]
-    })
-    // S4: Object.prototype header names don't pull functions from options.columns.
-    const seenHeaders: Array<ReadonlyArray<string>> = []
-    const Capture = Diagram.make(Rows.schema, {
-      name: "capture",
-      drawing: Rows.drawing,
-      guide: { use: "Capture.", avoid: "Anything else.", example: { rows: [] } },
-      table: (header) => (seenHeaders.push(header), { rows: [] })
-    })
-    expect(Result.isSuccess(Data.csv(Capture, { columns: { name: "id" } })("name,toString,constructor\na,x,y"))).toBe(
-      true
-    )
-    expect(seenHeaders[0]).toEqual(["id", "toString", "constructor"])
-    // European "1,5" stays a string (fails Finite schema instead of becoming 15), and "1e999" is not Infinity.
-    expect(Result.isFailure(Data.csv(Rows)("id,value\na,\"1,5\""))).toBe(true)
-    expect(Result.isFailure(Data.csv(Rows)("id,value\na,1e999"))).toBe(true)
-    expect(Data.csv(Rows)("id,value\na,\"1,234,567.5\"")).toEqual(
-      Result.succeed({ rows: [{ id: "a", value: 1234567.5 }] })
-    )
-    // S10: maxSource cap on parse and csv returns TooLarge.
-    const overCsv = Data.csv(Rows, { maxSource: 5 })("id,value\na,1")
-    expect(Result.isFailure(overCsv) && overCsv.failure.reason).toMatchObject({
-      _tag: "TooLarge",
-      limit: "source",
-      max: 5
-    })
-    const overParse = Data.parse(Toy, "json", { maxSource: 5 })("{\"nodes\":[]}")
-    expect(Result.isFailure(overParse) && overParse.failure.reason).toMatchObject({
-      _tag: "TooLarge",
-      limit: "source",
-      max: 5
-    })
-    // detect(): apostrophes and URLs in JSON, BOM JSON, comment-first JSONC/JSON5/YAML/TOML.
-    expect(Data.detect(undefined, "{\"label\": \"Alice's\", \"url\": \"https://example.com\"}")).toBe("json")
-    expect(Data.detect(undefined, "\uFEFF{\"nodes\": []}")).toBe("json")
-    expect(Data.parse(Toy, "json")("\uFEFF{\"nodes\": []}")).toEqual(Result.succeed({ nodes: [] }))
-    expect(Data.detect(undefined, "// comment\n{\"nodes\": []}")).toBe("jsonc")
-    expect(Data.detect(undefined, "/* comment */\n{nodes: []}")).toBe("json5")
-    expect(Data.detect(undefined, "# comment\nnodes:\n  - id: a")).toBe("yaml")
-    expect(Data.detect(undefined, "# comment\n[[nodes]]\nid = \"a\"")).toBe("toml")
-    // Streaming JSON reader emits syntax error on mismatched `}` inside nested `[`.
-    for (const bad of ["{\"nodes\": [[}]}", "{\"nodes\": [{\"a\": [}]}]}"]) {
-      const feed = Json.reader(parseJson)
-      const events = feed(bad)
-      expect(Array.some(events, (e) => Array.some(e.problems, (p) => p.code === "syntax")), bad).toBe(true)
-    }
-  })
+  it.effect("hardens CSV, detect, parse and streaming JSON reader (S4, S10, BOM, EOF comma, European decimals, mismatched brackets)", () =>
+    Effect.gen(function*() {
+      // Trailing comma at EOF keeps the last row; UTF-8 BOM + quoted header succeeds.
+      expect(yield* Data.csv(Rows)("\uFEFF\"id\",label,value\na,Alpha,1\nb,,")).toEqual(
+        { rows: [{ id: "a", label: "Alpha", value: 1 }, { id: "b" }] }
+      )
+      // CR-only unclosed quote reports accurate line number.
+      const cr = yield* Effect.flip(Data.csv(Rows)("id\ra\r\"unclosed"))
+      expect(cr.reason).toMatchObject({
+        _tag: "Unreadable",
+        problems: [{ code: "syntax", message: "the quote opened on line 3 is never closed" }]
+      })
+      // S4: Object.prototype header names don't pull functions from options.columns.
+      const seenHeaders: Array<ReadonlyArray<string>> = []
+      const Capture = Diagram.make(Rows.schema, {
+        name: "capture",
+        drawing: Rows.drawing,
+        guide: { use: "Capture.", avoid: "Anything else.", example: { rows: [] } },
+        table: (header) => (seenHeaders.push(header), { rows: [] })
+      })
+      expect(yield* Data.csv(Capture, { columns: { name: "id" } })("name,toString,constructor\na,x,y")).toEqual({
+        rows: []
+      })
+      expect(seenHeaders[0]).toEqual(["id", "toString", "constructor"])
+      // European "1,5" stays a string (fails Finite schema instead of becoming 15), and "1e999" is not Infinity.
+      expect((yield* Effect.flip(Data.csv(Rows)("id,value\na,\"1,5\""))).reason._tag).toBe("Invalid")
+      expect((yield* Effect.flip(Data.csv(Rows)("id,value\na,1e999"))).reason._tag).toBe("Invalid")
+      expect(yield* Data.csv(Rows)("id,value\na,\"1,234,567.5\"")).toEqual(
+        { rows: [{ id: "a", value: 1234567.5 }] }
+      )
+      // S10: maxSource cap on parse and csv returns TooLarge.
+      const overCsv = yield* Effect.flip(Data.csv(Rows, { maxSource: 5 })("id,value\na,1"))
+      expect(overCsv.reason).toMatchObject({
+        _tag: "TooLarge",
+        limit: "source",
+        max: 5
+      })
+      const overParse = Data.parse(Toy, "json", { maxSource: 5 })("{\"nodes\":[]}")
+      expect(Result.isFailure(overParse) && overParse.failure.reason).toMatchObject({
+        _tag: "TooLarge",
+        limit: "source",
+        max: 5
+      })
+      // detect(): apostrophes and URLs in JSON, BOM JSON, comment-first JSONC/JSON5/YAML/TOML.
+      expect(Data.detect(undefined, "{\"label\": \"Alice's\", \"url\": \"https://example.com\"}")).toBe("json")
+      expect(Data.detect(undefined, "\uFEFF{\"nodes\": []}")).toBe("json")
+      expect(Data.parse(Toy, "json")("\uFEFF{\"nodes\": []}")).toEqual(Result.succeed({ nodes: [] }))
+      expect(Data.detect(undefined, "// comment\n{\"nodes\": []}")).toBe("jsonc")
+      expect(Data.detect(undefined, "/* comment */\n{nodes: []}")).toBe("json5")
+      expect(Data.detect(undefined, "# comment\nnodes:\n  - id: a")).toBe("yaml")
+      expect(Data.detect(undefined, "# comment\n[[nodes]]\nid = \"a\"")).toBe("toml")
+      // Streaming JSON reader emits syntax error on mismatched `}` inside nested `[`.
+      for (const bad of ["{\"nodes\": [[}]}", "{\"nodes\": [{\"a\": [}]}]}"]) {
+        const feed = Json.reader(parseJson)
+        const events = feed(bad)
+        expect(Array.some(events, (e) => Array.some(e.problems, (p) => p.code === "syntax")), bad).toBe(true)
+      }
+    }))
 })

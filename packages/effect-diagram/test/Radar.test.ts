@@ -9,7 +9,6 @@ import type { Model_ as Model } from "effect-diagram/types/radar"
 import { mermaid } from "effect-diagram/types/radar/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/radar-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
@@ -113,13 +112,14 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       expect(Array.map(twice, (p) => [p.code, p.at])).toEqual([["duplicate-id", "/axes/1"]])
     }))
 
-  it("reads CSV: the header names the axes, each row is a curve", () => {
-    const ok = Data.csv(Radar)("player,Speed,Pass rate\nAnn,3,\"1,000\"\n")
-    expect(Result.isSuccess(ok) && ok.success).toEqual({
-      axes: [{ id: "Speed" }, { id: "Pass-rate", label: "Pass rate" }],
-      curves: [{ id: "Ann", values: [3, 1000] }]
-    })
-  })
+  it.effect("reads CSV: the header names the axes, each row is a curve", () =>
+    Effect.gen(function*() {
+      const read = yield* Data.csv(Radar)("player,Speed,Pass rate\nAnn,3,\"1,000\"\n")
+      expect(read).toEqual({
+        axes: [{ id: "Speed" }, { id: "Pass-rate", label: "Pass rate" }],
+        curves: [{ id: "Ann", values: [3, 1000] }]
+      })
+    }))
 
   it.effect("draws every input at 390, 768 and 1440 inside the room, every axis named, nothing overlapping", () =>
     Effect.gen(function*() {

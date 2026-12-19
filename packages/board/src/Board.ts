@@ -114,7 +114,9 @@ export const isBoard = (u: unknown): u is Board<unknown> => Predicate.hasPropert
  * A board for a model, the diagram first or last; it lives as long as the scope. Its error is `never` (the first draw
  * is total). The page's `accept` may need services (`R`): the board takes them from where it is made. The host's
  * `Persistence`, the motion `Preferences`, a live theme (`Look.ThemeService`) and the page's `A11y.Announcer` are read
- * optionally.
+ * optionally. So is a `Reactivity` (`effect/reactivity/Reactivity`): each change of the board's model, look, camera or
+ * undo history invalidates `board:model`, `board:look`, `board:camera` or `board:history`, the keys a query on
+ * `{ board: ["model"] }` (and the like) listens to; the boards of one `Reactivity` share them.
  */
 export const make: {
   <M, R = never>(

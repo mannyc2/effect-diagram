@@ -10,12 +10,19 @@
  * with a digest of what follows: an entry cut short, half written by another run or changed since is a miss, drawn
  * again and written over. No failure of the folder fails a draw: one that cannot be written is a warning on stderr.
  *
+ * The layout engine a diagram names, the pictures' addresses in it, its look, widths and scheme are all in its request,
+ * and so in its key. What a host gives a drawing beside the request (a solver such as ELK, engines, pictures, faces, a
+ * rasterizer of its own) has no content to name it by: under any of it nothing is read or written (`unnamed`), as the
+ * command already has it for a config file that fills a slot.
+ *
  * Entries are never removed: the folder may be deleted at any time.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Digest from "@effect-diagram/doc/Digest"
 import * as Observe from "@effect-diagram/doc/Observe"
+import * as Assets from "@effect-diagram/render/Assets"
 import * as Png from "@effect-diagram/render/Png"
+import * as Text from "@effect-diagram/text/Text"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -25,6 +32,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 
@@ -47,6 +55,30 @@ export class RenderCache extends /*#__PURE__*/ Context.Service<RenderCache, {
     drawn: Effect.Effect<Agent.DrawResult, never, R>
   ) => Effect.Effect<Agent.DrawResult, never, R>
 }>()("effect-diagram/Cli/RenderCache") {}
+
+/** The layout solver a host gives a drawing (`effect-diagram/Solver`), by its key: whether there is one is all asked. */
+class Solver extends /*#__PURE__*/ Context.Service<Solver, object>()("~effect-diagram/scene/Solver") {}
+
+/** The layout engines a host offers by name (`Layout.Engines`), by its key: whether there are any is all asked. */
+class Engines extends /*#__PURE__*/ Context.Reference<{ readonly engines: Record.ReadonlyRecord<string, unknown> }>(
+  "effect-diagram/Layout/Engines",
+  { defaultValue: () => ({ engines: {} }) }
+) {}
+
+/**
+ * Whether a picture in `format` is drawn from something the host gives that its key cannot name: a solver, an engine,
+ * pictures by address, faces other than the built-in ones, or, for a PNG, a rasterizer that names no engine.
+ */
+const unnamed = (format: string): Effect.Effect<boolean> =>
+  Effect.map(
+    Effect.context<never>(),
+    (context) =>
+      Option.isSome(Context.getOption(context, Solver)) ||
+      Option.isSome(Context.getOption(context, Assets.Assets)) ||
+      !Record.isEmptyReadonlyRecord(Context.get(context, Engines).engines) ||
+      Option.exists(Context.getOption(context, Text.Fonts), (fonts) => fonts !== Text.fontsBuiltin) ||
+      (format !== "svg" && Option.exists(Context.getOption(context, Png.Rasterizer), (r) => r.engine === undefined))
+  )
 
 /** The folder `ED_CACHE_DIR` names; none when it is unset or blank. */
 export const cacheDir: Config.Config<Option.Option<string>> = /*#__PURE__*/ Config.map(
@@ -110,7 +142,7 @@ const make = /*#__PURE__*/ Effect.gen(function*() {
   const engineOf = (format: string) =>
     format === "svg" ? Effect.succeed("svg") : Effect.gen(function*() {
       const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
-      const name = Option.match(rasterizer, { onNone: () => "none", onSome: (r) => r.engine ?? "custom" })
+      const name = Option.match(rasterizer, { onNone: () => "none", onSome: (r) => r.engine })
       return `${name}@${yield* resvgVersion}`
     })
 
@@ -150,7 +182,7 @@ const make = /*#__PURE__*/ Effect.gen(function*() {
       drawn: Effect.Effect<Agent.DrawResult, never, R>
     ) {
       const dir = Option.orElse(request.dir, () => preset)
-      if (Option.isNone(dir)) return yield* drawn
+      if (Option.isNone(dir) || (yield* unnamed(request.params.as ?? "png"))) return yield* drawn
       const opened = yield* Effect.all([keyOf(request.params), storeIn(dir.value)], { concurrency: 1 }).pipe(
         Effect.tapError((e) => Effect.logWarning(`pictures are not kept in ${dir.value}: ${e.message}`)),
         Effect.option

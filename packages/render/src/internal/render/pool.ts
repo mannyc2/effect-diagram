@@ -19,10 +19,15 @@
  * waited for a worker by the fiber's clock), the bytes a frame hands over without a copy and back (`transfer`) and those
  * it copies (`clone`), a worker invalidated (`invalidate`), the lease given back (`release`), and each worker set up
  * (`setup`, with its ms, under the sink in effect where the session opened). With none, a frame pays one read.
+ *
+ * A frame asked for inside a span has its worker's part, from the request posted to its answer, in a span of its own,
+ * `effect-diagram/Png/worker`, linked to the caller's (`ed.link`: `render.worker`), so a trace shows the handoff apart
+ * from the wait for a worker. Outside a span none is made, and a frame pays one read.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import type * as Clock from "effect/Clock"
+import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Url from "effect/http/Url"
@@ -30,6 +35,7 @@ import * as Pool from "effect/Pool"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as String from "effect/String"
+import * as Tracer from "effect/Tracer"
 import * as Transferable from "effect/workers/Transferable"
 import { badScale, failed, PngError } from "./rasterizer.ts"
 import type { Session, SessionOptions } from "./rasterizer.ts"
@@ -236,7 +242,37 @@ const renderOf = (
   svg: string,
   images: ReadonlyMap<string, Uint8Array> | undefined,
   target: Uint8Array | undefined
-): Request => ({ _tag: "Render", svg, images: images === undefined ? undefined : [...images], target })
+): Extract<Request, { readonly _tag: "Render" }> => ({
+  _tag: "Render",
+  svg,
+  images: images === undefined ? undefined : [...images],
+  target
+})
+
+/** What a worker's span's link to its caller says it is: the frame handed over. */
+const LINK = { "ed.link": "render.worker" } as const
+
+/** A worker's part of a frame, in a span linked to the caller's where it has one a trace holds (no `"noop"` one). */
+const handedOver = <A, E>(part: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+  Effect.contextWith((context: Context.Context<never>) => {
+    const caller = Context.getOrUndefined(context, Tracer.ParentSpan)
+    if (caller === undefined || caller.traceId === "noop" || caller.spanId === "noop") return part
+    return Effect.withSpan(part, "effect-diagram/Png/worker", {
+      links: [{ span: caller, attributes: LINK }],
+      captureStackTrace: false
+    })
+  })
+
+/** A frame asked of a worker lent for it, its target handed over, the worker dropped if it is lost. */
+const askFrame = (
+  pool: Workers,
+  w: Lane,
+  sink: Observe.Sink | undefined,
+  request: Extract<Request, { readonly _tag: "Render" }>
+): Effect.Effect<Frame, string> =>
+  handedOver(Effect.flatMap(w.ask(request, request.target && transfersOf([request.target])), done)).pipe(
+    Effect.onError(() => (w.lost() ? drop(pool, w, sink) : Effect.void))
+  )
 
 /** A frame drawn by whichever worker is free, the worker dropped if it is lost: cut short, or failed as a thread. */
 const plainRender = (
@@ -245,16 +281,7 @@ const plainRender = (
   images: ReadonlyMap<string, Uint8Array> | undefined,
   target: Uint8Array | undefined
 ): Effect.Effect<Frame, string> =>
-  Effect.scoped(
-    Effect.flatMap(
-      lend(pool),
-      (w) =>
-        w.ask(renderOf(svg, images, target), target && transfersOf([target])).pipe(
-          Effect.onError(() => (w.lost() ? drop(pool, w, undefined) : Effect.void)),
-          Effect.flatMap(done)
-        )
-    )
-  )
+  Effect.scoped(Effect.flatMap(lend(pool), (w) => askFrame(pool, w, undefined, renderOf(svg, images, target))))
 
 /**
  * The bytes a frame's request copies (a message is cloned, but for what it hands over): its SVG's characters, which an
@@ -285,9 +312,7 @@ const observedRender = (
       yield* sample(sink, pool, "acquire", { waitMs: msBy(clock) - start })
       const handed = target?.byteLength ?? 0
       yield* sample(sink, pool, "clone", { bytes: clonedBytes(svg, images) })
-      const frame = yield* w.ask(renderOf(svg, images, target), target && transfersOf([target])).pipe(
-        Effect.onError(() => (w.lost() ? drop(pool, w, sink) : Effect.void)),
-        Effect.flatMap(done),
+      const frame = yield* askFrame(pool, w, sink, renderOf(svg, images, target)).pipe(
         // Posted, the buffer went over whatever came back: a failure, another answer, or none (interrupted).
         Effect.onError(() => (handed > 0 ? sample(sink, pool, "transfer", { bytes: handed }) : Effect.void))
       )

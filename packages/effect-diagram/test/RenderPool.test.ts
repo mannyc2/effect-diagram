@@ -1,15 +1,19 @@
 /**
  * The worker pool's hold on its workers: each listened to once, a frame cut short or a worker that fails replaced
  * without an answer going to another frame, and no buffer a caller still holds taken from it. The workers are the
- * test's own, over messages that cross as a thread's do (`structuredClone`, which detaches what is handed over).
+ * test's own, over messages that cross as a thread's do (`structuredClone`, which detaches what is handed over). And
+ * what a trace shows of a frame handed to a worker: a span of the worker's part, linked to the caller's.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
+import * as Tracer from "effect/Tracer"
 import { poolSession, type Thread } from "../../render/src/internal/render/pool.ts"
 
 /** A frame as a worker is asked for it. */
@@ -161,4 +165,53 @@ describe("The worker pool", () => {
       expect([frame.data[0], frame.filled]).toEqual([3, false])
       expect(shared).toEqual(new Uint8Array(16).fill(9))
     })))
+
+  for (const mask of [Observe.NONE, Observe.FIBER]) {
+    it.effect(`links a worker's span to the frame's caller, ${mask === Observe.NONE ? "with no sink" : "told to one"}`, () => {
+      const spans: Array<Tracer.Span> = []
+      const tracer = Tracer.make({
+        span: (options) => {
+          const span = Tracer.nativeTracer.span(options)
+          spans.push(span)
+          return span
+        }
+      })
+      return Effect.gen(function*() {
+        const hung = yield* Deferred.make<void>()
+        yield* Effect.scoped(Effect.gen(function*() {
+          const session = yield* poolSession(fakes(hung).spawn, 2, SETUP)
+          const frame = (svg: string) => Effect.exit(Effect.withSpan(session.render(svg), `caller/${svg}`))
+          yield* Effect.forEach(["a", "b", "crash"], frame, { concurrency: 3 })
+          const cut = yield* Effect.forkChild(frame("hang"))
+          yield* Deferred.await(hung)
+          yield* Fiber.interrupt(cut)
+          // Outside a span, or in one the tracer made off, none is made.
+          yield* session.render("plain")
+          yield* Effect.withTracerEnabled(frame("off"), false)
+        }))
+        const workers = Array.filter(spans, (s) => s.name === "effect-diagram/Png/worker")
+        const linked = Array.map(
+          workers,
+          (w) =>
+            Array.map(
+              w.links,
+              ({ attributes, span }) =>
+                `${Option.getOrUndefined(Array.findFirst(spans, (s) => s.spanId === span.spanId))?.name} ${
+                  globalThis.String(attributes["ed.link"])
+                }`
+            )
+        )
+        expect(Array.flatten(linked).sort()).toEqual([
+          "caller/a render.worker",
+          "caller/b render.worker",
+          "caller/crash render.worker",
+          "caller/hang render.worker"
+        ])
+        // Each ended, the one cut short too, and is an arrow in a Perfetto trace.
+        const bundle = (yield* Observe.Captures).bundle()
+        const arrows = Array.filter(Observe.toPerfetto(bundle).traceEvents, (e) => e.cat === "flow" && e.ph === "s")
+        expect(arrows).toHaveLength(4)
+      }).pipe(Effect.provide(Observe.layerCapture({ service: "test", mask })), Effect.withTracer(tracer))
+    })
+  }
 })

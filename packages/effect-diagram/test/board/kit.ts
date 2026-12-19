@@ -139,7 +139,8 @@ export const appendedAfter = (wait: Effect.Effect<void>): Commit => (live, p) =>
     const outcome = yield* Commits.commit({ ...live, outbox: undefined }, p)
     yield* wait
     if (outcome._tag === "Landed" && live.outbox !== undefined) {
-      yield* TxQueue.offer(live.outbox, { hlc: outcome.doc.hlc, patch: p.patch, target: p.target, by: p.by })
+      const entry = { hlc: outcome.doc.hlc, patch: p.patch, target: p.target, by: p.by }
+      yield* TxQueue.offer(live.outbox, { entry, origin: undefined })
     }
     return outcome
   })

@@ -15,6 +15,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
+import * as Tracer from "effect/Tracer"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
@@ -29,6 +30,34 @@ export interface Entry {
   /** Who made the edit (`Change.by`); absent, the user. */
   readonly by?: Author | undefined
 }
+
+/** An entry on its way to the store (`Live.outbox`), with the span its commit landed in, where a trace holds one. */
+export interface Outgoing {
+  readonly entry: Entry
+  readonly origin: Tracer.AnySpan | undefined
+}
+
+/**
+ * The span the entry a store appends was committed in (`Outgoing`), given to the store's `append` by the board: what
+ * an event log's sync links the round that takes the entry in to (`EventLog.sync`). None where no trace holds one.
+ */
+export class Origin extends /*#__PURE__*/ Context.Reference<Tracer.AnySpan | undefined>(
+  "~effect-diagram/board/Origin",
+  { defaultValue: () => undefined }
+) {}
+
+/**
+ * The span the fiber is in, by its ids alone, as an entry may wait long for a sync and a span kept would keep all it
+ * ended with; none outside a span, or in one the tracer made off (its ids `"noop"`).
+ */
+export const spanNow: Effect.Effect<Tracer.AnySpan | undefined> = /*#__PURE__*/ Effect.contextWith(
+  (context: Context.Context<never>) => {
+    const span = Context.getOrUndefined(context, Tracer.ParentSpan)
+    if (span === undefined || span.traceId === "noop" || span.spanId === "noop") return Effect.undefined
+    const { sampled, spanId, traceId } = span
+    return Effect.succeed(Tracer.externalSpan({ traceId, spanId, sampled }))
+  }
+)
 
 /** Where a board keeps its commits, when the host provides one (read optionally, PAT-03). */
 export class Persistence extends /*#__PURE__*/ Context.Service<Persistence, {

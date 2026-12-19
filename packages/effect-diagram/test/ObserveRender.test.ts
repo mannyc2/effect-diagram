@@ -25,14 +25,14 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
-import * as Predicate from "effect/Predicate"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
-import { poolSession, type Thread } from "../../render/src/internal/render/pool.ts"
+import { poolSession } from "../../render/src/internal/render/pool.ts"
 import { ffmpeg, folder, type Spawned } from "./cliHost.ts"
+import { type Ask, type Fake, fakeWorkers, SETUP } from "./fakeWorkers.ts"
 import { rasterizer } from "./host.ts"
 
 /** A 1×1 PNG. */
@@ -236,86 +236,68 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png and Frames, observed
     }))
 })
 
-/** What a fake worker is asked: to set up, or to draw (a frame's SVG, and the buffer it is handed to fill). */
-const isRender = (m: unknown): m is { readonly svg: string; readonly target?: Uint8Array | undefined } =>
-  Predicate.hasProperty(m, "_tag") && m._tag === "Render" && Predicate.hasProperty(m, "svg") &&
-  Predicate.isString(m.svg)
-
 /**
- * Workers that speak the pool's protocol, answering on a later turn as a thread does: set up, then each frame 2 by 2
- * pixels filled with its SVG's length, into the buffer it was handed when there is one. Frames are answered once
- * `together` of them are being drawn, so a pool of that many is seen with every worker busy. A frame of `hang` is
- * never answered (`hung` says it was asked). Counts the workers spawned and terminated.
+ * Workers that answer as a thread does (`fakeWorkers.ts`): each frame 2 by 2 pixels filled with its SVG's length, into
+ * the buffer it was handed when there is one. Frames are answered once `together` of them are being drawn, so a pool of
+ * that many is seen with every worker busy. A frame of `hang` is never answered (`hung` says it was asked), and one of
+ * `crash` fails its worker as a thread.
  */
 const workers = (hung: Deferred.Deferred<void>, together: number) => {
-  const made = { spawned: 0, terminated: 0 }
-  const drawing: Array<() => void> = []
-  const spawn = (): Thread => {
-    made.spawned++
-    const ear: { said: ((data: unknown) => void) | undefined } = { said: undefined }
-    const draw = (m: { readonly svg: string; readonly target?: Uint8Array | undefined }) => {
-      if (m.svg === "hang") return Deferred.doneUnsafe(hung, Effect.void)
-      const data = m.target ?? new Uint8Array(16)
-      data.fill(m.svg.length % 256)
-      drawing.push(() => ear.said?.({ _tag: "Done", data, width: 2, height: 2, filled: m.target !== undefined }))
-      if (drawing.length < together) return
-      for (const answer of drawing.splice(0)) answer()
-    }
-    return {
-      post: (message) => queueMicrotask(() => (isRender(message) ? draw(message) : ear.said?.({ _tag: "Ready" }))),
-      listen: (onMessage) => {
-        ear.said = onMessage
-      },
-      terminate: () => {
-        made.terminated++
-      }
-    }
-  }
-  return { made, spawn }
-}
-
-/** The smallest WebAssembly module, which a setup carries to each worker. */
-const SETUP = {
-  wasm: new WebAssembly.Module(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])),
-  fonts: [],
-  images: [],
-  scale: 1,
-  format: "rgba" as const
+  const drawing: Array<Deferred.Deferred<void>> = []
+  return fakeWorkers({
+    draw: ({ svg, target }: Ask, fake: Fake) =>
+      Effect.gen(function*() {
+        if (svg === "hang") {
+          yield* Deferred.succeed(hung, undefined)
+          return yield* Effect.never
+        }
+        if (svg === "crash") {
+          fake.break("the thread died")
+          return yield* Effect.never
+        }
+        const turn = Deferred.makeUnsafe<void>()
+        drawing.push(turn)
+        if (drawing.length >= together) { for (const d of drawing.splice(0)) Deferred.doneUnsafe(d, Effect.void) }
+        yield* Deferred.await(turn)
+        const data = target ?? new Uint8Array(16)
+        data.fill(svg.length % 256)
+        return { data, width: 2, height: 2, filled: target !== undefined }
+      })
+  })
 }
 
 describe("The worker pool, observed", () => {
   /** Six frames through a pool of two, three at once, each handed a buffer of 16 bytes and a picture of 4. */
-  const six = (spawn: () => Thread) =>
-    Effect.scoped(Effect.gen(function*() {
-      const session = yield* poolSession(spawn, 2, SETUP)
-      return yield* Effect.forEach(
-        Array.range(0, 5),
-        (i) =>
-          Effect.map(
-            session.render(
-              `<svg>${i}</svg>`,
-              new Map([["https://effect-diagram.invalid/0", new Uint8Array(4)]]),
-              new Uint8Array(16)
-            ),
-            (f) => [f.width, f.height, globalThis.Array.from(f.data)]
+  const six = Effect.scoped(Effect.gen(function*() {
+    const session = yield* poolSession(2, SETUP)
+    return yield* Effect.forEach(
+      Array.range(0, 5),
+      (i) =>
+        Effect.map(
+          session.render(
+            `<svg>${i}</svg>`,
+            new Map([["https://effect-diagram.invalid/0", new Uint8Array(4)]]),
+            new Uint8Array(16)
           ),
-        { concurrency: 3 }
-      )
-    }))
+          (f) => [f.width, f.height, globalThis.Array.from(f.data)]
+        ),
+      { concurrency: 3 }
+    )
+  }))
 
   it.effect("tells each lease, its wait and the pool's counts, the bytes handed over and copied, and each setup", () =>
     Effect.gen(function*() {
       const hung = yield* Deferred.make<void>()
-      const plain = yield* six(workers(hung, 2).spawn)
+      const plain = yield* Effect.provide(six, workers(hung, 2).layer)
       const r = yield* recorder()
-      const { made, spawn } = workers(hung, 2)
-      const seen = yield* six(spawn).pipe(Observe.withSink(r))
+      const { layer, made } = workers(hung, 2)
+      const seen = yield* six.pipe(Effect.provide(layer), Observe.withSink(r))
       expect(seen).toEqual(plain)
       const samples = samplesOf(r)
       const ops = (op: string) => Array.filter(samples, (s) => s.op === op)
       expect(Array.every(samples, (s) => s.pool === "render/workers" && s.max === 2)).toBe(true)
-      // Two workers, each set up once, under the sink where the session opened.
-      expect(made.spawned).toBe(2)
+      // Two workers, each started once, under the sink where the session opened.
+      expect(made).toHaveLength(2)
       expect(ops("setup")).toHaveLength(2)
       expect(Array.every(ops("setup"), (s) => (s.waitMs ?? -1) >= 0)).toBe(true)
       // One lease a frame: lent (at least the frame's worker in use, never more than the pool holds) and given back.
@@ -332,50 +314,55 @@ describe("The worker pool, observed", () => {
       // Handed over: the 16-byte buffer there and the frame's 16 bytes back. Copied: the SVG's characters and the picture.
       expect(Array.map(ops("transfer"), (s) => s.bytes)).toEqual(Array.replicate(16 + 16, 6))
       expect(Array.map(ops("clone"), (s) => s.bytes)).toEqual(Array.replicate("<svg>0</svg>".length + 4, 6))
-      expect(made.terminated).toBe(2)
+      expect(Array.map(made, (w) => w.terminated)).toEqual([true, true])
     }))
 
-  it.effect("tells a worker invalidated when its frame is interrupted, and the worker set up in its place", () =>
+  it.effect("tells a worker dropped when it fails as a thread, and the worker started in its place", () =>
     Effect.gen(function*() {
       const hung = yield* Deferred.make<void>()
       const r = yield* recorder()
-      const { made, spawn } = workers(hung, 1)
+      const { layer, made } = workers(hung, 1)
       yield* Effect.scoped(Effect.gen(function*() {
-        const session = yield* poolSession(spawn, 1, SETUP)
-        const fiber = yield* Effect.forkChild(session.render("hang"))
-        yield* Deferred.await(hung)
-        yield* Fiber.interrupt(fiber)
-        // The next frame is drawn by the worker set up in the interrupted one's place.
+        const session = yield* poolSession(1, SETUP)
+        expect((yield* Effect.flip(session.render("crash"))).reason).toContain("the thread died")
+        // The next frame is drawn by the worker started in the failed one's place.
         const next = yield* session.render("<svg/>")
         expect(next.width).toBe(2)
-      })).pipe(Observe.withSink(r))
+      })).pipe(Effect.provide(layer), Observe.withSink(r))
       const ops = Array.map(samplesOf(r), (s) => s.op)
       expect(Array.filter(ops, (op) => op === "invalidate")).toHaveLength(1)
       expect(Array.filter(ops, (op) => op === "setup")).toHaveLength(2)
       expect(Array.filter(ops, (op) => op === "acquire")).toHaveLength(2)
       expect(Array.filter(ops, (op) => op === "release")).toHaveLength(2)
-      expect([made.spawned, made.terminated]).toEqual([2, 2])
+      expect(Array.map(made, (w) => w.terminated)).toEqual([true, true])
     }))
 
-  it.effect("tells each setup of a thread that answers at once, before the pool is made", () =>
+  it.effect("tells a frame interrupted on its worker given back, the worker kept for the next", () =>
+    Effect.gen(function*() {
+      const hung = yield* Deferred.make<void>()
+      const r = yield* recorder()
+      const { layer, made } = workers(hung, 1)
+      yield* Effect.scoped(Effect.gen(function*() {
+        const session = yield* poolSession(1, SETUP)
+        const fiber = yield* Effect.forkChild(session.render("hang"))
+        yield* Deferred.await(hung)
+        yield* Fiber.interrupt(fiber)
+        expect((yield* session.render("<svg/>")).width).toBe(2)
+      })).pipe(Effect.provide(layer), Observe.withSink(r))
+      const ops = Array.map(samplesOf(r), (s) => s.op)
+      expect(Array.filter(ops, (op) => op === "invalidate")).toHaveLength(0)
+      expect(Array.filter(ops, (op) => op === "setup")).toHaveLength(1)
+      expect(Array.filter(ops, (op) => op === "acquire")).toHaveLength(2)
+      expect(Array.filter(ops, (op) => op === "release")).toHaveLength(2)
+      expect(made).toHaveLength(1)
+    }))
+
+  it.effect("tells each setup of a worker that answers at once, before the pool is made", () =>
     Effect.gen(function*() {
       const r = yield* recorder()
-      // A thread that answers as it is posted to: its first workers are set up while `Pool.make` runs.
-      const spawn = (): Thread => {
-        const ear: { said: ((data: unknown) => void) | undefined } = { said: undefined }
-        return {
-          post: (m) =>
-            ear.said?.(
-              isRender(m) ? { _tag: "Done", data: new Uint8Array(16), width: 2, height: 2 } : { _tag: "Ready" }
-            ),
-          listen: (onMessage) => {
-            ear.said = onMessage
-          },
-          terminate: () => {}
-        }
-      }
-      const frame = yield* Effect.scoped(Effect.flatMap(poolSession(spawn, 2, SETUP), (s) => s.render("<svg/>")))
-        .pipe(Observe.withSink(r))
+      const hung = yield* Deferred.make<void>()
+      const frame = yield* Effect.scoped(Effect.flatMap(poolSession(2, SETUP), (s) => s.render("<svg/>")))
+        .pipe(Effect.provide(workers(hung, 1).layer), Observe.withSink(r))
       expect(frame.width).toBe(2)
       const setups = Array.filter(samplesOf(r), (s) => s.op === "setup")
       expect(Array.map(setups, (s) => s.waitMs)).toEqual([0, 0])
@@ -384,26 +371,14 @@ describe("The worker pool, observed", () => {
   it.effect("tells the buffer a frame handed over when the worker answers it with a failure", () =>
     Effect.gen(function*() {
       const r = yield* recorder()
-      const spawn = (): Thread => {
-        const ear: { said: ((data: unknown) => void) | undefined } = { said: undefined }
-        return {
-          post: (m) =>
-            queueMicrotask(() =>
-              ear.said?.(isRender(m) ? { _tag: "Failed", reason: "out of memory" } : { _tag: "Ready" })
-            ),
-          listen: (onMessage) => {
-            ear.said = onMessage
-          },
-          terminate: () => {}
-        }
-      }
+      const { layer } = fakeWorkers({ draw: () => Effect.fail(new Png.PngError({ reason: "out of memory" })) })
       const failed = yield* Effect.scoped(
         Effect.flatMap(
-          poolSession(spawn, 1, SETUP),
+          poolSession(1, SETUP),
           (s) => Effect.flip(s.render("<svg/>", undefined, new Uint8Array(16)))
         )
-      ).pipe(Observe.withSink(r))
-      expect(failed).toBe("out of memory")
+      ).pipe(Effect.provide(layer), Observe.withSink(r))
+      expect(failed.reason).toBe("out of memory")
       // The 16-byte buffer went to the worker with the request, and nothing came back.
       const ops = Array.map(samplesOf(r), (s) => [s.op, s.bytes] as const)
       expect(Array.filter(ops, ([op]) => op === "transfer" || op === "clone")).toEqual([
@@ -415,23 +390,23 @@ describe("The worker pool, observed", () => {
   it.effect("tells a setup's wait by the monotonic clock, the wall clock set back while it waits", () =>
     Effect.gen(function*() {
       const r = yield* recorder()
-      const asked = yield* Deferred.make<void>()
-      const ear: { said: ((data: unknown) => void) | undefined } = { said: undefined }
-      const spawn = (): Thread => ({
-        post: () => Deferred.doneUnsafe(asked, Effect.void),
-        listen: (onMessage) => {
-          ear.said = onMessage
-        },
-        terminate: () => {}
+      const gate = { asked: yield* Deferred.make<void>(), open: yield* Deferred.make<void>() }
+      const hung = yield* Deferred.make<void>()
+      const { layer } = fakeWorkers({
+        draw: () => Effect.andThen(Deferred.succeed(hung, undefined), Effect.never),
+        gate
       })
       yield* Effect.scoped(Effect.gen(function*() {
-        yield* poolSession(spawn, 1, SETUP)
-        yield* Deferred.await(asked)
-        // 5 ms pass while the worker sets up, and the wall clock is set back a second besides.
+        yield* poolSession(1, SETUP)
+        yield* Deferred.await(gate.asked)
+        // 5 ms pass while the worker starts, and the wall clock is set back a second besides.
         yield* TestClock.adjust("5 millis")
         yield* TestClock.setTime(-1000)
-        ear.said?.({ _tag: "Ready" })
-      })).pipe(Observe.withSink(r))
+        yield* Deferred.succeed(gate.open, undefined)
+        yield* Effect.repeat(Effect.andThen(Effect.yieldNow, Effect.sync(() => samplesOf(r).length)), {
+          until: (n) => n > 0
+        })
+      })).pipe(Effect.provide(layer), Observe.withSink(r))
       expect(Array.map(Array.filter(samplesOf(r), (s) => s.op === "setup"), (s) => s.waitMs)).toEqual([5])
     }))
 })

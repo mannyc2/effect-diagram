@@ -307,7 +307,7 @@ const program = Effect.gen(function*() {
       ? Png.layerWasm
       : name === "native"
       ? Png.layerNative
-      : Png.layerWasmPool({ size: WORKERS })
+      : Layer.provide(Png.layerWasmPool({ size: WORKERS }), Png.layerWebWorkers)
     yield* run(name, layer, pictures)
   }
 })

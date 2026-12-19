@@ -16,6 +16,7 @@ Full migration table: [docs/MIGRATING.md, "3.0: one Effect pipeline"](docs/MIGRA
 - **`Diagram.toVisual`, `Fit.run`, `Fit.boundaries`, and `Motion.visualSignal`** now return `Effect`.
 - **`Data.csv` returns `Effect<M, DiagramError>`** directly (no sync twin), bringing `Effect.runSync` / `Effect.runSyncExit` inside `packages/*/src` to zero (enforced by `architecture/runs.test.ts`).
 - **`Agent.Refs` `put` and `get` return `Effect`** backed by `effect/Cache` using the calling fiber's `Clock` (with `>=` TTL expiry).
+- **`Png.layerWasmPool` runs on `effect/workers` and `effect/rpc`:** its `spawn` option and `Png.Thread` are gone. The pool needs the standard `Worker.WorkerPlatform` and `Worker.Spawner`: `Png.layerWebWorkers` gives Web Workers (Bun, Deno, browsers), and a host's own worker entry (Node's `worker_threads`) launches `Png.layerWorker`. A frame interrupted on a worker leaves the worker to finish it rather than ending it.
 
 ### Added & Changed (since 2.0.0)
 

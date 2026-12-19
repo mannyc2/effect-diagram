@@ -33,6 +33,7 @@ import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -131,6 +132,9 @@ const REDIRECTS: ReadonlySet<number> = /*#__PURE__*/ new Set([301, 302, 303, 307
 
 /** What one hop ends in: the picture's bytes, or the address it redirects to. */
 type Hop = { readonly _tag: "Bytes"; readonly bytes: Uint8Array } | { readonly _tag: "Redirect"; readonly url: URL }
+const { $is: hopIs } = /*#__PURE__*/ Data.taggedEnum<Hop>()
+/** Whether a hop ended in the picture's bytes. */
+const isBytes = /*#__PURE__*/ hopIs("Bytes")
 
 /** What a try of a request came to, as a retry tells it: its status, or the kind of error it failed with. */
 const cameTo = (exit: Exit.Exit<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>): string => {
@@ -357,7 +361,7 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
           let hops = 0
           while (true) {
             const next = yield* hop(href, url, hops, sink)
-            if (next._tag === "Bytes") return next.bytes
+            if (isBytes(next)) return next.bytes
             url = next.url
             hops = hops + 1
           }

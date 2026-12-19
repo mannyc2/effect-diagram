@@ -21,6 +21,7 @@ import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
@@ -242,10 +243,11 @@ export const makeFfmpeg = (executable = "ffmpeg"): Effect.Effect<Encoder["Servic
         const ffmpeg = yield* spawner.spawn(
           ChildProcess.make(executable, args, { stdin: "pipe", stdout: "ignore", stderr: "pipe" })
         ).pipe(
-          Effect.mapError((e) =>
-            e.reason._tag === "NotFound"
-              ? failed(`${executable} is not there: install ffmpeg to write videos`, e)
-              : failed(`ffmpeg did not start: ${e.message}`, e)
+          Effect.catchReason(
+            "PlatformError",
+            "NotFound",
+            (_, e) => Effect.fail(failed(`${executable} is not there: install ffmpeg to write videos`, e)),
+            (_, e) => Effect.fail(failed(`ffmpeg did not start: ${e.message}`, e))
           )
         )
         const said = yield* Effect.forkScoped(Stream.mkString(Stream.decodeText(ffmpeg.stderr)))
@@ -313,6 +315,10 @@ export const layerFfmpegAt = (executable: string): Layer.Layer<Encoder, never, P
  */
 export const layerFfmpeg: Layer.Layer<Encoder, never, Platform> = /*#__PURE__*/ layerFfmpegAt("ffmpeg")
 
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<ExecutionPlan.Event<unknown>>()
+const isAttemptStart = /*#__PURE__*/ eventIs("AttemptStart")
+const isAttemptSuccess = /*#__PURE__*/ eventIs("AttemptSuccess")
+
 /**
  * Each try of a plan of ffmpegs, once it settles, told to `sink` as a wide event (`video/attempt`): the step (its
  * index and the ffmpeg it runs), the try in all and within the step, how it came out (`success`, `failure` or
@@ -322,18 +328,18 @@ const attemptsTo = (sink: Observe.Sink, executables: ReadonlyArray<string>) =>
 <E>(
   event: ExecutionPlan.Event<E>
 ): Effect.Effect<void> =>
-  event._tag === "AttemptStart" ? Effect.void : Effect.sync(() =>
+  isAttemptStart(event) ? Effect.void : Effect.sync(() =>
     sink.emit({
       _tag: "WideEvent",
       unit: "video/attempt",
       ms: Duration.toMillis(event.duration),
-      ok: event._tag === "AttemptSuccess",
+      ok: isAttemptSuccess(event),
       fields: {
         step: event.stepIndex,
         executable: executables[event.stepIndex] ?? "",
         attempt: event.attempt,
         stepAttempt: event.stepAttempt,
-        outcome: event._tag === "AttemptSuccess"
+        outcome: isAttemptSuccess(event)
           ? "success"
           : Cause.hasInterruptsOnly(event.cause)
           ? "interrupt"

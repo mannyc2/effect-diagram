@@ -8,6 +8,7 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
+import { isText } from "../svg/tags.ts"
 import { resvgFace } from "./dataUrl.ts"
 
 /** A face's key: its family, weight and style. */
@@ -15,7 +16,7 @@ export const fontKey = (font: Text.Font): string => `${font.family}\n${font.weig
 
 /** Each face a scene's text names, once, into `into`. */
 export const fontsInto = (into: Map<string, Text.Font>, scene: Scene.Scene): void => {
-  for (const m of scene.marks) if (m._tag === "Text") into.set(fontKey(m.font), m.font)
+  for (const m of scene.marks) if (isText(m)) into.set(fontKey(m.font), m.font)
 }
 
 /** The faces' files resvg reads (TrueType, OpenType), each inlined once through `Text.Fonts`. */

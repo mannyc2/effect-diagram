@@ -107,7 +107,7 @@ describe("a solve linked to the span that asked for it", () => {
           expect(nameOf(engine.parent)).toBeDefined()
         }
         const linked = Array.filter(traced.spans, (s) => (s.links ?? []).length > 0)
-        const arrows = Array.filter(Observe.toPerfetto(traced).traceEvents, (e) => e.cat === "flow")
+        const arrows = Array.filter(Observe.toPerfetto(traced).traceEvents, (e) => e.cat === "layout.solver")
         // One arrow a linked span, each a start and an end.
         expect(Array.countBy(arrows, (e) => e.ph === "s")).toBe(linked.length)
         expect(Array.countBy(arrows, (e) => e.ph === "f")).toBe(linked.length)

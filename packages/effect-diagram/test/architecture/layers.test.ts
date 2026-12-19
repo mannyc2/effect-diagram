@@ -270,6 +270,7 @@ const Manifest = Schema.fromJsonString(
   Schema.Struct({
     name: Schema.String,
     private: Schema.optional(Schema.Boolean),
+    files: Schema.optional(Schema.Array(Schema.String)),
     dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     peerDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String))
   })
@@ -371,6 +372,16 @@ const violations = (edges: Effect.Success<typeof graph>): ReadonlyMap<string, Re
   }
   return found
 }
+
+/** The shipped .ts files of a package or published app (respecting an app's explicit `files` list). */
+const shippedFilesOf = (dir: string, appsDir: string, files: ReadonlyArray<string> | undefined) =>
+  Effect.gen(function*() {
+    const path = yield* Path.Path
+    if (path.dirname(dir) === appsDir && files !== undefined) {
+      return Array.map(Array.filter(files, (f) => String.endsWith(f, ".ts")), (f) => path.join(dir, f))
+    }
+    return Array.flatten(yield* Effect.forEach(["src", "bin"], (sub) => walk(path.join(dir, sub)), { concurrency: 1 }))
+  })
 
 describe("the layers (docs/layout.md)", () => {
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
@@ -491,10 +502,7 @@ describe("the layers (docs/layout.md)", () => {
             if (!(yield* fs.exists(file))) return Array.empty<string>()
             const manifest = yield* decodeManifest(yield* fs.readFileString(file))
             if (manifest.private === true && path.dirname(dir) === apps) return Array.empty<string>()
-            // The code a package ships: its src/, and the bin of the command's package.
-            const shipped = Array.flatten(
-              yield* Effect.forEach(["src", "bin"], (sub) => walk(path.join(dir, sub)), { concurrency: 1 })
-            )
+            const shipped = yield* shippedFilesOf(dir, apps, manifest.files)
             const specifiers = Array.flatten(yield* Effect.forEach(shipped, specifiersOf, { concurrency: 16 }))
             const imported = new Set(
               Array.map(Array.filter(specifiers, (s) => !String.startsWith(s, ".") && !isBuiltin(s)), packageName)

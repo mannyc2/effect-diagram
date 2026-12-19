@@ -106,7 +106,7 @@ describe("a commit's way to the event log's syncs", () => {
         "commit/live eventlog.outbox a",
         "commit/live eventlog.outbox b"
       ])
-      const arrows = Array.filter(Observe.toPerfetto(bundle).traceEvents, (e) => e.cat === "flow")
+      const arrows = Array.filter(Observe.toPerfetto(bundle).traceEvents, (e) => e.cat === "eventlog.outbox")
       expect(Array.map(arrows, (e) => e.ph).sort()).toEqual(["f", "f", "f", "f", "s", "s", "s", "s"])
     }))
 

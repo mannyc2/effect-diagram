@@ -209,7 +209,10 @@ describe("The worker pool", () => {
         ])
         // Each ended, the one cut short too, and is an arrow in a Perfetto trace.
         const bundle = (yield* Observe.Captures).bundle()
-        const arrows = Array.filter(Observe.toPerfetto(bundle).traceEvents, (e) => e.cat === "flow" && e.ph === "s")
+        const arrows = Array.filter(
+          Observe.toPerfetto(bundle).traceEvents,
+          (e) => e.cat === "render.worker" && e.ph === "s"
+        )
         expect(arrows).toHaveLength(4)
       }).pipe(Effect.provide(Observe.layerCapture({ service: "test", mask })), Effect.withTracer(tracer))
     })

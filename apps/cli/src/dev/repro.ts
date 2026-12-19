@@ -13,11 +13,11 @@
  */
 import * as Digest from "@effect-diagram/doc/Digest"
 import * as Observe from "@effect-diagram/doc/Observe"
+import * as Patch from "@effect-diagram/doc/Patch"
 import * as Text from "@effect-diagram/text/Text"
 import * as Types from "@effect-diagram/types/Types"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
-import * as Patch from "effect-diagram/Patch"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"

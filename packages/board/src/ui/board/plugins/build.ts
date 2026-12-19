@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema"
 import { Component, UiSchema, View } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import type * as Board from "../../../Board.ts"
+import { isDragging } from "../../../internal/stage/stageTypes.ts"
 import { svgOf, UNMARKED } from "../../drawing/marks.ts"
 import { memo } from "../../memo.ts"
 import type { BoardPlugin } from "../definition.ts"
@@ -33,7 +34,7 @@ type Walk = (scene: Scene.Scene) => Motion.Timeline
 
 /** What the board selects or holds, as the build last read it: a change of it ends the build. */
 const heldOf = (s: Board.State<unknown>): string =>
-  s.interaction._tag === "Dragging" ? `held:${s.interaction.part}` : `selected:${Array.join(s.selection, "\u0000")}`
+  isDragging(s.interaction) ? `held:${s.interaction.part}` : `selected:${Array.join(s.selection, "\u0000")}`
 
 /** While the build plays, the board's own drawing under it hides: a cover stands in its plane. */
 const HIDE_DRAWING = ".ed-plane:has(>.ed-overlay [data-ed-cover])>svg.ed-root{visibility:hidden}"

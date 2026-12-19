@@ -16,6 +16,7 @@ import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import type { Author } from "./boardTypes.ts"
 
@@ -115,15 +116,19 @@ const cameOf = (tally: Tally, exit: Exit.Exit<number, Problem.DiagramError>): Ca
   return Cause.hasInterruptsOnly(exit.cause) ? "interrupted" : "died"
 }
 
+/** A refusal's reason in one line: the limit it went past, or its first problem's message. */
+const saidOf = /*#__PURE__*/ Match.type<Problem.DiagramError["reason"]>().pipe(
+  /*#__PURE__*/ Match.tag("TooLarge", (reason) => `${reason.actual} ${reason.limit}, past ${reason.max}`),
+  /*#__PURE__*/ Match.tag("Invalid", "Unreadable", (reason) => reason.problems[0].message),
+  Match.exhaustive
+)
+
 /** Why a change was refused, in one line: its first problem's message, or the limit it went past. */
 const reasonOf = (exit: Exit.Exit<number, Problem.DiagramError>): string | undefined => {
   if (Exit.isSuccess(exit)) return undefined
   return Option.match(Cause.findErrorOption(exit.cause), {
     onNone: () => undefined,
-    onSome: (error) =>
-      error.reason._tag === "TooLarge"
-        ? `${error.reason.actual} ${error.reason.limit}, past ${error.reason.max}`
-        : error.reason.problems[0].message
+    onSome: (error) => saidOf(error.reason)
   })
 }
 

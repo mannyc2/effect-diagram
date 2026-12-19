@@ -13,10 +13,12 @@ import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import type * as Duration from "effect/Duration"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
+import * as Predicate from "effect/Predicate"
 import type { Position } from "../../Position.ts"
 
 /** The brand every timeline carries. */
@@ -209,6 +211,13 @@ export type Step =
     /** Steps one after another, from when the sequence starts; it ends with the last of them. */
     | { readonly _tag: "Sequence"; readonly steps: ReadonlyArray<Step> }
   )
+
+/** The steps, told apart by tag: take a guard once, where it is used (`isStep("Show")`). */
+export const { $is: isStep } = /*#__PURE__*/ Data.taggedEnum<Step>()
+const isParallel = /*#__PURE__*/ isStep("Parallel")
+const isSequence = /*#__PURE__*/ isStep("Sequence")
+/** Whether a step is a parallel or a sequence: steps of its own, not a leaf. */
+export const isGroup = /*#__PURE__*/ Predicate.or(isParallel, isSequence)
 
 /**
  * A pure, seekable timeline (`Pipeable`, `Inspectable`): the scene at any time, by `at` (a `Duration.Input`), by
@@ -408,22 +417,22 @@ export const cueAt = (narration: Narration, word: string): Option.Option<number>
 const offsetOf = (s: { readonly offset?: number | undefined }) =>
   s.offset !== undefined && Number.isFinite(s.offset) ? s.offset : 0
 
+/** The starts, told apart by tag. */
+export const { $is: isStart, $match: matchStart } = /*#__PURE__*/ Data.taggedEnum<Start>()
+
 /** When a step starts: a time that is not finite, or a word nobody says, leaves it where it would have started. */
 export const startOf = (s: Start | undefined, narration: Narration, at: Cursor): number => {
   if (s === undefined) return at.parallel ? at.origin : at.cursor
-  switch (s._tag) {
-    case "After":
-      return at.cursor + offsetOf(s)
-    case "With":
-      return at.previous + offsetOf(s)
-    case "At":
-      return Number.isFinite(s.time) ? s.time : at.cursor
-    case "Cue":
-      return Option.match(cueAt(narration, s.word), {
+  return matchStart(s, {
+    After: (after) => at.cursor + offsetOf(after),
+    With: (along) => at.previous + offsetOf(along),
+    At: (fixed) => (Number.isFinite(fixed.time) ? fixed.time : at.cursor),
+    Cue: (cue) =>
+      Option.match(cueAt(narration, cue.word), {
         onNone: () => at.cursor,
-        onSome: (time) => time + offsetOf(s)
+        onSome: (time) => time + offsetOf(cue)
       })
-  }
+  })
 }
 
 /**
@@ -454,11 +463,11 @@ export const place = (
       const t = top ?? i
       let w: Window
       let tail: number
-      if (step._tag === "Parallel" || step._tag === "Sequence") {
-        const inner = { cursor: start, previous: start, origin: start, parallel: step._tag === "Parallel" }
+      if (isGroup(step)) {
+        const inner = { cursor: start, previous: start, origin: start, parallel: isParallel(step) }
         const g = walk(step.steps, inner, t, `${here}/steps`)
         w = { start: g.start, end: g.end }
-        tail = step._tag === "Sequence" ? g.tail : g.end
+        tail = isSequence(step) ? g.tail : g.end
       } else {
         w = { start, end: start + length(step, start) }
         tail = w.end

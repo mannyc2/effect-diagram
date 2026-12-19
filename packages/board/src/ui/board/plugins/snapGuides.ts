@@ -11,6 +11,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import { Component } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { isDragging } from "../../../internal/stage/stageTypes.ts"
 import { boxesOf } from "../../drawing/parts.ts"
 import type { BoardPlugin } from "../definition.ts"
 import { Seen, type Viewed, ViewedSchema } from "../seen.ts"
@@ -91,7 +92,7 @@ const SnapGuides = /*#__PURE__*/ Component.provide(
     view: (h) => {
       const seen = h.reads.board
       const drag = seen.state.interaction
-      const guides = drag._tag === "Dragging" ? guidesOf(drag.preview.scene, drag.part, seen.state.camera.zoom) : []
+      const guides = isDragging(drag) ? guidesOf(drag.preview.scene, drag.part, seen.state.camera.zoom) : []
       return overScene(
         h,
         seen,

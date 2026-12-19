@@ -16,6 +16,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -42,7 +43,7 @@ import * as Mixes from "./mix.ts"
 import type { Mixer } from "./mix.ts"
 import { Page, Snapshot } from "./pageTypes.ts"
 import { appended, begin, foldEntries, type Planned } from "./plan.ts"
-import { type Actor, type Contact, FrameRate, type Line, type Moment } from "./scriptTypes.ts"
+import { type Actor, type Contact, FrameRate, isFact, type Line, type Moment } from "./scriptTypes.ts"
 
 /** A told fact that won't be drawn: the line closed, its page failed, or the fact can't happen. */
 export class LiveError
@@ -120,6 +121,18 @@ type Message<F> =
   | { readonly _tag: "Tell"; readonly told: Told<F>; readonly at: number }
   | { readonly _tag: "Withdraw"; readonly id: number }
   | { readonly _tag: "Reread"; readonly snapshot: Snapshot }
+
+/** `Message` over any fact, for its guards. */
+interface MessageOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Message<this["A"]>
+}
+
+const { $is: isMessage } = /*#__PURE__*/ Data.taggedEnum<MessageOf>()
+const isTell = /*#__PURE__*/ isMessage("Tell")
+const isWithdraw = /*#__PURE__*/ isMessage("Withdraw")
+const isReread = /*#__PURE__*/ isMessage("Reread")
+const isHeld = /*#__PURE__*/ isFact("Held")
+const isDropped = /*#__PURE__*/ isFact("Dropped")
 
 /** What plays: a plan and its line, its time 0 on live frame `base`, and what of it has been drawn and done. */
 interface Playing<S, F, R> {
@@ -252,8 +265,8 @@ const sendInput = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>, i: number, 
       performed.add(j)
       const contact = shifted(c, lv.rate, p.base)
       yield* reported(lv, contact.index, input.value.perform(contact))
-      if (c.fact._tag === "Held") held = Option.some(contact)
-      if (c.fact._tag === "Dropped") held = Option.none()
+      if (isHeld(c.fact)) held = Option.some(contact)
+      if (isDropped(c.fact)) held = Option.none()
     }
     return { performed, held }
   })
@@ -359,8 +372,8 @@ const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =
     return Effect.onError(planned(lv, batch, began), (cause) =>
       Effect.sync(() =>
         Meter.unplanned(sink, Observe.clockOf(sink)() - began, {
-          told: Array.reduce(batch, 0, (n, m) => (m._tag === "Tell" ? n + 1 : n)),
-          withdrawn: Array.reduce(batch, 0, (n, m) => (m._tag === "Withdraw" ? n + 1 : n)),
+          told: Array.reduce(batch, 0, (n, m) => (isTell(m) ? n + 1 : n)),
+          withdrawn: Array.reduce(batch, 0, (n, m) => (isWithdraw(m) ? n + 1 : n)),
           outcome: Cause.hasInterruptsOnly(cause) ? "interrupted" : Cause.hasDies(cause) ? "died" : "failed"
         })
       ))
@@ -370,15 +383,15 @@ const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =
 const planned = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>, began: number) =>
   Effect.gen(function*() {
     const sink = lv.sink
-    const told0 = Array.flatMap(batch, (m) => (m._tag === "Tell" ? [m.at] : []))
+    const told0 = Array.flatMap(batch, (m) => (isTell(m) ? [m.at] : []))
     const now = Math.min((yield* Clock.currentTimeMillis) - lv.start, ...told0)
     const restart = yield* SynchronizedRef.modifyEffect(lv.ref, (p) =>
       Effect.gen(function*() {
-        const tells = Array.flatMap(batch, (m) => (m._tag === "Tell" ? [m.told] : []))
-        const taken = new Set(Array.flatMap(batch, (m) => (m._tag === "Withdraw" ? [m.id] : [])))
+        const tells = Array.flatMap(batch, (m) => (isTell(m) ? [m.told] : []))
+        const taken = new Set(Array.flatMap(batch, (m) => (isWithdraw(m) ? [m.id] : [])))
         // A fact told after a new reading of the page is planned on it, though the reading's change may come later.
         const read = tells.length === 0 ? Option.none() : Option.some(yield* lv.page.now)
-        const reread = Array.some(batch, (m) => m._tag === "Reread" && !same(m.snapshot, p.plan.snapshot)) ||
+        const reread = Array.some(batch, (m) => isReread(m) && !same(m.snapshot, p.plan.snapshot)) ||
           Option.exists(read, (snapshot) => !same(snapshot, p.plan.snapshot))
         const pending = Array.filter(p.told, (k) => !p.settled.has(k.id))
         const back = Array.filter(pending, (k) => taken.has(k.id))

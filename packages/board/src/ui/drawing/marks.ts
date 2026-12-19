@@ -7,6 +7,7 @@ import * as Svg from "@effect-diagram/render/Svg"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
@@ -23,6 +24,10 @@ import {
   wrapIn
 } from "./paint.ts"
 import { boxesOf } from "./parts.ts"
+
+/** A scene's nodes as the view draws them, each by its own name. */
+const { $is: isNested, $match: matchNested } = /*#__PURE__*/ Data.taggedEnum<Scene.Nested>()
+const isText = /*#__PURE__*/ isNested("Text")
 
 export const titleOf = (scene: Scene.Scene, label?: string) => Svg.safeText(label ?? (scene.title || scene.type))
 
@@ -155,37 +160,40 @@ const nodesOf = <Msg>(
   face: string,
   o: Options,
   seen: Map<string, number>
-): Array<View.Content<Msg>> =>
-  Array.map(all, (n): View.Content<Msg> => {
-    const run = (key: string) => {
-      const k = seen.get(key) ?? 0
-      seen.set(key, k + 1)
-      return `${key}:${k}`
-    }
-    switch (n._tag) {
-      case "Camera":
-        return h.g.key(run("ed-camera")).attrs({ "data-camera": "", transform: matrix(n.transform) })
-          .children(nodesOf(h, p, n.children, face, o, seen))
-      case "Group": {
-        const key = run(`ed-group:${n.id}`)
-        const inner = h.g.attrs({
-          "data-group": Svg.safeText(n.id),
-          transform: n.transform && matrix(n.transform),
-          opacity: n.opacity === undefined ? undefined : Svg.num(n.opacity),
-          "clip-path": n.clip === undefined ? undefined : `url(#${defineIn(p, Svg.clipNode(n.clip))})`
-        }).children(nodesOf(h, p, n.children, face, o, seen))
-        if (n.effect === undefined && n.blend === undefined) return inner.key(key)
-        return (wrapIn(h, p, inner, Option.getOrUndefined(Svg.groupFilter(n, p.defs)), n.blend) ?? inner).key(key)
-      }
-      case "Layer":
-        return h.g.key(run(`ed-layer:${n.id}`)).attrs({ "data-layer": Svg.safeText(n.id) })
-          .children(nodesOf(h, p, n.children, face, o, seen))
-      case "Posed":
-        return linkedMark(h, p, { ...n.mark, transform: n.transform }, face, o)
-      default:
-        return linkedMark(h, p, n, face, o)
-    }
+): Array<View.Content<Msg>> => {
+  const run = (key: string) => {
+    const k = seen.get(key) ?? 0
+    seen.set(key, k + 1)
+    return `${key}:${k}`
+  }
+  const inner = (n: { readonly children: ReadonlyArray<Scene.Nested> }) => nodesOf(h, p, n.children, face, o, seen)
+  const mark = (m: Scene.Mark): View.Content<Msg> => linkedMark(h, p, m, face, o)
+  // Matched once a call, not once a node: each node's case is a read of the cases, as a `switch` is.
+  const nodeOf: (n: Scene.Nested) => View.Content<Msg> = matchNested({
+    Camera: (n) =>
+      h.g.key(run("ed-camera")).attrs({ "data-camera": "", transform: matrix(n.transform) }).children(inner(n)),
+    Group: (n) => {
+      const key = run(`ed-group:${n.id}`)
+      const group = h.g.attrs({
+        "data-group": Svg.safeText(n.id),
+        transform: n.transform && matrix(n.transform),
+        opacity: n.opacity === undefined ? undefined : Svg.num(n.opacity),
+        "clip-path": n.clip === undefined ? undefined : `url(#${defineIn(p, Svg.clipNode(n.clip))})`
+      }).children(inner(n))
+      if (n.effect === undefined && n.blend === undefined) return group.key(key)
+      return (wrapIn(h, p, group, Option.getOrUndefined(Svg.groupFilter(n, p.defs)), n.blend) ?? group).key(key)
+    },
+    Layer: (n) => h.g.key(run(`ed-layer:${n.id}`)).attrs({ "data-layer": Svg.safeText(n.id) }).children(inner(n)),
+    Posed: (n) => linkedMark(h, p, { ...n.mark, transform: n.transform }, face, o),
+    Rect: mark,
+    Ellipse: mark,
+    Path: mark,
+    Text: mark,
+    Icon: mark,
+    Image: mark
   })
+  return Array.map(all, nodeOf)
+}
 
 /** What the view defined, once each, by id; none when it defined nothing. */
 const defsOf = <Msg>(h: Html.H<Msg>, p: Paints) =>
@@ -209,7 +217,7 @@ const canvasOf = <Msg>(h: Html.H<Msg>, p: Paints, canvas: Scene.Swatch) => {
  */
 export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const p = paintsOf(scene, o.scheme ?? "light")
-  const face = Option.match(Array.findFirst(scene.marks, (m): m is Scene.Text => m._tag === "Text"), {
+  const face = Option.match(Array.findFirst(scene.marks, isText), {
     onNone: () => "",
     onSome: (t) => t.font.family
   })

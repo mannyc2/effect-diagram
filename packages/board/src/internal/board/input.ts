@@ -18,6 +18,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
@@ -27,6 +28,7 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { cameraAfter, type CameraInput, isZoomKey } from "../stage/camera.ts"
 import * as Pointers from "../stage/pointers.ts"
+import { type ByTag, hoveredPart } from "../stage/stageTypes.ts"
 import {
   amend,
   amendHeld,
@@ -36,6 +38,8 @@ import {
   drew,
   type Held,
   heldOf,
+  isByPointer,
+  isPressed,
   letGo,
   restatus,
   statusOf
@@ -77,6 +81,17 @@ const DIRS: Partial<Record<string, Scene.Point>> = {
 type Choice = Diagram.Choice
 type Key = Extract<Input, { readonly _tag: "Key" }>
 type Pointer = Extract<Input, { readonly _tag: "Down" | "Move" | "Up" | "Cancel" }>
+
+/** A pointer's press, move, release and cancel, each by its own name. */
+const { $match: matchPointer } = /*#__PURE__*/ Data.taggedEnum<ByTag<Pointer>>()
+/** The mailbox's messages, told apart by tag: an input of each kind, or a rebase. */
+const { $is: isMessage } = /*#__PURE__*/ Data.taggedEnum<ByTag<Message>>()
+const isKey = /*#__PURE__*/ isMessage("Key")
+const isWheel = /*#__PURE__*/ isMessage("Wheel")
+const isPinch = /*#__PURE__*/ isMessage("Pinch")
+const isRebase = /*#__PURE__*/ isMessage("Rebase")
+const isAbort = /*#__PURE__*/ Data.taggedEnum<Drag.RebaseDecision>().$is("Abort")
+const isPath = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Path")
 
 /** The parts in walking order: non-edge parts (nodes, groups, etc.) before edges, by mark `role` (#16). */
 const partsOf = (scene: Scene.Scene): Array<string> => {
@@ -245,7 +260,9 @@ const end = <M, E>(live: Live<M, E>, how: "drop" | "cancel" | "switch") =>
     const h = yield* letGo(live, true)
     const d = dragOf(h)
     if (h === undefined || d === undefined) {
-      if (h?.source._tag === "Pointer") yield* pressEnded(live, h.source.id, how === "cancel" ? "goes" : "lands")
+      if (h !== undefined && isByPointer(h.source)) {
+        yield* pressEnded(live, h.source.id, how === "cancel" ? "goes" : "lands")
+      }
       return
     }
     const over = Effect.andThen(
@@ -253,7 +270,9 @@ const end = <M, E>(live: Live<M, E>, how: "drop" | "cancel" | "switch") =>
       how === "switch" ? ScopedRef.set(live.drag, Effect.succeedNone) : release(live)
     )
     const [motion, landed] = yield* Effect.ensuring(decided(live, h, d, how === "drop" ? "drop" : "cancel"), over)
-    if (how !== "switch") yield* say(live, ended(d.label, landed), "drag")
+    if (how !== "switch") {
+      yield* say(live, ended(d.label, landed), "drag")
+    }
     if (!landed) yield* back(live, d, motion)
   })
 
@@ -404,7 +423,7 @@ const keyed = <M, E>(live: Live<M, E>, h: Held<M> | undefined, input: Key, s: St
 /** The hover at a scene point: the part under it, or none, shown and told (`Hovered`) where the state shows another. */
 const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
   const part = at === undefined ? undefined : Option.getOrUndefined(Scene.hit(s.scene, at))?.part
-  const current = s.interaction._tag === "Hover" ? s.interaction.part : undefined
+  const current = hoveredPart(s.interaction)
   if (part === current) return Effect.void
   return Effect.andThen(
     set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }),
@@ -449,7 +468,7 @@ const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) =>
   })
 
 const ownsPointer = <M>(h: Held<M> | undefined, pointer: number): h is Held<M> =>
-  h !== undefined && h.source._tag === "Pointer" && h.source.id === pointer
+  h !== undefined && isByPointer(h.source) && h.source.id === pointer
 
 /** A pointer's move: its drag's, where it holds one; with nothing held, the hover where it is the mouse's (`track`). */
 const pointerMove = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer, mouse: boolean) =>
@@ -459,10 +478,33 @@ const pointerMove = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer, mouse:
       return yield* hover(live, s, sceneAt(live.dragCamera(s.camera, s.scene), input.sample.at))
     }
     if (!ownsPointer(h, input.pointer)) return
-    if (h.phase._tag === "Pressed" && past(input.sample.at, h.from.at)) yield* begin(live, h, s)
+    if (isPressed(h.phase) && past(input.sample.at, h.from.at)) yield* begin(live, h, s)
     const now = yield* heldOf(live)
     const d = dragOf(now)
     if (now !== undefined && d !== undefined) yield* moved(live, now, d, input.sample)
+  })
+
+/** A pointer's release: the drag it holds dropped, else its press landed (letting the part go under `pin`). */
+const pointerUp = <M, E>(live: Live<M, E>, h: Held<M> | undefined, pointer: number) =>
+  Effect.gen(function*() {
+    if (!ownsPointer(h, pointer)) return yield* pressEnded(live, pointer, "lands")
+    if (dragOf(h) !== undefined) return yield* end(live, "drop")
+    yield* letGo(live)
+    return yield* pressEnded(live, pointer, "lands", live.options.pin === true && h.was)
+  })
+
+/** A pointer's cancel: the drag it holds cancelled, else its press gone, and the mouse's hover let go. */
+const pointerCancel = <M, E>(
+  live: Live<M, E>,
+  s: State<M>,
+  h: Held<M> | undefined,
+  pointer: number,
+  mouse: boolean
+) =>
+  Effect.gen(function*() {
+    if (ownsPointer(h, pointer)) return yield* end(live, "cancel")
+    yield* pressEnded(live, pointer, "goes")
+    if (h === undefined && mouse) yield* hover(live, s)
   })
 
 /** The changes landed since `version`, oldest first; none where the board no longer keeps them all. */
@@ -497,7 +539,7 @@ const rebase = <M, E>(live: Live<M, E>) =>
       yield* Observe.bound(Observe.WIDE)
     )
     const rebased = kept ? yield* d.session.rebase(doc.model, drawn.scene, { decide }) : undefined
-    if (rebased === undefined || rebased.decision._tag === "Abort") {
+    if (rebased === undefined || isAbort(rebased.decision)) {
       yield* letGo(live)
       if (rebased === undefined) yield* Effect.ignore(d.session.cancel)
       yield* release(live)
@@ -520,40 +562,26 @@ const pointed = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) =>
       const [pointers, ofMouse] = Pointers.track(a.pointers, input)
       return [[a.held, ofMouse] as const, { ...a, pointers }]
     })
-    switch (input._tag) {
-      case "Down":
-        return h === undefined ? yield* pointerDown(live, s, input) : undefined
-      case "Move":
-        return yield* pointerMove(live, s, input, mouse)
-      case "Up":
-        if (!ownsPointer(h, input.pointer)) return yield* pressEnded(live, input.pointer, "lands")
-        if (dragOf(h) !== undefined) return yield* end(live, "drop")
-        yield* letGo(live)
-        return yield* pressEnded(live, input.pointer, "lands", live.options.pin === true && h.was)
-      case "Cancel":
-        if (ownsPointer(h, input.pointer)) return yield* end(live, "cancel")
-        yield* pressEnded(live, input.pointer, "goes")
-        if (h === undefined && mouse) yield* hover(live, s)
-    }
+    return yield* matchPointer(input, {
+      Down: (down) => (h === undefined ? pointerDown(live, s, down) : Effect.void),
+      Move: (move) => pointerMove(live, s, move, mouse),
+      Up: (up) => pointerUp(live, h, up.pointer),
+      Cancel: (cancel) => pointerCancel(live, s, h, cancel.pointer, mouse)
+    })
   })
 
 /** One message, in order: a pointer's (`pointed`), a key's, a camera's input, or a rebase of the drag in hand. */
 export const handle = <M, E>(live: Live<M, E>, input: Message) =>
   Effect.gen(function*() {
     const s = yield* SubscriptionRef.get(live.ref)
-    switch (input._tag) {
-      case "Key":
-        return yield* keyed(live, yield* heldOf(live), input, s)
-      case "Rebase":
-        return yield* rebase(live)
-      case "Wheel":
-        yield* Ref.update(live.actor, (a) => ({ ...a, pointers: Pointers.wheel(a.pointers, input.at) }))
-        return yield* look(live, s, input)
-      case "Pinch":
-        return yield* look(live, s, input)
-      default:
-        return yield* pointed(live, s, input)
+    if (isKey(input)) return yield* keyed(live, yield* heldOf(live), input, s)
+    if (isRebase(input)) return yield* rebase(live)
+    if (isWheel(input)) {
+      yield* Ref.update(live.actor, (a) => ({ ...a, pointers: Pointers.wheel(a.pointers, input.at) }))
+      return yield* look(live, s, input)
     }
+    if (isPinch(input)) return yield* look(live, s, input)
+    return yield* pointed(live, s, input)
   })
 
 /**
@@ -575,7 +603,7 @@ const alone = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
  * input (`Board.input` answers once it is offered), so the defect is logged with its cause.
  */
 export const stepped = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
-  message._tag === "Rebase"
+  isRebase(message)
     ? alone(live, message)
     : Effect.matchCauseEffect(Effect.map(Ref.get(live.actor), (a) => Array.map(a.tools, (t) => t.step(message))), {
       onFailure: (cause) => Effect.logError("A board's tool threw: its input is left unhandled", cause),
@@ -593,7 +621,7 @@ export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefin
     if (
       (Math.abs(at.x - b.x - b.width / 2) <= Math.max(b.width / 2, r) &&
         Math.abs(at.y - b.y - b.height / 2) <= Math.max(b.height / 2, r)) ||
-      (mark._tag === "Path" && Array.every(mark.outline.contours, (c) => !c.closed))
+      (isPath(mark) && Array.every(mark.outline.contours, (c) => !c.closed))
     ) return mark.part
   }
   return undefined

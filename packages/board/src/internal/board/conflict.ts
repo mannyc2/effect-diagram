@@ -29,6 +29,7 @@ import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Drag from "@effect-diagram/drag/Drag"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import { applyPlain, encoded, modelPositions } from "./positions.ts"
@@ -61,6 +62,16 @@ export type Decision =
   | { readonly _tag: "Abort"; readonly reason: "deleted" | "conflict" }
   | { readonly _tag: "Regenerate" }
   | { readonly _tag: "Rebase"; readonly keep: ReadonlyArray<number> }
+
+const { $is: isDecision, $match: matchDecision } = /*#__PURE__*/ Data.taggedEnum<Decision>()
+const isAbort = /*#__PURE__*/ isDecision("Abort")
+
+/** What a decision's wide event says of it beside its name: why it ended the drag, or how many choices it kept. */
+const saidOf = /*#__PURE__*/ matchDecision({
+  Abort: (abort) => ({ reason: abort.reason }),
+  Regenerate: () => ({}),
+  Rebase: (rebase) => ({ kept: rebase.keep.length })
+})
 
 /** A decision from what it sees: the board's is `decide`, and a test plants another. */
 export type Rule = (seen: Seen) => Decision
@@ -220,11 +231,10 @@ export const seen = <M, E>(landing: Landing<M, E>, held: Drag.Held<Diagram.Choic
 const decided = <M, E>(landing: Landing<M, E>, s: Seen, decision: Decision): Observe.Event => ({
   _tag: "WideEvent",
   unit: "board/conflict",
-  ok: decision._tag !== "Abort",
+  ok: !isAbort(decision),
   fields: {
     decision: decision._tag,
-    ...(decision._tag === "Abort" ? { reason: decision.reason } : {}),
-    ...(decision._tag === "Rebase" ? { kept: decision.keep.length } : {}),
+    ...saidOf(decision),
     part: landing.part,
     edits: landing.edits.length,
     written: s.written.length,

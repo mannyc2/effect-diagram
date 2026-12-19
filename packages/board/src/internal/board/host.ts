@@ -15,6 +15,7 @@ import type * as Script from "@effect-diagram/motion/Script"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -135,6 +136,9 @@ export const landed = <M>(
 
 const failed = (reason: string) => new Host.HostError({ operation: "perform", reason })
 
+/** A contact's facts, each by its own name. */
+const { $match: matchFact } = /*#__PURE__*/ Data.taggedEnum<Script.ContactFact>()
+
 /**
  * A board's pointer as a film's input: a grip presses it, the held point moves it, a drop lets it go and is checked
  * against the board's model once the board has handled it, a press presses and lets go, a hover moves it. A contact
@@ -172,27 +176,21 @@ export const input = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Ho
       })
     return Host.Input.of({
       perform: (contact) =>
-        Effect.gen(function*() {
-          const fact = contact.fact
-          switch (fact._tag) {
-            case "Typed":
-              return yield* failed("a board takes no typing")
-            case "Scrolled":
-              return yield* failed("a board doesn't scroll")
-            case "Hovered":
-              return yield* send("Move", yield* touching(contact, fact.part))
-            case "Held":
-              return yield* send("Down", yield* touching(contact, fact.part))
-            case "Pressed": {
+        matchFact(contact.fact, {
+          Typed: () => Effect.fail(failed("a board takes no typing")),
+          Scrolled: () => Effect.fail(failed("a board doesn't scroll")),
+          Hovered: (fact) => Effect.flatMap(touching(contact, fact.part), (at) => send("Move", at)),
+          Held: (fact) => Effect.flatMap(touching(contact, fact.part), (at) => send("Down", at)),
+          Pressed: (fact) =>
+            Effect.gen(function*() {
               const at = yield* touching(contact, fact.part)
               for (let i = 0; i < (fact.clicks ?? 1); i++) yield* Effect.andThen(send("Down", at), send("Up", at))
-              return
-            }
-            case "Dropped": {
+            }),
+          Dropped: (fact) =>
+            Effect.gen(function*() {
               yield* send("Up", yield* touching(contact, fact.part))
               return yield* checked(fact.part, fact.into)
-            }
-          }
+            })
         }),
       move: (point) => send("Move", point)
     })

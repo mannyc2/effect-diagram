@@ -14,6 +14,7 @@ import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
 import * as TxRef from "effect/TxRef"
@@ -25,6 +26,9 @@ import type { Size } from "./boardTypes.ts"
 type Source =
   | { readonly _tag: "Pointer"; readonly id: number }
   | { readonly _tag: "Keyboard" }
+
+/** Whether a pointer holds the part, not the keys. */
+export const isByPointer = /*#__PURE__*/ Data.taggedEnum<Source>().$is("Pointer")
 
 /**
  * A character's drag as the board plays it (`move.ts`): a change of its state as its move (`Diagram.DragTarget.move`),
@@ -62,6 +66,16 @@ export interface Dragging<M> {
 
 /** Lifecycle of a held interaction: pressed within slop, or dragging. */
 type DragPhase<M> = { readonly _tag: "Pressed" } | Dragging<M>
+
+/** `DragPhase` over any model, for its guards. */
+interface DragPhaseOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: DragPhase<this["A"]>
+}
+
+const { $is: isPhase } = /*#__PURE__*/ Data.taggedEnum<DragPhaseOf>()
+/** Whether a hold is still pressed within the slop: its drag not yet begun. */
+export const isPressed = /*#__PURE__*/ isPhase("Pressed")
+const isDragging = /*#__PURE__*/ isPhase("Dragging")
 
 export interface Held<M> {
   /** This hold's own, kept as its fields move on: whether it is still the one in hand (`amendHeld`). */
@@ -178,7 +192,7 @@ export const heldOf = <M>(live: Acting<M>): Effect.Effect<Held<M> | undefined> =
 
 /** A hold's drag; none while it is pressed within the slop, or with nothing held. */
 export const dragOf = <M>(h: Held<M> | undefined): Dragging<M> | undefined =>
-  h?.phase._tag === "Dragging" ? h.phase : undefined
+  h !== undefined && isDragging(h.phase) ? h.phase : undefined
 
 /** Some fields of a hold replaced, in one step, where it is still the one in hand; whether it is. */
 export const amendHeld = <M>(live: Acting<M>, h: Held<M>, fields: Partial<Held<M>>): Effect.Effect<boolean> =>

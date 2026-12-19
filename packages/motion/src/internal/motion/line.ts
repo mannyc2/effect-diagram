@@ -6,6 +6,7 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Cache from "effect/Cache"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Hash from "effect/Hash"
@@ -27,6 +28,7 @@ import {
   type Entry,
   type Focus,
   Frame,
+  isFact,
   type Line,
   type Moment,
   type Placed,
@@ -54,6 +56,18 @@ export interface Joined<S, R> {
 }
 
 export type Segment<S, R> = Hold<S> | Joined<S, R>
+
+/** `Segment` over any state and requirements, for its guards. */
+interface SegmentOf extends Data.TaggedEnum.WithGenerics<2> {
+  readonly taggedEnum: Segment<this["A"], this["B"]>
+}
+
+/** A segment, told apart by tag: hoisted guards, as a line's seek reads one each frame. */
+const { $is: isSegment } = /*#__PURE__*/ Data.taggedEnum<SegmentOf>()
+/** Whether a segment is a join from one key to the next. */
+export const isJoined = /*#__PURE__*/ isSegment("Join")
+/** Whether a segment holds a state. */
+export const isHold = /*#__PURE__*/ isSegment("Hold")
 
 /** The index of the segment `t` falls in: the last that starts at or before it (the first before any); -1 if none. */
 export const findIndex = <S, R>(segments: ReadonlyArray<Segment<S, R>>, t: number): number => {
@@ -85,7 +99,7 @@ export const evaluate = <S, R>(
   idle: Idle<S, R>,
   line: number
 ): Effect.Effect<S, never, R> => {
-  if (segment._tag === "Join") {
+  if (isJoined(segment)) {
     const length = segment.end - segment.start
     const share = length <= 0 ? 1 : Number.clamp((t - segment.start) / length, { minimum: 0, maximum: 1 })
     return segment.join.at(segment.from, segment.to, {
@@ -237,7 +251,7 @@ export const seek = <S, R>(st: State<S, R>, first: S) => {
     for (const [focus, track] of layers) {
       state = focus.take(yield* at(track, t, undefined, st.line, state), state)
     }
-    if (segment?._tag === "Hold" && segment.rest !== undefined) {
+    if (segment !== undefined && isHold(segment) && segment.rest !== undefined) {
       const rest = segment.rest
       if (st.idle !== undefined) {
         state = yield* st.idle(state, Duration.millis(t - rest)).pipe(Random.withSeed(seedOf(st.line, rest)))
@@ -267,7 +281,7 @@ const layered = <S, R>(st: State<S, R>) => {
 const drawnScene = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, R>, drawn: Drawn<S, R>) {
   const body = st.rows.body
   const capacity = Math.max(16, body.length)
-  const endOf = (segment: Segment<S, R>): S => (segment._tag === "Join" ? segment.to : segment.state)
+  const endOf = (segment: Segment<S, R>): S => (isJoined(segment) ? segment.to : segment.state)
   const keys: Cache.Cache<number, Scene.Scene, never, R> = yield* Cache.make({
     capacity,
     requireServicesAt: "lookup",
@@ -295,7 +309,7 @@ const drawnScene = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, 
   return (t: number): Effect.Effect<Scene.Scene, never, R> => {
     const i = Math.max(0, findIndex(body, t))
     const segment = body[i]
-    return segment?._tag === "Join" && i > 0
+    return segment !== undefined && isJoined(segment) && i > 0
       ? Effect.map(Cache.get(blends, i), (at) => at(Duration.millis(Math.max(0, t - segment.start))))
       : Cache.get(keys, i)
   }
@@ -309,7 +323,8 @@ const centreOf = (snapshot: Snapshot, part: string): Option.Option<Point> =>
   )
 
 /** The part a contact fact touches. */
-const partOf = (fact: ContactFact): string => (fact._tag === "Scrolled" ? fact.to : fact.part)
+const isScrolled = /*#__PURE__*/ isFact("Scrolled")
+const partOf = (fact: ContactFact): string => (isScrolled(fact) ? fact.to : fact.part)
 
 /**
  * The fields a fact names its part by, in the order they are read: where a drop goes before what it drops, and the

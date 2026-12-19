@@ -9,6 +9,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 
 const withNode = (id: string) => (m: Model): Model => ({ ...m, nodes: [...m.nodes, { id, label: id }] })
@@ -52,6 +53,40 @@ describe("Story", () => {
     expect(e.problems.length).toBeGreaterThan(0)
     expect(e.patch).toEqual([])
   })
+
+  it.effect("a patch that does not apply is written back as given, and read back fails the same way", () =>
+    Effect.gen(function*() {
+      const missing = [{ op: "remove" as const, path: "/nodes/9" }]
+      const unfit = [{ op: "add" as const, path: "/nodes/-", value: { id: 7 } }]
+      const s = Story.make(Toy, example).pipe(
+        Story.step("missing", missing, { hold: 50 }),
+        Story.scenario("unfit", unfit),
+        // A later step starts from the failed one's model, the base's, and still applies.
+        Story.step("after", withNode("after"))
+      )
+      const spec = Story.toSpec(s)
+      expect(spec.entries[0]).toEqual({ _tag: "Step", id: "missing", patch: missing, hold: 50 })
+      expect(spec.entries[1]).toEqual({ _tag: "Scenario", id: "unfit", patch: unfit })
+      // Through its file: the failed patches are in the JSON, and it decodes.
+      const json = Schema.fromJsonString(Story.SpecSchema)
+      const read = yield* Schema.decodeEffect(json)(yield* Schema.encodeEffect(json)(spec))
+      expect(read).toEqual(spec)
+      const back = Result.getOrThrow(Story.fromSpec(Toy, read))
+      expect(Story.toSpec(back)).toEqual(spec)
+      expect(Array.map(back.entries, (e) => [e.model, e.patch, e.refused, e.problems]))
+        .toEqual(Array.map(s.entries, (e) => [e.model, e.patch, e.refused, e.problems]))
+      expect(Array.map(back.entries, (e) => e.problems.length > 0)).toEqual([false, true, true, false])
+      expect(Array.map(back.entries, (e) => e.refused)).toEqual([undefined, missing, unfit, undefined])
+    }))
+
+  it.effect("compiling a story read back with a failed patch says what adding it said", () =>
+    Effect.gen(function*() {
+      const s = Story.make(Toy, example).pipe(Story.step("bad", [{ op: "remove", path: "/nodes/9" }]))
+      const back = Result.getOrThrow(Story.fromSpec(Toy, Story.toSpec(s)))
+      const said = s.entries[1]?.problems ?? []
+      expect(said.length).toBeGreaterThan(0)
+      expect((yield* Story.compile(back)).problems).toEqual(expect.arrayContaining([...said]))
+    }).pipe(Effect.provide(Testing.fixedText())))
 
   it("stepAt changes one part of the step before", () => {
     const s = Story.make(Toy, example).pipe(

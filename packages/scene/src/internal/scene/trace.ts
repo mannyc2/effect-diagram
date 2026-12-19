@@ -119,11 +119,17 @@ interface Crossing {
   readonly tangent: Point
 }
 
-/** Where the cubic at `v` meets the ray `o + t d` at `s`, if past its start (t > 0). */
-const crossingAt = (v: (k: number) => number, o: Point, d: Point, s: number): Crossing | undefined => {
+/** Where the cubic at `v` meets the ray `o + t d` at `s`, if past its start (t > `start`). */
+const crossingAt = (
+  v: (k: number) => number,
+  o: Point,
+  d: Point,
+  s: number,
+  start: number
+): Crossing | undefined => {
   const on = { x: casteljau(v(0), v(2), v(4), v(6), s), y: casteljau(v(1), v(3), v(5), v(7), s) }
   const t = ((on.x - o.x) * d.x + (on.y - o.y) * d.y) / (d.x * d.x + d.y * d.y)
-  if (!(t > 0)) return undefined
+  if (!(t > start)) return undefined
   // The crossing is on the ray: taken there, the rounding across it goes (a level ray keeps its own y exactly).
   const point = { x: d.x === 0 ? o.x : on.x, y: d.y === 0 ? o.y : on.y }
   return { t, point, tangent: { x: slope(v(0), v(2), v(4), v(6), s), y: slope(v(1), v(3), v(5), v(7), s) } }
@@ -133,13 +139,22 @@ const crossingAt = (v: (k: number) => number, o: Point, d: Point, s: number): Cr
 const ALONG = 1e-9
 
 /**
- * Every crossing of the ray `o + t d` (t > 0) with the outline's cubics: where each changes side of the ray's line,
- * and both ends of one that lies along the line (each control point on it, to a billionth of its distance from `o`).
+ * How near a point of an outline `box` big may be to a ray's start and still be where it starts: a billionth of the
+ * numbers either is worked out from, so the rounding of a map undone never tells the two apart.
  */
-const crossings = (outline: Scene.Outline, o: Point, d: Point): Array<Crossing> => {
+const slackOf = (box: Scene.Box, o: Point): number =>
+  ALONG * (Math.abs(o.x) + Math.abs(o.y) + Math.abs(box.x) + Math.abs(box.y) + box.width + box.height)
+
+/**
+ * Every crossing of the ray `o + t d` with the outline's cubics, past its start by more than `slack`: where each
+ * changes side of the ray's line, and each of its ends that lies on the line (to a billionth of its distance from
+ * `o`), so a ray through a corner, through an open end or along a side meets it there whichever way its sides round.
+ */
+const crossings = (outline: Scene.Outline, o: Point, d: Point, slack: number): Array<Crossing> => {
   const nx = -d.y
   const ny = d.x
   const unit = Math.hypot(d.x, d.y)
+  const start = slack / unit
   const out: Array<Crossing> = []
   for (const c of outline.contours) {
     const p = closedPoints(c)
@@ -147,9 +162,10 @@ const crossings = (outline: Scene.Outline, o: Point, d: Point): Array<Crossing> 
       const v = (k: number) => p[i + k] ?? 0
       const f = (k: number) => nx * (v(k) - o.x) + ny * (v(k + 1) - o.y)
       const on = (k: number) => Math.abs(f(k)) <= ALONG * unit * (1 + Math.abs(v(k) - o.x) + Math.abs(v(k + 1) - o.y))
-      const at = on(0) && on(2) && on(4) && on(6) ? [0, 1] : roots(f(0), f(2), f(4), f(6))
-      for (const s of at) {
-        const found = crossingAt(v, o, d, s)
+      const ends = [...(on(0) ? [0] : []), ...(on(6) ? [1] : [])]
+      const along = ends.length === 2 && on(2) && on(4)
+      for (const s of along ? ends : [...ends, ...roots(f(0), f(2), f(4), f(6))]) {
+        const found = crossingAt(v, o, d, s, start)
         if (found !== undefined) out.push(found)
       }
     }
@@ -185,8 +201,12 @@ const polylabel = (outline: Scene.Outline, box: Scene.Box): Point => {
   return best
 }
 
-/** Where a ray leaves (or, for `"first"`, enters) a box, where it starts if the box has no area; none when it misses. */
-const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | undefined => {
+/**
+ * Where a ray leaves (or, for `"first"`, enters) a box, where it starts if the box has no area; none when it misses by
+ * more than `slack`.
+ */
+const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean, slack: number): Crossing | undefined => {
+  const start = slack / Math.hypot(d.x, d.y)
   let enter = -Infinity
   let exit = Infinity
   let inTangent = { x: 0, y: 1 }
@@ -198,7 +218,7 @@ const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | u
     }]] as const
   ) {
     if (dp === 0) {
-      if (!Number.between(p, { minimum: lo, maximum: hi })) return undefined
+      if (!Number.between(p, { minimum: lo - slack, maximum: hi + slack })) return undefined
       continue
     }
     const t0 = Math.min((lo - p) / dp, (hi - p) / dp)
@@ -212,9 +232,11 @@ const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | u
       outTangent = side
     }
   }
-  if (exit < 0 || enter > exit) return undefined
-  const t = first && enter > 0 ? enter : exit
-  return { t, point: { x: o.x + d.x * t, y: o.y + d.y * t }, tangent: first && enter > 0 ? inTangent : outTangent }
+  // A ray from an edge, or from a line with no area, starts on it, a rounding to either side.
+  if (exit < -start || enter > Math.max(exit, start)) return undefined
+  const enters = first && enter > start
+  const t = Math.max(0, enters ? enter : exit)
+  return { t, point: { x: o.x + d.x * t, y: o.y + d.y * t }, tangent: enters ? inTangent : outTangent }
 }
 
 const strokeOf = (m: Mark, map: Matrix | undefined): number => {
@@ -335,7 +357,9 @@ const flattened = (self: Mark, map: Matrix, direction: Point, options?: TraceOpt
   const line = { x: lo, y: 0, width: hi - lo, height: 0 }
   // A ray within a billionth of the line's way runs along it.
   const ray = { x: d.x, y: Math.abs(d.y) <= ALONG * Math.hypot(d.x, d.y) ? 0 : d.y }
-  const found = isPoint(o) && isFiniteBox(line) ? boxExit(line, o, ray, options?.hit === "first") : undefined
+  const found = isPoint(o) && isFiniteBox(line)
+    ? boxExit(line, o, ray, options?.hit === "first", slackOf(line, o))
+    : undefined
   if (found === undefined) return Option.none()
   const world = (p: Point): Point => ({ x: p.x * along.x - p.y * along.y, y: p.x * along.y + p.y * along.x })
   const at = world(found.point)
@@ -359,8 +383,8 @@ const localOf = (back: Matrix | undefined, direction: Point): Option.Option<Poin
 
 /**
  * Where a ray from inside a mark, along `direction`, meets its outline where it is drawn (its transform and pose
- * applied); the outermost crossing unless `options.hit` asks for the first. With no crossing, where the ray leaves
- * the outline's box. A mark its map flattens to a line or a point is traced there (`flattened`). None when the
+ * applied); the outermost crossing unless `options.hit` asks for the first. The point it starts at is no crossing, so
+ * a ray from a point of the outline goes on to the next. With no crossing, where the ray leaves the outline's box. A mark its map flattens to a line or a point is traced there (`flattened`). None when the
  * direction is 0 or not a number, the mark's map is not a number, its outline has no box, or the ray misses even that.
  */
 export const trace = (self: Mark, direction: Point, options?: TraceOptions): Option.Option<Point> => {
@@ -377,7 +401,8 @@ export const trace = (self: Mark, direction: Point, options?: TraceOptions): Opt
     const o = originOf(options?.origin ?? "anchor", own, box, back)
     if (!isFiniteBox(box) || !isPoint(o)) return Option.none()
     const first = options?.hit === "first"
-    const found = chosen(crossings(own, o, d), first) ?? boxExit(box, o, d, first)
+    const slack = slackOf(box, o)
+    const found = chosen(crossings(own, o, d, slack), first) ?? boxExit(box, o, d, first, slack)
     if (found === undefined) return Option.none()
     const at = applyXY(map, found.point.x, found.point.y)
     return stoppedAt(at, direction, pastBy(self, map, unitOf(direction), linear(map, found.tangent), options))

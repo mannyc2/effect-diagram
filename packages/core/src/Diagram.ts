@@ -67,7 +67,8 @@ import {
   type Lint,
   type Members,
   type SelectOptions,
-  TypeId
+  TypeId,
+  type Unmarked
 } from "./internal/run/diagramTypes.ts"
 import { finishedWith, type Fitting, fittings, totalWith, visualWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
@@ -103,7 +104,8 @@ export type {
   Lint,
   Members,
   Picture,
-  SelectOptions
+  SelectOptions,
+  Unmarked
 } from "./internal/run/diagramTypes.ts"
 export { draw, DrawError, drawTotal, isDrawable } from "./internal/run/draw.ts"
 
@@ -139,6 +141,8 @@ export interface Options<M> {
   readonly drag?: Override<M> | undefined
   /** The moves its drawing gives a part no place in, never generated; absent, every move has one. */
   readonly placeless?: Placeless<M> | undefined
+  /** The parts its drawing gives no mark by design, which `fitSound` expects none for; absent, every part is marked. */
+  readonly unmarked?: Unmarked<M> | undefined
   /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
   readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
   /** The rule fields its drawing honours itself (`Drawable.draws`). */
@@ -185,6 +189,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
   readonly table: Option.Option<Data.Table>
   readonly drag: Option.Option<Override<M>>
   readonly placeless: Placeless<M> | undefined
+  readonly unmarked: Unmarked<M> | undefined
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
   readonly catalog: Part.Catalog
   readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
@@ -205,6 +210,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
     this.table = members.table
     this.drag = members.drag
     this.placeless = members.placeless
+    this.unmarked = members.unmarked
     this.codes = members.codes
     this.catalog = members.catalog
     this.collections = members.collections
@@ -252,6 +258,7 @@ export const make: {
     table: Option.fromUndefinedOr(options.table),
     drag: Option.fromUndefinedOr(options.drag),
     placeless: options.placeless,
+    unmarked: options.unmarked,
     codes: options.codes ?? [],
     catalog,
     collections: Part.keyings(catalog),

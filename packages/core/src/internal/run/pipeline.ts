@@ -19,7 +19,7 @@ import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import type * as Context from "effect/Context"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
@@ -28,6 +28,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Tracer from "effect/Tracer"
 import * as Fit from "../../Fit.ts"
 import { spaced } from "../kits/density.ts"
 import type * as Diagram from "./diagramTypes.ts"
@@ -222,20 +223,29 @@ export const engineIn = (
   }
 }
 
-/** A placement as a span of its own, told to `placed` as it starts. */
+/**
+ * A placement as a span of its own, told to `placed` as it starts; a solver's linked to the layout that asked for it,
+ * as a solve handed on is (`Layout.singlePass`), so a trace's flow arrows run from the draw to the solver.
+ */
 const timed = <A, E>(
   place: () => Effect.Effect<A, E>,
   placed: (by: "engine" | "solver") => void,
   by: "engine" | "solver"
 ): Effect.Effect<A, E> =>
-  Effect.withSpan(
-    Effect.suspend(() => {
-      placed(by)
-      return place()
-    }),
-    "effect-diagram/engine",
-    { captureStackTrace: false }
-  )
+  Effect.withFiber((fiber) => {
+    const caller = by === "solver" ? Context.getOrUndefined(fiber.context, Tracer.ParentSpan) : undefined
+    return Effect.withSpan(
+      Effect.suspend(() => {
+        placed(by)
+        return place()
+      }),
+      "effect-diagram/engine",
+      {
+        links: caller === undefined ? [] : [{ span: caller, attributes: { "ed.link": "layout.solver" } }],
+        captureStackTrace: false
+      }
+    )
+  })
 
 /** A prepared draw fitted, at the draw's room or at `width` (within the type's cap, as a draw asked for it is). */
 export const fit = <M>(

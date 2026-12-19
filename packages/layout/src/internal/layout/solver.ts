@@ -9,6 +9,9 @@
  * Under the sink in effect (`Observe.Current`, read once a solve): an engine reads it for its own
  * rounds and passes; `singlePass` says each lookup's hit or miss (`CacheOp`, cache
  * `layout/solver`); and `solveAll` says each batch it gathers (`WideEvent`, unit `layout/solver/batch`).
+ *
+ * A solve `singlePass` or `solveAll` hands on runs in a span of its own, linked to the span that asked (`handedOn`),
+ * which `Observe.toPerfetto` draws as a flow arrow.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Solver from "@effect-diagram/scene/Solver"
@@ -24,6 +27,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Request from "effect/Request"
 import * as RequestResolver from "effect/RequestResolver"
+import * as Tracer from "effect/Tracer"
 import { placedOf, type Read, read } from "./contract.ts"
 import type { Engine, EngineInfo } from "./layoutTypes.ts"
 
@@ -233,6 +237,26 @@ export const route = <E1, R1, E2, R2>(
   )
 
 /**
+ * A solve the solver cache (`by` `"cache"`) or a batch's resolver (`"batch"`) hands to `solver`: in a span of its own,
+ * linked to the span the request was asked in, so a trace shows which draw or layout a solve answers. Asked outside a
+ * span, or in one the tracer made off (ids `"noop"`), it has none.
+ */
+const handedOn = (
+  solver: Shape,
+  request: Solver.LayoutRequest,
+  by: "cache" | "batch"
+): Effect.Effect<Solver.Placed, Solver.LayoutError> =>
+  Effect.withFiber((fiber) => {
+    const caller = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
+    if (caller === undefined || caller.spanId === "noop") return solver.solve(request)
+    return Effect.withSpan(solver.solve(request), "effect-diagram/Layout/solve", {
+      links: [{ span: caller, attributes: { "ed.link": "layout.solver" } }],
+      attributes: { "solver.by": by, "solver.kind": request.kind, "solver.nodes": request.nodes.length },
+      captureStackTrace: false
+    })
+  })
+
+/**
  * A lookup asked under a sink that takes `CACHE`: the sink, bound to the asker's span, and whether the solve it waits
  * for is the one its own lookup started (`missed`), not one the cache held or had in flight.
  */
@@ -257,10 +281,10 @@ const keyOf = (request: Solver.LayoutRequest): string => `${Hash.hash(request)}`
 const solveMissed = (inner: Shape, request: Solver.LayoutRequest): Effect.Effect<Solver.Placed, Solver.LayoutError> =>
   Effect.withFiber((fiber) => {
     const asking = fiber.getRef(Asked)
-    if (asking === undefined) return inner.solve(request)
+    if (asking === undefined) return handedOn(inner, request, "cache")
     asking.missed = true
     asking.sink.emit({ _tag: "CacheOp", cache: "layout/solver", op: "miss", key: keyOf(request) })
-    return Effect.provideService(inner.solve(request), Asked, undefined)
+    return Effect.provideService(handedOn(inner, request, "cache"), Asked, undefined)
   })
 
 /**
@@ -338,7 +362,7 @@ const batched = (
  * share it. A call that tells a sink of its batches has one of its own (`toldResolver`), which counts them.
  */
 const resolverOf: (solver: Shape) => RequestResolver.RequestResolver<Solve> = /*#__PURE__*/ memoize((solver: Shape) =>
-  RequestResolver.fromEffect((entry: Request.Entry<Solve>) => solver.solve(entry.request.request))
+  RequestResolver.fromEffect((entry: Request.Entry<Solve>) => handedOn(solver, entry.request.request, "batch"))
 )
 
 /**
@@ -356,7 +380,10 @@ const toldResolver = (
   const count = { batches: 0 }
   const inner = batched(
     RequestResolver.fromEffect((entry) =>
-      Effect.onError(solver.solve(entry.request.request), () => Effect.sync(() => failed.add(entry.request)))
+      Effect.onError(
+        handedOn(solver, entry.request.request, "batch"),
+        () => Effect.sync(() => failed.add(entry.request))
+      )
     ),
     batch
   )

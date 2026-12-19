@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
@@ -17,6 +18,9 @@ import { fresh, SOURCES } from "../src/watch.ts"
 
 /** The nth build. */
 class Build extends Context.Service<Build, number>()("docs/test/Build") {}
+
+/** The theme a build was made with. */
+class Theme extends Context.Service<Theme, string>()("docs/test/Theme") {}
 
 /** A build that logs its making and its release, and fails where `fails` says its number does. */
 const counted = (log: globalThis.Array<string>, fails: (n: number) => boolean = () => false) =>
@@ -110,6 +114,48 @@ describe("the preview kept fresh", () => {
         expect(yield* ended).toBe(1)
       }))
       expect(log).toEqual(["build 1", "release 1"])
+    }))
+
+  it.effect("a theme edited between two builds: the next read draws in the new one, and a held page keeps the old", () =>
+    Effect.gen(function*() {
+      const log: globalThis.Array<string> = []
+      // The config a build reads as it starts, as `serve --watch` reads its sources.
+      const config = yield* Ref.make("light")
+      const themed = Layer.effect(
+        Theme,
+        Effect.gen(function*() {
+          const name = yield* Ref.get(config)
+          yield* Effect.acquireRelease(
+            Effect.sync(() => log.push(`open ${name}`)),
+            () => Effect.sync(() => log.push(`close ${name}`))
+          )
+          return name
+        })
+      )
+      const changes = yield* Queue.unbounded<void>()
+      const built = yield* Queue.unbounded<boolean>()
+      yield* Effect.scoped(Effect.gen(function*() {
+        const { read } = yield* fresh(
+          themed,
+          Stream.fromQueue(changes),
+          (exit) => Queue.offer(built, Exit.isSuccess(exit))
+        )
+        const theme = Effect.map(read, (context) => Context.get(context, Theme))
+        expect(yield* Queue.take(built)).toBe(true)
+        // An edit alone changes nothing: a build is of the config it read.
+        yield* Ref.set(config, "dark")
+        expect(yield* Effect.scoped(theme)).toBe("light")
+        yield* Effect.scoped(Effect.gen(function*() {
+          const held = yield* theme
+          yield* Queue.offer(changes, undefined)
+          expect(yield* Queue.take(built)).toBe(true)
+          expect([held, yield* Effect.scoped(theme)]).toEqual(["light", "dark"])
+          expect(log).toEqual(["open light", "open dark"])
+        }))
+        expect(log).toEqual(["open light", "open dark", "close light"])
+      }))
+      // The server's scope ends: nothing a build opened is left open.
+      expect(log).toEqual(["open light", "open dark", "close light", "close dark"])
     }))
 
   it("watches what a build reads, and nothing a build writes", () => {

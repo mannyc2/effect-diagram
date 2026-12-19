@@ -131,6 +131,18 @@ const labelsAgainst = (
   return { names, spots, covered }
 }
 
+/**
+ * How much of a label's halo shows: none where no dot's disc reaches the label, all where one reaches two grid units
+ * into it, and as far between as the deepest does, so a dot dragged under a label brings its halo up, never at once.
+ */
+const haloOf = (spot: D.Rect, discs: ReadonlyArray<D.Rect>, g: number): number => {
+  const reach = (a: number, aw: number, b: number, bw: number) => Math.min(a + aw - b, b + bw - a)
+  const into = (d: D.Rect) =>
+    Math.min(reach(spot.x, spot.width, d.x, d.width), reach(spot.y, spot.height, d.y, d.height))
+  const depth = Array.reduce(discs, 0, (most, d) => Math.max(most, into(d)))
+  return Math.min(1, depth / (2 * g))
+}
+
 type NamedTile = { q: (typeof QUADRANTS)[number]; b: Text.Box; places: readonly [D.Rect, ...Array<D.Rect>] }
 type Axes = { xs: ReadonlyArray<Text.Box | undefined>; ys: ReadonlyArray<Text.Box | undefined>; font: Text.Font }
 
@@ -335,7 +347,11 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     marks.push(Chart.circle(d.part, "series", [d.x, d.y, d.r], d.paint, d.tags, aria))
     const spot = chosen.spots[i]
     if (spot === undefined) return
-    if (Array.some(discs, (t) => D.hits(spot, t))) labels.push(Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags))
+    const shown = haloOf(spot, discs, g)
+    if (shown > 0) {
+      const halo = Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags)
+      labels.push(shown < 1 ? { ...halo, paint: { ...halo.paint, opacity: shown } } : halo)
+    }
     labels.push(Chart.text(`${d.part}.label`, b, fonts.small, { x: spot.x, top: spot.y }, d.tags))
   })
   const baseMarks = [...marks, ...labels]

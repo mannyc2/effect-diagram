@@ -149,10 +149,9 @@ const inherited = <M, E>(
 ): Story<M, E> => {
   const next = changed(self.diagram, parent.model, change)
   const patch = Predicate.isFunction(change) ? self.diagram.differ.diff(parent.model, next.model) : change
-  return added(
-    self,
-    entryOf(id, kind, next.model, parent.id, next.problems.length > 0 ? [] : patch, next.problems, options)
-  )
+  const refused = next.problems.length > 0
+  const entry = entryOf(id, kind, next.model, parent.id, refused ? Patch.empty : patch, next.problems, options)
+  return added(self, refused ? { ...entry, refused: patch } : entry)
 }
 
 /** A fresh board, inheriting nothing (D2's layer). */

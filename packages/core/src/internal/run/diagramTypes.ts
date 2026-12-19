@@ -80,6 +80,15 @@ export interface Lint<in M> {
   (model: M): ReadonlyArray<Problem.Problem>
 }
 
+/**
+ * Whether a type's drawing gives a part no mark by design: a block diagram's space is empty cells, a flowchart's
+ * invisible line only spaces its ends. The drawing says nothing of such a part, where one it had to leave out is
+ * reported `omitted`; `fitSound` expects a mark for every other part.
+ */
+export interface Unmarked<in M> {
+  (model: M, part: Part.Ref): boolean
+}
+
 /** What an agent reads before writing a model of this type (d4); `toJsonSchema` supplies the schema. */
 export interface Guide<out M = unknown> {
   readonly use: string
@@ -136,6 +145,8 @@ export interface Members<M> extends Drawable<M> {
   readonly drag: Option.Option<Override<M>>
   /** The moves its drawing gives a part no place in, never generated (`Options.placeless`); none: every move has one. */
   readonly placeless: Placeless<M> | undefined
+  /** The parts its drawing gives no mark by design (`Options.unmarked`); none: it marks every part or reports it. */
+  readonly unmarked: Unmarked<M> | undefined
   /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
 }

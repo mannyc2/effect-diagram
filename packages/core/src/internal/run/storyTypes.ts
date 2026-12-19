@@ -48,6 +48,8 @@ export interface Entry<M> {
   readonly from: string | undefined
   /** What changed from `from`'s model, as the diagram's `differ` diffs them: empty for the base and a layer. */
   readonly patch: Patch.Patch
+  /** The patch as given when it did not apply: nothing changed, `problems` says why, and `toSpec` writes it back. */
+  readonly refused?: Patch.Patch | undefined
   readonly look: Look.Override | undefined
   readonly transition: Transition.TransitionOptions | undefined
   /** Its rest in ms, when it was given one. */

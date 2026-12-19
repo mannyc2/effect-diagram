@@ -144,7 +144,7 @@ export const compile: {
   ): Effect.Effect<CompiledStory<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
 } = /*#__PURE__*/ dual(first, Stories.compile)
 
-/** The story as data (`SpecSchema`): the base's model, a layer's model, a scenario's and a step's patch. */
+/** The story as data (`SpecSchema`): the base's model, a layer's model, a scenario's and a step's patch, one that did not apply too. */
 export const toSpec: <M, E>(self: Story<M, E>) => Specs.Spec = Specs.toSpec
 
 /**

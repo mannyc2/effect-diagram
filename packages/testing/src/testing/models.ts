@@ -54,7 +54,10 @@ export interface LawOptions {
   readonly look?: Look.Look | undefined
   /** The models to check, salvaged first; absent, the type's guide example and `runs` models from `arbitrary`. */
   readonly models?: ReadonlyArray<unknown> | undefined
-  /** The parts `fitSound` expects a mark for (an untitled bar series draws as its rows' bars); absent, every part. */
+  /**
+   * The parts `fitSound` expects a mark for, narrower than the type's own word (`Diagram.Options.unmarked`, which it
+   * always heeds); absent, every other part.
+   */
   readonly drawn?: ((part: Part.Ref, model: unknown) => boolean) | undefined
   /** The seed the models are drawn from; 1 unless given, so a law checks the same models on every run. */
   readonly seed?: number | undefined

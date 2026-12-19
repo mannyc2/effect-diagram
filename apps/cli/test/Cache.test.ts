@@ -7,10 +7,15 @@
  */
 import * as Cli from "@effect-diagram/cli/Cli"
 import * as Observe from "@effect-diagram/doc/Observe"
+import * as Assets from "@effect-diagram/render/Assets"
+import * as Png from "@effect-diagram/render/Png"
+import * as Text from "@effect-diagram/text/Text"
 import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpawner"
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as BunPath from "@effect/platform-bun/BunPath"
 import { describe, expect, it } from "@effect/vitest"
+import * as Layout from "effect-diagram/Layout"
+import * as Solver from "effect-diagram/Solver"
 import * as Array from "effect/Array"
 import * as Command from "effect/cli/Command"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -50,8 +55,8 @@ const folder = Effect.gen(function*() {
   }
 })
 
-/** One run of the command, under `env`: how it ended, what it printed, what the cache did, and the drawings made. */
-const runIn = (env: Record<string, string>, ...argv: ReadonlyArray<string>) =>
+/** One run of the command, under `env`, what the host gives beside its own in `given`: how it ended, what it printed, what the cache did, and the drawings made. */
+const runWith = (env: Record<string, string>, given: Layer.Layer<never>, ...argv: ReadonlyArray<string>) =>
   Effect.gen(function*() {
     const ops: Array<string> = []
     let draws = 0
@@ -65,7 +70,10 @@ const runIn = (env: Record<string, string>, ...argv: ReadonlyArray<string>) =>
     const exit = yield* Command.runWith(Cli.command, { version: "0" })(argv).pipe(
       Observe.withSink(sink),
       Effect.provide(
-        Layer.provide(Host.layerWith(Option.none()), ConfigProvider.layer(ConfigProvider.fromEnv({ env })))
+        Layer.merge(
+          Layer.provide(Host.layerWith(Option.none()), ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
+          given
+        )
       ),
       Effect.exit
     )
@@ -73,6 +81,7 @@ const runIn = (env: Record<string, string>, ...argv: ReadonlyArray<string>) =>
     const stderr = Array.join(Array.map(yield* TestConsole.errorLines, globalThis.String), "\n")
     return { ended: exit._tag, ops, draws, stdout, stderr }
   }).pipe(Effect.provideServiceEffect(Console.Console, TestConsole.make))
+const runIn = (env: Record<string, string>, ...argv: ReadonlyArray<string>) => runWith(env, Layer.empty, ...argv)
 const run = (...argv: ReadonlyArray<string>) => runIn({}, ...argv)
 
 const COLD = { ended: "Success", ops: ["miss", "store"], draws: 1 }
@@ -133,6 +142,76 @@ describe("cache", () => {
       // A PNG is another picture than the SVG, and the form asked for by default the same as by name.
       expect((yield* run("draw", at("flow.mmd"), "--cache-dir", cache)).ops).toEqual(COLD.ops)
       expect((yield* run("draw", at("flow.mmd"), "--as", "png", "--cache-dir", cache)).ops).toEqual(WARM.ops)
+    }).pipe(Effect.provide(platform)))
+
+  it.effect("the layout engine a diagram names, and the address of a picture in it, name its entry", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at, cache, entries } = yield* folder
+      const nodes = `"nodes":[{"id":"a"},{"id":"b"},{"id":"c"}],"edges":[{"from":"a","to":"b"},{"from":"a","to":"c"}]`
+      const engine = (name: string) => `{${nodes},"layout":{"engine":"${name}"}}`
+      const pictured = (host: string) =>
+        String.replace(`{${nodes}}`, `{"id":"b"}`, `{"id":"b","image":"${host}/b.png"}`)
+      const sources = [
+        `{${nodes}}`,
+        engine("layered"),
+        engine("tree"),
+        engine("grid"),
+        // The bin has no ELK: drawn layered, with a warning its entry keeps.
+        engine("elk"),
+        pictured("https://a.example"),
+        pictured("https://b.example")
+      ]
+      const draw = Effect.fnUntraced(function*(source: string) {
+        yield* fs.writeFileString(at("model.json"), source)
+        const args = [at("model.json"), "--type", "flowchart", "--as", "svg", "--cache-dir", cache]
+        return yield* run("draw", ...args)
+      })
+      const cold = yield* Effect.forEach(sources, draw, { concurrency: 1 })
+      expect(cold).toMatchObject(Array.map(sources, () => COLD))
+      const warm = yield* Effect.forEach(sources, draw, { concurrency: 1 })
+      expect(warm).toMatchObject(Array.map(cold, ({ stdout }) => ({ ...WARM, stdout })))
+      expect((yield* entries).length).toBe(sources.length)
+      const svgs = yield* Effect.forEach(cold, (c) => Effect.map(answer(c.stdout), (a) => a.svg), { concurrency: 1 })
+      expect(svgs[2]).not.toBe(svgs[1])
+      expect(svgs[3]).not.toBe(svgs[1])
+      expect(warm[4]?.stdout).toContain("unknown-engine")
+    }).pipe(Effect.provide(platform)))
+
+  it.effect("what a host gives a drawing with nothing to name it by is neither answered from the folder nor kept", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at, cache, entries } = yield* folder
+      const draw = (given: Layer.Layer<never>, kind: string) =>
+        runWith({}, given, "draw", at("flow.mmd"), "--as", kind, "--cache-dir", cache)
+      const none = Layer.empty
+      for (const kind of ["svg", "png"]) expect(yield* draw(none, kind)).toMatchObject(COLD)
+      const kept = yield* Effect.forEach(yield* entries, (entry) => fs.readFileString(entry), { concurrency: 1 })
+      const solver = Solver.Solver.of({
+        capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
+        solve: () => Effect.die("the flowchart asks no solver")
+      })
+      const pictures = Assets.Assets.of({
+        resolve: () => Effect.die("the flowchart has no picture"),
+        probe: () => Effect.die("the flowchart has no picture")
+      })
+      const engine: Layout.Engine = { ...Option.getOrThrow(Array.head(Layout.builtins)), name: "mine" }
+      const rasterizer = { rasterize: () => Effect.succeed(new TextEncoder().encode("mine")) }
+      const given: ReadonlyArray<readonly [string, Layer.Layer<never>]> = [
+        ["a solver", Layer.succeed(Solver.Solver, solver)],
+        ["an engine", Layout.register([engine])],
+        ["pictures", Layer.succeed(Assets.Assets, pictures)],
+        ["faces", Layer.succeed(Text.Fonts, Text.Fonts.of({ ...Text.fontsBuiltin }))]
+      ]
+      for (const [name, layer] of given) expect([name, yield* draw(layer, "svg")]).toMatchObject([name, OFF])
+      // A rasterizer with no name draws the PNGs, and no SVG.
+      const nameless = Layer.succeed(Png.Rasterizer, rasterizer)
+      expect(yield* draw(nameless, "png")).toMatchObject(OFF)
+      expect(yield* draw(nameless, "svg")).toMatchObject(WARM)
+      expect(yield* Effect.forEach(yield* entries, (entry) => fs.readFileString(entry), { concurrency: 1 })).toEqual(
+        kept
+      )
+      for (const kind of ["svg", "png"]) expect(yield* draw(none, kind)).toMatchObject(WARM)
     }).pipe(Effect.provide(platform)))
 
   it.effect("--no-cache reads nothing and writes nothing, whatever names the folder", () =>

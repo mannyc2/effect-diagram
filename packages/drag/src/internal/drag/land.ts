@@ -11,6 +11,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { Choice, Spec } from "./dragTypes.ts"
 import { adopt } from "./glide.ts"
+import { zoneGap } from "./hull.ts"
 import { activeLeaf, checked, decide } from "./match.ts"
 import {
   type Active,
@@ -35,7 +36,6 @@ import { press } from "./press.ts"
 import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
-type Box = Scene.Box
 type ZoneTarget = Extract<LeafTarget, { readonly _tag: "Zone" }>
 
 /** A render to run: a leaf's state, a vary's numbers, a blend by its join. */
@@ -44,16 +44,13 @@ export type Job<M, A> =
   | { readonly _tag: "Vary"; readonly vary: VaryMemory<A>; readonly params: Params }
   | { readonly _tag: "Blend"; readonly blend: BlendMemory<A>; readonly choice: Choice<A> }
 
-const boxGap = (b: Box, p: Point) =>
-  Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.width), Math.max(b.y - p.y, 0, p.y - b.y - b.height))
-
 /** How far a leaf is from the grabbed point where held (`heldAt`), by what the match uses now: a keep evicts by it. */
 export const distance = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): number => {
   const g = leaf.geom
   const at = heldAt(m)
   if (g._tag === "Point") return g.eff !== undefined ? hyp(g.eff, at) : 1e9
-  const box = g.effBox !== undefined ? boxGap(g.effBox, at) : 1e9
-  return g.reach !== undefined ? Math.min(box, hyp(g.reach, at)) : box
+  const gap = g.eff !== undefined ? zoneGap(g.eff, at) : 1e9
+  return g.reach !== undefined ? Math.min(gap, hyp(g.reach, at)) : gap
 }
 
 const undrawn = <M, A>(leaf: Leaf<M, A>): boolean => !isDrawn(leaf) && !isBad(leaf)
@@ -182,14 +179,14 @@ const refuse = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): void => {
 }
 
 /**
- * A zone's render landed: its box where its state draws it (`in: "state"`), and its reach, where it draws the grabbed
+ * A zone's render landed: its ground where its state draws it (`in: "state"`), and its reach, where it draws the grabbed
  * point; each first known so enters owing the admission, as an unguessed target does.
  */
 const landZone = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, g: ZoneTarget, scene: Scene.Scene): void => {
   if (g.zoneIn === "state") {
-    g.box = zoneOf(scene, g.zone)
-    if (g.effBox === undefined && g.box !== undefined) {
-      g.effBox = g.box
+    g.drawn = zoneOf(scene, g.zone)
+    if (g.eff === undefined && g.drawn !== undefined) {
+      g.eff = g.drawn
       leaf.penalty = m.feel.admit
     }
   }
@@ -200,7 +197,7 @@ const landZone = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, g: ZoneTarget, scene:
 
 /**
  * A leaf's render landed (undefined: it failed, so the state is refused): its target is read from the scene, a zone's
- * box and reach too (`landZone`). Nothing the match uses moves until the pointer does: a guessed target glides from its
+ * ground and reach too (`landZone`). Nothing the match uses moves until the pointer does: a guessed target glides from its
  * guess, an unguessed one enters owing the admission, and a blend's weight fades in. Scenes are kept for the nearest
  * `keep` states only.
  */

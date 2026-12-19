@@ -357,18 +357,23 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
       (`Queue.sliding(1)`: moves not yet taken are replaced; `PubSub.sliding`: a slow reader gets the newest
       preview; no fiber left running), [`drag/settled.test.ts`](../packages/effect-diagram/test/drag/settled.test.ts) (`TxRef<Status>` and `awaitSettled`),
       [`Drag.test.ts`](../packages/effect-diagram/test/Drag.test.ts) (renders start nearest first, by `Scene.index`).
-  - **Deferred to v2.1** (a scope call for v2.0). The box is met by what is built, which is less than its words in
-    three places:
-    - `layerCobyla` is not Powell's COBYLA. It steps on a linear model of the residual within a trust radius, and
-      holds a vary's constraints by projecting onto them, as the Levenberg-Marquardt layer does. Powell's models each
-      constraint in its subproblem. `VarySolver` stays swappable, so the real one is a new layer.
-    - A drop zone is a box with a reach: the box round every mark that draws or shows its part, and past it the
-      distance to where its state draws the grabbed point ([`drag/zones.test.ts`](../packages/effect-diagram/test/drag/zones.test.ts)). No zone is a hull, so a
-      concave part's zone covers its whole box.
-    - `between` weighs by Delaunay triangles. `interpolation: "natural-neighbor"` is accepted and weighed as
-      `"delaunay"` (Sibson's weights are v2.1's). The twins rule's two gaps go with it: twins are read only among the
-      states listed at the press, and a step across the thin triangles that twins make farther off can still show part
-      of their change.
+  - **Built since (deferred to v2.1 in v2.0).** Each is proved under `packages/effect-diagram/test/`.
+    - `layerCobyla` is Powell's COBYLA: linear models of the pull and of each constraint over a simplex, stepped within
+      a trust region ([`drag/cobyla.test.ts`](../packages/effect-diagram/test/drag/cobyla.test.ts): his test problems reach their
+      published optima, and a vary's constraints hold). It then closes the last of the distance on the grabbed point's
+      own two axes, which values of the distance alone cannot resolve.
+    - A drop zone is the convex hull of what its part draws, through its maps and clips, not the box round it
+      ([`drag/hull-zones.test.ts`](../packages/effect-diagram/test/drag/hull-zones.test.ts)). Past it, the distance is still
+      to where its state draws the grabbed point ([`drag/zones.test.ts`](../packages/effect-diagram/test/drag/zones.test.ts)). A
+      concave part's zone covers its hull's hollows.
+    - `between`'s `interpolation: "natural-neighbor"` weighs by Sibson's natural neighbours
+      ([`drag/natural-neighbor.test.ts`](../packages/effect-diagram/test/drag/natural-neighbor.test.ts): exact at each target,
+      never negative, summing to 1, and smooth where Delaunay triangles meet). `"delaunay"` stays the default.
+    - The twins rule's first gap closes inside the targets' hull, for either interpolation: states under a screen px
+      apart share what they weigh smoothly, so the thin triangles they make farther off no longer hand it from one to
+      the other within a px. Two cases stay open, since the projection outside the hull is exact: a pointer outside it
+      nearest two twins on its rim, and a state under a px inside one of its edges (a nearly flat triangle), each
+      still turn the blend over within about a px.
 - [x] All 18 black-box `DragFeelLaws` pass against both `layerLevenbergMarquardt` and `layerCobyla` with zero reads of internal `memory`.
   - **Proved (M6, from M2's evidence).** [`laws/drag-feel-real.test.ts`](../packages/effect-diagram/test/laws/drag-feel-real.test.ts) runs each of the 18 on the real engine
     once per solver, with no known failure: on a slider between stops, continuous, blended and unguessed, and on a
@@ -379,9 +384,9 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
     solver alone. A law that finds a bug there is an `it.fails` naming it (`laws/drag-feel.ts`,
     `laws/drag-feel-diagram.test.ts`, `examples/parcel/test/feel-laws.ts`).
   - **Deferred to v2.1:**
-    - `BOX_BLEND`: `jitterPx` reads a steady walk in steps under the jitter as tremor, so a render landing on it
-      fades by time, not by travel ([`drag/fade.test.ts`](../packages/effect-diagram/test/drag/fade.test.ts)'s `it.fails`; `blend` on Parcel's box). Reading the
-      walk as a move breaks `follow` on Parcel's face.
+    - `BOX_BLEND`, on Parcel's box alone: a render landing on a steady walk in steps under the jitter now fades by
+      the walk's travel ([`drag/fade.test.ts`](../packages/effect-diagram/test/drag/fade.test.ts)), but `blend` on
+      the box still fails (`examples/parcel/test/feel-laws.ts`).
     - `TWIN_TREMOR`: under tremor the engine swings between two listed states under a px apart
       ([`laws/drag-feel-twins.test.ts`](../packages/effect-diagram/test/laws/drag-feel-twins.test.ts) pins it). Holding one twin conflicts with M2's twin-anchor tests.
 - [x] `@effect-diagram/drag/Catalog` deleted (`Diagram.dragTarget` in core only). M2: the catalog is core's (`packages/core/src/internal/catalog/`); drag's v1 copy of it went with the v1 drag (e00f0d58), and `Diagram.dragTargetV1` with core's v1 bridge (cee98227). [`layers.test.ts`](../packages/effect-diagram/test/architecture/layers.test.ts) holds drag to `Drag`, `DragTesting` and `internal/drag/**`, importing only scene and morph (M6: no motion, spec 03 §1.6).

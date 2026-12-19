@@ -91,7 +91,7 @@ export const rebased = <M, A>(
     const was = old.geom
     if (g._tag === "Point" && was._tag === "Point") g.eff = was.eff ?? g.eff
     if (g._tag === "Zone" && was._tag === "Zone") {
-      g.effBox = was.effBox ?? g.effBox
+      g.eff = was.eff ?? g.eff
       g.reach = was.reach ?? g.reach
     }
     leaf.fade = old.fade

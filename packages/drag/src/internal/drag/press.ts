@@ -59,7 +59,7 @@ const targetsOf = <M, A>(list: ReadonlyArray<Leaf<M, A>>): Scene.Scene => ({
     const g = leaf.geom
     const box = g._tag === "Point"
       ? g.eff === undefined ? undefined : { x: g.eff.x, y: g.eff.y, width: 0, height: 0 }
-      : g.effBox
+      : g.eff?.box
     return box === undefined ? [] : [{ _tag: "Rect", id: leaf.key, role: "node", ...box }]
   })
 })
@@ -101,14 +101,15 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
       }
       case "DropTarget": {
         if (leaves.has(s.state.key)) return
-        const box = zoneOf(scene, s.zone)
+        const start = zoneOf(scene, s.zone)
         const geom = {
           _tag: "Zone",
           zone: s.zone,
           zoneIn: s.in,
-          startBox: box,
-          box: s.in === "start" ? box : undefined,
-          effBox: box,
+          start,
+          drawn: s.in === "start" ? start : undefined,
+          eff: start,
+          over: undefined,
           reach: undefined
         } as const
         return addLeaf(s.state, geom, false)

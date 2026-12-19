@@ -10,6 +10,7 @@ import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type { Choice, FeelConfig, Grab, Preview } from "./dragTypes.ts"
+import { type Zone, zoneRound } from "./hull.ts"
 import type { Kernel } from "./kernel.ts"
 import { fitsConstraint, type Join, type Keyed, nudged, type Params, type VaryNode, type WrittenNode } from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
@@ -59,11 +60,14 @@ export type LeafTarget =
     readonly _tag: "Zone"
     readonly zone: string
     readonly zoneIn: "state" | "start"
-    /** The zone's box on the scene the drag started from: a shown zone holds the pointer over it too. */
-    readonly startBox: Box | undefined
-    box: Box | undefined
-    effBox: Box | undefined
-    /** Where the state's render draws the grabbed point: past its box, the zone reaches the pointer by its distance. */
+    /** The ground the part covers on the scene the drag started from: a shown zone holds the pointer over it too. */
+    readonly start: Zone | undefined
+    /** The ground it covers where the zone is read, and as the match sees it now, on its way there. */
+    drawn: Zone | undefined
+    eff: Zone | undefined
+    /** The ground a shown zone holds the pointer over, round `eff` and `start`: kept till `eff` moves. */
+    over: { readonly eff: Zone; readonly zone: Zone } | undefined
+    /** Where the state's render draws the grabbed point: past its ground, the zone reaches the pointer by its distance. */
     reach: Point | undefined
   }
 
@@ -370,26 +374,6 @@ export const hyp = (a: Point, b: Point): number => Math.sqrt((a.x - b.x) ** 2 + 
 export const huddled = (points: ReadonlyArray<Point>, r: number): boolean =>
   Array.every(points, (p, i) => Array.every(points.slice(i + 1), (q) => hyp(p, q) < r))
 
-export const inBox = (b: Box, p: Point): boolean =>
-  Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&
-  Number.between(p.y, { minimum: b.y, maximum: b.y + b.height })
-
-/** The smallest box holding both, either absent. */
-export const union = (a: Box | undefined, b: Box | undefined): Box | undefined => {
-  if (a === undefined || b === undefined) return a ?? b
-  const [x0, y0] = [Math.min(a.x, b.x), Math.min(a.y, b.y)]
-  const [x1, y1] = [Math.max(a.x + a.width, b.x + b.width), Math.max(a.y + a.height, b.y + b.height)]
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
-}
-
-/** A box grown by `d` on every side. */
-export const inflate = (b: Box, d: number): Box => ({
-  x: b.x - d,
-  y: b.y - d,
-  width: b.width + 2 * d,
-  height: b.height + 2 * d
-})
-
 export const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scene.bounds([m]))
 
 const applyMatrix = (p: Point, t: Scene.Matrix | undefined): Point =>
@@ -434,33 +418,24 @@ export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
 /** A part's main mark (`mainMarks`). */
 export const mainMark = (scene: Scene.Scene, part: string): Mark | undefined => mainMarks(scene).get(part)
 
-const zoneCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Box>>()
+const zoneCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Zone | undefined>>()
 
 /**
- * Every part's zone, cached per scene: the box round every mark that draws the part or shows it (`Scene.ofPart`), each
- * where it is drawn (`placedMark`). A Kanban column's is its lane with its heading; a Cynefin domain, which has no main
- * mark, has its region's with its words.
+ * A part's zone, kept per scene: the hull round every mark that draws the part or shows it (`Scene.ofPart`), each where
+ * it is drawn (`placedMark`); none where no mark does. A Kanban column's is its lane with its heading; a Cynefin
+ * domain, which has no main mark, has its region's with its words.
  */
-const zones = (scene: Scene.Scene): Map<string, Box> => {
-  const cached = zoneCache.get(scene)
-  if (cached !== undefined) return cached
-  const marks = new Map<string, Array<Mark>>()
-  for (const m of scene.marks) {
-    for (const part of [m.part, ...(m.parts ?? [])]) {
-      if (part === undefined) continue
-      const drawn = marks.get(part)
-      if (drawn === undefined) marks.set(part, [placedMark(scene, m)])
-      else drawn.push(placedMark(scene, m))
-    }
+export const zoneOf = (scene: Scene.Scene, part: string): Zone | undefined => {
+  let cached = zoneCache.get(scene)
+  if (cached === undefined) {
+    cached = new Map()
+    zoneCache.set(scene, cached)
   }
-  const out = new Map<string, Box>()
-  for (const [part, drawn] of marks) out.set(part, Scene.bounds(drawn))
-  zoneCache.set(scene, out)
-  return out
+  if (cached.has(part)) return cached.get(part)
+  const zone = zoneRound(Array.map(Scene.ofPart(scene, part), (m) => placedMark(scene, m)))
+  cached.set(part, zone)
+  return zone
 }
-
-/** Where a scene draws a part, its body as well as its main mark (`zones`): none where no mark draws it. */
-export const zoneOf = (scene: Scene.Scene, part: string): Box | undefined => zones(scene).get(part)
 
 /** An outline's points, every contour's one after the other: its first is where it starts, its last where it ends. */
 const pointsOf = (o: Scene.Outline): ReadonlyArray<number> =>

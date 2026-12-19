@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
@@ -17,7 +16,7 @@ import * as Schema from "effect/Schema"
 import * as PlainPatch from "../../doc/src/internal/model/patch.ts"
 import { example, type Model, Toy } from "./toy.ts"
 
-const blankDraw = () => Kernel.done(Scene.empty(0, 0))
+const blankDraw = () => Effect.succeed(Scene.empty(0, 0))
 
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
 

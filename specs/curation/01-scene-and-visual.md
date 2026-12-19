@@ -1309,7 +1309,7 @@ import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
 import type * as Solver from "./Solver.ts"
 
-// ── 1. Model, Mode Tagging, Refs, Anchors & Relations ────────────────────────
+// ── 1. Model, Refs, Anchors & Relations ──────────────────────────────────────
 
 export const TypeId = "~effect-diagram/scene/Visual" as const
 export type TypeId = typeof TypeId
@@ -1319,12 +1319,6 @@ export const RelationTypeId = "~effect-diagram/scene/VisualRelation" as const
 export type RelationTypeId = typeof RelationTypeId
 export const PreparedTypeId = "~effect-diagram/scene/PreparedVisual" as const
 export type PreparedTypeId = typeof PreparedTypeId
-
-/** Execution mode phantom tag: `"sync"` compiles via `compileSync`; `"async"` requires `prepare`/`compile`. */
-export type Mode = "sync" | "async"
-
-/** Combine modes of heterogeneous children (`"async"` dominates `"sync"`). */
-export type CombineMode<Ms extends Mode> = "async" extends Ms ? "async" : "sync"
 
 /** Individual spatial degrees of freedom owned by containers or Bluefish relations. */
 export type Dimension = "left" | "centerX" | "right" | "width" | "top" | "centerY" | "bottom" | "height"
@@ -1408,10 +1402,9 @@ export interface Relation extends Inspectable.Inspectable {
   readonly claims: ReadonlyArray<Claim>
 }
 
-/** Declarative 2D visual tree (`Pipeable`, `Inspectable`, sync/async mode tracked at type level). */
-export interface Visual<out M extends Mode = Mode> extends Pipeable.Pipeable, Inspectable.Inspectable {
+/** Declarative 2D visual tree (`Pipeable`, `Inspectable`). */
+export interface Visual extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: TypeId
-  readonly _mode: M
   readonly _tag: string
 }
 
@@ -1559,7 +1552,7 @@ export interface SurroundOptions extends ShapePaintOptions {
   readonly id?: string | undefined
   readonly padding?: Padding | undefined
   readonly radius?: number | undefined
-  readonly label?: string | Visual<"sync"> | undefined
+  readonly label?: string | Visual | undefined
   readonly labelPosition?: "topLeft" | "top" | "bottomLeft" | "bottom" | undefined
 }
 
@@ -1570,7 +1563,7 @@ export interface ConnectOptions extends ShapePaintOptions {
   readonly arrow?: "none" | "start" | "end" | "both" | undefined
   readonly head?: string | undefined
   readonly tail?: string | undefined
-  readonly label?: string | Visual<"sync"> | undefined
+  readonly label?: string | Visual | undefined
   /** Label share along path in `[0, 1]` (default `0.5`). */
   readonly labelPos?: number | undefined
   /** Label side offset (default `"auto"`). */
@@ -1612,15 +1605,14 @@ export interface LayoutResult {
   readonly extraMarks?: ReadonlyArray<Scene.Mark> | undefined
 }
 
-export interface CustomLayoutOptions<M extends Mode> {
+export interface CustomLayoutOptions {
   readonly key: string
   readonly version: number
-  readonly mode?: M | undefined
   readonly children: ReadonlyArray<{ readonly id: string; readonly visual: Visual }>
   readonly solve: (
     measured: ReadonlyMap<string, Scene.Size>,
     constraints: BoxConstraints
-  ) => M extends "sync" ? LayoutResult : Effect.Effect<LayoutResult, Solver.LayoutError>
+  ) => LayoutResult | Effect.Effect<LayoutResult, Solver.LayoutError>
 }
 
 export interface CompileOptions {
@@ -1632,6 +1624,8 @@ export interface CompileOptions {
   readonly look?: Look.Look | undefined
   /** Previous `PreparedVisual` enabling Stage-1 incremental subtree reuse. */
   readonly previous?: Option.Option<PreparedVisual> | PreparedVisual | undefined
+  /** The text measure when the caller has one: no font is prepared again and `Text.TextMetrics` is not needed. */
+  readonly measure?: Text.Measure | undefined
 }
 
 export interface EvaluateOptions {
@@ -1647,40 +1641,40 @@ export interface EvaluateOptions {
 
 // ── 2. Constructors (API-03: Primary Payload First, Trailing `options?`) ─────
 
-export const empty: Visual<"sync">
+export const empty: Visual
 export const ref: (name: string, options?: { readonly select?: (prepared: PreparedVisual) => Scene.Box }) => Ref
-export const rect: (options: RectOptions) => Visual<"sync">
-export const circle: (options: CircleOptions) => Visual<"sync">
-export const ellipse: (options: EllipseOptions) => Visual<"sync">
-export const line: (from: Scene.Point, to: Scene.Point, options?: LineOptions) => Visual<"sync">
-export const path: (outline: Scene.Outline, options?: ShapePaintOptions) => Visual<"sync">
-export const polygon: (points: ReadonlyArray<Scene.Point>, options?: ShapePaintOptions) => Visual<"sync">
-export const text: (content: string, options?: TextOptions) => Visual<"sync">
-export const image: (href: string, options: ImageOptions) => Visual<"sync">
-export const icon: (name: string, options?: IconOptions) => Visual<"sync">
-export const fromScene: (scene: Scene.Scene, options?: { readonly id?: string | undefined }) => Visual<"sync">
-export const marks: <A>(options: MarksOptions<A>) => Visual<"sync">
+export const rect: (options: RectOptions) => Visual
+export const circle: (options: CircleOptions) => Visual
+export const ellipse: (options: EllipseOptions) => Visual
+export const line: (from: Scene.Point, to: Scene.Point, options?: LineOptions) => Visual
+export const path: (outline: Scene.Outline, options?: ShapePaintOptions) => Visual
+export const polygon: (points: ReadonlyArray<Scene.Point>, options?: ShapePaintOptions) => Visual
+export const text: (content: string, options?: TextOptions) => Visual
+export const image: (href: string, options: ImageOptions) => Visual
+export const icon: (name: string, options?: IconOptions) => Visual
+export const fromScene: (scene: Scene.Scene, options?: { readonly id?: string | undefined }) => Visual
+export const marks: <A>(options: MarksOptions<A>) => Visual
 
-export const row: <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+export const row: (
+  children: ReadonlyArray<Visual>,
   options?: StackOptions
-) => Visual<CombineMode<Ms>>
-export const column: <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+) => Visual
+export const column: (
+  children: ReadonlyArray<Visual>,
   options?: StackOptions
-) => Visual<CombineMode<Ms>>
-export const grid: <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+) => Visual
+export const grid: (
+  children: ReadonlyArray<Visual>,
   options: GridOptions
-) => Visual<CombineMode<Ms>>
-export const zStack: <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+) => Visual
+export const zStack: (
+  children: ReadonlyArray<Visual>,
   options?: { readonly anchor?: BoxAnchor | undefined }
-) => Visual<CombineMode<Ms>>
-export const canvas: <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+) => Visual
+export const canvas: (
+  children: ReadonlyArray<Visual>,
   options?: CanvasOptions
-) => Visual<CombineMode<Ms>>
+) => Visual
 export const facet: <A>(options: FacetOptions<A>) => Visual
 
 /** Pure connector & callout constructors (attach to layouts via `Visual.withOverlay`, `S2`). */
@@ -1688,12 +1682,12 @@ export const connect: (
   from: AnchorRef | AnchorExpr,
   to: AnchorRef | AnchorExpr,
   options?: ConnectOptions
-) => Visual<"sync">
+) => Visual
 export const callout: (
   target: AnchorRef | AnchorExpr,
-  content: Visual<"sync">,
+  content: Visual,
   options?: CalloutOptions
-) => Visual<"sync">
+) => Visual
 
 /** Pure Bluefish relation constructors (attach via `Visual.withRelations`, `S2`). */
 export const align: (axis: AlignAxis, refs: ReadonlyArray<Ref>, options?: AlignOptions) => Relation
@@ -1713,72 +1707,79 @@ export namespace Anchor {
 }
 
 /** Public Tier-3 layout extension hook (`PAT-19`, explicit `(key, version)` cache soundness). */
-export const customLayout: <M extends Mode = "async">(options: CustomLayoutOptions<M>) => Visual<M>
+export const customLayout: (options: CustomLayoutOptions) => Visual
 
 // ── 3. Combinators & Modifiers (All Predicate-Form `dual`) ───────────────────
 
 export const bind: {
-  (ref: Ref): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, ref: Ref): Visual<M>
+  (ref: Ref): (self: Visual) => Visual
+  (self: Visual, ref: Ref): Visual
 }
 export const qualify: {
-  (prefix: string): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, prefix: string): Visual<M>
+  (prefix: string): (self: Visual) => Visual
+  (self: Visual, prefix: string): Visual
 }
-export const localize: <M extends Mode>(self: Visual<M>) => Visual<M>
+export const localize: (self: Visual) => Visual
 export const pad: {
-  (padding: Padding): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, padding: Padding): Visual<M>
+  (padding: Padding): (self: Visual) => Visual
+  (self: Visual, padding: Padding): Visual
 }
 export const place: {
-  (at: Scene.Point | AnchorExpr): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M>
+  (at: Scene.Point | AnchorExpr): (self: Visual) => Visual
+  (self: Visual, at: Scene.Point | AnchorExpr): Visual
 }
 export const withId: {
-  (id: string): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, id: string): Visual<M>
+  (id: string): (self: Visual) => Visual
+  (self: Visual, id: string): Visual
 }
 export const withOpacity: {
-  (opacity: number): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, opacity: number): Visual<M>
+  (opacity: number): (self: Visual) => Visual
+  (self: Visual, opacity: number): Visual
 }
 export const withPose: {
-  (pose: Scene.Pose): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M>
+  (pose: Scene.Pose): (self: Visual) => Visual
+  (self: Visual, pose: Scene.Pose): Visual
 }
 export const withBackdrop: {
-  (backdrop: Visual<"sync">): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M>
+  (backdrop: Visual): (self: Visual) => Visual
+  (self: Visual, backdrop: Visual): Visual
 }
 export const withOverlay: {
-  <Ms extends Mode = "sync">(
-    overlays: ReadonlyArray<Visual<Ms>>
-  ): <M extends Mode>(self: Visual<M>) => Visual<CombineMode<M | Ms>>
-  <M extends Mode, Ms extends Mode = "sync">(
-    self: Visual<M>,
-    overlays: ReadonlyArray<Visual<Ms>>
-  ): Visual<CombineMode<M | Ms>>
+  (
+    overlays: ReadonlyArray<Visual>
+  ): (self: Visual) => Visual
+  (
+    self: Visual,
+    overlays: ReadonlyArray<Visual>
+  ): Visual
 }
 export const withRelations: {
-  (relations: ReadonlyArray<Relation>): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, relations: ReadonlyArray<Relation>): Visual<M>
+  (relations: ReadonlyArray<Relation>): (self: Visual) => Visual
+  (self: Visual, relations: ReadonlyArray<Relation>): Visual
 }
 export const beside: {
-  <M2 extends Mode>(
-    that: Visual<M2>,
+  (
+    that: Visual,
     options: { readonly direction: Scene.Point; readonly gap?: number | undefined }
-  ): <M1 extends Mode>(self: Visual<M1>) => Visual<CombineMode<M1 | M2>>
-  <M1 extends Mode, M2 extends Mode>(
-    self: Visual<M1>,
-    that: Visual<M2>,
+  ): (self: Visual) => Visual
+  (
+    self: Visual,
+    that: Visual,
     options: { readonly direction: Scene.Point; readonly gap?: number | undefined }
-  ): Visual<CombineMode<M1 | M2>>
+  ): Visual
 }
 
 // ── 4. Eliminators & 2-Stage Incremental Compiler (`dual`) ───────────────────
 
 /** Stage 1: Measure, verify claims/SCC, solve layouts, cache obstacle-avoiding routes (`R = Text.TextMetrics`). */
 export const prepare: {
+  (
+    options: CompileOptions & { readonly measure: Text.Measure }
+  ): (self: Visual) => Effect.Effect<PreparedVisual, Solver.LayoutError>
+  (
+    self: Visual,
+    options: CompileOptions & { readonly measure: Text.Measure }
+  ): Effect.Effect<PreparedVisual, Solver.LayoutError>
   (options?: CompileOptions): (self: Visual) => Effect.Effect<PreparedVisual, Solver.LayoutError, Text.TextMetrics>
   (self: Visual, options?: CompileOptions): Effect.Effect<PreparedVisual, Solver.LayoutError, Text.TextMetrics>
 }
@@ -1803,19 +1804,15 @@ export const repaint: {
 
 /** One-shot Stage 1 + Stage 2 convenience (`R = Text.TextMetrics`). */
 export const compile: {
+  (
+    options: CompileOptions & { readonly measure: Text.Measure }
+  ): (self: Visual) => Effect.Effect<Scene.Scene, Solver.LayoutError>
+  (
+    self: Visual,
+    options: CompileOptions & { readonly measure: Text.Measure }
+  ): Effect.Effect<Scene.Scene, Solver.LayoutError>
   (options?: CompileOptions): (self: Visual) => Effect.Effect<Scene.Scene, Solver.LayoutError, Text.TextMetrics>
   (self: Visual, options?: CompileOptions): Effect.Effect<Scene.Scene, Solver.LayoutError, Text.TextMetrics>
-}
-
-/** Strictly synchronous compilation — rejects `Visual<"async">` at compile time! */
-export const compileSync: {
-  (
-    options: CompileOptions & { readonly measure: Text.Measure }
-  ): (self: Visual<"sync">) => Result.Result<Scene.Scene, Solver.LayoutError>
-  (
-    self: Visual<"sync">,
-    options: CompileOptions & { readonly measure: Text.Measure }
-  ): Result.Result<Scene.Scene, Solver.LayoutError>
 }
 
 /** `diagrams` envelope extent of a `PreparedVisual` along unit `direction` (`dual`). */
@@ -1866,18 +1863,16 @@ const scatter = Visual.marks({
 
 ### Compile-Time Bad-Usage Matrix (`packages/effect-diagram/test/types/scene-visual.type.test.ts`)
 
-| #       | Assertion (MUST Fail Compilation with `@ts-expect-error`)                                                            | Proves                                                                                   |
-| ------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| **V1**  | `Visual.compileSync(Visual.customLayout({ key: "k", version: 1, mode: "async", children: [], solve }), { measure })` | `compileSync` rejects `Visual<"async">`.                                                 |
-| **V2**  | `Visual.compileSync(Visual.row([syncNode, asyncNode]), { measure })`                                                 | `CombineMode<Ms>` propagates `"async"` upward through `row`/`column`/`withOverlay`.      |
-| **V3**  | `Effect.runSync(Visual.compile(Visual.text("hi")))` (without providing `Text.TextMetrics`)                           | Explicit `Text.TextMetrics` Service prevents silent wrong-font defaults (`P0-09`).       |
-| **V4**  | `Visual.row({ gap: 8 }, [Visual.empty])`                                                                             | `API-03` children-first order caught at compile time.                                    |
-| **V5**  | `Visual.rect(120, 60)` / `Visual.circle(24)`                                                                         | Named dimension bags prevent width/height or radius/diameter mix-ups (`API-03`).         |
-| **V6**  | `Scene.find(scene, "a").id` (treating `Option<Mark>` as `Mark`)                                                      | `Option` return contract enforced (`API-06`).                                            |
-| **V7**  | `Look.colorOf(palette, "accent").toUpperCase()`                                                                      | `Option<string>` enforced on `Look` lookups (`API-06`).                                  |
-| **V8**  | `Visual.withRelations([Visual.connect(a.right, b.left)])`                                                            | `Visual` connectors cannot be passed where `Relation` is expected (`API-04` / `S2`).     |
-| **V9**  | `Camera.zoomAt(cam, 2, pt, size)` vs `cam.pipe(Camera.zoomAt(2, pt, size))`                                          | `expectTypeOf` asserts identical inferred types for data-first & data-last `dual` calls. |
-| **V10** | `Scene.mixMatrix(...)` / `Scene.lineTo(...)` / `Scene.frame(...)`                                                    | Deleted/renamed v1 exports are absent from `@effect-diagram/scene/Scene`.                |
+| #       | Assertion (MUST Fail Compilation with `@ts-expect-error`)                                  | Proves                                                                                   |
+| ------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| **V3**  | `Effect.runSync(Visual.compile(Visual.text("hi")))` (without providing `Text.TextMetrics`) | Explicit `Text.TextMetrics` Service prevents silent wrong-font defaults (`P0-09`).       |
+| **V4**  | `Visual.row({ gap: 8 }, [Visual.empty])`                                                   | `API-03` children-first order caught at compile time.                                    |
+| **V5**  | `Visual.rect(120, 60)` / `Visual.circle(24)`                                               | Named dimension bags prevent width/height or radius/diameter mix-ups (`API-03`).         |
+| **V6**  | `Scene.find(scene, "a").id` (treating `Option<Mark>` as `Mark`)                            | `Option` return contract enforced (`API-06`).                                            |
+| **V7**  | `Look.colorOf(palette, "accent").toUpperCase()`                                            | `Option<string>` enforced on `Look` lookups (`API-06`).                                  |
+| **V8**  | `Visual.withRelations([Visual.connect(a.right, b.left)])`                                  | `Visual` connectors cannot be passed where `Relation` is expected (`API-04` / `S2`).     |
+| **V9**  | `Camera.zoomAt(cam, 2, pt, size)` vs `cam.pipe(Camera.zoomAt(2, pt, size))`                | `expectTypeOf` asserts identical inferred types for data-first & data-last `dual` calls. |
+| **V10** | `Scene.mixMatrix(...)` / `Scene.lineTo(...)` / `Scene.frame(...)`                          | Deleted/renamed v1 exports are absent from `@effect-diagram/scene/Scene`.                |
 
 ---
 
@@ -1918,4 +1913,4 @@ stays a failure until it is built or the user strikes it.
 | `scene/Solver` | `Size`                                                                                                                 | Named in the sheets outside the blocks      |
 | `scene/Solver` | `isLayoutError`                                                                                                        | In no sheet: as built (M0–M5), not reviewed |
 | `scene/Visual` | `audit`                                                                                                                | Named in the sheets outside the blocks      |
-| `scene/Visual` | `Audit`, `BesideOptions`, `CompileSyncOptions`, `prepareSync`                                                          | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Visual` | `Audit`, `BesideOptions`                                                                                               | In no sheet: as built (M0–M5), not reviewed |

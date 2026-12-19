@@ -11,9 +11,11 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import type * as Differ from "effect/Differ"
+import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
 import type * as Optic from "effect/Optic"
 import type * as Option from "effect/Option"
@@ -25,10 +27,10 @@ export const TypeId = "~effect-diagram/core/Diagram" as const
 export type TypeId = typeof TypeId
 
 /**
- * What a drawing gets: everything explicit, nothing ambient. Named for what it is, a drawing's environment, so it
- * never shadows `effect/Context`.
+ * What a drawing gets for one attempt: everything explicit, nothing ambient. Named for what it is, so it never shadows
+ * `effect/Context`.
  */
-export interface DrawEnv {
+export interface DrawAttempt {
   /** The look for this type, already merged with the model's `look` and refined per type. */
   readonly look: Look.Look
   /**
@@ -44,9 +46,8 @@ export interface DrawEnv {
   /** Settings for this attempt: type defaults, then a form's (unset keys only), the model's, the draw's layer. */
   readonly settings: Layout.Settings
   /**
-   * The engines this draw offers, the type's own first; plain engines only: `draw` has already run any engine that
-   * waits and hands its placement on. A drawing that runs an engine hands them on (`{ engines }`), so a group in its
-   * graph may name any of them.
+   * The engines this draw offers, the type's own first, whether each places at once, in slices or by waiting. A drawing
+   * that runs an engine hands them on (`{ engines }`), so a group in its graph may name any of them.
    */
   readonly engines: ReadonlyArray<Layout.Engine>
   /**
@@ -55,21 +56,23 @@ export interface DrawEnv {
    * layout engine starts from); a drawing that returns a visual is prepared over it, reusing its unchanged subtrees.
    */
   readonly previous: Visual.PreparedVisual | undefined
+  /**
+   * What the form's `needs` worked out for this attempt (`Need.prepared`): the type's own, so a drawing measures once.
+   * Absent when the form has no `needs`, or fitting had no call to ask it.
+   */
+  readonly prepared?: unknown
 }
 
-/**
- * What a drawing gives (contract C1): the scene it drew, or a sync visual that `draw` prepares (`Visual.prepareSync`)
- * in the attempt's look and measure, over `DrawEnv.previous`. Visuals are sync: a drawing is a plain run, and `draw`
- * has met any engine that waits before it runs.
- */
-export type Picture = Scene.Scene | Visual.Visual<"sync">
+/** What a drawing gives (contract C1): the scene it drew, or a visual that the draw prepares (`Visual.prepare`). */
+export type Picture = Scene.Scene | Visual.Visual
 
 /**
- * A type's drawing: plain code returning a resumable run (`Kernel.done(scene)` when it is quick). A run that ends in
- * a visual may peek scenes on the way (a layout's best so far).
+ * A type's drawing: an Effect of its picture, `Effect.succeed(scene)` when it is quick. It waits where it must, on a
+ * layout engine or a visual's custom layout; a long one of its own runs in `Kernel.cooperative`, whose `peek` may show
+ * the scenes it has on the way (`Kernel.Provisional`).
  */
-export interface Drawing<in M> {
-  (model: M, env: DrawEnv): Kernel.Run<Picture>
+export interface Drawing<in M, R = never> {
+  (model: M, attempt: DrawAttempt): Effect.Effect<Picture, Solver.LayoutError | Kernel.BudgetExceeded, R>
 }
 
 /** A lint rule: warnings that never fail a check (an unconnected node, a label too long for any form). */
@@ -102,7 +105,7 @@ export interface Drawable<M> {
    */
   readonly collections?: ReadonlyArray<Part.Keying> | undefined
   /**
-   * The rule fields its drawing honours itself from `DrawEnv.style` besides `hidden`: what it measures or places
+   * The rule fields its drawing honours itself from `DrawAttempt.style` besides `hidden`: what it measures or places
    * (`Look.Shaping`; a rule setting another is `unhonored`) and paint it derives (a wash of a rule's fill), which the
    * draw leaves as drawn. A function gives them for the fitted scene when forms differ.
    */
@@ -114,7 +117,7 @@ export interface Drawable<M> {
   readonly derive?: ((model: M) => M) | undefined
   /**
    * The type's own style for some parts, by key (a fork's filled bar, a C4 person's tone), under the look's rules:
-   * `DrawEnv.style` gives it merged with them, and the draw paints it as it paints them.
+   * `DrawAttempt.style` gives it merged with them, and the draw paints it as it paints them.
    */
   readonly styles?: ((model: M) => Iterable<readonly [part: string, style: Look.Style]>) | undefined
 }
@@ -227,11 +230,13 @@ export interface Form<in M> {
    * measure). An attempt that could then neither fit nor scale within the text floor is passed by unlaid, its
    * estimate kept in `fit.tried`; the last form the author's direction holds is always laid out.
    */
-  readonly needs?: ((model: M, env: DrawEnv) => Need) | undefined
+  readonly needs?: ((model: M, attempt: DrawAttempt) => Need) | undefined
 }
 
 /** What a form needs: at least `width`, and its smallest text at most `smallestText` (0 when it may draw none). */
 export interface Need {
   readonly width: number
   readonly smallestText: number
+  /** What finding it worked out (the parts measured, say), handed to the attempt's drawing (`DrawAttempt.prepared`). */
+  readonly prepared?: unknown
 }

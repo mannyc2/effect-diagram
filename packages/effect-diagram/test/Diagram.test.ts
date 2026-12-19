@@ -153,7 +153,7 @@ describe("Diagram.register", () => {
     })
     const D = Diagram.make(S, {
       name: "pluralCheck",
-      drawing: () => Kernel.done(Scene.empty(10, 10)),
+      drawing: () => Effect.succeed(Scene.empty(10, 10)),
       forms: [],
       engines: [],
       guide: { use: "", avoid: "", example: { classes: [{ id: "Order" }], processes: [{ id: "Pay" }] } }
@@ -335,7 +335,7 @@ describe("Diagram.draw and the budget", () => {
           ...options,
           forms: undefined,
           drawing: () =>
-            Kernel.make({
+            Kernel.cooperative({
               init: () => null,
               step: () => {
                 if (!done) took()

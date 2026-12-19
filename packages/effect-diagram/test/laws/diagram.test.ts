@@ -61,7 +61,7 @@ describe("the diagram laws", () => {
   it.effect("diagramUsesPublicVisualLaw fails on a visual that repeats the drawing as one leaf, which compiles to it", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Flowchart, Flowchart.guide.example)
-      const opaque: Testing.DiagramLaws.ToVisual = () => Visual.fromScene(scene)
+      const opaque: Testing.DiagramLaws.ToVisual = () => Effect.succeed(Visual.fromScene(scene))
       expect(Equal.equals(yield* Visual.compile(Visual.fromScene(scene)), scene)).toBe(true)
       const r = yield* DiagramLaws.diagramUsesPublicVisualLaw(Flowchart, Flowchart.guide.example, { toVisual: opaque })
       expect(r.ok).toBe(false)

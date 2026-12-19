@@ -23,7 +23,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Track from "@effect-diagram/layout/Track"
@@ -46,15 +45,18 @@ type Fonts = {
   readonly axis: Text.Font
 }
 /** What every part of the drawing reads, and the marks and problems it adds to. */
-type G = { readonly model: Gantt; readonly context: Diagram.DrawEnv; readonly p: Plan; readonly m: Look.Metrics } & {
-  readonly fonts: Fonts
-  readonly stacked: boolean
-  readonly margin: number
-  readonly W: number
-  readonly inner: number
-  readonly grid: number
-  needed: number
-} & D.Board
+type G =
+  & { readonly model: Gantt; readonly context: Diagram.DrawAttempt; readonly p: Plan; readonly m: Look.Metrics }
+  & {
+    readonly fonts: Fonts
+    readonly stacked: boolean
+    readonly margin: number
+    readonly W: number
+    readonly inner: number
+    readonly grid: number
+    needed: number
+  }
+  & D.Board
 type Axis = { readonly x: (t: number) => number; readonly px0: number; readonly px1: number } & {
   readonly d0: number
   readonly d1: number
@@ -521,9 +523,7 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   shade(G, A, R, y0)
   const size = [stacked ? Math.max(W, G.needed) : G.needed, bottom + margin] as const
   const desc = model.description ?? describe(model)
-  return Kernel.done(
-    K.finish("gantt", context, size, D.layered(G), model, desc, G.problems)
-  )
+  return K.finish("gantt", context, size, D.layered(G), model, desc, G.problems)
 }
 
 /** Alt text: the title, the counts, the span, and the first tasks. */

@@ -25,7 +25,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
@@ -119,7 +118,7 @@ const omitted = (
   return problems
 }
 
-const fontsOf = (m: Diagram.DrawEnv["look"]["metrics"]) =>
+const fontsOf = (m: Diagram.DrawAttempt["look"]["metrics"]) =>
   ({
     name: D.fontOf(m, "label", { weight: 600 }),
     small: D.fontOf(m, "caption"),
@@ -327,17 +326,15 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   ] as const
   const all = [...solve.problems, ...omitted(model, keys, later, [shown, notes])]
   const desc = model.description ?? describe(model)
-  return Kernel.done(
-    K.finish(
-      "eventmodeling",
-      context,
-      size,
-      D.layered(board),
-      model,
-      desc,
-      all,
-      K.boxesOf(solve.solved, margin, top)
-    )
+  return K.finish(
+    "eventmodeling",
+    context,
+    size,
+    D.layered(board),
+    model,
+    desc,
+    all,
+    K.boxesOf(solve.solved, margin, top)
   )
 }
 
@@ -358,7 +355,7 @@ export const describe = (model: EventModeling): string => {
  * drawing solves them, the title, and the smallest text it draws. Unknown (0) under layout rules or a direction down
  * the page.
  */
-const wide = (model: EventModeling, context: Diagram.DrawEnv): Fit.Need => {
+const wide = (model: EventModeling, context: Diagram.DrawAttempt): Fit.Need => {
   const m = context.look.metrics
   const room = context.width
   const { rules = [], direction } = context.settings

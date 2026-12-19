@@ -3,7 +3,7 @@
  * anywhere in it, Fletcher / CeTZ anchors, live connectors and callouts, and layouts of one's own, compiled to a
  * `Scene` in two stages.
  *
- * Stage 1 (`prepare`, an Effect that needs `Text.TextMetrics`) measures and lays out: constraints go down and sizes
+ * Stage 1 (`prepare`, an Effect that needs `Text.TextMetrics` unless it is given a measure) measures and lays out: constraints go down and sizes
  * come up, as Flutter's `BoxConstraints`; every container owns the places of the children it places; relations
  * (`align`, `distribute`, `surround`) attach to a subtree with `withRelations`, each claiming the dimensions it
  * writes, and a second owner of one fails with `LayoutError("Overconstrained")` naming both. Relations run in the
@@ -14,9 +14,9 @@
  * Stage 2 (`evaluate`, pure) draws the prepared visual with live poses, opacities and paints by id and the camera:
  * connectors and callouts follow their nodes, their routes rubber-banded rather than routed again.
  *
- * A visual's mode is in its type: `Visual<"sync">` compiles with `compileSync` and a measure; a visual holding an
- * async `customLayout` is `Visual<"async">`, which only `prepare` and `compile` take. Names bound with `bind` are
- * prefixed by `qualify` and sealed by `localize`, as in `diagrams`.
+ * A visual is walked once: a `customLayout` whose solve is an Effect is waited for where the walk meets it, and a visual
+ * with none is laid out without a wait. Names bound with `bind` are prefixed by `qualify` and sealed by `localize`, as
+ * in `diagrams`.
  *
  * @since 1.0.0
  */
@@ -25,14 +25,11 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as Result from "effect/Result"
 import * as Arrange from "./internal/visual/arrange.ts"
 import * as Emit from "./internal/visual/emit.ts"
-import * as Layout from "./internal/visual/layout.ts"
 import * as N from "./internal/visual/node.ts"
 import * as Prep from "./internal/visual/prepare.ts"
 import * as Refs from "./internal/visual/refs.ts"
@@ -44,7 +41,6 @@ import type {
   CalloutOptions,
   CanvasOptions,
   CircleOptions,
-  CombineMode,
   CompileOptions,
   ConnectOptions,
   CustomLayoutOptions,
@@ -54,10 +50,8 @@ import type {
   GridOptions,
   IconOptions,
   ImageOptions,
-  LayoutResult,
   LineOptions,
   MarksOptions,
-  Mode,
   Padding,
   PreparedVisual,
   RectOptions,
@@ -70,7 +64,7 @@ import type {
 } from "./internal/visual/visualTypes.ts"
 import * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
-import { isLayoutError, LayoutError } from "./Solver.ts"
+import type { LayoutError } from "./Solver.ts"
 
 export { PreparedTypeId, RefTypeId, RelationTypeId, TypeId } from "./internal/visual/visualTypes.ts"
 export type {
@@ -84,7 +78,6 @@ export type {
   CanvasOptions,
   CircleOptions,
   Claim,
-  CombineMode,
   CompileOptions,
   ConnectOptions,
   CustomLayoutOptions,
@@ -99,7 +92,6 @@ export type {
   LayoutResult,
   LineOptions,
   MarksOptions,
-  Mode,
   Padding,
   PreparedVisual,
   RectOptions,
@@ -129,50 +121,45 @@ export const isPreparedVisual = (u: unknown): u is PreparedVisual =>
 
 // ── 2. Constructors ──────────────────────────────────────────────────────────
 
-const sync = (node: N.Node): Visual<"sync"> => N.visualOf<"sync">(node)
-
 /** Nothing, at no size. */
-export const empty: Visual<"sync"> = /*#__PURE__*/ sync(/*#__PURE__*/ N.make<N.Empty>({ _tag: "Empty", _mode: "sync" }))
+export const empty: Visual = /*#__PURE__*/ N.make<N.Empty>({ _tag: "Empty" })
 
 /** A ref binding `name` (see `bind`); `select` gives a box of the prepared visual to use for it in `boxOf`. */
 export const ref: (name: string, options?: { readonly select?: (prepared: PreparedVisual) => Scene.Box }) => Ref =
   Refs.ref
 
 /** A rectangle: its own size, else the size it is given (a backdrop takes its host's). */
-export const rect = (options: RectOptions): Visual<"sync"> =>
-  sync(N.make<N.RectNode>({ _tag: "Rect", _mode: "sync", options }))
+export const rect = (options: RectOptions): Visual => N.make<N.RectNode>({ _tag: "Rect", options })
 
 /** A circle. */
-export const circle = (options: CircleOptions): Visual<"sync"> =>
-  sync(N.make<N.CircleNode>({ _tag: "Circle", _mode: "sync", options }))
+export const circle = (options: CircleOptions): Visual => N.make<N.CircleNode>({ _tag: "Circle", options })
 
 /** An ellipse. */
-export const ellipse = (options: EllipseOptions): Visual<"sync"> =>
-  sync(N.make<N.EllipseNode>({ _tag: "Ellipse", _mode: "sync", options }))
+export const ellipse = (options: EllipseOptions): Visual => N.make<N.EllipseNode>({ _tag: "Ellipse", options })
 
 /** A line from one point to another, in its own coordinates. */
-export const line = (from: Scene.Point, to: Scene.Point, options?: LineOptions): Visual<"sync"> =>
-  sync(N.make<N.LineNode>({ _tag: "Line", _mode: "sync", from, to, options: options ?? {} }))
+export const line = (from: Scene.Point, to: Scene.Point, options?: LineOptions): Visual =>
+  N.make<N.LineNode>({ _tag: "Line", from, to, options: options ?? {} })
 
 /** A path, its box starting where its outline does. */
-export const path = (outline: Scene.Outline, options?: ShapePaintOptions): Visual<"sync"> =>
-  sync(N.make<N.PathNode>({ _tag: "Path", _mode: "sync", outline, options: options ?? {} }))
+export const path = (outline: Scene.Outline, options?: ShapePaintOptions): Visual =>
+  N.make<N.PathNode>({ _tag: "Path", outline, options: options ?? {} })
 
 /** A closed polygon. */
-export const polygon = (points: ReadonlyArray<Scene.Point>, options?: ShapePaintOptions): Visual<"sync"> =>
-  sync(N.make<N.PolygonNode>({ _tag: "Polygon", _mode: "sync", points, options: options ?? {} }))
+export const polygon = (points: ReadonlyArray<Scene.Point>, options?: ShapePaintOptions): Visual =>
+  N.make<N.PolygonNode>({ _tag: "Polygon", points, options: options ?? {} })
 
 /** Text, measured at the look's type scale and wrapped at the widest it may be. */
-export const text = (content: string, options?: TextOptions): Visual<"sync"> =>
-  sync(N.make<N.TextNode>({ _tag: "Text", _mode: "sync", content, options: options ?? {} }))
+export const text = (content: string, options?: TextOptions): Visual =>
+  N.make<N.TextNode>({ _tag: "Text", content, options: options ?? {} })
 
 /** A picture. */
-export const image = (href: string, options: ImageOptions): Visual<"sync"> =>
-  sync(N.make<N.ImageNode>({ _tag: "Image", _mode: "sync", href, options }))
+export const image = (href: string, options: ImageOptions): Visual =>
+  N.make<N.ImageNode>({ _tag: "Image", href, options })
 
 /** An icon by name. */
-export const icon = (name: string, options?: IconOptions): Visual<"sync"> =>
-  sync(N.make<N.IconNode>({ _tag: "Icon", _mode: "sync", name, options: options ?? {} }))
+export const icon = (name: string, options?: IconOptions): Visual =>
+  N.make<N.IconNode>({ _tag: "Icon", name, options: options ?? {} })
 
 /**
  * A scene drawn as it is, at its size, its marks' and groups' ids kept; with an id, they take the id the node is drawn
@@ -181,89 +168,86 @@ export const icon = (name: string, options?: IconOptions): Visual<"sync"> =>
  * following theirs. A node drawn as a mark whose id or number spells one of its marks (or as a group, one of its
  * groups) is drawn apart instead, so a drawing taken apart into scene leaves compiles back to itself.
  */
-export const fromScene = (scene: Scene.Scene, options?: { readonly id?: string | undefined }): Visual<"sync"> =>
-  sync(N.make<N.SceneNode>({ _tag: "FromScene", _mode: "sync", scene, prefix: options?.id, id: options?.id }))
+export const fromScene = (scene: Scene.Scene, options?: { readonly id?: string | undefined }): Visual =>
+  N.make<N.SceneNode>({ _tag: "FromScene", scene, prefix: options?.id, id: options?.id })
 
 /** A bulk leaf: one node of a declared size (a relayout boundary) holding a mark per datum. */
-export const marks = <A>(options: MarksOptions<A>): Visual<"sync"> =>
-  sync(N.make<N.MarksNode>({
+export const marks = <A>(options: MarksOptions<A>): Visual =>
+  N.make<N.MarksNode>({
     _tag: "Marks",
-    _mode: "sync",
     key: options.key,
     version: options.version,
     size: options.size,
     data: options.data,
     encode: options.encode,
     marks: () => Array.map(options.data, (d, i) => options.encode(d, i))
-  }))
+  })
 
 const nodesOf = (children: ReadonlyArray<Visual>): ReadonlyArray<N.Node> => Array.map(children, N.nodeOf)
 
-const stack = <Ms extends Mode>(
+const stack = (
   tag: "Row" | "Column",
-  children: ReadonlyArray<Visual<Ms>>,
+  children: ReadonlyArray<Visual>,
   options: StackOptions | undefined
-): Visual<CombineMode<Ms>> => {
+): Visual => {
   const nodes = nodesOf(children)
-  return N.visualOf(N.make<N.StackNode>({ _tag: tag, _mode: N.modeOf(nodes), children: nodes, options: options ?? {} }))
+  return N.make<N.StackNode>({ _tag: tag, children: nodes, options: options ?? {} })
 }
 
 /** Children side by side, left to right, `gap` apart, aligned across. */
-export const row = <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+export const row = (
+  children: ReadonlyArray<Visual>,
   options?: StackOptions
-): Visual<CombineMode<Ms>> => stack("Row", children, options)
+): Visual => stack("Row", children, options)
 
 /** Children one under another, `gap` apart, aligned across. */
-export const column = <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+export const column = (
+  children: ReadonlyArray<Visual>,
   options?: StackOptions
-): Visual<CombineMode<Ms>> => stack("Column", children, options)
+): Visual => stack("Column", children, options)
 
 /** Children in rows of `columns`, each column as wide as its widest cell and each row as tall as its tallest. */
-export const grid = <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+export const grid = (
+  children: ReadonlyArray<Visual>,
   options: GridOptions
-): Visual<CombineMode<Ms>> => {
+): Visual => {
   const nodes = nodesOf(children)
-  return N.visualOf(N.make<N.GridNode>({ _tag: "Grid", _mode: N.modeOf(nodes), children: nodes, options }))
+  return N.make<N.GridNode>({ _tag: "Grid", children: nodes, options })
 }
 
 /** Children on top of each other, at the anchor (default `"center"`) of the box of the largest. */
-export const zStack = <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+export const zStack = (
+  children: ReadonlyArray<Visual>,
   options?: { readonly anchor?: BoxAnchor | undefined }
-): Visual<CombineMode<Ms>> => {
+): Visual => {
   const nodes = nodesOf(children)
   const anchor = options?.anchor ?? "center"
-  return N.visualOf(N.make<N.ZStackNode>({ _tag: "ZStack", _mode: N.modeOf(nodes), children: nodes, anchor }))
+  return N.make<N.ZStackNode>({ _tag: "ZStack", children: nodes, anchor })
 }
 
 /** Children where `place` or relations put them (else at the origin); the canvas holds them all. */
-export const canvas = <Ms extends Mode = "sync">(
-  children: ReadonlyArray<Visual<Ms>>,
+export const canvas = (
+  children: ReadonlyArray<Visual>,
   options?: CanvasOptions
-): Visual<CombineMode<Ms>> => {
+): Visual => {
   const nodes = nodesOf(children)
-  return N.visualOf(
-    N.make<N.CanvasNode>({ _tag: "Canvas", _mode: N.modeOf(nodes), children: nodes, options: options ?? {} })
-  )
+  return N.make<N.CanvasNode>({ _tag: "Canvas", children: nodes, options: options ?? {} })
 }
 
 /** Small multiples: a cell per datum in a grid, cells sharing one width and height unless `resolve` keeps their own. */
 export const facet = <A>(options: FacetOptions<A>): Visual => {
   const nodes = Array.map(options.data, (d, i) => N.nodeOf(options.render(d, i)))
   const scale = options.resolve?.scale
-  return N.visualOf(N.make<N.GridNode>({
+  return N.make<N.GridNode>({
     _tag: "Grid",
-    _mode: N.modeOf(nodes),
+
     children: nodes,
     options: { columns: options.columns ?? Number.max(1, nodes.length), gap: options.gap },
     shared: { x: scale?.x !== "independent", y: scale?.y !== "independent" }
-  }))
+  })
 }
 
-const labelNode = (label: string | Visual<"sync"> | undefined): N.Node | undefined =>
+const labelNode = (label: string | Visual | undefined): N.Node | undefined =>
   label === undefined
     ? undefined
     : typeof label === "string"
@@ -275,31 +259,29 @@ export const connect = (
   from: AnchorRef | AnchorExpr,
   to: AnchorRef | AnchorExpr,
   options?: ConnectOptions
-): Visual<"sync"> =>
-  sync(N.make<N.ConnectNode>({
+): Visual =>
+  N.make<N.ConnectNode>({
     _tag: "Connect",
-    _mode: "sync",
     from,
     to,
     options: options ?? {},
     id: options?.id,
     label: labelNode(options?.label)
-  }))
+  })
 
 /** Content centred on an anchor (default above its target) with a leader to the target; attach with `withOverlay`. */
 export const callout = (
   target: AnchorRef | AnchorExpr,
-  content: Visual<"sync">,
+  content: Visual,
   options?: CalloutOptions
-): Visual<"sync"> =>
-  sync(N.make<N.CalloutNode>({
+): Visual =>
+  N.make<N.CalloutNode>({
     _tag: "Callout",
-    _mode: "sync",
     target,
     content: N.nodeOf(content),
     options: options ?? {},
     id: options?.id
-  }))
+  })
 
 /** Refs aligned on an axis, to the first (default) or to the least, greatest or mean value among them. */
 export const align: (
@@ -333,68 +315,64 @@ export const Anchor: {
 
 /**
  * A layout of one's own over measured children (PAT-19): `solve` gets each child's size and the constraints and
- * places them. `(key, version)` stands for `solve` in the Stage-1 cache: bump `version` whenever `solve` changes.
- * With `mode: "sync"` the solve returns its result; otherwise (the default) it returns an Effect.
+ * places them, returning its result or an Effect of it. `(key, version)` stands for `solve` in the Stage-1 cache: bump
+ * `version` whenever `solve` changes.
  */
-export const customLayout = <M extends Mode = "async">(options: CustomLayoutOptions<M>): Visual<M> => {
-  const kids = Array.map(options.children, (c) => N.nodeOf(c.visual))
-  return N.visualOf<M>(N.make<N.CustomNode>({
+export const customLayout = (options: CustomLayoutOptions): Visual =>
+  N.make<N.CustomNode>({
     _tag: "Custom",
-    _mode: options.mode === "sync" && N.modeOf(kids) === "sync" ? "sync" : "async",
     key: options.key,
     version: options.version,
     children: options.children,
     solve: options.solve
-  }))
-}
+  })
 
 // ── 3. Combinators ───────────────────────────────────────────────────────────
 
 const first = (args: IArguments | ReadonlyArray<unknown>) => isVisual(args[0])
 
-const change = <M extends Mode>(self: Visual<M>, fields: N.Change): Visual<M> =>
-  N.visualOf<M>(N.update(N.nodeOf(self), fields))
+const change = (self: Visual, fields: N.Change): Visual => N.update(N.nodeOf(self), fields)
 
 /** Binds a ref's name to the visual, for relations, anchors, poses and `boxOf`. */
 export const bind: {
-  (ref: Ref): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, ref: Ref): Visual<M>
+  (ref: Ref): (self: Visual) => Visual
+  (self: Visual, ref: Ref): Visual
 } = /*#__PURE__*/ dual(
   2,
-  <M extends Mode>(self: Visual<M>, r: Ref): Visual<M> => change(self, { names: [...N.nodeOf(self).names, r.id] })
+  (self: Visual, r: Ref): Visual => change(self, { names: [...N.nodeOf(self).names, r.id] })
 )
 
 /** Prefixes every name bound inside with `prefix.` (`diagrams`' `.>>`); inside, the short names still find them. */
 export const qualify: {
-  (prefix: string): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, prefix: string): Visual<M>
-} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, prefix: string): Visual<M> => {
+  (prefix: string): (self: Visual) => Visual
+  (self: Visual, prefix: string): Visual
+} = /*#__PURE__*/ dual(2, (self: Visual, prefix: string): Visual => {
   const child = N.nodeOf(self)
-  return N.visualOf<M>(N.make<N.QualifyNode>({ _tag: "Qualify", _mode: child._mode, child, prefix }))
+  return N.make<N.QualifyNode>({ _tag: "Qualify", child, prefix })
 })
 
 /** Seals the names bound inside: relations, connectors and `boxOf` outside it cannot see them. */
-export const localize = <M extends Mode>(self: Visual<M>): Visual<M> => {
+export const localize = (self: Visual): Visual => {
   const child = N.nodeOf(self)
-  return N.visualOf<M>(N.make<N.LocalNode>({ _tag: "Local", _mode: child._mode, child }))
+  return N.make<N.LocalNode>({ _tag: "Local", child })
 }
 
 /** Room around the visual. */
 export const pad: {
-  (padding: Padding): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, padding: Padding): Visual<M>
-} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, padding: Padding): Visual<M> => {
+  (padding: Padding): (self: Visual) => Visual
+  (self: Visual, padding: Padding): Visual
+} = /*#__PURE__*/ dual(2, (self: Visual, padding: Padding): Visual => {
   const child = N.nodeOf(self)
-  return N.visualOf<M>(N.make<N.PadNode>({ _tag: "Pad", _mode: child._mode, child, padding }))
+  return N.make<N.PadNode>({ _tag: "Pad", child, padding })
 })
 
 /** Puts the visual's top-left at a point of its parent, or at an anchor (which its scope's relations settle). */
 export const place: {
-  (at: Scene.Point | AnchorExpr): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M>
+  (at: Scene.Point | AnchorExpr): (self: Visual) => Visual
+  (self: Visual, at: Scene.Point | AnchorExpr): Visual
 } = /*#__PURE__*/ dual(
   2,
-  <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M> => change(self, { at })
+  (self: Visual, at: Scene.Point | AnchorExpr): Visual => change(self, { at })
 )
 
 /**
@@ -407,21 +385,21 @@ export const place: {
  * what a press finds (`Scene.hit`) and a drag holds (spec 08 §2).
  */
 export const withId: {
-  (id: string): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, id: string): Visual<M>
-} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, id: string): Visual<M> => change(self, { id }))
+  (id: string): (self: Visual) => Visual
+  (self: Visual, id: string): Visual
+} = /*#__PURE__*/ dual(2, (self: Visual, id: string): Visual => change(self, { id }))
 
 /** Draws the visual at an opacity. */
 export const withOpacity: {
-  (opacity: number): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, opacity: number): Visual<M>
-} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, opacity: number): Visual<M> => change(self, { opacity }))
+  (opacity: number): (self: Visual) => Visual
+  (self: Visual, opacity: number): Visual
+} = /*#__PURE__*/ dual(2, (self: Visual, opacity: number): Visual => change(self, { opacity }))
 
 /** Holds the visual in a pose (about its box's centre unless the pose names an origin); layout ignores it. */
 export const withPose: {
-  (pose: Scene.Pose): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M>
-} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M> => change(self, { pose }))
+  (pose: Scene.Pose): (self: Visual) => Visual
+  (self: Visual, pose: Scene.Pose): Visual
+} = /*#__PURE__*/ dual(2, (self: Visual, pose: Scene.Pose): Visual => change(self, { pose }))
 
 /**
  * Draws a backdrop behind the visual, at the visual's size, or larger where the backdrop asks (a rectangle's own
@@ -429,37 +407,35 @@ export const withPose: {
  * Anchors and connectors trace the backdrop's outline.
  */
 export const withBackdrop: {
-  (backdrop: Visual<"sync">): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M>
-} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M> => {
+  (backdrop: Visual): (self: Visual) => Visual
+  (self: Visual, backdrop: Visual): Visual
+} = /*#__PURE__*/ dual(2, (self: Visual, backdrop: Visual): Visual => {
   const child = N.nodeOf(self)
-  return N.visualOf<M>(
-    N.make<N.BackdropNode>({ _tag: "Backdrop", _mode: child._mode, child, backdrop: N.nodeOf(backdrop) })
-  )
+  return N.make<N.BackdropNode>({ _tag: "Backdrop", child, backdrop: N.nodeOf(backdrop) })
 })
 
 /** Draws overlays over the visual: connectors, callouts, or anything placed or related. */
 export const withOverlay: {
-  <Ms extends Mode = "sync">(
-    overlays: ReadonlyArray<Visual<Ms>>
-  ): <M extends Mode>(self: Visual<M>) => Visual<CombineMode<M | Ms>>
-  <M extends Mode, Ms extends Mode = "sync">(
-    self: Visual<M>,
-    overlays: ReadonlyArray<Visual<Ms>>
-  ): Visual<CombineMode<M | Ms>>
+  (
+    overlays: ReadonlyArray<Visual>
+  ): (self: Visual) => Visual
+  (
+    self: Visual,
+    overlays: ReadonlyArray<Visual>
+  ): Visual
 } = /*#__PURE__*/ dual(2, (self: Visual, overlays: ReadonlyArray<Visual>): Visual => {
   const child = N.nodeOf(self)
   const tops = nodesOf(overlays)
-  return N.make<N.OverlayNode>({ _tag: "Overlay", _mode: N.modeOf([child, ...tops]), child, overlays: tops })
+  return N.make<N.OverlayNode>({ _tag: "Overlay", child, overlays: tops })
 })
 
 /** Attaches relations to the visual: they settle over the nodes bound inside it. */
 export const withRelations: {
-  (relations: ReadonlyArray<Relation>): <M extends Mode>(self: Visual<M>) => Visual<M>
-  <M extends Mode>(self: Visual<M>, relations: ReadonlyArray<Relation>): Visual<M>
-} = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, relations: ReadonlyArray<Relation>): Visual<M> => {
+  (relations: ReadonlyArray<Relation>): (self: Visual) => Visual
+  (self: Visual, relations: ReadonlyArray<Relation>): Visual
+} = /*#__PURE__*/ dual(2, (self: Visual, relations: ReadonlyArray<Relation>): Visual => {
   const child = N.nodeOf(self)
-  return N.visualOf<M>(N.make<N.RelationsNode>({ _tag: "Relations", _mode: child._mode, child, relations }))
+  return N.make<N.RelationsNode>({ _tag: "Relations", child, relations })
 })
 
 /** How `beside` puts one visual against another. */
@@ -472,21 +448,20 @@ export interface BesideOptions {
 
 /** `that` beside `self` along `direction`, touching (plus `gap`), their centres on one line (`diagrams`' `beside`). */
 export const beside: {
-  <M2 extends Mode>(
-    that: Visual<M2>,
+  (
+    that: Visual,
     options: BesideOptions
-  ): <M1 extends Mode>(self: Visual<M1>) => Visual<CombineMode<M1 | M2>>
-  <M1 extends Mode, M2 extends Mode>(
-    self: Visual<M1>,
-    that: Visual<M2>,
+  ): (self: Visual) => Visual
+  (
+    self: Visual,
+    that: Visual,
     options: BesideOptions
-  ): Visual<CombineMode<M1 | M2>>
+  ): Visual
 } = /*#__PURE__*/ dual(3, (self: Visual, that: Visual, options: BesideOptions): Visual => {
   const a = N.nodeOf(self)
   const b = N.nodeOf(that)
   return N.make<N.BesideNode>({
     _tag: "Beside",
-    _mode: N.modeOf([a, b]),
     self: a,
     that: b,
     direction: options.direction,
@@ -496,50 +471,71 @@ export const beside: {
 
 // ── 4. Eliminators and the two-stage compiler ────────────────────────────────
 
-const isSolveEffect = (u: unknown): u is Effect.Effect<unknown, LayoutError> => Effect.isEffect(u)
+/** Compile options with a measure: what the fonts are not prepared for, and `Text.TextMetrics` not needed. */
+type Measured = CompileOptions & { readonly measure: Text.Measure }
 
-/** An async custom layout's answer: its result, its own `LayoutError`, or `SolverFailed` for anything else. */
-const answer = (ask: Prep.Solve): Effect.Effect<LayoutResult, LayoutError> => {
-  const owner = `customLayout(${ask.node.key})`
-  const failed = (detail: string) =>
-    new LayoutError({ reason: "SolverFailed", node: ask.node.key, dimensions: [], owners: [owner], detail })
-  const out = ask.node.solve(ask.measured, ask.c)
-  return (isSolveEffect(out) ? out : Effect.succeed(out)).pipe(
-    Effect.mapError((e) => isLayoutError(e) ? e : failed(Inspectable.toStringUnknown(e))),
-    Effect.filterOrFail(Layout.isResult, () => failed("solve gave no LayoutResult"))
-  )
-}
+const isMeasured = (options: CompileOptions | undefined): options is Measured => options?.measure !== undefined
 
-const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
-  function*(self: Visual, options?: CompileOptions, retain = true) {
-    const node = N.nodeOf(self)
+/** The options with the visual's fonts prepared: the built-in measure for fonts the service can't. */
+const measured = (
+  self: Visual,
+  options: CompileOptions | undefined
+): Effect.Effect<Measured, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
     const look = options?.look ?? (yield* Look.Current)
     const metrics = yield* Text.TextMetrics
-    const measure = yield* metrics.prepare(Prep.fontsOf(node, look)).pipe(
-      Effect.orElseSucceed(() => Text.measureBuiltin)
-    )
-    const env = { measure, look }
-    const sink = options?.sink ?? (yield* Observe.bound(Observe.PASS | Observe.CACHE | Observe.SOLVER))
-    const solves: { known: Array<Prep.Solve>; pending: Array<Prep.Solve> } = { known: [], pending: [] }
-    for (let n = 0; n < Prep.PASSES; n++) {
-      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves, retain, sink, n))
-      if (Result.isFailure(out)) return yield* out.failure
-      if (out.success !== undefined) return out.success
-      for (const ask of Prep.asked(solves)) solves.known.push({ ...ask, result: yield* answer(ask) })
-    }
-    return yield* Prep.stillAsking(node)
-  }
+    const fonts = metrics.prepare(Prep.fontsOf(N.nodeOf(self), look))
+    return { ...options, look, measure: yield* Effect.orElseSucceed(fonts, () => Text.measureBuiltin) }
+  })
+
+/** Stage 1 in the fiber: the look (the options', else `Look.Current`) and the sink in effect read once. */
+const prepareIn = (self: Visual, options: Measured, retain: boolean) =>
+  Effect.withFiber((fiber) =>
+    Prep.prepare(N.nodeOf(self), {
+      env: { measure: options.measure, look: options.look ?? fiber.getRef(Look.Current) },
+      options,
+      sink: Observe.boundIn(fiber, Observe.PASS | Observe.CACHE | Observe.SOLVER),
+      retain
+    })
+  )
+
+const prepareMeasured = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare", { captureStackTrace: false })(
+  (self: Visual, options: Measured) => prepareIn(self, options, true)
 )
 
+const prepareAsked = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare", { captureStackTrace: false })(
+  (self: Visual, options: CompileOptions | undefined) =>
+    Effect.flatMap(measured(self, options), (o) => prepareIn(self, o, true))
+)
+
+function prepareWith(self: Visual, options: Measured): Effect.Effect<PreparedVisual, LayoutError>
+function prepareWith(
+  self: Visual,
+  options?: CompileOptions
+): Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>
+function prepareWith(
+  self: Visual,
+  options?: CompileOptions
+): Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics> {
+  return isMeasured(options) ? prepareMeasured(self, options) : prepareAsked(self, options)
+}
+
 /**
- * Stage 1: measures with `Text.TextMetrics`, lays out, settles relations, resolves anchors and routes connectors at
- * rest. `previous` reuses its unchanged subtrees. The options' `sink`, else the sink in effect (`Observe.Current`), is
- * told the stage-1 cache's answers, the relations' rounds and the boxes placed.
+ * Stage 1: measures with the options' `measure`, else with `Text.TextMetrics`, lays out, settles relations, resolves
+ * anchors and routes connectors at rest. `previous` reuses its unchanged subtrees. The sink in effect
+ * (`Observe.Current`) is told the stage-1 cache's answers, the relations' rounds and the boxes placed.
  */
 export const prepare: {
+  (options: CompileOptions & { readonly measure: Text.Measure }): (
+    self: Visual
+  ) => Effect.Effect<PreparedVisual, LayoutError>
   (options?: CompileOptions): (self: Visual) => Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>
+  (
+    self: Visual,
+    options: CompileOptions & { readonly measure: Text.Measure }
+  ): Effect.Effect<PreparedVisual, LayoutError>
   (self: Visual, options?: CompileOptions): Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>
-} = /*#__PURE__*/ dual(first, (self: Visual, options?: CompileOptions) => prepareWith(self, options))
+} = /*#__PURE__*/ dual(first, prepareWith)
 
 /**
  * Stage 2 (pure): the scene with live poses, opacities and paints by id and the camera; connectors rubber-band. A
@@ -581,49 +577,39 @@ export const repaint: {
 )
 
 // A compile's preparation is thrown away once its scene is out: it keeps nothing for a next (`retain` false).
-const compileWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile")(
-  function*(self: Visual, options?: CompileOptions) {
-    const prepared = yield* prepareWith(self, options, false)
-    return prepared.scene
-  }
+const compileMeasured = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile", { captureStackTrace: false })(
+  (self: Visual, options: Measured) => Effect.map(prepareIn(self, options, false), (p) => p.scene)
 )
+
+const compileAsked = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile", { captureStackTrace: false })(
+  (self: Visual, options: CompileOptions | undefined) =>
+    Effect.map(Effect.flatMap(measured(self, options), (o) => prepareIn(self, o, false)), (p) => p.scene)
+)
+
+function compileWith(self: Visual, options: Measured): Effect.Effect<Scene.Scene, LayoutError>
+function compileWith(
+  self: Visual,
+  options?: CompileOptions
+): Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
+function compileWith(
+  self: Visual,
+  options?: CompileOptions
+): Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics> {
+  return isMeasured(options) ? compileMeasured(self, options) : compileAsked(self, options)
+}
 
 /** Stage 1 and Stage 2 at once: the scene at rest. */
 export const compile: {
+  (options: CompileOptions & { readonly measure: Text.Measure }): (
+    self: Visual
+  ) => Effect.Effect<Scene.Scene, LayoutError>
   (options?: CompileOptions): (self: Visual) => Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
+  (
+    self: Visual,
+    options: CompileOptions & { readonly measure: Text.Measure }
+  ): Effect.Effect<Scene.Scene, LayoutError>
   (self: Visual, options?: CompileOptions): Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
-} = /*#__PURE__*/ dual(first, (self: Visual, options?: CompileOptions) => compileWith(self, options))
-
-/** What `compileSync` measures with, besides the compile options. */
-export type CompileSyncOptions = CompileOptions & { readonly measure: Text.Measure }
-
-/** Compiles a sync visual with a measure and no Effect; a `Visual<"async">` does not type-check. */
-export const compileSync: {
-  (options: CompileSyncOptions): (self: Visual<"sync">) => Result.Result<Scene.Scene, LayoutError>
-  (self: Visual<"sync">, options: CompileSyncOptions): Result.Result<Scene.Scene, LayoutError>
-} = /*#__PURE__*/ dual(2, (self: Visual<"sync">, options: CompileSyncOptions) => {
-  const look = options.look ?? Look.standard
-  const out = Prep.prepareSync(N.nodeOf(self), options, { measure: options.measure, look }, options.measure, false)
-  return Result.map(out, (p) => p.scene)
-})
-
-/**
- * Stage 1 of a sync visual with a measure and no Effect, as `compileSync`, keeping the preparation: what a diagram's
- * drawing, a plain run, is prepared with. `previous` reuses its unchanged subtrees.
- */
-export const prepareSync: {
-  (options: CompileSyncOptions): (self: Visual<"sync">) => Result.Result<PreparedVisual, LayoutError>
-  (self: Visual<"sync">, options: CompileSyncOptions): Result.Result<PreparedVisual, LayoutError>
-} = /*#__PURE__*/ dual(
-  2,
-  (self: Visual<"sync">, options: CompileSyncOptions): Result.Result<PreparedVisual, LayoutError> =>
-    Prep.prepareSync(
-      N.nodeOf(self),
-      options,
-      { measure: options.measure, look: options.look ?? Look.standard },
-      options.measure
-    )
-)
+} = /*#__PURE__*/ dual(first, compileWith)
 
 /** How far a prepared visual reaches from its centre along a direction (`diagrams`' envelope), by its marks' boxes. */
 export const envelope: {

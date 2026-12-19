@@ -9,7 +9,6 @@
  */
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Drag from "effect-diagram/Drag"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Effect from "effect/Effect"
@@ -53,7 +52,7 @@ const example = (): State => ({
 export const Moving = /*#__PURE__*/ State.pipe(
   /*#__PURE__*/ Diagram.make({
     name: "parcel",
-    drawing: (state: State) => Kernel.done(draw(state)),
+    drawing: (state: State) => Effect.succeed(draw(state)),
     describe: (state: State) =>
       state.on === ""
         ? "# Parcel\n\nOffstage.\n"

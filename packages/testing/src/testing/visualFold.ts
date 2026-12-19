@@ -64,12 +64,12 @@ const kids = (u: unknown, registry: Registry): Result.Result<ReadonlyArray<Visua
 }
 
 /** A sync node as a backdrop takes it: a canvas of scene leaves, each with its names and place, or a backdrop. */
-const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
+const syncNode = (u: unknown): Result.Result<Visual.Visual, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
   const names = u["names"]
   const at = u["at"]
   if (at !== undefined && !isPoint(at)) return Result.fail("a node is placed at an anchor, which does not fold")
-  const common = (v: Visual.Visual<"sync">): Visual.Visual<"sync"> => {
+  const common = (v: Visual.Visual): Visual.Visual => {
     const bound = Array.isArray(names)
       ? Array.reduce(Array.filter(names, Predicate.isString), v, (w, name) => Visual.bind(w, Visual.ref(name)))
       : v
@@ -112,7 +112,7 @@ const canvasOf = (u: Readonly<Record<string, unknown>>, registry: Registry): Res
 }
 
 /** A backdrop read back, over the one host a diagram's visual has: a scene leaf. */
-const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.Visual<"sync">, string> => {
+const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.Visual, string> => {
   const host = u["child"]
   if (!isRecord(host) || host["_tag"] !== "FromScene" || host["id"] !== undefined) {
     return Result.fail("a backdrop over other than a scene leaf does not fold yet")
@@ -153,7 +153,7 @@ const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, stri
       if (Result.isFailure(visual)) return visual
       children.push({ id: kid["id"], visual: visual.success })
     }
-    return Result.succeed(Visual.customLayout({ key, version, mode: "sync", children, solve: found.solve }))
+    return Result.succeed(Visual.customLayout({ key, version, children, solve: found.solve }))
   }
   return Result.fail(`a ${typeof tag === "string" ? tag : "nameless"} node does not fold yet`)
 }

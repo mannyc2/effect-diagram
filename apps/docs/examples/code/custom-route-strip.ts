@@ -2,10 +2,10 @@
 // `Part.collection` marks the stops and the hops between them, and `Part.ref` each hop's two ends, so the library
 // checks a model of it (a hop to a stop that isn't there is a `dangling-ref`) before it has a drawing at all.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
 const Stop = Schema.Struct({
@@ -128,7 +128,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   })
   const length = margin * 2 + n * slot
   const [width, height] = across ? [length, extent + margin] : [extent + margin, length]
-  return Kernel.done({ ...Scene.empty(width, height), type: "route", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(width, height), type: "route", title: model.title ?? "", marks })
 }
 
 export const Route = Diagram.make(Model, {

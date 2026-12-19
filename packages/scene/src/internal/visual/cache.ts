@@ -1,24 +1,26 @@
 /**
  * The Stage-1 cache: a laid-out subtree kept by its node's structural hash, its constraints and its qualify prefix,
  * and handed out again only when `Equal.equals` says the node is the same, the constraints and prefix are equal and it
- * was measured with the same look and text metrics. A hit is a deep copy, so later moves never reach what is kept.
+ * was measured with the same look and text measure. A hit is a deep copy, so later moves never reach what is kept.
  * Only nodes whose layout depends on nothing outside them are kept: leaves that measure, custom layouts
  * and fixed-size containers (relayout boundaries), and sealed or qualified scopes. A scene leaf or a bulk leaf is not:
  * its layout is its own size, cheaper to read again than its marks or its data are to hash. A one-shot preparation (one
- * that keeps nothing for a next and has no last to reuse, as `compile` and `compileSync`) keeps and finds nothing: what
+ * that keeps nothing for a next and has no last to reuse, as `compile`) keeps and finds nothing: what
  * it would keep is thrown away with it.
  *
  * Given a sink that takes `Observe.CACHE`, each answer is a `CacheOp` of `visual/stage1`: a `hit` (a kept layout handed
  * out), a `miss` (a node that may be kept but is not yet), a `store` (a layout made and kept), a `clone` (a previous
  * preparation's entry copied into this one's), and an `invalidate` (a previous preparation's cache dropped, made under
- * another look or metrics). Each names the node by its own id when it has one, and a hit, a store and a clone say how
+ * another look or measure). Each names the node by its own id when it has one, and a hit, a store and a clone say how
  * many nodes the subtree has.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
+import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 import * as Option from "effect/Option"
+import type * as Look from "../look/lookTypes.ts"
 import { clone, type Laid, qualified } from "./laid.ts"
 import type { Node } from "./node.ts"
 import type { BoxConstraints } from "./visualTypes.ts"
@@ -32,8 +34,8 @@ interface Entry {
 
 /** A cache of one preparation: what it found from the last one, and what it keeps for the next. */
 export interface Store {
-  /** What the look and the metrics were: a kept subtree is reused only under the same. */
-  readonly env: readonly [look: unknown, metrics: unknown]
+  /** What the look and the measure were: a kept subtree is reused only under the same. */
+  readonly env: readonly [look: Look.Look, measure: Text.Measure]
   readonly previous: ReadonlyMap<number, ReadonlyArray<Entry>> | undefined
   readonly next: Map<number, Array<Entry>>
   /** Whether it keeps and finds layouts: not for a one-shot preparation (see the module). */
@@ -47,28 +49,21 @@ const entriesIn = (kept: ReadonlyMap<number, ReadonlyArray<Entry>>): number =>
   Array.reduce(Array.fromIterable(kept.values()), 0, (n, list) => n + list.length)
 
 /**
- * A cache for one pass of a preparation, reusing a previous one's entries when they were made under the same look and
- * metrics; one made under others is dropped (`invalidate`), told on the preparation's first pass (`first`) only: a
- * pass run again for an async layout's answers drops the same cache again. With `retain` false and no previous to
- * reuse, it keeps and finds nothing, and tells nothing but that.
+ * A cache for a preparation, reusing a previous one's entries when they were made under the same look and measure; one
+ * made under others is dropped (`invalidate`). With `retain` false and no previous to reuse, it keeps and finds
+ * nothing, and tells nothing but that.
  */
-export const make = (
-  env: readonly [unknown, unknown],
-  previous: Store | undefined,
-  retain = true,
-  sink?: Observe.Sink,
-  first = true
-): Store => {
+export const make = (env: Store["env"], previous: Store | undefined, retain = true, sink?: Observe.Sink): Store => {
   const same = previous !== undefined && previous.env[0] === env[0] && previous.env[1] === env[1]
-  if (first && previous !== undefined && !same && sink !== undefined && (sink.mask & Observe.CACHE) !== 0) {
+  if (previous !== undefined && !same && sink !== undefined && (sink.mask & Observe.CACHE) !== 0) {
     sink.emit({ _tag: "CacheOp", cache: "visual/stage1", op: "invalidate", size: entriesIn(previous.next) })
   }
   return { env, previous: same ? previous.next : undefined, next: new Map(), live: retain || same, sink }
 }
 
 /**
- * The cache a preparation keeps for the next, once its pass is done: what it holds now under the look and metrics it
- * was made with, and neither the sink its pass told nor the last preparation's entries (each it reused is copied in),
+ * The cache a preparation keeps for the next, once it is laid out: what it holds now under the look and measure it
+ * was made with, and neither the sink it told nor the last preparation's entries (each it reused is copied in),
  * so a prepared visual kept for good holds no recorder and no layouts but its own.
  */
 export const kept = (store: Store): Store =>

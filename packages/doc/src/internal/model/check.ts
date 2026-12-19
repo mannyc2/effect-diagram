@@ -16,16 +16,16 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as Kernel from "../../Kernel.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
-import * as Plain from "../run/run.ts"
 import * as Keys from "./keys.ts"
 import * as PlainPatch from "./patch.ts"
 
 type Path = Keys.Path
 type Codec<M> = Schema.Codec<M, unknown>
 type PropPath = ReadonlyArray<PropertyKey>
-type Budget = Partial<Plain.Limits> | undefined
+type Budget = Partial<Kernel.Limits> | undefined
 type Problems = ReadonlyArray<Problem.Problem>
 type Writer = ReturnType<typeof PlainPatch.writer>
 
@@ -491,7 +491,7 @@ const parts = (cat: Part.Catalog, doc: unknown): number =>
 
 /** The `too-large` error when `doc` holds more parts than `budget.maxParts`. */
 export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Budget): Option.Option<Problem.DiagramError> => {
-  const { maxParts } = Plain.limits(budget)
+  const { maxParts } = Kernel.limits(budget)
   const actual = parts(cat, doc)
   return actual > maxParts
     ? Option.some(new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "parts", max: maxParts, actual }) }))
@@ -627,7 +627,7 @@ export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, exa
   const usable = Keys.isRec(input) && Keys.isJson(input)
   const w = PlainPatch.writer(colls, usable ? input : empty)
   if (!usable) w.out.push({ op: "replace", path: "", value: Keys.toJson(empty) })
-  const { maxParts } = Plain.limits(budget)
+  const { maxParts } = Kernel.limits(budget)
   const unusable = usable ? [] : [error("wrong-value", "", notModel(input))]
   const over = trim(w, cat, colls, maxParts)
   const found = [...unusable, ...over, ...(usable ? inspect(schema, w.doc()).problems : [])]

@@ -4,26 +4,26 @@
  * Each run of marks that draws one model part (`mark.part`) is a scene leaf bound to the part's key (a later run of the
  * same part to `key#2`, `key#3`, …), so `Visual.ref("nodes/a")` finds it and connectors and callouts can reach it. The
  * leaves sit on a canvas, each at its marks' whole-pixel corner, behind the drawing emptied of marks
- * (`Visual.withBackdrop`), which keeps its type, fit, layout and every other field and gives the visual its size. A run of marks no part claims (a
- * title, a legend) is a scene leaf bound to nothing. The canvas names the layout solver that placed the parts when the
+ * (`Visual.withBackdrop`), which keeps its type, fit, layout and every other field and gives the visual its size. A
+ * run of marks no part claims (a title, a legend) is a scene leaf bound to nothing. The canvas names the layout solver that placed the parts when the
  * type's engine did, so `Visual.audit` counts their marks as a solver's.
  *
  * Exact: a part's marks move to its corner and back by whole pixels, from a corner at or below each coordinate they
  * hold, so each move subtracts an integer no greater than a non-negative number and adds it back, which floating point
  * does without rounding.
  *
- * A type whose drawing is given as a visual (contract C1, D1's pilot: flowchart, sequence and pie) wraps its run in
+ * A type whose drawing is given as a visual (contract C1, D1's pilot: flowchart, sequence and pie) wraps it in
  * `pictured`: its drawing painted in the look as `draw` paints it, taken apart so, each leaf as large as its marks
  * reach within the drawing (`"reach"`); the draw's own painting, run again over marks painted already, leaves them as
  * they are. The painted scene is kept beside the visual (`compiled`): what the visual compiles back to, so fitting
  * measures each attempt by it and lays out only the one it keeps (`finish`).
  */
-import type * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
-import type { DrawEnv, Picture } from "./diagramTypes.ts"
+import * as Effect from "effect/Effect"
+import type { DrawAttempt } from "./diagramTypes.ts"
 
 /** The least x and y a mark's move changes: its transform's offset, else its centre, its outline's points or its corner. */
 const least = (m: Scene.Mark, at: { x: number; y: number }): void => {
@@ -100,7 +100,7 @@ const leafOf = (
   scene: Scene.Scene,
   seen: Map<string, number>,
   sizing: Sizing
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const corner = cornerOf(run)
   const local = corner.x === 0 && corner.y === 0
     ? run
@@ -122,7 +122,7 @@ export const partsOf = (
   scene: Scene.Scene,
   solver: string | undefined,
   sizing: Sizing = "rest"
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const seen = new Map<string, number>()
   const leaves = Array.map(runsOf(scene.marks), (run) => leafOf(run, scene, seen, sizing))
   const parts = Visual.canvas(leaves, solver === undefined ? undefined : { solver })
@@ -130,13 +130,13 @@ export const partsOf = (
 }
 
 /** Each visual `pictured` gave, by the painted scene it was taken apart from. */
-const painted = /*#__PURE__*/ new WeakMap<Visual.Visual<"sync">, Scene.Scene>()
+const painted = /*#__PURE__*/ new WeakMap<Visual.Visual, Scene.Scene>()
 
 /**
  * The scene a visual `pictured` gave compiles back to, with no layout: the painted scene it was taken apart from (a
  * `-0` it holds compiles to `0`, alike to every measure). Undefined for any other visual.
  */
-export const compiled = (visual: Visual.Visual<"sync">): Scene.Scene | undefined => painted.get(visual)
+export const compiled = (visual: Visual.Visual): Scene.Scene | undefined => painted.get(visual)
 
 /**
  * A drawn scene as a type's visual: painted in the attempt's look as `draw` paints it, then taken apart. Unobserved:
@@ -145,36 +145,22 @@ export const compiled = (visual: Visual.Visual<"sync">): Scene.Scene | undefined
  */
 const visualOf = (
   drawn: Scene.Scene,
-  env: DrawEnv,
+  attempt: DrawAttempt,
   draws: ReadonlyArray<keyof Look.Style>
-): Visual.Visual<"sync"> => {
-  const [scene] = Scene.legible(Scene.repaint(Look.paint(drawn, env.style, env.look, draws), env.look), env.look)
-  const solved = Array.some(env.engines, (e) => e.name === scene.engine)
+): Visual.Visual => {
+  const [scene] = Scene.legible(
+    Scene.repaint(Look.paint(drawn, attempt.style, attempt.look, draws), attempt.look),
+    attempt.look
+  )
+  const solved = Array.some(attempt.engines, (e) => e.name === scene.engine)
   const visual = partsOf(scene, solved ? scene.engine : undefined, "reach")
   painted.set(visual, scene)
   return visual
 }
 
-/**
- * A drawing's run giving its visual when it ends (see the module); on the way it peeks the scenes the run peeks, a
- * layout's best so far.
- */
-export const pictured = (
-  run: Kernel.Run<Scene.Scene>,
-  env: DrawEnv,
+/** A drawing giving its scene as its visual (see the module). */
+export const pictured = <E, R>(
+  drawn: Effect.Effect<Scene.Scene, E, R>,
+  attempt: DrawAttempt,
   draws: ReadonlyArray<keyof Look.Style> = []
-): Kernel.Run<Picture> => {
-  let made: { readonly scene: Scene.Scene; readonly visual: Visual.Visual<"sync"> } | undefined
-  return {
-    get units() {
-      return run.units
-    },
-    step: (budget) => {
-      const scene = run.step(budget)
-      if (scene === undefined) return undefined
-      if (made?.scene !== scene) made = { scene, visual: visualOf(scene, env, draws) }
-      return made.visual
-    },
-    peek: () => run.peek?.()
-  }
-}
+): Effect.Effect<Visual.Visual, E, R> => Effect.map(drawn, (scene) => visualOf(scene, attempt, draws))

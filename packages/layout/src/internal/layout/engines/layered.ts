@@ -4,10 +4,9 @@
  * by crossings, and positions across the flow by weighted isotonic regression (pool adjacent violators). Plain
  * typed-array code in resumable phases, laid out top to bottom and turned for the direction at the end: the state in
  * `layered/state.ts`, the phases in `rank.ts`, `order.ts`, `coords.ts` and `route.ts` beside it. Under a sink that
- * takes `SOLVER` (`RunOptions.sink`), the run says its rounds: its ranks, each sweep's crossings, the order it kept,
+ * takes `SOLVER` (`Observe.Current`), the run says its rounds: its ranks, each sweep's crossings, the order it kept,
  * each positioning pass's moves, and its restarts and checks against the last scene.
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as G from "../graphOps.ts"
@@ -99,5 +98,5 @@ export const leastExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
 export const layered: Layout.Engine = {
   name: "layered",
   honors: ["Pin", "Order", "Rank", "Align", "Port", "Group", "Size", "Nudge"],
-  run: (graph, spacing, options) => Kernel.make({ init: () => setup(graph, spacing, options?.sink), step: advance })
+  run: /*#__PURE__*/ P.stepped(setup, advance)
 }

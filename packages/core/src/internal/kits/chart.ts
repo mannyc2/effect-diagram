@@ -6,8 +6,10 @@
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
@@ -19,7 +21,7 @@ import * as D from "./draw.ts"
  * The drawing's width (the room, else `natural`, never past the look's max width for the type) and its margin:
  * phones and narrow columns (under 600 px) take the narrow margin (r11).
  */
-export const room = (context: Diagram.DrawEnv, type: string, natural: number) => {
+export const room = (context: Diagram.DrawAttempt, type: string, natural: number) => {
   const m = context.look.metrics
   const width = Math.min(context.width ?? natural, m.maxWidth[type] ?? Infinity)
   return { width, margin: D.marginOf(m, width, true) }
@@ -317,7 +319,7 @@ export const finish = (o: {
   readonly height: number
   readonly marks: ReadonlyArray<Scene.Mark>
   /** The look and measure the marks compile through `Visual` with: the drawing's. */
-  readonly env: Pick<Diagram.DrawEnv, "look" | "measure">
+  readonly env: Pick<Diagram.DrawAttempt, "look" | "measure">
   /** The boxes a layout placed parts in; a part without one sits at its own marks' bounds. */
   readonly boxes?: Compose.Boxes | undefined
   readonly title: string | undefined
@@ -326,21 +328,22 @@ export const finish = (o: {
   readonly problems: ReadonlyArray<Problem.Problem>
   readonly points?: Readonly<Record<string, Scene.Point>> | undefined
   readonly palette?: Readonly<Record<string, Scene.Swatch>> | undefined
-}): Scene.Scene => {
-  const base = Scene.empty(Math.ceil(o.width), Math.ceil(o.height))
-  return {
-    ...base,
-    type: o.type,
-    marks: Compose.compose(o.type, o.marks, o.env, o.boxes),
-    title: o.title ?? "",
-    description: o.description,
-    engine: o.type,
-    layout: o.layout,
-    points: o.points ?? {},
-    palette: o.palette ?? base.palette,
-    fit: { ...base.fit, problems: o.problems }
-  }
-}
+}): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
+  Effect.map(Compose.compose(o.type, o.marks, o.env, o.boxes), (marks) => {
+    const base = Scene.empty(Math.ceil(o.width), Math.ceil(o.height))
+    return {
+      ...base,
+      type: o.type,
+      marks,
+      title: o.title ?? "",
+      description: o.description,
+      engine: o.type,
+      layout: o.layout,
+      points: o.points ?? {},
+      palette: o.palette ?? base.palette,
+      fit: { ...base.fit, problems: o.problems }
+    }
+  })
 
 /** The least and the most a scale shows. */
 export type Domain = readonly [number, number]

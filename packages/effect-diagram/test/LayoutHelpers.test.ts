@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
@@ -140,7 +139,7 @@ describe("Layout helpers", () => {
       const fixed = (placed: Layout.Placed): Layout.Engine => ({
         name: "fixed",
         honors: [],
-        run: () => Kernel.done(placed)
+        run: () => Effect.succeed(placed)
       })
       const best = Layout.best([fixed(crossed(graph)), Layout.layered])
       expect(Layout.quality(graph, yield* place(best, graph)).crossings).toBe(0)
@@ -179,8 +178,9 @@ describe("Layout helpers", () => {
           ...Toy,
           drawing: (_, ctx) => {
             const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
-            return Kernel.map(
-              picked.engine.run({ ...grouped, rules: ctx.settings.rules ?? [] }, SPACING, { engines: ctx.engines }),
+            const graph = { ...grouped, rules: ctx.settings.rules ?? [] }
+            return Effect.map(
+              picked.engine.run(graph, SPACING, { engines: ctx.engines }),
               (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
             )
           }
@@ -217,18 +217,18 @@ describe("Layout helpers", () => {
       ])
       const [xx] = at(grouped, gridPlaced, "x")
       expect(end(gridPlaced, grouped, "xy")[0]).toBeCloseTo(xx + W / 2)
-      // Layout.engine(effect) forwards spacing and does not falsely flag Group as unhonored.
+      // Layout.engine forwards spacing and does not falsely flag Group as unhonored.
       let gotSpacing: Layout.Spacing | undefined
       const eff = Layout.engine({
         name: "eff-sp",
         honors: ["Group"],
-        effect: (g, sp) => {
+        run: (g, sp) => {
           gotSpacing = sp
-          return Effect.orDie(place(Layout.grid, g))
+          return place(Layout.grid, g)
         }
       })
       const sp: Layout.Spacing = { node: 33, rank: 66, edge: 11 }
-      const effOut = yield* eff.effect({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, sp)
+      const effOut = yield* eff.run({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, sp)
       expect(gotSpacing).toEqual(sp)
       expect(Array.some(effOut.problems ?? [], (p) => p.code === "unhonored")).toBe(false)
       // unhonored.nudge: fixed node does NOT detach connected edge or move points; non-Nudge rules carry remove fix.
@@ -256,7 +256,7 @@ describe("Layout helpers", () => {
             { _tag: "Pin", part: "a", x: 0 }
           ]
         }
-      } as unknown as Diagram.DrawEnv
+      } as unknown as Diagram.DrawAttempt
       const nudged = Rules.nudge(
         "test",
         ctx,

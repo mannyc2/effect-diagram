@@ -134,7 +134,7 @@ export type ToVisual = <M>(
   diagram: Diagram.Drawable<M>,
   model: M,
   env: Parameters<typeof Diagram.toVisual<M>>[2]
-) => Visual.Visual<"sync">
+) => Effect.Effect<Visual.Visual, Solver.LayoutError>
 
 const byDiagram: ToVisual = (diagram, model, env) => Diagram.toVisual(diagram, model, env)
 
@@ -188,8 +188,9 @@ export const diagramUsesPublicVisualLaw = <M, E>(
     if (Exit.isFailure(drawn)) return failed(law, undefined, `the draw failed: ${Cause.pretty(drawn.cause)}`)
     const { form, prepared, scene } = drawn.value
     const env = yield* envOf
-    const visual = (options?.toVisual ?? byDiagram)(diagram, model, env)
-    const compiled = yield* Effect.exit(Visual.prepare(visual))
+    const compiled = yield* Effect.exit(
+      Effect.flatMap((options?.toVisual ?? byDiagram)(diagram, model, env), (visual) => Visual.prepare(visual))
+    )
     if (Exit.isFailure(compiled)) {
       return failed(law, undefined, `the visual did not compile: ${Cause.pretty(compiled.cause)}`)
     }
@@ -257,11 +258,12 @@ export const visualFoldRoundTripLaw = <M, E>(
   Effect.gen(function*() {
     const law = "visualFoldRoundTrip"
     const write = options?.write ?? fold
-    const visual = Diagram.toVisual(diagram, model, yield* envOf)
+    const made = yield* Effect.exit(Diagram.toVisual(diagram, model, yield* envOf))
+    if (Exit.isFailure(made)) return failed(law, undefined, `the model did not draw: ${Cause.pretty(made.cause)}`)
+    const visual = made.value
     const framed = Visual.customLayout({
       key: FRAME,
       version: frame.version,
-      mode: "sync",
       children: [{ id: "diagram", visual }],
       solve: (measured) => ({
         size: measured.get("diagram") ?? { width: 0, height: 0 },
@@ -352,7 +354,7 @@ export const drawSeparatesDefectLaw = <M, E>(
       engines: diagram.engines,
       drawing: () => {
         if (when === "start") throw new Error("a drawing that throws")
-        return Kernel.make<number, Scene.Scene>({
+        return Kernel.cooperative<number, Scene.Scene>({
           init: () => 0,
           step: () => {
             throw new Error("a drawing whose run throws")

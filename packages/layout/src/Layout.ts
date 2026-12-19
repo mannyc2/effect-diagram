@@ -8,19 +8,18 @@
  * 4. Ports: where a line leaves and enters, by flow-relative side (`before`, `after`, `start`, `end`, which turn
  *    when a form turns the drawing) or fixed side, and its order among the lines on that side.
  * 5. Per group: a group laid out on its own, in its own direction, by its own engine, so layouts mix.
- * 6. A custom engine: any `Engine` value; it lists the rules it honours. An engine that waits (its placement from a
- *    Promise or a worker) is an `EffectEngine`, which `Diagram.draw` awaits. ELK is a solver (`Elk.layerElk`).
+ * 6. A custom engine: any `Engine` value; it lists the rules it honours, and `run` is an Effect, so it may place at
+ *    once, in slices, or by waiting for a Promise or a worker. ELK is a solver (`Elk.layerElk`).
  * 7. Manual: pins on every part, or `Nudge` offsets after placement, which every type honours but those whose
  *    places are their meaning (packet's bit grid, railroad's track, treemap's tiling), which say it is unhonored.
  *
  * Rules address parts by id or by `Part.Select`, so one vocabulary works on all 33 types. Each engine lists the
  * rules it honours; any other comes back as `unhonored` with a fix naming an engine that honours it, a rule it
- * could not meet as `unmet`. Nothing is dropped silently. The engines and the composer are plain code
- * (internal/layout/), so a page that only draws loads no Schema.
+ * could not meet as `unmet`. Nothing is dropped silently. What the engines do is plain
+ * code (internal/layout/), each run one Effect round it.
  *
  * @since 1.0.0
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Solver from "@effect-diagram/scene/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
@@ -36,7 +35,6 @@ import * as Compose from "./internal/layout/compose.ts"
 import * as Contract from "./internal/layout/contract.ts"
 import * as GraphOps from "./internal/layout/graphOps.ts"
 import type {
-  EffectEngine,
   Engine,
   EngineInfo,
   Graph,
@@ -54,7 +52,6 @@ import * as Visuals from "./internal/layout/visual.ts"
 
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
 export type {
-  EffectEngine,
   Engine,
   EngineInfo,
   EngineMeta,
@@ -109,45 +106,22 @@ export const manual: Engine = Compose.manual
 /**
  * The built-in engines, in the order a group looks for one it names: what a group may name whatever engines a run is
  * handed. A fixed list: importing this module registers nothing, and an engine of one's own is named only when a run is
- * handed it (`RunOptions.engines`, `Diagram.DrawEnv.engines`).
+ * handed it (`RunOptions.engines`, `Diagram.DrawAttempt.engines`).
  */
 export const builtins: ReadonlyArray<Engine> = Compose.builtins
 
-function custom(options: Engine): Engine
-function custom(options: EffectEngine): EffectEngine
-function custom(options: Engine | EffectEngine): Engine | EffectEngine {
-  if (!SolverImpl.isEffectEngine(options)) {
-    return Compose.withGroups({ ...options, capabilities: options.capabilities ?? SolverImpl.capabilitiesOf(options) })
-  }
-  const { capabilities, effect, honors, meta, name } = options
-  return {
-    name,
-    honors,
-    ...(meta === undefined ? {} : { meta }),
-    capabilities: capabilities ?? SolverImpl.capabilitiesOf(options),
-    effect: (graph, spacing) =>
-      Effect.flatMap(
-        effect(graph, spacing),
-        (p) =>
-          Effect.map(Kernel.Budget, (budget) =>
-            Compose.settle(graph, p, options, spacing, Kernel.limits(budget).maxUnits))
-      )
-  }
-}
-
 /**
- * A custom engine: plain (`run`), or one that waits (`effect`). Either way the composer finishes its placement:
- * groups laid out on their own when it honours Group (else boxed round their members), lines it leaves unrouted
- * routed, and the rules it says it honours checked, a miss coming back as `unmet`.
+ * A custom engine, whose placement the composer finishes: groups laid out on their own when it honours Group (else
+ * boxed round their members), lines it leaves unrouted routed, and the rules it says it honours checked, a miss coming
+ * back as `unmet`. `run` places a graph as it likes: plain code in an `Effect.sync`, a long iteration in
+ * `Kernel.cooperative`, a worker or a Promise awaited.
  */
-export const engine: {
-  (options: Engine): Engine
-  (options: EffectEngine): EffectEngine
-} = custom
+export const engine = (options: Engine): Engine =>
+  Compose.withGroups({ ...options, capabilities: options.capabilities ?? SolverImpl.capabilitiesOf(options) })
 
 /** Engines a host offers by name, for models and files that name one the type does not ship. */
 export interface Registry {
-  readonly engines: Readonly<Record<string, Engine | EffectEngine>>
+  readonly engines: Readonly<Record<string, Engine>>
 }
 
 /** Empty by default: each type brings the engines it uses, so a pie never loads a graph layout. */
@@ -160,7 +134,7 @@ export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
  * outer one of the same name, and leaving the layer's scope takes the offer back. Offering never chooses; a model or a
  * group names the engine it wants.
  */
-export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
+export const register = (engines: ReadonlyArray<Engine>): Layer.Layer<never> =>
   Layer.effect(
     Engines,
     Effect.map(Engines, (outer) =>
@@ -170,7 +144,7 @@ export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.L
   )
 
 /** `register` by its first name. */
-export const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never> = register
+export const provide: (engines: ReadonlyArray<Engine>) => Layer.Layer<never> = register
 
 /**
  * The engine to run, from the settings, then the type's default. Unknown names and rules the chosen engine does
@@ -220,9 +194,6 @@ export const quality: (graph: Graph, placed: Placed) => {
   readonly aspect: number
 } = Pick.quality
 
-/** Whether an engine waits (`EffectEngine`, placed by `effect`) rather than runs in slices (`Engine`). Plain. */
-export const isEffectEngine: (engine: Engine | EffectEngine) => engine is EffectEngine = SolverImpl.isEffectEngine
-
 /**
  * What an engine supports in the solver contract's terms (`Solver.Capabilities`): its own `capabilities`, else its
  * `honors` as the tags it meets, claiming neither seeding, reuse nor determinism. Plain.
@@ -248,10 +219,10 @@ export const honoursOf: (engine: Engine, solver: Solver.Capabilities) => Readonl
 
 /**
  * The solver contract kept by one engine: a request read as a graph (a node another names as its `parent` is a
- * group), the engine run in slices within the fiber's budget, and its placement read back as boxes and polylines.
+ * group), the engine run within the fiber's budget, and its placement read back as boxes and polylines.
  * Rule tags the engine does not honour, or honours but missed, come back in `Placed.unhonored`.
  */
-export const layerEngine = (engine: Engine | EffectEngine): Layer.Layer<Solver.Solver> =>
+export const layerEngine = (engine: Engine): Layer.Layer<Solver.Solver> =>
   Layer.succeed(Solver.Solver, Solver.Solver.of(SolverImpl.solverOf([engine])))
 
 /**
@@ -322,10 +293,9 @@ export type VisualTrackOptions = Visuals.TrackOptions
 
 /**
  * A graph laid out inside a visual (`Visual.customLayout`): its nodes and labels measured, an engine (`layered` by
- * default) run on their sizes, each child put at its box and each edge drawn along its route. It waits, so the
- * visual is `"async"`.
+ * default) run on their sizes, each child put at its box and each edge drawn along its route.
  */
-export const visualGraph: (options: VisualGraphOptions) => Visual.Visual<"async"> = Visuals.visualGraph
+export const visualGraph: (options: VisualGraphOptions) => Visual.Visual = Visuals.visualGraph
 
 /** Items laid out on named tracks inside a visual (`Track.solve` on their measured sizes): synchronous. */
-export const visualTrack: (options: VisualTrackOptions) => Visual.Visual<"sync"> = Visuals.visualTrack
+export const visualTrack: (options: VisualTrackOptions) => Visual.Visual = Visuals.visualTrack

@@ -1,10 +1,9 @@
 /**
  * The stress engine for one flat level: stress majorization (Gansner, Koren and North, 2004) with overlap removal and
  * recall from `Graph.previous`. Honours Pin, Align, Distribute, Gap, Near and Size; the composer adds groups/nudges.
- * Under a sink that takes `SOLVER` (`RunOptions.sink`), each round says its stress and the parts it moved (`stress`),
+ * Under a sink that takes `SOLVER` (`Observe.Current`), each round says its stress and the parts it moved (`stress`),
  * and each pass of overlap removal the pairs it pushed apart (`separate`).
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -306,36 +305,41 @@ const finish = (graph: Layout.Graph, s: State, spacing: Layout.Spacing): Layout.
   return P.finishPlaced(graph, s.index, s.x, s.y, s.size, unmet)
 }
 
-/** The flat stress engine; `Layout.stress` is this one run through the composer. A round a slice. */
+/** A run's state: its graph and spacing, the rounds' own state, and the seeds it starts again from when it must. */
+const start = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink | undefined) => {
+  const s = setup(graph, spacing, sink)
+  const seeds = recall(graph, s)
+  if (seeds !== undefined && !seeds.all) seed(s, seeds)
+  return { graph, spacing, s, again: seeds?.all === true ? seeds : undefined }
+}
+
+/** One round, said to the run's sink; the placement once the rounds settle, where the last scene's places hold. */
+const advance = (
+  at: ReturnType<typeof start>
+): { readonly units: number; readonly done?: Layout.Placed | undefined } => {
+  const { graph, s, spacing } = at
+  if (graph.nodes.length === 0) return { units: 0, done: P.empty(graph) }
+  const { sink, watch } = s
+  if (watch !== undefined) {
+    watch.seen.set(s.x)
+    watch.seen.set(s.y, s.n)
+  }
+  const [moved, st] = round(s, graph.rules)
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 && watch !== undefined) {
+    tellRound(sink, s, watch, st)
+  }
+  const settled = moved < STILL || Math.abs(s.last - st) < SETTLED * s.last || ++s.rounds >= ROUNDS
+  s.last = st
+  const done = settled ? finish(graph, s, spacing) : undefined
+  if (done === undefined || at.again === undefined || held(s, at.again)) return { units: s.n * s.n, done }
+  seed(s, at.again)
+  at.again = undefined
+  return { units: s.n * s.n }
+}
+
+/** The flat stress engine; `Layout.stress` is this one run through the composer. A round a step. */
 export const stress: Layout.Engine = {
   name: "stress",
   honors: ["Pin", "Align", "Distribute", "Gap", "Near", "Group", "Size", "Nudge"],
-  run: (graph, spacing, options) =>
-    graph.nodes.length === 0 ? Kernel.done(P.empty(graph)) : Kernel.make({
-      init: () => {
-        const s = setup(graph, spacing, options?.sink)
-        const seeds = recall(graph, s)
-        if (seeds !== undefined && !seeds.all) seed(s, seeds)
-        return { s, again: seeds?.all === true ? seeds : undefined }
-      },
-      step: (at) => {
-        const { s } = at
-        const { sink, watch } = s
-        if (watch !== undefined) {
-          watch.seen.set(s.x)
-          watch.seen.set(s.y, s.n)
-        }
-        const [moved, st] = round(s, graph.rules)
-        if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 && watch !== undefined) {
-          tellRound(sink, s, watch, st)
-        }
-        const settled = moved < STILL || Math.abs(s.last - st) < SETTLED * s.last || ++s.rounds >= ROUNDS
-        s.last = st
-        const done = settled ? finish(graph, s, spacing) : undefined
-        if (done === undefined || at.again === undefined || held(s, at.again)) return { units: s.n * s.n, done }
-        seed(s, at.again)
-        at.again = undefined
-        return { units: s.n * s.n }
-      }
-    })
+  run: /*#__PURE__*/ P.stepped(start, advance)
 }

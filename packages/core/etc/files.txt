@@ -70,6 +70,8 @@ dist/internal/run/diagramTypes.d.ts
 dist/internal/run/diagramTypes.js
 dist/internal/run/draw.d.ts
 dist/internal/run/draw.js
+dist/internal/run/meter.d.ts
+dist/internal/run/meter.js
 dist/internal/run/network.d.ts
 dist/internal/run/network.js
 dist/internal/run/parts.d.ts

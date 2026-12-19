@@ -27,10 +27,8 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -220,7 +218,7 @@ const wrapped = (plan: L.Plan): Array<Problem.Problem> => {
 }
 
 /** Paints the lanes. */
-const paint = (model: Sequence, context: Diagram.DrawEnv, plan: L.Plan, extra: ReadonlyArray<Problem.Problem>) => {
+const paint = (model: Sequence, context: Diagram.DrawAttempt, plan: L.Plan, extra: ReadonlyArray<Problem.Problem>) => {
   const P = pen(context, [])
   const { marks, m } = P
   backdrop(P, plan)
@@ -284,7 +282,7 @@ export const describe = (model: Sequence): string => {
 }
 
 /** The drawing's scene: lanes, else the list. */
-const sceneOf = (model: Sequence, context: Diagram.DrawEnv): Scene.Scene => {
+const sceneOf = (model: Sequence, context: Diagram.DrawAttempt): ReturnType<typeof paint> => {
   const problems: Array<Problem.Problem> = []
   const engine = context.settings.engine ?? "lanes"
   if (engine !== "lanes" && engine !== "list") {
@@ -302,8 +300,7 @@ const sceneOf = (model: Sequence, context: Diagram.DrawEnv): Scene.Scene => {
 }
 
 /** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`D.pictured`). */
-export const drawing: Diagram.Drawing<Sequence> = (model, context) =>
-  D.pictured(Kernel.done(sceneOf(model, context)), context)
+export const drawing: Diagram.Drawing<Sequence> = (model, context) => D.pictured(sceneOf(model, context), context)
 
 /** Wide, then narrow, then the list; the narrow form and the list have nothing to tighten. */
 export const forms: ReadonlyArray<Fit.Form<Sequence>> = [

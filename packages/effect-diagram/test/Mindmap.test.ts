@@ -192,7 +192,7 @@ a second line\`"]`)
       Effect.gen(function*() {
         const m = model(docs[0] ?? "")
         let laid = 0
-        const counted = { ...Mindmap, drawing: (mm: Model, c: Diagram.DrawEnv) => (laid++, Mindmap.drawing(mm, c)) }
+        const counted = { ...Mindmap, drawing: (mm: Model, c: Diagram.DrawAttempt) => (laid++, Mindmap.drawing(mm, c)) }
         const bare = { ...counted, forms: Array.map(Mindmap.forms, ({ needs: _, ...f }) => f) }
         for (const width of [390, 816, 1440]) {
           laid = 0

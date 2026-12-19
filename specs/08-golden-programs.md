@@ -515,13 +515,13 @@ Writing these six programs before coding immediately exposed **7 concrete API er
 Every invariant below MUST have an explicit `@ts-expect-error` or `expectTypeOf` test in
 `packages/effect-diagram/test/types/` before its phase's runtime code is marked Green (`API-08`):
 
-| #      | Bad Usage (MUST Fail Type-Checking)                                                                                | Enforcing Mechanism                                                              |
-| ------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| **T1** | Passing `Visual<"async">` (e.g., `Visual.graph` with ELK) into `Visual.compileSync`                                | `Visual<M extends "sync" \| "async">` phantom mode tag                           |
-| **T2** | Passing a `WorldPx` number into a `ScreenPx` parameter (e.g., `Drag.Feel` or `PointerSample.at`)                   | `effect/Newtype` nominal unit brands (`ScreenPx` vs `WorldPx`)                   |
-| **T3** | Running `Visual.compile(v)` or `Diagram.draw(Flowchart.Flowchart, m)` without providing `Text.TextMetrics`         | Explicit `R = Text.TextMetrics` `Context.Service`                                |
-| **T4** | Passing an invalid field name or wrong value type to `Flowchart.Flowchart.select("nodes", { where: { nope: 1 } })` | Key-typed `Part.ElementOf<M, K>` projection                                      |
-| **T5** | Mixing `Drag.Spec<StateA>` and `Drag.Spec<StateB>` inside `Drag.closest([a, b])`                                   | Invariant `S` parameter on `Drag.Spec<S, A>`                                     |
-| **T6** | Passing an `Effect<..., ..., Scope.Scope>` where `Board.batch` or `Stage` expects a non-leaking effect             | Exact `R` tracking without `any` erasure                                         |
-| **T7** | Mutating or passing `Diagram<M>` directly as a `Schema.Codec` instead of `diagram.schema`                          | Immutable `Pipeable` struct with `.schema` property                              |
-| **T8** | Calling `dual` combinators data-first vs. data-last and getting divergent inferred types                           | `expectTypeOf(dataFirst).toEqualTypeOf(dataLast)` assertions across every module |
+| #          | Bad Usage (MUST Fail Type-Checking)                                                                                   | Enforcing Mechanism                                                              |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ~~**T1**~~ | Retired in 3.0: a `Visual` has no mode and there is no `compileSync` to misuse (`Visual.prepare` waits for any solve) | —                                                                                |
+| **T2**     | Passing a `WorldPx` number into a `ScreenPx` parameter (e.g., `Drag.Feel` or `PointerSample.at`)                      | `effect/Newtype` nominal unit brands (`ScreenPx` vs `WorldPx`)                   |
+| **T3**     | Running `Visual.compile(v)` or `Diagram.draw(Flowchart.Flowchart, m)` without providing `Text.TextMetrics`            | Explicit `R = Text.TextMetrics` `Context.Service`                                |
+| **T4**     | Passing an invalid field name or wrong value type to `Flowchart.Flowchart.select("nodes", { where: { nope: 1 } })`    | Key-typed `Part.ElementOf<M, K>` projection                                      |
+| **T5**     | Mixing `Drag.Spec<StateA>` and `Drag.Spec<StateB>` inside `Drag.closest([a, b])`                                      | Invariant `S` parameter on `Drag.Spec<S, A>`                                     |
+| **T6**     | Passing an `Effect<..., ..., Scope.Scope>` where `Board.batch` or `Stage` expects a non-leaking effect                | Exact `R` tracking without `any` erasure                                         |
+| **T7**     | Mutating or passing `Diagram<M>` directly as a `Schema.Codec` instead of `diagram.schema`                             | Immutable `Pipeable` struct with `.schema` property                              |
+| **T8**     | Calling `dual` combinators data-first vs. data-last and getting divergent inferred types                              | `expectTypeOf(dataFirst).toEqualTypeOf(dataLast)` assertions across every module |

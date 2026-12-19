@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as D from "effect-diagram/kit/Draw"
 import * as Testing from "effect-diagram/testing"
 import { AgentFlow } from "effect-diagram/types/agentflow"
@@ -90,7 +89,7 @@ const TYPES: ReadonlyArray<Diagram.Any> = [
 const Mute = Diagram.make(Model, {
   ...options,
   name: "muteToy",
-  drawing: (model, context) => Kernel.map(drawing(model, context), (scene) => ({ ...scene, description: "" }))
+  drawing: (model, context) => Effect.map(drawing(model, context), (scene) => ({ ...scene, description: "" }))
 })
 
 const decodeSequence = Schema.decodeEffect(Sequence.schema)

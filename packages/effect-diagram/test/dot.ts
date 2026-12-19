@@ -5,7 +5,6 @@
  */
 import type * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
@@ -39,7 +38,7 @@ export const DotType = Dot.pipe(
   Diagram.make<Dot>({
     name: "dot",
     drawing: (dot: Dot) =>
-      Kernel.done({
+      Effect.succeed({
         ...Scene.empty(400, 300),
         marks: [{ _tag: "Ellipse", id: "dot", part: "dot", role: "node", cx: dot.x, cy: dot.y - 6, rx: 6, ry: 6 }]
       }),

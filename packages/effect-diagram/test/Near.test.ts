@@ -29,7 +29,7 @@ const graph = (nodes: ReadonlyArray<string>, edges: ReadonlyArray<readonly [stri
   groups: [],
   rules: []
 })
-const place = (engine: Layout.Engine, g: Layout.Graph) => Kernel.run(engine.run(g, SPACING), engine.name)
+const place = (engine: Layout.Engine, g: Layout.Graph) => engine.run(g, SPACING)
 /** Each node's centre in a placement, by id. */
 const centres = (g: Layout.Graph, placed: Layout.Placed) =>
   new Map(Array.map(g.nodes, (n, i) => [n.id, { x: placed.x[i] ?? NaN, y: placed.y[i] ?? NaN }]))
@@ -50,7 +50,7 @@ describe("the graph kit's Graph.previous", () => {
     const spy: Layout.Engine = {
       ...Layout.layered,
       run: (g, spacing) =>
-        Kernel.map(Layout.layered.run(g, spacing), (placed) => {
+        Effect.map(Layout.layered.run(g, spacing), (placed) => {
           seen.push({ graph: g, placed })
           return placed
         })
@@ -160,14 +160,16 @@ describe("the layered engine near the last scene", () => {
       // One node sat far off the column, so the fresh placement does not hold the last scene and the pull runs.
       const previous = new Map(Array.map(ids, (id, i) => [id, { x: id === "e" ? 300 : 30, y: 15 + 78 * i }]))
       const units = (g: Layout.Graph) => {
-        const run = Layout.layered.run(g, SPACING)
-        while (run.step(1e9) === undefined);
-        return run.units
+        const meter = { units: 0 }
+        return Layout.layered.run(g, SPACING).pipe(
+          Effect.provideService(Kernel.Budget, { ...Kernel.limits(), meter }),
+          Effect.map(() => meter.units)
+        )
       }
       expect(x(chain, yield* place(Layout.layered, { ...chain, previous }), "e")).toBeGreaterThan(
         x(chain, yield* place(Layout.layered, chain), "e")
       )
-      expect(units({ ...chain, previous })).toBeLessThan(3 * units(chain))
+      expect(yield* units({ ...chain, previous })).toBeLessThan(3 * (yield* units(chain)))
     }))
 })
 

@@ -2,7 +2,6 @@
  * The types `Visual` shares with its implementation: the public model (refs, anchors, relations, options, the prepared
  * visual) and the nodes a visual is built of, which only this package reads.
  */
-import type * as Observe from "@effect-diagram/doc/Observe"
 import type * as Text from "@effect-diagram/text/Text"
 import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
@@ -24,12 +23,6 @@ export type RelationTypeId = typeof RelationTypeId
 /** The string brand of a `PreparedVisual`. */
 export const PreparedTypeId = "~effect-diagram/scene/PreparedVisual" as const
 export type PreparedTypeId = typeof PreparedTypeId
-
-/** Execution mode tag: `"sync"` compiles with `compileSync`; `"async"` needs `prepare` or `compile`. */
-export type Mode = "sync" | "async"
-
-/** The mode of heterogeneous children: `"async"` wins over `"sync"`. */
-export type CombineMode<Ms extends Mode> = "async" extends Ms ? "async" : "sync"
 
 /** One spatial degree of freedom of a box, owned by a container or by one relation. */
 export type Dimension = "left" | "centerX" | "right" | "width" | "top" | "centerY" | "bottom" | "height"
@@ -137,11 +130,9 @@ export interface Relation extends Inspectable.Inspectable {
   readonly claims: ReadonlyArray<Claim>
 }
 
-/** A declarative 2D visual tree: pipeable, inspectable, with its sync or async mode in its type. */
-export interface Visual<out M extends Mode = Mode> extends Pipeable.Pipeable, Inspectable.Inspectable {
+/** A declarative 2D visual tree: pipeable and inspectable. */
+export interface Visual extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: TypeId
-  /** The mode, as a type: `"sync"` visuals compile without an Effect. */
-  readonly _mode: M
   /** What kind of node this is. */
   readonly _tag: string
 }
@@ -351,7 +342,7 @@ export interface SurroundOptions extends ShapePaintOptions {
   /** Corner radius (default the look's group radius). */
   readonly radius?: number | undefined
   /** A label on the frame. */
-  readonly label?: string | Visual<"sync"> | undefined
+  readonly label?: string | Visual | undefined
   /** Where the label sits (default `"topLeft"`, inside the frame). */
   readonly labelPosition?: "topLeft" | "top" | "bottomLeft" | "bottom" | undefined
 }
@@ -369,7 +360,7 @@ export interface ConnectOptions extends ShapePaintOptions {
   /** The marker at the start, over `arrow`'s. */
   readonly tail?: string | undefined
   /** A label on the connector. */
-  readonly label?: string | Visual<"sync"> | undefined
+  readonly label?: string | Visual | undefined
   /** Where along the path the label sits, as a share in [0, 1] (default `0.5`). */
   readonly labelPos?: number | undefined
   /** Which side of the path the label sits on (default `"auto"`). */
@@ -426,20 +417,21 @@ export interface LayoutResult {
 }
 
 /** A layout of one's own over measured children (PAT-19's public seam). */
-export interface CustomLayoutOptions<M extends Mode> {
+export interface CustomLayoutOptions {
   /** Identifies the solve for Stage-1 caching. */
   readonly key: string
   /** Bump it when `solve` changes: `(key, version)` stands for the closure in cache keys. */
   readonly version: number
-  /** `"sync"` when `solve` returns its result; `"async"` (the default) when it returns an Effect. */
-  readonly mode?: M | undefined
   /** The children, each with an id the result positions. */
   readonly children: ReadonlyArray<{ readonly id: string; readonly visual: Visual }>
-  /** Places the measured children within the constraints. */
+  /**
+   * Places the measured children within the constraints: its result, or an Effect of it, which the preparation waits
+   * for where it meets it. A solve that throws, or gives no result, fails the preparation (`SolverFailed`).
+   */
   readonly solve: (
     measured: ReadonlyMap<string, Solver.Size>,
     constraints: BoxConstraints
-  ) => M extends "sync" ? LayoutResult : Effect.Effect<LayoutResult, Solver.LayoutError>
+  ) => LayoutResult | Effect.Effect<LayoutResult, Solver.LayoutError>
 }
 
 /** Options of `prepare` and `compile`. */
@@ -453,10 +445,11 @@ export interface CompileOptions {
   /** A previous preparation whose unchanged subtrees are reused (Stage-1 cache). */
   readonly previous?: Option.Option<PreparedVisual> | PreparedVisual | undefined
   /**
-   * Where the preparation says what it does (`Observe.Sink`): the stage-1 cache's hits and misses, the relations'
-   * rounds, the placed boxes. Absent, it says nothing; `Visual.prepare` reads the sink in effect itself.
+   * The text measure, when the caller has one: the visual's fonts are not prepared again, and `Text.TextMetrics` is
+   * not needed. Absent, the fonts are prepared with `Text.TextMetrics`. Subtrees of `previous` are reused under the
+   * same measure and look only.
    */
-  readonly sink?: Observe.Sink | undefined
+  readonly measure?: Text.Measure | undefined
 }
 
 /** Live overrides for Stage 2. */

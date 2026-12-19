@@ -4,7 +4,7 @@
  * loads Schema.
  *
  * The drawing measures every label once, builds a `Layout.Graph` (groups as nested boxes, their own direction or
- * engine from `Group` rules, ports from `Port` rules), runs the chosen engine as a resumable kernel, then paints
+ * engine from `Group` rules, ports from `Port` rules), runs the chosen engine, then paints
  * with the look's tokens: tinted cards, two line weights, one type scale. Rules the engine does not honour land on
  * `scene.layout` as `unhonored`.
  *
@@ -24,10 +24,10 @@ import type * as Fit from "@effect-diagram/core/Fit"
 import { pictured } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Layout from "@effect-diagram/layout/Layout"
-import { describe, drawingOf, DRAWS, known, needsOf } from "./drawing.ts"
+import { describe, drawingOf, DRAWS, needsOf } from "./drawing.ts"
 import type { Flowchart } from "./model.ts"
 
-const scene = /*#__PURE__*/ drawingOf("flowchart", known)
+const scene = /*#__PURE__*/ drawingOf("flowchart")
 
 /** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`pictured`). */
 export const drawing: Diagram.Drawing<Flowchart> = (model, context) => pictured(scene(model, context), context, DRAWS)

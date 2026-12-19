@@ -47,7 +47,7 @@ const Pictured = Diagram.make(Toy.Model, {
   ...Toy.options,
   name: "pictured",
   drawing: (model, context) =>
-    Kernel.map(Toy.drawing(model, context), (scene) => ({
+    Effect.map(Toy.drawing(model, context), (scene) => ({
       ...scene,
       marks: [...scene.marks, photo("draft", "asset:here"), photo("review", "asset:gone")]
     }))

@@ -21,7 +21,6 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -72,7 +71,7 @@ export const describe = (model: Wardley): string => {
 }
 
 /** What one plot draws with: its marks so far, measuring, its fonts and its scale. */
-const canvas = (model: Wardley, context: Diagram.DrawEnv, plotW: number, naturalW: number) => {
+const canvas = (model: Wardley, context: Diagram.DrawAttempt, plotW: number, naturalW: number) => {
   const m = context.look.metrics
   const wrap = plotW < naturalW ? Number.clamp(plotW / 2, { minimum: 64, maximum: 120 }) : undefined
   const plotH = ((model.size?.height ?? HEIGHT) - 96) * Math.max(0.75, plotW / naturalW)
@@ -515,7 +514,7 @@ const extras = (c: Canvas, legend: number) => {
   })
 }
 
-const plot = (model: Wardley, context: Diagram.DrawEnv, plotW: number, naturalW: number) => {
+const plot = (model: Wardley, context: Diagram.DrawAttempt, plotW: number, naturalW: number) => {
   const c = canvas(model, context, plotW, naturalW)
   const legend = frame(c)
   const p = places(c)
@@ -570,13 +569,13 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     plotW = next
     c = nc
   }
-  return Kernel.done(D.frameScene("wardley", m, context.measure, room, margin, b, c.marks, {
+  return D.frameScene("wardley", m, context.measure, room, margin, b, c.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     points: c.points,
     layout: c.layout,
     fitProblems: c.problems
-  }))
+  })
 }
 
 /** One form: the plot gives up the width the room lacks, so the ladder lays it out once. */

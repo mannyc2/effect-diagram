@@ -137,71 +137,78 @@ describe("visualSignal", () => {
     Motion.empty.pipe(Motion.add(Motion.all([Motion.show(Scene.empty(200, 100)), clip])))
   const ms = Signal.computed(1000, (t) => t)
 
-  it("lays out a frame whose shape changes mid-clip, though the first and last are alike, and says it is dynamic", () => {
-    const pulse = Motion.visualSignal(ms, (t) => Visual.rect({ width: t > 400 && t < 600 ? 80 : 40, height: 20 }))
-    const timeline = over(pulse)
-    const width = (t: number) => {
-      const m = markOf(timeline.sample(t), "v")
-      return m?._tag === "Rect" ? m.width : undefined
-    }
-    expect([width(0), width(500), width(1000)]).toEqual([40, 80, 40])
-    expect(timeline.manifest().dynamic).toBe(true)
-  })
+  it.effect("lays out a frame whose shape changes mid-clip, though the first and last are alike, and says it is dynamic", () =>
+    Effect.gen(function*() {
+      const pulse = yield* Motion.visualSignal(
+        ms,
+        (t) => Visual.rect({ width: t > 400 && t < 600 ? 80 : 40, height: 20 })
+      )
+      const timeline = over(pulse)
+      const width = (t: number) => {
+        const m = markOf(timeline.sample(t), "v")
+        return m?._tag === "Rect" ? m.width : undefined
+      }
+      expect([width(0), width(500), width(1000)]).toEqual([40, 80, 40])
+      expect(timeline.manifest().dynamic).toBe(true)
+    }))
 
-  it("draws a top-level opacity as its group's, with the visual's groups", () => {
-    // A row with an opacity draws as the group `v` holding its two rects, `v.0` and `v.1`.
-    const fading = Motion.visualSignal(
-      ms,
-      (t) =>
-        Visual.withOpacity(
-          Visual.row([Visual.rect({ width: 10, height: 10 }), Visual.rect({ width: 10, height: 10 })]),
-          1 - t / 1000
-        )
-    )
-    const scene = over(fading).sample(250)
-    expect(scene.groups).toEqual([{ id: "v", opacity: 0.75 }])
-    expect(Array.map(Array.filter(scene.marks, (m) => m.group === "v"), (m) => m.id)).toEqual(["v.0", "v.1"])
-  })
+  it.effect("draws a top-level opacity as its group's, with the visual's groups", () =>
+    Effect.gen(function*() {
+      // A row with an opacity draws as the group `v` holding its two rects, `v.0` and `v.1`.
+      const fading = yield* Motion.visualSignal(
+        ms,
+        (t) =>
+          Visual.withOpacity(
+            Visual.row([Visual.rect({ width: 10, height: 10 }), Visual.rect({ width: 10, height: 10 })]),
+            1 - t / 1000
+          )
+      )
+      const scene = over(fading).sample(250)
+      expect(scene.groups).toEqual([{ id: "v", opacity: 0.75 }])
+      expect(Array.map(Array.filter(scene.marks, (m) => m.group === "v"), (m) => m.id)).toEqual(["v.0", "v.1"])
+    }))
 
-  it("repaints a backdrop's host by the number layout gives it, the backdrop first", () => {
-    // `withBackdrop` lays the backdrop as `v.0` and the rect it is behind as `v.1`.
-    const backed = Motion.visualSignal(
-      ms,
-      (t) =>
-        Visual.withBackdrop(
-          Visual.rect({ width: 40, height: 20, fill: t < 500 ? "#ff0000" : "#0000ff" }),
-          Visual.rect({ fill: "#ffffff" })
-        ),
-      { props: "paint-only" }
-    )
-    const scene = over(backed).sample(1000)
-    expect([markOf(scene, "v.0")?.paint?.fill, markOf(scene, "v.1")?.paint?.fill]).toEqual(["#ffffff", "#0000ff"])
-  })
+  it.effect("repaints a backdrop's host by the number layout gives it, the backdrop first", () =>
+    Effect.gen(function*() {
+      // `withBackdrop` lays the backdrop as `v.0` and the rect it is behind as `v.1`.
+      const backed = yield* Motion.visualSignal(
+        ms,
+        (t) =>
+          Visual.withBackdrop(
+            Visual.rect({ width: 40, height: 20, fill: t < 500 ? "#ff0000" : "#0000ff" }),
+            Visual.rect({ fill: "#ffffff" })
+          ),
+        { props: "paint-only" }
+      )
+      const scene = over(backed).sample(1000)
+      expect([markOf(scene, "v.0")?.paint?.fill, markOf(scene, "v.1")?.paint?.fill]).toEqual(["#ffffff", "#0000ff"])
+    }))
 
-  it("brings the visual's palette and defs with its marks", () => {
-    const glow: Scene.EffectDef = { _tag: "Blur", radius: 3 }
-    const drawing: Scene.Scene = {
-      ...Scene.overlay(Scene.empty(40, 40), [{ ...box, group: "g", paint: { fill: "brand", effect: "glow" } }]),
-      groups: [{ id: "g" }],
-      palette: { brand: { light: "#123456" } },
-      defs: { effects: { glow } }
-    }
-    const scene = over(Motion.visualSignal(ms, () => Visual.fromScene(drawing))).sample(500)
-    expect(scene.palette["brand"]).toEqual({ light: "#123456" })
-    expect(scene.defs?.effects?.["glow"]).toEqual(glow)
-    expect(scene.groups).toEqual([{ id: "g" }])
-  })
+  it.effect("brings the visual's palette and defs with its marks", () =>
+    Effect.gen(function*() {
+      const glow: Scene.EffectDef = { _tag: "Blur", radius: 3 }
+      const drawing: Scene.Scene = {
+        ...Scene.overlay(Scene.empty(40, 40), [{ ...box, group: "g", paint: { fill: "brand", effect: "glow" } }]),
+        groups: [{ id: "g" }],
+        palette: { brand: { light: "#123456" } },
+        defs: { effects: { glow } }
+      }
+      const scene = over(yield* Motion.visualSignal(ms, () => Visual.fromScene(drawing))).sample(500)
+      expect(scene.palette["brand"]).toEqual({ light: "#123456" })
+      expect(scene.defs?.effects?.["glow"]).toEqual(glow)
+      expect(scene.groups).toEqual([{ id: "g" }])
+    }))
 
-  it("throws a visual's LayoutError instead of drawing nothing", () => {
-    const a = Visual.ref("a")
-    const b = Visual.ref("b")
-    const torn = Visual.canvas([
-      Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(a)),
-      Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))
-    ]).pipe(Visual.withRelations([Visual.align("left", [a, b], { id: "one" }), Visual.align("right", [a, b])]))
-    const timeline = over(Motion.visualSignal(ms, () => torn))
-    expect(() => timeline.sample(0)).toThrow(Solver.LayoutError)
-  })
+  it.effect("fails with a visual's LayoutError instead of drawing nothing", () =>
+    Effect.gen(function*() {
+      const a = Visual.ref("a")
+      const b = Visual.ref("b")
+      const torn = Visual.canvas([
+        Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(a)),
+        Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))
+      ]).pipe(Visual.withRelations([Visual.align("left", [a, b], { id: "one" }), Visual.align("right", [a, b])]))
+      expect(yield* Effect.flip(Motion.visualSignal(ms, () => torn))).toBeInstanceOf(Solver.LayoutError)
+    }))
 
   it("does not produce NaN opacity when carrying velocity onto a zero-opacity group", () => {
     const scene: Scene.Scene = {

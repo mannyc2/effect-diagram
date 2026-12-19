@@ -30,5 +30,5 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
 export const manual: Layout.Engine = {
   name: "manual",
   honors: ["Pin", "Size", "Nudge"],
-  run: (graph, spacing, options) => P.once(graph, () => place(graph, spacing), "manual", options?.sink)
+  run: /*#__PURE__*/ P.once("manual", place)
 }

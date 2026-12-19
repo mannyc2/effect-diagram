@@ -117,7 +117,7 @@ export const GUIDE_NAMED: ReadonlyArray<NamedCase> = [
   ]
 ]
 
-const shapeOf = (kind: Card["kinds"][number], own: string): Visual.Visual<"sync"> => {
+const shapeOf = (kind: Card["kinds"][number], own: string): Visual.Visual => {
   switch (kind) {
     case "box":
       return Visual.rect({ width: 24, height: 12 })
@@ -132,12 +132,12 @@ const shapeOf = (kind: Card["kinds"][number], own: string): Visual.Visual<"sync"
   }
 }
 
-const leafOf = (own: string, kind: Card["kinds"][number]): Visual.Visual<"sync"> => {
+const leafOf = (own: string, kind: Card["kinds"][number]): Visual.Visual => {
   const shape = shapeOf(kind, own)
   return own === "" || kind === "scene-as" ? shape : shape.pipe(Visual.withId(own))
 }
 
-const cardOf = (c: Card, ref: Visual.Ref | undefined): Visual.Visual<"sync"> => {
+const cardOf = (c: Card, ref: Visual.Ref | undefined): Visual.Visual => {
   const body = Visual.column([leafOf(c.leaves[0], c.kinds[0]), leafOf(c.leaves[1], c.kinds[1])], { gap: 4 }).pipe(
     Visual.pad(6),
     Visual.withBackdrop(Visual.rect({ radius: 4 }))
@@ -147,7 +147,7 @@ const cardOf = (c: Card, ref: Visual.Ref | undefined): Visual.Visual<"sync"> => 
 }
 
 /** A case drawn: its cards in a row or a column, each joined to the next, called out and framed as it says. */
-const drawnOnce = ([cards, s]: NamedCase): Visual.Visual<"sync"> => {
+const drawnOnce = ([cards, s]: NamedCase): Visual.Visual => {
   const refs = s.linked || s.framed ? Array.map(cards, (_, i) => Visual.ref(`n${i}`)) : []
   const laid = Array.map(cards, (c, i) => cardOf(c, refs[i]))
   const stack = s.across ? Visual.row(laid, { gap: 40 }) : Visual.column(laid, { gap: 40 })
@@ -173,7 +173,7 @@ const drawnOnce = ([cards, s]: NamedCase): Visual.Visual<"sync"> => {
 }
 
 /** A case drawn, and when it says so drawn again beside itself, each copy localized so its names reach only it. */
-export const namedVisual = (c: NamedCase): Visual.Visual<"sync"> => {
+export const namedVisual = (c: NamedCase): Visual.Visual => {
   const once = drawnOnce(c)
   return c[1].copied ? Visual.row([Visual.localize(once), Visual.localize(once)], { gap: 40 }) : once
 }

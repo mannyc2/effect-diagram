@@ -250,7 +250,7 @@ export const stagger: (
 ```
 
 - **Two overlapping `replace` clips on one channel** emit a `Problem` (`noSilentOverlap` law) unless one declares `overwrite: "auto" | "all"`.
-- **Prop classification on `visualSignal` (P1-04 / §2.3.3):** Classify bound props as `"paint-only"` (color, opacity, unreferenced leaf transform), `"local-geometry"`, or `"layout"`. Paint-only reactive visuals run Stage 1 **exactly once per timeline** (`paintOnlySignalsPrepareOnce` law) and keep `manifest.dynamic === false`!
+- **Prop classification on `visualSignal` (P1-04 / §2.3.3):** Classify bound props as `"paint-only"` (color, opacity, unreferenced leaf transform), `"local-geometry"`, or `"layout"`. Paint-only reactive visuals run Stage 1 **exactly once per timeline** (`paintOnlySignalsPrepareOnce` law) and keep `manifest.dynamic === false`! Since 3.0 `visualSignal` is an `Effect` that runs every Stage 1 before the clip plays (at 60 frames a second, once a run of frames that change only paint), so playing stays pure Stage 2.
 - **Atomic clips & `Motion.gen`:** `show` (fresh camera scope unless `preserveCamera: true`), `morph`, `hold`, `reveal`, `hide`, `animate`, `emphasis`, `passingFlash`, `circumscribe`, `spotlight`, `camera` (using Layer 0 `Scene.Camera` van Wijk–Nuij / log-zoom + `follow` + `"reset"`), `along`, `overlay`, `fromSignal`, `visualSignal`, `label`, `atLabel`, `onCue`, `inViewport`, `Motion.gen` (`m.label`, `m.at`, `m.withPrev`, `m.overlap`, `m.all`, `m.seq`, `m.stagger`), monotonic unique `clipId`s, `Motion.SpecSchema`, `ResourceManifest` (including max camera zoom per visible image tick for sharp decoding in Spec 06!).
 
 ### 3.6 `FrameClock`, `Motion.Preferences` Service & Scoped `Player` (P1-06 & P1-10)

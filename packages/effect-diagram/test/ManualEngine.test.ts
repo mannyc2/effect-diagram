@@ -32,7 +32,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Layout from "effect-diagram/Layout"
-import type * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
@@ -43,7 +42,7 @@ type Middle = readonly [number, number]
 type ById = Record.ReadonlyRecord<string, Middle>
 
 /** Each node's middle once placed, by id. */
-type Middles = (graph: Layout.Graph) => Effect.Effect<ById, Problem.DiagramError>
+type Middles = (graph: Layout.Graph) => Effect.Effect<ById, Effect.Error<ReturnType<Layout.Engine["run"]>>>
 
 const middlesOf = (engine: Layout.Engine): Middles => (graph) =>
   Effect.map(

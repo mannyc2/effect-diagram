@@ -17,7 +17,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -111,7 +110,7 @@ const checkGaps = (rules: Chart.Rules) => {
 }
 
 /** The curves a look rule leaves shown, each with its part, its tags, its colour and its dash. */
-const shownCurves = (model: Radar, context: Diagram.DrawEnv, ink: ReturnType<typeof Chart.paints>) => {
+const shownCurves = (model: Radar, context: Diagram.DrawAttempt, ink: ReturnType<typeof Chart.paints>) => {
   const base = ink.series(Array.map(model.curves, () => "line"))
   return Array.flatMap(model.curves, (c, i) => {
     const part = `curves/${c.id}`
@@ -320,7 +319,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     }
   )
   const width = 2 * margin + x1 - x0 + (beside ? legendGap + legendCol : 0)
-  return Kernel.done(Chart.finish({
+  return Chart.finish({
     env: context,
     type: "radar",
     width: Math.max(width, head === undefined ? 0 : head.box.width + 2 * margin),
@@ -331,7 +330,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     layout: rules.problems,
     problems,
     points: { center: { x: cx, y: cy } }
-  }))
+  })
 }
 
 /** Widest first: the legend beside the circle, then below it (the radar's rail). */

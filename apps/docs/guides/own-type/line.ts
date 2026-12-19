@@ -2,10 +2,10 @@
 // `Part.ref` each field that names a part; the library's checks and fixes follow from those two marks. A hop's ends
 // say which end they are, so a hop with no id is known by them (`hops/check->measure`).
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
 const Stop = Schema.Struct({ id: Part.Id, name: Schema.String })
@@ -72,7 +72,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     })
   }
   const width = 100 + Math.max(0, model.stops.length - 1) * gap
-  return Kernel.done({ ...Scene.empty(width, 70), type: "line", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(width, 70), type: "line", title: model.title ?? "", marks })
 }
 
 export const Line = Diagram.make(Model, {

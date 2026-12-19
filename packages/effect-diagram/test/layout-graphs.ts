@@ -1,5 +1,4 @@
 /** The graphs the layout tests place (a fan, a group of three between two), the spacing, and reading a placement. */
-import * as Kernel from "effect-diagram/Kernel"
 import type * as Layout from "effect-diagram/Layout"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -36,7 +35,7 @@ export const grouped: Layout.Graph = {
 
 /** An engine's placement of a graph, under the graph's rules or the ones given. */
 export const place = (engine: Layout.Engine, graph: Layout.Graph, rules: ReadonlyArray<Layout.Rule> = graph.rules) =>
-  Kernel.run(engine.run({ ...graph, rules }, SPACING), engine.name)
+  engine.run({ ...graph, rules }, SPACING)
 
 /** A node's centre in a placement. */
 export const at = (graph: Layout.Graph, placed: Layout.Placed, id: string): readonly [number, number] =>

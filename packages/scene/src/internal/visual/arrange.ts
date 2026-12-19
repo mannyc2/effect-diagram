@@ -5,10 +5,11 @@
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import { LayoutError } from "../../Solver.ts"
-import { behind, extent, fit, type Laid, sameConstraints, sides, type Slot } from "./laid.ts"
+import { behind, extent, fit, type Laid, type Laying, type Relay, sameConstraints, sides, type Slot } from "./laid.ts"
 import type * as N from "./node.ts"
-import type { BoxAnchor, BoxConstraints } from "./visualTypes.ts"
+import type { BoxAnchor } from "./visualTypes.ts"
 
 /** Fails Stage 1: thrown inside it, caught where it is run and given back as the Effect's or Result's failure. */
 export const fail = (
@@ -261,43 +262,48 @@ const beside = (l: Laid, node: N.BesideNode): void => {
   free(l)
 }
 
+/** The room a backdrop's host leaves it: the host's size within the pair's constraints. */
+const hosted = (l: Laid): readonly [width: number, height: number] => {
+  const host = mains(l)[0]
+  return fit(l.c, host?.width ?? 0, host?.height ?? 0)
+}
+
+/**
+ * Lays a container's backdrop out again when what its host gives it has changed since it was laid out; `arrange` then
+ * places the pair. Nothing else is laid out again as a container is placed.
+ */
+export const regrow = function*(l: Laid, relay: Relay): Laying<void> {
+  if (l.node._tag !== "Backdrop") return
+  const back = Option.getOrUndefined(Array.findFirst(l.children, (c) => c.role === "backdrop"))
+  if (back === undefined) return
+  const [w, h] = hosted(l)
+  const within = behind(l.c, w, h)
+  if (sameConstraints(back.c, within)) return
+  const again = yield* relay(back.node, within)
+  again.role = "backdrop"
+  again.owner = back.owner
+  again.c = within
+  l.children[l.children.indexOf(back)] = again
+}
+
 /**
  * A backdrop behind its host: at least the host's size, more where it asks for more (a rectangle's own width or least
- * height), laid out again whenever what it is given changes; the pair takes the larger of the two, the host at its top
- * left.
+ * height); the pair takes the larger of the two, the host at its top left.
  */
-const backdrop = (l: Laid, relay: (node: N.Node, c: BoxConstraints) => Laid): void => {
+const backdrop = (l: Laid): void => {
   const host = mains(l)[0]
-  const at = Array.findFirstIndex(l.children, (c) => c.role === "backdrop")
-  const [w, h] = fit(l.c, host?.width ?? 0, host?.height ?? 0)
+  const back = Option.getOrUndefined(Array.findFirst(l.children, (c) => c.role === "backdrop"))
+  const [w, h] = hosted(l)
   if (host !== undefined) {
     host.x = 0
     host.y = 0
   }
-  let bw = w
-  let bh = h
-  if (at._tag === "Some") {
-    const back = l.children[at.value]
-    const within = behind(l.c, w, h)
-    if (back !== undefined && !sameConstraints(back.c, within)) {
-      const again = relay(back.node, within)
-      again.role = "backdrop"
-      again.owner = back.owner
-      again.c = within
-      l.children[at.value] = again
-    }
-    const now = l.children[at.value]
-    if (now !== undefined) {
-      bw = Number.max(w, now.width)
-      bh = Number.max(h, now.height)
-    }
-  }
-  l.width = bw
-  l.height = bh
+  l.width = Number.max(w, back?.width ?? 0)
+  l.height = Number.max(h, back?.height ?? 0)
 }
 
 /** A container placed again from its children's sizes. */
-export const arrange = (l: Laid, relay: (node: N.Node, c: BoxConstraints) => Laid): void => {
+export const arrange = (l: Laid): void => {
   const node = l.node
   switch (node._tag) {
     case "Row":
@@ -319,7 +325,7 @@ export const arrange = (l: Laid, relay: (node: N.Node, c: BoxConstraints) => Lai
     case "Beside":
       return beside(l, node)
     case "Backdrop":
-      return backdrop(l, relay)
+      return backdrop(l)
     default:
       return
   }

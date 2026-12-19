@@ -21,7 +21,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
@@ -148,9 +147,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const desc = model.description ?? describe(model)
   const all = [...solve.problems, ...problems]
   const size = [width, bottom + 2 * grid + margin] as const
-  return Kernel.done(
-    K.finish("kanban", context, size, D.layered(board), model, desc, all, K.boxesOf(solve.solved, margin, top))
-  )
+  return K.finish("kanban", context, size, D.layered(board), model, desc, all, K.boxesOf(solve.solved, margin, top))
 }
 
 /** Alt text: the title, the counts, the columns with how many cards each. */
@@ -167,7 +164,7 @@ export const describe = (model: Kanban): string =>
  * What the wide form needs, before a card is measured: the columns across as the drawing solves them (their one
  * width), the title, and the smallest text it draws. Unknown (0) under layout rules or a direction down the page.
  */
-const wide = (model: Kanban, context: Diagram.DrawEnv): Fit.Need => {
+const wide = (model: Kanban, context: Diagram.DrawAttempt): Fit.Need => {
   const m = context.look.metrics
   const room = context.width
   const { rules = [], direction } = context.settings

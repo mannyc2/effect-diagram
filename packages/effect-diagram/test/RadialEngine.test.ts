@@ -4,7 +4,6 @@
  * ring outside, and groups through the composer.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -24,7 +23,7 @@ const fan = (rules: ReadonlyArray<Layout.Rule> = [], more: ReadonlyArray<string>
   rules
 })
 
-const place = (graph: Layout.Graph) => Kernel.run(Layout.radial.run(graph, SPACING), "radial")
+const place = (graph: Layout.Graph) => Layout.radial.run(graph, SPACING)
 const at = (graph: Layout.Graph, placed: Layout.Placed, id: string) =>
   Option.match(Array.findFirstIndex(graph.nodes, (n) => n.id === id), {
     onNone: () => ({ x: NaN, y: NaN, w: 0, h: 20 }),

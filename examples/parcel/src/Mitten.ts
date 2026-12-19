@@ -9,10 +9,10 @@
  * @since 0.1.0
  */
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Mix from "effect-diagram/Mix"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as Body from "./Body.ts"
 import * as Drawing from "./Drawing.ts"
@@ -210,7 +210,7 @@ const restRight = (): State => fromHand(Body.build, "right", Body.rest.hands.rig
 export const Mitten = /*#__PURE__*/ State.pipe(
   /*#__PURE__*/ Diagram.make({
     name: "mitten",
-    drawing: (mitten: State) => Kernel.done(draw(mitten)),
+    drawing: (mitten: State) => Effect.succeed(draw(mitten)),
     guide: {
       use: "A mitten for a character to wear: a prop held at its holder's point, drawn from one hand's numbers.",
       avoid: "A hand that grips or gestures with separate fingers; anything not held by a holder.",

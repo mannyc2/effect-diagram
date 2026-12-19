@@ -10,7 +10,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Tracks from "../../Track.ts"
 import { layered } from "./compose.ts"
-import type { Direction, EffectEngine, Engine, Rule } from "./layoutTypes.ts"
+import type { Direction, Engine, Rule } from "./layoutTypes.ts"
 import { solverOf } from "./solver.ts"
 
 /** A label's child id, beside its edge's. */
@@ -39,7 +39,7 @@ export interface GraphOptions {
     readonly id: string
     readonly from: string
     readonly to: string
-    readonly label?: string | Visual.Visual<"sync"> | undefined
+    readonly label?: string | Visual.Visual | undefined
     /** The port of `from` the edge leaves by, one of its node's `ports`. */
     readonly fromPort?: string | undefined
     /** The port of `to` the edge arrives at. */
@@ -48,7 +48,7 @@ export interface GraphOptions {
   /** Rules for the engine, reported back as unhonoured when it does not honour them. */
   readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
   /** The engine that places it; absent, the `Solver` in context, else `Layout.layered`. */
-  readonly engine?: Engine | EffectEngine | undefined
+  readonly engine?: Engine | undefined
 }
 
 /**
@@ -56,7 +56,7 @@ export interface GraphOptions {
  * its box and each edge drawn along its route. The visual's box is the placement's frame (`Solver.Placed.frame`),
  * moved to start at 0, 0, so what an engine keeps past the top or left edge (a box pinned there) is inside it.
  */
-export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
+export const visualGraph = (options: GraphOptions): Visual.Visual => {
   const labels = Array.flatMap(options.edges, (e) =>
     e.label === undefined
       ? []
@@ -81,7 +81,6 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
   return Visual.customLayout({
     key: `layout/visualGraph/${options.key}`,
     version: options.version,
-    mode: "async",
     children: Array.map([...options.nodes, ...labels, ...ports], (c) => ({ id: c.id, visual: c.visual })),
     solve: (measured) => {
       const size = (id: string): Solver.Size => measured.get(id) ?? { width: 0, height: 0 }
@@ -147,11 +146,10 @@ export interface TrackOptions {
 }
 
 /** Items laid out on named tracks inside a visual (`Track.solve` on the measured sizes): synchronous. */
-export const visualTrack = (options: TrackOptions): Visual.Visual<"sync"> =>
+export const visualTrack = (options: TrackOptions): Visual.Visual =>
   Visual.customLayout({
     key: `layout/visualTrack/${options.key}`,
     version: options.version,
-    mode: "sync",
     children: Array.map(options.items, (it) => ({ id: it.id, visual: it.visual })),
     solve: (measured) => {
       const solved = Tracks.solve(

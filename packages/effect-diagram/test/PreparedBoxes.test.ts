@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -35,7 +34,7 @@ const rect = (id: string, x: number, extra: Partial<Scene.Rect> = {}): Scene.Mar
 
 /** What a type whose drawing is this scene draws. */
 const drawnAs = (scene: Scene.Scene) =>
-  Diagram.draw({ ...Flowchart, drawing: () => Kernel.done(scene) }, { nodes: [], edges: [] })
+  Diagram.draw({ ...Flowchart, drawing: () => Effect.succeed(scene) }, { nodes: [], edges: [] })
 
 describe("a drawing's prepared visual", () => {
   it.effect("gives the box of each mark, part and group of a drawing, and none of a name it has not", () =>

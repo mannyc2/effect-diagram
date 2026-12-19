@@ -134,7 +134,7 @@ vi.mock(import("@effect-diagram/scene/Visual"), async (importOriginal) => {
   // Relations applied with an off-by-one: the last declared is dropped.
   const withRelations: typeof real.withRelations = dual(
     2,
-    <M extends Visual.Mode>(self: Visual.Visual<M>, relations: ReadonlyArray<Visual.Relation>) =>
+    (self: Visual.Visual, relations: ReadonlyArray<Visual.Relation>) =>
       real.withRelations(self, mutant.on === "drops-last-relation" ? Array.dropRight(relations, 1) : relations)
   )
   return {

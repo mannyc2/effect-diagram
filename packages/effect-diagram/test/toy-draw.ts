@@ -7,12 +7,14 @@
  */
 import type * as Diagram from "effect-diagram/Diagram"
 import type * as Fit from "effect-diagram/Fit"
-import * as Kernel from "effect-diagram/Kernel"
+import type * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
+import type * as Solver from "effect-diagram/Solver"
 import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as String from "effect/String"
 import type { Model } from "./toy-model.ts"
 
@@ -66,7 +68,10 @@ const middle = (r: Float64Array): readonly [number, number] => {
 }
 
 /** The toy's drawing: its scene (the toy gives no visual), so a test can change it. */
-export const drawing = (model: Model, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
+export const drawing = (
+  model: Model,
+  context: Diagram.DrawAttempt
+): Effect.Effect<Scene.Scene, Solver.LayoutError | Kernel.BudgetExceeded> => {
   const font = context.look.metrics.font
   const small = { ...font, size: 12 }
   const wrap = context.width === undefined ? undefined : Math.max(96, context.width / 4)
@@ -106,7 +111,7 @@ export const drawing = (model: Model, context: Diagram.DrawEnv): Kernel.Run<Scen
   const picked = Layout.pick(context.engines, context.settings, context.engines[0] ?? Layout.layered)
   const spacing = context.settings.spacing
   const run = picked.engine.run(graph, { node: spacing?.node ?? 24, rank: spacing?.rank ?? 48, edge: 12 })
-  return Kernel.map(run, (placed) => {
+  return Effect.map(run, (placed) => {
     const o = MARGIN
     const { radius, stroke } = context.look.metrics
     const marks: Array<Scene.Mark> = []

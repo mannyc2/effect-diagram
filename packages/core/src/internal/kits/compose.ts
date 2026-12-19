@@ -1,6 +1,6 @@
 /**
  * A kit's drawing compiled through the public `Visual`: each part a node, its marks one bulk leaf (`Visual.marks`),
- * the nodes on a canvas in drawing order, and `Visual.compileSync` placing them. A part a layout placed (a track
+ * the nodes on a canvas in drawing order, and `Visual.compile` placing them. A part a layout placed (a track
  * solver's box for a column or a lifeline) is a node at that box, its marks in its own coordinates; a part the type
  * placed itself (a chart's scales) is a node at the origin as far as its marks reach, as is the frame (no part).
  *
@@ -12,10 +12,11 @@
  */
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Result from "effect/Result"
+import * as Effect from "effect/Effect"
 
 /** What a run of marks is keyed by: its part, else the frame. */
 const FRAME = "~frame"
@@ -41,7 +42,7 @@ const runsOf = (marks: ReadonlyArray<Scene.Mark>): Array<Run> => {
 export type Boxes = (part: string) => Scene.Box | undefined
 
 /** A part's node: its marks in its own coordinates as one bulk leaf, at its box (marks at the origin move not). */
-const nodeOf = (type: string, part: string, box: Scene.Box, marks: ReadonlyArray<Scene.Mark>): Visual.Visual<"sync"> =>
+const nodeOf = (type: string, part: string, box: Scene.Box, marks: ReadonlyArray<Scene.Mark>): Visual.Visual =>
   Visual.marks<Scene.Mark>({
     key: `${type}/${part}`,
     version: 1,
@@ -58,7 +59,7 @@ export const visualOf = (
   type: string,
   marks: ReadonlyArray<Scene.Mark>,
   boxes?: Boxes
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const runs = runsOf(marks)
   // Each part's box, asked once: the layout's, else none yet, and its marks gathered for their reach.
   const given = new Map<string, Scene.Box | undefined>()
@@ -83,16 +84,16 @@ export const visualOf = (
 }
 
 /**
- * The marks a kit drew, compiled through the public `Visual` (`visualOf`, then `Visual.compileSync` with the look and
+ * The marks a kit drew, compiled through the public `Visual` (`visualOf`, then `Visual.compile` with the look and
  * the measure): where they were drawn, in the same order.
  */
 export const compose = (
   type: string,
   marks: ReadonlyArray<Scene.Mark>,
-  env: { readonly look: Look.Look; readonly measure: Text.Measure },
+  { look, measure }: { readonly look: Look.Look; readonly measure: Text.Measure },
   boxes?: Boxes
-): ReadonlyArray<Scene.Mark> =>
-  Result.getOrThrow(Visual.compileSync(visualOf(type, marks, boxes), { look: env.look, measure: env.measure })).marks
+): Effect.Effect<ReadonlyArray<Scene.Mark>, Solver.LayoutError> =>
+  Effect.map(Visual.compile(visualOf(type, marks, boxes), { look, measure }), (scene) => scene.marks)
 
 /** Of a drawing's marks, how many a layout's box placed (the type's solver), and how many in all. */
 export const placedShare = (

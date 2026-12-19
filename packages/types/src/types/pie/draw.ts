@@ -17,7 +17,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -114,7 +113,7 @@ interface Placed {
 }
 
 /** Sizes, gaps, pulls and order from the rules; the slices drawn (a look rule may hide one) and their angles. */
-const prepare = (model: Pie, context: Diagram.DrawEnv) => {
+const prepare = (model: Pie, context: Diagram.DrawAttempt) => {
   const { look, settings, measure } = context
   const m = look.metrics
   const g = m.space.grid
@@ -347,7 +346,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
 }
 
 /** The drawing's scene. */
-const sceneOf = (model: Pie, context: Diagram.DrawEnv): Scene.Scene => {
+const sceneOf = (model: Pie, context: Diagram.DrawAttempt): ReturnType<typeof Chart.finish> => {
   const p = prepare(model, context)
   const { m, g, slots, margin, head, ink } = p
   const problems: Array<Problem.Problem> = []
@@ -431,8 +430,7 @@ const sceneOf = (model: Pie, context: Diagram.DrawEnv): Scene.Scene => {
 }
 
 /** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`D.pictured`). */
-export const drawing: Diagram.Drawing<Pie> = (model, context) =>
-  D.pictured(Kernel.done(sceneOf(model, context)), context)
+export const drawing: Diagram.Drawing<Pie> = (model, context) => D.pictured(sceneOf(model, context), context)
 
 /** Widest first: the legend beside the pie, then below it (the pie's rail). */
 export const forms: ReadonlyArray<Fit.Form<Pie>> = [

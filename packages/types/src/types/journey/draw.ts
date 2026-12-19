@@ -23,7 +23,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
@@ -190,9 +189,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   }
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return Kernel.done(
-    K.finish("journey", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
-  )
+  return K.finish("journey", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
 }
 
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */

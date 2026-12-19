@@ -18,7 +18,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
@@ -350,7 +349,7 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
     ])
   const head = title === undefined ? 0 : title.box.height + 3 * g
   const painted = paintSankey(ctx, built, [margin - built.minX, margin + head - built.minY], title?.mark)
-  return Kernel.done(Chart.finish({
+  return Chart.finish({
     env: context,
     type: "sankey",
     width: Math.max(built.maxX - built.minX + 2 * margin, title === undefined ? 0 : title.box.width + 2 * margin),
@@ -360,7 +359,7 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
     description: model.description ?? describe(model),
     layout: rules.problems,
     problems: painted.problems
-  }))
+  })
 }
 
 /** One form: the chart gives up width to its room. */

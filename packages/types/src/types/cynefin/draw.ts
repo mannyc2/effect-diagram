@@ -19,7 +19,6 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -116,7 +115,7 @@ const shape = (closed: boolean, ...pieces: ReadonlyArray<ReadonlyArray<number>>)
   }
   return Scene.cubicOutline([{ points: out, closed }])
 }
-const kit = (model: Cynefin, context: Diagram.DrawEnv, wrap: number) => {
+const kit = (model: Cynefin, context: Diagram.DrawAttempt, wrap: number) => {
   const m = context.look.metrics
   const f = {
     head: D.fontOf(m, "heading", { weight: 600 }),
@@ -164,7 +163,7 @@ type Kit = ReturnType<typeof kit>
 type Block = ReturnType<Kit["block"]>
 
 /** Each domain's words and place, and the quarters' and the oval's size. */
-const layout = (model: Cynefin, context: Diagram.DrawEnv, most: number) => {
+const layout = (model: Cynefin, context: Diagram.DrawAttempt, most: number) => {
   const k = kit(model, context, Math.max(120, most - 2 * MARGIN))
   const blocks = new Map(Array.map(NAMES, (n) => [n, k.block(n)] as const))
   const at = (n: Name): Block => blocks.get(n) ?? k.block(n)
@@ -388,13 +387,13 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
   const x0 = Math.min(0, b.x)
   const y0 = Math.min(0, b.y)
   const box = { x: x0, y: y0, width: Math.max(g.w, b.x + b.width) - x0, height: Math.max(g.h, b.y + b.height) - y0 }
-  return Kernel.done(D.frameScene("cynefin", m, context.measure, room, margin, box, moved.marks, {
+  return D.frameScene("cynefin", m, context.measure, room, margin, box, moved.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleGap: 16,
     layout: moved.problems,
     fitProblems: g.k.problems
-  }))
+  })
 }
 
 /** One form: a quarter takes at most half the room and grows taller instead, so the ladder lays it out once. */

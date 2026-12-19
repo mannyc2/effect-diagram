@@ -18,7 +18,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import * as Result from "effect/Result"
 
 /** A recorder that keeps every category. */
 const recorder = Observe.make({ mask: Observe.ALL, capacity: 100_000 })
@@ -174,13 +173,21 @@ describe("Visual's preparation, observed", () => {
     it.effect("the stage-1 cache: misses and stores, then hits and clones over the previous one, dropped for a new look", () =>
       Effect.gen(function*() {
         const one = yield* recorder
-        const first = Result.getOrThrow(Visual.prepareSync(words(["alpha", "beta"]), { measure, sink: one }))
+        const first = yield* Effect.provideService(
+          Visual.prepare(words(["alpha", "beta"]), { measure }),
+          Observe.Current,
+          one
+        )
         const ops = (kept: Observe.FlightRecorder) =>
           Array.flatMap(eventsOf(kept), (e) => (e._tag === "CacheOp" ? [[e.op, e.key ?? ""]] : []))
         expect(ops(one)).toEqual([["miss", "alpha"], ["store", "alpha"], ["miss", "beta"], ["store", "beta"]])
         const two = yield* recorder
         const next = words(["alpha", "beta", "gamma"])
-        const second = Result.getOrThrow(Visual.prepareSync(next, { measure, previous: first, sink: two }))
+        const second = yield* Effect.provideService(
+          Visual.prepare(next, { measure, previous: first }),
+          Observe.Current,
+          two
+        )
         // Each word kept from the last preparation is handed out and copied into this one's; the new one is laid out.
         expect(ops(two)).toEqual([
           ["hit", "alpha"],
@@ -193,12 +200,16 @@ describe("Visual's preparation, observed", () => {
         const sizes = Array.flatMap(eventsOf(two), (e) => (e._tag === "CacheOp" ? [e.size] : []))
         expect(Array.every(Array.filter(sizes, (s) => s !== undefined), (s) => s >= 1)).toBe(true)
         // The same preparation, unobserved.
-        const plain = Result.getOrThrow(Visual.prepareSync(next, { measure, previous: first }))
+        const plain = yield* Visual.prepare(next, { measure, previous: first })
         expect(second.scene).toEqual(plain.scene)
         // Under another look the previous cache is dropped whole: its three entries.
         const three = yield* recorder
         const other = Look.merge(Look.standard, { name: "other" })
-        Result.getOrThrow(Visual.prepareSync(next, { measure, previous: second, look: other, sink: three }))
+        yield* Effect.provideService(
+          Visual.prepare(next, { measure, previous: second, look: other }),
+          Observe.Current,
+          three
+        )
         expect(Array.take(eventsOf(three), 1)).toEqual([
           { _tag: "CacheOp", cache: "visual/stage1", op: "invalidate", size: 3 }
         ])
@@ -207,8 +218,8 @@ describe("Visual's preparation, observed", () => {
     it.effect("the relations' rounds, each with its residual and the nodes it moved, down to one that moves nothing", () =>
       Effect.gen(function*() {
         const kept = yield* recorder
-        const scene = Result.getOrThrow(Visual.compileSync(centred(), { measure, sink: kept }))
-        expect(scene).toEqual(Result.getOrThrow(Visual.compileSync(centred(), { measure })))
+        const scene = yield* Effect.provideService(Visual.compile(centred(), { measure }), Observe.Current, kept)
+        expect(scene).toEqual(yield* Visual.compile(centred(), { measure }))
         const rounds = Array.flatMap(eventsOf(kept), (e) => (e._tag === "EngineRound" ? [e] : []))
         expect(rounds.length).toBeGreaterThanOrEqual(2)
         expect(Array.map(rounds, (r) => [r.engine, r.phase, r.round])).toEqual(
@@ -225,7 +236,7 @@ describe("Visual's preparation, observed", () => {
     it.effect("one snapshot of the boxes placed: each mark's id, its part and its box as drawn", () =>
       Effect.gen(function*() {
         const kept = yield* recorder
-        const prepared = Result.getOrThrow(Visual.prepareSync(centred(), { measure, sink: kept }))
+        const prepared = yield* Effect.provideService(Visual.prepare(centred(), { measure }), Observe.Current, kept)
         const snaps = Array.flatMap(eventsOf(kept), (e) => (e._tag === "PassSnapshot" ? [e] : []))
         expect(Array.map(snaps, (s) => [s.stage, s.pass])).toEqual([["visual/prepare", 0]])
         const boxes = snaps[0]?.boxes ?? []
@@ -239,19 +250,25 @@ describe("Visual's preparation, observed", () => {
     it.effect("a preparation kept holds neither the sink it told nor the last preparation's cache", () =>
       Effect.gen(function*() {
         const kept = yield* recorder
-        const first = Result.getOrThrow(Visual.prepareSync(words(["alpha", "beta"]), { measure, sink: kept }))
+        const first = yield* Effect.provideService(
+          Visual.prepare(words(["alpha", "beta"]), { measure }),
+          Observe.Current,
+          kept
+        )
         expect(reaches(first, kept)).toBe(false)
         // What the next reuses of the last it copies into its own cache: the last one's it does not hold.
         const last = Reflect.get(first, "cache")
-        const second = Result.getOrThrow(
-          Visual.prepareSync(words(["alpha", "beta", "gamma"]), { measure, previous: first, sink: kept })
+        const second = yield* Effect.provideService(
+          Visual.prepare(words(["alpha", "beta", "gamma"]), { measure, previous: first }),
+          Observe.Current,
+          kept
         )
         expect(Array.filter(eventsOf(kept), (e) => e._tag === "CacheOp" && e.op === "hit")).toHaveLength(2)
         expect(reaches(second, kept)).toBe(false)
         expect(Predicate.isObject(last) && reaches(second, Reflect.get(last, "next"))).toBe(false)
       }))
 
-    it.effect("an async layout's answer runs the pass again: the last cache dropped once, the boxes said of its pass", () =>
+    it.effect("a solve that is an Effect is waited for in the one pass: the last cache dropped once, the boxes said once", () =>
       Effect.gen(function*() {
         const beside = Visual.customLayout({
           key: "beside",
@@ -269,15 +286,14 @@ describe("Visual's preparation, observed", () => {
         const first = yield* Visual.prepare(beside)
         const kept = yield* recorder
         const other = Look.merge(Look.standard, { name: "other" })
-        const again = yield* Visual.prepare(beside, { previous: first, look: other, sink: kept })
+        const again = yield* Visual.prepare(beside, { previous: first, look: other }).pipe(Observe.withSink(kept))
         expect(again.scene).toEqual((yield* Visual.prepare(beside, { previous: first, look: other })).scene)
-        // Pass 0 asks for the answer and pass 1 gives the preparation: the cache made under the last look is dropped
-        // once, on pass 0, and the boxes are pass 1's.
+        // The visual is walked once: the cache made under the last look is dropped once, and each child laid out once.
         const events = eventsOf(kept)
         const ops = Array.flatMap(events, (e) => (e._tag === "CacheOp" ? [e.op] : []))
         expect(Array.filter(ops, (op) => op === "invalidate")).toHaveLength(1)
         const snaps = Array.flatMap(events, (e) => (e._tag === "PassSnapshot" ? [[e.stage, e.pass]] : []))
-        expect(snaps).toEqual([["visual/prepare", 1]])
+        expect(snaps).toEqual([["visual/prepare", 0]])
       }))
 
     it.effect("Visual.prepare reads the sink in effect, and files what it tells under its span", () =>

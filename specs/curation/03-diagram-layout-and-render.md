@@ -50,24 +50,24 @@ Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
 
 ### 2.1 `@effect-diagram/layout` (42 v1 exports: 36 `Layout` + 6 `Track`)
 
-| v1 Export                                                                                                                                                                                                                                                                                                                                                      | Cross-Repo Usage                                   | Disposition               | v2 Contract / Rationale                                                                                                                                                                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Engine`, `EffectEngine`, `engine`                                                                                                                                                                                                                                                                                                                             | `core`, `drag`, `types`, `effect-diagram`          | **Upgrade (`PAT-19`)**    | Add public `meta: EngineMeta` and `capabilities: Solver.Capabilities`, deleting `groups.ts:36-62` `held` array & `WeakSet`s (`trusted`, `whole`, `flowEngine`, `detourEngine`).                                                                                             |
-| `layered`, `tree`, `grid`, `radial`, `stress`, `rail`, `manual`, `Graph`, `Placed`, `Spacing`, `RunOptions`, `Rule`, `Settings`, `Direction`, `Axis`, `Side`, `Targets`, `Tag`, `ruleAt`, `ReducerSettings`, `combiner`, `Engines`, `Registry`, `register`, `provide`, `pick`, `best`, `leastWidth`, `flowOrder`, `targetIds`, `nodeIndex`, `sizes`, `quality` | `core`, `types`, `board`, `cli`, `docs`, `testing` | **Keep & Document**       | Zero `// (undocumented)` properties; `Rule` gains `"PortConstraint"` support; `Graph` supports `ports` and interactive `previous` seeding; `EffectEngine` subgraphs solve concurrently (`Effect.forEach` / `batchN`).                                                       |
-| `Track` (`Span`, `Item`, `Tracks`, `Options`, `Solved`, `solve`)                                                                                                                                                                                                                                                                                               | `core`, `types`, `effect-diagram`                  | **Keep (Tier-B Subpath)** | Remains at `@effect-diagram/layout/Track` / `effect-diagram/Track` (not in root barrel per `API-09`); add `Visual.track` bridge.                                                                                                                                            |
-| _(new)_                                                                                                                                                                                                                                                                                                                                                        | —                                                  | **Add**                   | `EngineMeta`, `layerBuiltins`, `route(routes, otherwise)` (taking `Layer`s per `S6`), `layerElkOrBuiltin` (`Layer.catchCause`), `planElkThenBuiltin` (`ExecutionPlan`), `visualGraph`, `visualTrack`, and isolated subpath `@effect-diagram/layout/Elk` (`layerElkWorker`). |
+| v1 Export                                                                                                                                                                                                                                                                                                                                                      | Cross-Repo Usage                                   | Disposition               | v2 Contract / Rationale                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Engine`, `engine`                                                                                                                                                                                                                                                                                                                                             | `core`, `drag`, `types`, `effect-diagram`          | **Upgrade (`PAT-19`)**    | Add public `meta: EngineMeta` and `capabilities: Solver.Capabilities`, deleting `groups.ts:36-62` `held` array & `WeakSet`s (`trusted`, `whole`, `flowEngine`, `detourEngine`). `run` gives an Effect, so one interface covers engines that wait (3.0.0: `EffectEngine` is gone). |
+| `layered`, `tree`, `grid`, `radial`, `stress`, `rail`, `manual`, `Graph`, `Placed`, `Spacing`, `RunOptions`, `Rule`, `Settings`, `Direction`, `Axis`, `Side`, `Targets`, `Tag`, `ruleAt`, `ReducerSettings`, `combiner`, `Engines`, `Registry`, `register`, `provide`, `pick`, `best`, `leastWidth`, `flowOrder`, `targetIds`, `nodeIndex`, `sizes`, `quality` | `core`, `types`, `board`, `cli`, `docs`, `testing` | **Keep & Document**       | Zero `// (undocumented)` properties; `Rule` gains `"PortConstraint"` support; `Graph` supports `ports` and interactive `previous` seeding; `solveAll` solves sibling subgraphs concurrently (`Effect.forEach` / `batchN`).                                                        |
+| `Track` (`Span`, `Item`, `Tracks`, `Options`, `Solved`, `solve`)                                                                                                                                                                                                                                                                                               | `core`, `types`, `effect-diagram`                  | **Keep (Tier-B Subpath)** | Remains at `@effect-diagram/layout/Track` / `effect-diagram/Track` (not in root barrel per `API-09`); add `Visual.track` bridge.                                                                                                                                                  |
+| _(new)_                                                                                                                                                                                                                                                                                                                                                        | —                                                  | **Add**                   | `EngineMeta`, `layerBuiltins`, `route(routes, otherwise)` (taking `Layer`s per `S6`), `layerElkOrBuiltin` (`Layer.catchCause`), `planElkThenBuiltin` (`ExecutionPlan`), `visualGraph`, `visualTrack`, and isolated subpath `@effect-diagram/layout/Elk` (`layerElkWorker`).       |
 
 ### 2.2 `@effect-diagram/core` (`Diagram` 35, `Fit` 5, `Mermaid` 4, `kit/*` 231)
 
 | v1 Export                                                                                                                                                                                                                                           | Cross-Repo Usage                                    | Disposition                                      | v2 Contract / Rationale                                                                                                                                                                                                                                                                            |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Diagram.Context`                                                                                                                                                                                                                                   | `layout`, `scene`, `types`, `effect-diagram`        | **Rename → `DrawEnv`**                           | Stops shadowing `effect/Context` (`Spec 01`).                                                                                                                                                                                                                                                      |
+| `Diagram.Context`                                                                                                                                                                                                                                   | `layout`, `scene`, `types`, `effect-diagram`        | **Rename → `DrawAttempt`**                       | Stops shadowing `effect/Context` (`Spec 01`).                                                                                                                                                                                                                                                      |
 | `Diagram.Diagram`, `Diagram.Members`, `Diagram.make`                                                                                                                                                                                                | `board`, `types`, `testing`, `docs`                 | **Upgrade (Immutable Struct)**                   | Never mutates the Schema function; exposes `.schema`, `.catalog`, `.collections`, `.guide`, `.table: Option`, `.drag: Option`, `.part`, `.at`, `.select`, `.differ`, `Pipeable`, `Inspectable`.                                                                                                    |
 | `Diagram.draggable`                                                                                                                                                                                                                                 | `board`, `drag`, `testing`, `bench`                 | **Rename & Upgrade → `Diagram.dragTarget`**      | The ONE `Catalog` bridge returning `Diagram.DragTarget<M>` (a `Drag.Target<M, Diagram.Choice, Text.TextMetrics, never>`, C2) (`PAT-19`, zero `drag ↔ core` cycle).                                                                                                                                 |
 | `Diagram.draw`, `check`, `problems`, `salvage`, `describe`, `drawUnknown`, `atWidths`, `responsive`                                                                                                                                                 | `agent`, `board`, `cli`, `testing`, `types`, `docs` | **Upgrade → Predicate `dual` + `Effect.fn`**     | Eliminates manual double-currying `fn(d)(m, opts)`; `draw` separates typed `DrawError` from defects (`drawTotal`/`drawUnknown` handle untrusted input); `Drawn<M>` includes `{ model, prepared, scene, problems, form }`.                                                                          |
 | `Diagram.TypeId`, `Any`, `Drawable`, `Drawing`, `Drawn`, `DrawOptions`, `Guide`, `Lint`, `isDiagram`, `isCodec`, `register`, `typeOf`, `Types`, `types`, `AnyCodec`, `Served`, `prefixes`, `scenes`, `fields`, `Options`, `toJsonSchema`, `network` | `agent`, `cli`, `board`, `types`, `testing`, `docs` | **Keep & Upgrade**                               | `Diagram.fields.look` references `Look.OverrideSchema`; `Drawing<M>` supports `Visual.Visual` via `Diagram.toVisual`; `toJsonSchema` reads `self.schema`.                                                                                                                                          |
 | `Mermaid` (`Codec`, `make`, `read`, `write`)                                                                                                                                                                                                        | `agent`, `cli`, `testing`, `types`, `docs`          | **Upgrade (`PAT-19`)**                           | Delete module-level `WeakMap` (`Mermaid.ts:60`); carry codec internals on a public branded `TypeId` field so proxied/wrapped codecs pass the Wrapping Law.                                                                                                                                         |
-| `Fit` (`Form`, `Need`, `Options`, `run`, `boundaries`)                                                                                                                                                                                              | `types`, `effect-diagram`                           | **Keep (Tier-B Subpath)**                        | Remains at `effect-diagram/Fit`; `Options.context` references `DrawEnv`.                                                                                                                                                                                                                           |
+| `Fit` (`Form`, `Need`, `Options`, `run`, `boundaries`)                                                                                                                                                                                              | `types`, `effect-diagram`                           | **Keep (Tier-B Subpath)**                        | Remains at `effect-diagram/Fit`; `Options.context` references `DrawAttempt`.                                                                                                                                                                                                                       |
 | `kit/*` (`Chart`, `Draw`, `Graph`, `Grid`, `Mermaid`, `Model`, `Order`, `Tree` — 231 exports)                                                                                                                                                       | Built-in `packages/types` only                      | **Migrate Internally to `Visual` & Keep Tier-B** | Stays strictly at `effect-diagram/kit/*` (never in root barrel); `kit/Graph`, `kit/Chart`, `kit/Order`, `kit/Draw` compile through public `Visual` (including `Visual.marks` bulk nodes & Vega-Lite `resolve`), enforcing `customLayout` share ceiling (`<= 15%`) and `allocBytesPerDraw <= 1.5×`. |
 | _(new)_                                                                                                                                                                                                                                             | —                                                   | **Add**                                          | `Diagram.DrawError`, `Diagram.drawTotal`, `Diagram.toVisual`, `Diagram.PartRef` helpers, and **`@effect-diagram/core/Story`** (`make`, `layer`, `scenario`, `step`, `drawAll`, `toTimeline`).                                                                                                      |
 
@@ -107,7 +107,7 @@ import type * as Visual from "@effect-diagram/scene/Visual"
 
 // ── 1. Public Engine Metadata (Replaces `groups.ts` WeakSets, PAT-19) ────────
 
-/** Public capability & behavioral metadata carried directly on every `Engine` / `EffectEngine`. */
+/** Public capability & behavioral metadata carried directly on every `Engine`. */
 export interface EngineMeta {
   /** True when the engine handles nested compound groups natively in one pass. */
   readonly wholeGraph: boolean
@@ -166,21 +166,15 @@ export interface EngineInfo {
   readonly meta?: EngineMeta | undefined
   readonly capabilities?: Solver.Capabilities | undefined
 }
-export interface Engine {
-  readonly name: string
-  readonly meta: EngineMeta
-  readonly capabilities: Solver.Capabilities
-  readonly honors: ReadonlyArray<Tag>
-  readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
+/** One interface for every engine: placed at once, in slices (`Kernel.cooperative`), or by waiting. */
+export interface Engine extends EngineInfo {
+  readonly run: (
+    graph: Graph,
+    spacing: Spacing,
+    options?: RunOptions
+  ) => Effect.Effect<Placed, Solver.LayoutError | Kernel.BudgetExceeded>
+  readonly level?: Engine | undefined
 }
-export interface EffectEngine {
-  readonly name: string
-  readonly meta: EngineMeta
-  readonly capabilities: Solver.Capabilities
-  readonly honors: ReadonlyArray<Tag>
-  readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed, Solver.LayoutError>
-}
-export const isEffectEngine: (engine: Engine | EffectEngine) => engine is EffectEngine
 
 /** Each Schema carries its type's name, as built (`Layout.Rule` is the type and its codec): no `…Schema` twins. */
 export const Direction: Schema.Codec<Direction>
@@ -198,7 +192,7 @@ export const radial: Engine
 export const stress: Engine
 export const rail: Engine
 export const manual: Engine
-export const engine: { (options: Engine): Engine; (options: EffectEngine): EffectEngine }
+export const engine: (options: Engine) => Engine
 
 /** Embed a laid-out graph cleanly inside any `Visual` tree via public `Visual.customLayout` (`PAT-19`). */
 export const visualGraph: (options: {
@@ -206,16 +200,16 @@ export const visualGraph: (options: {
   readonly version: number
   readonly direction?: Direction | undefined
   readonly nodes: ReadonlyArray<{ readonly id: string; readonly visual: Visual.Visual; readonly ports?: ReadonlyArray<Solver.PortSpec> | undefined }>
-  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly label?: string | Visual.Visual<"sync"> | undefined }>
+  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly label?: string | Visual.Visual | undefined }>
   readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
-}) => Visual.Visual<"async">
+}) => Visual.Visual
 
 // ── 6. Registry, `Solver` Layers, Input Routing (`S6`) & Fallbacks ───────────
 
-export interface Registry { readonly engines: Readonly<Record<string, Engine | EffectEngine>> }
+export interface Registry { readonly engines: Readonly<Record<string, Engine>> }
 export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("~effect-diagram/layout/Engines", { defaultValue: () => ({ engines: {} }) }) {}
-export const register: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>
-export const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>
+export const register: (engines: ReadonlyArray<Engine>) => Layer.Layer<never>
+export const provide: (engines: ReadonlyArray<Engine>) => Layer.Layer<never>
 
 /** Registers all built-in pure engines and provides `Solver.Solver` (`/*#__PURE__*/`). */
 export const layerBuiltins: Layer.Layer<Solver.Solver>
@@ -269,7 +263,7 @@ import type * as Schema from "effect/Schema"
 import type * as Stream from "effect/Stream"
 import type * as Fit from "./Fit.ts"
 
-// ── 1. Model, DrawEnv (Replaces Diagram.Context), Errors & Immutable Struct ──
+// ── 1. Model, DrawAttempt (Replaces Diagram.Context), Errors & Immutable Struct ──
 
 export const TypeId = "~effect-diagram/core/Diagram" as const
 export type TypeId = typeof TypeId
@@ -282,13 +276,17 @@ export class DrawError extends /*#__PURE__*/ Schema.TaggedError<DrawError>()("Dr
   cause: /*#__PURE__*/ Schema.optionalKey(Schema.Defect)
 }) {}
 
-/** Explicit drawing environment passed to a diagram's `visual` builder (no shadowing of `effect/Context`). */
-export interface DrawEnv {
+/** What a drawing gets for one attempt, explicit (no shadowing of `effect/Context`; contract C1 v2). */
+export interface DrawAttempt {
   readonly look: Look.Look
+  readonly style: Look.Resolved
   readonly width: number | undefined
   readonly measure: Text.Measure
-  readonly engines: ReadonlyArray<Layout.Engine | Layout.EffectEngine>
-  readonly previous: Option.Option<Visual.PreparedVisual>
+  readonly settings: Layout.Settings
+  readonly engines: ReadonlyArray<Layout.Engine>
+  readonly previous: Visual.PreparedVisual | undefined
+  /** What the form's `needs` worked out for this attempt (`Fit.Need.prepared`). */
+  readonly prepared?: unknown
 }
 
 export interface DrawOptions {
@@ -307,7 +305,10 @@ export interface Drawn<M = unknown> {
   readonly form: string
 }
 
-export type Drawing<M> = (model: M, env: DrawEnv) => Visual.Visual | Kernel.Run<Scene.Scene>
+export type Picture = Scene.Scene | Visual.Visual
+export interface Drawing<in M, R = never> {
+  (model: M, attempt: DrawAttempt): Effect.Effect<Picture, Solver.LayoutError | Kernel.BudgetExceeded, R>
+}
 export type Lint<M> = (model: M) => ReadonlyArray<Problem.Problem>
 export interface Guide<M> {
   readonly summary: string
@@ -414,8 +415,8 @@ export const drawTotal: {
   <M, E>(self: Diagram<M, E>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 }
 export const toVisual: {
-  <M>(model: M, env: DrawEnv): <E>(self: Diagram<M, E>) => Visual.Visual
-  <M, E>(self: Diagram<M, E>, model: M, env: DrawEnv): Visual.Visual
+  <M>(model: M, env: VisualEnv): (self: Drawable<M>) => Effect.Effect<Visual.Visual, Solver.LayoutError>
+  <M>(self: Drawable<M>, model: M, env: VisualEnv): Effect.Effect<Visual.Visual, Solver.LayoutError>
 }
 
 /**

@@ -1,7 +1,7 @@
 # Spec 05: Composable `Diagram` Builder, `Layout.route` & Solvers, `Story` (`layer`/`scenario`/`step`) & `Agent` Animation Verbs
 
 - **Phase:** 3
-- **Governs:** `@effect-diagram/layout` (`Layout`, `route`, `layerBuiltins`, `layerElkWorker`, `Visual.graph`/`track`), `@effect-diagram/core` (`Diagram`, `DrawEnv`, `Story`), `@effect-diagram/types`, `@effect-diagram/agent`, `@effect-diagram/cli`, `apps/cli`, `@effect-diagram/testing` (`StoryLaws`)
+- **Governs:** `@effect-diagram/layout` (`Layout`, `route`, `layerBuiltins`, `layerElkWorker`, `Visual.graph`/`track`), `@effect-diagram/core` (`Diagram`, `DrawAttempt`, `Story`), `@effect-diagram/types`, `@effect-diagram/agent`, `@effect-diagram/cli`, `apps/cli`, `@effect-diagram/testing` (`StoryLaws`)
 - **Module Curation Sheet:** [curation/03-diagram-layout-and-render.md](curation/03-diagram-layout-and-render.md) (complete `layout`/`core` audit & zero-ellipsis signatures)
 - **Status:** Ready (updated with all audit findings + Golden Program seam refinement `S6`)
 
@@ -51,20 +51,29 @@ export const planElkThenBuiltin = /*#__PURE__*/ ExecutionPlan.make(
 - **Concurrent / batched async solving (P1-14):** Independent nested subgraphs solve concurrently via `Effect.forEach(..., { concurrency: "unbounded" })` or a `RequestResolver` with `batchN` (never serially!).
 - **ELK-style interactive seeding & port constraints:** Solvers with `capabilities.interactive === true` seed layering, crossing minimization, and placement from `previous` coordinates (`considerModelOrder`); ports are first-class anchors with `PortConstraint` rules (`FREE` … `FIXED_POS`).
 
-### 2.2 Immutable, `Pipeable` `Diagram<M, E>` Struct, `DrawEnv` & `Diagram.dragTarget` (`@effect-diagram/core/Diagram`, P0-06 & P0-09)
+### 2.2 Immutable, `Pipeable` `Diagram<M, E>` Struct, `DrawAttempt` & `Diagram.dragTarget` (`@effect-diagram/core/Diagram`, P0-06 & P0-09)
 
 ```ts
 export const TypeId = "~effect-diagram/core/Diagram" as const
 export type TypeId = typeof TypeId
 
-/** Drawing environment passed to a diagram's `visual` builder (explicit `measure` aligned with `Text.TextMetrics` Service!). */
-export interface DrawEnv {
+/** What a drawing gets for one attempt, explicit (contract C1 v2, `test/contracts/drawing.ts`). */
+export interface DrawAttempt {
   readonly look: Look.Look
-  readonly width: number
+  readonly style: Look.Resolved
+  readonly width: number | undefined
   readonly measure: Text.Measure
+  readonly settings: Layout.Settings
   readonly engines: ReadonlyArray<Layout.Engine>
   /** The last drawing of this diagram, given to the attempt that drew it; `undefined` on a first draw (contract C1). */
   readonly previous: Visual.PreparedVisual | undefined
+  /** What the form's `needs` worked out for this attempt (`Fit.Need.prepared`). */
+  readonly prepared?: unknown
+}
+
+/** One pass: a drawing waits where it must, on an engine, the solver or a visual's custom layout. */
+export interface Drawing<in M, R = never> {
+  (model: M, attempt: DrawAttempt): Effect.Effect<Picture, Solver.LayoutError | Kernel.BudgetExceeded, R>
 }
 
 export interface Diagram<M, E = M> extends Drawable<M>, Pipeable.Pipeable, Inspectable.Inspectable {
@@ -151,7 +160,7 @@ Ticked at M6 (2026-12-16) where every clause links to what proves it. A box left
   - `Diagram.draw` reads `Solver.Solver` from the context and solves every waiting graph at once (`solveAll`), in place of the 32-round loop (M4, 6fd4a72e): [G5](../packages/effect-diagram/test/golden/g5.test.ts) "a spy solver sees the 41-node model".
   - `effectEngineSinglePassLaw`, `capabilitiesHonestLaw` and `routeTotalLaw` hold under every solver provider, and the honesty law catches a planted solver: [`laws/solver.test.ts`](../packages/effect-diagram/test/laws/solver.test.ts).
   - The ELK layers (`@effect-diagram/layout/Elk`), the fallback when ELK does not load, the plan, seeding from a previous placement and the port constraints: [`Elk.test.ts`](../packages/effect-diagram/test/Elk.test.ts), [`SolverPorts.test.ts`](../packages/effect-diagram/test/SolverPorts.test.ts) (an unkept rule is reported `unhonored`), [`Solving.test.ts`](../packages/effect-diagram/test/Solving.test.ts).
-- [x] `Diagram` refactored to immutable `Pipeable` struct with `.schema`, `DrawEnv`, `Diagram.dragTarget`, `.select`, `.differ`, public `Visual` compilation, and `Mermaid.ts` `WeakMap` removed across all 33 types (meeting `allocBytesPerDraw <= 1.5x` and `customLayout` share metrics).
+- [x] `Diagram` refactored to immutable `Pipeable` struct with `.schema`, `DrawAttempt`, `Diagram.dragTarget`, `.select`, `.differ`, public `Visual` compilation, and `Mermaid.ts` `WeakMap` removed across all 33 types (meeting `allocBytesPerDraw <= 1.5x` and `customLayout` share metrics).
   - Met: the struct never changes its Schema (`diagramBuilderImmutableLaw`, all 33 types); `Visual.compile(Diagram.toVisual(d, m))` is `Diagram.draw(d, m).scene` and a visual read back from JSON compiles to an equal scene (`diagramUsesPublicVisualLaw`, `visualFoldRoundTripLaw`, all 33 types, each failing on a planted mutant): [`laws/diagram.test.ts`](../packages/effect-diagram/test/laws/diagram.test.ts). `dragTarget` is contract C2 ([`contracts/diagram.ts`](../packages/effect-diagram/test/contracts/diagram.ts)). Every type's share of marks placed by relations or a solver is held to its floor (`bench/budgets.json` `kits.share`): [`laws/kitShare.test.ts`](../packages/effect-diagram/test/laws/kitShare.test.ts). `packages/core/src/Mermaid.ts` holds no `WeakMap`.
   - Scoped by **the user's decision (D1)** and M5 scope call #1's default (FINISH.md, confirmed by the 2026-12-17 audit): in v2.0 three types draw a `Visual` (flowchart, sequence, pie: the D1 pilot, M4, 05a8cec1); the other 30 draw a `Scene`, which `Diagram.toVisual` cuts into leaves, until v2.1. "Across all 33 types" and the 1.5× ratio move to v2.1 with them.
   - The pilot measured again on 2026-12-17 (`node --expose-gc --max-semi-space-size=1024 --min-semi-space-size=1024 --conditions=@effect-diagram/source bench/kits.ts --types flowchart,sequence,pie`, node v24.14.1; bytes one draw allocates, median of five windows), against the figures before the pilot (FINISH.md, "D1 pilot, measured"): flowchart 3,030,782 B (1.40× of 2.17 MB), sequence 2,116,518 B (1.63× of 1.30 MB), pie 1,063,679 B (1.48× of 0.72 MB); `Visual.compile` of `Diagram.toVisual` 3,096,080, 2,384,380 and 1,123,364 B. Sequence stays past 1.5×. `--check` holds each family's mean to 1.5× v1's (`kits.alloc`): the graph, order and chart kits were past it before the pilot and still are.

@@ -34,6 +34,9 @@ import {
 /** A story's rest between entries unless it is given one, in ms. */
 export const HOLD = 600
 
+/** How many entries are drawn at once, of those whose parents are drawn. */
+const AT_ONCE = 4
+
 /** The struct a story is: own fields only, so a copy or a spread keeps every member. */
 class StoryImpl<M, E> extends Inspectable.Class implements Story<M, E> {
   readonly [TypeId]: TypeId = TypeId
@@ -186,8 +189,8 @@ export const entry = <M, E>(self: Story<M, E>, id: string): Option.Option<Entry<
   Array.findFirst(self.entries, (e) => e.id === id)
 
 /**
- * Every entry drawn in order, in the look around the draw (`options.look`, else `Look.Current`) under each entry's
- * own override: a scenario's and a step's drawing start from the drawing of the entry it inherits from, so what it
+ * Every entry drawn, in the entries' order, in the look around the draw (`options.look`, else `Look.Current`) under
+ * each entry's own override: a scenario's and a step's drawing start from the drawing of the entry it inherits from, so what it
  * leaves alone stays where it was.
  */
 export const drawAll = <M, E>(
@@ -196,19 +199,28 @@ export const drawAll = <M, E>(
 ): Effect.Effect<ReadonlyArray<Drawn<M>>, DrawError | Solver.LayoutError, Text.TextMetrics> =>
   Effect.gen(function*() {
     const look = options?.look ?? (yield* Look.Current)
+    // Each entry with how many it inherits through, one added after the other: an entry's parent is a round before it.
+    const depths = new Map<string, number>()
+    const placed = Array.map(self.entries, (entry, index) => {
+      const parent = entry.from === undefined ? undefined : depths.get(entry.from)
+      const depth = parent === undefined ? 0 : parent + 1
+      depths.set(entry.id, depth)
+      return { entry, index, depth }
+    })
+    const rounds = Array.groupBy(placed, ({ depth }) => `${depth}`)
     const drawn = new Map<string, Drawn<M>>()
-    const out: Array<Drawn<M>> = []
-    for (const e of self.entries) {
-      const previous = e.from === undefined ? undefined : drawn.get(e.from)?.prepared
-      const d = yield* drawWith(self.diagram, e.model, {
-        ...options,
-        look: e.look === undefined ? look : Look.merge(look, e.look),
-        previous
-      })
-      drawn.set(e.id, d)
-      out.push(d)
+    const out = Array.map(self.entries, (): Option.Option<Drawn<M>> => Option.none())
+    for (let depth = 0; rounds[`${depth}`] !== undefined; depth++) {
+      yield* Effect.forEach(rounds[`${depth}`] ?? [], ({ entry, index }) => {
+        const previous = entry.from === undefined ? undefined : drawn.get(entry.from)?.prepared
+        const own = entry.look === undefined ? look : Look.merge(look, entry.look)
+        return Effect.map(drawWith(self.diagram, entry.model, { ...options, look: own, previous }), (d) => {
+          drawn.set(entry.id, d)
+          out[index] = Option.some(d)
+        })
+      }, { concurrency: AT_ONCE, discard: true })
     }
-    return out
+    return Array.getSomes(out)
   })
 
 /** The drawings on one timeline: a label at each entry's id, its scene moving in, then its rest. */

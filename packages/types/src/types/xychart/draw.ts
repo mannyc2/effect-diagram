@@ -13,7 +13,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import { says } from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -94,7 +93,7 @@ type SeriesColour = { colour: string; dash?: ReadonlyArray<number> | undefined; 
 type Ctx = {
   model: XyChart
   placed: Placed
-  m: Diagram.DrawEnv["look"]["metrics"]
+  m: Diagram.DrawAttempt["look"]["metrics"]
   ink: Chart.Paints
   style: Look.Styles
   keyOf: (i: number) => string
@@ -285,7 +284,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
       )
     }
   }
-  return Kernel.done(Chart.finish({
+  return Chart.finish({
     env: context,
     type: "xychart",
     width: placed.width,
@@ -295,7 +294,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
     description: model.description ?? describe(model),
     layout: placed.rules.problems,
     problems
-  }))
+  })
 }
 
 /** Widest first: the chart as written, then a line per category, then the rail: a label row above each bar (r11). */

@@ -1,45 +1,43 @@
 /**
  * Stage 1's layout: constraints down, sizes up (as Flutter's `BoxConstraints`), each container placing its children
- * and owning their places, each `withRelations` scope settling its relations once its subtree is laid out. A custom
- * layout whose solve is an Effect is solved outside this pure pass: the pass records what it needs, its driver runs
- * the solves and lays out again with their results (`Solves`).
+ * and owning their places, each `withRelations` scope settling its relations once its subtree is laid out. The walk is
+ * plain code but where a custom layout's solve is an Effect: there it yields the solve and goes on with its result
+ * (`Laying`), so a visual is walked once, whatever it holds.
  */
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
+import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import type * as Solver from "../../Solver.ts"
+import * as Result from "effect/Result"
+import * as Solver from "../../Solver.ts"
 import { polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { arrange, claim, claimGrid, claimStack, claimZ, fail, ownerLabel } from "./arrange.ts"
+import { arrange, claim, claimGrid, claimStack, claimZ, fail, ownerLabel, regrow } from "./arrange.ts"
 import * as Cache from "./cache.ts"
-import { behind, deflate, type Env, fit, type Laid, laid, loosen, qualified, sides } from "./laid.ts"
+import { behind, deflate, type Env, fit, type Laid, laid, type Laying, loosen, qualified, sides } from "./laid.ts"
 import * as Leaf from "./leaf.ts"
 import type * as N from "./node.ts"
 import { nodeOf } from "./node.ts"
 import { settle } from "./settle.ts"
 import type { BoxConstraints, LayoutResult } from "./visualTypes.ts"
 
-/** An async custom layout's solve, asked for or answered. */
-export interface Solve {
+/** A custom layout's solve that was an Effect, and its result. */
+interface Solved {
   readonly node: N.CustomNode
   readonly measured: ReadonlyMap<string, Solver.Size>
   readonly c: BoxConstraints
-  readonly result?: LayoutResult | undefined
+  readonly result: LayoutResult
 }
 
-/** The async solves of a preparation: those answered so far, and those this pass needed but had no answer for. */
-export interface Solves {
-  readonly known: Array<Solve>
-  readonly pending: Array<Solve>
-}
-
-/** What a layout pass runs with. */
+/** What a layout runs with. */
 export interface Ctx {
   readonly env: Env
   readonly prefix: string
   readonly cache: Cache.Store
-  readonly solves: Solves
+  /** The Effects solved so far: a node laid out again alike (a backdrop grown back) is not solved again. */
+  readonly solved: Array<Solved>
 }
 
 const isPoint = (u: unknown): u is { readonly x: number; readonly y: number } =>
@@ -68,52 +66,57 @@ const stackMax = (o: N.StackNode["options"], c: BoxConstraints): BoxConstraints 
   maxH: o.height ?? c.maxH
 })
 
-const stack = (node: N.StackNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
+/** Nodes laid out one after another within the same constraints. */
+const each = function*(nodes: ReadonlyArray<N.Node>, c: BoxConstraints, ctx: Ctx): Laying<Array<Laid>> {
+  const out: Array<Laid> = []
+  for (const n of nodes) out.push(isLeaf(n) ? layLeaf(n, c, ctx) : yield* lay(n, c, ctx))
+  return out
+}
+
+const stack = function*(node: N.StackNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
   const within = stackMax(node.options, c)
-  let kids = Array.map(node.children, (k) => lay(k, within, ctx))
+  let kids = yield* each(node.children, within, ctx)
   if (node.options.align === "stretch") {
     const across = node._tag === "Row"
     const most = Array.reduce(kids, 0, (m, k) => Number.max(m, across ? k.height : k.width))
     const [w, h] = fit(c, across ? 0 : node.options.width ?? most, across ? node.options.height ?? most : 0)
-    kids = Array.map(
-      node.children,
-      (k) => lay(k, across ? { ...within, minH: h, maxH: h } : { ...within, minW: w, maxW: w }, ctx)
-    )
+    const given = across ? { ...within, minH: h, maxH: h } : { ...within, minW: w, maxW: w }
+    kids = yield* each(node.children, given, ctx)
   }
   const out = container(node, who, kids, c)
   claimStack(out, node)
   return out
 }
 
-const grid = (node: N.GridNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const kids = Array.map(node.children, (k) => lay(k, loosen(c), ctx))
-  const out = container(node, who, kids, c)
+const grid = function*(node: N.GridNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const out = container(node, who, yield* each(node.children, loosen(c), ctx), c)
   claimGrid(out, node)
   return out
 }
 
-const zStack = (node: N.ZStackNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const out = container(node, who, Array.map(node.children, (k) => lay(k, loosen(c), ctx)), c)
+const zStack = function*(node: N.ZStackNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const out = container(node, who, yield* each(node.children, loosen(c), ctx), c)
   claimZ(out, node)
   return out
 }
 
-const canvas = (node: N.CanvasNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid =>
-  container(node, who, Array.map(node.children, (k) => lay(k, loosen(stackMax(node.options, c)), ctx)), c)
+const canvas = function*(node: N.CanvasNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  return container(node, who, yield* each(node.children, loosen(stackMax(node.options, c)), ctx), c)
+}
 
-const pad = (node: N.PadNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const child = lay(node.child, deflate(c, sides(node.padding)), ctx)
+const pad = function*(node: N.PadNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const child = yield* lay(node.child, deflate(c, sides(node.padding)), ctx)
   const out = container(node, who, [child], c)
   claim(child, ownerLabel("pad", out), "left")
   claim(child, ownerLabel("pad", out), "top")
   return out
 }
 
-const backdrop = (node: N.BackdropNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const host = lay(node.child, c, ctx)
+const backdrop = function*(node: N.BackdropNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const host = yield* lay(node.child, c, ctx)
   const [w, h] = fit(c, host.width, host.height)
   const within = behind(c, w, h)
-  const back = tagged(lay(node.backdrop, within, ctx), "backdrop")
+  const back = tagged(yield* lay(node.backdrop, within, ctx), "backdrop")
   back.c = within
   const out = container(node, who, [back, host], c)
   out.shape = { _tag: "Like", index: 0 }
@@ -125,19 +128,24 @@ const backdrop = (node: N.BackdropNode, c: BoxConstraints, who: Leaf.Named, ctx:
   return out
 }
 
-const overlay = (node: N.OverlayNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const host = lay(node.child, c, ctx)
-  const tops = Array.map(node.overlays, (k) => tagged(lay(k, loosen(c), ctx), "overlay"))
-  return container(node, who, [host, ...tops], c)
+const overlay = function*(node: N.OverlayNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const host = yield* lay(node.child, c, ctx)
+  const tops = yield* each(node.overlays, loosen(c), ctx)
+  return container(node, who, [host, ...Array.map(tops, (k) => tagged(k, "overlay"))], c)
 }
 
-const scoped = (node: N.QualifyNode | N.LocalNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
+const scoped = function*(
+  node: N.QualifyNode | N.LocalNode,
+  c: BoxConstraints,
+  who: Leaf.Named,
+  ctx: Ctx
+): Laying<Laid> {
   const inner = node._tag === "Qualify" ? { ...ctx, prefix: qualified(ctx.prefix, node.prefix) } : ctx
-  return container(node, who, [lay(node.child, c, inner)], c)
+  return container(node, who, [yield* lay(node.child, c, inner)], c)
 }
 
-const besideOf = (node: N.BesideNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const out = container(node, who, [lay(node.self, loosen(c), ctx), lay(node.that, loosen(c), ctx)], c)
+const besideOf = function*(node: N.BesideNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const out = container(node, who, yield* each([node.self, node.that], loosen(c), ctx), c)
   for (const k of out.children) {
     claim(k, ownerLabel("beside", out), "centerX")
     claim(k, ownerLabel("beside", out), "centerY")
@@ -145,50 +153,73 @@ const besideOf = (node: N.BesideNode, c: BoxConstraints, who: Leaf.Named, ctx: C
   return out
 }
 
-const connector = (node: N.ConnectNode, who: Leaf.Named, ctx: Ctx): Laid => {
-  const label = node.label === undefined ? [] : [tagged(lay(node.label, loosenAll, ctx), "label")]
+const connector = function*(node: N.ConnectNode, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const label = node.label === undefined ? [] : [tagged(yield* lay(node.label, loosenAll, ctx), "label")]
   return laid(node, { ...who, width: 0, height: 0, children: label, link: node })
 }
 
-const callout = (node: N.CalloutNode, who: Leaf.Named, ctx: Ctx): Laid => {
-  const content = tagged(lay(node.content, loosenAll, ctx), "content")
+const callout = function*(node: N.CalloutNode, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const content = tagged(yield* lay(node.content, loosenAll, ctx), "content")
   return laid(node, { ...who, width: 0, height: 0, children: [content], link: node })
 }
 
 const loosenAll: BoxConstraints = { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity }
 
-const knownSolve = (ctx: Ctx, node: N.CustomNode, measured: ReadonlyMap<string, Solver.Size>, c: BoxConstraints) =>
-  Option.getOrUndefined(Array.findFirst(ctx.solves.known, (s) =>
-    s.node === node && Equal.equals(s.c, c) &&
-    Array.every(Array.fromIterable(measured), ([id, size]) => Equal.equals(s.measured.get(id), size))))?.result
-
 /** Whether a solve's answer is a layout result. */
-export const isResult = (u: unknown): u is LayoutResult =>
+const isResult = (u: unknown): u is LayoutResult =>
   typeof u === "object" && u !== null && "size" in u && "positions" in u && u.positions instanceof Map
 
+const isSolveEffect = (u: unknown): u is Effect.Effect<unknown, Solver.LayoutError> => Effect.isEffect(u)
+
+/** Sizes measured alike. */
+const sameSizes = (a: ReadonlyMap<string, Solver.Size>, b: ReadonlyMap<string, Solver.Size>): boolean =>
+  Array.every(Array.fromIterable(a), ([id, size]) => Equal.equals(b.get(id), size))
+
+/**
+ * A custom layout's result: its solve's, waited for when that is an Effect. A solve that throws, fails with anything
+ * but a `LayoutError`, or gives no result is a `SolverFailed`; one that dies is a defect.
+ */
+const solve = function*(
+  node: N.CustomNode,
+  measured: ReadonlyMap<string, Solver.Size>,
+  c: BoxConstraints,
+  ctx: Ctx
+): Laying<LayoutResult> {
+  const known = Array.findFirst(
+    ctx.solved,
+    (s) => s.node === node && Equal.equals(s.c, c) && sameSizes(measured, s.measured)
+  )
+  if (Option.isSome(known)) return known.value.result
+  const owners = [`customLayout(${node.key})`]
+  const failed = (detail: string) =>
+    new Solver.LayoutError({ reason: "SolverFailed", node: node.key, dimensions: [], owners, detail })
+  const failure = (e: unknown) => (Solver.isLayoutError(e) ? e : failed(Inspectable.toStringUnknown(e)))
+  const own = Result.getOrThrow(Result.try({ try: () => node.solve(measured, c), catch: failure }))
+  if (!isSolveEffect(own)) return isResult(own) ? own : fail("SolverFailed", node.key, [], owners, NO_RESULT)
+  const result = yield* Effect.filterOrFail(Effect.mapError(own, failure), isResult, () => failed(NO_RESULT))
+  ctx.solved.push({ node, measured, c, result })
+  return result
+}
+
+const NO_RESULT = "solve gave no LayoutResult"
+
 /** A custom layout: its children measured, placed where its solve says, its routes and extra marks under them. */
-const custom = (node: N.CustomNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const kids = Array.map(node.children, (k) => lay(nodeOf(k.visual), loosen(c), ctx))
+const custom = function*(node: N.CustomNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const kids = yield* each(Array.map(node.children, (k) => nodeOf(k.visual)), loosen(c), ctx)
   const measured = new Map(
     Array.map(node.children, (k, i) => [k.id, { width: kids[i]?.width ?? 0, height: kids[i]?.height ?? 0 }])
   )
-  const own = node._mode === "sync" ? node.solve(measured, c) : knownSolve(ctx, node, measured, c)
-  if (own === undefined) ctx.solves.pending.push({ node, measured, c })
-  const result: LayoutResult = own === undefined ?
-    { size: { width: 0, height: 0 }, positions: new Map() } :
-    isResult(own)
-    ? own
-    : fail("SolverFailed", node.key, [], [`customLayout(${node.key})`], "solve gave no LayoutResult")
+  const result = yield* solve(node, measured, c, ctx)
   const owner = `customLayout(${node.key})`
   Array.forEach(node.children, (k, i) => {
     const child = kids[i]
     if (child === undefined) return
     const at = result.positions.get(k.id)
-    if (at === undefined && own !== undefined) {
-      fail("Unresolved", k.id, ["left", "top"], [owner], `the solve placed no child "${k.id}"`)
+    if (at === undefined) {
+      return fail("Unresolved", k.id, ["left", "top"], [owner], `the solve placed no child "${k.id}"`)
     }
-    child.x = at?.x ?? 0
-    child.y = at?.y ?? 0
+    child.x = at.x
+    child.y = at.y
     claim(child, owner, "left")
     claim(child, owner, "top")
   })
@@ -213,13 +244,34 @@ const custom = (node: N.CustomNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx
   return out
 }
 
-const relations = (node: N.RelationsNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
-  const out = container(node, who, [lay(node.child, c, ctx)], c)
-  settle(out, node.relations, ctx.env, (n, k) => relay(n, k, ctx), ctx.cache.sink)
+const relations = function*(node: N.RelationsNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> {
+  const out = container(node, who, [yield* lay(node.child, c, ctx)], c)
+  yield* settle(out, node.relations, ctx.env, (n, k) => lay(n, k, ctx), ctx.cache.sink)
   return out
 }
 
-const layLeaf = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid | undefined => {
+/** The nodes that hold no others. */
+type LeafNode = Extract<N.Node, { readonly _tag: typeof LEAVES[number] }>
+type Container = Exclude<N.Node, LeafNode>
+const LEAVES = [
+  "Empty",
+  "Rect",
+  "Circle",
+  "Ellipse",
+  "Line",
+  "Path",
+  "Polygon",
+  "Text",
+  "Image",
+  "Icon",
+  "FromScene",
+  "Marks"
+] as const
+const LEAF: ReadonlySet<string> = /*#__PURE__*/ new Set(LEAVES)
+const isLeaf = (node: N.Node): node is LeafNode => LEAF.has(node._tag)
+
+/** A leaf measured within constraints. */
+const measureLeaf = (node: LeafNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
   const look = ctx.env.look
   switch (node._tag) {
     case "Rect":
@@ -241,12 +293,13 @@ const layLeaf = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): La
       return Leaf.scene(node, c, who)
     case "Marks":
       return Leaf.marks(node, c, who)
-    default:
-      return undefined
+    case "Empty":
+      return Leaf.empty(node, c, who)
   }
 }
 
-const layContainer = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
+/** A container's children laid out, and what it claims of them. */
+const contain = (node: Container, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> => {
   switch (node._tag) {
     case "Row":
     case "Column":
@@ -276,29 +329,38 @@ const layContainer = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx
       return scoped(node, c, who, ctx)
     case "Beside":
       return besideOf(node, c, who, ctx)
-    default:
-      return Leaf.empty(node, c, who)
   }
 }
 
-const layNode = (node: N.Node, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid =>
-  layLeaf(node, c, who, ctx) ?? layContainer(node, c, who, ctx)
-
-const relay = (node: N.Node, c: BoxConstraints, ctx: Ctx): Laid => lay(node, c, ctx)
-
-/** A node laid out within constraints: from the cache when it is kept there, else measured and placed. */
-export const lay = (node: N.Node, c: BoxConstraints, ctx: Ctx): Laid => {
-  const kept = Cache.get(ctx.cache, node, c, ctx.prefix)
-  if (kept !== undefined) return kept
-  const out = layNode(node, c, whoOf(node, ctx), ctx)
-  out.c = c
-  arrange(out, (n, k) => relay(n, k, ctx))
+/** A node laid out, put where it is placed (`place`) and kept. */
+const settled = (out: Laid, node: N.Node, c: BoxConstraints, ctx: Ctx): Laid => {
   if (isPoint(node.at)) {
     out.x = node.at.x
     out.y = node.at.y
     claim(out, "place", "left")
     claim(out, "place", "top")
   }
-  if (ctx.solves.pending.length === 0) Cache.put(ctx.cache, node, c, ctx.prefix, out)
+  Cache.put(ctx.cache, node, c, ctx.prefix, out)
   return out
+}
+
+/** A leaf from the cache when it is kept there, else measured. */
+const layLeaf = (node: LeafNode, c: BoxConstraints, ctx: Ctx): Laid => {
+  const kept = Cache.get(ctx.cache, node, c, ctx.prefix)
+  if (kept !== undefined) return kept
+  const out = measureLeaf(node, c, whoOf(node, ctx), ctx)
+  out.c = c
+  return settled(out, node, c, ctx)
+}
+
+/** A node laid out within constraints: from the cache when it is kept there, else measured and placed. */
+export const lay = function*(node: N.Node, c: BoxConstraints, ctx: Ctx): Laying<Laid> {
+  if (isLeaf(node)) return layLeaf(node, c, ctx)
+  const kept = Cache.get(ctx.cache, node, c, ctx.prefix)
+  if (kept !== undefined) return kept
+  const out = yield* contain(node, c, whoOf(node, ctx), ctx)
+  out.c = c
+  if (node._tag === "Backdrop") yield* regrow(out, (n, k) => lay(n, k, ctx))
+  arrange(out)
+  return settled(out, node, c, ctx)
 }

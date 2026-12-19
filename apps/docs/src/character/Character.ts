@@ -5,7 +5,6 @@
  * moment of a move a fact's time names. `Diagram.actor` makes the actor a script or a live line moves.
  */
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import type * as Page from "effect-diagram/Page"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
@@ -159,7 +158,7 @@ export const idle = (s: State, time: Duration.Duration): Effect.Effect<State> =>
  */
 const Drawn = State.pipe(Diagram.make({
   name: "docs-character",
-  drawing: (s: State) => Kernel.done(Posing.drawn(s)),
+  drawing: (s: State) => Effect.succeed(Posing.drawn(s)),
   draws: ["fill", "stroke", "strokeWidth", "dash"],
   drag: Posing.drag((model, patch) => dropped(model, patch)),
   guide: {

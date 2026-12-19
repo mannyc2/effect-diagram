@@ -262,26 +262,18 @@ export const customLayout: <M extends Mode = "async">(options: {
   - Because `Hash.optimize` retains 31 bits (`Hash.js:231` — birthday collision probability ~90% at $10^5$ subtrees!), the Stage-1 cache bucket MUST key on `(structuralHash, constraints, envVersion)` AND verify **`Equal.equals` on every hit**!
   - Relayout boundaries (fixed-size containers, `Visual.marks`, `fromScene`) stop invalidation from climbing to the root, delivering true 5–20× speedup on speculative Dragology renders.
   - Text-wrap / track-sizing fixpoints iterate at most 5 rounds (cf. Typst) and fail or emit a `Problem({ code: "NotConverged" })` rather than silently returning an unconverged layout.
-- **`compileSync` Typing (P1-03):**
+- **One mode (3.0, replaces P1-03's `compileSync` typing):** a `Visual` has no mode. A custom layout whose solve is an
+  Effect is waited for where the walk meets it, so `compileSync`, `prepareSync` and `Visual<"sync" | "async">` are gone.
   ```ts
   export const prepare: {
+    (options: CompileOptions & { readonly measure: Text.Measure }): (
+      visual: Visual
+    ) => Effect.Effect<PreparedVisual, LayoutError>
     (options?: CompileOptions): (visual: Visual) => Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>
-    (visual: Visual, options?: CompileOptions): Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>
+    // … and each with the visual first
   }
-  export const compile: {
-    (options?: CompileOptions): (visual: Visual) => Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
-    (visual: Visual, options?: CompileOptions): Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
-  }
-  /** Typed to accept strictly synchronous visuals (`Visual<"sync">`) — refuses async solvers at compile time! */
-  export const compileSync: {
-    (
-      options: CompileOptions & { readonly measure: Text.Measure }
-    ): (visual: Visual<"sync">) => Result.Result<Scene.Scene, LayoutError>
-    (
-      visual: Visual<"sync">,
-      options: CompileOptions & { readonly measure: Text.Measure }
-    ): Result.Result<Scene.Scene, LayoutError>
-  }
+  /** `prepare`, then the scene at rest: the same overloads, giving a `Scene.Scene`. */
+  export const compile: typeof prepare // (of `Scene.Scene`)
   ```
 
 ### 3.3 Perceptual Color: Premultiplied OKLab + CSS Color 4 Gamut Mapping (`@effect-diagram/scene/Color`, P0-07)

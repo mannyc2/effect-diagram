@@ -119,7 +119,7 @@ describe("Story", () => {
 
   it.effect("a step's drawing starts from the step before's, a scenario's from the base's, a layer's from none", () =>
     Effect.gen(function*() {
-      // A toy whose drawing notes the prepared visual each model was drawn over (`DrawEnv.previous`).
+      // A toy whose drawing notes the prepared visual each model was drawn over (`DrawAttempt.previous`).
       const over: Array<readonly [Model, Visual.PreparedVisual]> = []
       const Spy = Diagram.make(Model, {
         ...options,

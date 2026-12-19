@@ -228,7 +228,7 @@ export const styler: {
 } = /*#__PURE__*/ dual(2, Plain.styler)
 
 /**
- * The styles of one type's model (`Diagram.DrawEnv.style`): each part's element found by its key in the collections
+ * The styles of one type's model (`Diagram.DrawAttempt.style`): each part's element found by its key in the collections
  * the type keys, so `class` and `where` test the part's own fields; under the rules, the type's own style for a part
  * (`own`, as `Drawable.styles` gives it). Plain.
  */

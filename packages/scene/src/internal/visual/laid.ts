@@ -6,11 +6,30 @@
  */
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import type * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
+import type * as Solver from "../../Solver.ts"
 import type * as Look from "../look/lookTypes.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import type { Node } from "./node.ts"
-import type { AnchorExpr, BoxConstraints, CalloutOptions, ConnectOptions, Padding } from "./visualTypes.ts"
+import type {
+  AnchorExpr,
+  BoxConstraints,
+  CalloutOptions,
+  ConnectOptions,
+  LayoutResult,
+  Padding
+} from "./visualTypes.ts"
+
+/**
+ * A step of the layout walk: plain code that runs on until a custom layout's solve is an Effect, which it yields and is
+ * resumed with the answer of. Run inside an Effect (`yield*`), it waits for nothing else, so a visual with no such
+ * solve is laid out in one go.
+ */
+export type Laying<A> = Generator<Effect.Effect<LayoutResult, Solver.LayoutError>, A, never>
+
+/** A node laid out afresh within constraints. */
+export type Relay = (node: Node, c: BoxConstraints) => Laying<Laid>
 
 /** The shape a node's outline has, in its own box: what anchors and connectors trace. */
 export type Shape =

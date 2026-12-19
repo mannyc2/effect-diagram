@@ -159,10 +159,16 @@ export const layerTables: Layer.Layer<TextMetrics, never, Fonts> = /*#__PURE__*/
   })
 )
 
-/** Measures in a browser with a canvas, for fonts the page loaded without a file. */
-export const layerCanvas: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.succeed(
+/**
+ * Measures in a browser with a canvas, for fonts the page loaded without a file: one canvas and one measure while the
+ * layer is, so what is kept of a visual laid out with it (`Visual.prepare`'s `previous`) is found again.
+ */
+export const layerCanvas: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.effect(
   TextMetrics,
-  /*#__PURE__*/ TextMetrics.of({ prepare: () => Effect.sync(Plain.canvas) })
+  /*#__PURE__*/ Effect.map(
+    /*#__PURE__*/ Effect.cached(/*#__PURE__*/ Effect.sync(Plain.canvas)),
+    (prepared) => TextMetrics.of({ prepare: () => prepared })
+  )
 )
 
 /**

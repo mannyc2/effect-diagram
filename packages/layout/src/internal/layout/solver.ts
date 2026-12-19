@@ -1,16 +1,15 @@
 /**
- * The solver contract (`Solver.Solver`, in the scene package) kept by this package's engines: an engine run in slices
+ * The solver contract (`Solver.Solver`, in the scene package) kept by this package's engines: an engine run
  * on a request read as a graph (`contract.ts` reads both ways), what an engine honestly supports, the built-in
  * engines' mark, and the combinators that pick a solver by input or solve many requests at once.
  *
  * A request's node whose id another node names as its `parent` is a group, laid out round its members as the
  * composer lays groups out; an edge to or from a group has no route here (the built-in engines route node to node).
  *
- * Under the sink in effect (`Observe.Current`, read once a solve): an engine run in slices is handed it, bound to the
- * solve's span, for its rounds and passes; `singlePass` says each lookup's hit or miss (`CacheOp`, cache
+ * Under the sink in effect (`Observe.Current`, read once a solve): an engine reads it for its own
+ * rounds and passes; `singlePass` says each lookup's hit or miss (`CacheOp`, cache
  * `layout/solver`); and `solveAll` says each batch it gathers (`WideEvent`, unit `layout/solver/batch`).
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
@@ -26,7 +25,7 @@ import * as Predicate from "effect/Predicate"
 import * as Request from "effect/Request"
 import * as RequestResolver from "effect/RequestResolver"
 import { placedOf, type Read, read } from "./contract.ts"
-import type { EffectEngine, Engine, EngineInfo } from "./layoutTypes.ts"
+import type { Engine, EngineInfo } from "./layoutTypes.ts"
 
 /** A failure of a solver run, as the contract's typed error. */
 const failure = (node: string, detail: string, reason: Solver.LayoutError["reason"] = "SolverFailed") =>
@@ -73,9 +72,6 @@ export const parentCycle = (request: Solver.LayoutRequest): Option.Option<Readon
   })
 }
 
-/** Whether an engine waits (`EffectEngine`, its placement from `effect`) rather than runs in slices (`Engine`). */
-export const isEffectEngine = (engine: Engine | EffectEngine): engine is EffectEngine => "effect" in engine
-
 /**
  * What an engine supports, in the contract's terms: its own `capabilities` when it says them, else its `honors` (a
  * `Port` as the contract's `PortConstraint` too), and no seeding, reuse or determinism claimed.
@@ -109,58 +105,47 @@ export const meet = (all: ReadonlyArray<Solver.Capabilities>): Solver.Capabiliti
   }
 }
 
-/** The categories an engine run says anything in: its passes and its rounds. */
-const RUN = Observe.PASS | Observe.SOLVER
-
-/**
- * Runs an engine on a graph: in slices within the fiber's budget, handed the sink in effect (bound to the solve's
- * span) when it takes the engine's passes or rounds; or by waiting for it.
- */
-const place = (engine: Engine | EffectEngine, request: Read, pool: ReadonlyArray<Engine>) =>
-  isEffectEngine(engine)
-    ? engine.effect(request.graph, request.spacing)
-    : Effect.flatMap(Kernel.Budget, (budget) =>
-      Effect.flatMap(Observe.bound(RUN), (sink) =>
-        Kernel.sliced(engine.run(request.graph, request.spacing, { engines: pool, sink }), Kernel.limits(budget)).pipe(
-          Effect.mapError((over) =>
-            failure(
-              engine.name,
-              `${engine.name} ran past its budget (${over.over} of ${over.max} units)`,
-              "NotConverged"
-            )
-          )
-        )))
+/** Runs an engine on a graph within the fiber's budget: past it, the contract's `NotConverged`. */
+const place = (engine: Engine, request: Read, pool: ReadonlyArray<Engine>) =>
+  Effect.catchTag(
+    engine.run(request.graph, request.spacing, { engines: pool }),
+    "BudgetExceeded",
+    (over) =>
+      Effect.fail(
+        failure(
+          engine.name,
+          `${engine.name} ran past its budget (${over.over} of ${over.max} units)`,
+          "NotConverged"
+        )
+      )
+  )
 
 /**
  * A solver over engines: a request goes to the engine its `kind` names, else to the first. It says what all of them
  * support together (`meet`); each placement says which of its own rules its engine missed.
  */
-export const solverOf = (
-  engines: ReadonlyArray<Engine | EffectEngine>
-): Context.Service.Shape<typeof Solver.Solver> => {
-  const pool = Array.filter(engines, (e): e is Engine => !isEffectEngine(e))
-  return {
-    capabilities: meet(Array.map(engines, capabilitiesOf)),
-    solve: (request) => {
-      const engine = Option.getOrUndefined(
-        Option.orElse(Array.findFirst(engines, (e) => e.name === request.kind), () => Array.head(engines))
-      )
-      if (engine === undefined) return Effect.fail(failure(request.kind, "no engine to solve with", "Unresolved"))
-      const cycle = parentCycle(request)
-      if (Option.isSome(cycle)) return Effect.fail(cycleError(cycle.value))
-      const asked = read(request)
-      const honours = capabilitiesOf(engine).honours
-      return Effect.map(place(engine, asked, pool), (placed) => placedOf(request, asked.graph, placed, honours))
-    }
+export const solverOf = (engines: ReadonlyArray<Engine>): Context.Service.Shape<typeof Solver.Solver> => ({
+  capabilities: meet(Array.map(engines, capabilitiesOf)),
+  solve: (request) => {
+    const engine = Option.getOrUndefined(
+      Option.orElse(Array.findFirst(engines, (e) => e.name === request.kind), () => Array.head(engines))
+    )
+    if (engine === undefined) return Effect.fail(failure(request.kind, "no engine to solve with", "Unresolved"))
+    const cycle = parentCycle(request)
+    if (Option.isSome(cycle)) return Effect.fail(cycleError(cycle.value))
+    const asked = read(request)
+    const honours = capabilitiesOf(engine).honours
+    return Effect.map(place(engine, asked, engines), (placed) => placedOf(request, asked.graph, placed, honours))
   }
-}
+})
 
 type Shape = Context.Service.Shape<typeof Solver.Solver>
 
 /**
- * The mark of a solver that places as the built-in engines in process do, as data on the solver itself: `true` when
- * every request goes to built-ins (`Layout.layerBuiltins`, or `singlePass`/`route` over built-ins alone), or a
- * per-request predicate for a hybrid `route` (or `singlePass` around one) so built-in branches keep the native path.
+ * The mark of a solver that places as the built-in engines in process do, as data on the solver itself: the `solve` it
+ * vouches for, and `for`: `true` when every request goes to built-ins (`Layout.layerBuiltins`, or `singlePass`/`route`
+ * over built-ins alone), or a per-request predicate for a hybrid `route` (or `singlePass` around one) so built-in
+ * branches keep the native path.
  */
 const BuiltinsId: unique symbol = /*#__PURE__*/ Symbol.for("~effect-diagram/layout/Builtins")
 
@@ -168,17 +153,24 @@ type BuiltinsMark = true | ((request: Solver.LayoutRequest) => boolean)
 
 const isBuiltinsMark = (u: unknown): u is BuiltinsMark => u === true || typeof u === "function"
 
-const builtinsMark = (solver: Shape): BuiltinsMark | undefined =>
-  Predicate.hasProperty(solver, BuiltinsId) && isBuiltinsMark(solver[BuiltinsId]) ? solver[BuiltinsId] : undefined
-
 /**
- * A solver with the built-ins' mark when `builtins` is set, else as it is. The mark is not enumerable: a solver of
- * one's own spread from a marked one (`{ ...solver, solve }`) places by its own `solve`, so it does not inherit it.
+ * What a solver's mark says, while the solver still solves by the `solve` it was marked with: a copy of it is the
+ * built-ins too, and a solver of one's own made from it (`{ ...solver, solve }`) is not.
  */
-const marked = (solver: Shape, builtins: BuiltinsMark | undefined): Shape =>
-  builtins === undefined
-    ? solver
-    : Object.defineProperty({ ...solver }, BuiltinsId, { value: builtins, enumerable: false })
+const builtinsMark = (solver: Shape): BuiltinsMark | undefined => {
+  const mark = Predicate.hasProperty(solver, BuiltinsId) ? solver[BuiltinsId] : undefined
+  return Predicate.hasProperty(mark, "solve") && mark.solve === solver.solve &&
+      Predicate.hasProperty(mark, "for") && isBuiltinsMark(mark.for)
+    ? mark.for
+    : undefined
+}
+
+/** A solver with the built-ins' mark when `builtins` is set, else as it is. */
+const marked = (
+  solver: Shape,
+  builtins: BuiltinsMark | undefined
+): Shape & { readonly [BuiltinsId]?: { readonly solve: Shape["solve"]; readonly for: BuiltinsMark } } =>
+  builtins === undefined ? solver : { ...solver, [BuiltinsId]: { solve: solver.solve, for: builtins } }
 
 /** Marks a solver as the built-in engines in process. */
 export const markBuiltins = (solver: Shape): Shape => marked(solver, true)

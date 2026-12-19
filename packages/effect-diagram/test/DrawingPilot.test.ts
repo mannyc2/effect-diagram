@@ -1,11 +1,10 @@
 /**
  * Contract C1 at work (D1's pilot): a drawing may give a visual, which `draw` prepares, so the drawing's preparation
  * is `Visual.prepare`'s and Stage 2 reaches its parts by key; a type still on its scene hands on the scene standing as
- * one; and `DrawEnv.previous` is the last drawing's preparation.
+ * one; and `DrawAttempt.previous` is the last drawing's preparation.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -18,13 +17,13 @@ const two = { nodes: [{ id: "a", label: "Start" }, { id: "b", label: "End" }], e
 const half = { opacities: new Map([["nodes/a", 0.5]]) }
 
 /** A drawing that keeps the last drawing it is given and draws a 40 by 20 box. */
-const probe = (seen: Array<Diagram.DrawEnv["previous"]>): Diagram.Drawable<unknown> => ({
+const probe = (seen: Array<Diagram.DrawAttempt["previous"]>): Diagram.Drawable<unknown> => ({
   name: "probe",
   forms: [],
   engines: [],
   drawing: (_, env) => {
     seen.push(env.previous)
-    return Kernel.done(Visual.rect({ width: 40, height: 20 }))
+    return Effect.succeed(Visual.rect({ width: 40, height: 20 }))
   }
 })
 
@@ -67,7 +66,7 @@ describe("a drawing given as a visual (C1)", () => {
 
   it.effect("a drawing of a box is drawn at its size, and gets the last drawing's preparation as previous", () =>
     Effect.gen(function*() {
-      const seen: Array<Diagram.DrawEnv["previous"]> = []
+      const seen: Array<Diagram.DrawAttempt["previous"]> = []
       const first = yield* Diagram.draw(probe(seen), 0)
       const [box] = first.scene.marks
       expect([first.scene.width, first.scene.height, first.scene.marks.length]).toEqual([40, 20, 1])

@@ -377,10 +377,10 @@ export const overlay = Clips.overlay
 export const fromSignal = ClipSignals.fromSignal
 
 /**
- * A visual drawn from a signal's value, its groups, palette and defs with its marks. Paint-only (`props: "paint-only"`,
- * or `auto` finding no frame at 60 a second changes more than colour and opacity) lays the visual out once per timeline
- * and repaints it each frame, its timeline's manifest still static; otherwise it is laid out each frame. A frame that
- * changes more than paint is laid out whatever the props say. A visual that does not lay out throws its `LayoutError`.
+ * A visual drawn from a signal's value, its groups, palette and defs with its marks: an Effect that lays it out before
+ * it plays, once for each run of frames (60 a second) that change only its colours and opacity, and a clip that repaints
+ * those layouts. Paint-only (`props: "paint-only"`, or `auto` finding one layout) its timeline's manifest is still
+ * static. A visual that does not lay out fails with its `LayoutError`.
  */
 export const visualSignal = ClipSignals.visualSignal
 

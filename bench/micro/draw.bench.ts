@@ -11,7 +11,7 @@
  *
  *   read    `Mermaid.read`: the text parsed and checked (corpus only: a generated model has no text)
  *   check   `Diagram.salvage` of the model's document: checked, and repaired where it must be
- *   layout  `Pipeline.prepare` and `Pipeline.fit`, run to their end in place (`Kernel.drain`): the type's drawing,
+ *   layout  `Pipeline.prepare` and `Pipeline.fit`, run to their end in place (`Effect.runSync`): the type's drawing,
  *           fitted to the look's reading width; the `effect-diagram/layout` span of a draw
  *   paint   `Pipeline.finish` on that fitting: the look painted, the scene linted (overlaps, legibility), its
  *           problems gathered; the `effect-diagram/paint` span
@@ -25,7 +25,6 @@
  * getters would be timed with the code.
  */
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Testing from "effect-diagram/testing"
@@ -105,21 +104,20 @@ const stagesOf = (model: unknown, { codec, doc, measure }: Input) => {
   const prepare = Pipeline.prepare
   const fit = Pipeline.fit
   const finish = Pipeline.finish
-  const drain = Kernel.drain
-  const units = Kernel.limits().maxUnits
+  const runSync = Effect.runSync
   const look = Look.standard
   const prepared = prepare(diagram, model, { look, measure })
-  const fitted = Option.getOrThrow(drain(fit(diagram, model, prepared), units))
+  const fitted = runSync(fit(diagram, model, prepared))
   return {
-    marks: finish(diagram, model, prepared, fitted).scene.marks.length,
+    marks: runSync(finish(diagram, model, prepared, fitted)).drawn.scene.marks.length,
     check: () => {
       salvage(diagram, doc)
     },
     layout: () => {
-      drain(fit(diagram, model, prepare(diagram, model, { look, measure })), units)
+      runSync(fit(diagram, model, prepare(diagram, model, { look, measure })))
     },
     paint: () => {
-      finish(diagram, model, prepared, fitted)
+      runSync(finish(diagram, model, prepared, fitted))
     },
     draw: () => runtime.runPromise(drawTotal(diagram, model, { look }))
   }

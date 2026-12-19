@@ -9,7 +9,6 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Frames from "effect-diagram/Frames"
 import * as Grammar from "effect-diagram/Grammar"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
@@ -47,18 +46,6 @@ const drawn = Effect.map(Diagram.draw(Flowchart, model, { width: 640 }), ({ scen
   return { scene, mark, at, edge, timeline, transition }
 }).pipe(Effect.provide(Testing.fixedText()))
 const placement: Camera.Placement = { x: 10, y: 20, scale: 2, rotate: 30 }
-/** A run that counts to `n`, one unit per count; its best output so far is the count. */
-const count = (n: number): Kernel.Run<number> =>
-  Kernel.make({
-    init: () => ({ i: 0 }),
-    step: (state, budget) => {
-      const k = Math.min(budget, n - state.i)
-      state.i += k
-      return { units: k, done: state.i >= n ? state.i : undefined }
-    },
-    peek: (state) => state.i
-  })
-
 describe("dual", () => {
   it.effect("Scene: data-first and data-last agree", () =>
     Effect.gen(function*() {
@@ -137,7 +124,7 @@ describe("dual", () => {
     expect(pipe(channel, Spring.isSettled(Spring.rest.rad))).toBe(Spring.isSettled(channel, Spring.rest.rad))
   })
 
-  it.effect("Look, Kernel, Text, Scale, Frames: data-first and data-last agree", () =>
+  it.effect("Look, Text, Scale, Frames: data-first and data-last agree", () =>
     Effect.gen(function*() {
       const { timeline } = yield* drawn
       const look = Look.standard
@@ -148,13 +135,6 @@ describe("dual", () => {
         Look.styler(look, "flowchart")("nodes", "a", {}, "node")
       )
       expect(pipe(look.metrics, Look.widthOf("border"))).toStrictEqual(Look.widthOf(look.metrics, "border"))
-      const limits = Kernel.limits({ sliceMs: 50 })
-      expect(yield* pipe(count(5), Kernel.sliced(limits))).toBe(yield* Kernel.sliced(count(5), limits))
-      expect(yield* pipe(count(5), Kernel.run("five"))).toBe(5)
-      const last = <A>(s: Stream.Stream<A, unknown>) => Stream.runLast(Stream.orDie(s))
-      expect(yield* last(pipe(count(5), Kernel.progress("five")))).toStrictEqual(
-        yield* last(Kernel.progress(count(5), "five"))
-      )
       const font = { family: "sans-serif", size: 10 }
       const width = (s: string) => s.length
       const label = { text: "aa bb cc", font, maxWidth: 4 }

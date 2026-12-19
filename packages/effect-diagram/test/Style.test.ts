@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
@@ -144,7 +143,7 @@ describe("Style", () => {
         name: "custom",
         derive: (m) => ({ ...m, items: Array.map(m.items, (x, i) => (i === 0 ? { ...x, first: true } : x)) }),
         drawing: (m) =>
-          Kernel.done({
+          Effect.succeed({
             ...Scene.empty(100, 40),
             type: "custom",
             marks: Array.map(m.items, (x, i) => ({

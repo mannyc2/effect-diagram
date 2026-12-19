@@ -322,7 +322,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(bare)))("Agent without resvg", (it)
 const Mute = Diagram.make(Toy.Model, {
   ...Toy.options,
   name: "muteToy",
-  drawing: (model, context) => Kernel.map(Toy.drawing(model, context), (scene) => ({ ...scene, description: "" }))
+  drawing: (model, context) => Effect.map(Toy.drawing(model, context), (scene) => ({ ...scene, description: "" }))
 })
 
 layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(bare, Diagram.register([Mute])))))(

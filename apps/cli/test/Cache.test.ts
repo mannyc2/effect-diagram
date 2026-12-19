@@ -36,6 +36,11 @@ const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merg
 
 const FLOW = "flowchart LR\n  a[Ask] --> b[Answer]\n  b --> c[Done]\n"
 
+/** A cache's hit, miss or store. */
+const isCacheOp = /*#__PURE__*/ Observe.Event.isAnyOf(["CacheOp"])
+/** A unit of work's wide event. */
+const isWide = /*#__PURE__*/ Observe.Event.isAnyOf(["WideEvent"])
+
 /** A folder of the test's own: a diagram in it, and a place for kept pictures that is not there yet. */
 const folder = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -63,8 +68,8 @@ const runWith = (env: Record<string, string>, given: Layer.Layer<never>, ...argv
     const sink: Observe.Sink = {
       mask: Observe.CACHE | Observe.WIDE,
       emit: (event) => {
-        if (event._tag === "CacheOp" && event.cache === "cli/draw") ops.push(event.op)
-        if (event._tag === "WideEvent" && event.unit === "draw") draws++
+        if (isCacheOp(event) && event.cache === "cli/draw") ops.push(event.op)
+        if (isWide(event) && event.unit === "draw") draws++
       }
     }
     const exit = yield* Command.runWith(Cli.command, { version: "0" })(argv).pipe(

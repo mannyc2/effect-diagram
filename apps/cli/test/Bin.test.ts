@@ -4,6 +4,7 @@
  * promises, a rasterizer (PAT-03), which `doctor` tries.
  */
 import * as Cli from "@effect-diagram/cli/Cli"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Types from "@effect-diagram/types/Types"
 import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpawner"
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
@@ -14,6 +15,7 @@ import * as Cause from "effect/Cause"
 import * as Command from "effect/cli/Command"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
@@ -64,6 +66,11 @@ const folder = Effect.gen(function*() {
 
 /** JSON the bin answered with, read field by field as a client reads it. */
 const answer = Schema.decodeEffect(Schema.fromJsonString(Schema.Any))
+const { $is: lineIs } = /*#__PURE__*/ Data.taggedEnum<Observe.BundleLine>()
+/** A recording's line that holds an entry. */
+const isEntry = /*#__PURE__*/ lineIs("Entry")
+/** A failure reported. */
+const isFailure = /*#__PURE__*/ Observe.Event.isAnyOf(["Failure"])
 /** A value as the JSON a file or a flag holds. */
 const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
@@ -181,7 +188,7 @@ describe("bin, observed", () => {
         )
         const read = yield* Effect.forEach(lines, (line) => answer(line), { concurrency: 1 })
         expect(read[0]?.meta?.exit).toBe("Failure")
-        const failures = Array.filter(read, (line) => line._tag === "Entry" && line.entry.event._tag === "Failure")
+        const failures = Array.filter(read, (line) => isEntry(line) && isFailure(line.entry.event))
         expect(Array.map(failures, (line) => line.entry.event.message)).toEqual([
           `cannot read ${missing}: no such file or folder`
         ])

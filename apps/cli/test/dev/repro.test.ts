@@ -2,7 +2,7 @@
  * A recorded run, run again (`src/dev/repro.ts`, `repro-run`): what a bundle says of how to run it again, that a draw,
  * a type's laws and a board come out alike, and that a run which does not is said not to, with what differs.
  */
-import type * as Observe from "@effect-diagram/doc/Observe"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Types from "@effect-diagram/types/Types"
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import { describe, expect, it } from "@effect/vitest"
@@ -33,6 +33,9 @@ const FLOWCHART = asJson(Types.byFolder.flowchart.mermaid.diagram.guide.example)
 
 const DRAW: Repro.Recipe = { _tag: "Draw", type: "packet", model: PACKET, width: 390 }
 const LAWS: Repro.Recipe = { _tag: "Laws", type: "packet", seed: 7, runs: 2 }
+
+/** Whether an event is a board's commit. */
+const isBoardCommit = /*#__PURE__*/ Observe.Event.isAnyOf(["BoardCommit"])
 
 /** A check a law told of, as a recorded run holds it. */
 const checked = (seq: number, law: string, run: number, message?: string): Observe.Entry => ({
@@ -175,7 +178,7 @@ describe("a run, run again (Repro.rerunRepro)", () => {
       ]
       const recipe: Repro.Recipe = { ...still, steps }
       const was = yield* Repro.capture(recipe, T0)
-      expect(Array.some(was.entries, (e) => e.event._tag === "BoardCommit")).toBe(true)
+      expect(Array.some(was.entries, (e) => isBoardCommit(e.event))).toBe(true)
       expect(yield* Repro.rerunRepro(was, recipe)).toMatchObject({ reproduced: true })
       expect(yield* Repro.rerunRepro(was, still)).toMatchObject({ reproduced: false })
     }))

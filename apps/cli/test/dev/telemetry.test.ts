@@ -138,6 +138,11 @@ const NO_KNOBS: Telemetry.Knobs = {
 
 const Platform = Layer.mergeAll(BunFileSystem.layer, Path.layer)
 
+/** A fiber started, waited, woke or ended, as the timeline tells it. */
+const isFiberEvent = /*#__PURE__*/ Observe.Event.isAnyOf(["FiberEvent"])
+/** A failure reported. */
+const isFailure = /*#__PURE__*/ Observe.Event.isAnyOf(["Failure"])
+
 const SERVICE = { name: "effect-diagram-test", run: "run" }
 
 /** The telemetry the knobs in `env` ask for, read as the environment would be. */
@@ -166,7 +171,7 @@ const numbered = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<string> 
   const renamed = (text: string): string =>
     Array.join(Array.map(String.split(text, /(#\d+)/), (part) => /^#\d+$/.test(part) ? idOf(part) : part), "")
   return Array.flatMap(entries, ({ event }) =>
-    event._tag === "FiberEvent"
+    isFiberEvent(event)
       ? [
         renamed(
           Array.join(
@@ -310,7 +315,7 @@ describe("the dev telemetry (src/dev/telemetry.ts)", () => {
       expect(readme).toMatch(/- defect \(.*\): boom/)
       // The bundle written when the run ended says the capture froze at the failure.
       const bundle = yield* Bundle.readBundle(`${folder}/effect-diagram-test-run-${process.pid}.ndjson`)
-      expect(Array.map(Array.filter(bundle.entries, (e) => e.event._tag === "Failure"), (e) => e.event)).toMatchObject([
+      expect(Array.map(Array.filter(bundle.entries, (e) => isFailure(e.event)), (e) => e.event)).toMatchObject([
         { _tag: "Failure", defect: true, message: "boom" }
       ])
     }).pipe(Effect.provide(Platform)))
@@ -460,7 +465,7 @@ describe("the watchdog", () => {
       expect(dump).toMatch(/^deadlock: (#\d+) -> (#\d+) -> \1$/m)
       const deadlocks = Array.filter(
         recorder.snapshot(),
-        (e) => e.event._tag === "FiberEvent" && e.event.op === "deadlock"
+        (e) => isFiberEvent(e.event) && e.event.op === "deadlock"
       )
       expect(deadlocks.length).toBe(1)
     }).pipe(Effect.scoped))
@@ -494,7 +499,7 @@ describe("the watchdog", () => {
       expect(dump).toMatch(/^hang: no fiber started/)
       expect(dump).toMatch(/^deadlock: #\d+ -> #\d+ -> #\d+$/m)
       const bundle = yield* Bundle.readBundle(`${folder}/effect-diagram-test-run-${process.pid}.ndjson`)
-      expect(Array.some(bundle.entries, (e) => e.event._tag === "FiberEvent" && e.event.op === "deadlock")).toBe(true)
+      expect(Array.some(bundle.entries, (e) => isFiberEvent(e.event) && e.event.op === "deadlock")).toBe(true)
     }).pipe(Effect.scoped, Effect.provide(Platform)))
 
   it.effect("the hang dumper: at most three dumps in any minute, in the order told, then again a minute on", () =>
@@ -683,7 +688,7 @@ describe("the capture", () => {
         yield* Effect.forkChild(Effect.void).pipe(Effect.flatMap(Fiber.await))
         return yield* Effect.orDie(Effect.currentSpan)
       }).pipe(Effect.withSpan("on"), Effect.withSupervisor(new Telemetry.FiberTimelineSupervisor(recorder)))
-      const starts = Array.filter(recorder.snapshot(), (e) => e.event._tag === "FiberEvent" && e.event.op === "start")
+      const starts = Array.filter(recorder.snapshot(), (e) => isFiberEvent(e.event) && e.event.op === "start")
       // The fiber `withSupervisor` forks, outside the span; the one forked with the tracer off; the one in the span.
       expect(Array.map(starts, (e) => [e.trace, e.span])).toEqual([
         [undefined, undefined],

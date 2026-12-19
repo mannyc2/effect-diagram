@@ -70,7 +70,7 @@ layer(Layer.provideMerge(Video.layerFfmpeg, platform))("Video.layerFfmpeg", (it)
         )
       )
       expect(err._tag).toBe("VideoError")
-      expect(err._tag === "VideoError" ? err.reason : "").toContain("frame 0")
+      expect(err.reason).toContain("frame 0")
     }).pipe(Effect.scoped))
 
   it.effect("a missing ffmpeg says so; ffmpeg tried in turn falls back to the next (an ExecutionPlan)", () =>
@@ -85,7 +85,8 @@ layer(Layer.provideMerge(Video.layerFfmpeg, platform))("Video.layerFfmpeg", (it)
           Effect.provide(Video.layerFfmpegAt("/no/such/ffmpeg"))
         )
       )
-      expect(missing._tag === "VideoError" ? missing.reason : "").toContain("/no/such/ffmpeg is not there")
+      expect(missing._tag).toBe("VideoError")
+      expect(missing.reason).toContain("/no/such/ffmpeg is not there")
       if (!(yield* hasFfmpeg)) return
       const released = { count: 0 }
       const report = yield* frames(6, 64, 48, released).pipe(

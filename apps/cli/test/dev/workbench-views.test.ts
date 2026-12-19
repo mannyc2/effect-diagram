@@ -322,27 +322,20 @@ describe("the workbench page's views make no markup of what a run says", () => {
         attrs: s.id === "law" ? { law: MARKUP, seed: MARKUP, type: MARKUP } : { subsystem: MARKUP },
         ...(s.links === undefined ? {} : { links: Array.map(s.links, (l) => ({ ...l, attrs: { "ed.link": MARKUP } })) })
       })),
-      entries: Array.map(bundle.entries, (entry): Observe.Entry => {
-        const e = entry.event
-        switch (e._tag) {
-          case "PassSnapshot":
-            return {
-              ...entry,
-              event: { ...e, boxes: Array.map(e.boxes, (b) => ({ ...b, id: `${MARKUP}${b.id}`, part: MARKUP })) }
-            }
-          case "EngineRound":
-            return { ...entry, event: { ...e, engine: MARKUP, phase: MARKUP } }
-          case "RuleEval":
-            return { ...entry, event: { ...e, rule: MARKUP, target: `${MARKUP}nodes/n1`, property: MARKUP } }
-          case "WideEvent":
-            return e.unit === "draw" ? entry : {
+      entries: Array.map(bundle.entries, (entry): Observe.Entry =>
+        Observe.Event.matchOrElse(entry.event, {
+          PassSnapshot: (e) => ({
+            ...entry,
+            event: { ...e, boxes: Array.map(e.boxes, (b) => ({ ...b, id: `${MARKUP}${b.id}`, part: MARKUP })) }
+          }),
+          EngineRound: (e) => ({ ...entry, event: { ...e, engine: MARKUP, phase: MARKUP } }),
+          RuleEval: (e) => ({ ...entry, event: { ...e, rule: MARKUP, target: `${MARKUP}nodes/n1`, property: MARKUP } }),
+          WideEvent: (e) =>
+            e.unit === "draw" ? entry : {
               ...entry,
               event: { ...e, fields: { code: MARKUP, message: MARKUP, mark: `${MARKUP}nodes/n2` } }
             }
-          default:
-            return entry
-        }
-      }),
+        }, () => entry)),
       breadcrumbs: Array.map(bundle.breadcrumbs ?? [], (b) => ({ ...b, name: MARKUP }))
     }
   }

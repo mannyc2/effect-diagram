@@ -97,7 +97,7 @@ interface Actor<S, A, R, E> {
    * The pointers followed for the hover (`pointers.ts`): those pressed, and the mouse's last point in view px, where
    * every camera change re-hovers; none once the keys walk to a part, whose hover is then theirs till the mouse moves.
    */
-  readonly pointers: Pointers.Pointers
+  pointers: Pointers.Pointers
   /** What the stage says aloud: the page's announcer, read optionally as it is made; none says nothing. */
   readonly voice: Option.Option<A11y.Announcer["Service"]>
 }
@@ -333,7 +333,7 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
     for (let p = parts[i]; p !== undefined && !movable(a, p); p = parts[i]) i += step
     const next = parts[i]
     if (next === undefined || next === current) return
-    a.pointers.mouse = undefined
+    a.pointers = { ...a.pointers, mouse: undefined }
     yield* interact(a.shown, { _tag: "Hover", part: next })
     yield* say(a, selected(labelOf(a.drawn, next), false, true), "selection")
   })
@@ -381,7 +381,7 @@ const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effec
  * is the mouse's; a pinch's and a key are not. With no mouse, the hover stays as it is: a touch never hovers.
  */
 const zoom = <S, A, R, E>(a: Actor<S, A, R, E>, input: CameraInput): Effect.Effect<void> => {
-  if (input._tag === "Wheel") Pointers.wheel(a.pointers, input.at)
+  if (input._tag === "Wheel") a.pointers = Pointers.wheel(a.pointers, input.at)
   if (a.held !== undefined) return Effect.void
   const next = cameraAfter(a.view, input, { width: a.drawn.width, height: a.drawn.height }, a.cameraOptions)
   if (next === a.view) return Effect.void
@@ -419,7 +419,9 @@ type Pointer = Extract<Input, { readonly _tag: "Down" | "Move" | "Up" | "Cancel"
 const pointed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Pointer) => {
   const h = a.held
   const own = h !== undefined && h.pointer === input.pointer
-  const mouse = Pointers.track(a.pointers, input) && h === undefined
+  const [pointers, ofMouse] = Pointers.track(a.pointers, input)
+  a.pointers = pointers
+  const mouse = ofMouse && h === undefined
   switch (input._tag) {
     case "Down":
       return h === undefined

@@ -14,9 +14,11 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { emit, type Live, type Mover } from "./live.ts"
-import { cut, nextFrame, play, running } from "./play.ts"
+import { amend, type Mover, statusOf } from "./actor.ts"
+import { emit, type Live } from "./live.ts"
+import { cut, play, running } from "./play.ts"
 
 /** A preview of a diagram's drag. */
 type Preview = Drag.Preview<Diagram.Choice>
@@ -45,15 +47,15 @@ export const moverOf = <M, E>(
 }
 
 /** The state on screen: the one a move drew last, while its drawing is on screen; else the one `shown` says. */
-const onScreen = <M, E>(live: Live<M, E>, shown: M | undefined): M | undefined =>
-  live.drawnAs !== undefined && live.drawnAs.scene === live.onScreen ? live.drawnAs.model : shown
+const onScreen = <M, E>(live: Live<M, E>, shown: M | undefined): Effect.Effect<M | undefined> =>
+  Effect.map(Ref.get(live.actor), (a) => a.drawnAs?.scene === a.onScreen ? a.drawnAs.model : shown)
 
 /** A move that takes some time, and ends. */
 export const lasts = (length: Duration.Duration): boolean => Duration.isPositive(length) && Duration.isFinite(length)
 
 /**
  * Plays a change of a character's state as its move, from the state on screen to `to`, each of its states drawn on
- * the Clock's frames, then shows `last()`. Where there is nothing to move (the same state, a move of no length or of
+ * the Clock's frames, then shows `last`. Where there is nothing to move (the same state, a move of no length or of
  * none that ends) or no move to be had, `plain` plays instead.
  */
 const playMove = <M, E>(
@@ -61,34 +63,34 @@ const playMove = <M, E>(
   mover: Mover<M>,
   shown: M | undefined,
   to: M,
-  last: () => Scene.Scene,
+  last: Effect.Effect<Scene.Scene>,
   plain: Effect.Effect<void>
 ) =>
   Effect.gen(function*() {
-    const from = onScreen(live, shown)
+    const from = yield* onScreen(live, shown)
     if (from === undefined || Equal.equals(from, to)) return yield* plain
     const planned = yield* Effect.exit(Effect.provideContext(mover.move(from, to), live.services))
     if (Exit.isFailure(planned) || !lasts(planned.value.duration)) return yield* plain
     const [played, length] = [planned.value, Duration.toMillis(planned.value.duration)]
-    const frames = Effect.gen(function*() {
-      const t0 = yield* Clock.currentTimeMillis
-      for (let at = 0; at < length; at = (yield* Clock.currentTimeMillis) - t0) {
-        const model = yield* played.at(at)
-        const scene = yield* mover.render(model)
-        live.drawnAs = { scene, model }
-        yield* emit(live, scene)
-        yield* nextFrame(live)
-      }
-      yield* emit(live, last())
-    })
-    yield* running(live, Effect.provideContext(frames, live.services))
+    yield* running(live, (next) =>
+      Effect.gen(function*() {
+        const t0 = yield* Clock.currentTimeMillis
+        for (let at = 0; at < length; at = (yield* Clock.currentTimeMillis) - t0) {
+          const model = yield* played.at(at)
+          const scene = yield* mover.render(model)
+          yield* amend(live, { drawnAs: { scene, model } })
+          yield* emit(live, scene)
+          yield* next
+        }
+        yield* emit(live, yield* last)
+      }).pipe(Effect.provideContext(live.services)))
   })
 
 /**
  * A character's drag preview: a switch to another of the spec's states plays its move from the state on screen to the
  * one shown; a state that moves with the pointer shows at once, any change that plays cut short; the first, with a
  * change still playing as the drag begins, plays on from the scene on screen (`plain`); any other preview shows once
- * no change plays. `latest()` is the newest preview's scene, which a switch ends on.
+ * no change plays. `latest` is the newest preview's scene, which a switch ends on.
  */
 export const follow = <M, E>(
   live: Live<M, E>,
@@ -96,13 +98,13 @@ export const follow = <M, E>(
   prev: Preview,
   preview: Preview,
   initial: boolean,
-  latest: () => Scene.Scene,
+  latest: Effect.Effect<Scene.Scene>,
   plain: Effect.Effect<void>
 ) =>
   Effect.gen(function*() {
     if (preview.continuous) return yield* cut(live, preview.scene)
     if (initial || (!prev.continuous && prev.matchId === preview.matchId)) {
-      if (live.play === undefined) yield* emit(live, preview.scene)
+      if ((yield* statusOf(live)).play === undefined) yield* emit(live, preview.scene)
       else if (initial) yield* plain
       return
     }
@@ -121,7 +123,7 @@ export const landing = <M, E>(
   motion: Transition.TransitionOptions | undefined
 ) =>
 (scene: Scene.Scene, model: M): Effect.Effect<void> =>
-  playMove(live, mover, mover.shownIn(last), model, () => scene, play(live, () => scene, motion))
+  playMove(live, mover, mover.shownIn(last), model, Effect.succeed(scene), play(live, Effect.succeed(scene), motion))
 
 /** A character's way home, after a cancel or a refused drop: its move back to the board's state. */
 export const home = <M, E>(
@@ -130,8 +132,8 @@ export const home = <M, E>(
   last: Preview,
   motion: Transition.TransitionOptions | undefined
 ): Effect.Effect<void> =>
-  Effect.suspend(() => {
-    const scene = () => SubscriptionRef.getUnsafe(live.ref).scene
-    const to = SubscriptionRef.getUnsafe(live.ref).model
-    return playMove(live, mover, mover.shownIn(last), to, scene, play(live, scene, motion))
+  Effect.gen(function*() {
+    const scene = Effect.map(SubscriptionRef.get(live.ref), (s) => s.scene)
+    const to = (yield* SubscriptionRef.get(live.ref)).model
+    yield* playMove(live, mover, mover.shownIn(last), to, scene, play(live, scene, motion))
   })

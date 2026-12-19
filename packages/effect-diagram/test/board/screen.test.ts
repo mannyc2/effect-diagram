@@ -31,9 +31,10 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
+import { statusOf } from "../../../board/src/internal/board/actor.ts"
 import type * as Boards from "../../../board/src/internal/board/board.ts"
 import * as Commits from "../../../board/src/internal/board/commit.ts"
-import type { Commit } from "../../../board/src/internal/board/live.ts"
+import { type Commit, drawnScene } from "../../../board/src/internal/board/live.ts"
 import { cut, play } from "../../../board/src/internal/board/play.ts"
 import { boxOf, carry, handPath, type Made, made, middleOf } from "./flow.ts"
 
@@ -79,8 +80,8 @@ const screen = (wait: number, seams: Boards.Seams) =>
     yield* carry(m, Array.take(handPath((yield* m.state).scene), 15))
     yield* run(m, wait)
     const frames = m.live.log?.frames ?? []
-    const playing = m.live.play !== undefined
-    const before = boxOf(m.live.onScreen, "nodes/c").x
+    const playing = (yield* statusOf(m.live)).play !== undefined
+    const before = boxOf(m.board.viewAdapter.onScreen(), "nodes/c").x
     const out: Array<Frame> = []
     let seen = frames.length
     yield* Effect.forkChild(m.board.edit(RENAMED), { startImmediately: true })
@@ -126,11 +127,14 @@ const owned = (playing: boolean) => ({
 const filmOver: Commit = (live, p) =>
   Effect.tap(
     Commits.commit(live, p),
-    (o) => (o._tag === "Landed" ? play(live, () => live.drawn.value.scene) : Effect.void)
+    (o) => (o._tag === "Landed" ? play(live, drawnScene(live)) : Effect.void)
   )
 /** Broken: a change that lands shows its drawing at once whatever is in hand. */
 const cutOver: Commit = (live, p) =>
-  Effect.tap(Commits.commit(live, p), (o) => (o._tag === "Landed" ? cut(live, live.drawn.value.scene) : Effect.void))
+  Effect.tap(
+    Commits.commit(live, p),
+    (o) => (o._tag === "Landed" ? Effect.flatMap(drawnScene(live), (s) => cut(live, s)) : Effect.void)
+  )
 
 describe("an edit that lands under a drag shows through the drag's rebase", () => {
   it.effect("a renamed while b is carried: b stays at the pointer, and c reflows over 100 ms or more", () =>

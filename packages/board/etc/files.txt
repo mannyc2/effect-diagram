@@ -16,6 +16,8 @@ dist/ToolState.d.ts
 dist/ToolState.js
 dist/internal/board/a11y.d.ts
 dist/internal/board/a11y.js
+dist/internal/board/actor.d.ts
+dist/internal/board/actor.js
 dist/internal/board/board.d.ts
 dist/internal/board/board.js
 dist/internal/board/boardTypes.d.ts

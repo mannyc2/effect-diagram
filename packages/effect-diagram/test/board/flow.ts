@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxQueue from "effect/TxQueue"
+import { settled } from "../../../board/src/internal/board/actor.ts"
 import * as Boards from "../../../board/src/internal/board/board.ts"
 import type { Live, Log } from "../../../board/src/internal/board/live.ts"
 import { type Model, model } from "../catalog/flow.ts"
@@ -63,18 +64,7 @@ export const made = (
       log.told.push(...fresh)
       return [...log.told]
     })
-    const settle = Effect.gen(function*() {
-      for (let still = 0, n = 0; still < 2; n++) {
-        if (n > 100_000) return yield* Effect.die(new Error("the board did not settle"))
-        yield* live.settled.await
-        const d = live.held?.phase
-        if (d !== undefined && d._tag === "Dragging") yield* d.session.awaitSettled
-        const latest = d !== undefined && d._tag === "Dragging" ? yield* d.session.latest : undefined
-        const shown = d === undefined || d._tag !== "Dragging" || live.held?.phase !== d || d.preview === latest
-        still = live.pending === 0 && !live.busy && shown ? still + 1 : 0
-        yield* Effect.yieldNow
-      }
-    })
+    const settle = settled(live)
     let seq = 0
     const send = (tag: "Down" | "Move" | "Up" | "Cancel", at: Scene.Point) =>
       Effect.gen(function*() {

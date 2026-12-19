@@ -21,7 +21,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as TestClock from "effect/testing/TestClock"
 import { retheme } from "../../../board/src/internal/board/land.ts"
-import type { Live } from "../../../board/src/internal/board/live.ts"
+import { drawnScene, type Live } from "../../../board/src/internal/board/live.ts"
 import { play } from "../../../board/src/internal/board/play.ts"
 import { boxOf, carry, handPath, type Made, made, middleOf, type Model } from "./flow.ts"
 
@@ -59,10 +59,10 @@ const reading = (land: Land) =>
     const seen = frames.length
     yield* land(m.live, look)
     yield* m.settle
-    const screens = [m.live.onScreen]
+    const screens = [m.board.viewAdapter.onScreen()]
     for (let t = 0; t < 400; t += 16) {
       yield* tick(m)
-      screens.push(m.live.onScreen)
+      screens.push(m.board.viewAdapter.onScreen())
     }
     const state = yield* m.state
     return {
@@ -78,7 +78,7 @@ const reading = (land: Land) =>
 const OWNED = { affects: "paint", screen: true, frames: true, interaction: "Dragging", look: true }
 
 /** Broken: a look that lands plays from the screen whatever is in hand, as the board's did. */
-const filmOver: Land = (live, look) => Effect.andThen(retheme(live, look), play(live, () => live.drawn.value.scene))
+const filmOver: Land = (live, look) => Effect.andThen(retheme(live, look), play(live, drawnScene(live)))
 
 describe("a look that only paints lands under a drag that goes on", () => {
   it.effect("a glow while b is carried: b stays at the pointer, the board dragging in the new look", () =>

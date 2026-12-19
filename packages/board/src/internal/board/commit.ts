@@ -23,11 +23,13 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import { dragOf, heldOf, statusOf } from "./actor.ts"
 import type { Author, BatchOptions, Binding, BoardDoc, Change, Event, History } from "./boardTypes.ts"
 import * as Histories from "./history.ts"
 import * as Hlc from "./hlc.ts"
@@ -36,8 +38,10 @@ import {
   baseOf,
   type Commit,
   committing,
+  docOf,
   draw,
   type Drawn,
+  drawnScene,
   emit,
   invalid,
   issue,
@@ -455,10 +459,10 @@ const after = <M, E>(
 ) =>
   Effect.gen(function*() {
     const { motion, prepared } = ready
-    if (live.held?.phase._tag !== "Dragging") {
+    if (dragOf(yield* heldOf(live)) === undefined) {
       yield* Predicate.isFunction(motion)
         ? motion(prepared.drawn.scene, prepared.model)
-        : play(live, () => live.drawn.value.scene, motion)
+        : play(live, drawnScene(live), motion)
     }
     if (landed.hoverGone) yield* tell(live, { _tag: "Hovered", part: Option.none() })
     yield* tell(live, { _tag: "Drawn", version: landed.doc.version, provisional: false })
@@ -477,7 +481,7 @@ const attempt = <M, E>(
 ): Effect.Effect<number, Problem.DiagramError> =>
   Effect.gen(function*() {
     if (tally !== undefined) Observed.begun(tally)
-    const made = yield* prepare(live, request, baseOf(live), batch, tally)
+    const made = yield* prepare(live, request, yield* baseOf(live), batch, tally)
     if (made._tag === "Nothing") return made.version
     const p = made.prepared
     if (tally !== undefined) Observed.prepared(tally, p.patch.length, p.target, p.by)
@@ -502,11 +506,11 @@ const attempt = <M, E>(
  */
 const showingCommitted = <M, E, A, Err>(live: Live<M, E>, step: Effect.Effect<A, Err>): Effect.Effect<A, Err> =>
   Effect.onInterrupt(step, () =>
-    Effect.suspend(() => {
-      const scene = live.drawn.value.scene
-      return live.held === undefined && live.play === undefined && live.onScreen !== scene
-        ? emit(live, scene)
-        : Effect.void
+    Effect.gen(function*() {
+      const scene = yield* drawnScene(live)
+      const { held, onScreen } = yield* Ref.get(live.actor)
+      const { play } = yield* statusOf(live)
+      if (held === undefined && play === undefined && onScreen !== scene) yield* emit(live, scene)
     }))
 
 /**
@@ -572,8 +576,8 @@ export const squashToMark = <M, E>(live: Live<M, E>, name: string) =>
  * the redo steps made since it forgotten (`Board.bailToMark`). A refused step stops the bail and keeps the mark.
  */
 export const bailToMark = <M, E>(live: Live<M, E>, name: string): Effect.Effect<void> =>
-  Effect.suspend(() =>
-    Option.match(live.marks.since(live.doc.value.history, name), {
+  Effect.flatMap(docOf(live), (doc) =>
+    Option.match(live.marks.since(doc.history, name), {
       onNone: () => Effect.void,
       onSome: (steps) =>
         steps.length === 0
@@ -582,8 +586,7 @@ export const bailToMark = <M, E>(live: Live<M, E>, name: string): Effect.Effect<
             Effect.exit(change(live, { _tag: "Bail", name })),
             (exit) => (Exit.isSuccess(exit) ? bailToMark(live, name) : Effect.void)
           )
-    })
-  )
+    }))
 
 /** Runs `effect` as a batch of the board's (`Board.batch`): its fiber's changes keep their history as `options` says. */
 export const batch = <M, E, A, Err, R>(

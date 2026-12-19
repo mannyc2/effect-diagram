@@ -156,12 +156,12 @@ describe("InteractionLaws, suite 6: a film handing off to a press, and a board's
 
   it.effect("boardScopeZeroLeakLaw fails on a board that forks its fibers detached from its scope", () =>
     Effect.gen(function*() {
-      // Detached, two of the board's own fibers never end: the one that keeps each commit in the store, waiting on an
-      // outbox the close never shuts, and the one that follows the camera's changes, which never end.
+      // Detached, one of the board's own fibers never ends: the one that follows the camera's changes, which never end.
+      // The one that keeps each commit in the store ends with the outbox, which the close shuts.
       const leaked = yield* InteractionLaws.boardScopeZeroLeakLaw(Kanban, detached(Kanban))
       expect([leaked.ok, leaked.message]).toEqual([
         false,
-        expect.stringMatching(/^2 of \d+ fibers were left running once the board's scope closed$/)
+        expect.stringMatching(/^1 of \d+ fibers were left running once the board's scope closed$/)
       ])
     }).pipe(Effect.provide(Testing.fixedText())))
 })

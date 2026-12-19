@@ -5,7 +5,9 @@ import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FiberHandle from "effect/FiberHandle"
-import { emit, type Live, syncLatch } from "./live.ts"
+import * as Ref from "effect/Ref"
+import { restatus } from "./actor.ts"
+import { emit, type Live } from "./live.ts"
 
 /** A frame of a transition with the held part as the target draws it: the part never lags the pointer. */
 export const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined): Scene.Scene =>
@@ -19,40 +21,27 @@ export const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | und
       ]
     }
 
-/** Waits for the next frame, 16 ms on the Clock, the board settled meanwhile: a test steps a change frame by frame. */
-export const nextFrame = <M, E>(live: Live<M, E>) =>
-  Effect.gen(function*() {
-    live.busy = false
-    syncLatch(live)
-    yield* Effect.sleep(16)
-    live.busy = true
-    syncLatch(live)
-  })
-
-/** Runs a change's frames on the board's one playing fiber: a newer change interrupts it. */
-export const running = <M, E>(live: Live<M, E>, frames: Effect.Effect<void>) =>
+/**
+ * Runs a change's frames on the board's one playing fiber: a newer change interrupts it. `frames` is given the wait for
+ * the next frame, 16 ms on the Clock, the board settled meanwhile: a test steps a change frame by frame. The status is
+ * the newest change's to write: an older one, interrupted, leaves it alone.
+ */
+export const running = <M, E>(live: Live<M, E>, frames: (next: Effect.Effect<void>) => Effect.Effect<void>) =>
   Effect.suspend(() => {
     const token = {}
-    live.play = token
-    live.busy = true
-    syncLatch(live)
-    const played = frames.pipe(Effect.ensuring(Effect.sync(() => {
-      if (live.play !== token) return
-      live.play = undefined
-      live.busy = false
-      syncLatch(live)
-    })))
-    return Effect.asVoid(FiberHandle.run(live.playing, played))
+    const busy = (on: boolean) => restatus(live, (s) => (s.play === token ? { ...s, busy: on } : s))
+    const next = Effect.andThen(busy(false), Effect.andThen(Effect.sleep(16), busy(true)))
+    const over = restatus(live, (s) => (s.play === token ? { ...s, play: undefined, busy: false } : s))
+    return Effect.uninterruptible(Effect.andThen(
+      restatus(live, (s) => ({ ...s, play: token, busy: true })),
+      Effect.asVoid(FiberHandle.run(live.playing, Effect.ensuring(frames(next), over)))
+    ))
   })
 
 /** Shows a scene at once, after clearing any change that plays. */
-export const cut = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
+export const cut = <M, E>(live: Live<M, E>, scene: Scene.Scene): Effect.Effect<void> =>
   FiberHandle.clear(live.playing).pipe(
-    Effect.andThen(Effect.sync(() => {
-      live.play = undefined
-      live.busy = false
-      syncLatch(live)
-    })),
+    Effect.andThen(restatus(live, (s) => ({ ...s, play: undefined, busy: false }))),
     Effect.andThen(emit(live, scene)),
     Effect.asVoid
   )
@@ -72,32 +61,32 @@ export const changeOf = (
 }
 
 /**
- * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form (a cut or
+ * Plays from the scene on screen to `to`'s for the transition's time on the Clock: in its reduced form (a cut or
  * a cross-fade) for a reader who asks for less motion, or synchronously after clearing any running transition
  * when `animate: false`. The reduced form is `Transition.reduced`: `Motion.reduced` also takes a Timeline, so
- * it would bring the timeline's builder into every bundle with a board. A `to()` that moves while it plays (a drag's
+ * it would bring the timeline's builder into every bundle with a board. A `to` that moves while it plays (a drag's
  * newest preview, which its rebase reflows) is followed from the same start: each frame is the way from there to
- * `to()` as it stands then, so what came meanwhile shows as it comes, and the change never ends on a jump.
+ * `to` as it stands then, so what came meanwhile shows as it comes, and the change never ends on a jump.
  */
 export const play = <M, E>(
   live: Live<M, E>,
-  to: () => Scene.Scene,
+  to: Effect.Effect<Scene.Scene>,
   motion?: Transition.TransitionOptions,
   part?: string
-) =>
-  Effect.suspend(() => {
-    if (live.options.animate === false) return cut(live, to())
-    const frames = Effect.gen(function*() {
-      const from = live.onScreen
-      let [target, t] = [to(), changeOf(live.reduced(), from, to(), motion)]
-      const t0 = yield* Clock.currentTimeMillis
-      for (let at = 0; at < t.durationMs; at = (yield* Clock.currentTimeMillis) - t0) {
-        const now = to()
-        if (now !== target) [target, t] = [now, changeOf(live.reduced(), from, now, motion)]
-        yield* emit(live, keep(t.sample(at), now, part))
-        yield* nextFrame(live)
-      }
-      yield* emit(live, to())
-    })
-    return running(live, frames)
-  })
+): Effect.Effect<void> =>
+  live.options.animate === false
+    ? Effect.flatMap(to, (scene) => cut(live, scene))
+    : running(live, (next) =>
+      Effect.gen(function*() {
+        const from = (yield* Ref.get(live.actor)).onScreen
+        let target = yield* to
+        let t = changeOf(live.reduced(), from, target, motion)
+        const t0 = yield* Clock.currentTimeMillis
+        for (let at = 0; at < t.durationMs; at = (yield* Clock.currentTimeMillis) - t0) {
+          const now = yield* to
+          if (now !== target) [target, t] = [now, changeOf(live.reduced(), from, now, motion)]
+          yield* emit(live, keep(t.sample(at), now, part))
+          yield* next
+        }
+        yield* emit(live, yield* to)
+      }))

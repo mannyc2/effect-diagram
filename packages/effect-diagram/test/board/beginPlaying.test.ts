@@ -28,6 +28,7 @@ import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as TestClock from "effect/testing/TestClock"
+import { drawnScene } from "../../../board/src/internal/board/live.ts"
 import { cut } from "../../../board/src/internal/board/play.ts"
 import { boxOf, handPath, type Made, made, middleOf } from "./flow.ts"
 
@@ -60,7 +61,7 @@ const reading = (starting: (m: Made) => Effect.Effect<void>) =>
     const m = yield* made({ animate: true })
     const frames = m.live.log?.frames ?? []
     const seen = frames.length
-    const before = boxOf(m.live.onScreen, "nodes/c").width
+    const before = boxOf(m.board.viewAdapter.onScreen(), "nodes/c").width
     yield* Effect.forkChild(m.board.edit(RENAMED), { startImmediately: true })
     yield* m.settle
     const [press, ...path] = Array.take(handPath((yield* m.state).scene), 13)
@@ -73,7 +74,7 @@ const reading = (starting: (m: Made) => Effect.Effect<void>) =>
       if (i === 0) yield* starting(m)
       yield* m.send("Move", at)
       yield* tick(m)
-      offs.push(off(m.live.onScreen, at))
+      offs.push(off(m.board.viewAdapter.onScreen(), at))
     }
     for (let t = 0; t < 400; t += 16) yield* tick(m)
     const widths = [before, ...Array.map(Array.drop(frames, seen), (f) => boxOf(f, "nodes/c").width)]
@@ -89,7 +90,7 @@ const reading = (starting: (m: Made) => Effect.Effect<void>) =>
 const OWNED = { interaction: "Dragging", atPointer: true, steps: true, grown: TO }
 
 /** Broken: the change cut short as the drag begins, its drawing shown at once. */
-const cutShort = (m: Made) => cut(m.live, m.live.drawn.value.scene)
+const cutShort = (m: Made) => Effect.flatMap(drawnScene(m.live), (scene) => cut(m.live, scene))
 
 describe("a change that plays as a drag begins ends there", () => {
   it.effect("c renamed, then b carried 32 ms in: b at the pointer from the move that starts the drag, c grows on", () =>

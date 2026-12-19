@@ -151,6 +151,94 @@ describe("knobs", () => {
     }))
 })
 
+describe("what freezes an observed run", () => {
+  it.effect("reads the ED_FREEZE_ON_* knobs: no trigger when unset, and a limit below 0 refused", () =>
+    Effect.gen(function*() {
+      const read = (env: Record<string, string>) => Telemetry.freezeOn.parse(ConfigProvider.fromEnv({ env }))
+      expect(yield* read({})).toEqual({ freezeOnLintError: false, freezeOnP99: false })
+      expect(
+        yield* read({
+          ED_FREEZE_ON_LINT: "1",
+          ED_FREEZE_ON_JANK_MS: "32",
+          ED_FREEZE_ON_SKEW_MS: "1500",
+          ED_FREEZE_ON_LATENCY_MS: "12.5",
+          ED_FREEZE_ON_P99: "true"
+        })
+      ).toEqual({
+        freezeOnLintError: true,
+        freezeOnJankMs: 32,
+        freezeOnSkewMs: 1500,
+        freezeOnLatencyMs: 12.5,
+        freezeOnP99: true
+      })
+      expect(Exit.isFailure(yield* Effect.exit(read({ ED_FREEZE_ON_JANK_MS: "-1" })))).toBe(true)
+    }))
+
+  /** A run that says a scene's lint found two problems and then draws on, under `env`: its bundle, and stderr. */
+  const linted = (env: Record<string, string>) =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const file = `${yield* fs.makeTempDirectoryScoped({ prefix: "observe-" })}/run.ndjson`
+      const told = yield* Effect.gen(function*() {
+        yield* Effect.gen(function*() {
+          yield* Observe.emit({ _tag: "WideEvent", unit: "scene/lint", ms: 1, ok: false, fields: { findings: 2 } })
+          yield* Observe.emit({ _tag: "CacheOp", cache: "visual", op: "hit" })
+        }).pipe(Effect.provide(Telemetry.layerObserve({
+          mask: Observe.ALL,
+          perfetto: Option.none(),
+          bundle: Option.some(file)
+        })))
+        return Array.join(Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line)), "\n")
+      }).pipe(
+        Effect.provide(Layer.merge(TestConsole.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))))
+      )
+      return { bundle: yield* bundleIn(file), told }
+    })
+  const tagsOf = (bundle: Observe.TraceBundle) => Array.map(bundle.entries, (e) => e.event._tag)
+
+  it.effect("a trigger keeps what led to it, and the bundle's meta and stderr say which", () =>
+    Effect.gen(function*() {
+      const { bundle, told } = yield* linted({ ED_FREEZE_ON_LINT: "1" })
+      expect(tagsOf(bundle)).toEqual(["WideEvent"])
+      expect(bundle.meta).toMatchObject({ triggerReason: "lint: scene/lint found 2 problems" })
+      expect(told).toContain(", frozen (lint: scene/lint found 2 problems) in ")
+    }).pipe(Effect.scoped, Effect.provide(platform)))
+
+  it.effect("with none asked for nothing freezes, and one that does not read is said and the run still kept", () =>
+    Effect.gen(function*() {
+      const free = yield* linted({})
+      expect(tagsOf(free.bundle)).toEqual(["WideEvent", "CacheOp"])
+      expect(Record.has(free.bundle.meta ?? {}, "triggerReason")).toBe(false)
+      const wrong = yield* linted({ ED_FREEZE_ON_LINT: "1", ED_FREEZE_ON_JANK_MS: "soon" })
+      expect(tagsOf(wrong.bundle)).toEqual(["WideEvent", "CacheOp"])
+      expect(wrong.told).toContain("observe: no freeze triggers: ")
+    }).pipe(Effect.scoped, Effect.provide(platform)))
+
+  it.effect("a bundle's lines keep its breadcrumbs and metrics' readings, each line bounded", () =>
+    Effect.gen(function*() {
+      const bundle: Observe.TraceBundle = {
+        version: 1,
+        service: "effect-diagram",
+        run: "r",
+        started: 1,
+        spans: [],
+        entries: [],
+        dropped: 0,
+        breadcrumbs: [{ traceId: "t", spanId: "s", name: "effect-diagram/draw", startMs: 1, attributes: {} }],
+        metrics: [{ name: "m", kind: "gauge", value: 2, tags: { long: String.repeat(400)("x") }, timestampMs: 2 }]
+      }
+      const read = (max?: number) =>
+        Effect.gen(function*() {
+          const text = yield* Telemetry.ndjsonOf(bundle, max)
+          const lines = Array.filter(String.split(text, "\n"), String.isNonEmpty)
+          return Observe.bundleOfLines(yield* Effect.forEach(lines, (l) => decodeLine(l), { concurrency: 1 }))
+        })
+      expect(yield* read()).toEqual(bundle)
+      const bounded = yield* read(200)
+      expect([bounded.breadcrumbs?.length, bounded.metrics, bounded.dropped]).toEqual([1, undefined, 1])
+    }))
+})
+
 describe("an observed run", () => {
   it.effect("is written when it ends: its bundle and its Chrome trace, with its spans, events and log lines", () =>
     Effect.gen(function*() {

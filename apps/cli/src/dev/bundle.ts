@@ -269,7 +269,8 @@ const qualifiedEvent = (event: Observe.Event, qualify: (fiber: string) => string
 }
 
 /**
- * `bundle` with each fiber id qualified by its process's (`#3` of process 123 is `123:#3`): its events' and its spans'.
+ * `bundle` with each fiber id qualified by its process's (`#3` of process 123 is `123:#3`): its events', its spans' and
+ * its breadcrumbs'.
  * Each process numbers its fibers from 1, so two processes' `#3` are not one fiber, and a wait of one on the other's
  * would be a deadlock that never was.
  */
@@ -281,27 +282,36 @@ const qualified = (bundle: Observe.TraceBundle, pid: string): Observe.TraceBundl
       bundle.spans,
       (span) => (span.fiber === undefined ? span : { ...span, fiber: qualify(span.fiber) })
     ),
-    entries: Array.map(bundle.entries, (entry) => ({ ...entry, event: qualifiedEvent(entry.event, qualify) }))
+    entries: Array.map(bundle.entries, (entry) => ({ ...entry, event: qualifiedEvent(entry.event, qualify) })),
+    ...(bundle.breadcrumbs === undefined ? {} : {
+      breadcrumbs: Array.map(
+        bundle.breadcrumbs,
+        (crumb) => (crumb.fiberId === undefined ? crumb : { ...crumb, fiberId: qualify(crumb.fiberId) })
+      )
+    })
   }
 }
 
 /**
- * When bundles began: the earliest start of those that hold a span or an event and say when they began (a start of 0
- * is a bundle that knew none); else the earliest any says; else 0.
+ * When bundles began: the earliest start of those that hold a span, an event or a breadcrumb and say when they began (a
+ * start of 0 is a bundle that knew none); else the earliest any says; else 0.
  */
 const startOf = (bundles: ReadonlyArray<Observe.TraceBundle>): number => {
   const said = Array.filter(bundles, (b) => b.started > 0)
-  const held = Array.filter(said, (b) => b.spans.length > 0 || b.entries.length > 0)
+  const held = Array.filter(said, (b) => b.spans.length > 0 || b.entries.length > 0 || (b.breadcrumbs?.length ?? 0) > 0)
   const least = Array.reduce(held.length > 0 ? held : said, Infinity, (n, b) => Math.min(n, b.started))
   return globalThis.Number.isFinite(least) ? least : 0
 }
 
+const byStart = Order.mapInput(Order.Number, (crumb: Observe.BreadcrumbRecord) => crumb.startMs)
+const byRead = Order.mapInput(Order.Number, (metric: Observe.MetricRecord) => metric.timestampMs)
+
 /**
  * Bundles as one: every span, by when it ended, and every event, by when it was kept, numbered again in that order
- * (each process numbers its own from 0). The service and run are the first real bundle's, the drops summed, and the
- * start the earliest a bundle with something in it says (`startOf`). Bundles of more than one process (`meta.pid`)
- * have their fibers qualified by it (`123:#3`), so the fibers of two never meet; a bundle that names no process keeps
- * its fibers' ids.
+ * (each process numbers its own from 0); the breadcrumbs by when each span began, and the metrics' readings by when
+ * they were read. The service and run are the first real bundle's, the drops summed, and the start the earliest a
+ * bundle with something in it says (`startOf`). Bundles of more than one process (`meta.pid`) have their fibers
+ * qualified by it (`123:#3`), so the fibers of two never meet; a bundle that names no process keeps its fibers' ids.
  */
 export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string): Observe.TraceBundle => {
   const [first, ...rest] = bundles
@@ -322,6 +332,8 @@ export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string):
       Order.mapInput(Order.Number, (t: (typeof tagged)[number]) => t.entry.seq)
     ])
   )
+  const breadcrumbs = Array.sort(Array.flatMap(each, (b) => b.breadcrumbs ?? []), byStart)
+  const metrics = Array.sort(Array.flatMap(each, (b) => b.metrics ?? []), byRead)
   return {
     version: 1,
     service: named.service,
@@ -330,7 +342,9 @@ export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string):
     spans: Array.sort(Array.flatMap(each, (b) => b.spans), byEnd),
     entries: Array.map(ordered, ({ entry }, seq) => ({ ...entry, seq })),
     dropped: Array.reduce(bundles, 0, (n, b) => n + b.dropped),
-    ...(named.meta === undefined ? {} : { meta: named.meta })
+    ...(named.meta === undefined ? {} : { meta: named.meta }),
+    ...(breadcrumbs.length === 0 ? {} : { breadcrumbs }),
+    ...(metrics.length === 0 ? {} : { metrics })
   }
 }
 
@@ -405,12 +419,12 @@ const headerOf = (bundle: Observe.TraceBundle, max: number): Effect.Effect<strin
 }
 
 /**
- * A bundle as NDJSON text, a batch of lines at a time: the header, the spans, the entries, and the footer, whose drops
- * count each span or entry line longer than `max` bytes, left out. No line written passes `max`: the header leaves its
- * `meta` out first, and a header or footer that cannot fit is left out too, so what is written reads back with `max`.
+ * A bundle as NDJSON text, a batch of lines at a time: the header, the spans, the entries, the breadcrumbs, the metrics'
+ * readings, and the footer, whose drops count each of those lines longer than `max` bytes, left out. No line written
+ * passes `max`: the header leaves its `meta` out first, and a header or footer that cannot fit is left out too, so what is written reads back with `max`.
  */
 const ndjsonStream = (bundle: Observe.TraceBundle, max: number): Stream.Stream<string, Schema.SchemaError> => {
-  const body = Array.filter(Observe.linesOf(bundle), (line) => line._tag === "Span" || line._tag === "Entry")
+  const body = Array.filter(Observe.linesOf(bundle), (line) => line._tag !== "Header" && line._tag !== "Footer")
   const refused = { count: 0 }
   const batches = Stream.mapEffect(
     Stream.fromIterable(Array.chunksOf(body, BATCH)),

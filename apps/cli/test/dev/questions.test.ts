@@ -132,6 +132,21 @@ const ANCHORED: Observe.TraceBundle = {
   meta: { [Flame.CLOCK_WALL_MS]: T0 + 150, [Flame.CLOCK_MONOTONIC_US]: 5_000_000 }
 }
 
+/** The first run as a soak drew it, under the seed its meta names. */
+const SEEDED: Observe.TraceBundle = { ...BEFORE, meta: { seed: 42 } }
+
+/** The first run after a change: box `a` ends 10 further right and wider, `b` is gone and `c` is new. */
+const MOVED: Observe.TraceBundle = {
+  ...BEFORE,
+  run: "moved",
+  entries: [event(0, {
+    _tag: "PassSnapshot",
+    stage: "layered",
+    pass: 1,
+    boxes: [{ id: "a", part: "/nodes/a", x: 15, y: 3, w: 12, h: 10 }, { id: "c", x: 40, y: 0, w: 10, h: 10 }]
+  })]
+}
+
 /** A reader of the runs by name, and of nothing else: a question's source without a file. */
 const RUNS: Questions.Read = (source) =>
   source === "before"
@@ -142,6 +157,10 @@ const RUNS: Questions.Read = (source) =>
     ? Effect.succeed(AFTER)
     : source === "unicode"
     ? Effect.succeed(UNICODE)
+    : source === "seeded"
+    ? Effect.succeed(SEEDED)
+    : source === "moved"
+    ? Effect.succeed(MOVED)
     : Effect.fail(new Questions.Unanswered({ message: `no run ${source}`, reason: "source" }))
 
 /** A question's answer, asked as the command, MCP and the workbench ask it: input none has checked. */
@@ -159,7 +178,7 @@ const ask = (name: string, input: Readonly<Record<string, unknown>>) =>
 const temp = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped())
 
 describe("the questions (src/dev/questions.ts)", () => {
-  it("are sixteen, each named once, with its fields' JSON Schema and its MCP tools", () => {
+  it("are seventeen, each named once, with its fields' JSON Schema and its MCP tools", () => {
     const names = Array.map(Questions.QUESTIONS, (q) => q.name)
     expect(names).toEqual([
       "logs",
@@ -175,6 +194,7 @@ describe("the questions (src/dev/questions.ts)", () => {
       "wide",
       "anomalies",
       "passes",
+      "geometry-diff",
       "perfetto",
       "flamegraph",
       "repro"
@@ -253,6 +273,37 @@ describe("the questions of a run's events, and its exports (src/dev/questions.ts
       expect(slice.steps.map((s: { kind: string }) => s.kind)).toContain("pass")
       expect(String.startsWith("flowchart")(slice.mermaid)).toBe(true)
       expect(yield* ask("slice", { from: "before", target: "nothing" })).toMatchObject({ found: false, steps: [] })
+    }).pipe(Effect.provide(Services)))
+
+  it.effect("slice: back to the seed the run was drawn under, which its meta alone says", () =>
+    Effect.gen(function*() {
+      const kinds = (slice: { steps: ReadonlyArray<{ kind: string }> }) => Array.map(slice.steps, (s) => s.kind)
+      expect(kinds(yield* ask("slice", { from: "seeded", target: "a" }))).toContain("seed")
+      expect(kinds(yield* ask("slice", { from: "before", target: "a" }))).not.toContain("seed")
+    }).pipe(Effect.provide(Services)))
+
+  it.effect("geometry-diff: what moved between two runs, the last pass both recorded unless one is named", () =>
+    Effect.gen(function*() {
+      const diff = yield* ask("geometry-diff", { before: "before", after: "moved" })
+      expect(diff).toMatchObject({
+        moved: [{ id: "a", part: "/nodes/a", dx: 10, dy: 0, dw: 2, dh: 0, distance: 10 }],
+        added: ["c"],
+        removed: ["b"],
+        unchangedCount: 0,
+        maxDeltaPx: 10,
+        before: { stage: "layered", pass: 2 },
+        after: { stage: "layered", pass: 1 },
+        more: 0
+      })
+      expect(diff.patch).toBeUndefined()
+      const first = yield* ask("geometry-diff", { before: "before", after: "before", nth: 0, limit: 0, patch: true })
+      expect(first).toMatchObject({ moved: [], more: 0, unchangedCount: 2, patch: [] })
+      const bounded = yield* ask("geometry-diff", { before: "before", after: "moved", limit: 0, patch: true })
+      expect(bounded).toMatchObject({ moved: [], more: 1 })
+      expect(bounded.patch.length).toBeGreaterThan(0)
+      const none = yield* unanswered("geometry-diff", { before: "before", after: "moved", stage: "fit" })
+      expect(none).toMatchObject({ reason: "input" })
+      expect(none.message).toContain("no such pass of fit in before")
     }).pipe(Effect.provide(Services)))
 
   it.effect("match-stats: the rules' and caches' leaderboards", () =>

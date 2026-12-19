@@ -24,6 +24,8 @@
  *   ED_WATCHDOG_MS=<ms>                  when no fiber starts, waits, wakes or ends for that long, every fiber and its
  *                                        stack on stderr and in <bundle folder>/hang-<pid>.txt (`watchdog`, which sees
  *                                        fibers that wait forever, not a thread stuck in synchronous code)
+ *   ED_FREEZE_ON_LINT, _JANK_MS, _SKEW_MS, _LATENCY_MS, _P99   what freezes the capture beside a failure, as the bin
+ *                                        reads them (`Telemetry.freezeOn`); each changes nothing of a run not captured
  *   ED_SCHEMA_JIT=1                      the dev tools' decoders compiled ahead (`SchemaJITCompiler`)
  *
  * With none set, `layer` is empty: no tracer is installed and nothing is imported at a cost a run can measure. With
@@ -32,7 +34,8 @@
  * metrics (which `ED_METRICS` writes), and kept by the run's capture, whose recorder is then the sink in effect
  * (`Observe.Current`), so the library's events are kept too, and an `ed.obs.<Tag>` span event becomes one. A capture
  * also keeps the run's log lines and failures, and a defect the runtime reports freezes it there and writes
- * `repro-<pid>.zip` (`Bundle.repro`) beside the bundle: the tail reproducer. Its bundle's `meta` anchors the spans'
+ * `repro-<pid>.zip` (`Bundle.repro`) beside the bundle: the tail reproducer. A bundle's `meta.triggerReason` says what
+ * froze the capture that made it, when something did. Its `meta` also anchors the spans'
  * clock to V8's monotonic one (`clock.wallMs`, `clock.monotonicUs`), for a CPU profile's samples (`Flame.stitchCpu`).
  *
  *   effect_diagram_span_ms{span,type}       how long each span took (a draw and its stages: check, measure, layout,
@@ -119,6 +122,8 @@ export interface Knobs {
   readonly watchdogMs: Option.Option<number>
   /** `ED_SCHEMA_JIT`: the dev tools' decoders compiled ahead. */
   readonly schemaJit: boolean
+  /** The `ED_FREEZE_ON_*` knobs: what freezes the run's capture, beside a failure; none unless given. */
+  readonly freezeOn?: Observe.TailTriggers | undefined
 }
 
 /** Where span logs, bundles, reproducers and hang dumps go when a knob names no folder, from the working directory. */
@@ -149,7 +154,8 @@ export const knobs: Config.Config<Knobs> = Config.all({
   bundle: Config.option(Config.String("ED_BUNDLE")),
   fibers: Config.withDefault(Config.Boolean("ED_FIBERS"), false),
   watchdogMs: Config.option(Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), "ED_WATCHDOG_MS")),
-  schemaJit: Config.withDefault(Config.Boolean("ED_SCHEMA_JIT"), false)
+  schemaJit: Config.withDefault(Config.Boolean("ED_SCHEMA_JIT"), false),
+  freezeOn: Telemetry.freezeOn
 })
 
 /** Whether the knobs ask for the run's trace to be kept: its categories, its bundle, or its fibers. */
@@ -536,12 +542,16 @@ const anchorOf = (service: Service): Effect.Effect<Observe.Attrs> =>
 const bundleAtClose = (capture: Observe.Capture, file: string, service: Service) =>
   Effect.addFinalizer((exit) =>
     Effect.gen(function*() {
-      const bundle = capture.bundle({ ...(yield* anchorOf(service)), exit: exit._tag })
+      const bundle = capture.bundle({
+        ...(yield* anchorOf(service)),
+        ...Telemetry.triggerMeta(capture.recorder),
+        exit: exit._tag
+      })
       yield* Bundle.writeBundle(file, bundle)
       yield* Console.error(
         `bundle: ${bundle.spans.length} spans, ${bundle.entries.length} events` +
           (bundle.dropped === 0 ? "" : ` (${bundle.dropped} lost)`) +
-          (capture.recorder.frozen ? ", frozen at a failure" : "") + ` in ${file}`
+          Telemetry.frozenText(capture.recorder) + ` in ${file}`
       )
     }).pipe(
       Observe.without,
@@ -552,7 +562,7 @@ const bundleAtClose = (capture: Observe.Capture, file: string, service: Service)
 /**
  * The tail reproducer: an error reporter that, at the first defect the runtime reports, freezes the recorder (what led
  * up to the defect is what it keeps) and writes the run's reproducer (`Bundle.repro`) to `file`, its bundle's `meta`
- * with the defect and the clock anchor.
+ * with the defect, what froze the recorder (a trigger may have before it) and the clock anchor.
  */
 const tailReproducer = (
   capture: Observe.Capture,
@@ -564,9 +574,13 @@ const tailReproducer = (
   return ErrorReporter.make(({ cause, fiber }) => {
     if (state.written || !Cause.hasDies(cause)) return
     state.written = true
-    capture.recorder.freeze()
     const defect = defectOf(cause)
-    const bundle = capture.bundle({ ...anchorAt(service, fiber.getRef(Clock.Clock)), defect })
+    capture.recorder.freeze(`failure: ${defect}`)
+    const bundle = capture.bundle({
+      ...anchorAt(service, fiber.getRef(Clock.Clock)),
+      ...Telemetry.triggerMeta(capture.recorder),
+      defect
+    })
     run(
       Effect.flatMap(Bundle.repro(bundle), (zip) => writeOut(file, zip)).pipe(
         Effect.andThen(Console.error(`repro: ${defect}: ${file}`)),
@@ -715,7 +729,13 @@ const observed = (read: Knobs, service: Service) =>
     const folder = folderOf(read, path)
     const mask = Option.getOrElse(read.observe, () => Observe.FLIGHT) | (read.fibers ? Observe.FIBER : 0)
     const capture = observing(read)
-      ? yield* Observe.makeCapture({ service: service.name, run: runOf(service), mask, meta: metaOf(service) })
+      ? yield* Observe.makeCapture({
+        service: service.name,
+        run: runOf(service),
+        mask,
+        meta: metaOf(service),
+        ...read.freezeOn
+      })
       : undefined
     const layers: Array<Layer.Layer<never>> = []
     if (traced(read)) layers.push(Layer.succeed(Tracer.Tracer, yield* tapped(read, service, capture)))

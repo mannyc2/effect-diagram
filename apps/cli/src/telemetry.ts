@@ -14,6 +14,15 @@
  *   ED_METRICS=<file>             every metric as OpenMetrics text when the program ends, each span's time in a
  *                                 histogram whose buckets keep an exemplar: the trace of a span that fell in it
  *
+ * Knobs that freeze an observed run's recorder, so what led to the trigger is what it keeps (`freezeOn`). Each changes
+ * nothing of a run no flag observes, and unset costs nothing:
+ *
+ *   ED_FREEZE_ON_LINT=1           a scene's lint that found a problem
+ *   ED_FREEZE_ON_JANK_MS=<ms>     a kernel slice, a motion frame or a drag's renders longer than this
+ *   ED_FREEZE_ON_SKEW_MS=<ms>     an event log sync whose clock skew is past this
+ *   ED_FREEZE_ON_LATENCY_MS=<ms>  one unit of work (a draw, a commit, a sync, a pool's lease) longer than this
+ *   ED_FREEZE_ON_P99=1            a unit of work longer than its own 99th percentile so far
+ *
  * And the flags, which keep the run's trace in memory as it happens (`Observe.layerCapture`) and write it when the
  * program ends, a failure or an interrupt too:
  *
@@ -25,7 +34,8 @@
  * A run observed (`--observe` or `--flight-recorder`) with no file named writes its bundle to
  * `effect-diagram.trace.ndjson`; `--perfetto` alone writes the Chrome trace alone. Each file is written whole or not at
  * all (beside it first, then moved over it), and no bundle line passes `MAX_LINE_BYTES`. A failure the runtime
- * reports freezes the recorder, so what led to it is what is written.
+ * reports freezes the recorder, so what led to it is what is written; the bundle's `meta.triggerReason` says what froze
+ * it.
  *
  * The exporters stack, each over the one below, so none takes the place of another: the log format (`ED_LOG_FORMAT`)
  * at the bottom, OTLP over it (its logger added to the correlated one), DevTools over OTLP (its tracer wrapping
@@ -111,6 +121,36 @@ export const runtimeMetrics: Config.Config<boolean> = /*#__PURE__*/ Config.withD
 /** `ED_METRICS`: the file every metric is written to, as OpenMetrics text, when the program ends. None when unset. */
 export const metricsFile: Config.Config<Option.Option<string>> = /*#__PURE__*/ Config.option(
   /*#__PURE__*/ Config.String("ED_METRICS")
+)
+
+/** A length of time in milliseconds: a number, and none below 0. */
+const Millis = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0))
+
+/** A trigger's limit: `name` in milliseconds, none when unset. */
+const limitMs = (name: string): Config.Config<Option.Option<number>> => Config.option(Config.schema(Millis, name))
+
+/** A trigger that is on or off: `name`, off when unset. */
+const flag = (name: string): Config.Config<boolean> => Config.withDefault(Config.Boolean(name), false)
+
+/**
+ * The `ED_FREEZE_ON_*` knobs: what freezes an observed run's recorder, beside a failure, which always does. With none
+ * set the recorder has no trigger and checks nothing for them.
+ */
+export const freezeOn: Config.Config<Observe.TailTriggers> = /*#__PURE__*/ Config.map(
+  /*#__PURE__*/ Config.all({
+    lint: /*#__PURE__*/ flag("ED_FREEZE_ON_LINT"),
+    jankMs: /*#__PURE__*/ limitMs("ED_FREEZE_ON_JANK_MS"),
+    skewMs: /*#__PURE__*/ limitMs("ED_FREEZE_ON_SKEW_MS"),
+    latencyMs: /*#__PURE__*/ limitMs("ED_FREEZE_ON_LATENCY_MS"),
+    p99: /*#__PURE__*/ flag("ED_FREEZE_ON_P99")
+  }),
+  ({ jankMs, latencyMs, lint, p99, skewMs }) => ({
+    freezeOnLintError: lint,
+    freezeOnJankMs: Option.getOrUndefined(jankMs),
+    freezeOnSkewMs: Option.getOrUndefined(skewMs),
+    freezeOnLatencyMs: Option.getOrUndefined(latencyMs),
+    freezeOnP99: p99
+  })
 )
 
 /** How a host exports OTLP, where it differs from the command. */
@@ -387,8 +427,9 @@ const fits = (text: string, max: number): boolean => text.length * 3 <= max || u
 
 /**
  * A bundle as NDJSON text: its lines, one JSON value each, none longer than `maxLineBytes` (`MAX_LINE_BYTES`) in UTF-8.
- * A span or entry line longer is left out and counted in the footer's drops; the header leaves its `meta` out first,
- * and a header or footer that cannot fit at all is left out, so what is written reads back with that bound.
+ * A line longer (a span, an entry, a breadcrumb, a metric's reading) is left out and counted in the footer's drops; the
+ * header leaves its `meta` out first, and a header or footer that cannot fit at all is left out, so what is written
+ * reads back with that bound.
  */
 export const ndjsonOf = (
   bundle: Observe.TraceBundle,
@@ -405,7 +446,7 @@ export const ndjsonOf = (
     const header = bundle.meta === undefined ? "" : yield* encodeLine({ ...bare, meta: bundle.meta })
     const headers = Array.filter([header, yield* encodeLine(bare)], (line) => line !== "" && fits(line, maxLineBytes))
     const body = yield* Effect.forEach(
-      Array.filter(Observe.linesOf(bundle), (line) => line._tag === "Span" || line._tag === "Entry"),
+      Array.filter(Observe.linesOf(bundle), (line) => line._tag !== "Header" && line._tag !== "Footer"),
       (line) => encodeLine(line),
       { concurrency: 1 }
     )
@@ -426,6 +467,19 @@ export const clockAnchor = (spansNs: () => bigint): Observe.Attrs => {
   return { "clock.wallMs": Number(wallNs / 1000n) / 1000, "clock.monotonicUs": Number(monotonicNs / 1000n) }
 }
 
+/** What froze a recorder, as a bundle's `meta` says it (`triggerReason`): nothing when it is not frozen or was not told. */
+export const triggerMeta = (recorder: Observe.FlightRecorder): Observe.Attrs =>
+  recorder.triggerReason === undefined ? {} : { triggerReason: recorder.triggerReason }
+
+/** Why a recorder is frozen, as the line on stderr ends: nothing when it is not, a failure, or the trigger's reason. */
+export const frozenText = (recorder: Observe.FlightRecorder): string => {
+  if (!recorder.frozen) return ""
+  const reason = recorder.triggerReason
+  return reason === undefined || String.startsWith(reason, "failure:")
+    ? ", frozen at a failure"
+    : `, frozen (${reason})`
+}
+
 /** What a capture kept, written where `observing` asks, said on stderr in one line. */
 const written = (capture: Observe.Capture, observing: Observing, exit: Exit.Exit<unknown, unknown>) =>
   Effect.gen(function*() {
@@ -433,6 +487,7 @@ const written = (capture: Observe.Capture, observing: Observing, exit: Exit.Exit
     const bundle = capture.bundle({
       ...observing.meta,
       ...clockAnchor(() => clock.currentTimeNanosUnsafe()),
+      ...triggerMeta(capture.recorder),
       exit: exit._tag
     })
     const files: Array<string> = []
@@ -447,20 +502,34 @@ const written = (capture: Observe.Capture, observing: Observing, exit: Exit.Exit
     yield* Console.error(
       `observe: ${bundle.spans.length} spans, ${bundle.entries.length} events` +
         (bundle.dropped === 0 ? "" : ` (${bundle.dropped} lost)`) +
-        (capture.recorder.frozen ? ", frozen at a failure" : "") +
+        frozenText(capture.recorder) +
         (files.length === 0 ? ", not written" : ` in ${Array.join(files, ", ")}`)
     )
   })
+
+/** The triggers the knobs ask for, or none, said on stderr, when one does not read. */
+const triggers: Effect.Effect<Observe.TailTriggers> = /*#__PURE__*/ Effect.catchCause(
+  freezeOn,
+  (cause) => Effect.as(Console.error(`observe: no freeze triggers: ${oneLine(cause)}`), {})
+)
 
 /**
  * The run kept as it happens (`Observe.layerCapture`): its recorder as the sink, the tracer in effect wrapped so each
  * span that ends is kept, each log line kept too, and a failure the runtime reports kept and the recorder frozen there
  * (a run wrapped in `Effect.withErrorReporting` reports its own). When the program ends, however it ends, the trace is
- * written where `observing` asks, its bundle's `meta` with the clock anchor (`clockAnchor`).
+ * written where `observing` asks, its bundle's `meta` with the clock anchor (`clockAnchor`) and what froze the recorder.
+ * The `ED_FREEZE_ON_*` knobs (`freezeOn`) freeze it at more than a failure; one that does not read is said on stderr, and
+ * the run kept without any of them.
  */
 export const layerObserve = (observing: Observing): Layer.Layer<never, never, FileSystem.FileSystem | Path.Path> =>
   Layer.unwrap(Effect.map(
-    Observe.makeCapture({ service: observing.service ?? SERVICE, mask: observing.mask, meta: observing.meta }),
+    Effect.flatMap(triggers, (asked) =>
+      Observe.makeCapture({
+        service: observing.service ?? SERVICE,
+        mask: observing.mask,
+        meta: observing.meta,
+        ...asked
+      })),
     (capture) =>
       Layer.mergeAll(
         Layer.succeed(Observe.Current, capture.recorder),

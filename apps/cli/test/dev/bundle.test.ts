@@ -86,6 +86,30 @@ const BUNDLE: Observe.TraceBundle = {
   meta: { pid: 1, script: "bench/gates/pure.ts" }
 }
 
+/** A run stopped in the middle: a span still open as a breadcrumb, and a metric's reading tied to it. */
+const STOPPED: Observe.TraceBundle = {
+  ...BUNDLE,
+  breadcrumbs: [{
+    traceId: "t1",
+    spanId: "s9",
+    parentSpanId: "s1",
+    name: "effect-diagram/engine",
+    startMs: T0 + 3,
+    fiberId: "#4",
+    subsystem: "engine",
+    attributes: { round: 2 }
+  }],
+  metrics: [{
+    name: "effect_diagram_draws_total",
+    kind: "counter",
+    value: 3,
+    tags: { type: "packet" },
+    timestampMs: T0 + 7,
+    traceId: "t1",
+    spanId: "s1"
+  }]
+}
+
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
 
 describe("a trace bundle on disk (src/dev/bundle.ts)", () => {
@@ -98,6 +122,9 @@ describe("a trace bundle on disk (src/dev/bundle.ts)", () => {
         expect(Bundle.formatOf(at)).toBe(format)
         yield* Bundle.writeBundle(at, BUNDLE)
         expect(yield* Bundle.readBundle(at)).toEqual(BUNDLE)
+        // The spans still open and the metrics' readings are kept in every form.
+        yield* Bundle.writeBundle(at, STOPPED)
+        expect(yield* Bundle.readBundle(at)).toEqual(STOPPED)
         // Written beside the file first, then moved over it: nothing half written is left.
         expect(yield* fs.readDirectory(folder)).toEqual([file])
       }).pipe(Effect.provide(Platform)))
@@ -185,6 +212,29 @@ describe("a trace bundle on disk (src/dev/bundle.ts)", () => {
       expect(error.source).toBe("/nonexistent/run.ndjson")
       expect(error.message).toContain("/nonexistent/run.ndjson: ")
     }).pipe(Effect.provide(Platform)))
+})
+
+describe("bundles as one (Bundle.merge)", () => {
+  it("keeps the breadcrumbs and the metrics' readings, in order, each fiber qualified by its process", () => {
+    const later: Observe.TraceBundle = {
+      ...STOPPED,
+      meta: { pid: 2 },
+      breadcrumbs: Array.map(STOPPED.breadcrumbs ?? [], (c) => ({ ...c, spanId: "s8", startMs: c.startMs - 1 })),
+      metrics: Array.map(STOPPED.metrics ?? [], (m) => ({ ...m, value: 1, timestampMs: m.timestampMs - 1 }))
+    }
+    const merged = Bundle.merge([STOPPED, later], "both")
+    expect(Array.map(merged.breadcrumbs ?? [], (c) => [c.spanId, c.fiberId])).toEqual([["s8", "2:#4"], ["s9", "1:#4"]])
+    expect(Array.map(merged.metrics ?? [], (m) => m.value)).toEqual([1, 3])
+    // A run with neither has neither: its bundle reads as one written before there were any.
+    const plain = Bundle.merge([BUNDLE, BUNDLE], "both")
+    expect([plain.breadcrumbs, plain.metrics]).toEqual([undefined, undefined])
+  })
+
+  it("begins when the earliest bundle with something in it did, a breadcrumb being something", () => {
+    const hung: Observe.TraceBundle = { ...STOPPED, started: T0 - 50, spans: [], entries: [] }
+    const empty: Observe.TraceBundle = { ...BUNDLE, started: T0 - 100, spans: [], entries: [] }
+    expect(Bundle.merge([BUNDLE, hung, empty], "both").started).toBe(T0 - 50)
+  })
 })
 
 describe("a trace bundle as Jaeger's JSON (src/dev/bundle.ts)", () => {

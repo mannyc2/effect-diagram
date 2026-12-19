@@ -16,6 +16,7 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Command, Component, Mount, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { isDragging } from "../../../internal/stage/stageTypes.ts"
 import { boxesOf } from "../../drawing/parts.ts"
 import { memo } from "../../memo.ts"
 import type { BoardPlugin } from "../definition.ts"
@@ -114,7 +115,7 @@ const Minimap = /*#__PURE__*/ Component.provide(
     update: {
       // A part held keeps the camera still, as the board's own camera input does.
       PressedMap: ($, at) =>
-        $.reads.board.state.interaction._tag === "Dragging"
+        isDragging($.reads.board.state.interaction)
           ? $.model
           : $.run(memo(looks, $.props.adapter, () => lookFor($.props.adapter)).make(at))
     },

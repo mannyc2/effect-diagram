@@ -13,6 +13,7 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { Mount } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import { isDragging } from "../../internal/stage/stageTypes.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { ATTRIBUTE_SCHEME, type Marking, type Options, svgOf, titleOf, UNMARKED } from "../drawing/marks.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
@@ -98,7 +99,7 @@ const scrolls = (scene: Scene.Scene) =>
  */
 const optionsOf = (v: Viewed, seen: Seen, label: string | undefined, scheme: Look.Scheme | undefined): Options => {
   const s = seen.state
-  const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
+  const drag = isDragging(s.interaction) ? s.interaction : undefined
   const pinned = drag ? [] : s.selection
   const lit = pinned.length ? new Set(Array.flatMap(pinned, (p) => [...tied(s.scene, p)])) : undefined
   const parts = new Map(Array.map(s.selection, (part) => [part, "selected"]))
@@ -167,7 +168,7 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
   const seen = h.reads.board
   const s = seen.state
   const o = optionsOf(v, seen, label, scheme)
-  const drag = s.interaction._tag === "Dragging"
+  const drag = isDragging(s.interaction)
   // A drawing wider than the box scrolls across in it; nothing scrolls it up or down, so a wheel or a swipe the board
   // does not take goes on to the page (`overflow-x:auto` alone makes `overflow-y` auto, and the live region and the
   // description at the box's foot overflow it by a px).

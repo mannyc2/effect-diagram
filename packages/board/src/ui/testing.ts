@@ -23,6 +23,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -146,14 +147,17 @@ export interface TestBoard<M> {
   readonly cost: () => { readonly draws: number; readonly frames: number; readonly states: number }
 }
 
+/** Whether a test host's node is an element, not text. */
+const isElement = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Element")
+
 /** An element's attributes, those it has. */
 const attrsOf = (node: TestHost.TestNode | undefined): Readonly<Record<string, string>> =>
-  node?._tag !== "Element"
+  node === undefined || !isElement(node)
     ? {}
     : Record.fromEntries(Array.filter(Record.toEntries(node.attrs), (e): e is [string, string] => e[1] !== undefined))
 
 const collect = (node: TestHost.TestNode, out: Map<string, Readonly<Record<string, string>>>) => {
-  if (node._tag !== "Element") return
+  if (!isElement(node)) return
   const id = node.attrs["data-mark"]
   if (id !== undefined) out.set(id, attrsOf(node))
   for (const child of node.children) collect(child, out)

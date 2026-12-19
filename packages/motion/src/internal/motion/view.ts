@@ -9,6 +9,7 @@
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -29,6 +30,7 @@ import {
   type Entry,
   Fact as ScriptFact,
   FrameRate,
+  isFact,
   type Line,
   type Manner,
   type Move,
@@ -51,6 +53,10 @@ import {
   type Shot,
   View
 } from "./viewTypes.ts"
+
+const isFollowed = /*#__PURE__*/ Data.taggedEnum<Fact>().$is("Followed")
+const isPressed = /*#__PURE__*/ isFact("Pressed")
+const isScrolled = /*#__PURE__*/ isFact("Scrolled")
 
 /** A frame's size, in the page's px. */
 export interface Size {
@@ -466,7 +472,7 @@ const direct = /*#__PURE__*/ Effect.fnUntraced(function*<R>(shots: Script<Fact>,
       onSome: (e) => ms(e.at ?? 0)
     })
     const fact = entry.fact
-    const puts = fact._tag === "Followed"
+    const puts = isFollowed(fact)
       ? yield* directFollow(d, fact, t, time, until)
       : yield* directLook(d, fact, t, time, until)
     for (const put of puts) {
@@ -540,7 +546,7 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/View/plan")(function
   const hits = Array.map(
     Array.filter(
       Array.flatMap(watching, (cast) => cast.contacts),
-      (contact) => contact.fact._tag === "Pressed" && contact.force >= threshold
+      (contact) => isPressed(contact.fact) && contact.force >= threshold
     ),
     (contact) => ({ time: Duration.toMillis(contact.time), force: contact.force })
   )
@@ -618,7 +624,7 @@ export const scroller = (options?: ScrollerOptions): Actor<number> => {
     state: Schema.Finite,
     facts: ScriptFact,
     update: (scroll, fact) =>
-      fact._tag !== "Scrolled"
+      !isScrolled(fact)
         ? Effect.fail(new UnknownFact({ fact: fact._tag }))
         : Effect.gen(function*() {
           const snapshot = yield* (yield* Page).now

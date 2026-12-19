@@ -16,6 +16,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -30,7 +31,7 @@ import { type Cast, type Cue, type Film, type Frame, TypeId } from "./filmTypes.
 import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos, onNanos } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
 import type { Point } from "./pageTypes.ts"
-import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
+import { Frame as FrameNumber, isFact, type Line } from "./scriptTypes.ts"
 import { copyId, type Finding, type Timeline, type Transition } from "./step.ts"
 import { countWhile } from "./targets.ts"
 import { matrix } from "./view.ts"
@@ -326,12 +327,17 @@ const heldPoint = <R>(film: Film<R>, held: Cue, t: number): Effect.Effect<Point 
   return Effect.map(member.value.point(t, held.with), (p) => Option.getOrElse(p, () => held.point))
 }
 
+const isHeld = /*#__PURE__*/ isFact("Held")
+const isDropped = /*#__PURE__*/ isFact("Dropped")
+const isText = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Text")
+
 /** What is held as a frame begins: the last grip or release on an earlier frame, if it was a grip. */
 const holdingOn = <R>(film: Film<R>, index: number): Option.Option<Cue> => {
   for (let i = countWhile(film.cues, (c) => c.frame < index) - 1; i >= 0; i--) {
     const cue = film.cues[i]
-    if (cue?.fact._tag === "Held") return Option.some(cue)
-    if (cue?.fact._tag === "Dropped") break
+    if (cue === undefined) continue
+    if (isHeld(cue.fact)) return Option.some(cue)
+    if (isDropped(cue.fact)) break
   }
   return Option.none()
 }
@@ -457,7 +463,7 @@ const meets = (b: Scene.Box, width: number, height: number): boolean =>
 /** The text a viewer sees in a frame's picture: drawn at some opacity, and some of it inside the frame. */
 const seenText = <R>(film: Film<R>, scene: Scene.Scene): ReadonlySet<Scene.Mark> =>
   new Set(Array.filter(scene.marks, (m) =>
-    m._tag === "Text" && Scene.effectiveOpacity(scene, m) > 0 &&
+    isText(m) && Scene.effectiveOpacity(scene, m) > 0 &&
     meets(Scene.extent({ ...scene, marks: [m] }), film.width, film.height)))
 
 /** Whether a mark of a film's picture is a line's: placed under the line's name, as `Scene.place` puts it. */

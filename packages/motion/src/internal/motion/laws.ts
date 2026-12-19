@@ -4,6 +4,7 @@
  */
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -47,10 +48,15 @@ export interface LawsOptions<S, F, R> {
   readonly own?: Readonly<Record<string, (from: S, to: S) => Effect.Effect<boolean, never, Page | R>>> | undefined
 }
 
+/** A property check's results, told apart by tag. */
+const { $is: isCheckResult } = /*#__PURE__*/ Data.taggedEnum<Arbitrary.CheckResult<unknown, unknown>>()
+const isPassed = /*#__PURE__*/ isCheckResult("Passed")
+const isFalsified = /*#__PURE__*/ isCheckResult("Falsified")
+
 const outcome = <A, E>(law: string, runs: number, result: Arbitrary.CheckResult<A, E>): Outcome =>
-  result._tag === "Passed"
+  isPassed(result)
     ? { law, ok: true, checked: result.runs }
-    : result._tag === "Falsified"
+    : isFalsified(result)
     ? {
       law,
       ok: false,

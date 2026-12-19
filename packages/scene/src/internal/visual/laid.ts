@@ -94,8 +94,6 @@ export { leafIs, shapeIs }
 
 /** A leaf of marks as they are: a scene's, a bulk encoder's, a custom layout's routes. */
 export const isMarksLeaf = /*#__PURE__*/ leafIs("Marks")
-/** A leaf that draws nothing: a container's. */
-export const isNoneLeaf = /*#__PURE__*/ leafIs("None")
 
 /** A connector's or callout's ends and options, resolved after every relation has run. */
 export type Link =

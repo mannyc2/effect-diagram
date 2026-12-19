@@ -172,6 +172,9 @@ export interface Actor<S, A, R, E> {
   trace: Trace.Trace | undefined
 }
 
+/** Continuous synchronous budget (2 ms) before a landed background render yields to the host event loop. */
+const SLICE_NS = 2_000_000n
+
 /** How much a new cost moves the mean. */
 const EWMA_ALPHA = 0.3
 
@@ -683,6 +686,8 @@ const pressed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) => {
 /** The actor's life: its first turn, then a command, a landed render or the newest move a turn, till the drag is over. */
 const life = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.Effect<void, never, R> =>
   Effect.gen(function*() {
+    const clock = yield* Clock.Clock
+    let sliceStart = clock.monotonicTimeNanosUnsafe()
     yield* pressed(actor, ch)
     while (!actor.done) {
       const cmd = yield* Queue.poll(ch.commands)
@@ -692,6 +697,12 @@ const life = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.
       }
       const posted = yield* Queue.poll(ch.mailbox)
       if (Option.isSome(posted)) {
+        // Fast renders (< Kernel.Budget.sliceMs) finish synchronously inside FiberHandle.run and post straight back
+        // without parking on ch.bell; yield before starting the next landed render once a slice has elapsed.
+        if (posted.value._tag === "Landed" && clock.monotonicTimeNanosUnsafe() - sliceStart >= SLICE_NS) {
+          yield* Effect.yieldNow
+          sliceStart = clock.monotonicTimeNanosUnsafe()
+        }
         yield* posted.value._tag === "Tick" ? ticked(actor, ch) : landed(actor, ch, posted.value)
         continue
       }
@@ -701,6 +712,7 @@ const life = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.
         continue
       }
       yield* Queue.take(ch.bell)
+      sliceStart = clock.monotonicTimeNanosUnsafe()
     }
   }).pipe(
     // A page's function that throws in a turn (specAt, keyOf or labelOf keying a spec's states, a spec's own) ends the

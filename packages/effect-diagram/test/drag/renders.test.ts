@@ -206,4 +206,46 @@ describe("Drag session: renders let go", () => {
       yield* s.awaitSettled
       expect(stampOf(yield* s.latest)).toMatchObject({ epoch: 1, matchId: "value=150" })
     }))
+
+  it.effect("yields between synchronous background renders once a slice elapses", () =>
+    Effect.gen(function*() {
+      const base = yield* Clock.Clock
+      let monotonicNs = 0n
+      // Synthetic monotonic clock: each synchronous render spends 2.5 ms without yielding inside itself.
+      const steppingClock: Clock.Clock = {
+        currentTimeMillisUnsafe: () => base.currentTimeMillisUnsafe(),
+        currentTimeMillis: base.currentTimeMillis,
+        currentTimeNanosUnsafe: () => base.currentTimeNanosUnsafe(),
+        currentTimeNanos: base.currentTimeNanos,
+        monotonicTimeNanosUnsafe: () => monotonicNs,
+        monotonicTimeNanos: Effect.sync(() => monotonicNs),
+        sleep: (duration) => base.sleep(duration)
+      }
+      let renders = 0
+      let peerTurns = 0
+      const target = slider({
+        spec: () => stops(Array.map(Array.range(1, 20), (i) => i * 10)),
+        render: (state) =>
+          Effect.sync(() => {
+            renders++
+            monotonicNs += 2_500_000n
+            return sceneAt(state.value)
+          })
+      })
+      yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* Drag.start(target, pressAt(0))
+        // Competing fiber increments on every scheduler turn while background renders run.
+        const peer = yield* Effect.forkScoped(Effect.forever(Effect.andThen(
+          Effect.sync(() => {
+            peerTurns++
+          }),
+          Effect.yieldNow
+        )))
+        yield* s.awaitSettled
+        yield* Effect.sync(() => peer.interruptUnsafe())
+      })).pipe(Effect.provideService(Clock.Clock, steppingClock))
+      expect(renders).toBe(20)
+      // Without the actor slice yield, all 20 synchronous renders run in one turn (peerTurns <= 1).
+      expect(peerTurns).toBeGreaterThanOrEqual(5)
+    }))
 })

@@ -41,7 +41,7 @@ import * as RpcWorker from "effect/rpc/RpcWorker"
 import type * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
 import * as Worker from "effect/workers/Worker"
-import { badScale, PngError } from "./rasterizer.ts"
+import { badScale, failed, PngError } from "./rasterizer.ts"
 import type { Session, SessionOptions } from "./rasterizer.ts"
 import { RenderRpc, Setup } from "./renderRpc.ts"
 import type { Frame } from "./resvg.ts"
@@ -124,10 +124,7 @@ const watched = (
           }).pipe(Effect.onError((cause) => {
             if (Cause.hasInterruptsOnly(cause)) return Effect.void
             watch.lost = true
-            return Deferred.fail(
-              watch.ready,
-              new PngError({ reason: "a worker failed as it started", cause: Cause.squash(cause) })
-            )
+            return Deferred.fail(watch.ready, failed(Cause.squash(cause)))
           }))
       }))
   })

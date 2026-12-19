@@ -11,6 +11,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import { isIcon, isText } from "./marks.ts"
 
 type Mark = Scene.Mark
 
@@ -150,8 +151,7 @@ const WHITE = "#ffffff"
  * The ink a mark is filled with where it names no fill, as the writers draw it (`describeMark`): its palette's `text`
  * for a text, `text2` for an icon; none for any other mark, which is filled with nothing there.
  */
-export const inkOf = (mark: Mark): string | undefined =>
-  mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
+export const inkOf = (mark: Mark): string | undefined => isText(mark) ? "text" : isIcon(mark) ? "text2" : undefined
 
 /** An ink as a state draws it: its palette's token, or black where that palette lacks it. */
 export const inkIn = (ink: string, state: number, paints: Pick<Paints, "swatchIn">): string =>
@@ -268,7 +268,7 @@ export const background = (
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
     const fill = m?.paint?.fill
-    if (m === undefined || m._tag === "Text" || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
+    if (m === undefined || isText(m) || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
       continue
     }
     const c = Scene.bounds([m])
@@ -498,7 +498,7 @@ export const guard = (
   let fresh: ((id: string) => string) | undefined
   const tokens = (k: string) => paints.isToken(k) || paints.swatchOf(k) !== undefined
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
-    const g = m._tag === "Text" ? texts.get(m.id) : undefined
+    const g = isText(m) ? texts.get(m.id) : undefined
     // A text the frame does not draw yet (or any more) reads as nothing: no colour to hold.
     if (g === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
     const fill = background(marks, i, tokens)

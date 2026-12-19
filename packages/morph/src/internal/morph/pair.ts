@@ -9,7 +9,7 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { Match } from "./blend.ts"
-import { isShape } from "./marks.ts"
+import { isShape, isText } from "./marks.ts"
 
 type Mark = Scene.Mark
 
@@ -24,7 +24,7 @@ const keyOf = (kind: Exclude<Match, "near">) => (m: Mark): string | undefined =>
 }
 /** The order marks pair in unless `match` gives one. */
 const DEFAULT: ReadonlyArray<Match> = ["id", "part", "key", "row"]
-const sameWords = (m: Mark) => (m._tag === "Text" && m.key ? `${m.key}\u0000${Array.join(m.lines, "\n")}` : undefined)
+const sameWords = (m: Mark) => (isText(m) && m.key ? `${m.key}\u0000${Array.join(m.lines, "\n")}` : undefined)
 
 /**
  * Which marks may pair, beyond what they can turn into: those whose key `of` gives is the same (none pairs with

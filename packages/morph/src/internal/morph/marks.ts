@@ -7,9 +7,32 @@
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
+import { constFalse, constTrue } from "effect/Function"
 import * as Number from "effect/Number"
 
 type Mark = Scene.Mark
+
+/** A mark's kinds (Scene's union), told apart by tag: `matchMark` over every kind, a guard for one. */
+const { $is: isKind, $match: matchMark } = /*#__PURE__*/ Data.taggedEnum<Mark>()
+
+/** A box. */
+export const isRect = /*#__PURE__*/ isKind("Rect")
+
+/** An ellipse. */
+export const isEllipse = /*#__PURE__*/ isKind("Ellipse")
+
+/** A mark drawn by an outline. */
+export const isPath = /*#__PURE__*/ isKind("Path")
+
+/** A text. */
+export const isText = /*#__PURE__*/ isKind("Text")
+
+/** An icon. */
+export const isIcon = /*#__PURE__*/ isKind("Icon")
+
+/** A picture. */
+export const isImage = /*#__PURE__*/ isKind("Image")
 
 /** Whether two outlines have as many contours, each with as many numbers. */
 export const sameCounts = (a: Scene.Outline, b: Scene.Outline): boolean =>
@@ -43,62 +66,60 @@ const sameBox = (a: Scene.Text, b: Scene.Text): boolean =>
 /** Scene's line height where a font gives none, as a share of its size (a text's box). */
 const LINE_HEIGHT = 1.25
 
+/** A box or a picture with no size or corner under 0. */
+const boxFloored = <M extends Scene.Rect | Scene.Image>(m: M): M => ({
+  ...m,
+  width: Math.max(0, m.width),
+  height: Math.max(0, m.height),
+  ...(m.radius !== undefined && { radius: Math.max(0, m.radius) })
+})
+
 /**
  * A mark with no size under 0: a box, a corner, an ellipse, an icon or a text (its lines' widths, its size and its line
  * height) a curve shrinks past nothing stays nothing.
  */
-const floored = (m: Mark): Mark => {
-  switch (m._tag) {
-    case "Rect":
-    case "Image":
-      return {
-        ...m,
-        width: Math.max(0, m.width),
-        height: Math.max(0, m.height),
-        ...(m.radius !== undefined && { radius: Math.max(0, m.radius) })
-      }
-    case "Ellipse":
-      return { ...m, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) }
-    case "Icon":
-      return { ...m, size: Math.max(0, m.size) }
-    case "Text":
-      return {
-        ...m,
-        widths: Array.map(m.widths, (w) => Math.max(0, w)),
-        font: {
-          ...m.font,
-          size: Math.max(0, m.font.size),
-          ...(m.font.lineHeight !== undefined && { lineHeight: Math.max(0, m.font.lineHeight) })
-        }
-      }
-    default:
-      return m
-  }
-}
+const floored: (m: Mark) => Mark = /*#__PURE__*/ matchMark({
+  Rect: boxFloored,
+  Image: boxFloored,
+  Ellipse: (m) => ({ ...m, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) }),
+  Icon: (m) => ({ ...m, size: Math.max(0, m.size) }),
+  Text: (m) => ({
+    ...m,
+    widths: Array.map(m.widths, (w) => Math.max(0, w)),
+    font: {
+      ...m.font,
+      size: Math.max(0, m.font.size),
+      ...(m.font.lineHeight !== undefined && { lineHeight: Math.max(0, m.font.lineHeight) })
+    }
+  }),
+  Path: (m) => m
+})
 
 /** A shape: a mark with an outline any other shape can morph into. */
 export type Shape = Scene.Rect | Scene.Ellipse | Scene.Path
 
+/** Whether a mark's kind is a shape's, read off its tag once. */
+const shapeKind: (m: Mark) => boolean = /*#__PURE__*/ matchMark({
+  Rect: constTrue,
+  Ellipse: constTrue,
+  Path: constTrue,
+  Text: constFalse,
+  Icon: constFalse,
+  Image: constFalse
+})
+
 /** Whether a mark is a shape. */
-export const isShape = (m: Mark): m is Shape => m._tag === "Rect" || m._tag === "Ellipse" || m._tag === "Path"
+export const isShape = (m: Mark): m is Shape => shapeKind(m)
+
+/** A shape, matched by its kind. */
+const { $match: matchShape } = /*#__PURE__*/ Data.taggedEnum<Shape>()
 
 /** A shape's fields but its kind and geometry: what a path it morphs into keeps. */
-export const identity = (m: Shape) => {
-  switch (m._tag) {
-    case "Rect": {
-      const { _tag: _t, height: _h, radius: _r, width: _w, x: _x, y: _y, ...rest } = m
-      return rest
-    }
-    case "Ellipse": {
-      const { _tag: _t, cx: _x, cy: _y, rx: _w, ry: _h, ...rest } = m
-      return rest
-    }
-    case "Path": {
-      const { _tag: _t, outline: _o, ...rest } = m
-      return rest
-    }
-  }
-}
+export const identity = /*#__PURE__*/ matchShape({
+  Rect: ({ _tag: _t, height: _h, radius: _r, width: _w, x: _x, y: _y, ...rest }) => rest,
+  Ellipse: ({ _tag: _t, cx: _x, cy: _y, rx: _w, ry: _h, ...rest }) => rest,
+  Path: ({ _tag: _t, outline: _o, ...rest }) => rest
+})
 
 /** A mark's geometry read to be blended at any weights, one for each mark it was read from (those it can blend with). */
 export interface Geometry {
@@ -173,7 +194,7 @@ const numeric = <M extends Mark>(
 const pathGeometry = (base: Scene.Path, marks: ReadonlyArray<Mark>): Geometry => {
   const [peers, places] = peersOf(
     marks,
-    (m): m is Scene.Path => m._tag === "Path" && sameCounts(m.outline, base.outline)
+    (m): m is Scene.Path => isPath(m) && sameCounts(m.outline, base.outline)
   )
   const contours = Array.map(base.outline.contours, (c, k) => {
     const lists = Array.map(peers, (o) => o.outline.contours[k]?.points ?? c.points)
@@ -201,7 +222,7 @@ const pathGeometry = (base: Scene.Path, marks: ReadonlyArray<Mark>): Geometry =>
  * Where `base`'s anchor goes over to another (one line: `sameText`), the box it is drawn in stays put.
  */
 const textGeometry = (base: Scene.Text, marks: ReadonlyArray<Mark>): Geometry => {
-  const held = peersOf(marks, (m): m is Scene.Text => m._tag === "Text" && sameText(m, base))
+  const held = peersOf(marks, (m): m is Scene.Text => isText(m) && sameText(m, base))
   if (Array.every(held[0], (o) => sameBox(o, base))) {
     return numeric(base, held, (o) => [o.x, o.y], (v) => ({ ...base, x: v[0] ?? base.x, y: v[1] ?? base.y }))
   }
@@ -230,9 +251,23 @@ const textGeometry = (base: Scene.Text, marks: ReadonlyArray<Mark>): Geometry =>
   )
 }
 
+/** A box and its corners across the boxes. */
+const rectGeometry = (base: Scene.Rect, marks: ReadonlyArray<Mark>): Geometry => {
+  const held = peersOf(marks, isRect)
+  const rounded = Array.some(held[0], (o) => o.radius !== undefined)
+  return numeric(base, held, (o) => [o.x, o.y, o.width, o.height, o.radius ?? 0], (v) => ({
+    ...base,
+    x: v[0] ?? base.x,
+    y: v[1] ?? base.y,
+    width: v[2] ?? base.width,
+    height: v[3] ?? base.height,
+    ...(rounded && { radius: v[4] ?? 0 })
+  }))
+}
+
 /** An image's box, corners and focus across the images: the focus pans. */
 const imageGeometry = (base: Scene.Image, marks: ReadonlyArray<Mark>): Geometry => {
-  const held = peersOf(marks, (m): m is Scene.Image => m._tag === "Image")
+  const held = peersOf(marks, isImage)
   const rounded = Array.some(held[0], (o) => o.radius !== undefined)
   const aimed = Array.some(held[0], (o) => o.focus !== undefined)
   return numeric(
@@ -251,44 +286,33 @@ const imageGeometry = (base: Scene.Image, marks: ReadonlyArray<Mark>): Geometry 
   )
 }
 
+/** An ellipse's centre and radii across the ellipses. */
+const ellipseGeometry = (base: Scene.Ellipse, marks: ReadonlyArray<Mark>): Geometry =>
+  numeric(base, peersOf(marks, isEllipse), (o) => [o.cx, o.cy, o.rx, o.ry], (v) => ({
+    ...base,
+    cx: v[0] ?? base.cx,
+    cy: v[1] ?? base.cy,
+    rx: v[2] ?? base.rx,
+    ry: v[3] ?? base.ry
+  }))
+
+/** An icon's place and size across the icons. */
+const iconGeometry = (base: Scene.Icon, marks: ReadonlyArray<Mark>): Geometry =>
+  numeric(
+    base,
+    peersOf(marks, isIcon),
+    (o) => [o.x, o.y, o.size],
+    (v) => ({ ...base, x: v[0] ?? base.x, y: v[1] ?? base.y, size: v[2] ?? base.size })
+  )
+
 /** `base`'s geometry across `marks` (itself among them), each mark read once (its transform is blended apart). */
 export const geometryOf = (base: Mark, marks: ReadonlyArray<Mark>): Geometry => {
-  switch (base._tag) {
-    case "Rect": {
-      const held = peersOf(marks, (m): m is Scene.Rect => m._tag === "Rect")
-      const rounded = Array.some(held[0], (o) => o.radius !== undefined)
-      return numeric(base, held, (o) => [o.x, o.y, o.width, o.height, o.radius ?? 0], (v) => ({
-        ...base,
-        x: v[0] ?? base.x,
-        y: v[1] ?? base.y,
-        width: v[2] ?? base.width,
-        height: v[3] ?? base.height,
-        ...(rounded && { radius: v[4] ?? 0 })
-      }))
-    }
-    case "Ellipse":
-      return numeric(
-        base,
-        peersOf(marks, (m): m is Scene.Ellipse => m._tag === "Ellipse"),
-        (o) => [o.cx, o.cy, o.rx, o.ry],
-        (v) => ({ ...base, cx: v[0] ?? base.cx, cy: v[1] ?? base.cy, rx: v[2] ?? base.rx, ry: v[3] ?? base.ry })
-      )
-    case "Path":
-      return pathGeometry(base, marks)
-    case "Icon":
-      return numeric(
-        base,
-        peersOf(marks, (m): m is Scene.Icon => m._tag === "Icon"),
-        (o) => [o.x, o.y, o.size],
-        (v) => ({ ...base, x: v[0] ?? base.x, y: v[1] ?? base.y, size: v[2] ?? base.size })
-      )
-    case "Image":
-      return imageGeometry(base, marks)
-    case "Text":
-      return textGeometry(base, marks)
-    default:
-      return base satisfies never
-  }
+  if (isRect(base)) return rectGeometry(base, marks)
+  if (isEllipse(base)) return ellipseGeometry(base, marks)
+  if (isPath(base)) return pathGeometry(base, marks)
+  if (isIcon(base)) return iconGeometry(base, marks)
+  if (isImage(base)) return imageGeometry(base, marks)
+  return textGeometry(base satisfies Scene.Text, marks)
 }
 
 /**
@@ -312,7 +336,7 @@ export const tidy = (mark: Mark): Mark => {
   const own: Mark = paint === m.paint && pose === m.pose && clip === m.clip
     ? m
     : { ...m, ...(paint && { paint }), ...(pose && { pose }), ...(clip && { clip }) }
-  if (own._tag !== "Text") return own
+  if (!isText(own)) return own
   const font = defined(own.font)
   return font === own.font ? own : { ...own, font }
 }

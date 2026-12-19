@@ -6,6 +6,7 @@
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as String from "effect/String"
 import { meanOf, sameNumbers } from "./marks.ts"
 
@@ -28,7 +29,17 @@ export interface Posed {
 /** The origins of the poses that turn: their numbers, all shares of the box or all points; or one origin for all. */
 type Origins =
   | { readonly _tag: "One"; readonly origin: Scene.Origin | undefined }
-  | { readonly _tag: "Share" | "Point"; readonly rows: ReadonlyArray<Numbers>; readonly places: ReadonlyArray<number> }
+  | { readonly _tag: "Share"; readonly rows: ReadonlyArray<Numbers>; readonly places: ReadonlyArray<number> }
+  | { readonly _tag: "Point"; readonly rows: ReadonlyArray<Numbers>; readonly places: ReadonlyArray<number> }
+
+/** Where poses turn about, told apart by tag. */
+const { $is: isOrigins } = /*#__PURE__*/ Data.taggedEnum<Origins>()
+
+/** One origin, every pose's. */
+const isOne = /*#__PURE__*/ isOrigins("One")
+
+/** Shares of a box, blended. */
+const isShare = /*#__PURE__*/ isOrigins("Share")
 
 const FIELDS = ["x", "y", "scale", "rotate", "skew"] as const
 
@@ -82,7 +93,7 @@ export const posedOf = (
   const places = Array.makeBy(rows.length, (j) => j)
   const origins = originsOf(poses, Array.filter(places, (j) => turns(rows[j] ?? [])), base.pose?.origin)
   const own = numbersOf(base.pose ?? NONE)
-  if (origins._tag === "One" && origins.origin === base.pose?.origin && Array.every(rows, (r) => sameNumbers(r, own))) {
+  if (isOne(origins) && origins.origin === base.pose?.origin && Array.every(rows, (r) => sameNumbers(r, own))) {
     return undefined
   }
   return {
@@ -95,9 +106,9 @@ export const posedOf = (
 }
 
 const originAt = (origins: Origins, weights: Numbers): Scene.Origin | undefined => {
-  if (origins._tag === "One") return origins.origin
+  if (isOne(origins)) return origins.origin
   const [u = 0.5, v = 0.5] = meanOf(origins.rows, origins.places, weights, origins.rows[0] ?? [])
-  return origins._tag === "Share" ? [u, v] : { x: u, y: v }
+  return isShare(origins) ? [u, v] : { x: u, y: v }
 }
 
 /** The poses' mean at `weights`, in the fields some of them give. */

@@ -11,6 +11,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/class-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(ClassDiagram, mermaid)
@@ -87,7 +88,7 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
     Effect.gen(function*() {
       const m = read(docs[1] ?? "")
       const { scene, problems } = yield* draw(m)
-      const texts = Array.flatMap(scene.marks, (k) => (k._tag === "Text" ? k.lines : []))
+      const texts = Array.flatMap(scene.marks, (k) => (isText(k) ? k.lines : []))
       expect(texts).toEqual(expect.arrayContaining(["+String name", "+total() Money", "«interface»", "1", "*"]))
       expect(Array.some(scene.marks, (k) => k.id === "relations/Order->LineItem#tail0" && k.paint?.fill === "edge"))
         .toBe(true)
@@ -152,21 +153,21 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
-      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
-      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      const boxes = Array.filter(Array.filter(scene.marks, isRect), (m) => m.role === "node")
+      const middles = Array.map(boxes, (m) => m.x + m.width / 2)
       expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
-      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => m.x + m.width))
       const xs = Array.flatMap(
         scene.marks,
         (m) =>
-          m._tag === "Path" && m.role === "edge"
+          isPath(m) && m.role === "edge"
             ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
             : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(
         scene.marks,
-        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+        (m) => (isText(m) ? String.split(Array.join(m.lines, " "), /\s+/) : [])
       )
       for (
         const word of String.split(
@@ -189,7 +190,7 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
         const name = Option.getOrUndefined(
           Array.findFirst(scene.marks, (k) => k.id === "classes/OrderedCollectionPage#label")
         )
-        expect(name?._tag === "Text" ? name.lines : []).toEqual(["OrderedCollectionPage"])
+        expect(isText(name) ? name.lines : []).toEqual(["OrderedCollectionPage"])
       }
     }).pipe(Effect.provide(Text.layerBuiltin)))
 

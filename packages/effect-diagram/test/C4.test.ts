@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/c4-docs.json" with { type: "json" }
+import { isPath } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(C4Diagram, mermaid)
@@ -203,7 +204,7 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
           (m) => m.role === "node" && m.part !== undefined && !String.includes(m.id, "#")
         )
         return Array.flatMap(scene.marks, (line) => {
-          if (line._tag !== "Path" || line.role !== "edge" || String.includes(line.id, "#")) return []
+          if (!isPath(line) || line.role !== "edge" || String.includes(line.id, "#")) return []
           const q = line.outline.contours[0]?.points ?? []
           return Array.flatMap(cards, (card) => {
             const b = Scene.bounds([card])

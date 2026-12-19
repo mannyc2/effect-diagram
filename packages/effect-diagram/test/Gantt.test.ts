@@ -13,6 +13,7 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { add, excluder, loose, parse } from "../../types/src/types/gantt/dates.ts"
 import docs from "./corpus/gantt-docs.json" with { type: "json" }
+import { isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Gantt, mermaid)
@@ -258,7 +259,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         for (const width of [390, 768, 1440]) {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width).toBeLessThanOrEqual(width)
-          if (Array.some(scene.marks, (k) => k._tag === "Text")) {
+          if (Array.some(scene.marks, isText)) {
             expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
           }
           expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
@@ -345,7 +346,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         "info",
         expect.stringMatching(/a coarser step is taken$/)
       ]])
-      expect(Array.filter(scene.marks, (k) => k._tag === "Text" && Array.some(k.lines, (l) => String.endsWith(l, "…"))))
+      expect(Array.filter(scene.marks, (k) => isText(k) && Array.some(k.lines, (l) => String.endsWith(l, "…"))))
         .toEqual([])
     }))
 
@@ -466,7 +467,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       const ticks = (scene: Scene.Scene) =>
         Array.flatMap(
           scene.marks,
-          (k) => k._tag === "Text" && String.startsWith(k.id, "axis/top/") ? [Array.join(k.lines, " ")] : []
+          (k) => isText(k) && String.startsWith(k.id, "axis/top/") ? [Array.join(k.lines, " ")] : []
         )
       // Monday 1 January 2024 to the 20th, every second day: the year's first day by its year, then weekdays.
       const fortnight = [
@@ -492,9 +493,9 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       const at3 = mark(scene, "axis/top/1")
       const at5 = mark(scene, "axis/top/2")
       const bar = mark(scene, "tasks/t/bar")
-      const day = ((at5?._tag === "Text" ? at5.x : 0) - (at3?._tag === "Text" ? at3.x : 0)) / 2
-      expect(bar?._tag === "Rect" ? [bar.x, bar.width] : []).toEqual([
-        expect.closeTo(at5?._tag === "Text" ? at5.x : NaN, 6),
+      const day = ((isText(at5) ? at5.x : 0) - (isText(at3) ? at3.x : 0)) / 2
+      expect(isRect(bar) ? [bar.x, bar.width] : []).toEqual([
+        expect.closeTo(isText(at5) ? at5.x : NaN, 6),
         expect.closeTo(5 * day, 6)
       ])
       // An unscheduled sibling shares nothing: the other keeps its own span, 5 to 10 January.

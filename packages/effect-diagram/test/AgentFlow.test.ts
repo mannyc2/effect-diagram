@@ -9,6 +9,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/agentflow-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(AgentFlow, mermaid)
@@ -125,7 +126,7 @@ agentflow-beta LR
       ])
       const said = Array.flatMap(
         scene.marks,
-        (k) => (k._tag === "Text" && k.part === "flows/processing" ? k.lines : [])
+        (k) => (isText(k) && k.part === "flows/processing" ? k.lines : [])
       )
       expect(said).toEqual(["Processing", "2 steps"])
     }))
@@ -152,21 +153,21 @@ agentflow-beta LR
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
-      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
-      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      const boxes = Array.filter(Array.filter(scene.marks, isRect), (m) => m.role === "node")
+      const middles = Array.map(boxes, (m) => m.x + m.width / 2)
       expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
-      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => m.x + m.width))
       const xs = Array.flatMap(
         scene.marks,
         (m) =>
-          m._tag === "Path" && m.role === "edge"
+          isPath(m) && m.role === "edge"
             ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
             : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(
         scene.marks,
-        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+        (m) => (isText(m) ? String.split(Array.join(m.lines, " "), /\s+/) : [])
       )
       for (
         const word of String.split(
@@ -207,9 +208,9 @@ agentflow-beta LR
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
       const flows = Array.map(
         ["chaining", "parallel", "evaluation"],
-        (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === `flows/${id}` && m._tag === "Rect"))
+        (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === `flows/${id}` && isRect(m)))
       )
-      const boxes = Array.map(flows, (m) => (m?._tag === "Rect" ? m : { x: 0, y: 0, width: 0, height: 0 }))
+      const boxes = Array.map(flows, (m) => (isRect(m) ? m : { x: 0, y: 0, width: 0, height: 0 }))
       expect(Array.map(boxes, (b, i) => i === 0 || b.y >= (boxes[i - 1]?.y ?? 0) + (boxes[i - 1]?.height ?? 0)))
         .toEqual([
           true,

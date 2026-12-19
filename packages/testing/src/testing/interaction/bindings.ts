@@ -18,6 +18,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { type BoardMaker, overModelsDrawn } from "../../internal/testing/interaction.ts"
 import { broken, check, counted } from "../../internal/testing/run.ts"
 import { int } from "../../internal/testing/schemas.ts"
+import { isEdited } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { LawOptions, LawResult } from "../models.ts"
 
@@ -50,7 +51,7 @@ export const bindingHoldsLaw = <M, E, R>(
           yield* Effect.exit(board.update(() => edit.model))
           yield* settle
           const after = yield* SubscriptionRef.get(board.state)
-          const edited = Array.filter(Array.drop(yield* events, told), (e) => e._tag === "Edited")
+          const edited = Array.filter(Array.drop(yield* events, told), isEdited)
           if (after.version === before.version && edited.length === 0) continue
           if (after.version !== before.version + 1 || edited.length !== 1) {
             return yield* broken(

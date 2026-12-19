@@ -26,6 +26,7 @@ import { arbitrary, type LawOptions, type LawResult } from "../../testing/models
 import type { Key } from "../../testing/session.ts"
 import { centreOf, dist } from "./measure.ts"
 import { check, given, type Holds } from "./run.ts"
+import { isEdited } from "./tags.ts"
 
 /**
  * What a law reads of a board it makes: the board, a wait until it is idle (every input handled, a drag's renders
@@ -123,7 +124,7 @@ export const toldSince = <M>(tested: Tested<M>, from: number): Effect.Effect<Rea
 
 /** The patches of the edits a board told. */
 export const editsOf = (told: ReadonlyArray<Board.Event>): ReadonlyArray<Patch.Patch> =>
-  Array.flatMap(told, (e) => (e._tag === "Edited" ? [e.patch] : []))
+  Array.flatMap(told, (e) => (isEdited(e) ? [e.patch] : []))
 
 /**
  * How `wait` ends, where it ends within `turns` turns of the scheduler: a bound with no clock on what the fibers that

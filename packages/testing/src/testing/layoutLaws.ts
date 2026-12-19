@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { encode, isRec } from "../internal/testing/doc.ts"
 import { broken, overModels } from "../internal/testing/run.ts"
+import { isAlign, isGap, isNudge, isPin } from "../internal/testing/tags.ts"
 import type { LawOptions, LawResult } from "./models.ts"
 
 /** The codes that say a layout rule was not honoured. */
@@ -288,7 +289,7 @@ const dishonest = <M, E>(
   }
   const checkRule = (i: number, r: Layout.Rule): string | undefined => {
     const rule = `rule ${i}, ${r._tag}`
-    if (r._tag === "Pin" && (r.form === undefined || r.form === scene.fit.form)) {
+    if (isPin(r) && (r.form === undefined || r.form === scene.fit.form)) {
       const b = placed(r.part)
       if (!b) return undefined
       // Keyed by the frame's own value: the drawing, and a part whose parent is unset, are one frame.
@@ -298,7 +299,7 @@ const dishonest = <M, E>(
       const held = pins.get(p)
       if (held === undefined) pins.set(p, [pin])
       else held.push(pin)
-    } else if (r._tag === "Align") {
+    } else if (isAlign(r)) {
       const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
       const at = Array.flatMap(named(r.targets), (t) => {
         const b = placed(t)
@@ -306,12 +307,12 @@ const dishonest = <M, E>(
       })
       const spread = Number.ReducerMax.combineAll(at) - Number.ReducerMin.combineAll(at)
       if (at.length > 1 && spread > 1) return `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
-    } else if (r._tag === "Gap") {
+    } else if (isGap(r)) {
       const a = placed(r.from)
       const b = placed(r.to)
       const d = a && b ? Math.max(centre(r.to, b, r.axis) - centre(r.from, a, r.axis), b[r.axis] - a[r.axis]) : Infinity
       if (d < r.min - 1) return `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported`
-    } else if (r._tag === "Nudge" && before) return checkNudge(r.targets, rule, before)
+    } else if (isNudge(r) && before) return checkNudge(r.targets, rule, before)
     return undefined
   }
   for (const [i, r] of rules.entries()) {

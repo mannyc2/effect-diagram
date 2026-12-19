@@ -41,6 +41,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { leakFree } from "../internal/testing/leakFree.ts"
 import { broken, brokenIf, check, given, overModelsWith, sharedDraw } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
+import { isRect, isText } from "../internal/testing/tags.ts"
 import { edits } from "./edits.ts"
 import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import * as TestMotion from "./motion.ts"
@@ -96,11 +97,11 @@ export const cameraText = <M, E>(
       const said = (m: Scene.Mark) =>
         ids.has(m.id)
       const small = Array.findFirst(end.marks, (m) => {
-        if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty) || said(m)) return false
+        if (!isText(m) || !Array.some(m.lines, String.isNonEmpty) || said(m)) return false
         const size = drawnSize(end, m)
         return globalThis.Number.isFinite(size) && size < minText && inFrame(end, drawnBox(end, m))
       })
-      if (Option.isSome(small) && small.value._tag === "Text") {
+      if (Option.isSome(small) && isText(small.value)) {
         const size = Number.round(drawnSize(end, small.value), 1)
         return yield* broken(
           { model, zoom, mark: small.value.id },
@@ -539,7 +540,7 @@ export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect
         for (let i = 0; i <= frames; i++) {
           const scene = timeline.sample((timeline.durationMs * i) / frames)
           for (const m of scene.marks) {
-            if (m._tag === "Rect" && typeof m.paint?.fill === "string") {
+            if (isRect(m) && typeof m.paint?.fill === "string") {
               fills.add(m.paint.fill)
             }
           }
@@ -565,13 +566,13 @@ type Plays = typeof Plays.Type
 
 const moved = (scene: Scene.Scene, x: number): Scene.Scene => ({
   ...scene,
-  marks: Array.map(scene.marks, (m) => (m._tag === "Rect" ? { ...m, x } : m))
+  marks: Array.map(scene.marks, (m) => (isRect(m) ? { ...m, x } : m))
 })
 
 /** Where the square of a frame is: its `x`. */
 const squareX = (scene: Scene.Scene | undefined): number => {
-  const a = Array.findFirst(scene?.marks ?? [], (m) => m._tag === "Rect")
-  return Option.isSome(a) && a.value._tag === "Rect" ? a.value.x : globalThis.Number.NaN
+  const a = Array.findFirst(scene?.marks ?? [], isRect)
+  return Option.match(a, { onNone: () => globalThis.Number.NaN, onSome: (m) => m.x })
 }
 
 /** How fast the square moves a second on the clock between two frames 1 ms apart. */

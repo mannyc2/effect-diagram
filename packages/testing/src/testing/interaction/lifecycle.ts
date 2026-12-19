@@ -48,6 +48,7 @@ import {
 import { leakFree } from "../../internal/testing/leakFree.ts"
 import { broken, check, counted, type Tally } from "../../internal/testing/run.ts"
 import { int } from "../../internal/testing/schemas.ts"
+import { isDragging } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { LawOptions, LawResult } from "../models.ts"
 
@@ -138,8 +139,8 @@ const handedOff = <S, A, R>(make: StageMaker<S, A, R>, tally: Tally) => (c: Hand
     const view = Camera.project(yield* SubscriptionRef.get(stage.camera), NO_VIEWPORT, at.value)
     yield* stage.input({ _tag: "Down", sample: Drag.sample(view, 1, yield* Clock.currentTimeMillis), pointer: 1 })
     const held = yield* SubscriptionRef.get(stage.interaction)
-    if (held._tag !== "Dragging" || held.part !== part.value) {
-      const got = held._tag === "Dragging" ? held.part : "nothing"
+    if (!isDragging(held) || held.part !== part.value) {
+      const got = isDragging(held) ? held.part : "nothing"
       return yield* broken(c, `${into} on ${part.value}, where the film showed it, picked up ${got}`)
     }
     const [id, jump] = farthest(shown, held.preview.scene)
@@ -163,7 +164,7 @@ const showsDrag = <S, A>(stage: Stage.Stage<S, A>, ms: number) =>
     yield* TestClock.adjust(ms)
     yield* Effect.repeat(Effect.yieldNow, { times: 100 })
     const now = yield* SubscriptionRef.get(stage.interaction)
-    return now._tag === "Dragging" && (yield* SubscriptionRef.get(stage.scene)) === now.preview.scene
+    return isDragging(now) && (yield* SubscriptionRef.get(stage.scene)) === now.preview.scene
   })
 
 /**
@@ -250,7 +251,7 @@ const midway = <M, R>(make: BoardMaker<M, R>, model: M, [held, landed, n]: Midwa
     }
     yield* announcer.announce("picked up", { key: "law" })
     yield* announcer.announce("over a target", { key: "law" })
-    const dragging = (yield* hand.state).interaction._tag === "Dragging"
+    const dragging = isDragging((yield* hand.state).interaction)
     const waiting = entered && Array.some(asked, (f) => f.pollUnsafe() === undefined)
     const persisted = Option.exists(stored, (exit) => Exit.isSuccess(exit) && Option.isSome(exit.value))
     // The board says its own words too (a part pressed and carried): of the law's two, the second still waits.

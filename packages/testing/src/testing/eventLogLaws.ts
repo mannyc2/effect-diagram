@@ -16,6 +16,7 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventJournal from "effect/eventlog/EventJournal"
@@ -29,6 +30,7 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { hands, pressOn } from "../internal/testing/interaction.ts"
 import { guarded, outcome } from "../internal/testing/run.ts"
+import { isDragging } from "../internal/testing/tags.ts"
 import type { LawResult } from "./models.ts"
 
 const LAW = "eventLogHlcConvergenceLaw"
@@ -70,6 +72,12 @@ const OWN: EventLogParts = {
   compact: BoardEventLog.compact
 }
 
+/** A logged event that patched the model, and the page's refusal, each told by tag; taken from the proxy once, here. */
+const { $is: isLogged } = /*#__PURE__*/ Data.taggedEnum<BoardEventLog.DiagramEvent>()
+const isModelPatched = /*#__PURE__*/ isLogged("ModelPatched")
+const { $is: isAnswer } = /*#__PURE__*/ Data.taggedEnum<Board.AcceptResult>()
+const isReject = /*#__PURE__*/ isAnswer("Reject")
+
 /** Events in time order, as the law reads the specs: wall time, then counter, then replica. */
 const byTime: Order.Order<BoardEventLog.DiagramEvent> = /*#__PURE__*/ Order.combineAll([
   /*#__PURE__*/ Order.mapInput(Order.Number, (e: BoardEventLog.DiagramEvent) => e.payload.hlc.wallMs),
@@ -91,12 +99,12 @@ const replayed = <M, E>(
   events: ReadonlyArray<BoardEventLog.DiagramEvent>
 ) =>
   Array.reduce(Array.sort(events, byTime), { model: scenario.model, refused: 0 }, (now, event) => {
-    if (event._tag !== "ModelPatched") return now
+    if (!isModelPatched(event)) return now
     const patch = event.payload.patch
     const next = Patch.apply(diagram)(now.model, patch)
     if (Result.isFailure(next)) return now
     const answer = scenario.accept({ target: "model", patch, by: "user", next: next.success })
-    return answer._tag === "Reject" ? { ...now, refused: now.refused + 1 } : { ...now, model: next.success }
+    return isReject(answer) ? { ...now, refused: now.refused + 1 } : { ...now, model: next.success }
   })
 
 /** One in-memory event log: a journal and an identity, under the log and its registry. */
@@ -149,7 +157,7 @@ const checked = <M, E>(diagram: Diagram.Diagram<M, E>, scenario: Convergence<M>,
     yield* hand.pointer("Move", { x: at.value.x + 18, y: at.value.y + 18 })
     const dragging = Effect.map(
       hand.state,
-      (s) => s.interaction._tag === "Dragging" && s.interaction.part === scenario.held
+      (s) => isDragging(s.interaction) && s.interaction.part === scenario.held
     )
     if (!(yield* dragging)) return outcome(LAW, `a press and a move on ${scenario.held} did not start a drag`)
     const before = (yield* hand.state).model

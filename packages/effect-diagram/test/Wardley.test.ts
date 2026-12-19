@@ -10,6 +10,7 @@ import * as Formatter from "effect/Formatter"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/wardley-docs.json" with { type: "json" }
+import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Wardley, mermaid)
@@ -184,7 +185,7 @@ effect-diagram -> Browser`)
       const { problems, scene } = yield* draw({ ...base, layout: { rules } })
       const at = (s: typeof scene, id: string): ReadonlyArray<number> => {
         const k = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
-        return k?._tag === "Path" ? (k.outline.contours[0]?.points ?? []) : k?._tag === "Text" ? [k.x, k.y] : []
+        return isPath(k) ? (k.outline.contours[0]?.points ?? []) : isText(k) ? [k.x, k.y] : []
       }
       const shift = (id: string) => Array.map(at(scene, id), (v, i) => Math.round(v - (at(plain, id)[i] ?? 0)))
       const em = 14

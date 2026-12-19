@@ -10,6 +10,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/packet-docs.json" with { type: "json" }
+import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Packet, mermaid)
@@ -82,7 +83,7 @@ title UDP
         const { scene, problems } = yield* draw(m, width)
         expect(scene.fit.form).toBe("grid")
         expect(Array.map(problems, (p) => p.code)).not.toContain("thinned-ticks")
-        const bits = Array.filter(scene.marks, (k) => k._tag === "Text" && String.includes(k.id, "#bit-"))
+        const bits = Array.filter(scene.marks, (k) => isText(k) && String.includes(k.id, "#bit-"))
         for (let n = 96; n <= 127; n++) {
           const at = Number.between(n, { minimum: 104, maximum: 111 }) ? [n] : [96, 99, 100, 103, 112, 127]
           if (at.includes(n)) {

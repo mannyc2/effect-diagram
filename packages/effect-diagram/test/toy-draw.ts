@@ -16,6 +16,7 @@ import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as String from "effect/String"
+import { isPath } from "./tags.ts"
 import type { Model } from "./toy-model.ts"
 
 /** Each edge's key as the catalog keys it: its id, else `from->to` (`#2` for a repeat). */
@@ -204,7 +205,7 @@ export const drawing = (
       texts.push(label(`${id}#label`, "label", box, font, { x, top: y - box.height / 2, anchor: "middle" }))
     })
     // A caption sits at its frame's start, or its end when a line crosses the start (s0-16); else it stays, reported.
-    const lines = Array.filter(marks, (m) => m._tag === "Path")
+    const lines = Array.filter(marks, isPath)
     for (const f of frames) {
       const at = (anchor: "start" | "end") =>
         label(`${f.id}#label`, "label", f.caption, small, {

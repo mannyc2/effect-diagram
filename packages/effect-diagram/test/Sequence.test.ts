@@ -13,6 +13,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/sequence-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Sequence, mermaid)
@@ -41,18 +42,18 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
         const lines = Array.flatMap(
           scene.marks,
           (m) =>
-            m._tag === "Path" && m.role === "lane" && m.part !== undefined && String.endsWith(m.id, ".line")
+            isPath(m) && m.role === "lane" && m.part !== undefined && String.endsWith(m.id, ".line")
               ? [m.outline.contours[0]?.points[0] ?? 0]
               : []
         )
         const nearest = (x: number) =>
           Array.reduce(lines, lines[0] ?? 0, (b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b))
         for (const m of scene.marks) {
-          if (m._tag !== "Text" || m.role !== "label" || m.part === undefined || !String.startsWith(m.part, "steps/")) {
+          if (!isText(m) || m.role !== "label" || m.part === undefined || !String.startsWith(m.part, "steps/")) {
             continue
           }
           const edge = mark(scene, m.part)
-          const pts = edge?._tag === "Path" ? edge.outline.contours[0]?.points ?? [] : []
+          const pts = isPath(edge) ? edge.outline.contours[0]?.points ?? [] : []
           const a = nearest(pts[0] ?? 0)
           const b = nearest(pts.at(-2) ?? 0)
           if (a === b) continue
@@ -72,7 +73,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
           const at = `#${i} at ${width}`
           expect(Array.filter(problems, (p) => p.severity === "error"), at).toEqual([])
           expect(scene.width * scene.fit.scale, at).toBeLessThanOrEqual(width + 0.5)
-          const sizes = Array.flatMap(scene.marks, (m) => (m._tag === "Text" ? [m.font.size * scene.fit.scale] : []))
+          const sizes = Array.flatMap(scene.marks, (m) => (isText(m) ? [m.font.size * scene.fit.scale] : []))
           expect(Number.ReducerMin.combineAll(sizes), at).toBeGreaterThanOrEqual(12)
           if (scene.fit.form !== "wide") expect(codes(problems), at).toContain("form-changed")
         }
@@ -289,7 +290,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
       )
       const labels = Array.flatMap(numbered.scene.marks, (
         m
-      ) => (m._tag === "Text" && String.endsWith(m.id, ".number.label") ? m.lines : []))
+      ) => (isText(m) && String.endsWith(m.id, ".number.label") ? m.lines : []))
       expect(labels).toEqual(["10", "15"])
       const crossing = yield* draw(
         read("sequenceDiagram\n  participant A\n  participant B\n  participant C\n  A->>C: from A to C over B")
@@ -356,9 +357,9 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
       Effect.gen(function*() {
         const at260 = (yield* draw(read(docs[32] ?? ""), 260)).scene
         const words = Array.filter(at260.marks, (m) =>
-          m._tag === "Text" && String.startsWith(m.id, "steps/") && String.endsWith(m.id, ".label"))
+          isText(m) && String.startsWith(m.id, "steps/") && String.endsWith(m.id, ".label"))
         const bars = Array.filter(at260.marks, (m) =>
-          m._tag === "Rect" && /\.bar\d*(\.\d+)?$/.test(m.id))
+          isRect(m) && /\.bar\d*(\.\d+)?$/.test(m.id))
         for (const w of words) {
           for (const b of bars) {
             const p = Scene.bounds([w])

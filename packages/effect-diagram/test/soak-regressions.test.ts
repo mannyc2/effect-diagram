@@ -38,10 +38,15 @@ import { Venn } from "effect-diagram/types/venn"
 import { Wardley } from "effect-diagram/types/wardley"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import { isRect } from "./tags.ts"
+
+/** A nudge among a drawing's rules. */
+const isNudge = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>().$is("Nudge")
 
 /** Where a scene draws each mark of an id: its box through its own map, its groups' and the camera's. */
 const drawnAt = (scene: Scene.Scene, id: string): ReadonlyArray<Scene.Box> =>
@@ -293,7 +298,7 @@ describe("the soak's first failures, each at its cause", () => {
           drawing: (m, ctx) =>
             ClassDiagram.drawing(m, {
               ...ctx,
-              settings: { ...ctx.settings, rules: Array.filter(ctx.settings.rules ?? [], (r) => r._tag !== "Nudge") }
+              settings: { ...ctx.settings, rules: Array.filter(ctx.settings.rules ?? [], (r) => !isNudge(r)) }
             }),
           forms: ClassDiagram.forms,
           engines: ClassDiagram.engines,
@@ -327,7 +332,7 @@ describe("the soak's first failures, each at its cause", () => {
           drawing: (m, ctx) =>
             Wardley.drawing(m, {
               ...ctx,
-              settings: { ...ctx.settings, rules: Array.filter(ctx.settings.rules ?? [], (r) => r._tag !== "Nudge") }
+              settings: { ...ctx.settings, rules: Array.filter(ctx.settings.rules ?? [], (r) => !isNudge(r)) }
             }),
           forms: Wardley.forms,
           engines: Wardley.engines,
@@ -385,7 +390,7 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
       }
       const { problems, scene } = yield* Diagram.drawUnknown(AgentFlow, model)
       expect(Array.some(problems, (p) => p.code === "omitted")).toBe(false)
-      const width = (id: string) => Option.map(Scene.find(scene, id), (m) => (m._tag === "Rect" ? m.width : -1))
+      const width = (id: string) => Option.map(Scene.find(scene, id), (m) => (isRect(m) ? m.width : -1))
       expect([width("steps/A"), width("steps/."), width("flows/MVFWh")]).toEqual(
         Array.replicate(Option.some(65_536), 3)
       )

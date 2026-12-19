@@ -14,6 +14,7 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/pie-docs.json" with { type: "json" }
 import real from "./corpus/pie-real.json" with { type: "json" }
+import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Pie, mermaid)
@@ -29,7 +30,7 @@ const models = Array.map(corpus, (text) => read(text).model)
 const radius = (scene: Scene.Scene, id: string) => {
   const m = mark(scene, id)
   const c = scene.points["center"] ?? { x: 0, y: 0 }
-  const p = m._tag === "Path" ? m.outline.contours[0]?.points ?? [] : []
+  const p = isPath(m) ? m.outline.contours[0]?.points ?? [] : []
   let r = 0
   for (let i = 0; i + 1 < p.length; i += 6) r = Math.max(r, Math.hypot((p[i] ?? 0) - c.x, (p[i + 1] ?? 0) - c.y))
   return r
@@ -191,7 +192,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const pulled = (yield* rules({ _tag: "Nudge", targets: ["a"], dx: 1 })).scene
       const tip = mark(pulled, "slices/a")
       const c = pulled.points["center"] ?? { x: 0, y: 0 }
-      const p = tip._tag === "Path" ? tip.outline.contours[0]?.points ?? [] : []
+      const p = isPath(tip) ? tip.outline.contours[0]?.points ?? [] : []
       expect(Math.hypot((p[0] ?? 0) - c.x, (p[1] ?? 0) - c.y)).toBeCloseTo(14, 6)
       const gapped = (yield* rules({ _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 })).scene
       expect(box(gapped, "slices/a.swatch").x - box(plain, "slices/a.swatch").x).toBeCloseTo(80 - 32, 0)
@@ -237,7 +238,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       })
       const words = (id: string) => {
         const m = mark(scene, id)
-        return m._tag === "Text" ? Array.join(m.lines, " ") : ""
+        return isText(m) ? Array.join(m.lines, " ") : ""
       }
       expect(Array.map(["b", "c", "d"], (s) => words(`slices/${s}.legend-share`))).toEqual(["0.4%", "<0.1%", "<0.1%"])
       expect(words("slices/e.legend-share")).toBe("0%")

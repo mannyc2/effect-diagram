@@ -33,6 +33,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Layout from "effect-diagram/Layout"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
@@ -40,6 +41,9 @@ import { at, fan, node, place } from "./layout-graphs.ts"
 
 type Middle = readonly [number, number]
 type ById = Record.ReadonlyRecord<string, Middle>
+
+/** A pin among a graph's rules. */
+const isPin = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>().$is("Pin")
 
 /** Each node's middle once placed, by id. */
 type Middles = (graph: Layout.Graph) => Effect.Effect<ById, Effect.Error<ReturnType<Layout.Engine["run"]>>>
@@ -56,7 +60,7 @@ const real = middlesOf(Layout.manual)
 const held = (graph: Layout.Graph): ReadonlyMap<string, Middle> =>
   new Map(
     Array.flatMap(graph.rules, (r) =>
-      r._tag === "Pin" && r.x !== undefined && r.y !== undefined ? [[r.part, [r.x, r.y] as const] as const] : [])
+      isPin(r) && r.x !== undefined && r.y !== undefined ? [[r.part, [r.x, r.y] as const] as const] : [])
   )
 
 /** Broken: the nodes no pin holds gridded among themselves, the others where they are pinned. */

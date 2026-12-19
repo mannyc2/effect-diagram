@@ -34,6 +34,7 @@ import * as String from "effect/String"
 import { Html, HtmlServer } from "effect/ui/html"
 import * as PlainPatch from "../../doc/src/internal/model/patch.ts"
 import { files } from "./host.ts"
+import { isRect } from "./tags.ts"
 
 const baseScene = (
   overrides: Pick<Scene.Scene, "title" | "description" | "palette" | "marks">
@@ -151,7 +152,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
       const preview = yield* handle.latest
       const mark = Option.getOrUndefined(Array.findFirst(preview.scene.marks, (m) => m.part === "nodes/a"))
       expect(mark?._tag).toBe("Rect")
-      if (mark?._tag === "Rect") {
+      if (isRect(mark)) {
         expect(Number.isFinite(mark.x)).toBe(true)
         expect(Number.isFinite(mark.y)).toBe(true)
       }

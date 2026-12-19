@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import docs from "./corpus/usecase-docs.json" with { type: "json" }
+import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(UseCaseDiagram, mermaid)
@@ -70,10 +71,10 @@ layer(Testing.TestTextMetrics.layer())("UseCaseDiagram", (it) => {
         ["actors/Customer#1", "actors/Customer#label"],
         (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
       )
-      const feet = body?._tag === "Path"
+      const feet = isPath(body)
         ? Number.ReducerMax.combineAll(Array.filter(body.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 1))
         : Infinity
-      expect(label?._tag === "Text" && label.y > feet).toBe(true)
+      expect(isText(label) && label.y > feet).toBe(true)
       const found: Array<string> = []
       for (const width of [390, 768, 1440]) {
         for (const [i, text] of docs.entries()) {

@@ -10,9 +10,13 @@
  *   effect-diagram dev diff   --before <source> --after <source> [--by name,type] [filters] [--alpha 0.05]
  *   effect-diagram dev slice  [--from <source>] --target <mark id | /part/pointer>
  *   effect-diagram dev match-stats | critical-path | fibers | wide | anomalies | passes   [--from <source>] ...
+ *   effect-diagram dev geometry-diff --before <source> --after <source> [--stage draw/paint] [--nth <n>] [--patch]
+ *   effect-diagram dev store  [--folder .cache/telemetry] [--trace <id>] [--seed <n>] [--failed] [--kind lint]
+ *                             [--where type=packet] which runs hold what, by an index of their bundles (`./store.ts`)
  *   effect-diagram dev perfetto   [--from <source>] [--out trace.json]
  *   effect-diagram dev flamegraph [--from <source>] [--diff <source>] [--folded | --svg | --speedscope] [--out f]
  *   effect-diagram dev repro      [--from <source>] [--out repro.zip]
+ *   effect-diagram dev repro-run  [--from <source | repro.zip>] [--out fresh.ndjson]   run again, and compared
  *   effect-diagram dev viz    [--from <source>] [--against <source>] [--port 0] [--html report.html] [--otlp-proxy url]
  *   effect-diagram dev mcp                                 the same questions as MCP tools, over stdio
  *   effect-diagram dev profile run|vitest|top|open         CPU and heap profiles (`./profile.ts`)
@@ -39,6 +43,7 @@ import * as String from "effect/String"
 import * as Bundle from "./bundle.ts"
 import * as Profile from "./profile.ts"
 import * as Questions from "./questions.ts"
+import * as Store from "./store.ts"
 import * as Workbench from "./workbench.ts"
 
 /** A list as a flag gives it, comma-separated, the names it holds: none for `""`, as the workbench's query reads one. */
@@ -85,7 +90,8 @@ const asked = (q: Questions.Question) => {
         Record.toEntries(Record.remove(given, "json")),
         ([key, value]) => (Option.isOption(value) ? Array.map(Option.toArray(value), (v) => [key, v] as const) : [])
       ))
-      const answer = yield* Effect.mapError(q.answer(input), said)
+      // The command may keep the store's index beside the bundles; the workbench and the MCP server write none.
+      const answer = yield* Effect.mapError(q.answer(input), said).pipe(Effect.provideService(Store.Persist, true))
       yield* Console.log(given["json"] === true ? yield* Effect.orDie(pretty(answer.json)) : answer.shown)
     })
   ).pipe(Command.withDescription(q.description))

@@ -178,7 +178,7 @@ const ask = (name: string, input: Readonly<Record<string, unknown>>) =>
 const temp = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped())
 
 describe("the questions (src/dev/questions.ts)", () => {
-  it("are seventeen, each named once, with its fields' JSON Schema and its MCP tools", () => {
+  it("are nineteen, each named once, with its fields' JSON Schema and its MCP tools", () => {
     const names = Array.map(Questions.QUESTIONS, (q) => q.name)
     expect(names).toEqual([
       "logs",
@@ -195,9 +195,11 @@ describe("the questions (src/dev/questions.ts)", () => {
       "anomalies",
       "passes",
       "geometry-diff",
+      "store",
       "perfetto",
       "flamegraph",
-      "repro"
+      "repro",
+      "repro-run"
     ])
     for (const q of Questions.QUESTIONS) {
       expect(q.parameters).toMatchObject({ type: "object" })
@@ -488,9 +490,14 @@ const unanswered = (name: string, input: Readonly<Record<string, unknown>>) =>
   Effect.flip(Questions.questionNamed(name)!.answer(input)).pipe(Effect.provideService(Questions.Reader, RUNS))
 
 describe("what the questions take and what they write (src/dev/questions.ts)", () => {
-  it("say which write a file: perfetto and flamegraph to their `out`, repro always", () => {
+  it("say which write a file: perfetto and flamegraph to their `out`, repro and repro-run always", () => {
     const writes = Record.fromEntries(Array.map(Questions.QUESTIONS, (q) => [q.name, q.writes] as const))
-    expect(Record.filter(writes, (w) => w !== "never")).toEqual({ perfetto: "out", flamegraph: "out", repro: "always" })
+    expect(Record.filter(writes, (w) => w !== "never")).toEqual({
+      perfetto: "out",
+      flamegraph: "out",
+      repro: "always",
+      "repro-run": "always"
+    })
   })
 
   it("say which of their numbers are whole, as the command's flags read them", () => {

@@ -25,18 +25,17 @@ import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { firstOf, from, limit, log, out, showWritten, Source, unreadable, writeTo, Written, written } from "./asking.ts"
-import * as Bundle from "./bundle.ts"
+import { firstOf, from, limit, log, out, showWritten, Source, unreadable, Written, written } from "./asking.ts"
 import * as Fibers from "./fibers.ts"
 import * as Flame from "./flamegraph.ts"
 import { flamegraph } from "./flameQuestion.ts"
 import { geometryDiff } from "./geometryQuestion.ts"
 import { type Answer, type Field, fieldsOf, type Kind, type Question, question, type Writes } from "./question.ts"
+import { repro, reproOf, reproRun } from "./reproQuestion.ts"
 import * as Spans from "./spans.ts"
 import * as Stats from "./stats.ts"
+import { store } from "./storeQuestion.ts"
 import { SPAN_LOGS } from "./telemetry.ts"
-import * as Page from "./workbench/page.ts"
-import * as Report from "./workbench/report.ts"
 import * as Answers from "./workbench/schemas.ts"
 import {
   load,
@@ -58,7 +57,7 @@ const by = Schema.optionalKey(
       "`name` when none is named."
   })
 )
-export { fieldsOf, load, Reader, readSource, sourceOf, Unanswered }
+export { fieldsOf, load, Reader, readSource, reproOf, sourceOf, Unanswered }
 export type { Answer, Field, Kind, Question, Read, Services, Writes }
 
 const keyHead = (rows: ReadonlyArray<{ readonly key: Readonly<Record<string, string>> }>): ReadonlyArray<string> =>
@@ -317,6 +316,9 @@ const SPAN_QUESTIONS: ReadonlyArray<Question> = [
   })
 ]
 
+/** The questions about every run there is: what the index of the bundles says (`./store.ts`). */
+const STORE_QUESTIONS: ReadonlyArray<Question> = [store]
+
 /** The questions of the observability layer: what the events of a run say, and its exports. */
 const EVENT_QUESTIONS: ReadonlyArray<Question> = [
   question({
@@ -486,23 +488,6 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
   geometryDiff
 ]
 
-/**
- * A run's reproducer, made and not written: the zip's bytes (`Bundle.repro`, with the workbench's report and the
- * anomalies), the files it holds, and the name `repro` writes it under unless told (`repro-<run>.zip`).
- */
-export const reproOf = Effect.fn("effect-diagram/dev/reproOf")(function*(source: string | undefined) {
-  const bundle = yield* load(source)
-  const extra = {
-    "report.html": yield* Page.render(Report.make(bundle, { source: source ?? bundle.run })),
-    "anomalies.md": `${Text.showAnomalies(Stats.anomalies(bundle))}\n`
-  }
-  return {
-    name: `repro-${String.replace(bundle.run, /[^\w.-]+/g, "_")}.zip`,
-    zip: yield* Bundle.repro(bundle, extra),
-    files: Bundle.reproNames(extra)
-  }
-})
-
 /** The questions whose answers are files: a trace for Perfetto, a flamegraph, a reproducer. */
 const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
   question({
@@ -529,29 +514,17 @@ const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
     show: showWritten
   }),
   flamegraph,
-  question({
-    name: "repro",
-    writes: "always",
-    description: "A reproducer of the run in one zip, to attach to an issue: the bundle as NDJSON, its Perfetto, " +
-      "speedscope and Jaeger forms, the match-stats and cache tables as CSV, the anomalies, the workbench's report " +
-      "as one HTML file, and a README.",
-    input: Schema.Struct({
-      from,
-      out: Schema.optionalKey(Schema.String.annotate({ description: "The zip to write (repro-<run>.zip here)." }))
-    }),
-    output: Schema.Struct({ file: Schema.String, bytes: Schema.Int, files: Schema.Array(Schema.String) }),
-    run: ({ from: source, out: file }) =>
-      Effect.gen(function*() {
-        const made = yield* reproOf(source)
-        return { file: yield* writeTo(file ?? made.name, made.zip), bytes: made.zip.length, files: made.files }
-      }),
-    show: ({ bytes, file, files }) =>
-      `wrote ${file}: ${ByteSize.format(ByteSize.bytes(bytes))}\n${Array.join(Array.map(files, (f) => `  ${f}`), "\n")}`
-  })
+  repro,
+  reproRun
 ]
 
 /** Every question, in the order `help` lists them. */
-export const QUESTIONS: ReadonlyArray<Question> = [...SPAN_QUESTIONS, ...EVENT_QUESTIONS, ...EXPORT_QUESTIONS]
+export const QUESTIONS: ReadonlyArray<Question> = [
+  ...SPAN_QUESTIONS,
+  ...EVENT_QUESTIONS,
+  ...STORE_QUESTIONS,
+  ...EXPORT_QUESTIONS
+]
 
 /** A question by its name. */
 export const questionNamed = (name: string): Question | undefined =>
@@ -609,11 +582,13 @@ export const PROTOCOLS = [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpP
 /** What the server tells an agent on connecting. */
 export const INSTRUCTIONS =
   "Questions about what an effect-diagram run did, answered from its trace bundle (ED_BUNDLE), " +
-  "its span log (ED_SPAN_LOG) or Jaeger. Start with ed_obs_logs for the runs there are, then ed_obs_anomalies for " +
+  "its span log (ED_SPAN_LOG) or Jaeger. Start with ed_obs_logs for the runs there are (ed_obs_store to find one by a trace, a " +
+  "seed, a tag or what froze it), then ed_obs_anomalies for " +
   "what is worth a look. Spans: ed_obs_laws, ed_obs_count, ed_obs_list, ed_obs_get, ed_obs_critical_path, " +
   "ed_obs_flamegraph; two runs: ed_obs_diff. Events: ed_obs_slice (why a mark is where it is), ed_obs_passes, " +
   "ed_obs_geometry_diff (what moved between two runs), " +
-  "ed_obs_match_stats, ed_obs_fibers, ed_obs_wide. Files: ed_obs_perfetto, ed_obs_repro. The ed_spans_* tools are " +
+  "ed_obs_match_stats, ed_obs_fibers, ed_obs_wide. Files: ed_obs_perfetto, ed_obs_repro; ed_obs_repro_run runs a " +
+  "recorded run again. The ed_spans_* tools are " +
   "the first six under their old names."
 
 /** The MCP server over stdio: the questions as tools, until its client hangs up. */

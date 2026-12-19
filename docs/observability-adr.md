@@ -270,18 +270,27 @@ referrers. `docs/profiling.md` says how each is used.
 - Every bundle a host writes (the command's, the dev runtimes', a reproducer's) anchors the spans' clock to the
   monotonic one in its `meta` (`clock.wallMs`, `clock.monotonicUs`), for `dev flamegraph --cpu-profile`.
 
-### 3.8 Deferred past Phase 3
+### 3.8 Phase 4 completion (formerly deferred past Phase 3)
 
-Phase 2 planned these, and Phase 3 did not build them:
+All eight Phase-4 items landed on `v3/en-3.0`:
 
-- Tail triggers past a reported failure (a lint error, frame or slice jank, HLC skew, latency past p99), and a
-  deterministic re-run in the reproducer.
-- Start breadcrumbs, and `metric` and `breadcrumb` records in the bundle; an indexed trace store.
-- Perfetto fiber and process swimlanes, and flow arrows across solver, worker and event log handoffs (only the drag
-  links a span to its cause).
-- CPU and allocation flamegraphs stitched onto spans, and JSC profiles.
-- In the workbench: R-tree bounds, problem pins, lint as a scrubber stage, fiber swimlanes, a visual
-  geometry diff, convergence curves, and the seed as a slice step.
-- A `subsystem` field on correlated log lines.
-- A host that sends `Observe.otlpJson`'s exemplars to a collector.
-- The `Tracer.nativeTracer` guard outside the drag.
+- **Tail triggers & deterministic reproducer re-run:** `Observe.TailTriggers` (`freezeOnLintError`, `freezeOnJankMs`,
+  `freezeOnSkewMs`, `freezeOnLatencyMs`, `freezeOnP99`, `freezeWhen`) with `triggerReason` and CLI knobs
+  `ED_FREEZE_ON_{LINT,JANK_MS,SKEW_MS,LATENCY_MS,P99}`; deterministic `dev repro-run` (`apps/cli/src/dev/repro.ts`).
+- **Start breadcrumbs, metric/breadcrumb bundle records & indexed trace store:** `Observe.BreadcrumbRecord` and
+  `Observe.MetricRecord` in `TraceBundle` / `BundleLine` (`Capture.breadcrumbs()`, `Capture.recordMetric`), persisted by
+  `apps/cli/src/telemetry.ts` & `dev/bundle.ts`; incremental on-disk index in `dev/store.ts` (`dev store`).
+- **Perfetto swimlanes & cross-handoff flow arrows:** `Observe.toPerfetto` assigns deterministic subsystem processes
+  (`pid`) and fiber threads (`tid`), preserves `SpanData.links[].attrs`, and emits flow arrows across drag, layout
+  solver (`Layout/solve`), PNG worker pool (`Png/worker`), and `EventLog` sync (`eventlog.outbox`) handoffs.
+- **Stitched CPU & allocation flamegraphs + JSC profiles:** `apps/cli/src/dev/jsc.ts` + `profiles.ts` decode V8 and
+  JavaScriptCore CPU/heap profiles; `dev/flamegraph.ts` & `dev flamegraph --cpu-profile / --heap-profile --stitch`
+  stitch CPU and allocation profiles onto spans.
+- **Workbench views:** R-tree bounds overlay, located problem pins (from `RuleEval`, `DetourStep`, and bounded
+  `scene/lint` / `scene/overlaps` / `scene/legible` `finding.<i>.{code,at,msg}` fields), lint scrubber stage,
+  subsystem/fiber swimlanes (with hung-span breadcrumbs), `Observe.geometryDiff` pass/A-B visual diffs, convergence
+  curves, and root `seed` slice steps (`apps/cli/src/dev/workbench/*`).
+- **Correlated log `subsystem`:** `Observe.subsystemOf` and `CorrelatedLine.subsystem`.
+- **Host OTLP exemplar export:** `apps/cli/src/telemetry.ts` posts `Observe.otlpJson` histogram exemplars to
+  `${ED_OTLP_URL}/v1/metrics` on flush (opt-out `ED_OTLP_EXEMPLARS=0`).
+- **`Tracer.nativeTracer` guard outside `drag`:** `Observe.isNativeTracer` and `Observe.isTraced` in Layer-0 `Observe`.

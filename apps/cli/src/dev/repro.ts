@@ -30,7 +30,6 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
-import { lawOptions } from "../../../../packages/effect-diagram/test/law-options.ts"
 import * as Geometry from "./geometryQuestion.ts"
 
 // ── What to run ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -309,7 +308,7 @@ const doing = <M, E>(
     case "Draw":
       return Diagram.drawUnknown(diagram, recipe.model, { width: recipe.width })
     case "Laws":
-      return Testing.laws(diagram, { ...lawOptions(diagram), seed: recipe.seed, runs: recipe.runs })
+      return Testing.laws(diagram, { seed: recipe.seed, runs: recipe.runs })
     case "Board":
       return Effect.scoped(Effect.flatMap(
         Testing.TestSession.make(diagram)(Diagram.salvage(diagram, recipe.model).model, {

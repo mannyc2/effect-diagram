@@ -565,3 +565,23 @@ A checkout loaded beside this one runs as a second copy of the packages, which i
 code before against a checkout of this commit, never against `off`, and compare two checkouts of one commit first
 (the file's header shows how). Processes that alternate are the surer test: `bench/measure.ts` with `--worktree`,
 or one process for each checkout.
+
+## Phase-4 additions (`v3/en-3.0`)
+
+- **Tail-trigger knobs:** `ED_FREEZE_ON_LINT=1`, `ED_FREEZE_ON_JANK_MS=<ms>`, `ED_FREEZE_ON_SKEW_MS=<ms>`,
+  `ED_FREEZE_ON_LATENCY_MS=<ms>`, and `ED_FREEZE_ON_P99=1` freeze the flight recorder when the corresponding condition
+  fires and record the reason in bundle `meta.triggerReason`.
+- **Bundle breadcrumbs & metrics:** Unended spans stay in `TraceBundle.breadcrumbs`, host metric readings stay in
+  `TraceBundle.metrics`, and `CorrelatedLine` carries `subsystem`.
+- **Host OTLP exemplars:** With `--otlp` / `ED_OTLP_URL=<url>`, span duration histogram exemplars (`Observe.otlpJson`)
+  are posted to `/v1/metrics` on flush unless `ED_OTLP_EXEMPLARS=0`.
+- **New `dev` commands / MCP tools:**
+  - `dev store` (`ed_obs_store`): incremental `.index.json` index and query over trace bundles.
+  - `dev repro-run` (`ed_obs_repro_run`): deterministically re-runs a captured reproducer bundle/zip under `TestClock`
+    and compares problems/digests.
+  - `dev geometry-diff` (`ed_obs_geometry_diff`): visual box diff between passes or runs via `Observe.geometryDiff`.
+  - `dev flamegraph --cpu-profile / --heap-profile --stitch`: decodes V8 and JavaScriptCore (`bun:jsc`) CPU & heap
+    profiles and stitches them onto spans.
+- **Workbench views:** Toggleable R-tree spatial bounds, clickable problem pins (including located `scene/lint`,
+  `scene/overlaps`, and `scene/legible` findings), lint scrubber stage, pass-to-pass & A/B visual geometry diff
+  vectors, subsystem/fiber swimlanes (with hung-span breadcrumbs), convergence curves, and root `seed` slice steps.

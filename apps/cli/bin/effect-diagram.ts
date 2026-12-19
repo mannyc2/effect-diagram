@@ -5,7 +5,9 @@
  * absent, `--otlp[=url]` sends traces, metrics and logs as OTLP JSON (http://localhost:4318 by default), as
  * `ED_OTLP_URL=<url>` does (`config`: the OTEL_EXPORTER_OTLP_* variables; `ED_OTLP_FORMAT=protobuf` for protobuf),
  * `ED_LOG_LEVEL` sets the least level logged and `ED_LOG_FORMAT=json|logfmt|pretty` prints each line with its trace
- * context; `ED_METRICS=<file>` writes every metric as OpenMetrics text with exemplars and `ED_RUNTIME_METRICS=1` adds
+ * context; `ED_METRICS=<file>` writes every metric as OpenMetrics text with exemplars (`ED_OTLP_EXEMPLARS=0` disables
+ * posting histogram exemplars to `--otlp`), `ED_FREEZE_ON_{LINT,JANK_MS,SKEW_MS,LATENCY_MS,P99}` configure
+ * flight-recorder tail triggers, and `ED_RUNTIME_METRICS=1` adds
  * the runtime's own. `--observe[=categories]` keeps the run's trace and writes it when the program ends, however it
  * ends: as a bundle (`--flight-recorder=<file>`, `effect-diagram.trace.ndjson` unless named) and as a Chrome trace for
  * Perfetto (`--perfetto=<file>`, which alone writes that alone); a failure the command reports there is kept in it and

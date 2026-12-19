@@ -452,9 +452,9 @@ merged tree and diagram output unchanged. Laws: 8 `VisualLaws` (`ownership`, `cy
 - `Scene.trace` gave none for a mark whose map has no inverse, where §4 item 5 asks a point of every mark with finite
   bounds. It now traces such a mark where it is drawn (§3.5 item 4), and `traceTotal` checks it. A setback along a
   direction near the least a number holds was 3% off its way; the direction's unit is now measured twice.
-- Found, not fixed: `traceAffine` fails past the suite's 200 runs (`{ runs: 2000, seed: 1 }`): a `Spur` 300 long and
-  2 wide, traced 0.18° off its axis, nearly along its side, where the crossing chosen is ill-conditioned. It fails
-  the same on the code before M6.
+- Fixed on `v3/en-3.0`: `Scene.trace` distinguishes its start point from a crossing within a relative tolerance, so a
+  thin `Spur` traced nearly along its side (`traceAffine`, verified across 40,000 runs, seed 1) and collinear/zero-area
+  marks hold cleanly (`test/scene/traceEnds.test.ts`).
 
 ## 6. Proof Index (M6 sweep)
 

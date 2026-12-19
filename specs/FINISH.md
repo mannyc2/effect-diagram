@@ -1158,7 +1158,20 @@ an outline (04002024), and the file passes. The run after it, at 9289af73 with M
 - Strict durations throw where morph and motion used to clamp a negative or NaN number; `copy` needs ES2024's
   `Promise.withResolvers`; `ED_DEVTOOLS_URL` and `ED_LOG_LEVEL` are names no spec gave.
 
-**Deferred to v2.1:**
+**Deferred to v2.1 (closed on `v3/en-3.0` except noted residual edge cases):**
+
+> **Closed on `v3/en-3.0`:** Powell's COBYLA (`Drag.layerCobyla`), convex-hull drop zones (`Drag.dropTarget`), Sibson
+> natural-neighbour `Drag.between` + smooth interior twin sharing, `fade.test.ts` `BOX_BLEND`, `QuadrantChart` `HALO`
+> (`small` now green without `.fails`), unified morph engine (`Morph` + `Transition`) with closed contrast-guard gaps,
+> `pose` blending (`Pose.blend`), `Finding.clipId` (forwarded through `Agent` too), `Signal.extend` / nested `loop` /
+> deep-zoom `Camera.interpolate`, type-declared `Diagram.unmarked`, `Story.toSpec` failed-patch preservation,
+> `xychart` excess-value axis isolation, `traceAffine` thin-`Spur` fix (40,000 runs), `Png.layerAuto` 4-case
+> fall-through tests, `apps/docs` `LayerRef` theme-reload test, full `packages/agent/README.md`, and all Phase-4
+> observability items (`docs/observability-adr.md` §3.8). Residual items still open by choice: `ROUTE_JUMPS` /
+> `SIDE_FLIPS` (`detour.ts` whole-route swap), `TWIN_TREMOR`, Parcel's `BOX_FOLLOW`/`LID_FOLLOW`/`BOX_BLEND`, and
+> `v2/explainer`.
+
+**Original v2.1 deferral list (for history):**
 
 - Phase 4's three (real COBYLA, hull drop zones, natural-neighbour weights with the twins gaps), `BOX_BLEND` and
   `TWIN_TREMOR`: named in spec 04 §5.

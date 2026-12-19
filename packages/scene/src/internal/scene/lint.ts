@@ -139,7 +139,7 @@ const yes = () => true
 const no = () => false
 /** Whether a mark's fill hides what is under it: any but words and pictures, whose colours are not one. */
 const hides = /*#__PURE__*/ matchMark({ Rect: yes, Ellipse: yes, Path: yes, Icon: yes, Text: no, Image: no })
-const covers = (m: Mark | undefined, at: Point) => m !== undefined && hides(m) && filled(m.paint?.fill) && on(m, at)
+const covers = (m: Mark | undefined, at: Point) => m !== undefined && filled(m.paint?.fill) && hides(m) && on(m, at)
 /**
  * Whether what shows at a point, of `under` in drawing order, has colours that are not known: an image, or a fill
  * that names one of `fills` (a gradient or a pattern), with no opaque fill of one colour drawn over it there.
@@ -285,6 +285,7 @@ const classifyMarks = (marks: ReadonlyArray<Mark>, large: boolean) => {
   const can = new globalThis.Array<number>(n)
   const targets = large ? new Uint8Array(n) : new Uint8Array(0)
   const relevant = large ? new Uint8Array(n) : new Uint8Array(0)
+  const lines: Array<Scene.Outline | undefined> = []
   let hasText = false
   for (let i = 0; i < n; i++) {
     const o = marks[i]
@@ -299,6 +300,7 @@ const classifyMarks = (marks: ReadonlyArray<Mark>, large: boolean) => {
       }
     } else if (isPath(o) && isOpen(o.outline)) {
       can[i] = 2
+      lines[i] = o.outline
       if (large) relevant[i] = 1
     } else {
       const isBody = body(o)
@@ -306,7 +308,7 @@ const classifyMarks = (marks: ReadonlyArray<Mark>, large: boolean) => {
       if (large && (isBody || (!isImage(o) && filled(o.paint?.fill)))) relevant[i] = 1
     }
   }
-  return { can, targets, relevant, hasText }
+  return { can, targets, relevant, lines, hasText }
 }
 
 /** The pairs of a text and a mark behind it an overlaps check looked at, counted while a sink takes its event. */
@@ -341,16 +343,18 @@ const overlapsIn = (authored: Scene.Scene, looked?: Looked): ReadonlyArray<Probl
   const n = marks.length
   const out: Array<Problem.Problem> = []
   const large = n > 128
-  const { can, hasText, relevant, targets } = classifyMarks(marks, large)
+  const { can, hasText, lines, relevant, targets } = classifyMarks(marks, large)
   if (!hasText) return out
   const hulls: Array<Box> = []
   const order = large ? NO_BEHIND : Array.map(marks, (_, i) => i)
   const swept = large ? sweepBehind(sceneBoxes, targets, relevant) : undefined
   const under = shapesUnder(scene, can)
   const box = (j: number, mark: Mark) => boxes[j] ?? boxed(mark)
-  // A text (1) passes; an open path (2) where its control points' hull meets the text's box.
-  const rough = (j: number, o: Mark, b: Box) =>
-    can[j] !== 2 || o.transform !== undefined || !isPath(o) || overlaps(b, hulls[j] ??= boxOf(allPoints(o.outline)), -1)
+  // A text passes; an open path (a line) where its control points' hull meets the text's box.
+  const rough = (j: number, o: Mark, b: Box) => {
+    const line = lines[j]
+    return line === undefined || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(allPoints(line)), -1)
+  }
   for (let i = 0; i < n; i++) {
     const m = marks[i]
     if (!isText(m)) continue

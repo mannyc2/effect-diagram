@@ -336,7 +336,8 @@ export type SpanEvent = typeof SpanEvent.Type
 /**
  * A span that ended, as a trace bundle and the dev tools' span log hold it: its name, trace, id and parent; when it
  * began (ms since the epoch) and how many ms it took; whether it ended without a failure; its attributes and events;
- * the spans it links to (a drag's render to the pointer batch that asked for it); and the fiber it ran on.
+ * the spans it links to (a drag's render to the pointer batch that asked for it), each with what the link was given
+ * (`ed.link` names its kind: what `toPerfetto` calls its arrow); and the fiber it ran on.
  */
 export const SpanData = /*#__PURE__*/ Schema.Struct({
   name: Schema.String,
@@ -349,7 +350,11 @@ export const SpanData = /*#__PURE__*/ Schema.Struct({
   attrs: Attrs,
   events: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(SpanEvent)),
   links: /*#__PURE__*/ Schema.optionalKey(
-    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ trace: Schema.String, span: Schema.String }))
+    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({
+      trace: Schema.String,
+      span: Schema.String,
+      attrs: /*#__PURE__*/ Schema.optionalKey(Attrs)
+    }))
   ),
   fiber: /*#__PURE__*/ Schema.optionalKey(Schema.String)
 })

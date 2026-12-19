@@ -14,7 +14,8 @@
  * - Keep a run: `layerCapture` (its spans and events, the spans still open, and a host's metric readings, as one
  *   `TraceBundle`).
  * - Read it: `slice` (a mark's causes, back to its model), `matchStats`, `geometryDiff`, `openScopes`, `assertTrace`.
- * - Export it: `toPerfetto` (Chrome trace events with flow arrows and counters), `toSpeedscope`.
+ * - Export it: `toPerfetto` (Chrome trace events: a process for each part of the library, a thread for
+ *   each fiber, flow arrows and counters), `toSpeedscope`.
  * - Tie the signals together: `correlatedLogger` (W3C trace ids and `subsystem` on every log line), `exemplarHistogram` and
  *   `cardinalityGuard` (metrics that point at the trace behind an outlier), `flightRecorderErrorReporter`, `trackScope`.
  *

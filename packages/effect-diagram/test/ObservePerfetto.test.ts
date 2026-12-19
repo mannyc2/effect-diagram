@@ -143,3 +143,152 @@ describe("perfetto", () => {
       })
     }))
 })
+
+describe("processes and threads", () => {
+  const on = (name: string, id: string, start: number, ms: number, more?: Partial<Observe.SpanData>) =>
+    span("t", id, start, ms, { name, ...more })
+  /** Each thread as `<pid> <process> / <tid> <thread>`, in the order the trace names them. */
+  const threads = (trace: Observe.PerfettoTrace) => {
+    const metas = (name: string) => Array.filter(trace.traceEvents, (e) => e.ph === "M" && e.name === name)
+    const said = (e: Observe.PerfettoEvent) => globalThis.String(e.args?.["name"])
+    const process = new Map(Array.map(metas("process_name"), (e) => [e.pid, said(e)] as const))
+    return Array.map(metas("thread_name"), (e) => `${e.pid} ${process.get(e.pid)} / ${e.tid} ${said(e)}`)
+  }
+  const placed = (trace: Observe.PerfettoTrace, ph: string) =>
+    Array.map(Array.filter(trace.traceEvents, (e) => e.ph === ph), (e) => `${e.name} ${e.pid}/${e.tid}`)
+
+  it.effect("a process for each part of the library, its id the same in every trace, and a thread for each fiber", () =>
+    Effect.gen(function*() {
+      const spans = [
+        on("effect-diagram/draw", "d", 1000, 10, { fiber: "#12" }),
+        on("effect-diagram/Elk/layout", "l", 1001, 4, { fiber: "#12" }),
+        on("effect-diagram/draw", "d2", 1001, 4, { fiber: "#9" }),
+        on("effect-diagram/zeta/x", "z", 1001, 1),
+        on("effect-diagram/alpha/x", "a", 1001, 1),
+        on("http.request", "h", 1000, 1, { attrs: { subsystem: "board" } }),
+        on("main", "m", 1000, 20, { fiber: "#1" })
+      ]
+      const trace = yield* decodePerfetto(Observe.toPerfetto(bundleOf(1000, spans, { meta: { process: "worker" } })))
+      expect(threads(trace)).toEqual([
+        "1 worker / 0 lane 0 (events)",
+        "1 worker / 1 fiber #1",
+        "2 draw / 2 fiber #9",
+        "2 draw / 3 fiber #12",
+        "5 layout / 4 fiber #12",
+        "8 board / 5 lane 0",
+        "15 alpha / 6 lane 0",
+        "16 zeta / 7 lane 0"
+      ])
+      expect(placed(trace, "X")).toEqual([
+        "effect-diagram/draw 2/3",
+        "http.request 8/5",
+        "main 1/1",
+        "effect-diagram/Elk/layout 5/4",
+        "effect-diagram/draw 2/2",
+        "effect-diagram/zeta/x 16/7",
+        "effect-diagram/alpha/x 15/6"
+      ])
+      const alone = yield* decodePerfetto(
+        Observe.toPerfetto(bundleOf(1000, [on("effect-diagram/board/x", "b", 1000, 1)]))
+      )
+      expect(threads(alone)).toEqual(["1 test / 0 lane 0 (events)", "8 board / 1 lane 0"])
+    }))
+
+  it.effect("spans of one fiber that overlap without nesting take a thread more, so each thread is a stack", () =>
+    Effect.gen(function*() {
+      const fiber = { fiber: "#3" }
+      const spans = [
+        on("effect-diagram/drag/session", "s", 1000, 10, fiber),
+        on("effect-diagram/drag/render", "r1", 1001, 4, fiber),
+        on("effect-diagram/drag/render", "r2", 1003, 5, fiber)
+      ]
+      const trace = yield* decodePerfetto(Observe.toPerfetto(bundleOf(1000, spans)))
+      expect(Array.drop(threads(trace), 1)).toEqual(["7 drag / 1 fiber #3", "7 drag / 2 fiber #3 (2)"])
+      expect(placed(trace, "X")).toEqual([
+        "effect-diagram/drag/session 7/1",
+        "effect-diagram/drag/render 7/1",
+        "effect-diagram/drag/render 7/2"
+      ])
+    }))
+
+  it.effect("an arrow crosses from one process to another, named by its link; one to nothing held, or itself, is none", () =>
+    Effect.gen(function*() {
+      const links = [
+        { trace: "t", span: "ask", attrs: { "ed.link": "pool" } },
+        { trace: "t", span: "ask" },
+        { trace: "t", span: "gone" },
+        { trace: "t", span: "run" }
+      ]
+      const spans = [
+        on("effect-diagram/draw", "ask", 1000, 2),
+        on("effect-diagram/Frames/stream", "run", 1005, 1, { links })
+      ]
+      const trace = yield* decodePerfetto(Observe.toPerfetto(bundleOf(1000, spans)))
+      const flows = Array.filter(trace.traceEvents, (e) => e.ph === "s" || e.ph === "f")
+      expect(Array.map(flows, (e) => [e.ph, e.name, e.cat, e.id, e.ts, e.pid, e.tid, e.bp])).toEqual([
+        ["s", "pool", "pool", 1, 1999.999, 2, 1, undefined],
+        ["s", "flow", "flow", 2, 1999.999, 2, 1, undefined],
+        ["f", "pool", "pool", 1, 5000, 6, 2, "e"],
+        ["f", "flow", "flow", 2, 5000, 6, 2, "e"]
+      ])
+    }))
+
+  it.effect("a span still open is an instant on its fiber's thread, with what was told in it; a reading is a counter", () =>
+    Effect.gen(function*() {
+      const crumb: Observe.BreadcrumbRecord = {
+        traceId: "t",
+        spanId: "hung",
+        parentSpanId: "d",
+        name: "effect-diagram/Elk/layout",
+        startMs: 1002,
+        fiberId: "#4",
+        attributes: { nodes: 9 }
+      }
+      const rung: Observe.Entry = {
+        seq: 0,
+        at: 1003,
+        trace: "t",
+        span: "hung",
+        event: { _tag: "FitRung", rung: 0, form: "wide", width: 800, outcome: "tried" }
+      }
+      const reading: Observe.MetricRecord = {
+        name: "draws",
+        kind: "counter",
+        value: 3,
+        tags: { type: "flow", host: "cli" },
+        timestampMs: 999
+      }
+      const bundle = bundleOf(1000, [], { entries: [rung], breadcrumbs: [crumb], metrics: [reading] })
+      const trace = yield* decodePerfetto(Observe.toPerfetto(bundle))
+      expect(threads(trace)).toEqual(["1 test / 0 lane 0 (events)", "5 layout / 1 fiber #4"])
+      // The reading is the earliest thing the bundle holds, so times are from it.
+      expect(Array.filter(trace.traceEvents, (e) => e.ph !== "M")).toMatchObject([
+        { ph: "C", name: "metric draws{host=cli,type=flow}", ts: 0, pid: 1, tid: 0, args: { value: 3 } },
+        {
+          ph: "i",
+          cat: "breadcrumb",
+          name: "effect-diagram/Elk/layout",
+          ts: 3000,
+          pid: 5,
+          tid: 1,
+          args: { trace: "t", id: "hung", parent: "d", nodes: 9 }
+        },
+        { ph: "i", name: "fit wide tried", ts: 4000, pid: 5, tid: 1 }
+      ])
+      expect(trace.otherData).toMatchObject({ breadcrumbs: 1, metrics: 1 })
+    }))
+
+  it.effect("a captured run's links keep what they were given", () =>
+    Effect.gen(function*() {
+      const capture = yield* Observe.Captures
+      const ask = yield* Effect.currentSpan.pipe(Effect.withSpan("effect-diagram/draw"))
+      yield* Effect.void.pipe(
+        Effect.withSpan("effect-diagram/Elk/layout", { links: [{ span: ask, attributes: { "ed.link": "solver" } }] })
+      )
+      expect(capture.spans()[1]?.links).toEqual([
+        { trace: ask.traceId, span: ask.spanId, attrs: { "ed.link": "solver" } }
+      ])
+      const trace = yield* decodePerfetto(Observe.toPerfetto(capture.bundle()))
+      expect(Array.map(Array.filter(trace.traceEvents, (e) => e.ph === "f"), (e) => e.name)).toEqual(["solver"])
+    }).pipe(Effect.provide(Observe.layerCapture({ service: "test" }))))
+})

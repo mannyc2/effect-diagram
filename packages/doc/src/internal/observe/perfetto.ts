@@ -1,12 +1,14 @@
 /**
  * A trace bundle in the open formats the trace viewers read, as plain values a host writes as JSON:
  *
- * - `toPerfetto`: the Chrome trace event format (Perfetto, chrome://tracing). Each span is a complete event (`X`) on a
- *   lane where spans nest, its own events (a log line in it) instants on its lane; a span's links are flow arrows (`s`
- *   inside the linked span, at its last moment before this one starts; `f` at this span's start), so a drag's render
- *   points back at the pointer batch that asked for it; kernel slices, pool counts, motion frames, drag cost and cache
- *   hit rates are counter tracks (`C`); fitting rungs, detours, commits, syncs, failures, scopes, passes and wide
- *   events are instants (`i`) on the lane of the span they were made in.
+ * - `toPerfetto`: the Chrome trace event format (Perfetto, chrome://tracing). Each part of the library (`subsystemOf`)
+ *   is a process, and each fiber that ran its spans a thread of it. Each span is a complete event (`X`) on its fiber's
+ *   track, its own events (a log line in it) instants there; a span's links are flow arrows (`s` inside the linked
+ *   span, at its last moment before this one starts; `f` at this span's start), so a drag's render points back at the
+ *   pointer batch that asked for it; kernel slices, pool counts, motion frames, drag cost, cache hit rates and metric
+ *   readings are counter tracks (`C`); fitting rungs, detours, commits, syncs, failures, scopes, passes and wide
+ *   events are instants (`i`) on the track of the span they were made in, and so is each span still open, where it
+ *   began.
  * - `toSpeedscope`: speedscope's evented profiles, one a lane, its frames the span names: a flamegraph of where a
  *   run's time went, span by span.
  *
@@ -17,9 +19,12 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import type { Entry, Event, SpanData, TraceBundle } from "./types.ts"
+import * as String from "effect/String"
+import { partOf } from "./subsystem.ts"
+import type { BreadcrumbRecord, Entry, Event, MetricRecord, SpanData, TraceBundle } from "./types.ts"
 
 /** One Chrome trace event: microseconds from the trace's start. */
 export const PerfettoEvent = /*#__PURE__*/ Schema.Struct({
@@ -44,9 +49,6 @@ export const PerfettoTrace = /*#__PURE__*/ Schema.Struct({
   otherData: /*#__PURE__*/ Schema.Record(Schema.String, Schema.Json)
 })
 export type PerfettoTrace = typeof PerfettoTrace.Type
-
-/** The one process a bundle's lanes are threads of. */
-const PID = 1
 
 /** How a bundle is exported. */
 export interface ExportOptions {
@@ -108,6 +110,142 @@ export const lanesOf = (spans: ReadonlyArray<SpanData>): Lanes => {
   }
   return { lane, lanes: stacks.length, laneOf: (trace, id) => traced.get(spanKey(trace, id)) }
 }
+
+// ── Processes and threads ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A process and a thread of it: where a trace viewer draws an event. */
+interface Track {
+  readonly pid: number
+  readonly tid: number
+}
+
+/** The host's own process: spans no part of the library made, and the first thread of it, the counters'. */
+const HOST: Track = { pid: 1, tid: 0 }
+
+/** The parts of the library, each with a process id of its own from 2 up, the same in every trace; others follow. */
+const PARTS = [
+  "draw",
+  "scene",
+  "text",
+  "layout",
+  "render",
+  "drag",
+  "board",
+  "motion",
+  "morph",
+  "cli",
+  "agent",
+  "testing",
+  "dev"
+]
+
+/** Fibers in the order they were made: `#9` before `#12`, and what ran on none said first. */
+const byFiber = /*#__PURE__*/ Order.combine(
+  /*#__PURE__*/ Order.mapInput(Order.Number, (fiber: string) => fiber.length),
+  Order.String
+)
+
+/** Where everything in a bundle goes, and the events that name each process and thread. */
+interface Tracks {
+  readonly names: ReadonlyArray<PerfettoEvent>
+  /** A span's track, ended or open: by its trace and id, or its id alone when no trace is told; the host's for none. */
+  readonly of: (trace: string | undefined, id: string | undefined) => Track
+}
+
+/** A name or a sort index of a process or a thread. */
+const named = (name: string, track: Track, args: Record<string, string | number>): PerfettoEvent => ({
+  name,
+  cat: "__metadata",
+  ph: "M",
+  ts: 0,
+  ...track,
+  args
+})
+
+/** A thread's name: its fiber's, and which of its lanes this is when its spans did not all nest. */
+const threadName = (part: string, fiber: string, lane: number): string => {
+  if (fiber !== "") return lane === 0 ? `fiber ${fiber}` : `fiber ${fiber} (${lane + 1})`
+  return part === "" && lane === 0 ? "lane 0 (events)" : `lane ${lane}`
+}
+
+/** What one thread group holds: the spans a fiber ran in a part, and the ids of those it still has open. */
+interface Group {
+  readonly spans: Array<SpanData>
+  readonly open: Array<BreadcrumbRecord>
+}
+
+/** A bundle's spans, ended and open, by the part of the library they are of (`""`, the host's) and then by fiber. */
+const grouped = (bundle: TraceBundle): Map<string, Map<string, Group>> => {
+  const parts = new Map<string, Map<string, Group>>([["", new Map([["", { spans: [], open: [] }]])]])
+  const groupOf = (part: string, fiber: string): Group => {
+    const fibers = parts.get(part) ?? new Map<string, Group>()
+    parts.set(part, fibers)
+    const group = fibers.get(fiber) ?? { spans: [], open: [] }
+    fibers.set(fiber, group)
+    return group
+  }
+  for (const span of bundle.spans) groupOf(partOf(span.name, span.attrs) ?? "", span.fiber ?? "").spans.push(span)
+  for (const crumb of bundle.breadcrumbs ?? []) {
+    groupOf(crumb.subsystem ?? partOf(crumb.name, crumb.attributes) ?? "", crumb.fiberId ?? "").open.push(crumb)
+  }
+  return parts
+}
+
+/**
+ * The tracks of a bundle: a process for each part of the library its spans are of, and the host's; in each, a thread
+ * for each fiber, and more for a fiber whose spans there do not nest (`lanesOf`), so a track is always a proper stack.
+ * A thread's id is its own in the whole trace, as some viewers know a thread by its id alone.
+ */
+const tracksOf = (bundle: TraceBundle): Tracks => {
+  const parts = grouped(bundle)
+  const others = Array.sort(Array.filter(parts.keys(), (p) => p !== "" && !Array.contains(PARTS, p)), Order.String)
+  const ordered = Array.filter(["", ...PARTS, ...others], (part) => parts.has(part))
+  const said = bundle.meta?.["process"]
+  const host = Predicate.isString(said) && String.isNonEmpty(said) ? said : bundle.service
+  const names: Array<PerfettoEvent> = []
+  const byKey = new Map<string, Track>()
+  const byId = new Map<string, Track>()
+  const put = (trace: string, id: string, track: Track) => {
+    byKey.set(spanKey(trace, id), track)
+    byId.set(id, track)
+  }
+  let next = HOST.tid
+  for (const part of ordered) {
+    const known = PARTS.indexOf(part)
+    const pid = part === "" ? HOST.pid : HOST.pid + 1 + (known >= 0 ? known : PARTS.length + others.indexOf(part))
+    names.push(
+      named("process_name", { pid, tid: next }, { name: part === "" ? host : part }),
+      named("process_sort_index", { pid, tid: next }, { sort_index: pid })
+    )
+    for (
+      const [fiber, group] of Array.sort(
+        parts.get(part) ?? [],
+        Order.mapInput(byFiber, ([f]: [string, Group]) => f)
+      )
+    ) {
+      const { laneOf, lanes } = lanesOf(group.spans)
+      const first = next
+      next += Math.max(1, lanes)
+      for (let tid = first; tid < next; tid++) {
+        names.push(
+          named("thread_name", { pid, tid }, { name: threadName(part, fiber, tid - first) }),
+          named("thread_sort_index", { pid, tid }, { sort_index: tid })
+        )
+      }
+      for (const span of group.spans) {
+        put(span.trace, span.id, { pid, tid: first + (laneOf(span.trace, span.id) ?? 0) })
+      }
+      for (const crumb of group.open) put(crumb.traceId, crumb.spanId, { pid, tid: first })
+    }
+  }
+  return {
+    names,
+    of: (trace, id) =>
+      (id === undefined ? undefined : trace === undefined ? byId.get(id) : byKey.get(spanKey(trace, id))) ?? HOST
+  }
+}
+
+// ── Events ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Microseconds from `origin` (ms), to the nanosecond. */
 const micros = (ms: number, origin: number): number => Number.round((ms - origin) * 1000, 3)
@@ -185,19 +323,18 @@ const nameOf = (e: Event): string => {
   }
 }
 
-/** Each span as a complete event on its lane, and each of its own events as an instant there, so many ms in. */
-const spanEvents = (spans: ReadonlyArray<SpanData>, lanes: Lanes, origin: number): ReadonlyArray<PerfettoEvent> => {
+/** Each span as a complete event on its track, and each of its own events as an instant there, so many ms in. */
+const spanEvents = (spans: ReadonlyArray<SpanData>, tracks: Tracks, origin: number): ReadonlyArray<PerfettoEvent> => {
   const out: Array<PerfettoEvent> = []
   for (const span of spans) {
-    const tid = lanes.laneOf(span.trace, span.id) ?? 0
+    const track = tracks.of(span.trace, span.id)
     out.push({
       name: span.name,
       cat: span.ok ? "span" : "span,failed",
       ph: "X",
       ts: micros(span.start, origin),
       dur: Math.max(0, Number.round(span.ms * 1000, 3)),
-      pid: PID,
-      tid,
+      ...track,
       args: {
         trace: span.trace,
         id: span.id,
@@ -207,7 +344,7 @@ const spanEvents = (spans: ReadonlyArray<SpanData>, lanes: Lanes, origin: number
     })
     for (const told of span.events ?? []) {
       const ts = micros(span.start + told.ms, origin)
-      out.push({ name: told.name, cat: "span.event", ph: "i", s: "t", ts, pid: PID, tid, args: { ...told.attrs } })
+      out.push({ name: told.name, cat: "span.event", ph: "i", s: "t", ts, ...track, args: { ...told.attrs } })
     }
   }
   return out
@@ -216,52 +353,43 @@ const spanEvents = (spans: ReadonlyArray<SpanData>, lanes: Lanes, origin: number
 /** A nanosecond in microseconds, the finest a trace event's time is written to. */
 const NANO = 0.001
 
+/** A flow arrow's name and category: the kind its link was given (`ed.link`), else `flow`. */
+const flowName = (attrs: SpanData["attrs"] | undefined): string => {
+  const kind = attrs?.["ed.link"]
+  return Predicate.isString(kind) && String.isNonEmpty(kind) ? kind : "flow"
+}
+
 /**
- * Each link as a flow arrow: from inside the linked span, at its last moment before the linking span starts (and never
+ * Each link to another span of the bundle as a flow arrow: from inside the linked span, at its last moment before the linking span starts (and never
  * before its own start: Perfetto binds an `s` to the slice open at its time, and a slice's end is past it), to the
- * linking span's start.
+ * linking span's start. A link to a span the bundle does not hold makes none.
  */
-const flowEvents = (spans: ReadonlyArray<SpanData>, lanes: Lanes, origin: number): ReadonlyArray<PerfettoEvent> => {
+const flowEvents = (spans: ReadonlyArray<SpanData>, tracks: Tracks, origin: number): ReadonlyArray<PerfettoEvent> => {
   const byKey = new Map(Array.map(spans, (s) => [spanKey(s.trace, s.id), s] as const))
   const out: Array<PerfettoEvent> = []
   let id = 0
   for (const span of spans) {
     for (const link of span.links ?? []) {
       const from = byKey.get(spanKey(link.trace, link.span))
-      if (from === undefined) continue
+      if (from === undefined || from === span) continue
       id++
       const first = micros(from.start, origin)
       const last = Math.max(first, Number.round(micros(endOf(from), origin) - NANO, 3))
       const ts = Number.clamp(micros(span.start, origin), { minimum: first, maximum: last })
-      const tid = lanes.laneOf(from.trace, from.id) ?? 0
+      const name = flowName(link.attrs)
       out.push(
-        { name: "link", cat: "flow", ph: "s", ts, pid: PID, tid, id },
-        {
-          name: "link",
-          cat: "flow",
-          ph: "f",
-          bp: "e",
-          ts: micros(span.start, origin),
-          pid: PID,
-          tid: lanes.laneOf(span.trace, span.id) ?? 0,
-          id
-        }
+        { name, cat: name, ph: "s", ts, ...tracks.of(from.trace, from.id), id },
+        { name, cat: name, ph: "f", bp: "e", ts: micros(span.start, origin), ...tracks.of(span.trace, span.id), id }
       )
     }
   }
   return out
 }
 
-/** The lane of the span an entry was made in: by its trace and span, or its span alone when it names no trace. */
-const laneOfEntry = (lanes: Lanes, entry: Entry): number =>
-  entry.span === undefined
-    ? 0
-    : (entry.trace === undefined ? lanes.lane.get(entry.span) : lanes.laneOf(entry.trace, entry.span)) ?? 0
-
-/** Each entry as a counter's value or an instant, on the lane of the span it was made in. */
+/** Each entry as a counter's value (the host's), or an instant on the track of the span it was made in. */
 const entryEvents = (
   entries: ReadonlyArray<Entry>,
-  lanes: Lanes,
+  tracks: Tracks,
   origin: number,
   skip: ReadonlySet<string>
 ): ReadonlyArray<PerfettoEvent> => {
@@ -271,10 +399,9 @@ const entryEvents = (
     const e = entry.event
     if (skip.has(e._tag)) continue
     const ts = micros(entry.at, origin)
-    const tid = laneOfEntry(lanes, entry)
     const counter = counterOf(e)
     if (counter !== undefined) {
-      out.push({ name: counter.name, cat: "counter", ph: "C", ts, pid: PID, tid: 0, args: counter.args })
+      out.push({ name: counter.name, cat: "counter", ph: "C", ts, ...HOST, args: counter.args })
       continue
     }
     if (e._tag === "CacheOp" && (e.op === "hit" || e.op === "miss")) {
@@ -282,51 +409,80 @@ const entryEvents = (
       tally[e.op]++
       hits.set(e.cache, tally)
       const rate = tally.hit / (tally.hit + tally.miss)
-      out.push({ name: `cache ${e.cache} hit rate`, cat: "counter", ph: "C", ts, pid: PID, tid: 0, args: { rate } })
+      out.push({ name: `cache ${e.cache} hit rate`, cat: "counter", ph: "C", ts, ...HOST, args: { rate } })
       continue
     }
-    out.push({ name: nameOf(e), cat: e._tag, ph: "i", s: "t", ts, pid: PID, tid, args: argsOf(e) })
+    const track = tracks.of(entry.trace, entry.span)
+    out.push({ name: nameOf(e), cat: e._tag, ph: "i", s: "t", ts, ...track, args: argsOf(e) })
   }
   return out
 }
 
-/** The bundle's earliest time: its start, its spans' and its entries'. */
+/** A span still open as an instant where it began, on its fiber's track. */
+const openEvent = (crumb: BreadcrumbRecord, tracks: Tracks, origin: number): PerfettoEvent => ({
+  name: crumb.name,
+  cat: "breadcrumb",
+  ph: "i",
+  s: "t",
+  ts: micros(crumb.startMs, origin),
+  ...tracks.of(crumb.traceId, crumb.spanId),
+  args: {
+    trace: crumb.traceId,
+    id: crumb.spanId,
+    ...(crumb.parentSpanId === undefined ? {} : { parent: crumb.parentSpanId }),
+    ...crumb.attributes
+  }
+})
+
+/** A metric's reading as a counter's value: a track for each of its tag sets, its tags in order. */
+const metricEvent = (metric: MetricRecord, origin: number): PerfettoEvent => {
+  const tags = Array.map(
+    Array.sort(Record.toEntries(metric.tags), Order.mapInput(Order.String, ([key]: [string, string]) => key)),
+    ([key, value]) => `${key}=${value}`
+  )
+  return {
+    name: `metric ${metric.name}${tags.length === 0 ? "" : `{${Array.join(tags, ",")}}`}`,
+    cat: "counter",
+    ph: "C",
+    ts: micros(metric.timestampMs, origin),
+    ...HOST,
+    args: { value: metric.value }
+  }
+}
+
+/** The bundle's earliest time: its start, or that of anything it holds. */
 const originOf = (bundle: TraceBundle): number => {
   let origin = bundle.started
   for (const span of bundle.spans) origin = Math.min(origin, span.start)
   for (const entry of bundle.entries) origin = Math.min(origin, entry.at)
+  for (const crumb of bundle.breadcrumbs ?? []) origin = Math.min(origin, crumb.startMs)
+  for (const metric of bundle.metrics ?? []) origin = Math.min(origin, metric.timestampMs)
   return origin
 }
 
 /**
- * A bundle as a Chrome trace (`traceEvents`, microseconds from the bundle's earliest time): spans on nesting lanes
- * with their own events, links as flow arrows, entries as counters and instants, and a name for the process and each
- * lane. `otherData` is what the run was (`meta`), then what the bundle holds, which `meta` cannot hide.
+ * A bundle as a Chrome trace (`traceEvents`, microseconds from the bundle's earliest time), its events in order of
+ * time after the names of its processes and threads. A process is a part of the library (`subsystemOf`), or the host
+ * (`meta.process`, else the service), which has the counters; a thread is a fiber. Spans are on their fiber's thread
+ * with their own events, links are flow arrows named by their `ed.link`, entries and metric readings are counters and
+ * instants, and a span still open is an instant where it began (`breadcrumb`). `otherData` is what the run was
+ * (`meta`), then what the bundle holds, which `meta` cannot hide.
  */
 export const toPerfetto = (bundle: TraceBundle, options?: ExportOptions): PerfettoTrace => {
-  const placed = lanesOf(bundle.spans)
-  const lanes = placed.lanes
+  const tracks = tracksOf(bundle)
   const origin = originOf(bundle)
+  const breadcrumbs = bundle.breadcrumbs ?? []
+  const metrics = bundle.metrics ?? []
   const skip = new Set<string>(options?.skip ?? ["RuleEval"])
-  const meta: Array<PerfettoEvent> = [
-    { name: "process_name", cat: "__metadata", ph: "M", ts: 0, pid: PID, tid: 0, args: { name: bundle.service } },
-    ...Array.makeBy(Math.max(1, lanes), (i): PerfettoEvent => ({
-      name: "thread_name",
-      cat: "__metadata",
-      ph: "M",
-      ts: 0,
-      pid: PID,
-      tid: i,
-      args: { name: i === 0 ? "lane 0 (events)" : `lane ${i}` }
-    }))
-  ]
   const events = [
-    ...spanEvents(bundle.spans, placed, origin),
-    ...flowEvents(bundle.spans, placed, origin),
-    ...entryEvents(bundle.entries, placed, origin, skip)
+    ...spanEvents(bundle.spans, tracks, origin),
+    ...flowEvents(bundle.spans, tracks, origin),
+    ...entryEvents(bundle.entries, tracks, origin, skip),
+    ...Array.map(breadcrumbs, (crumb) => openEvent(crumb, tracks, origin)),
+    ...Array.map(metrics, (metric) => metricEvent(metric, origin))
   ]
   return {
-    traceEvents: [...meta, ...Array.sort(events, Order.mapInput(Order.Number, (e: PerfettoEvent) => e.ts))],
+    traceEvents: [...tracks.names, ...Array.sort(events, Order.mapInput(Order.Number, (e: PerfettoEvent) => e.ts))],
     displayTimeUnit: "ms",
     otherData: {
       ...bundle.meta,
@@ -335,7 +491,9 @@ export const toPerfetto = (bundle: TraceBundle, options?: ExportOptions): Perfet
       started: bundle.started,
       spans: bundle.spans.length,
       entries: bundle.entries.length,
-      dropped: bundle.dropped
+      dropped: bundle.dropped,
+      ...(breadcrumbs.length === 0 ? {} : { breadcrumbs: breadcrumbs.length }),
+      ...(metrics.length === 0 ? {} : { metrics: metrics.length })
     }
   }
 }

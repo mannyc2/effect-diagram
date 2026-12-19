@@ -124,11 +124,16 @@ export const spanDataOf = (
         attrs: attrsOf(Record.toEntries(attributes ?? {}))
       }))
     }),
-    ...(span.links.length === 0
-      ? {}
-      : { links: Array.map(span.links, (link) => ({ trace: link.span.traceId, span: link.span.spanId })) }),
+    ...(span.links.length === 0 ? {} : { links: Array.map(span.links, linkDataOf) }),
     ...(fiber === undefined ? {} : { fiber })
   }
+}
+
+/** A link as a bundle holds it: the span it is to, and what it was given, when anything. */
+const linkDataOf = ({ attributes, span }: Tracer.SpanLink): NonNullable<SpanData["links"]>[number] => {
+  const entries = Record.toEntries(attributes)
+  const to = { trace: span.traceId, span: span.spanId }
+  return entries.length === 0 ? to : { ...to, attrs: attrsOf(entries) }
 }
 
 /** The fiber a span is of: what its `fiber` attribute says, else the fiber that began it. */

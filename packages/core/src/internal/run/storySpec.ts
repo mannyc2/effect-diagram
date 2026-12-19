@@ -98,7 +98,8 @@ const encoded = <M, E>(diagram: Diagram<M, E>, model: M): unknown =>
 
 /**
  * A story as data. A scenario and a step keep the patch they were given, or the diff `differ` takes when they were
- * given a function; a transition keeps its length and a named curve (a curve or matching made of code has no data).
+ * given a function, and one that did not apply is kept as given (`fromSpec` refuses it again, with the same problems);
+ * a transition keeps its length and a named curve (a curve or matching made of code has no data).
  */
 export const toSpec = <M, E>(self: Story<M, E>): Spec => {
   const base = Array.headNonEmpty(self.entries)
@@ -109,8 +110,8 @@ export const toSpec = <M, E>(self: Story<M, E>): Spec => {
       e.kind === "layer"
         ? { _tag: "Layer", id: e.id, model: encoded(self.diagram, e.model), ...optionsSpec(e) }
         : e.kind === "scenario"
-        ? { _tag: "Scenario", id: e.id, patch: e.patch, ...optionsSpec(e) }
-        : { _tag: "Step", id: e.id, patch: e.patch, ...optionsSpec(e) })
+        ? { _tag: "Scenario", id: e.id, patch: e.refused ?? e.patch, ...optionsSpec(e) }
+        : { _tag: "Step", id: e.id, patch: e.refused ?? e.patch, ...optionsSpec(e) })
   }
 }
 

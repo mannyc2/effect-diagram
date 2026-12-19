@@ -519,6 +519,8 @@ export declare namespace Story {
     readonly id: string
     readonly kind: Kind
     readonly model: M
+    /** The patch as given when it did not apply: nothing changed, and `toSpec` writes it back. */
+    readonly refused?: Patch.Patch | undefined
     readonly transition?: Transition.TransitionOptions | undefined
   }
   export interface Story<M, E = M> extends Pipeable.Pipeable, Inspectable.Inspectable {

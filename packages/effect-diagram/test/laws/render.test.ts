@@ -1,7 +1,8 @@
 /**
  * The render laws (`RenderLaws`) under each rasterizer this host has: resvg in WASM drawing in place, natively, and
  * as `layerAuto` picks it (`LayerTransparencyLaws.providerSubstitutionLaw`). The session on workers
- * (`layerWasmPool`) runs on Node's worker threads, which the tests start as a Node host would (`spawn`).
+ * (`layerWasmPool`) runs on Node's worker threads, which the tests start as a Node host would (its own
+ * `Worker.WorkerPlatform` and `Worker.Spawner`).
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import { describe, expect, it } from "@effect/vitest"
@@ -17,14 +18,14 @@ import * as Fiber from "effect/Fiber"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import { nodeThread } from "../threads.ts"
+import { nodeWorkers } from "../threads.ts"
 
 const { LayerTransparencyLaws, RenderLaws } = Testing
 
 const platform = Layer.merge(BunFileSystem.layer, Path.layer)
 
 /** `layerWasmPool` on two of Node's worker threads. */
-const pool = Png.layerWasmPool({ size: 2, spawn: nodeThread }).pipe(Layer.provide(platform))
+const pool = Png.layerWasmPool({ size: 2 }).pipe(Layer.provide(Layer.merge(platform, nodeWorkers)))
 
 const providers = [
   { name: "wasm", layer: Png.layerWasm.pipe(Layer.provide(platform)) },
@@ -138,7 +139,7 @@ describe("RenderLaws", () => {
       ])
     }).pipe(Effect.provide(Layer.merge(pool, Text.layerFontsBuiltin))))
 
-  it.live("a frame interrupted on a worker takes the worker with it: the next frame is its own", () =>
+  it.live("a frame interrupted on a worker is left to it, and the next frame is its own", () =>
     Effect.scoped(Effect.gen(function*() {
       const open = (yield* Png.Rasterizer).session
       if (open === undefined) return yield* Effect.die("the pool opens no sessions")
@@ -153,8 +154,8 @@ describe("RenderLaws", () => {
       const cut = yield* Effect.forkChild(session.render(slow))
       yield* Effect.sleep("50 millis")
       yield* Fiber.interrupt(cut)
-      // The next frame, 10 by 10, is its own: not the cut frame's answer, which was still on its way.
+      // The next frame, 10 by 10, is its own: not the cut frame's answer, which the worker still sends once it is drawn.
       const next = yield* session.render(tiny)
       expect([next.width, next.height, next.data.length]).toEqual([10, 10, 10 * 10 * 4])
-    })).pipe(Effect.provide(Png.layerWasmPool({ size: 1, spawn: nodeThread }).pipe(Layer.provide(platform)))))
+    })).pipe(Effect.provide(Png.layerWasmPool({ size: 1 }).pipe(Layer.provide(Layer.merge(platform, nodeWorkers))))))
 })

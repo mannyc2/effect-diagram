@@ -14,10 +14,10 @@ import * as RcRef from "effect/RcRef"
 import type * as Scope from "effect/Scope"
 import * as ScopedCache from "effect/ScopedCache"
 import * as String from "effect/String"
+import * as Worker from "effect/workers/Worker"
 import { resvgFace } from "./dataUrl.ts"
 import { FontSet } from "./faces.ts"
 import { pooled } from "./pool.ts"
-import type { Pooling } from "./pool.ts"
 import { badScale, failed, missing, PngError, Rasterizer } from "./rasterizer.ts"
 import type { Session, SessionOptions } from "./rasterizer.ts"
 import { drawFrame, FACE, pngOf } from "./resvg.ts"
@@ -116,6 +116,13 @@ const initialized = (
     Effect.catchIf((e) => String.includes(e.reason, "Already initialized"), () => Effect.void)
   )
 
+/** A pool's workers: how many, and the host's platform and spawner that start them. */
+interface Pooling {
+  readonly size: number
+  readonly platform: Worker.WorkerPlatform["Service"]
+  readonly spawner: Worker.SpawnerFn
+}
+
 /**
  * resvg in WASM: the module, its WASM compiled once, and the default face's weights, read through the platform.
  * With `pool`, sessions draw on its workers.
@@ -141,7 +148,10 @@ const wasmEngine = (fs: FileSystem.FileSystem, path: Path.Path, pool: Pooling | 
       session: (options) =>
         pool === undefined
           ? inPlace(engine, options)
-          : pooled(module, fontOptions(options.fonts ?? [], faces).fonts, pool, options)
+          : pooled(module, fontOptions(options.fonts ?? [], faces).fonts, pool.size, options).pipe(
+            Effect.provideService(Worker.WorkerPlatform, pool.platform),
+            Effect.provideService(Worker.Spawner, pool.spawner)
+          )
     }
     return engine
   })
@@ -153,11 +163,19 @@ const defaultSize = (): number =>
 /** How many workers a pool takes: as given, else one fewer than the machine's cores. */
 export const sizeOf = (size: number | undefined): number => Math.max(1, Math.floor(size ?? defaultSize()))
 
-export const wasmService = (pool: Pooling | undefined) =>
+export const wasmService = /*#__PURE__*/ Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  return yield* serviceOf(wasmEngine(fs, path, undefined), "resvg-wasm")
+})
+
+/** resvg in WASM on `size` workers, started through the host's `Worker.WorkerPlatform` and `Worker.Spawner`. */
+export const wasmPoolService = (size: number) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    return yield* serviceOf(wasmEngine(fs, path, pool), pool === undefined ? "resvg-wasm" : "resvg-wasm-pool")
+    const pool: Pooling = { size, platform: yield* Worker.WorkerPlatform, spawner: yield* Worker.Spawner }
+    return yield* serviceOf(wasmEngine(fs, path, pool), "resvg-wasm-pool")
   })
 
 /** What the native resvg module gives: its `Resvg`, read at run time (its own types would bring Node's globals). */

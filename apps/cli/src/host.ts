@@ -357,7 +357,7 @@ const readKnobs = /*#__PURE__*/ Effect.tapError(
 const rasterizerOf = (read: Knobs) =>
   Option.match(Option.filter(read.workers, (n) => n > 0), {
     onNone: () => Png.layerWasm,
-    onSome: (size) => Png.layerWasmPool({ size })
+    onSome: (size) => Layer.provide(Png.layerWasmPool({ size }), Png.layerWebWorkers)
   })
 
 /** The encoder the knobs ask for: the ffmpeg `ED_FFMPEG` names tried before PATH's. */

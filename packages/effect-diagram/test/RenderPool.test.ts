@@ -1,8 +1,9 @@
 /**
- * The worker pool's hold on its workers: each listened to once, a frame cut short or a worker that fails replaced
- * without an answer going to another frame, and no buffer a caller still holds taken from it. The workers are the
- * test's own, over messages that cross as a thread's do (`structuredClone`, which detaches what is handed over). And
- * what a trace shows of a frame handed to a worker: a span of the worker's part, linked to the caller's.
+ * The worker pool's hold on its workers, over `effect/rpc` and `effect/workers`: a frame cut short leaves its worker
+ * to the next frame, whose answer is its own; a worker that fails as a thread, while it draws or between frames, is
+ * replaced; and no buffer a caller still holds is taken from it. The workers are the test's own (`fakeWorkers.ts`),
+ * over channels that cross as a thread's do (`MessageChannel`, which detaches what is handed over). And what a trace
+ * shows of a frame handed to a worker: a span of the worker's part, linked to the caller's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Observe from "effect-diagram/Observe"
@@ -11,152 +12,116 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as Tracer from "effect/Tracer"
-import { poolSession, type Thread } from "../../render/src/internal/render/pool.ts"
-
-/** A frame as a worker is asked for it. */
-interface Render {
-  readonly svg: string
-  readonly target?: Uint8Array | undefined
-}
-
-const isRender = (m: unknown): m is Render =>
-  Predicate.hasProperty(m, "_tag") && m._tag === "Render" && Predicate.hasProperty(m, "svg") &&
-  Predicate.isString(m.svg)
-
-const isSetup = (m: unknown): m is { readonly fonts: ReadonlyArray<Uint8Array> } =>
-  Predicate.hasProperty(m, "_tag") && m._tag === "Setup"
-
-/** The smallest WebAssembly module, which a setup carries to each worker. */
-const SETUP = {
-  wasm: new WebAssembly.Module(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])),
-  fonts: [],
-  images: [],
-  scale: 1,
-  format: "rgba" as const
-}
-
-/** A worker of the test's, as the test drives it. */
-interface Fake {
-  listens: number
-  terminated: boolean
-  fonts: ReadonlyArray<Uint8Array>
-  say: (data: unknown) => void
-  break: (reason: string) => void
-}
+import { poolSession } from "../../render/src/internal/render/pool.ts"
+import { PngError } from "../../render/src/internal/render/rasterizer.ts"
+import { type Ask, type Fake, fakeWorkers, SETUP } from "./fakeWorkers.ts"
 
 /**
- * Workers that answer on a later turn: set up, then each frame 1 by 1, its first byte its SVG's length. A frame of
- * `hang` is never answered (`hung` says it was asked), and one of `crash` fails the thread.
+ * Workers that draw each frame 1 by 1, its first byte its SVG's length, into the buffer handed over when there is one.
+ * A frame of `hang` says it was asked (`hung`) and answers 99 once `late` is done, cut short or not; one of `crash`
+ * fails its worker as a thread.
  */
-const fakes = (hung?: Deferred.Deferred<void>) => {
-  const made: Array<Fake> = []
-  const spawn = (): Thread => {
-    const self: Fake = { listens: 0, terminated: false, fonts: [], say: () => {}, break: () => {} }
-    made.push(self)
-    const draw = (m: Render) => {
-      if (m.svg === "hang") return hung === undefined ? undefined : Deferred.doneUnsafe(hung, Effect.void)
-      if (m.svg === "crash") return self.break("the thread died")
-      const data = m.target ?? new Uint8Array(4)
-      data[0] = m.svg.length
-      self.say({ _tag: "Done", data, width: 1, height: 1, filled: m.target !== undefined })
-    }
-    return {
-      post: (message, transfer) => {
-        // A module crosses threads, but this clone does not take one.
-        const { wasm: _, ...rest } = { wasm: undefined, ...(message as object) }
-        const crossed: unknown = structuredClone(rest, {
-          transfer: Array.filter([...transfer], (t) => t instanceof ArrayBuffer)
-        })
-        queueMicrotask(() => {
-          if (isRender(crossed)) return draw(crossed)
-          if (isSetup(crossed)) self.fonts = crossed.fonts
-          self.say({ _tag: "Ready" })
-        })
-      },
-      listen: (onMessage, onError) => {
-        self.listens++
-        self.say = onMessage
-        self.break = onError
-      },
-      terminate: () => {
-        self.terminated = true
+const workers = (hung?: Deferred.Deferred<void>, late?: Deferred.Deferred<void>) =>
+  fakeWorkers({
+    draw: ({ svg, target }: Ask, fake: Fake) => {
+      if (svg === "hang") {
+        return Effect.uninterruptible(Effect.gen(function*() {
+          if (hung !== undefined) yield* Deferred.succeed(hung, undefined)
+          if (late !== undefined) yield* Deferred.await(late)
+          return { data: new Uint8Array([99]), width: 9, height: 9 }
+        }))
       }
+      if (svg === "crash") {
+        fake.break("the thread died")
+        return Effect.never
+      }
+      const data = target ?? new Uint8Array(4)
+      data[0] = svg.length
+      return Effect.succeed({ data, width: 1, height: 1, filled: target !== undefined })
     }
-  }
-  return { made, spawn }
-}
+  })
 
 describe("The worker pool", () => {
-  it.effect("listens to each worker once, however many frames it draws", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const { made, spawn } = fakes()
-      const session = yield* poolSession(spawn, 2, SETUP)
+  it.effect("draws frames on its workers, each started once, however many frames it draws", () => {
+    const { layer, made } = workers()
+    return Effect.scoped(Effect.gen(function*() {
+      const session = yield* poolSession(2, SETUP)
       const drawn = yield* Effect.forEach(Array.range(1, 40), (n) => session.render(String.repeat("x", n)), {
         concurrency: 4
       })
       expect(Array.map(drawn, (f) => f.data[0])).toEqual(Array.range(1, 40))
-      expect(Array.map(made, (w) => w.listens)).toEqual([1, 1])
-    })))
+      expect(made).toHaveLength(2)
+    })).pipe(Effect.provide(layer))
+  })
 
-  it.effect("replaces a worker cut short, and its late answer reaches no other frame", () =>
-    Effect.scoped(Effect.gen(function*() {
+  it.effect("leaves a worker cut short to the next frame, whose answer is its own", () => {
+    return Effect.gen(function*() {
       const hung = yield* Deferred.make<void>()
-      const { made, spawn } = fakes(hung)
-      const session = yield* poolSession(spawn, 1, SETUP)
-      const cut = yield* Effect.forkChild(session.render("hang"))
-      yield* Deferred.await(hung)
-      yield* Fiber.interrupt(cut)
-      expect(made[0]?.terminated).toBe(true)
-      const next = yield* Effect.forkChild(session.render("next!"), { startImmediately: true })
-      made[0]?.say({ _tag: "Done", data: new Uint8Array([99]), width: 9, height: 9 })
-      const frame = yield* Fiber.join(next)
-      expect([frame.width, frame.data[0]]).toEqual([1, 5])
-      // The pool is whole again: a run of frames on the one worker that took its place.
-      yield* Effect.forEach(Array.range(1, 5), () => session.render("more"), { concurrency: 3 })
-      expect(Array.map(made, (w) => w.terminated)).toEqual([true, false])
-    })))
+      const late = yield* Deferred.make<void>()
+      const { layer, made } = workers(hung, late)
+      yield* Effect.scoped(Effect.gen(function*() {
+        const session = yield* poolSession(1, SETUP)
+        const cut = yield* Effect.forkChild(session.render("hang"))
+        yield* Deferred.await(hung)
+        yield* Fiber.interrupt(cut)
+        const next = yield* Effect.forkChild(session.render("next!"), { startImmediately: true })
+        // The cut frame's answer comes after all, to a request no one waits for.
+        yield* Deferred.succeed(late, undefined)
+        const frame = yield* Fiber.join(next)
+        expect([frame.width, frame.data[0]]).toEqual([1, 5])
+        yield* Effect.forEach(Array.range(1, 5), () => session.render("more"), { concurrency: 3 })
+        expect(Array.map(made, (w) => w.terminated)).toEqual([false])
+      })).pipe(Effect.provide(layer))
+      expect(Array.map(made, (w) => w.terminated)).toEqual([true])
+    })
+  })
 
-  it.effect("fails the frame a worker dies on, and replaces the worker", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const { made, spawn } = fakes()
-      const session = yield* poolSession(spawn, 1, SETUP)
-      expect(yield* Effect.flip(session.render("crash"))).toBe("the thread died")
+  it.effect("fails the frame a worker dies on, and replaces the worker", () => {
+    const { layer, made } = workers()
+    return Effect.scoped(Effect.gen(function*() {
+      const session = yield* poolSession(1, SETUP)
+      const failed = yield* Effect.flip(session.render("crash"))
+      expect(failed).toBeInstanceOf(PngError)
+      expect(failed.reason).toContain("the thread died")
       expect((yield* session.render("after")).data[0]).toBe(5)
       expect(Array.map(made, (w) => w.terminated)).toEqual([true, false])
-    })))
+    })).pipe(Effect.provide(layer))
+  })
 
-  it.effect("draws on another worker when one failed between frames", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const { made, spawn } = fakes()
-      const session = yield* poolSession(spawn, 1, SETUP)
+  it.effect("draws on another worker when one failed between frames", () => {
+    const { layer, made } = workers()
+    return Effect.scoped(Effect.gen(function*() {
+      const session = yield* poolSession(1, SETUP)
       yield* session.render("first")
       made[0]?.break("the thread died")
       expect((yield* session.render("second")).data[0]).toBe(6)
       expect(Array.map(made, (w) => w.terminated)).toEqual([true, false])
-    })))
+    })).pipe(Effect.provide(layer))
+  })
 
-  it.effect("sets each worker up with its own copy of the fonts' bytes alone, the session's kept", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const { made, spawn } = fakes()
+  it.effect("sets each worker up with its own copy of the fonts' bytes alone, the session's kept", () => {
+    const { layer, made } = workers()
+    return Effect.scoped(Effect.gen(function*() {
       // A face as a view into a larger buffer, as a file read into a shared one is.
       const face = new Uint8Array(1024).fill(7).subarray(100, 108)
-      const session = yield* poolSession(spawn, 3, { ...SETUP, fonts: [face] })
+      const session = yield* poolSession(3, { ...SETUP, fonts: [face] })
       yield* Effect.forEach(Array.range(1, 6), () => session.render("x"), { concurrency: 3 })
       expect(face.byteLength).toBe(8)
       expect(made).toHaveLength(3)
       for (const w of made) {
-        expect(w.fonts).toEqual([new Uint8Array(8).fill(7)])
-        expect(w.fonts[0]?.buffer.byteLength).toBe(8)
+        expect(w.setup?.fonts).toEqual([new Uint8Array(8).fill(7)])
+        expect(w.setup?.fonts[0]?.buffer.byteLength).toBe(8)
+        expect(w.setup?.wasm).toBeInstanceOf(WebAssembly.Module)
       }
-    })))
+    })).pipe(Effect.provide(layer))
+  })
 
-  it.effect("takes a whole buffer over, and leaves a view into a larger one with its caller", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const { spawn } = fakes()
-      const session = yield* poolSession(spawn, 1, SETUP)
+  it.effect("takes a whole buffer over, and leaves a view into a larger one with its caller", () => {
+    const { layer } = workers()
+    return Effect.scoped(Effect.gen(function*() {
+      const session = yield* poolSession(1, SETUP)
       const whole = new Uint8Array(4)
       expect((yield* session.render("abc", undefined, whole)).filled).toBe(true)
       expect(whole.byteLength).toBe(0)
@@ -164,7 +129,8 @@ describe("The worker pool", () => {
       const frame = yield* session.render("abc", undefined, shared.subarray(4, 8))
       expect([frame.data[0], frame.filled]).toEqual([3, false])
       expect(shared).toEqual(new Uint8Array(16).fill(9))
-    })))
+    })).pipe(Effect.provide(layer))
+  })
 
   for (const mask of [Observe.NONE, Observe.FIBER]) {
     it.effect(`links a worker's span to the frame's caller, ${mask === Observe.NONE ? "with no sink" : "told to one"}`, () => {
@@ -179,7 +145,7 @@ describe("The worker pool", () => {
       return Effect.gen(function*() {
         const hung = yield* Deferred.make<void>()
         yield* Effect.scoped(Effect.gen(function*() {
-          const session = yield* poolSession(fakes(hung).spawn, 2, SETUP)
+          const session = yield* poolSession(2, SETUP)
           const frame = (svg: string) => Effect.exit(Effect.withSpan(session.render(svg), `caller/${svg}`))
           yield* Effect.forEach(["a", "b", "crash"], frame, { concurrency: 3 })
           const cut = yield* Effect.forkChild(frame("hang"))
@@ -188,10 +154,9 @@ describe("The worker pool", () => {
           // Outside a span, or in one the tracer made off, none is made.
           yield* session.render("plain")
           yield* Effect.withTracerEnabled(frame("off"), false)
-        }))
-        const workers = Array.filter(spans, (s) => s.name === "effect-diagram/Png/worker")
+        })).pipe(Effect.provide(workers(hung).layer))
         const linked = Array.map(
-          workers,
+          Array.filter(spans, (s) => s.name === "effect-diagram/Png/worker"),
           (w) =>
             Array.map(
               w.links,

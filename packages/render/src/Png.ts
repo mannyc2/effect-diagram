@@ -20,8 +20,10 @@
  *   and the default face as TrueType (resvg reads no WOFF2) through `FileSystem` and `Path`, which the bins' platform
  *   layer provides; a host without them fails only its PNGs. It hands resvg each picture's bytes and keeps a PNG's
  *   longer side within 8,000 px, the most a vision model takes. Its sessions draw one frame at a time.
- * - `layerWasmPool` is `layerWasm` with sessions that draw on worker threads (Web Workers: Bun, Deno and browsers;
- *   or threads the host starts, `spawn`), each holding resvg set up once, as many frames at once as there are workers.
+ * - `layerWasmPool` is `layerWasm` with sessions that draw on workers, each holding resvg set up once, as many frames
+ *   at once as there are workers. They are `effect/workers` workers speaking `effect/rpc`, started through the host's
+ *   `Worker.WorkerPlatform` and `Worker.Spawner`: `layerWebWorkers` gives Web Workers (Bun, Deno and browsers), and a
+ *   host's own worker entry runs `layerWorker` (Node's `worker_threads`).
  * - `layerNative` is resvg as a native module (`@resvg/resvg-js`, an optional peer dependency), several times faster
  *   at filters (shadows, blurs, grain) than WASM; one frame at a time.
  * - `layerAuto` is the first of those that builds: native where `@resvg/resvg-js` loads, else the pool where
@@ -44,13 +46,26 @@ import type * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
+import type * as Worker from "effect/workers/Worker"
+import type { WorkerError } from "effect/workers/WorkerError"
+import type * as WorkerRunner from "effect/workers/WorkerRunner"
 import * as Assets from "./Assets.ts"
 import { facesOf, fontsInto } from "./internal/render/faces.ts"
 import { forResvg } from "./internal/render/forResvg.ts"
 import { sizeOf as pixelsOf } from "./internal/render/imageHeader.ts"
-import { NATIVE, nativeService, sizeOf, WASM, wasmService, where } from "./internal/render/pngEngine.ts"
+import {
+  NATIVE,
+  nativeService,
+  sizeOf,
+  WASM,
+  wasmPoolService,
+  wasmService,
+  where
+} from "./internal/render/pngEngine.ts"
 import { badScale, PngError, Rasterizer } from "./internal/render/rasterizer.ts"
 import { reserved } from "./internal/render/resvg.ts"
+import { layer as webWorkers } from "./internal/render/webWorkers.ts"
+import { layer as workerLayer } from "./internal/render/worker.ts"
 import { safeCssValue } from "./internal/svg/escape.ts"
 import * as Svg from "./Svg.ts"
 
@@ -199,40 +214,48 @@ export const write: {
 )
 
 /**
- * A worker thread a host starts for `layerWasmPool` where there are no Web Workers (Node's `worker_threads`): messages
- * posted to it with what they hand over rather than copy, its answers and failures, and its end.
- */
-export interface Thread {
-  readonly post: (message: unknown, transfer: ReadonlyArray<unknown>) => void
-  /** Where the thread's answers go from now on, replacing where they went before. */
-  readonly listen: (onMessage: (data: unknown) => void, onError: (reason: string) => void) => void
-  readonly terminate: () => void
-}
-
-/**
  * resvg in WASM, with the default face: the module, its WASM and the face's three weights are read on the first PNG,
  * once per layer (a failed load is tried again on the next PNG), so a command that draws none never loads them, and
  * a host without them fails only its PNGs. Its sessions draw one frame at a time, on the calling fiber.
  * @stability unstable
  */
 export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> = /*#__PURE__*/ Layer
-  .effect(Rasterizer, /*#__PURE__*/ wasmService(undefined))
+  .effect(Rasterizer, wasmService)
 
 /**
- * `layerWasm`, with sessions that draw on `size` worker threads (one fewer than the machine's cores unless given),
- * each holding resvg in WASM set up once with the session's fonts and pictures; the workers end with the session.
- * They are Web Workers unless the host gives `spawn`, which starts a thread that imports `module` (a URL) and calls its
- * `run` with the thread's port (Node's `worker_threads`: `parentPort`). Sessions fail where there are neither; PNGs
- * are drawn on the calling fiber, as `layerWasm` draws them.
+ * `layerWasm`, with sessions that draw on `size` workers (one fewer than the machine's cores unless given), each
+ * holding resvg in WASM set up once with the session's fonts and pictures; the workers end with the session. A worker
+ * is an `RpcServer` of the pool's requests (`effect/rpc` over `effect/workers`), started through the host's
+ * `Worker.WorkerPlatform` and `Worker.Spawner`: `layerWebWorkers` (Bun, Deno and browsers), or the host's own platform
+ * and a spawner of a worker that runs `layerWorker` (Node's `NodeWorker` and `NodeWorkerRunner`, say). PNGs are drawn
+ * on the calling fiber, as `layerWasm` draws them.
  * @stability unstable
  */
 export const layerWasmPool = (
   options?: {
     readonly size?: number | undefined
-    readonly spawn?: ((module: string) => Thread) | undefined
   }
-): Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> =>
-  Layer.effect(Rasterizer, wasmService({ size: sizeOf(options?.size), spawn: options?.spawn }))
+): Layer.Layer<
+  Rasterizer,
+  PngError,
+  FileSystem.FileSystem | Path.Path | Worker.WorkerPlatform | Worker.Spawner
+> => Layer.effect(Rasterizer, wasmPoolService(sizeOf(options?.size)))
+
+/**
+ * Web Workers for `layerWasmPool` (Bun, Deno and browsers): `effect/workers`' `WorkerPlatform` over the global
+ * `Worker`, and a `Spawner` of workers that each run the pool's worker module. It fails to build where there are no
+ * Web Workers. A worker is terminated as its session ends.
+ * @stability unstable
+ */
+export const layerWebWorkers: Layer.Layer<Worker.WorkerPlatform | Worker.Spawner, PngError> = webWorkers
+
+/**
+ * What a `layerWasmPool` worker runs, for a host's own worker entry: the server of the pool's requests, over the
+ * `WorkerRunnerPlatform` the host provides (Node's `NodeWorkerRunner.layer`, say), launched with `Layer.launch`. Its
+ * setup arrives from the pool as the worker starts.
+ * @stability unstable
+ */
+export const layerWorker: Layer.Layer<never, WorkerError, WorkerRunner.WorkerRunnerPlatform> = workerLayer
 
 /**
  * resvg as a native module (`@resvg/resvg-js`), with the default face and no system fonts (so a PNG is the same on
@@ -254,15 +277,6 @@ export const layerAuto: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
   NATIVE,
   nativeService
 ).pipe(
-  /*#__PURE__*/ Layer.catchCause(() =>
-    where(
-      WASM,
-      Effect.suspend(() =>
-        typeof Worker === "undefined"
-          ? Effect.fail(new PngError({ reason: "no Web Workers here" }))
-          : wasmService({ size: sizeOf(undefined), spawn: undefined })
-      )
-    )
-  ),
+  /*#__PURE__*/ Layer.catchCause(() => where(WASM, wasmPoolService(sizeOf(undefined))).pipe(Layer.provide(webWorkers))),
   /*#__PURE__*/ Layer.catchCause(() => layerWasm)
 )

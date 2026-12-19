@@ -416,6 +416,12 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   first is still easing home starts again from the subject's framing. G2's camera scale is 2.69 at 990 ms and jumps
   to 4.13 at 1000 ms (home is 2.50). The ease is also held to the pin's zoom only at its start, so it first zooms in
   past the pin (4.76 at 1100 ms) before it leaves. Both are in `timeline.ts`'s `seek` (`resetIn`/`shoot`).
+- Closed in 3.0 ([`motion/signals.test.ts`](../packages/effect-diagram/test/motion/signals.test.ts)): a curve carried on
+  (`extend`) goes at its own end slopes: a Bezier's and a line's exactly, flat past a step, where a step's last jump
+  was read as a slope and sent a signal off by a million. A loop, a loop of a loop and `wrap` start each pass on its
+  first frame at every rate, where a frame's time a float short of the pass read the end of the one before; a counted
+  loop carried on plays on. `Camera.interpolate` was checked against the closed form worked to 80 digits, between zooms
+  1e-4 to 1e4 apart, and needed no change.
 - Closed in 3.0: a `Finding` carries `clipId`, as `Motion.windows` numbers the clips. A preset, a target or a word
   that nothing has is the clip's whose step names it. A problem the frames show spans a run of them, and is the clip's
   at work as it first shows: of the clips acting on the mark or drawing it then, the last to start; else the camera's,

@@ -316,8 +316,8 @@ export const reverse = <A>(self: Signal<A>): Signal<A> => {
 }
 
 /**
- * The signal played `count` times (forever unless given), each time from its start; after the last, its end held.
- * A signal with no length holds its start.
+ * The signal played `count` times (forever unless given), each time from its start; after the last, its end held, or
+ * carried on (`extend`), played on. A signal with no length holds its start. A loop of a loop is one of the product.
  */
 export const loop: {
   (count?: number | "infinite"): <A>(self: Signal<A>) => Signal<A>
@@ -329,11 +329,11 @@ export const loop: {
     // A signal with no end plays once forever already: looped, it is itself (`ms mod ∞` is NaN, read as 0).
     if (!globalThis.Number.isFinite(d)) return self
     const n = count === undefined || count === "infinite" ? Infinity : Math.max(0, Math.floor(count))
+    if (d <= 0) return S.make(0, () => self.sample(0))
     const total = d * n
-    return S.make(
-      globalThis.Number.isNaN(total) ? 0 : total,
-      (ms) => (d <= 0 ? self.sample(0) : ms >= total ? self.sample(d) : self.sample(ms - Math.floor(ms / d) * d))
-    )
+    const last = total - S.slackOf(d)
+    const playing = (ms: number): A => self.sample(S.wrapped(ms, d))
+    return S.make(total, (ms) => (ms >= last ? self.sample(d) : playing(ms)), "clamp", "clamp", playing)
   }
 )
 

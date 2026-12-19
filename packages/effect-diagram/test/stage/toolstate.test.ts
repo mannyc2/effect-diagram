@@ -9,6 +9,15 @@ import * as Drag from "effect-diagram/Drag"
 import type * as Stage from "effect-diagram/Stage"
 import * as ToolState from "effect-diagram/ToolState"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
+
+/** The inputs' guards, a pointer's events one variant a tag. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<Stage.Input>>()
+const isDown = /*#__PURE__*/ isInput("Down")
+const isMove = /*#__PURE__*/ isInput("Move")
+const isUp = /*#__PURE__*/ isInput("Up")
+const isKey = /*#__PURE__*/ isInput("Key")
 
 type Step = <Ctx>(
   root: ToolState.ToolState<Ctx>,
@@ -45,9 +54,9 @@ const chart: ToolState.ToolState<Ctx> = {
   id: "tools",
   initial: "select",
   on: (input) =>
-    input._tag === "Key" && input.key === "Tab"
+    isKey(input) && input.key === "Tab"
       ? ToolState.enter("hand")
-      : input._tag === "Key" && input.key === "Escape"
+      : isKey(input) && input.key === "Escape"
       ? ToolState.enter("select")
       : ToolState.stay(),
   children: [
@@ -59,33 +68,33 @@ const chart: ToolState.ToolState<Ctx> = {
         {
           id: "idle",
           on: (input, ctx) =>
-            input._tag === "Down"
+            isDown(input)
               ? ToolState.enter("pointing", { pointer: input.pointer, presses: ctx.presses + 1 })
               : ToolState.stay()
         },
         {
           id: "pointing",
           on: (input, ctx) =>
-            input._tag === "Move" && input.pointer === ctx.pointer
+            isMove(input) && input.pointer === ctx.pointer
               ? ToolState.enter("dragging")
-              : input._tag === "Up" && input.pointer === ctx.pointer
+              : isUp(input) && input.pointer === ctx.pointer
               ? ToolState.exit
               : ToolState.stay()
         },
-        { id: "dragging", on: (input) => (input._tag === "Up" ? ToolState.exit : ToolState.stay()) }
+        { id: "dragging", on: (input) => (isUp(input) ? ToolState.exit : ToolState.stay()) }
       ]
     },
     {
       id: "hand",
       on: () => ToolState.stay(),
       children: [
-        { id: "idle", on: (input) => (input._tag === "Down" ? ToolState.enter("panning") : ToolState.stay()) },
+        { id: "idle", on: (input) => (isDown(input) ? ToolState.enter("panning") : ToolState.stay()) },
         {
           id: "panning",
           on: (input) =>
-            input._tag === "Up"
+            isUp(input)
               ? ToolState.enter("idle")
-              : input._tag === "Key" && input.key === "Escape"
+              : isKey(input) && input.key === "Escape"
               ? ToolState.exit
               : ToolState.stay()
         }

@@ -6,7 +6,7 @@
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type { Attrs, Entry, TraceBundle } from "./types.ts"
+import { type Attrs, type Entry, isWideEvent, type TraceBundle } from "./types.ts"
 
 /** A recording to slice: its entries alone, or the whole bundle, whose spans say which run a draw was in. */
 export type Recording = ReadonlyArray<Entry> | TraceBundle
@@ -70,7 +70,7 @@ export const seedsOf = (from: Recording): (entry: Entry) => Seeded | undefined =
   const bySpan = new Map<string, Seeded>()
   const byTrace = new Map<string, Array<Told>>()
   for (const { event, seq, span, trace } of entriesOf(from)) {
-    const seeded = event._tag === "WideEvent" ? seededBy(event.fields) : undefined
+    const seeded = isWideEvent(event) ? seededBy(event.fields) : undefined
     if (seeded === undefined || trace === undefined) continue
     bySpan.set(keyOf(trace, span), seeded)
     const told = byTrace.get(trace) ?? []

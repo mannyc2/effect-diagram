@@ -21,6 +21,8 @@ import {
   type Context,
   fixed,
   grabAt,
+  hasTag,
+  isEnd,
   nameOf,
   type Placed,
   type Rec,
@@ -54,9 +56,9 @@ const ruleOps = (
     const r: unknown = existing[i]
     if (!Predicate.isObject(r)) continue
     const targets = r["targets"]
-    const pinned = r["_tag"] === "Pin" && r["part"] === part
-    const ranked = r["_tag"] === "Rank" && isStrings(targets) && targets.includes(part)
-    const ordered = r["_tag"] === "Order" && isStrings(targets) &&
+    const pinned = hasTag(r, "Pin") && r["part"] === part
+    const ranked = hasTag(r, "Rank") && isStrings(targets) && targets.includes(part)
+    const ordered = hasTag(r, "Order") && isStrings(targets) &&
       (orderAxis === undefined || r["axis"] === orderAxis) &&
       (targets.includes(part) || (band !== undefined && targets.length > 0 && Array.every(targets, (t) => band.has(t))))
     if (pinned || ranked || ordered) ops.push({ op: "remove", path: `/layout/rules/${i}` })
@@ -237,7 +239,7 @@ interface Moves<M> {
 
 export const moveSpecs = <M>(cx: Context, engines: ReadonlyArray<Layout.Engine>): Moves<M> => {
   const home = cx.home
-  if (cx.own.info.role !== "node" || home === undefined || cx.grab._tag === "End") {
+  if (cx.own.info.role !== "node" || home === undefined || isEnd(cx.grab)) {
     return { free: undefined, places: [] }
   }
   const eng = cx.scene.engine

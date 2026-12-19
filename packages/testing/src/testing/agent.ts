@@ -19,6 +19,7 @@ import type * as RpcClient from "effect/rpc/RpcClient"
 import * as RpcTest from "effect/rpc/RpcTest"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import { isTooLarge } from "../internal/testing/tags.ts"
 import type { TestSession } from "./session.ts"
 
 /** What the page did with a proposal. */
@@ -77,7 +78,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
             const reason = ok ? undefined : r.failure.reason
             const problems: ReadonlyArray<Problem.Problem> = !reason
               ? []
-              : reason._tag === "TooLarge"
+              : isTooLarge(reason)
               ? [Problem.make("too-large", "", `past the budget of ${reason.max} ${reason.limit}`)]
               : reason.problems
             return { ok, version, problems }

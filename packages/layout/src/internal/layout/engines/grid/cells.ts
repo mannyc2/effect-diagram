@@ -56,7 +56,7 @@ export const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) 
     links.push([a, b, sa, sb, ia, ib])
   }
   for (const r of graph.rules) {
-    if (r._tag !== "Align") continue
+    if (!P.isAlign(r)) continue
     const m = P.members(r.targets, index)
     const row = r.axis === "y"
     for (let i = 1; i < m.length; i++) {

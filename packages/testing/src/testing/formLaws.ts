@@ -30,6 +30,7 @@ import {
   undeclared
 } from "../internal/testing/run.ts"
 import { Pick255 } from "../internal/testing/schemas.ts"
+import { isTooLarge } from "../internal/testing/tags.ts"
 import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import { TestTextMetrics } from "./text.ts"
 
@@ -120,7 +121,7 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
 
 /** A read's problems, whether it read or not. */
 const raised = (r: ReturnType<ReturnType<typeof Mermaid.read>>): ReadonlyArray<Problem.Problem> =>
-  Result.isSuccess(r) ? r.success.problems : r.failure.reason._tag === "TooLarge" ? [] : r.failure.reason.problems
+  Result.isSuccess(r) ? r.success.problems : isTooLarge(r.failure.reason) ? [] : r.failure.reason.problems
 
 /**
  * Reads each example through `Mermaid.read([codec])`, so a codec whose `keyword` is not Mermaid's fails, then

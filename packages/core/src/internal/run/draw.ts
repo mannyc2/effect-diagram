@@ -11,6 +11,7 @@ import * as Solver from "@effect-diagram/scene/Solver"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -42,6 +43,10 @@ export class DrawError
     }
   )
 {}
+
+/** A draw's failures, told apart by tag; the guard is taken from the proxy once, here. */
+const { $is: isFailure } = /*#__PURE__*/ Data.taggedEnum<DrawError | Solver.LayoutError>()
+const isDrawError = /*#__PURE__*/ isFailure("DrawError")
 
 /** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */
 export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
@@ -312,7 +317,7 @@ export const totalWith = <M>(
           Effect.catch((e) => {
             if (tally !== undefined) tally.failed = e.reason
             return Effect.succeed(
-              e._tag === "DrawError" && e.reason === "BudgetExceeded"
+              isDrawError(e) && e.reason === "BudgetExceeded"
                 ? Pipeline.failed(self.name, model, options?.width, "too-large", e.detail)
                 : Pipeline.failed(self.name, model, options?.width, "omitted", e)
             )

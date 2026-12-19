@@ -337,6 +337,18 @@
       "rules": { "effect-diagram/no-raw-tag-check": "error" }
     },
     {
+      // PAT-04's fence for no-raw-tag-check: a measured hot loop compares its tags by hand.
+      // layout/place.ts: the guard per rule tag the engines' and the composer's loops over a graph's rules call. Through
+      // Data.taggedEnum's $is (Predicate.isTagged, shared by every tagged value) the layered engine alone, in a steady
+      // loop on seeded graphs with rules, ran 1.09x at 8 nodes, 1.06x at 20, 1.08x at 50 and 1.03x at 200 (median of 8
+      // interleaved pairs against 9b1db375; data-first Predicate.isTagged 1.02x to 1.05x); with the tags compared here,
+      // 0.98x to 1.03x. Without rules, level.
+      "files": [
+        "packages/layout/src/internal/layout/place.ts"
+      ],
+      "rules": { "effect-diagram/no-raw-tag-check": "off" }
+    },
+    {
       // A test may throw where its Effect runs: the failure is the test's (PAT-06 holds the library, apps and bench).
       "files": ["**/test/**/*.ts", "**/*.test.ts"],
       "rules": { "effect-diagram/no-throw-in-effect": "off" }

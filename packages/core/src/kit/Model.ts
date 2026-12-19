@@ -11,7 +11,7 @@
 import * as Part from "@effect-diagram/doc/Part"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
 import * as Diagram from "../Diagram.ts"
 
@@ -95,7 +95,7 @@ export const bounds = <M>(
   o: Omit<NumOptions, "min" | "max"> = {}
 ): NumOptions => {
   const ast = diagram.schema.ast
-  for (const p of ast._tag === "Objects" ? ast.propertySignatures : []) {
+  for (const p of SchemaAST.isObjects(ast) ? ast.propertySignatures : []) {
     const ends = p.name === key ? rangeOf(p.type) : undefined
     if (ends === undefined) continue
     const scale = o.scale ?? 1

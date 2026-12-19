@@ -14,7 +14,19 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Choice } from "./catalogTypes.ts"
-import { at, boxMid, center, type Context, fixed, nameOf, type Rec, slotPos, slotWhere } from "./context.ts"
+import {
+  at,
+  boxMid,
+  center,
+  type Context,
+  fixed,
+  hasTag,
+  isEnd,
+  nameOf,
+  type Rec,
+  slotPos,
+  slotWhere
+} from "./context.ts"
 
 type Spec<M> = Drag.Spec<M, Choice>
 
@@ -82,7 +94,7 @@ const intoOne = <M>(cx: Context, zone: string, choice: Choice, pressed: Scene.Po
 export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const out: Array<Spec<M>> = []
   const pressed = Drag.grabPoint(cx.scene, Part.key(cx.part), cx.grab)
-  if (cx.grab._tag === "End") return out
+  if (isEnd(cx.grab)) return out
   for (const r of Part.parentRefs(cx.catalog, cx.part.collection)) {
     const field = r.field
     const current = cx.element[field]
@@ -257,7 +269,7 @@ const isLine = (cx: Context): boolean =>
  */
 export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const siblings = cx.placed
-  if (!cx.own.info.order || siblings.length < 2 || cx.grab._tag === "End") return []
+  if (!cx.own.info.order || siblings.length < 2 || isEnd(cx.grab)) return []
   const field = ownParent(cx)
   const n = runAt(cx, field, cx.i)
   const spread = (axis: "x" | "y") => {
@@ -302,7 +314,7 @@ const levels = (cx: Context, engine: Layout.Engine): boolean => {
   const rules = Predicate.isObject(layout) ? layout["rules"] : undefined
   const own = new Map<unknown, Rec>()
   if (Array.isArray(rules)) {
-    for (const r of rules) if (Predicate.isObject(r) && r["_tag"] === "Group") own.set(r["group"], r)
+    for (const r of rules) if (Predicate.isObject(r) && hasTag(r, "Group")) own.set(r["group"], r)
   }
   return Array.some([...own.values()], (r) => r["gap"] !== undefined || (r["engine"] ?? engine.name) !== engine.name)
 }
@@ -365,7 +377,7 @@ export const endSpecs = <M>(
   engines: ReadonlyArray<Layout.Engine>,
   drawnBy: ReadonlyArray<string>
 ): Array<Spec<M>> => {
-  if (cx.grab._tag !== "End") return []
+  if (!isEnd(cx.grab)) return []
   const out: Array<Spec<M>> = []
   const id = cx.own.info.id
   const el = cx.element

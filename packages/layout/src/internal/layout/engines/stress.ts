@@ -56,7 +56,7 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink 
     W[k] = d > 0 ? 1 / (d * d) : 0
   }
   for (const r of graph.rules) {
-    if (r._tag !== "Near") continue
+    if (!P.isNear(r)) continue
     const t = P.members(r.targets, index)
     for (const i of t) {
       for (const j of t) {
@@ -160,7 +160,7 @@ const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule
   const unmet: Array<Layout.Rule> = []
   const axis = (a: "x" | "y") => (a === "x" ? [s.x, s.fx, s.size.w] as const : [s.y, s.fy, s.size.h] as const)
   for (const r of rules) {
-    if (r._tag === "Align") {
+    if (P.isAlign(r)) {
       const [p, fixed, ext] = axis(r.axis)
       const t = P.members(r.targets, s.index)
       const sign = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
@@ -172,7 +172,7 @@ const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule
       })
       for (const i of t) if (fixed[i] === 0) p[i] = to - off(i)
       if (Array.some(t, (i) => Math.abs(P.v(p, i) + off(i) - to) > 0.5)) unmet.push(r)
-    } else if (r._tag === "Distribute") {
+    } else if (P.isDistribute(r)) {
       const [p, fixed] = axis(r.axis)
       const t = P.members(r.targets, s.index).sort((a, b) => P.v(p, a) - P.v(p, b))
       if (t.length === 0) continue
@@ -181,7 +181,7 @@ const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule
       const k = Math.max(1, t.length - 1)
       Array.forEach(t, (i, at) => fixed[i] === 0 && (p[i] = lo + ((hi - lo) * at) / k))
       if (Array.some(t, (i, at) => Math.abs(P.v(p, i) - lo - ((hi - lo) * at) / k) > 0.5)) unmet.push(r)
-    } else if (r._tag === "Gap") {
+    } else if (P.isGap(r)) {
       const [p, fixed] = axis(r.axis)
       const a = s.index.get(r.from)
       const b = s.index.get(r.to)

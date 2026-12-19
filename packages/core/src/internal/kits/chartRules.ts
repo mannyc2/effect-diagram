@@ -10,6 +10,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import { matchRule } from "../tags.ts"
 import * as Targets from "./rules.ts"
 
 /** A part a rule may name: its collection, its key and its element (for selectors). */
@@ -27,6 +28,24 @@ export interface Named {
  * `layouts`, which its forms name, are not) said once; targets as part keys; numbers held to a sane range and said
  * as `unmet` when they were not (a Size of 10⁹ px).
  */
+/** A rule's targets as given (`targets`, `lines`). */
+const targetsOf = (r: { readonly targets: Layout.Targets }): Layout.Targets => r.targets
+
+/** The parts a rule names, as the author wrote them: its part, its two ends, its group, its lines or its targets. */
+const namesOf: (r: Layout.Rule) => Layout.Targets = /*#__PURE__*/ matchRule({
+  Pin: (r) => [r.part],
+  Gap: (r) => [r.from, r.to],
+  Group: (r) => [r.group],
+  Port: (r) => r.lines,
+  Nudge: targetsOf,
+  Align: targetsOf,
+  Distribute: targetsOf,
+  Order: targetsOf,
+  Rank: targetsOf,
+  Near: targetsOf,
+  Size: targetsOf
+})
+
 export const rules = (
   settings: Layout.Settings,
   parts: ReadonlyArray<Named>,
@@ -65,16 +84,7 @@ export const rules = (
   // A rule it honours that names no part, nor a name the chart knows (its own, `plot`, `legend`, `title`), does nothing.
   const known = (t: string) => [type, "plot", "legend", "title"].includes(t) || Array.some(named, (p) => t === p[3])
   Array.forEach(all, (r, i) => {
-    const names = r._tag === "Pin"
-      ? [r.part]
-      : r._tag === "Gap"
-      ? [r.from, r.to]
-      : r._tag === "Group"
-      ? [r.group]
-      : r._tag === "Port"
-      ? r.lines
-      : r.targets
-    if (honors.includes(r._tag) && !Array.some(targets(names), known)) unmet(r, "it names no part", i)
+    if (honors.includes(r._tag) && !Array.some(targets(namesOf(r)), known)) unmet(r, "it names no part", i)
   })
   return {
     problems,

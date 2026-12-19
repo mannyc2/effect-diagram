@@ -168,12 +168,18 @@ export const assetsHttpSecurityLaw: Effect.Effect<LawResult> = /*#__PURE__*/ gua
     }
     const run = Effect.gen(function*() {
       const assets = yield* Assets.Assets
+      // Each refusal is an `AssetError`; a host that resolved one let it through.
       const through = yield* Effect.forEach(
         refused,
-        ([href, what]) => Effect.map(Effect.result(assets.resolve(href)), (r) => [what, r] as const),
+        ([href, what]) =>
+          assets.resolve(href).pipe(
+            Effect.as(true),
+            Effect.catchTag("AssetError", () => Effect.succeed(false)),
+            Effect.map((resolved) => [what, resolved] as const)
+          ),
         { concurrency: 1 }
       )
-      const passed = Array.filter(through, ([, r]) => Result.isSuccess(r) || r.failure._tag !== "AssetError")
+      const passed = Array.filter(through, ([, resolved]) => resolved)
       yield* Effect.forEach(Array.range(1, 20), () => assets.resolve("https://cdn.test/dot.png"), { concurrency: 20 })
       for (let i = 0; i < 5; i++) yield* assets.resolve("https://cdn.test/dot.png")
       return Array.map(passed, ([what]) => what)

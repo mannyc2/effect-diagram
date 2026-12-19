@@ -43,6 +43,7 @@ import {
 import { dist } from "../../internal/testing/measure.ts"
 import { broken, check, counted, explain, given } from "../../internal/testing/run.ts"
 import { int, Pick255 } from "../../internal/testing/schemas.ts"
+import { isDragging, isIdle } from "../../internal/testing/tags.ts"
 import { arbitrary, type LawOptions, type LawResult } from "../models.ts"
 
 /** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
@@ -239,14 +240,14 @@ const carried = <M, E>(
     yield* tested.board.select([part])
     for (const shift of SPACES[grab]) yield* hand.key("Space", shift)
     const held = (yield* hand.state).interaction
-    if (held._tag !== "Dragging" || held.part !== part || Option.isSome(held.preview.choice)) {
+    if (!isDragging(held) || held.part !== part || Option.isSome(held.preview.choice)) {
       return yield* broken({ model, part, grab }, `${spaces(grab)} did not pick ${part} up at its start (${held._tag})`)
     }
     let choice = Option.none<Diagram.Choice>()
     for (const [i, arrow] of g.arrows.entries()) {
       yield* hand.key(arrow.key, arrow.shift)
       const now = (yield* hand.state).interaction
-      if (now._tag !== "Dragging") return yield* broken({ model, part, g }, `${arrow.key} let go of ${part}`)
+      if (!isDragging(now)) return yield* broken({ model, part, g }, `${arrow.key} let go of ${part}`)
       choice = Option.filter(now.preview.choice, (c) => c.patch.length > 0)
       if (Option.isNone(choice)) continue
       const c = choice.value
@@ -271,7 +272,7 @@ const carried = <M, E>(
  */
 const ended = <M>(model: M, g: Gesture, keys: Carried<M>, at: unknown) =>
   Effect.gen(function*() {
-    if (keys.after.interaction._tag !== "Idle") return yield* broken(at, "the part is still held once the drag ended")
+    if (!isIdle(keys.after.interaction)) return yield* broken(at, "the part is still held once the drag ended")
     const lands = endOf(g) === "Enter" ? keys.choice : Option.none<Diagram.Choice>()
     const expected = Option.match(lands, { onNone: (): ReadonlyArray<Patch.Patch> => [], onSome: (c) => [c.patch] })
     if (keys.after.version !== expected.length || !Equal.equals(keys.edits, expected)) {

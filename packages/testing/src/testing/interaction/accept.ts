@@ -30,6 +30,7 @@ import {
   vetoed
 } from "../../internal/testing/interaction.ts"
 import { broken, counted, type Tally } from "../../internal/testing/run.ts"
+import { isDragging, isRefused } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { LawOptions, LawResult } from "../models.ts"
 /** How a change ended, as a law says it. */
@@ -106,7 +107,7 @@ const editRefused = <M, R>(
     const after = yield* state
     const since = yield* toldSince(tested, told)
     const n = editsOf(since).length
-    const refusals = Array.filter(since, (e) => e._tag === "Refused").length
+    const refusals = Array.filter(since, isRefused).length
     if (after.version !== landed.version || !Equal.equals(after.model, landed.model)) {
       return yield* broken(
         at,
@@ -126,7 +127,7 @@ const ARROWS = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"] as const
 
 /** Whether the board shows a part in hand whose drop there lands something: a choice whose patch changes the model. */
 const landsSomething = <M>(s: Board.State<M>): boolean =>
-  s.interaction._tag === "Dragging" && Option.exists(s.interaction.preview.choice, (c) => c.patch.length > 0)
+  isDragging(s.interaction) && Option.exists(s.interaction.preview.choice, (c) => c.patch.length > 0)
 
 /**
  * The drop's case: on a board made for `model`, the keys walk to the first part that moves, pick it up, and carry it
@@ -144,7 +145,7 @@ const dropRefused = <M, R>(make: BoardMaker<M, R>, tally: Tally, model: M, secon
     yield* hand.key("ArrowDown")
     yield* hand.key("Space")
     for (const arrow of ARROWS) {
-      if (landsSomething(yield* hand.state) || (yield* hand.state).interaction._tag !== "Dragging") break
+      if (landsSomething(yield* hand.state) || !isDragging((yield* hand.state).interaction)) break
       yield* hand.key(arrow)
     }
     if (!landsSomething(yield* hand.state)) return
@@ -159,7 +160,7 @@ const dropRefused = <M, R>(make: BoardMaker<M, R>, tally: Tally, model: M, secon
     })
     if (why !== undefined) return yield* broken(at, `while a drop waited in the page's accept, a second change ${why}`)
     const meanwhile = yield* hand.state
-    if (meanwhile.interaction._tag !== "Dragging") {
+    if (!isDragging(meanwhile.interaction)) {
       return yield* broken(
         at,
         "while a drop waited in the page's accept, a second change landed and the board showed the part let go"
@@ -168,7 +169,7 @@ const dropRefused = <M, R>(make: BoardMaker<M, R>, tally: Tally, model: M, secon
     yield* Deferred.succeed(gate.release, Board.rejected("the law's veto"))
     yield* tested.settle
     const after = yield* hand.state
-    if (after.interaction._tag === "Dragging") return yield* broken(at, "a drop the page refused still showed in hand")
+    if (isDragging(after.interaction)) return yield* broken(at, "a drop the page refused still showed in hand")
     if (after.version !== meanwhile.version || !Equal.equals(after.model, meanwhile.model)) {
       const moved = `from version ${meanwhile.version} to ${after.version}`
       return yield* broken(at, `a drop the page refused moved the board ${moved}`)

@@ -23,6 +23,7 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import * as Solver from "@effect-diagram/scene/Solver"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Layer from "effect/Layer"
@@ -39,6 +40,10 @@ export type SolverLawOptions = CheckOptions
 
 /** How far a placed coordinate may be from where a rule puts it. */
 const EPSILON = 0.5
+
+/** A request's rule that ranks its nodes, told by tag; the guard is taken from the proxy once, here. */
+const { $is: isLayoutRule } = /*#__PURE__*/ Data.taggedEnum<Solver.LayoutRule>()
+const isRank = /*#__PURE__*/ isLayoutRule("Rank")
 
 const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(10, 80), h: /*#__PURE__*/ int(10, 60) })
 
@@ -155,7 +160,7 @@ const kept = (tag: Tag, s: Shape, request: Solver.LayoutRequest, placed: Solver.
     }
     case "Rank": {
       const end = idOf(last(s))
-      const same = Array.some(request.rules ?? [], (r) => r._tag === "Rank" && r.relation === "same")
+      const same = Array.some(request.rules ?? [], (r) => isRank(r) && r.relation === "same")
       if (same) {
         const a = centre(placed, idOf(1), s, true)
         const b = centre(placed, end, s, true)

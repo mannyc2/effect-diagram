@@ -11,6 +11,7 @@ import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -106,74 +107,79 @@ const linear = (t: Scene.Matrix, p: Scene.Point): Scene.Point => ({
 })
 const vectorOf = (d: Direction): Scene.Point => ({ x: Math.cos(d.angle) * d.length, y: Math.sin(d.angle) * d.length })
 
+/** A shape's kinds, matched and told apart by tag; taken from the proxy once, here. */
+const { $is: isShape, $match: matchShape } = /*#__PURE__*/ Data.taggedEnum<Shape>()
+const isSpur = /*#__PURE__*/ isShape("Spur")
+
+/** A mark, and the point inside it a ray starts from. */
+type Marked = readonly [Scene.Mark, Scene.Point]
+
+/** What every shape's mark shares: its id, role and paint. */
+const BASE = { id: "law", role: "node" as const, paint: { fill: "surface", stroke: "ink", strokeWidth: 2 } }
+
 /** A shape as a mark, and the point inside it a ray starts from. */
-const markOf = (shape: Shape): readonly [Scene.Mark, Scene.Point] => {
-  const base = { id: "law", role: "node" as const, paint: { fill: "surface", stroke: "ink", strokeWidth: 2 } }
-  switch (shape._tag) {
-    case "Box":
-      return [
-        {
-          ...base,
-          _tag: "Rect",
-          x: shape.x,
-          y: shape.y,
-          width: shape.width,
-          height: shape.height,
-          radius: shape.radius
-        },
-        { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 }
-      ]
-    case "Oval":
-      return [
-        { ...base, _tag: "Ellipse", cx: shape.cx, cy: shape.cy, rx: shape.rx, ry: shape.ry },
-        { x: shape.cx, y: shape.cy }
-      ]
-    case "Star": {
-      const radius = (i: number) => shape.radii[i % Math.max(1, shape.radii.length)] ?? 100
-      const ring = (n: number, r: (i: number) => number, sign: number) =>
-        Array.makeBy(n, (i) => {
-          const a = shape.turn + (sign * 2 * Math.PI * i) / n
-          return { x: shape.cx + Math.cos(a) * r(i), y: shape.cy + Math.sin(a) * r(i) }
-        })
-      const outer = Scene.polyline(ring(shape.corners, radius, 1), { closed: true }).contours
-      // A hole well inside: a star's sides come no nearer its centre than half its least radius.
-      const least = Number.ReducerMin.combineAll(Array.makeBy(shape.corners, radius))
-      const inner = shape.hole < 0.05
-        ? []
-        : Scene.polyline(ring(shape.corners, () => shape.hole * least, -1), { closed: true }).contours
-      return [
-        { ...base, _tag: "Path", outline: Scene.cubicOutline([...outer, ...inner], "evenodd") },
-        { x: shape.cx, y: shape.cy }
-      ]
-    }
-    case "Spur": {
-      const ex = Math.cos(shape.angle)
-      const ey = Math.sin(shape.angle)
-      const on = (t: number, side: number) => ({ x: shape.cx + t * ex - side * ey, y: shape.cy + t * ey + side * ex })
-      const points = [
-        on(shape.near, shape.half),
-        on(shape.near, -shape.half),
-        on(-shape.back, 0),
-        on(shape.near + 1 + shape.far, 0)
-      ]
-      return [{ ...base, _tag: "Path", outline: Scene.polyline(points) }, { x: shape.cx, y: shape.cy }]
-    }
-    case "Flat": {
-      const [w, h] = shape.upright ? [0, shape.length] : [shape.length, 0]
-      const ends = [{ x: shape.x, y: shape.y }, { x: shape.x + w, y: shape.y + h }]
-      return [
-        shape.path
-          ? { ...base, _tag: "Path", outline: Scene.polyline(ends) }
-          : { ...base, _tag: "Rect", x: shape.x, y: shape.y, width: w, height: h, radius: 0 },
-        { x: shape.x + w / 2, y: shape.y + h / 2 }
-      ]
-    }
+const markOf: (shape: Shape) => Marked = /*#__PURE__*/ matchShape({
+  Box: (shape): Marked => [
+    {
+      ...BASE,
+      _tag: "Rect",
+      x: shape.x,
+      y: shape.y,
+      width: shape.width,
+      height: shape.height,
+      radius: shape.radius
+    },
+    { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 }
+  ],
+  Oval: (shape): Marked => [
+    { ...BASE, _tag: "Ellipse", cx: shape.cx, cy: shape.cy, rx: shape.rx, ry: shape.ry },
+    { x: shape.cx, y: shape.cy }
+  ],
+  Star: (shape): Marked => {
+    const radius = (i: number) => shape.radii[i % Math.max(1, shape.radii.length)] ?? 100
+    const ring = (n: number, r: (i: number) => number, sign: number) =>
+      Array.makeBy(n, (i) => {
+        const a = shape.turn + (sign * 2 * Math.PI * i) / n
+        return { x: shape.cx + Math.cos(a) * r(i), y: shape.cy + Math.sin(a) * r(i) }
+      })
+    const outer = Scene.polyline(ring(shape.corners, radius, 1), { closed: true }).contours
+    // A hole well inside: a star's sides come no nearer its centre than half its least radius.
+    const least = Number.ReducerMin.combineAll(Array.makeBy(shape.corners, radius))
+    const inner = shape.hole < 0.05
+      ? []
+      : Scene.polyline(ring(shape.corners, () => shape.hole * least, -1), { closed: true }).contours
+    return [
+      { ...BASE, _tag: "Path", outline: Scene.cubicOutline([...outer, ...inner], "evenodd") },
+      { x: shape.cx, y: shape.cy }
+    ]
+  },
+  Spur: (shape): Marked => {
+    const ex = Math.cos(shape.angle)
+    const ey = Math.sin(shape.angle)
+    const on = (t: number, side: number) => ({ x: shape.cx + t * ex - side * ey, y: shape.cy + t * ey + side * ex })
+    const points = [
+      on(shape.near, shape.half),
+      on(shape.near, -shape.half),
+      on(-shape.back, 0),
+      on(shape.near + 1 + shape.far, 0)
+    ]
+    return [{ ...BASE, _tag: "Path", outline: Scene.polyline(points) }, { x: shape.cx, y: shape.cy }]
+  },
+  Flat: (shape): Marked => {
+    const [w, h] = shape.upright ? [0, shape.length] : [shape.length, 0]
+    const ends = [{ x: shape.x, y: shape.y }, { x: shape.x + w, y: shape.y + h }]
+    return [
+      shape.path
+        ? { ...BASE, _tag: "Path", outline: Scene.polyline(ends) }
+        : { ...BASE, _tag: "Rect", x: shape.x, y: shape.y, width: w, height: h, radius: 0 },
+      { x: shape.x + w / 2, y: shape.y + h / 2 }
+    ]
   }
-}
+})
 
 /** The way a case's ray goes where the mark is drawn: a spur's along its last side, any other shape's as drawn. */
 const towards = (c: Case, t: Scene.Matrix): Scene.Point =>
-  c.shape._tag === "Spur"
+  isSpur(c.shape)
     ? linear(t, { x: Math.cos(c.shape.angle) * c.direction.length, y: Math.sin(c.shape.angle) * c.direction.length })
     : vectorOf(c.direction)
 

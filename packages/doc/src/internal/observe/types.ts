@@ -9,6 +9,7 @@
  * clock), and a sink bound to a span (`bind`) adds the span's trace and id, so plain code never reads a clock or a span.
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -297,6 +298,19 @@ export const Event = /*#__PURE__*/ Schema.TaggedUnion({
 export type Event = typeof Event.Type
 export type Tag = Event["_tag"]
 
+/**
+ * `Event`'s cases told apart by tag: `matchEvent` (exhaustive), and a guard for each case the observe modules test.
+ * Each is taken from the proxy once, here.
+ */
+const { $is: isEventOf, $match: matchEvent } = /*#__PURE__*/ Data.taggedEnum<Event>()
+export { matchEvent }
+export const isPassSnapshot = /*#__PURE__*/ isEventOf("PassSnapshot")
+export const isMatchStat = /*#__PURE__*/ isEventOf("MatchStat")
+export const isRuleEval = /*#__PURE__*/ isEventOf("RuleEval")
+export const isCacheOp = /*#__PURE__*/ isEventOf("CacheOp")
+export const isScopeEvent = /*#__PURE__*/ isEventOf("ScopeEvent")
+export const isWideEvent = /*#__PURE__*/ isEventOf("WideEvent")
+
 /** The category each case of `Event` is in. */
 export const CATEGORY_OF: { readonly [K in Tag]: number } = {
   PassSnapshot: PASS,
@@ -502,6 +516,9 @@ export const BundleLine = /*#__PURE__*/ Schema.Union([
 ])
 export type BundleLine = typeof BundleLine.Type
 
+/** A bundle line's kinds, matched by tag; taken from the proxy once, here. */
+const { $match: matchLine } = /*#__PURE__*/ Data.taggedEnum<BundleLine>()
+
 export const BundleLineJson = /*#__PURE__*/ Schema.fromJsonString(BundleLine)
 
 /** A bundle as its lines: the header, the spans, the entries, the breadcrumbs, the metrics, the footer. */
@@ -526,34 +543,34 @@ export const linesOf = (bundle: TraceBundle): ReadonlyArray<BundleLine> => [
  * span, entry, breadcrumb and metric, the drops summed.
  */
 export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
-  let header: Extract<BundleLine, { readonly _tag: "Header" }> | undefined
+  const last: { header?: Extract<BundleLine, { readonly _tag: "Header" }> } = {}
   const spans: Array<SpanData> = []
   const entries: Array<Entry> = []
   const breadcrumbs: Array<BreadcrumbRecord> = []
   const metrics: Array<MetricRecord> = []
   let dropped = 0
-  for (const line of lines) {
-    switch (line._tag) {
-      case "Header":
-        header = line
-        break
-      case "Span":
-        spans.push(line.span)
-        break
-      case "Entry":
-        entries.push(line.entry)
-        break
-      case "Breadcrumb":
-        breadcrumbs.push(line.breadcrumb)
-        break
-      case "Metric":
-        metrics.push(line.metric)
-        break
-      case "Footer":
-        dropped += line.dropped
-        break
+  const take = matchLine({
+    Header: (line) => {
+      last.header = line
+    },
+    Span: (line) => {
+      spans.push(line.span)
+    },
+    Entry: (line) => {
+      entries.push(line.entry)
+    },
+    Breadcrumb: (line) => {
+      breadcrumbs.push(line.breadcrumb)
+    },
+    Metric: (line) => {
+      metrics.push(line.metric)
+    },
+    Footer: (line) => {
+      dropped += line.dropped
     }
-  }
+  })
+  for (const line of lines) take(line)
+  const header = last.header
   const started = header?.started ?? Math.min(
     Array.reduce(spans, Infinity, (least, s) => Math.min(least, s.start)),
     Array.reduce(entries, Infinity, (least, e) => Math.min(least, e.at)),

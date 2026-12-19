@@ -6,7 +6,7 @@
  */
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
-import type { Entry, Event, Tag } from "./types.ts"
+import { type Entry, type Event, matchEvent, type Tag } from "./types.ts"
 
 /**
  * What freezes a recorder once it has kept the event: any one of these does, and the first in this order gives the
@@ -56,52 +56,44 @@ const isLint = (unit: string): boolean => unit === "scene/lint" || unit === "sce
 /** A time as a reason prints it. */
 const ms = (value: number): string => `${Number.round(value, 3)} ms`
 
-const lintReason = (e: Event): string | undefined => {
-  if (e._tag !== "WideEvent" || !isLint(e.unit)) return undefined
+/** The case of `Event` of a tag. */
+type Case<T extends Tag> = Extract<Event, { readonly _tag: T }>
+
+const lintReason = (e: Case<"WideEvent">): string | undefined => {
+  if (!isLint(e.unit)) return undefined
   const findings = e.fields["findings"]
   const found = Predicate.isNumber(findings) ? findings : 0
   return e.ok && found <= 0 ? undefined : `lint: ${e.unit} found ${found} problems`
 }
 
-const jankReason = (e: Event, limit: number): string | undefined => {
-  switch (e._tag) {
-    case "KernelSlice":
-      return e.ms > limit ? `jank: kernel ${e.run} slice ${ms(e.ms)} > ${ms(limit)}` : undefined
-    case "MotionFrame":
-      return e.dtMs > limit ? `jank: motion ${e.source} frame ${ms(e.dtMs)} > ${ms(limit)}` : undefined
-    case "DragFrame":
-      return e.ewmaMs !== undefined && e.ewmaMs > limit
-        ? `jank: drag ${e.session} renders ${ms(e.ewmaMs)} > ${ms(limit)}`
-        : undefined
-    default:
-      return undefined
-  }
-}
+/**
+ * A slice, frame or drag past the jank limit: its kind, name and what took long (`kernel draw slice`), and how long.
+ * The reason is written only when it fires.
+ */
+const jankReason = (
+  kind: string,
+  name: string,
+  what: string,
+  took: number | undefined,
+  limit: number | undefined
+): string | undefined =>
+  limit === undefined || took === undefined || !(took > limit)
+    ? undefined
+    : `jank: ${kind} ${name} ${what} ${ms(took)} > ${ms(limit)}`
 
-const skewReason = (e: Event, limit: number): string | undefined =>
-  e._tag === "EventLogSync" && e.skewMs !== undefined && Math.abs(e.skewMs) > limit
+const skewReason = (e: Case<"EventLogSync">, limit: number | undefined): string | undefined =>
+  limit !== undefined && e.skewMs !== undefined && Math.abs(e.skewMs) > limit
     ? `skew: eventlog ${e.op} ${ms(e.skewMs)}, past ${ms(limit)}`
     : undefined
 
-/** How long the one thing an event times took, or none: what `freezeOnLatencyMs` holds to its limit. */
-const latencyOf = (e: Event): number | undefined => {
-  switch (e._tag) {
-    case "WideEvent":
-    case "BoardCommit":
-    case "EventLogSync":
-      return e.ms
-    case "PoolSample":
-      return e.waitMs
-    default:
-      return undefined
-  }
-}
+/** The one thing an event times past `freezeOnLatencyMs`: what it is (a wide event's unit, else its case), and how long. */
+const latencyReason = (what: string, took: number | undefined, limit: number | undefined): string | undefined =>
+  limit === undefined || took === undefined || !(took > limit)
+    ? undefined
+    : `latency: ${what} ${ms(took)} > ${ms(limit)}`
 
-const latencyReason = (e: Event, limit: number): string | undefined => {
-  const took = latencyOf(e)
-  if (took === undefined || !(took > limit)) return undefined
-  return `latency: ${e._tag === "WideEvent" ? e.unit : e._tag} ${ms(took)} > ${ms(limit)}`
-}
+/** A case no measured trigger reads: only `freezeOn` freezes a recorder for it. */
+const unmeasured = (): undefined => undefined
 
 // ── The 99th percentile, unit by unit ─────────────────────────────────────────────────────────────────────────────────
 
@@ -155,8 +147,8 @@ class Times {
 }
 
 /** The reason a wide event is past its unit's 99th percentile, by the times before it, which it then joins. */
-const p99Reason = (units: Map<string, Times>, e: Event): string | undefined => {
-  if (e._tag !== "WideEvent" || e.ms === undefined) return undefined
+const p99Reason = (units: Map<string, Times> | undefined, e: Case<"WideEvent">): string | undefined => {
+  if (units === undefined || e.ms === undefined) return undefined
   const key = units.has(e.unit) || units.size < UNITS ? e.unit : ""
   const times = units.get(key) ?? new Times()
   units.set(key, times)
@@ -178,16 +170,36 @@ export const triggerOf = (asked: TailTriggers | undefined): Trigger | undefined 
   const when = asked?.freezeWhen
   const measured = lint || units !== undefined || jank !== undefined || skew !== undefined || latency !== undefined
   if (tags.size === 0 && !measured && when === undefined) return undefined
+  // The measured triggers' reason for each case, in their order (lint, jank, skew, latency, then the 99th percentile):
+  // one dispatch an event, its cases made once a recorder, and nothing made for an event that fires none.
+  const reasonByCase = matchEvent({
+    WideEvent: (e) => {
+      // Read first, as it also counts the event's time: no other trigger may keep it from the window.
+      const past = p99Reason(units, e)
+      return (lint ? lintReason(e) : undefined) ?? latencyReason(e.unit, e.ms, latency) ?? past
+    },
+    KernelSlice: (e) => jankReason("kernel", e.run, "slice", e.ms, jank),
+    MotionFrame: (e) => jankReason("motion", e.source, "frame", e.dtMs, jank),
+    DragFrame: (e) => jankReason("drag", e.session, "renders", e.ewmaMs, jank),
+    EventLogSync: (e) => skewReason(e, skew) ?? latencyReason(e._tag, e.ms, latency),
+    BoardCommit: (e) => latencyReason(e._tag, e.ms, latency),
+    PoolSample: (e) => latencyReason(e._tag, e.waitMs, latency),
+    PassSnapshot: unmeasured,
+    MatchStat: unmeasured,
+    RuleEval: unmeasured,
+    CacheOp: unmeasured,
+    EngineRound: unmeasured,
+    DetourStep: unmeasured,
+    FitRung: unmeasured,
+    FiberEvent: unmeasured,
+    ScopeEvent: unmeasured,
+    LogLine: unmeasured,
+    Failure: unmeasured
+  })
   return {
     reasonOf: (event) => {
-      // Read first, as it also counts the event's time: no other trigger may keep it from the window.
-      const past = units === undefined ? undefined : p99Reason(units, event)
-      if (tags.has(event._tag)) return event._tag
-      return (lint ? lintReason(event) : undefined) ??
-        (jank === undefined ? undefined : jankReason(event, jank)) ??
-        (skew === undefined ? undefined : skewReason(event, skew)) ??
-        (latency === undefined ? undefined : latencyReason(event, latency)) ??
-        past
+      const reason = measured ? reasonByCase(event) : undefined
+      return tags.has(event._tag) ? event._tag : reason
     },
     when,
     reset: () => units?.clear()

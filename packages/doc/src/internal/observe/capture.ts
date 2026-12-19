@@ -23,7 +23,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import * as Tracer from "effect/Tracer"
-import { Current, fiberIdOf } from "./current.ts"
+import { Current, fiberIdOf, isEnded } from "./current.ts"
 import { FlightRecorder, liveNow, nowOf } from "./ring.ts"
 import { partOf } from "./subsystem.ts"
 import type { TailTriggers } from "./trigger.ts"
@@ -89,7 +89,7 @@ const msOf = (ns: bigint): number => Number(ns / 1000n) / 1000
 
 /** Whether a span's end was an interruption and nothing else: a fiber stopped, as a scope's close stops its own. */
 const interruptedOnly = (span: Tracer.Span): boolean =>
-  span.status._tag === "Ended" && Exit.isFailure(span.status.exit) && Cause.hasInterruptsOnly(span.status.exit.cause)
+  isEnded(span.status) && Exit.isFailure(span.status.exit) && Cause.hasInterruptsOnly(span.status.exit.cause)
 
 /**
  * A span that ended, as a bundle holds it. A span that ended in an interruption alone is not a failure, as Effect's
@@ -115,7 +115,7 @@ export const spanDataOf = (
     ...(parent === undefined ? {} : { parent: parent.spanId }),
     start: msOf(start),
     ms: Math.max(0, Number(endTime - start) / 1_000_000),
-    ok: span.status._tag !== "Ended" || Exit.isSuccess(span.status.exit) || interrupted,
+    ok: !isEnded(span.status) || Exit.isSuccess(span.status.exit) || interrupted,
     attrs: interrupted ? { ...attrs, "effect.fiber.interrupted": true } : attrs,
     ...(told.length === 0 ? {} : {
       events: Array.map(told, ([name, at, attributes]) => ({
@@ -382,7 +382,7 @@ class Captured implements Tracer.Span {
     return this.inner.kind
   }
   end(endTime: bigint, exit: Exit.Exit<unknown, unknown>): void {
-    const was = this.inner.status._tag === "Ended"
+    const was = isEnded(this.inner.status)
     this.inner.end(endTime, exit)
     if (was) return
     const told = this.told ?? []
@@ -400,7 +400,7 @@ class Captured implements Tracer.Span {
    */
   event(name: string, startTime: bigint, attributes?: Record<string, unknown>): void {
     this.inner.event(name, startTime, attributes)
-    if (this.inner.status._tag === "Ended") return
+    if (isEnded(this.inner.status)) return
     if (String.startsWith(name, SPAN_EVENT_PREFIX)) {
       const recorder = this.capture.recorder
       if ((recorder.mask & categoryOfName(name)) === 0) return

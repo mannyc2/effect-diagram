@@ -10,6 +10,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { finite, int } from "./schemas.ts"
+import { isPath } from "./tags.ts"
 
 /** A node's size. */
 export const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(4, 80), h: /*#__PURE__*/ int(4, 80) })
@@ -150,7 +151,7 @@ const offOutline = (p: Scene.Point, b: Scene.Box): number => {
 
 /** A path mark's points where the scene draws them: through its whole map (its groups' poses and its own). */
 const pointsOf = (scene: Scene.Scene) => (m: Scene.Mark): ReadonlyArray<Scene.Point> => {
-  if (m._tag !== "Path") return []
+  if (!isPath(m)) return []
   const t = Scene.worldTransform(scene, m)
   return Array.flatMap(m.outline.contours, (c) =>
     Array.makeBy(Math.floor(c.points.length / 2), (i) => {

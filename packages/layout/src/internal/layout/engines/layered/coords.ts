@@ -186,8 +186,9 @@ const verifyAcross = (
     if (t.length > 1 && Array.some(t, (u) => Math.abs(edge(u, s) - edge(v(t, 0), s)) > 0.5)) st.unmet.push(r)
   }
   for (const r of st.g.rules) {
-    const u = r._tag === "Pin" ? st.index.get(r.part) : undefined
-    const p = r._tag === "Pin" ? (tb ? r.x : r.y) : undefined
+    if (!P.isPin(r)) continue
+    const u = st.index.get(r.part)
+    const p = tb ? r.x : r.y
     if (u !== undefined && p !== undefined && Math.abs(v(st.x, u) - p) > 0.5) st.unmet.push(r)
   }
   for (const { rule, t } of st.orderAcross) {
@@ -205,10 +206,10 @@ export const alignAcross = (st: State): void => {
     { readonly r: Extract<Rule, { readonly _tag: "Align" }>; readonly i: number; readonly t: ReadonlyArray<number> }
   > = []
   Array.forEach(st.g.rules, (r, i) => {
-    if (r._tag === "Pin") {
+    if (P.isPin(r)) {
       const u = st.index.get(r.part)
       if (u !== undefined && !globalThis.Number.isNaN(pinU[u] ?? NaN)) owner[u] = i
-    } else if (r._tag === "Align" && (r.axis === "x") === tb) aligns.push({ r, i, t: P.members(r.targets, st.index) })
+    } else if (P.isAlign(r) && (r.axis === "x") === tb) aligns.push({ r, i, t: P.members(r.targets, st.index) })
   })
   for (const { i, r, t } of aligns) {
     if (t.length < 2) continue
@@ -251,7 +252,7 @@ const alignsAlong = (st: State) => {
   const side = new Float64Array(st.N)
   const aligns: Array<{ readonly r: Rule; readonly s: number; readonly t: ReadonlyArray<number> }> = []
   for (const r of st.g.rules) {
-    if (r._tag !== "Align" || (r.axis === "y") !== tb) continue
+    if (!P.isAlign(r) || (r.axis === "y") !== tb) continue
     const s = sign * alignSign(r.at)
     const t = P.members(r.targets, st.index)
     if (t.length < 2) continue
@@ -302,7 +303,7 @@ export const along = (st: State) => {
       }
       if (!globalThis.Number.isNaN(p)) {
         const pin = Option.getOrUndefined(
-          Array.findFirst(st.g.rules, (r) => r._tag === "Pin" && r.part === st.g.nodes[u]?.id)
+          Array.findFirst(st.g.rules, (r) => P.isPin(r) && r.part === st.g.nodes[u]?.id)
         )
         if (pin !== undefined) st.unmet.push(pin)
       }

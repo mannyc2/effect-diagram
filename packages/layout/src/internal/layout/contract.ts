@@ -12,12 +12,14 @@
  */
 import * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Direction, Engine, Graph, Placed, Rule, Side, Spacing, Tag, Targets } from "./layoutTypes.ts"
+import * as P from "./place.ts"
 
 /** Spacing a request leaves out: between nodes, between ranks, and between parallel lines. */
 const NODE = 32
@@ -47,10 +49,14 @@ const RANK_OF = { same: "same", min: "first", max: "last" } as const
 const idsOf = (targets: Targets): ReadonlyArray<string> =>
   Array.isArray(targets) ? Array.filter(targets, Predicate.isString) : []
 
+/** A contract rule's variants, told apart by tag; the matchers are taken from the proxy once. */
+const { $is: isContractRule, $match: matchContractRule } = /*#__PURE__*/ Data.taggedEnum<Solver.LayoutRule>()
+const isPortConstraint = /*#__PURE__*/ isContractRule("PortConstraint")
+
 /** The layout rule a contract rule stands for: a pin's corner made its centre, an order across the flow, a rank. */
-const ruleOf = (rule: Solver.LayoutRule, sizes: ReadonlyMap<string, Solver.Size>): Option.Option<Rule> => {
-  switch (rule._tag) {
-    case "Pin": {
+const ruleOf = (rule: Solver.LayoutRule, sizes: ReadonlyMap<string, Solver.Size>): Option.Option<Rule> =>
+  matchContractRule(rule, {
+    Pin: (rule): Option.Option<Rule> => {
       const size = sizes.get(rule.node) ?? { width: 0, height: 0 }
       return Option.some({
         _tag: "Pin",
@@ -58,15 +64,12 @@ const ruleOf = (rule: Solver.LayoutRule, sizes: ReadonlyMap<string, Solver.Size>
         x: rule.at.x + size.width / 2,
         y: rule.at.y + size.height / 2
       })
-    }
-    case "Order":
-      return Option.some({ _tag: "Order", targets: rule.nodes, axis: "across" })
-    case "Rank":
-      return Option.some({ _tag: "Rank", targets: rule.nodes, rank: RANK_OF[rule.relation] })
-    case "PortConstraint":
-      return Option.none()
-  }
-}
+    },
+    Order: (rule): Option.Option<Rule> => Option.some({ _tag: "Order", targets: rule.nodes, axis: "across" }),
+    Rank: (rule): Option.Option<Rule> =>
+      Option.some({ _tag: "Rank", targets: rule.nodes, rank: RANK_OF[rule.relation] }),
+    PortConstraint: (): Option.Option<Rule> => Option.none()
+  })
 
 /** The contract's rule a graph's rule stands for: a pin on both axes made its box's corner, an order across, a rank. */
 const contractRule = (
@@ -74,23 +77,20 @@ const contractRule = (
   sizes: ReadonlyMap<string, Solver.Size>,
   form: string | undefined
 ): Option.Option<Solver.LayoutRule> => {
-  switch (rule._tag) {
-    case "Pin": {
-      const size = sizes.get(rule.part)
-      return rule.x === undefined || rule.y === undefined || size === undefined ||
-          (rule.form !== undefined && rule.form !== form)
-        ? Option.none()
-        : Option.some({ _tag: "Pin", node: rule.part, at: { x: rule.x - size.width / 2, y: rule.y - size.height / 2 } })
-    }
-    case "Order":
-      return rule.axis === "across" && rule.by === undefined
-        ? Option.some({ _tag: "Order", nodes: idsOf(rule.targets) })
-        : Option.none()
-    case "Rank":
-      return Option.some({ _tag: "Rank", nodes: idsOf(rule.targets), relation: RELATION[rule.rank] })
-    default:
-      return Option.none()
+  if (P.isPin(rule)) {
+    const size = sizes.get(rule.part)
+    return rule.x === undefined || rule.y === undefined || size === undefined ||
+        (rule.form !== undefined && rule.form !== form)
+      ? Option.none()
+      : Option.some({ _tag: "Pin", node: rule.part, at: { x: rule.x - size.width / 2, y: rule.y - size.height / 2 } })
   }
+  if (P.isOrder(rule)) {
+    return rule.axis === "across" && rule.by === undefined
+      ? Option.some({ _tag: "Order", nodes: idsOf(rule.targets) })
+      : Option.none()
+  }
+  if (P.isRank(rule)) return Option.some({ _tag: "Rank", nodes: idsOf(rule.targets), relation: RELATION[rule.rank] })
+  return Option.none()
 }
 
 /** Each node's size, by id. */
@@ -180,7 +180,7 @@ const sideOf = (port: Solver.PortSpec | undefined): Option.Option<PortSide> =>
 /** Each node's ports by id, and the side a line end at a port must leave by when its node's constraint fixes it. */
 const requestPorts = (request: Solver.LayoutRequest) => {
   const modes = new Map<string, string>()
-  for (const r of request.rules ?? []) if (r._tag === "PortConstraint") modes.set(r.node, r.mode)
+  for (const r of request.rules ?? []) if (isPortConstraint(r)) modes.set(r.node, r.mode)
   const specs = new Map<string, ReadonlyMap<string, Solver.PortSpec>>(
     Array.map(request.nodes, (n) => [n.id, new Map(Array.map(n.ports ?? [], (q) => [q.id, q] as const))] as const)
   )
@@ -412,7 +412,7 @@ const graphPorts = (graph: Graph) => {
     byNode.set(node, [...all, { id, side: fixedSide(r.side, graph.direction), rank: r.order ?? Infinity }])
   }
   for (const r of graph.rules) {
-    if (r._tag !== "Port") continue
+    if (!P.isPort(r)) continue
     for (const line of idsOf(r.lines)) {
       const e = edges.get(line)
       if (e === undefined) continue
@@ -512,7 +512,7 @@ export const placementOf = (graph: Graph, placed: Solver.Placed, honours: Readon
       graph.rules,
       (r, i) =>
         Array.contains(honours, r._tag) &&
-        (missed.has(contractTag(r._tag) ?? r._tag) || (r._tag !== "Port" && Option.isNone(sent[i] ?? Option.none())))
+        (missed.has(contractTag(r._tag) ?? r._tag) || (!P.isPort(r) && Option.isNone(sent[i] ?? Option.none())))
     ),
     origin: { x: Math.min(0, placed.frame?.x ?? 0), y: Math.min(0, placed.frame?.y ?? 0) }
   }

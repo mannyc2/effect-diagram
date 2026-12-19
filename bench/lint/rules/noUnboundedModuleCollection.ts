@@ -4,6 +4,7 @@
  */
 import type { ESTree, Variable } from "@oxlint/plugins"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Diagnostic from "../oxlint/diagnostic.ts"
@@ -122,6 +123,9 @@ type Grown =
     readonly kind: "array" | "object"
   }
 
+/** `Grown`'s variants, matched by tag. */
+const { $match: matchGrown } = /*#__PURE__*/ Data.taggedEnum<Grown>()
+
 /** PAT-14: a module-level collection that functions add to and nothing bounds. */
 export const noUnboundedModuleCollection = Rule.define({
   name: "no-unbounded-module-collection",
@@ -222,17 +226,20 @@ export const noUnboundedModuleCollection = Rule.define({
         Effect.forEach(
           Array.filter(grown, ({ variable }) => !bounded.has(variable)),
           (entry) =>
-            entry._tag === "Call"
-              ? ctx.report(Diagnostic.fromId({
-                node: entry.node,
-                messageId: "unbounded",
-                data: { name: entry.name, member: entry.member }
-              }))
-              : ctx.report(Diagnostic.fromId({
-                node: entry.node,
-                messageId: "unboundedIndex",
-                data: { name: entry.name, kind: entry.kind }
-              })),
+            matchGrown(entry, {
+              Call: (call) =>
+                ctx.report(Diagnostic.fromId({
+                  node: call.node,
+                  messageId: "unbounded",
+                  data: { name: call.name, member: call.member }
+                })),
+              Index: (index) =>
+                ctx.report(Diagnostic.fromId({
+                  node: index.node,
+                  messageId: "unboundedIndex",
+                  data: { name: index.name, kind: index.kind }
+                }))
+            }),
           { concurrency: 1, discard: true }
         ))
     )

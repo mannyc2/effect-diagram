@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Struct from "effect/Struct"
 import { lerp } from "./curve.ts"
-import { fromSchema, nodeOf } from "./mix.ts"
+import { fromSchema, isNumberNode, nodeOf } from "./mix.ts"
 
 /** The annotation that makes a number of a pose add to the rest's (a lean) instead of replacing it. */
 export const ADDITIVE = "effect-diagram/Pose/additive"
@@ -107,14 +107,13 @@ const nothing = (): number => 0
 
 const fieldOf = (key: string, ast: SchemaAST.AST): Field => {
   const type = SchemaAST.toType(ast)
-  const node = nodeOf(type)
+  const numeric = isNumberNode(nodeOf(type))
   // What a pose adds is no state of its own, so it is not held to the field's checks.
   if (SchemaAST.resolveAt<boolean>(ADDITIVE)(ast) === true && SchemaAST.isNumber(type)) {
     return {
       key,
       unset: nothing,
-      mix: (a, b, t) =>
-        node._tag === "Number" && typeof a === "number" && typeof b === "number" ? lerp(a, b, t) : t < 0.5 ? a : b
+      mix: (a, b, t) => numeric && typeof a === "number" && typeof b === "number" ? lerp(a, b, t) : t < 0.5 ? a : b
     }
   }
   return { key, unset: (rest) => rest, mix: fromSchema(Schema.make<Schema.Codec<unknown, unknown>>(type)).mix }

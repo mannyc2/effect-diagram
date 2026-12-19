@@ -6,6 +6,7 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import { clamp01 } from "./curve.ts"
 import { alphaOf, entering, type Entrance, type State } from "./presets.ts"
 import { answers, copyId } from "./step.ts"
@@ -32,13 +33,19 @@ export interface Wrap {
   readonly state: State
 }
 
-type Seen =
-  | { readonly _tag: "Hidden" }
-  | { readonly _tag: "Shown" }
-  | { readonly _tag: "Partial"; readonly vis: Vis; readonly x: number }
+/** A target on its way: the turn it is in, and how much of it shows (0 none, 1 as drawn). */
+interface Midway {
+  readonly vis: Vis
+  readonly x: number
+}
 
-const HIDDEN: Seen = { _tag: "Hidden" }
-const SHOWN: Seen = { _tag: "Shown" }
+/**
+ * How a target is seen: shown as drawn (`true`), gone (`false`), or on its way. Plain, not tagged: `visible` asks it
+ * of every mark each frame, and `typeof` tells it apart at half the cost of a tag's guard (bench/micro stage2, a
+ * timeline's frame of 10 turns: 1.7M frames/s told apart by `Data.taggedEnum` guards, 3.4M by `typeof`, as by the tag
+ * read raw).
+ */
+type Seen = boolean | Midway
 
 /**
  * How many of a list, from its start, hold: the ones that do come first (those that have started, of a list in order
@@ -66,10 +73,10 @@ const turnsOf = (events: ReadonlyArray<Vis>): ReadonlyArray<Vis> =>
 /** How a target is at `time`, by its turns: hidden before its first if that is a reveal. */
 const seen = (turns: ReadonlyArray<Vis>, time: number): Seen => {
   const g = turns[countWhile(turns, (v) => !(v.start > time)) - 1]
-  if (g === undefined) return turns[0]?.kind === "reveal" ? HIDDEN : SHOWN
-  if (time >= g.end) return g.kind === "reveal" ? SHOWN : HIDDEN
+  if (g === undefined) return turns[0]?.kind !== "reveal"
+  if (time >= g.end) return g.kind === "reveal"
   const h = (time - g.start) / (g.end - g.start)
-  return { _tag: "Partial", vis: g, x: g.kind === "reveal" ? h : 1 - h }
+  return { vis: g, x: g.kind === "reveal" ? h : 1 - h }
 }
 
 const byStart = (a: Vis, b: Vis) => a.start - b.start || a.order - b.order
@@ -123,7 +130,8 @@ export const namedIn = (scene: Scene.Scene, vis: ReadonlyMap<string, ReadonlyArr
   }
 }
 
-const isOpen = (m: Mark): m is Scene.Path => m._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed)
+const isPath = /*#__PURE__*/ Data.taggedEnum<Mark>().$is("Path")
+const isOpen = (m: Mark): m is Scene.Path => isPath(m) && Array.every(m.outline.contours, (c) => !c.closed)
 
 const NONE: ReadonlyArray<Wrap> = []
 
@@ -142,9 +150,10 @@ export const visible = (
     const m = scene.marks[i]
     const turns = named.lists[i]
     if (m === undefined) continue
-    const s = turns === undefined ? SHOWN : seen(turns, time)
-    if (s._tag !== "Partial") {
-      if (s._tag === "Shown") marks.push(m)
+    // A mark no turn names shows as drawn.
+    const s = turns === undefined || seen(turns, time)
+    if (typeof s === "boolean") {
+      if (s) marks.push(m)
       continue
     }
     const { vis: v, x } = s

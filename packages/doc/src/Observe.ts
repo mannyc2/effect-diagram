@@ -282,7 +282,7 @@ export const boundIn = (fiber: Fiber.Fiber<unknown, unknown>, category: number =
 export const emit = (event: Types.Event): Effect.Effect<void> =>
   Effect.withFiberSucceed((fiber) => {
     const sink = fiber.getRef(Current)
-    if (sink === undefined || (sink.mask & Types.CATEGORY_OF[event._tag]) === 0) return
+    if (sink === undefined || (sink.mask & Types.categoryOf(event)) === 0) return
     sink.emit(event, linkIn(fiber.context))
   })
 

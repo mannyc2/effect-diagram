@@ -720,7 +720,7 @@ export const select = (
   Array.filter(
     entries,
     (entry) =>
-      entry.event._tag === tag &&
+      Predicate.isTagged(entry.event, tag) &&
       (where === undefined || Array.every(Record.toEntries(where), ([k, v]) => fieldOf(entry.event, k) === v))
   )
 

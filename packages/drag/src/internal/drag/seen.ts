@@ -15,7 +15,7 @@ import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { placedMark } from "./memory.ts"
-import { isIconMark, isImageMark, isPathMark, isRectMark, isTextMark } from "./tags.ts"
+import { isEllipseMark, isIconMark, isImageMark, isPathMark, isRectMark, isTextMark } from "./tags.ts"
 
 type Mark = Scene.Mark
 
@@ -158,16 +158,14 @@ const cornersMove = (a: Mark, b: Mark): number => {
  * picture).
  */
 const shapeMove = (a: Mark, b: Mark): number => {
-  if (isPathMark(a) && isPathMark(b)) return pointsMove(a, b)
-  if (isPathMark(a) || isPathMark(b) || a._tag !== b._tag) return Infinity
-  const same = isTextMark(a) && isTextMark(b)
-    ? sameWords(a, b)
-    : isIconMark(a) && isIconMark(b)
-    ? a.name === b.name
-    : !isImageMark(a) || !isImageMark(b) || samePicture(a, b)
-  if (!same) return Infinity
-  const corner = (isRectMark(a) && isRectMark(b)) || (isImageMark(a) && isImageMark(b)) ? cornerMove(a, b) : 0
-  return Math.max(corner, cornersMove(a, b))
+  if (isPathMark(a)) return isPathMark(b) ? pointsMove(a, b) : Infinity
+  if (isRectMark(a)) return isRectMark(b) ? Math.max(cornerMove(a, b), cornersMove(a, b)) : Infinity
+  if (isTextMark(a)) return isTextMark(b) && sameWords(a, b) ? cornersMove(a, b) : Infinity
+  if (isIconMark(a)) return isIconMark(b) && a.name === b.name ? cornersMove(a, b) : Infinity
+  if (isImageMark(a)) {
+    return isImageMark(b) && samePicture(a, b) ? Math.max(cornerMove(a, b), cornersMove(a, b)) : Infinity
+  }
+  return isEllipseMark(b) ? cornersMove(a, b) : Infinity
 }
 
 /** A paint value's colour in each palette, light then dark, in OKLab; none where it names none. */

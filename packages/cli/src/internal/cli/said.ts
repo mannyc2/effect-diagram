@@ -32,16 +32,18 @@ export const refuse = (
   return errs.length === 0 ? Effect.void : Effect.fail(invalid(errs))
 }
 
-const WHY: Partial<Record<string, string>> = {
-  NotFound: "no such file or folder",
-  PermissionDenied: "permission denied"
-}
-
 const isDiagramError = /*#__PURE__*/ Schema.is(Problem.DiagramError)
 const isUserError = /*#__PURE__*/ Schema.is(CliError.UserError)
 
+const { $is: isReason } = /*#__PURE__*/ Data.taggedEnum<PlatformError.PlatformError["reason"]>()
 /** Whether a platform failure is an argument it refused, rather than the system's own failure on a path. */
-export const isBadArgument = /*#__PURE__*/ Data.taggedEnum<PlatformError.PlatformError["reason"]>().$is("BadArgument")
+export const isBadArgument = /*#__PURE__*/ isReason("BadArgument")
+const isNotFound = /*#__PURE__*/ isReason("NotFound")
+const isPermissionDenied = /*#__PURE__*/ isReason("PermissionDenied")
+
+/** Why the system failed on a path: in words where its tag has some, else its own description, else its tag. */
+const whyOf = (r: PlatformError.SystemError): string =>
+  isNotFound(r) ? "no such file or folder" : isPermissionDenied(r) ? "permission denied" : r.description ?? r._tag
 /** Whether a diagram failed for going past its budget, rather than for its problems. */
 const isTooLarge = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>().$is("TooLarge")
 
@@ -55,9 +57,7 @@ export const said = (e: unknown, at: string | undefined): string => {
   if (PlatformError.isPlatformError(e)) {
     const r = e.reason
     if (isBadArgument(r) || r.pathOrDescriptor === undefined) return r.message
-    return `cannot ${String.startsWith(r.method, "read") ? "read" : "write"} ${r.pathOrDescriptor}: ${
-      WHY[r._tag] ?? r.description ?? r._tag
-    }`
+    return `cannot ${String.startsWith(r.method, "read") ? "read" : "write"} ${r.pathOrDescriptor}: ${whyOf(r)}`
   }
   const where = at === undefined ? "" : `${at}: `
   if (isDiagramError(e)) {

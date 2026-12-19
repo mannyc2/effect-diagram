@@ -8,6 +8,7 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import type { Match } from "./blend.ts"
 import { isShape, isText } from "./marks.ts"
 
@@ -17,7 +18,7 @@ const centre = (m: Mark): Scene.Point => {
   const b = Scene.bounds([m])
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
-const compatible = (a: Mark, b: Mark) => (isShape(a) ? isShape(b) : a._tag === b._tag)
+const compatible = (a: Mark, b: Mark) => (isShape(a) ? isShape(b) : Predicate.isTagged(b, a._tag))
 const keyOf = (kind: Exclude<Match, "near">) => (m: Mark): string | undefined => {
   const k = kind === "part" ? m.part : kind === "key" ? m.key : m.row
   return kind === "id" ? m.id : k === undefined ? undefined : `${m.role}\u0000${k}`

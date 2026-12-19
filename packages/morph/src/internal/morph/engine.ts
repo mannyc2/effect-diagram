@@ -15,6 +15,7 @@ import * as Data from "effect/Data"
 import { constFalse, constTrue, constUndefined } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import { type Geometry, geometryOf, identity, isPath, isShape, isText, sameCounts, tidy } from "./marks.ts"
 import { type Apart, apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { alignMany, fitsAsWritten } from "./outline.ts"
@@ -388,9 +389,8 @@ export const aligned = (
 const shaped = (marks: ReadonlyArray<Mark>, anchor: number, resample: number | undefined): ReadonlyArray<Mark> => {
   if (marks.length < 2 || !Array.every(marks, isShape)) return marks
   const first = marks[0]
-  const alike = Array.every(marks, (m) => m._tag === first?._tag) &&
-    (first === undefined || !isPath(first) ||
-      Array.every(marks, (m) => isPath(m) && sameCounts(m.outline, first.outline))) &&
+  const alike = first !== undefined && Array.every(marks, (m) => Predicate.isTagged(m, first._tag)) &&
+    (!isPath(first) || Array.every(marks, (m) => isPath(m) && sameCounts(m.outline, first.outline))) &&
     inOrder(marks, anchor)
   return alike ? marks : aligned(marks, anchor, resample) ?? marks
 }

@@ -9,6 +9,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/requirement-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(RequirementDiagram, mermaid)
@@ -113,9 +114,9 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
       const box = (part: string) => {
         const r = Option.getOrUndefined(
-          Array.findFirst(scene.marks, (k) => k.part === part && k._tag === "Rect" && k.role === "node")
+          Array.findFirst(scene.marks, (k) => k.part === part && isRect(k) && k.role === "node")
         )
-        if (r?._tag !== "Rect") throw new Error(`no box for ${part}`)
+        if (!isRect(r)) throw new Error(`no box for ${part}`)
         return r
       }
       const check = box("elements/check")
@@ -127,7 +128,7 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       expect(check.y < contrast.y && contrast.y < nontext.y).toBe(true)
       // The line to nontext goes round contrast, not through it.
       const line = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "relations/check->nontext"))
-      const xs = line?._tag === "Path"
+      const xs = isPath(line)
         ? Array.filter(line.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
         : []
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(contrast.x + contrast.width)
@@ -165,22 +166,22 @@ layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
-      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
-      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      const boxes = Array.filter(scene.marks, (m) => isRect(m) && m.role === "node")
+      const middles = Array.map(boxes, (m) => (isRect(m) ? m.x + m.width / 2 : 0))
       expect(boxes.length).toBe(5)
       expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
-      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (isRect(m) ? m.x + m.width : 0)))
       const xs = Array.flatMap(
         scene.marks,
         (m) =>
-          m._tag === "Path" && m.role === "edge"
+          isPath(m) && m.role === "edge"
             ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
             : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(
         scene.marks,
-        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+        (m) => (isText(m) ? String.split(Array.join(m.lines, " "), /\s+/) : [])
       )
       const said = Array.flatMap([...String.matchAll(text, /text: "([^"]+)"/g)], (m) => String.split(m[1] ?? "", " "))
       expect(Array.filter([...said, "page", "contrast", "resize", "reflow", "nontext"], (w) => !drawn.includes(w)))

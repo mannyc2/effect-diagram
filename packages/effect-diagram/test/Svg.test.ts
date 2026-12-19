@@ -9,6 +9,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+import { isText } from "./tags.ts"
 
 const edge: Scene.Outline = Scene.cubicOutline([{ points: [130, 30, 150, 30, 180, 30, 200, 30], closed: false }])
 
@@ -186,7 +187,7 @@ describe("a page of twelve drawings", () => {
       ...linked,
       marks: Array.map(
         linked.marks,
-        (m) => (m._tag === "Text" ? { ...m, font: { ...m.font, src: "/fonts/geist.woff2" } } : m)
+        (m) => (isText(m) ? { ...m, font: { ...m.font, src: "/fonts/geist.woff2" } } : m)
       )
     }
     expect(Svg.write(withUrl)).toContain(`src:url("/fonts/geist.woff2");font-weight:400 600`)

@@ -13,6 +13,7 @@ import * as Script from "effect-diagram/Script"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as Match from "effect/Match"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Random from "effect/Random"
@@ -116,14 +117,12 @@ export const manner: Script.Manner<State> = Manner.alongside(
   { name: "face" }
 )
 
-const align = (fact: Script.Fact): Option.Option<string> =>
-  fact._tag === "Pressed"
-    ? Option.some("contact")
-    : fact._tag === "Arrived"
-    ? Option.some("touchdown")
-    : fact._tag === "Posed"
-    ? Option.some("start")
-    : Option.none()
+const align: (fact: Script.Fact) => Option.Option<string> = /*#__PURE__*/ Match.type<Script.Fact>().pipe(
+  Match.tag("Pressed", () => Option.some("contact")),
+  Match.tag("Arrived", () => Option.some("touchdown")),
+  Match.tag("Posed", () => Option.some("start")),
+  Match.orElse(() => Option.none())
+)
 
 const draw = (state: State): Effect.Effect<Scene.Scene> =>
   Effect.succeed({

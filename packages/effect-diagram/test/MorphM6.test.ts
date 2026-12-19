@@ -21,6 +21,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import { isPath, isRect } from "./tags.ts"
 
 const card = (paint: Scene.Paint): Scene.Mark => ({
   _tag: "Rect",
@@ -245,13 +246,13 @@ describe("Morph's options (spec 03 §3.3)", () => {
     const out = Morph.blendInto({ ...Scene.empty(400, 400), marks: buffer }, [from, to], [0.5, 0.5])
     // The marks are the buffer itself, holding the blend alone: the box halfway, at 50.
     expect(out.marks).toBe(buffer)
-    expect(Array.map(buffer, (m) => (m._tag === "Rect" ? m.x : undefined))).toEqual([50])
+    expect(Array.map(buffer, (m) => (isRect(m) ? m.x : undefined))).toEqual([50])
     expect(out.marks).toEqual(Morph.blend([from, to], [0.5, 0.5]).marks)
     // A buffer that can't be written is left alone.
     const frozen = Object.freeze([box(999)])
     const fresh = Morph.blendInto({ ...Scene.empty(400, 400), marks: frozen }, [from, to], [0.25, 0.75])
     expect(fresh.marks).not.toBe(frozen)
-    expect(Array.map(fresh.marks, (m) => (m._tag === "Rect" ? m.x : undefined))).toEqual([75])
+    expect(Array.map(fresh.marks, (m) => (isRect(m) ? m.x : undefined))).toEqual([75])
     expect(frozen).toHaveLength(1)
   })
 
@@ -288,7 +289,7 @@ describe("Morph's options (spec 03 §3.3)", () => {
     }
     const numbers = (resample?: number) => {
       const m = Morph.between(one(box(0)), one(triangle), 0.5, resample === undefined ? {} : { resample }).marks[0]
-      return m?._tag === "Path" ? Array.map(m.outline.contours, (c) => c.points.length) : []
+      return isPath(m) ? Array.map(m.outline.contours, (c) => c.points.length) : []
     }
     expect(numbers(100)).toEqual([2 + 6 * 4])
     expect(numbers(50)).toEqual([2 + 6 * 8])

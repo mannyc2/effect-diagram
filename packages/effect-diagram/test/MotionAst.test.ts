@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema"
 import { appended, begin, foldEntries } from "../../motion/src/internal/motion/plan.ts"
 import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
 import { dot, page, rest } from "./script-actor.ts"
+import { isRect } from "./tags.ts"
 
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
 const rect = (id: string, x: number): Scene.Mark => ({ _tag: "Rect", id, role: "node", x, y: 0, width: 10, height: 10 })
@@ -142,7 +143,7 @@ describe("A clip spec is its node", () => {
     )
     const xOf = (s: Scene.Scene) =>
       Option.getOrUndefined(
-        Array.findFirst(s.marks, (m) => (m.id === "a" && m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+        Array.findFirst(s.marks, (m) => (m.id === "a" && isRect(m) ? Option.some(m.x) : Option.none()))
       )
     // Full motion interpolates `a.x` smoothly mid-transition; reduced motion never interpolates and keeps `fade: 200`.
     const midFull = xOf(base.sample(200))

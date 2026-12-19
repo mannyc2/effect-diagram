@@ -9,6 +9,7 @@ import * as Transition from "effect-diagram/Transition"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -21,9 +22,16 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
+import { isEllipse, isPath, isRect } from "./tags.ts"
 import { example, Toy } from "./toy.ts"
 
 const isModel = Schema.is(FlowchartModel)
+/** A timeline's reveal step. */
+const isReveal = /*#__PURE__*/ Data.taggedEnum<Motion.Step>().$is("Reveal")
+/** What a player reports: an interrupt, the end. */
+const { $is: playerSays } = /*#__PURE__*/ Data.taggedEnum<Motion.PlayerEvent>()
+const isInterrupted = /*#__PURE__*/ playerSays("Interrupted")
+const isSettled = /*#__PURE__*/ playerSays("Settled")
 const draw = (text: string, width: number): Effect.Effect<Scene.Scene> => {
   const r = Mermaid.read([mermaid])(text)
   if (Result.isFailure(r) || !isModel(r.success.model)) throw new Error("does not read")
@@ -52,11 +60,11 @@ const box = (scene: Scene.Scene, part: string) => Scene.bounds(Scene.ofPart(scen
 const centre = (b: Scene.Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 const numbers = (scene: Scene.Scene): Array<number> =>
   Array.flatMap(scene.marks, (m) =>
-    m._tag === "Path"
+    isPath(m)
       ? [...m.outline.contours[0]?.points ?? []]
-      : m._tag === "Ellipse"
+      : isEllipse(m)
       ? [m.cx, m.cy, m.rx, m.ry]
-      : m._tag === "Rect"
+      : isRect(m)
       ? [m.x, m.y, m.width, m.height]
       : [m.x, m.y])
 
@@ -112,7 +120,7 @@ describe("Motion", () => {
         Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "edges/c->e"))
       const late = edge(Transition.between(wide, edited, { curve: "linear" }).at(199.999))
       const target = edge(edited)
-      if (late?._tag !== "Path" || target?._tag !== "Path") throw new Error("edges are paths")
+      if (!isPath(late) || !isPath(target)) throw new Error("edges are paths")
       expect(late.outline.contours[0]?.points.length).toBe(target.outline.contours[0]?.points.length)
       Array.forEach(late.outline.contours[0]?.points ?? [], (v, i) =>
         expect(v).toBeCloseTo(target.outline.contours[0]?.points[i] ?? NaN, 1))
@@ -141,7 +149,7 @@ describe("Motion", () => {
       })
       const shape = tr.at(100).marks[0]
       expect(shape?._tag).toBe("Path")
-      expect(shape?._tag === "Path" && ((shape.outline.contours[0]?.points.length ?? 0) - 2) / 6).toBe(24)
+      expect(isPath(shape) && ((shape.outline.contours[0]?.points.length ?? 0) - 2) / 6).toBe(24)
     }))
 
   it("splits a whole into its pieces and merges them back, each copy with its own id", () => {
@@ -197,7 +205,7 @@ describe("Motion", () => {
         targets: ["x"],
         duration: 400
       }])
-      expect(Array.map(tl.steps.slice(1), (s) => (s._tag === "Reveal" ? s.targets : []))).toEqual(
+      expect(Array.map(tl.steps.slice(1), (s) => (isReveal(s) ? s.targets : []))).toEqual(
         Array.map(parts, (p) => [p])
       )
       expect(tl.durationMs).toBe(parts.length * 100)
@@ -213,19 +221,19 @@ describe("Motion", () => {
       const edge = Option.getOrUndefined(
         Array.findFirst(
           scene.marks,
-          (m): m is Scene.Path => m._tag === "Path" && m.role === "edge" && !m.outline.contours[0]?.closed
+          (m): m is Scene.Path => isPath(m) && m.role === "edge" && !m.outline.contours[0]?.closed
         )
       )
       const at = parts.indexOf(edge?.part ?? "")
       const half = Option.getOrUndefined(Array.findFirst(tl.at(at * 100 + 50).marks, (m) => m.id === edge?.id))
-      if (edge === undefined || half?._tag !== "Path") throw new Error("an edge mid-reveal")
+      if (edge === undefined || !isPath(half)) throw new Error("an edge mid-reveal")
       expect(Scene.length(half.outline)).toBeCloseTo(Scene.length(edge.outline) / 2, 6)
       // Laid out once: every frame's marks sit where the whole drawing put them.
       const placed = new Map(Array.map(scene.marks, (m) => [m.id, m]))
       expect(
         Array.every(
-          Array.filter(tl.at(at * 100 + 50).marks, (m) => m._tag === "Rect"),
-          (m) => placed.get(m.id)?._tag === "Rect"
+          Array.filter(tl.at(at * 100 + 50).marks, isRect),
+          (m) => isRect(placed.get(m.id))
         )
       )
         .toBe(true)
@@ -511,12 +519,12 @@ describe("Motion", () => {
       yield* TestClock.adjust(100)
       yield* tl.awaitSettled
       yield* Scope.close(scope, Exit.void)
-      expect(Array.filter(gotEvents, (e) => e._tag === "Interrupted").length).toBe(1)
-      expect(Array.filter(gotEvents, (e) => e._tag === "Settled").length).toBe(2)
+      expect(Array.filter(gotEvents, isInterrupted).length).toBe(1)
+      expect(Array.filter(gotEvents, isSettled).length).toBe(2)
       // Velocity kept through the interrupt: the box goes on right past where it was cut before it turns back.
       const xs = Array.map(gotFrames, (sc) => {
         const m = sc.marks[0]
-        return m?._tag === "Rect" ? m.x : 0
+        return isRect(m) ? m.x : 0
       })
       expect(Number.ReducerMax.combineAll(xs.slice(cut))).toBeGreaterThan(xs[cut] ?? 0)
     }))

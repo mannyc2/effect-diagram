@@ -43,6 +43,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { listsOf } from "../../core/src/internal/run/pipeline.ts"
 import * as Chart from "../src/kit/Chart.ts"
+import { isText } from "./tags.ts"
 
 /** A module under src/types, by its folder and file. */
 const typeModule = (file: string) =>
@@ -403,13 +404,13 @@ describe("Style", () => {
       expect(mark(tm.scene, "nodes/sec")?.paint?.fill).toBe("danger")
       expect(mark(tm.scene, "nodes/leaf")?.paint?.fill).not.toBe("danger")
       const secText = Option.getOrUndefined(
-        Array.findFirst(tm.scene.marks, (m) => m._tag === "Text" && m.part === "nodes/sec")
+        Array.findFirst(tm.scene.marks, (m) => isText(m) && m.part === "nodes/sec")
       )
       const leafText = Option.getOrUndefined(
-        Array.findFirst(tm.scene.marks, (m) => m._tag === "Text" && m.part === "nodes/leaf")
+        Array.findFirst(tm.scene.marks, (m) => isText(m) && m.part === "nodes/leaf")
       )
-      expect(secText?._tag === "Text" ? secText.font.weight : undefined).toBe(700)
-      expect(leafText?._tag === "Text" ? leafText.font.weight : undefined).not.toBe(700)
+      expect(isText(secText) ? secText.font.weight : undefined).toBe(700)
+      expect(isText(leafText) ? leafText.font.weight : undefined).not.toBe(700)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("attaches remove fixes to unmet layout rules, resolves multi-run sections, and reports when.state", () =>

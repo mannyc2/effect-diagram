@@ -11,6 +11,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/treeview-docs.json" with { type: "json" }
+import { isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(TreeView, mermaid)
@@ -88,17 +89,17 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
       Array.forEach(ids.slice(1), (id, i) => expect(at(id).y).toBeGreaterThan(at(ids[i] ?? "").y))
       const left = (id: string) => {
         const box = mark(scene, `entries/${id}`)
-        return box?._tag === "Rect" ? box.x : NaN
+        return isRect(box) ? box.x : NaN
       }
       expect(left("App.tsx")).toBeGreaterThan(left("src"))
       expect(left("index.ts")).toBe(left("App.tsx"))
       expect(left(".env")).toBe(left("src"))
       const label = mark(scene, "entries/src#label")
-      expect(label?._tag === "Text" && label.font.weight).toBe(600)
+      expect(isText(label) && label.font.weight).toBe(600)
       expect(mark(scene, "entries/App.tsx")?.paint?.fill).toBe("accentTint")
       const notes = Array.filter(scene.marks, (n) => n.role === "note")
       expect(Array.map(notes, (n) => n.part)).toEqual(["entries/App.tsx", "entries/index.ts", "entries/.env"])
-      expect(new Set(Array.map(notes, (n) => n._tag === "Text" && n.x)).size).toBe(1)
+      expect(new Set(Array.map(notes, (n) => isText(n) && n.x)).size).toBe(1)
       expect(Array.map(Array.filter(scene.marks, (n) => n.role === "edge"), (n) => n.part)).toEqual([
         "entries/App.tsx",
         "entries/index.ts"
@@ -155,14 +156,14 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
           .toEqual([])
         expect(problems, `at ${width}`).toEqual([])
         for (const n of scene.marks) {
-          if (n._tag !== "Text" || n.role !== "note") continue
+          if (!isText(n) || n.role !== "note") continue
           const row = mark(scene, n.part ?? "")
           const note = Option.getOrUndefined(Array.findFirst(m.entries, (e) => `entries/${e.id}` === n.part))?.note
           expect(Array.join(n.lines, " "), `${n.part} at ${width}`).toBe(note)
           expect(n.x + Number.ReducerMax.combineAll(n.widths), `${n.part} at ${width}`).toBeLessThanOrEqual(scene.width)
           // Its row as tall as its lines.
           const tall = n.lines.length * n.font.size * (n.font.lineHeight ?? 1.25)
-          expect(row?._tag === "Rect" ? row.height : 0, `${n.part}'s row at ${width}`).toBeGreaterThanOrEqual(tall)
+          expect(isRect(row) ? row.height : 0, `${n.part}'s row at ${width}`).toBeGreaterThanOrEqual(tall)
         }
       }
     }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)))

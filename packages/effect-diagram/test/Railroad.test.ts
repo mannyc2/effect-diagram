@@ -12,6 +12,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/railroad-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Railroad, mermaid)
@@ -93,15 +94,15 @@ layer(Testing.TestTextMetrics.layer())("Railroad", (it) => {
       }
       const { problems, scene } = yield* draw({ ...m, look }, 768)
       const mine = Array.filter(scene.marks, (k) => k.part === "rules/a")
-      expect(Array.map(Array.filter(mine, (k) => k._tag === "Rect" && k.role === "node"), (k) => k.paint?.fill))
+      expect(Array.map(Array.filter(mine, (k) => isRect(k) && k.role === "node"), (k) => k.paint?.fill))
         .toEqual([
           "danger",
           "danger"
         ])
-      expect(Array.every(Array.filter(mine, (k) => k._tag === "Path"), (k) => k.paint?.stroke === "accentLine")).toBe(
+      expect(Array.every(Array.filter(mine, isPath), (k) => k.paint?.stroke === "accentLine")).toBe(
         true
       )
-      expect(Array.every(Array.filter(mine, (k) => k._tag === "Text"), (k) => k.paint?.fill === "accent")).toBe(true)
+      expect(Array.every(Array.filter(mine, isText), (k) => k.paint?.fill === "accent")).toBe(true)
       expect(Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "rules/a"))?.paint?.fill).toBe("none")
       expect(Array.some(scene.marks, (k) => k.part === "rules/b")).toBe(false)
       expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
@@ -124,7 +125,7 @@ layer(Testing.TestTextMetrics.layer())("Railroad", (it) => {
     Effect.gen(function*() {
       // Before the fix, only a rule's top-level sequence wrapped; a sequence inside choice, optional or repetition ran
       // past 390 px (JSON 458 px, URI ABNF 562 px, SemVer 582 px).
-      const words = (s: Scene.Scene) => Array.flatMap(s.marks, (k) => (k._tag === "Text" ? k.lines : []))
+      const words = (s: Scene.Scene) => Array.flatMap(s.marks, (k) => (isText(k) ? k.lines : []))
       const grammars = [
         // Choice (first alt and later alt), optional, and repetitions (0+, 1+, counted).
         `railroad-abnf-beta

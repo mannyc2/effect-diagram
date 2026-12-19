@@ -12,6 +12,7 @@ import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
 import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
+import { isRect } from "./tags.ts"
 
 const PALETTE: Scene.Scene["palette"] = { ink: { light: "#000000", dark: "#ffffff" } }
 
@@ -49,7 +50,7 @@ const one = (...marks: ReadonlyArray<Scene.Mark>): Scene.Scene => ({
 /** The same scene as another object, down to its marks, so no plan kept for the one answers for the other. */
 const again = (s: Scene.Scene): Scene.Scene => ({ ...s, marks: Array.map(s.marks, (m) => ({ ...m })) })
 
-const xOf = (s: Scene.Scene) => Array.map(s.marks, (m) => (m._tag === "Rect" ? m.x : undefined))
+const xOf = (s: Scene.Scene) => Array.map(s.marks, (m) => (isRect(m) ? m.x : undefined))
 
 describe("a blend's plan", () => {
   const a = one(box(0, { fill: "#ff0000", strokeWidth: 2 }))

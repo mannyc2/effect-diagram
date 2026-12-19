@@ -12,6 +12,7 @@ import * as Text from "effect-diagram/Text"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { isPath, isRect } from "./tags.ts"
 
 const sync = (v: Visual.Visual) => Visual.compile(v, { measure: Text.measureBuiltin })
 
@@ -188,7 +189,7 @@ describe("Visual: ids (a mark numbered under the id above it, no id drawn twice)
       const stroked = (key: string) =>
         Array.flatMap(
           Visual.evaluate(lines, { paints: new Map([[key, { stroke: "accent" }]]) }).marks,
-          (m) => (m._tag === "Path" ? [[m.id, m.paint?.stroke]] : [])
+          (m) => (isPath(m) ? [[m.id, m.paint?.stroke]] : [])
         )
       expect([stroked("c"), stroked("c#2")]).toEqual([
         [["c", "accent"], ["c#2", "accent"]],
@@ -212,7 +213,7 @@ describe("Motion.visualSignal: the ids it repaints by are Visual's", () => {
         yield clip
       })
       const fills = (t: number) =>
-        Array.flatMap(timeline.sample(t).marks, (m) => (m._tag === "Rect" ? [[m.id, m.paint?.fill]] : []))
+        Array.flatMap(timeline.sample(t).marks, (m) => (isRect(m) ? [[m.id, m.paint?.fill]] : []))
       const all = (fill: string) => Array.map(["v.0", "card.0", "card.1", "card#2.0", "card#2.1"], (id) => [id, fill])
       expect(fills(0)).toEqual(all("#d03030"))
       expect(fills(timeline.durationMs)).toEqual(all("#3050d0"))
@@ -245,7 +246,7 @@ describe("Motion.visualSignal: the ids it repaints by are Visual's", () => {
         yield clip
       })
       const fills = (t: number) =>
-        Array.flatMap(timeline.sample(t).marks, (m) => (m._tag === "Rect" ? [[m.id, m.paint?.fill]] : []))
+        Array.flatMap(timeline.sample(t).marks, (m) => (isRect(m) ? [[m.id, m.paint?.fill]] : []))
       // The first box is drawn v.0#2, the scene keeping v.0; the box given v is v#2, the root keeping v.
       expect(fills(timeline.durationMs)).toEqual([["v.0#2", "#3050d0"], ["v#2", "#3050d0"], ["v.0", "#000000"]])
     }))

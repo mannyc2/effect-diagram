@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/sankey-docs.json" with { type: "json" }
+import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Sankey, mermaid)
@@ -243,7 +244,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         draw(m).pipe(
           Effect.map((d) => {
             const k = mark(d.scene, "nodes/b.label")
-            return k._tag === "Text" ? k.lines : []
+            return isText(k) ? k.lines : []
           })
         )
       expect(yield* lines({ ...flow, prefix: "$", suffix: " k" })).toEqual(["b $3 k"])

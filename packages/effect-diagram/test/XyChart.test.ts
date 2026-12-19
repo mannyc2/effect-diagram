@@ -13,6 +13,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
+import { isEllipse, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(XyChart, mermaid)
@@ -31,7 +32,7 @@ const months = (n: number, long = false) =>
 const words = (scene: Scene.Scene, prefix: string) =>
   Array.flatMap(
     scene.marks,
-    (k) => (k._tag === "Text" && String.startsWith(k.id, prefix) ? [Array.join(k.lines, " ")] : [])
+    (k) => (isText(k) && String.startsWith(k.id, prefix) ? [Array.join(k.lines, " ")] : [])
   )
 
 const years = globalThis.Array.from(
@@ -280,14 +281,14 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       const rows = (n: number) =>
         globalThis.Array.from({ length: n }, (_, i) => ({ label: `p${i}`, values: [Math.sin(i)] }))
       const dense = yield* draw({ x: { min: 0, max: 119 }, series: [{ kind: "line" }], rows: rows(120) }, 390)
-      const dots = Array.filter(dense.scene.marks, (k) => k._tag === "Ellipse")
+      const dots = Array.filter(dense.scene.marks, isEllipse)
       expect(dots.length).toBe(120)
       expect(Array.every(dots, (k) => k.paint?.fill === "none" && k.paint.stroke === undefined)).toBe(true)
       expect(new Set(Array.map(dots, (k) => k.part)).size).toBe(120)
       expect(codes(dense.problems)).not.toContain("omitted")
       const sparse = Array.filter(
         (yield* draw({ series: [{ kind: "line" }], rows: rows(6) }, 768)).scene.marks,
-        (k) => k._tag === "Ellipse"
+        isEllipse
       )
       expect(sparse.length).toBe(6)
       expect(Array.every(sparse, (k) => k.paint?.fill !== "none")).toBe(true)

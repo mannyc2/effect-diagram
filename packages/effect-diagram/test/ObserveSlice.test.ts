@@ -8,10 +8,15 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Observe from "effect-diagram/Observe"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { Toy } from "./toy.ts"
+
+/** The library's events this file tells apart. */
+const isScopeEvent = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("ScopeEvent")
 
 /** A diff that its own schema reads back: what a question answers with. */
 const decodeDiff = Schema.decodeEffect(Observe.GeometryDiff)
@@ -377,7 +382,7 @@ describe("the seed, a slice's first cause", () => {
     // Nothing is a seed's cause.
     const { edges, steps } = Observe.slice(entries, "m0")
     const seed = Array.findFirst(steps, (s) => s.kind === "seed")
-    expect(Array.filter(edges, (e) => seed._tag === "Some" && e.to === seed.value.node)).toEqual([])
+    expect(Array.filter(edges, (e) => Option.isSome(seed) && e.to === seed.value.node)).toEqual([])
   })
 
   it("is the nearest span's above it, whatever the trace was told after", () => {
@@ -460,7 +465,7 @@ describe("openScopes", () => {
     // Both opened in span s; the close (id 2) says it was open 10 ms at 10, the time scope 1 opened. By time alone it
     // would close scope 1; by id it closes scope 2, so scope 1 is the one left open.
     const withId = (e: Observe.Entry, id: string): Observe.Entry =>
-      e.event._tag === "ScopeEvent" ? { ...e, event: { ...e.event, id } } : e
+      isScopeEvent(e.event) ? { ...e, event: { ...e.event, id } } : e
     const left = Observe.openScopes([
       withId(open(0, 0, "s"), "1"),
       withId(open(1, 5, "s"), "2"),

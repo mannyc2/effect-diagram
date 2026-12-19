@@ -13,6 +13,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import docs from "./corpus/treemap-docs.json" with { type: "json" }
+import { isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Treemap, mermaid)
@@ -23,11 +24,11 @@ const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width }
 const laws = td.laws()
 const rect = (scene: Scene.Scene, id: string) => {
   const m = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === `nodes/${id}`))
-  return m?._tag === "Rect" ? m : undefined
+  return isRect(m) ? m : undefined
 }
 const words = (scene: Scene.Scene, id: string) => {
   const m = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
-  return m?._tag === "Text" ? Array.join(m.lines, " ") : undefined
+  return isText(m) ? Array.join(m.lines, " ") : undefined
 }
 
 layer(Testing.TestTextMetrics.layer())("Treemap", (it) => {
@@ -221,7 +222,7 @@ layer(Testing.TestTextMetrics.layer())("Treemap", (it) => {
           const { problems, scene } = yield* draw(m, width)
           const labels = Array.flatMap(
             scene.marks,
-            (k) => (k._tag === "Text" && String.endsWith(k.id, "#label") ? [k] : [])
+            (k) => (isText(k) && String.endsWith(k.id, "#label") ? [k] : [])
           )
           const fonts = Array.map(labels, (k) => k.font)
           assertTrue(Array.isReadonlyArrayNonEmpty(fonts))

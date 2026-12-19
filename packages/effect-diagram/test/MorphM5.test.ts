@@ -10,6 +10,7 @@ import * as Array from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import { isText } from "./tags.ts"
 
 const rect = (id: string, extra: Partial<Scene.Rect>): Scene.Mark => ({
   _tag: "Rect",
@@ -83,7 +84,7 @@ describe("Morph text of different line counts (M5)", () => {
     const mid = Morph.between(one, two, 0.5)
     const fonts = Array.flatMap(
       mid.marks,
-      (m) => (m._tag === "Text" ? [[m.lines.length, m.font.size, m.font.lineHeight]] : [])
+      (m) => (isText(m) ? [[m.lines.length, m.font.size, m.font.lineHeight]] : [])
     )
     expect(fonts).toHaveLength(2)
     const withLines = (n: number) => Option.getOrUndefined(Array.findFirst(fonts, (f) => f[0] === n))

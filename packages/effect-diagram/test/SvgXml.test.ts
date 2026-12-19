@@ -17,6 +17,7 @@ import * as Types from "effect-diagram/Types"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Xml from "effect/encoding/Xml"
 import * as FileSystem from "effect/FileSystem"
@@ -57,6 +58,12 @@ const services = Layer.mergeAll(Layer.succeed(Text.TextMetrics, Text.metricsBuil
 
 type Events = ReadonlyArray<Xml.Event>
 
+/** What XML reads: an element opened, one closed, text between. */
+const { $is: xmlIs } = /*#__PURE__*/ Data.taggedEnum<Xml.Event>()
+const isStart = /*#__PURE__*/ xmlIs("StartElement")
+const isEnd = /*#__PURE__*/ xmlIs("EndElement")
+const isWords = /*#__PURE__*/ xmlIs("Text")
+
 /** A self-contained drawing holds each font as one data URL inside `<style>`: one token, past the default limit. */
 const decode = (svg: string) =>
   Stream.make(svg).pipe(
@@ -92,11 +99,11 @@ const dangling = (events: Events): ReadonlyArray<string> => {
     urls(where, v)
   }
   for (const e of events) {
-    if (e._tag === "StartElement") {
+    if (isStart(e)) {
       open.push(e.name)
       for (const [k, v] of Record.toEntries(e.attributes)) attribute(e.name, k, v)
-    } else if (e._tag === "EndElement") open.pop()
-    else if (e._tag === "Text" && open.at(-1) === "style") urls("<style>", e.text)
+    } else if (isEnd(e)) open.pop()
+    else if (isWords(e) && open.at(-1) === "style") urls("<style>", e.text)
   }
   return [
     ...Array.map(Array.filter([...ids], ([, n]) => n > 1), ([id, n]) => `id ${Formatter.format(id)} ${n} times`),
@@ -313,14 +320,14 @@ const said = (events: Events) => {
   }
   const open: Array<string> = []
   for (const e of events) {
-    if (e._tag === "StartElement") {
+    if (isStart(e)) {
       open.push(e.name)
       const mark = e.attributes["data-mark"]
       if (mark !== undefined) out.marks.push(mark)
-    } else if (e._tag === "EndElement") open.pop()
-    else if (e._tag === "Text" && open.at(-1) === "title") out.title += e.text
-    else if (e._tag === "Text" && open.at(-1) === "desc") out.description += e.text
-    else if (e._tag === "Text" && open.at(-1) === "tspan") out.lines.push(e.text)
+    } else if (isEnd(e)) open.pop()
+    else if (isWords(e) && open.at(-1) === "title") out.title += e.text
+    else if (isWords(e) && open.at(-1) === "desc") out.description += e.text
+    else if (isWords(e) && open.at(-1) === "tspan") out.lines.push(e.text)
   }
   return out
 }

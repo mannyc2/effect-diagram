@@ -7,8 +7,12 @@ import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+
+/** A group among a scene's nested nodes. */
+const isGroup = /*#__PURE__*/ Data.taggedEnum<Scene.Nested>().$is("Group")
 
 const rect = (id: string, paint: Scene.Paint, over: Partial<Omit<Scene.Rect, "_tag">> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -97,10 +101,7 @@ describe("the SVG writer's pieces", () => {
     expect(filter?.tag).toBe("filter")
     expect(out).toContain(Svg.writeNode(filter!, literal))
     const group = Option.getOrUndefined(
-      Array.findFirst(
-        Scene.nested(scene),
-        (n): n is Extract<Scene.Nested, { readonly _tag: "Group" }> => n._tag === "Group"
-      )
+      Array.findFirst(Scene.nested(scene), isGroup)
     )
     const shadow = Option.getOrUndefined(Svg.groupFilter(group!, scene.defs))
     expect(shadow?.tag).toBe("filter")

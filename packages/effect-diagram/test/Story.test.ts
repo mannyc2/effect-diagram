@@ -1,16 +1,21 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Motion from "effect-diagram/Motion"
+import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Story from "effect-diagram/Story"
 import * as Testing from "effect-diagram/testing"
 import type * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
+
+/** A failure past a size limit, the one reason that holds no problems. */
+const isTooLarge = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>().$is("TooLarge")
 
 const withNode = (id: string) => (m: Model): Model => ({ ...m, nodes: [...m.nodes, { id, label: id }] })
 const parts = (s: Scene.Scene) => Array.map(Scene.parts(s), (p) => p.part)
@@ -125,7 +130,7 @@ describe("Story", () => {
     expect(spec.type).toBe(Toy.name)
     const other = Story.fromSpec(Toy, { ...spec, type: "sequence" })
     expect(Result.isFailure(other)).toBe(true)
-    const problems = Result.isFailure(other) && other.failure.reason._tag !== "TooLarge"
+    const problems = Result.isFailure(other) && !isTooLarge(other.failure.reason)
       ? other.failure.reason.problems
       : []
     expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["wrong-value", "/type"]])

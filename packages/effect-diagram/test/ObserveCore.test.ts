@@ -11,6 +11,7 @@ import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -25,6 +26,11 @@ import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
+
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isScopeEvent = /*#__PURE__*/ eventIs("ScopeEvent")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
 
 const cacheHit: Observe.Event = { _tag: "CacheOp", cache: "visual", op: "hit", key: "a" }
 const pass0: Observe.Event = { _tag: "PassSnapshot", stage: "draw/pass", pass: 0, boxes: [] }
@@ -41,7 +47,7 @@ const isolated = <A, E, R>(self: Effect.Effect<A, E, R>) =>
 
 /** The scope events a recorder kept. */
 const scopeEvents = (r: Observe.FlightRecorder) =>
-  Array.flatMap(r.snapshot(), ({ event }) => (event._tag === "ScopeEvent" ? [event] : []))
+  Array.flatMap(r.snapshot(), ({ event }) => (isScopeEvent(event) ? [event] : []))
 
 describe("trackScope", () => {
   it.effect("a scope whose finalizer dies is still told closed, with the finalizers it ran and its exit", () =>
@@ -323,7 +329,7 @@ describe("span events", () => {
         `{"unit":"draw","ok":true,"fields.__proto__":"p","fields.constructor":"c"}`
       )
       const event = Observe.fromSpanEvent("ed.obs.WideEvent", read)
-      assert(event?._tag === "WideEvent")
+      assert(isWideEvent(event))
       expect(Record.keys(event.fields)).toEqual(["__proto__", "constructor"])
       expect(Record.get(event.fields, "__proto__")).toEqual(Option.some("p"))
       // A `__proto__` attribute made the fields' prototype would hand the codec a `unit` no attribute has.

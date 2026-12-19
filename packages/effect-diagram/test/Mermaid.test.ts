@@ -16,6 +16,7 @@ import { mermaid as state } from "effect-diagram/types/state/mermaid"
 import { mermaid as usecase } from "effect-diagram/types/usecase/mermaid"
 import { mermaid as xychart } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
@@ -39,11 +40,15 @@ const reasonOf = (text: string, options?: Parameters<typeof read>[1]) => {
   if (Result.isSuccess(r)) throw new Error("read")
   return r.failure.reason
 }
+/** Why a read failed: text it could not read, or a model the type refused. */
+const { $is: reasonIs } = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>()
+const isUnreadable = /*#__PURE__*/ reasonIs("Unreadable")
+const isInvalid = /*#__PURE__*/ reasonIs("Invalid")
 const messages = (problems: ReadonlyArray<Problem.Problem>) => Array.map(problems, (p) => p.message)
 
 const ofFailure = (text: string) => {
   const reason = reasonOf(text)
-  if (reason._tag !== "Unreadable") throw new Error(reason._tag)
+  if (!isUnreadable(reason)) throw new Error(reason._tag)
   return reason.problems
 }
 
@@ -253,7 +258,7 @@ describe("Mermaid", () => {
   it("preserves source spans on deferred-build Mermaid readers (#1)", () => {
     const spanOf = (codec: Mermaid.Codec<any>, text: string) => {
       const r = Mermaid.read([codec])(text)
-      if (Result.isSuccess(r) || r.failure.reason._tag !== "Invalid") return undefined
+      if (Result.isSuccess(r) || !isInvalid(r.failure.reason)) return undefined
       return r.failure.reason.problems[0]?.span?.line
     }
     expect(spanOf(requirement, "requirementDiagram\n  requirement r1 {\n    id: 1\n  }\n  r1 - satisfies -> ghost"))
@@ -319,7 +324,7 @@ describe("Mermaid", () => {
       problems: [{ code: "syntax", message: "line 2: node a does not read: \"open\n  a ->> a" }]
     })
     const both = reasonOf("toy\n  group g\n  a --> b")
-    expect(both._tag === "Unreadable" && Array.map(both.problems, (p) => [p.code, p.span?.line])).toEqual([
+    expect(isUnreadable(both) && Array.map(both.problems, (p) => [p.code, p.span?.line])).toEqual([
       ["syntax", 2],
       ["dangling-ref", 3],
       ["dangling-ref", 3]

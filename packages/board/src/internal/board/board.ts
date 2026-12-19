@@ -82,6 +82,7 @@ import {
   set
 } from "./live.ts"
 import { type Entry, Persistence } from "./persistence.ts"
+import { reactiveOf } from "./reactive.ts"
 import { dragCamera, home } from "./space.ts"
 import { percentOf, zoomed } from "./words.ts"
 
@@ -223,6 +224,7 @@ const liveFor = <M, E, R>(
         : undefined,
       log,
       ref: yield* SubscriptionRef.make(state),
+      reactive: yield* reactiveOf(doc.history),
       voice,
       heard,
       frames: yield* PubSub.unbounded<Scene.Scene>(),

@@ -50,6 +50,7 @@ import type * as Conflict from "./conflict.ts"
 import type { Marks } from "./history.ts"
 import type { Tally } from "./observed.ts"
 import type { Entry } from "./persistence.ts"
+import { changed, invalidated, type Reactive } from "./reactive.ts"
 import { atHome, home, sceneAt } from "./space.ts"
 import { labelOf, selected, unpinned } from "./words.ts"
 
@@ -223,6 +224,8 @@ export interface Live<M, E> extends Acting<M> {
   readonly log: Log | undefined
   /** The state, published from the document and its drawing (`publish`). */
   readonly ref: SubscriptionRef.SubscriptionRef<State<M>>
+  /** The host's `Reactivity`, where it gives one: told what each published write changed (`reactive.ts`). */
+  readonly reactive: Reactive | undefined
   /**
    * What the board says aloud (`say`): the page's `A11y.Announcer`, where it gives one, else the board's own, which
    * writes `heard`.
@@ -556,7 +559,8 @@ interface Ask<M> {
 /**
  * Writes the state from the committed document and its drawing, as `publish` and `rehover` ask: the camera moved and
  * the hover read in the same step, under the state's lock. The state before, the state asked, and the state now: the one
- * before, published to no reader, where the write changes nothing (`same`).
+ * before, published to no reader, where the write changes nothing (`same`). A host's `Reactivity` is told what changed
+ * once it is published, and no interrupt parts the two.
  */
 const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
   Effect.gen(function*() {
@@ -565,7 +569,8 @@ const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
     yield* due(live)
     yield* framing(live)
     const moved = camera === undefined ? Effect.void : (live.own.add(camera), SubscriptionRef.set(live.camera, camera))
-    const [before, asked, now] = yield* SubscriptionRef.modifySomeEffect(live.ref, (s) =>
+    const reactive = live.reactive
+    const published = SubscriptionRef.modifySomeEffect(live.ref, (s) =>
       Effect.gen(function*() {
         yield* moved
         const base = yield* baseOf(live)
@@ -575,10 +580,14 @@ const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
         const now = ask.rehover === true
           ? { ...projected, interaction: underMouse(live, actor, projected) }
           : projected
+        const keys = reactive === undefined ? [] : yield* changed(reactive, s, now, base.doc.history)
         return same(s, now)
-          ? [[s, asked, s] as const, Option.none<State<M>>()] as const
-          : [[s, asked, now] as const, Option.some(now)] as const
+          ? [[s, asked, s, keys] as const, Option.none<State<M>>()] as const
+          : [[s, asked, now, keys] as const, Option.some(now)] as const
       }))
+    const [before, asked, now] = yield* reactive === undefined
+      ? published
+      : Effect.uninterruptible(Effect.tap(published, ([, , , keys]) => invalidated(reactive, keys)))
     if (!quiet) yield* told(live, before, now)
     return [before, asked, now] as const
   })

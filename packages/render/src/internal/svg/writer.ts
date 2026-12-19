@@ -18,6 +18,7 @@ import { fixed, fontStack, ident, idOf, num, safeFontSrc, safeHref, xml, xmlAttr
 import { CLASS, define, defineFills, newFx, paintClass, paintValue, PREFIX, tilesOf, url } from "./paint.ts"
 import type { Writer } from "./paint.ts"
 import { css, face, facesOf, fontsOf } from "./style.ts"
+import { matchNode } from "./tags.ts"
 
 export interface Options {
   readonly scheme?: Look.Scheme | undefined
@@ -88,12 +89,14 @@ const paintAttrs = (w: Writer, width: number | undefined, f: string | undefined,
   }`
 }
 
-/** A mark's id, paint and transform; `def` is its colour when its paint names none. */
-const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
+/**
+ * A mark's id, paint and transform; `def` is its colour when its paint names none, `family` the face a text asks for
+ * when it is not the drawing's.
+ */
+const attrs = (w: Writer, m: Scene.Mark, def: string, family?: string): string => {
   const p = m.paint ?? {}
   const f = p.fill ?? (def === "none" || Record.has(w.palette, def) ? def : undefined)
   const s = p.stroke === "none" ? undefined : p.stroke
-  const family = m._tag === "Text" && m.font.family !== fam && m.font.family !== "" ? m.font.family : undefined
   return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${paintAttrs(w, p.strokeWidth, f, s)}` +
     attr("stroke-dasharray", p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined) +
     attr("stroke-dashoffset", p.dashOffset) +
@@ -112,10 +115,8 @@ const matrix = (t: Scene.Matrix): string =>
   `matrix(${part(t[0])} ${part(t[1])} ${part(t[2])} ${part(t[3])} ${num(t[4])} ${num(t[5])})`
 
 /** A picture, cut by a `<clipPath>` named for its mark when it is cropped or round-cornered; or its placeholder. */
-const picture = (w: Writer, m: Scene.Mark, d: Pictured, fam: string): string => {
-  if (d.tag === "placeholder") {
-    return `<rect${attrMap(d.attrs)}${attrs(w, { ...m, paint: d.paint }, d.fill, fam)}/>`
-  }
+const picture = (w: Writer, m: Scene.Mark, d: Pictured): string => {
+  if (d.tag === "placeholder") return `<rect${attrMap(d.attrs)}${attrs(w, { ...m, paint: d.paint }, d.fill)}/>`
   // A picture takes no fill, stroke or font: its id, opacity and map are all it carries.
   const common = ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${attr("opacity", m.paint?.opacity)}${
     attr("transform", m.transform && matrix(m.transform))
@@ -142,16 +143,16 @@ const element = (w: Writer, m: Scene.Mark, fam: string): string => {
     case "rect":
     case "ellipse":
     case "path":
-      return `<${d.tag}${attrMap(d.attrs)}${attrs(w, m, d.fill, fam)}/>`
+      return `<${d.tag}${attrMap(d.attrs)}${attrs(w, m, d.fill)}/>`
     case "icon":
-      return `<text${attrMap(d.attrs)}${attrs(w, m, d.fill, fam)}>${xml(d.text)}</text>`
+      return `<text${attrMap(d.attrs)}${attrs(w, m, d.fill)}>${xml(d.text)}</text>`
     case "text":
-      return `<text${attrMap(d.attrs)}${attrs(w, m, d.fill, fam)}>${
-        Array.join(Array.map(d.spans, (s) => `<tspan${attrMap(s.attrs)}>${xml(s.text)}</tspan>`), "")
-      }</text>`
+      return `<text${attrMap(d.attrs)}${
+        attrs(w, m, d.fill, d.family === fam || d.family === "" ? undefined : d.family)
+      }>${Array.join(Array.map(d.spans, (s) => `<tspan${attrMap(s.attrs)}>${xml(s.text)}</tspan>`), "")}</text>`
     case "image":
     case "placeholder":
-      return picture(w, m, d, fam)
+      return picture(w, m, d)
     default:
       return d satisfies never
   }
@@ -186,31 +187,38 @@ const linked = (w: Writer, m: Scene.Mark, fam: string): string => {
   return href === undefined ? drawn : `<a href="${xmlAttr(href)}" rel="noopener">${drawn}</a>`
 }
 
-/** The scene's nodes as SVG: the camera, each group's run and each layer's a `<g>`; a posed mark with its own map. */
-const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string =>
-  Array.join(
-    Array.map(all, (n) => {
-      switch (n._tag) {
-        case "Camera":
-          return `<g data-camera=""${attr("transform", matrix(n.transform))}>${nodes(w, n.children, fam)}</g>`
-        case "Group": {
+/**
+ * The scene's nodes as SVG: the camera, each group's run and each layer's a `<g>`; a posed mark with its own map. One
+ * matcher a run, its cases holding the writer, so a node is one call and a mark takes no guard.
+ */
+const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string => {
+  const mark = (m: Scene.Mark) => linked(w, m, fam)
+  return Array.join(
+    Array.map(
+      all,
+      matchNode({
+        Camera: (n) => `<g data-camera=""${attr("transform", matrix(n.transform))}>${nodes(w, n.children, fam)}</g>`,
+        Group: (n) => {
           const clip = n.clip === undefined ? "" : ` clip-path="${url(define(w, clipNode(n.clip)))}"`
           const inner = `<g data-group="${xmlAttr(n.id)}"${attr("transform", n.transform && matrix(n.transform))}${
             attr("opacity", n.opacity)
           }${clip}>${nodes(w, n.children, fam)}</g>`
           if (n.effect === undefined && n.blend === undefined) return inner
           return wrapped(w, inner, groupFilter(n, w.defs, w.noise), n.blend)
-        }
-        case "Layer":
-          return `<g data-layer="${xmlAttr(n.id)}">${nodes(w, n.children, fam)}</g>`
-        case "Posed":
-          return linked(w, { ...n.mark, transform: n.transform }, fam)
-        default:
-          return linked(w, n, fam)
-      }
-    }),
+        },
+        Layer: (n) => `<g data-layer="${xmlAttr(n.id)}">${nodes(w, n.children, fam)}</g>`,
+        Posed: (n) => linked(w, { ...n.mark, transform: n.transform }, fam),
+        Rect: mark,
+        Ellipse: mark,
+        Path: mark,
+        Text: mark,
+        Icon: mark,
+        Image: mark
+      })
+    ),
     ""
   )
+}
 
 /** What shows behind the marks: a rect in its colour's class, or its colour; none when transparent or unsafe. */
 const backingOf = (w: Writer, background: Options["background"]): string => {

@@ -27,6 +27,7 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
@@ -34,6 +35,14 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type { ArchitectureDiagram } from "./model.ts"
+
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isAlign = /*#__PURE__*/ ruleIs("Align")
+const isGap = /*#__PURE__*/ ruleIs("Gap")
+const isPin = /*#__PURE__*/ ruleIs("Pin")
+const isPort = /*#__PURE__*/ ruleIs("Port")
+const { $is: markIs } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
+const isPath = /*#__PURE__*/ markIs("Path")
 
 const ICON = 48
 // dprint-ignore: a table, the glyphs on a 24 px grid; `shapes` sets each in a square, inset by a seventh
@@ -168,10 +177,10 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt
   }
   const dir = context.settings.direction
   const tb = dir === undefined || dir === "TB" || dir === "BT"
-  const along = Array.filter(ports, (r) => r._tag === "Port" && (r.side === "top" || r.side === "bottom") === tb)
+  const along = Array.filter(ports, (r) => isPort(r) && (r.side === "top" || r.side === "bottom") === tb)
   const services = Array.map(model.services, (s) => ["services", s.id, s, `services/${s.id}`] as const)
   const named = new Set(Array.flatMap(context.settings.rules ?? [], (r) => {
-    const ids = r._tag === "Pin" ? [r.part] : r._tag === "Gap" ? [r.from, r.to] : "targets" in r ? r.targets : []
+    const ids = isPin(r) ? [r.part] : isGap(r) ? [r.from, r.to] : "targets" in r ? r.targets : []
     return targetsOf(ids, services, "architecture")
   }))
   const joined = new Set(Array.flatMap(model.edges, (e) => [e.from, e.to]))
@@ -217,7 +226,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
     Array.map(model.edges, (e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
   )
   const parts = Array.flatMap(scene.marks, (m) =>
-    m._tag === "Path" && m.role === "node" && m.part !== undefined
+    isPath(m) && m.role === "node" && m.part !== undefined
       ? [{ part: m.part, box: corners(m.outline.contours[0]?.points ?? []) }]
       : [])
   const crosses = (q: ReadonlyArray<number>, a: number, b: number, c: number, d: number): boolean => {
@@ -238,7 +247,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
   const said: Array<Problem.Problem> = []
   for (const line of scene.marks) {
     const joins = line.part === undefined ? undefined : ends.get(line.part)
-    if (line._tag !== "Path" || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
+    if (!isPath(line) || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
     const q = line.outline.contours[0]?.points ?? []
     const [x0, y0, x1, y1] = corners(q)
     for (const { part, box: [a, b, c, d] } of parts) {
@@ -283,7 +292,7 @@ const inset = (model: ArchitectureDiagram, rules: ReadonlyArray<Layout.Rule>, sc
     )
   const missed = Array.flatMap(rules, (r, i): Array<Problem.Problem> => {
     const at = Layout.ruleAt(i)
-    if (r._tag !== "Align" || r.at === undefined || r.at === "center" || said(at)) return []
+    if (!isAlign(r) || r.at === undefined || r.at === "center" || said(at)) return []
     const [lo, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
     const ends = Array.flatMap(targetsOf(r.targets, parts, "architecture"), (k) => {
       const b = nodes.has(k) ? boxOf(k) : undefined

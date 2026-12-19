@@ -26,6 +26,7 @@
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import { isShape } from "../svg/tags.ts"
 
 // Marks no frame shows -----------------------------------------------------------------------------------------------
 
@@ -174,7 +175,7 @@ const baseOf = (m: Scene.Rect | Scene.Ellipse | Scene.Path) => ({
 const bakeMark = (scene: Scene.Scene, alone: Scene.Scene, m: Scene.Mark): Scene.Mark => {
   const paint = m.paint
   if (paint?.strokeScaling !== "fixed" || paint.stroke === undefined) return m
-  if (m._tag !== "Rect" && m._tag !== "Ellipse" && m._tag !== "Path") return m
+  if (!isShape(m)) return m
   if (m.clip !== undefined) return m
   const fit = scene.fit.scale
   const world = Scene.worldTransform(scene, m)

@@ -7,13 +7,18 @@
 import * as R from "@effect-diagram/core/kit/Mermaid"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Grammar from "@effect-diagram/grammar/Grammar"
+import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import type { Flowchart as Model } from "./model.ts"
+
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isGroupRule = /*#__PURE__*/ ruleIs("Group")
 
 type End = NonNullable<Model["edges"][number]["head"]>
 
@@ -61,7 +66,7 @@ const carried = (m: Model) => {
   const front = lcut === 0 ? settings : { ...settings, rules: lr.slice(0, lcut) }
   return {
     lines,
-    dirs: Array.flatMap(dirs, (r) => (r._tag === "Group" ? [r] : [])),
+    dirs: Array.filter(dirs, isGroupRule),
     layout: Struct.keys(front).length === 0 ? undefined : front,
     look,
     routes

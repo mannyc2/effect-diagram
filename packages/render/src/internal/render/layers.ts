@@ -20,6 +20,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { drawnBy, effectsOf, reach, strokeOf } from "../svg/defs.ts"
+import { isCamera, isGroup, isImage, isLayer, isPosed, isText } from "../svg/tags.ts"
 import { layerAt } from "./resvg.ts"
 
 type Matrix = Scene.Matrix
@@ -67,7 +68,7 @@ export interface Fresh {
 /** The addresses a scene's pictures are named by, once each, read off its marks. */
 export const hrefsOf = (scene: Scene.Scene): ReadonlyArray<string> => {
   const out = new Set<string>()
-  for (const m of scene.marks) if (m._tag === "Image") out.add(m.href)
+  for (const m of scene.marks) if (isImage(m)) out.add(m.href)
   return [...out]
 }
 
@@ -170,32 +171,26 @@ const area = (b: Box): number => Math.max(0, b.width) * Math.max(0, b.height)
  */
 const extentOf = (defs: Scene.Defs | undefined, all: ReadonlyArray<Node>, t: Matrix, out: Extent): void => {
   for (const n of all) {
-    switch (n._tag) {
-      case "Camera":
-        extentOf(defs, n.children, Geometry.times(t, n.transform), out)
-        break
-      case "Group": {
-        extentOf(defs, n.children, n.transform === undefined ? t : Geometry.times(t, n.transform), out)
-        const effects = effectsOf(defs, n.effect)
-        if (effects.length > 0) {
-          const drawn = drawnBy(n.children, n.transform)
-          const region = through(grow(drawn.box, reach(effects) + drawn.stroke / 2 + 1), t)
-          out.boxes.push(region)
-          out.costly += area(region)
-        }
-        break
+    if (isCamera(n)) {
+      extentOf(defs, n.children, Geometry.times(t, n.transform), out)
+    } else if (isGroup(n)) {
+      extentOf(defs, n.children, n.transform === undefined ? t : Geometry.times(t, n.transform), out)
+      const effects = effectsOf(defs, n.effect)
+      if (effects.length > 0) {
+        const drawn = drawnBy(n.children, n.transform)
+        const region = through(grow(drawn.box, reach(effects) + drawn.stroke / 2 + 1), t)
+        out.boxes.push(region)
+        out.costly += area(region)
       }
-      case "Layer":
-        extentOf(defs, n.children, t, out)
-        break
-      default: {
-        const m = n._tag === "Posed" ? { ...n.mark, transform: n.transform } : n
-        const text = m._tag === "Text" ? m.font.size / 2 : 0
-        const effects = effectsOf(defs, m.paint?.effect)
-        const box = through(grow(Scene.bounds([m]), strokeOf(m) / 2 + reach(effects) + text + 1), t)
-        out.boxes.push(box)
-        if (m._tag === "Image" || effects.length > 0) out.costly += area(box)
-      }
+    } else if (isLayer(n)) {
+      extentOf(defs, n.children, t, out)
+    } else {
+      const m = isPosed(n) ? { ...n.mark, transform: n.transform } : n
+      const text = isText(m) ? m.font.size / 2 : 0
+      const effects = effectsOf(defs, m.paint?.effect)
+      const box = through(grow(Scene.bounds([m]), strokeOf(m) / 2 + reach(effects) + text + 1), t)
+      out.boxes.push(box)
+      if (isImage(m) || effects.length > 0) out.costly += area(box)
     }
   }
 }
@@ -228,13 +223,15 @@ const runsOf = (nodes: ReadonlyArray<Node>): ReadonlyArray<Run> => {
   let at = 0
   const visit = (all: ReadonlyArray<Node>, outer: Matrix): void => {
     for (const n of all) {
-      if (n._tag === "Camera") {
+      if (isCamera(n)) {
         visit(n.children, n.transform)
         continue
       }
       const count = "children" in n ? marksIn(n.children) : 1
-      if (n._tag === "Group" && runs.has(n.id)) split.add(n.id)
-      else if (n._tag === "Group") runs.set(n.id, { node: n, outer, first: at, count })
+      if (isGroup(n)) {
+        if (runs.has(n.id)) split.add(n.id)
+        else runs.set(n.id, { node: n, outer, first: at, count })
+      }
       at += count
     }
   }
@@ -253,19 +250,14 @@ const composes = (
   seen: { pays: boolean }
 ): boolean =>
   Array.every(nodes, (n) => {
-    switch (n._tag) {
-      case "Camera":
-      case "Layer":
-        return composes(defs, n.children, isolated, seen)
-      case "Group":
-        if (hasEffect(defs, n.effect)) seen.pays = true
-        return (isolated || !blends(n.blend)) && composes(defs, n.children, isolated || isolates(defs, n), seen)
-      default: {
-        const m = n._tag === "Posed" ? n.mark : n
-        if (m._tag === "Image" || hasEffect(defs, m.paint?.effect)) seen.pays = true
-        return isolated || !blends(m.paint?.blend)
-      }
+    if (isGroup(n)) {
+      if (hasEffect(defs, n.effect)) seen.pays = true
+      return (isolated || !blends(n.blend)) && composes(defs, n.children, isolated || isolates(defs, n), seen)
     }
+    if (isCamera(n) || isLayer(n)) return composes(defs, n.children, isolated, seen)
+    const m = isPosed(n) ? n.mark : n
+    if (isImage(m) || hasEffect(defs, m.paint?.effect)) seen.pays = true
+    return isolated || !blends(m.paint?.blend)
   })
 
 /**
@@ -280,7 +272,7 @@ const fits = (defs: Scene.Defs | undefined, root: GroupNode): boolean => {
 /** The groups nodes open, as the scene gives them, each once, outermost first. */
 const groupsIn = (nodes: ReadonlyArray<Node>, byId: ReadonlyMap<string, Group>, out: Set<Group>): Set<Group> => {
   for (const n of nodes) {
-    const g = n._tag === "Group" ? byId.get(n.id) : undefined
+    const g = isGroup(n) ? byId.get(n.id) : undefined
     if (g !== undefined) out.add(g)
     if ("children" in n) groupsIn(n.children, byId, out)
   }

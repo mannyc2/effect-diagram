@@ -8,10 +8,14 @@ import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { ArchitectureDiagram } from "./index.ts"
 import type { ArchitectureDiagram as Model } from "./model.ts"
+
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isAlign = /*#__PURE__*/ ruleIs("Align")
 
 type Edge = R.Mut<Model["edges"][number]>
 type Side = Edge["fromSide"]
@@ -76,7 +80,7 @@ const edge = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
 })
 
 const alignIds = (r: Layout.Rule): ReadonlyArray<string> | undefined =>
-  r._tag === "Align" && (r.axis === "y" ? r.at === "start" : (r.at ?? "center") === "center") &&
+  isAlign(r) && (r.axis === "y" ? r.at === "start" : (r.at ?? "center") === "center") &&
     Array.isArray<Layout.Targets>(r.targets) && r.targets.length > 1 && Array.every(r.targets, (t) => NAME.test(t))
     ? r.targets
     : undefined
@@ -136,7 +140,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
       for (const e of m.edges) w.line(edgeLine(e))
       for (const r of m.layout?.rules ?? []) {
         const ids = alignIds(r)
-        if (ids !== undefined && r._tag === "Align") {
+        if (ids !== undefined && isAlign(r)) {
           w.line(`align ${r.axis === "y" ? "row" : "column"} ${Array.join(ids, " ")}`)
         }
       }

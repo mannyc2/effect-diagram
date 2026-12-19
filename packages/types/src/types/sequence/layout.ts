@@ -18,6 +18,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Track from "@effect-diagram/layout/Track"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
@@ -48,6 +49,10 @@ import {
 } from "./plan.ts"
 import { activation, begin, block, boxes, branch, close, heads, message, note, participants } from "./rows.ts"
 
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isNudge = /*#__PURE__*/ ruleIs("Nudge")
+const isSize = /*#__PURE__*/ ruleIs("Size")
+
 /** The author's rules: `Nudge` here (in em, after placement), the rest to the tracks with their targets named. */
 const rules = (L: Lay) => {
   const { model, keys } = L
@@ -64,9 +69,9 @@ const rules = (L: Lay) => {
   const kept: Array<Layout.Rule> = []
   const index: Array<number> = []
   for (const [i, r] of (L.context.settings.rules ?? []).entries()) {
-    if (r._tag !== "Nudge") {
+    if (!isNudge(r)) {
       kept.push(
-        r._tag === "Size"
+        isSize(r)
           ? { ...r, targets: Array.filter(names(r.targets), (n) => String.startsWith(n, "participants/")) }
           : r
       )

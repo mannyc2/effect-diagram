@@ -203,9 +203,6 @@ const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: a
   "free node's pins in the engine's frame, and pinning one node moving no other), blend's first case is " +
   "edges/n0->n2 jumping 2.78 px for 1.50 px, the router's: as n0's pin moves from 37.0, 102.0 to 37.1, 102.1, the " +
   "line's box goes from 196 px wide to 110"
-const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touches its spot: dragging a dot under " +
-  "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
-  "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
 // m2-drag's sixth round draws a vary's part where the numbers shown put it (view.ts placedOf): past its pin's reach a
 // node is drawn where the pin stops, its centre half its size in from the frame's top and left, and follow's rest at
@@ -217,8 +214,7 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
 // m5-drag-parked counts no correction within a render's rounding, a tenth of a px (land.ts `ROUNDING`): follow holds.
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "small", on: ["QuadrantChart"], bug: HALO }
+  { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS }
 ]
 
 /** A target's laws, each one's result by name. */

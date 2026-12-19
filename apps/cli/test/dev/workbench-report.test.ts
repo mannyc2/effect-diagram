@@ -495,3 +495,37 @@ describe("the workbench's text (src/dev/workbench/text.ts)", () => {
     ])
   })
 })
+
+describe("the workbench's report: located lint findings", () => {
+  it("pins check wide events that carry finding.<i>.{code,at,msg} onto the matching part box", () => {
+    const bundle = runOf([
+      snapshot(0, "draw/paint", [{ id: "nodes/a#label", part: "nodes/a", x: 10, y: 20, w: 60, h: 16 }]),
+      wide(
+        1,
+        "scene/overlaps",
+        {
+          findings: 2,
+          "code.overlap": 2,
+          "finding.0.code": "overlap",
+          "finding.0.at": "/nodes/a",
+          "finding.0.msg": "label overlaps sibling"
+        },
+        "d0"
+      )
+    ], [spanned("d0", "draw", 0, 5)])
+    const report = reportOf(bundle)
+    const located = Array.filter(report.problemPins, (pin) => pin.box !== undefined)
+    const unlocated = Array.filter(report.problemPins, (pin) => pin.box === undefined)
+    expect(located).toHaveLength(1)
+    expect(located[0]).toMatchObject({
+      code: "overlap",
+      source: "scene/overlaps",
+      target: "nodes/a#label",
+      part: "nodes/a",
+      message: "label overlaps sibling",
+      box: { x: 10, y: 20, w: 60, h: 16 }
+    })
+    expect(unlocated).toHaveLength(1)
+    expect(unlocated[0]?.count).toBe(1)
+  })
+})

@@ -416,4 +416,29 @@ layer(Testing.TestTextMetrics.layer())("Scene's checks, observed", (it) => {
       expect(Scene.legible(scene, Look.standard, narrow)).toEqual(Scene.legible(scene, Look.standard))
       expect(narrow.written).toBe(0)
     }))
+
+  it.effect("overlaps: part-bearing findings carry bounded finding.<i>.{code,at,msg} for workbench pins", () =>
+    Effect.gen(function*() {
+      const m1 = { ...word("t1", 10, 20), part: "nodes/a" }
+      const m2 = { ...word("t2", 10, 20), part: "nodes/b" }
+      const kept = yield* recorder
+      const found = Scene.overlaps(Scene.overlay(Scene.empty(200, 100), [m1, m2]), kept)
+      expect(found).toHaveLength(1)
+      expect(wideOf(kept)).toEqual([{
+        _tag: "WideEvent",
+        unit: "scene/overlaps",
+        ms: 0,
+        ok: false,
+        fields: {
+          marks: 2,
+          texts: 2,
+          pairs: 1,
+          findings: 1,
+          "code.overlap": 1,
+          "finding.0.code": "overlap",
+          "finding.0.at": "/nodes/b",
+          "finding.0.msg": "t2 overlaps the text t1"
+        }
+      }])
+    }))
 })

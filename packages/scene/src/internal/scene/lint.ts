@@ -252,17 +252,28 @@ const textsIn = (scene: Scene.Scene): number => Array.reduce(scene.marks, 0, (n,
  * One check told as a wide event: its unit, its time, `ok` when it found nothing, and what it checked (`fields`, made
  * for it and filled in here) with how many problems it found, in all (`findings`) and by code (`code.overlap`).
  */
+/** Maximum located findings attached to one check wide event (keeps wide events bounded). */
+const MAX_LOCATED_FINDINGS = 16
+
 const tellCheck = (
   sink: Observe.Sink,
   unit: string,
   ms: number,
   problems: ReadonlyArray<Problem.Problem>,
-  fields: Record<string, number>
+  fields: Record<string, number | string>
 ): void => {
   fields["findings"] = problems.length
+  let located = 0
   for (const p of problems) {
     const key = `code.${p.code}`
-    fields[key] = (fields[key] ?? 0) + 1
+    const prev = fields[key]
+    fields[key] = (typeof prev === "number" ? prev : 0) + 1
+    if (p.at !== "" && located < MAX_LOCATED_FINDINGS) {
+      fields[`finding.${located}.code`] = p.code
+      fields[`finding.${located}.at`] = p.at
+      fields[`finding.${located}.msg`] = p.message
+      located++
+    }
   }
   sink.emit({ _tag: "WideEvent", unit, ms, ok: problems.length === 0, fields })
 }

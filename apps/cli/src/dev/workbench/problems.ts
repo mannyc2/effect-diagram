@@ -124,7 +124,27 @@ const codesOf = (e: Wide): Readonly<Record<string, number>> =>
 const text = (value: unknown): string | undefined =>
   Predicate.isString(value) && String.isNonEmpty(value) ? value : undefined
 
-/** What a check's event tells: the one problem it names a mark for (`code`), else each code it counted, nowhere. */
+/** Located findings packed onto a check wide event (`finding.<i>.code`, `.at`, `.msg`). */
+const locatedByCheck = (entry: Observe.Entry, e: Wide): ReadonlyArray<Told> => {
+  const out: Array<Told> = []
+  for (let i = 0; i < 64; i++) {
+    const code = text(e.fields[`finding.${i}.code`])
+    const at = text(e.fields[`finding.${i}.at`])
+    if (code === undefined || at === undefined) break
+    out.push({
+      entry,
+      code,
+      severity: severityOf(code),
+      message: text(e.fields[`finding.${i}.msg`]) ?? `${e.unit} found ${code}`,
+      count: 1,
+      source: e.unit,
+      name: at
+    })
+  }
+  return out
+}
+
+/** What a check's event tells: located mark/part findings when present, plus any remaining unlocated counts. */
 const toldByCheck = (entry: Observe.Entry, e: Wide): ReadonlyArray<Told> => {
   const code = text(e.fields["code"])
   const said = text(e.fields["message"])
@@ -140,15 +160,24 @@ const toldByCheck = (entry: Observe.Entry, e: Wide): ReadonlyArray<Told> => {
       name: name === undefined ? undefined : text(e.fields[name])
     }]
   }
-  return Array.map(Record.toEntries(codesOf(e)), ([counted, n]): Told => ({
-    entry,
-    code: counted,
-    severity: severityOf(counted),
-    message: `${e.unit} counted ${n} ${counted}, and its event does not say on which marks`,
-    count: Math.round(n),
-    source: e.unit,
-    name: undefined
-  }))
+  const located = locatedByCheck(entry, e)
+  const placedCounts = new Map<string, number>()
+  for (const t of located) placedCounts.set(t.code, (placedCounts.get(t.code) ?? 0) + 1)
+  const rest = Array.flatMap(Record.toEntries(codesOf(e)), ([counted, n]): ReadonlyArray<Told> => {
+    const left = Math.round(n) - (placedCounts.get(counted) ?? 0)
+    return left > 0
+      ? [{
+        entry,
+        code: counted,
+        severity: severityOf(counted),
+        message: `${e.unit} counted ${left} ${counted}, and its event does not say on which marks`,
+        count: left,
+        source: e.unit,
+        name: undefined
+      }]
+      : []
+  })
+  return [...located, ...rest]
 }
 
 /** The problems an entry tells. */

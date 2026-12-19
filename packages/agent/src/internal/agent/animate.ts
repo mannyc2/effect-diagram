@@ -57,7 +57,12 @@ export const AnimateParams = /*#__PURE__*/ Schema.Struct({
 })
 export type AnimateParams = typeof AnimateParams.Type
 
-const Finding = /*#__PURE__*/ Schema.Struct({ startMs: Schema.Finite, endMs: Schema.Finite, problem: Problem.Problem })
+const Finding = /*#__PURE__*/ Schema.Struct({
+  startMs: Schema.Finite,
+  endMs: Schema.Finite,
+  problem: Problem.Problem,
+  clipId: /*#__PURE__*/ opt(Schema.String)
+})
 
 export const AnimateResult = /*#__PURE__*/ Schema.Struct({
   ok: Schema.Boolean,
@@ -191,7 +196,12 @@ const animated = /*#__PURE__*/ Effect.fn("effect-diagram/Agent/animate")(functio
     ...(params.fps === undefined ? {} : { fps: Math.min(params.fps, MOST_FPS) }),
     ...(params.minText === undefined ? {} : { minText: params.minText })
   })
-  const findings = Array.map(audit, (f) => ({ startMs: f.start, endMs: f.end, problem: f.problem }))
+  const findings = Array.map(audit, (f) => ({
+    startMs: f.start,
+    endMs: f.end,
+    problem: f.problem,
+    ...(f.clipId === undefined ? {} : { clipId: f.clipId })
+  }))
   const drawn = params.as === "frames" || preview ? yield* framesOf(compiled, params.scheme) : undefined
   const frames = params.as === "frames" ? drawn : undefined
   const problems = dedupeProblems([

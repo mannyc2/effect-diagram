@@ -16,6 +16,8 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
@@ -31,6 +33,9 @@ import {
   copyId,
   cueAt,
   type Entry,
+  isGroup,
+  isStart,
+  isStep,
   ms,
   place,
   type Source,
@@ -137,43 +142,47 @@ const rectOutline = (b: Scene.Box): Scene.Outline =>
 
 type Leaf = Exclude<Node, { readonly _tag: "Label" | "All" | "Seq" | "Stagger" | "At" | "Steps" }>
 
+/** The clips, told apart by tag (`All` and `Seq` share a node: `Match.when` on the tag takes each). */
+const { $is: isNode } = /*#__PURE__*/ Data.taggedEnum<Node>()
+const isAtNode = /*#__PURE__*/ isNode("At")
+const isOverlay = /*#__PURE__*/ isNode("Overlay")
+/** A reveal's or a hide's node: which of the two (they share a node). */
+const isReveal = /*#__PURE__*/ Predicate.isTagged("Reveal")
+
+const isShowStep = /*#__PURE__*/ isStep("Show")
+const isAnimateStep = /*#__PURE__*/ isStep("Animate")
+const isOverlayStep = /*#__PURE__*/ isStep("Overlay")
+const isAtStart = /*#__PURE__*/ isStart("At")
+const { $match: matchAnchor } = /*#__PURE__*/ Data.taggedEnum<Anchor>()
+
 const VISIBILITY: ReadonlyArray<Channel> = ["visibility"]
 const POSITION: ReadonlyArray<Channel> = ["position"]
 
 /** What a leaf writes, when it writes what a timeline checks for overlaps. */
-const writesOf = (node: Leaf): Writes | undefined => {
-  switch (node._tag) {
-    case "Reveal":
-    case "Hide":
-      return { channels: VISIBILITY, composite: "replace", overwrite: "none" }
-    case "Animate":
-      return {
-        channels: channelsOf(node.keyframes),
-        composite: node.composite ?? "replace",
-        overwrite: node.overwrite ?? "none"
-      }
-    case "Along":
-      return { channels: POSITION, composite: "replace", overwrite: "none" }
-    default:
-      return undefined
-  }
-}
+const writesOf: (node: Leaf) => Writes | undefined = /*#__PURE__*/ Match.type<Leaf>().pipe(
+  /*#__PURE__*/ Match.tag(
+    "Reveal",
+    "Hide",
+    (): Writes => ({ channels: VISIBILITY, composite: "replace", overwrite: "none" })
+  ),
+  /*#__PURE__*/ Match.tag("Animate", (node): Writes => ({
+    channels: channelsOf(node.keyframes),
+    composite: node.composite ?? "replace",
+    overwrite: node.overwrite ?? "none"
+  })),
+  /*#__PURE__*/ Match.tag("Along", (): Writes => ({ channels: POSITION, composite: "replace", overwrite: "none" })),
+  /*#__PURE__*/ Match.orElse(() => undefined)
+)
 
 /** What a leaf acts on, named on the scene showing when it is placed. */
-const targetOf = (node: Leaf): Target | undefined => {
-  switch (node._tag) {
-    case "Show":
-    case "Hold":
-    case "Overlay":
-      return undefined
-    case "Camera": {
-      const focus = node.follow ?? node.focus
-      return node.reset === true || focus === "all" || isBox(focus) ? undefined : focus
-    }
-    default:
-      return node.target
-  }
-}
+const targetOf: (node: Leaf) => Target | undefined = /*#__PURE__*/ Match.type<Leaf>().pipe(
+  /*#__PURE__*/ Match.tag("Show", "Hold", "Overlay", () => undefined),
+  /*#__PURE__*/ Match.tag("Camera", (node) => {
+    const focus = node.follow ?? node.focus
+    return node.reset === true || focus === "all" || isBox(focus) ? undefined : focus
+  }),
+  /*#__PURE__*/ Match.orElse((node) => node.target)
+)
 
 /** A flash's span of its outline at `t` of `d` ms, its head `width` of the outline ahead of its tail. */
 const flashed = (t: number, d: number, width: number): readonly [from: number, to: number] => {
@@ -211,7 +220,7 @@ const entranceStep = (node: Of<"Reveal" | "Hide">, names: ReadonlyArray<string>)
     ...(node.curve === undefined ? {} : { easing: node.curve }),
     ...(stagger === undefined ? {} : { stagger })
   }
-  return node._tag === "Reveal" ? { _tag: "Reveal", ...common } : { _tag: "Hide", ...common }
+  return isReveal(node) ? { _tag: "Reveal", ...common } : { _tag: "Hide", ...common }
 }
 
 const flashStep = (node: Of<"PassingFlash">, names: ReadonlyArray<string>, scene: Scene.Scene, id: string) => {
@@ -304,80 +313,74 @@ const alongStep = (node: Of<"Along">, names: ReadonlyArray<string>): Motion.Step
     : { _tag: "Parallel", steps: Array.map(names, leg) }
 }
 
-/** The step a leaf is, once its target's names, the scene showing and its own id are known: the one compile switch. */
-const stepOf = (node: Leaf, names: ReadonlyArray<string>, scene: Scene.Scene, id: string): Motion.Step => {
-  switch (node._tag) {
-    case "Show":
-      return showStep(node)
-    case "Hold":
-      return { _tag: "Hold", duration: ms(node.duration) }
-    case "Reveal":
-    case "Hide":
-      return entranceStep(node, names)
-    case "Animate":
-      return {
-        _tag: "Animate",
-        targets: names,
-        keyframes: node.keyframes,
-        duration: ms(node.duration),
-        composite: node.composite ?? "replace",
-        overwrite: node.overwrite ?? "none",
-        ...(node.curve === undefined ? {} : { easing: node.curve })
-      }
-    case "Emphasis":
-      return {
-        _tag: "Emphasis",
-        targets: names,
-        preset: node.preset,
-        duration: ms(node.duration),
-        ...(node.amount === undefined ? {} : { amount: node.amount })
-      }
-    case "Spotlight":
-      // A highlight dims the rest by `HIGHLIGHT_DIM` at amount 1: this amount leaves the rest at `dimOpacity`.
-      return {
-        _tag: "Emphasis",
-        targets: names,
-        preset: "highlight",
-        duration: ms(node.duration),
-        amount: (1 - clamp01(node.dimOpacity ?? 0.3)) / HIGHLIGHT_DIM
-      }
-    case "PassingFlash":
-      return flashStep(node, names, scene, id)
-    case "Circumscribe":
-      return circleStep(node, names, scene, id)
-    case "Camera":
-      return cameraStep(node, names, scene)
-    case "Along":
-      return alongStep(node, names)
-    case "Overlay":
-      return {
-        _tag: "Overlay",
-        duration: node.duration,
-        at: node.at,
-        ...(node.reduced === undefined ? {} : { reduced: node.reduced }),
-        ...(node.scene === undefined ? {} : { scene: node.scene })
-      }
-  }
-}
+/** How a leaf becomes its step, given its target's names, the scene showing and its own id. */
+type Build = (names: ReadonlyArray<string>, scene: Scene.Scene, id: string) => Motion.Step
+
+/** Each leaf's build: the one compile switch. */
+const buildOf: (node: Leaf) => Build = /*#__PURE__*/ Match.type<Leaf>().pipe(
+  /*#__PURE__*/ Match.tag("Show", (node): Build => () => showStep(node)),
+  /*#__PURE__*/ Match.tag("Hold", (node): Build => () => ({ _tag: "Hold", duration: ms(node.duration) })),
+  /*#__PURE__*/ Match.tag("Reveal", "Hide", (node): Build => (names) => entranceStep(node, names)),
+  /*#__PURE__*/ Match.tag("Animate", (node): Build => (names) => ({
+    _tag: "Animate",
+    targets: names,
+    keyframes: node.keyframes,
+    duration: ms(node.duration),
+    composite: node.composite ?? "replace",
+    overwrite: node.overwrite ?? "none",
+    ...(node.curve === undefined ? {} : { easing: node.curve })
+  })),
+  /*#__PURE__*/ Match.tag("Emphasis", (node): Build => (names) => ({
+    _tag: "Emphasis",
+    targets: names,
+    preset: node.preset,
+    duration: ms(node.duration),
+    ...(node.amount === undefined ? {} : { amount: node.amount })
+  })),
+  // A highlight dims the rest by `HIGHLIGHT_DIM` at amount 1: this amount leaves the rest at `dimOpacity`.
+  /*#__PURE__*/ Match.tag("Spotlight", (node): Build => (names) => ({
+    _tag: "Emphasis",
+    targets: names,
+    preset: "highlight",
+    duration: ms(node.duration),
+    amount: (1 - clamp01(node.dimOpacity ?? 0.3)) / HIGHLIGHT_DIM
+  })),
+  /*#__PURE__*/ Match.tag("PassingFlash", (node): Build => (names, scene, id) => flashStep(node, names, scene, id)),
+  /*#__PURE__*/ Match.tag("Circumscribe", (node): Build => (names, scene, id) => circleStep(node, names, scene, id)),
+  /*#__PURE__*/ Match.tag("Camera", (node): Build => (names, scene) => cameraStep(node, names, scene)),
+  /*#__PURE__*/ Match.tag("Along", (node): Build => (names) => alongStep(node, names)),
+  /*#__PURE__*/ Match.tag("Overlay", (node): Build => () => ({
+    _tag: "Overlay",
+    duration: node.duration,
+    at: node.at,
+    ...(node.reduced === undefined ? {} : { reduced: node.reduced }),
+    ...(node.scene === undefined ? {} : { scene: node.scene })
+  })),
+  Match.exhaustive
+)
+
+/** The step a leaf is, once its target's names, the scene showing and its own id are known. */
+const stepOf = (node: Leaf, names: ReadonlyArray<string>, scene: Scene.Scene, id: string): Motion.Step =>
+  buildOf(node)(names, scene, id)
 
 const shift = (s: Motion.Step, by: number): Motion.Step => {
-  const moved = s.start?._tag === "At" ? { ...s, start: { _tag: "At" as const, time: s.start.time + by } } : s
-  return moved._tag === "Parallel" || moved._tag === "Sequence"
-    ? { ...moved, steps: Array.map(moved.steps, (c) => shift(c, by)) }
-    : moved
+  const moved = s.start !== undefined && isAtStart(s.start)
+    ? { ...s, start: { _tag: "At" as const, time: s.start.time + by } }
+    : s
+  return isGroup(moved) ? { ...moved, steps: Array.map(moved.steps, (c) => shift(c, by)) } : moved
 }
 
 /** Where a placed step sits: placed as the step engine places it, a show lasting no time when it is the first. */
 const windowOf = (s: Motion.Step, ctx: Ctx): Window => {
   const starts = Array.map(ctx.shows, (x) => x.start)
   const placed = place([s], ctx.options.narration ?? [], (leaf, start) => {
-    if (leaf._tag !== "Show") return stepLength(leaf)
+    if (!isShowStep(leaf)) return stepLength(leaf)
     const later = Array.some(starts, (t) => t <= start)
     starts.push(start)
     return later ? durationOf(leaf.transition) : 0
   })
   for (const spot of placed.spots) {
-    if (spot.step._tag === "Show") ctx.shows.push({ start: spot.start, scene: spot.step.scene })
+    if (isShowStep(spot.step)) ctx.shows.push({ start: spot.start, scene: spot.step.scene })
   }
   return placed.windows[0] ?? { start: 0, end: 0 }
 }
@@ -393,32 +396,28 @@ const showingAt = (ctx: Ctx, time: number): Scene.Scene => {
 const resolve = (anchor: Anchor | undefined, prev: Placed, end: number, self: number, ctx: Ctx, at: string): number => {
   const finite = (x: number) => (globalThis.Number.isFinite(x) ? x : 0)
   if (anchor === undefined) return prev.tail
-  switch (anchor._tag) {
-    case "AfterPrevious":
-      return prev.tail + finite(anchor.offsetMs)
-    case "WithPrevious":
-      return prev.start + finite(anchor.offsetMs)
-    case "AtEnd":
-      return end + finite(anchor.offsetMs)
-    case "Absolute":
-      return finite(anchor.atMs)
-    case "Percent":
-      return anchor.of === "previous"
-        ? prev.start + ((prev.end - prev.start) * finite(anchor.percent)) / 100
-        : prev.tail + (self * finite(anchor.percent)) / 100
-    case "AtLabel": {
-      const t = ctx.labels.get(anchor.label)
-      if (t !== undefined) return t + finite(anchor.offsetMs)
-      ctx.problems.push(Problem.make("motion/unknown-label", at, `no label is named ${anchor.label}`))
+  return matchAnchor(anchor, {
+    AfterPrevious: (a) => prev.tail + finite(a.offsetMs),
+    WithPrevious: (a) => prev.start + finite(a.offsetMs),
+    AtEnd: (a) => end + finite(a.offsetMs),
+    Absolute: (a) => finite(a.atMs),
+    Percent: (a) =>
+      a.of === "previous"
+        ? prev.start + ((prev.end - prev.start) * finite(a.percent)) / 100
+        : prev.tail + (self * finite(a.percent)) / 100,
+    AtLabel: (a) => {
+      const t = ctx.labels.get(a.label)
+      if (t !== undefined) return t + finite(a.offsetMs)
+      ctx.problems.push(Problem.make("motion/unknown-label", at, `no label is named ${a.label}`))
       return end
-    }
-    case "Cue": {
-      const said = cueAt(ctx.options.narration ?? [], anchor.word)
-      if (Option.isSome(said)) return said.value + finite(anchor.offsetMs)
-      ctx.problems.push(Problem.make("motion/unknown-cue", at, `the narration never says ${anchor.word}`))
+    },
+    Cue: (a) => {
+      const said = cueAt(ctx.options.narration ?? [], a.word)
+      if (Option.isSome(said)) return said.value + finite(a.offsetMs)
+      ctx.problems.push(Problem.make("motion/unknown-cue", at, `the narration never says ${a.word}`))
       return prev.tail
     }
-  }
+  })
 }
 
 /** A step placed at `start` as clip `id`: out, and its window kept. */
@@ -436,7 +435,7 @@ const compileLeaf = (node: Leaf, start: number, ctx: Ctx): Placed => {
   const scene = showingAt(ctx, start)
   const names = namesOf(targetOf(node), scene)
   const built = stepOf(node, names, scene, id)
-  const step = built._tag === "Animate"
+  const step = isAnimateStep(built)
     ? {
       ...built,
       composite: ctx.override.composite ?? built.composite,
@@ -444,7 +443,7 @@ const compileLeaf = (node: Leaf, start: number, ctx: Ctx): Placed => {
     }
     : built
   const w = emit(step, id, start, ctx)
-  if (node._tag === "Overlay") {
+  if (isOverlay(node)) {
     if (node.dynamic === true) ctx.dynamic = true
     else if (node.dynamic !== false) ctx.asks.push(node.dynamic)
     if (node.manifest !== undefined) ctx.scenes.push(node.manifest)
@@ -458,45 +457,65 @@ const compileLeaf = (node: Leaf, start: number, ctx: Ctx): Placed => {
   return { ...w, tail: w.end, label: false }
 }
 
-/** A clip placed at `start`: its steps out, its id and window kept, and its window and tail. */
-const compileAt = (node: Node, start: number, ctx: Ctx, at: string): Placed => {
-  switch (node._tag) {
-    case "Steps": {
-      const steps = Array.map(node.steps, (s) => shift(s, start))
-      const w = emit({ _tag: "Sequence", steps }, `${ctx.count++}:${nameOf(node)}`, start, ctx)
-      if (Array.some(node.steps, (s) => s._tag === "Overlay")) ctx.dynamic = true
-      return { ...w, tail: w.end, label: false }
-    }
-    case "Label":
-      ctx.labels.set(node.name, start)
-      return { start, end: start, tail: start, label: true }
-    case "At":
-      return compileAt(node.clip, start, ctx, at)
-    case "All":
-    case "Stagger": {
-      const ds = node._tag === "Stagger" ? delaysOf(node) : []
-      let end = start
-      Array.forEach(node.clips, (c, i) => {
-        end = Math.max(end, compileAt(c, start + (ds[i] ?? 0), ctx, `${at}/clips/${i}`).end)
-      })
-      return { start, end, tail: end, label: false }
-    }
-    case "Seq": {
-      let prev: Placed = { start, end: start, tail: start, label: false }
-      let end = start
-      Array.forEach(node.clips, (c, i) => {
-        const here = `${at}/clips/${i}`
-        const t = c._tag === "At" ? resolve(c.anchor, prev, end, lengthOf(c), ctx, here) : prev.tail
-        const p = compileAt(c, t, ctx, here)
-        end = Math.max(end, p.end)
-        if (!p.label) prev = p
-      })
-      return { start, end, tail: prev.tail, label: false }
-    }
-    default:
-      return compileLeaf(node, start, ctx)
-  }
+/** Clips placed together from `start`, each `delays` ms on (none: all at `start`): `All`'s, and `Stagger`'s. */
+const together = (
+  clips: ReadonlyArray<Node>,
+  delays: ReadonlyArray<number>,
+  start: number,
+  ctx: Ctx,
+  at: string
+): Placed => {
+  let end = start
+  Array.forEach(clips, (c, i) => {
+    end = Math.max(end, compileAt(c, start + (delays[i] ?? 0), ctx, `${at}/clips/${i}`).end)
+  })
+  return { start, end, tail: end, label: false }
 }
+
+/** Clips placed one after another from `start`, each at its own anchor where it has one: `Seq`'s. */
+const inTurn = (clips: ReadonlyArray<Node>, start: number, ctx: Ctx, at: string): Placed => {
+  let prev: Placed = { start, end: start, tail: start, label: false }
+  let end = start
+  Array.forEach(clips, (c, i) => {
+    const here = `${at}/clips/${i}`
+    const t = isAtNode(c) ? resolve(c.anchor, prev, end, lengthOf(c), ctx, here) : prev.tail
+    const p = compileAt(c, t, ctx, here)
+    end = Math.max(end, p.end)
+    if (!p.label) prev = p
+  })
+  return { start, end, tail: prev.tail, label: false }
+}
+
+/** How a clip is placed, given where it starts, what is compiled so far and where it is in the source. */
+type Place = (start: number, ctx: Ctx, at: string) => Placed
+
+/** Each clip's place: a group's clips in theirs, a leaf as its step. */
+const placeOf: (node: Node) => Place = /*#__PURE__*/ Match.type<Node>().pipe(
+  /*#__PURE__*/ Match.tag("Steps", (node): Place => (start, ctx) => {
+    const steps = Array.map(node.steps, (s) => shift(s, start))
+    const w = emit({ _tag: "Sequence", steps }, `${ctx.count++}:${nameOf(node)}`, start, ctx)
+    if (Array.some(node.steps, isOverlayStep)) ctx.dynamic = true
+    return { ...w, tail: w.end, label: false }
+  }),
+  /*#__PURE__*/ Match.tag("Label", (node): Place => (start, ctx) => {
+    ctx.labels.set(node.name, start)
+    return { start, end: start, tail: start, label: true }
+  }),
+  /*#__PURE__*/ Match.tag("At", (node): Place => (start, ctx, at) => compileAt(node.clip, start, ctx, at)),
+  /*#__PURE__*/ Match.when(
+    { _tag: "All" },
+    (node): Place => (start, ctx, at) => together(node.clips, [], start, ctx, at)
+  ),
+  /*#__PURE__*/ Match.tag(
+    "Stagger",
+    (node): Place => (start, ctx, at) => together(node.clips, delaysOf(node), start, ctx, at)
+  ),
+  /*#__PURE__*/ Match.when({ _tag: "Seq" }, (node): Place => (start, ctx, at) => inTurn(node.clips, start, ctx, at)),
+  /*#__PURE__*/ Match.orElse((node): Place => (start, ctx) => compileLeaf(node, start, ctx))
+)
+
+/** A clip placed at `start`: its steps out, its id and window kept, and its window and tail. */
+const compileAt = (node: Node, start: number, ctx: Ctx, at: string): Placed => placeOf(node)(start, ctx, at)
 
 const overlaps = (writes: ReadonlyArray<Write>): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
@@ -540,7 +559,7 @@ export const compile = (source: Source): Motion.Timeline => {
   Array.forEach(source.entries, (e, i) => {
     const node = nodeOf(e.clip)
     const at = `/clips/${i}`
-    const start = resolve(node._tag === "At" ? node.anchor : e.position, prev, end, e.clip.durationMs, ctx, at)
+    const start = resolve(isAtNode(node) ? node.anchor : e.position, prev, end, e.clip.durationMs, ctx, at)
     ctx.override = { composite: e.composite, overwrite: e.overwrite }
     const p = compileAt(node, start, ctx, at)
     end = Math.max(end, p.end)
@@ -563,6 +582,8 @@ export const compile = (source: Source): Motion.Timeline => {
 type Link =
   | { readonly _tag: "Add"; readonly prev: Motion.Timeline; readonly entry: Entry }
   | { readonly _tag: "Options"; readonly prev: Motion.Timeline; readonly options: Partial<Motion.TimelineOptions> }
+
+const isAdd = /*#__PURE__*/ Data.taggedEnum<Link>().$is("Add")
 
 const LINK: unique symbol = /*#__PURE__*/ Symbol.for("effect-diagram/Motion/link")
 
@@ -594,7 +615,7 @@ const replay = (last: Link): Source => {
   const entries = [...root.entries]
   let options = root.options
   for (const link of Array.reverse(links)) {
-    if (link._tag === "Add") entries.push(link.entry)
+    if (isAdd(link)) entries.push(link.entry)
     else options = { ...options, ...link.options }
   }
   return { ...root, entries, options }

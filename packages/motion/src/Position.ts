@@ -10,6 +10,7 @@
  * @stability unstable
  */
 import * as Units from "@effect-diagram/scene/Units"
+import * as Data from "effect/Data"
 import type * as Duration from "effect/Duration"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
@@ -55,11 +56,21 @@ export const percent = (of: "previous" | "self", percent_: number): Position => 
   percent: percent_
 })
 
+/** The positions' variants, told apart by tag. */
+const { $is: isPositionOf } = /*#__PURE__*/ Data.taggedEnum<Position>()
+
+/** Whether a value has a position's tag. */
+const positioned = /*#__PURE__*/ Predicate.some([
+  /*#__PURE__*/ isPositionOf("AfterPrevious"),
+  /*#__PURE__*/ isPositionOf("WithPrevious"),
+  /*#__PURE__*/ isPositionOf("AtEnd"),
+  /*#__PURE__*/ isPositionOf("AtLabel"),
+  /*#__PURE__*/ isPositionOf("Absolute"),
+  /*#__PURE__*/ isPositionOf("Percent")
+])
+
 /** Whether a value is a position. Total: any value may be asked. */
-export const isPosition = (u: unknown): u is Position =>
-  Predicate.hasProperty(u, "_tag") &&
-  (u._tag === "AfterPrevious" || u._tag === "WithPrevious" || u._tag === "AtEnd" || u._tag === "AtLabel" ||
-    u._tag === "Absolute" || u._tag === "Percent")
+export const isPosition = (u: unknown): u is Position => positioned(u)
 
 /** A position as data, for specs written to files or by a model. */
 export const PositionSchema: Schema.Codec<Position> = /*#__PURE__*/ Schema.Union([

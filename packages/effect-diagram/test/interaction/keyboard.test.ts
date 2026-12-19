@@ -37,11 +37,21 @@ import { Wardley } from "effect-diagram/types/wardley"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
 import { free } from "../drag-models.ts"
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
+
+/** The inputs' guards, a pointer's events one variant a tag. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<Board.Input>>()
+const isUp = /*#__PURE__*/ isInput("Up")
+const isKey = /*#__PURE__*/ isInput("Key")
 
 const { InteractionLaws } = Testing
 
@@ -93,7 +103,7 @@ const firstOnEnter =
           Effect.gen(function*() {
             const s = yield* SubscriptionRef.get(made.board.state)
             const held = s.interaction
-            if (input._tag !== "Key" || input.key !== "Enter" || held._tag !== "Dragging") {
+            if (!isKey(input) || input.key !== "Enter" || !isDragging(held)) {
               return yield* made.board.input(input)
             }
             const offered = Option.flatMap(
@@ -117,7 +127,7 @@ const dropless = <M, E>(diagram: Diagram.Diagram<M, E>): Testing.InteractionLaws
     ...made,
     board: {
       ...made.board,
-      input: (input: Board.Input) => made.board.input(input._tag === "Up" ? { ...input, _tag: "Cancel" } : input)
+      input: (input: Board.Input) => made.board.input(isUp(input) ? { ...input, _tag: "Cancel" } : input)
     }
   }))
 
@@ -137,8 +147,8 @@ const fromOnly = <M, E>(diagram: Diagram.Diagram<M, E>): Testing.InteractionLaws
       input: (input: Board.Input) =>
         Effect.flatMap(SubscriptionRef.get(made.board.state), (s) =>
           made.board.input(
-            input._tag === "Key" && (input.key === "Space" || input.key === "Enter") &&
-              s.interaction._tag === "Dragging"
+            isKey(input) && (input.key === "Space" || input.key === "Enter") &&
+              isDragging(s.interaction)
               ? { _tag: "Key", key: input.key }
               : input
           ))

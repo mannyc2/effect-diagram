@@ -20,6 +20,7 @@ import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -29,9 +30,16 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import * as Boards from "../../../board/src/internal/board/board.ts"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
 import { within } from "../board/kit.ts"
 import { sceneAt, type Slider } from "../drag/slider.ts"
 import { rejects, stageOf } from "../stage/kit.ts"
+
+/** Whether an input presses a pointer. */
+const isDown = /*#__PURE__*/ Data.taggedEnum<ByTag<Stage.Input>>().$is("Down")
+
+/** Whether the stage's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Stage.Interaction<Slider>>().$is("Dragging")
 
 const { InteractionLaws } = Testing
 
@@ -65,7 +73,7 @@ const fromLastFrame = Effect.map(stageOf(), (stage): Stage.Stage<Slider> => {
         Effect.map(Clock.currentTimeMillis, (now) => (ends = now + clip.durationMs + 50)),
         stage.play(clip)
       ),
-    input: (input) => (input._tag === "Down" ? Effect.andThen(cut, stage.input(input)) : stage.input(input))
+    input: (input) => (isDown(input) ? Effect.andThen(cut, stage.input(input)) : stage.input(input))
   }
 })
 
@@ -92,7 +100,7 @@ const playingWithDrag = (
     play: (clip) =>
       Effect.flatMap(
         SubscriptionRef.get(stage.interaction),
-        (now) => (now._tag === "Dragging" ? withDrag(stage, clip) : stage.play(clip))
+        (now) => (isDragging(now) ? withDrag(stage, clip) : stage.play(clip))
       )
   }))
 

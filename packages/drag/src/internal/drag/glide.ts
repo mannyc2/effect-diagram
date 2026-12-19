@@ -189,8 +189,7 @@ export const adoptPending = <M, A>(m: Memory<M, A>): void => {
  * Whether the pointer walks to `p`: three samples before it (`trail`) and it each under the jitter from the last, the
  * first farther from it than the tremor's span. Tremor stays within the jitter of a still point, so two of its samples
  * lie within twice that; a pointer that comes to rest from steps past the jitter does not walk. A walk is no rest
- * (`step`); read as a move too, it would clear BOX_BLEND, but slows a fade on a walk past what `follow` allows on
- * Parcel's face (M5's m5-drag-parked).
+ * (`step`): each of its samples pays its travel, as a move does, though the match holds on it as under tremor.
  */
 const walks = (trail: ReadonlyArray<Point>, p: Point, jitter: number): boolean => {
   const [a, b, c] = trail
@@ -215,12 +214,12 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   const tremor = hyp(p, m.anchor) <= jitter
   m.trail = [...m.trail.slice(-2), m.pointer]
   const elapsed = globalThis.Number.isFinite(t) ? Math.max(0, t - m.t) : 0
-  const paid = tremor
+  // Tremor pays by time, but on a walk of steps under the jitter, which reads as tremor every other sample.
+  const rests = tremor && !walks(m.trail, p, jitter)
+  const paid = rests
     ? m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
     : m.kernel.admission(hyp(p, m.pointer), admit)
-  // What the rest pays the numbers a vary shows, beyond what the move explains: its time, under tremor, but on a walk
-  // of steps under the jitter, read as tremor every other sample (BOX_BLEND, open), which no rest pays.
-  const rests = tremor && !walks(m.trail, p, jitter)
+  // What the rest pays the numbers a vary shows, beyond what the move explains.
   for (const v of m.varies.values()) v.rest = rests ? paid : 0
   if (!tremor) {
     m.anchor = p

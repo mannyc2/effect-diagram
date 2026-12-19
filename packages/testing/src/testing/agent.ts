@@ -66,7 +66,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
           seen = s.version
           // The board's model is valid, so it encodes.
           const model = yield* Effect.orDie(encode(s.model))
-          return { ref: refs.put({ type: diagram.name, model }), version: s.version }
+          return { ref: yield* refs.put({ type: diagram.name, model }), version: s.version }
         }),
         propose: (patch, base) =>
           Effect.gen(function*() {

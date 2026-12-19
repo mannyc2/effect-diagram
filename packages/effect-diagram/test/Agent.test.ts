@@ -255,29 +255,29 @@ describe("Agent.skill and Agent.refs hardening (S10, S12)", () => {
   it.effect("S10: bounds capacity (incl. NaN/0), isolates store nonces, supports TTL, and handles BigInt/cycles safely", () =>
     Effect.gen(function*() {
       const storeA = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ capacity: 0 })))
-      const k1 = storeA.put({ type: "flowchart", model: { n: 1 } })
-      const k2 = storeA.put({ type: "flowchart", model: { n: 2 } })
-      expect(storeA.get(k1)).toBeUndefined()
-      expect(storeA.get(k2)).toEqual({ type: "flowchart", model: { n: 2 } })
+      const k1 = yield* storeA.put({ type: "flowchart", model: { n: 1 } })
+      const k2 = yield* storeA.put({ type: "flowchart", model: { n: 2 } })
+      expect(yield* storeA.get(k1)).toBeUndefined()
+      expect(yield* storeA.get(k2)).toEqual({ type: "flowchart", model: { n: 2 } })
       const storeNan = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ capacity: Number.NaN })))
-      const first = storeNan.put({ type: "flowchart", model: { i: 0 } })
-      for (let i = 1; i <= 70; i++) storeNan.put({ type: "flowchart", model: { i } })
-      expect(storeNan.get(first)).toBeUndefined()
+      const first = yield* storeNan.put({ type: "flowchart", model: { i: 0 } })
+      for (let i = 1; i <= 70; i++) yield* storeNan.put({ type: "flowchart", model: { i } })
+      expect(yield* storeNan.get(first)).toBeUndefined()
       const storeB = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ capacity: 4 })))
-      const rA = storeA.put({ type: "flowchart", model: { same: true } })
-      const rB = storeB.put({ type: "flowchart", model: { same: true } })
+      const rA = yield* storeA.put({ type: "flowchart", model: { same: true } })
+      const rB = yield* storeB.put({ type: "flowchart", model: { same: true } })
       expect(rA).not.toBe(rB)
       // ttlMs expires stale entries cleanly via Effect Clock.
       const storeTtl = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ ttlMs: 10 })))
-      const tk = storeTtl.put({ type: "flowchart", model: { t: 1 } })
-      expect(storeTtl.get(tk)).toBeDefined()
+      const tk = yield* storeTtl.put({ type: "flowchart", model: { t: 1 } })
+      expect(yield* storeTtl.get(tk)).toBeDefined()
       yield* TestClock.adjust("25 millis")
-      expect(storeTtl.get(tk)).toBeUndefined()
+      expect(yield* storeTtl.get(tk)).toBeUndefined()
       // BigInt and circular objects never throw uncaught SchemaError.
       const cyclic: Record<string, unknown> = {}
       cyclic["self"] = cyclic
-      expect(storeB.get(storeB.put({ type: "t", model: { big: 1n } }))).toBeDefined()
-      expect(storeB.get(storeB.put({ type: "t", model: cyclic }))).toBeDefined()
+      expect(yield* storeB.get(yield* storeB.put({ type: "t", model: { big: 1n } }))).toBeDefined()
+      expect(yield* storeB.get(yield* storeB.put({ type: "t", model: cyclic }))).toBeDefined()
       // Kernel.Budget maxSource enforced in Agent.check and Agent.edit.
       const over = yield* Agent.check({ diagram: "flowchart\na\nb\na -> b\n" }).pipe(
         Effect.provideService(Kernel.Budget, { ...Kernel.Budget.defaultValue(), maxSource: 8 }),

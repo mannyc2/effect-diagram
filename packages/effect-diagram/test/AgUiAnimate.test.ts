@@ -71,10 +71,11 @@ const counted = (puts: { count: number }) =>
     Effect.map(Effect.service(Agent.Refs), (refs) =>
       Agent.Refs.of({
         ...refs,
-        put: (input) => {
-          puts.count++
-          return refs.put(input)
-        }
+        put: (input) =>
+          Effect.suspend(() => {
+            puts.count++
+            return refs.put(input)
+          })
       }))
   ).pipe(Layer.provide(Agent.refs()))
 

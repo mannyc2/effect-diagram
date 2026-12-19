@@ -9,6 +9,7 @@ import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as Predicate from "effect/Predicate"
 import * as TestClock from "effect/testing/TestClock"
 import { sessionStores } from "../../agent/src/internal/agent/mcp.ts"
 
@@ -21,9 +22,9 @@ const sessions = (most: number) =>
       Effect.scoped(Effect.flatMap(storeOf(session), (context) => f(Context.get(context, Agent.Refs))))
     return {
       using,
-      put: (session: string) => using(session, (refs) => Effect.sync(() => refs.put(model))),
+      put: (session: string) => using(session, (refs) => refs.put(model)),
       holds: (session: string, ref: Agent.RefId) =>
-        using(session, (refs) => Effect.sync(() => refs.get(ref) !== undefined))
+        using(session, (refs) => Effect.map(refs.get(ref), Predicate.isNotUndefined))
     }
   })
 
@@ -51,10 +52,10 @@ describe("the refs of MCP sessions", () => {
       const gate = yield* Deferred.make<void>()
       const request = yield* Effect.forkChild(using("a", (refs) =>
         Effect.gen(function*() {
-          const ref = refs.put(model)
+          const ref = yield* refs.put(model)
           yield* Deferred.succeed(started, ref)
           yield* Deferred.await(gate)
-          return refs.get(ref) !== undefined
+          return (yield* refs.get(ref)) !== undefined
         })))
       const a = yield* Deferred.await(started)
       const b = yield* put("b")

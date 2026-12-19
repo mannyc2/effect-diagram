@@ -108,20 +108,81 @@ tester.run("no-raw-tag-check", plugin.rules["no-raw-tag-check"], {
     "const a = Option.isSome(maybe);",
     "const a = isCircle(shape);",
     "const a = $match(shape, { Circle: () => 1, Square: () => 2 });",
-    "const a = cases[shape._tag](shape);",
-    "const a = left._tag === right._tag;",
     "const a = shape.kind === \"Circle\";",
     "const a = { _tag: \"Circle\" };",
-    "switch (shape.kind) { case \"Circle\": break; }"
+    "switch (shape.kind) { case \"Circle\": break; }",
+    // A tag there or not tells no kind apart; printed, logged or keyed, it chooses nothing.
+    "const a = shape._tag === undefined;",
+    "const a = `a ${shape._tag}`;",
+    "log({ kind: shape._tag });",
+    "const f = (n, s) => ({ ...n, [s._tag]: n[s._tag] + 1 });",
+    "const seen = new Map(); seen.set(shape._tag, shape);",
+    // Looked for in data, not in a fixed set of names: an engine's capability, a skip list given as an option.
+    "const ok = (engine, r) => engine.honors.includes(r._tag);",
+    "const skip = (options, e) => options.skip.has(e._tag);",
+    "function f(tags, e) { return tags.has(e._tag); }",
+    "import { honors } from \"./engine\"; const f = (r) => honors.includes(r._tag);",
+    // A name that holds no tag.
+    "const tag = \"Circle\"; const a = kind === tag;",
+    "const a = typeof shape._tag === \"string\";"
   ],
   invalid: [
     { code: "const a = shape._tag === \"Circle\";", errors: [{ messageId: "comparison" }] },
     { code: "const a = \"None\" !== maybe._tag;", errors: [{ messageId: "comparison" }] },
     { code: "const a = shape?._tag === \"Circle\";", errors: [{ messageId: "comparison" }] },
     { code: "const a = shape[\"_tag\"] == `Circle`;", errors: [{ messageId: "comparison" }] },
+    { code: "const a = shape._tag === (round ? \"Circle\" : \"Square\");", errors: [{ messageId: "comparison" }] },
+    { code: "const is = (tag) => (e) => e._tag === tag;", errors: [{ messageId: "comparison" }] },
+    { code: "const now = hand.state._tag; const a = now === \"Dragging\";", errors: [{ messageId: "comparison" }] },
+    { code: "const { _tag } = shape; const a = _tag !== \"Circle\";", errors: [{ messageId: "comparison" }] },
+    { code: "const f = ({ _tag: kind }) => kind === \"Circle\";", errors: [{ messageId: "comparison" }] },
+    { code: "const a = left._tag === right._tag;", errors: [{ messageId: "same" }] },
+    { code: "const a = marks.every((m) => m._tag === first?._tag);", errors: [{ messageId: "same" }] },
     {
       code: "switch (shape._tag) { case \"Circle\": break; case \"Square\": break; }",
       errors: [{ messageId: "switch" }]
+    },
+    {
+      code: "const tag = shape._tag; switch (tag) { case \"Circle\": break; }",
+      errors: [{ messageId: "switch" }]
+    },
+    {
+      code: "const SHAPES = new Set([\"Rect\", \"Ellipse\"]); const is = (m) => SHAPES.has(m._tag);",
+      errors: [{ messageId: "membership" }]
+    },
+    {
+      code: "const ALWAYS = [\"Pin\", \"Gap\"] as const; const f = (r) => ALWAYS.includes(r._tag);",
+      errors: [{ messageId: "membership" }]
+    },
+    {
+      code: "const LEAF = [\"Text\"]; const f = (r) => Array.contains(LEAF, r._tag);",
+      errors: [{ messageId: "membership" }]
+    },
+    {
+      code: "const cases = { Circle: f, Square: g }; const a = cases[shape._tag](shape);",
+      errors: [{ messageId: "table" }]
+    },
+    {
+      code: "const NOUN = { Draw: \"draw\", Laws: \"laws\" }; const a = NOUN[r._tag];",
+      errors: [{ messageId: "table" }]
+    },
+    { code: "const a = ({ Circle: 1, Square: 2 })[shape._tag];", errors: [{ messageId: "table" }] },
+    { code: "const a = Types.CATEGORY_OF[event._tag];", errors: [{ messageId: "table" }] },
+    {
+      code: "import { CATEGORY_OF } from \"./types\"; const a = CATEGORY_OF[event._tag];",
+      errors: [{ messageId: "table" }]
+    },
+    {
+      code: "import { ALWAYS } from \"./groups\"; const f = (r) => ALWAYS.includes(r._tag);",
+      errors: [{ messageId: "membership" }]
+    },
+    {
+      code: "const LEAVES = [\"Text\", \"Rect\"]; const LEAF = new Set(LEAVES); const f = (n) => LEAF.has(n._tag);",
+      errors: [{ messageId: "membership" }]
+    },
+    {
+      code: "const a = \"_tag\" in u && u._tag === \"Rect\";",
+      errors: [{ messageId: "has" }, { messageId: "comparison" }]
     }
   ]
 })

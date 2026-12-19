@@ -140,7 +140,7 @@ describe("Layout helpers", () => {
       const fixed = (placed: Layout.Placed): Layout.Engine => ({
         name: "fixed",
         honors: [],
-        run: () => Kernel.done(placed)
+        run: () => Effect.succeed(placed)
       })
       const best = Layout.best([fixed(crossed(graph)), Layout.layered])
       expect(Layout.quality(graph, yield* place(best, graph)).crossings).toBe(0)
@@ -179,8 +179,10 @@ describe("Layout helpers", () => {
           ...Toy,
           drawing: (_, ctx) => {
             const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
-            return Kernel.map(
-              picked.engine.run({ ...grouped, rules: ctx.settings.rules ?? [] }, SPACING, { engines: ctx.engines }),
+            const graph = { ...grouped, rules: ctx.settings.rules ?? [] }
+            const run = picked.engine.resumable?.(graph, SPACING, { engines: ctx.engines })
+            return run === undefined ? Kernel.done(Scene.empty(0, 0)) : Kernel.map(
+              run,
               (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
             )
           }
@@ -217,18 +219,18 @@ describe("Layout helpers", () => {
       ])
       const [xx] = at(grouped, gridPlaced, "x")
       expect(end(gridPlaced, grouped, "xy")[0]).toBeCloseTo(xx + W / 2)
-      // Layout.engine(effect) forwards spacing and does not falsely flag Group as unhonored.
+      // Layout.engine forwards spacing and does not falsely flag Group as unhonored.
       let gotSpacing: Layout.Spacing | undefined
       const eff = Layout.engine({
         name: "eff-sp",
         honors: ["Group"],
-        effect: (g, sp) => {
+        run: (g, sp) => {
           gotSpacing = sp
-          return Effect.orDie(place(Layout.grid, g))
+          return place(Layout.grid, g)
         }
       })
       const sp: Layout.Spacing = { node: 33, rank: 66, edge: 11 }
-      const effOut = yield* eff.effect({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, sp)
+      const effOut = yield* eff.run({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, sp)
       expect(gotSpacing).toEqual(sp)
       expect(Array.some(effOut.problems ?? [], (p) => p.code === "unhonored")).toBe(false)
       // unhonored.nudge: fixed node does NOT detach connected edge or move points; non-Nudge rules carry remove fix.

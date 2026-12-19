@@ -32,6 +32,17 @@ export const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 /** What the kit draws of a look rule's shaping fields: words' size, weight and face, node shapes, and line ends. */
 export const DRAWS: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape", "head", "tail"]
 
+/** What an engine that has no resumable run places: nothing. A draw hands a drawing none (`Diagram.draw` waits for it). */
+const UNPLACED: Layout.Placed = {
+  width: 0,
+  height: 0,
+  x: /*#__PURE__*/ new Float64Array(0),
+  y: /*#__PURE__*/ new Float64Array(0),
+  routes: [],
+  groups: /*#__PURE__*/ new Float64Array(0),
+  unmet: []
+}
+
 /**
  * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
  * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). `prepared`:
@@ -45,7 +56,9 @@ export const draw = (
 ): Kernel.Run<Scene.Scene> => {
   const first = prepared ?? prepare(spec, context)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
-  return Kernel.map(p.picked.engine.run(p.graph, p.spacing, { engines: p.engines }), (placed) => {
+  const { engine } = p.picked
+  const run = engine.resumable?.(p.graph, p.spacing, { engines: p.engines }) ?? Kernel.done(UNPLACED)
+  return Kernel.map(run, (placed) => {
     const at = place(p, placed)
     const c = canvas()
     paintGroupsAndLines(p, at, c)

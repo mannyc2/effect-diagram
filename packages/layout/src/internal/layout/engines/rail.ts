@@ -287,5 +287,6 @@ const place = (graph: Graph, spacing: Layout.Spacing): Layout.Placed => {
 export const rail: Layout.Engine = {
   name: "rail",
   honors: ["Order", "Nudge"],
-  run: (graph, spacing, options) => P.once(graph, () => place(graph, spacing), "rail", options?.sink)
+  run: /*#__PURE__*/ P.once("rail", place),
+  resumable: /*#__PURE__*/ P.onceResumable("rail", place)
 }

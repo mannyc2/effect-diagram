@@ -524,7 +524,7 @@ const responsiveWith = <M, E>(
     const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines, sink, ran })
     const units = Kernel.limits().maxUnits
     const fitted = new Map<number, Fitting | undefined>()
-    const same = p.previous === undefined && !Array.some(engines, Layout.isEffectEngine) &&
+    const same = p.previous === undefined && !Array.some(engines, Pipeline.waits) &&
       Math.max(11, p.minText) === 12 &&
       Kernel.limits(yield* Kernel.Budget).maxUnits >= units
     const fitAt = (width: number): Fitting | undefined => {

@@ -404,7 +404,7 @@ export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
   defaultValue: () => ({ engines: {} })
 }) {}
 
-export const register = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
+export const register = (engines: ReadonlyArray<Engine>): Layer.Layer<never> =>
   Layer.effect(
     Engines,
     Effect.map(Engines, (outer) =>

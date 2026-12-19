@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
+import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
@@ -206,7 +207,7 @@ describe("layout freedom: a custom engine", () => {
     name: "diagonal",
     honors: ["Pin"],
     run: (graph) =>
-      Kernel.done({
+      Effect.succeed({
         width: graph.nodes.length * 100,
         height: graph.nodes.length * 100,
         x: Float64Array.from(graph.nodes, (_, i) => i * 100 + W / 2),
@@ -240,7 +241,7 @@ describe("layout freedom: a custom engine", () => {
         name: "lefts",
         honors: ["Align", "Size"],
         run: (graph) =>
-          Kernel.done({
+          Effect.succeed({
             width: 120,
             height: graph.nodes.length * 100,
             x: Float64Array.from(graph.nodes, (n) => (n.id === "c" ? 60 : W / 2)),
@@ -272,22 +273,22 @@ describe("layout freedom: a custom engine", () => {
       expect(placed.groups[2]).toBeGreaterThan(0)
     }))
 
-  it.effect("runs an engine that waits through its effect, finished the same way", () =>
+  it.effect("runs an engine that waits, finished the same way", () =>
     Effect.gen(function*() {
       const waiting = Layout.engine({
         name: "waiting",
         honors: [],
-        effect: (graph) => Effect.orDie(place(Layout.grid, graph))
+        run: (graph) => Effect.andThen(Effect.yieldNow, place(Layout.grid, graph))
       })
-      const placed = yield* waiting.effect({ ...fan }, SPACING)
+      const placed = yield* waiting.run({ ...fan }, SPACING)
       expect(placed.routes.length).toBe(fan.edges.length)
       expect(Array.every(placed.routes, (r) => r.length >= 8)).toBe(true)
     }))
 
-  it.effect("finishes a waiting engine's placement in one composer step, at the least budget too, and says nothing", () =>
+  it.effect("finishes an engine's placement at no units of its own, so at the least budget too, and says nothing", () =>
     Effect.gen(function*() {
       // Five nodes on a diagonal, a group round three, no routes and no labels: the composer has the group's box, the
-      // routing to do. It does them as one level, so even a budget of 1 unit finishes them.
+      // routing to do. Finishing is no iteration, so even a budget of 1 unit has room for it.
       const raw: Layout.Placed = {
         width: 430,
         height: 215,
@@ -297,11 +298,11 @@ describe("layout freedom: a custom engine", () => {
         groups: new Float64Array(4),
         unmet: []
       }
-      const waiting = Layout.engine({ name: "raw", honors: [], effect: () => Effect.succeed(raw) })
-      const least = yield* waiting.effect(grouped, SPACING).pipe(
+      const waiting = Layout.engine({ name: "raw", honors: [], run: () => Effect.succeed(raw) })
+      const least = yield* waiting.run(grouped, SPACING).pipe(
         Effect.provideService(Kernel.Budget, { ...Kernel.limits(), maxUnits: 1 })
       )
-      const whole = yield* waiting.effect(grouped, SPACING)
+      const whole = yield* waiting.run(grouped, SPACING)
       expect(least).toEqual(whole)
       expect(Array.every(least.routes, (r) => r.length >= 8)).toBe(true)
       expect(least.problems ?? []).toEqual([])
@@ -427,9 +428,21 @@ describe("layered: Align and Rank", () => {
 
   it.effect("gives the same placement stepped in slices as run at once", () =>
     Effect.gen(function*() {
-      const run = Layout.layered.run(grouped, SPACING)
-      let placed: Layout.Placed | undefined
-      for (let i = 0; i < 10_000 && placed === undefined; i++) placed = run.step(5)
-      expect(placed).toEqual(yield* place(Layout.layered, grouped))
+      // A slice of no time at all: the run yields after every batch of steps.
+      const ids = Array.makeBy(60, (i) => `n${i}`)
+      const wide: Layout.Graph = {
+        direction: "TB",
+        nodes: Array.map(ids, (id) => node(id)),
+        edges: Array.flatMap(ids, (id, i) => Array.map([2 * i + 1, 3 * i + 2], (j) => edge(id, `n${j % 60}`))),
+        groups: [],
+        rules: []
+      }
+      const recorder = yield* Observe.make({ mask: Observe.KERNEL, capacity: 10_000 })
+      const placed = yield* Layout.layered.run(wide, SPACING).pipe(
+        Effect.provideService(Kernel.Budget, { ...Kernel.limits(), sliceMs: 0 }),
+        Observe.withSink(recorder)
+      )
+      expect(Array.filter(recorder.snapshot(), ({ event }) => event._tag === "KernelSlice").length).toBeGreaterThan(3)
+      expect(placed).toEqual(yield* place(Layout.layered, wide))
     }))
 })

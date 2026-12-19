@@ -105,7 +105,8 @@ export const drawing = (model: Model, context: Diagram.DrawEnv): Kernel.Run<Scen
   }
   const picked = Layout.pick(context.engines, context.settings, context.engines[0] ?? Layout.layered)
   const spacing = context.settings.spacing
-  const run = picked.engine.run(graph, { node: spacing?.node ?? 24, rank: spacing?.rank ?? 48, edge: 12 })
+  const run = picked.engine.resumable?.(graph, { node: spacing?.node ?? 24, rank: spacing?.rank ?? 48, edge: 12 })
+  if (run === undefined) return Kernel.done(Scene.empty(0, 0))
   return Kernel.map(run, (placed) => {
     const o = MARGIN
     const { radius, stroke } = context.look.metrics

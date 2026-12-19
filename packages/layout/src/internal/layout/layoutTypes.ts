@@ -192,12 +192,6 @@ export interface RunOptions {
    * none of them has goes to the built-in engines (`Layout.builtins`). An engine that runs another hands these on.
    */
   readonly engines?: ReadonlyArray<Engine> | undefined
-  /**
-   * Where the run says what it does (`Observe.Sink`): its rounds, detours and passes, behind its mask. A draw hands on
-   * the sink in effect (`Observe.Current`); absent, the run says nothing and allocates nothing more. An engine that
-   * runs another hands it on.
-   */
-  readonly sink?: Observe.Sink | undefined
 }
 
 /**
@@ -218,7 +212,7 @@ export interface EngineMeta {
   readonly ownsRoutes: boolean
 }
 
-/** What every engine says of itself, whether it runs in slices (`Engine`) or waits (`EffectEngine`). */
+/** What every engine says of itself. */
 export interface EngineInfo {
   readonly name: string
   readonly honors: ReadonlyArray<Tag>
@@ -232,21 +226,30 @@ export interface EngineInfo {
   readonly capabilities?: Solver.Capabilities | undefined
 }
 
-/** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */
+/**
+ * A layout engine: a sized graph placed, as an Effect. One that iterates runs its rounds cooperatively
+ * (`Kernel.cooperative`), within the fiber's `Kernel.Budget`; one that places in a step is `Effect.sync`; one that waits
+ * (a Promise, a worker) waits. It says what it does to the sink in effect (`Observe.Current`), read where it starts.
+ */
 export interface Engine extends EngineInfo {
-  readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
+  readonly run: (
+    graph: Graph,
+    spacing: Spacing,
+    options?: RunOptions
+  ) => Effect.Effect<Placed, Solver.LayoutError | Kernel.BudgetExceeded>
   /**
    * The engine each level of a grouped graph runs, for an engine composed for groups (every built-in, and each
    * `Layout.engine`); absent, the engine itself.
    */
   readonly level?: Engine | undefined
+  /**
+   * The same placement as a resumable run, while a drawing is one (`Diagram.Drawing`): what the built-in engines hand a
+   * drawing. An engine without it places between a draw's passes.
+   */
+  readonly resumable?: ((graph: Graph, spacing: Spacing, options?: ResumableOptions) => Kernel.Run<Placed>) | undefined
 }
 
-/**
- * An engine that waits (`Layout.isEffectEngine` tells it from an `Engine`): an engine of one's own whose placement
- * comes from a Promise or a worker. `Diagram.draw` and its streams run `effect` on the graph the drawing builds and
- * hand the drawing the placement.
- */
-export interface EffectEngine extends EngineInfo {
-  readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>
+/** What a resumable run is handed: `RunOptions`, and the sink it has no fiber to read from. */
+export interface ResumableOptions extends RunOptions {
+  readonly sink?: Observe.Sink | undefined
 }

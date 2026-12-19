@@ -10,7 +10,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Tracks from "../../Track.ts"
 import { layered } from "./compose.ts"
-import type { Direction, EffectEngine, Engine, Rule } from "./layoutTypes.ts"
+import type { Direction, Engine, Rule } from "./layoutTypes.ts"
 import { solverOf } from "./solver.ts"
 
 /** A label's child id, beside its edge's. */
@@ -48,7 +48,7 @@ export interface GraphOptions {
   /** Rules for the engine, reported back as unhonoured when it does not honour them. */
   readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
   /** The engine that places it; absent, the `Solver` in context, else `Layout.layered`. */
-  readonly engine?: Engine | EffectEngine | undefined
+  readonly engine?: Engine | undefined
 }
 
 /**

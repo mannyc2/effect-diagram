@@ -1,5 +1,5 @@
 /**
- * What layout says of its work under a sink (`RunOptions.sink`, and `Observe.Current` through the solver), read back
+ * What layout says of its work under a sink (`Observe.Current`), its engines run alone or through the solver, read back
  * from a flight recorder that takes every category: the layered engine's ranks, its sweeps' crossings (the kept order
  * the fewest of them), its positioning passes and its restart from the last scene; the stress engine's rounds and
  * separation passes; the composer's round and pass for each level and its whole placement, whose boxes are the
@@ -9,7 +9,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Elk from "effect-diagram/Elk"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Observe from "effect-diagram/Observe"
 import * as Solver from "effect-diagram/Solver"
@@ -105,9 +104,9 @@ const detoursOf = (events: ReadonlyArray<Observe.Event>): ReadonlyArray<Detour> 
 const widesOf = (events: ReadonlyArray<Observe.Event>, unit: string): ReadonlyArray<Wide> =>
   Array.filter(events, (e): e is Wide => e._tag === "WideEvent" && e.unit === unit)
 
-/** An engine's placement of a graph, handed `sink` when given. */
+/** An engine's placement of a graph, `sink` in effect when given. */
 const run = (engine: Layout.Engine, graph: Layout.Graph, sink?: Observe.Sink) =>
-  Kernel.run(engine.run(graph, SPACING, sink === undefined ? undefined : { sink }), engine.name)
+  sink === undefined ? engine.run(graph, SPACING) : Observe.withSink(engine.run(graph, SPACING), sink)
 
 const values = (rounds: ReadonlyArray<Round>): ReadonlyArray<number> => Array.map(rounds, (r) => r.value)
 

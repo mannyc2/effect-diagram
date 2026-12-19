@@ -246,7 +246,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
     const waits = Layout.engine({
       name: "waits",
       honors: [],
-      effect: (graph, spacing) => Effect.orDie(Kernel.run(Layout.layered.run(graph, spacing), "layered"))
+      run: (graph, spacing) => Effect.andThen(Effect.yieldNow, Layout.layered.run(graph, spacing))
     })
     const draw = Diagram.draw(Flowchart, Flowchart.guide.example, { layout: { engine: "waits" } })
     return Effect.gen(function*() {
@@ -303,16 +303,18 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
 })
 
 layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on, and however it ends", (it) => {
-  it.effect("hands a drawing the engines as offered unless the sink takes what engines tell, and names each it ran", () => {
-    // An engine that keeps what it was handed: the engines the drawing offers it (the draw's own), and the sink.
-    const runs: Array<{ readonly offered: boolean; readonly sink: Observe.Sink | undefined }> = []
+  it.effect("runs an engine under the sink in effect, hands it the engines offered, and names each it ran", () => {
+    // An engine that keeps what it ran with: the engines the drawing offers it, and the sink in effect.
+    const runs: Array<{ readonly offered: boolean; readonly mask: number | undefined }> = []
     const mine: Layout.Engine = {
       name: "mine",
       honors: Layout.layered.honors,
-      run: (graph, spacing, options) => {
-        runs.push({ offered: Array.contains(options?.engines ?? [], mine), sink: options?.sink })
-        return Layout.layered.run(graph, spacing, options)
-      }
+      run: (graph, spacing, options) =>
+        Effect.flatMap(Observe.Current, (sink) => {
+          const offered = Array.some(options?.engines ?? [], (e) => e.name === "mine")
+          runs.push({ offered, mask: sink?.mask })
+          return Layout.layered.run(graph, spacing, options)
+        })
     }
     const draw = Diagram.draw(Flowchart, Flowchart.guide.example, { width: 320, layout: { engine: "mine" } })
     return Effect.gen(function*() {
@@ -320,9 +322,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
         runs.length = 0
         const { entries } = yield* recorded(draw, mask)
         expect(runs.length).toBeGreaterThan(0)
-        const tells = (mask & (Observe.PASS | Observe.SOLVER)) !== 0
-        // Taking wide events alone, the engine is the one offered and is handed no sink; else a copy hands it one.
-        expect(Array.every(runs, (r) => r.offered === !tells && (r.sink !== undefined) === tells)).toBe(true)
+        expect(Array.every(runs, (r) => r.offered && r.mask === mask)).toBe(true)
         expect(drawsOf(entries)[0]?.fields["engines"]).toBe("mine")
       }
     }).pipe(Effect.provide(Layout.register([mine])))
@@ -335,7 +335,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
       // Each range finished from the fitting the bisection did at its first width.
       const fitted = yield* recorded(Diagram.responsive(Flowchart, model, range))
       // Each range drawn again: an engine that waits is offered (and never named), so no fitting is taken as it is.
-      const idle = Layout.engine({ name: "idle", honors: [], effect: () => Effect.die("never asked") })
+      const idle = Layout.engine({ name: "idle", honors: [], run: () => Effect.die("never asked") })
       const drawn = yield* recorded(
         Effect.provide(Diagram.responsive(Flowchart, model, range), Layout.register([idle]))
       )
@@ -373,7 +373,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
       const stuck = Layout.engine({
         name: "stuck",
         honors: [],
-        effect: () => Effect.andThen(Deferred.succeed(asked, undefined), Effect.never)
+        run: () => Effect.andThen(Deferred.succeed(asked, undefined), Effect.never)
       })
       const sink = yield* Observe.make({ mask: Observe.ALL, capacity: 100_000 })
       const fiber = yield* Diagram.draw(Flowchart, Flowchart.guide.example, { layout: { engine: "stuck" } }).pipe(

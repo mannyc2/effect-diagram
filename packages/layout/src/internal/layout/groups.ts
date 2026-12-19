@@ -122,7 +122,6 @@ export const structure = (
   given: Graph,
   spacing: Layout.Spacing,
   pointer = (_r: Rule) => "/layout/rules",
-  flatOnly = false,
   pool: ReadonlyArray<Engine> = []
 ) => {
   const otherPin = (r: Rule) => r._tag === "Pin" && r.form !== undefined && r.form !== given.form
@@ -137,7 +136,7 @@ export const structure = (
     [...gt.groupRules.values()],
     (r) => r.gap !== undefined || (r.engine ?? engine.name) !== engine.name
   )
-  const recursive = !flatOnly && graph.groups.length > 0 && fe.honors.includes("Group") && (!whole || mixed)
+  const recursive = graph.groups.length > 0 && fe.honors.includes("Group") && (!whole || mixed)
   const problems: Array<Problem.Problem> = []
   const repAt = (id: string, level: string): string | undefined => {
     const c = gt.chainOf(id)
@@ -145,7 +144,7 @@ export const structure = (
     return i < 0 ? undefined : i === 0 ? id : c[i - 1]
   }
   const known = (id: string): boolean => nodeIx.has(id) || gt.groupIx.has(id)
-  if (!recursive && !whole && !(flatOnly && fe.honors.includes("Group"))) {
+  if (!recursive && !whole) {
     for (const r of gt.groupRules.values()) problems.push(unhonored(r, pointer(r), engine, pool))
   }
   const lines = new Set(Array.map(graph.edges, (e) => e.id))

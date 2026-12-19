@@ -56,11 +56,11 @@ export type Fitted = Fit.Shot<Drew>
  */
 type Options = Diagram.DrawOptions & {
   readonly measure: Text.Measure
-  readonly engines?: ReadonlyArray<Layout.Engine | Layout.EffectEngine> | undefined
+  readonly engines?: ReadonlyArray<Layout.Engine> | undefined
   readonly sink?: Observe.Sink | undefined
   readonly ran?: Set<string> | undefined
 }
-type Waiting = (engine: Layout.Engine | Layout.EffectEngine) => Layout.Engine
+type Waiting = (engine: Layout.Engine) => Layout.Engine
 /** A draw prepared (`prepare`): what each of its fittings and its finish share. */
 export type Prepared<M> = ReturnType<typeof prepare<M>>
 
@@ -94,13 +94,21 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
 }
 
 /**
- * An engine that hands `sink` on to its run (`RunOptions.sink`): each engine a draw whose sink takes what engines tell
+ * An engine that hands `sink` on to its resumable run: each engine a draw whose sink takes what engines tell
  * hands its drawing. Its name, rules, meta, capabilities and level are the engine's own.
  */
-const observed = (engine: Layout.Engine, sink: Observe.Sink): Layout.Engine => ({
-  ...engine,
-  run: (graph, spacing, options) => engine.run(graph, spacing, { ...options, sink })
-})
+const observed = (engine: Layout.Engine, sink: Observe.Sink): Layout.Engine => {
+  const { resumable } = engine
+  return resumable === undefined
+    ? engine
+    : { ...engine, resumable: (graph, spacing, options) => resumable(graph, spacing, { ...options, sink }) }
+}
+
+/**
+ * Whether an engine places only as an Effect, which a drawing's plain run cannot wait for: a draw runs it between its
+ * passes.
+ */
+export const waits = (engine: Layout.Engine): boolean => engine.resumable === undefined
 
 /**
  * The engines a drawing runs: each wrapped (`observed`) when the sink takes what a plain engine tells (`PASS`, its
@@ -139,12 +147,12 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const [style, ownRules] = stylesOf(self, model, look, mine)
   const asked = Layout.ReducerSettings.combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
-  const waits = waiting === undefined && Array.some(offered, (e) => Layout.isEffectEngine(e) && e.name === asked.engine)
+  const left = waiting === undefined && Array.some(offered, (e) => waits(e) && e.name === asked.engine)
   const { engine: _, ...rest } = asked
   // The type's engines come first, so a name it uses is its own engine.
   const met = Array.flatMap(
     [...self.engines, ...offered],
-    (e) => (waiting ? [waiting(e)] : Layout.isEffectEngine(e) ? [] : [e])
+    (e) => (waiting ? [waiting(e)] : waits(e) ? [] : [e])
   )
   const { ran, sink } = options
   const engines = enginesOf(met, sink)
@@ -168,7 +176,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     ownRules,
     scoped,
     engines,
-    authored: waits ? rest : asked,
+    authored: left ? rest : asked,
     width: Math.min(options.width ?? readingWidth, maxWidth[self.name] ?? Infinity),
     minText: options.minText ?? minText,
     measure: options.measure,
@@ -197,9 +205,10 @@ const blank = (graph: Layout.Graph): Layout.Placed => {
  * once the engine or the solver has run.
  */
 export interface Wanted {
-  readonly engine: Layout.Engine | Layout.EffectEngine
+  readonly engine: Layout.Engine
   readonly graph: Layout.Graph
   readonly spacing: Layout.Spacing
+  readonly options?: Layout.RunOptions | undefined
   readonly request?: Solver.LayoutRequest | undefined
   placed?: Layout.Placed | undefined
 }
@@ -208,7 +217,8 @@ const BuiltinsId = /*#__PURE__*/ Symbol.for("~effect-diagram/layout/Builtins")
 
 /** Whether a solver is a hybrid route that sends some requests to built-in engines and others to a foreign solver. */
 export const isHybridSolver = (solver: Context.Service.Shape<typeof Solver.Solver>): boolean =>
-  Predicate.hasProperty(solver, BuiltinsId) && typeof solver[BuiltinsId] === "function"
+  Predicate.hasProperty(solver, BuiltinsId) && Predicate.hasProperty(solver[BuiltinsId], "for") &&
+  typeof solver[BuiltinsId].for === "function"
 
 /**
  * An engine that waits, met plainly: a graph it has placed gets its placement; any other is added to `known`
@@ -220,26 +230,29 @@ export const waiting = (
   known: Array<Wanted>,
   solver?: Context.Service.Shape<typeof Solver.Solver>
 ) =>
-(engine: Layout.Engine | Layout.EffectEngine): Layout.Engine => {
-  const waits = Layout.isEffectEngine(engine)
-  if (!waits && solver === undefined) return engine
-  const hybrid = !waits && solver !== undefined && isHybridSolver(solver)
+(engine: Layout.Engine): Layout.Engine => {
+  const { resumable } = engine
+  if (resumable !== undefined && solver === undefined) return engine
+  const hybrid = resumable !== undefined && solver !== undefined && isHybridSolver(solver)
   return {
     name: engine.name,
-    honors: !waits && solver !== undefined && !hybrid ? Layout.honoursOf(engine, solver.capabilities) : engine.honors,
-    run: (graph, spacing, options) => {
+    honors: resumable !== undefined && solver !== undefined && !hybrid
+      ? Layout.honoursOf(engine, solver.capabilities)
+      : engine.honors,
+    run: engine.run,
+    resumable: (graph, spacing, options) => {
       const hit = Array.findFirst(
         known,
         (w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing)
       )
       if (Option.isSome(hit)) return Kernel.done(hit.value.placed ?? blank(graph))
-      if (!waits && solver !== undefined) {
+      if (resumable !== undefined && solver !== undefined) {
         const request = Layout.requestOf(engine.name, graph, spacing)
-        if (Layout.isBuiltins(solver, request)) return engine.run(graph, spacing, options)
+        if (Layout.isBuiltins(solver, request)) return resumable(graph, spacing, options)
         known.push({ engine, graph, spacing, request })
         return Kernel.done(blank(graph))
       }
-      known.push({ engine, graph, spacing })
+      known.push({ engine, graph, spacing, options })
       return Kernel.done(blank(graph))
     }
   }

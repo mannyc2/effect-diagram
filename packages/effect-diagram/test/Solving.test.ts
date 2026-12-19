@@ -122,13 +122,16 @@ describe("Solving", () => {
       expect(yield* draw(Layout.route([{ when: never, layer: Layout.layerBuiltins }], Layout.layerBuiltins))).toEqual(
         own
       )
-      // A solver of one's own spread from it does not inherit the mark: it takes the round trip, its routes straight.
-      const copied = Layer.effect(
-        Solver.Solver,
-        Effect.map(built(Layout.layerBuiltins), (s) => Solver.Solver.of({ ...s }))
-      )
-      expect(Layout.isBuiltins(yield* built(copied))).toBe(false)
-      expect(yield* draw(copied)).not.toEqual(own)
+      // A copy of it is the built-in engines too. One of one's own spread from it, with its own `solve`, does not inherit
+      // the mark: it takes the round trip, its routes straight.
+      const made = (of: (s: Solver.Solver["Service"]) => Solver.Solver["Service"]) =>
+        Layer.effect(Solver.Solver, Effect.map(built(Layout.layerBuiltins), (s) => Solver.Solver.of(of(s))))
+      const copied = made((s) => ({ ...s }))
+      expect(Layout.isBuiltins(yield* built(copied))).toBe(true)
+      expect(yield* draw(copied)).toEqual(own)
+      const mine = made((s) => ({ ...s, solve: (request) => s.solve(request) }))
+      expect(Layout.isBuiltins(yield* built(mine))).toBe(false)
+      expect(yield* draw(mine)).not.toEqual(own)
     }))
 
   it.effect("hybrid Layout.route keeps small graphs on the native built-in path while routing large graphs to the foreign solver", () =>

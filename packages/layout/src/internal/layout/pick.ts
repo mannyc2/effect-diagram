@@ -1,12 +1,15 @@
 /**
  * Choosing an engine: by name, with problems for an unknown one and for rules it does not honour, or the best of
- * several by a placement's quality (crossings, total edge length, bends, area, aspect ratio). Plain.
+ * several by a placement's quality (crossings, total edge length, bends, area, aspect ratio).
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import { sample } from "./geom.ts"
 import { ALWAYS, unhonored, unknownEngine } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
@@ -93,14 +96,45 @@ export const pick = (
   return { engine, problems }
 }
 
-export const best = (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number): Engine => ({
-  name: `best(${Array.join(Array.map(engines, (e) => e.name), ",")})`,
-  honors: Array.filter(engines[0]?.honors ?? [], (t) => Array.every(engines, (e) => e.honors.includes(t))),
-  run: (graph, spacing, options) =>
-    engines.length === 0
-      ? Kernel.done(P.empty(graph))
-      : Kernel.best(
-        Array.map(engines, (e) => e.run(graph, spacing, options)),
-        score ?? ((p) => quality(graph, p).crossings)
-      )
-})
+/** A candidate's score, an infinite one (or `NaN`) as the greatest finite number: what a round's event may hold. */
+const told = (score: number): number => (globalThis.Number.isFinite(score) ? score : globalThis.Number.MAX_VALUE)
+
+/**
+ * An engine that runs several in turn, under one cap on units, and keeps the placement of the lowest score, the first
+ * of equals. Each candidate is a round of `layout/best` (phase `candidate`) to a sink that takes `SOLVER`: its place
+ * among `engines` and its score.
+ */
+export const best = (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number): Engine => {
+  const scored = (graph: Layout.Graph, placed: Placed): number => {
+    const value = score === undefined ? quality(graph, placed).crossings : score(placed)
+    return globalThis.Number.isNaN(value) ? Infinity : value
+  }
+  const resumables = Array.filterMap(engines, (e) => Result.fromNullishOr(e.resumable, () => undefined))
+  return {
+    name: `best(${Array.join(Array.map(engines, (e) => e.name), ",")})`,
+    honors: Array.filter(engines[0]?.honors ?? [], (t) => Array.every(engines, (e) => e.honors.includes(t))),
+    run: (graph, spacing, options) =>
+      Effect.withFiber((fiber) => {
+        const sink = Observe.boundIn(fiber, Observe.SOLVER)
+        const candidates = Effect.forEach(engines, (engine, round) =>
+          Effect.map(engine.run(graph, spacing, options), (placed) => {
+            const value = scored(graph, placed)
+            sink?.emit({ _tag: "EngineRound", engine: "layout/best", phase: "candidate", round, value: told(value) })
+            return { placed, value }
+          }), { concurrency: 1 })
+        return Effect.map(P.metered(fiber, candidates, engines.length), (all) =>
+          Array.match(all, {
+            onEmpty: () =>
+              P.empty(graph),
+            onNonEmpty: (some) =>
+              Array.reduce(some, some[0], (low, c) => (c.value < low.value ? c : low)).placed
+          }))
+      }),
+    ...(resumables.length !== engines.length ? {} : {
+      resumable: (graph, spacing, options) =>
+        engines.length === 0
+          ? Kernel.done(P.empty(graph))
+          : Kernel.best(Array.map(resumables, (run) => run(graph, spacing, options)), (placed) => scored(graph, placed))
+    })
+  }
+}

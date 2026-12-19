@@ -187,7 +187,7 @@ export const diagramWrapping = <M, E>(
 export const layoutZeroGlobalStateLaw = <M>(
   drawable: Diagram.Drawable<M>,
   model: M,
-  engine: Layout.Engine | Layout.EffectEngine
+  engine: Layout.Engine
 ): Effect.Effect<LawResult, never, Text.TextMetrics> => {
   const law = "layout zero global state"
   const named = naming(model, engine.name)

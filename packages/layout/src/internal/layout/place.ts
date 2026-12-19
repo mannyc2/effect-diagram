@@ -5,6 +5,8 @@
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import type * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
 import { rounded, straight } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
@@ -380,24 +382,71 @@ export const finishPlaced = (
   return { width, height, x, y, routes: routeAll(graph, index, x, y, size.w, size.h), groups: NONE, unmet }
 }
 
+/** An engine's one round said to the sink (`done`, the nodes it placed) when it takes `SOLVER`. */
+const saidOnce = (sink: Observe.Sink | undefined, engine: string, graph: Graph): void => {
+  if (sink === undefined || (sink.mask & Observe.SOLVER) === 0) return
+  sink.emit({
+    _tag: "EngineRound",
+    engine: `layout/${engine}`,
+    phase: "done",
+    round: 1,
+    value: graph.nodes.length
+  })
+}
+
 /**
- * An engine that places in one step. Under a sink that takes `SOLVER`, read where the run starts, the step says so as
- * the engine's one round (`done`, the nodes it placed): `engine` names it (`layout/<engine>`).
+ * An engine that places in one step, `place`. Under a sink that takes `SOLVER`, read where the run starts, the step
+ * says so as the engine's one round: `engine` names it (`layout/<engine>`).
  */
-export const once = (graph: Graph, place: () => Placed, engine: string, sink?: Observe.Sink): Kernel.Run<Placed> =>
+export const once =
+  (engine: string, place: (graph: Graph, spacing: Layout.Spacing) => Placed): Layout.Engine["run"] =>
+  (graph, spacing) =>
+    Effect.withFiber((fiber) => {
+      const placed = place(graph, spacing)
+      saidOnce(Observe.boundIn(fiber, Observe.SOLVER), engine, graph)
+      return Effect.succeed(placed)
+    })
+
+/**
+ * An engine that places in steps, run cooperatively: `init` makes a run's state, handed the sink in effect where the
+ * run starts (bound to its span) when it takes `SOLVER`, which the steps say their rounds to.
+ */
+export const stepped = <S>(
+  init: (graph: Graph, spacing: Layout.Spacing, sink: Observe.Sink | undefined) => S,
+  step: (state: S, budget: number) => { readonly units: number; readonly done?: Placed | undefined }
+): Layout.Engine["run"] =>
+(graph, spacing) =>
+  Effect.withFiber((fiber) => {
+    const sink = Observe.boundIn(fiber, Observe.SOLVER)
+    return Kernel.cooperative({ init: () => init(graph, spacing, sink), step })
+  })
+
+/**
+ * `self`, its `runs` engine runs sharing one cap on units (`Budget.meter`) and one slice: what a budget with no meter
+ * of its own (a draw's has one) gives each of them alone.
+ */
+export const metered = <A, E, R>(
+  fiber: Fiber.Fiber<unknown, unknown>,
+  self: Effect.Effect<A, E, R>,
+  runs: number
+): Effect.Effect<A, E, R> => {
+  const budget = fiber.getRef(Kernel.Budget)
+  return runs <= 1 || budget.meter !== undefined
+    ? self
+    : Effect.provideService(self, Kernel.Budget, { ...budget, meter: { units: 0 } })
+}
+
+/** `once` as a resumable run (`Engine.resumable`). */
+export const onceResumable = (
+  engine: string,
+  place: (graph: Graph, spacing: Layout.Spacing) => Placed
+): NonNullable<Layout.Engine["resumable"]> =>
+(graph, spacing, options) =>
   Kernel.make({
-    init: () => sink,
-    step: (said) => {
-      const done = place()
-      if (said !== undefined && (said.mask & Observe.SOLVER) !== 0) {
-        said.emit({
-          _tag: "EngineRound",
-          engine: `layout/${engine}`,
-          phase: "done",
-          round: 1,
-          value: graph.nodes.length
-        })
-      }
+    init: () => options?.sink,
+    step: (sink) => {
+      const done = place(graph, spacing)
+      saidOnce(sink, engine, graph)
       return { units: graph.nodes.length + graph.edges.length + 1, done }
     }
   })

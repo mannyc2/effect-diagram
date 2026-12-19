@@ -307,11 +307,10 @@ const waits = (calls: Array<string>) =>
   Layout.engine({
     name: "waits",
     honors: [],
-    effect: (graph, spacing) =>
+    run: (graph, spacing) =>
       Effect.promise(() => Promise.resolve(calls.push(Array.join(Array.map(graph.nodes, (n) => n.id), ",")))).pipe(
-        Effect.andThen(Kernel.run(Layout.layered.run(graph, spacing), "layered")),
-        Effect.map((placed) => ({ ...placed, width: placed.width + 40, x: placed.x.map((x) => x + 40) })),
-        Effect.orDie
+        Effect.andThen(Layout.layered.run(graph, spacing)),
+        Effect.map((placed) => ({ ...placed, width: placed.width + 40, x: placed.x.map((x) => x + 40) }))
       )
   })
 const rectOf = (s: Scene.Scene, id: string) =>

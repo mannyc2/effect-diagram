@@ -51,7 +51,7 @@ class Offline
 {}
 
 /** An engine never run: only its name matters here. */
-const engine = (name: string): Layout.EffectEngine => ({ name, honors: [], effect: () => Effect.die("never run") })
+const engine = (name: string): Layout.Engine => ({ name, honors: [], run: () => Effect.die("never run") })
 
 layer(Layer.merge(host, environment(imports.importer)))("Cli config", (it) => {
   it.effect("a types slot serves its types with the host's; with no --config, ./effect-diagram.config.ts is read", () =>

@@ -69,13 +69,16 @@ describe("Diagram.draw: an engine that waits", () => {
         groups: [],
         rules: []
       }
-      return Kernel.map(engine.run(graph, { node: 10, rank: 10, edge: 10 }), (placed) => Scene.empty(placed.width, 10))
+      const run = engine.resumable?.(graph, { node: 10, rank: 10, edge: 10 })
+      return run === undefined
+        ? Kernel.done(Scene.empty(0, 0))
+        : Kernel.map(run, (placed) => Scene.empty(placed.width, 10))
     }
   })
   const waits = Layout.engine({
     name: "waits",
     honors: [],
-    effect: (graph, spacing) => Effect.orDie(Kernel.run(Layout.layered.run(graph, spacing), "layered"))
+    run: (graph, spacing) => Effect.andThen(Effect.yieldNow, Layout.layered.run(graph, spacing))
   })
 
   it.effect("fails with LayoutFailed when graphs are still unplaced after every pass", () =>

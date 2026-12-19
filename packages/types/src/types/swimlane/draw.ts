@@ -106,10 +106,23 @@ const packLanes = (
   return [shift, bands, loose, end] as const
 }
 
+/** What an engine that has no resumable run places: nothing. A draw hands a drawing none (`Diagram.draw` waits for it). */
+const UNPLACED: Layout.Placed = {
+  width: 0,
+  height: 0,
+  x: /*#__PURE__*/ new Float64Array(0),
+  y: /*#__PURE__*/ new Float64Array(0),
+  routes: [],
+  groups: /*#__PURE__*/ new Float64Array(0),
+  unmet: []
+}
+
 const laned = (inner: Layout.Engine): Layout.Engine => ({
   name: inner.name,
   honors: Array.filter(inner.honors, (t) => t !== "Group"),
-  run: (graph, spacing, options) => {
+  run: inner.run,
+  resumable: (graph, spacing, options) => {
+    const run = (g: Layout.Graph) => inner.resumable?.(g, spacing, options) ?? Kernel.done(UNPLACED)
     const up = new Map(Array.map(graph.groups, (g) => [g.id, g.parent] as const))
     const laneOf = (id?: string): string | undefined => (up.get(id ?? "") === undefined ? id : laneOf(up.get(id ?? "")))
     const isLane = (id: string | undefined) => id !== undefined && up.has(id) && up.get(id) === undefined
@@ -174,7 +187,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       Array.forEach(graph.nodes, (n) => keep(n.id, n.group))
       Array.forEach(nested, (g) => keep(g.id, g.parent))
       const flat = nestedPrev.size > 0 ? { ...baseFlat, previous: nestedPrev } : baseFlat
-      return Kernel.flatMap(inner.run(flat, spacing, options), (placed) => {
+      return Kernel.flatMap(run(flat), (placed) => {
         const { h, w } = Layout.sizes(flat, Layout.nodeIndex(flat))
         const G = placed.groups
         const units = new globalThis.Array<Unit>()
@@ -222,7 +235,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           groups: [],
           rules: [...graph.rules, ...ours]
         }
-        return Kernel.map(inner.run(pinned, spacing, options), (routed): Layout.Placed => {
+        return Kernel.map(run(pinned), (routed): Layout.Placed => {
           let lo = Infinity
           let hi = -Infinity
           for (const r of routed.routes) {

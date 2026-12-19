@@ -3,7 +3,6 @@
 // (`Text.layerBuiltin`), the graph sized from them, then the layered engine run on it. Each run lays out a fresh copy
 // of the graph, after ten warm-up runs, and the median is what the gate compares with twice the size's quiet figure
 // in bench/budgets.json.
-import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
@@ -54,7 +53,7 @@ export const layOut = (graph: Graph): Layout.Placed => {
     rules: []
   }
   /* oxlint-enable effecttsgo/prefer-effect-array */
-  return Effect.runSync(Kernel.run(Layout.layered.run(sized, spacing), "layout"))
+  return Effect.runSync(Layout.layered.run(sized, spacing))
 }
 
 /** The median of `runs` layouts of fresh copies of `graph`, in ms, after up to ten warm-up runs. */

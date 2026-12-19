@@ -88,14 +88,12 @@ const solverIn = /*#__PURE__*/ Effect.map(
 const AT_ONCE = 8
 
 /** A graph an engine that waits is to place. */
-type Waited = Pipeline.Wanted & { readonly engine: Layout.EffectEngine }
-/** A graph the solver in context is to place, in place of a plain engine. */
-type Solved = Pipeline.Wanted & { readonly engine: Layout.Engine }
-const isWaited = (w: Pipeline.Wanted): w is Waited => Layout.isEffectEngine(w.engine)
-const isSolved = (w: Pipeline.Wanted): w is Solved => !Layout.isEffectEngine(w.engine)
+const isWaited = (w: Pipeline.Wanted): boolean => Pipeline.waits(w.engine)
+/** A graph the solver in context is to place, in place of an engine the drawing could run itself. */
+const isSolved = (w: Pipeline.Wanted): boolean => !Pipeline.waits(w.engine)
 
 /** The solver's placements of graphs, together (`Layout.solveAll`): each distinct graph once, all concurrently. */
-const solveAll = (solved: ReadonlyArray<Solved>, solver: Context.Service.Shape<typeof Solver.Solver>) => {
+const solveAll = (solved: ReadonlyArray<Pipeline.Wanted>, solver: Context.Service.Shape<typeof Solver.Solver>) => {
   const hybrid = Pipeline.isHybridSolver(solver)
   return Layout.solveAll(
     Array.map(solved, (w) => w.request ?? Layout.requestOf(w.engine.name, w.graph, w.spacing))
@@ -138,11 +136,11 @@ const placeAll = (
   unplaced: ReadonlyArray<Pipeline.Wanted>,
   solver: Option.Option<Context.Service.Shape<typeof Solver.Solver>>,
   tally: Tally | undefined
-): Effect.Effect<void, Solver.LayoutError> => {
+): Effect.Effect<void, Solver.LayoutError | Kernel.BudgetExceeded> => {
   const waited = Array.filter(unplaced, isWaited)
   const own = Effect.forEach(
     waited,
-    (w) => Effect.map(w.engine.effect(w.graph, w.spacing), (placed) => (w.placed = placed)),
+    (w) => Effect.map(w.engine.run(w.graph, w.spacing, w.options), (placed) => (w.placed = placed)),
     { concurrency: AT_ONCE, discard: true }
   )
   const solved = Array.filter(unplaced, isSolved)
@@ -236,7 +234,11 @@ const drawMeasured = <M>(
         }
         return drawn
       }
-      yield* placeAll(unplaced, solver, tally)
+      yield* Effect.catchTag(
+        placeAll(unplaced, solver, tally),
+        "BudgetExceeded",
+        (e) => Effect.fail(new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: `${e.max}` }))
+      )
     }
   })
 

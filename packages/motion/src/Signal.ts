@@ -25,6 +25,7 @@ import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import { type About, originAt } from "./internal/motion/curve.ts"
 import * as S from "./internal/motion/signal.ts"
 
 export { SignalError, TypeId } from "./internal/motion/signal.ts"
@@ -126,7 +127,10 @@ export const colorRamp = (
 const scaleOf = (s: Scene.Pose["scale"]): readonly [number, number] =>
   s === undefined ? [1, 1] : typeof s === "number" ? [s, s] : s
 
-/** A pose from `from` to `to` over `duration`: moves, scales, turns and skews blended, along `curve`. */
+/**
+ * A pose from `from` to `to` over `duration`: moves, scales, turns and skews blended, and the point they are about,
+ * along `curve`.
+ */
 export const pose = (
   from: Scene.Pose,
   to: Scene.Pose,
@@ -138,9 +142,15 @@ export const pose = (
   const ts = scaleOf(to.scale)
   const fk = from.skew ?? [0, 0]
   const tk = to.skew ?? [0, 0]
+  const turns = (p: Scene.Pose, s: readonly [number, number], k: readonly [number, number]): About => ({
+    origin: p.origin,
+    turns: s[0] !== 1 || s[1] !== 1 || (p.rotate ?? 0) !== 0 || k[0] !== 0 || k[1] !== 0
+  })
+  const before = turns(from, fs, fk)
+  const after = turns(to, ts, tk)
   return S.make(d, (ms) => {
     const t = c(shareOf(ms, d))
-    const origin = to.origin ?? from.origin
+    const origin = originAt(before, after, t)
     const out: Scene.Pose = {
       x: lerp(from.x ?? 0, to.x ?? 0, t),
       y: lerp(from.y ?? 0, to.y ?? 0, t),

@@ -320,7 +320,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
     `anchor`, `pinnedPoses`, the `resample` floor, OKLCH two-way, and a transition's token colours blended in one mark).
     Premultiplied OKLab is `Color.mixMany`, held by spec 02's `mixOklabAgrees` and `mixContinuous`.
   - **Deferred to v2.1:** what "Landed" below records as differing (`match: "shape"`, a zero-alloc `blendInto`, N-way
-    OKLCH, `pinnedPoses` blended toward), and a blended `pose` (under "Open").
+    OKLCH, `pinnedPoses` blended toward).
 - [x] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
   - **Proved (M6).** The laws are `MotionLaws` (`packages/testing/src/testing/motionLaws.ts`), run by
     [`laws/motion.test.ts`](../packages/effect-diagram/test/laws/motion.test.ts).
@@ -378,9 +378,17 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   change are now laid in the box the two mix to, as a blend's are. A transition still pairs marks its own way, draws the
   later mark throughout, and draws a `~from` copy for a change no blend makes (a dash, a head, an effect, a gradient, a
   clip): those frames are pinned by name (the `reducedCuts` law among them) and did not change.
-- Deferred to v2.1 (found in M6): neither `Morph.blend` nor `Transition` blends a mark's or a group's `pose`.
-  A blend draws the heaviest state's pose, and a transition draws the later's from its first frame. A `transform`
-  is blended (§3.3), and clips move marks through holder groups, so no shipped motion shows it.
+- Closed in 3.0: `Morph.blend` and `Transition` blend a mark's and a group's `pose`, number by number, by weight
+  ([`morph/pose.test.ts`](../packages/effect-diagram/test/morph/pose.test.ts)). A turn goes as it is written, so a spin
+  past a half turn stays one; a pose one side lacks goes from or to none; the origin moves with it, between two shares
+  of the box or two points (a share and a point have no middle without the box: the base's). A pinned pose still
+  replaces the blend. A transition blends a group's pose alone: the group's `transform` is the later scene's from the
+  first frame, as before. A reduced transition slides neither, and a mark whose pose changes cross-fades.
+- Closed in 3.0: motion blends partial poses (`Pose.blend`, its fields read off the Schema once): a field one pose
+  leaves unset goes from or to the rest's, an additive one from or to adding nothing. A clip's keyframes and
+  `Signal.pose` move the origin too, where it changed at once
+  ([`motion/pose.test.ts`](../packages/effect-diagram/test/motion/pose.test.ts)). An `animate` that replaces an earlier
+  one's pose still starts from the target as drawn, as documented.
 - Closed in 3.0: `"crossfade"` draws its texts one over another at shares that stand at the floor together, as opaque as
   the one text is, where it could reach 1:1 before. `"hold"` takes a text toward the extreme on its own side of the
   fill while that one can stand at the floor, so it turns only where its colour must cross the fill. A text that goes

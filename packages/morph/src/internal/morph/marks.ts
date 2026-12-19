@@ -121,7 +121,8 @@ const peersOf = <M extends Mark>(
   return [peers, places]
 }
 
-const sameNumbers = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean =>
+/** Lists of as many numbers alike. */
+export const sameNumbers = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean =>
   a === b || (a.length === b.length && Array.every(a, (v, i) => v === b[i]))
 
 /**

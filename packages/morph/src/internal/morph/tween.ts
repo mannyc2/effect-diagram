@@ -5,7 +5,7 @@
  * Each pair is read once into a slot of the engine `Morph.blend` draws by (`engine.ts`), the two scenes its states, and
  * drawn at the weights `1 − p` and `p`: geometry and numeric paint as `a·(1 − p) + b·p`, colours in premultiplied
  * OKLab (OKLCH when asked), a palette token's as each palette reads it, light and dark apart, under a token of the mix
- * the frame's palette holds (`mix-…`), transforms in polar form, outlines with every corner kept and their windings
+ * the frame's palette holds (`mix-…`), transforms in polar form, poses, outlines with every corner kept and their windings
  * matched, a text whose words change as both texts in the box the two mix to. So where both can draw a change, a
  * transition's frame and `Morph.between` at its share draw a pair alike.
  *
@@ -38,6 +38,7 @@ import {
   type Frame,
   frameOf,
   guardedAt,
+  heldAt,
   markAt,
   placedAt,
   type Reading,
@@ -49,6 +50,7 @@ import { defined, type Geometry, geometryOf, isShape, sameCounts, type Shape, ti
 import { apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { BLACK, type Contrast, floorsOf, guard, type Guarded, inkOf, paintsOf, type Space } from "./paint.ts"
 import { type Kind, pair, type PairTally } from "./pair.ts"
+import { poseAt, posedOf } from "./pose.ts"
 import type { Held } from "./text.ts"
 
 type Mark = Scene.Mark
@@ -230,7 +232,7 @@ const outlined = (a: Shape, b: Shape, { outlines, plan }: Ctx): ReadonlyArray<Ma
   if (from === undefined || to === undefined) return undefined
   const same = b._tag === "Path" &&
     Array.every(from.outline.contours, (c, k) => sameList(c.points, to.outline.contours[k]?.points))
-  return same ? [{ ...b, paint: a.paint, transform: a.transform }, b] : paths
+  return same ? [{ ...b, paint: a.paint, transform: a.transform, pose: a.pose }, b] : paths
 }
 
 /** Whether two marks are drawn by different pictures or glyphs, which cross-fade in the box the two mix to. */
@@ -245,16 +247,16 @@ const tweenOf = (a: Mark, b: Mark, names: Names, ctx: Ctx): Tween => {
   const shapes = direct ? [a, b] : outlined(a, b, ctx)
   const slot = slotOf(present, ctx.reading, shapes ?? [a, b])
   // No outline both can be, or a slot of nothing: each fades where it stands.
-  const turned = (m: Mark, geometry: Geometry) => (now: Moment): Mark => {
+  const turned = (geometry: Geometry) => (now: Moment): Mark => {
     const g = geometry.at(now.frame.ws)
-    const transform = slot === undefined ? undefined : placedAt(slot, now.frame.ws, now.frame).transform
-    return transform === undefined || sameList(transform, m.transform) ? g : { ...g, transform }
+    const held = slot === undefined ? undefined : heldAt(slot, now.frame.ws, now.frame.options)
+    return held === undefined ? g : { ...g, ...held }
   }
-  const still = (m: Mark) => turned(m, geometryOf(tidy(m), [tidy(m)]))
+  const still = (m: Mark) => turned(geometryOf(tidy(m), [tidy(m)]))
   if (slot === undefined || shapes === undefined) return copies(a, b, still(a), still(b), names, ctx)
   const both = Array.map([a, b], tidy)
   if (showsOther(a, b)) {
-    return copies(a, b, turned(a, geometryOf(tidy(a), both)), turned(b, geometryOf(tidy(b), both)), names, ctx)
+    return copies(a, b, turned(geometryOf(tidy(a), both)), turned(geometryOf(tidy(b), both)), names, ctx)
   }
   const blends = sameDiscrete(a, b) && !drawsApart(slot)
   if (slot.kinds.length > 0) return crossed(a, b, slot, blends, names, ctx)
@@ -311,6 +313,10 @@ const alike = (a: Mark, b: Mark): boolean => {
   }
 }
 
+/** Whether two marks are posed alike: a mark turned all the way round stands in its own box, but turns to get there. */
+const samePose = (a: Mark, b: Mark): boolean =>
+  a.pose === b.pose || (a.pose !== undefined && b.pose !== undefined && Patch.same(a.pose, b.pose))
+
 /** The numbers that place a mark, its transform's and its box's, hashed: the same for equal ones, none with a NaN. */
 const placeOf = (transform: Scene.Matrix | undefined, b: Scene.Box): number | undefined => {
   let h = transform === undefined ? 1 : 2
@@ -338,7 +344,9 @@ const standing: Kind = {
     const place = placeOf(m.transform, Scene.bounds([m]))
     return place === undefined ? undefined : `${m._tag}|${place}`
   },
-  alike: (a, b) => a === b || (sameList(a.transform, b.transform) && alike(a, b) && sameBounds(a, b))
+  alike: (a, b) =>
+    a === b ||
+    (sameList(a.transform, b.transform) && samePose(a, b) && alike(a, b) && sameBounds(a, b))
 }
 
 // Transitions -------------------------------------------------------------------------------------------------------
@@ -456,6 +464,21 @@ const mergeGroups = (from: Scene.Scene, to: Scene.Scene) => {
       ...(g.parent !== undefined && { parent: rename(g.parent) })
     }])
   return { groups: extra.length === 0 ? to.groups : [...(to.groups ?? []), ...extra], rename }
+}
+
+/**
+ * The groups a transition draws, each that both scenes have moving from the earlier's pose to its own: at a frame's
+ * weights; none when no group's pose changes. What else the two have otherwise, a transform, is the later's throughout.
+ */
+const posedGroups = (from: Scene.Scene, groups: ReadonlyArray<Scene.Group>) => {
+  const earlier = new Map(Array.map(from.groups ?? [], (g) => [g.id, g] as const))
+  const all = Array.map(groups, (group) => {
+    const was = earlier.get(group.id)
+    return { group, posed: was === undefined ? undefined : posedOf([was, group], group) }
+  })
+  if (Array.every(all, ({ posed }) => posed === undefined)) return undefined
+  return (weights: ReadonlyArray<number>): ReadonlyArray<Scene.Group> =>
+    Array.map(all, ({ group, posed }) => (posed === undefined ? group : { ...group, pose: poseAt(posed, weights) }))
 }
 
 /**
@@ -664,6 +687,8 @@ export const between = (
     : apart([from.camera ?? ID, to.camera ?? ID])
   const kept = groups === undefined ? to.groups : groups.groups
   const drawnGroups = kept === undefined ? undefined : Array.map(kept, (g) => defined(g))
+  // Less motion slides no group: the later's stand where they do from the first frame, as its marks do.
+  const groupsAt = reduced === undefined && drawnGroups !== undefined ? posedGroups(from, drawnGroups) : undefined
   // What every frame shares: the later scene with both scenes' palettes, defs and groups, made once.
   const shared: Scene.Scene = defined({
     ...to,
@@ -702,6 +727,7 @@ export const between = (
       width: lerp(from.width, to.width, now.share),
       height: lerp(from.height, to.height, now.share),
       marks: plan.contrast === undefined ? marks : guard(marks, now.texts, plan.contrast, paints),
+      ...(groupsAt !== undefined && { groups: groupsAt(now.frame.ws) }),
       ...(camera !== undefined && { camera: blendApart(camera, now.frame.ws, plan) })
     }
     return mixes.size === 0 ? frame : { ...frame, palette: { ...palette, ...Record.fromEntries(mixes) } }

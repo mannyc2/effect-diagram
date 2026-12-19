@@ -41,8 +41,8 @@ export const kindsOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArr
   return kinds
 }
 
-/** A text's box as Scene measures it (`Scene.bounds`), before its transform and clip. */
-const boxOf = (t: Scene.Text) => Scene.bounds([{ ...t, transform: undefined, clip: undefined }])
+/** A text's box as Scene measures it (`Scene.bounds`), before its transform, pose and clip. */
+const boxOf = (t: Scene.Text) => Scene.bounds([{ ...t, transform: undefined, pose: undefined, clip: undefined }])
 
 /** Each held text's box, read once for `mixedBox`: left, top, width and height. */
 export const boxesOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArray<number>> =>

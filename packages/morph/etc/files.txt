@@ -24,6 +24,8 @@ dist/internal/morph/paint.d.ts
 dist/internal/morph/paint.js
 dist/internal/morph/pair.d.ts
 dist/internal/morph/pair.js
+dist/internal/morph/pose.d.ts
+dist/internal/morph/pose.js
 dist/internal/morph/text.d.ts
 dist/internal/morph/text.js
 dist/internal/morph/tween.d.ts

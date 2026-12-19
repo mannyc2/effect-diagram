@@ -10,7 +10,7 @@ import * as Context from "effect/Context"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { clamp01, curveOf, lerp, nonNeg } from "./curve.ts"
+import { type About, clamp01, curveOf, lerp, nonNeg, originAt } from "./curve.ts"
 import type * as Motion from "./step.ts"
 
 /** A target as it is at a moment, against how it is drawn: posed, at a share of its opacity, blurred, cut, drawn. */
@@ -164,7 +164,7 @@ interface Moment {
   readonly rotate: number
   readonly kx: number
   readonly ky: number
-  readonly origin: Scene.Origin | undefined
+  readonly about: About
   readonly opacity: number
   readonly blur: number
   readonly trim: number
@@ -179,7 +179,7 @@ const DRAWN: Omit<Moment, "at" | "ease"> = {
   rotate: 0,
   kx: 0,
   ky: 0,
-  origin: undefined,
+  about: { origin: undefined, turns: false },
   opacity: 1,
   blur: 0,
   trim: 1
@@ -190,16 +190,19 @@ type Numbers = Omit<Moment, "at" | "ease">
 /** A keyframe's pose as numbers, each carried from the moment before when it gives none. */
 const poseOf = (p: Scene.Pose, before: Numbers) => {
   const s = p.scale
+  const origin = p.origin ?? before.about.origin
   const [sx, sy] = s === undefined ? [before.sx, before.sy] : typeof s === "number" ? [s, s] : s
+  const rotate = p.rotate ?? before.rotate
+  const [kx, ky] = p.skew ?? [before.kx, before.ky]
   return {
     x: p.x ?? before.x,
     y: p.y ?? before.y,
     sx,
     sy,
-    rotate: p.rotate ?? before.rotate,
-    kx: p.skew?.[0] ?? before.kx,
-    ky: p.skew?.[1] ?? before.ky,
-    origin: p.origin ?? before.origin
+    rotate,
+    kx,
+    ky,
+    about: { origin, turns: sx !== 1 || sy !== 1 || rotate !== 0 || kx !== 0 || ky !== 0 }
   }
 }
 
@@ -242,7 +245,7 @@ export const keyframes = (
     const p = span > 0 ? b.ease(clamp01((x - a.at) / span)) : 1
     const m = (k: "x" | "y" | "sx" | "sy" | "rotate" | "kx" | "ky") => lerp(a[k], b[k], p)
     // No origin is no key: the scene's Schema reads a key that is there, so a frame still goes through it.
-    const origin = b.origin ?? a.origin
+    const origin = originAt(a.about, b.about, p)
     return {
       pose: {
         x: m("x"),

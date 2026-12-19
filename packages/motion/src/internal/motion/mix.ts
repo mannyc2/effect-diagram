@@ -127,7 +127,8 @@ const isWhole = (check: Check): boolean => {
     representation.id === "effect/schema/isInt"
 }
 
-const nodeOf = (ast: SchemaAST.AST): Node => {
+/** How what a Schema describes blends, read once. */
+export const nodeOf = (ast: SchemaAST.AST): Node => {
   const asked = SchemaAST.resolveAt<Blend>(BLEND)(ast)
   if (asked === "step") return STEP
   if (SchemaAST.isNumber(ast)) {

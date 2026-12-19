@@ -6,7 +6,7 @@
  * blend in polar form; written colours blend in premultiplied OKLab. A text whose words or face differ across the
  * states is drawn once for each, laid in the box they mix to, each at its own presence, its copies under names no
  * mark has; blended again, a copy is a text of its own, fading where it was drawn (`text.ts`). A group is drawn once,
- * its transform and opacity mixed across the states that draw it (`groupsOf`).
+ * its transform, pose and opacity mixed across the states that draw it (`groupSlots`).
  *
  * A blend runs every frame over scenes that stay the same, so it is made in two stages. The first reads the scenes
  * into a `BlendPlan`: marks keyed, and each key's read by the engine a transition's pairs are read by (`engine.ts`).
@@ -24,6 +24,7 @@ import {
   type Frame,
   frameOf,
   guardedAt,
+  heldAt,
   markAt,
   placeOf,
   type Reading,
@@ -35,24 +36,26 @@ import {
 import { defined } from "./marks.ts"
 import { type Apart, apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { type Contrast, floorsOf, guard, type Guarded, namer, paintsOf, type Space } from "./paint.ts"
+import { type Posed, posedOf } from "./pose.ts"
 import { asCopy, asMain, type Held } from "./text.ts"
 
 type Mark = Scene.Mark
 
 // ── groups ───────────────────────────────────────────────────────────────────────────────────────────
 
-// Each group the states draw is drawn once, as the heaviest of them that draws it draws it, but its transform and
-// opacity mixed across the states that draw it by their weights (turns unwrapped about the anchor's, as a mark's own),
+// Each group the states draw is drawn once, as the heaviest of them that draws it draws it, but its transform, pose
+// and opacity mixed across the states that draw it by their weights (turns unwrapped about the anchor's, as a mark's own),
 // so a mark a group places moves through a blend as one its own transform places does, not all at once where the
 // weights cross. A group one state alone draws is that state's: its marks fade with that state's weight, so the group
 // does not fade as well.
 
-/** One group across the states that draw it, heaviest first: the groups, and their transforms taken apart (if any). */
+/** One group across the states that draw it, heaviest first: the groups, their transforms and poses taken apart. */
 interface GroupSlot {
   readonly groups: Array.NonEmptyReadonlyArray<Scene.Group>
   readonly states: ReadonlyArray<number>
   readonly anchor: number
   readonly apart: Apart | undefined
+  readonly posed: Posed | undefined
   readonly fades: boolean
 }
 
@@ -78,12 +81,13 @@ const groupSlots = (
       states: drawnIn,
       anchor: placeOf(drawnIn, anchor),
       apart: apartOf(groups),
+      posed: posedOf(groups, groups[0]),
       fades: Array.some(groups, (g) => g.opacity !== undefined)
     }
   })
 }
 
-/** A group's transform and opacity mixed across the states that draw it, by their weights. */
+/** A group's transform, pose and opacity mixed across the states that draw it, by their weights. */
 const mixedGroup = (slot: GroupSlot, ws: ReadonlyArray<number>, options: TransformOptions): Scene.Group => {
   const first = slot.groups[0]
   const weights = Array.map(slot.states, (i) => ws[i] ?? 0)
@@ -91,9 +95,7 @@ const mixedGroup = (slot: GroupSlot, ws: ReadonlyArray<number>, options: Transfo
   if (slot.groups.length < 2 || !(sum > 0)) return first
   return {
     ...first,
-    ...(slot.apart !== undefined && {
-      transform: blendApart(slot.apart, weights, options, slot.anchor)
-    }),
+    ...heldAt(slot, weights, options),
     ...(slot.fades && {
       opacity: Array.reduce(slot.groups, 0, (s, g, j) => s + (g.opacity ?? 1) * (weights[j] ?? 0)) / sum
     })
@@ -175,20 +177,6 @@ const unionOrder = (
   }
   walk(undefined)
   return out
-}
-
-/**
- * One union key's mark (`markAt`), posed as it is held where its part or id is pinned.
- */
-const blendKey = (
-  slot: Slot,
-  frame: Frame,
-  weights: ReadonlyArray<number>,
-  poses: BlendOptions["pinnedPoses"]
-): Mark => {
-  const m = markAt(slot, weights, frame)
-  const pinned = poses?.get(m.part ?? m.id) ?? poses?.get(m.id)
-  return pinned === undefined ? m : { ...m, pose: pinned }
 }
 
 /**
@@ -379,7 +367,10 @@ const blendMarks = (
   const drawn = new Set<string>()
   // A mark whose id one drawn before it has (two parts whose heavier marks share one) takes a name no mark has.
   const draw = (mark: Mark, slot: Slot, weights: ReadonlyArray<number>, presence: number) => {
-    const m = drawn.has(mark.id) ? { ...mark, id: next(mark.id) } : mark
+    // A pinned pose replaces the blended one, on every text a key cross-fades too.
+    const pose = pinnedPoses?.get(slot.main.part ?? slot.main.id) ?? pinnedPoses?.get(slot.main.id)
+    const held = pose === undefined ? mark : { ...mark, pose }
+    const m = drawn.has(held.id) ? { ...held, id: next(held.id) } : held
     drawn.add(m.id)
     out.push(m)
     if (contrast !== undefined && m._tag === "Text") {
@@ -391,7 +382,7 @@ const blendMarks = (
     const weights = weightsOf(slot, frame)
     // How much of a key is drawn: under 1, it fades, and the guard reads its text at its steady state.
     if (slot.kinds.length === 0) {
-      draw(blendKey(slot, frame, weights, pinnedPoses), slot, weights, Number.sumAll(weights))
+      draw(markAt(slot, weights, frame), slot, weights, Number.sumAll(weights))
     } else for (const [m, presence] of crossfaded(slot, weights, frame, next)) draw(m, slot, weights, presence)
   }
   if (contrast !== undefined && texts.size > 0) {

@@ -1,7 +1,7 @@
 /**
  * The one engine marks blend by: `Morph.blend` over the states that hold a key (`blend.ts`), and a transition over the
  * two marks of each pair (`tween.ts`). A key's marks are read once into a `Slot`: their geometry as numbers, shapes
- * brought to one outline, transforms taken apart, colours read to OKLab, a text's contrast at each state. A frame is
+ * brought to one outline, transforms and poses taken apart, colours read to OKLab, a text's contrast at each state. A frame is
  * then arithmetic over the slot at the weights given (`markAt`), and only what changes between the marks is worked
  * out: the rest is the base's own.
  *
@@ -36,6 +36,7 @@ import {
   swatchesOf,
   tokenMix
 } from "./paint.ts"
+import { poseAt, type Posed, posedOf } from "./pose.ts"
 import { boxesOf, crossfades, type Held, kindsOf, laidIn, mixedBox } from "./text.ts"
 
 type Mark = Scene.Mark
@@ -374,6 +375,7 @@ export interface Slot {
   readonly geometry: Geometry
   readonly anchor: number
   readonly apart: Apart | undefined
+  readonly posed: Posed | undefined
   readonly paint: PaintSlot
   /** A cross-faded key's kinds of text (`kindsOf`) and its texts' boxes; none for any other. */
   readonly kinds: ReadonlyArray<Slot>
@@ -431,6 +433,7 @@ export const slotOf = (
     geometry: geometryOf(base, drawn),
     anchor,
     apart: apartOf(marks),
+    posed: posedOf(drawn, base),
     paint: paintSlot(drawn, states, base, reading),
     kinds: fading ? slotsIn(kindsOf(present), reading) : [],
     boxes: fading ? boxesOf(present) : [],
@@ -457,24 +460,34 @@ export const drawsApart = ({ paint }: Slot): boolean => goesApart(paint.fill) ||
 export const weightsOf = ({ states }: Slot, { ws }: Frame): ReadonlyArray<number> =>
   states.length === ws.length ? ws : Array.map(states, (i) => ws[i] ?? 0)
 
-/** The transform a key's marks blend to, turns unwrapped about the anchor's; none when they all have one. */
-const transformAt = (slot: Slot, weights: ReadonlyArray<number>, options: TransformOptions): Scene.Matrix | undefined =>
-  slot.apart === undefined ? undefined : blendApart(slot.apart, weights, options, slot.anchor)
+/**
+ * How a key's marks are held at a frame's weights: the transform they blend to, turns unwrapped about the anchor's, and
+ * the pose; each left out where they all have one, the base's own, and none where both are.
+ */
+export const heldAt = (
+  { anchor, apart, posed }: Pick<Slot, "anchor" | "apart" | "posed">,
+  weights: ReadonlyArray<number>,
+  options: TransformOptions
+): Pick<Mark, "transform" | "pose"> | undefined =>
+  apart === undefined && posed === undefined ? undefined : {
+    ...(apart !== undefined && { transform: blendApart(apart, weights, options, anchor) }),
+    ...(posed !== undefined && { pose: poseAt(posed, weights) })
+  }
 
-/** A key's geometry and transform at a frame's weights, in the base's own paint. */
+/** A key's geometry, transform and pose at a frame's weights, in the base's own paint. */
 export const placedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Frame): Mark => {
   const m = slot.geometry.at(weights)
-  const transform = transformAt(slot, weights, frame.options)
-  return transform === undefined ? m : { ...m, transform }
+  const held = heldAt(slot, weights, frame.options)
+  return held === undefined ? m : { ...m, ...held }
 }
 
-/** A key's mark at a frame's weights: geometry, transform and paint blended across the states that hold it. */
+/** A key's mark at a frame's weights: geometry, transform, pose and paint blended across the states that hold it. */
 export const markAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Frame): Mark => {
   const m = slot.geometry.at(weights)
-  const transform = transformAt(slot, weights, frame.options)
+  const held = heldAt(slot, weights, frame.options)
   const paint = paintAt(slot.paint, weights, frame)
-  if (paint === undefined || paint === m.paint) return transform === undefined ? m : { ...m, transform }
-  return transform === undefined ? { ...m, paint } : { ...m, paint, transform }
+  if (paint === undefined || paint === m.paint) return held === undefined ? m : { ...m, ...held }
+  return held === undefined ? { ...m, paint } : { ...m, paint, ...held }
 }
 
 /** One of a cross-faded key's texts at a frame: the text as drawn, and how much of it its states' weights draw. */
@@ -485,13 +498,13 @@ interface Crossed {
 
 /**
  * A key's texts that cross-fade (`crossfades`), in the order each kind first comes: each kind blended on its own, laid
- * in the box the key's texts mix to (`laidIn`) under the transform and in the paint they blend to, and drawn at its
+ * in the box the key's texts mix to (`laidIn`) under the transform and the pose and in the paint they blend to, and drawn at its
  * own presence, so the box and its colour move through the mix as any mark's do while the words cross-fade in it, and
  * either end is that end's text alone.
  */
 export const crossedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Frame): ReadonlyArray<Crossed> => {
   const box = mixedBox(slot.boxes, weights)
-  const transform = transformAt(slot, weights, frame.options)
+  const held = heldAt(slot, weights, frame.options)
   const paint = paintAt(slot.paint, weights, frame)
   return Array.flatMap(slot.kinds, (kind) => {
     const own = weightsOf(kind, frame)
@@ -500,7 +513,7 @@ export const crossedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Fra
     const mark: Scene.Text = {
       ...laidIn(m, box),
       paint: { ...paint, opacity: shownAt(kind.paint, own) },
-      ...(transform !== undefined && { transform })
+      ...held
     }
     return [{ mark, presence: Number.sumAll(own) }]
   })

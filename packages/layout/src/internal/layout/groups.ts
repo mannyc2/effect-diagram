@@ -78,39 +78,51 @@ export const unhonored = (
 export const unknownEngine = (at: string, msg: string, expected: ReadonlyArray<string>, value: string, path = at) =>
   Problem.make("unknown-engine", at, msg, { expected, fix: [{ op: "replace", path, value }] })
 
+/** A rule's targets as ids. */
+const targetsOf = (r: { readonly targets: Layout.Targets }): ReadonlyArray<string> => P.targetIds(r.targets)
+
 /** Every part or line id a rule addresses; exhaustive over `Layout.Rule`. */
-// dprint-ignore
-const ruleIds = (r: Rule): ReadonlyArray<string> => {
-  switch (r._tag) {
-    case "Pin": return [r.part]
-    case "Gap": return [r.from, r.to]
-    case "Group": return [r.group]
-    case "Port": return P.targetIds(r.lines)
-    case "Nudge": case "Align": case "Distribute": case "Order": case "Rank": case "Near": case "Size":
-      return P.targetIds(r.targets)
-    default: return P.absurd(r)
-  }
-}
+const ruleIds: (r: Rule) => ReadonlyArray<string> = /*#__PURE__*/ P.matchRule({
+  Pin: (r) => [r.part],
+  Gap: (r) => [r.from, r.to],
+  Group: (r) => [r.group],
+  Port: (r) => P.targetIds(r.lines),
+  Nudge: targetsOf,
+  Align: targetsOf,
+  Distribute: targetsOf,
+  Order: targetsOf,
+  Rank: targetsOf,
+  Near: targetsOf,
+  Size: targetsOf
+})
+
+/** A rule that names its parts as `targets`. */
+type Targeting = Extract<Rule, { readonly targets: Layout.Targets }>
 
 /** Keeps the parts of a rule that address a level's members; undefined when nothing is left. */
-// dprint-ignore
 const narrow = (r: Rule, has: (id: string) => boolean, edges: ReadonlySet<string>): Rule | undefined => {
-  switch (r._tag) {
-    case "Pin": return has(r.part) ? r : undefined
-    case "Gap": return has(r.from) && has(r.to) ? r : undefined
-    case "Group": case "Nudge": return undefined
-    case "Port": {
+  const keep = (r: Targeting): Rule | undefined => {
+    const all = P.targetIds(r.targets)
+    const kept = Array.filter(all, has)
+    return kept.length === 0 ? undefined : kept.length === all.length ? r : { ...r, targets: kept }
+  }
+  return P.matchRule(r, {
+    Pin: (r) => (has(r.part) ? r : undefined),
+    Gap: (r) => (has(r.from) && has(r.to) ? r : undefined),
+    Group: () => undefined,
+    Nudge: () => undefined,
+    Port: (r) => {
       const all = P.targetIds(r.lines)
       const kept = Array.filter(all, (id) => edges.has(id))
       return kept.length === 0 ? undefined : kept.length === all.length ? r : { ...r, lines: kept }
-    }
-    case "Align": case "Distribute": case "Order": case "Rank": case "Near": case "Size": {
-      const all = P.targetIds(r.targets)
-      const kept = Array.filter(all, has)
-      return kept.length === 0 ? undefined : kept.length === all.length ? r : { ...r, targets: kept }
-    }
-    default: return P.absurd(r)
-  }
+    },
+    Align: keep,
+    Distribute: keep,
+    Order: keep,
+    Rank: keep,
+    Near: keep,
+    Size: keep
+  })
 }
 
 /**
@@ -124,7 +136,7 @@ export const structure = (
   pointer = (_r: Rule) => "/layout/rules",
   pool: ReadonlyArray<Engine> = []
 ) => {
-  const otherPin = (r: Rule) => r._tag === "Pin" && r.form !== undefined && r.form !== given.form
+  const otherPin = (r: Rule) => P.isPin(r) && r.form !== undefined && r.form !== given.form
   const graph = Array.some(given.rules, otherPin)
     ? { ...given, rules: Array.filter(given.rules, (r) => !otherPin(r)) }
     : given
@@ -247,7 +259,7 @@ const levelRules = (
   const whole = metaOf(eng).wholeGraph
   const kept: Array<Rule> = []
   for (const r of k.graph.rules) {
-    const nr = r._tag === "Group" && !k.recursive && whole ? r : narrow(r, (x) => memberSet.has(x), edgeIds)
+    const nr = P.isGroup(r) && !k.recursive && whole ? r : narrow(r, (x) => memberSet.has(x), edgeIds)
     if (nr === undefined) continue
     if (nr !== r) k.origOf.set(nr, r)
     kept.push(nr)

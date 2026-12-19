@@ -18,10 +18,10 @@ const rankGraph = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.D
   const extra: Array<number> = []
   const same: Array<Targeted> = []
   for (const r of g.rules) {
-    if (r._tag === "Order" && r.axis === "flow") {
+    if (P.isOrder(r) && r.axis === "flow") {
       const t = P.members(r.targets, index)
       for (let i = 1; i < t.length; i++) extra.push(v(t, i - 1), v(t, i))
-    } else if ((r._tag === "Rank" && r.rank === "same") || (r._tag === "Align" && (r.axis === "y") === tb)) {
+    } else if ((P.isRank(r) && r.rank === "same") || (P.isAlign(r) && (r.axis === "y") === tb)) {
       same.push({ rule: r, t: P.members(r.targets, index) })
     }
   }
@@ -102,7 +102,7 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
     propagate()
   }
   for (const r of g.rules) {
-    if (r._tag !== "Rank" || r.rank === "same") continue
+    if (!P.isRank(r) || r.rank === "same") continue
     const first = r.rank === "first"
     const starts = (first ? bwd : fwd).start
     for (const u of P.members(r.targets, index)) {

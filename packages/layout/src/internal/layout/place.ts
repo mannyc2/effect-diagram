@@ -5,6 +5,7 @@
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
@@ -18,6 +19,24 @@ type Placed = Layout.Placed
 type Rule = Layout.Rule
 export type Pin = Extract<Rule, { readonly _tag: "Pin" }>
 export type GroupRule = Extract<Rule, { readonly _tag: "Group" }>
+
+/**
+ * A rule's variants, told apart by tag: `matchRule` (exhaustive) and a guard per tag, each taken from the proxy once,
+ * here, so a loop over the rules reads no proxy and builds no closure.
+ */
+const { $is: isRule, $match: matchRule } = /*#__PURE__*/ Data.taggedEnum<Rule>()
+export { matchRule }
+export const isPin = /*#__PURE__*/ isRule("Pin")
+export const isNudge = /*#__PURE__*/ isRule("Nudge")
+export const isAlign = /*#__PURE__*/ isRule("Align")
+export const isDistribute = /*#__PURE__*/ isRule("Distribute")
+export const isOrder = /*#__PURE__*/ isRule("Order")
+export const isRank = /*#__PURE__*/ isRule("Rank")
+export const isGap = /*#__PURE__*/ isRule("Gap")
+export const isNear = /*#__PURE__*/ isRule("Near")
+export const isPort = /*#__PURE__*/ isRule("Port")
+export const isGroup = /*#__PURE__*/ isRule("Group")
+export const isSize = /*#__PURE__*/ isRule("Size")
 /** A box as its centre and size: cx, cy, width, height. */
 export type Box = readonly [number, number, number, number]
 /** A point on a box's border and the direction a line leaves it by: x, y, dx, dy. */
@@ -34,9 +53,6 @@ export const lists = <A>(n: number): Array<Array<A>> => (n > 0 ? Array.makeBy(n,
 
 /** The indices `0` to `n - 1`, none when `n` is 0. */
 export const indices = (n: number): Array<number> => (n > 0 ? Array.makeBy(n, (i) => i) : [])
-
-/** Exhaustiveness helper for `_tag` switches (zero runtime overhead, no exceptions). */
-export const absurd = (x: never): never => x
 
 /** Flow axis flags for a layout direction. */
 export const dirTransform = (
@@ -89,7 +105,7 @@ export const reorder = (seq: Array<number>, t: ReadonlyArray<number>): void => {
 /** Node order with every `Order` rule applied. */
 export const ordered = (graph: Graph, index: ReadonlyMap<string, number>): Array<number> => {
   const seq = Array.map(graph.nodes, (_, i) => i)
-  for (const r of graph.rules) if (r._tag === "Order") reorder(seq, members(r.targets, index))
+  for (const r of graph.rules) if (isOrder(r)) reorder(seq, members(r.targets, index))
   return seq
 }
 
@@ -111,7 +127,7 @@ export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => 
     }
   }
   const groupRules = new Map<string, GroupRule>()
-  for (const r of graph.rules) if (r._tag === "Group") groupRules.set(r.group, r)
+  for (const r of graph.rules) if (isGroup(r)) groupRules.set(r.group, r)
   const containerOf = (id: string): string => {
     const ni = nodeIx.get(id)
     if (ni === undefined) return parentOf.get(id) ?? ""
@@ -207,7 +223,7 @@ export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Fl
   const w = Float64Array.from(graph.nodes, (node) => clampSize(node.width))
   const h = Float64Array.from(graph.nodes, (node) => clampSize(node.height))
   for (const r of graph.rules) {
-    if (r._tag !== "Size") continue
+    if (!isSize(r)) continue
     for (const i of members(r.targets, index)) {
       const size = resize(r, { width: v(w, i), height: v(h, i) })
       w[i] = size.width
@@ -220,7 +236,7 @@ export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Fl
 /** Each part's pin, the last rule winning. */
 export const pinsOf = (graph: Graph): Map<string, Pin> => {
   const out = new Map<string, Pin>()
-  for (const r of graph.rules) if (r._tag === "Pin") out.set(r.part, r)
+  for (const r of graph.rules) if (isPin(r)) out.set(r.part, r)
   return out
 }
 
@@ -277,7 +293,7 @@ export const portEnd = (
 export const portSides = (graph: Graph): Map<string, Layout.Side> => {
   const out = new Map<string, Layout.Side>()
   for (const r of graph.rules) {
-    if (r._tag !== "Port") continue
+    if (!isPort(r)) continue
     for (const id of targetIds(r.lines)) {
       if (r.end !== "to") out.set(`${id}\u0000from`, r.side)
       if (r.end !== "from") out.set(`${id}\u0000to`, r.side)
@@ -349,7 +365,7 @@ export const misaligned = (
 ): Array<Rule> => {
   const out: Array<Rule> = []
   for (const r of graph.rules) {
-    if (r._tag !== "Align") continue
+    if (!isAlign(r)) continue
     const [at, ext] = r.axis === "x" ? [x, size.w] : [y, size.h]
     const side = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
     let lo = Infinity

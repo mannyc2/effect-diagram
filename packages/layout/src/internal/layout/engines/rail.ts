@@ -67,7 +67,7 @@ const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readon
   Array.forEach(seq, (u, i) => (at[u] = i))
   const sorted = topoSort(n, fwd, Int32Array.from(indeg), (u) => P.v(at, u), false)
   const out = sorted.length === n ? sorted : seq
-  for (const r of graph.rules) if (r._tag === "Order") P.reorder(out, P.members(r.targets, index))
+  for (const r of graph.rules) if (P.isOrder(r)) P.reorder(out, P.members(r.targets, index))
   return { seq: out, depth }
 }
 

@@ -20,7 +20,7 @@ const ringsOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>, seq: R
   const parent = new Int32Array(n).fill(-1)
   const ranks = Array.flatMap(graph.rules, (
     r
-  ) => (r._tag === "Rank" ? [{ rank: r.rank, of: P.members(r.targets, index) }] : []))
+  ) => (P.isRank(r) ? [{ rank: r.rank, of: P.members(r.targets, index) }] : []))
   const firsts = Array.flatMap(ranks, (r) => (r.rank === "first" ? r.of : []))
   const queue: Array<number> = []
   for (const i of firsts.length > 0 ? firsts : seq.slice(0, 1)) {

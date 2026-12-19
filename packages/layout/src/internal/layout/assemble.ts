@@ -27,14 +27,14 @@ export const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>)
   let off: ReadonlyArray<Rule> | undefined
   for (const r of graph.rules) {
     if (!honors.includes(r._tag) || placed.unmet.includes(r)) continue
-    if (r._tag === "Pin") {
+    if (P.isPin(r)) {
       const i = index.get(r.part)
       const dx = r.x === undefined ? 0 : Math.abs(P.v(placed.x, i ?? 0) - r.x)
       const dy = r.y === undefined ? 0 : Math.abs(P.v(placed.y, i ?? 0) - r.y)
       if (i !== undefined && (dx > 0.5 || dy > 0.5)) out.push(r)
-    } else if (r._tag === "Align") {
+    } else if (P.isAlign(r)) {
       if ((off ??= P.misaligned(graph, index, placed.x, placed.y, P.sizes(graph, index))).includes(r)) out.push(r)
-    } else if (r._tag === "Gap") {
+    } else if (P.isGap(r)) {
       const a = index.get(r.from)
       const b = index.get(r.to)
       if (a === undefined || b === undefined) continue
@@ -49,11 +49,11 @@ const unmetAs = (k: K, l: Level, r: Rule): Problem.Problem | undefined => {
   const rules = k.graph.rules
   const i = rules.indexOf(r)
   const owns = (o: Rule, part: string, axis: "x" | "y") =>
-    (o._tag === "Pin" && o.part === part && o[axis] !== undefined) ||
-    (o._tag === "Align" && o.axis === axis && P.targetIds(o.targets).includes(part))
-  const claims: Array<readonly [string, "x" | "y"]> = r._tag === "Pin"
+    (P.isPin(o) && o.part === part && o[axis] !== undefined) ||
+    (P.isAlign(o) && o.axis === axis && P.targetIds(o.targets).includes(part))
+  const claims: Array<readonly [string, "x" | "y"]> = P.isPin(r)
     ? Array.flatMap(["x", "y"] as const, (a) => (r[a] === undefined ? [] : [[r.part, a] as const]))
-    : r._tag === "Align"
+    : P.isAlign(r)
     ? Array.map(P.targetIds(r.targets), (t) => [t, r.axis] as const)
     : []
   for (const [part, axis] of claims) {
@@ -63,10 +63,9 @@ const unmetAs = (k: K, l: Level, r: Rule): Problem.Problem | undefined => {
       return Problem.make("clash", k.pointer(r), msg, { related: [k.pointer(later)] })
     }
   }
-  const n = r._tag === "Pin"
-    ? Option.getOrElse(Array.findFirstIndex(l.graph.nodes, (o) => o.id === r.part), () => -1)
-    : -1
-  if (r._tag !== "Pin" || n < 0 || !metaOf(l.engine).flowOriented) return undefined
+  if (!P.isPin(r)) return undefined
+  const n = Option.getOrElse(Array.findFirstIndex(l.graph.nodes, (o) => o.id === r.part), () => -1)
+  if (n < 0 || !metaOf(l.engine).flowOriented) return undefined
   const { sign, tb } = P.dirTransform(l.graph.direction)
   const asked = r[tb ? "y" : "x"]
   const d = P.v(tb ? l.placed.y : l.placed.x, n) - (asked ?? 0)
@@ -97,7 +96,7 @@ const assemble = (k: K): Out => {
     const pinned = l.id === "" && l.engine.honors.includes("Pin") &&
       Array.some(
         graph.rules,
-        (r) => r._tag === "Pin" && (k.nodeIx.has(r.part) || Array.some(l.graph.nodes, (n) => n.id === r.part))
+        (r) => P.isPin(r) && (k.nodeIx.has(r.part) || Array.some(l.graph.nodes, (n) => n.id === r.part))
       )
     const [dx, dy] = pinned ? [0, 0] : [ox - l.minX, oy - l.minY]
     for (const r of p.unmet) {
@@ -202,9 +201,9 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
 export const finish = (k: K, sink?: Observe.Sink) => {
   const out = assemble(k)
   for (const r of k.recursive ? k.graph.rules : []) {
-    const ids = r._tag === "Gap"
+    const ids = P.isGap(r)
       ? [r.from, r.to]
-      : r._tag === "Size" || r._tag === "Nudge" || !("targets" in r)
+      : P.isSize(r) || P.isNudge(r) || !("targets" in r)
       ? []
       : P.targetIds(r.targets)
     const cross = new Set(Array.map(Array.filter(ids, k.known), k.containerOf)).size > 1

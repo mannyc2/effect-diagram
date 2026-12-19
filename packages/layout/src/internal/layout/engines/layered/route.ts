@@ -41,7 +41,7 @@ const collectPortRules = (g: State["g"], dir: State["dir"]) => {
   const sides = new Map<string, number>()
   const orders = new Map<string, number>()
   for (const r of g.rules) {
-    if (r._tag !== "Port") continue
+    if (!P.isPort(r)) continue
     const side = FLOW[r.side] ?? FIXED[dir][r.side] ?? 3
     for (const id of P.targetIds(r.lines)) {
       for (const end of r.end === "both" ? ["from", "to"] : [r.end]) {

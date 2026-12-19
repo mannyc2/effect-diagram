@@ -27,7 +27,18 @@ import * as Workbench from "../../src/dev/workbench.ts"
 import * as Guard from "../../src/dev/workbench/guard.ts"
 import * as Page from "../../src/dev/workbench/page.ts"
 import * as Report from "../../src/dev/workbench/report.ts"
-import { folderOf, json, q, runOf, runs, served, servedWith, Services, text } from "./workbench-fixtures.ts"
+import {
+  folderOf,
+  json,
+  observedRun,
+  q,
+  runOf,
+  runs,
+  served,
+  servedWith,
+  Services,
+  text
+} from "./workbench-fixtures.ts"
 
 const status = (response: Response) => response.status
 
@@ -242,6 +253,19 @@ describe("the page's script runs by its hash alone (H21)", () => {
       expect(metaPolicy(html)).toContain(`script-src ${hashOf(html)};`)
       expect(page.headers.get("content-security-policy")).toBe(`${metaPolicy(html)}; frame-ancestors 'none'`)
     }).pipe(Effect.scoped, Effect.provide(Services)))
+})
+
+describe("the workbench's views keep the policy", () => {
+  it.effect("ships an observed run's page with one script to run, its data inert, and no handler in its markup", () =>
+    Effect.gen(function*() {
+      const against = { source: "b", bundle: observedRun("after", 60) }
+      const html = yield* Page.render(Report.make(observedRun("before"), { source: "a", against }))
+      expect(String.split(html, "<script>")).toHaveLength(2)
+      expect(String.split(html, "<script")).toHaveLength(3)
+      const [markup] = String.split(html, `<script type="application/json"`)
+      expect(markup).not.toMatch(/\son[a-z]+=|javascript:|<iframe|<object|<form/i)
+      expect(html).not.toMatch(/(?:src|href)="(?!#)/)
+    }))
 })
 
 describe("the workbench keeps the protocol (Priority 4, H23)", () => {

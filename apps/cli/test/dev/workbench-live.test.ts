@@ -7,11 +7,12 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Bundle from "../../src/dev/bundle.ts"
 import * as Workbench from "../../src/dev/workbench.ts"
 import * as Live from "../../src/dev/workbench/live.ts"
-import { folderOf, runOf, served, Services, text } from "./workbench-fixtures.ts"
+import { allLines, folderOf, observedRun, runOf, served, Services, text } from "./workbench-fixtures.ts"
 
 const utf8 = new TextEncoder()
 const bytesOf = (line: string) => utf8.encode(line).length
@@ -181,6 +182,18 @@ describe("the live tail's route (/api/live, H22)", () => {
       const wrong = yield* get("/api/live?at=later")
       expect(wrong.status).toBe(400)
       expect(wrong.headers.get("content-type")).toContain("application/problem+json")
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+
+  it.live("names a breadcrumb's line for its case, so the page can tell a span began", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const file = `${yield* folderOf}/observed.ndjson`
+      const lines = yield* allLines(observedRun("observed"))
+      const crumb = Option.getOrThrow(Array.findFirst(lines, String.includes(`"_tag":"Breadcrumb"`)))
+      yield* fs.writeFileString(file, `${lines[0]}\n${crumb}\n`)
+      const get = yield* served({ from: file })
+      const events = yield* firstEvents(yield* get("/api/live?at=start"), 2)
+      expect(events[1]).toBe(`breadcrumb@${bytesOf(lines[0] ?? "") + bytesOf(crumb) + 2}`)
     }).pipe(Effect.scoped, Effect.provide(Services)))
 
   it.effect("tells the page the length its report was read from, and the standalone report nothing", () =>

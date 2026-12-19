@@ -1,28 +1,28 @@
 /**
  * The flight recorder: a sink that keeps the last `capacity` events in a ring, in constant memory however long the
  * run. Taking an event writes four slots and moves one index: no list grows, nothing is copied, and the oldest event
- * is overwritten (and counted) once the ring is full. A tail trigger (`freezeOn`: a failure, a lint error, a refused
- * commit) freezes it, so what led up to the trigger stays to be read: past that, events are counted and not kept, until
- * it is thawed. `snapshot` copies what it holds out, oldest first.
+ * is overwritten (and counted) once the ring is full. A tail trigger (`TailTriggers`: a failure, a lint error, jank, a
+ * clock skew, a slow unit of work) freezes it and says why (`triggerReason`), so what led up to the trigger stays to be
+ * read: past that, events are counted and not kept, until it is thawed. `snapshot` copies what it holds out, oldest
+ * first.
  */
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
-import { CATEGORY_OF, type Entry, type Event, FLIGHT, type Link, type Sink, type Tag } from "./types.ts"
+import { type TailTriggers, type Trigger, triggerOf } from "./trigger.ts"
+import { CATEGORY_OF, type Entry, type Event, FLIGHT, type Link, type Sink } from "./types.ts"
 
-/** How a flight recorder is made. */
-export interface RingOptions {
+/** How a flight recorder is made: what it keeps, and what freezes it (`TailTriggers`). */
+export interface RingOptions extends TailTriggers {
   /** The most events it keeps: 4096 unless given, at least 1. */
   readonly capacity?: number | undefined
   /** The categories it takes: `FLIGHT` unless given. */
   readonly mask?: number | undefined
   /** Now, in ms since the epoch: the live clock's unless given (`Observe.make` gives the fiber's). */
   readonly now?: (() => number) | undefined
-  /** The cases that freeze it once kept: the tail triggers. None unless given. */
-  readonly freezeOn?: ReadonlyArray<Tag> | undefined
-  /** Told when a trigger freezes it, with the entry that did. */
-  readonly onFreeze?: ((recorder: FlightRecorder, entry: Entry) => void) | undefined
+  /** Told when a trigger freezes it, with the entry that did and the reason (`RecorderStats.triggerReason`). */
+  readonly onFreeze?: ((recorder: FlightRecorder, entry: Entry, reason: string) => void) | undefined
 }
 
 /** The events a flight recorder keeps unless told. */
@@ -103,6 +103,11 @@ export interface RecorderStats {
   readonly rejected: number
   readonly frozen: boolean
   readonly mask: number
+  /**
+   * Why it is frozen: the case that froze it (`Failure`), the limit passed and by what (`jank: motion player frame 48 ms
+   * > 32 ms`), or what `freeze` was told. Absent while it is not frozen, and when `freeze` was told nothing.
+   */
+  readonly triggerReason?: string
 }
 
 /**
@@ -118,12 +123,13 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
   private readonly seqs: Float64Array
   private readonly traces: Array<string | undefined>
   private readonly spans: Array<string | undefined>
-  private readonly triggers: ReadonlySet<Tag>
-  private readonly onFreeze: ((recorder: FlightRecorder, entry: Entry) => void) | undefined
+  private readonly trigger: Trigger | undefined
+  private readonly onFreeze: RingOptions["onFreeze"]
   private head = 0
   private taken = 0
   private refused = 0
   private stopped = false
+  private reason: string | undefined = undefined
 
   constructor(options?: RingOptions) {
     super()
@@ -136,7 +142,7 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     this.seqs = new Float64Array(this.capacity)
     this.traces = Array.allocate<string>(this.capacity)
     this.spans = Array.allocate<string>(this.capacity)
-    this.triggers = new Set(options?.freezeOn ?? [])
+    this.trigger = triggerOf(options)
     this.onFreeze = options?.onFreeze
   }
 
@@ -154,16 +160,31 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     this.spans[i] = link?.span
     this.head = i + 1 === this.capacity ? 0 : i + 1
     this.taken++
-    if (this.triggers.size > 0 && this.triggers.has(event._tag)) {
-      this.stopped = true
-      if (this.onFreeze !== undefined) this.tellFrozen(i)
+    if (this.trigger !== undefined) this.check(this.trigger, event, i)
+  }
+
+  /** Freezes it when a trigger holds of the event just kept in slot `i`, and tells `onFreeze`. */
+  private check(trigger: Trigger, event: Event, i: number): void {
+    const reason = trigger.reasonOf(event) ?? (this.holds(trigger.when, i) ? "freezeWhen" : undefined)
+    if (reason === undefined) return
+    this.freeze(reason)
+    if (this.onFreeze !== undefined) this.tellFrozen(i, reason)
+  }
+
+  /** Whether the host's predicate holds of the entry in slot `i`: what it throws is dropped, as `emit` never throws. */
+  private holds(when: Trigger["when"], i: number): boolean {
+    if (when === undefined) return false
+    try {
+      return when(this.entryAt(i))
+    } catch {
+      return false
     }
   }
 
   /** Tells `onFreeze` of the entry in slot `i`, which froze it: what it throws is dropped, as `emit` never throws. */
-  private tellFrozen(i: number): void {
+  private tellFrozen(i: number, reason: string): void {
     try {
-      this.onFreeze?.(this, this.entryAt(i))
+      this.onFreeze?.(this, this.entryAt(i), reason)
     } catch {
       // A host's listener failing must not fail the work that made the event: the recorder is frozen all the same.
     }
@@ -179,14 +200,25 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     return (this.mask & CATEGORY_OF[event._tag]) !== 0
   }
 
-  /** Stops keeping events: what it holds stays as it is. Needs no `this`, as `emit`: a wrapping sink hands it on. */
-  readonly freeze = (): void => {
+  /**
+   * Stops keeping events: what it holds stays as it is, and `reason`, when given, says why (`triggerReason`); one frozen
+   * already keeps its first reason. Needs no `this`, as `emit`: a wrapping sink hands it on.
+   */
+  readonly freeze = (reason?: string): void => {
+    if (this.stopped) return
     this.stopped = true
+    this.reason = reason
   }
 
   /** Keeps events again. */
   thaw(): void {
     this.stopped = false
+    this.reason = undefined
+  }
+
+  /** Why it is frozen (`RecorderStats.triggerReason`): none while it is not, or when it was not told. */
+  get triggerReason(): string | undefined {
+    return this.reason
   }
 
   get frozen(): boolean {
@@ -218,7 +250,8 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
       overwritten: Math.max(0, this.taken - this.capacity),
       rejected: this.refused,
       frozen: this.stopped,
-      mask: this.mask
+      mask: this.mask,
+      ...(this.reason === undefined ? {} : { triggerReason: this.reason })
     }
   }
 
@@ -259,7 +292,8 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     this.head = 0
     this.taken = 0
     this.refused = 0
-    this.stopped = false
+    this.thaw()
+    this.trigger?.reset()
   }
 
   toJSON(): unknown {
@@ -318,8 +352,8 @@ export const tee = (sinks: ReadonlyArray<Sink>): Sink | undefined => {
       const category = CATEGORY_OF[event._tag]
       for (const sink of sinks) if ((sink.mask & category) !== 0) sink.emit(event, link)
     },
-    freeze: () => {
-      for (const sink of sinks) sink.freeze?.()
+    freeze: (reason) => {
+      for (const sink of sinks) sink.freeze?.(reason)
     }
   }
 }

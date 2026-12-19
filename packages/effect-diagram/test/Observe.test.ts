@@ -390,7 +390,14 @@ describe("exports", () => {
         ["cache visual hit rate", { rate: 0.5 }]
       ])
       expect(Array.map(ph("i"), (e) => [e.name, e.tid])).toEqual([["fit wide fits", 1]])
-      expect(Array.map(ph("M"), (e) => e.args?.["name"])).toEqual(["test", "lane 0 (events)", "lane 1"])
+      expect(Array.map(ph("M"), (e) => [e.name, e.pid, e.tid, e.args?.["name"] ?? e.args?.["sort_index"]])).toEqual([
+        ["process_name", 1, 0, "test"],
+        ["process_sort_index", 1, 0, 1],
+        ["thread_name", 1, 0, "lane 0 (events)"],
+        ["thread_sort_index", 1, 0, 0],
+        ["thread_name", 1, 1, "lane 1"],
+        ["thread_sort_index", 1, 1, 1]
+      ])
       expect(trace.otherData).toMatchObject({ service: "test", run: "r1", spans: 3, entries: 5 })
     }))
 

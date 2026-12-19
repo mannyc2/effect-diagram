@@ -32,6 +32,8 @@ dist/internal/observe/capture.d.ts
 dist/internal/observe/capture.js
 dist/internal/observe/current.d.ts
 dist/internal/observe/current.js
+dist/internal/observe/geometry.d.ts
+dist/internal/observe/geometry.js
 dist/internal/observe/logger.d.ts
 dist/internal/observe/logger.js
 dist/internal/observe/metrics.d.ts
@@ -42,6 +44,12 @@ dist/internal/observe/provenance.d.ts
 dist/internal/observe/provenance.js
 dist/internal/observe/ring.d.ts
 dist/internal/observe/ring.js
+dist/internal/observe/seeds.d.ts
+dist/internal/observe/seeds.js
+dist/internal/observe/subsystem.d.ts
+dist/internal/observe/subsystem.js
+dist/internal/observe/trigger.d.ts
+dist/internal/observe/trigger.js
 dist/internal/observe/types.d.ts
 dist/internal/observe/types.js
 package.json

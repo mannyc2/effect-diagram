@@ -3,6 +3,8 @@
  * what it files events under.
  */
 import * as Context from "effect/Context"
+import type * as Fiber from "effect/Fiber"
+import * as References from "effect/References"
 import * as Tracer from "effect/Tracer"
 import type { Link, Sink } from "./types.ts"
 
@@ -14,6 +16,23 @@ export class Current extends /*#__PURE__*/ Context.Reference<Sink | undefined>(
   "effect-diagram/Observe/Current",
   { defaultValue: () => undefined }
 ) {}
+
+/** A fiber's id as logs, events and spans print it: `#12`. */
+export const fiberIdOf = (id: number): string => `#${id}`
+
+/**
+ * Whether `tracer` is Effect's own default, which keeps its spans nowhere: no host has installed one that does
+ * (`layerCapture`, an OTLP exporter, the DevTools), so work only a tracer could see can be left out.
+ */
+export const isNativeTracer = (tracer: Tracer.Tracer): boolean => tracer === Tracer.nativeTracer
+
+/**
+ * Whether the spans `fiber` makes are kept anywhere: tracing is on (not inside `Observe.without`), and the tracer in
+ * effect is a host's (`isNativeTracer`). A boundary that makes spans or attributes of its own for a trace alone reads
+ * it once as it starts.
+ */
+export const isTraced = (fiber: Fiber.Fiber<unknown, unknown>): boolean =>
+  fiber.getRef(References.TracerEnabled) && !isNativeTracer(fiber.getRef(Tracer.Tracer))
 
 /**
  * `span`, when it is one a trace holds: not a `NoopSpan`, which the runtime makes where the tracer is off

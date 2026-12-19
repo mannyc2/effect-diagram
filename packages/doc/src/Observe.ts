@@ -8,11 +8,15 @@
  * an event only behind `sink !== undefined && (sink.mask & CATEGORY) !== 0`. With no sink the work allocates nothing
  * more and pays one comparison per site.
  *
- * - Record: `ringBuffer` / `make` keep the last events in constant memory (`FlightRecorder`), frozen by a tail trigger.
+ * - Record: `ringBuffer` / `make` keep the last events in constant memory (`FlightRecorder`), frozen by a tail trigger
+ *   (`TailTriggers`: a failure, a lint error, jank, a clock skew, a slow unit of work) that says why.
  * - Scope it: `withSink`, `withMask`, `without` (no events and no spans for the effect inside), `layer`.
- * - Read it: `slice` (a mark's causes, back to its model), `matchStats`, `geometryDiff`, `openScopes`, `assertTrace`.
- * - Export it: `toPerfetto` (Chrome trace events with flow arrows and counters), `toSpeedscope`.
- * - Tie the signals together: `correlatedLogger` (W3C trace ids on every log line), `exemplarHistogram` and
+ * - Keep a run: `layerCapture` (its spans and events, the spans still open, and a host's metric readings, as one
+ *   `TraceBundle`).
+ * - Read it: `slice` (a mark's causes, back to its model and seed), `matchStats`, `geometryDiff`, `openScopes`, `assertTrace`.
+ * - Export it: `toPerfetto` (Chrome trace events: a process for each part of the library, a thread for
+ *   each fiber, flow arrows and counters), `toSpeedscope`.
+ * - Tie the signals together: `correlatedLogger` (W3C trace ids and `subsystem` on every log line), `exemplarHistogram` and
  *   `cardinalityGuard` (metrics that point at the trace behind an outlier), `flightRecorderErrorReporter`, `trackScope`.
  *
  * @since 1.0.0
@@ -34,6 +38,7 @@ export {
   ALL,
   Attrs,
   Box,
+  BreadcrumbRecord,
   BundleLine,
   BundleLineJson,
   bundleOfLines,
@@ -53,6 +58,7 @@ export {
   type Link,
   LOG,
   MATCH,
+  MetricRecord,
   NONE,
   PASS,
   PatchOp,
@@ -71,6 +77,7 @@ export {
 } from "./internal/observe/types.ts"
 
 export {
+  BREADCRUMBS,
   Capture,
   captureClock,
   type CaptureOptions,
@@ -78,11 +85,12 @@ export {
   ENTRIES,
   layerCapture,
   makeCapture,
+  METRICS,
   spanDataOf,
   SPANS
 } from "./internal/observe/capture.ts"
 
-export { Current } from "./internal/observe/current.ts"
+export { Current, isNativeTracer, isTraced } from "./internal/observe/current.ts"
 
 export {
   correlatedJson,
@@ -115,6 +123,16 @@ export {
 } from "./internal/observe/metrics.ts"
 
 export {
+  GeometryDiff,
+  geometryDiff,
+  type GeometrySource,
+  Moved,
+  MovedBox,
+  PassFrame,
+  passFrames
+} from "./internal/observe/geometry.ts"
+
+export {
   type ExportOptions,
   lanesOf,
   PerfettoEvent,
@@ -131,15 +149,10 @@ export {
   causalIndex,
   CausalSlice,
   count,
-  GeometryDiff,
-  geometryDiff,
   MatchStats,
   matchStats,
-  Moved,
   OpenScope,
   openScopes,
-  PassFrame,
-  passFrames,
   RuleRow,
   select,
   slice,
@@ -162,6 +175,12 @@ export {
   type RingOptions,
   tee
 } from "./internal/observe/ring.ts"
+
+export type { Recording } from "./internal/observe/seeds.ts"
+
+export { subsystemOf } from "./internal/observe/subsystem.ts"
+
+export type { TailTriggers } from "./internal/observe/trigger.ts"
 
 /** The flight recorder a host made (`layerRecorder`), for reading what it kept. */
 export class Recorder extends /*#__PURE__*/ Context.Service<Recorder, Ring.FlightRecorder>()(

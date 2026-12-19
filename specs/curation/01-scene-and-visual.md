@@ -1822,6 +1822,190 @@ export const envelope: {
 }
 ```
 
+### 3.8 `@effect-diagram/doc/Observe` (Layer 0)
+
+What the library says of its own work. The surface Phase 3 built is in `docs/observability-adr.md` §3 and recorded in §6;
+this block holds what was added to it, or changed, when the items that ADR's §3.8 deferred were built. `Observe` is a
+module of `@effect-diagram/doc`, mirrored whole at `effect-diagram/Observe`; every new field of a bundle is optional, so
+a bundle written before reads as it did.
+
+```ts
+// ── 1. Tail triggers: what freezes a recorder, and why ───────────────────────
+
+/** What freezes a recorder once it has kept the event: any one of these, the first in this order giving the reason. */
+export interface TailTriggers {
+  readonly freezeOn?: ReadonlyArray<Tag> | undefined
+  /** A scene's lint that finds a problem (`scene/lint`, `scene/overlaps`, `scene/legible`). */
+  readonly freezeOnLintError?: boolean | undefined
+  /** A kernel slice, a motion frame or a drag's renders (their moving average) longer than this. */
+  readonly freezeOnJankMs?: number | undefined
+  /** An event log sync's clock skew past this, ahead or behind. */
+  readonly freezeOnSkewMs?: number | undefined
+  /** A wide event, a board commit, an event log sync or the wait for a pool's lease longer than this. */
+  readonly freezeOnLatencyMs?: number | undefined
+  /** A wide event past its unit's 99th percentile (of its last 1024, once it has timed 100). */
+  readonly freezeOnP99?: boolean | undefined
+  readonly freezeWhen?: ((entry: Entry) => boolean) | undefined
+}
+
+/** Changed: extends `TailTriggers`; `onFreeze` is told the reason. */
+export interface RingOptions extends TailTriggers {
+  readonly capacity?: number | undefined
+  readonly mask?: number | undefined
+  readonly now?: (() => number) | undefined
+  readonly onFreeze?: ((recorder: FlightRecorder, entry: Entry, reason: string) => void) | undefined
+}
+
+/** Changed: `triggerReason`, why it is frozen (also `FlightRecorder.triggerReason`). */
+export interface RecorderStats {
+  readonly capacity: number
+  readonly size: number
+  readonly written: number
+  readonly dropped: number
+  readonly overwritten: number
+  readonly rejected: number
+  readonly frozen: boolean
+  readonly mask: number
+  readonly triggerReason?: string
+}
+
+/** Changed: `freeze` takes a reason. */
+export interface Sink {
+  readonly mask: number
+  readonly emit: (event: Event, link?: Link) => void
+  readonly now?: (() => number) | undefined
+  readonly freeze?: ((reason?: string) => void) | undefined
+}
+
+// ── 2. The tracer's guard ────────────────────────────────────────────────────
+
+/** Whether `tracer` is Effect's own default, which keeps its spans nowhere. */
+export const isNativeTracer: (tracer: Tracer.Tracer) => boolean
+/** Whether the spans `fiber` makes are kept anywhere: tracing on, and a host's tracer in effect. */
+export const isTraced: (fiber: Fiber.Fiber<unknown, unknown>) => boolean
+
+// ── 3. What a capture keeps of a run that has not ended ──────────────────────
+
+/** A span begun and not ended, or a moment a host marks. */
+export const BreadcrumbRecord: Schema.Codec<BreadcrumbRecord>
+export interface BreadcrumbRecord {
+  readonly traceId: string
+  readonly spanId: string
+  readonly parentSpanId?: string
+  readonly name: string
+  readonly startMs: number
+  readonly fiberId?: string
+  readonly subsystem?: string
+  readonly attributes: Attrs
+}
+
+/** A metric's value at a moment, an exemplar with `traceId` and `spanId`. */
+export const MetricRecord: Schema.Codec<MetricRecord>
+export interface MetricRecord {
+  readonly name: string
+  readonly kind: "counter" | "gauge" | "histogram" | "summary" | "frequency"
+  readonly value: number
+  readonly tags: { readonly [key: string]: string }
+  readonly timestampMs: number
+  readonly traceId?: string
+  readonly spanId?: string
+}
+
+/** Changed: optional `breadcrumbs` and `metrics`. */
+export const TraceBundle: Schema.Codec<TraceBundle>
+/** Changed: `Breadcrumb` and `Metric` lines, beside `Header`, `Span`, `Entry` and `Footer`. */
+export const BundleLine: Schema.Codec<BundleLine>
+/** Changed: a link's `attrs`, what it was given. */
+export const SpanData: Schema.Codec<SpanData>
+
+/** The open spans, and the metric readings, a capture keeps unless told: 4096 of each. */
+export const BREADCRUMBS: number
+export const METRICS: number
+
+/** Changed: extends `TailTriggers`; `breadcrumbs` and `metrics` bound what is kept. */
+export interface CaptureOptions extends TailTriggers {
+  readonly service: string
+  readonly run?: string | undefined
+  readonly mask?: number | undefined
+  readonly capacity?: number | undefined
+  readonly spans?: number | undefined
+  readonly breadcrumbs?: number | undefined
+  readonly metrics?: number | undefined
+  readonly meta?: Attrs | undefined
+}
+
+/** Changed: `breadcrumbs()`, `recordMetric(record)` and `metrics()`; `tracer` gives back one it made as it is. */
+export declare class Capture {
+  breadcrumbs(): ReadonlyArray<BreadcrumbRecord>
+  recordMetric(record: MetricRecord): void
+  metrics(): ReadonlyArray<MetricRecord>
+  tracer(inner: Tracer.Tracer): Tracer.Tracer
+  bundle(meta?: Attrs): TraceBundle
+}
+
+/** Changed: `ranOn`, the fiber that began the span, when it has no `fiber` attribute. */
+export const spanDataOf: (span: Tracer.Span, endTime: bigint, told: ReadonlyArray<Told>, ranOn?: string) => SpanData
+
+// ── 4. Which part of the library ─────────────────────────────────────────────
+
+/** The part a span's name says: `effect-diagram/drag/render` is `drag`, `effect-diagram/Png/write` is `render`. */
+export const subsystemOf: (name: string) => string | undefined
+
+/** Changed: `subsystem`, the line's annotation of that name, else its span's part. */
+export interface CorrelatedLine {
+  readonly level: string
+  readonly timestamp: string
+  readonly message: unknown
+  readonly cause: string | undefined
+  readonly annotations: Record<string, unknown>
+  readonly spans: Record<string, number>
+  readonly fiber_id: string
+  readonly trace_id?: string
+  readonly span_id?: string
+  readonly trace_flags?: "00" | "01"
+  readonly subsystem?: string | undefined
+}
+
+/**
+ * Changed: a process for each part of the library and a thread for each fiber, all named and sorted; a flow arrow for
+ * every span link, named by its `ed.link`; an instant for each open span, a counter for each metric reading.
+ */
+export const toPerfetto: (bundle: TraceBundle, options?: ExportOptions) => PerfettoTrace
+
+// ── 5. Geometry and the seed ─────────────────────────────────────────────────
+
+/** Boxes to compare: a list, or a pass that holds one. */
+export type GeometrySource = ReadonlyArray<Box> | { readonly boxes: ReadonlyArray<Box> }
+
+/** A box moved or resized: where it was and is, and how far it went. */
+export const MovedBox: Schema.Codec<MovedBox>
+export interface MovedBox {
+  readonly id: string
+  readonly part?: string
+  readonly before: Box
+  readonly after: Box
+  readonly dx: number
+  readonly dy: number
+  readonly dw: number
+  readonly dh: number
+  readonly distance: number
+}
+
+/** Changed: `moved` holds `MovedBox`es; `unchangedCount`, `maxDeltaPx` and `summary`. */
+export const GeometryDiff: Schema.Codec<GeometryDiff>
+/** Changed: takes passes too, and reads a change up to 0.001 px as none (0.01 px before). */
+export const geometryDiff: (before: GeometrySource, after: GeometrySource) => GeometryDiff
+
+/** What is sliced: a recording's entries alone, or its bundle, whose spans say a draw's seed best. */
+export type Recording = ReadonlyArray<Entry> | TraceBundle
+
+/** Changed: `seed`, a slice's first cause where a law, a soak or the run's `meta` says one. */
+export const StepKind: Schema.Codec<StepKind>
+/** Changed: take a `Recording`. */
+export const causalIndex: (from: Recording) => CausalIndex
+export const slice: (from: Recording | CausalIndex, target: string, limit?: number) => CausalSlice
+```
+
 ---
 
 ## 4. Progressive Disclosure & Compile-Time Bad-Usage Matrix (`*.type.test.ts`)
@@ -1902,15 +2086,16 @@ row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is d
 none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
 stays a failure until it is built or the user strikes it.
 
-| Module         | Names                                                                                                                  | Why                                         |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `scene/Camera` | `Placement`, `fromSpace`, `toSpace`                                                                                    | Named in the sheets outside the blocks      |
-| `scene/Color`  | `toOklab`                                                                                                              | In no sheet: as built (M0–M5), not reviewed |
-| `scene/Look`   | `ThemeService`, `layer`, `withOverride`                                                                                | Named in the sheets outside the blocks      |
-| `scene/Look`   | `layerTheme`                                                                                                           | In no sheet: as built (M0–M5), not reviewed |
-| `scene/Scene`  | `Manifest`, `manifestOf`                                                                                               | Named in the sheets outside the blocks      |
-| `scene/Scene`  | `PlaceOptions`, `PlacementOptions`, `Spanning`, `extent`, `isMark`, `matrixOf`, `place`, `placementOf`, `surfaceUnder` | In no sheet: as built (M0–M5), not reviewed |
-| `scene/Solver` | `Size`                                                                                                                 | Named in the sheets outside the blocks      |
-| `scene/Solver` | `isLayoutError`                                                                                                        | In no sheet: as built (M0–M5), not reviewed |
-| `scene/Visual` | `audit`                                                                                                                | Named in the sheets outside the blocks      |
-| `scene/Visual` | `Audit`, `BesideOptions`                                                                                               | In no sheet: as built (M0–M5), not reviewed |
+| Module         | Names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Why                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| `scene/Camera` | `Placement`, `fromSpace`, `toSpace`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Named in the sheets outside the blocks           |
+| `scene/Color`  | `toOklab`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | In no sheet: as built (M0–M5), not reviewed      |
+| `scene/Look`   | `ThemeService`, `layer`, `withOverride`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Named in the sheets outside the blocks           |
+| `scene/Look`   | `layerTheme`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | In no sheet: as built (M0–M5), not reviewed      |
+| `scene/Scene`  | `Manifest`, `manifestOf`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Named in the sheets outside the blocks           |
+| `scene/Scene`  | `PlaceOptions`, `PlacementOptions`, `Spanning`, `extent`, `isMark`, `matrixOf`, `place`, `placementOf`, `surfaceUnder`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | In no sheet: as built (M0–M5), not reviewed      |
+| `scene/Solver` | `Size`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Named in the sheets outside the blocks           |
+| `scene/Solver` | `isLayoutError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | In no sheet: as built (M0–M5), not reviewed      |
+| `scene/Visual` | `audit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Named in the sheets outside the blocks           |
+| `scene/Visual` | `Audit`, `BesideOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | In no sheet: as built (M0–M5), not reviewed      |
+| `doc/Observe`  | `ALL`, `assertTrace`, `Attrs`, `bind`, `bound`, `boundIn`, `Box`, `bucketOf`, `BundleLineJson`, `bundleOfLines`, `CACHE`, `CacheRow`, `CAPACITY`, `captureClock`, `Captures`, `CARDINALITY`, `CardinalityGuard`, `cardinalityGuard`, `CATEGORIES`, `CATEGORY_OF`, `CategoryName`, `CausalIndex`, `CausalSlice`, `clockOf`, `correlatedJson`, `correlatedLogFmt`, `correlatedLogger`, `correlatedPretty`, `count`, `Current`, `emit`, `enabled`, `ENTRIES`, `Entry`, `EntryJson`, `Event`, `Exemplar`, `ExemplarHistogram`, `exemplarHistogram`, `ExemplarRow`, `ExportOptions`, `FIBER`, `FLIGHT`, `FlightRecorder`, `flightRecorderErrorReporter`, `fromSpanEvent`, `INTERACTIVE`, `KERNEL`, `labelKey`, `Labels`, `lanesOf`, `layer`, `layerCapture`, `layerRecorder`, `linesOf`, `Link`, `LOG`, `make`, `makeCapture`, `maskOf`, `MATCH`, `MatchStats`, `matchStats`, `metricName`, `Moved`, `namesOf`, `narrow`, `NONE`, `openMetrics`, `OpenScope`, `openScopes`, `OTHER`, `OtlpAttribute`, `otlpJson`, `PASS`, `PassFrame`, `passFrames`, `PatchOp`, `PerfettoEvent`, `PerfettoTrace`, `Recorder`, `recordLogs`, `RecordOptions`, `ringBuffer`, `Route`, `RuleRow`, `select`, `SLICE_STEPS`, `SliceEdge`, `SOLVER`, `SPAN_EVENT_PREFIX`, `SpanEvent`, `SpanEventForm`, `SPANS`, `SpeedscopeFile`, `Step`, `Tag`, `tee`, `toSpanEvent`, `toSpeedscope`, `TraceBundleJson`, `TraceRule`, `trackScope`, `WIDE`, `wide`, `withMask`, `without`, `withSink` | Built in Phase 3: `docs/observability-adr.md` §3 |

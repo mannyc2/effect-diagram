@@ -256,7 +256,7 @@ const callout = <S extends Sink>(
   const a = node.options.anchor
   const centre = a === undefined
     ? { x: t.x, y: t.y - content.height / 2 - 24 }
-    : "_tag" in a
+    : Anchors.isAnchor(a)
     ? Anchors.point(a, lookup)
     : a
   const x = centre.x - content.width / 2

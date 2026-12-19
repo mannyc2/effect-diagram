@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import * as Solver from "../../Solver.ts"
 import { polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import { isAnchor } from "./anchors.ts"
 import { arrange, claim, claimGrid, claimStack, claimZ, fail, ownerLabel, regrow } from "./arrange.ts"
 import * as Cache from "./cache.ts"
 import { behind, deflate, type Env, fit, type Laid, laid, type Laying, loosen, qualified, sides } from "./laid.ts"
@@ -45,6 +46,7 @@ import {
   isRow,
   isTextNode,
   isZStack,
+  matchNode,
   nodeOf
 } from "./node.ts"
 import { settle } from "./settle.ts"
@@ -66,9 +68,6 @@ export interface Ctx {
   /** The Effects solved so far: a node laid out again alike (a backdrop grown back) is not solved again. */
   readonly solved: Array<Solved>
 }
-
-const isPoint = (u: unknown): u is { readonly x: number; readonly y: number } =>
-  typeof u === "object" && u !== null && !("_tag" in u) && "x" in u && "y" in u
 
 const whoOf = (node: N.Node, ctx: Ctx): Leaf.Named => {
   const names = Array.map(node.names, (n) => qualified(ctx.prefix, n))
@@ -278,24 +277,58 @@ const relations = function*(node: N.RelationsNode, c: BoxConstraints, who: Leaf.
 }
 
 /** The nodes that hold no others. */
-type LeafNode = Extract<N.Node, { readonly _tag: typeof LEAVES[number] }>
+type LeafTag =
+  | "Empty"
+  | "Rect"
+  | "Circle"
+  | "Ellipse"
+  | "Line"
+  | "Path"
+  | "Polygon"
+  | "Text"
+  | "Image"
+  | "Icon"
+  | "FromScene"
+  | "Marks"
+type LeafNode = Extract<N.Node, { readonly _tag: LeafTag }>
 type Container = Exclude<N.Node, LeafNode>
-const LEAVES = [
-  "Empty",
-  "Rect",
-  "Circle",
-  "Ellipse",
-  "Line",
-  "Path",
-  "Polygon",
-  "Text",
-  "Image",
-  "Icon",
-  "FromScene",
-  "Marks"
-] as const
-const LEAF: ReadonlySet<string> = /*#__PURE__*/ new Set(LEAVES)
-const isLeaf = (node: N.Node): node is LeafNode => LEAF.has(node._tag)
+
+const leaf = (): true => true
+const holds = (): false => false
+
+/** Whether a node is a leaf, a case a kind: each case's type says it is one exactly when its tag is a `LeafTag`. */
+const leafCase: (node: N.Node) => boolean = /*#__PURE__*/ matchNode(
+  {
+    Empty: leaf,
+    Rect: leaf,
+    Circle: leaf,
+    Ellipse: leaf,
+    Line: leaf,
+    Path: leaf,
+    Polygon: leaf,
+    Text: leaf,
+    Image: leaf,
+    Icon: leaf,
+    FromScene: leaf,
+    Marks: leaf,
+    Row: holds,
+    Column: holds,
+    Grid: holds,
+    ZStack: holds,
+    Canvas: holds,
+    Custom: holds,
+    Connect: holds,
+    Callout: holds,
+    Pad: holds,
+    Backdrop: holds,
+    Overlay: holds,
+    Relations: holds,
+    Qualify: holds,
+    Local: holds,
+    Beside: holds
+  } satisfies { readonly [K in N.Node["_tag"]]: K extends LeafTag ? () => true : () => false }
+)
+const isLeaf = (node: N.Node): node is LeafNode => leafCase(node)
 
 /**
  * A leaf measured within constraints. Guards, not a matcher, as the cases read the constraints and the context: a
@@ -333,9 +366,10 @@ const contain = (node: Container, c: BoxConstraints, who: Leaf.Named, ctx: Ctx):
 
 /** A node laid out, put where it is placed (`place`) and kept. */
 const settled = (out: Laid, node: N.Node, c: BoxConstraints, ctx: Ctx): Laid => {
-  if (isPoint(node.at)) {
-    out.x = node.at.x
-    out.y = node.at.y
+  const at = node.at
+  if (at !== undefined && !isAnchor(at)) {
+    out.x = at.x
+    out.y = at.y
     claim(out, "place", "left")
     claim(out, "place", "top")
   }

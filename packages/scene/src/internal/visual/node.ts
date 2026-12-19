@@ -237,6 +237,9 @@ export type Node =
 
 const { $is: nodeIs, $match: matchNode } = /*#__PURE__*/ Data.taggedEnum<Node>()
 
+/** A node's matcher: one case per kind. Hoisted with module-level cases, it is one call that allocates nothing. */
+export { matchNode }
+
 // Each kind's guard, taken from the proxy once: a guard narrows, and a hoisted one allocates nothing.
 export const isRectNode = /*#__PURE__*/ nodeIs("Rect")
 export const isCircleNode = /*#__PURE__*/ nodeIs("Circle")
@@ -400,7 +403,7 @@ const hashes = /*#__PURE__*/ new WeakMap<object, number>()
 
 /** Two nodes of one kind with equal fields. */
 export const nodeEquals = (a: object, b: object): boolean =>
-  a === b || (Predicate.hasProperty(a, "_tag") && Predicate.hasProperty(b, "_tag") && a._tag === b._tag &&
+  a === b || (Predicate.hasProperty(a, "_tag") && Predicate.isString(a._tag) && Predicate.isTagged(b, a._tag) &&
     nodeHash(a) === nodeHash(b) && sameFields(a, b))
 
 /** A node's structural hash. */
@@ -476,7 +479,7 @@ const sameChildren = (x: unknown, y: unknown): boolean =>
  */
 export const sameLayout = (a: object, b: object): boolean => {
   if (a === b) return true
-  if (!isVisualNode(a) || !isVisualNode(b) || a._tag !== b._tag) return false
+  if (!isVisualNode(a) || !isVisualNode(b) || !Predicate.isTagged(b, a._tag)) return false
   const custom = isCustom(a)
   return sameKeys(layoutFields(a), layoutFields(b), (key, x, y) => {
     if (key === "opacity") return true

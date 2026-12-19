@@ -17,6 +17,9 @@ export class Current extends /*#__PURE__*/ Context.Reference<Sink | undefined>(
   { defaultValue: () => undefined }
 ) {}
 
+/** A fiber's id as logs, events and spans print it: `#12`. */
+export const fiberIdOf = (id: number): string => `#${id}`
+
 /**
  * Whether `tracer` is Effect's own default, which keeps its spans nowhere: no host has installed one that does
  * (`layerCapture`, an OTLP exporter, the DevTools), so work only a tracer could see can be left out.

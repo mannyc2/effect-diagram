@@ -356,8 +356,41 @@ export const SpanData = /*#__PURE__*/ Schema.Struct({
 export type SpanData = typeof SpanData.Type
 
 /**
- * A run's trace in one value: the spans that ended, the events the sink kept, how many it could not keep, and what
- * the run was (`meta`: the command, the seed, the type). What the exporters (`toPerfetto`, `toSpeedscope`), the
+ * A span that has begun and not ended, or a moment a host marks in a run: where a run that hangs stopped, which no
+ * `SpanData` says. Its ids, its parent's, its name, when it began (ms since the epoch), the fiber it runs on (`#12`),
+ * the part of the library it is of (`subsystemOf`), and its attributes so far.
+ */
+export const BreadcrumbRecord = /*#__PURE__*/ Schema.Struct({
+  traceId: Schema.String,
+  spanId: Schema.String,
+  parentSpanId: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  name: Schema.String,
+  startMs: Schema.Finite,
+  fiberId: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  subsystem: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  attributes: Attrs
+})
+export type BreadcrumbRecord = typeof BreadcrumbRecord.Type
+
+/**
+ * A metric's value at a moment (ms since the epoch), with its tags: a counter's or a gauge's reading, or one value a
+ * histogram, summary or frequency holds. With `traceId` and `spanId`, an exemplar: the span that value was recorded in.
+ */
+export const MetricRecord = /*#__PURE__*/ Schema.Struct({
+  name: Schema.String,
+  kind: /*#__PURE__*/ Schema.Literals(["counter", "gauge", "histogram", "summary", "frequency"]),
+  value: Schema.Finite,
+  tags: /*#__PURE__*/ Schema.Record(Schema.String, Schema.String),
+  timestampMs: Schema.Finite,
+  traceId: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  spanId: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+})
+export type MetricRecord = typeof MetricRecord.Type
+
+/**
+ * A run's trace in one value: the spans that ended, the events the sink kept, how many it could not keep, what the run
+ * was (`meta`: the command, the seed, the type), and, when there are any, the spans still open (`breadcrumbs`) and the
+ * metrics' values a host recorded (`metrics`). What the exporters (`toPerfetto`, `toSpeedscope`), the
  * slicer and the dev tools' workbench read.
  */
 export const TraceBundle = /*#__PURE__*/ Schema.Struct({
@@ -368,7 +401,9 @@ export const TraceBundle = /*#__PURE__*/ Schema.Struct({
   spans: /*#__PURE__*/ Schema.Array(SpanData),
   entries: /*#__PURE__*/ Schema.Array(Entry),
   dropped: Schema.Int,
-  meta: /*#__PURE__*/ Schema.optionalKey(Attrs)
+  meta: /*#__PURE__*/ Schema.optionalKey(Attrs),
+  breadcrumbs: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(BreadcrumbRecord)),
+  metrics: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(MetricRecord))
 })
 export type TraceBundle = typeof TraceBundle.Type
 
@@ -443,8 +478,8 @@ export const fromSpanEvent = (name: string, attributes: Readonly<Record<string, 
 // ── A bundle as lines ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * One line of a bundle written as it happens (NDJSON): a header saying what the run is, each span and each entry as it
- * comes, and a footer counting what was lost. A reader takes them in any order, the header's fields defaulting.
+ * One line of a bundle written as it happens (NDJSON): a header saying what the run is, each span, entry, breadcrumb and
+ * metric as it comes, and a footer counting what was lost. A reader takes them in any order, the header's fields defaulting.
  */
 export const BundleLine = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Header", {
@@ -456,13 +491,15 @@ export const BundleLine = /*#__PURE__*/ Schema.Union([
   }),
   /*#__PURE__*/ Schema.TaggedStruct("Span", { span: SpanData }),
   /*#__PURE__*/ Schema.TaggedStruct("Entry", { entry: Entry }),
+  /*#__PURE__*/ Schema.TaggedStruct("Breadcrumb", { breadcrumb: BreadcrumbRecord }),
+  /*#__PURE__*/ Schema.TaggedStruct("Metric", { metric: MetricRecord }),
   /*#__PURE__*/ Schema.TaggedStruct("Footer", { dropped: Schema.Int })
 ])
 export type BundleLine = typeof BundleLine.Type
 
 export const BundleLineJson = /*#__PURE__*/ Schema.fromJsonString(BundleLine)
 
-/** A bundle as its lines: the header, the spans, the entries, the footer. */
+/** A bundle as its lines: the header, the spans, the entries, the breadcrumbs, the metrics, the footer. */
 export const linesOf = (bundle: TraceBundle): ReadonlyArray<BundleLine> => [
   {
     _tag: "Header",
@@ -474,17 +511,21 @@ export const linesOf = (bundle: TraceBundle): ReadonlyArray<BundleLine> => [
   },
   ...Array.map(bundle.spans, (span): BundleLine => ({ _tag: "Span", span })),
   ...Array.map(bundle.entries, (entry): BundleLine => ({ _tag: "Entry", entry })),
+  ...Array.map(bundle.breadcrumbs ?? [], (breadcrumb): BundleLine => ({ _tag: "Breadcrumb", breadcrumb })),
+  ...Array.map(bundle.metrics ?? [], (metric): BundleLine => ({ _tag: "Metric", metric })),
   { _tag: "Footer", dropped: bundle.dropped }
 ]
 
 /**
- * The bundle its lines say: the last header's run (an unnamed one without, started at its first span or entry), every
- * span and entry, the drops summed.
+ * The bundle its lines say: the last header's run (an unnamed one without, started at the first thing it holds), every
+ * span, entry, breadcrumb and metric, the drops summed.
  */
 export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
   let header: Extract<BundleLine, { readonly _tag: "Header" }> | undefined
   const spans: Array<SpanData> = []
   const entries: Array<Entry> = []
+  const breadcrumbs: Array<BreadcrumbRecord> = []
+  const metrics: Array<MetricRecord> = []
   let dropped = 0
   for (const line of lines) {
     switch (line._tag) {
@@ -497,6 +538,12 @@ export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
       case "Entry":
         entries.push(line.entry)
         break
+      case "Breadcrumb":
+        breadcrumbs.push(line.breadcrumb)
+        break
+      case "Metric":
+        metrics.push(line.metric)
+        break
       case "Footer":
         dropped += line.dropped
         break
@@ -504,7 +551,9 @@ export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
   }
   const started = header?.started ?? Math.min(
     Array.reduce(spans, Infinity, (least, s) => Math.min(least, s.start)),
-    Array.reduce(entries, Infinity, (least, e) => Math.min(least, e.at))
+    Array.reduce(entries, Infinity, (least, e) => Math.min(least, e.at)),
+    Array.reduce(breadcrumbs, Infinity, (least, b) => Math.min(least, b.startMs)),
+    Array.reduce(metrics, Infinity, (least, m) => Math.min(least, m.timestampMs))
   )
   return {
     version: 1,
@@ -514,6 +563,8 @@ export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
     spans,
     entries,
     dropped,
-    ...(header?.meta === undefined ? {} : { meta: header.meta })
+    ...(header?.meta === undefined ? {} : { meta: header.meta }),
+    ...(breadcrumbs.length === 0 ? {} : { breadcrumbs }),
+    ...(metrics.length === 0 ? {} : { metrics })
   }
 }

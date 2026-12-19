@@ -11,9 +11,11 @@
  * - Record: `ringBuffer` / `make` keep the last events in constant memory (`FlightRecorder`), frozen by a tail trigger
  *   (`TailTriggers`: a failure, a lint error, jank, a clock skew, a slow unit of work) that says why.
  * - Scope it: `withSink`, `withMask`, `without` (no events and no spans for the effect inside), `layer`.
+ * - Keep a run: `layerCapture` (its spans and events, the spans still open, and a host's metric readings, as one
+ *   `TraceBundle`).
  * - Read it: `slice` (a mark's causes, back to its model), `matchStats`, `geometryDiff`, `openScopes`, `assertTrace`.
  * - Export it: `toPerfetto` (Chrome trace events with flow arrows and counters), `toSpeedscope`.
- * - Tie the signals together: `correlatedLogger` (W3C trace ids on every log line), `exemplarHistogram` and
+ * - Tie the signals together: `correlatedLogger` (W3C trace ids and `subsystem` on every log line), `exemplarHistogram` and
  *   `cardinalityGuard` (metrics that point at the trace behind an outlier), `flightRecorderErrorReporter`, `trackScope`.
  *
  * @since 1.0.0
@@ -35,6 +37,7 @@ export {
   ALL,
   Attrs,
   Box,
+  BreadcrumbRecord,
   BundleLine,
   BundleLineJson,
   bundleOfLines,
@@ -54,6 +57,7 @@ export {
   type Link,
   LOG,
   MATCH,
+  MetricRecord,
   NONE,
   PASS,
   PatchOp,
@@ -72,6 +76,7 @@ export {
 } from "./internal/observe/types.ts"
 
 export {
+  BREADCRUMBS,
   Capture,
   captureClock,
   type CaptureOptions,
@@ -79,6 +84,7 @@ export {
   ENTRIES,
   layerCapture,
   makeCapture,
+  METRICS,
   spanDataOf,
   SPANS
 } from "./internal/observe/capture.ts"
@@ -163,6 +169,8 @@ export {
   type RingOptions,
   tee
 } from "./internal/observe/ring.ts"
+
+export { subsystemOf } from "./internal/observe/subsystem.ts"
 
 export type { TailTriggers } from "./internal/observe/trigger.ts"
 

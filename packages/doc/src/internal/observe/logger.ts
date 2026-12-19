@@ -3,7 +3,8 @@
  * stayed open.
  *
  * - `correlatedLogger` is `Logger.formatStructured` with the W3C trace context of the span the fiber is in
- *   (`trace_id`, `span_id`, `trace_flags`) and its `fiber_id`: a log line a trace viewer can jump to.
+ *   (`trace_id`, `span_id`, `trace_flags`), the part of the library it is of (`subsystem`) and its `fiber_id`: a log
+ *   line a trace viewer can jump to.
  *   `correlatedJson`, `correlatedLogFmt` and `correlatedPretty` print it as one line.
  * - `recordLogs` hands each log line to the sink in effect, as a `LogLine`, when it takes `LOG`.
  * - `flightRecorderErrorReporter` hands each reported failure to the sink in effect as a `Failure` (and can freeze a
@@ -22,8 +23,9 @@ import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Scope from "effect/Scope"
 import * as String from "effect/String"
-import { activeSpan, Current, linkIn } from "./current.ts"
+import { activeSpan, Current, fiberIdOf, linkIn } from "./current.ts"
 import { clockOf } from "./ring.ts"
+import { subsystemOf } from "./subsystem.ts"
 import * as Types from "./types.ts"
 
 /** A structured log line, with the trace context of the span it was written in. */
@@ -41,12 +43,17 @@ export interface CorrelatedLine {
   readonly span_id?: string
   /** `01` when the span is sampled, else `00`. */
   readonly trace_flags?: "00" | "01"
+  /**
+   * The part of the library the line is of: its `subsystem` annotation, when it has one, else the part the span it was
+   * written in is of (`subsystemOf`: `drag` for `effect-diagram/drag/render`). Absent where neither says.
+   */
+  readonly subsystem?: string | undefined
 }
 
-/** A fiber's id as logs print it. */
-const fiberIdOf = (id: number): string => `#${id}`
+/** The annotation that names a line's part of the library. */
+const SUBSYSTEM = "subsystem"
 
-/** `Logger.formatStructured`, with the W3C trace context of the span the fiber is in. */
+/** `Logger.formatStructured`, with the W3C trace context of the span the fiber is in and the part that span is of. */
 export const correlatedLogger: Logger.Logger<unknown, CorrelatedLine> = /*#__PURE__*/ Logger.make((options) => {
   const base = Logger.formatStructured.log(options)
   const line = {
@@ -59,9 +66,12 @@ export const correlatedLogger: Logger.Logger<unknown, CorrelatedLine> = /*#__PUR
     fiber_id: fiberIdOf(options.fiber.id)
   }
   const span = activeSpan(options.fiber.context)
+  const said = base.annotations[SUBSYSTEM]
+  const subsystem = Predicate.isString(said) ? said : span?._tag === "Span" ? subsystemOf(span.name) : undefined
+  const named = subsystem === undefined ? line : { ...line, subsystem }
   return span === undefined
-    ? line
-    : { ...line, trace_id: span.traceId, span_id: span.spanId, trace_flags: span.sampled ? "01" : "00" }
+    ? named
+    : { ...named, trace_id: span.traceId, span_id: span.spanId, trace_flags: span.sampled ? "01" : "00" }
 })
 
 /** The correlated line as one line of JSON. */
@@ -84,7 +94,10 @@ const logfmtValue = (u: unknown): string => {
  */
 const logfmtKey = (name: string): string => name === "" ? "_" : String.replaceAll(name, /[\s"=\p{Cc}]/gu, "_")
 
-/** The correlated line as logfmt: `level=INFO … trace_id=… span_id=… message="…"`, annotations and spans after. */
+/**
+ * The correlated line as logfmt: `level=INFO … trace_id=… span_id=… message="…"`, annotations and spans after, the
+ * `subsystem` annotation once, as the line's own.
+ */
 export const correlatedLogFmt: Logger.Logger<unknown, string> = /*#__PURE__*/ Logger.map(correlatedLogger, (line) => {
   const pairs: Array<readonly [string, unknown]> = [
     ["timestamp", line.timestamp],
@@ -93,9 +106,13 @@ export const correlatedLogFmt: Logger.Logger<unknown, string> = /*#__PURE__*/ Lo
     ...(line.trace_id === undefined ? [] : [["trace_id", line.trace_id] as const]),
     ...(line.span_id === undefined ? [] : [["span_id", line.span_id] as const]),
     ...(line.trace_flags === undefined ? [] : [["trace_flags", line.trace_flags] as const]),
+    ...(line.subsystem === undefined ? [] : [["subsystem", line.subsystem] as const]),
     ["message", line.message],
     ...(line.cause === undefined ? [] : [["cause", line.cause] as const]),
-    ...Array.map(Record.toEntries(line.annotations), ([key, value]) => [logfmtKey(key), value] as const),
+    ...Array.map(
+      Array.filter(Record.toEntries(line.annotations), ([key, value]) => key !== SUBSYSTEM || value !== line.subsystem),
+      ([key, value]) => [logfmtKey(key), value] as const
+    ),
     ...Array.map(Record.toEntries(line.spans), ([label, ms]) => [logfmtKey(label), `${ms}ms`] as const)
   ]
   return Array.join(Array.map(pairs, ([key, value]) => `${key}=${logfmtValue(value)}`), " ")

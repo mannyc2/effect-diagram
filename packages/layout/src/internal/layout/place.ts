@@ -20,23 +20,28 @@ type Rule = Layout.Rule
 export type Pin = Extract<Rule, { readonly _tag: "Pin" }>
 export type GroupRule = Extract<Rule, { readonly _tag: "Group" }>
 
-/**
- * A rule's variants, told apart by tag: `matchRule` (exhaustive) and a guard per tag, each taken from the proxy once,
- * here, so a loop over the rules reads no proxy and builds no closure.
- */
-const { $is: isRule, $match: matchRule } = /*#__PURE__*/ Data.taggedEnum<Rule>()
+/** A rule's variants, matched by tag (exhaustive); taken from the proxy once, here. */
+const { $match: matchRule } = /*#__PURE__*/ Data.taggedEnum<Rule>()
 export { matchRule }
-export const isPin = /*#__PURE__*/ isRule("Pin")
-export const isNudge = /*#__PURE__*/ isRule("Nudge")
-export const isAlign = /*#__PURE__*/ isRule("Align")
-export const isDistribute = /*#__PURE__*/ isRule("Distribute")
-export const isOrder = /*#__PURE__*/ isRule("Order")
-export const isRank = /*#__PURE__*/ isRule("Rank")
-export const isGap = /*#__PURE__*/ isRule("Gap")
-export const isNear = /*#__PURE__*/ isRule("Near")
-export const isPort = /*#__PURE__*/ isRule("Port")
-export const isGroup = /*#__PURE__*/ isRule("Group")
-export const isSize = /*#__PURE__*/ isRule("Size")
+
+/** The rule of one tag. */
+type RuleOf<T extends Layout.Tag> = Extract<Rule, { readonly _tag: T }>
+
+// A guard per rule tag, for the engines' and the composer's loops over a graph's rules, several a layout. Through
+// `$is` each test is `Predicate.isTagged`, which every tagged value in a program shares; here each compares its tag.
+// pattern-exception: PAT-04 — the rule guards every engine's per-rule loops call (bench: layered loop on seeded graphs with rules, $is 1.03x to 1.09x at 8 to 200 nodes, compared here 0.98x to 1.03x; the fence in .oxlintrc.json)
+export const isPin = (r: Rule): r is RuleOf<"Pin"> => r._tag === "Pin"
+export const isNudge = (r: Rule): r is RuleOf<"Nudge"> => r._tag === "Nudge"
+export const isAlign = (r: Rule): r is RuleOf<"Align"> => r._tag === "Align"
+export const isDistribute = (r: Rule): r is RuleOf<"Distribute"> => r._tag === "Distribute"
+export const isOrder = (r: Rule): r is RuleOf<"Order"> => r._tag === "Order"
+export const isRank = (r: Rule): r is RuleOf<"Rank"> => r._tag === "Rank"
+export const isGap = (r: Rule): r is RuleOf<"Gap"> => r._tag === "Gap"
+export const isNear = (r: Rule): r is RuleOf<"Near"> => r._tag === "Near"
+export const isPort = (r: Rule): r is RuleOf<"Port"> => r._tag === "Port"
+export const isGroup = (r: Rule): r is RuleOf<"Group"> => r._tag === "Group"
+export const isSize = (r: Rule): r is RuleOf<"Size"> => r._tag === "Size"
+
 /** A box as its centre and size: cx, cy, width, height. */
 export type Box = readonly [number, number, number, number]
 /** A point on a box's border and the direction a line leaves it by: x, y, dx, dy. */

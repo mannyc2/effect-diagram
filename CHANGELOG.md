@@ -4,6 +4,25 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
+## Unreleased (3.0.0)
+
+Full migration table: [docs/MIGRATING.md, "3.0: one Effect pipeline"](docs/MIGRATING.md#30-one-effect-pipeline).
+
+### Breaking
+
+- **One Effect pipeline for Stage 1:** `Drawing<M, R>` takes `(model, attempt: DrawAttempt)` and returns `Effect<Picture, LayoutError | BudgetExceeded, R>`. `Kernel.Run`, 32-round `blank()`, and double `prepareSync` passes are gone; `Kernel.cooperative`, `Kernel.BudgetExceeded`, and `Kernel.Provisional` replace resumable run handles.
+- **One `Visual` and one `Layout.Engine`:** `Visual<"sync" | "async">`, `Visual.compileSync`, `Visual.prepareSync`, `Layout.EffectEngine`, and `Layout.isEffectEngine` are gone. Every layout engine's `run` returns an `Effect`, and `Visual.prepare` / `Visual.compile` wait for async solves directly (while still completing synchronously via `Effect.runSync` when nothing suspends).
+- **`Observe.Current` replaces explicit `sink` options** on `CompileOptions`, `Fit.Options`, and `RunOptions`.
+- **`Diagram.toVisual`, `Fit.run`, `Fit.boundaries`, and `Motion.visualSignal`** now return `Effect`.
+- **`Data.csv` returns `Effect<M, DiagramError>`** directly (no sync twin), bringing `Effect.runSync` / `Effect.runSyncExit` inside `packages/*/src` to zero (enforced by `architecture/runs.test.ts`).
+- **`Agent.Refs` `put` and `get` return `Effect`** backed by `effect/Cache` using the calling fiber's `Clock` (with `>=` TTL expiry).
+
+### Added & Changed (since 2.0.0)
+
+- **Observability:** `@effect-diagram/doc/Observe` (`FlightRecorder`, `Trace`, `Stats`, `Current`, JSONL/OTLP/DevTools wiring) with direct `drag -> @effect-diagram/doc/Observe` capture while preserving `drag` model isolation.
+- **CLI:** opt-in cross-run artifact cache (`--cache-dir`, `ED_CACHE_DIR`, `--no-cache`) over `KeyValueStore.layerFileSystem` and `PartitionedSemaphore`-bounded multi-file `draw`.
+- **Performance, concurrency, and stability:** single-flight `Text.layerTables` cache, scoped `Elk` cleanup, `Layout.solveAll` structural dedupe, O(1) `PreparedScene.boxOf`, empty-patch `Patch.apply` memo, Stage-1 hoisting in `Morph`/`Motion`/`Transition` with analytical Bézier evaluation, cached Delaunay mesh and `FiberHandle`-managed render/timer with bounded mailbox in `Drag`, transactional `TxRef` reads and bounded mailbox/outbox in `Board`, stateless regex parsing in `Mermaid` and diagram types, worker-pool lifecycle fixes / cached `Assets.probe` / batched `ResolveImage` / linear `dropUnseen` in `Render`, and bounded MCP `LayerMap` sessions with run-scoped preview refs in `Agent`.
+
 ## 2.0.0 — 2026-12-17
 
 The rewrite's first release. Full notes:

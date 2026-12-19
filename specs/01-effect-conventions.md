@@ -99,7 +99,7 @@ Do NOT misuse `ExecutionPlan` for input-based routing or build-time selection:
      // Inside Scene: readonly [TypeId]: TypeId
      ```
      so `{ ...scene }` spreads preserve the brand (unlike prototype properties, which spreads strip silently). Plain IR values stay method-free (all operations are `dual` functions; `Schema.encode` omits the brand via `SchemaTransformation`), and oxlint forbids spreading branded IR values outside their owning module (prefer `Scene.modify(self, f)`).
-   - Builder/controller/runtime values (`Visual`, `Curve`, `Signal`, `Clip`, `Timeline`, `Transition`, `Drag.Spec`, `Diagram`, `Story`, `Stage`, `Board`, `Kernel.Run`) carry string-literal `TypeId`, `Pipeable.Pipeable`, and `Inspectable.Inspectable`.
+   - Builder/controller/runtime values (`Visual`, `Curve`, `Signal`, `Clip`, `Timeline`, `Transition`, `Drag.Spec`, `Diagram`, `Story`, `Stage`, `Board`) carry string-literal `TypeId`, `Pipeable.Pipeable`, and `Inspectable.Inspectable`.
 2. Each module MUST export a total type guard `is<Name>(u: unknown): u is <Name>` checking `Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId`. `instanceof` MUST NOT be used.
 3. Structural value types (`Point`, `Box`, `Pose`, `Viewport`, `Camera`, `CurveSpec`) MUST implement `Equal.symbol` and `Hash.symbol` so `Equal.equals`, Stage-1 cache hit checks, and `HashMap`/`HashSet` compare values structurally.
 4. **Compile-time unit brands (`effect/Newtype`):** Define zero-runtime-cost nominal brands for `ScreenPx`, `WorldPx`, `Ms`, and `Tick` (plus `MarkId` / `GroupId`) to eliminate world-vs-screen zoom bugs and time-unit mix-ups at compile time.

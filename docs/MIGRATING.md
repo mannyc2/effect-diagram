@@ -12,22 +12,24 @@ Everything that lays out is an `Effect`: a drawing, a layout engine, a visual's 
 waits where it must, so an engine or a solver that takes time works everywhere, `Diagram.responsive` and
 `Diagram.toVisual` too. A draw that nothing holds up still ends in one go, under `Effect.runSync` as well.
 
-| 2.0                                                        | 3.0                                                                                                                  |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `Diagram.DrawEnv`                                          | `Diagram.DrawAttempt`, with `prepared`: what the form's `needs` worked out (`Fit.Need.prepared`)                     |
-| `drawing: (model, env) => Kernel.done(scene)`              | `drawing: (model, attempt) => Effect.succeed(scene)`                                                                 |
-| `drawing: (model, env) => Kernel.map(Kit.draw(spec), f)`   | `drawing: (model, attempt) => Effect.map(Kit.draw(spec, attempt), f)`                                                |
-| `Kernel.make({ init, step, peek })`                        | `Kernel.cooperative({ init, step, peek })`, an `Effect`                                                              |
-| `Kernel.run`, `sliced`, `progress`                         | The work is an `Effect`: run it. `BudgetExceeded` is past `maxUnits`; `Kernel.Provisional` is given each best so far |
-| `Kernel.map`, `flatMap`, `best`, `tap`, `drain`            | `Effect.map`, `Effect.flatMap`, `Effect.all` and a minimum, `Kernel.Provisional`, `Effect.runSync`                   |
-| `ChartKit.finish`, `OrderKit.finish`, `DrawKit.frameScene` | The same, each giving an `Effect` of the scene                                                                       |
-| `Layout.EffectEngine`, `Layout.isEffectEngine`             | `Layout.Engine`: every engine's `run` gives an `Effect`                                                              |
-| `Visual<"sync">`, `Visual<"async">`                        | `Visual`                                                                                                             |
-| `Visual.prepareSync`, `Visual.compileSync`                 | `Visual.prepare`, `Visual.compile`; with `{ measure }` they need no service                                          |
-| `sink` in `CompileOptions`, `Fit.Options`, `RunOptions`    | `Observe.Current`, read where the work runs (`Effect.provideService(self, Observe.Current, sink)`)                   |
-| `Diagram.toVisual(type, model, env)`                       | The same call, giving an `Effect` of the visual                                                                      |
-| `Fit.run`, `Fit.boundaries`                                | The same calls, giving an `Effect`                                                                                   |
-| `Motion.visualSignal(signal, render)`                      | The same call, giving an `Effect` of the clip: it lays out before it plays, at 60 frames a second                    |
+| 2.0                                                        | 3.0                                                                                                                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Diagram.DrawEnv`                                          | `Diagram.DrawAttempt`, with `prepared`: what the form's `needs` worked out (`Fit.Need.prepared`)                                                                               |
+| `drawing: (model, env) => Kernel.done(scene)`              | `drawing: (model, attempt) => Effect.succeed(scene)`                                                                                                                           |
+| `drawing: (model, env) => Kernel.map(Kit.draw(spec), f)`   | `drawing: (model, attempt) => Effect.map(Kit.draw(spec, attempt), f)`                                                                                                          |
+| `Kernel.make({ init, step, peek })`                        | `Kernel.cooperative({ init, step, peek })`, an `Effect`                                                                                                                        |
+| `Kernel.run`, `sliced`, `progress`                         | The work is an `Effect`: run it. `BudgetExceeded` is past `maxUnits`; `Kernel.Provisional` is given each best so far                                                           |
+| `Kernel.map`, `flatMap`, `best`, `tap`, `drain`            | `Effect.map`, `Effect.flatMap`, `Effect.all` and a minimum, `Kernel.Provisional`, `Effect.runSync`                                                                             |
+| `ChartKit.finish`, `OrderKit.finish`, `DrawKit.frameScene` | The same, each giving an `Effect` of the scene                                                                                                                                 |
+| `Layout.EffectEngine`, `Layout.isEffectEngine`             | `Layout.Engine`: every engine's `run` gives an `Effect`                                                                                                                        |
+| `Visual<"sync">`, `Visual<"async">`                        | `Visual`                                                                                                                                                                       |
+| `Visual.prepareSync`, `Visual.compileSync`                 | `Visual.prepare`, `Visual.compile`; with `{ measure }` they need no service                                                                                                    |
+| `sink` in `CompileOptions`, `Fit.Options`, `RunOptions`    | `Observe.Current`, read where the work runs (`Effect.provideService(self, Observe.Current, sink)`)                                                                             |
+| `Diagram.toVisual(type, model, env)`                       | The same call, giving an `Effect` of the visual                                                                                                                                |
+| `Fit.run`, `Fit.boundaries`                                | The same calls, giving an `Effect`                                                                                                                                             |
+| `Motion.visualSignal(signal, render)`                      | The same call, giving an `Effect` of the clip: it lays out before it plays, at 60 frames a second                                                                              |
+| `Data.csv(diagram, options?)(text)` (returning `Result`)   | Returns `Effect.Effect<M, Problem.DiagramError>` (no sync twin; zero `Effect.runSync` in `packages/*/src`). Needs no service, so a host may still run it with `Effect.runSync` |
+| `Agent.Refs` (`put` / `get` sync)                          | `put` and `get` return `Effect` (backed by `effect/Cache`, reading the calling fiber's `Clock`, with `>=` TTL expiry)                                                          |
 
 ## 2.0 release notes
 

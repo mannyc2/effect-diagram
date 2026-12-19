@@ -21,6 +21,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
+import { isRect } from "../tags.ts"
 import {
   keyOf,
   KNOB,
@@ -151,7 +152,7 @@ describe("Drag session: what a rebase shows", () => {
     const left = (part: string) =>
       Option.getOrUndefined(Option.map(
         Array.findFirst(p.scene.marks, (mark) => mark.part === part),
-        (mark) => (mark._tag === "Rect" ? Number.round(mark.x, 6) : undefined)
+        (mark) => (isRect(mark) ? Number.round(mark.x, 6) : undefined)
       ))
     return { knob: left(KNOB), tag: left(TAG), settled: p.settled }
   }
@@ -304,7 +305,7 @@ describe("Drag session: a rebase waits on every member a between weighs", () => 
     Effect.map(s.latest, (p) =>
       Option.getOrUndefined(Option.map(
         Array.findFirst(p.scene.marks, (mark) => mark.part === KNOB),
-        (mark) => (mark._tag === "Rect" ? Number.round(mark.x, 6) : undefined)
+        (mark) => (isRect(mark) ? Number.round(mark.x, 6) : undefined)
       )))
 
   /**

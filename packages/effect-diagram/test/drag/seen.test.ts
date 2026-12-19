@@ -47,6 +47,7 @@ import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { coloursOf, mostRepainted } from "../../../drag/src/internal/drag/feel/space.ts"
 import { seenMove, unseen } from "../../../drag/src/internal/drag/seen.ts"
+import { isRect } from "../tags.ts"
 import { along, continuous, KNOB, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
 
 /** A value to six places. */
@@ -222,7 +223,7 @@ const shrunk = (value: number): Scene.Scene => {
 const knobOf = (p: Drag.Preview<Slider>) =>
   Option.getOrUndefined(Option.map(
     Array.findFirst(p.scene.marks, (mark) => mark.part === KNOB),
-    (mark) => (mark._tag === "Rect" ? Number.round(mark.x, 6) : undefined)
+    (mark) => (isRect(mark) ? Number.round(mark.x, 6) : undefined)
   ))
 
 /**

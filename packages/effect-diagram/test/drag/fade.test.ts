@@ -29,6 +29,7 @@ import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { isRect } from "../tags.ts"
 import type { Starter } from "./p4.ts"
 import { KNOB, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
 
@@ -44,7 +45,7 @@ const heldBack = (gate: Deferred.Deferred<void>) =>
 const knobOf = (p: Drag.Preview<Slider>) =>
   Option.getOrUndefined(Option.map(
     Array.findFirst(p.scene.marks, (mark) => mark.part === KNOB),
-    (mark) => (mark._tag === "Rect" ? Number.round(mark.x, 6) : undefined)
+    (mark) => (isRect(mark) ? Number.round(mark.x, 6) : undefined)
   ))
 
 /** The knob's box as the render of 150 fades in: from 45, 100 px over 120 ms, a step each 16 ms. */

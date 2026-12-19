@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import { isRect } from "../tags.ts"
 import { boxOf, KNOB, knobAt, moveTo, pressAt, sample, sceneAt, type Slider, slider } from "./slider.ts"
 
 describe("Drag session: what it keeps between samples", () => {
@@ -28,7 +29,7 @@ describe("Drag session: what it keeps between samples", () => {
         render: ({ value }) => {
           const scene = sceneAt(value)
           if (value !== 150) return Effect.succeed(scene)
-          const marks = Array.map(scene.marks, (m) => (m._tag === "Rect" ? { ...m, y: m.y + 40 } : m))
+          const marks = Array.map(scene.marks, (m) => (isRect(m) ? { ...m, y: m.y + 40 } : m))
           return Effect.as(Deferred.await(gate), { ...scene, marks })
         }
       })

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 import * as Option from "effect/Option"
+import { isPath, isRect, isText } from "./tags.ts"
 
 const measure = Text.measureBuiltin
 
@@ -55,7 +56,7 @@ describe("Visual", () => {
       expect(new Set(ids).size).toBe(ids.length)
       const edges = Array.filter(scene.marks, (m) => m.role === "edge" && !/\.(head|tail)\d+$/.test(m.id))
       expect(edges.length).toBe(2)
-      expect(Array.some(scene.marks, (m) => m._tag === "Text" && Array.join(m.lines, " ") === "Private VPC")).toBe(true)
+      expect(Array.some(scene.marks, (m) => isText(m) && Array.join(m.lines, " ") === "Private VPC")).toBe(true)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it("compares and hashes by structure, whatever order the modifiers were given in", () => {
@@ -151,8 +152,8 @@ describe("Visual", () => {
       expect(mark(scene, "d")).toMatchObject({ y: 10, width: 10, height: 10 })
       const mc = mark(scene, "c")
       const md = mark(scene, "d")
-      expect(mc._tag === "Rect" ? mc.x : NaN).toBeCloseTo(10, 6)
-      expect(md._tag === "Rect" ? md.x : NaN).toBeCloseTo(10, 6)
+      expect(isRect(mc) ? mc.x : NaN).toBeCloseTo(10, 6)
+      expect(isRect(md) ? md.x : NaN).toBeCloseTo(10, 6)
     }))
 
   it.effect("fails with Overconstrained naming both owners", () =>
@@ -305,7 +306,7 @@ describe("Visual", () => {
       // right side (180, 20) to its bottom (160, 40).
       const ends = (id: string) => {
         const m = mark(scene, id)
-        const p = m._tag === "Path" ? m.outline.contours[0]?.points ?? [] : []
+        const p = isPath(m) ? m.outline.contours[0]?.points ?? [] : []
         return [p[0], p[1], p.at(-2), p.at(-1)]
       }
       expect(ends("e")).toEqual([80, 20, 140, 20])
@@ -323,7 +324,7 @@ describe("Visual", () => {
         Visual.withOverlay([Visual.connect(a.right, b.left, { route: "straight", arrow: "none", id: "e" })])
       )
       const prepared = yield* Visual.prepare(v)
-      const end = (m: Scene.Mark) => (m._tag === "Path" ? Array.takeRight(m.outline.contours[0]?.points ?? [], 2) : [])
+      const end = (m: Scene.Mark) => (isPath(m) ? Array.takeRight(m.outline.contours[0]?.points ?? [], 2) : [])
       expect(end(mark(prepared.scene, "e"))).toEqual([100, 20])
       expect(end(mark(Visual.evaluate(prepared, { poses: new Map([["b", { y: 30 }]]) }), "e"))).toEqual([100, 50])
     }).pipe(Effect.provide(Testing.fixedText())))
@@ -371,7 +372,7 @@ describe("Visual", () => {
       // a's right (40, 15) goes to (270, 35), b's left (100, 15) to (270, 95), a's top (20, 0) to (285, 15).
       const ends = (id: string) => {
         const m = mark(scene, id)
-        const points = m._tag === "Path" ? m.outline.contours[0]?.points ?? [] : []
+        const points = isPath(m) ? m.outline.contours[0]?.points ?? [] : []
         const world = Scene.worldTransform(scene, m)
         const at = (x: number, y: number) => ({
           x: world[0] * x + world[2] * y + world[4],
@@ -439,13 +440,13 @@ describe("Visual: a backdrop's own size (curation/01's RectOptions: a width insi
   )
 
   const rects = (scene: Scene.Scene) =>
-    Array.flatMap(scene.marks, (m) => (m._tag === "Rect" ? [[m.x, m.y, m.width, m.height]] : []))
+    Array.flatMap(scene.marks, (m) => (isRect(m) ? [[m.x, m.y, m.width, m.height]] : []))
 
   it.effect("a backdrop rectangle's width and least height size the pair, the visual at its top left", () =>
     Effect.gen(function*() {
       const one = yield* sync(card)
       expect([one.width, one.height, rects(one)]).toEqual([160, 40, [[0, 0, 160, 40]]])
-      expect(Array.map(one.marks, (m) => (m._tag === "Text" ? m.x : undefined))).toEqual([undefined, 14])
+      expect(Array.map(one.marks, (m) => (isText(m) ? m.x : undefined))).toEqual([undefined, 14])
       // G3's column: one card inset 12 (184 × 64 by its content) on a rect 184 wide and at least 240 tall.
       const column = yield* sync(
         Visual.column([card], { gap: 10 }).pipe(

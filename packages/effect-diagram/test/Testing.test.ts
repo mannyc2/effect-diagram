@@ -17,11 +17,16 @@ import type { Model_ as SequenceModel } from "effect-diagram/types/sequence"
 import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { isRect, isText } from "./tags.ts"
+
+/** A property check that found a counterexample. */
+const isFalsified = /*#__PURE__*/ Data.taggedEnum<Arbitrary.CheckResult<unknown, unknown>>().$is("Falsified")
 
 const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   const r = Mermaid.read([codec])(text)
@@ -201,7 +206,7 @@ describe("edits", () => {
         { seed: 3, runs: 200 }
       )
       expect(result._tag).toBe("Falsified")
-      if (result._tag === "Falsified") expect(result.shrunkInput).toHaveLength(1)
+      if (isFalsified(result)) expect(result.shrunkInput).toHaveLength(1)
     }))
 })
 
@@ -219,7 +224,7 @@ describe("snapshot", () => {
       ...(p?.stroke === undefined ? { strokeWidth: 9 } : {})
     }
     const quiet = { class: "c", layer: "l", key: "k", row: 9, part: "p", label: "said", paint }
-    if (m._tag !== "Text") return { ...m, ...quiet }
+    if (!isText(m)) return { ...m, ...quiet }
     const font = { ...m.font, weight: m.font.weight ?? 400, lineHeight: m.lines.length > 1 ? m.font.lineHeight : 3 }
     return { ...m, ...quiet, font, paint: { ...paint, fill: p?.fill === "text" ? undefined : p?.fill } }
   }
@@ -260,7 +265,7 @@ describe("snapshot", () => {
       // A corner rounder than its box allows is drawn as round as the box allows.
       const round = (r: number) => ({
         ...scene,
-        marks: Array.map(scene.marks, (m) => (m.id === "nodes/a" && m._tag === "Rect" ? { ...m, radius: r } : m))
+        marks: Array.map(scene.marks, (m) => (m.id === "nodes/a" && isRect(m) ? { ...m, radius: r } : m))
       })
       expect(Testing.snapshot(round(1000))).toBe(Testing.snapshot(round(20)))
       expect(Testing.snapshot(round(19))).not.toBe(Testing.snapshot(round(20)))
@@ -376,7 +381,7 @@ describe("snapshot", () => {
       // A box moved by a pixel: its line.
       const moved = {
         ...scene,
-        marks: Array.map(scene.marks, (m) => (m.id === "nodes/a" && m._tag === "Rect" ? { ...m, y: m.y + 1 } : m))
+        marks: Array.map(scene.marks, (m) => (m.id === "nodes/a" && isRect(m) ? { ...m, y: m.y + 1 } : m))
       }
       expect(changed(scene, moved)).toHaveLength(1)
       expect(changed(scene, moved)[0]).toMatch(/^nodes\/a Rect /)

@@ -10,6 +10,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { forResvg } from "../../render/src/internal/render/forResvg.ts"
+import { isRect } from "./tags.ts"
 
 const rect = (id: string, at: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -39,7 +40,7 @@ const ruled = (scene: Scene.Scene): ReadonlyArray<string> => {
     return out
   }
   // Every mark here is on the canvas (x 10) or far off it (x -500), and no group moves one.
-  const off = (m: Scene.Mark) => m._tag === "Rect" && m.x < 0
+  const off = (m: Scene.Mark) => isRect(m) && m.x < 0
   const gone = (g: Scene.Group) =>
     faded(g.opacity) && g.effect === undefined &&
     Array.every(scene.marks, (m) => !groupsOf(m).includes(g) || off(m))

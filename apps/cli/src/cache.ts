@@ -25,6 +25,7 @@ import * as Png from "@effect-diagram/render/Png"
 import * as Text from "@effect-diagram/text/Text"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Url from "effect/http/Url"
@@ -101,6 +102,12 @@ const decodeEntry = /*#__PURE__*/ Schema.decodeEffect(Entry)
 const decodeManifest = /*#__PURE__*/ Schema.decodeEffect(
   /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.Struct({ version: Schema.String }))
 )
+
+const { $is: resultIs } = /*#__PURE__*/ Data.taggedEnum<Agent.DrawResult>()
+/** Whether a draw answered with an SVG. */
+const isSvg = /*#__PURE__*/ resultIs("Svg")
+/** Whether a draw answered with a PNG. */
+const isPng = /*#__PURE__*/ resultIs("Png")
 
 /** An entry's name in the folder: letters and digits alone, whatever the key holds. */
 const nameOf = (key: string): string => `draw${Digest.ofLong(key)}${Digest.of(key)}`
@@ -194,7 +201,7 @@ const make = /*#__PURE__*/ Effect.gen(function*() {
       if (Option.isSome(found)) return found.value
       const answer = yield* drawn
       // Only the picture asked for: a refusal, or an SVG in place of a PNG, may come out otherwise another time.
-      if (answer._tag !== (request.params.as === "svg" ? "Svg" : "Png")) return answer
+      if (!(request.params.as === "svg" ? isSvg : isPng)(answer)) return answer
       yield* Effect.flatMap(encodeEntry({ key, answer }), (body) => store.set(nameOf(key), seal(body))).pipe(
         Effect.andThen(told("store", key)),
         Effect.catch((e) => Effect.logWarning(`a picture was not kept in ${dir.value}: ${e.message}`))

@@ -733,7 +733,7 @@ const casesOf = <T extends Observe.Event["_tag"]>(
   entries: ReadonlyArray<Observe.Entry>,
   tag: T
 ): ReadonlyArray<{ readonly entry: Observe.Entry; readonly event: Case<T> }> => {
-  const isCase = (event: Observe.Event): event is Case<T> => event._tag === tag
+  const isCase = (event: Observe.Event): event is Case<T> => Predicate.isTagged(event, tag)
   return Array.flatMap(entries, (entry) => isCase(entry.event) ? [{ entry, event: entry.event }] : [])
 }
 

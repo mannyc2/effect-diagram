@@ -44,6 +44,4 @@ dist/internal/observe/ring.d.ts
 dist/internal/observe/ring.js
 dist/internal/observe/types.d.ts
 dist/internal/observe/types.js
-dist/internal/run/run.d.ts
-dist/internal/run/run.js
 package.json

@@ -10,6 +10,7 @@ import type * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -17,8 +18,19 @@ import type * as Scope from "effect/Scope"
 import * as TxQueue from "effect/TxQueue"
 import * as Boards from "../../../board/src/internal/board/board.ts"
 import * as Commits from "../../../board/src/internal/board/commit.ts"
-import type { Commit, Live, Log } from "../../../board/src/internal/board/live.ts"
+import type { Commit, Live, Log, Outcome } from "../../../board/src/internal/board/live.ts"
 import { publish } from "../../../board/src/internal/board/live.ts"
+
+/** Whether an event tells an edit. */
+const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
+
+/** A commit's outcome over any model, so its guard narrows one over the model at hand. */
+interface OutcomeOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Outcome<this["A"]>
+}
+
+/** Whether a commit landed. */
+const isLanded = /*#__PURE__*/ Data.taggedEnum<OutcomeOf>().$is("Landed")
 
 export type Model = Model_
 
@@ -67,7 +79,7 @@ export const made = (
 
 /** The versions of the edits told, in the order told. */
 export const edits = (events: ReadonlyArray<Board.Event>): ReadonlyArray<number> =>
-  Array.flatMap(events, (e) => (e._tag === "Edited" ? [e.version] : []))
+  Array.flatMap(events, (e) => (isEdited(e) ? [e.version] : []))
 
 /** A change held in the page's `accept` until the test lets it go: `entered` once it is asked; how often it was. */
 export interface Gate {
@@ -113,7 +125,7 @@ export const split = (between: (patch: Patch.Patch) => Effect.Effect<void>): Com
     yield* between(p.patch)
     yield* Effect.tx(Commits.announced(live, p, outcome))
     const hoverGone = yield* publish(live)
-    return outcome._tag === "Landed" ? { ...outcome, hoverGone } : outcome
+    return isLanded(outcome) ? { ...outcome, hoverGone } : outcome
   })
 
 /** Waits, never to go on, the first time it runs, `reached` then; later it passes at once. */
@@ -138,7 +150,7 @@ export const appendedAfter = (wait: Effect.Effect<void>): Commit => (live, p) =>
   Effect.gen(function*() {
     const outcome = yield* Commits.commit({ ...live, outbox: undefined }, p)
     yield* wait
-    if (outcome._tag === "Landed" && live.outbox !== undefined) {
+    if (isLanded(outcome) && live.outbox !== undefined) {
       const entry = { hlc: outcome.doc.hlc, patch: p.patch, target: p.target, by: p.by }
       yield* TxQueue.offer(live.outbox, { entry, origin: undefined })
     }

@@ -19,9 +19,11 @@ import { Swimlane } from "effect-diagram/types/swimlane"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Keys from "../../doc/src/internal/model/keys.ts"
+import { isRect, isText } from "./tags.ts"
 import { example, Model, type Model as ToyModel, options, Toy } from "./toy.ts"
 
 /** The toy drawn by `network` alone. */
@@ -64,9 +66,9 @@ const Org = Diagram.make(OrgModel, {
 })
 
 const box = (scene: Scene.Scene, id: string) =>
-  Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id && m._tag === "Rect"))
+  Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id && isRect(m)))
 const inside = (a: Scene.Mark | undefined, b: Scene.Mark | undefined) =>
-  a?._tag === "Rect" && b?._tag === "Rect" && a.x > b.x && a.y > b.y && a.x + a.width < b.x + b.width &&
+  isRect(a) && isRect(b) && a.x > b.x && a.y > b.y && a.x + a.width < b.x + b.width &&
   a.y + a.height < b.y + b.height
 
 describe("Diagram.network", () => {
@@ -75,7 +77,7 @@ describe("Diagram.network", () => {
       const { problems, scene } = yield* Diagram.draw(Network, example)
       const main = (tag: Scene.Mark["_tag"]) =>
         Array.map(
-          Array.filter(scene.marks, (m) => m._tag === tag && !String.includes(m.id, "#")),
+          Array.filter(scene.marks, (m) => Predicate.isTagged(m, tag) && !String.includes(m.id, "#")),
           (m) => `${m.id} ${m.role}`
         )
       expect(main("Rect")).toEqual([
@@ -91,7 +93,7 @@ describe("Diagram.network", () => {
       expect(inside(box(scene, "nodes/done"), box(scene, "groups/work"))).toBe(false)
       const words = Array.flatMap(
         scene.marks,
-        (m) => (m._tag === "Text" ? [`${m.part} ${Array.join(m.lines, " ")}`] : [])
+        (m) => (isText(m) ? [`${m.part} ${Array.join(m.lines, " ")}`] : [])
       )
       expect(words).toEqual(
         expect.arrayContaining(["groups/work Work", "nodes/done done", "edges/draft->review submit"])
@@ -160,7 +162,7 @@ describe("Diagram.network", () => {
   it.effect("draws a type that is a Schema alone: every word of its model drawn, and every law, drawTotal first", () =>
     Effect.gen(function*() {
       const { problems, scene } = yield* Diagram.draw(Org, org)
-      const drawn = Array.flatMap(scene.marks, (m) => (m._tag === "Text" ? [Array.join(m.lines, " ")] : []))
+      const drawn = Array.flatMap(scene.marks, (m) => (isText(m) ? [Array.join(m.lines, " ")] : []))
       const words = ["Platform", "Ana Lima", "Bo Chen", "Cy Okafor", "Di Novak", "Core", "Web", "reports to"]
       expect(Array.filter(words, (w) => !drawn.includes(w))).toEqual([])
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])

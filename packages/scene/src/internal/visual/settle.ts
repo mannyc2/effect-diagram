@@ -11,6 +11,7 @@ import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as Ids from "../scene/ids.ts"
+import { isAnchor } from "./anchors.ts"
 import { arrange, claim, fail, regrow } from "./arrange.ts"
 import {
   boxIn,
@@ -47,14 +48,14 @@ const replace = function*(root: Laid, relay: Relay): Laying<void> {
   }
 }
 
-const isAnchor = (u: unknown): u is AnchorExpr => typeof u === "object" && u !== null && "_tag" in u
-
 /** The nodes placed at an anchor in a scope: not in a nested scope, which settled its own. */
 const placedIn = (scope: Laid): ReadonlyArray<readonly [Laid, AnchorExpr]> => {
   const out: Array<readonly [Laid, AnchorExpr]> = []
   const visit = (l: Laid) => {
     for (const c of l.children) {
-      if (isAnchor(c.node.at)) out.push([c, c.node.at])
+      // Most nodes are placed nowhere: tested first, they skip the guard (through it alone, 2% of the paint loop).
+      const at = c.node.at
+      if (at !== undefined && isAnchor(at)) out.push([c, at])
       if (!N.isRelations(c.node)) visit(c)
     }
   }

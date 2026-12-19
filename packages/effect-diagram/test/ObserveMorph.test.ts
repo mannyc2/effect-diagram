@@ -9,8 +9,14 @@ import * as Observe from "effect-diagram/Observe"
 import * as Scene from "effect-diagram/Scene"
 import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as String from "effect/String"
+
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isMatchStat = /*#__PURE__*/ eventIs("MatchStat")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
 
 const rect = (id: string, extra: Partial<Scene.Rect> = {}): Scene.Mark => ({
   _tag: "Rect",
@@ -53,11 +59,11 @@ const recorder = (mask: number = Observe.ALL) => Observe.make({ mask, capacity: 
 
 /** The match stats a recorder kept, by rule, in the order told. */
 const statsOf = (r: Observe.FlightRecorder) =>
-  Array.flatMap(r.snapshot(), (e) => e.event._tag === "MatchStat" && e.event.subsystem === "morph" ? [e.event] : [])
+  Array.flatMap(r.snapshot(), (e) => isMatchStat(e.event) && e.event.subsystem === "morph" ? [e.event] : [])
 
 /** The `morph/build` wide events a recorder kept. */
 const buildsOf = (r: Observe.FlightRecorder) =>
-  Array.flatMap(r.snapshot(), (e) => (e.event._tag === "WideEvent" && e.event.unit === "morph/build" ? [e.event] : []))
+  Array.flatMap(r.snapshot(), (e) => (isWideEvent(e.event) && e.event.unit === "morph/build" ? [e.event] : []))
 
 /** A transition's frames at every 10 ms of its 100. */
 const framesOf = (t: Transition.Transition) => Array.makeBy(11, (i) => t.sample(i * 10))
@@ -177,7 +183,7 @@ describe("Transition, observed", () => {
     const told: Array<Observe.Event> = []
     const sink: Observe.Sink = { mask: Observe.ALL, emit: (e) => told.push(e), now: () => reads++ }
     Transition.between(from, to, { duration: 100 }, sink)
-    const stats = Array.flatMap(told, (e) => (e._tag === "MatchStat" ? [[e.rule, e.ns]] : []))
+    const stats = Array.flatMap(told, (e) => (isMatchStat(e) ? [[e.rule, e.ns]] : []))
     expect(stats).toEqual([
       ["by-id", 1_000_000],
       ["by-part", 1_000_000],
@@ -186,7 +192,7 @@ describe("Transition, observed", () => {
       ["unpaired-enter", undefined],
       ["unpaired-exit", undefined]
     ])
-    expect(Array.flatMap(told, (e) => (e._tag === "WideEvent" ? [e.ms] : []))).toEqual([9])
+    expect(Array.flatMap(told, (e) => (isWideEvent(e) ? [e.ms] : []))).toEqual([9])
   })
 
   it.effect("times a build to its end, its texts' colours under a contrast guard too", () =>

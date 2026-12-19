@@ -13,6 +13,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -37,6 +38,11 @@ const snapshot: Page.Snapshot = {
 }
 
 const onPage = Layer.mergeAll(Testing.fixedText(), Page.layerOf(snapshot))
+const { $is: markIs } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
+/** Words. */
+const isText = /*#__PURE__*/ markIs("Text")
+/** An ellipse. */
+const isEllipse = /*#__PURE__*/ markIs("Ellipse")
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 const parcel = Diagram.actor(Moving)
 const first = offstage(0.85, { mittens: true })
@@ -105,7 +111,7 @@ const wordOf = (accent: Accent) =>
     (scene) =>
       Option.match(Array.findFirst(scene.marks, (m) => m.id === `${accent.id}/word`), {
         onNone: () => "",
-        onSome: (m) => (m._tag === "Text" ? Array.join(m.lines, "") : "")
+        onSome: (m) => (isText(m) ? Array.join(m.lines, "") : "")
       })
   )
 
@@ -117,7 +123,7 @@ const shadowAt = ({ line, under }: Filmed, time: number) =>
       feet: state.place,
       shadow: Option.flatMap(
         Array.findFirst(scene.marks, (m) => m.id === "shadow"),
-        (m) => (m._tag === "Ellipse" ? Option.some(m) : Option.none())
+        (m) => (isEllipse(m) ? Option.some(m) : Option.none())
       )
     })
   )
@@ -232,8 +238,11 @@ describe("Parcel's accents on hero-v3's line", () => {
           Effect.all([a.draw(Scene.empty(0, 0), a.start), line.at(a.start)], { concurrency: 1 }),
           ([scene, state]) =>
             Option.map(
-              Array.findFirst(scene.marks, (m) => m.id === `${a.id}/ring` && m._tag === "Ellipse"),
-              (m) => (m._tag === "Ellipse" ? { at: [m.cx, m.cy], under: m.cy - state.place.y } : { at: [], under: 0 })
+              Array.findFirst(
+                scene.marks,
+                (m) => (m.id === `${a.id}/ring` && isEllipse(m) ? Option.some(m) : Option.none())
+              ),
+              (m) => ({ at: [m.cx, m.cy], under: m.cy - state.place.y })
             )
         ), { concurrency: 1 })
       const middle = (part: string) =>

@@ -23,15 +23,23 @@ import { Pie } from "effect-diagram/types/pie"
 import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import type * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Scheduler from "effect/Scheduler"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Tracer from "effect/Tracer"
+
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isFitRung = /*#__PURE__*/ eventIs("FitRung")
+const isPassSnapshot = /*#__PURE__*/ eventIs("PassSnapshot")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
 
 /** `effect` run with a recorder in effect as the sink, taking `mask`: its value and every entry the recorder kept. */
 const recorded = <A, E, R>(effect: Effect.Effect<A, E, R>, mask: number = Observe.ALL) =>
@@ -50,7 +58,7 @@ type EventOf<T extends Observe.Tag> = Extract<Observe.Event, { readonly _tag: T 
 
 /** The events of one case the entries hold, in order. */
 const eventsOf = <T extends Observe.Tag>(entries: ReadonlyArray<Observe.Entry>, tag: T): ReadonlyArray<EventOf<T>> =>
-  Array.filter(Array.map(entries, (e) => e.event), (e): e is EventOf<T> => e._tag === tag)
+  Array.filter(Array.map(entries, (e) => e.event), (e): e is EventOf<T> => Predicate.isTagged(e, tag))
 
 /** The draws' wide events (unit "draw") the entries hold: the scene's checks say wide events of their own. */
 const drawsOf = (entries: ReadonlyArray<Observe.Entry>) =>
@@ -215,11 +223,11 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       expect(entries.length).toBeGreaterThan(0)
       expect(Array.every(entries, (e) => e.trace === draw?.traceId)).toBe(true)
       const own = Array.filter(entries, (e) =>
-        e.event._tag === "WideEvent" ||
-        (e.event._tag === "PassSnapshot" && String.startsWith(e.event.stage, "draw/")))
+        isWideEvent(e.event) ||
+        (isPassSnapshot(e.event) && String.startsWith(e.event.stage, "draw/")))
       expect(own.length).toBeGreaterThan(2)
       const [layout] = named("effect-diagram/layout")
-      const rungs = Array.filter(entries, (e) => e.event._tag === "FitRung")
+      const rungs = Array.filter(entries, (e) => isFitRung(e.event))
       expect(rungs.length).toBeGreaterThan(0)
       expect(Array.every(rungs, (e) => e.span === layout?.spanId)).toBe(true)
       expect(Array.every(own, (e) => e.span === draw?.spanId)).toBe(true)
@@ -232,10 +240,11 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
         const all = yield* recorded(draw({ width: 320 }))
         const wide = yield* recorded(draw({ width: 320 }), Observe.WIDE)
         const pass = yield* recorded(draw({ width: 320 }), Observe.PASS)
+        // oxlint-disable-next-line effect-diagram/no-raw-tag-check -- the library's own table is what this checks
         expect(Array.every(wide.entries, (e) => Observe.CATEGORY_OF[e.event._tag] === Observe.WIDE)).toBe(true)
         expect(drawsOf(wide.entries)).toHaveLength(1)
-        expect(Array.some(pass.entries, (e) => e.event._tag === "WideEvent")).toBe(false)
-        expect(Array.some(pass.entries, (e) => e.event._tag === "FitRung")).toBe(true)
+        expect(Array.some(pass.entries, (e) => isWideEvent(e.event))).toBe(false)
+        expect(Array.some(pass.entries, (e) => isFitRung(e.event))).toBe(true)
         // Byte for byte: observing a draw changes nothing it draws.
         const json = yield* encodeJson(plain.scene)
         for (const observed of [all, wide, pass]) {
@@ -448,7 +457,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw of a visual type, observed"
             expect(stat.matched + stat.missed).toBe(drawn.scene.marks.length)
           }
           const every = Array.findFirst(stats, (s) => s.rule === "/rules/0")
-          expect(every._tag === "Some" ? every.value.matched : 0).toBeGreaterThan(0)
+          expect(Option.match(every, { onNone: () => 0, onSome: (s) => s.matched })).toBeGreaterThan(0)
         }
       }), { concurrency: 1, discard: true }))
 })

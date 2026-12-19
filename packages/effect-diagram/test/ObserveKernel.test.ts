@@ -8,16 +8,20 @@ import * as Kernel from "effect-diagram/Kernel"
 import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as TestClock from "effect/testing/TestClock"
 import { hand } from "./hand.ts"
+
+/** The library's events this file tells apart. */
+const isKernelSlice = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("KernelSlice")
 
 /** A recorder that keeps every category. */
 const recorder = Observe.make({ mask: Observe.ALL, capacity: 100_000 })
 
 /** The slices a recorder kept. */
 const slicesOf = (kept: Observe.FlightRecorder) =>
-  Array.flatMap(kept.snapshot(), ({ event }) => (event._tag === "KernelSlice" ? [event] : []))
+  Array.flatMap(kept.snapshot(), ({ event }) => (isKernelSlice(event) ? [event] : []))
 
 describe("Kernel.cooperative, observed", () => {
   /** Work of one step a batch, each taking every unit it is given and `took` milliseconds of `clock`. */

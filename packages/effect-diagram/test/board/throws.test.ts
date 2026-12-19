@@ -10,10 +10,16 @@
  * Before, the board's one fiber that reads its inputs died with the defect, so it never answered another input.
  */
 import { describe, expect, it } from "@effect/vitest"
+import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import { Kanban } from "effect-diagram/types/kanban"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
 import { type Hand, handOn, rejects, run } from "./hand.ts"
+
+/** Whether an input presses a pointer. */
+const isDown = /*#__PURE__*/ Data.taggedEnum<ByTag<Board.Input>>().$is("Down")
 
 /** What the page's drags throw: the very value the log must carry. */
 const broken = new Error("the page's drag broke")
@@ -45,7 +51,7 @@ describe("Board: a page's code that throws in its turn", () => {
       const [, logged] = yield* run(Effect.flatMap(handOn({ target: throwingOnce() }), outlives))
       expect(logged).toEqual([{ level: "Error", defects: [broken] }])
       // Mutant: a board deaf to presses after the throw.
-      const deaf = handOn({ target: throwingOnce() }, (i) => (i._tag === "Down" && i.sample.seq > 2 ? [] : [i]))
+      const deaf = handOn({ target: throwingOnce() }, (i) => (isDown(i) && i.sample.seq > 2 ? [] : [i]))
       yield* run(rejects(Effect.flatMap(deaf, outlives)))
     }))
 

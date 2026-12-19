@@ -18,6 +18,7 @@
  * cut at its frame.
  */
 import { describe, expect, it } from "@effect/vitest"
+import type * as Board from "effect-diagram/Board"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -26,6 +27,7 @@ import { Mindmap } from "effect-diagram/types/mindmap"
 import type { Model_ as MindModel } from "effect-diagram/types/mindmap"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -36,6 +38,14 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
+
+/** The test host's nodes' guards. */
+const { $is: isNode } = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>()
+const isElement = /*#__PURE__*/ isNode("Element")
+const isTextNode = /*#__PURE__*/ isNode("Text")
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -67,7 +77,7 @@ const hold = <M>(t: TestBoard.TestBoard<M>, from: Scene.Point, to: Scene.Point, 
 /** The scene the board shows while the drag goes on: its preview's. */
 const previewOf = <M>(t: TestBoard.TestBoard<M>) =>
   Effect.flatMap(SubscriptionRef.get(t.board.state), (s) =>
-    s.interaction._tag === "Dragging"
+    isDragging(s.interaction)
       ? Effect.succeed({ part: s.interaction.part, scene: s.interaction.preview.scene })
       : Effect.die(new Error(`nothing is held: ${s.interaction._tag}`)))
 
@@ -77,7 +87,7 @@ const boxOf = (scene: Scene.Scene, part: string) => Scene.bounds(Scene.ofPart(sc
 const painted = <M>(t: TestBoard.TestBoard<M>) => {
   const out: Array<{ readonly id: string; readonly held: boolean }> = []
   const walk = (n: TestHost.TestNode) => {
-    if (n._tag !== "Element") return
+    if (!isElement(n)) return
     const id = n.attrs["data-mark"]
     if (id !== undefined) out.push({ id, held: n.attrs["data-state"] === "dragging" })
     for (const c of n.children) walk(c)
@@ -149,7 +159,7 @@ const launchPlan = {
 const escaped = (s: string) =>
   String.replaceAll(String.replaceAll(String.replaceAll(s, "&", "&amp;"), "<", "&lt;"), "\"", "&quot;")
 const htmlOf = (n: TestHost.TestNode): string =>
-  n._tag === "Text"
+  isTextNode(n)
     ? escaped(n.text)
     : `<${n.tag}${Array.join(Array.map(Record.toEntries(n.attrs), ([k, v]) => ` ${k}="${escaped(v)}"`), "")}>${
       Array.join(Array.map(n.children, htmlOf), "")

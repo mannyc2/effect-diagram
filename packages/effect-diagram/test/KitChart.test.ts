@@ -13,6 +13,8 @@ import { resolve } from "effect-diagram/types/xychart"
 import type { Model_ as XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import { isRect } from "./tags.ts"
 
 describe("kit/Chart", () => {
   it("resolves siblings' domains: shared is the union on every sibling with one, independent keeps each", () => {
@@ -70,11 +72,11 @@ describe("kit/Chart", () => {
       // A task's bar starts where the shared axis puts its date: b's bar is right of a's start by the days between.
       const left = (m: GanttModel) =>
         Diagram.draw(Gantt, m, { width: 800 }).pipe(
-          Effect.map(({ scene }) => Array.findFirst(scene.marks, (k) => k.id === "tasks/t" && k._tag === "Rect"))
+          Effect.map(({ scene }) => Array.findFirst(scene.marks, (k) => k.id === "tasks/t" && isRect(k)))
         )
       const ba = yield* left(ra ?? a)
       const bb = yield* left(rb ?? b)
-      const x = (o: typeof ba) => (o._tag === "Some" && o.value._tag === "Rect" ? o.value.x : Number.NaN)
+      const x = (o: typeof ba) => (Option.isSome(o) && isRect(o.value) ? o.value.x : Number.NaN)
       expect(x(bb)).toBeGreaterThan(x(ba))
     }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 

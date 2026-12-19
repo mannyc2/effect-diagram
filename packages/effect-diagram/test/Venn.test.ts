@@ -14,6 +14,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/venn-docs.json" with { type: "json" }
+import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Venn, mermaid)
@@ -180,7 +181,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       ])
       expect(mark(scene, "overlaps/#0").paint).toEqual({ fill: "#ffee00", opacity: 0.5 })
       const t = mark(scene, "texts/t")
-      expect([t.paint?.fill, t._tag === "Text" && t.font.weight]).toEqual(["#aaa", 600])
+      expect([t.paint?.fill, isText(t) && t.font.weight]).toEqual(["#aaa", 600])
       // The text under 4.5:1, and the outline #333 under 3:1 on the dark scheme's canvas.
       expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["low-contrast", "/texts/t"], [
         "low-contrast",

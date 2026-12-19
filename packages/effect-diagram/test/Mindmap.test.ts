@@ -11,6 +11,7 @@ import * as Formatter from "effect/Formatter"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import docs from "./corpus/mindmap-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Mindmap, mermaid)
@@ -22,7 +23,7 @@ const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width }
 const laws = td.laws()
 const box = (scene: Scene.Scene, part: string) => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.part === part && m.role === "node"))
-  return mark?._tag === "Rect" ? mark : undefined
+  return isRect(mark) ? mark : undefined
 }
 
 layer(Testing.TestTextMetrics.layer())("Mindmap", (it) => {
@@ -149,7 +150,7 @@ a second line\`"]`)
       expect(before.length).toBeGreaterThan(2)
       // Each label's box, and points along each line's curve (a start, then control, control, end).
       const labels = Array.flatMap(scene.marks, (k) => {
-        if (k._tag !== "Text" || k.role !== "label") return []
+        if (!isText(k) || k.role !== "label") return []
         const w = Number.ReducerMax.combineAll(k.widths)
         const left = k.anchor === "middle" ? k.x - w / 2 : k.anchor === "end" ? k.x - w : k.x
         return [{ part: k.part, left, top: k.y - k.font.size, w, h: k.lines.length * k.font.size }]
@@ -168,7 +169,7 @@ a second line\`"]`)
         const line = Option.getOrUndefined(
           Array.findFirst(scene.marks, (k) => k.part === `nodes/${n.id}` && k.role === "edge")
         )
-        const p = line?._tag === "Path" ? globalThis.Array.from(line.outline.contours[0]?.points ?? []) : []
+        const p = isPath(line) ? globalThis.Array.from(line.outline.contours[0]?.points ?? []) : []
         const ex = p[p.length - 2] ?? NaN
         const ey = p[p.length - 1] ?? NaN
         const b = box(scene, `nodes/${n.id}`)

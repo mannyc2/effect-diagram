@@ -14,10 +14,15 @@ import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import { isEllipse } from "./tags.ts"
+
+const isArrived = /*#__PURE__*/ Data.taggedEnum<Script.Fact>().$is("Arrived")
 
 const page = Page.snapshotOf({ shelf: { x: 80, y: 40, width: 40, height: 20 } }, {
   x: 0,
@@ -85,7 +90,7 @@ layer(env)("Diagram.actor", (it) => {
       const Moving = DotType.pipe(Diagram.moving({
         facts: Script.Fact,
         update: (_: Dot, fact: Script.Fact) =>
-          fact._tag === "Arrived"
+          isArrived(fact)
             ? Effect.succeed({ x: 100, y: 50 })
             : Effect.fail(new Script.UnknownFact({ fact: fact._tag })),
         manner: Manner.blend<Dot>({ length: 300 })
@@ -105,6 +110,6 @@ layer(env)("Diagram.actor", (it) => {
       expect(mid.x).toBeCloseTo(50, 6)
       const shown = yield* line.scene(150)
       const dot = Array.findFirst(shown.marks, (m) => m.id === "dot")
-      expect(dot._tag === "Some" && dot.value._tag === "Ellipse" ? dot.value.cx : undefined).toBeCloseTo(50, 6)
+      expect(Option.isSome(dot) && isEllipse(dot.value) ? dot.value.cx : undefined).toBeCloseTo(50, 6)
     }))
 })

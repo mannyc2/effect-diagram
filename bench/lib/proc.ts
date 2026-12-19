@@ -1,6 +1,7 @@
 /** Child processes for the bench scripts: one run to its end, with its exit code and its output as text. */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Stream from "effect/Stream"
@@ -32,7 +33,10 @@ export const text = <E, R>(bytes: Stream.Stream<Uint8Array, E, R>): Effect.Effec
   Stream.mkString(Stream.decodeText(bytes))
 
 /** The code a run exited with: 1 when a signal ended it. */
-export const codeOf = (status: ChildProcessSpawner.ExitStatus): number => status._tag === "Exited" ? status.code : 1
+export const codeOf = /*#__PURE__*/ Match.typeTags<ChildProcessSpawner.ExitStatus, number>()({
+  Exited: (status) => status.code,
+  Signaled: () => 1
+})
 
 /** Runs a command to its end: its exit code, and its stdout and stderr, read side by side. */
 export const run = Effect.fn("bench/proc/run")(function*(cmd: Array.NonEmptyReadonlyArray<string>, options?: Options) {

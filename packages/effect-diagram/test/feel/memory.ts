@@ -22,10 +22,12 @@
 import type * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type { Feel } from "../../../drag/src/internal/drag/feel/driver.ts"
+import { isRect } from "../tags.ts"
 import type { Kernel } from "./kernel.ts"
 import {
   type Act,
@@ -43,6 +45,11 @@ import {
   xOf
 } from "./slider.ts"
 import { blend, mix, type Passed, reflow, shiftPart, withoutPart } from "./view.ts"
+
+/** A rebase's decisions' guards. */
+const { $is: isDecision } = /*#__PURE__*/ Data.taggedEnum<Drag.RebaseDecision>()
+const isAbort = /*#__PURE__*/ isDecision("Abort")
+const isRebase = /*#__PURE__*/ isDecision("Rebase")
 
 type Point = Scene.Point
 
@@ -197,7 +204,7 @@ const isBase = (m: Mem, act: Act): boolean => Math.abs(act.value - m.base[m.knob
 /** The box of zone `k` in a drawing. */
 const zoneIn = (scene: Scene.Scene, k: number): Scene.Box | undefined => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (mk) => mk.id === `zone:${k}`))
-  return mark === undefined || mark._tag !== "Rect" ? undefined : Scene.box(mark.x, mark.y, mark.width, mark.height)
+  return isRect(mark) ? Scene.box(mark.x, mark.y, mark.width, mark.height) : undefined
 }
 
 const outside = (p: Point, b: Scene.Box): number =>
@@ -420,7 +427,7 @@ const drawnOf = (m: Mem): Scene.Scene => {
 /** The held knob moved so the grabbed point sits under the pointer. */
 const float = (m: Mem, scene: Scene.Scene): Scene.Scene => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (mk) => mk.part === m.part))
-  if (mark === undefined || mark._tag !== "Rect") return scene
+  if (!isRect(mark)) return scene
   const g = { x: mark.x + m.grip.u * mark.width, y: mark.y + m.grip.v * mark.height }
   return shiftPart(scene, m.part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y })
 }
@@ -536,11 +543,11 @@ export const rebase = (
   const held: Drag.Held<Act> = { shown: choiceOf(m), choices: Array.map(m.states, (s) => s.act) }
   const decided: Drag.RebaseDecision = options?.decide?.(held) ?? { _tag: "Regenerate" }
   const decision: Drag.RebaseDecision = drawsHeld ? decided : { _tag: "Abort" }
-  if (decision._tag === "Abort") {
+  if (isAbort(decision)) {
     m.ended = "dropped"
     return { held, decision, epoch: m.epoch }
   }
-  const keep = decision._tag === "Rebase" ? decision.keep : Array.map(m.states, (_, i) => i)
+  const keep = isRebase(decision) ? decision.keep : Array.map(m.states, (_, i) => i)
   const kept = Array.filterMap(keep, (i) => Result.fromNullishOr(m.states[i], () => undefined))
   m.reflowFrom = { from: m.composed, t0: m.t }
   m.oldScene = m.baseScene

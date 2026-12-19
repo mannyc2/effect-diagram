@@ -26,6 +26,7 @@ import * as Testing from "effect-diagram/testing"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -33,7 +34,11 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import * as Boards from "../../../board/src/internal/board/board.ts"
 import * as Conflict from "../../../board/src/internal/board/conflict.ts"
+import { isText } from "../tags.ts"
 import { type Gate, gate, type Model, rename, retitle, within } from "./kit.ts"
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
 /** A clock that, once armed, holds the first read of its time on `held` until let go; every other read passes. */
 const gatedClock = (base: Clock.Clock, held: Gate, armed: { on: boolean }): Clock.Clock => ({
@@ -56,7 +61,7 @@ const gatedClock = (base: Clock.Clock, held: Gate, armed: { on: boolean }): Cloc
 /** The lines a scene draws for a mark. */
 const linesOf = (scene: Scene.Scene, id: string): ReadonlyArray<string> =>
   Option.getOrElse(
-    Option.map(Array.findFirst(scene.marks, (m) => m.id === id), (m) => (m._tag === "Text" ? m.lines : [])),
+    Option.map(Array.findFirst(scene.marks, (m) => m.id === id), (m) => (isText(m) ? m.lines : [])),
     () => []
   )
 
@@ -102,7 +107,7 @@ describe("a change that lands while a drag starts", () => {
       yield* tested.settle
       const after = yield* state
       expect([held.asked, after.version, linesOf(after.scene, "columns/todo")]).toEqual([1, 1, ["Backlog"]])
-      if (after.interaction._tag !== "Dragging") return expect.fail(`the drag is ${after.interaction._tag}`)
+      if (!isDragging(after.interaction)) return expect.fail(`the drag is ${after.interaction._tag}`)
       expect(linesOf(after.interaction.preview.scene, "columns/todo")).toEqual(["Backlog"])
     }).pipe(Effect.provide(Testing.fixedText())))
 

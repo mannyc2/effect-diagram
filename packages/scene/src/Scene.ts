@@ -53,7 +53,7 @@ import type {
   Role,
   Scene
 } from "./internal/scene/sceneTypes.ts"
-import { TypeId } from "./internal/scene/sceneTypes.ts"
+import { isBoxed, isEllipse, isGlyph, isPath, TypeId } from "./internal/scene/sceneTypes.ts"
 import { codec } from "./internal/scene/schema.ts"
 import * as Space from "./internal/scene/space.ts"
 import * as Spatial from "./internal/scene/spatial.ts"
@@ -266,16 +266,18 @@ export const anchor: {
   (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point
 } = /*#__PURE__*/ dual(2, Outlines.anchor)
 
-/** The tags a mark may have, one per kind of mark. */
-const MARK_TAGS: ReadonlySet<string> = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Icon", "Image"])
+/** A value with a mark's tag, one per kind of mark: each kind's guard takes any value. */
+const hasMarkTag = /*#__PURE__*/ Predicate.or(
+  /*#__PURE__*/ Predicate.or(isBoxed, isGlyph),
+  /*#__PURE__*/ Predicate.or(isPath, isEllipse)
+)
 
 /**
  * Whether a value is a mark: an object with a mark's tag (`Rect`, `Ellipse`, `Path`, `Text`, `Icon`, `Image`) and a
  * string id. Total: any value may be asked.
  */
 export const isMark = (u: unknown): u is Mark =>
-  Predicate.hasProperty(u, "_tag") && Predicate.isString(u._tag) && MARK_TAGS.has(u._tag) &&
-  Predicate.hasProperty(u, "id") && Predicate.isString(u.id)
+  hasMarkTag(u) && Predicate.hasProperty(u, "id") && Predicate.isString(u.id)
 
 /**
  * Any mark as an outline in its own space (its transform and pose not applied), each contour cut to at least

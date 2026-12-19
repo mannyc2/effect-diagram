@@ -41,6 +41,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+import { isText } from "../tags.ts"
 
 type Model = Model_
 type Line = Model["edges"][number]
@@ -71,9 +72,9 @@ const ANSWERS = [
 
 /** The words a drawing shows under a line's key. */
 const wordsUnder = (scene: Scene.Scene, key: string): string =>
-  Option.match(Array.findFirst(scene.marks, (m) => m.part === key && m._tag === "Text" && m.role === "label"), {
+  Option.match(Array.findFirst(Array.filter(scene.marks, isText), (m) => m.part === key && m.role === "label"), {
     onNone: () => "nothing",
-    onSome: (m) => (m._tag === "Text" ? Array.join(m.lines, " ") : "nothing")
+    onSome: (m) => Array.join(m.lines, " ")
   })
 
 /** Each row's move, found among the moves offered the pressed line, applied and drawn: the held key and its words. */

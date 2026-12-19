@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/eventmodeling-docs.json" with { type: "json" }
+import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(EventModeling, mermaid)
@@ -126,7 +127,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       const names = Array.filter(wide.marks, (k) => /^lanes\/\d+\/name$/.test(k.id)).sort((a, b) =>
         Scene.bounds([a]).y - Scene.bounds([b]).y
       )
-      expect(Array.map(names, (k) => (k._tag === "Text" ? Array.join(k.lines, " ") : k.id))).toEqual([
+      expect(Array.map(names, (k) => (isText(k) ? Array.join(k.lines, " ") : k.id))).toEqual([
         "UI/Automation",
         "Command/Read Model",
         "Stream: Cart",

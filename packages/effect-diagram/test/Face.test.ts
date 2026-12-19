@@ -20,6 +20,7 @@ import * as String from "effect/String"
 // The subset's character map, as packages/text/scripts/fonts.py writes it from fonts/geist-sub.woff2: the face every PNG draws in.
 import { chars } from "../../text/src/internal/scene/geist.ts"
 import { files as platformFiles } from "./host.ts"
+import { isText } from "./tags.ts"
 
 /** The files the tests read, on the platform's file system. */
 const disk = Layer.merge(platformFiles, Path.layer)
@@ -51,7 +52,7 @@ it.effect("the face has every character the guide examples and the corpus draw, 
     const lacking = new Map<string, string>()
     const look = (where: string, drawn: Scene.Scene) => {
       for (const mark of drawn.marks) {
-        if (mark._tag !== "Text") continue
+        if (!isText(mark)) continue
         for (const c of Array.join(mark.lines, "")) {
           if (!have.has(c) && !ignored(c) && !lacking.has(c)) lacking.set(c, where)
         }

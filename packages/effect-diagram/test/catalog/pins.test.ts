@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { rejects } from "../stage/kit.ts"
+import { isRect } from "../tags.ts"
 
 type Model = Model_
 
@@ -37,9 +38,9 @@ const target = Diagram.dragTarget(Flowchart)
 
 /** A node's middle as drawn: its main box's. */
 const middle = (scene: Scene.Scene, key: string): readonly [number, number] =>
-  Option.match(Array.findFirst(scene.marks, (m) => m.part === key && m._tag === "Rect"), {
+  Option.match(Array.findFirst(Array.filter(scene.marks, isRect), (m) => m.part === key), {
     onNone: () => [NaN, NaN],
-    onSome: (m) => (m._tag === "Rect" ? [m.x + m.width / 2, m.y + m.height / 2] : [NaN, NaN])
+    onSome: (m) => [m.x + m.width / 2, m.y + m.height / 2]
   })
 
 /** The answers, by hand: where each node is drawn, then each move offered and where its drawing puts the node. */

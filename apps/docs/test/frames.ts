@@ -27,7 +27,7 @@ import * as Dom from "../src/character/Dom.ts"
 import type { Reading } from "../src/character/Geometry.ts"
 import { namesOf } from "../src/character/Model.ts"
 import * as Character from "../src/character/pages.ts"
-import type { Tour } from "../src/character/Script.ts"
+import { Step, type Tour } from "../src/character/Script.ts"
 import { make, type Runtime } from "../src/character/View.ts"
 import { layout, layoutAfter } from "./layout.ts"
 import { load } from "./load.ts"
@@ -35,6 +35,8 @@ import { type TourPage, tourPages } from "./tourPages.ts"
 
 const pages = await load(tourPages)
 const casts = await load(Effect.forEach(pages, (p) => Character.castOf(p.facts), { concurrency: 1 }))
+/** Whether a step edits the page. */
+const isEdit = /*#__PURE__*/ Step.isAnyOf(["edit"])
 
 // THE LAYOUT STUB: boxes from the test layout, in client px; every read noted, with whether a frame was running.
 // pattern-exception: PAT-14 — the stubs patch the window and the elements' prototypes for the whole file (beforeAll), so what they share, the page mounted, the reads noted and the frame clock, is the file's
@@ -313,8 +315,7 @@ const play = (
       })),
       writes,
       markupFrames: markup.size,
-      edits: Array.filter(tour.steps, (s) =>
-        s._tag === "edit").length,
+      edits: Array.filter(tour.steps, isEdit).length,
       reads: { ...reads },
       painted,
       ended: frames < 2000

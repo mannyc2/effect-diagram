@@ -24,7 +24,7 @@ import * as Observe from "@effect-diagram/doc/Observe"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { constFalse, constTrue, dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -644,24 +644,43 @@ export interface Audit {
 
 type Placer = "relation" | "solver" | "custom"
 
-const SHAPES: ReadonlySet<string> = /*#__PURE__*/ new Set([
-  "Rect",
-  "Circle",
-  "Ellipse",
-  "Line",
-  "Path",
-  "Polygon",
-  "Text",
-  "Image",
-  "Icon"
-])
+/** Whether a node draws one mark of its own: a shape, a line, a text, a picture or an icon. */
+const isShape: (node: N.Node) => boolean = /*#__PURE__*/ N.matchNode({
+  Empty: constFalse,
+  Rect: constTrue,
+  Circle: constTrue,
+  Ellipse: constTrue,
+  Line: constTrue,
+  Path: constTrue,
+  Polygon: constTrue,
+  Text: constTrue,
+  Image: constTrue,
+  Icon: constTrue,
+  FromScene: constFalse,
+  Marks: constFalse,
+  Row: constFalse,
+  Column: constFalse,
+  Grid: constFalse,
+  ZStack: constFalse,
+  Canvas: constFalse,
+  Custom: constFalse,
+  Connect: constFalse,
+  Callout: constFalse,
+  Pad: constFalse,
+  Backdrop: constFalse,
+  Overlay: constFalse,
+  Relations: constFalse,
+  Qualify: constFalse,
+  Local: constFalse,
+  Beside: constFalse
+})
 
 const auditNode = (node: N.Node, placer: Placer, out: Record<keyof Audit, number>): void => {
   const add = (to: keyof Audit, n: number) => {
     out.marks += n
     out[to] += n
   }
-  if (SHAPES.has(node._tag)) return add(placer, 1)
+  if (isShape(node)) return add(placer, 1)
   if (N.isFromScene(node)) {
     return add(node.names.length > 0 || node.id !== undefined ? placer : "opaque", node.scene.marks.length)
   }

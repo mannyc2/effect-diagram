@@ -17,6 +17,7 @@ import * as Order from "effect/Order"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
+import { isPath, isRect } from "./tags.ts"
 
 const box: Scene.Mark = { _tag: "Rect", id: "b", role: "node", x: 0, y: 0, width: 10, height: 10 }
 const markOf = (scene: Scene.Scene | undefined, id: string) =>
@@ -79,7 +80,7 @@ describe("Player carry at a rate (M5)", () => {
       expect(last?.groups?.length).toBe(1)
       expect(last?.groups?.[0]?.pose).toEqual({ x: -50 })
       expect(last?.groups?.[0]?.opacity).toBeCloseTo(0.5105399, 6)
-      expect(b?._tag === "Rect" ? b.x : undefined).toBeCloseTo(1.0539922, 6)
+      expect(isRect(b) ? b.x : undefined).toBeCloseTo(1.0539922, 6)
       expect(b?.paint?.opacity).toBe(1)
     }))
 
@@ -107,7 +108,7 @@ describe("Player carry at a rate (M5)", () => {
       const last = frames.at(-1)
       const b = markOf(last, "b")
       expect(last?.groups).toEqual([{ id: "b~0", pose: { x: -60 }, opacity: 0.4 }])
-      expect(b?._tag === "Rect" ? b.x : undefined).toBeCloseTo(-1.0539922, 6)
+      expect(isRect(b) ? b.x : undefined).toBeCloseTo(-1.0539922, 6)
       expect(b?.paint?.opacity).toBeCloseTo(0.9736502, 6)
     }))
 })
@@ -131,7 +132,7 @@ describe("visualSignal (M5)", () => {
       const timeline = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(Scene.empty(200, 100)), clip])))
       const back = (t: number) => {
         const head = markOf(timeline.sample(t), "e.head0")
-        const xs = head?._tag === "Path"
+        const xs = isPath(head)
           ? Array.filter(head.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
           : []
         return Array.isReadonlyArrayNonEmpty(xs) ? Array.min(xs, Order.Number) : undefined

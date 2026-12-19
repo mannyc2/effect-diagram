@@ -57,6 +57,7 @@ import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { isPath } from "../tags.ts"
 import type { Starter } from "./p4.ts"
 import {
   boxOf,
@@ -509,7 +510,7 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline is retrac
   /** The lip's contour as a blend leaves it: how many segments, and whether it closes. */
   const shapeOf = (scene: Scene.Scene): string => {
     const m = scene.marks[0]
-    const c = m?._tag === "Path" ? m.outline.contours[0] : undefined
+    const c = isPath(m) ? m.outline.contours[0] : undefined
     return c === undefined ? "none" : `${(c.points.length - 2) / 6} ${c.closed ? "closed" : "open"}`
   }
 

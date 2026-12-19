@@ -13,6 +13,7 @@ import * as Layout from "effect-diagram/Layout"
 import * as Observe from "effect-diagram/Observe"
 import * as Solver from "effect-diagram/Solver"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
@@ -22,11 +23,18 @@ import * as Record from "effect/Record"
 import * as Scheduler from "effect/Scheduler"
 import { edge, fan, grouped, node, SPACING } from "./layout-graphs.ts"
 
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isCacheOp = /*#__PURE__*/ eventIs("CacheOp")
+const isDetourStep = /*#__PURE__*/ eventIs("DetourStep")
+const isEngineRound = /*#__PURE__*/ eventIs("EngineRound")
+const isPassSnapshot = /*#__PURE__*/ eventIs("PassSnapshot")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
+
 type Round = Extract<Observe.Event, { readonly _tag: "EngineRound" }>
 type Snapshot = Extract<Observe.Event, { readonly _tag: "PassSnapshot" }>
 type Detour = Extract<Observe.Event, { readonly _tag: "DetourStep" }>
 type Wide = Extract<Observe.Event, { readonly _tag: "WideEvent" }>
-type Cached = Extract<Observe.Event, { readonly _tag: "CacheOp" }>
 
 /** Three ranks of three, their lines crossing in the first order: the sweeps take them from six crossings to three. */
 const crossed: Layout.Graph = {
@@ -92,17 +100,16 @@ const eventsOf = (recorder: Observe.FlightRecorder): ReadonlyArray<Observe.Event
 const roundsOf = (events: ReadonlyArray<Observe.Event>, engine: string, phase?: string): ReadonlyArray<Round> =>
   Array.filter(
     events,
-    (e): e is Round => e._tag === "EngineRound" && e.engine === engine && (phase === undefined || e.phase === phase)
+    (e): e is Round => isEngineRound(e) && e.engine === engine && (phase === undefined || e.phase === phase)
   )
 
 const snapshotsOf = (events: ReadonlyArray<Observe.Event>, stage: string): ReadonlyArray<Snapshot> =>
-  Array.filter(events, (e): e is Snapshot => e._tag === "PassSnapshot" && e.stage === stage)
+  Array.filter(events, (e): e is Snapshot => isPassSnapshot(e) && e.stage === stage)
 
-const detoursOf = (events: ReadonlyArray<Observe.Event>): ReadonlyArray<Detour> =>
-  Array.filter(events, (e): e is Detour => e._tag === "DetourStep")
+const detoursOf = (events: ReadonlyArray<Observe.Event>): ReadonlyArray<Detour> => Array.filter(events, isDetourStep)
 
 const widesOf = (events: ReadonlyArray<Observe.Event>, unit: string): ReadonlyArray<Wide> =>
-  Array.filter(events, (e): e is Wide => e._tag === "WideEvent" && e.unit === unit)
+  Array.filter(events, (e): e is Wide => isWideEvent(e) && e.unit === unit)
 
 /** An engine's placement of a graph, `sink` in effect when given. */
 const run = (engine: Layout.Engine, graph: Layout.Graph, sink?: Observe.Sink) =>
@@ -313,12 +320,12 @@ describe("the solver", () => {
       const again = yield* Solver.solve(request).pipe(Observe.withSink(recorder))
       expect(again).toEqual(first)
       const entries = recorder.snapshot()
-      const ops = Array.filter(Array.map(entries, (e) => e.event), (e): e is Cached => e._tag === "CacheOp")
+      const ops = Array.filter(Array.map(entries, (e) => e.event), isCacheOp)
       expect(Array.map(ops, (o) => [o.cache, o.op])).toEqual([["layout/solver", "miss"], ["layout/solver", "hit"]])
       expect(ops[0]?.key).toBeDefined()
       expect(ops[1]?.key).toBe(ops[0]?.key)
       // Only the miss solved: one run of the layered engine, filed under the span it ran in.
-      const ranks = Array.filter(entries, (e) => e.event._tag === "EngineRound" && e.event.phase === "rank")
+      const ranks = Array.filter(entries, (e) => isEngineRound(e.event) && e.event.phase === "rank")
       expect(ranks.length).toBe(1)
       expect(ranks[0]?.span).toBeDefined()
     }).pipe(Effect.provide(Layout.singlePass(Layout.layerBuiltins))))
@@ -341,11 +348,11 @@ describe("the solver", () => {
       )
       expect(b).toEqual(a)
       const entries = recorder.snapshot()
-      const ops = Array.filter(Array.map(entries, (e) => e.event), (e): e is Cached => e._tag === "CacheOp")
+      const ops = Array.filter(Array.map(entries, (e) => e.event), isCacheOp)
       expect(Array.sort(Array.map(ops, (o) => o.op), Order.String)).toEqual(["hit", "miss"])
       expect(ops[1]?.key).toBe(ops[0]?.key)
       // One solve ran: one run of the layered engine.
-      expect(Array.filter(entries, (e) => e.event._tag === "EngineRound" && e.event.phase === "rank")).toHaveLength(1)
+      expect(Array.filter(entries, (e) => isEngineRound(e.event) && e.event.phase === "rank")).toHaveLength(1)
     }).pipe(Effect.provide(Layout.singlePass(Layout.layerBuiltins))))
 
   it.effect("solveAll says each batch it gathers, and answers as it does unobserved", () =>

@@ -28,6 +28,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -37,6 +38,9 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { TRACKPAD_PINCH } from "../stage/trackpad.ts"
+
+/** Whether an input is a wheel's. */
+const isWheel = /*#__PURE__*/ Data.taggedEnum<Board.Input>().$is("Wheel")
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -112,7 +116,7 @@ describe("A trackpad's pinch over the board: Control with the wheel as Chrome se
     run(Effect.gen(function*() {
       yield* pinches(yield* mounted())
       // Mutant: the wheels without Control, which zoom at a plain wheel's 500 px per doubling.
-      yield* rejects(pinches(yield* mounted((i) => i._tag === "Wheel" ? [{ ...i, ctrl: false }] : [i])))
+      yield* rejects(pinches(yield* mounted((i) => isWheel(i) ? [{ ...i, ctrl: false }] : [i])))
     })))
 
   it.effect("a mouse's notch with Control held zooms the board as a plain notch does, not by e", () =>
@@ -120,7 +124,7 @@ describe("A trackpad's pinch over the board: Control with the wheel as Chrome se
       yield* notches(yield* mounted())
       // Mutant: the notch as a pinch of e at its point, as an uncapped exp would zoom it.
       yield* rejects(
-        notches(yield* mounted((i) => i._tag === "Wheel" ? [{ _tag: "Pinch", at: i.at, scale: Math.E }] : [i]))
+        notches(yield* mounted((i) => isWheel(i) ? [{ _tag: "Pinch", at: i.at, scale: Math.E }] : [i]))
       )
     })))
 
@@ -129,7 +133,7 @@ describe("A trackpad's pinch over the board: Control with the wheel as Chrome se
       yield* scrolls(yield* mounted())
       // Mutant: Command's wheels given to the board as Control's, at a pinch's rate.
       const asControl: Rewrite = (i) =>
-        i._tag === "Wheel" ? [{ _tag: "Wheel", at: i.at, deltaX: i.deltaX, deltaY: i.deltaY, ctrl: true }] : [i]
+        isWheel(i) ? [{ _tag: "Wheel", at: i.at, deltaX: i.deltaX, deltaY: i.deltaY, ctrl: true }] : [i]
       yield* rejects(scrolls(yield* mounted(asControl)))
     })))
 })

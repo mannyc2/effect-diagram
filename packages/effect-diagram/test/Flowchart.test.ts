@@ -20,6 +20,7 @@ import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import docs from "./corpus/flowchart-docs.json" with { type: "json" }
 import real from "./corpus/flowchart-real.json" with { type: "json" }
+import { isEllipse, isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Flowchart, mermaid)
@@ -162,11 +163,11 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       }
       // Nudge is the drawing's to apply: no engine moves a part after placement.
       const label = (s: Scene.Scene) =>
-        Option.getOrUndefined(Array.findFirst(s.marks, (k) => k.part === "nodes/b" && k._tag === "Text"))
+        Option.getOrUndefined(Array.findFirst(s.marks, (k) => k.part === "nodes/b" && isText(k)))
       const before = label((yield* draw(m)).scene)
       const after = label((yield* draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["b"], dy: 1 }] } })).scene)
-      expect(before?._tag === "Text" && after?._tag === "Text" && after.y - before.y).toBe(
-        before?._tag === "Text" && before.font.size
+      expect(isText(before) && isText(after) && after.y - before.y).toBe(
+        isText(before) && before.font.size
       )
     }))
 
@@ -245,13 +246,11 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         expect(scene.fit.form).toBe("rail")
         expect(Array.map(Array.filter(problems, (p) => p.code === "overlap"), (p) => p.message)).toEqual([])
         // Each lane runs left of every dot: no point of a line that leaves its stops sideways is right of a dot it passes.
-        const dots = Array.filter(scene.marks, (k) => k._tag === "Ellipse" && k.role === "node")
-        const left = Number.ReducerMin.combineAll(
-          Array.map(dots, (k) => (k._tag === "Ellipse" ? k.cx - k.rx : Infinity))
-        )
+        const dots = Array.filter(Array.filter(scene.marks, isEllipse), (k) => k.role === "node")
+        const left = Number.ReducerMin.combineAll(Array.map(dots, (k) => k.cx - k.rx))
         const lane = (id: string) => {
           const line = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))
-          return line?._tag === "Path"
+          return isPath(line)
             ? Number.ReducerMin.combineAll(Array.filter(line.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0))
             : NaN
         }
@@ -347,7 +346,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       for (const width of [390, 1440]) {
         const { scene } = yield* draw(m, width)
         const lines = (id: string) =>
-          Array.flatMap(scene.marks, (k) => (k.id === `nodes/${id}#label` && k._tag === "Text" ? k.lines : []))
+          Array.flatMap(scene.marks, (k) => (k.id === `nodes/${id}#label` && isText(k) ? k.lines : []))
         expect(lines("A"), `at ${width}`).toEqual(["Authenticator", "AssertionResponse"])
         expect(Array.join(lines("B"), ""), `at ${width}`).toBe("OrderedCollectionPageAuthenticator")
       }

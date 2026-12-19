@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import docs from "./corpus/swimlane-docs.json" with { type: "json" }
+import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Swimlane, mermaid)
@@ -147,7 +148,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
       const drawn = Array.flatMap(
         scene.marks,
-        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+        (m) => (isText(m) ? String.split(Array.join(m.lines, " "), /\s+/) : [])
       )
       const said = Array.flatMap(
         [...String.matchAll(text, /\["([^"]+)"\]|"([^"]+)"/g)],
@@ -204,7 +205,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
           expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
           const box = Scene.bounds(Array.filter(scene.marks, (m) => m.role === "group" && !String.includes(m.id, "#")))
           const outside = Array.flatMap(scene.marks, (m) => {
-            if (m._tag !== "Path" || m.role !== "edge" || String.includes(m.id, "#")) return []
+            if (!isPath(m) || m.role !== "edge" || String.includes(m.id, "#")) return []
             const off = Array.filter(
               globalThis.Array.from({ length: 49 }, (_, i) => Scene.pointAt(Scene.outline(m), { share: i / 48 }).point),
               (p) =>

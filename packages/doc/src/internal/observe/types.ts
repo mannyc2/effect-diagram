@@ -333,6 +333,11 @@ export const CATEGORY_OF: { readonly [K in Tag]: number } = {
   WideEvent: WIDE
 }
 
+/** The category of an event's case (`CATEGORY_OF`'s), through `matchEvent` hoisted with a constant case a category. */
+export const categoryOf: (event: Event) => number = /*#__PURE__*/ matchEvent(
+  /*#__PURE__*/ Record.map(CATEGORY_OF, (category) => () => category)
+)
+
 /** An event as a sink kept it: its number in the order taken, when (ms since the epoch), its span, and itself. */
 export const Entry = /*#__PURE__*/ Schema.Struct({
   seq: Schema.Int,

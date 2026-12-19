@@ -21,6 +21,7 @@ import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { cuts } from "../../core/src/internal/run/cuts.ts"
+import { isRect, isText } from "./tags.ts"
 import { drawable } from "./toy-draw.ts"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 
@@ -313,7 +314,7 @@ const waits = (calls: Array<string>) =>
       )
   })
 const rectOf = (s: Scene.Scene, id: string) =>
-  Option.getOrUndefined(Array.findFirst(s.marks, (m): m is Scene.Rect => m.id === id && m._tag === "Rect"))
+  Option.getOrUndefined(Array.findFirst(s.marks, (m): m is Scene.Rect => m.id === id && isRect(m)))
 
 describe("Diagram.draw", () => {
   it.effect("draw at the look's reading width when no width is given", () =>
@@ -457,7 +458,7 @@ describe("the gate on the toy type", () => {
 const r11 = (scene: Scene.Scene): Array<readonly [string, string]> => {
   const k = scene.fit.scale
   const boxes = Array.flatMap(scene.marks, (m) => {
-    if (m._tag !== "Text" || Array.every(m.lines, (l) => l === "")) return []
+    if (!isText(m) || Array.every(m.lines, (l) => l === "")) return []
     const w = Math.max(0, ...m.widths)
     const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
     const h = (m.font.lineHeight ?? 1.25) * m.font.size * (m.lines.length - 1) + m.font.size * 1.2

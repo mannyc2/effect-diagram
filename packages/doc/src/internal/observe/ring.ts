@@ -11,7 +11,7 @@ import * as Clock from "effect/Clock"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import { type TailTriggers, type Trigger, triggerOf } from "./trigger.ts"
-import { CATEGORY_OF, type Entry, type Event, FLIGHT, type Link, type Sink } from "./types.ts"
+import { categoryOf, type Entry, type Event, FLIGHT, type Link, type Sink } from "./types.ts"
 
 /** How a flight recorder is made: what it keeps, and what freezes it (`TailTriggers`). */
 export interface RingOptions extends TailTriggers {
@@ -197,7 +197,7 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
 
   /** Whether it takes `event`'s case. */
   wants(event: Event): boolean {
-    return (this.mask & CATEGORY_OF[event._tag]) !== 0
+    return (this.mask & categoryOf(event)) !== 0
   }
 
   /**
@@ -349,7 +349,7 @@ export const tee = (sinks: ReadonlyArray<Sink>): Sink | undefined => {
     mask,
     now: Array.findFirst(sinks, (s) => s.now !== undefined).pipe(Option.map((s) => s.now), Option.getOrUndefined),
     emit: (event, link) => {
-      const category = CATEGORY_OF[event._tag]
+      const category = categoryOf(event)
       for (const sink of sinks) if ((sink.mask & category) !== 0) sink.emit(event, link)
     },
     freeze: (reason) => {

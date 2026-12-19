@@ -19,6 +19,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import { isText } from "./tags.ts"
 
 /** A number to a millionth, so a box worked by hand compares with one summed in floating point. */
 const r = Number.round(6)
@@ -42,12 +43,12 @@ const scene = (mark: Scene.Text) => Scene.overlay(Scene.empty(200, 100), [mark])
 const drawn = (s: Scene.Scene) =>
   Array.map(s.marks, (m) => {
     const b = Scene.bounds([m])
-    return [m.id, m._tag === "Text" ? m.lines : [], r(m.paint?.opacity ?? 1), [r(b.x), r(b.y), r(b.width), r(b.height)]]
+    return [m.id, isText(m) ? m.lines : [], r(m.paint?.opacity ?? 1), [r(b.x), r(b.y), r(b.width), r(b.height)]]
   })
 
 /** Each text a blend draws: its id, anchor, x and part. */
 const placed = (s: Scene.Scene) =>
-  Array.map(s.marks, (m) => [m.id, m._tag === "Text" ? m.anchor : undefined, m._tag === "Text" ? r(m.x) : NaN, m.part])
+  Array.map(s.marks, (m) => [m.id, isText(m) ? m.anchor : undefined, isText(m) ? r(m.x) : NaN, m.part])
 
 /** The largest of some numbers, 0 for none. */
 const largest = (xs: ReadonlyArray<number>): number => Array.reduce(xs, 0, (a, b) => Math.max(a, b))
@@ -56,7 +57,7 @@ const largest = (xs: ReadonlyArray<number>): number => Array.reduce(xs, 0, (a, b
 const byWords = (s: Scene.Scene): ReadonlyMap<string, number> => {
   const out = new Map<string, number>()
   for (const m of s.marks) {
-    const words = m._tag === "Text" ? Array.join(m.lines, "\n") : m.id
+    const words = isText(m) ? Array.join(m.lines, "\n") : m.id
     out.set(words, (out.get(words) ?? 0) + (m.paint?.opacity ?? 1))
   }
   return out
@@ -139,7 +140,7 @@ describe("Morph.between, a text", () => {
     // to 7.45), closed up to 18.25 / 10 − 1.2 = 0.625 of it apart; one of 65 at 18.25 / 1.2.
     const half = Morph.between(a, b, 0.5).marks
     expect(
-      Array.map(half, (m) => (m._tag === "Text"
+      Array.map(half, (m) => (isText(m)
         ? [m.widths, r(m.font.size), m.font.lineHeight === undefined ? undefined : r(m.font.lineHeight)]
         : []))
     ).toEqual([
@@ -178,7 +179,7 @@ describe("Morph.between, a text", () => {
     const after = { ...before, widths: [40, 50] }
     const quarter = Morph.between(scene(before), scene(after), 0.25)
     expect(drawn(quarter)).toEqual([["note", ["Write the", "docs"], 1, [76.25, 10.5, 47.5, 24.5]]])
-    expect(Array.map(quarter.marks, (m) => (m._tag === "Text" ? [m.widths, r(m.x)] : []))).toEqual([[
+    expect(Array.map(quarter.marks, (m) => (isText(m) ? [m.widths, r(m.x)] : []))).toEqual([[
       [47.5, 42.5],
       100
     ]])
@@ -213,7 +214,7 @@ describe("Morph.between, a text", () => {
     const at = (t: number) =>
       Array.map(
         Morph.between(scene(big), scene(small), t).marks,
-        (m) => (m._tag === "Text" ? [m.widths, m.font.size] : [])
+        (m) => (isText(m) ? [m.widths, m.font.size] : [])
       )
     expect([at(-2), at(3)]).toEqual([[[[0], 40]], [[[80], 0]]])
   })

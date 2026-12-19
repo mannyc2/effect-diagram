@@ -127,29 +127,22 @@ export const update = (s: State, fact: Fact): Effect.Effect<State, Script.Script
     })
   })
 
-/** Whether a fact is an arrival: a move to a place, by a roll, a hop or a zip. */
-const isArrived = /*#__PURE__*/ Fact.isAnyOf(["Arrived"])
-
-const MOMENTS: Partial<Record<Fact["_tag"], string>> = {
-  Pressed: "contact",
-  Held: "grip",
-  Dropped: "release",
-  Hovered: "contact",
-  Became: "become",
-  Split: "apart",
-  Drew: "begin",
-  Edited: "apply"
-}
-
 /**
  * Which moment of its move a fact's time names, and the moment its check is made at: a press or a point's contact,
  * a grip, a release, a hop's touchdown, a morph's, a split's, a build's start on its first part, an edit's lowest
  * point; else its end.
  */
-export const align = (f: Fact): Option.Option<string> =>
-  isArrived(f)
-    ? f.by === "hop" ? Option.some("touchdown") : Option.none()
-    : Option.fromNullishOr(MOMENTS[f._tag])
+export const align: (f: Fact) => Option.Option<string> = /*#__PURE__*/ Fact.matchOrElse({
+  Arrived: (f) => f.by === "hop" ? Option.some("touchdown") : Option.none(),
+  Pressed: () => Option.some("contact"),
+  Held: () => Option.some("grip"),
+  Dropped: () => Option.some("release"),
+  Hovered: () => Option.some("contact"),
+  Became: () => Option.some("become"),
+  Split: () => Option.some("apart"),
+  Drew: () => Option.some("begin"),
+  Edited: () => Option.some("apply")
+}, () => Option.none())
 
 /** What moves while it holds: a breath and blinks (their phase drawn from the hold's seed), pieces bobbing. */
 export const idle = (s: State, time: Duration.Duration): Effect.Effect<State> =>

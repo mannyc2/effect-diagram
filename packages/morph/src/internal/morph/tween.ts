@@ -28,6 +28,7 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Match } from "./blend.ts"
 import { clamp01, lerp } from "./curve.ts"
@@ -256,7 +257,7 @@ const showsOther = (a: Mark, b: Mark): boolean =>
 /** One pair's tween, its marks read once: drawn as one mark where a blend makes the change, else as two copies. */
 const tweenOf = (a: Mark, b: Mark, names: Names, ctx: Ctx): Tween => {
   const present: ReadonlyArray<Held> = [[a, 0, 0], [b, 0, 1]]
-  const direct = !isShape(a) || !isShape(b) || (a._tag === b._tag && !isPath(a))
+  const direct = !isShape(a) || !isShape(b) || (Predicate.isTagged(b, a._tag) && !isPath(a))
   const shapes = direct ? [a, b] : outlined(a, b, ctx)
   const slot = slotOf(present, ctx.reading, shapes ?? [a, b])
   // No outline both can be, or a slot of nothing: each fades where it stands.

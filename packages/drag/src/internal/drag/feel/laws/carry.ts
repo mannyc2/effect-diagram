@@ -10,6 +10,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import type * as Drag from "../../../../Drag.ts"
 import { type Ctx, drawn } from "../context.ts"
 import {
@@ -327,7 +328,7 @@ const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: bo
         : undefined
       const rebased = yield* command(run, "rebase", run.session.rebase(edit.state, edit.scene, { decide }))
       yield* check(
-        rebased.decision._tag === (keepAll ? "Rebase" : "Regenerate"),
+        Predicate.isTagged(rebased.decision, keepAll ? "Rebase" : "Regenerate"),
         `an edit by another part was decided ${rebased.decision._tag}`
       )
       yield* check(

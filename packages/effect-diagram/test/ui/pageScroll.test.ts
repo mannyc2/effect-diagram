@@ -23,6 +23,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
@@ -31,6 +32,9 @@ import * as String from "effect/String"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+
+/** Whether a test host's node is text. */
+const isTextNode = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Text")
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -42,7 +46,7 @@ const escaped = (s: string) =>
   String.replaceAll(String.replaceAll(String.replaceAll(s, "&", "&amp;"), "<", "&lt;"), "\"", "&quot;")
 
 const htmlOf = (n: TestHost.TestNode): string =>
-  n._tag === "Text"
+  isTextNode(n)
     ? escaped(n.text)
     : `<${n.tag}${Array.join(Array.map(Record.toEntries(n.attrs), ([k, v]) => ` ${k}="${escaped(v)}"`), "")}>${
       Array.join(Array.map(n.children, htmlOf), "")

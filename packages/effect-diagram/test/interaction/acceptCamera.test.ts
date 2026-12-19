@@ -20,6 +20,7 @@ import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Semaphore from "effect/Semaphore"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -29,6 +30,14 @@ import * as Commits from "../../../board/src/internal/board/commit.ts"
 import type { Commit } from "../../../board/src/internal/board/live.ts"
 import { sceneAt, slider, stops } from "../drag/slider.ts"
 import { rewriting } from "../stage/kit.ts"
+
+/** Whether the page refused a change. */
+const isRejected = /*#__PURE__*/ Data.taggedEnum<Board.AcceptResult>().$is("Reject")
+
+/** The inputs' guards. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<Stage.Input>()
+const isWheel = /*#__PURE__*/ isInput("Wheel")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
 
 const { InteractionLaws } = Testing
 
@@ -51,7 +60,7 @@ const lockedAccept = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model,
     const accept = page === undefined ? undefined : (change: Board.Change<M>) =>
       Effect.andThen(
         lock.take(1),
-        Effect.tap(page(change), (answer) => (answer._tag === "Reject" ? lock.release(1) : Effect.void))
+        Effect.tap(page(change), (answer) => (isRejected(answer) ? lock.release(1) : Effect.void))
       )
     const commit: Commit = (live, p) => Effect.ensuring(Commits.commit(live, p), lock.release(1))
     return yield* Boards.makeRecorded(diagram, model, { ...options, accept }, { commit })
@@ -106,7 +115,7 @@ const aboutOrigin: Hosts = (camera) =>
     showing(sceneAt(50), camera),
     (s) =>
       Array.of(InteractionLaws.stageHost(rewriting(s, (input) =>
-        input._tag === "Wheel" || input._tag === "Pinch" ? [{ ...input, at: { x: 0, y: 0 } }] : [input])))
+        isWheel(input) || isPinch(input) ? [{ ...input, at: { x: 0, y: 0 } }] : [input])))
   )
 
 /** Broken: a stage made without the camera options it is given: the default steps and bounds, a wheel that zooms. */
@@ -141,7 +150,7 @@ const commandAsControl: Hosts = (camera) =>
     showing(sceneAt(50), camera),
     (s) =>
       Array.of(InteractionLaws.stageHost(rewriting(s, (input) =>
-        input._tag === "Wheel" && input.meta === true ? [{ ...input, ctrl: true }] : [input])))
+        isWheel(input) && input.meta === true ? [{ ...input, ctrl: true }] : [input])))
   )
 
 /** Broken: a camera deaf to Command, which reads its wheel as a plain one: under "pan", it pans. */
@@ -150,7 +159,7 @@ const commandUnheard: Hosts = (camera) =>
     showing(sceneAt(50), camera),
     (s) =>
       Array.of(InteractionLaws.stageHost(rewriting(s, (input) =>
-        input._tag === "Wheel"
+        isWheel(input)
           ? [{ _tag: "Wheel", at: input.at, deltaX: input.deltaX, deltaY: input.deltaY, ctrl: input.ctrl }]
           : [input])))
   )

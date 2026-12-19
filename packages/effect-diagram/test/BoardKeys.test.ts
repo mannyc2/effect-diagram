@@ -15,6 +15,7 @@ import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -28,7 +29,8 @@ const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 const columnOf = (m: KanbanModel, id: string) =>
   Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
-const dragOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction : undefined)
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
+const dragOf = <M>(s: Board.State<M>) => (isDragging(s.interaction) ? s.interaction : undefined)
 /** What a drop lands on now, while a part is held. */
 const choiceOf = <M>(s: Board.State<M>) => Option.getOrUndefined(dragOf(s)?.preview.choice ?? Option.none())
 

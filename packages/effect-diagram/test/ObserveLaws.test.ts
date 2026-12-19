@@ -11,9 +11,14 @@ import * as Observe from "effect-diagram/Observe"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Tracer from "effect/Tracer"
 import { drawing, Model, options, Toy } from "./toy.ts"
+
+/** The library's events this file tells apart. */
+const isWideEvent = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("WideEvent")
 
 const MODEL = "effect-diagram/law/model"
 const DRAW = "effect-diagram/draw"
@@ -44,7 +49,7 @@ const recorded = <A, E, R>(effect: Effect.Effect<A, E, R>, mask: number = Observ
 const checks = (entries: ReadonlyArray<Observe.Entry>) =>
   Array.flatMap(
     Observe.select(entries, "WideEvent", { unit: "law/model" }),
-    (entry) => entry.event._tag === "WideEvent" ? [{ entry, event: entry.event }] : []
+    (entry) => isWideEvent(entry.event) ? [{ entry, event: entry.event }] : []
   )
 
 /** A check's draws, as the test's tracer saw them: the draw spans annotated with its `run`. */
@@ -78,7 +83,7 @@ describe("a law tells of each model it checks", () => {
         const run = event.fields["run"]
         const span = Array.findFirst(models, (s) => s.attributes.get("run") === run)
         expect(span._tag).toBe("Some")
-        if (span._tag === "Some") expect([entry.trace, entry.span]).toEqual([span.value.traceId, span.value.spanId])
+        if (Option.isSome(span)) expect([entry.trace, entry.span]).toEqual([span.value.traceId, span.value.spanId])
         // Each width (none, 390, 1440) drawn, then drawn again from its own scene: six draws a model.
         expect(event.fields["draws"]).toBe(drawsOf(spans, run))
         expect(event.fields["draws"]).toBe(6)
@@ -94,7 +99,7 @@ describe("a law tells of each model it checks", () => {
       const broke = Array.filter(told, ({ event }) => !event.ok)
       expect(broke.length).toBeGreaterThan(0)
       // The law's message is the last broken check's: the smallest model that still breaks it.
-      expect(Array.last(broke).pipe((last) => last._tag === "Some" ? last.value.event.fields["message"] : undefined))
+      expect(Array.last(broke).pipe(Option.map((last) => last.event.fields["message"]), Option.getOrUndefined))
         .toBe(result.message)
       expect(Array.every(told, ({ event }) => event.fields["type"] === "toy-crowded")).toBe(true)
       expect(Array.map(told, ({ event }) => event.fields["run"])).toEqual(Array.range(0, told.length - 1))

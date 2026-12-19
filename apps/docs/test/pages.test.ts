@@ -18,7 +18,18 @@ import { guides } from "../guides/index.ts"
 import { nameOf } from "../src/build/examples.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { renderBlocks } from "../src/character/pages.ts"
-import { at, drawBlocks, type Drawing, forms, marksOf, partsOf, prepareExample, scenesOf, widths } from "../src/draw.ts"
+import {
+  at,
+  drawBlocks,
+  type Drawing,
+  forms,
+  isDrawing,
+  marksOf,
+  partsOf,
+  prepareExample,
+  scenesOf,
+  widths
+} from "../src/draw.ts"
 import { custom, type Example } from "../src/Example.ts"
 import { examples, read } from "../src/files.ts"
 import { GuidePage, type Listed } from "../src/guidesPage.ts"
@@ -31,10 +42,13 @@ import { DocumentPage, SheetPage } from "../src/views.ts"
 import type { Site } from "../src/views.ts"
 import { drawnOf } from "./guideDrawn.ts"
 import { load } from "./load.ts"
+import { isCode } from "./tags.ts"
 
 const site: Site = { version: "0.0.0", effect: "4.2.0", commit: "00000000", day: "2026-12-03", names }
 const built = { commit: "00000000", day: "2026-12-03", effect: "4.2.0" }
 const once = { budget: 0, static: true } as const
+/** Whether a drawing is every form, re-forming with its box. */
+const isForms = /*#__PURE__*/ isDrawing("forms")
 const all = await load(examples)
 
 /** The key an example's sheet is drawn with: its first type, or custom where it brings its own diagram. */
@@ -126,9 +140,9 @@ describe.each(Array.map(docs, (d) => [d.doc.id, d] as const))(
     it("has a .md twin with every heading and code block, and the text of every example it shows", () => {
       const md = pageMd(doc, byId)
       for (const b of doc.blocks) {
-        if (b._tag === "heading") expect(md).toContain(`${String.repeat("#", b.level)} ${b.text}`)
-        if (b._tag === "code") expect(md).toContain(b.code)
-        if (b._tag === "shows") expect(md).toContain(byId(b.example)?.text ?? `no example ${b.example}`)
+        if (Page.isHeading(b)) expect(md).toContain(`${String.repeat("#", b.level)} ${b.text}`)
+        if (isCode(b)) expect(md).toContain(b.code)
+        if (Page.isShows(b)) expect(md).toContain(byId(b.example)?.text ?? `no example ${b.example}`)
       }
     })
   }
@@ -206,7 +220,7 @@ describe("two responsive drawings on one page", () => {
       const { html } = yield* HtmlServer.renderToHtml(DocumentPage(site, doc, drawings), {}, once)
       const froms = (id: string) => {
         const d = drawings.get(id)
-        return d?._tag === "forms" ? Array.map(d.forms, (f) => f.from) : []
+        return isForms(d) ? Array.map(d.forms, (f) => f.from) : []
       }
       expect(froms("flow")).toEqual([320, 544, 815])
       expect(froms("pie")).not.toEqual(froms("flow"))

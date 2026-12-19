@@ -6,6 +6,7 @@
  */
 import * as Drag from "effect-diagram/Drag"
 import * as Units from "effect-diagram/Units"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -40,6 +41,12 @@ type Msg =
     readonly options: Drag.RebaseOptions<Act> | undefined
     readonly reply: Deferred.Deferred<Drag.Rebased<Act>>
   }
+
+/** The mailbox's messages, taken each by its own case. */
+const { $match: matchMsg } = /*#__PURE__*/ Data.taggedEnum<Msg>()
+
+/** Whether a rebase ended the drag. */
+const isAbort = /*#__PURE__*/ Data.taggedEnum<Drag.RebaseDecision>().$is("Abort")
 
 /** The feel the engines drag with: Dragology's defaults. */
 export const FEEL: Drag.FeelConfig = {
@@ -117,17 +124,17 @@ export const start = <R, E>(
     })
     const stop = kernel.stopsRenders ? FiberSet.clear(renders) : Effect.void
     const take = (msg: Msg) =>
-      Effect.gen(function*() {
-        switch (msg._tag) {
-          case "Wake":
-            return yield* wake
-          case "Landed": {
+      matchMsg(msg, {
+        Wake: () => wake,
+        Landed: (msg) =>
+          Effect.gen(function*() {
             box.pending--
             if (m.ended !== "") return
             if (Option.isSome(msg.scene)) Memory.land(m, msg.epoch, msg.key, msg.scene.value, msg.order)
             return yield* publish(kernel.landingSeq(m.seq, msg.asked))
-          }
-          case "Drop": {
+          }),
+        Drop: (msg) =>
+          Effect.gen(function*() {
             yield* wake
             const ended = m.ended !== ""
             const dropped = ended ? Option.none() : Memory.dropOf(m, target.apply)
@@ -136,8 +143,9 @@ export const start = <R, E>(
             // Once more at the end (drag-semantics §1).
             if (!ended) yield* publish(m.seq)
             return yield* Deferred.succeed(msg.reply, dropped)
-          }
-          case "Cancel": {
+          }),
+        Cancel: (msg) =>
+          Effect.gen(function*() {
             box.next = undefined
             if (m.ended === "") {
               m.ended = "cancelled"
@@ -145,19 +153,19 @@ export const start = <R, E>(
               if (kernel.cancelRestores) yield* publish(m.seq)
             }
             return yield* Deferred.succeed(msg.reply, undefined)
-          }
-          case "Rebase": {
+          }),
+        Rebase: (msg) =>
+          Effect.gen(function*() {
             if (m.ended !== "") {
               const held = { shown: Option.none(), choices: [] }
               return yield* Deferred.succeed(msg.reply, { held, decision: { _tag: "Abort" }, epoch: m.epoch })
             }
             const drawsHeld = mainMarks(msg.scene).has(m.part)
             const rebased = Memory.rebase(m, msg.state, msg.scene, msg.options, drawsHeld)
-            if (rebased.decision._tag !== "Abort") yield* ask
+            if (!isAbort(rebased.decision)) yield* ask
             yield* publish(m.seq)
             return yield* Deferred.succeed(msg.reply, rebased)
-          }
-        }
+          })
       })
     yield* ask
     yield* publish(m.seq)

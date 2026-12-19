@@ -69,7 +69,7 @@ const STAMP = { pointerSeq: 0, epoch: 0, velocity: { x: 0, y: 0 }, settled: fals
 const FRAME_MS = 16
 
 const load = async (ctx: Context) => {
-  const { Effect, Layer, Option, Result } = await import(ctx.resolve("effect"))
+  const { Data, Effect, Layer, Option, Result } = await import(ctx.resolve("effect"))
   const Camera = await import(ctx.entry("./Camera"))
   const Diagram = await import(ctx.entry("./Diagram"))
   const Drag = await import(ctx.entry("./Drag"))
@@ -85,6 +85,8 @@ const load = async (ctx: Context) => {
   )
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
+  // A render job (land.ts `Job`), matched by its kind: this tree's Effect, taken once as the probe loads.
+  const { $match: matchJob } = Data.taggedEnum()
   // On the event loop: a forked fiber (the drag's actor, its renders) runs only there, never inside `runSync`.
   const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
   const draw = (model: Any): Any => run<Any>(Diagram.draw(Flowchart, model)).scene
@@ -121,13 +123,13 @@ const load = async (ctx: Context) => {
   const landNext = (m: Any): boolean => {
     const job = Land.next(m, undefined)
     if (job === undefined) return false
-    const state = job._tag === "Leaf"
-      ? Land.nextModel(m, job.leaf)
-      : m.check(m.model, job._tag === "Vary" ? job.vary.node.state(job.params).action : job.choice.action)?.next
-    const scene = state === undefined ? undefined : run<Any>(target.render(state, m.scene))
-    if (job._tag === "Leaf") Land.land(m, job.leaf, scene)
-    else if (job._tag === "Vary") Land.landVary(m, job.vary, job.params, scene)
-    else Land.landBlend(job.blend, job.choice, scene)
+    const drawn = (state: Any): Any => state === undefined ? undefined : run<Any>(target.render(state, m.scene))
+    matchJob(job, {
+      Leaf: ({ leaf }: Any) => Land.land(m, leaf, drawn(Land.nextModel(m, leaf))),
+      Vary: ({ params, vary }: Any) =>
+        Land.landVary(m, vary, params, drawn(m.check(m.model, vary.node.state(params).action)?.next)),
+      Blend: ({ blend, choice }: Any) => Land.landBlend(blend, choice, drawn(m.check(m.model, choice.action)?.next))
+    })
     return true
   }
   return {

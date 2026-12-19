@@ -11,6 +11,7 @@ import * as Number from "effect/Number"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import docs from "./corpus/state-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(StateDiagram, mermaid)
@@ -204,21 +205,21 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
-      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
-      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      const boxes = Array.filter(scene.marks, (m) => isRect(m) && m.role === "node")
+      const middles = Array.map(boxes, (m) => (isRect(m) ? m.x + m.width / 2 : 0))
       expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
-      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (isRect(m) ? m.x + m.width : 0)))
       const xs = Array.flatMap(
         scene.marks,
         (m) =>
-          m._tag === "Path" && m.role === "edge"
+          isPath(m) && m.role === "edge"
             ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
             : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(
         scene.marks,
-        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+        (m) => (isText(m) ? String.split(Array.join(m.lines, " "), /\s+/) : [])
       )
       for (
         const word of String.split(

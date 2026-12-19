@@ -13,6 +13,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as Layer from "effect/Layer"
@@ -23,6 +24,8 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { host } from "./host.ts"
 import * as Toy from "./toy.ts"
+
+const isSvg = /*#__PURE__*/ Data.taggedEnum<Agent.DrawResult>().$is("Svg")
 
 const client = RpcTest.makeClient(Agent.Verbs)
 const FLOW = "flowchart\na\nb\na -> b\n"
@@ -98,7 +101,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterize
       const verbs = yield* client
       const drawn = yield* verbs.draw({ diagram: FLOW })
       expect(drawn._tag).toBe("Svg")
-      expect(drawn._tag === "Svg" && drawn.svg).toMatch(/^<svg /)
+      expect(isSvg(drawn) && drawn.svg).toMatch(/^<svg /)
       expect(drawn.problems).toEqual([
         expect.objectContaining({
           code: "unsupported",
@@ -132,7 +135,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterize
         expect.objectContaining({ code: "missing-image", severity: "warning", at: "/nodes/review" })
       ])
       expect(missing(drawn.problems)[0]).toMatchObject({ message: expect.stringContaining("asset:gone") })
-      const svg = drawn._tag === "Svg" ? drawn.svg : ""
+      const svg = isSvg(drawn) ? drawn.svg : ""
       // The picture the host holds is inlined; the other is a dashed placeholder.
       expect(Option.getOrNull(String.match(svg, /<image [^>]*>/g))).toEqual([
         expect.stringContaining("href=\"data:image/png;base64,")
@@ -162,7 +165,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterize
         Effect.provideService(Assets.Assets, assets)
       )
       expect(missing(drawn.problems)).toEqual([expect.objectContaining({ at: "/nodes/review" })])
-      expect(drawn._tag === "Svg" && drawn.svg).toContain("href=\"data:image/png;base64,")
+      expect(isSvg(drawn) && drawn.svg).toContain("href=\"data:image/png;base64,")
       expect([...asked].sort()).toEqual(["asset:gone", "asset:here"])
     }))
 })

@@ -16,6 +16,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Video from "effect-diagram/Video"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
@@ -25,6 +26,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
@@ -35,6 +37,12 @@ import { ffmpeg, folder, type Spawned } from "./cliHost.ts"
 import { type Ask, type Fake, fakeWorkers, SETUP } from "./fakeWorkers.ts"
 import { rasterizer } from "./host.ts"
 
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isCacheOp = /*#__PURE__*/ eventIs("CacheOp")
+const isPoolSample = /*#__PURE__*/ eventIs("PoolSample")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
+
 /** A 1×1 PNG. */
 const DOT = Result.getOrThrow(
   Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
@@ -44,18 +52,18 @@ const recorder = () => Observe.make({ mask: Observe.ALL, capacity: 100_000 })
 
 /** The wide events of `unit` a recorder kept, in order. */
 const widesOf = (r: Observe.FlightRecorder, unit: string) =>
-  Array.flatMap(r.snapshot(), (e) => (e.event._tag === "WideEvent" && e.event.unit === unit ? [e.event] : []))
+  Array.flatMap(r.snapshot(), (e) => (isWideEvent(e.event) && e.event.unit === unit ? [e.event] : []))
 
 /** The cache operations a recorder kept, as `op key`. */
 const cacheOf = (r: Observe.FlightRecorder) =>
   Array.flatMap(
     r.snapshot(),
-    (e) => (e.event._tag === "CacheOp" && e.event.cache === "render/assets" ? [`${e.event.op} ${e.event.key}`] : [])
+    (e) => (isCacheOp(e.event) && e.event.cache === "render/assets" ? [`${e.event.op} ${e.event.key}`] : [])
   )
 
 /** The pool samples a recorder kept. */
 const samplesOf = (r: Observe.FlightRecorder) =>
-  Array.flatMap(r.snapshot(), (e) => (e.event._tag === "PoolSample" ? [e.event] : []))
+  Array.flatMap(r.snapshot(), (e) => (isPoolSample(e.event) ? [e.event] : []))
 
 /** A 200 by 100 scene on the standard look: a box and, when given, a picture. */
 const card = (marks: ReadonlyArray<Scene.Mark> = []): Scene.Scene =>
@@ -131,7 +139,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png and Frames, observed
         "store https://pictures.invalid/dot.png",
         "hit https://pictures.invalid/dot.png"
       ])
-      const stored = Array.findFirst(r.snapshot(), (e) => e.event._tag === "CacheOp" && e.event.op === "store")
+      const stored = Array.findFirst(r.snapshot(), (e) => isCacheOp(e.event) && e.event.op === "store")
       expect(stored.pipe(Result.fromOption(() => "none"), Result.map((e) => e.event))).toEqual(
         Result.succeed({
           _tag: "CacheOp",
@@ -463,7 +471,7 @@ const fetched = (
 const toldHeld = (r: Observe.FlightRecorder): ReadonlyArray<string> => {
   const held = new Set<string>()
   for (const e of r.snapshot()) {
-    if (e.event._tag !== "CacheOp" || e.event.key === undefined) continue
+    if (!isCacheOp(e.event) || e.event.key === undefined) continue
     if (e.event.op === "store") held.add(e.event.key)
     if (e.event.op === "evict") held.delete(e.event.key)
   }
@@ -643,7 +651,7 @@ describe("Video, observed", () => {
       const spawned: Array<Spawned> = []
       const fake = yield* ffmpeg(spawned)
       const spawner = ChildProcessSpawner.make((command) =>
-        command._tag === "StandardCommand" && command.command === "no-ffmpeg"
+        ChildProcess.isStandardCommand(command) && command.command === "no-ffmpeg"
           ? Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }))
           : fake.spawn(command)
       )

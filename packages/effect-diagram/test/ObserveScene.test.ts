@@ -15,9 +15,21 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import { isText } from "./tags.ts"
+
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isCacheOp = /*#__PURE__*/ eventIs("CacheOp")
+const isEngineRound = /*#__PURE__*/ eventIs("EngineRound")
+const isMatchStat = /*#__PURE__*/ eventIs("MatchStat")
+const isPassSnapshot = /*#__PURE__*/ eventIs("PassSnapshot")
+const isRuleEval = /*#__PURE__*/ eventIs("RuleEval")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
 
 /** A recorder that keeps every category. */
 const recorder = Observe.make({ mask: Observe.ALL, capacity: 100_000 })
@@ -60,7 +72,7 @@ layer(Testing.TestTextMetrics.layer())("Look.paint, observed", (it) => {
       const painted = Look.paint(scene, styles, look, [], kept)
       expect(painted).toEqual(Look.paint(scene, styles, look, []))
       const events = eventsOf(kept)
-      const stats = Array.flatMap(events, (e) => (e._tag === "MatchStat" ? [e] : []))
+      const stats = Array.filter(events, isMatchStat)
       const all = scene.marks.length
       const nodes = marksWhere(scene, (m) => m.role === "node")
       const n1 = marksWhere(scene, (m) => m.part === "nodes/n1")
@@ -78,7 +90,7 @@ layer(Testing.TestTextMetrics.layer())("Look.paint, observed", (it) => {
         { ...stat, rule: "/rules/1", matched: n1, missed: all - n1, overridden: 0 }
       ])
       // One say a field a rule sets, on each mark it picks.
-      const evals = Array.flatMap(events, (e) => (e._tag === "RuleEval" ? [e] : []))
+      const evals = Array.filter(events, isRuleEval)
       expect(evals.length).toBe(nodes + 2 * n1 + 2 * edges + titles)
       const on = (target: string) => Array.filter(evals, (e) => e.target === target)
       expect(on("nodes/n1")).toEqual([
@@ -95,16 +107,16 @@ layer(Testing.TestTextMetrics.layer())("Look.paint, observed", (it) => {
       ])
       // A line end is a shaping field: drawn by the type, or unhonored by one that does not draw it.
       const edge = Array.findFirst(scene.marks, (m) => m.role === "edge")
-      const id = edge._tag === "Some" ? edge.value.id : ""
+      const id = Option.match(edge, { onNone: () => "", onSome: (m) => m.id })
       expect(Array.map(on(id), (e) => [e.rule, e.property, e.outcome])).toEqual([
         ["/rules/2", "stroke", "applied"],
         ["/rules/2", "head", "unhonored"]
       ])
       const drawn = yield* recorder
       Look.paint(scene, styles, look, ["head"], drawn)
-      const heads = Array.filter(eventsOf(drawn), (e) => e._tag === "RuleEval" && e.property === "head")
+      const heads = Array.filter(eventsOf(drawn), (e) => isRuleEval(e) && e.property === "head")
       expect(heads.length).toBe(edges)
-      expect(Array.every(heads, (e) => e._tag === "RuleEval" && e.outcome === "applied")).toBe(true)
+      expect(Array.every(heads, (e) => isRuleEval(e) && e.outcome === "applied")).toBe(true)
     }))
 
   it.effect("says the cascade's say on a mark a rule hides: hidden, by that rule, beside the rest, though it is gone", () =>
@@ -119,7 +131,7 @@ layer(Testing.TestTextMetrics.layer())("Look.paint, observed", (it) => {
       expect(Array.some(painted.marks, (m) => m.part === "nodes/n3")).toBe(false)
       const says = Array.flatMap(
         eventsOf(kept),
-        (e) => e._tag === "RuleEval" && e.target === "nodes/n3" ? [[e.rule, e.property, e.outcome]] : []
+        (e) => isRuleEval(e) && e.target === "nodes/n3" ? [[e.rule, e.property, e.outcome]] : []
       )
       expect(says).toEqual([["/rules/0", "fill", "applied"], ["/rules/1", "hidden", "applied"]])
     }))
@@ -179,7 +191,7 @@ describe("Visual's preparation, observed", () => {
           one
         )
         const ops = (kept: Observe.FlightRecorder) =>
-          Array.flatMap(eventsOf(kept), (e) => (e._tag === "CacheOp" ? [[e.op, e.key ?? ""]] : []))
+          Array.flatMap(eventsOf(kept), (e) => (isCacheOp(e) ? [[e.op, e.key ?? ""]] : []))
         expect(ops(one)).toEqual([["miss", "alpha"], ["store", "alpha"], ["miss", "beta"], ["store", "beta"]])
         const two = yield* recorder
         const next = words(["alpha", "beta", "gamma"])
@@ -197,7 +209,7 @@ describe("Visual's preparation, observed", () => {
           ["miss", "gamma"],
           ["store", "gamma"]
         ])
-        const sizes = Array.flatMap(eventsOf(two), (e) => (e._tag === "CacheOp" ? [e.size] : []))
+        const sizes = Array.flatMap(eventsOf(two), (e) => (isCacheOp(e) ? [e.size] : []))
         expect(Array.every(Array.filter(sizes, (s) => s !== undefined), (s) => s >= 1)).toBe(true)
         // The same preparation, unobserved.
         const plain = yield* Visual.prepare(next, { measure, previous: first })
@@ -220,7 +232,7 @@ describe("Visual's preparation, observed", () => {
         const kept = yield* recorder
         const scene = yield* Effect.provideService(Visual.compile(centred(), { measure }), Observe.Current, kept)
         expect(scene).toEqual(yield* Visual.compile(centred(), { measure }))
-        const rounds = Array.flatMap(eventsOf(kept), (e) => (e._tag === "EngineRound" ? [e] : []))
+        const rounds = Array.filter(eventsOf(kept), isEngineRound)
         expect(rounds.length).toBeGreaterThanOrEqual(2)
         expect(Array.map(rounds, (r) => [r.engine, r.phase, r.round])).toEqual(
           Array.makeBy(rounds.length, (i) => ["visual/relations", "settle", i + 1])
@@ -237,7 +249,7 @@ describe("Visual's preparation, observed", () => {
       Effect.gen(function*() {
         const kept = yield* recorder
         const prepared = yield* Effect.provideService(Visual.prepare(centred(), { measure }), Observe.Current, kept)
-        const snaps = Array.flatMap(eventsOf(kept), (e) => (e._tag === "PassSnapshot" ? [e] : []))
+        const snaps = Array.filter(eventsOf(kept), isPassSnapshot)
         expect(Array.map(snaps, (s) => [s.stage, s.pass])).toEqual([["visual/prepare", 0]])
         const boxes = snaps[0]?.boxes ?? []
         expect(Array.map(boxes, (b) => b.id)).toEqual(Array.map(prepared.scene.marks, (m) => m.id))
@@ -263,7 +275,7 @@ describe("Visual's preparation, observed", () => {
           Observe.Current,
           kept
         )
-        expect(Array.filter(eventsOf(kept), (e) => e._tag === "CacheOp" && e.op === "hit")).toHaveLength(2)
+        expect(Array.filter(eventsOf(kept), (e) => isCacheOp(e) && e.op === "hit")).toHaveLength(2)
         expect(reaches(second, kept)).toBe(false)
         expect(Predicate.isObject(last) && reaches(second, Reflect.get(last, "next"))).toBe(false)
       }))
@@ -290,9 +302,9 @@ describe("Visual's preparation, observed", () => {
         expect(again.scene).toEqual((yield* Visual.prepare(beside, { previous: first, look: other })).scene)
         // The visual is walked once: the cache made under the last look is dropped once, and each child laid out once.
         const events = eventsOf(kept)
-        const ops = Array.flatMap(events, (e) => (e._tag === "CacheOp" ? [e.op] : []))
+        const ops = Array.flatMap(events, (e) => (isCacheOp(e) ? [e.op] : []))
         expect(Array.filter(ops, (op) => op === "invalidate")).toHaveLength(1)
-        const snaps = Array.flatMap(events, (e) => (e._tag === "PassSnapshot" ? [[e.stage, e.pass]] : []))
+        const snaps = Array.flatMap(events, (e) => (isPassSnapshot(e) ? [[e.stage, e.pass]] : []))
         expect(snaps).toEqual([["visual/prepare", 0]])
       }))
 
@@ -324,8 +336,7 @@ const word = (id: string, x: number, y: number): Scene.Mark => ({
 })
 
 /** The wide events a recorder kept. */
-const wideOf = (kept: Observe.FlightRecorder) =>
-  Array.flatMap(eventsOf(kept), (e) => (e._tag === "WideEvent" ? [e] : []))
+const wideOf = (kept: Observe.FlightRecorder) => Array.filter(eventsOf(kept), isWideEvent)
 
 layer(Testing.TestTextMetrics.layer())("Scene's checks, observed", (it) => {
   it.effect("overlaps: the marks and texts checked, the pairs looked at, and the overlaps found by code", () =>
@@ -335,7 +346,7 @@ layer(Testing.TestTextMetrics.layer())("Scene's checks, observed", (it) => {
       const found = Scene.overlaps(scene, kept)
       expect(found).toEqual(Scene.overlaps(scene))
       // Each text is checked against every mark before it.
-      const pairs = Array.reduce(scene.marks, 0, (n, m, i) => (m._tag === "Text" ? n + i : n))
+      const pairs = Array.reduce(scene.marks, 0, (n, m, i) => (isText(m) ? n + i : n))
       expect(wideOf(kept)).toEqual([{
         _tag: "WideEvent",
         unit: "scene/overlaps",
@@ -343,7 +354,7 @@ layer(Testing.TestTextMetrics.layer())("Scene's checks, observed", (it) => {
         ok: found.length === 0,
         fields: {
           marks: scene.marks.length,
-          texts: marksWhere(scene, (m) => m._tag === "Text"),
+          texts: marksWhere(scene, isText),
           pairs,
           findings: found.length
         }

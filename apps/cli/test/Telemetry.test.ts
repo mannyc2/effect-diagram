@@ -10,12 +10,14 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -38,6 +40,11 @@ const platform = Layer.merge(BunFileSystem.layer, BunPath.layer)
 const decodeLine = Schema.decodeUnknownEffect(Observe.BundleLineJson)
 const decodePerfetto = Schema.decodeUnknownEffect(Schema.fromJsonString(Observe.PerfettoTrace))
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
+/** A cache's hit, miss or store. */
+const isCacheOp = /*#__PURE__*/ Observe.Event.isAnyOf(["CacheOp"])
+const { $is: bodyIs } = /*#__PURE__*/ Data.taggedEnum<HttpBody.HttpBody>()
+/** A request's body held as bytes. */
+const isBytes = /*#__PURE__*/ bodyIs("Uint8Array")
 
 /** A file's bundle, read line by line as `effect-diagram dev` reads it. */
 const bundleIn = (file: string) =>
@@ -377,7 +384,7 @@ describe("a bundle's lines", () => {
       expect(Array.every(lines, (line) => encoder.encode(line).length <= 160)).toBe(true)
       const bundle = Observe.bundleOfLines(yield* Effect.forEach(lines, (l) => decodeLine(l), { concurrency: 1 }))
       // The header kept without the meta that did not fit, the wide entry left out and counted beside the one lost.
-      expect([bundle.meta, Array.map(bundle.entries, (e) => e.event._tag === "CacheOp" && e.event.key)]).toEqual([
+      expect([bundle.meta, Array.map(bundle.entries, (e) => isCacheOp(e.event) && e.event.key)]).toEqual([
         undefined,
         ["a", "b"]
       ])
@@ -484,7 +491,7 @@ describe("exemplars to a collector", () => {
     Effect.withSpan("effect-diagram/draw", { attributes: { type: "flowchart" } })
   )
   const bodyOf = (request: HttpClientRequest.HttpClientRequest | undefined) =>
-    decodeJson(request?.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : undefined)
+    decodeJson(isBytes(request?.body) ? new TextDecoder().decode(request.body.body) : undefined)
 
   it.effect("are posted to /v1/metrics as OTLP/JSON when the scope closes, each with its trace, span, value and time", () =>
     Effect.gen(function*() {

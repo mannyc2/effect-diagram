@@ -17,9 +17,15 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Stage from "effect-diagram/Stage"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { move, rejects, rewriting, stageOf, wheel } from "./kit.ts"
+
+/** The inputs' guards. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<Stage.Input>()
+const isWheel = /*#__PURE__*/ isInput("Wheel")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
 
 type Slider = { readonly value: number }
 
@@ -50,7 +56,7 @@ describe("Stage: a wheel or a pinch moves the hover with the camera", () => {
       const stage = yield* stageOf({ camera: { wheelBehavior: "pan" } })
       yield* rejects(
         follows(
-          rewriting(stage, (i) => (i._tag === "Wheel" || i._tag === "Pinch" ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))
+          rewriting(stage, (i) => (isWheel(i) || isPinch(i) ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))
         )
       )
     }))

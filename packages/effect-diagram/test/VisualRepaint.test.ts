@@ -14,6 +14,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
+import { isRect } from "./tags.ts"
 
 const prepared = (v: Visual.Visual) => Visual.prepare(v, { measure: Text.measureBuiltin })
 const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
@@ -229,7 +230,7 @@ describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", (
           Visual.canvas([box("#d03030").pipe(Visual.withId("a"), Visual.bind(a)), box("#d03030").pipe(Visual.bind(b))])
             .pipe(Visual.withRelations([Visual.distribute("horizontal", [a, b], { spacing: t < 500 ? 10 : 40 })]))
       )
-      const x = Option.flatMap(markOf(last(clip), "b"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+      const x = Option.flatMap(markOf(last(clip), "b"), (m) => (isRect(m) ? Option.some(m.x) : Option.none()))
       expect(x).toEqual(Option.some(60))
     }))
 
@@ -245,7 +246,7 @@ describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", (
           children: [{ id: "x", visual: box("#d03030").pipe(Visual.withId("x")) }],
           solve: t < 500 ? left : right
         }))
-      const x = Option.flatMap(markOf(last(clip), "x"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+      const x = Option.flatMap(markOf(last(clip), "x"), (m) => (isRect(m) ? Option.some(m.x) : Option.none()))
       expect(x).toEqual(Option.some(60))
     }))
 })

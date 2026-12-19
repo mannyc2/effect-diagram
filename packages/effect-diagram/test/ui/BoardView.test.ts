@@ -20,6 +20,7 @@ import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
@@ -31,7 +32,11 @@ import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { branching } from "../drag-models.ts"
 import { isPng, rasterizer, sizeOf } from "../host.ts"
+import { isPath } from "../tags.ts"
 import { logged, mark } from "./log.ts"
+
+/** Whether a test host's node is an element. */
+const isElement = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Element")
 
 const kanban = Kanban.guide.example as KanbanModel
 const flow = Flowchart.guide.example as FlowModel
@@ -146,7 +151,7 @@ describe("press plates (feature 20, today's BoardElements:161)", () => {
       yield* t.press({ x: node.x + node.width / 2, y: node.y - 10 })
       expect((yield* state(t)).selection).toEqual([])
       const line = Option.getOrUndefined(Array.findFirst(s.scene.marks, (m) => m.id === "edges/write->check"))
-      if (line?._tag !== "Path") return expect.unreachable()
+      if (!isPath(line)) return expect.unreachable()
       const at = Scene.pointAt(line.outline, { share: 0.5 })
       yield* t.press({ x: at.point.x - at.tangent.y * 9, y: at.point.y + at.tangent.x * 9 })
       expect((yield* state(t)).selection).toEqual(["edges/write->check"])
@@ -270,7 +275,7 @@ describe("the board's camera through the view (features 21 and 59, today's Brows
   /** The drawing's map of the scene into the view, as numbers (SVG writes two places); none at home. */
   const planeOf = <M>(t: TestBoard.TestBoard<M>) => {
     const g = t.page.query(Locator.and(Locator.tag("g"), Locator.attr("class", "ed-plane")))
-    const m = g?._tag === "Element" ? g.attrs["transform"] : undefined
+    const m = isElement(g) ? g.attrs["transform"] : undefined
     return m === undefined
       ? undefined
       : Array.map(

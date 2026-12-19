@@ -23,6 +23,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { rejects } from "../stage/kit.ts"
+import { isText } from "../tags.ts"
 
 type Model = Model_
 
@@ -37,9 +38,9 @@ const column = (cards: ReadonlyArray<{ readonly id?: string; readonly name: stri
 
 /** The name a drawing shows under a card's key: the lines of its label. */
 const nameUnder = (scene: Scene.Scene, key: string): string =>
-  Option.match(Array.findFirst(scene.marks, (m) => m.part === key && m._tag === "Text" && m.role === "label"), {
+  Option.match(Array.findFirst(Array.filter(scene.marks, isText), (m) => m.part === key && m.role === "label"), {
     onNone: () => "nothing",
-    onSome: (m) => (m._tag === "Text" ? Array.join(m.lines, " ") : "nothing")
+    onSome: (m) => Array.join(m.lines, " ")
   })
 
 /**

@@ -9,6 +9,7 @@ import * as Observe from "effect-diagram/Observe"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Exit from "effect/Exit"
@@ -20,6 +21,11 @@ import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
+
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isCacheOp = /*#__PURE__*/ eventIs("CacheOp")
+const isScopeEvent = /*#__PURE__*/ eventIs("ScopeEvent")
 
 const encodeEntry = Schema.encodeEffect(Observe.EntryJson)
 const decodeEntry = Schema.decodeUnknownEffect(Observe.EntryJson)
@@ -71,7 +77,7 @@ const pass0: Observe.Event = { _tag: "PassSnapshot", stage: "draw/pass", pass: 0
 describe("categories", () => {
   it("every case has a category, and the examples cover every case", () => {
     expect(new Set(Array.map(examples, (e) => e._tag))).toEqual(new Set(Record.keys(Observe.CATEGORY_OF)))
-    for (const e of examples) expect(Observe.CATEGORY_OF[e._tag] & Observe.ALL).not.toBe(0)
+    for (const category of Record.values(Observe.CATEGORY_OF)) expect(category & Observe.ALL).not.toBe(0)
   })
 
   it("names and masks go back and forth", () => {
@@ -125,7 +131,7 @@ describe("FlightRecorder", () => {
         const kept = r.snapshot()
         const first = Math.max(0, n - capacity)
         return r.size === Math.min(n, capacity) && r.written === n && r.dropped === first &&
-          Array.every(kept, (e, k) => e.seq === first + k && e.event._tag === "CacheOp" && e.event.size === first + k)
+          Array.every(kept, (e, k) => e.seq === first + k && isCacheOp(e.event) && e.event.size === first + k)
       }, { seed: 7, runs: 200 })
       expect(result._tag).toBe("Passed")
     }))
@@ -573,7 +579,7 @@ describe("logs, failures and scopes", () => {
         { _tag: "ScopeEvent", scope: "render", op: "open" },
         { _tag: "ScopeEvent", scope: "render", op: "close", ms: 5, finalizers: 2, exit: "Success" }
       ])
-      assert(open?._tag === "ScopeEvent" && close?._tag === "ScopeEvent")
+      assert(isScopeEvent(open) && isScopeEvent(close))
       expect(open.id).toBeDefined()
       expect(close.id).toBe(open.id)
       expect(Observe.openScopes(r.snapshot())).toEqual([])

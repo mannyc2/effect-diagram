@@ -30,7 +30,7 @@ import * as Geo from "../src/character/Geometry.ts"
 import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
 import * as Shapes from "../src/character/Shapes.ts"
-import { type Fact, standOf, type State } from "../src/character/State.ts"
+import { Fact, standOf, type State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
 import { load } from "./load.ts"
 import { type Chapter, perform, type TourPage, tourPages } from "./tourPages.ts"
@@ -53,31 +53,24 @@ const shapeOf = (snapshot: Page.Snapshot, part: string): Page.Shape =>
 const checksOf = (fact: Fact, after: State, snapshot: Page.Snapshot): ReadonlyArray<Check> => {
   const shape = (part: string) => shapeOf(snapshot, part)
   const centre = (part: string, point: Page.Point, mark = "ch-body"): Check => ({ mode: "centre", mark, point, part })
-  switch (fact._tag) {
-    case "Arrived":
-      return [fact.by === "hop" ? { mode: "touch", part: fact.on } : centre(fact.on, Geo.seat(shape(fact.on).box))]
-    case "Pressed":
-    case "Held":
-      return [{ mode: "touch", part: fact.part }]
-    case "Dropped": {
-      const lands = Geo.dropKey(fact.part, fact.into ?? "")
+  const touch = (part: string): ReadonlyArray<Check> => [{ mode: "touch", part }]
+  return Fact.matchOrElse(fact, {
+    Arrived: (f) => f.by === "hop" ? touch(f.on) : [centre(f.on, Geo.seat(shape(f.on).box))],
+    Pressed: (f) => touch(f.part),
+    Held: (f) => touch(f.part),
+    Dropped: (f) => {
+      const lands = Geo.dropKey(f.part, f.into ?? "")
       return [centre(lands, Geo.seat(shape(lands).box))]
-    }
-    case "Hovered":
-      return [{ mode: "tip", point: Geo.nearest(shape(fact.part).box, standOf(after)), part: fact.part }]
-    case "Traced":
-      return [centre(fact.part, Scene.pointAt(Geo.outlineOf(shape(fact.part)), { share: 1 }).point)]
-    case "Became":
-      return [centre(fact.part, Geo.outlineCentre(Geo.outlineOf(shape(fact.part))))]
-    case "Split":
-      return Array.map(fact.parts, (p, i) => centre(p, Geo.outlineCentre(Geo.outlineOf(shape(p))), `ch-piece-${i}`))
-    case "Merged":
-      return [{ mode: "centre", mark: "ch-body", point: after.at }]
-    case "Drew":
-      return Array.map(Array.take(fact.parts, 1), (p) => centre(p, Geo.seat(shape(p).box)))
-    default:
-      return []
-  }
+    },
+    Hovered: (f): ReadonlyArray<Check> => [
+      { mode: "tip", point: Geo.nearest(shape(f.part).box, standOf(after)), part: f.part }
+    ],
+    Traced: (f) => [centre(f.part, Scene.pointAt(Geo.outlineOf(shape(f.part)), { share: 1 }).point)],
+    Became: (f) => [centre(f.part, Geo.outlineCentre(Geo.outlineOf(shape(f.part))))],
+    Split: (f) => Array.map(f.parts, (p, i) => centre(p, Geo.outlineCentre(Geo.outlineOf(shape(p))), `ch-piece-${i}`)),
+    Merged: (): ReadonlyArray<Check> => [{ mode: "centre", mark: "ch-body", point: after.at }],
+    Drew: (f) => Array.map(Array.take(f.parts, 1), (p) => centre(p, Geo.seat(shape(p).box)))
+  }, (): ReadonlyArray<Check> => [])
 }
 
 const pointsOf = (m: Shapes.Mark): ReadonlyArray<Page.Point> =>

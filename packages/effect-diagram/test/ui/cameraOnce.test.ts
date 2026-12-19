@@ -25,6 +25,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
@@ -32,6 +33,9 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+
+/** Whether the board's pointer hovers a part. */
+const isHover = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Hover")
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -62,7 +66,7 @@ const resting = Effect.gen(function*() {
 const shown = (seen: ReadonlyArray<State>) =>
   Array.map(
     seen,
-    (s) => `${Math.round(s.camera.zoom * 100)}% ${s.interaction._tag === "Hover" ? s.interaction.part : "-"}`
+    (s) => `${Math.round(s.camera.zoom * 100)}% ${isHover(s.interaction) ? s.interaction.part : "-"}`
   )
 
 const card = (id: string) => [{ op: "add" as const, path: "/cards/-", value: { id, name: id, column: "todo" } }]

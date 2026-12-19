@@ -26,6 +26,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { isText } from "../tags.ts"
 
 const model = Flowchart.guide.example as FlowModel
 
@@ -47,7 +48,7 @@ const read = (forms: ReadonlyArray<{ readonly from: number; readonly scene: Scen
     f.from,
     f.scene.width,
     f.scene.height,
-    Array.flatMap(f.scene.marks, (m) => (m._tag === "Text" ? [Array.join(m.lines, " ")] : []))
+    Array.flatMap(f.scene.marks, (m) => (isText(m) ? [Array.join(m.lines, " ")] : []))
   ])
 
 /** The width each form starts at and its scene's size, as the answers give them by hand. */

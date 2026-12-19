@@ -95,6 +95,9 @@ export const isRectMark = <T extends Tagged>(m: T): m is Variant<T, "Rect"> => m
 /** A text. */
 export const isTextMark = <T extends Tagged>(m: T): m is Variant<T, "Text"> => m._tag === "Text"
 
+/** An ellipse. */
+export const isEllipseMark = <T extends Tagged>(m: T): m is Variant<T, "Ellipse"> => m._tag === "Ellipse"
+
 /** An icon. */
 export const isIconMark = <T extends Tagged>(m: T): m is Variant<T, "Icon"> => m._tag === "Icon"
 

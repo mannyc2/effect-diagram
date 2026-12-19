@@ -27,6 +27,7 @@ import * as String from "effect/String"
 import * as Json from "./json.ts"
 import { apply, type Mutant } from "./mutants.ts"
 import type { Setup } from "./mutate-vitest.ts"
+import { codeOf } from "./proc.ts"
 import { ROOT } from "./workspace.ts"
 
 /** What became of a mutant. */
@@ -115,8 +116,7 @@ const vitest = Effect.fn("bench/mutate-run/vitest")(
         forceKillAfter: Duration.seconds(5)
       }))
       yield* Effect.all([Stream.runDrain(child.stdout), Stream.runDrain(child.stderr)], { concurrency: 2 })
-      const status = yield* child.exitStatus
-      return status._tag === "Exited" ? status.code : 1
+      return codeOf(yield* child.exitStatus)
     })))
     const found = (yield* fs.exists(report))
       ? Option.some(yield* decodeReport(yield* fs.readFileString(report)))

@@ -12,6 +12,7 @@ import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -574,9 +575,7 @@ export const foldEntries = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
     if (entry === undefined) continue
     const raw: unknown = entry.fact
     if (!isFact(raw)) {
-      const tag = typeof raw === "object" && raw !== null && "_tag" in raw && typeof raw._tag === "string"
-        ? raw._tag
-        : "?"
+      const tag = Predicate.hasProperty(raw, "_tag") && Predicate.isString(raw._tag) ? raw._tag : "?"
       st.rows.problems.push(Problem.make("script/unknown-fact", `/${i}`, `The actor doesn't understand "${tag}".`))
       st.rows.states.push(st.state)
       continue

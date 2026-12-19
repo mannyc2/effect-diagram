@@ -10,6 +10,7 @@ import * as Board from "effect-diagram/Board"
 import type * as Patch from "effect-diagram/Patch"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -34,8 +35,8 @@ import {
   within
 } from "./kit.ts"
 
-type Edited = Extract<Board.Event, { readonly _tag: "Edited" }>
-const isEdited = (e: Board.Event): e is Edited => e._tag === "Edited"
+/** Whether an event tells an edit. */
+const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
 const which = (path: string | undefined) => (path === RENAME ? "A" : path === MOVE ? "B" : "?")
 
 /**

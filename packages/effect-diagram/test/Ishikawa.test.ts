@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/ishikawa-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Ishikawa, mermaid)
@@ -72,10 +73,10 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
       expect(wide.fit.form).toBe("fish")
       const box = (id: string) => {
         const mark = Option.getOrUndefined(Array.findFirst(wide.marks, (k) => k.id === `causes/${id}#box`))
-        return mark?._tag === "Rect" ? mark : undefined
+        return isRect(mark) ? mark : undefined
       }
       const spine = Option.getOrUndefined(Array.findFirst(wide.marks, (k) => k.id === "spine"))
-      const y = spine?._tag === "Path" ? spine.outline.contours[0]?.points[1] ?? 0 : 0
+      const y = isPath(spine) ? spine.outline.contours[0]?.points[1] ?? 0 : 0
       expect(box("Process")?.y).toBeLessThan(y)
       expect(box("User")?.y).toBeGreaterThan(y)
       expect(box("Equipment")?.x).toBeLessThan(box("Process")?.x ?? 0)
@@ -120,17 +121,17 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
         // Both scenes are framed round their marks, so compare against a mark that does not move: the spine's head.
         const base = (s: typeof scene): readonly [number, number] => {
           const h = find(s, "spine#head")
-          return h?._tag === "Path"
+          return isPath(h)
             ? [h.outline.contours[0]?.points[0] ?? 0, h.outline.contours[0]?.points[1] ?? 0]
             : [0, 0]
         }
         const b0 = base(plain)
         const b1 = base(scene)
-        if (was?._tag !== "Text" || now?._tag !== "Text") throw new Error("no label")
+        if (!isText(was) || !isText(now)) throw new Error("no label")
         expect([now.x - b1[0] - (was.x - b0[0]), now.y - b1[1] - (was.y - b0[1])]).toEqual([2 * em, -em])
         const bone = (s: typeof scene) => {
           const k = find(s, "causes/Out_of_focus")
-          return k?._tag === "Path" ? globalThis.Array.from(k.outline.contours[0]?.points ?? []) : []
+          return isPath(k) ? globalThis.Array.from(k.outline.contours[0]?.points ?? []) : []
         }
         const p0 = bone(plain)
         const p1 = bone(scene)

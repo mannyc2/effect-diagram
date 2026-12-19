@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import { isPath, isRect, isText } from "./tags.ts"
 
 const box = (id: string, width: number, height: number) => Visual.rect({ width, height }).pipe(Visual.withId(id))
 
@@ -25,7 +26,7 @@ describe("Layout's visual bridges", () => {
       const at = (id: string) => Array.findFirst(scene.marks, (m) => m.id === id)
       expect(at("a")._tag).toBe("Some")
       expect(at("b")._tag).toBe("Some")
-      expect(Array.some(scene.marks, (m) => m._tag === "Text" && Array.join(m.lines, " ") === "next")).toBe(true)
+      expect(Array.some(scene.marks, (m) => isText(m) && Array.join(m.lines, " ") === "next")).toBe(true)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualGraph with no engine named is placed by the Solver in context", () =>
@@ -57,9 +58,9 @@ describe("Layout's visual bridges", () => {
       })
       const scene = yield* Visual.compile(graph).pipe(Effect.provide(spy))
       expect(Array.map(asked, (r) => Array.map(r.nodes, (n) => n.id))).toEqual([["a", "b"]])
-      const rect = (id: string) => Array.findFirst(scene.marks, (m) => m.id === id && m._tag === "Rect")
-      expect(Option.map(rect("a"), (m) => (m._tag === "Rect" ? [m.x, m.y] : []))).toEqual(Option.some([10, 20]))
-      expect(Option.map(rect("b"), (m) => (m._tag === "Rect" ? [m.x, m.y] : []))).toEqual(Option.some([200, 90]))
+      const rect = (id: string) => Array.findFirst(scene.marks, (m) => m.id === id && isRect(m))
+      expect(Option.map(rect("a"), (m) => (isRect(m) ? [m.x, m.y] : []))).toEqual(Option.some([10, 20]))
+      expect(Option.map(rect("b"), (m) => (isRect(m) ? [m.x, m.y] : []))).toEqual(Option.some([200, 90]))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualGraph's ports are anchors of their own, on the sides a PortConstraint fixes", () =>
@@ -78,25 +79,13 @@ describe("Layout's visual bridges", () => {
         ]
       })
       const prepared = yield* Visual.prepare(graph)
-      const box_ = (name: string) => prepared.boxOf(name)
+      const box_ = (name: string) => Option.getOrThrow(prepared.boxOf(name))
       const a = box_("a")
       const b = box_("b")
-      const out = box_("a.out")
-      const into = box_("b.in")
-      const spare = box_("b.spare")
-      expect(out._tag === "Some" && a._tag === "Some" && out.value.x).toBeCloseTo(
-        a._tag === "Some" ? a.value.x + a.value.width : NaN,
-        6
-      )
-      expect(into._tag === "Some" && b._tag === "Some" && into.value.x).toBeCloseTo(
-        b._tag === "Some" ? b.value.x : NaN,
-        6
-      )
+      expect(box_("a.out").x).toBeCloseTo(a.x + a.width, 6)
+      expect(box_("b.in").x).toBeCloseTo(b.x, 6)
       // A port no line uses sits in the middle of its side.
-      expect(spare._tag === "Some" && b._tag === "Some" && spare.value.y).toBeCloseTo(
-        b._tag === "Some" ? b.value.y : NaN,
-        6
-      )
+      expect(box_("b.spare").y).toBeCloseTo(b.y, 6)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualTrack puts measured items on named lines", () =>
@@ -140,7 +129,7 @@ describe("Layout's visual bridges", () => {
         { x: 212, y: 0, width: 60, height: 30 }
       ])
       const scene = yield* Visual.compile(row)
-      const line = Array.findFirst(scene.marks, (m) => m._tag === "Path")
+      const line = Array.findFirst(scene.marks, isPath)
       expect([scene.width, scene.height, Option.map(line, (m) => Scene.bounds([m]))]).toEqual([
         272,
         50,

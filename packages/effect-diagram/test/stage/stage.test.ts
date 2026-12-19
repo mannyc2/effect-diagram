@@ -13,6 +13,7 @@ import * as Stage from "effect-diagram/Stage"
 import * as ToolState from "effect-diagram/ToolState"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -20,8 +21,30 @@ import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
 import { sceneAt, slider, stops } from "../drag/slider.ts"
+import { isRect } from "../tags.ts"
 import { answered, cancel, down, key, move, rejects, rewriting, showing, stageOf, up, valuesOf } from "./kit.ts"
+
+/** `Stage.Interaction` over any action, so its guards narrow one over the action at hand. */
+interface InteractionOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Stage.Interaction<this["A"]>
+}
+
+/** The interaction's guards. */
+const { $is: isInteraction } = /*#__PURE__*/ Data.taggedEnum<InteractionOf>()
+const isDragging = /*#__PURE__*/ isInteraction("Dragging")
+const isHover = /*#__PURE__*/ isInteraction("Hover")
+
+/** The inputs' guards, a pointer's events one variant a tag. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<Stage.Input>>()
+const isDown = /*#__PURE__*/ isInput("Down")
+const isMove = /*#__PURE__*/ isInput("Move")
+const isUp = /*#__PURE__*/ isInput("Up")
+const isCancel = /*#__PURE__*/ isInput("Cancel")
+const isKey = /*#__PURE__*/ isInput("Key")
+const isWheel = /*#__PURE__*/ isInput("Wheel")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
 
 /** The fibers a supervised region left alive, past the one asking. */
 const leftAlive = (diagnostics: FiberDiagnostics.FiberDiagnostics) =>
@@ -40,7 +63,7 @@ describe("Stage: a drag", () => {
     Effect.gen(function*() {
       yield* stage.input(down(50, 0))
       const held = yield* SubscriptionRef.get(stage.interaction)
-      expect(held._tag === "Dragging" && held.part).toBe("knob")
+      expect(isDragging(held) && held.part).toBe("knob")
       yield* stage.input(move(140, 1))
       expect(valuesOf(yield* answered(stage, 1))).toEqual({ choice: 150, shown: 150 })
       expect(yield* SubscriptionRef.get(stage.scene)).toEqual(sceneAt(150))
@@ -55,7 +78,7 @@ describe("Stage: a drag", () => {
       yield* pressMoveRelease(yield* stageOf())
       // Mutant: the release never reaches the stage.
       const stage = yield* stageOf()
-      yield* rejects(pressMoveRelease(rewriting(stage, (i) => (i._tag === "Up" ? [] : [i]))))
+      yield* rejects(pressMoveRelease(rewriting(stage, (i) => (isUp(i) ? [] : [i]))))
     }))
 
   /** Pressed at 50, shown 150, then ended by `end`: the state stays 50 and the drawing on screen is the first one. */
@@ -77,7 +100,7 @@ describe("Stage: a drag", () => {
       yield* restores(yield* stageOf(), key("Escape"))
       // Mutant: a cancel drops the drag where it is.
       const stage = yield* stageOf()
-      yield* rejects(restores(rewriting(stage, (i) => (i._tag === "Cancel" ? [up(140, 2)] : [i])), cancel(140, 2)))
+      yield* rejects(restores(rewriting(stage, (i) => (isCancel(i) ? [up(140, 2)] : [i])), cancel(140, 2)))
     }))
 
   /** Pointer 2 moves to 250 and lets go mid-drag; pointer 1 then moves to 140 and releases: 150 lands. */
@@ -103,7 +126,7 @@ describe("Stage: a drag", () => {
         secondPointer(
           rewriting(
             stage,
-            (i) => (i._tag === "Key" || i._tag === "Wheel" || i._tag === "Pinch" ? [i] : [{ ...i, pointer: 1 }])
+            (i) => (isKey(i) || isWheel(i) || isPinch(i) ? [i] : [{ ...i, pointer: 1 }])
           )
         )
       )
@@ -126,7 +149,7 @@ describe("Stage: a drag", () => {
       yield* hovers(yield* stageOf())
       // Mutant: the pointer's moves are lost while nothing is held.
       const stage = yield* stageOf()
-      yield* rejects(hovers(rewriting(stage, (i) => (i._tag === "Move" ? [] : [i]))))
+      yield* rejects(hovers(rewriting(stage, (i) => (isMove(i) ? [] : [i]))))
     }))
 
   /** Down, a move to 140 and Up, each offered without waiting, in that order: once the last is answered, 150 is in. */
@@ -197,7 +220,7 @@ describe("Stage: a drag", () => {
       yield* keys(yield* stageOf())
       // Mutant: the arrows are lost.
       const stage = yield* stageOf()
-      yield* rejects(keys(rewriting(stage, (i) => (i._tag === "Key" && i.key === "ArrowRight" ? [] : [i]))))
+      yield* rejects(keys(rewriting(stage, (i) => (isKey(i) && i.key === "ArrowRight" ? [] : [i]))))
     }))
 
   /** Frames while the knob goes 50 → 150 → 250 and drops: 150's drawing comes before 250's, which is the last. */
@@ -215,7 +238,7 @@ describe("Stage: a drag", () => {
       yield* stage.input(up(240, 3))
       yield* Fiber.interrupt(reading)
       // Each frame by where it draws the knob's left edge: 145 for 150's drawing, 245 for 250's.
-      const knobs = Array.map(seen, (s) => (s.marks[0]?._tag === "Rect" ? s.marks[0].x : undefined))
+      const knobs = Array.map(seen, (s) => (isRect(s.marks[0]) ? s.marks[0].x : undefined))
       expect(Array.dedupeAdjacent(Array.filter(knobs, (x) => x === 145 || x === 245))).toEqual([145, 245])
       expect(seen.at(-1)).toEqual(sceneAt(250))
     })
@@ -255,7 +278,7 @@ describe("Stage: tools", () => {
   const listener: ToolState.ToolState<number> = {
     id: "listener",
     on: (input, n) => {
-      heard.push(input._tag === "Key" ? input.key : input._tag)
+      heard.push(isKey(input) ? input.key : input._tag)
       return ToolState.stay(n + 1)
     }
   }
@@ -271,7 +294,7 @@ describe("Stage: tools", () => {
       for (const i of [down(50, 0), move(140, 1), up(140, 2), key("Tab")]) yield* stage.input(i)
       expect([starts, heard]).toEqual([1, ["Down", "Move", "Up", "Tab"]])
       expect(yield* valueOf(stage)).toBe(150)
-      expect(yield* showing(stage, (i) => i._tag === "Hover")).toEqual({ _tag: "Hover", part: "knob" })
+      expect(yield* showing(stage, isHover)).toEqual({ _tag: "Hover", part: "knob" })
     })
 
   it.live("each tool is started once and stepped with every input, in order, beside the stage's own handling", () =>
@@ -288,7 +311,7 @@ describe("Stage: tools", () => {
   const brittle = ToolState.tool<number>({
     id: "brittle",
     on: (input, n) => {
-      if (input._tag === "Key" && input.key === "Home") throw broken
+      if (isKey(input) && input.key === "Home") throw broken
       return ToolState.stay(n)
     }
   }, 0)
@@ -315,7 +338,7 @@ describe("Stage: tools", () => {
       yield* rejects(
         outlives({ ...swallowing, input: (i) => Effect.catchDefect(swallowing.input(i), () => Effect.void) })
       )
-      yield* rejects(outlives(rewriting(yield* stageOf({ tools: [brittle] }), (i) => (i._tag === "Down" ? [] : [i]))))
+      yield* rejects(outlives(rewriting(yield* stageOf({ tools: [brittle] }), (i) => (isDown(i) ? [] : [i]))))
     }))
 })
 

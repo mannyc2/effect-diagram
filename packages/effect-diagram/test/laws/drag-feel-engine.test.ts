@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { driver } from "../feel/engine.ts"
 import { draw, type Knob, ROW, type Slider, target, xOf } from "../feel/slider.ts"
+import { isRect } from "../tags.ts"
 
 const START: Slider = { a: 0, b: 0.5, c: 0, d: 0, e: 0 }
 
@@ -65,7 +66,7 @@ const stepUntil = (
 
 const boxOf = (scene: Scene.Scene, id: string) => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
-  return mark?._tag === "Rect" ? { x: mark.x, y: mark.y } : undefined
+  return isRect(mark) ? { x: mark.x, y: mark.y } : undefined
 }
 
 describe("the correct engine, worked by hand", () => {

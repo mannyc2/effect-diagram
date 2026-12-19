@@ -11,8 +11,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import * as Tracer from "effect/Tracer"
@@ -31,6 +33,10 @@ import {
   tagged,
   taggedAt
 } from "./drag/slider.ts"
+
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isEngineRound = /*#__PURE__*/ eventIs("EngineRound")
 
 /** The drag's events and spans as a host takes them: a recorder that takes every category, a tracer that keeps spans. */
 interface Recording {
@@ -62,7 +68,7 @@ type EventOf<T extends Observe.Tag> = Extract<Observe.Event, { readonly _tag: T 
 
 /** The events of one case the entries hold, in order. */
 const eventsOf = <T extends Observe.Tag>(entries: ReadonlyArray<Observe.Entry>, tag: T): ReadonlyArray<EventOf<T>> =>
-  Array.filter(Array.map(entries, (e) => e.event), (e): e is EventOf<T> => e._tag === tag)
+  Array.filter(Array.map(entries, (e) => e.event), (e): e is EventOf<T> => Predicate.isTagged(e, tag))
 
 /** The entries a recording filed under any of `spans`. */
 const under = (rec: Recording, spans: ReadonlyArray<Tracer.Span | undefined>): ReadonlyArray<Observe.Entry> => {
@@ -81,7 +87,7 @@ const wideOf = (rec: Recording): EventOf<"WideEvent"> | undefined => {
 }
 
 /** The cases the drag tells. */
-const DRAG_SAYS: ReadonlySet<Observe.Tag> = new Set<Observe.Tag>(["DragFrame", "EngineRound", "WideEvent"])
+const isDragSaid = /*#__PURE__*/ Predicate.or(Predicate.or(eventIs("DragFrame"), isEngineRound), eventIs("WideEvent"))
 
 /** Every render costs 20 ms of the clock, so the renders' moving average is 20 once one lands. */
 const costly = slider({
@@ -131,7 +137,7 @@ describe("Drag traced", () => {
       expect(feel).toEqual([{ _tag: "EngineRound", engine: "drag/feel", phase: "switch", round: 1, value: 8 }])
       // Told to the sink, each under a span of the drag's, and none put on a span as one of its events.
       const own = new Set(Array.map(rec.spans, (s) => s.spanId))
-      const entries = Array.filter(rec.sink.snapshot(), (e) => DRAG_SAYS.has(e.event._tag))
+      const entries = Array.filter(rec.sink.snapshot(), (e) => isDragSaid(e.event))
       expect(entries.length).toBeGreaterThan(0)
       expect(Array.every(entries, (e) => e.span !== undefined && own.has(e.span))).toBe(true)
       expect(Array.flatMap(rec.spans, (s) => s.events)).toEqual([])
@@ -338,7 +344,7 @@ describe("Drag recorded by a flight recorder alone, with Effect's native tracer"
           Effect.withParentSpan(span),
           Effect.as(span.spanId)
         ))
-      const entries = Array.filter(recorder.snapshot(), (e) => DRAG_SAYS.has(e.event._tag))
+      const entries = Array.filter(recorder.snapshot(), (e) => isDragSaid(e.event))
       expect(entries.length).toBeGreaterThan(0)
       expect(Array.dedupe(Array.map(entries, (e) => e.span))).toEqual([id])
     }))
@@ -370,7 +376,8 @@ describe("Drag captured", () => {
       }
       // Each event once, as the recorder's and under its span: the batches' frames on the batches, the drop's and the
       // wide event on the session.
-      const at = (tag: Observe.Tag) => Array.map(Array.filter(entries, (e) => e.event._tag === tag), (e) => e.span)
+      const at = (tag: Observe.Tag) =>
+        Array.map(Array.filter(entries, (e) => Predicate.isTagged(e.event, tag)), (e) => e.span)
       expect(at("DragFrame")).toEqual([...batches, session?.id])
       expect(at("WideEvent")).toEqual([session?.id])
       expect(Array.map(eventsOf(entries, "DragFrame"), (f) => f.session)).toEqual(Array.replicate(session?.id, 3))
@@ -452,7 +459,7 @@ describe("Drag traced, as it ends", () => {
       const sink: Observe.Sink = {
         mask: Observe.SOLVER,
         emit: (event) => {
-          if (event._tag === "EngineRound") happened.push(`EngineRound ${event.engine}`)
+          if (isEngineRound(event)) happened.push(`EngineRound ${event.engine}`)
         }
       }
       // Pressed at 50, its renders landed; then an edit regenerates the drag into epoch 1, which draws what it shows

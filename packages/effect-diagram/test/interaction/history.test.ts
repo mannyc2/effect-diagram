@@ -17,9 +17,22 @@ import * as ToolState from "effect-diagram/ToolState"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
+
+/** The inputs' guards, a pointer's events one variant a tag. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<Board.Input>>()
+const isMove = /*#__PURE__*/ isInput("Move")
+const isUp = /*#__PURE__*/ isInput("Up")
+const isCancel = /*#__PURE__*/ isInput("Cancel")
+const isKey = /*#__PURE__*/ isInput("Key")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
 
 const { InteractionLaws } = Testing
 
@@ -31,7 +44,7 @@ const boardFor = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, opt
 
 /** The change a board shows for the part it drags: none where it drags nothing, or shows `stay`. */
 const shown = <M>(s: Board.State<M>) =>
-  s.interaction._tag === "Dragging"
+  isDragging(s.interaction)
     ? Option.filter(s.interaction.preview.choice, (c) => c.patch.length > 0)
     : Option.none()
 
@@ -54,13 +67,13 @@ const besides = <M, E>(
           const showed = shown(yield* SubscriptionRef.get(made.board.state))
           yield* made.board.input(input)
           yield* made.settle
-          const dragging = (yield* SubscriptionRef.get(made.board.state)).interaction._tag === "Dragging"
+          const dragging = isDragging((yield* SubscriptionRef.get(made.board.state)).interaction)
           if (ends(input) && !dragging && Option.isSome(showed)) yield* after(made.board, showed.value)
         })
     }
   }))
 
-const isDrop = (input: Board.Input) => input._tag === "Up" || (input._tag === "Key" && input.key === "Enter")
+const isDrop = (input: Board.Input) => isUp(input) || (isKey(input) && input.key === "Enter")
 
 /** Broken: a board whose drop, by a release or Enter, lands the change it showed a second time. */
 const twice = <M, E>(diagram: Diagram.Diagram<M, E>) =>
@@ -70,7 +83,7 @@ const twice = <M, E>(diagram: Diagram.Diagram<M, E>) =>
 const escapeLands = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   besides(
     diagram,
-    (input) => input._tag === "Key" && input.key === "Escape",
+    (input) => isKey(input) && input.key === "Escape",
     (board, c) => Effect.ignore(board.edit(c.patch))
   )
 
@@ -95,8 +108,8 @@ const keepsPress = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, o
           const was = yield* SubscriptionRef.get(made.board.state)
           yield* made.board.input(input)
           yield* made.settle
-          const cancels = input._tag === "Cancel" || (input._tag === "Key" && input.key === "Escape")
-          if (cancels && was.interaction._tag !== "Dragging") yield* made.board.select(was.selection)
+          const cancels = isCancel(input) || (isKey(input) && input.key === "Escape")
+          if (cancels && !isDragging(was.interaction)) yield* made.board.select(was.selection)
         })
     }
   }))
@@ -112,21 +125,20 @@ const withState = (id: string, on: Chart["on"]): Chart => ({
 /** Broken: a chart whose press drags on its pointer's first move, slop or none. */
 const noSlop = withState(
   "pointing",
-  (input, ctx) =>
-    input._tag === "Move" && input.pointer === ctx.pointer ? ToolState.enter("dragging") : ToolState.stay()
+  (input, ctx) => isMove(input) && input.pointer === ctx.pointer ? ToolState.enter("dragging") : ToolState.stay()
 )
 
 /** Broken: a chart whose pinch ends at a press, the press lost. */
 const pinchLoses = withState(
   "pinching",
-  (input) => input._tag === "Pinch" ? ToolState.stay() : ToolState.enter("idle", { pointer: undefined })
+  (input) => isPinch(input) ? ToolState.stay() : ToolState.enter("idle", { pointer: undefined })
 )
 
 /** Broken: a chart deaf to Enter and Space, which drop a pointer's drag on the board. */
 const deafToEnter: Chart = {
   ...ToolState.pointer,
   on: (input, ctx) =>
-    input._tag === "Key" && (input.key === "Enter" || input.key === "Space")
+    isKey(input) && (input.key === "Enter" || input.key === "Space")
       ? ToolState.stay()
       : ToolState.pointer.on(input, ctx)
 }

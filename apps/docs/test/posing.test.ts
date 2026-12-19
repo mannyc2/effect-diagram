@@ -30,6 +30,7 @@ import { type BodyName, bodyOf, type BodyPose, type Face, faceOf } from "../src/
 import * as Shapes from "../src/character/Shapes.ts"
 import { type Fact, start, type State, YOURS } from "../src/character/State.ts"
 import { boxOf, centre, drag } from "./boardDrag.ts"
+import { isDragging, isPath } from "./tags.ts"
 
 const view = { x: 0, y: 0, width: 400, height: 320 }
 const page = { x: 0, y: 0, width: 1280, height: 800 }
@@ -79,7 +80,7 @@ layer(Text.layerBuiltin)((it) => {
       for (const [by, name] of pulls) {
         const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
         const shown = yield* drag(recorded, top, { x: top.x + by.x, y: top.y + by.y })
-        expect(shown._tag === "Dragging" ? Option.getOrUndefined(shown.preview.choice)?.key : shown._tag).toBe(
+        expect(isDragging(shown) ? Option.getOrUndefined(shown.preview.choice)?.key : shown._tag).toBe(
           `pose:${name}`
         )
         const { model: m, scene } = yield* landedOn(recorded)
@@ -109,7 +110,7 @@ layer(Text.layerBuiltin)((it) => {
       // start's scene lands nothing (spec 04 §4.1 law 13).
       const shown = yield* drag(recorded, grip, { x: grip.x, y: grip.y + 16 })
       expect(shown._tag).toBe("Dragging")
-      if (shown._tag !== "Dragging") return
+      if (!isDragging(shown)) return
       // The join keys the state it makes by the weights: `join:` and each face's share.
       expect(String.startsWith(Option.getOrUndefined(shown.preview.choice)?.key ?? "", "join:")).toBe(true)
       const { model: m } = yield* landedOn(recorded)
@@ -195,7 +196,7 @@ describe("the face's mouth, as the board draws it", () => {
     let twice = 0
     for (let i = 0; i + 3 < p.length; i += 2) twice += p[i]! * p[i + 3]! - p[i + 2]! * p[i + 1]!
     return {
-      closed: mouth._tag === "Path" ? Array.map(mouth.outline.contours, (c) => c.closed) : [],
+      closed: isPath(mouth) ? Array.map(mouth.outline.contours, (c) => c.closed) : [],
       fill: mouth.paint?.fill,
       upper: Array.map(Array.take(p, 14), (n) => Number.round(n, 6)),
       area: Number.round(Math.abs(twice / 2), 2)

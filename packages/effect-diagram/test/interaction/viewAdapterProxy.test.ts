@@ -15,6 +15,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -29,6 +30,10 @@ import type { Html } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import type { Play } from "effect/ui/testing"
 import { Locator, TestHost } from "effect/ui/testing"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
+
+/** Whether a test host's node is text. */
+const isTextNode = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Text")
 
 const { InteractionLaws } = Testing
 
@@ -69,7 +74,7 @@ const byName = Order.mapInput(String.Order, ([name]: readonly [string, string]) 
 
 /** What the test host shows: each element with its attributes in name order, and the text. */
 const markup = (node: TestHost.TestNode): string => {
-  if (node._tag === "Text") return node.text
+  if (isTextNode(node)) return node.text
   const attrs = Array.map(Array.sort(Record.toEntries(node.attrs), byName), ([name, value]) => ` ${name}="${value}"`)
   return `<${node.tag}${Array.join(attrs, "")}>${Array.join(Array.map(node.children, markup), "")}</${node.tag}>`
 }
@@ -159,22 +164,21 @@ const runOf = (viewing: Viewing) => (over: Testing.InteractionLaws.Over) =>
 const law = (viewing: Viewing) =>
   InteractionLaws.viewAdapterProxyLaw(runOf(viewing)).pipe(Effect.provide(Text.layerBuiltin))
 
+/** A pointer's input in words: its sample by its count and time. */
+const pointerOf = (g: Extract<Board.Input, { readonly sample: unknown }>): string =>
+  `${g._tag} ${g.sample.seq} at ${g.sample.t} ms`
+
 /** What a run gave the board, in words: a resize's width, a key, a pointer's sample by its count and time. */
-const inputOf = (g: Given): string => {
-  switch (g._tag) {
-    case "Resized":
-      return `resized to ${g.width}`
-    case "Key":
-      return g.key
-    case "Down":
-    case "Move":
-    case "Up":
-    case "Cancel":
-      return `${g._tag} ${g.sample.seq} at ${g.sample.t} ms`
-    default:
-      return g._tag
-  }
-}
+const inputOf: (g: Given) => string = /*#__PURE__*/ Data.taggedEnum<ByTag<Given>>().$match({
+  Resized: (g) => `resized to ${g.width}`,
+  Key: (g) => g.key,
+  Down: pointerOf,
+  Move: pointerOf,
+  Up: pointerOf,
+  Cancel: pointerOf,
+  Wheel: (g) => g._tag,
+  Pinch: (g) => g._tag
+})
 
 /** What a content shows a reader in words: the zoom HUD's level, whether snap guides are drawn, the live region. */
 const shownIn = (content: string): string => {

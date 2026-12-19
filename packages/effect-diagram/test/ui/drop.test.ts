@@ -26,6 +26,7 @@ import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -37,6 +38,11 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+
+/** The events' guards. */
+const { $is: isEvent } = /*#__PURE__*/ Data.taggedEnum<Board.Event>()
+const isEdited = /*#__PURE__*/ isEvent("Edited")
+const isRefused = /*#__PURE__*/ isEvent("Refused")
 
 const kanban = Kanban.guide.example as KanbanModel
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
@@ -107,7 +113,7 @@ const carried = (
     for (let i = 0; i < 30; i++) yield* frame
     const s = yield* SubscriptionRef.get(recorded.board.state)
     const told = Array.map(
-      Array.filter(yield* recorded.events, (e) => e._tag === "Edited" || e._tag === "Refused"),
+      Array.filter(yield* recorded.events, (e) => isEdited(e) || isRefused(e)),
       (e) => e._tag
     )
     const dropped: Dropped = {

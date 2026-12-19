@@ -7,6 +7,7 @@
  */
 import * as Data from "effect/Data"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import { applyXY, invert } from "../geometry/affine.ts"
 import { center, spot } from "../geometry/box.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
@@ -27,6 +28,9 @@ const isLike = /*#__PURE__*/ shapeIs("Like")
 const isEllipse = /*#__PURE__*/ shapeIs("Ellipse")
 const isPoly = /*#__PURE__*/ shapeIs("Poly")
 const isRect = /*#__PURE__*/ shapeIs("Rect")
+
+/** Whether a place is an anchor, not a point: a point has no tag. */
+export const isAnchor = (u: unknown): u is AnchorExpr => Predicate.hasProperty(u, "_tag")
 
 /** A node as anchors see it: its box at rest, its outline's shape, and its pose's map (none at rest). */
 export interface Target {

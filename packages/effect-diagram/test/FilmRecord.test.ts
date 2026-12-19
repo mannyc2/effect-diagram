@@ -14,10 +14,12 @@ import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -27,25 +29,21 @@ import { dot, page, rest } from "./script-actor.ts"
 
 const decodeContact = Schema.decodeUnknownEffect(Script.Contact)
 
+const { $is: callIs, $match: matchCall } = /*#__PURE__*/ Data.taggedEnum<HostTesting.Call>()
+const isPressed = /*#__PURE__*/ Data.taggedEnum<Script.ContactFact>().$is("Pressed")
+/** A call that sends the page input: a move or a contact. */
+const isInput = /*#__PURE__*/ Predicate.or(callIs("Move"), callIs("Perform"))
+
 /** A call as a word and its frame or time: "show 3", "perform copy", "step 100", "capture 3". */
-const said = (call: HostTesting.Call): string => {
-  switch (call._tag) {
-    case "Hold":
-      return "hold"
-    case "Release":
-      return "release"
-    case "Show":
-      return `show ${call.frame}`
-    case "Capture":
-      return `capture ${call.frame}`
-    case "Step":
-      return `step ${Math.round(call.time)}`
-    case "Perform":
-      return `perform ${"part" in call.contact.fact ? call.contact.fact.part : call.contact.fact._tag}`
-    case "Move":
-      return "move"
-  }
-}
+const said: (call: HostTesting.Call) => string = /*#__PURE__*/ matchCall({
+  Hold: () => "hold",
+  Release: () => "release",
+  Show: (call) => `show ${call.frame}`,
+  Capture: (call) => `capture ${call.frame}`,
+  Step: (call) => `step ${Math.round(call.time)}`,
+  Perform: (call) => `perform ${"part" in call.contact.fact ? call.contact.fact.part : call.contact.fact._tag}`,
+  Move: () => "move"
+})
 
 layer(Page.layerOf(page))("Film.record", (it) => {
   it.effect("shows a frame, performs the contacts due on it, then steps the page's time to the frame's and captures", () =>
@@ -60,7 +58,7 @@ layer(Page.layerOf(page))("Film.record", (it) => {
       )
       expect(line.problems).toEqual([])
       const film = Film.make({ cast: [Film.cast(line, "dot")], width: 1280, height: 720 })
-      const press = Option.getOrThrow(Array.findFirst(film.cues, (c) => c.fact._tag === "Pressed"))
+      const press = Option.getOrThrow(Array.findFirst(film.cues, (c) => isPressed(c.fact)))
       expect(press.frame).toBe(30)
 
       const host = yield* HostTesting.recorder()
@@ -145,8 +143,7 @@ const carry: Film.Cast = {
 }
 
 /** The input a host was sent: its moves and contacts, in order. */
-const inputs = (calls: ReadonlyArray<HostTesting.Call>) =>
-  Array.filter(calls, (c) => c._tag === "Move" || c._tag === "Perform")
+const inputs = (calls: ReadonlyArray<HostTesting.Call>) => Array.filter(calls, isInput)
 
 layer(Page.layerOf(page))("A film's input and frame rules", (it) => {
   it.effect("a release between two frames at a line's very end is sent on its frame: the film runs through it", () =>

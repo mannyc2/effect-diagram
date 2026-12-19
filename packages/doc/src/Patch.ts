@@ -84,8 +84,10 @@ export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
   (patch: Patch): (model: M) => Result.Result<M, Problem.DiagramError>
   (model: M, patch: Patch): Result.Result<M, Problem.DiagramError>
 } => {
-  // Benign memo (PAT-19): a model's encoding is a pure function of it, kept no longer than the model is.
+  // Benign memos (PAT-19): a model's encoding and its empty-patch check are pure functions of the model, kept no
+  // longer than the model itself.
   const encoded = new WeakMap<object, unknown>()
+  const emptyChecked = new WeakMap<object, Checked<M>>()
   const encode = (model: M): unknown => {
     if (!Predicate.isObject(model)) return Check.encode(diagram.schema, model)
     const known = encoded.get(model)
@@ -96,8 +98,16 @@ export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
   }
   return dual(
     2,
-    (model: M, patch: Patch): Checked<M> =>
-      Result.flatMap(run(diagram.collections, encode(model), patch), (doc) => Check.check(diagram.schema, doc))
+    (model: M, patch: Patch): Checked<M> => {
+      if (patch.length === 0 && Predicate.isObject(model)) {
+        const hit = emptyChecked.get(model)
+        if (hit !== undefined) return hit
+        const checked = Check.check(diagram.schema, encode(model))
+        emptyChecked.set(model, checked)
+        return checked
+      }
+      return Result.flatMap(run(diagram.collections, encode(model), patch), (doc) => Check.check(diagram.schema, doc))
+    }
   )
 }
 

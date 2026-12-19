@@ -22,6 +22,7 @@ import * as Request from "effect/Request"
 import * as RequestResolver from "effect/RequestResolver"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Semaphore from "effect/Semaphore"
 import * as String from "effect/String"
 import { decoded, parseDataUrl } from "./dataUrl.ts"
 import { mimeOf, sizeOf } from "./imageHeader.ts"
@@ -80,8 +81,11 @@ const resolveWith =
         : Effect.succeed({ bytes, mime })
     })
 
-/** The most pictures a layer keeps. */
+/** The most pictures a layer keeps, unless told, and the most sizes. */
 const KEPT = 256
+
+/** How many pictures a layer reads at once, and the most it reads in one batch. */
+const READS = 8
 
 /** Without a service: raster data URLs decode, and nothing else resolves. */
 const alone = /*#__PURE__*/ resolveWith((href) => Effect.fail(refuse(href, "no Assets service resolves it")))
@@ -96,8 +100,19 @@ export class ResolveImage extends /*#__PURE__*/ Request.TaggedClass("ResolveImag
   AssetError
 > {}
 
-/** The cache's name in what it tells a sink. */
-const CACHE = "render/assets"
+/** What an address resolves to as a layer keeps it: `K` is the address, or the request for it. */
+interface Kept<K, A> {
+  /** The cache's name in what it tells a sink. */
+  readonly name: string
+  readonly cache: Cache.Cache<K, A, AssetError>
+  readonly hrefOf: (key: K) => string
+  /** The bytes a kept value holds, when it tells them. */
+  readonly bytesOf?: ((value: A) => number) | undefined
+}
+
+/** What reads is kept, and what fails is kept for no time, so the next lookup tries again. */
+const keptFor = (exit: Exit.Exit<unknown, unknown>): Duration.Duration =>
+  Exit.isSuccess(exit) ? Duration.infinity : Duration.zero
 
 /** The longest key an event names an address by. */
 const KEY_LENGTH = 200
@@ -117,9 +132,9 @@ export const keyOf = (href: string): string => {
   return key.length > KEY_LENGTH ? `${String.slice(key, 0, KEY_LENGTH - 1)}…` : key
 }
 
-/** The requests a cache of `size` keys drops, oldest first, to take one more within `capacity`. */
-const dropped = (keys: Iterable<ResolveImage>, size: number, capacity: number): Array<ResolveImage> => {
-  const out: Array<ResolveImage> = []
+/** The keys a cache of `size` drops, oldest first, to take one more within `capacity`. */
+const dropped = <K>(keys: Iterable<K>, size: number, capacity: number): Array<K> => {
+  const out: Array<K> = []
   for (const key of keys) {
     if (out.length >= size + 1 - capacity) break
     out.push(key)
@@ -128,81 +143,116 @@ const dropped = (keys: Iterable<ResolveImage>, size: number, capacity: number): 
 }
 
 /**
- * Whether the cache holds `value` for `request` now. A read whose entry the cache dropped to make room while it ran (a
+ * Whether the cache holds `value` for `key` now. A read whose entry the cache dropped to make room while it ran (a
  * lookup beside it missed) is handed to its callers but not kept, and an entry since made again is another read's.
  */
-const keeps = (cache: Cache.Cache<ResolveImage, Resolved, AssetError>, request: ResolveImage, value: Resolved) =>
-  Option.exists(MutableHashMap.get(cache.map, request), (entry) => {
+const keeps = <K, A>(cache: Cache.Cache<K, A, AssetError>, key: K, value: A): boolean =>
+  Option.exists(MutableHashMap.get(cache.map, key), (entry) => {
     const exit = entry.fiber.pollUnsafe()
     return exit !== undefined && Exit.isSuccess(exit) && exit.value === value
   })
 
 /**
- * `Cache.get`, told to `sink` as `CacheOp`s of `render/assets`, keyed by the address (`keyOf`): a `hit` when the cache
- * holds the address (read, or being read), else a `miss`, an `evict` for each oldest address it drops to make room
- * (a cache past its capacity drops the oldest, as soon as the miss's entry is made: a lookup always waits a turn for
- * its batch, so even one that fails makes room), and a `store` of the bytes it read and keeps (`keeps`: what fails is
- * not kept, nor a read dropped by lookups that missed at once beside it).
+ * `Cache.get`, told to `sink` as the cache's `CacheOp`s, keyed by the address (`keyOf`): a `hit` when the cache holds
+ * the address (read, or being read), else a `miss`, an `evict` for each oldest address it drops to make room (a cache
+ * past its capacity drops the oldest, as soon as the miss's entry is made: a lookup always waits a turn, so even one
+ * that fails makes room), and a `store` of what it read and keeps (`keeps`: what fails is not kept, nor a read dropped
+ * by lookups that missed at once beside it).
  */
-const observedGet = (
-  cache: Cache.Cache<ResolveImage, Resolved, AssetError>,
-  request: ResolveImage,
-  capacity: number,
+const observedGet = <K, A>(
+  { bytesOf, cache, hrefOf, name }: Kept<K, A>,
+  at: K,
   sink: Observe.Sink
-): Effect.Effect<Resolved, AssetError> =>
+): Effect.Effect<A, AssetError> =>
   Effect.gen(function*() {
-    const key = keyOf(request.href)
-    if (yield* Cache.has(cache, request)) {
-      sink.emit({ _tag: "CacheOp", cache: CACHE, op: "hit", key })
-      return yield* Cache.get(cache, request)
+    const key = keyOf(hrefOf(at))
+    if (yield* Cache.has(cache, at)) {
+      sink.emit({ _tag: "CacheOp", cache: name, op: "hit", key })
+      return yield* Cache.get(cache, at)
     }
     const size = yield* Cache.size(cache)
-    const evicted = size >= capacity ? dropped(yield* Cache.keys(cache), size, capacity) : []
-    sink.emit({ _tag: "CacheOp", cache: CACHE, op: "miss", key })
-    const exit = yield* Effect.exit(Cache.get(cache, request))
-    for (const old of evicted) sink.emit({ _tag: "CacheOp", cache: CACHE, op: "evict", key: keyOf(old.href) })
-    if (Exit.isSuccess(exit) && keeps(cache, request, exit.value)) {
-      sink.emit({ _tag: "CacheOp", cache: CACHE, op: "store", key, size: exit.value.bytes.length })
+    const evicted = size >= cache.capacity ? dropped(yield* Cache.keys(cache), size, cache.capacity) : []
+    sink.emit({ _tag: "CacheOp", cache: name, op: "miss", key })
+    const exit = yield* Effect.exit(Cache.get(cache, at))
+    for (const old of evicted) sink.emit({ _tag: "CacheOp", cache: name, op: "evict", key: keyOf(hrefOf(old)) })
+    if (Exit.isSuccess(exit) && keeps(cache, at, exit.value)) {
+      const held = bytesOf === undefined ? undefined : { size: bytesOf(exit.value) }
+      sink.emit({ _tag: "CacheOp", cache: name, op: "store", key, ...held })
     }
     return yield* exit
   })
 
+/** A lookup in a layer's cache; the sink in effect read once, and told under one that takes `CACHE`. */
+const lookup = <K, A>(kept: Kept<K, A>, at: K): Effect.Effect<A, AssetError> =>
+  Effect.flatMap(
+    Observe.bound(Observe.CACHE),
+    (sink) => (sink === undefined ? Cache.get(kept.cache, at) : observedGet(kept, at, sink))
+  )
+
 /**
- * The service over `load`: each address read once through a `RequestResolver` whose requests are kept in a cache
- * (`RequestResolver.asCache`), so lookups asked at once are one read and a later frame's lookup is none; what reads is
- * kept, and what fails is tried again next time (a failure is kept for no time, which `withCache` cannot say). `check`
- * is asked of every picture's bytes, a raster data URL's (decoded here, never through `load`) among them. Each lookup
- * reads the sink in effect once: under one that takes `CACHE`, it is told (`observedGet`).
+ * Pictures read a batch at a time: the lookups asked in one turn, `READS` to a batch, and no more than `READS` reading
+ * at once however many batches wait (they share `reads`). Each read runs in the context of the lookup that asked for
+ * it, so it tells that one's sink, and answers it as soon as it ends: a slow picture holds up none beside it. A batch
+ * waits a turn before it reads, as a full one starts inside the lookup that filled it.
+ */
+const batched = (
+  read: (href: string) => Effect.Effect<Resolved, AssetError>,
+  reads: Semaphore.Semaphore
+): RequestResolver.RequestResolver<ResolveImage> =>
+  RequestResolver.batchN(
+    RequestResolver.make<ResolveImage>((entries) =>
+      Effect.andThen(
+        Effect.yieldNow,
+        Effect.forEach(
+          entries,
+          (entry) =>
+            Semaphore.withPermit(reads, read(entry.request.href)).pipe(
+              Effect.updateContext((_: Context.Context<never>) => entry.context),
+              Effect.exit,
+              Effect.flatMap((exit) => Request.complete(entry, exit))
+            ),
+          { concurrency: READS, discard: true }
+        )
+      )
+    ),
+    READS
+  )
+
+/**
+ * The service over `load`: each address read once through a `RequestResolver` that reads in bounded batches
+ * (`batched`) and whose requests are kept in a cache (`RequestResolver.asCache`), so lookups asked at once are one read
+ * and a later frame's lookup is none; what reads is kept, and what fails is tried again next time (`keptFor`, which
+ * `withCache` cannot say). `check` is asked of every picture's bytes, a raster data URL's (decoded here, never through
+ * `load`) among them. A picture's size is kept beside it in a cache of its own, which outlives its bytes. Each lookup
+ * is told to a sink that takes `CACHE` (`observedGet`): the pictures' as `render/assets`, the sizes' as
+ * `render/probes`.
  */
 export const make = (
   load: (href: string) => Effect.Effect<Uint8Array, AssetError>,
   capacity: number = KEPT,
   check: Check = passed
 ) =>
-  Effect.map(
-    RequestResolver.asCache(
-      RequestResolver.fromEffect((entry: Request.Entry<ResolveImage>) => resolveWith(load, check)(entry.request.href)),
-      {
-        capacity,
-        timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)
-      }
-    ),
-    (cache) => {
-      const resolve = (href: string) =>
-        Effect.flatMap(Observe.bound(Observe.CACHE), (sink) => {
-          const request = new ResolveImage({ href })
-          return sink === undefined ? Cache.get(cache, request) : observedGet(cache, request, capacity, sink)
-        })
-      return Assets.of({
-        resolve,
-        probe: (href) =>
-          Effect.flatMap(resolve(href), (r) => {
-            const size = sizeOf(r.bytes)
-            return size === undefined ? Effect.fail(refuse(href, "its size does not read")) : Effect.succeed(size)
-          })
-      })
+  Effect.gen(function*() {
+    const resolver = batched(resolveWith(load, check), yield* Semaphore.make(READS))
+    const pictures: Kept<ResolveImage, Resolved> = {
+      name: "render/assets",
+      cache: yield* RequestResolver.asCache(resolver, { capacity, timeToLive: keptFor }),
+      hrefOf: (request) => request.href,
+      bytesOf: (picture) => picture.bytes.length
     }
-  )
+    const resolve = (href: string) => lookup(pictures, new ResolveImage({ href }))
+    const measure = (href: string): Effect.Effect<Scene.Size, AssetError> =>
+      Effect.flatMap(Effect.andThen(Effect.yieldNow, resolve(href)), (picture) => {
+        const size = sizeOf(picture.bytes)
+        return size === undefined ? Effect.fail(refuse(href, "its size does not read")) : Effect.succeed(size)
+      })
+    const sizes: Kept<string, Scene.Size> = {
+      name: "render/probes",
+      cache: yield* Cache.makeWith(measure, { capacity: KEPT, timeToLive: keptFor }),
+      hrefOf: (href) => href
+    }
+    return Assets.of({ resolve, probe: (href) => lookup(sizes, href) })
+  })
 
 const isMap = (p: unknown): p is ReadonlyMap<string, Uint8Array> => p instanceof Map
 

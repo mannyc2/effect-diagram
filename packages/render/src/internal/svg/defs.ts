@@ -11,6 +11,7 @@
  * - Effects chain in order, each reading what the one before drew: a shadow under it, a sticker's outline under it
  *   (and the outline's shadow under that), a glow under it or inside its edge, a blur, grain over it.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -472,17 +473,8 @@ export const markFilter = (m: Scene.Mark, defs: Scene.Defs | undefined, noise?: 
 
 type Matrix = Scene.Matrix
 
-const times = (p: Matrix, q: Matrix): Matrix => [
-  p[0] * q[0] + p[2] * q[1],
-  p[1] * q[0] + p[3] * q[1],
-  p[0] * q[2] + p[2] * q[3],
-  p[1] * q[2] + p[3] * q[3],
-  p[0] * q[4] + p[2] * q[5] + p[4],
-  p[1] * q[4] + p[3] * q[5] + p[5]
-]
-
 const within = (t: Matrix | undefined, own: Matrix | undefined): Matrix | undefined =>
-  t === undefined ? own : own === undefined ? t : times(t, own)
+  t === undefined ? own : own === undefined ? t : Geometry.times(t, own)
 
 /** Each mark nodes draw, through `t` and the map of each node that holds it. */
 const marksOf = (all: ReadonlyArray<Scene.Nested>, t: Matrix | undefined, out: Array<Scene.Mark>): void => {

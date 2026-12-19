@@ -23,6 +23,7 @@
  * Text, icons and pictures are left as they are, and so is a mark cut by a clip, under a map that cannot be undone, or
  * shrunk to nothing (drawn as nothing, its line has no width to divide). Plain.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 
@@ -58,33 +59,70 @@ const misses = (scene: Scene.Scene, m: Scene.Mark): boolean => {
 
 const faded = (opacity: number | undefined): boolean => opacity !== undefined && opacity < 1
 
-/** The groups a mark sits in, from its own out. */
-const groupsOf = (byId: ReadonlyMap<string, Scene.Group>, m: Scene.Mark): ReadonlyArray<Scene.Group> => {
-  const out: Array<Scene.Group> = []
-  for (let g = m.group === undefined ? undefined : byId.get(m.group); g !== undefined && !out.includes(g);) {
-    out.push(g)
-    g = g.parent === undefined ? undefined : byId.get(g.parent)
-  }
-  return out
+/** A scene's groups: by id, and the one each mark and group sits in. */
+const groupsIn = (scene: Scene.Scene) => {
+  const all = scene.groups ?? []
+  const byId = new Map(Array.map(all, (g) => [g.id, g] as const))
+  const named = (id: string | undefined): Scene.Group | undefined => (id === undefined ? undefined : byId.get(id))
+  return { all, around: (m: Scene.Mark) => named(m.group), parent: (g: Scene.Group) => named(g.parent) }
 }
 
-/** The scene without the marks no frame shows; the same scene when every mark shows. */
+/**
+ * The groups that pass `test`, or sit in one that does, however deep. Each group is asked once: a walk out from a
+ * group stops at one already known, or where its groups come back on themselves (each group of such a ring sits in
+ * all of it).
+ */
+const groupsWithin = (
+  { all, parent }: ReturnType<typeof groupsIn>,
+  test: (g: Scene.Group) => boolean
+): ReadonlySet<Scene.Group> => {
+  const known = new Map<Scene.Group, boolean>()
+  for (const start of all) {
+    const chain = new Set<Scene.Group>()
+    let g: Scene.Group | undefined = start
+    while (g !== undefined && !known.has(g) && !chain.has(g)) {
+      chain.add(g)
+      g = parent(g)
+    }
+    const walked = [...chain]
+    let passes = g !== undefined && (known.get(g) ?? Array.some(walked.slice(walked.indexOf(g)), test))
+    for (const inner of Array.reverse(walked)) {
+      passes = passes || test(inner)
+      known.set(inner, passes)
+    }
+  }
+  return new Set(Array.filter(all, (g) => known.get(g) === true))
+}
+
+/**
+ * The scene without the marks no frame shows; the same scene when every mark shows. What its groups say is read once a
+ * group, so the work grows with the marks and the groups, not with one times the other.
+ */
 const dropUnseen = (scene: Scene.Scene): Scene.Scene => {
-  const byId = new Map(Array.map(scene.groups ?? [], (g) => [g.id, g] as const))
-  const fadedGroups = Array.filter(scene.groups ?? [], (g) => faded(g.opacity))
-  if (!Array.some(scene.marks, (m) => faded(m.paint?.opacity)) && fadedGroups.length === 0) return scene
-  const inFaded = (m: Scene.Mark): boolean => Array.some(groupsOf(byId, m), (g) => faded(g.opacity))
+  const groups = groupsIn(scene)
+  if (
+    !Array.some(scene.marks, (m) => faded(m.paint?.opacity)) && !Array.some(groups.all, (g) => faded(g.opacity))
+  ) return scene
+  const inside = (some: ReadonlySet<Scene.Group>, m: Scene.Mark): boolean => {
+    const g = groups.around(m)
+    return g !== undefined && some.has(g)
+  }
+  const fading = groupsWithin(groups, (g) => faded(g.opacity))
   const missing = new Set(
-    Array.filter(scene.marks, (m) => (faded(m.paint?.opacity) || inFaded(m)) && misses(scene, m))
+    Array.filter(scene.marks, (m) => (faded(m.paint?.opacity) || inside(fading, m)) && misses(scene, m))
   )
+  // The groups that hold a mark that shows on the canvas, however deep: a walk out stops at one already found.
+  const showing = new Set<Scene.Group>()
+  for (const m of scene.marks) {
+    if (missing.has(m)) continue
+    for (let g = groups.around(m); g !== undefined && !showing.has(g); g = groups.parent(g)) showing.add(g)
+  }
   // A faded group with no effect of its own (a shadow may reach in) none of whose marks shows on the canvas.
-  const gone = new Set(Array.filter(fadedGroups, (g) =>
-    g.effect === undefined &&
-    Array.every(Array.filter(scene.marks, (m) => groupsOf(byId, m).includes(g)), (m) => missing.has(m))))
+  const gone = groupsWithin(groups, (g) => faded(g.opacity) && g.effect === undefined && !showing.has(g))
   const unseen = (m: Scene.Mark): boolean =>
     m.paint?.opacity === 0 ||
     (faded(m.paint?.opacity) && m.paint?.effect === undefined && missing.has(m)) ||
-    Array.some(groupsOf(byId, m), (g) => gone.has(g))
+    inside(gone, m)
   const marks = Array.filter(scene.marks, (m) => !unseen(m))
   return marks.length === scene.marks.length ? scene : { ...scene, marks }
 }
@@ -92,23 +130,6 @@ const dropUnseen = (scene: Scene.Scene): Scene.Scene => {
 // Lines that keep their width -----------------------------------------------------------------------------------------
 
 type Matrix = Scene.Matrix
-
-/** `a` after `b`: the map that applies `b`, then `a`. */
-const compose = (a: Matrix, b: Matrix): Matrix => [
-  a[0] * b[0] + a[2] * b[1],
-  a[1] * b[0] + a[3] * b[1],
-  a[0] * b[2] + a[2] * b[3],
-  a[1] * b[2] + a[3] * b[3],
-  a[0] * b[4] + a[2] * b[5] + a[4],
-  a[1] * b[4] + a[3] * b[5] + a[5]
-]
-
-/** The map that undoes `m`, none when it flattens the plane. */
-const invert = (m: Matrix): Matrix | undefined => {
-  const d = m[0] * m[3] - m[1] * m[2]
-  if (!(Math.abs(d) > 1e-12)) return undefined
-  return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]
-}
 
 const EPS = 1e-9
 
@@ -131,15 +152,7 @@ const thinner = (paint: Scene.Paint, k: number): Scene.Paint => ({
 /** An outline through a map: every point of every contour, the cubics' handles too (affine maps keep cubics). */
 const mapped = (outline: Scene.Outline, m: Matrix): Scene.Outline => ({
   ...outline,
-  contours: Array.map(outline.contours, (c) => {
-    const points: Array<number> = []
-    for (let i = 0; i + 1 < c.points.length; i += 2) {
-      const x = c.points[i] ?? 0
-      const y = c.points[i + 1] ?? 0
-      points.push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
-    }
-    return { points, closed: c.closed }
-  })
+  contours: Array.map(outline.contours, (c) => ({ points: Geometry.mapFlat(m, c.points), closed: c.closed }))
 })
 
 /** What every mark carries but the pose, the transform and the clip: what a baked path keeps. */
@@ -171,7 +184,7 @@ const bakeMark = (scene: Scene.Scene, alone: Scene.Scene, m: Scene.Mark): Scene.
     // A map that shrinks it to nothing (a pop-in's scale 0) draws no line, so its width is left as given.
     return Math.abs(k - 1) <= EPS || !(k > EPS) ? m : { ...m, paint: thinner(paint, k) }
   }
-  const undo = invert(world)
+  const undo = Geometry.invert(world)
   if (undo === undefined) return m
   // The mark's own map (its transform and pose): its world map in a scene of no groups and no camera.
   const own = Scene.worldTransform(alone, { ...m, group: undefined })
@@ -180,7 +193,7 @@ const bakeMark = (scene: Scene.Scene, alone: Scene.Scene, m: Scene.Mark): Scene.
     _tag: "Path",
     outline: mapped(Scene.outline(m), world),
     paint: thinner(paint, fit),
-    transform: compose(own, undo)
+    transform: Geometry.times(own, undo)
   }
 }
 

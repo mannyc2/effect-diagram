@@ -16,6 +16,14 @@ import type { Flowchart } from "./model.ts"
 
 export { DRAWS } from "@effect-diagram/core/kit/Graph"
 
+/** An invisible line (`~~~`) only spaces its ends, as Mermaid's does: the layout places it and nothing is drawn. */
+export const unmarked: Diagram.Unmarked<Flowchart> = (model, part) =>
+  part.collection === "edges" &&
+  Array.some(
+    Array.zip(Part.keysOf(model.edges, Kit.EDGES), model.edges),
+    ([key, e]) => key === part.id && e.line === "invisible"
+  )
+
 /** Alt text: the title, the counts, and the first steps. */
 export const describe = (model: Flowchart): string => {
   const groups = model.groups?.length ?? 0

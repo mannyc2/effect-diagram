@@ -31,6 +31,15 @@ import type { BlockDiagram } from "./model.ts"
 
 type Block = BlockDiagram["blocks"][number]
 const BLOCKS = { key: "blocks", id: "id" }
+
+/** A space is empty cells: nothing to draw. */
+export const unmarked: Diagram.Unmarked<BlockDiagram> = (model, part) =>
+  part.collection === "blocks" &&
+  Array.some(
+    Array.zip(Part.keysOf(model.blocks, BLOCKS), model.blocks),
+    ([key, b]) => key === part.id && b.kind === "space"
+  )
+
 /** Shapes that keep their own size in the middle of their cells. */
 const KEEP: ReadonlyArray<string | undefined> = ["circle", "dbl-circ", "diamond"]
 

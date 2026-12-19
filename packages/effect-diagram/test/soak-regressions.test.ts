@@ -3,7 +3,7 @@
  * here as the smallest model that shows it, its numbers worked by hand, so the gate holds them at seed 1:
  *
  * - `fitSound` (block, flowchart, swimlane): the soak told the laws nothing of the parts a type gives no mark by
- *   design, as the gate's tests do (`lawOptions`).
+ *   design. The type says so itself now (`Diagram.Options.unmarked`; `laws/diagramUnmarked.test.ts`).
  * - `reducedCuts` (quadrantChart, xychart, eventmodeling, radar, sankey): the law looked for a pair's earlier look,
  *   `id~from`, under that id in the earlier scene, where the mark that stood there may go by another.
  * - `cameraText` (xychart): the law wanted `small-text` for a text the camera crops away whole, which `Motion.audit`
@@ -42,7 +42,6 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { lawOptions } from "./law-options.ts"
 
 /** Where a scene draws each mark of an id: its box through its own map, its groups' and the camera's. */
 const drawnAt = (scene: Scene.Scene, id: string): ReadonlyArray<Scene.Box> =>
@@ -53,57 +52,19 @@ const drawnAt = (scene: Scene.Scene, id: string): ReadonlyArray<Scene.Box> =>
 
 describe("the soak's first failures, each at its cause", () => {
   describe("fitSound: a part its type gives no mark by design", () => {
-    it.effect("block: a space is empty cells, so the law is told to expect no mark for it", () =>
+    it.effect("block: a space is empty cells, so the type says it has no mark", () =>
       Effect.gen(function*() {
         const space = { blocks: [{ kind: "space" }], edges: [] }
-        // Told nothing, the law wants a mark for every part. The space has no id, so it is keyed by its place: #0.
-        expect(yield* Testing.fitSound(BlockDiagram, { models: [space] })).toMatchObject({
-          ok: false,
-          message: "blocks/#0 is neither drawn nor reported omitted"
-        })
-        expect(yield* Testing.fitSound(BlockDiagram, { ...lawOptions(BlockDiagram), models: [space] })).toEqual({
-          law: "fitSound",
-          ok: true
-        })
+        expect(yield* Testing.fitSound(BlockDiagram, { models: [space] })).toEqual({ law: "fitSound", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
 
     for (const type of [Flowchart, Swimlane]) {
-      it.effect(`${type.name}: an invisible line only spaces its ends, so the law is told the same`, () =>
+      it.effect(`${type.name}: an invisible line only spaces its ends, so the type says the same`, () =>
         Effect.gen(function*() {
           const loop = { nodes: [{ id: "." }], edges: [{ from: ".", to: ".", line: "invisible" }] }
-          // A line with no id is keyed by its ends.
-          expect(yield* Testing.fitSound(type, { models: [loop] })).toMatchObject({
-            ok: false,
-            message: "edges/.->. is neither drawn nor reported omitted"
-          })
-          expect(yield* Testing.fitSound(type, { ...lawOptions(type), models: [loop] })).toEqual({
-            law: "fitSound",
-            ok: true
-          })
+          expect(yield* Testing.fitSound(type, { models: [loop] })).toEqual({ law: "fitSound", ok: true })
         }).pipe(Effect.provide(Testing.fixedText())))
     }
-
-    it.effect("only those parts go without a mark: a line between the same ends that is drawn is still expected", () =>
-      Effect.gen(function*() {
-        const model = {
-          nodes: [{ id: "a" }, { id: "b" }],
-          edges: [
-            { from: "a", to: "b" },
-            { from: "a", to: "b", line: "invisible" },
-            { id: "c", from: "b", to: "a", line: "invisible" }
-          ]
-        }
-        const expected = (collection: string, id: string) => lawOptions(Flowchart).drawn?.({ collection, id }, model)
-        // The lines' keys: a->b, its repeat a->b#2, and c by its id. Only the two invisible ones are let off.
-        expect(Array.map(["a->b", "a->b#2", "c"], (id) => expected("edges", id))).toEqual([true, false, false])
-        expect(Array.map(["a", "b"], (id) => expected("nodes", id))).toEqual([true, true])
-        expect(yield* Testing.fitSound(Flowchart, { ...lawOptions(Flowchart), models: [model] })).toEqual({
-          law: "fitSound",
-          ok: true
-        })
-        // A type that marks every part is told nothing.
-        expect(lawOptions(Pie)).toEqual({})
-      }).pipe(Effect.provide(Testing.fixedText())))
   })
 
   describe("reducedCuts: a pair's earlier look goes by the later mark's id", () => {
@@ -390,11 +351,11 @@ describe("the soak's first failures, each at its cause", () => {
           moves: []
         }
         expect(
-          yield* Testing.paintOnly(Journey, { ...lawOptions(Journey), models: [journeyModel], seed: 593849, runs: 5 })
+          yield* Testing.paintOnly(Journey, { models: [journeyModel], seed: 593849, runs: 5 })
         )
           .toEqual({ law: "paintOnly", ok: true })
         expect(
-          yield* Testing.paintOnly(Cynefin, { ...lawOptions(Cynefin), models: [cynefinModel], seed: 320499, runs: 5 })
+          yield* Testing.paintOnly(Cynefin, { models: [cynefinModel], seed: 320499, runs: 5 })
         )
           .toEqual({ law: "paintOnly", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
@@ -427,7 +388,7 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
       expect([width("steps/A"), width("steps/."), width("flows/MVFWh")]).toEqual(
         Array.replicate(Option.some(65_536), 3)
       )
-      expect(yield* Testing.drawTotal(AgentFlow, { ...lawOptions(AgentFlow), models: [model] })).toEqual({
+      expect(yield* Testing.drawTotal(AgentFlow, { models: [model] })).toEqual({
         law: "drawTotal",
         ok: true
       })
@@ -447,7 +408,7 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
         elements: [{ id: "iJ1tDw" }, { id: "y_h" }, { id: "f-CjyN" }, { id: "IZYd" }],
         relations: [{ from: "iJ1tDw", to: "f-CjyN" }, { from: "y_h", to: "IZYd" }]
       }
-      expect(yield* Testing.paintOnly(C4Diagram, { ...lawOptions(C4Diagram), models: [one, two] })).toEqual({
+      expect(yield* Testing.paintOnly(C4Diagram, { models: [one, two] })).toEqual({
         law: "paintOnly",
         ok: true
       })
@@ -457,15 +418,15 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
     "the seeds themselves: agentflow's drawTotal at 710020 and c4's paintOnly at 710017, 50 runs each",
     () =>
       Effect.gen(function*() {
-        expect(yield* Testing.drawTotal(AgentFlow, { ...lawOptions(AgentFlow), seed: 710020, runs: 50 })).toEqual({
+        expect(yield* Testing.drawTotal(AgentFlow, { seed: 710020, runs: 50 })).toEqual({
           law: "drawTotal",
           ok: true
         })
-        expect(yield* Testing.paintOnly(C4Diagram, { ...lawOptions(C4Diagram), seed: 710017, runs: 50 })).toEqual({
+        expect(yield* Testing.paintOnly(C4Diagram, { seed: 710017, runs: 50 })).toEqual({
           law: "paintOnly",
           ok: true
         })
-        expect(yield* Testing.drawTotal(C4Diagram, { ...lawOptions(C4Diagram), seed: 910003, runs: 50 })).toEqual({
+        expect(yield* Testing.drawTotal(C4Diagram, { seed: 910003, runs: 50 })).toEqual({
           law: "drawTotal",
           ok: true
         })

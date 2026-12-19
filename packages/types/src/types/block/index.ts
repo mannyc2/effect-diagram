@@ -15,13 +15,14 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { drawable } from "./draw.ts"
+import { drawable, unmarked } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { BlockDiagram as Model_ } from "./model.ts"
 
 export const BlockDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  unmarked,
   guide: {
     use: "Parts set out in rows and columns as the author places them: a system's layers, a board of blocks.",
     avoid: "Steps that follow from each other (use flowchart); services wired by their sides (use architecture).",

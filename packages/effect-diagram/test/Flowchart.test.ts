@@ -20,7 +20,6 @@ import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import docs from "./corpus/flowchart-docs.json" with { type: "json" }
 import real from "./corpus/flowchart-real.json" with { type: "json" }
-import { lawOptions } from "./law-options.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Flowchart, mermaid)
@@ -35,8 +34,8 @@ const marks = (scene: Scene.Scene, part: string) => Array.filter(scene.marks, (m
 layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
-      // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: `lawOptions` has fitSound expect no mark.
-      const results = yield* Testing.laws(Flowchart, lawOptions(Flowchart))
+      // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: the type says it has no mark.
+      const results = yield* Testing.laws(Flowchart)
       expect(Array.map(results, (r) => r.law)).toEqual([
         "roundTrip",
         "drawTotal",

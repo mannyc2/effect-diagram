@@ -137,7 +137,8 @@ const hiddenByRole = <M, E>(
 /**
  * At every width from 320 to 1440 px (every 80, and 390 and 768), the drawing fits or reports `scrolls`, its smallest
  * text is at least `minText`, and every part of the model is drawn (a mark's `part` or `parts` names it) or reported
- * `omitted` (no silent loss), but a part the model's own look hides (a rule on the whole part, in no state).
+ * `omitted` (no silent loss), but a part the model's own look hides (a rule on the whole part, in no state) or the
+ * type gives no mark by design (`Diagram.Options.unmarked`).
  */
 export const fitSound = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -168,7 +169,8 @@ export const fitSound = <M, E>(
         const lost = new Set(Array.flatMap(problems, (p) => (p.code === "omitted" ? [p.at] : [])))
         const missing = Array.filter(parts, (p) => {
           const k = Part.key(p)
-          return options?.drawn?.(p, model) !== false && !drawn.has(k) && !hidden.has(k) &&
+          return diagram.unmarked?.(model, p) !== true && options?.drawn?.(p, model) !== false && !drawn.has(k) &&
+            !hidden.has(k) &&
             !lost.has(Part.pointer([p.collection, p.id]))
         })
         if (missing.length === 0) continue

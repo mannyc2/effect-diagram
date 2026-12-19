@@ -19,24 +19,23 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Bundle from "./bundle.ts"
+import { firstOf, from, limit, log, out, showWritten, Source, unreadable, Written, written } from "./asking.ts"
 import * as Fibers from "./fibers.ts"
 import * as Flame from "./flamegraph.ts"
-import * as Profiles from "./profiles.ts"
+import { flamegraph } from "./flameQuestion.ts"
+import { geometryDiff } from "./geometryQuestion.ts"
 import { type Answer, type Field, fieldsOf, type Kind, type Question, question, type Writes } from "./question.ts"
+import { repro, reproOf, reproRun } from "./reproQuestion.ts"
 import * as Spans from "./spans.ts"
 import * as Stats from "./stats.ts"
+import { store } from "./storeQuestion.ts"
 import { SPAN_LOGS } from "./telemetry.ts"
-import * as Page from "./workbench/page.ts"
-import * as Report from "./workbench/report.ts"
 import * as Answers from "./workbench/schemas.ts"
 import {
   load,
@@ -52,40 +51,14 @@ import {
 } from "./workbench/source.ts"
 import * as Text from "./workbench/text.ts"
 
-/** Where a question's run comes from. */
-const Source = Schema.String.annotate({
-  description: "A trace bundle (.ndjson as ED_BUNDLE writes it, .json, .bin), a span log's file or a folder of them " +
-    "(default: the latest run under .cache/telemetry), `jaeger:<service>[?limit=20&lookback=1h]` for a service's " +
-    "latest traces in Jaeger, or `trace:<id>` for one trace."
-})
-const from = Schema.optionalKey(Source)
-const log = Schema.optionalKey(
-  Schema.String.annotate({ description: "`from`, by the name the ed_spans_* tools gave it." })
-)
-/** The most rows, none below 0; a row not answered with is counted in the answer's `more`. */
-const limit = Schema.optionalKey(Schema.Natural.annotate({ description: "The most rows to answer with." }))
 const by = Schema.optionalKey(
   Schema.Array(Schema.NonEmptyString).annotate({
     description: "The fields to total by: `name`, or any attribute (`type`, `law`, `width`, `seed`, `run`, `file`); " +
       "`name` when none is named."
   })
 )
-const out = Schema.optionalKey(
-  Schema.String.annotate({ description: "A file to write the answer to, in place of answering with it." })
-)
-
-export { fieldsOf, load, Reader, readSource, sourceOf, Unanswered }
+export { fieldsOf, load, Reader, readSource, reproOf, sourceOf, Unanswered }
 export type { Answer, Field, Kind, Question, Read, Services, Writes }
-
-/** The first `n` of `all` (40 unless given), and how many of them are left out. */
-const firstOf = <A>(all: ReadonlyArray<A>, n: number = 40) => {
-  const shown = Array.take(all, n)
-  return { shown, more: all.length - shown.length }
-}
-
-/** A source that could not be read (a folder that does not list, a file that is not there) as an answer saying why. */
-const unreadable = (what: string) => (error: { readonly message: string }): Unanswered =>
-  new Unanswered({ message: `${what}: ${error.message}`, reason: "source" })
 
 const keyHead = (rows: ReadonlyArray<{ readonly key: Readonly<Record<string, string>> }>): ReadonlyArray<string> =>
   Record.keys(rows[0]?.key ?? {})
@@ -142,233 +115,9 @@ const compared = (
   )
 }
 
-/** What a question that writes a file answers: the file, or the text it would hold; its size, and what it counts. */
-const Written = Schema.Struct({
-  file: Schema.optionalKey(Schema.String),
-  bytes: Schema.Int,
-  count: Schema.Int.annotate({ description: "What the text holds: a trace's events, a flamegraph's stacks." }),
-  text: Schema.optionalKey(Schema.String)
-})
-type Written = typeof Written.Type
-
-const encoder = new TextEncoder()
-
-/** Writes `content` to `file` (its folder made), the failure an answer that says why. */
-const writeTo = Effect.fn("effect-diagram/dev/writeTo")(function*(file: string, content: string | Uint8Array) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const written = path.resolve(file)
-  yield* Effect.mapError(
-    Effect.andThen(
-      fs.makeDirectory(path.dirname(written), { recursive: true }),
-      typeof content === "string" ? fs.writeFileString(written, content) : fs.writeFile(written, content)
-    ),
-    (error) => new Unanswered({ message: `could not write ${written}: ${error.message}`, reason: "output" })
-  )
-  return written
-})
-
-/** The text as the answer, or written to `file` when one is named. */
-const written = (file: string | undefined, text: string, count: number) => {
-  const bytes = encoder.encode(text).length
-  return file === undefined
-    ? Effect.succeed<Written>({ bytes, count, text })
-    : Effect.map(writeTo(file, text), (path): Written => ({ file: path, bytes, count }))
-}
-
-const showWritten = (w: Written): string =>
-  w.text ?? `wrote ${w.file ?? ""}: ${ByteSize.format(ByteSize.bytes(w.bytes))}, ${w.count} items`
-
 const perfettoJson = Schema.encodeEffect(Schema.fromJsonString(Observe.PerfettoTrace))
-const speedscopeJson = Schema.encodeEffect(Schema.fromJsonString(Observe.SpeedscopeFile))
-
 /** An event's case, as `perfetto --skip` names it. */
 const Tag = Schema.Literals(Record.keys(Observe.CATEGORY_OF))
-
-/** The most children of one node a flamegraph's tree answers with. */
-const FLAME_WIDE = 12
-
-/** A flamegraph `depth` levels deep, each node's widest `FLAME_WIDE` children. */
-const pruned = (node: Flame.FlameNode, depth: number): Flame.FlameNode => ({
-  ...node,
-  children: depth <= 0 ? [] : Array.map(
-    Array.take(
-      Array.sort(node.children, Order.flip(Order.mapInput(Order.Number, (n: Flame.FlameNode) => n.total))),
-      FLAME_WIDE
-    ),
-    (child) => pruned(child, depth - 1)
-  )
-})
-
-/** A span's CPU samples, as a CPU profile laid over the run's spans gives them (`Flame.stitchCpu`). */
-const SpanSamples = Schema.Struct({
-  span: Schema.String,
-  name: Schema.String,
-  samples: Schema.Int,
-  ms: Schema.Finite,
-  top: Schema.Array(Schema.Struct({ fn: Schema.String, samples: Schema.Int }))
-})
-
-/** A function of a heap profile: the bytes allocated in it, and in it or under it (`Flame.heapTop`). */
-const HeapRow = Schema.Struct({
-  fn: Schema.String,
-  url: Schema.String,
-  selfBytes: Schema.Finite,
-  totalBytes: Schema.Finite
-})
-
-const FlameAnswer = Schema.Struct({
-  format: Schema.Literals(["tree", "folded", "svg", "speedscope", "cpu", "heap"]),
-  root: Schema.optionalKey(Answers.FlameNode),
-  samples: Schema.optionalKey(Schema.Array(SpanSamples)),
-  heap: Schema.optionalKey(Schema.Array(HeapRow)),
-  more: Schema.optionalKey(Schema.Int),
-  ...Written.fields
-})
-type FlameAnswer = typeof FlameAnswer.Type
-
-const FlameInput = Schema.Struct({
-  from,
-  diff: Schema.optionalKey(Source.annotate({
-    description: "A second run: the tree or SVG is then differential, from `from` to it (red slower, blue faster)."
-  })),
-  folded: Schema.optionalKey(Schema.Boolean.annotate({
-    description: "Folded stacks (`a;b;c <µs>`, one a line), for flamegraph.pl, inferno or speedscope."
-  })),
-  mode: Schema.optionalKey(
-    Schema.Literals(["inclusive", "exclusive"]).annotate({
-      description: "Folded stacks' time: each frame's own (exclusive) or with its children's (inclusive)."
-    })
-  ),
-  svg: Schema.optionalKey(
-    Schema.Boolean.annotate({ description: "A self-contained SVG icicle, tooltips on each frame." })
-  ),
-  speedscope: Schema.optionalKey(Schema.Boolean.annotate({ description: "speedscope's JSON, one profile a lane." })),
-  cpuProfile: Schema.optionalKey(Schema.String.annotate({
-    description: "A V8 CPU profile (.cpuprofile, `dev profile run`) laid over the run's spans: each span's samples " +
-      "and the functions they were taken in, the most time first."
-  })),
-  heapProfile: Schema.optionalKey(Schema.String.annotate({
-    description:
-      "A V8 sampling heap profile (.heapprofile from `node --heap-prof`, `dev profile vitest --heap`): the " +
-      "functions that allocated the most bytes. It needs no run."
-  })),
-  depth: Schema.optionalKey(Schema.Natural.annotate({ description: "How deep the tree goes (6)." })),
-  width: Schema.optionalKey(Schema.Natural.annotate({ description: "The SVG's width in pixels." })),
-  limit: Schema.optionalKey(
-    Schema.Natural.annotate({ description: "The most spans or functions a profile's answer holds (40)." })
-  ),
-  out
-})
-type FlameInput = typeof FlameInput.Type
-
-/** The most rows a profile's answer holds unless `limit` says. */
-const PROFILE_ROWS = 40
-
-/** The profile in `file` (`Profiles.decode`): one that is not there, or is no V8 profile, an answer that says so. */
-const profileAt = Effect.fn("effect-diagram/dev/profileAt")(function*(file: string) {
-  const fs = yield* FileSystem.FileSystem
-  const text = yield* Effect.mapError(fs.readFileString(file), unreadable(`no profile to read at ${file}`))
-  return yield* Effect.mapError(Profiles.decode(text), unreadable(`${file} is no V8 profile`))
-})
-
-/** A profile that is not of the kind a field takes, as the answer that says so. */
-const wrongKind = (field: string, file: string, wanted: string) =>
-  new Unanswered({ message: `flamegraph: ${field} takes ${wanted}, and ${file} is not one`, reason: "input" })
-
-/** A CPU profile laid over the run's spans: each span's samples, the most time first (`Flame.stitchCpu`). */
-const cpuOf = Effect.fn("effect-diagram/dev/cpuOf")(function*(input: FlameInput, file: string) {
-  const profile = yield* profileAt(file)
-  if ("head" in profile || "snapshot" in profile) {
-    return yield* wrongKind("cpuProfile", file, "a CPU profile (.cpuprofile)")
-  }
-  // The run's clock anchor (`Flame.CLOCK_WALL_MS`, `Flame.CLOCK_MONOTONIC_US` in its meta) lines the profile up with
-  // its spans; a run without one is lined up by its earliest span.
-  const run = yield* load(input.from)
-  const rows = Flame.stitchCpu(run.spans, profile, { meta: run.meta })
-  const shown = Array.take(rows, input.limit ?? PROFILE_ROWS)
-  const text = Text.table(
-    ["span", "name", "samples", "ms", "functions"],
-    Array.map(shown, (r) => [
-      r.span,
-      r.name,
-      `${r.samples}`,
-      Text.ms(r.ms),
-      Array.join(Array.map(Array.take(r.top, 3), (f) => `${f.fn} (${f.samples})`), ", ")
-    ]),
-    ["l", "l", "r", "r", "l"]
-  )
-  return {
-    format: "cpu" as const,
-    samples: shown,
-    more: rows.length - shown.length,
-    ...yield* written(input.out, text, rows.length)
-  }
-})
-
-/** A sampling heap profile's functions by the bytes allocated in them (`Flame.heapTop`); a heap snapshot has none. */
-const heapOf = Effect.fn("effect-diagram/dev/heapOf")(function*(input: FlameInput, file: string) {
-  const profile = yield* profileAt(file)
-  if (!("head" in profile)) {
-    return yield* wrongKind("heapProfile", file, "a sampling heap profile (node --heap-prof; Bun's is a snapshot)")
-  }
-  const all = Flame.heapTop(profile, globalThis.Number.MAX_SAFE_INTEGER)
-  const shown = Array.take(all, input.limit ?? PROFILE_ROWS)
-  const bytes = (n: number) => ByteSize.format(ByteSize.bytes(n))
-  const text = Text.table(
-    ["function", "file", "self", "total"],
-    Array.map(shown, (r) => [r.fn, r.url, bytes(r.selfBytes), bytes(r.totalBytes)]),
-    ["l", "l"]
-  )
-  return {
-    format: "heap" as const,
-    heap: shown,
-    more: all.length - shown.length,
-    ...yield* written(input.out, text, all.length)
-  }
-})
-
-/** The flamegraph a question asks for: its tree, folded stacks, an SVG or a speedscope file. */
-const spanFlame = Effect.fn("effect-diagram/dev/spanFlame")(function*(input: FlameInput) {
-  const bundle = yield* load(input.from)
-  if (input.folded === true) {
-    const text = Flame.folded(bundle.spans, input.mode)
-    const lines = Array.filter(String.split(text, "\n"), String.isNonEmpty).length
-    return { format: "folded" as const, ...yield* written(input.out, text, lines) }
-  }
-  if (input.speedscope === true) {
-    const file = Observe.toSpeedscope(bundle)
-    const text = yield* Effect.orDie(speedscopeJson(file))
-    return { format: "speedscope" as const, ...yield* written(input.out, text, file.profiles.length) }
-  }
-  const mine = Flame.flamegraph(bundle.spans)
-  const root = input.diff === undefined
-    ? mine
-    : Flame.differential(mine, Flame.flamegraph((yield* load(input.diff)).spans))
-  if (input.svg === true) {
-    const text = Flame.flameSvg(root, {
-      title: input.diff === undefined ? `${bundle.service} ${bundle.run}` : `${bundle.run} to ${input.diff}`,
-      differential: input.diff !== undefined,
-      ...(input.width === undefined ? {} : { width: input.width })
-    })
-    return { format: "svg" as const, ...yield* written(input.out, text, root.count) }
-  }
-  const tree = pruned(root, input.depth ?? 6)
-  const text = Array.join(Text.showFlame(tree, input.depth ?? 6), "\n")
-  return { format: "tree" as const, root: tree, ...yield* written(input.out, text, root.count) }
-})
-
-/** The flamegraph a question asks for, or the CPU or heap profile it names: one of them. */
-const flameOf = (input: FlameInput): Effect.Effect<FlameAnswer, Unanswered, Services> => {
-  if (input.cpuProfile !== undefined && input.heapProfile !== undefined) {
-    return Effect.fail(
-      new Unanswered({ message: "flamegraph: name a cpuProfile or a heapProfile, not both", reason: "input" })
-    )
-  }
-  if (input.cpuProfile !== undefined) return cpuOf(input, input.cpuProfile)
-  if (input.heapProfile !== undefined) return heapOf(input, input.heapProfile)
-  return spanFlame(input)
-}
 
 const SEVERITY = { info: 0, warning: 1, error: 2 } as const
 
@@ -567,14 +316,17 @@ const SPAN_QUESTIONS: ReadonlyArray<Question> = [
   })
 ]
 
+/** The questions about every run there is: what the index of the bundles says (`./store.ts`). */
+const STORE_QUESTIONS: ReadonlyArray<Question> = [store]
+
 /** The questions of the observability layer: what the events of a run say, and its exports. */
 const EVENT_QUESTIONS: ReadonlyArray<Question> = [
   question({
     name: "slice",
     description: "Why a mark is where it is and looks as it does: every cause the run's events hold of it, nearest " +
-      "first, back to the draw and the model's parts (the pass that placed it, the rung that laid the pass out, the " +
-      "engine rounds that converged to it, the look rules that styled it, the detour that routed it, the cache that " +
-      "reused it), with the edges' reasons and a Mermaid flowchart.",
+      "first, back to the draw, the model's parts and the seed it was drawn under (the pass that placed it, the rung " +
+      "that laid the pass out, the engine rounds that converged to it, the look rules that styled it, the detour that " +
+      "routed it, the cache that reused it), with the edges' reasons and a Mermaid flowchart.",
     input: Schema.Struct({
       from,
       target: Schema.String.annotate({
@@ -584,7 +336,7 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
     }),
     output: Observe.CausalSlice,
     run: ({ from: source, limit: most, target }) =>
-      Effect.map(load(source), (bundle) => Observe.slice(bundle.entries, target, most)),
+      Effect.map(load(source), (bundle) => Observe.slice(bundle, target, most)),
     show: Text.showSlice
   }),
   question({
@@ -732,25 +484,9 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
         }
       }),
     show: ({ more, passes }) => Text.showPasses(passes, more)
-  })
+  }),
+  geometryDiff
 ]
-
-/**
- * A run's reproducer, made and not written: the zip's bytes (`Bundle.repro`, with the workbench's report and the
- * anomalies), the files it holds, and the name `repro` writes it under unless told (`repro-<run>.zip`).
- */
-export const reproOf = Effect.fn("effect-diagram/dev/reproOf")(function*(source: string | undefined) {
-  const bundle = yield* load(source)
-  const extra = {
-    "report.html": yield* Page.render(Report.make(bundle, { source: source ?? bundle.run })),
-    "anomalies.md": `${Text.showAnomalies(Stats.anomalies(bundle))}\n`
-  }
-  return {
-    name: `repro-${String.replace(bundle.run, /[^\w.-]+/g, "_")}.zip`,
-    zip: yield* Bundle.repro(bundle, extra),
-    files: Bundle.reproNames(extra)
-  }
-})
 
 /** The questions whose answers are files: a trace for Perfetto, a flamegraph, a reproducer. */
 const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
@@ -777,42 +513,18 @@ const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
       }),
     show: showWritten
   }),
-  question({
-    name: "flamegraph",
-    writes: "out",
-    description: "Where the run's time went, span by span: a flamegraph whose frames are span names, same-name " +
-      "siblings merged along each stack. A tree by default; folded stacks, an SVG or a speedscope file when asked. " +
-      "`diff` makes it differential, from this run to another. `cpuProfile` lays a V8 CPU profile over the spans " +
-      "(each span's samples and the functions they were taken in); `heapProfile` says which functions allocated the " +
-      "most of a sampling heap profile's bytes.",
-    input: FlameInput,
-    output: FlameAnswer,
-    run: flameOf,
-    show: showWritten
-  }),
-  question({
-    name: "repro",
-    writes: "always",
-    description: "A reproducer of the run in one zip, to attach to an issue: the bundle as NDJSON, its Perfetto, " +
-      "speedscope and Jaeger forms, the match-stats and cache tables as CSV, the anomalies, the workbench's report " +
-      "as one HTML file, and a README.",
-    input: Schema.Struct({
-      from,
-      out: Schema.optionalKey(Schema.String.annotate({ description: "The zip to write (repro-<run>.zip here)." }))
-    }),
-    output: Schema.Struct({ file: Schema.String, bytes: Schema.Int, files: Schema.Array(Schema.String) }),
-    run: ({ from: source, out: file }) =>
-      Effect.gen(function*() {
-        const made = yield* reproOf(source)
-        return { file: yield* writeTo(file ?? made.name, made.zip), bytes: made.zip.length, files: made.files }
-      }),
-    show: ({ bytes, file, files }) =>
-      `wrote ${file}: ${ByteSize.format(ByteSize.bytes(bytes))}\n${Array.join(Array.map(files, (f) => `  ${f}`), "\n")}`
-  })
+  flamegraph,
+  repro,
+  reproRun
 ]
 
 /** Every question, in the order `help` lists them. */
-export const QUESTIONS: ReadonlyArray<Question> = [...SPAN_QUESTIONS, ...EVENT_QUESTIONS, ...EXPORT_QUESTIONS]
+export const QUESTIONS: ReadonlyArray<Question> = [
+  ...SPAN_QUESTIONS,
+  ...EVENT_QUESTIONS,
+  ...STORE_QUESTIONS,
+  ...EXPORT_QUESTIONS
+]
 
 /** A question by its name. */
 export const questionNamed = (name: string): Question | undefined =>
@@ -870,10 +582,13 @@ export const PROTOCOLS = [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpP
 /** What the server tells an agent on connecting. */
 export const INSTRUCTIONS =
   "Questions about what an effect-diagram run did, answered from its trace bundle (ED_BUNDLE), " +
-  "its span log (ED_SPAN_LOG) or Jaeger. Start with ed_obs_logs for the runs there are, then ed_obs_anomalies for " +
+  "its span log (ED_SPAN_LOG) or Jaeger. Start with ed_obs_logs for the runs there are (ed_obs_store to find one by a trace, a " +
+  "seed, a tag or what froze it), then ed_obs_anomalies for " +
   "what is worth a look. Spans: ed_obs_laws, ed_obs_count, ed_obs_list, ed_obs_get, ed_obs_critical_path, " +
   "ed_obs_flamegraph; two runs: ed_obs_diff. Events: ed_obs_slice (why a mark is where it is), ed_obs_passes, " +
-  "ed_obs_match_stats, ed_obs_fibers, ed_obs_wide. Files: ed_obs_perfetto, ed_obs_repro. The ed_spans_* tools are " +
+  "ed_obs_geometry_diff (what moved between two runs), " +
+  "ed_obs_match_stats, ed_obs_fibers, ed_obs_wide. Files: ed_obs_perfetto, ed_obs_repro; ed_obs_repro_run runs a " +
+  "recorded run again. The ed_spans_* tools are " +
   "the first six under their old names."
 
 /** The MCP server over stdio: the questions as tools, until its client hangs up. */

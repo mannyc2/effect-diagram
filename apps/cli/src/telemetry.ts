@@ -8,11 +8,23 @@
  *   ED_OTLP_URL=<url>|config      traces, metrics and logs as OTLP to a collector (`--otlp[=url]`); `config` reads
  *                                 the standard OTEL_EXPORTER_OTLP_* variables (`Otlp.layerFromConfig`)
  *   ED_OTLP_FORMAT=json|protobuf  how OTLP is encoded (json)
+ *   ED_OTLP_EXEMPLARS=0           leave out what goes to the collector at `ED_OTLP_URL` when the program ends: each
+ *                                 span's time in a histogram whose buckets keep an exemplar (on unless set to 0; never
+ *                                 sent to one named by `config`)
  *   ED_LOG_FORMAT=json|logfmt|pretty  each log line on stderr as one line, with the W3C trace context of the span it
  *                                 was written in (`Observe.correlatedLogger`)
  *   ED_RUNTIME_METRICS=1          the fiber runtime's own metrics (`Metric.enableRuntimeMetricsLayer`)
  *   ED_METRICS=<file>             every metric as OpenMetrics text when the program ends, each span's time in a
  *                                 histogram whose buckets keep an exemplar: the trace of a span that fell in it
+ *
+ * Knobs that freeze an observed run's recorder, so what led to the trigger is what it keeps (`freezeOn`). Each changes
+ * nothing of a run no flag observes, and unset costs nothing:
+ *
+ *   ED_FREEZE_ON_LINT=1           a scene's lint that found a problem
+ *   ED_FREEZE_ON_JANK_MS=<ms>     a kernel slice, a motion frame or a drag's renders longer than this
+ *   ED_FREEZE_ON_SKEW_MS=<ms>     an event log sync whose clock skew is past this
+ *   ED_FREEZE_ON_LATENCY_MS=<ms>  one unit of work (a draw, a commit, a sync, a pool's lease) longer than this
+ *   ED_FREEZE_ON_P99=1            a unit of work longer than its own 99th percentile so far
  *
  * And the flags, which keep the run's trace in memory as it happens (`Observe.layerCapture`) and write it when the
  * program ends, a failure or an interrupt too:
@@ -25,11 +37,13 @@
  * A run observed (`--observe` or `--flight-recorder`) with no file named writes its bundle to
  * `effect-diagram.trace.ndjson`; `--perfetto` alone writes the Chrome trace alone. Each file is written whole or not at
  * all (beside it first, then moved over it), and no bundle line passes `MAX_LINE_BYTES`. A failure the runtime
- * reports freezes the recorder, so what led to it is what is written.
+ * reports freezes the recorder, so what led to it is what is written; the bundle's `meta.triggerReason` says what froze
+ * it.
  *
  * The exporters stack, each over the one below, so none takes the place of another: the log format (`ED_LOG_FORMAT`)
  * at the bottom, OTLP over it (its logger added to the correlated one), DevTools over OTLP (its tracer wrapping
- * OTLP's), then the metrics file and the observed run, each wrapping the tracer under it.
+ * OTLP's), then the metrics file and the observed run, each wrapping the tracer under it. The exemplars' histogram sits
+ * between OTLP and DevTools, and the metrics file prints that one rather than keep its own.
  *
  * The knobs are read through `effect/Config` from the `ConfigProvider` in context, the environment by default: the
  * library under `packages/` reads no environment and imports no exporter.
@@ -48,6 +62,8 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
@@ -94,6 +110,12 @@ export const otlpFormat: Config.Config<OtlpFormat> = /*#__PURE__*/ Config.withDe
   "json"
 )
 
+/** `ED_OTLP_EXEMPLARS`: whether a collector is sent each span's time with exemplars (`layerExemplars`). It is, unless `0`. */
+export const otlpExemplars: Config.Config<boolean> = /*#__PURE__*/ Config.withDefault(
+  /*#__PURE__*/ Config.Boolean("ED_OTLP_EXEMPLARS"),
+  true
+)
+
 /** How each log line is printed. */
 export type LogFormat = "json" | "logfmt" | "pretty"
 
@@ -111,6 +133,36 @@ export const runtimeMetrics: Config.Config<boolean> = /*#__PURE__*/ Config.withD
 /** `ED_METRICS`: the file every metric is written to, as OpenMetrics text, when the program ends. None when unset. */
 export const metricsFile: Config.Config<Option.Option<string>> = /*#__PURE__*/ Config.option(
   /*#__PURE__*/ Config.String("ED_METRICS")
+)
+
+/** A length of time in milliseconds: a number, and none below 0. */
+const Millis = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0))
+
+/** A trigger's limit: `name` in milliseconds, none when unset. */
+const limitMs = (name: string): Config.Config<Option.Option<number>> => Config.option(Config.schema(Millis, name))
+
+/** A trigger that is on or off: `name`, off when unset. */
+const flag = (name: string): Config.Config<boolean> => Config.withDefault(Config.Boolean(name), false)
+
+/**
+ * The `ED_FREEZE_ON_*` knobs: what freezes an observed run's recorder, beside a failure, which always does. With none
+ * set the recorder has no trigger and checks nothing for them.
+ */
+export const freezeOn: Config.Config<Observe.TailTriggers> = /*#__PURE__*/ Config.map(
+  /*#__PURE__*/ Config.all({
+    lint: /*#__PURE__*/ flag("ED_FREEZE_ON_LINT"),
+    jankMs: /*#__PURE__*/ limitMs("ED_FREEZE_ON_JANK_MS"),
+    skewMs: /*#__PURE__*/ limitMs("ED_FREEZE_ON_SKEW_MS"),
+    latencyMs: /*#__PURE__*/ limitMs("ED_FREEZE_ON_LATENCY_MS"),
+    p99: /*#__PURE__*/ flag("ED_FREEZE_ON_P99")
+  }),
+  ({ jankMs, latencyMs, lint, p99, skewMs }) => ({
+    freezeOnLintError: lint,
+    freezeOnJankMs: Option.getOrUndefined(jankMs),
+    freezeOnSkewMs: Option.getOrUndefined(skewMs),
+    freezeOnLatencyMs: Option.getOrUndefined(latencyMs),
+    freezeOnP99: p99
+  })
 )
 
 /** How a host exports OTLP, where it differs from the command. */
@@ -143,6 +195,10 @@ const queueFromConfig = (most: number | undefined): Layer.Layer<never> =>
     env: { OTEL_BSP_MAX_QUEUE_SIZE: `${most}`, OTEL_BLRP_MAX_QUEUE_SIZE: `${most}` }
   }))
 
+/** Where a collector at `url` takes a signal. */
+const signalUrl = (url: string, signal: "traces" | "metrics"): string =>
+  `${String.replace(url, /\/+$/, "")}/v1/${signal}`
+
 /**
  * Traces, metrics and logs as OTLP to the collector at `url`, over fetch (`Otlp.layerJson`, `Otlp.layerProtobuf` for
  * `format: "protobuf"`), as the command `effect-diagram` unless `options` names another service; flushed when the
@@ -169,7 +225,7 @@ export const layerOtlp = (url: string, options?: OtlpOptions): Layer.Layer<OtlpE
     )
   }
   const sent = options?.signals === "traces"
-    ? OtlpTracer.layer({ url: `${String.replace(url, /\/+$/, "")}/v1/traces`, resource, ...queue }).pipe(
+    ? OtlpTracer.layer({ url: signalUrl(url, "traces"), resource, ...queue }).pipe(
       Layer.provide(serializationOf(format))
     )
     : format === "protobuf"
@@ -190,10 +246,16 @@ export interface Targets {
  * The exporters `targets` ask for, DevTools (at its default, ws://localhost:34437, for `undefined`) over OTLP: built
  * after it and with its tracer in effect, so DevTools' tracer wraps OTLP's and both see every span (merged side by
  * side, the one built last would take the other's place). OTLP's logger is added to the loggers in effect where it is
- * built, so a host builds its log format under this. Empty when they ask for none.
+ * built, so a host builds its log format under this. A collector named by its URL and sent every signal is sent the
+ * spans' times with exemplars too (`layerExemplars`), unless `ED_OTLP_EXEMPLARS` says not. Empty when they ask for none.
  */
 export const layerExporters = (targets: Targets, options?: OtlpOptions): Layer.Layer<never> => {
-  const otlp = Option.map(targets.otlp, (url) => layerOtlp(url, options))
+  const otlp = Option.map(targets.otlp, (url): Layer.Layer<never> => {
+    const sent = layerOtlp(url, options)
+    return url === OTLP_FROM_CONFIG || options?.signals === "traces"
+      ? sent
+      : Layer.provideMerge(exemplarsAsked(url, options?.serviceName), sent)
+  })
   const devtools = Option.map(targets.devtools, (url) => DevTools.layer(url))
   return Option.match(devtools, {
     onNone: () => Option.getOrElse(otlp, () => Layer.empty),
@@ -221,7 +283,7 @@ export const layerLogs = (format: LogFormat): Layer.Layer<never> =>
 
 // ── Metrics ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Milliseconds from 10 µs to about 10 s, each bound twice the last. */
+/** Milliseconds from 10 µs to about 5 s, each bound twice the last: 20 of them, and `+Inf`. */
 const MILLIS = /*#__PURE__*/ Metric.exponentialBoundaries({ start: 0.01, factor: 2, count: 21 })
 
 /** A span of the tracer underneath that tells `onEnd` when it ends. */
@@ -317,38 +379,120 @@ export const writeWhole = (
     )
   })
 
+/** Each span's time, as a histogram whose buckets keep exemplars, and its series as they stand. */
+interface SpanTimes {
+  readonly histogram: Observe.ExemplarHistogram
+  readonly snapshot: () => ReadonlyArray<Metric.Metric.Snapshot>
+}
+
+/** The spans' times already being kept, where they are (`layerExemplars`): what is over it reads these. */
+const CurrentSpanTimes = /*#__PURE__*/ Context.Reference<SpanTimes | undefined>("effect-diagram/cli/SpanTimes", {
+  defaultValue: () => undefined
+})
+
 /**
- * Every metric as OpenMetrics text in `file` when the program ends, with each span's time (`effect_diagram_span_ms`,
- * by span name and diagram type, at most 256 label sets) in a histogram whose buckets keep the trace of a span that
- * fell in them: the tracer in effect is wrapped to record it. A file that cannot be written is said on stderr.
+ * Each span's time (`effect_diagram_span_ms`, by span name and diagram type, at most 256 label sets) kept in a histogram
+ * whose buckets hold the trace of a span that fell in them, and the tracer in `context`, wrapped to record it. The
+ * histogram is in a registry of its own, so no exporter of the program's metrics sends it a second time with the
+ * exemplars left out.
+ */
+const timing = (context: Context.Context<never>) => {
+  const own = Context.add(context, Metric.MetricRegistry, new Map())
+  const histogram = Observe.exemplarHistogram("effect_diagram_span_ms", {
+    description: "How long each span took, in milliseconds, by span name and diagram type",
+    boundaries: MILLIS
+  })
+  const tracer = ending(Context.get(context, Tracer.Tracer), (span, endTime) => {
+    const type = span.attributes.get("type")
+    histogram.recordUnsafe(
+      Number(endTime - span.status.startTime) / 1_000_000,
+      Context.add(own, Tracer.ParentSpan, span),
+      { labels: { span: span.name, type: Predicate.isString(type) ? type : "" } }
+    )
+  })
+  const times: SpanTimes = { histogram, snapshot: () => Metric.snapshotUnsafe(own) }
+  return { times, tracer }
+}
+
+/** The longest the program's end waits for a collector to take the exemplars. */
+const EXEMPLARS_TIMEOUT = "3 seconds"
+
+/**
+ * Each span's time, sent when the program ends to the collector at `url` (`<url>/v1/metrics`) as OTLP/JSON, its
+ * histogram's buckets with their exemplars (`Observe.otlpJson`), which Effect's own exporter leaves out. Nothing is sent
+ * when no span was recorded. A collector that refuses it, or takes over `EXEMPLARS_TIMEOUT`, is said on stderr, and the
+ * run's exit left as it was.
+ */
+export const layerExemplars = (
+  url: string,
+  service: string = SERVICE
+): Layer.Layer<never, never, HttpClient.HttpClient> =>
+  Layer.effectContext(
+    Effect.gen(function*() {
+      const { times, tracer } = timing(yield* Effect.context<never>())
+      const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
+      const clock = yield* Clock.Clock
+      const started = clock.currentTimeNanosUnsafe()
+      const to = signalUrl(url, "metrics")
+      const post = Effect.suspend(() =>
+        client.execute(
+          HttpClientRequest.post(to).pipe(HttpClientRequest.bodyJsonUnsafe(
+            Observe.otlpJson(times.snapshot(), {
+              service,
+              startTimeUnixNano: `${started}`,
+              timeUnixNano: `${clock.currentTimeNanosUnsafe()}`,
+              histograms: [times.histogram]
+            })
+          ))
+        )
+      )
+      yield* Effect.addFinalizer(() =>
+        times.histogram.exemplars().length === 0 ? Effect.void : post.pipe(
+          // A finalizer cannot be interrupted, and the time limit has to be able to.
+          Effect.interruptible,
+          Effect.timeout(EXEMPLARS_TIMEOUT),
+          Effect.catchCause((cause) => Console.error(`otlp: exemplars not sent to ${to}: ${oneLine(cause)}`)),
+          Effect.withTracerEnabled(false),
+          Observe.without
+        )
+      )
+      return Context.make(Tracer.Tracer, tracer).pipe(Context.add(CurrentSpanTimes, times))
+    })
+  )
+
+/** `layerExemplars` over fetch, unless `ED_OTLP_EXEMPLARS` says not, or does not read, which is said on stderr. */
+const exemplarsAsked = (url: string, service: string | undefined): Layer.Layer<never> =>
+  Layer.unwrap(
+    otlpExemplars.pipe(
+      Effect.catchCause((cause) => Effect.as(Console.error(`otlp: no exemplars: ${oneLine(cause)}`), false)),
+      Effect.map((on) => on ? Layer.provide(layerExemplars(url, service), FetchHttpClient.layer) : Layer.empty)
+    )
+  )
+
+/**
+ * Every metric as OpenMetrics text in `file` when the program ends, with each span's time in a histogram whose buckets
+ * keep the trace of a span that fell in them (`timing`; the exemplars' own where a collector is sent them). A file that
+ * cannot be written is said on stderr.
  */
 export const layerMetricsFile = (file: string): Layer.Layer<never, never, FileSystem.FileSystem | Path.Path> =>
   Layer.effect(
     Tracer.Tracer,
     Effect.gen(function*() {
-      const inner = yield* Effect.service(Tracer.Tracer)
       const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
-      const spans = Observe.exemplarHistogram("effect_diagram_span_ms", {
-        description: "How long each span took, in milliseconds, by span name and diagram type",
-        boundaries: MILLIS
-      })
+      const kept = yield* CurrentSpanTimes
+      const { times, tracer } = kept === undefined
+        ? timing(context)
+        : { times: kept, tracer: yield* Effect.service(Tracer.Tracer) }
+      const text = () =>
+        Observe.openMetrics([...Metric.snapshotUnsafe(context), ...times.snapshot()], [times.histogram])
       yield* Effect.addFinalizer(() =>
-        Effect.suspend(() => writeWhole(file, Observe.openMetrics(Metric.snapshotUnsafe(context), [spans]))).pipe(
+        Effect.suspend(() => writeWhole(file, text())).pipe(
           Effect.andThen(Console.error(`metrics: ${file}`)),
           Effect.catchCause((cause) => Console.error(`metrics: not written to ${file}: ${oneLine(cause)}`)),
           Observe.without
         )
       )
-      return ending(inner, (span, endTime) => {
-        const type = span.attributes.get("type")
-        spans.recordUnsafe(
-          Number(endTime - span.status.startTime) / 1_000_000,
-          Context.add(context, Tracer.ParentSpan, span),
-          {
-            labels: { span: span.name, type: Predicate.isString(type) ? type : "" }
-          }
-        )
-      })
+      return tracer
     })
   )
 
@@ -387,8 +531,9 @@ const fits = (text: string, max: number): boolean => text.length * 3 <= max || u
 
 /**
  * A bundle as NDJSON text: its lines, one JSON value each, none longer than `maxLineBytes` (`MAX_LINE_BYTES`) in UTF-8.
- * A span or entry line longer is left out and counted in the footer's drops; the header leaves its `meta` out first,
- * and a header or footer that cannot fit at all is left out, so what is written reads back with that bound.
+ * A line longer (a span, an entry, a breadcrumb, a metric's reading) is left out and counted in the footer's drops; the
+ * header leaves its `meta` out first, and a header or footer that cannot fit at all is left out, so what is written
+ * reads back with that bound.
  */
 export const ndjsonOf = (
   bundle: Observe.TraceBundle,
@@ -405,7 +550,7 @@ export const ndjsonOf = (
     const header = bundle.meta === undefined ? "" : yield* encodeLine({ ...bare, meta: bundle.meta })
     const headers = Array.filter([header, yield* encodeLine(bare)], (line) => line !== "" && fits(line, maxLineBytes))
     const body = yield* Effect.forEach(
-      Array.filter(Observe.linesOf(bundle), (line) => line._tag === "Span" || line._tag === "Entry"),
+      Array.filter(Observe.linesOf(bundle), (line) => line._tag !== "Header" && line._tag !== "Footer"),
       (line) => encodeLine(line),
       { concurrency: 1 }
     )
@@ -426,6 +571,19 @@ export const clockAnchor = (spansNs: () => bigint): Observe.Attrs => {
   return { "clock.wallMs": Number(wallNs / 1000n) / 1000, "clock.monotonicUs": Number(monotonicNs / 1000n) }
 }
 
+/** What froze a recorder, as a bundle's `meta` says it (`triggerReason`): nothing when it is not frozen or was not told. */
+export const triggerMeta = (recorder: Observe.FlightRecorder): Observe.Attrs =>
+  recorder.triggerReason === undefined ? {} : { triggerReason: recorder.triggerReason }
+
+/** Why a recorder is frozen, as the line on stderr ends: nothing when it is not, a failure, or the trigger's reason. */
+export const frozenText = (recorder: Observe.FlightRecorder): string => {
+  if (!recorder.frozen) return ""
+  const reason = recorder.triggerReason
+  return reason === undefined || String.startsWith(reason, "failure:")
+    ? ", frozen at a failure"
+    : `, frozen (${reason})`
+}
+
 /** What a capture kept, written where `observing` asks, said on stderr in one line. */
 const written = (capture: Observe.Capture, observing: Observing, exit: Exit.Exit<unknown, unknown>) =>
   Effect.gen(function*() {
@@ -433,6 +591,7 @@ const written = (capture: Observe.Capture, observing: Observing, exit: Exit.Exit
     const bundle = capture.bundle({
       ...observing.meta,
       ...clockAnchor(() => clock.currentTimeNanosUnsafe()),
+      ...triggerMeta(capture.recorder),
       exit: exit._tag
     })
     const files: Array<string> = []
@@ -447,20 +606,34 @@ const written = (capture: Observe.Capture, observing: Observing, exit: Exit.Exit
     yield* Console.error(
       `observe: ${bundle.spans.length} spans, ${bundle.entries.length} events` +
         (bundle.dropped === 0 ? "" : ` (${bundle.dropped} lost)`) +
-        (capture.recorder.frozen ? ", frozen at a failure" : "") +
+        frozenText(capture.recorder) +
         (files.length === 0 ? ", not written" : ` in ${Array.join(files, ", ")}`)
     )
   })
+
+/** The triggers the knobs ask for, or none, said on stderr, when one does not read. */
+const triggers: Effect.Effect<Observe.TailTriggers> = /*#__PURE__*/ Effect.catchCause(
+  freezeOn,
+  (cause) => Effect.as(Console.error(`observe: no freeze triggers: ${oneLine(cause)}`), {})
+)
 
 /**
  * The run kept as it happens (`Observe.layerCapture`): its recorder as the sink, the tracer in effect wrapped so each
  * span that ends is kept, each log line kept too, and a failure the runtime reports kept and the recorder frozen there
  * (a run wrapped in `Effect.withErrorReporting` reports its own). When the program ends, however it ends, the trace is
- * written where `observing` asks, its bundle's `meta` with the clock anchor (`clockAnchor`).
+ * written where `observing` asks, its bundle's `meta` with the clock anchor (`clockAnchor`) and what froze the recorder.
+ * The `ED_FREEZE_ON_*` knobs (`freezeOn`) freeze it at more than a failure; one that does not read is said on stderr, and
+ * the run kept without any of them.
  */
 export const layerObserve = (observing: Observing): Layer.Layer<never, never, FileSystem.FileSystem | Path.Path> =>
   Layer.unwrap(Effect.map(
-    Observe.makeCapture({ service: observing.service ?? SERVICE, mask: observing.mask, meta: observing.meta }),
+    Effect.flatMap(triggers, (asked) =>
+      Observe.makeCapture({
+        service: observing.service ?? SERVICE,
+        mask: observing.mask,
+        meta: observing.meta,
+        ...asked
+      })),
     (capture) =>
       Layer.mergeAll(
         Layer.succeed(Observe.Current, capture.recorder),

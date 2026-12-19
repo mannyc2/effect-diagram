@@ -1,15 +1,16 @@
 /**
  * Where a run's time went, by span: a flame graph of the spans (`flamegraph`, `folded`, `flameSvg`), the difference
- * between two (`differential`), the chain of spans that set the run's length (`criticalPath`), and V8's profiles laid
- * over the spans: a CPU profile's samples, each to the span it was taken in (`stitchCpu`), and a sampling heap
- * profile's allocations by function (`heapTop`).
+ * between two (`differential`), the chain of spans that set the run's length (`criticalPath`), and V8's and JSC's
+ * profiles laid over the spans: a CPU profile's samples, each to the span it was taken in (`stitchCpu`, and as a flame
+ * graph `cpuFlame`), a sampling heap profile's allocations under the spans that made them (`stitchAlloc`) and by
+ * function (`heapTop`).
  *
  * A span's place in the graph is its stack: its name under its parent's, up to a span whose parent the spans do not
  * hold. Spans of one name under one stack merge into one node, so a node's `total` is the sum of its spans' times and
  * its `self` the sum of their own: each span's time outside all of its children, the union of their intervals taken
  * so that children running at once are not counted twice. Times are in milliseconds.
  */
-import type * as Observe from "@effect-diagram/doc/Observe"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
 import * as Graph from "effect/Graph"
@@ -28,6 +29,9 @@ export interface FlameNode {
   readonly children: ReadonlyArray<FlameNode>
   readonly delta?: number
 }
+
+/** What a flame graph's `total` and `self` count: milliseconds, or bytes allocated. */
+export type Unit = "ms" | "bytes"
 
 type SpanData = Observe.SpanData
 
@@ -185,16 +189,24 @@ const frameName = (name: string): string => String.replace(String.replace(name, 
  * and inferno. Exclusive (the default) gives each stack its own time, as those tools expect. Inclusive gives each stack
  * its total. Times are whole microseconds; a stack that rounds to 0 is left out.
  */
-export const folded = (spans: ReadonlyArray<SpanData>, mode: "inclusive" | "exclusive" = "exclusive"): string => {
+export const folded = (spans: ReadonlyArray<SpanData>, mode: "inclusive" | "exclusive" = "exclusive"): string =>
+  foldedFlame(flamegraph(spans), { mode })
+
+/** A flame graph as folded stacks (`folded`): whole microseconds for one of time, whole bytes for one of bytes. */
+export const foldedFlame = (
+  root: FlameNode,
+  options?: { readonly mode?: "inclusive" | "exclusive" | undefined; readonly unit?: Unit | undefined }
+): string => {
+  const scale = options?.unit === "bytes" ? 1 : 1000
   const lines: Array<string> = []
   const stack: Array<{ readonly node: FlameNode; readonly path: string }> = Array.map(
-    flamegraph(spans).children,
+    root.children,
     (node) => ({ node, path: frameName(node.name) })
   )
   for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
     const { node, path } = next
-    const us = Math.round((mode === "inclusive" ? node.total : node.self) * 1000)
-    if (us > 0) lines.push(`${path} ${us}`)
+    const amount = Math.round((options?.mode === "inclusive" ? node.total : node.self) * scale)
+    if (amount > 0) lines.push(`${path} ${amount}`)
     for (const child of node.children) stack.push({ node: child, path: `${path};${frameName(child.name)}` })
   }
   return Array.join(Array.sort(lines, Order.String), "\n")
@@ -378,6 +390,8 @@ export interface CpuProfile {
   readonly endTime: number
   readonly samples?: ReadonlyArray<number>
   readonly timeDeltas?: ReadonlyArray<number>
+  /** `jsc` for one JavaScriptCore took (`./jsc.ts`). */
+  readonly engine?: "jsc"
 }
 
 /** A span's CPU samples: how many, their time (ms), and the functions they were taken in, the most sampled first. */
@@ -429,10 +443,14 @@ const frameOf = (frame: CallFrame): string => {
   return frame.lineNumber < 0 ? `${name} ${file}` : `${name} ${file}:${frame.lineNumber + 1}`
 }
 
-interface Sample {
+/** A moment a profiler took: when (ms, on the spans' clock), and the function it was taken in. */
+interface Moment {
   readonly at: number
-  readonly us: number
   readonly fn: string
+}
+
+interface Sample extends Moment {
+  readonly us: number
 }
 
 /**
@@ -471,17 +489,31 @@ interface Tally {
   readonly fns: Map<string, number>
 }
 
-/** Where a profile's times go on the spans' clock: the offset given, the bundle's anchor, or the earliest span's start. */
+/** When a profile began and ended, by its own clock (µs), and whose it is. */
+interface Taken {
+  readonly startTime: number
+  readonly endTime: number
+  readonly engine?: "jsc"
+}
+
+/**
+ * Where a profile's times go on the spans' clock: the offset given, the bundle's anchor, or the earliest span's start.
+ * The anchor is read by `process.hrtime`, which Bun counts from its own start and JSC's profiler does not: it is passed
+ * over for a JSC profile it would put wholly before or after the spans.
+ */
 const offsetOf = (
   spans: ReadonlyArray<SpanData>,
-  profile: CpuProfile,
+  profile: Taken,
   options: StitchOptions | undefined
 ): number => {
   const given = options?.offsetMs
   if (given !== undefined && globalThis.Number.isFinite(given)) return given
   const anchored = clockOffsetMs(options?.meta)
-  if (anchored !== undefined) return anchored
   const earliest = Array.reduce(spans, Infinity, (least, s) => Math.min(least, s.start))
+  const meets = (offset: number) =>
+    profile.endTime / 1000 + offset >= earliest &&
+    profile.startTime / 1000 + offset <= Array.reduce(spans, -Infinity, (most, s) => Math.max(most, endOf(s)))
+  if (anchored !== undefined && (profile.engine !== "jsc" || meets(anchored))) return anchored
   return (globalThis.Number.isFinite(earliest) ? earliest : 0) - profile.startTime / 1000
 }
 
@@ -523,6 +555,38 @@ const rowsOf = (spans: ReadonlyArray<SpanData>, tallies: ReadonlyMap<number, Tal
   )
 }
 
+/** A sample's time (µs) in a span: until the next sample, or the span's end. */
+const usIn = (sample: Sample, span: SpanData): number => Math.min(sample.us, (endOf(span) - sample.at) * 1000)
+
+/**
+ * Each moment, in time order, told with the innermost span open at it (`start ≤ t < end`), or with none outside every
+ * span.
+ */
+const eachIn = <A extends Moment>(
+  forest: Forest,
+  moments: ReadonlyArray<A>,
+  tell: (moment: A, span: number | undefined) => void
+): void => {
+  const { spans } = forest
+  const order = Array.sort(
+    Array.map(spans, (_, i) => i),
+    Order.mapInput(Order.Number, (i: number) => spans[i]?.start ?? 0)
+  )
+  let open: ReadonlyArray<number> = []
+  let next = 0
+  for (const moment of moments) {
+    const begun: Array<number> = []
+    for (; next < order.length && (spans[order[next] ?? 0]?.start ?? Infinity) <= moment.at; next++) {
+      begun.push(order[next] ?? 0)
+    }
+    open = Array.filter([...open, ...begun], (i) => {
+      const s = spans[i]
+      return s !== undefined && endOf(s) > moment.at
+    })
+    tell(moment, innermost(forest, open))
+  }
+}
+
 /**
  * A CPU profile laid over the spans: each sample goes to the innermost span open at its time (`start ≤ t < end`), and
  * each span that took samples gets a row, the most time first. A sample lasts until the next, as V8 takes them, and
@@ -537,36 +601,181 @@ export const stitchCpu = (
   options?: StitchOptions
 ): ReadonlyArray<SpanSamples> => {
   const forest = forestOf(spans)
-  const order = Array.sort(
-    Array.map(spans, (_, i) => i),
-    Order.mapInput(Order.Number, (i: number) => spans[i]?.start ?? 0)
-  )
   const tallies = new Map<number, Tally>()
-  let open: Array<number> = []
-  let next = 0
-  for (const sample of samplesOf(profile, offsetOf(spans, profile, options))) {
-    for (; next < order.length && (spans[order[next] ?? 0]?.start ?? Infinity) <= sample.at; next++) {
-      open.push(order[next] ?? 0)
-    }
-    open = Array.filter(open, (i) => {
-      const s = spans[i]
-      return s !== undefined && endOf(s) > sample.at
-    })
-    const at = innermost(forest, open)
+  eachIn(forest, samplesOf(profile, offsetOf(spans, profile, options)), (sample, at) => {
     const span = at === undefined ? undefined : spans[at]
-    if (at === undefined || span === undefined) continue
+    if (at === undefined || span === undefined) return
     const tally = tallies.get(at) ?? { samples: 0, us: 0, fns: new Map() }
     tally.samples++
-    tally.us += Math.min(sample.us, (endOf(span) - sample.at) * 1000)
+    tally.us += usIn(sample, span)
     tally.fns.set(sample.fn, (tally.fns.get(sample.fn) ?? 0) + 1)
     tallies.set(at, tally)
-  }
+  })
   return rowsOf(spans, tallies)
 }
 
-/** A V8 sampling heap profile (`.heapprofile`): its call tree, from the root. */
+// ── Profiles as flame graphs of the spans ─────────────────────────────────────────────────────────────────────────────
+
+/** The frame a profile's samples outside every span are under. */
+export const OUTSIDE = "(outside spans)"
+
+/** The names of a span and those above it, the outermost first. */
+const stackOf = (forest: Forest, span: number): ReadonlyArray<string> => {
+  const names: Array<string> = []
+  for (let i: number | undefined = span; i !== undefined; i = forest.parent[i]) names.push(forest.spans[i]?.name ?? "")
+  return Array.reverse(names)
+}
+
+/** Adds an amount sampled in `fn` under a stack of spans: to the whole of each frame above it, and to its own. */
+const addTo = (root: Builder, stack: ReadonlyArray<string>, fn: string, amount: number): void => {
+  let node = root
+  node.total += amount
+  node.count++
+  for (const name of [...stack, fn]) {
+    node = childOf(node, name)
+    node.total += amount
+    node.count++
+  }
+  node.self += amount
+}
+
+/**
+ * A CPU profile as a flame graph of the spans (ms): each span's samples under its stack, the functions they were taken
+ * in under it (`stitchCpu` says the same a row a span), and those outside every span under `OUTSIDE`. A node's `count`
+ * is its samples.
+ */
+export const cpuFlame = (
+  spans: ReadonlyArray<SpanData>,
+  profile: CpuProfile,
+  options?: StitchOptions
+): FlameNode => {
+  const forest = forestOf(spans)
+  const root = builder("all")
+  eachIn(forest, samplesOf(profile, offsetOf(spans, profile, options)), (sample, at) => {
+    const span = at === undefined ? undefined : spans[at]
+    if (at === undefined || span === undefined) addTo(root, [OUTSIDE], sample.fn, sample.us / 1000)
+    else addTo(root, stackOf(forest, at), sample.fn, usIn(sample, span) / 1000)
+  })
+  return freeze(root)
+}
+
+/** The part of the library a function's file is of: `packages/layout/src/...`, or the package installed. */
+const partAt = (url: string): string | undefined =>
+  /(?:\/packages\/|@effect-diagram\/)([\w-]+)\/(?:src|dist)\//.exec(url)?.[1]
+
+/** Whether a frame is a library module's own body: what runs under it loads the module, in no span's work. */
+const isLoading = (frame: CallFrame): boolean =>
+  frame.functionName === "" && frame.lineNumber === 0 && partAt(frame.url) !== undefined
+
+/** A name to compare a function with a span by: its last part, in one case, with nothing but letters and digits. */
+const plainName = (name: string): string =>
+  String.toLowerCase(String.replace(
+    Option.getOrElse(Array.last(String.split(name, /[/.\s]/)), () => name),
+    /[^A-Za-z0-9]/g,
+    ""
+  ))
+
+/**
+ * The spans a frame of a stack goes under, from the flame graph's node its callers reached: the nearest below whose span
+ * is named as the function is (`layout` is `effect-diagram/layout`'s), else the nearest of the part of the library the
+ * function's file is of. None when it names none, so it stays with its callers.
+ */
+const reached = (
+  from: FlameNode,
+  frame: CallFrame
+): { readonly node: FlameNode; readonly stack: ReadonlyArray<string> } | undefined => {
+  const name = plainName(frame.functionName)
+  const part = partAt(frame.url)
+  let ofPart: { readonly node: FlameNode; readonly stack: ReadonlyArray<string> } | undefined
+  // Breadth first, each node's children the biggest first: the nearest, then the one that took the most time.
+  const queue: Array<{ readonly node: FlameNode; readonly stack: ReadonlyArray<string> }> = [{ node: from, stack: [] }]
+  for (let q = 0; q < queue.length; q++) {
+    const at = queue[q]
+    if (at === undefined) break
+    for (const node of at.node.children) {
+      const found = { node, stack: [...at.stack, node.name] }
+      if (frame.functionName === node.name || (name.length > 2 && name === plainName(node.name))) return found
+      if (ofPart === undefined && part !== undefined && Observe.subsystemOf(node.name) === part) ofPart = found
+      queue.push(found)
+    }
+  }
+  return part !== undefined && Observe.subsystemOf(from.name) === part ? undefined : ofPart
+}
+
+/** An allocation profile over the spans: its flame graph (bytes), how many bytes went under a span, and by what. */
+export interface StitchedAlloc {
+  readonly root: FlameNode
+  readonly bytes: number
+  readonly attributed: number
+  /** `time`: each allocation in the span open when it was made. `name`: by the functions on its stack. */
+  readonly by: "time" | "name"
+}
+
+/**
+ * A heap profile's allocations as a flame graph of the spans, in bytes: under each stack of spans the functions that
+ * allocated, and what no span is found for under `OUTSIDE`. A node's `count` is the places sampled in it.
+ *
+ * Where the allocations have times (`HeapProfile.allocations`, a JSC profile's) each goes to the innermost span open at
+ * its time, put on the spans' clock as `stitchCpu` puts a CPU profile's. V8's have none, so they go by name: each
+ * stack's functions, from the outermost, step down the spans' own flame graph wherever one is named as a span is or is
+ * of that span's part of the library (`reached`), and a module loading goes under none. That tells which kind of span
+ * allocated and not which one of them, and of two stacks that fit it takes the nearest, then the one that took the
+ * most time.
+ */
+export const stitchAlloc = (
+  spans: ReadonlyArray<SpanData>,
+  profile: HeapProfile,
+  options?: StitchOptions
+): StitchedAlloc => {
+  const root = builder("all")
+  const kept = { attributed: 0 }
+  const add = (stack: ReadonlyArray<string>, frame: CallFrame, bytes: number) => {
+    addTo(root, stack.length === 0 ? [OUTSIDE] : stack, frameOf(frame), bytes)
+    if (stack.length > 0) kept.attributed += bytes
+  }
+  const { allocations } = profile
+  if (allocations !== undefined && allocations.length > 0) {
+    const forest = forestOf(spans)
+    const times = Array.map(allocations, (a) => a.at)
+    const offset = offsetOf(spans, {
+      startTime: Array.reduce(times, Infinity, Math.min),
+      endTime: Array.reduce(times, -Infinity, Math.max),
+      ...(profile.engine === undefined ? {} : { engine: profile.engine })
+    }, options)
+    const moments = Array.sort(
+      Array.map(allocations, (a) => ({ ...a, at: a.at / 1000 + offset, fn: "" })),
+      Order.mapInput(Order.Number, (a: Moment) => a.at)
+    )
+    eachIn(forest, moments, (a, at) => add(at === undefined ? [] : stackOf(forest, at), a.callFrame, a.bytes))
+    return { root: freeze(root), bytes: root.total, attributed: kept.attributed, by: "time" }
+  }
+  interface Step {
+    readonly node: HeapNode
+    readonly at: FlameNode
+    readonly stack: ReadonlyArray<string>
+    readonly loading: boolean
+  }
+  const walk: Array<Step> = [{ node: profile.head, at: flamegraph(spans), stack: [], loading: false }]
+  for (let step = walk.pop(); step !== undefined; step = walk.pop()) {
+    const loading = step.loading || isLoading(step.node.callFrame)
+    const found = loading ? undefined : reached(step.at, step.node.callFrame)
+    const at = found?.node ?? step.at
+    const stack = found === undefined ? step.stack : [...step.stack, ...found.stack]
+    if (step.node.selfSize > 0) add(stack, step.node.callFrame, step.node.selfSize)
+    for (const node of step.node.children) walk.push({ node, at, stack, loading })
+  }
+  return { root: freeze(root), bytes: root.total, attributed: kept.attributed, by: "name" }
+}
+
+// ── A heap profile by function ────────────────────────────────────────────────────────────────────────────────────────
+
+/** A V8 sampling heap profile (`.heapprofile`): its call tree, from the root; a JSC one's, with its allocations' times. */
 export interface HeapProfile {
   readonly head: HeapNode
+  readonly allocations?: ReadonlyArray<
+    { readonly at: number; readonly bytes: number; readonly callFrame: CallFrame }
+  >
+  readonly engine?: "jsc"
 }
 
 /** A frame of a heap profile's call tree: the bytes sampled as allocated in it, and the frames it called. */
@@ -755,12 +964,30 @@ const place = (root: FlameNode, width: number): ReadonlyArray<Placed> => {
   return placed
 }
 
-/** A node's tooltip: its name, time and share of the root's, own time, spans, and in a differential its change. */
-const tooltip = (node: FlameNode, root: FlameNode, differential: boolean): string => {
+const BYTES = ["B", "kB", "MB", "GB"] as const
+
+/** An amount as a tooltip prints it: milliseconds, or bytes in the unit that keeps it under a thousand. */
+export const amountText = (value: number, unit: Unit = "ms"): string => {
+  if (unit === "ms") return `${fixed(value)} ms`
+  const size = Math.abs(value)
+  const step = size < 1000 ? 0 : Math.min(BYTES.length - 1, Math.floor(Math.log10(size) / 3))
+  return `${fixed(value / 1000 ** step)} ${BYTES[step]}`
+}
+
+/** A node's tooltip: its name, amount and share of the root's, its own, what it counts, and in a differential its change. */
+const tooltip = (
+  node: FlameNode,
+  root: FlameNode,
+  differential: boolean,
+  unit: Unit,
+  counts: string
+): string => {
   const share = root.total > 0 ? ` (${fixed((node.total / root.total) * 100)}%)` : ""
   const delta = node.delta ?? 0
-  const change = differential ? `, ${delta > 0 ? "+" : ""}${fixed(delta)} ms` : ""
-  return `${node.name}\n${fixed(node.total)} ms${share}, self ${fixed(node.self)} ms, ${node.count} span(s)${change}`
+  const change = differential ? `, ${delta > 0 ? "+" : ""}${amountText(delta, unit)}` : ""
+  return `${node.name}\n${amountText(node.total, unit)}${share}, self ${
+    amountText(node.self, unit)
+  }, ${node.count} ${counts}(s)${change}`
 }
 
 /** A node's label: its name, cut with `..` to the width it has, or none when fewer than three characters fit. */
@@ -779,7 +1006,15 @@ const labelOf = (name: string, w: number): string => {
  */
 export const flameSvg = (
   node: FlameNode,
-  options?: { readonly width?: number; readonly title?: string; readonly differential?: boolean }
+  options?: {
+    readonly width?: number
+    readonly title?: string
+    readonly differential?: boolean
+    /** What the graph counts (`ms` unless given): how each tooltip prints it. */
+    readonly unit?: Unit
+    /** What a node's `count` counts (`span` unless given), as each tooltip names it. */
+    readonly counts?: "span" | "sample"
+  }
 ): string => {
   const width = Math.max(2 * PAD + 1, options?.width ?? 1200)
   const differential = options?.differential ?? false
@@ -792,11 +1027,11 @@ export const flameSvg = (
   const bars = Array.map(placed, (p) => {
     const y = head + PAD + p.depth * ROW
     const label = labelOf(p.node.name, p.w)
-    return `<g><title>${escape(tooltip(p.node, node, differential))}</title><rect x="${fixed(p.x)}" y="${y}" width="${
-      fixed(p.w)
-    }" height="${ROW - 1}" rx="2" fill="${colourOf(p.node, differential, scale)}"/>${
-      label === "" ? "" : `<text x="${fixed(p.x + 3)}" y="${y + ROW - 5}">${escape(label)}</text>`
-    }</g>`
+    return `<g><title>${
+      escape(tooltip(p.node, node, differential, options?.unit ?? "ms", options?.counts ?? "span"))
+    }</title><rect x="${fixed(p.x)}" y="${y}" width="${fixed(p.w)}" height="${ROW - 1}" rx="2" fill="${
+      colourOf(p.node, differential, scale)
+    }"/>${label === "" ? "" : `<text x="${fixed(p.x + 3)}" y="${y + ROW - 5}">${escape(label)}</text>`}</g>`
   })
   const title = options?.title === undefined
     ? ""

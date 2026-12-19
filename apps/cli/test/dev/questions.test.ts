@@ -132,6 +132,21 @@ const ANCHORED: Observe.TraceBundle = {
   meta: { [Flame.CLOCK_WALL_MS]: T0 + 150, [Flame.CLOCK_MONOTONIC_US]: 5_000_000 }
 }
 
+/** The first run as a soak drew it, under the seed its meta names. */
+const SEEDED: Observe.TraceBundle = { ...BEFORE, meta: { seed: 42 } }
+
+/** The first run after a change: box `a` ends 10 further right and wider, `b` is gone and `c` is new. */
+const MOVED: Observe.TraceBundle = {
+  ...BEFORE,
+  run: "moved",
+  entries: [event(0, {
+    _tag: "PassSnapshot",
+    stage: "layered",
+    pass: 1,
+    boxes: [{ id: "a", part: "/nodes/a", x: 15, y: 3, w: 12, h: 10 }, { id: "c", x: 40, y: 0, w: 10, h: 10 }]
+  })]
+}
+
 /** A reader of the runs by name, and of nothing else: a question's source without a file. */
 const RUNS: Questions.Read = (source) =>
   source === "before"
@@ -142,6 +157,10 @@ const RUNS: Questions.Read = (source) =>
     ? Effect.succeed(AFTER)
     : source === "unicode"
     ? Effect.succeed(UNICODE)
+    : source === "seeded"
+    ? Effect.succeed(SEEDED)
+    : source === "moved"
+    ? Effect.succeed(MOVED)
     : Effect.fail(new Questions.Unanswered({ message: `no run ${source}`, reason: "source" }))
 
 /** A question's answer, asked as the command, MCP and the workbench ask it: input none has checked. */
@@ -159,7 +178,7 @@ const ask = (name: string, input: Readonly<Record<string, unknown>>) =>
 const temp = FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped())
 
 describe("the questions (src/dev/questions.ts)", () => {
-  it("are sixteen, each named once, with its fields' JSON Schema and its MCP tools", () => {
+  it("are nineteen, each named once, with its fields' JSON Schema and its MCP tools", () => {
     const names = Array.map(Questions.QUESTIONS, (q) => q.name)
     expect(names).toEqual([
       "logs",
@@ -175,9 +194,12 @@ describe("the questions (src/dev/questions.ts)", () => {
       "wide",
       "anomalies",
       "passes",
+      "geometry-diff",
+      "store",
       "perfetto",
       "flamegraph",
-      "repro"
+      "repro",
+      "repro-run"
     ])
     for (const q of Questions.QUESTIONS) {
       expect(q.parameters).toMatchObject({ type: "object" })
@@ -253,6 +275,37 @@ describe("the questions of a run's events, and its exports (src/dev/questions.ts
       expect(slice.steps.map((s: { kind: string }) => s.kind)).toContain("pass")
       expect(String.startsWith("flowchart")(slice.mermaid)).toBe(true)
       expect(yield* ask("slice", { from: "before", target: "nothing" })).toMatchObject({ found: false, steps: [] })
+    }).pipe(Effect.provide(Services)))
+
+  it.effect("slice: back to the seed the run was drawn under, which its meta alone says", () =>
+    Effect.gen(function*() {
+      const kinds = (slice: { steps: ReadonlyArray<{ kind: string }> }) => Array.map(slice.steps, (s) => s.kind)
+      expect(kinds(yield* ask("slice", { from: "seeded", target: "a" }))).toContain("seed")
+      expect(kinds(yield* ask("slice", { from: "before", target: "a" }))).not.toContain("seed")
+    }).pipe(Effect.provide(Services)))
+
+  it.effect("geometry-diff: what moved between two runs, the last pass both recorded unless one is named", () =>
+    Effect.gen(function*() {
+      const diff = yield* ask("geometry-diff", { before: "before", after: "moved" })
+      expect(diff).toMatchObject({
+        moved: [{ id: "a", part: "/nodes/a", dx: 10, dy: 0, dw: 2, dh: 0, distance: 10 }],
+        added: ["c"],
+        removed: ["b"],
+        unchangedCount: 0,
+        maxDeltaPx: 10,
+        before: { stage: "layered", pass: 2 },
+        after: { stage: "layered", pass: 1 },
+        more: 0
+      })
+      expect(diff.patch).toBeUndefined()
+      const first = yield* ask("geometry-diff", { before: "before", after: "before", nth: 0, limit: 0, patch: true })
+      expect(first).toMatchObject({ moved: [], more: 0, unchangedCount: 2, patch: [] })
+      const bounded = yield* ask("geometry-diff", { before: "before", after: "moved", limit: 0, patch: true })
+      expect(bounded).toMatchObject({ moved: [], more: 1 })
+      expect(bounded.patch.length).toBeGreaterThan(0)
+      const none = yield* unanswered("geometry-diff", { before: "before", after: "moved", stage: "fit" })
+      expect(none).toMatchObject({ reason: "input" })
+      expect(none.message).toContain("no such pass of fit in before")
     }).pipe(Effect.provide(Services)))
 
   it.effect("match-stats: the rules' and caches' leaderboards", () =>
@@ -437,9 +490,14 @@ const unanswered = (name: string, input: Readonly<Record<string, unknown>>) =>
   Effect.flip(Questions.questionNamed(name)!.answer(input)).pipe(Effect.provideService(Questions.Reader, RUNS))
 
 describe("what the questions take and what they write (src/dev/questions.ts)", () => {
-  it("say which write a file: perfetto and flamegraph to their `out`, repro always", () => {
+  it("say which write a file: perfetto and flamegraph to their `out`, repro and repro-run always", () => {
     const writes = Record.fromEntries(Array.map(Questions.QUESTIONS, (q) => [q.name, q.writes] as const))
-    expect(Record.filter(writes, (w) => w !== "never")).toEqual({ perfetto: "out", flamegraph: "out", repro: "always" })
+    expect(Record.filter(writes, (w) => w !== "never")).toEqual({
+      perfetto: "out",
+      flamegraph: "out",
+      repro: "always",
+      "repro-run": "always"
+    })
   })
 
   it("say which of their numbers are whole, as the command's flags read them", () => {
@@ -559,6 +617,52 @@ describe("what the questions take and what they write (src/dev/questions.ts)", (
       const none = yield* unanswered("flamegraph", { heapProfile: `${folder}/none.heapprofile` })
       expect(none).toMatchObject({ reason: "source" })
       expect(none.message).toContain(`${folder}/none.heapprofile`)
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+
+  it.effect("flamegraph: a CPU or heap profile as a flamegraph of the run's spans, as a tree, stacks or an SVG", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      // JavaScriptCore's samples, as `bun:jsc` gives them: lined up by the run's first span, in the law then the model.
+      const frames = [{ name: "work", sourceURL: "/x/a.ts", line: 10, location: "#abc:DFG:bc#1" }]
+      const cpuProfile = yield* jsonFile(folder, "jsc.json", {
+        interval: 0.001,
+        traces: [{ timestamp: 9, frames }, { timestamp: 9.001, frames }]
+      })
+      const cpu = yield* ask("flamegraph", { from: "before", cpuProfile, folded: true })
+      expect(cpu).toMatchObject({ format: "folded", unit: "ms", count: 2 })
+      expect(cpu.text).toBe(
+        "effect-diagram/law;effect-diagram/law/model;work a.ts:10 1000\neffect-diagram/law;work a.ts:10 1000"
+      )
+
+      const heapProfile = yield* jsonFile(folder, "run.heapprofile", {
+        head: {
+          callFrame: { functionName: "(root)", url: "", lineNumber: -1 },
+          selfSize: 500,
+          children: [{
+            callFrame: { functionName: "layout", url: "file:///x/b.ts", lineNumber: 3 },
+            selfSize: 1500,
+            children: []
+          }]
+        }
+      })
+      const heap = yield* ask("flamegraph", { from: "before", heapProfile, stitch: true })
+      expect(heap).toMatchObject({
+        format: "tree",
+        unit: "bytes",
+        root: { name: "all", total: 2000 },
+        attribution: { by: "name", attributed: 1500, bytes: 2000 }
+      })
+      expect(heap.text).toContain("75.0%")
+      expect(heap.text).toContain("layout b.ts:4  1.5 kB")
+      const out = `${folder}/heap.svg`
+      expect(yield* ask("flamegraph", { from: "before", heapProfile, svg: true, out })).toMatchObject({
+        format: "svg",
+        unit: "bytes",
+        file: out
+      })
+      const svg = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(out))
+      expect(svg).toContain("Bytes allocated, before")
+      expect(svg).toContain("1.5 kB (75%), self 0 B, 1 sample(s)")
     }).pipe(Effect.scoped, Effect.provide(Services)))
 })
 

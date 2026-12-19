@@ -315,6 +315,21 @@ describe("the dev telemetry (src/dev/telemetry.ts)", () => {
       ])
     }).pipe(Effect.provide(Platform)))
 
+  it.effect("an ED_FREEZE_ON_* knob freezes the run's capture, and its bundle's meta says why", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.gen(function*() {
+        yield* Observe.emit({ _tag: "WideEvent", unit: "draw", ms: 30, ok: true, fields: {} })
+        yield* Observe.emit({ _tag: "WideEvent", unit: "draw", ms: 1, ok: true, fields: {} })
+      }).pipe(Effect.provide(layerFrom({ ED_BUNDLE: folder, ED_FREEZE_ON_LATENCY_MS: "20" })))
+      const bundle = yield* Bundle.readBundle(`${folder}/effect-diagram-test-run-${process.pid}.ndjson`)
+      expect(bundle.entries.length).toBe(1)
+      expect(bundle.meta).toMatchObject({ triggerReason: "latency: draw 30 ms > 20 ms", exit: "Success" })
+      // The knobs change a run that is captured and ask for nothing of one that is not.
+      expect(Telemetry.asked({ ...NO_KNOBS, freezeOn: { freezeOnLatencyMs: 20 } })).toBe(false)
+    }).pipe(Effect.provide(Platform)))
+
   it.effect("a tapped tracer tells of each span that ends, with its attributes, its parent and its log lines", () =>
     Effect.gen(function*() {
       const seen: Array<Spans.SpanRecord> = []

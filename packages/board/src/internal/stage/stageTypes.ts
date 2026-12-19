@@ -7,6 +7,7 @@ import type * as Drag from "@effect-diagram/drag/Drag"
 import type * as Motion from "@effect-diagram/motion/Motion"
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
 import type * as Pipeable from "effect/Pipeable"
@@ -86,6 +87,34 @@ export type Interaction<A> =
   | { readonly _tag: "Idle" }
   | { readonly _tag: "Hover"; readonly part: string }
   | { readonly _tag: "Dragging"; readonly part: string; readonly preview: Drag.Preview<A> }
+
+/** `Interaction` over any action, so its matchers take a stage's and a board's alike. */
+interface InteractionOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Interaction<this["A"]>
+}
+
+/** The interaction's variants, told apart by tag: `$is` narrows one over any action, `$match` takes each. */
+export const { $is: isInteraction, $match: matchInteraction } = /*#__PURE__*/ Data.taggedEnum<InteractionOf>()
+/** Whether the pointer hovers a part. */
+export const isHover = /*#__PURE__*/ isInteraction("Hover")
+/** Whether a part is dragged. */
+export const isDragging = /*#__PURE__*/ isInteraction("Dragging")
+
+/** The part an interaction hovers, or none. */
+export const hoveredPart = <A>(interaction: Interaction<A>): string | undefined =>
+  isHover(interaction) ? interaction.part : undefined
+
+/**
+ * A tagged union with each variant whose `_tag` is a union of names split into one variant a name: the pointer's press,
+ * move, release and cancel share one variant of `Input`, so `Data.taggedEnum` over this takes each by its own name. An
+ * `Input` is a `ByTag<Input>`.
+ */
+export type ByTag<T> = T extends { readonly _tag: infer Tag extends string }
+  ? Tag extends string ? Omit<T, "_tag"> & { readonly _tag: Tag } : never
+  : never
+
+/** The inputs, told apart by tag: `$is` narrows an input to one, the pointer's four included, and `$match` takes each. */
+export const { $is: isInput, $match: matchInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<Input>>()
 
 /** A live stage; it lives as long as the scope it was made in. */
 export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {

@@ -153,11 +153,12 @@ export const vary = <S, A = S>(options: VaryOptions<A>): Spec<S, A> => {
 }
 
 /**
- * One action, over a part (`zone`): the box round every mark that draws or shows it, as the action's state draws it, or
- * as the scene on screen does (`start`). Its gap is 0 while the grabbed point, where the pointer holds it, is inside
- * the box, and past the box the distance to where the state draws the grabbed point, as a `fixed` action's there is.
- * Of two zones that both hold the pointer, the smaller takes it; and an action whose state draws the grabbed point
- * within the stickiness of where the pointer holds it takes it from a zone that holds it by its box.
+ * One action, over a part (`zone`): the convex hull of every mark that draws or shows it, as the action's state draws
+ * it, or as the scene on screen does (`start`), so the corners a turned or slanted part leaves of its box are no part of
+ * it. Its gap is 0 while the grabbed point, where the pointer holds it, is inside the hull, and past it the distance to
+ * where the state draws the grabbed point, as a `fixed` action's there is. Shown, it holds on within the stickiness of
+ * the hull. Of two zones that both hold the pointer, the smaller takes it; and an action whose state draws the grabbed
+ * point within the stickiness of where the pointer holds it takes it from a zone that holds it by its hull.
  */
 export const dropTarget = <S, A = S>(
   zone: string,

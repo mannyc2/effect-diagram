@@ -15,6 +15,7 @@ import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as Between from "./between.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
+import { zoneGap, zoneOver } from "./hull.ts"
 import {
   type Active,
   type BlendMemory,
@@ -22,21 +23,17 @@ import {
   grabIn,
   heldAt,
   hyp,
-  inBox,
-  inflate,
   joinedChoice,
   type Leaf,
   leafScene,
   type Member,
   type Memory,
-  type Shown,
-  union
+  type Shown
 } from "./memory.ts"
 import { isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
 import { predict, showNumbers, solveShown } from "./solve.ts"
 
 type Point = Scene.Point
-type Box = Scene.Box
 
 /** How a match runs: whether it keeps what it finds (winners, checks, a vary's numbers), and under tremor. */
 export interface DecideOptions {
@@ -110,20 +107,21 @@ export const matchIdOf = <M, A>(m: Memory<M, A>, active: Active<M, A> = m.shown.
 const isShown = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => activeLeaf(m.shown.active) === leaf
 
 /**
- * Where a zone holds the pointer: over its box, and, with hysteresis, while it is shown, over its box as shown and as it
- * started, grown by the stickiness, so a zone that reflows away from the pointer when its state is drawn never hands
- * back and forth.
+ * Whether a zone holds the pointer: over the ground its part covers (its hull), and, with hysteresis, while it is shown,
+ * over that ground as shown and as it started, within the stickiness, so a zone that reflows away from the pointer when
+ * its state is drawn never hands back and forth.
  */
-const holdOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): Box | undefined => {
+const holds = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): boolean => {
   const g = leaf.geom
-  if (g._tag !== "Zone" || g.effBox === undefined) return undefined
-  if (!m.kernel.hysteresis || !isShown(m, leaf)) return g.effBox
-  return inflate(union(g.effBox, g.startBox) ?? g.effBox, m.feel.stickiness)
+  if (g._tag !== "Zone" || g.eff === undefined) return false
+  if (!m.kernel.hysteresis || !isShown(m, leaf)) return zoneGap(g.eff, p, 0) === 0
+  if (g.over?.eff !== g.eff) g.over = { eff: g.eff, zone: zoneOver(g.eff, g.start) }
+  return zoneGap(g.over.zone, p, m.feel.stickiness) < Infinity
 }
 
 /**
  * A leaf's gap as the match sees it now: its effective target plus what it still owes. A zone's is 0 where it holds the
- * pointer (what a box first known from its render still owes, as that render's target does), and past that the
+ * pointer (what ground first known from its render still owes, as that render's target does), and past that the
  * distance to where its state draws the grabbed point, as a state there has: a zone also takes the pointer where its
  * move draws the part.
  */
@@ -131,15 +129,12 @@ export const gapOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): number
   if (leaf.status._tag === "Bad") return Infinity
   const g = leaf.geom
   if (g._tag === "Point") return g.eff === undefined ? Infinity : hyp(g.eff, p) + leaf.penalty
-  const hold = holdOf(m, leaf)
-  if (hold !== undefined && inBox(hold, p)) return g.startBox === undefined ? leaf.penalty : 0
+  if (holds(m, leaf, p)) return g.start === undefined ? leaf.penalty : 0
   return g.reach === undefined ? Infinity : hyp(g.reach, p) + leaf.penalty
 }
 
 const areaOf = <M, A>(leaf: Leaf<M, A>): number =>
-  leaf.geom._tag === "Zone" && leaf.geom.effBox !== undefined
-    ? leaf.geom.effBox.width * leaf.geom.effBox.height
-    : Infinity
+  leaf.geom._tag === "Zone" ? leaf.geom.eff?.area ?? Infinity : Infinity
 
 /**
  * Checks a state before it may be shown; a state that fails never wins. A state whose check gives back the start is
@@ -163,8 +158,8 @@ export const checked = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => {
     g.target = grabIn(m.scene, leaf.part, m.grab)
     g.eff ??= g.target
   } else {
-    g.box = g.startBox
-    g.effBox ??= g.box
+    g.drawn = g.start
+    g.eff ??= g.drawn
     g.reach = grabIn(m.scene, leaf.part, m.grab)
   }
   leaf.fade = 1
@@ -227,36 +222,34 @@ const startShown = <M, A>(m: Memory<M, A>): boolean => {
 /**
  * The start's own state among a closest's results, at its first match (no winner yet) while the start is what shows,
  * as though it had won at the press: a state the start is held for, as a match shown is. Only a result near enough to
- * hold (`holds`) can be the start; one whose check is not known yet is checked, where the match keeps what it finds,
+ * hold (`near`) can be the start; one whose check is not known yet is checked, where the match keeps what it finds,
  * to see whether it gives back the start. A closest first reached while another state shows (a `whenFar` background
  * gone far to) holds nothing: its nearest wins.
  */
 const startAmong = <M, A>(
   c: Ctx<M, A>,
   results: ReadonlyArray<Result<M, A>>,
-  holds: (r: Result<M, A>) => boolean
+  near: (r: Result<M, A>) => boolean
 ): number | undefined =>
   Option.getOrUndefined(Array.findFirstIndex(results, (r) => {
-    const leaf = r.active._tag === "Leaf" && holds(r) ? r.active.leaf : undefined
+    const leaf = r.active._tag === "Leaf" && near(r) ? r.active.leaf : undefined
     return leaf !== undefined && (leaf.same || (c.commit && checked(c.m, leaf) && leaf.same))
   }))
 
-/** Whether two results are states drawn at one place: one target point, or one zone's box, exactly. */
+/** Whether two results are states drawn at one place: one target point, or one zone's ground, exactly. */
 const onePlace = <M, A>(a: Result<M, A>, b: Result<M, A>): boolean => {
   const [x, y] = [activeLeaf(a.active)?.geom, activeLeaf(b.active)?.geom]
   if (x?._tag === "Point") return y?._tag === "Point" && x.eff !== undefined && Equal.equals(x.eff, y.eff)
-  return x?._tag === "Zone" && y?._tag === "Zone" && x.effBox !== undefined && Equal.equals(x.effBox, y.effBox)
+  return x?._tag === "Zone" && y?._tag === "Zone" && x.eff !== undefined && Equal.equals(x.eff, y.eff)
 }
 
-/** Whether a result is a zone's state where the zone holds the pointer (`holdOf`). */
-const holding = <M, A>(c: Ctx<M, A>, r: Result<M, A> | undefined): boolean => {
-  const hold = r?.active._tag === "Leaf" ? holdOf(c.m, r.active.leaf) : undefined
-  return hold !== undefined && inBox(hold, c.p)
-}
+/** Whether a result is a zone's state where the zone holds the pointer (`holds`). */
+const holding = <M, A>(c: Ctx<M, A>, r: Result<M, A> | undefined): boolean =>
+  r?.active._tag === "Leaf" && holds(c.m, r.active.leaf, c.p)
 
 /**
  * How far from the pointer a state's place is, where it draws the grabbed point, with what it still owes: a state's
- * gap; a zone's reach, wherever its box is.
+ * gap; a zone's reach, wherever its ground is.
  */
 const placeGap = <M, A>(c: Ctx<M, A>, r: Result<M, A>): number => {
   const leaf = r.active._tag === "Leaf" ? r.active.leaf : undefined
@@ -276,7 +269,7 @@ const placeNear = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>, wit
 }
 
 /**
- * The nearest result, ties to the smaller zone, then to the first listed; but where that is a zone whose box holds the
+ * The nearest result, ties to the smaller zone, then to the first listed; but where that is a zone that holds the
  * pointer, the state whose place is nearest it within `within`, if any (`placeNear`): the pointer is where that state
  * draws the part. With that place.
  */
@@ -292,7 +285,7 @@ const nearestOf = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>, wit
 
 /**
  * Whether a zone shown gives up the pointer it holds to `b`: a smaller zone that holds it too, or the state whose place
- * is by it (`place`). A zone holds the pointer over its box, but not over a smaller zone inside it, nor within the
+ * is by it (`place`). A zone holds the pointer over its ground, but not over a smaller zone inside it, nor within the
  * stickiness of where another move draws the part, which have no other way to take it (inside a zone its gap is 0);
  * unless its own place is within the stickiness too, where it holds as a state there does (`within`).
  */
@@ -407,7 +400,7 @@ const unplaced = <M, A>(active: Active<M, A>): boolean => {
   if (active._tag !== "Leaf") return false
   const leaf = active.leaf
   if (leaf.status._tag === "Bad" || leaf.status._tag === "Drawn") return false
-  return leaf.geom._tag === "Point" ? leaf.geom.eff === undefined : leaf.geom.effBox === undefined
+  return leaf.geom.eff === undefined
 }
 
 /** The children a between weighs: each with a target known and not refused, drawn or still to be. */

@@ -9,28 +9,16 @@
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Number from "effect/Number"
+import { zoneToward } from "./hull.ts"
 import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
 import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown, type VaryMemory } from "./memory.ts"
 import { paceTo, sameNumbers, showNumbers } from "./solve.ts"
 
 type Point = Scene.Point
-type Box = Scene.Box
 
 const toward = (from: Point, to: Point, d: number): Point => {
   const left = hyp(from, to)
   return left <= d ? to : { x: from.x + ((to.x - from.x) * d) / left, y: from.y + ((to.y - from.y) * d) / left }
-}
-
-const glideBox = (a: Box, b: Box, d: number): Box => {
-  const t = (from: number, to: number) => (Math.abs(to - from) <= d ? to : from + Number.sign(to - from) * d)
-  const x0 = t(a.x, b.x)
-  const y0 = t(a.y, b.y)
-  const x1 = t(a.x + a.width, b.x + b.width)
-  const y1 = t(a.y + a.height, b.y + b.height)
-  return x0 === b.x && y0 === b.y && x1 === b.x + b.width && y1 === b.y + b.height
-    ? b
-    : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 
 /** Where a held part an edit moved is home: drawn where its scene draws it (`Memory.hold`). */
@@ -48,8 +36,8 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
     const g = leaf.geom
     if (g._tag === "Point") {
       if (g.target !== undefined && g.eff !== undefined && g.eff !== g.target) g.eff = toward(g.eff, g.target, d)
-    } else if (g.box !== undefined && g.effBox !== undefined && g.effBox !== g.box) {
-      g.effBox = glideBox(g.effBox, g.box, d)
+    } else if (g.drawn !== undefined && g.eff !== undefined && g.eff !== g.drawn) {
+      g.eff = zoneToward(g.eff, g.drawn, d)
     }
   }
   const display = m.display
@@ -155,19 +143,19 @@ export const adopt = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): void => {
   if (leaf.blended) return
   const g = leaf.geom
   const penalty = leaf.penalty
-  const savedEff = g._tag === "Point" ? g.eff : undefined
-  const savedBox = g._tag === "Zone" ? g.effBox : undefined
+  const savedPoint = g._tag === "Point" ? g.eff : undefined
+  const savedZone = g._tag === "Zone" ? g.eff : undefined
   if (g._tag === "Point") {
     if (g.target !== undefined) g.eff = g.target
-  } else if (g.box !== undefined) {
-    g.effBox = g.box
+  } else if (g.drawn !== undefined) {
+    g.eff = g.drawn
   }
   leaf.penalty = 0
   const d = decide(m, m.pointer, { commit: false, hold: false })
   const s = m.shown
   if (sameActive(d.active, s.active) && sameFar(d.far, s.far) && snappedOf(m, d) === snappedOf(m, s)) return
-  if (g._tag === "Point") g.eff = savedEff
-  else g.effBox = savedBox
+  if (g._tag === "Point") g.eff = savedPoint
+  else g.eff = savedZone
   leaf.penalty = penalty
 }
 
@@ -175,7 +163,7 @@ const owes = <M, A>(l: Leaf<M, A>): boolean => {
   if (l.blended) return false
   if (l.penalty > 0) return true
   const g = l.geom
-  return g._tag === "Point" ? g.target !== undefined && g.eff !== g.target : g.box !== undefined && g.effBox !== g.box
+  return g._tag === "Point" ? g.target !== undefined && g.eff !== g.target : g.drawn !== undefined && g.eff !== g.drawn
 }
 
 /** Targets still gliding are adopted the moment adopting them no longer changes the match: nearest first, a few. */

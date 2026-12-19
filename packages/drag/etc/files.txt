@@ -50,6 +50,8 @@ dist/internal/drag/feel/types.d.ts
 dist/internal/drag/feel/types.js
 dist/internal/drag/glide.d.ts
 dist/internal/drag/glide.js
+dist/internal/drag/hull.d.ts
+dist/internal/drag/hull.js
 dist/internal/drag/kernel.d.ts
 dist/internal/drag/kernel.js
 dist/internal/drag/land.d.ts

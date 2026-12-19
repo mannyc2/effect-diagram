@@ -19,7 +19,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
 import * as Keys from "./internal/model/keys.ts"
@@ -223,13 +223,13 @@ const catalogOf = /*#__PURE__*/ memoize((root: SchemaAST.AST): Catalog => {
     }
     if (seen.has(ast)) return
     seen.add(ast)
-    if (ast._tag === "Suspend") walk(ast.thunk(), from, at, optional)
-    else if (ast._tag === "Union") {
-      const hasUndef = Array.some(ast.types, (t) => t._tag === "Undefined")
+    if (SchemaAST.isSuspend(ast)) walk(ast.thunk(), from, at, optional)
+    else if (SchemaAST.isUnion(ast)) {
+      const hasUndef = Array.some(ast.types, SchemaAST.isUndefined)
       Array.forEach(ast.types, (t) => walk(t, from, at, optional || hasUndef))
-    } else if (ast._tag === "Arrays") {
+    } else if (SchemaAST.isArrays(ast)) {
       Array.forEach([...ast.elements, ...ast.rest], (t) => walk(t, from, [...at, "*"], true))
-    } else if (ast._tag === "Objects") {
+    } else if (SchemaAST.isObjects(ast)) {
       Array.forEach(
         ast.propertySignatures,
         (ps) =>

@@ -12,6 +12,7 @@
 import * as Array from "effect/Array"
 import * as Graph from "effect/Graph"
 import * as JsonPointer from "effect/JsonPointer"
+import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -20,7 +21,17 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { entriesOf, type Recording, type Seeded, seedsOf } from "./seeds.ts"
-import type { Attrs, Entry, Event, Tag } from "./types.ts"
+import {
+  type Attrs,
+  type Entry,
+  type Event,
+  isCacheOp,
+  isMatchStat,
+  isRuleEval,
+  isScopeEvent,
+  isWideEvent,
+  type Tag
+} from "./types.ts"
 
 // ── The causal slice ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -330,27 +341,20 @@ const addDraw = (b: Building, walk: Walk, entry: Entry, e: Case<"WideEvent">): v
 }
 
 /** Adds one entry's nodes and edges. */
-const addEntry = (b: Building, walk: Walk, entry: Entry): void => {
-  const e = entry.event
-  switch (e._tag) {
-    case "PassSnapshot":
-      return addPass(b, scopeOf(walk, entry), entry, e)
-    case "FitRung":
-      return addRung(b, scopeOf(walk, entry), entry, e)
-    case "EngineRound":
-      return addRound(b, scopeOf(walk, entry), entry, e)
-    case "RuleEval":
-      return addRule(b, e)
-    case "DetourStep":
-      return addDetour(b, entry, e)
-    case "CacheOp":
-      return addCache(b, entry, e)
-    case "WideEvent":
-      return addDraw(b, walk, entry, e)
-    default:
-      return
-  }
-}
+const addEntry: (b: Building, walk: Walk, entry: Entry) => void = /*#__PURE__*/ Match.fn((
+  _b: Building,
+  _walk: Walk,
+  entry: Entry
+) => entry.event).pipe(
+  Match.tag("PassSnapshot", (e, b, walk, entry) => addPass(b, scopeOf(walk, entry), entry, e)),
+  Match.tag("FitRung", (e, b, walk, entry) => addRung(b, scopeOf(walk, entry), entry, e)),
+  Match.tag("EngineRound", (e, b, walk, entry) => addRound(b, scopeOf(walk, entry), entry, e)),
+  Match.tag("RuleEval", (e, b) => addRule(b, e)),
+  Match.tag("DetourStep", (e, b, _walk, entry) => addDetour(b, entry, e)),
+  Match.tag("CacheOp", (e, b, _walk, entry) => addCache(b, entry, e)),
+  Match.tag("WideEvent", (e, b, walk, entry) => addDraw(b, walk, entry, e)),
+  Match.orElse(() => undefined)
+)
 
 /** A recording's causal graph: the graph, its nodes by key, and why each edge is there. */
 interface Built {
@@ -580,19 +584,19 @@ export const matchStats = (entries: ReadonlyArray<Entry>): MatchStats => {
   const rules = new Map<string, RuleTally>()
   const caches = new Map<string, CacheTally>()
   for (const { event: e } of entries) {
-    if (e._tag === "MatchStat") {
+    if (isMatchStat(e)) {
       const row = tallyOf(rules, `${e.subsystem}\u0000${e.rule}`, () => ruleTally(e.subsystem, e.rule))
       row.passes++
       row.matched += e.matched
       row.missed += e.missed
       row.overridden += e.overridden
       row.ns += e.ns ?? 0
-    } else if (e._tag === "RuleEval") {
+    } else if (isRuleEval(e)) {
       const row = tallyOf(rules, `look\u0000${e.rule}`, () => ruleTally("look", e.rule))
       if (e.outcome === "applied") row.applied++
       else if (e.outcome === "overridden") row.lost++
       else if (e.outcome === "unhonored") row.unhonored++
-    } else if (e._tag === "CacheOp") {
+    } else if (isCacheOp(e)) {
       tallyOf(caches, e.cache, () => cacheTally(e.cache))[e.op]++
     }
   }
@@ -668,7 +672,7 @@ export const openScopes = (entries: ReadonlyArray<Entry>): ReadonlyArray<OpenSco
   const byId = new Map<string, OpenScope>()
   for (const entry of entries) {
     const e = entry.event
-    if (e._tag !== "ScopeEvent") continue
+    if (!isScopeEvent(e)) continue
     if (e.id !== undefined) {
       if (e.op === "open") byId.set(e.id, openedBy(entry, e))
       else byId.delete(e.id)
@@ -702,7 +706,7 @@ export interface TraceRule {
 
 /** A field of an event by name, a wide event's own fields as `fields.<name>`. */
 const fieldOf = (event: Event, name: string): unknown => {
-  if (String.startsWith(name, "fields.") && event._tag === "WideEvent") return event.fields[String.slice(name, 7)]
+  if (String.startsWith(name, "fields.") && isWideEvent(event)) return event.fields[String.slice(name, 7)]
   const fields: unknown = event
   return Predicate.hasProperty(fields, name) ? fields[name] : undefined
 }

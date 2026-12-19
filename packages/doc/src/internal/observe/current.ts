@@ -3,6 +3,7 @@
  * what it files events under.
  */
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import type * as Fiber from "effect/Fiber"
 import * as References from "effect/References"
 import * as Tracer from "effect/Tracer"
@@ -33,6 +34,16 @@ export const isNativeTracer = (tracer: Tracer.Tracer): boolean => tracer === Tra
  */
 export const isTraced = (fiber: Fiber.Fiber<unknown, unknown>): boolean =>
   fiber.getRef(References.TracerEnabled) && !isNativeTracer(fiber.getRef(Tracer.Tracer))
+
+/** A span's kinds and a span's states, told apart by tag; each guard taken from the proxy once, here. */
+const { $is: isAnySpan } = /*#__PURE__*/ Data.taggedEnum<Tracer.AnySpan>()
+const { $is: isStatus } = /*#__PURE__*/ Data.taggedEnum<Tracer.SpanStatus>()
+
+/** Whether a span is one of Effect's (`Span`), with a name and a status, not an `ExternalSpan` known only by its ids. */
+export const isSpan = /*#__PURE__*/ isAnySpan("Span")
+
+/** Whether a span's status says it has ended, with its exit. */
+export const isEnded = /*#__PURE__*/ isStatus("Ended")
 
 /**
  * `span`, when it is one a trace holds: not a `NoopSpan`, which the runtime makes where the tracer is off

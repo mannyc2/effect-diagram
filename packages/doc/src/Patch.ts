@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import type * as Differ from "effect/Differ"
 import type * as Equivalence from "effect/Equivalence"
 import { dual, pipe } from "effect/Function"
@@ -160,6 +161,11 @@ const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: Writer): void => {
   }
 }
 
+/** A key diff's edits, told apart by tag; each guard taken from the proxy once, here. */
+const { $is: isEdit } = /*#__PURE__*/ Data.taggedEnum<TextDiff.Edit<string>>()
+const isInsert = /*#__PURE__*/ isEdit("Insert")
+const isDelete = /*#__PURE__*/ isEdit("Delete")
+
 /** The patch from one encoded document to another: elements matched by key, nested records field by field. */
 const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch => {
   if (!Keys.isRec(a) || !Keys.isRec(b)) {
@@ -178,15 +184,17 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
     let i = 0
     let j = 0
     for (const edit of TextDiff.diff(Keys.keysOf(was, coll), Keys.keysOf(now, coll), { maxEdits: 2_000 })) {
+      const added = isInsert(edit)
+      const removed = isDelete(edit)
       for (let n = 0; n < edit.items.length; n++) {
-        const x = edit._tag === "Insert" ? undefined : was[i++]
-        const y = edit._tag === "Delete" ? undefined : now[j++]
+        const x = added ? undefined : was[i++]
+        const y = removed ? undefined : now[j++]
         const path = [coll.key, at]
-        if (edit._tag === "Delete") w.push({ op: "remove", path })
-        else if (edit._tag === "Insert") w.push({ op: "add", path, value: Keys.toJson(y) })
+        if (removed) w.push({ op: "remove", path })
+        else if (added) w.push({ op: "add", path, value: Keys.toJson(y) })
         else if (Keys.isRec(x) && Keys.isRec(y)) fields(path, x, y, w)
         else if (!Keys.same(x, y)) w.push({ op: "replace", path, value: Keys.toJson(y) })
-        if (edit._tag !== "Delete") at++
+        if (!removed) at++
       }
     }
   }

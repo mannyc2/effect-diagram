@@ -264,25 +264,28 @@ type Counter = { readonly name: string; readonly args: Record<string, number> }
 
 /** A counter track's values for an event, or none: the cases a timeline shows as a level that changes. */
 const counterOf: (e: Event) => Counter | undefined = /*#__PURE__*/ Match.type<Event>().pipe(
-  Match.tag(
+  /*#__PURE__*/ Match.tag(
     "KernelSlice",
     (e): Counter => ({ name: `kernel ${e.run}`, args: { units: e.units, ms: e.ms, per: e.per } })
   ),
-  Match.tag("PoolSample", (e): Counter => ({
+  /*#__PURE__*/ Match.tag("PoolSample", (e): Counter => ({
     name: `pool ${e.pool}`,
     args: { idle: e.idle, used: e.used, pending: e.pending, acquiring: e.acquiring }
   })),
-  Match.tag("MotionFrame", (e): Counter => ({
+  /*#__PURE__*/ Match.tag("MotionFrame", (e): Counter => ({
     name: `motion ${e.source}`,
     args: { dtMs: e.dtMs, dropped: e.dropped, driftMs: e.driftMs }
   })),
-  Match.tag(
+  /*#__PURE__*/ Match.tag(
     "DragFrame",
     (e): Counter | undefined =>
       e.ewmaMs === undefined ? undefined : { name: `drag ${e.session}`, args: { ewmaMs: e.ewmaMs } }
   ),
-  Match.tag("EngineRound", (e): Counter => ({ name: `${e.engine} ${e.phase}`, args: { value: e.value } })),
-  Match.orElse(() => undefined)
+  /*#__PURE__*/ Match.tag(
+    "EngineRound",
+    (e): Counter => ({ name: `${e.engine} ${e.phase}`, args: { value: e.value } })
+  ),
+  /*#__PURE__*/ Match.orElse(() => undefined)
 )
 
 /** Whether a value is JSON: an event's fields all are, but a case's fields are read as unknowns. */
@@ -305,20 +308,20 @@ const argsOf = (e: Event): Record<string, Schema.Json> => {
 
 /** An instant's name: the case and what it is about. */
 const nameOf: (e: Event) => string = /*#__PURE__*/ Match.type<Event>().pipe(
-  Match.tag("FitRung", (e) => `fit ${e.form} ${e.outcome}`),
-  Match.tag("DetourStep", (e) => `detour ${e.edge}${e.exhausted ? " exhausted" : ""}`),
-  Match.tag("PassSnapshot", (e) => `pass ${e.stage} #${e.pass}`),
-  Match.tag("WideEvent", (e) => `${e.unit}${e.ok ? "" : " FAILED"}`),
-  Match.tag("BoardCommit", (e) => `commit ${e.outcome}`),
-  Match.tag("EventLogSync", (e) => `eventlog ${e.op}`),
-  Match.tag("CacheOp", (e) => `${e.cache} ${e.op}`),
-  Match.tag("Failure", (e) => `${e.defect ? "defect" : "failure"} ${e.tag}`),
-  Match.tag("ScopeEvent", (e) => `scope ${e.scope} ${e.op}`),
-  Match.tag("FiberEvent", (e) => `fiber ${e.fiber} ${e.op}`),
-  Match.tag("LogLine", (e) => `${e.level} ${e.message}`),
-  Match.tag("MatchStat", (e) => `${e.subsystem} ${e.rule}`),
-  Match.tag("RuleEval", (e) => `${e.rule} ${e.outcome}`),
-  Match.orElse((e) => e._tag)
+  /*#__PURE__*/ Match.tag("FitRung", (e) => `fit ${e.form} ${e.outcome}`),
+  /*#__PURE__*/ Match.tag("DetourStep", (e) => `detour ${e.edge}${e.exhausted ? " exhausted" : ""}`),
+  /*#__PURE__*/ Match.tag("PassSnapshot", (e) => `pass ${e.stage} #${e.pass}`),
+  /*#__PURE__*/ Match.tag("WideEvent", (e) => `${e.unit}${e.ok ? "" : " FAILED"}`),
+  /*#__PURE__*/ Match.tag("BoardCommit", (e) => `commit ${e.outcome}`),
+  /*#__PURE__*/ Match.tag("EventLogSync", (e) => `eventlog ${e.op}`),
+  /*#__PURE__*/ Match.tag("CacheOp", (e) => `${e.cache} ${e.op}`),
+  /*#__PURE__*/ Match.tag("Failure", (e) => `${e.defect ? "defect" : "failure"} ${e.tag}`),
+  /*#__PURE__*/ Match.tag("ScopeEvent", (e) => `scope ${e.scope} ${e.op}`),
+  /*#__PURE__*/ Match.tag("FiberEvent", (e) => `fiber ${e.fiber} ${e.op}`),
+  /*#__PURE__*/ Match.tag("LogLine", (e) => `${e.level} ${e.message}`),
+  /*#__PURE__*/ Match.tag("MatchStat", (e) => `${e.subsystem} ${e.rule}`),
+  /*#__PURE__*/ Match.tag("RuleEval", (e) => `${e.rule} ${e.outcome}`),
+  /*#__PURE__*/ Match.orElse((e) => e._tag)
 )
 
 /** Each span as a complete event on its track, and each of its own events as an instant there, so many ms in. */

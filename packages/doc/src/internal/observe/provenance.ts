@@ -346,14 +346,14 @@ const addEntry: (b: Building, walk: Walk, entry: Entry) => void = /*#__PURE__*/ 
   _walk: Walk,
   entry: Entry
 ) => entry.event).pipe(
-  Match.tag("PassSnapshot", (e, b, walk, entry) => addPass(b, scopeOf(walk, entry), entry, e)),
-  Match.tag("FitRung", (e, b, walk, entry) => addRung(b, scopeOf(walk, entry), entry, e)),
-  Match.tag("EngineRound", (e, b, walk, entry) => addRound(b, scopeOf(walk, entry), entry, e)),
-  Match.tag("RuleEval", (e, b) => addRule(b, e)),
-  Match.tag("DetourStep", (e, b, _walk, entry) => addDetour(b, entry, e)),
-  Match.tag("CacheOp", (e, b, _walk, entry) => addCache(b, entry, e)),
-  Match.tag("WideEvent", (e, b, walk, entry) => addDraw(b, walk, entry, e)),
-  Match.orElse(() => undefined)
+  /*#__PURE__*/ Match.tag("PassSnapshot", (e, b, walk, entry) => addPass(b, scopeOf(walk, entry), entry, e)),
+  /*#__PURE__*/ Match.tag("FitRung", (e, b, walk, entry) => addRung(b, scopeOf(walk, entry), entry, e)),
+  /*#__PURE__*/ Match.tag("EngineRound", (e, b, walk, entry) => addRound(b, scopeOf(walk, entry), entry, e)),
+  /*#__PURE__*/ Match.tag("RuleEval", (e, b) => addRule(b, e)),
+  /*#__PURE__*/ Match.tag("DetourStep", (e, b, _walk, entry) => addDetour(b, entry, e)),
+  /*#__PURE__*/ Match.tag("CacheOp", (e, b, _walk, entry) => addCache(b, entry, e)),
+  /*#__PURE__*/ Match.tag("WideEvent", (e, b, walk, entry) => addDraw(b, walk, entry, e)),
+  /*#__PURE__*/ Match.orElse(() => undefined)
 )
 
 /** A recording's causal graph: the graph, its nodes by key, and why each edge is there. */

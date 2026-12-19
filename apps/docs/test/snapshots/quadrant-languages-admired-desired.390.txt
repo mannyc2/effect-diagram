@@ -37,7 +37,7 @@ points/Python.label Text 333.3 138.9 start "Python" widths=40.7 font=12/500 "Gei
 points/SQL.label Text 350.2 166.7 start "SQL" widths=23.8 font=12/500 "Geist ED" fill=text
 points/HTML/CSS.label Text 301.7 194.5 start "HTML/CSS" widths=63.3 font=12/500 "Geist ED" fill=text
 points/JavaScript.label Text 299.5 224.9 start "JavaScript" widths=62.2 font=12/500 "Geist ED" fill=text
-points/TypeScript.halo Rect 283.9 147.1 66.3 16 r2 fill=canvas
+points/TypeScript.halo Rect 283.9 147.1 66.3 16 r2 fill=canvas opacity=0.53
 points/TypeScript.label Text 285.9 159.4 start "TypeScript" widths=62.3 font=12/500 "Geist ED" fill=text
 points/Rust.label Text 284.8 75.2 start "Rust" widths=26.6 font=12/500 "Geist ED" fill=text
 points/Bash/Shell.label Text 214.5 174.9 start "Bash/Shell" widths=63.1 font=12/500 "Geist ED" fill=text

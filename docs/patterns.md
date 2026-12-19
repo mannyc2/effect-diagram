@@ -127,7 +127,11 @@ the library, the apps and the code the docs show):
 - An Effect's channels through `Effect.filterOrFail`, `Effect.filterOrElse`, `Effect.catchTag` and `Effect.catchTags`.
 
 A file whose per-element inner loop measured slower through any of these sits on the rule's fence in `.oxlintrc.json`,
-named with its bench.
+named with its bench. Measure it on the release probes and the micro benches, with the whole library loaded: every
+`$is` in the program runs one `Predicate.isTagged` body, every `$match` one call through its cases, and a plain guard
+shared by several unions one property read, so each sees every shape of value its callers pass. A line's drag step
+read level in a focused A/B of the drag package and 1.12x on the release drag probe, and the draw bench's paint 1.1x,
+until their per-node checks went on the fence (2026-12-19).
 
 The exception is a measured hot loop. Alone, one of Effect's `Array` or `String` functions costs about what the native
 method costs on Bun; but each is a single function that every caller in the program shares, so the callback or native

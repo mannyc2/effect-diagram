@@ -47,7 +47,7 @@ export const linesOf = (d: Diagram.Any, model: unknown): string => Data.printLin
 export const replyField = (d: Diagram.Any, model: unknown, reply: Reply | undefined): { readonly diagram?: unknown } =>
   reply === "none" ? {} : { diagram: reply === "json" ? encoded(d, model) : linesOf(d, model) }
 export const putRef = (d: Diagram.Any, model: unknown): Effect.Effect<RefId, never, Refs> =>
-  Refs.useSync((r) => r.put({ type: d.name, model: encoded(d, model) }))
+  Refs.use((r) => r.put({ type: d.name, model: encoded(d, model) }))
 
 export const dedupeProblems = (list: ReadonlyArray<Problem.Problem>): ReadonlyArray<Problem.Problem> => {
   const seen = new Set<string>()
@@ -109,7 +109,7 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
         `no type here is named ${name}; served: ${Array.join(Array.map(served, (t) => Diagram.typeOf(t).name), ", ")}`
       )
     if (typeof input !== "string") {
-      const given = "ref" in input ? (yield* Refs).get(input.ref) : input
+      const given = "ref" in input ? yield* (yield* Refs).get(input.ref) : input
       if (given === undefined) return [said("dangling-ref", "no recent diagram has that ref: send the diagram itself")]
       return Option.match(named(given.type), {
         onNone: () => [unknown(given.type)],

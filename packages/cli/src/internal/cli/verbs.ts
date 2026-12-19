@@ -135,7 +135,7 @@ const isInput = /*#__PURE__*/ Schema.is(Agent.Input)
 const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
   if (!isInput(input)) return input
   const checked = yield* Agent.check({ diagram: input, reply: "none" })
-  const kept = checked.ref === undefined ? undefined : (yield* Agent.Refs).get(checked.ref)
+  const kept = checked.ref === undefined ? undefined : yield* (yield* Agent.Refs).get(checked.ref)
   if (kept === undefined) return input
   const d = Diagram.byName(yield* Diagram.Types, kept.type)
   if (Option.isNone(d)) return input
@@ -250,7 +250,7 @@ const edit = () =>
     after: (answer, given, [read]) =>
       Effect.gen(function*() {
         if (!answer.ok) return { refused: answer.problems }
-        const kept = (yield* Agent.Refs).get(answer.ref)
+        const kept = yield* (yield* Agent.Refs).get(answer.ref)
         return given["write"] === true && read !== undefined
           ? yield* writeBack(read, kept?.type, kept?.model, "edited")
           : {}

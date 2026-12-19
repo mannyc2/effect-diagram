@@ -9,6 +9,7 @@ import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
 /** JSON text to a value, and a value to JSON text, as every verb and the MCP server read and write it. */
@@ -201,8 +202,8 @@ export type MovesResult = typeof MovesResult.Type
 
 /** Recent diagrams by salted content digest (a bounded LRU with optional TTL), so a call can send `{ ref }`. */
 export class Refs extends /*#__PURE__*/ Context.Service<Refs, {
-  readonly put: (input: { readonly type: string; readonly model: unknown }) => RefId
-  readonly get: (ref: string) => { readonly type: string; readonly model: unknown } | undefined
+  readonly put: (input: { readonly type: string; readonly model: unknown }) => Effect.Effect<RefId>
+  readonly get: (key: RefId) => Effect.Effect<{ readonly type: string; readonly model: unknown } | undefined>
 }>()("effect-diagram/Agent/Refs") {}
 
 /** Options for the in-memory `Refs` store: bounded LRU `capacity` (>= 1, default 64), optional `ttlMs` and `nonce`. */

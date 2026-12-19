@@ -11,7 +11,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type { Choice, ValueAxis } from "./catalogTypes.ts"
-import type { Context } from "./context.ts"
+import { type Context, isEnd } from "./context.ts"
 
 type Params = ReadonlyArray<number>
 
@@ -129,7 +129,7 @@ export const pastReach = (catalog: Part.Catalog, model: unknown, choice: Choice)
 /** One or two values along the type's scale (`"value"`, `"values/0"`, or `["x", "y"]`): a vary with no guess. */
 export const valueOf = <M>(cx: Context): Drag.Spec<M, Choice> | undefined => {
   const spec = cx.own.info.value
-  if (spec === undefined || cx.grab._tag === "End") return undefined
+  if (spec === undefined || isEnd(cx.grab)) return undefined
   const axes: Array<ValueAxis> = []
   for (const s of typeof spec === "string" ? [spec] : spec) {
     const segs: ReadonlyArray<string | number> = Array.map(

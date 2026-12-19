@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
+import { isAlign, isGap, isGroup, isNudge, isOrder, isPin, isPort, isRect, isSize } from "../tags.ts"
 import { dense } from "./density.ts"
 import { fontOf, marginOf, type SubPath } from "./draw.ts"
 import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
@@ -221,7 +222,7 @@ const recalled = (
   if (last === undefined) return undefined
   const boxes = new Map<string, Scene.Point>()
   for (const b of last.marks) {
-    if (b._tag === "Rect" && b.role === "group") boxes.set(b.id, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
+    if (isRect(b) && b.role === "group") boxes.set(b.id, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
   }
   const previous = new Map<string, Scene.Point>()
   for (const { key } of parts) {
@@ -247,33 +248,33 @@ const expandRules = (
   const targets = (t: Layout.Targets): Array<string> => targetsOf(t, all, spec.type)
   const authored = Array.filter(settings.rules ?? [], (r) => !STACKED.includes(r))
   const picked = Layout.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Layout.layered)
-  const pinned = new Set(Array.flatMap(authored, (r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
+  const pinned = new Set(Array.flatMap(authored, (r) => (isPin(r) && r.x !== undefined ? [keyOf(r.part)] : [])))
   const ruleAt = new Map<Layout.Rule, number>()
   const rules = Array.flatMap(settings.rules ?? [], (r, i): Array<Layout.Rule> => {
     if (STACKED.includes(r)) {
       if (picked.engine.name !== Layout.layered.name) return []
       const free = Array.filter(Array.map([...spec.nodes, ...spec.groups], (p) => p.key), (k) => !pinned.has(k))
-      const out = r._tag === "Align"
+      const out = isAlign(r)
         ? { ...r, targets: free }
-        : r._tag === "Order"
+        : isOrder(r)
         ? { ...r, targets: stackOrder(spec) }
         : r
       ruleAt.set(out, -1)
       return [out]
     }
-    const out: Layout.Rule = r._tag === "Pin"
+    const out: Layout.Rule = isPin(r)
       ? { ...r, part: keyOf(r.part) }
-      : r._tag === "Gap"
+      : isGap(r)
       ? { ...r, from: keyOf(r.from), to: keyOf(r.to) }
-      : r._tag === "Port"
+      : isPort(r)
       ? { ...r, lines: targets(r.lines) }
-      : r._tag === "Group"
+      : isGroup(r)
       ? { ...r, group: keyOf(r.group) }
       : { ...r, targets: targets(r.targets) }
     ruleAt.set(out, i)
     return [out]
   })
-  if (Array.some(rules, (r) => r._tag === "Size")) {
+  if (Array.some(rules, isSize)) {
     const raw: Layout.Graph = {
       direction: settings.direction ?? "TB",
       nodes: Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h })),
@@ -289,7 +290,7 @@ const expandRules = (
   }
   const nudges = Array.flatMap(
     settings.rules ?? [],
-    (r, i) => r._tag === "Nudge" ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
+    (r, i) => isNudge(r) ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )
   return [picked, rules, ruleAt, nudges] as const
 }
@@ -655,7 +656,7 @@ export const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: []
  */
 export const needs = (p: Prepared): Fit.Need => {
   const { graph: g, margin, title } = p
-  if (p.picked.engine.name !== Layout.layered.name || Array.some(g.rules, (r) => r._tag !== "Group")) {
+  if (p.picked.engine.name !== Layout.layered.name || Array.some(g.rules, (r) => !isGroup(r))) {
     return { width: 0, smallestText: 0 }
   }
   let smallest = Infinity

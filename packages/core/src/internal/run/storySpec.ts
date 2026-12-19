@@ -10,6 +10,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as EffectData from "effect/Data"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type { Diagram } from "./diagramTypes.ts"
@@ -53,6 +54,9 @@ export const EntrySpec = /*#__PURE__*/ Schema.Union([
   })
 ])
 export type EntrySpec = typeof EntrySpec.Type
+
+/** An entry's kinds, matched by tag; taken from the proxy once, here. */
+const { $match: matchEntry } = /*#__PURE__*/ EffectData.taggedEnum<EntrySpec>()
 
 /** A story as data: its type's name, its base (id and encoded model) and its later entries in order. */
 export const SpecSchema = /*#__PURE__*/ Schema.Struct({
@@ -136,12 +140,13 @@ const fromChecked = <M, E>(diagram: Diagram<M, E>, spec: Spec): Result.Result<St
       spec.entries,
       Result.succeed(Stories.make(diagram, base, { id: spec.base.id, ...entryOptions(spec.base) })),
       (acc: Result.Result<Story<M, E>, Problem.DiagramError>, e) =>
-        Result.flatMap(acc, (story) =>
-          e._tag === "Layer"
-            ? Result.map(Data.check(diagram.schema, e.model), (m) => Stories.layer(story, e.id, m, entryOptions(e)))
-            : e._tag === "Scenario"
-            ? Result.succeed(Stories.scenario(story, e.id, e.patch, entryOptions(e)))
-            : Result.succeed(Stories.step(story, e.id, e.patch, entryOptions(e))))
+        Result.flatMap(acc, (story): Result.Result<Story<M, E>, Problem.DiagramError> =>
+          matchEntry(e, {
+            Layer: (e) =>
+              Result.map(Data.check(diagram.schema, e.model), (m) => Stories.layer(story, e.id, m, entryOptions(e))),
+            Scenario: (e) => Result.succeed(Stories.scenario(story, e.id, e.patch, entryOptions(e))),
+            Step: (e) => Result.succeed(Stories.step(story, e.id, e.patch, entryOptions(e)))
+          }))
     ))
 
 /**

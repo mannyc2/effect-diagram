@@ -7,6 +7,7 @@ import * as Part from "@effect-diagram/doc/Part"
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type { Choice } from "./catalogTypes.ts"
@@ -15,6 +16,14 @@ type Box = Scene.Box
 type Point = Scene.Point
 
 export type Rec = { readonly [key: string]: unknown }
+
+/** Where a press fell, told apart by tag: on a part's body, or on a line's end. Taken from the proxy once, here. */
+const { $is: isGrab } = /*#__PURE__*/ Data.taggedEnum<Drag.Grab>()
+export const isBody = /*#__PURE__*/ isGrab("Body")
+export const isEnd = /*#__PURE__*/ isGrab("End")
+
+/** Whether a record the model holds, unchecked (a layout rule as written), has this tag; its fields stay unknowns. */
+export const hasTag = (r: Rec, tag: string): boolean => Predicate.isTagged(r, tag)
 
 /** A collection as the gestures read it: its catalog entry, its elements, their keys and each key's first index. */
 export interface Coll {
@@ -96,7 +105,7 @@ export const at = (cx: Context, field: string) => Part.pointer([cx.part.collecti
 
 /** The grabbed point when the part's box is centred on `c`. */
 export const grabAt = (cx: Context, home: Box, c: Point): Point =>
-  cx.grab._tag === "Body"
+  isBody(cx.grab)
     ? { x: c.x + (cx.grab.u - 0.5) * home.width, y: c.y + (cx.grab.v - 0.5) * home.height }
     : c
 

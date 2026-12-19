@@ -19,6 +19,7 @@ import * as Option from "effect/Option"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
+import { isTooLarge } from "../tags.ts"
 import type { Diagram, Drawn } from "./diagramTypes.ts"
 import { type DrawError, drawWith } from "./draw.ts"
 import {
@@ -69,7 +70,7 @@ export const msOf = (input: Duration.Input | undefined): number | undefined =>
 
 /** The problems a failed patch says. */
 const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
-  e.reason._tag === "TooLarge"
+  isTooLarge(e.reason)
     ? [Problem.make("too-large", "", `the patch makes the model too large: ${e.reason.limit} past ${e.reason.max}`)]
     : e.reason.problems
 

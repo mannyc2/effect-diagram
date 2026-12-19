@@ -11,6 +11,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
+import { isGroup } from "../../tags.ts"
 import { rest, type Titled } from "./meta.ts"
 import { arr, lossy, opt, tail } from "./text.ts"
 
@@ -241,7 +242,7 @@ export const groupDirs = (
   return rules.slice(
     tail(
       rules,
-      (r) => r._tag === "Group" && ids.has(r.group) && r.direction !== undefined && Struct.keys(r).length === 3
+      (r) => isGroup(r) && ids.has(r.group) && r.direction !== undefined && Struct.keys(r).length === 3
     )
   )
 }

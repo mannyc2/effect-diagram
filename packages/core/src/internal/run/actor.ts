@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { DragTarget, Played } from "../catalog/catalogTypes.ts"
+import { isTooLarge } from "../tags.ts"
 import type { Diagram, DrawOptions } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
 
@@ -60,7 +61,7 @@ const isPatched = /*#__PURE__*/ Schema.is(Script.Patched)
 
 /** What a failed patch says: each problem's place and message. */
 const reasonOf = (error: Problem.DiagramError): string =>
-  error.reason._tag === "TooLarge"
+  isTooLarge(error.reason)
     ? `past the ${error.reason.limit} limit`
     : Array.join(Array.map(error.reason.problems, (p) => `${p.at === "" ? "/" : p.at}: ${p.message}`), "; ")
 

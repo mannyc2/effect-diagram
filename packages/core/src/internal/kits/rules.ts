@@ -12,6 +12,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
+import { isNudge, isPath } from "../tags.ts"
 
 /** A part as a layout rule names it: its collection, its key, its element, and its name in the drawing (`tasks/a`). */
 export type Named = readonly [collection: string, key: string, element: unknown, name: string]
@@ -82,7 +83,7 @@ export const nudge = (type: string, context: DrawAttempt, drawn: Drawn, options:
     Array.some(drawn.marks, (m) => shows(m, key) && options.fixed?.(m) !== true && options.ends?.(m) === undefined)
   Array.forEach(context.settings.rules ?? [], (r, i) => {
     const at = Layout.ruleAt(i)
-    if (r._tag !== "Nudge") {
+    if (!isNudge(r)) {
       return problems.push(
         Problem.removable("unhonored", at, `a ${type} places its parts itself and honours only Nudge`)
       )
@@ -116,7 +117,7 @@ export const nudge = (type: string, context: DrawAttempt, drawn: Drawn, options:
       const a = off(pair[0]) ?? [0, 0]
       const b = off(pair[1]) ?? [0, 0]
       if (a[0] === 0 && a[1] === 0 && b[0] === 0 && b[1] === 0) return m
-      if (m._tag !== "Path" || (a[0] === b[0] && a[1] === b[1])) {
+      if (!isPath(m) || (a[0] === b[0] && a[1] === b[1])) {
         return Scene.move(m, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })
       }
       const la = toLocal(m.transform, a)

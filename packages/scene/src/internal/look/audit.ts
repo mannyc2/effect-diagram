@@ -11,6 +11,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Struct from "effect/Struct"
 import * as Color from "../../Color.ts"
+import { isGrain, isPattern, isSticker, isTinted } from "../scene/tags.ts"
 import { forType } from "./look.ts"
 import type * as Look from "./lookTypes.ts"
 import { colorOf, schemesOf } from "./palettes.ts"
@@ -132,16 +133,15 @@ const auditDefs = (look: Look.Look, out: Array<Problem.Problem>): void => {
   }
   for (const [name, f] of Record.toEntries(look.defs?.fills ?? {})) {
     const at = `/defs/fills/${name}`
-    if (f._tag === "Pattern") {
+    if (isPattern(f)) {
       check(f.color, `${at}/color`)
       check(f.background, `${at}/background`)
     } else Array.forEach(f.stops, (s, k) => check(s.color, `${at}/stops/${k}/color`))
   }
   for (const [name, e] of Record.toEntries(look.defs?.effects ?? {})) {
     const at = `/defs/effects/${name}`
-    if (e._tag === "Shadow" || e._tag === "Glow" || e._tag === "Sticker") check(e.color, `${at}/color`)
-    if (e._tag === "Sticker") check(e.shadow?.color, `${at}/shadow/color`)
-    if (e._tag === "Grain") check(e.color, `${at}/color`)
+    if (isTinted(e) || isGrain(e)) check(e.color, `${at}/color`)
+    if (isSticker(e)) check(e.shadow?.color, `${at}/shadow/color`)
   }
 }
 

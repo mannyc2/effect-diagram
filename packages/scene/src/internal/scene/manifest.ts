@@ -9,6 +9,7 @@ import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import type { Defs, EffectDef, Matrix, Scene } from "./sceneTypes.ts"
 import { worldMatrix } from "./space.ts"
+import { isGrain, isImage, isText } from "./tags.ts"
 
 /**
  * What every frame needs, known before the first is drawn. `dynamic` says frames may name what it does not (an
@@ -61,7 +62,7 @@ export const effectsOf = (
 /** The grain an effect list names, by size and seed. */
 const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<string> | undefined): void => {
   for (const e of effectsOf(scene.defs, names)) {
-    if (e._tag !== "Grain" || e.amount <= 0) continue
+    if (!isGrain(e) || e.amount <= 0) continue
     const size = e.size ?? 1
     const seed = e.seed ?? 0
     needs.grains.set(grainKey(size, seed), [size, seed])
@@ -71,9 +72,9 @@ const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<stri
 /** What a scene needs: its faces, its pictures at the CSS px they are drawn at, and its grain. */
 const read = (needs: Needs, scene: Scene): void => {
   for (const m of scene.marks) {
-    if (m._tag === "Text") needs.fonts.set(fontKey(m.font), m.font)
+    if (isText(m)) needs.fonts.set(fontKey(m.font), m.font)
     if (m.paint?.effect !== undefined) grainsOf(needs, scene, m.paint.effect)
-    if (m._tag !== "Image") continue
+    if (!isImage(m)) continue
     const s = stretch(worldMatrix(scene, m) ?? [1, 0, 0, 1, 0, 0]) * scene.fit.scale
     const seen = needs.images.get(m.href)
     needs.images.set(m.href, {

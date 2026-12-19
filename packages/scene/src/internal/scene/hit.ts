@@ -12,6 +12,7 @@ import { distance, finite, flatDistance, isOpen } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { cuts, cutsOf, placed } from "./space.ts"
 import { looseIndices, searchIndices } from "./spatial.ts"
+import { isPath } from "./tags.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
@@ -51,7 +52,7 @@ export const hit = (scene: Scene.Scene, at: Point, slop = 4): Mark | undefined =
   const cut = cuts(scene)
   const top = Array.findLast(candidates(scene, around(at), slop + 2), (i) => {
     const m = drawn[i]
-    const reach = m?._tag === "Path" && isOpen(m.outline) ? slop + 2 : slop
+    const reach = isPath(m) && isOpen(m.outline) ? slop + 2 : slop
     return m !== undefined && m.part !== undefined && m.role !== "decoration" &&
       (cut ? reachTo(scene, scene.marks[i], m, at) : distance(m, at)) <= reach
   })

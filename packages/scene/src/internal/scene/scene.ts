@@ -13,6 +13,7 @@ import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { TypeId } from "./sceneTypes.ts"
 import { placed } from "./space.ts"
+import { isPattern, isText, matchEffect } from "./tags.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
@@ -67,7 +68,7 @@ export const parts = (scene: Scene.Scene) => {
       const m = drawn.marks[i]
       if (m === undefined) continue
       first ??= m
-      if (m._tag !== "Text") main ??= m
+      if (!isText(m)) main ??= m
       else text ??= m
     }
     const lead = main ?? first
@@ -133,7 +134,7 @@ export const surfaces = (scene: Scene.Scene) =>
   Array.sort(
     Array.map(
       Array.filter(placed(scene).marks, (m) =>
-        (m.role === "node" || m.role === "group") && m._tag !== "Text" && finite(flat(m).box)),
+        (m.role === "node" || m.role === "group") && !isText(m) && finite(flat(m).box)),
       (m) => {
         const b = flat(m).box
         return { id: m.id, from: { x: b.x, y: b.y }, to: { x: b.x + b.width, y: b.y } }
@@ -175,20 +176,22 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
   }
 }
 
+/** The colours an effect paints with: a shadow's, a glow's, a sticker's outline and its shadow, grain's specks. */
+const effectColours: (e: Scene.EffectDef) => ReadonlyArray<string> = /*#__PURE__*/ matchEffect({
+  Shadow: (e) => [e.color],
+  Sticker: (e) => (e.shadow === undefined ? [e.color] : [e.color, e.shadow.color]),
+  Glow: (e) => [e.color],
+  Blur: () => [],
+  Grain: (e) => (e.color === undefined ? [] : [e.color])
+})
+
 /** The colours a scene's defs paint with: their stops, tiles, shadows, outlines and glows. */
 const coloursOf = (defs: Scene.Defs): ReadonlyArray<string> => [
   ...Array.flatMap(Record.values(defs.fills ?? {}), (f) =>
-    f._tag === "Pattern"
+    isPattern(f)
       ? f.background === undefined ? [f.color] : [f.color, f.background]
       : Array.map(f.stops, (s) => s.color)),
-  ...Array.flatMap(Record.values(defs.effects ?? {}), (e) =>
-    e._tag === "Sticker"
-      ? e.shadow === undefined ? [e.color] : [e.color, e.shadow.color]
-      : e._tag === "Shadow" || e._tag === "Glow"
-      ? [e.color]
-      : e._tag === "Grain" && e.color !== undefined
-      ? [e.color]
-      : [])
+  ...Array.flatMap(Record.values(defs.effects ?? {}), effectColours)
 ]
 
 /** Of `names`, those `look` or `own` defines (the look first), by name; none when it defines none of them. */

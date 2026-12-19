@@ -43,7 +43,8 @@ export type Change<M> =
 export type AcceptResult = { readonly _tag: "Accept" } | { readonly _tag: "Reject"; readonly reason: string }
 
 /** The page's answers, told apart by tag. */
-export const { $is: isAcceptResult } = /*#__PURE__*/ Data.taggedEnum<AcceptResult>()
+const { $is: acceptResultIs } = /*#__PURE__*/ Data.taggedEnum<AcceptResult>()
+export const isAcceptResult: Data.TaggedEnum.Constructor<AcceptResult>["$is"] = acceptResultIs
 /** Whether the page refused a change. */
 export const isRejected = /*#__PURE__*/ isAcceptResult("Reject")
 

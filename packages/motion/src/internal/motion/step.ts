@@ -213,7 +213,8 @@ export type Step =
   )
 
 /** The steps, told apart by tag: take a guard once, where it is used (`isStep("Show")`). */
-export const { $is: isStep } = /*#__PURE__*/ Data.taggedEnum<Step>()
+const { $is: stepIs } = /*#__PURE__*/ Data.taggedEnum<Step>()
+export const isStep: Data.TaggedEnum.Constructor<Step>["$is"] = stepIs
 const isParallel = /*#__PURE__*/ isStep("Parallel")
 const isSequence = /*#__PURE__*/ isStep("Sequence")
 /** Whether a step is a parallel or a sequence: steps of its own, not a leaf. */
@@ -418,7 +419,9 @@ const offsetOf = (s: { readonly offset?: number | undefined }) =>
   s.offset !== undefined && Number.isFinite(s.offset) ? s.offset : 0
 
 /** The starts, told apart by tag. */
-export const { $is: isStart, $match: matchStart } = /*#__PURE__*/ Data.taggedEnum<Start>()
+const { $is: startIs, $match: startMatch } = /*#__PURE__*/ Data.taggedEnum<Start>()
+export const isStart: Data.TaggedEnum.Constructor<Start>["$is"] = startIs
+export const matchStart: Data.TaggedEnum.Constructor<Start>["$match"] = startMatch
 
 /** When a step starts: a time that is not finite, or a word nobody says, leaves it where it would have started. */
 export const startOf = (s: Start | undefined, narration: Narration, at: Cursor): number => {

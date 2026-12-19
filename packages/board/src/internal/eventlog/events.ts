@@ -67,7 +67,8 @@ export const schema = /*#__PURE__*/ EventLog.schema(DiagramEvents)
 export type DiagramEvent = Event.TaggedPayload<EventGroup.Events<typeof DiagramEvents>>
 
 /** The board's events, told apart by tag. */
-export const { $is: isEvent } = /*#__PURE__*/ Data.taggedEnum<DiagramEvent>()
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<DiagramEvent>()
+export const isEvent: Data.TaggedEnum.Constructor<DiagramEvent>["$is"] = eventIs
 
 /** Events in time order: by wall time, then counter, then replica (`Hlc.Order`). */
 export const byTime: Order.Order<DiagramEvent> = /*#__PURE__*/ Order.mapInput(

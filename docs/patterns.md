@@ -119,7 +119,11 @@ the library, the apps and the code the docs show):
 - `Option`, `Result` and `Exit` through their own guards and matchers (`Option.isSome`, `Exit.match`, `Result.isFailure`).
 - A closed union of the package's own through `Data.taggedEnum`: `$match` (exhaustive) and `$is` (a guard that narrows).
   Take both from the proxy once, at module scope, and hoist a guard used in a loop: a hoisted `$match` whose cases are
-  module-level functions costs about 4 ns over a `switch` and allocates nothing.
+  module-level functions costs about 4 ns over a `switch` and allocates nothing. Destructure them
+  (`const { $match: markMatch } = /*#__PURE__*/ Data.taggedEnum<Mark>()`; the pure gate fails a read off a binding),
+  and export one as a typed const off that binding
+  (`export const matchMark: Data.TaggedEnum.Constructor<Mark>["$match"] = markMatch`): API Extractor (`bun run api`)
+  reads no export declared in a destructuring pattern, in a module a public one imports whole.
 - A union a Schema or another package owns through a hoisted `Match.typeTags<T>()` or `Match.type<T>()` with
   `Match.tag` (several tags to one case) and `Match.exhaustive`, or the same `Data.taggedEnum` matchers. Never
   `Match.valueTags` or `Match.value` inside a function called per element: each call builds the matcher again (about

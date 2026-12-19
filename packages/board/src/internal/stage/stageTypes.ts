@@ -94,7 +94,9 @@ interface InteractionOf extends Data.TaggedEnum.WithGenerics<1> {
 }
 
 /** The interaction's variants, told apart by tag: `$is` narrows one over any action, `$match` takes each. */
-export const { $is: isInteraction, $match: matchInteraction } = /*#__PURE__*/ Data.taggedEnum<InteractionOf>()
+const { $is: interactionIs, $match: interactionMatch } = /*#__PURE__*/ Data.taggedEnum<InteractionOf>()
+export const isInteraction: Data.TaggedEnum.GenericConstructor<InteractionOf>["$is"] = interactionIs
+export const matchInteraction: Data.TaggedEnum.GenericConstructor<InteractionOf>["$match"] = interactionMatch
 /** Whether the pointer hovers a part. */
 export const isHover = /*#__PURE__*/ isInteraction("Hover")
 /** Whether a part is dragged. */
@@ -114,7 +116,9 @@ export type ByTag<T> = T extends { readonly _tag: infer Tag extends string }
   : never
 
 /** The inputs, told apart by tag: `$is` narrows an input to one, the pointer's four included, and `$match` takes each. */
-export const { $is: isInput, $match: matchInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<Input>>()
+const { $is: inputIs, $match: inputMatch } = /*#__PURE__*/ Data.taggedEnum<ByTag<Input>>()
+export const isInput: Data.TaggedEnum.Constructor<ByTag<Input>>["$is"] = inputIs
+export const matchInput: Data.TaggedEnum.Constructor<ByTag<Input>>["$match"] = inputMatch
 
 /** A live stage; it lives as long as the scope it was made in. */
 export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {

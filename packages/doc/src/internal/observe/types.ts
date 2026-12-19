@@ -302,8 +302,8 @@ export type Tag = Event["_tag"]
  * `Event`'s cases told apart by tag: `matchEvent` (exhaustive), and a guard for each case the observe modules test.
  * Each is taken from the proxy once, here.
  */
-const { $is: isEventOf, $match: matchEvent } = /*#__PURE__*/ Data.taggedEnum<Event>()
-export { matchEvent }
+const { $is: isEventOf, $match: eventMatch } = /*#__PURE__*/ Data.taggedEnum<Event>()
+export const matchEvent: Data.TaggedEnum.Constructor<Event>["$match"] = eventMatch
 export const isPassSnapshot = /*#__PURE__*/ isEventOf("PassSnapshot")
 export const isMatchStat = /*#__PURE__*/ isEventOf("MatchStat")
 export const isRuleEval = /*#__PURE__*/ isEventOf("RuleEval")

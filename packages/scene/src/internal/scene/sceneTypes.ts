@@ -602,10 +602,10 @@ export interface Scene {
 // the proxy once, here, so a check in a per-mark loop is a plain call that allocates nothing; a guard narrows, a
 // matcher is exhaustive.
 
-const { $is: isMark, $match: matchMark } = /*#__PURE__*/ Data.taggedEnum<Mark>()
+const { $is: isMark, $match: markMatch } = /*#__PURE__*/ Data.taggedEnum<Mark>()
 
 /** A mark's matcher: one case per kind. Hoisted with module-level cases, it is one call that allocates nothing. */
-export { matchMark }
+export const matchMark: Data.TaggedEnum.Constructor<Mark>["$match"] = markMatch
 
 /** A rectangle mark. */
 export const isRect = /*#__PURE__*/ isMark("Rect")
@@ -630,10 +630,10 @@ const { $is: isFill } = /*#__PURE__*/ Data.taggedEnum<FillDef>()
 /** A pattern fill, not a gradient. */
 export const isPattern = /*#__PURE__*/ isFill("Pattern")
 
-const { $is: isEffect, $match: matchEffect } = /*#__PURE__*/ Data.taggedEnum<EffectDef>()
+const { $is: isEffect, $match: effectMatch } = /*#__PURE__*/ Data.taggedEnum<EffectDef>()
 
 /** An effect's matcher: one case per kind. */
-export { matchEffect }
+export const matchEffect: Data.TaggedEnum.Constructor<EffectDef>["$match"] = effectMatch
 
 /** A sticker effect. */
 export const isSticker = /*#__PURE__*/ isEffect("Sticker")
@@ -645,7 +645,7 @@ export const isTinted = /*#__PURE__*/ Predicate.or(
   isSticker
 )
 
-const { $match: matchClip } = /*#__PURE__*/ Data.taggedEnum<ClipShape>()
+const { $match: clipMatch } = /*#__PURE__*/ Data.taggedEnum<ClipShape>()
 
 /** A clip's matcher: one case per shape. */
-export { matchClip }
+export const matchClip: Data.TaggedEnum.Constructor<ClipShape>["$match"] = clipMatch

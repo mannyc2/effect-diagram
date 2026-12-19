@@ -177,6 +177,77 @@ describe("Kernel's slices, observed", () => {
     }))
 })
 
+describe("Kernel.cooperative, observed", () => {
+  /** Work of one step a batch, each taking every unit it is given and `took` milliseconds of `clock`. */
+  const taking = (clock: ReturnType<typeof hand>, took: ReadonlyArray<number>, name?: string) =>
+    Kernel.cooperative({
+      init: () => ({ i: 0 }),
+      step: (state, budget) => {
+        clock.move(took[state.i] ?? 0)
+        state.i++
+        return { units: budget, done: state.i >= took.length ? state.i : undefined }
+      },
+      name
+    })
+
+  it.effect("tells each batch: its units, its time against the budget's, the next one's units, the last done", () =>
+    Effect.gen(function*() {
+      const kept = yield* recorder
+      const clock = hand(yield* TestClock.testClockWith(Effect.succeed))
+      yield* taking(clock, [8, 1, 1]).pipe(
+        Effect.provideService(Clock.Clock, clock.clock),
+        Effect.withSpan("outer"),
+        Observe.withSink(kept)
+      )
+      const slice = { _tag: "KernelSlice", run: "outer", budgetMs: 4 } as const
+      expect(slicesOf(kept)).toEqual([
+        { ...slice, slice: 0, units: 2_000, ms: 8, per: 1_000, overrun: true, done: false },
+        { ...slice, slice: 1, units: 1_000, ms: 1, per: 4_000, overrun: false, done: false },
+        { ...slice, slice: 2, units: 4_000, ms: 1, per: 4_000, overrun: false, done: true }
+      ])
+      // Each is filed under the span the work runs in.
+      const entries = kept.snapshot()
+      expect(Array.every(entries, (e) => e.trace !== undefined && e.span === entries[0]?.span)).toBe(true)
+    }))
+
+  it.effect("is named by its own name, else its span's, else kernel/sliced, and filed under no trace made off", () =>
+    Effect.gen(function*() {
+      const kept = yield* recorder
+      const clock = hand(yield* TestClock.testClockWith(Effect.succeed))
+      yield* taking(clock, [0], "named").pipe(Effect.withSpan("outer"), Observe.withSink(kept))
+      yield* taking(clock, [0]).pipe(Observe.withSink(kept))
+      yield* taking(clock, [0]).pipe(
+        Effect.withSpan("outer"),
+        Effect.withTracerEnabled(false),
+        Observe.withSink(kept)
+      )
+      expect(Array.map(slicesOf(kept), (s) => s.run)).toEqual(["named", "kernel/sliced", "outer"])
+      expect(Array.map(kept.snapshot(), (e) => e.trace === undefined)).toEqual([false, true, true])
+    }))
+
+  it.effect("work that goes over the units cap ends on a slice that is not done", () =>
+    Effect.gen(function*() {
+      const kept = yield* recorder
+      const clock = hand(yield* TestClock.testClockWith(Effect.succeed))
+      const error = yield* Effect.flip(
+        taking(clock, [0, 0, 0], "capped").pipe(
+          Effect.provideService(Kernel.Budget, { ...Kernel.limits(), maxUnits: 1_000 }),
+          Observe.withSink(kept)
+        )
+      )
+      expect(error).toMatchObject({ _tag: "BudgetExceeded", over: 1_000, max: 1_000 })
+      expect(Array.map(slicesOf(kept), (s) => [s.run, s.units, s.done])).toEqual([["capped", 1_000, false]])
+    }))
+
+  it.effect("tells nothing to a sink that does not take KERNEL", () =>
+    Effect.gen(function*() {
+      const wide = yield* Observe.make({ mask: Observe.WIDE })
+      const clock = hand(yield* TestClock.testClockWith(Effect.succeed))
+      expect(yield* taking(clock, [0, 0]).pipe(Observe.withSink(wide))).toBe(2)
+      expect(wide.written).toBe(0)
+    }))
+})
+
 describe("Kernel.best, observed", () => {
   it.effect("tells each candidate it finishes, in order, with its score: one that scored no number as the worst", () =>
     Effect.gen(function*() {

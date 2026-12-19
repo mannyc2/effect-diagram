@@ -26,6 +26,12 @@ export interface Limits {
   readonly sliceMs: number
   readonly maxParts: number
   readonly maxSource: number
+  /**
+   * What the runs under this budget share (`Kernel.cooperative`): the units they have spent, held together to
+   * `maxUnits`, and when they last yielded (`since`, by the clock `now` they started with). A draw gives its budget
+   * one, so however many layouts it runs, they keep one cap and yield as one; absent, each run has its own.
+   */
+  readonly meter?: { units: number; now?: (() => number) | undefined; since?: number | undefined } | undefined
 }
 
 /** `Kernel.Budget`'s default. */

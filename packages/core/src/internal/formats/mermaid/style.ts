@@ -11,7 +11,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { isGroup } from "../../tags.ts"
+import { isGroup } from "../../kits/tags.ts"
 import { rest, type Titled } from "./meta.ts"
 import { arr, lossy, opt, tail } from "./text.ts"
 

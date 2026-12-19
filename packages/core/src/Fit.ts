@@ -26,10 +26,10 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
+import { isPin, isText } from "./internal/kits/tags.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import type { DrawAttempt, Form, Need } from "./internal/run/diagramTypes.ts"
 import { metered, meterIn, rested } from "./internal/run/meter.ts"
-import { isPin, isText } from "./internal/tags.ts"
 
 export type { Form, Need } from "./internal/run/diagramTypes.ts"
 

@@ -18,6 +18,8 @@ dist/internal/testing/run.d.ts
 dist/internal/testing/run.js
 dist/internal/testing/schemas.d.ts
 dist/internal/testing/schemas.js
+dist/internal/testing/tags.d.ts
+dist/internal/testing/tags.js
 dist/testing/Ecosystem.d.ts
 dist/testing/Ecosystem.js
 dist/testing/agUiLaws.d.ts

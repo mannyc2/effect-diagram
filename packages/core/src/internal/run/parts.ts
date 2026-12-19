@@ -23,7 +23,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { matchMark } from "../tags.ts"
+import { matchMark } from "../kits/tags.ts"
 import type { DrawAttempt } from "./diagramTypes.ts"
 
 const whole = (v: number): number => (Number.isFinite(v) && v > 0 && v < 2 ** 52 ? Math.floor(v) : 0)

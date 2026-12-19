@@ -19,7 +19,7 @@ import * as Option from "effect/Option"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
-import { isTooLarge } from "../tags.ts"
+import { isTooLarge } from "../kits/tags.ts"
 import type { Diagram, Drawn } from "./diagramTypes.ts"
 import { type DrawError, drawWith } from "./draw.ts"
 import {

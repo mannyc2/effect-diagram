@@ -74,6 +74,8 @@ dist/internal/drag/services.d.ts
 dist/internal/drag/services.js
 dist/internal/drag/solve.d.ts
 dist/internal/drag/solve.js
+dist/internal/drag/tags.d.ts
+dist/internal/drag/tags.js
 dist/internal/drag/trace.d.ts
 dist/internal/drag/trace.js
 dist/internal/drag/trustStep.d.ts

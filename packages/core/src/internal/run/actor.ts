@@ -22,7 +22,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { DragTarget, Played } from "../catalog/catalogTypes.ts"
-import { isTooLarge } from "../tags.ts"
+import { isTooLarge } from "../kits/tags.ts"
 import type { Diagram, DrawOptions } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
 

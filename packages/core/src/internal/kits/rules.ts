@@ -12,7 +12,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
-import { isNudge, isPath } from "../tags.ts"
+import { isNudge, isPath } from "./tags.ts"
 
 /** A part as a layout rule names it: its collection, its key, its element, and its name in the drawing (`tasks/a`). */
 export type Named = readonly [collection: string, key: string, element: unknown, name: string]

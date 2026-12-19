@@ -15,11 +15,11 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
-import { isAlign, isGap, isGroup, isNudge, isOrder, isPin, isPort, isRect, isSize } from "../tags.ts"
 import { dense } from "./density.ts"
 import { fontOf, marginOf, type SubPath } from "./draw.ts"
 import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
 import { named, targetsOf } from "./rules.ts"
+import { isAlign, isGap, isGroup, isNudge, isOrder, isPin, isPort, isRect, isSize } from "./tags.ts"
 
 /**
  * What each node, line and group of a spec is: a part of the model, by its key (`nodes/review`), its id, and the

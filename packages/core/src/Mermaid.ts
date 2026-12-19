@@ -21,8 +21,8 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
+import { isTooLarge } from "./internal/kits/tags.ts"
 import type * as Diagram from "./internal/run/diagramTypes.ts"
-import { isTooLarge } from "./internal/tags.ts"
 
 type Span = Problem.Span
 type Prob = Problem.Problem

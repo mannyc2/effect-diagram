@@ -4,6 +4,8 @@ dist/Cli.d.ts
 dist/Cli.js
 dist/internal/cli/args.d.ts
 dist/internal/cli/args.js
+dist/internal/cli/batch.d.ts
+dist/internal/cli/batch.js
 dist/internal/cli/capabilities.d.ts
 dist/internal/cli/capabilities.js
 dist/internal/cli/cliTypes.d.ts
@@ -18,6 +20,8 @@ dist/internal/cli/frames.d.ts
 dist/internal/cli/frames.js
 dist/internal/cli/render.d.ts
 dist/internal/cli/render.js
+dist/internal/cli/renderCache.d.ts
+dist/internal/cli/renderCache.js
 dist/internal/cli/said.d.ts
 dist/internal/cli/said.js
 dist/internal/cli/verbs.d.ts

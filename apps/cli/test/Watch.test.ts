@@ -169,6 +169,33 @@ describe("--watch", () => {
       }).pipe(Effect.scoped, Effect.provide(platform)),
     90_000
   )
+
+  it.live(
+    "draws several diagrams again when one changes, the others answered from --cache-dir",
+    () =>
+      Effect.gen(function*() {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "watch-" })
+        const at = (name: string) => path.join(dir, name)
+        yield* fs.writeFileString(at("a.mmd"), "flowchart LR\n  a --> b\n")
+        yield* fs.writeFileString(at("b.mmd"), "flowchart LR\n  c --> d\n")
+        const bin = yield* binIn(dir, "draw", "a.mmd", "b.mmd", "--cache-dir", "kept", "--watch")
+        const answers = Effect.map(bin.stdout.now, (out) => String.split(out, `"wrote"`).length - 1)
+        const entries = Effect.map(fs.readDirectory(at("kept")), (names) => names.length)
+        yield* until(answers, (n) => n >= 2)
+        expect(yield* entries).toBe(2)
+        const before = yield* fs.readFile(at("a.png"))
+        // The second diagram changes: one picture more is kept, so the first, answered again, was not drawn.
+        yield* fs.writeFileString(at("b.mmd"), "flowchart LR\n  c --> d --> e\n")
+        yield* until(answers, (n) => n >= 4)
+        expect(yield* entries).toBe(3)
+        expect(yield* fs.readFile(at("a.png"))).toEqual(before)
+        yield* bin.stop
+        expect(yield* bin.stderr.whole).toBe("")
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+    90_000
+  )
 })
 
 describe("host", () => {

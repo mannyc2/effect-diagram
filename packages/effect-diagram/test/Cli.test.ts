@@ -26,7 +26,7 @@ const PARAMS = {
   diff: Agent.DiffParams,
   moves: Agent.MovesParams
 }
-const OWN = ["type", "fix", "png", "svg", "write"]
+const OWN = ["type", "fix", "png", "svg", "write", "cache-dir", "cache"]
 
 layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
   it.effect("help: a verb's diagrams are arguments, its other fields flags described as its JSON Schema", () =>

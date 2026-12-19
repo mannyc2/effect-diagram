@@ -17,6 +17,7 @@ import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { DiagramView, Figure, Responsive } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
@@ -30,6 +31,9 @@ import { Html, HtmlServer, Markdown, MarkdownParser } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { branching } from "../drag-models.ts"
+
+/** Whether a test host's node is an element. */
+const isElement = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Element")
 
 const flow = Flowchart.guide.example as FlowModel
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
@@ -284,7 +288,7 @@ describe("DiagramView, Responsive and Figure", () => {
       }
       const viewBox = () => {
         const svg = root.all(Locator.tag("svg"))[0]
-        return svg?._tag === "Element" ? svg.attrs["viewBox"] : undefined
+        return isElement(svg) ? svg.attrs["viewBox"] : undefined
       }
       // The rail under 343 px, the wide form from there.
       yield* measure(330)

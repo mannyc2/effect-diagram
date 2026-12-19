@@ -17,12 +17,17 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
+
+/** Whether an input moves a pointer. */
+const isMove = /*#__PURE__*/ Data.taggedEnum<ByTag<Board.Input>>().$is("Move")
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -80,7 +85,7 @@ const merges = (m: { readonly t: TestBoard.TestBoard<KanbanModel>; readonly give
 
 /** Mutant: each move's sample given without its merged points. */
 const unmerged: Rewrite = (input) =>
-  input._tag === "Move"
+  isMove(input)
     ? [{
       _tag: "Move",
       pointer: input.pointer,

@@ -54,6 +54,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -63,6 +64,12 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+
+/** Whether the board's pointer hovers a part. */
+const isHover = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Hover")
+
+/** Whether an event tells the part under the mouse. */
+const isHovered = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Hovered")
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -85,7 +92,7 @@ const mounted = Effect.gen(function*() {
 })
 
 /** The part a state hovers, or its interaction's tag where it hovers none. */
-const hoverOf = (s: State) => (s.interaction._tag === "Hover" ? s.interaction.part : s.interaction._tag)
+const hoverOf = (s: State) => (isHover(s.interaction) ? s.interaction.part : s.interaction._tag)
 
 /** Every state the board publishes from now on, the one now first. */
 const states = (t: TestBoard.TestBoard<KanbanModel>) =>
@@ -102,9 +109,7 @@ const states = (t: TestBoard.TestBoard<KanbanModel>) =>
 const told = (recorded: Board.Recorded<KanbanModel>) =>
   Effect.map(
     recorded.events,
-    Array.filterMap((e) =>
-      e._tag === "Hovered" ? Result.succeed(Option.getOrElse(e.part, () => "none")) : Result.failVoid
-    )
+    Array.filterMap((e) => isHovered(e) ? Result.succeed(Option.getOrElse(e.part, () => "none")) : Result.failVoid)
   )
 
 /**

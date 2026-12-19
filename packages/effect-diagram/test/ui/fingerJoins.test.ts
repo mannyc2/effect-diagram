@@ -36,6 +36,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -43,6 +44,9 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+
+/** Whether an event tells an edit. */
+const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -96,7 +100,7 @@ describe("a pinch is two fingers: a finger that lands on a mouse's press is igno
       const docs = Array.findFirst(s.model.cards, (c) => c.id === "docs")
       expect([s.version, Option.getOrUndefined(docs)?.column]).toEqual([1, "done"])
       expect(t.said()).toBe("Write the docs dropped.")
-      expect(Array.filter(yield* recorded.events, (e) => e._tag === "Edited").length).toBe(1)
+      expect(Array.filter(yield* recorded.events, isEdited).length).toBe(1)
     })))
 
   it.effect("a finger already down makes no pinch with the mouse's press, which goes at once", () =>

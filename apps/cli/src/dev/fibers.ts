@@ -17,7 +17,7 @@
  * through the fiber that just blocked, within its strongly connected component. The host's own `deadlock` events (`on`
  * holding `#1 -> #2 -> #1`) are cycles too.
  */
-import type * as Observe from "@effect-diagram/doc/Observe"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Graph from "effect/Graph"
 import * as Option from "effect/Option"
@@ -61,6 +61,9 @@ export interface FiberReport {
 
 type FiberEvent = Extract<Observe.Event, { readonly _tag: "FiberEvent" }>
 
+/** Whether an event is a fiber's own: its start, a wait, its end. */
+const isFiberEvent = Observe.Event.isAnyOf(["FiberEvent"])
+
 /** A fiber event, and when the sink took it. */
 interface Seen {
   readonly seq: number
@@ -72,7 +75,7 @@ interface Seen {
 const fiberEvents = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<Seen> => {
   const seen: Array<Seen> = []
   for (const entry of entries) {
-    if (entry.event._tag === "FiberEvent") seen.push({ seq: entry.seq, at: entry.at, event: entry.event })
+    if (isFiberEvent(entry.event)) seen.push({ seq: entry.seq, at: entry.at, event: entry.event })
   }
   return Array.sort(seen, Order.mapInput(Order.Number, (s: Seen) => s.seq))
 }

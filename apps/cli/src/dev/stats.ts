@@ -789,7 +789,7 @@ const droppedFrames = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<Ano
     ([source, all]) => {
       const dropped = Number.sumAll(Array.map(all, (c) => c.event.dropped))
       const first = Array.findFirst(all, (c) => c.event.dropped > 0)
-      if (dropped === 0 || first._tag === "None") return []
+      if (dropped === 0 || Option.isNone(first)) return []
       const share = dropped / (dropped + all.length)
       const message = `motion ${source} dropped ${dropped} frame(s) over ${all.length} drawn (${pct(share)})`
       return [anomaly("dropped-frames", "warning", share / (1 - share), message, { seq: first.value.entry.seq })]

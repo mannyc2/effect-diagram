@@ -175,10 +175,13 @@ export const WideRow = Schema.Struct({
   fields: Observe.Attrs
 })
 
+/** Whether an event is a unit of work's wide event. */
+const isWide = Observe.Event.isAnyOf(["WideEvent"])
+
 /** An entry's wide event as a row of `wide`, or none when the entry is not one. */
 export const wideRowsOf = (entry: Observe.Entry): ReadonlyArray<typeof WideRow.Type> => {
   const e = entry.event
-  if (e._tag !== "WideEvent") return []
+  if (!isWide(e)) return []
   return [{
     seq: entry.seq,
     at: entry.at,

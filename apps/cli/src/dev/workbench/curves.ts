@@ -3,7 +3,7 @@
  * tries of its detours, how far each pass of a stage moved its boxes and how long after the one before it came, the
  * kernel's time slices, and the cost of a drag's frames. A series of one point is no curve, and is left out.
  */
-import type * as Observe from "@effect-diagram/doc/Observe"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
@@ -62,45 +62,39 @@ const UNITS: Readonly<Record<string, string>> = {
 /** Phases that count what was placed: not a measure that converges. */
 const COUNTS: ReadonlyArray<string> = ["rank", "done"]
 
-const samplesOf = ({ event: e, span }: Observe.Entry): ReadonlyArray<Sample> => {
-  switch (e._tag) {
-    case "EngineRound":
-      if (e.engine === "layout/compose" || Array.contains(COUNTS, e.phase)) return []
-      return [{
+const samplesOf = ({ event, span }: Observe.Entry): ReadonlyArray<Sample> =>
+  Observe.Event.matchOrElse(event, {
+    EngineRound: (e): ReadonlyArray<Sample> =>
+      e.engine === "layout/compose" || Array.contains(COUNTS, e.phase) ? [] : [{
         name: `${e.engine} ${e.phase}`,
         unit: UNITS[e.phase] ?? "value",
         span,
         value: e.value,
         label: `round ${e.round}${e.moved === undefined ? "" : `, ${e.moved} moved`}`
-      }]
-    case "DetourStep":
-      return [{
-        name: "detour tries",
-        unit: "tries",
-        span,
-        value: e.tries,
-        label: `${e.edge}${e.exhausted ? ", ran out" : ""}`
-      }]
-    case "KernelSlice":
-      return [{
-        name: `kernel slice ${e.run}`,
-        unit: "ms",
-        span,
-        value: e.ms,
-        label: `slice ${e.slice}, ${e.units} units${e.overrun ? `, over its ${e.budgetMs} ms` : ""}`
-      }]
-    case "DragFrame":
-      return e.ewmaMs === undefined ? [] : [{
+      }],
+    DetourStep: (e): ReadonlyArray<Sample> => [{
+      name: "detour tries",
+      unit: "tries",
+      span,
+      value: e.tries,
+      label: `${e.edge}${e.exhausted ? ", ran out" : ""}`
+    }],
+    KernelSlice: (e): ReadonlyArray<Sample> => [{
+      name: `kernel slice ${e.run}`,
+      unit: "ms",
+      span,
+      value: e.ms,
+      label: `slice ${e.slice}, ${e.units} units${e.overrun ? `, over its ${e.budgetMs} ms` : ""}`
+    }],
+    DragFrame: (e): ReadonlyArray<Sample> =>
+      e.ewmaMs === undefined ? [] : [{
         name: `drag frame cost ${e.session}`,
         unit: "ms",
         span,
         value: e.ewmaMs,
         label: `${e.phase}${e.budgetMs === undefined ? "" : `, budget ${e.budgetMs} ms`}`
       }]
-    default:
-      return []
-  }
-}
+  }, (): ReadonlyArray<Sample> => [])
 
 /** Each pass after the first of its stage in its span: how far it moved a box at most, and how long after that one. */
 const passSamples = (frames: ReadonlyArray<Observe.PassFrame>): ReadonlyArray<Sample> => {

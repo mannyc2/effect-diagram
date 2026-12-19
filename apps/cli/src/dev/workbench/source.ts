@@ -14,6 +14,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -28,6 +29,9 @@ export class Unanswered
     { message: Schema.String, reason: Schema.optionalKey(Schema.Literals(["input", "source", "output"])) }
   )
 {}
+
+/** Whether a failure is a question's own answer that it could not be answered. */
+export const isUnanswered = Schema.is(Unanswered)
 
 /** What answering a question needs: files, and a client for Jaeger. */
 export type Services = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient
@@ -87,11 +91,11 @@ export type Run = typeof Run.Type
 const isRunFile = (name: string): boolean => String.endsWith(".jsonl")(name) || Bundle.formatOf(name) !== undefined
 
 /** A failure that is the file not being there (nor, for a link, what it points at). */
-const isNotFound = (error: PlatformError.PlatformError): boolean => error.reason._tag === "NotFound"
+const isNotFound = (error: PlatformError.PlatformError): boolean => Predicate.isTagged(error.reason, "NotFound")
 
 /** A failure that is a file gone or a link broken: to nothing (`ENOENT`), or round in a loop (`ELOOP`). */
 const isBroken = (error: PlatformError.PlatformError): boolean =>
-  error.reason._tag === "NotFound" || error.reason._tag === "BadResource"
+  isNotFound(error) || Predicate.isTagged(error.reason, "BadResource")
 
 /**
  * A file `runsIn` found, as a run's file: none when it went before it was looked at, or is a link to nothing, or is a
@@ -151,13 +155,13 @@ export const runsIn = Effect.fn("effect-diagram/dev/runsIn")(function*(folder: s
 
 /** The latest run under `SPAN_LOGS`; a folder there that cannot be listed is an answer that says why. */
 const latest = Effect.gen(function*() {
-  const runs = yield* Effect.mapError(
-    runsIn(SPAN_LOGS),
-    (error) =>
-      error._tag === "Unanswered"
-        ? new Unanswered({ message: error.message, reason: "source" })
-        : new Unanswered({ message: `cannot list the runs under ${SPAN_LOGS}: ${error.message}`, reason: "source" })
-  )
+  const runs = yield* Effect.catchTags(runsIn(SPAN_LOGS), {
+    Unanswered: (error) => Effect.fail(new Unanswered({ message: error.message, reason: "source" })),
+    PlatformError: (error) =>
+      Effect.fail(
+        new Unanswered({ message: `cannot list the runs under ${SPAN_LOGS}: ${error.message}`, reason: "source" })
+      )
+  })
   const head = Array.head(runs)
   if (Option.isNone(head)) {
     return yield* new Unanswered({

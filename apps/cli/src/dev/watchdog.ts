@@ -16,6 +16,7 @@ import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -180,9 +181,18 @@ export class FiberTimelineSupervisor implements Supervisor.Supervisor {
 
 // ── The watchdog ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A fiber's state in a snapshot, told apart and matched by tag. */
+const { $is: isFiberState, $match: matchFiberState } = Data.taggedEnum<FiberDiagnostics.FiberState>()
+/** Whether a fiber is waiting on another fiber, a queue, a latch or the like. */
+const isBlocked = isFiberState("Blocked")
+/** Whether a fiber is running, not waiting on anything. */
+const isRunning = isFiberState("Running")
+/** Whether a span is the program's own, rather than one from outside it. */
+const isOwnSpan = Data.taggedEnum<Tracer.AnySpan>().$is("Span")
+
 /** A cycle of fibers each joining the next, among the blocked fibers of a snapshot: a deadlock, `#1 -> #2 -> #1`. */
 const deadlockIn = (snapshot: ReadonlyArray<FiberDiagnostics.FiberState>): ReadonlyArray<string> | undefined => {
-  const blocked = Array.filter(snapshot, (s): s is FiberDiagnostics.Blocked => s._tag === "Blocked")
+  const blocked = Array.filter(snapshot, isBlocked)
   const graph = Graph.directed<string, undefined>((mutable) => {
     const nodes = new Map<number, Graph.NodeIndex>()
     const nodeOf = (fiber: AnyFiber): Graph.NodeIndex => {
@@ -230,11 +240,15 @@ const hangDump = (
   const lines = Array.flatMap(snapshot, (state) => {
     const span = Context.getOrUndefined(state.fiber.context, Tracer.ParentSpan)
     const { names, stack } = framesOf(state.fiber)
-    const on = state._tag === "Blocked" ? ` on ${waitOf(state.blockedOn)}` : state._tag === "Pending" ? " on I/O" : ""
+    const on = matchFiberState(state, {
+      Blocked: (blocked) => ` on ${waitOf(blocked.blockedOn)}`,
+      Pending: () => " on I/O",
+      Running: () => ""
+    })
     return [
       `${idOf(state.fiber)} ${state._tag}${on}` +
       (state.parent === undefined ? "" : ` (parent ${idOf(state.parent)})`) +
-      (span === undefined ? "" : ` in ${span._tag === "Span" ? span.name : "external"} [${span.spanId}]`) +
+      (span === undefined ? "" : ` in ${isOwnSpan(span) ? span.name : "external"} [${span.spanId}]`) +
       (names === "" ? "" : ` at ${names}`),
       ...Array.map(stack, (line) => `    ${line}`)
     ]
@@ -279,7 +293,7 @@ export const watchdog = (
       const cycle = deadlockIn(snapshot)
       if (sink !== undefined) {
         for (const state of snapshot) {
-          if (state._tag !== "Running") continue
+          if (!isRunning(state)) continue
           sink.emit({ _tag: "FiberEvent", fiber: idOf(state.fiber), op: "spin", on: `${ms}ms` }, linkOf(state.fiber))
         }
         if (cycle !== undefined && cycle[0] !== undefined) {

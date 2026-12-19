@@ -45,6 +45,7 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
@@ -81,7 +82,10 @@ const pretty = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown, { space
 const isProfile = (name: string): boolean => /\.(cpuprofile|heapprofile|heapsnapshot)$/.test(name)
 
 /** The code a run exited with: 1 when a signal ended it. */
-const codeOf = (status: ChildProcessSpawner.ExitStatus): number => status._tag === "Exited" ? status.code : 1
+const codeOf = Match.typeTags<ChildProcessSpawner.ExitStatus, number>()({
+  Exited: (status) => status.code,
+  Signaled: () => 1
+})
 
 /** A program run to its end with this terminal as its own: its exit code, and the process it ran as. */
 const exec = Effect.fn("effect-diagram/Cli/dev/profile/exec")(function*(

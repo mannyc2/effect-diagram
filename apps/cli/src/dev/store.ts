@@ -123,10 +123,15 @@ const tagsOf = (bundle: Observe.TraceBundle): Record<string, ReadonlyArray<strin
   return Record.fromEntries(Array.map(Array.fromIterable(values), ([key, held]) => [key, Array.fromIterable(held)]))
 }
 
+/** Whether an event is a unit of work's wide event. */
+const isWide = Observe.Event.isAnyOf(["WideEvent"])
+/** Whether an event is a failure reported. */
+const isFailure = Observe.Event.isAnyOf(["Failure"])
+
 /** Every seed a run says it drew from: its tags', and its laws' wide events'. */
 const seedsOf = (bundle: Observe.TraceBundle, tags: Readonly<Record<string, ReadonlyArray<string>>>) => {
   const told = Array.flatMap(bundle.entries, ({ event }) => {
-    const seed = event._tag === "WideEvent" ? event.fields["seed"] : undefined
+    const seed = isWide(event) ? event.fields["seed"] : undefined
     return Predicate.isNumber(seed) || Predicate.isString(seed) ? [`${seed}`] : []
   })
   return Array.dedupe([...Array.flatMap(SEEDS, (key) => tags[key] ?? []), ...told])
@@ -137,7 +142,7 @@ const failed = (bundle: Observe.TraceBundle): boolean =>
   Array.some(bundle.spans, (s) => !s.ok) ||
   Array.some(
     bundle.entries,
-    ({ event }) => event._tag === "Failure" || (event._tag === "WideEvent" && !event.ok)
+    ({ event }) => isFailure(event) || (isWide(event) && !event.ok)
   )
 
 /** When a run began, and how long what it holds lasted. */

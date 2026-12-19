@@ -13,6 +13,7 @@ import * as Assets from "@effect-diagram/render/Assets"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -59,8 +60,11 @@ const refused = (request: HttpClientRequest.HttpClientRequest, description: stri
 const unresolved = (request: HttpClientRequest.HttpClientRequest, description: string) =>
   new HttpClientError.HttpClientError({ reason: new HttpClientError.TransportError({ request, description }) })
 
+/** Whether a client's failure is the transport's: no answer came back. */
+const isTransportError = /*#__PURE__*/ Data.taggedEnum<HttpClientError.HttpClientErrorReason>().$is("TransportError")
+
 /** Whether a request failed short of an answer: the address could not be reached, and the next may be. */
-const unreached = (e: HttpClientError.HttpClientError): boolean => e.reason._tag === "TransportError"
+const unreached = (e: HttpClientError.HttpClientError): boolean => isTransportError(e.reason)
 
 /** Why `hostname` is refused, where `address`, the first of its addresses that is not public, is reached. */
 const notPublic = (hostname: string, address: string): string =>

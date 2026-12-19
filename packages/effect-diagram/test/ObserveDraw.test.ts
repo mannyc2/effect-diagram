@@ -240,6 +240,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
         const all = yield* recorded(draw({ width: 320 }))
         const wide = yield* recorded(draw({ width: 320 }), Observe.WIDE)
         const pass = yield* recorded(draw({ width: 320 }), Observe.PASS)
+        // oxlint-disable-next-line effect-diagram/no-raw-tag-check -- the library's own table is what this checks
         expect(Array.every(wide.entries, (e) => Observe.CATEGORY_OF[e.event._tag] === Observe.WIDE)).toBe(true)
         expect(drawsOf(wide.entries)).toHaveLength(1)
         expect(Array.some(pass.entries, (e) => isWideEvent(e.event))).toBe(false)

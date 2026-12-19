@@ -10,6 +10,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Targets from "./rules.ts"
 import { matchRule } from "./tags.ts"
 
@@ -91,7 +92,7 @@ export const rules = (
     unmet,
     targets,
     of: <T extends Layout.Tag>(tag: T) =>
-      Array.filter(all, (r): r is Extract<Layout.Rule, { readonly _tag: T }> => r._tag === tag),
+      Array.filter(all, (r): r is Extract<Layout.Rule, { readonly _tag: T }> => Predicate.isTagged(r, tag)),
     hold: (r: Layout.Rule, v: number, [lo, hi]: readonly [number, number]) => {
       const h = Number.clamp(v, { minimum: lo, maximum: hi })
       if (h !== v) unmet(r, `${v} is held to ${h}`)

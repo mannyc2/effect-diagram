@@ -157,12 +157,12 @@ const byPointer = <M>(
       Effect.gen(function*() {
         const input = yield* made
         active = ToolState.step(chart, active, input)
-        const now = (yield* hand.state).interaction._tag
-        if (ToolState.isIn(active, "dragging") !== (now === "Dragging")) {
+        const now = (yield* hand.state).interaction
+        if (ToolState.isIn(active, "dragging") !== isDragging(now)) {
           const leaf = Option.getOrElse(Array.last(active.path), () => chart.id)
           return yield* broken(
             { at, input: named(input), chart: active.path },
-            `after ${named(input)} the board is ${now} where the chart is in ${leaf}`
+            `after ${named(input)} the board is ${now._tag} where the chart is in ${leaf}`
           )
         }
       })

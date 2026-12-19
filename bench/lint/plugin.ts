@@ -12,6 +12,7 @@ import { layerServiceOf } from "./rules/layerServiceOf.ts"
 import { noModuleLet } from "./rules/noModuleLet.ts"
 import { noOptionTernary } from "./rules/noOptionTernary.ts"
 import { noRawContextProvide } from "./rules/noRawContextProvide.ts"
+import { noRawTagCheck } from "./rules/noRawTagCheck.ts"
 import { noThrowInEffect } from "./rules/noThrowInEffect.ts"
 import { noThrowingUrlGlobals } from "./rules/noThrowingUrlGlobals.ts"
 import { noTuplePackDeclaration } from "./rules/noTuplePackDeclaration.ts"
@@ -27,6 +28,7 @@ export const plugin = {
     "layer-service-of": layerServiceOf,
     "no-module-let": noModuleLet,
     "no-option-ternary": noOptionTernary,
+    "no-raw-tag-check": noRawTagCheck,
     "no-raw-context-provide": noRawContextProvide,
     "no-throw-in-effect": noThrowInEffect,
     "no-throwing-url-globals": noThrowingUrlGlobals,

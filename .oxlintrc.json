@@ -323,6 +323,20 @@
       "rules": { "effect-diagram/no-tuple-pack-declaration": "off" }
     },
     {
+      // PAT-04: a tagged union is told apart through Effect, never by comparing its `_tag` by hand (no-raw-tag-check):
+      // Option/Result/Exit's guards and matchers, Data.taggedEnum's $is and $match for a closed union, a hoisted
+      // Match.typeTags for a Schema-owned or cross-package one, Effect.filterOrFail and catchTag on an Effect's channels.
+      // It holds the library, the apps and the code the docs show; the tests and the bench may compare tags.
+      "files": [
+        "packages/*/src/**",
+        "apps/*/src/**",
+        "apps/docs/examples/**",
+        "apps/docs/scripts/**",
+        "examples/*/src/**"
+      ],
+      "rules": { "effect-diagram/no-raw-tag-check": "error" }
+    },
+    {
       // A test may throw where its Effect runs: the failure is the test's (PAT-06 holds the library, apps and bench).
       "files": ["**/test/**/*.ts", "**/*.test.ts"],
       "rules": { "effect-diagram/no-throw-in-effect": "off" }

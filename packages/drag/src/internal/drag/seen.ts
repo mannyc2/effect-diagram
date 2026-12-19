@@ -14,7 +14,8 @@ import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { isIconMark, isImageMark, isPathMark, isRectMark, isTextMark, placedMark } from "./memory.ts"
+import { placedMark } from "./memory.ts"
+import { isIconMark, isImageMark, isPathMark, isRectMark, isTextMark } from "./tags.ts"
 
 type Mark = Scene.Mark
 

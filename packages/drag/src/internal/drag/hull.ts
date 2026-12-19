@@ -7,9 +7,9 @@
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Order from "effect/Order"
 import { onSegment } from "./between.ts"
+import { isOutlineClip } from "./tags.ts"
 
 type Point = Scene.Point
 type Mark = Scene.Mark
@@ -127,12 +127,6 @@ const cut = (hull: ReadonlyArray<Point>, by: ReadonlyArray<Point>): ReadonlyArra
   }
   return hullOf(left)
 }
-
-/** A clip's shapes, told apart by tag. */
-const { $is: isClip } = /*#__PURE__*/ Data.taggedEnum<Scene.ClipShape>()
-
-/** A clip drawn by an outline of its own. */
-const isOutlineClip = /*#__PURE__*/ isClip("Outline")
 
 /** A clip as an outline: a box's and an ellipse's as a mark's of that shape. */
 const clipOutline = (c: Scene.ClipShape): Scene.Outline =>

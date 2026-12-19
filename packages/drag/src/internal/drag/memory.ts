@@ -8,14 +8,13 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import type { Choice, FeelConfig, Grab, Preview } from "./dragTypes.ts"
 import { type Zone, zoneRound } from "./hull.ts"
 import type { Kernel } from "./kernel.ts"
 import { fitsConstraint, type Join, type Keyed, nudged, type Params, type VaryNode, type WrittenNode } from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
-import { isChecked, isDrawnStatus, isLeaf, isRefused } from "./tags.ts"
+import { isChecked, isDrawnStatus, isEndGrab, isLeaf, isPathMark, isRefused } from "./tags.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -443,30 +442,6 @@ export const zoneOf = (scene: Scene.Scene, part: string): Zone | undefined => {
   return zone
 }
 
-/** A mark's kinds (Scene's union), told apart by tag. */
-const { $is: isMark } = /*#__PURE__*/ Data.taggedEnum<Mark>()
-
-/** A mark drawn by an outline: a line, or any shape written as one. */
-export const isPathMark = /*#__PURE__*/ isMark("Path")
-
-/** A box, its corners maybe round. */
-export const isRectMark = /*#__PURE__*/ isMark("Rect")
-
-/** A text. */
-export const isTextMark = /*#__PURE__*/ isMark("Text")
-
-/** An icon. */
-export const isIconMark = /*#__PURE__*/ isMark("Icon")
-
-/** A picture. */
-export const isImageMark = /*#__PURE__*/ isMark("Image")
-
-/** Where a press fell, told apart by tag. */
-const { $is: isGrab } = /*#__PURE__*/ Data.taggedEnum<Grab>()
-
-/** A press on a line's end. */
-const isEnd = /*#__PURE__*/ isGrab("End")
-
 /** An outline's points, every contour's one after the other: its first is where it starts, its last where it ends. */
 const pointsOf = (o: Scene.Outline): ReadonlyArray<number> =>
   o.contours.length === 1 ? (o.contours[0]?.points ?? []) : Array.flatMap(o.contours, (c) => c.points)
@@ -475,7 +450,7 @@ const pointsOf = (o: Scene.Outline): ReadonlyArray<number> =>
 export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | undefined => {
   const m = mainMark(scene, part)
   if (m === undefined) return undefined
-  if (isEnd(grab)) {
+  if (isEndGrab(grab)) {
     if (isPathMark(m) && pointsOf(m.outline).length >= 2) {
       const p = pointsOf(m.outline)
       const i = grab.end === "from" ? 0 : p.length - 2

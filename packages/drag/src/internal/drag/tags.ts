@@ -1,12 +1,14 @@
 /**
- * The engine's own unions told apart where it runs once a state: the match, the glide and the landings read every
- * leaf's target and status, what every result shows and every node of the spec, on every pointer move. Plain guards,
- * one a tag, each narrowing whichever of the engine's unions holds that tag (a target, a status, what a match shows, a
- * between's member, a render job, a spec's node). They sit on PAT-04's fence: through `Data.taggedEnum`'s `$is`, whose
- * one body every guard in the program shares, a line's step on a chain of 500 nodes took 1.5 to 1.8 times as long (a
- * press and 40 moves a run, four to six runs a tree, interleaved with the pinned base; through these, 0.96 to 0.98).
- * Off that path a union of the engine's is matched through `Data.taggedEnum` (`matchJob`, the actor's commands and
- * posts).
+ * The engine's own unions told apart beside its per-move core: the landings, the view, the press, the spec's nodes and
+ * the seen measure read every leaf's target and status, what every result shows and every mark of a state. Plain
+ * guards, one a tag, each narrowing whichever of the engine's unions holds that tag (a target, a status, what a match
+ * shows, a between's member, a render job, a spec's node, a mark). They sit on PAT-04's fence: through
+ * `Data.taggedEnum`'s `$is`, whose one body every guard in the program shares, a line's step on a chain of 500 nodes
+ * took 1.5 to 1.8 times as long (a press and 40 moves a run, four to six runs a tree, interleaved with the pinned base;
+ * through these, 0.96 to 0.98). The match and the glide themselves (`match.ts`, `glide.ts`) compare their tags in
+ * place: a guard shared by several unions sees all their shapes, and through these the line's step on the whole
+ * library ran 1.12x. Off that path a union of the engine's is matched through `Data.taggedEnum` (`matchJob`, the
+ * actor's commands and posts).
  */
 
 /** A value of a tagged union. */
@@ -83,3 +85,24 @@ export const isTransition = <T extends Tagged>(s: T): s is Variant<T, "Transitio
 
 /** `custom`: an operator of the author's own. */
 export const isCustom = <T extends Tagged>(s: T): s is Variant<T, "Custom"> => s._tag === "Custom"
+
+/** A mark drawn by an outline: a line, or any shape written as one (the seen measure, per mark of every state). */
+export const isPathMark = <T extends Tagged>(m: T): m is Variant<T, "Path"> => m._tag === "Path"
+
+/** A box, its corners maybe round. */
+export const isRectMark = <T extends Tagged>(m: T): m is Variant<T, "Rect"> => m._tag === "Rect"
+
+/** A text. */
+export const isTextMark = <T extends Tagged>(m: T): m is Variant<T, "Text"> => m._tag === "Text"
+
+/** An icon. */
+export const isIconMark = <T extends Tagged>(m: T): m is Variant<T, "Icon"> => m._tag === "Icon"
+
+/** A picture. */
+export const isImageMark = <T extends Tagged>(m: T): m is Variant<T, "Image"> => m._tag === "Image"
+
+/** A press on a line's end. */
+export const isEndGrab = <T extends Tagged>(g: T): g is Variant<T, "End"> => g._tag === "End"
+
+/** A clip drawn by an outline of its own. */
+export const isOutlineClip = <T extends Tagged>(c: T): c is Variant<T, "Outline"> => c._tag === "Outline"

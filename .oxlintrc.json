@@ -344,6 +344,10 @@
       // - drag/tags.ts: the engine's guards, read once a state on every pointer move (the match, the glide, the
       //   landings). Through $is, a line's step on a 500-node chain took 1.5 to 1.8 times as long; through these, 0.96
       //   to 0.98 (a press and 40 moves a run, 4 to 6 runs a tree, interleaved with the pinned base).
+      // - drag/match.ts and drag/glide.ts: the step itself, which compares its tags in place. Through tags.ts's guards,
+      //   each shared by several of the engine's unions, the release drag probe's line step on a 500-node chain (the
+      //   whole library loaded) ran 1.12x base, 0.0507 and 0.0498 ms against 0.0445 and 0.0447; with these files'
+      //   comparisons, 1.02x (0.0452 and 0.0451 against 0.0448 and 0.0439), and node step and start p95 level.
       // - layout/place.ts: the guard per rule tag the engines' and the composer's loops over a graph's rules call.
       //   Through $is the layered engine alone, in a steady loop on seeded graphs with rules, ran 1.09x at 8 nodes,
       //   1.06x at 20, 1.08x at 50 and 1.03x at 200 (median of 8 interleaved pairs against 9b1db375; data-first
@@ -352,6 +356,8 @@
       //   Through hoisted $is guard chains, Visual.evaluate on the corpus's prepared visuals ran 1.044x (median, both
       //   load orders, against 9b1db375); with this file's switches, 1.017x.
       "files": [
+        "packages/drag/src/internal/drag/glide.ts",
+        "packages/drag/src/internal/drag/match.ts",
         "packages/drag/src/internal/drag/tags.ts",
         "packages/layout/src/internal/layout/place.ts",
         "packages/scene/src/internal/visual/emit.ts"

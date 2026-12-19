@@ -45,7 +45,6 @@ const needs = (ctx: Context, ...entries: ReadonlyArray<string>): void => {
   if (missing.length > 0) throw new Unsupported(`not exported yet: ${missing.join(", ")}`)
 }
 
-const isFailure = (result: Any): boolean => result?._tag === "Failure"
 const failure = (result: Any): string => JSON.stringify(result?.failure ?? result).slice(0, 300)
 
 /** Diagram.draw run by Effect.runSync, with Text.layerBuiltin's services built once (outside any timed call). */
@@ -65,6 +64,8 @@ const pipeline = async (ctx: Context, types: ReadonlyArray<string>) => {
   const Mermaid = await import(ctx.entry("./Mermaid"))
   const Diagram = await import(ctx.entry("./Diagram"))
   const Svg = await import(ctx.entry("./Svg"))
+  // A read's or a check's Result, told apart by this tree's Effect.
+  const { Result } = await import(ctx.resolve("effect"))
   const draw = await drawer(ctx)
   const codecs: Array<Any> = []
   for (const type of types) codecs.push((await import(ctx.entry(`./types/${folder(type)}/mermaid`))).mermaid)
@@ -73,7 +74,7 @@ const pipeline = async (ctx: Context, types: ReadonlyArray<string>) => {
   const codecOf = (type: string): Any =>
     codecs.find((c) => c.keyword === type || c.diagram?.name === type || c.diagram?.type === type) ??
       (codecs.length === 1 ? codecs[0] : undefined)
-  return { Mermaid, Diagram, Svg, codecs, read, codecOf, draw }
+  return { Mermaid, Diagram, Svg, Result, codecs, read, codecOf, draw }
 }
 
 /** One Mermaid text to SVG, failing loudly so an error is never timed as a success. */
@@ -83,7 +84,7 @@ const drawText = (
   options: Any = {}
 ): { svg: string; drawn: Any } => {
   const read = p.read(text)
-  if (isFailure(read)) throw new Error(`read failed: ${failure(read)}`)
+  if (p.Result.isFailure(read)) throw new Error(`read failed: ${failure(read)}`)
   const codec = p.codecOf(read.success.type)
   if (codec === undefined) throw new Error(`no codec for ${read.success.type}`)
   const drawn = p.draw(codec.diagram, read.success.model, options)
@@ -226,10 +227,11 @@ const probe: Probe = {
     needs(ctx, "./Mermaid", "./types/flowchart/mermaid")
     const Mermaid = await import(ctx.entry("./Mermaid"))
     const { mermaid: codec } = await import(ctx.entry("./types/flowchart/mermaid"))
+    const { Result } = await import(ctx.resolve("effect"))
     const html = await boardHtml(ctx)
     return (text) => {
       const read = Mermaid.read([codec])(text)
-      if (isFailure(read)) throw new Error("the flowchart fixture didn't read")
+      if (Result.isFailure(read)) throw new Error("the flowchart fixture didn't read")
       return html(read.success.model)
     }
   },
@@ -301,7 +303,7 @@ const probe: Probe = {
     )
     return (mermaid, { width, scheme }) => {
       const read = p.read(mermaid)
-      if (isFailure(read)) return undefined
+      if (p.Result.isFailure(read)) return undefined
       const { drawn } = drawText(p, mermaid, width === undefined ? {} : { width })
       // The audit's dark and auto drawings are written in their scheme; the plain one in light, Svg.write's default.
       const svg = p.Svg.write(drawn.scene, scheme === undefined ? {} : { scheme })
@@ -346,7 +348,7 @@ const probe: Probe = {
       boardFromMermaid: (text) => ({ shipped: String(first(text)) }),
       figure: (text) => {
         const read = p.read(text)
-        return isFailure(read) ? undefined : { shipped: drawText(p, text).svg }
+        return p.Result.isFailure(read) ? undefined : { shipped: drawText(p, text).svg }
       }
     }
   }
@@ -371,11 +373,11 @@ const corpusOf = async (ctx: Context, corpus: Corpus) => {
     const p = await pipeline(ctx, types)
     const entries = examples.flatMap((text) => {
       const read = p.read(text)
-      if (isFailure(read)) return []
+      if (p.Result.isFailure(read)) return []
       const codec = p.codecOf(read.success.type)
       return codec === undefined ? [] : [{ codec, model: read.success.model }]
     })
-    const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram, e.model)))
+    const drawable = entries.filter((e) => !p.Result.isFailure(p.Diagram.check(e.codec.diagram, e.model)))
     const scenes = drawable.map((e) => p.draw(e.codec.diagram, e.model).scene)
     return { entries, drawable, scenes, p }
   }

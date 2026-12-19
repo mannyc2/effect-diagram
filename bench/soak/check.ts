@@ -22,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Formatter from "effect/Formatter"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as References from "effect/References"
 import * as Schema from "effect/Schema"
@@ -43,18 +44,14 @@ const check = (seed: number) =>
   })
 
 /** What a fiber a seed left is doing: running, waiting on what (a fiber by its id), or waiting outside the program. */
-const doing = (state: FiberDiagnostics.FiberState): string => {
-  switch (state._tag) {
-    case "Running":
-      return "running"
-    case "Pending":
-      return "pending (waits outside the program)"
-    case "Blocked":
-      return Fiber.isFiber(state.blockedOn)
-        ? `blocked on fiber #${state.blockedOn.id}`
-        : `blocked on ${Formatter.format(state.blockedOn)}`
-  }
-}
+const doing = /*#__PURE__*/ Match.typeTags<FiberDiagnostics.FiberState, string>()({
+  Running: () => "running",
+  Pending: () => "pending (waits outside the program)",
+  Blocked: (state) =>
+    Fiber.isFiber(state.blockedOn)
+      ? `blocked on fiber #${state.blockedOn.id}`
+      : `blocked on ${Formatter.format(state.blockedOn)}`
+})
 
 /** A fiber a seed left, in one line: its id, the `Effect.fn` it runs in (if named), and what it is doing. */
 const fiberLine = (state: FiberDiagnostics.FiberState): string => {

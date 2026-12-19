@@ -26,13 +26,14 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { isRect } from "../tags.ts"
 import { KNOB, knobAt, pressAt, sample, sceneAt, type Slider, slider } from "./slider.ts"
 
 /** The left edge of the knob's box on a preview, to a millionth of a px. */
 const knobOf = (p: Drag.Preview<Slider>) =>
   Option.getOrUndefined(Option.map(
     Array.findFirst(p.scene.marks, (mark) => mark.part === KNOB),
-    (mark) => (mark._tag === "Rect" ? Number.round(mark.x, 6) : undefined)
+    (mark) => (isRect(mark) ? Number.round(mark.x, 6) : undefined)
   ))
 
 /** The between of the stops 150, 50 and 250, in that order, each guessed where its knob is drawn. */

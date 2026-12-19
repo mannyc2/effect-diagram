@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+import { isPath, isRect, isText } from "../tags.ts"
 
 // ── The program, as spec 08 writes it ─────────────────────────────────────────
 
@@ -118,11 +119,11 @@ const compiled = Visual.compile(graphic).pipe(
 )
 
 const boxOf = (m: Scene.Mark): Option.Option<Box> =>
-  m._tag === "Rect" ? Option.some({ x: m.x, y: m.y, width: m.width, height: m.height }) : Option.none()
+  isRect(m) ? Option.some({ x: m.x, y: m.y, width: m.width, height: m.height }) : Option.none()
 
 /** The backdrop of the card bound to a ref: the rect its group holds. */
 const card = (scene: Scene.Scene, name: string) =>
-  Effect.fromOption(Option.flatMap(Array.findFirst(scene.marks, (m) => m._tag === "Rect" && m.group === name), boxOf))
+  Effect.fromOption(Option.flatMap(Array.findFirst(scene.marks, (m) => isRect(m) && m.group === name), boxOf))
 
 /** The first mark that `keep` takes. */
 const markWhere = (scene: Scene.Scene, keep: (m: Scene.Mark) => boolean) =>
@@ -130,7 +131,7 @@ const markWhere = (scene: Scene.Scene, keep: (m: Scene.Mark) => boolean) =>
 
 /** The point lists of a path mark, flat (x, y, x, y, …). */
 const pointsOf = (m: Scene.Mark): ReadonlyArray<number> =>
-  m._tag === "Path" ? Array.flatMap(m.outline.contours, (c) => c.points) : []
+  isPath(m) ? Array.flatMap(m.outline.contours, (c) => c.points) : []
 
 /**
  * The connector labelled `label`: its line (the edge path the label's id extends) and its line ends (the paths whose
@@ -138,12 +139,12 @@ const pointsOf = (m: Scene.Mark): ReadonlyArray<number> =>
  */
 const connectorEnds = (scene: Scene.Scene, label: string) =>
   Effect.gen(function*() {
-    const text = yield* markWhere(scene, (m) => m._tag === "Text" && m.lines[0] === label)
+    const text = yield* markWhere(scene, (m) => isText(m) && m.lines[0] === label)
     const line = yield* markWhere(
       scene,
-      (m) => m._tag === "Path" && m.role === "edge" && String.startsWith(`${m.id}.`)(text.id)
+      (m) => isPath(m) && m.role === "edge" && String.startsWith(`${m.id}.`)(text.id)
     )
-    const ends = Array.filter(scene.marks, (m) => m._tag === "Path" && String.startsWith(`${line.id}.head`)(m.id))
+    const ends = Array.filter(scene.marks, (m) => isPath(m) && String.startsWith(`${line.id}.head`)(m.id))
     const all = Array.flatMap([line, ...ends], pointsOf)
     const [x0 = NaN, y0 = NaN] = pointsOf(line)
     const points = Array.makeBy(all.length / 2, (i) => [all[2 * i] ?? NaN, all[2 * i + 1] ?? NaN] as const)
@@ -187,7 +188,7 @@ describe("golden program 1: a standalone architecture card", () => {
     Effect.gen(function*() {
       const scene = yield* compiled
       const vpc = yield* Effect.flatMap(
-        markWhere(scene, (m) => m._tag === "Rect" && m.role === "group"),
+        markWhere(scene, (m) => isRect(m) && m.role === "group"),
         (m) => Effect.fromOption(boxOf(m))
       )
       for (const inside of [workerBox, dbBox]) {

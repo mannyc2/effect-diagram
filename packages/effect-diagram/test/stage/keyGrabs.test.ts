@@ -22,10 +22,14 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { answered, key, move, rejects, rewriting } from "./kit.ts"
+
+/** Whether an input is a key. */
+const isKey = /*#__PURE__*/ Data.taggedEnum<Stage.Input>().$is("Key")
 
 const ABC: Model = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
@@ -80,7 +84,7 @@ describe("Stage: the keys take a line as a pointer does (D7)", () => {
       yield* byEnd(yield* made)
       // Broken: Shift dropped from the keys.
       const stage = yield* made
-      yield* rejects(byEnd(rewriting(stage, (i) => (i._tag === "Key" ? [{ _tag: "Key", key: i.key }] : [i]))))
+      yield* rejects(byEnd(rewriting(stage, (i) => (isKey(i) ? [{ _tag: "Key", key: i.key }] : [i]))))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.live("Shift+Space again takes the line at its end to: ArrowRight points it elsewhere", () =>
@@ -90,6 +94,6 @@ describe("Stage: the keys take a line as a pointer does (D7)", () => {
       yield* byTo(yield* made)
       // Broken: Shift dropped from the keys.
       const stage = yield* made
-      yield* rejects(byTo(rewriting(stage, (i) => (i._tag === "Key" ? [{ _tag: "Key", key: i.key }] : [i]))))
+      yield* rejects(byTo(rewriting(stage, (i) => (isKey(i) ? [{ _tag: "Key", key: i.key }] : [i]))))
     }).pipe(Effect.provide(Testing.fixedText())))
 })

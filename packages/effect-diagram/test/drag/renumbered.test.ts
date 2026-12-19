@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { isRect } from "../tags.ts"
 
 /** The row's state: its cards, left to right. */
 interface Row {
@@ -48,7 +49,7 @@ const cardIn = (p: Drag.Preview<Row>, name: string) =>
   Option.getOrUndefined(Option.map(
     Array.findFirst(p.scene.marks, (mark) => mark.part === `card:${name}`),
     (mark) =>
-      mark._tag === "Rect"
+      isRect(mark)
         ? {
           left: Number.round(mark.x, 6),
           centre: { x: Number.round(mark.x + 30, 6), y: Number.round(mark.y + 20, 6) }

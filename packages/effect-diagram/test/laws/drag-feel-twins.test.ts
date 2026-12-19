@@ -19,6 +19,7 @@ import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { keyOf, KNOB, knobAt, sceneAt, type Slider, slider } from "../drag/slider.ts"
+import { isRect } from "../tags.ts"
 
 /** The real engine, as the suite drives it. */
 const real: Driver = {
@@ -38,7 +39,7 @@ const planted = (mark: (m: Scene.Mark, knob: number) => Scene.Mark): Driver => (
   start: (target, options) =>
     Effect.map(real.start(target, options), (session) => {
       const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
-        const knob = Array.findFirst(p.scene.marks, (m) => m.id === KNOB && m._tag === "Rect")
+        const knob = Array.findFirst(p.scene.marks, (m) => m.id === KNOB && isRect(m))
         const at = Option.match(knob, { onNone: () => NaN, onSome: (m) => Scene.bounds([m]).x + 5 })
         return { ...p, scene: { ...p.scene, marks: Array.map(p.scene.marks, (m) => mark(m, at)) } }
       }
@@ -56,11 +57,11 @@ const awayAtHundred: Driver = {
     Effect.map(real.start(target, options), (session) => {
       let held: number | undefined
       const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
-        const knob = Option.getOrUndefined(Array.findFirst(p.scene.marks, (m) => m.id === KNOB && m._tag === "Rect"))
+        const knob = Option.getOrUndefined(Array.findFirst(p.scene.marks, (m) => m.id === KNOB && isRect(m)))
         const at = knob === undefined ? NaN : Scene.bounds([knob]).x + 5
         held ??= p.pointer.x - at
         const away = Math.abs(at - 100.51) < 0.1 && p.pointer.x - at < held - 0.255
-        const marks = Array.map(p.scene.marks, (m) => (m === knob && m._tag === "Rect" ? { ...m, x: m.x - 1.02 } : m))
+        const marks = Array.map(p.scene.marks, (m) => (m === knob && isRect(m) ? { ...m, x: m.x - 1.02 } : m))
         return away ? { ...p, scene: { ...p.scene, marks } } : p
       }
       return { ...session, latest: Effect.map(session.latest, plant), previews: Stream.map(session.previews, plant) }
@@ -145,7 +146,7 @@ describe("glides lets a mark change between two listed renders the pointer canno
   it.effect("rejects the knob jumping 20 px between the two, which move it a quarter px", () =>
     Effect.map(
       lawOn(
-        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 59.75 ? { ...m, x: m.x + 20 } : m)),
+        planted((m, knob) => (m.id === KNOB && isRect(m) && knob > 59.75 ? { ...m, x: m.x + 20 } : m)),
         "blend",
         lamps
       ),
@@ -171,7 +172,7 @@ const pair = {
 /** An engine that draws the knob at `at` while it would draw it between 50 and 50.9: near the pair, past 50. */
 const heldNear = (at: number) => {
   const near = (knob: number) => knob > 50 && knob < 50.9
-  return planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && near(knob) ? { ...m, x: m.x + at - knob } : m))
+  return planted((m, knob) => (m.id === KNOB && isRect(m) && near(knob) ? { ...m, x: m.x + at - knob } : m))
 }
 
 describe("follow lets the grabbed point lie at either of two listed states the pointer cannot tell apart", () => {
@@ -304,7 +305,7 @@ describe("betweenExactAtVertices lets the preview at a twin's anchor be either t
   it.effect("rejects the knob drawn 1 unit off near the twins, further than they draw it apart", () =>
     Effect.map(
       lawOn(
-        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob < 105 ? { ...m, x: m.x + 1 } : m)),
+        planted((m, knob) => (m.id === KNOB && isRect(m) && knob < 105 ? { ...m, x: m.x + 1 } : m)),
         "betweenExactAtVertices",
         winking
       ),

@@ -22,9 +22,13 @@ import * as Board from "effect-diagram/Board"
 import * as Testing from "effect-diagram/testing"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
 const { TestSession } = Testing
 
@@ -94,7 +98,7 @@ describe("a drop's end is settled as landed or not", () => {
       expect(yield* soon(agent, "the agent's change never landed while the drop waited")).toBe(1)
       const meanwhile = yield* s.state
       expect([meanwhile.version, meanwhile.interaction._tag]).toEqual([1, "Dragging"])
-      expect(meanwhile.interaction._tag === "Dragging" && meanwhile.interaction.part).toBe(ONE)
+      expect(isDragging(meanwhile.interaction) && meanwhile.interaction.part).toBe(ONE)
 
       yield* Deferred.succeed(release, undefined)
       yield* s.settle

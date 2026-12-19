@@ -11,6 +11,7 @@ import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import { isText } from "../tags.ts"
 
 const encodeScene = Schema.encodeUnknownExit(Scene.Schema)
 
@@ -118,7 +119,7 @@ describe("A pose blends", () => {
       expect(s.marks).toHaveLength(2)
       for (const m of s.marks) {
         expect(m.pose).toEqual({ x: 40 })
-        expect(m._tag === "Text" ? m.x : undefined).toBeCloseTo(100, 9)
+        expect(isText(m) ? m.x : undefined).toBeCloseTo(100, 9)
       }
     }
     const pinned = Morph.between(from, to, 0.5, { pinnedPoses: new Map([["a", { y: 5 }]]) })

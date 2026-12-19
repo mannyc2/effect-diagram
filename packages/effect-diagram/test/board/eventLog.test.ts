@@ -14,6 +14,7 @@ import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -29,6 +30,9 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Hlc from "../../../board/src/internal/board/hlc.ts"
 import { accept, expected, initial, scenario } from "../laws/kanbanSync.ts"
+
+/** Whether an event tells a refused change. */
+const isRefused = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Refused")
 
 const DOCUMENT = "kanban"
 
@@ -216,8 +220,8 @@ describe("Board/EventLog", () => {
       }
       yield* both(a, b, renamed)
       expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(renamed)
-      const told = Array.filter(yield* a.events, (e) => e._tag === "Refused")
-      expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
+      const told = Array.filter(yield* a.events, isRefused)
+      expect(Array.map(told, (e) => e.by)).toEqual(["user"])
       expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(refusable, Testing.fixedText()))))
   /**
@@ -250,8 +254,8 @@ describe("Board/EventLog", () => {
       yield* both(a, b, renamed)
       const after = [yield* SubscriptionRef.get(a.board.state), yield* SubscriptionRef.get(b.board.state)]
       expect(Array.map(after, (s) => s.model)).toEqual([renamed, renamed])
-      const told = Array.filter(yield* a.events, (e) => e._tag === "Refused")
-      expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
+      const told = Array.filter(yield* a.events, isRefused)
+      expect(Array.map(told, (e) => e.by)).toEqual(["user"])
       // b's clock never heard a's lost move (a1): the rename is b's first time.
       expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
     }).pipe(

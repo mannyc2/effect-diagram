@@ -17,12 +17,19 @@ import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Number from "effect/Number"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { handPath, type Made, made, model } from "./flow.ts"
+
+/** The inputs' guards. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<Board.Input>()
+const isWheel = /*#__PURE__*/ isInput("Wheel")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
+const isKey = /*#__PURE__*/ isInput("Key")
 
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.TestTextMetrics.layer()))
@@ -101,7 +108,7 @@ describe("Board: its own camera", () => {
     scoped(Effect.gen(function*() {
       yield* wheels(yield* handOf())
       // Mutant: a zoom about the origin, not the anchor (the wheel's point lost).
-      yield* rejects(wheels(yield* handOf({}, (i) => (i._tag === "Wheel" ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))))
+      yield* rejects(wheels(yield* handOf({}, (i) => (isWheel(i) ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))))
     })))
 
   /** A pinch of 3 at a = (60, 40): (x, y) = a - (a - m) / 3. A pinch that is no zoom (0, or not a number) leaves it. */
@@ -120,7 +127,7 @@ describe("Board: its own camera", () => {
     scoped(Effect.gen(function*() {
       yield* pinches(yield* handOf())
       // Mutant: a zoom about the origin, not the anchor.
-      yield* rejects(pinches(yield* handOf({}, (i) => (i._tag === "Pinch" ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))))
+      yield* rejects(pinches(yield* handOf({}, (i) => (isPinch(i) ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))))
     })))
 
   /**
@@ -181,7 +188,7 @@ describe("Board: its own camera", () => {
       const camera = { zoomSteps: [0.5, 1, 2] }
       yield* steps(yield* handOf({ camera }))
       // Mutant: - steps up.
-      yield* rejects(steps(yield* handOf({ camera }, (i) => (i._tag === "Key" && i.key === "-" ? [key("+")] : [i]))))
+      yield* rejects(steps(yield* handOf({ camera }, (i) => (isKey(i) && i.key === "-" ? [key("+")] : [i]))))
       // Mutant: the page's steps are not wired (the default steps, 0.25 to 4: + goes to 1.5).
       yield* rejects(steps(yield* handOf()))
     })))
@@ -232,7 +239,7 @@ describe("Board: its own camera", () => {
     scoped(Effect.gen(function*() {
       yield* holds(yield* handOf())
       // Mutant: a wheel ends the drag in hand first.
-      yield* rejects(holds(yield* handOf({}, (i) => (i._tag === "Wheel" ? [key("Escape"), i] : [i]))))
+      yield* rejects(holds(yield* handOf({}, (i) => (isWheel(i) ? [key("Escape"), i] : [i]))))
     })))
 
   /** The state a view reads shows the camera the input left, once the input is handled. */

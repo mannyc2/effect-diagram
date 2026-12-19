@@ -11,10 +11,14 @@ import type * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { made, type Model, move, named } from "./kit.ts"
+
+/** Whether an event tells an edit. */
+const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
 
 /** The card docs, once in Done, is assigned to "shipped". */
 const shipped = (model: Model): Option.Option<Patch.Patch> => {
@@ -75,7 +79,7 @@ const moved = (keeping: Keeping) =>
         })
     })
     yield* keeping.edit(board, move("done"))
-    const edited = Array.flatMap(yield* told, (e) => (e._tag === "Edited" ? [{ [e.version]: paths(e.patch) }] : []))
+    const edited = Array.flatMap(yield* told, (e) => (isEdited(e) ? [{ [e.version]: paths(e.patch) }] : []))
     const steps = Array.map(live.doc.value.history.done, (e) => paths(e.patch))
     const before = [...asked]
     yield* board.undo

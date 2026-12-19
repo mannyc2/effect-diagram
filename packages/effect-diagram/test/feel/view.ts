@@ -7,6 +7,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import { isRect } from "../tags.ts"
 
 type Point = Scene.Point
 
@@ -28,7 +29,7 @@ const mixFill = (a: string | undefined, b: string | undefined, t: number, now: b
  * `paintAtOnce`, the fill `b`'s already.
  */
 const mixMark = (a: Scene.Mark, b: Scene.Mark | undefined, t: number, paintAtOnce: boolean): Scene.Mark => {
-  if (b === undefined || a._tag !== "Rect" || b._tag !== "Rect") return t < 0.5 || b === undefined ? a : b
+  if (b === undefined || !isRect(a) || !isRect(b)) return t < 0.5 || b === undefined ? a : b
   const fill = mixFill(a.paint?.fill, b.paint?.fill, t, paintAtOnce)
   return {
     ...a,

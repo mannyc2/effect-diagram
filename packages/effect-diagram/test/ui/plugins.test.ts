@@ -18,6 +18,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -35,6 +36,12 @@ import { placedAll } from "../../../board/src/ui/board/definition.ts"
 import { guidesOf } from "../../../board/src/ui/board/plugins/snapGuides.ts"
 import { chordOf } from "../../../board/src/ui/board/update.ts"
 import { logged, mark } from "./log.ts"
+
+/** Whether a test host's node is an element. */
+const isElement = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Element")
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
 const kanban = Kanban.guide.example as KanbanModel
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
@@ -77,7 +84,7 @@ const rejects = <A, E, R>(check: Effect.Effect<A, E, R>) =>
 
 /** An element's attributes, by name, in order. */
 const attrs = (node: TestHost.TestNode | undefined, names: ReadonlyArray<string>) =>
-  Array.map(names, (name) => (node?._tag === "Element" ? node.attrs[name] : undefined))
+  Array.map(names, (name) => (isElement(node) ? node.attrs[name] : undefined))
 const BOX = ["x", "y", "width", "height"]
 
 /** A page of boxes, each its own part, where `boxes` puts them. */
@@ -255,7 +262,7 @@ describe("plugins.snapGuides", () => {
         id: "snapGuides",
         overlay: (h, adapter) => {
           const { interaction } = adapter.state.value
-          const found = interaction._tag === "Dragging" ? guidesOf(interaction.preview.scene, interaction.part, 1) : []
+          const found = isDragging(interaction) ? guidesOf(interaction.preview.scene, interaction.part, 1) : []
           return h.svg.children(Array.map(found, (g) =>
             h.line.attrs({
               "data-ed-guide": g.axis,

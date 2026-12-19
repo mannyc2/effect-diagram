@@ -7,12 +7,21 @@
 import { expect } from "@effect/vitest"
 import type * as Drag from "effect-diagram/Drag"
 import * as Stage from "effect-diagram/Stage"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { sample, type Slider, slider, stops } from "../drag/slider.ts"
+
+/** `Stage.Interaction` over any action, so its guards narrow one over the action at hand. */
+interface InteractionOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Stage.Interaction<this["A"]>
+}
+
+/** Whether the stage's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<InteractionOf>().$is("Dragging")
 
 type PointerTag = "Down" | "Move" | "Up" | "Cancel"
 type Key = Extract<Stage.Input, { readonly _tag: "Key" }>["key"]
@@ -60,9 +69,11 @@ export const showing = <S, A>(stage: Stage.Stage<S, A>, ok: (i: Stage.Interactio
 /** The drag's settled preview for sample `seq` or later, in `epoch` (0 unless given). */
 export const answered = <S, A>(stage: Stage.Stage<S, A>, seq: number, epoch = 0) =>
   Effect.flatMap(
-    showing(stage, (i) =>
-      i._tag === "Dragging" && i.preview.pointerSeq >= seq && i.preview.epoch === epoch && i.preview.settled),
-    (i) => (i._tag === "Dragging" ? Effect.succeed(i.preview) : Effect.die("not dragging"))
+    showing(
+      stage,
+      (i) => isDragging(i) && i.preview.pointerSeq >= seq && i.preview.epoch === epoch && i.preview.settled
+    ),
+    (i) => (isDragging(i) ? Effect.succeed(i.preview) : Effect.die("not dragging"))
   )
 
 /** What a preview chooses and shows, as slider values. */

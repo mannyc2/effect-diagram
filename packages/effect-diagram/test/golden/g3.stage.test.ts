@@ -17,13 +17,23 @@ import * as Scene from "effect-diagram/Scene"
 import * as Stage from "effect-diagram/Stage"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { answered, down, move, rejects, up } from "../stage/kit.ts"
+import { isRect } from "../tags.ts"
 import { type KanbanState, kanbanTarget, moveCard, renderKanban, startKanbanStage } from "./g3.ts"
+
+/** `Stage.Interaction` over any action, so its guard narrows one over the action at hand. */
+interface InteractionOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Stage.Interaction<this["A"]>
+}
+
+/** Whether the stage's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<InteractionOf>().$is("Dragging")
 
 const initial: KanbanState = {
   columns: [{ id: "col1", cards: ["a", "b"] }, { id: "col2", cards: ["c"] }]
@@ -33,7 +43,7 @@ const initial: KanbanState = {
 const middleOf = (state: KanbanState, card: string) =>
   Effect.gen(function*() {
     const scene = yield* Visual.compile(renderKanban(state))
-    const box = yield* Option.match(Array.findFirst(Scene.ofPart(scene, `card:${card}`), (m) => m._tag === "Rect"), {
+    const box = yield* Option.match(Array.findFirst(Scene.ofPart(scene, `card:${card}`), isRect), {
       onNone: () => Effect.die(`the render draws no card:${card}`),
       onSome: (m) => Effect.succeed(Scene.boundsOf(scene, [m.id]))
     })
@@ -51,7 +61,7 @@ const dragged = (stage: Stage.Stage<KanbanState>, from: Scene.Point, to: Scene.P
   Effect.gen(function*() {
     yield* stage.input(down(from.x, 0, 1, from.y))
     const held = yield* SubscriptionRef.get(stage.interaction)
-    expect(held._tag === "Dragging" && held.part).toBe("card:b")
+    expect(isDragging(held) && held.part).toBe("card:b")
     yield* stage.input(move(to.x, 1, 1, to.y))
     yield* answered(stage, 1)
     yield* stage.input(up(to.x, 2, 1, to.y))

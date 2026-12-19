@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Motion from "effect-diagram/Motion"
 import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
@@ -17,6 +18,12 @@ import * as TestClock from "effect/testing/TestClock"
 import { sceneAt } from "../drag/slider.ts"
 import { answered, down, key, move, rejects, rewriting, stageOf, up, wheel } from "./kit.ts"
 import { TRACKPAD_PINCH } from "./trackpad.ts"
+
+/** The inputs' guards. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<Stage.Input>()
+const isWheel = /*#__PURE__*/ isInput("Wheel")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
+const isKey = /*#__PURE__*/ isInput("Key")
 
 type Slider = { readonly value: number }
 
@@ -48,7 +55,7 @@ describe("Stage: the camera", () => {
       yield* wheels(yield* stageOf())
       // Mutant: the wheel's point is lost, the zoom anchored at the view's origin.
       const stage = yield* stageOf()
-      yield* rejects(wheels(rewriting(stage, (i) => (i._tag === "Wheel" ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))))
+      yield* rejects(wheels(rewriting(stage, (i) => (isWheel(i) ? [{ ...i, at: { x: 0, y: 0 } }] : [i]))))
     }))
 
   /** A pinch of 3 at (60, 40): x = 60 - 60 / 3 = 40, y = 40 - 40 / 3. */
@@ -67,7 +74,7 @@ describe("Stage: the camera", () => {
       yield* pinches(yield* stageOf())
       // Mutant: pinches are lost.
       const stage = yield* stageOf()
-      yield* rejects(pinches(rewriting(stage, (i) => (i._tag === "Pinch" ? [] : [i]))))
+      yield* rejects(pinches(rewriting(stage, (i) => (isPinch(i) ? [] : [i]))))
     }))
 
   /**
@@ -91,7 +98,7 @@ describe("Stage: the camera", () => {
       yield* steps(yield* stageOf())
       // Mutant: - steps up.
       const stage = yield* stageOf()
-      yield* rejects(steps(rewriting(stage, (i) => (i._tag === "Key" && i.key === "-" ? [key("+")] : [i]))))
+      yield* rejects(steps(rewriting(stage, (i) => (isKey(i) && i.key === "-" ? [key("+")] : [i]))))
     }))
 
   /**
@@ -158,7 +165,7 @@ describe("Stage: the camera", () => {
       yield* pinchesByWheel(yield* stageOf())
       // Mutant: Control with the wheel zooms at a plain wheel's 500 px per doubling, 1.058 here.
       const stage = yield* stageOf()
-      yield* rejects(pinchesByWheel(rewriting(stage, (i) => (i._tag === "Wheel" ? [{ ...i, ctrl: false }] : [i]))))
+      yield* rejects(pinchesByWheel(rewriting(stage, (i) => (isWheel(i) ? [{ ...i, ctrl: false }] : [i]))))
     }))
 
   /**
@@ -181,7 +188,7 @@ describe("Stage: the camera", () => {
       yield* notch(yield* stageOf())
       // Mutant: the notch zooms by exp(100 / 100) = e about its point, as an uncapped exp would.
       const stage = yield* stageOf()
-      yield* rejects(notch(rewriting(stage, (i) => (i._tag === "Wheel" ? [pinch(i.at, Math.E)] : [i]))))
+      yield* rejects(notch(rewriting(stage, (i) => (isWheel(i) ? [pinch(i.at, Math.E)] : [i]))))
     }))
 
   /**
@@ -214,8 +221,7 @@ describe("Stage: the camera", () => {
         scrolls(
           rewriting(
             stage,
-            (i) =>
-              i._tag === "Wheel" ? [{ _tag: "Wheel", at: i.at, deltaX: i.deltaX, deltaY: i.deltaY, ctrl: false }] : [i]
+            (i) => isWheel(i) ? [{ _tag: "Wheel", at: i.at, deltaX: i.deltaX, deltaY: i.deltaY, ctrl: false }] : [i]
           )
         )
       )
@@ -236,7 +242,7 @@ describe("Stage: the camera", () => {
       yield* holds(yield* stageOf())
       // Mutant: a wheel ends the drag in hand.
       const stage = yield* stageOf()
-      yield* rejects(holds(rewriting(stage, (i) => (i._tag === "Wheel" ? [key("Escape"), i] : [i]))))
+      yield* rejects(holds(rewriting(stage, (i) => (isWheel(i) ? [key("Escape"), i] : [i]))))
     }))
 
   /**
@@ -258,7 +264,7 @@ describe("Stage: the camera", () => {
       yield* zoomedDrag(yield* stageOf())
       // Mutant: the zoom is lost, so the press falls beside the knob.
       const stage = yield* stageOf()
-      yield* rejects(zoomedDrag(rewriting(stage, (i) => (i._tag === "Wheel" ? [] : [i]))))
+      yield* rejects(zoomedDrag(rewriting(stage, (i) => (isWheel(i) ? [] : [i]))))
     }))
 })
 

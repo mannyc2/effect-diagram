@@ -30,6 +30,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { isEllipse, isPath } from "../tags.ts"
 import { a, type Model, model } from "./flow.ts"
 
 /** A dial's hand: its one number its turn in degrees, drawn as its tip 100 px out from (200, 200). */
@@ -70,7 +71,7 @@ function centred(hand: Hand): { readonly cx: number; readonly cy: number } {
 
 const tipOf = (scene: Scene.Scene): Scene.Point | undefined => {
   const tip = Drag.mainMarks(scene).get("hands/tip")
-  return tip?._tag === "Ellipse" ? { x: tip.cx, y: tip.cy } : undefined
+  return isEllipse(tip) ? { x: tip.cx, y: tip.cy } : undefined
 }
 const near = (p: Scene.Point | undefined, q: Scene.Point) => p !== undefined && Math.hypot(p.x - q.x, p.y - q.y) < 1e-6
 
@@ -179,11 +180,11 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
       }
       // Pressed at the line's from end: once drawn from b, the line is `b->c`, and the grabbed end is its first point.
       const line = Drag.mainMarks(scene).get("edges/a->c")
-      const from = line?._tag === "Path" ? line.outline.contours[0]?.points : undefined
+      const from = isPath(line) ? line.outline.contours[0]?.points : undefined
       const at = { x: from?.[0] ?? 0, y: from?.[1] ?? 0 }
       const next = Option.getOrThrow(target.apply(model, toB))
       const drawn = Drag.mainMarks(yield* target.render(next, scene)).get("edges/b->c")
-      const moved = drawn?._tag === "Path" ? drawn.outline.contours[0]?.points : undefined
+      const moved = isPath(drawn) ? drawn.outline.contours[0]?.points : undefined
       const ANSWER = Result.succeed({ x: moved?.[0] ?? NaN, y: moved?.[1] ?? NaN })
       const read = (on: Diagram.DragTarget<Model>) =>
         Effect.result(Drag.targetOf(on, model, scene, "edges/a->c", at, toB))

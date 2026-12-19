@@ -8,13 +8,18 @@ import type * as SignalApi from "@effect-diagram/motion/Signal"
 import { describe, expect, it } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import { vi } from "vitest"
+import type { Node as ClipNode } from "../../../motion/src/internal/motion/clip.ts"
 import { Toy } from "../toy.ts"
 
 /** The mutant planted, by name: none when empty, and every mocked function passes through. */
 const mutant = vi.hoisted(() => ({ on: "" }))
+
+/** Whether a clip's node places a clip at a time of its own. */
+const isAt = /*#__PURE__*/ Data.taggedEnum<ClipNode>().$is("At")
 
 /** A call passed to a function whose overloads a mock cannot spell. */
 type Loose = (...args: ReadonlyArray<unknown>) => unknown
@@ -66,7 +71,7 @@ vi.mock(import("../../../motion/src/internal/motion/clip.ts"), async (importOrig
   const real = await importOriginal()
   const unplaced = (clip: MotionApi.Clip): MotionApi.Clip => {
     const node = real.nodeOf(clip)
-    return node._tag === "At" ? real.make(node.clip) : clip
+    return isAt(node) ? real.make(node.clip) : clip
   }
   return {
     ...real,

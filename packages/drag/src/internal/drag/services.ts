@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import { minimize } from "./cobyla.ts"
 import { type FeelConfig, tolerance, type VaryProblem } from "./dragTypes.ts"
 
@@ -209,7 +210,7 @@ const heldStep = (
       continue
     }
     const freed = Array.findFirst(held, (b) => !pushes(b, dual(rows, Array.filter(held, (h) => h !== b), r, mu)))
-    if (freed._tag === "None") break
+    if (Option.isNone(freed)) break
     held = Array.filter(held, (h) => h !== freed.value)
     x = dual(rows, held, r, mu)
   }

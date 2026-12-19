@@ -11,12 +11,15 @@ import * as Move from "effect-diagram/Move"
 import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Rational from "effect/Rational"
 import { dot, page, rest, State } from "./script-actor.ts"
+
+const isArrived = /*#__PURE__*/ Data.taggedEnum<Script.Fact>().$is("Arrived")
 
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 const ms = (d: Duration.Duration): number => Duration.toMillis(d)
@@ -154,7 +157,7 @@ const hopper: Script.Actor<State> = {
         Move.key({ ...to, lean: 0 }, { name: "touchdown", length: 100 })
       ])))
     ),
-  align: (fact) => (fact._tag === "Arrived" ? Option.some("touchdown") : Option.none())
+  align: (fact) => (isArrived(fact) ? Option.some("touchdown") : Option.none())
 }
 
 layer(Page.layerOf(page))("A flight on a line", (it) => {

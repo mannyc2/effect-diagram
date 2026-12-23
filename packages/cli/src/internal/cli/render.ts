@@ -166,7 +166,7 @@ export const command = () =>
         Png.Rasterizer,
         rasterizer.value
       )
-      const { shape, wrote } = yield* deliver(frames, { input, to, out, rate: `${fps}`, command: "render" })
+      const { shape, wrote } = yield* deliver(frames, { input, to, out, fps, command: "render" })
       yield* say(to, yield* pretty({ problems, to, ...shape, fps, wrote }))
     }, sayAt(undefined))
   ).pipe(

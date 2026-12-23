@@ -120,12 +120,6 @@ const toStdout = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(frames: Stream.
   return yield* Ref.get(shape)
 })
 
-/** A rate as ffmpeg reads it (`30`, `30000/1001`) as `Units.Fps`. */
-const fpsOf = (rate: string): Units.Fps => {
-  const [num, den] = Array.map(String.split(rate, "/"), (n) => globalThis.Number(n))
-  return den === undefined ? (num ?? 0) : [num ?? 0, den]
-}
-
 /** Whether the system found nothing at a path: a program not on PATH. */
 const isNotFound = /*#__PURE__*/ Predicate.isTagged("NotFound")
 
@@ -142,9 +136,9 @@ const videoFailed = (e: VideoModule.VideoError): CliFailure =>
 const throughEncoder = <E, R>(
   pictures: Stream.Stream<Picture, E, R>,
   staged: string,
-  o: { readonly width: number; readonly height: number; readonly rate: string; readonly to: Video }
+  o: { readonly width: number; readonly height: number; readonly fps: Units.Fps; readonly to: Video }
 ) => {
-  const fps = fpsOf(o.rate)
+  const { fps } = o
   const frames = Stream.map(pictures, (p): Frames.Frame => ({
     index: p.index,
     timeMs: VideoModule.durationOf(p.index, fps),
@@ -165,7 +159,7 @@ const throughEncoder = <E, R>(
 
 /**
  * A video: the first frame gives its size, then every frame goes to the host's `Video.Encoder` (the bin's is ffmpeg),
- * else to ffmpeg on PATH (`Video.makeFfmpeg`), at `rate` (`30000/1001`). The first frame is drawn once: the
+ * else to ffmpeg on PATH (`Video.makeFfmpeg`), at `fps`. The first frame is drawn once: the
  * encoder's first run of the frames goes on from it. An encoder may run them again from the first (an
  * `ExecutionPlan` falling back), which draws them all again, and each run of them counts afresh.
  */
@@ -173,7 +167,7 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   frames: Stream.Stream<Picture, E, R>,
   target: string,
   to: Video,
-  rate: string
+  fps: Units.Fps
 ) {
   const [first, rest] = yield* Stream.peel(frames, Sink.head())
   if (Option.isNone(first)) return yield* failure("no-frames", "the animation has no frames")
@@ -186,7 +180,7 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
     Stream.onStart(Ref.set(shape, { frames: 0, width: 0, height: 0 })),
     Stream.tap(counted(shape))
   )
-  const size = { width: first.value.width, height: first.value.height, rate, to }
+  const size = { width: first.value.width, height: first.value.height, fps, to }
   const encoder = yield* Option.match(yield* Effect.serviceOption(VideoModule.Encoder), {
     onNone: () => VideoModule.makeFfmpeg(),
     onSome: Effect.succeed
@@ -219,8 +213,7 @@ export interface Delivery {
   readonly input: string
   readonly to: To
   readonly out: Option.Option<string>
-  /** Frames a second, as ffmpeg reads it: `30`, or `30000/1001`. */
-  readonly rate: string
+  readonly fps: Units.Fps
   readonly command: string
 }
 
@@ -240,7 +233,7 @@ export const deliver = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
     return { shape: yield* toFolder(frames, folder, o.to, o.command), wrote: folder }
   }
   const video = Option.getOrElse(o.out, () => beside(path, o.input, `.${o.to}`))
-  return { shape: yield* toVideo(frames, video, o.to, o.rate), wrote: video }
+  return { shape: yield* toVideo(frames, video, o.to, o.fps), wrote: video }
 })
 
 /** The answer, on stdout; on stderr when stdout carried the frames. */

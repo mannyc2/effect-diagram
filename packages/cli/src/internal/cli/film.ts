@@ -25,6 +25,7 @@ import * as Frames from "@effect-diagram/render/Frames"
 import * as Png from "@effect-diagram/render/Png"
 import * as Svg from "@effect-diagram/render/Svg"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Units from "@effect-diagram/scene/Units"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Argument from "effect/cli/Argument"
@@ -155,6 +156,10 @@ const rasterized = <R>(
 const rateText = (rate: Rational.Rational): string =>
   rate.denominator === 1n ? `${rate.numerator}` : Rational.format(rate)
 
+/** A rate as an encoder takes it: `30`, or `[30000, 1001]`. */
+const fpsOf = ({ denominator, numerator }: Rational.Rational): Units.Fps =>
+  denominator === 1n ? globalThis.Number(numerator) : [globalThis.Number(numerator), globalThis.Number(denominator)]
+
 /** `film`: a film's frames as PNG or SVG files, raw RGBA or a video, with the answer as JSON. */
 export const command = () =>
   Command.make(
@@ -210,7 +215,13 @@ export const command = () =>
         onNone: () => svgs(film),
         onSome: (r) => rasterized(film, r, { fps, scale, format, background: behind(to, background) })
       })
-      const { shape, wrote } = yield* deliver(frames, { input, to, out, rate, command: "film" })
+      const { shape, wrote } = yield* deliver(frames, {
+        input,
+        to,
+        out,
+        fps: fpsOf(film.rate),
+        command: "film"
+      })
       yield* say(to, yield* answer(shape, wrote))
     }, sayAt(undefined))
   ).pipe(

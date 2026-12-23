@@ -25,7 +25,7 @@ const NAME: F.Names = {
 /** An attribute's type or name: in backticks when it holds a space. */
 const WORD: F.As = {
   re: "`[^`]*`|[^\\s\"`]+",
-  read: K.clean,
+  read: (raw) => K.clean(raw),
   write: (w) => (/^[^\s"`{}]+$/.test(w) ? w : `\`${w}\``)
 }
 const KEY: F.As = { re: "\\b(?:PK|FK|UK)\\b", read: String.toUpperCase, write: globalThis.String }

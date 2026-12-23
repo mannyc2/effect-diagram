@@ -149,8 +149,7 @@ const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): St
       const take = (what: string, re: globalThis.RegExp, piece: Piece, coll: string): Fields | undefined => {
         const got = eat(re)
         if (got === undefined) return cx.fail(`expected a ${what}, found "${brief(rest)}"`)
-        const said = taken(piece, got, cx.of(coll))
-        return said
+        return taken(piece, got, cx.of(coll))
       }
       const some = (): ReadonlyArray<string> => {
         const all: Array<string> = []
@@ -237,8 +236,7 @@ export const of = <M, E>(_: Part.Cataloged<M, E>) => {
     own: (piece: Piece<Full<M>>): Statement => ({
       line: piece,
       read: (got, cx) => {
-        const said = taken(piece, got, cx)
-        merge(cx.model, said)
+        merge(cx.model, taken(piece, got, cx))
       },
       write: (out, group) => {
         if (group === undefined) Option.map(Option.fromUndefinedOr(piece.write(out.model, out)), out.line)

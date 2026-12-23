@@ -41,6 +41,7 @@ import {
   type Change,
   type Event,
   type History,
+  type HistoryEntry,
   isAcceptResult
 } from "./boardTypes.ts"
 import * as Histories from "./history.ts"
@@ -57,11 +58,13 @@ import {
   emit,
   invalid,
   issue,
+  isWithin,
   type Live,
   logged,
   type Outcome,
   type Prepared,
-  tell
+  tell,
+  within
 } from "./live.ts"
 import * as Observed from "./observed.ts"
 import { spanNow } from "./persistence.ts"
@@ -92,7 +95,7 @@ export type Request<M> =
     /** The patch, made from the document as the change reads it; none when nothing changes. */
     readonly patch: (doc: BoardDoc<M>) => Option.Option<Patch.Patch>
     /** The version the patch was made against; none for the document as the change reads it. */
-    readonly base: number | undefined
+    readonly base?: number | undefined
     readonly by: Author
     readonly motion?: Landing<M> | undefined
   }
@@ -127,12 +130,6 @@ const isMoved = /*#__PURE__*/ isOutcome("Moved")
 /** Whether the page took a change. */
 const isAccepted = /*#__PURE__*/ isAcceptResult("Accept")
 
-/** The boards whose `accept` the fiber runs: an edit of one made inside its own `accept` fails at once. */
-class Accepting extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
-  "~effect-diagram/board/Accepting",
-  { defaultValue: () => [] }
-) {}
-
 /** A batch running on a fiber (`Board.batch`): its board, how it keeps the history, the step a squash merges into. */
 interface Batch {
   readonly live: object
@@ -149,33 +146,30 @@ class Batching extends /*#__PURE__*/ Context.Reference<ReadonlyArray<Batch>>(
   { defaultValue: () => [] }
 ) {}
 
-const refuse = <M, E>(
-  live: Live<M, E>,
-  patch: Patch.Patch,
-  problems: ReadonlyArray<Problem.Problem>,
-  error: Problem.DiagramError,
-  by: Author
-): Effect.Effect<never, Problem.DiagramError> =>
-  Effect.andThen(tell(live, { _tag: "Refused", patch, problems, by }), Effect.fail(error))
-
-const refuseFor = <M, E>(live: Live<M, E>, patch: Patch.Patch, message: string, at: string, by: Author) =>
-  refuse(live, patch, [issue(message, at)], invalid(message, at), by)
-
-/** A change made ready, and how it plays once landed; or nothing to change, at the version the document stands at. */
-type Ready<M> =
-  | { readonly _tag: "Ready"; readonly prepared: Prepared<M>; readonly motion: Landing<M> | undefined }
-  | { readonly _tag: "Nothing"; readonly version: number }
-
-const nothing = <M>(version: number): Ready<M> => ({ _tag: "Nothing", version })
-
-/** `Ready` over any model, for its guards. */
-interface ReadyOf extends Data.TaggedEnum.WithGenerics<1> {
-  readonly taggedEnum: Ready<this["A"]>
+/** What a change lands, worked out from the document as it reads it: every kind of request comes to one of these. */
+interface Plan<M> {
+  readonly target: "model" | "look"
+  readonly patch: Patch.Patch
+  /** The model and look it lands, or why it may not. */
+  readonly next: Applied<M> | Refusal
+  readonly by: Author
+  /** The history it leaves, given the patch that puts it back. */
+  readonly history: (undo: Patch.Patch) => Prepared<M>["history"]
+  readonly motion?: Landing<M> | undefined
+  /** A pull's: neither asked of the page, nor told on the bus where it is refused. */
+  readonly pulled?: boolean | undefined
 }
 
-const { $is: isReady } = /*#__PURE__*/ Data.taggedEnum<ReadyOf>()
-const isMade = /*#__PURE__*/ isReady("Ready")
-const isNothing = /*#__PURE__*/ isReady("Nothing")
+/** A refusal in the board's own words. */
+const refusal = (message: string, at = ""): Refusal => ({ problems: [issue(message, at)], error: invalid(message, at) })
+
+/** Tells a change refused, and fails with why. */
+const refuse = <M, E>(
+  live: Live<M, E>,
+  { by, patch }: Pick<Plan<M>, "patch" | "by">,
+  { error, problems }: Refusal
+): Effect.Effect<never, Problem.DiagramError> =>
+  Effect.andThen(tell(live, { _tag: "Refused", patch, problems, by }), Effect.fail(error))
 
 /** The most rounds bindings react in after one edit: a rule set that never settles stops there. */
 export const ROUNDS = 8
@@ -221,104 +215,29 @@ const mended = <M, E>(live: Live<M, E>, s: On<M>, patch: Patch.Patch, refused: R
  * An edit with the bindings' reactions landed in it, round by round up to `ROUNDS`: one patch and one inverse, so the
  * edit and what it made the bindings do land in one commit and one undo step. (`v2/p4-board` landed each round as a
  * commit of its own and merged it into the edit's step only while the history was below its cap.) Each round the
- * bindings react in, a mend's too, is counted on the change's tally, where it keeps one.
+ * bindings react in, a mend's too, is counted on the change's tally.
  */
 const reacted = <M, E>(
   live: Live<M, E>,
   s: On<M>,
   patch: Patch.Patch,
-  first: Applied<M> | Refusal,
-  tally: Observed.Tally | undefined
+  tally: Observed.Tally
 ): Reacted<M> | Refusal => {
+  const first = apply(live.diagram, s, "model", patch)
   const start = "error" in first ? mended(live, s, patch, first) : { ...first, patch }
   if ("error" in start) return start
-  if (tally !== undefined && "error" in first) tally.rounds += 1
+  if ("error" in first) tally.rounds += 1
   let now: Reacted<M> = start
   for (let round = 0; round < live.rounds; round++) {
     const fix = reactions(live.bindings, now.model)
     if (Option.isNone(fix)) return now
     const next = apply(live.diagram, now, "model", fix.value)
     if ("error" in next) return next
-    if (tally !== undefined) tally.rounds += 1
+    tally.rounds += 1
     now = { model: next.model, look: next.look, undo: [...next.undo, ...now.undo], patch: [...now.patch, ...fix.value] }
   }
   return now
 }
-
-/** The page's answer to a change, asked outside any transaction, the board marked on the fiber as accepting it. */
-const vetted = <M, E>(live: Live<M, E>, change: Change<M>): Effect.Effect<void, Problem.DiagramError> =>
-  Effect.gen(function*() {
-    const accept = live.accept
-    if (accept === undefined) return
-    yield* Effect.filterOrElse(
-      Effect.provideService(accept(change), Accepting, [...(yield* Accepting), live]),
-      isAccepted,
-      (answer) => refuseFor(live, change.patch, `the page refused the change: ${answer.reason}`, "", change.by)
-    )
-  })
-
-/** The drawing of what a change lands: a model's from the scene before; a look's as `Look.affects` says. */
-const drawnFor = <M, E>(
-  live: Live<M, E>,
-  base: Base<M>,
-  target: "model" | "look",
-  next: Applied<M>
-): Effect.Effect<Drawn> => {
-  const was = base.drawn
-  const impact = target === "look" ? Look.affects(base.doc.look, next.look) : "layout"
-  if (impact === "none") return Effect.succeed(was)
-  if (impact === "paint") {
-    return Effect.succeed({
-      ...was,
-      scene: Scene.repaint(was.scene, drawnIn(next.look, next.model, live.diagram.name))
-    })
-  }
-  return Effect.map(
-    draw(live, next.model, next.look, was.width, was.scene, true),
-    (d): Drawn => ({ scene: d.scene, problems: d.problems, width: was.width })
-  )
-}
-
-/** A patch put on the document: applied, asked of the page, drawn; refused where it does not apply or the page says no. */
-const landing = <M, E>(
-  live: Live<M, E>,
-  base: Base<M>,
-  target: "model" | "look",
-  by: Author,
-  [patch, applied]: readonly [Patch.Patch, Applied<M> | Refusal]
-) =>
-  Effect.gen(function*() {
-    if ("error" in applied) return yield* refuse(live, patch, applied.problems, applied.error, by)
-    const change: Change<M> = target === "model"
-      ? { target, patch, by, next: applied.model }
-      : { target, patch, by, next: applied.look }
-    yield* vetted(live, change)
-    return { ...applied, drawn: yield* drawnFor(live, base, target, applied) }
-  })
-
-/** A change ready to commit: what `landing` made of `patch`, and the history it leaves. */
-const ready = <M, E>(
-  live: Live<M, E>,
-  base: Base<M>,
-  [target, by, patch]: readonly ["model" | "look", Author, Patch.Patch],
-  landed: Applied<M> & { readonly drawn: Drawn },
-  history: Prepared<M>["history"],
-  motion?: Landing<M>
-): Ready<M> => ({
-  _tag: "Ready",
-  prepared: {
-    base,
-    target,
-    patch,
-    by,
-    model: landed.model,
-    look: landed.look,
-    drawn: landed.drawn,
-    ops: positions(live.diagram, base.doc, target, patch),
-    history
-  },
-  motion
-})
 
 /** The history a change leaves: its step recorded, merged into its squash batch's own, or (ignored) as it was. */
 const kept = <M, E>(live: Live<M, E>, step: Histories.Step, batch: Batch | undefined) => (h: History) =>
@@ -331,108 +250,127 @@ const kept = <M, E>(live: Live<M, E>, step: Histories.Step, batch: Batch | undef
   )
 
 /**
- * A patch made ready: moved onto the document from its base, the bindings' reactions landed in it. On the change's
- * tally, where it keeps one: moved past changes since its base, or refused for one of them.
+ * A patch moved onto the document from its base, the bindings' reactions landed in it. On the change's tally: moved past
+ * changes since its base, or refused for one of them.
  */
 const doing = <M, E>(
   live: Live<M, E>,
-  request: Extract<Request<M>, { readonly _tag: "Do" }>,
-  base: Base<M>,
+  { base, by, motion, target }: Extract<Request<M>, { readonly _tag: "Do" }>,
+  { doc, landed }: Base<M>,
+  made: Patch.Patch,
   batch: Batch | undefined,
-  tally: Observed.Tally | undefined
-) =>
-  Effect.gen(function*() {
-    const made = request.patch(base.doc)
-    if (Option.isNone(made)) return nothing<M>(base.doc.version)
-    const { target, by } = request
-    const patch = since(live.diagram, base.doc, base.landed, target, made.value, request.base)
-    if ("message" in patch) {
-      if (tally !== undefined && patch.conflict === true) Observed.conflicted(tally)
-      return yield* refuseFor(live, made.value, patch.message, patch.at, by)
-    }
-    if (tally !== undefined && patch !== made.value) tally.rebased = true
-    const first = apply(live.diagram, base.doc, target, patch)
-    const next: Reacted<M> | Refusal = target === "model"
-      ? reacted(live, base.doc, patch, first, tally)
-      : "error" in first
-      ? first
-      : { ...first, patch }
-    const all = "error" in next ? patch : next.patch
-    const landed = yield* landing(live, base, target, by, [all, next])
-    const step: Histories.Step = { target, patch: all, inverse: landed.undo, by }
-    return ready(live, base, [target, by, all], landed, kept(live, step, batch), request.motion)
-  })
-
-/** The newest undo step put back, or the newest redo step done again: its patch landed, the step moved across. */
-const stepping = <M, E>(live: Live<M, E>, way: "Undo" | "Redo", base: Base<M>) =>
-  Effect.gen(function*() {
-    const h = base.doc.history
-    const top = Array.last(way === "Undo" ? h.done : h.undone)
-    if (Option.isNone(top)) return nothing<M>(base.doc.version)
-    const entry = top.value
-    const patch = way === "Undo" ? entry.inverse : entry.patch
-    const landed = yield* landing(live, base, entry.target, "undo", [
-      patch,
-      apply(live.diagram, base.doc, entry.target, patch)
-    ])
-    const { target, by } = entry
-    const history = way === "Undo"
-      ? (now: History) => Histories.undone(now, entry, { target, patch: landed.undo, inverse: patch, by }, live.cap)
-      : (now: History) => Histories.redone(now, entry, { target, patch, inverse: landed.undo, by }, live.cap)
-    return ready(live, base, [target, "undo", patch], landed, history)
-  })
-
-/** The newest kept step since the mark `name` undone, and forgotten: a step of `bailToMark`. */
-const bailing = <M, E>(live: Live<M, E>, name: string, base: Base<M>) =>
-  Effect.gen(function*() {
-    const top = Option.flatMap(live.marks.since(base.doc.history, name), Array.last)
-    if (Option.isNone(top)) return nothing<M>(base.doc.version)
-    const entry = top.value
-    const landed = yield* landing(live, base, entry.target, "undo", [
-      entry.inverse,
-      apply(live.diagram, base.doc, entry.target, entry.inverse)
-    ])
-    return ready(live, base, [entry.target, "undo", entry.inverse], landed, (now) => Histories.dropped(now, entry))
-  })
+  tally: Observed.Tally
+): Plan<M> => {
+  const history = (patch: Patch.Patch) => (inverse: Patch.Patch) => kept(live, { target, patch, inverse, by }, batch)
+  const patch = since(live.diagram, doc, landed, target, made, base)
+  if ("message" in patch) {
+    if (patch.conflict === true) Observed.conflicted(tally)
+    return { target, by, patch: made, next: refusal(patch.message, patch.at), history: history(made) }
+  }
+  if (patch !== made) tally.rebased = true
+  const next = target === "model"
+    ? reacted(live, doc, patch, tally)
+    : { patch, ...apply(live.diagram, doc, target, patch) }
+  const all = "error" in next ? patch : next.patch
+  return { target, by, patch: all, next, history: history(all), motion }
+}
 
 /**
- * A pull made ready: where the event log's entries leave the document, made against `base` and refused without a word
- * where the document moved since (the sync makes it again). No `accept` and no bindings, for the replay asked the page
- * of each entry it lands; no undo step, for undo takes back this replica's own edits; and no entry for the store, whose
- * event log has them all.
+ * A pull: where the event log's entries leave the document, made against `base` and refused without a word where the
+ * document moved since (the sync makes it again). No `accept` and no bindings, for the replay asked the page of each
+ * entry it lands; no undo step, for undo takes back this replica's own edits; and no entry for the store, whose event
+ * log has them all.
  */
 const pulling = <M, E>(
   live: Live<M, E>,
-  request: Extract<Request<M>, { readonly _tag: "Pull" }>,
-  base: Base<M>,
-  tally: Observed.Tally | undefined
-) =>
-  Effect.gen(function*() {
-    if (base.doc.version !== request.base) {
-      if (tally !== undefined) Observed.conflicted(tally)
-      return yield* invalid(`pulled against version ${request.base}; the board is at ${base.doc.version}`)
-    }
-    const { target, by, patch } = request
-    const applied = apply(live.diagram, base.doc, target, patch)
-    if ("error" in applied) return yield* applied.error
-    const landed = { ...applied, drawn: yield* drawnFor(live, base, target, applied) }
-    const made = ready(live, base, [target, by, patch], landed, Option.some)
-    return isMade(made) ? { ...made, prepared: { ...made.prepared, pulled: true } } : made
-  })
+  { base, by, patch, target }: Extract<Request<M>, { readonly _tag: "Pull" }>,
+  doc: BoardDoc<M>,
+  tally: Observed.Tally
+): Plan<M> => {
+  if (doc.version !== base) Observed.conflicted(tally)
+  const next = doc.version === base
+    ? apply(live.diagram, doc, target, patch)
+    : refusal(`pulled against version ${base}; the board is at ${doc.version}`)
+  return { target, by, patch, next, history: () => Option.some, pulled: true }
+}
 
-const prepare = <M, E>(
+/** What a request changes on the document as committed; none where there is nothing to change. */
+const planned = <M, E>(
   live: Live<M, E>,
   request: Request<M>,
   base: Base<M>,
   batch: Batch | undefined,
-  tally: Observed.Tally | undefined
-) =>
-  matchRequest(request, {
-    Do: (change) => doing(live, change, base, batch, tally),
-    Undo: () => stepping(live, "Undo", base),
-    Redo: () => stepping(live, "Redo", base),
-    Bail: (bail) => bailing(live, bail.name, base),
-    Pull: (pull) => pulling(live, pull, base, tally)
+  tally: Observed.Tally
+): Option.Option<Plan<M>> => {
+  const { doc } = base
+  /** A step of the history put back, or done again: its own patch or its inverse landed, the step moved as `history` says. */
+  const stepped = (
+    { target }: HistoryEntry,
+    patch: Patch.Patch,
+    history: Plan<M>["history"]
+  ): Plan<M> => ({ target, patch, by: "undo", next: apply(live.diagram, doc, target, patch), history })
+  return matchRequest(request, {
+    Do: (change) => Option.map(change.patch(doc), (made) => doing(live, change, base, made, batch, tally)),
+    Undo: () =>
+      Option.map(
+        Array.last(doc.history.done),
+        (entry) =>
+          stepped(entry, entry.inverse, (patch) => (h) => Histories.undone(h, entry, { ...entry, patch }, live.cap))
+      ),
+    Redo: () =>
+      Option.map(
+        Array.last(doc.history.undone),
+        (entry) =>
+          stepped(entry, entry.patch, (inverse) => (h) => Histories.redone(h, entry, { ...entry, inverse }, live.cap))
+      ),
+    Bail: ({ name }) =>
+      Option.map(
+        Option.flatMap(live.marks.since(doc.history, name), Array.last),
+        (entry) => stepped(entry, entry.inverse, () => (h) => Histories.dropped(h, entry))
+      ),
+    Pull: (pull) => Option.some(pulling(live, pull, doc, tally))
+  })
+}
+
+/** The page's answer to a change, asked outside any transaction, the board marked on the fiber as accepting it. */
+const vetted = <M, E>(live: Live<M, E>, change: Change<M>): Effect.Effect<void, Problem.DiagramError> =>
+  Effect.gen(function*() {
+    const accept = live.accept
+    if (accept === undefined) return
+    yield* Effect.filterOrElse(
+      within(live, "accept", accept(change)),
+      isAccepted,
+      (answer) => refuse(live, change, refusal(`the page refused the change: ${answer.reason}`))
+    )
+  })
+
+/** The drawing of what a change lands: a model's from the scene before; a look's as `Look.affects` says. */
+export const drawnFor = <M, E>(
+  live: Live<M, E>,
+  { doc, drawn: was }: Base<M>,
+  target: "model" | "look",
+  { look, model }: On<M>
+): Effect.Effect<Drawn> => {
+  const impact = target === "look" ? Look.affects(doc.look, look) : "layout"
+  if (impact === "none") return Effect.succeed(was)
+  return impact === "paint"
+    ? Effect.succeed({ ...was, scene: Scene.repaint(was.scene, drawnIn(look, model, live.diagram.name)) })
+    : draw(live, model, look, was.width, was.scene, true)
+}
+
+/** A plan made ready to commit: asked of the page, and drawn; refused where it does not apply or the page says no. */
+const prepare = <M, E>(live: Live<M, E>, base: Base<M>, plan: Plan<M>, tally: Observed.Tally) =>
+  Effect.gen(function*() {
+    const { by, next, patch, pulled, target } = plan
+    if ("error" in next) return yield* pulled === true ? Effect.fail(next.error) : refuse(live, plan, next)
+    const { look, model, undo } = next
+    if (pulled !== true) {
+      yield* vetted(live, target === "model" ? { target, patch, by, next: model } : { target, patch, by, next: look })
+    }
+    const drawn = yield* drawnFor(live, base, target, next)
+    const ops = positions(live.diagram, base.doc, target, patch)
+    const history = plan.history(undo)
+    return { base, target, patch, by, model, look, drawn, ops, history, pulled, tally } satisfies Prepared<M>
   })
 
 const RETRY: Outcome<never> = { _tag: "Retry" }
@@ -441,11 +379,11 @@ const RETRY: Outcome<never> = { _tag: "Retry" }
  * A commit's transaction: compare and set on the version, then the document (its version and clock moved on, its
  * history as the change leaves it), its drawing and the change's positions replaced, and its entry offered to the
  * host's store. Made again when the document's look, its drawing or its history moved under the change. Each run of
- * it past its transaction's first is a retry on the change's tally, where it keeps one.
+ * it past its transaction's first is a retry on the change's tally.
  */
 export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<Outcome<M>> =>
   Effect.gen(function*() {
-    if (p.tally !== undefined) yield* Observed.ran(p.tally)
+    yield* Observed.ran(p.tally)
     const { doc, drawn, landed } = yield* baseOf(live)
     if (doc.version !== p.base.doc.version) return { _tag: "Moved", version: doc.version } as const
     if (doc.look !== p.base.doc.look || drawn !== p.base.drawn) return RETRY
@@ -492,14 +430,14 @@ export const commit: Commit = (live, p) =>
  */
 const after = <M, E>(
   live: Live<M, E>,
-  ready: Extract<Ready<M>, { readonly _tag: "Ready" }>,
+  { drawn, model }: Prepared<M>,
+  motion: Landing<M> | undefined,
   landed: Extract<Outcome<M>, { readonly _tag: "Landed" }>
 ) =>
   Effect.gen(function*() {
-    const { motion, prepared } = ready
     if ((yield* heldOf(live))?.drag === undefined) {
       yield* Predicate.isFunction(motion)
-        ? motion(prepared.drawn.scene, prepared.model)
+        ? motion(drawn.scene, model)
         : play(live, drawnScene(live), motion)
     }
     if (landed.hoverGone) yield* tell(live, { _tag: "Hovered", part: Option.none() })
@@ -509,30 +447,31 @@ const after = <M, E>(
 
 /**
  * One attempt at a change: prepared, committed, and played once landed; refused where the document moved past its
- * `base`; else made again. Its tally, where it keeps one, counts the attempt and what the commit answered.
+ * `base`; else made again. Its tally counts the attempt and what the commit answered.
  */
 const attempt = <M, E>(
   live: Live<M, E>,
   request: Request<M>,
   batch: Batch | undefined,
-  tally: Observed.Tally | undefined
+  tally: Observed.Tally
 ): Effect.Effect<number, Problem.DiagramError> =>
   Effect.gen(function*() {
-    if (tally !== undefined) Observed.begun(tally)
-    const made = yield* prepare(live, request, yield* baseOf(live), batch, tally)
-    if (isNothing(made)) return made.version
-    const p = made.prepared
-    if (tally !== undefined) Observed.prepared(tally, p.patch.length, p.target, p.by)
-    const outcome = yield* live.commit(live, tally === undefined ? p : { ...p, tally })
-    if (tally !== undefined) Observed.answered(tally, isLanded(outcome) ? outcome.doc.version : undefined)
+    Observed.begun(tally)
+    const base = yield* baseOf(live)
+    const plan = planned(live, request, base, batch, tally)
+    if (Option.isNone(plan)) return base.doc.version
+    const p = yield* prepare(live, base, plan.value, tally)
+    Observed.prepared(tally, p.patch.length, p.target, p.by)
+    const outcome = yield* live.commit(live, p)
+    Observed.answered(tally, isLanded(outcome) ? outcome.doc.version : undefined)
     if (isLanded(outcome)) {
       if (batch?.history === "squash") batch.into = Histories.newest(outcome.doc.history)
-      return yield* after(live, made, outcome)
+      return yield* after(live, p, plan.value.motion, outcome)
     }
     if (isMoved(outcome) && isDo(request) && request.base !== undefined) {
-      if (tally !== undefined) tally.conflicted = true
+      tally.conflicted = true
       const message = `made against version ${request.base}; version ${outcome.version} landed while it was checked`
-      return yield* refuseFor(live, p.patch, message, "", request.by)
+      return yield* refuse(live, p, refusal(message))
     }
     return yield* attempt(live, request, batch, tally)
   })
@@ -555,23 +494,18 @@ const showingCommitted = <M, E, A, Err>(live: Live<M, E>, step: Effect.Effect<A,
  * A change, made and committed: made again while the document moves under it, unless it was made against a `base`,
  * which is then refused. The version it landed at, or the one the document stands at when there is nothing to change.
  * The sink in effect is read once, here: one that takes a change's events (`Observed.SAYS`) is told of it once it
- * ends (a `BoardCommit` and a wide event, `observed.ts`), its tally kept as it goes; with none, nothing is kept. A
- * change made inside the board's own `accept` is refused before any attempt, and told so too.
+ * ends (a `BoardCommit` and a wide event, `observed.ts`). A change made inside the board's own `accept` is refused
+ * before any attempt, and told so too.
  */
 export const change = <M, E>(live: Live<M, E>, request: Request<M>): Effect.Effect<number, Problem.DiagramError> =>
   Effect.gen(function*() {
     const sink = yield* Observe.bound(Observed.SAYS)
-    if (Array.some(yield* Accepting, (l) => l === live)) {
-      const reentrant = Effect.fail(invalid("cannot edit or restyle re-entrantly inside accept"))
-      return yield* sink === undefined ? reentrant : Observed.observed(sink, request._tag, () => reentrant)
-    }
+    const inside = yield* isWithin(live, "accept")
     const batch = Option.getOrUndefined(Array.findLast(yield* Batching, (b) => b.live === live))
-    if (sink === undefined) return yield* showingCommitted(live, attempt(live, request, batch, undefined))
-    return yield* Observed.observed(
-      sink,
-      request._tag,
-      (tally) => showingCommitted(live, attempt(live, request, batch, tally))
-    )
+    return yield* Observed.observed(sink, request._tag, (tally) =>
+      inside
+        ? Effect.fail(invalid("cannot edit or restyle re-entrantly inside accept"))
+        : showingCommitted(live, attempt(live, request, batch, tally)))
   })
 
 /** Some fields of the document replaced, with no version: its model and its look are as they were. */
@@ -587,20 +521,6 @@ export const hear = <M, E>(live: Live<M, E>, heard: Hlc.Hlc): Effect.Effect<void
     Clock.currentTimeMillis,
     (now) => Effect.tx(redocumented(live, (doc) => ({ hlc: Hlc.receive(doc.hlc, heard, now) })))
   )
-
-/** Whether the fiber runs this board's `accept`: a resize there is skipped, as an edit there fails. */
-export const accepting = <M, E>(live: Live<M, E>): Effect.Effect<boolean> =>
-  Effect.map(Accepting, (all) => Array.some(all, (l) => l === live))
-
-/** Lands a patch on the model or the look against `base` (a drop's press), played as `motion` says. */
-export const land = <M, E>(
-  live: Live<M, E>,
-  target: "model" | "look",
-  patch: Patch.Patch,
-  by: Author,
-  motion?: Landing<M>,
-  base?: number
-) => change(live, { _tag: "Do", target, patch: () => Option.some(patch), base, by, motion })
 
 /** A change to the history alone, in one transaction, with no version: the model and the look are as they were. */
 const rewritten = <M, E>(live: Live<M, E>, f: (h: History) => History): Effect.Effect<void> =>
@@ -639,9 +559,6 @@ export const batch = <M, E, A, Err, R>(
   Effect.gen(function*() {
     if (options.mark !== undefined) yield* mark(live, options.mark)
     const outer = yield* Batching
-    return yield* Effect.provideService(effect, Batching, [...outer, {
-      live,
-      history: options.history,
-      into: undefined
-    }])
+    const inner: Batch = { live, history: options.history, into: undefined }
+    return yield* Effect.provideService(effect, Batching, [...outer, inner])
   })

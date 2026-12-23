@@ -650,3 +650,10 @@ export const decide = <M, A>(m: Memory<M, A>, pointer: Point, options: DecideOpt
   const r = evaluate({ ...options, m, p: heldAt(m, pointer), pointer, mods }, m.root, "")
   return { active: r.active, ...mods }
 }
+
+/** A new start's memory (a switch's, a rebase's) matched at the pointer at once: it is no tremor sample. */
+export const matchedNow = <M, A>(m: Memory<M, A>): Memory<M, A> => {
+  m.matched = true
+  m.shown = decide(m, m.pointer, { commit: true, hold: false })
+  return m
+}

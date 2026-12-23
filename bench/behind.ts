@@ -76,7 +76,7 @@ const fresh = () =>
     model,
     scene,
     part: key,
-    at,
+    pointer: at,
     t: 0,
     root: Nodes.resolve(Nodes.nodeOf(target.specAt(model, scene, key, at)), target),
     check: Engine.checkOf(target, []),
@@ -85,9 +85,10 @@ const fresh = () =>
     feel: Memory.feelOf(Services.Feel.defaultValue(), 1, scene),
     solver: Services.levenbergMarquardt,
     kernel: Kernel.defaultKernel,
+    before: undefined,
+    beforeKeys: [],
     chain: target.chain,
-    heldAfter: target.heldAfter,
-    decide: false
+    heldAfter: target.heldAfter
   })
 /** The engine's next render with the pointer still, a state's: none once every state is drawn. */
 const nextLeaf = (m: ReturnType<typeof fresh>): Leaf | undefined => {

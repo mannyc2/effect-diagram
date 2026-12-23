@@ -7,10 +7,10 @@
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { Held, Preview, Spec } from "./dragTypes.ts"
-import { decide } from "./match.ts"
+import { matchedNow } from "./match.ts"
 import type { Memory } from "./memory.ts"
-import { type Keyed, type Keys, nodeOf, resolve } from "./nodes.ts"
-import { press } from "./press.ts"
+import { type Keys, nodeOf, resolve } from "./nodes.ts"
+import { press, type Start } from "./press.ts"
 import { isPointTarget, isZoneTarget } from "./tags.ts"
 import { fromStart } from "./view.ts"
 
@@ -23,37 +23,11 @@ export const heldOf = <M, A>(m: Memory<M, A>, latest: Preview<A>): Held<A> => ({
   ]
 })
 
-/** A memory for `state` drawn as `scene`, from `root`, the pointer where it was: not matched yet. */
-const fresh = <M, A>(m: Memory<M, A>, state: M, scene: Scene.Scene, root: Keyed<M, A>, chained: boolean) => {
-  const next = press({
-    model: state,
-    scene,
-    part: m.part,
-    at: m.pointer,
-    t: m.t,
-    root,
-    check: m.check,
-    keep: m.keep,
-    grab: m.grab,
-    offset: m.offset,
-    feel: m.feel,
-    solver: m.solver,
-    kernel: m.kernel,
-    before: chained ? m.before : undefined,
-    beforeKeys: chained ? m.beforeKeys : [],
-    chain: m.chain,
-    heldAfter: m.heldAfter,
-    decide: false
-  })
+/** A new start's memory, the pointer where it was and where it had been: not matched yet. */
+const again = <M, A>(m: Memory<M, A>, start: Start<M, A>): Memory<M, A> => {
+  const next = press(start)
   next.anchor = m.anchor
   next.trail = m.trail
-  return next
-}
-
-/** The new memory matched at the pointer at once, as a switch's new start is: a rebase is no tremor sample. */
-const matchedHere = <M, A>(next: Memory<M, A>): Memory<M, A> => {
-  next.matched = true
-  next.shown = decide(next, next.pointer, { commit: true, hold: false })
   return next
 }
 
@@ -67,9 +41,15 @@ export const regenerated = <M, A>(
   scene: Scene.Scene,
   spec: Spec<M, A>,
   keys: Keys<A>
-): Memory<M, A> => {
-  return matchedHere(fresh(m, state, scene, resolve(nodeOf(spec), keys), false))
-}
+): Memory<M, A> =>
+  matchedNow(again(m, {
+    ...m,
+    model: state,
+    scene,
+    root: resolve(nodeOf(spec), keys),
+    before: undefined,
+    beforeKeys: []
+  }))
 
 /**
  * `Rebase`: the same spec over the new state, the choices `keep` names (indices into `Held.choices`) kept at their
@@ -82,7 +62,7 @@ export const rebased = <M, A>(
   scene: Scene.Scene,
   keep: ReadonlyArray<number>
 ): Memory<M, A> => {
-  const next = fresh(m, state, scene, m.root, true)
+  const next = again(m, { ...m, model: state, scene })
   const kept = new Set(keep)
   Array.forEach(m.list, (old, i) => {
     const leaf = next.leaves.get(old.key)
@@ -98,21 +78,18 @@ export const rebased = <M, A>(
     leaf.fade = old.fade
   })
   Array.forEach(Array.fromIterable(m.varies.values()), (old, j) => {
-    const v = next.varies.get(old.id)
-    if (v === undefined) return
     if (!kept.has(m.list.length + j)) return void next.varies.delete(old.id)
-    v.params = old.params
-    v.offset = old.offset
-    v.miss = old.miss
-    v.drawn = old.drawn
-    v.aim = old.aim
-    v.at = old.at
-    v.choice = old.choice
-    v.slope = [...old.slope]
-    v.probed = [...old.probed]
-    v.anchor = old.anchor
-    v.wanted = old.params
+    next.varies.set(old.id, {
+      ...old,
+      slope: [...old.slope],
+      probed: [...old.probed],
+      scene: undefined,
+      sceneParams: undefined,
+      grab: undefined,
+      rest: 0,
+      wanted: old.params
+    })
   })
   for (const [path, i] of m.winners) next.winners.set(path, i)
-  return matchedHere(next)
+  return matchedNow(next)
 }

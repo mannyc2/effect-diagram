@@ -5,63 +5,47 @@
  * version, its look or its drawing moved meanwhile.
  */
 import * as Look from "@effect-diagram/scene/Look"
-import * as Scene from "@effect-diagram/scene/Scene"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as TxRef from "effect/TxRef"
 import { heldOf } from "../stage/hand.ts"
 import { amend } from "./actor.ts"
 import type { Size } from "./boardTypes.ts"
-import { drawnIn } from "./commit.ts"
+import { drawnFor } from "./commit.ts"
 import { abortDrag, type Base, baseOf, committing, draw, type Drawn, drawnScene, type Live, tell } from "./live.ts"
 import { cut, play } from "./play.ts"
 
-/** A drawing and the look it is drawn in. */
-interface Drawing {
-  readonly look: Look.Look
-  readonly drawn: Drawn
-}
-
-/** What a drawing-only commit left: the base it drew from, its drawing, and whether a part went with the scene. */
-interface Redrawn<M> extends Drawing {
-  readonly base: Base<M>
-  readonly hoverGone: boolean
-}
-
 /**
- * Draws from the document as committed (`f`; none: nothing to draw), then commits the drawing and its look, unless
- * the document's version, its look or its drawing moved meanwhile: then it draws again.
+ * Draws the document as committed in `look` (its own, unless given), then commits the drawing and the look, unless the
+ * document's version, its look or its drawing moved meanwhile: then it draws again. A new drawing
+ * plays over the one it replaced (`shown`), and is told, with a part that went with the scene.
  */
 const redraw = <M, E>(
   live: Live<M, E>,
-  f: (base: Base<M>) => Effect.Effect<Option.Option<Drawing>>
-): Effect.Effect<Option.Option<Redrawn<M>>> =>
+  f: (base: Base<M>) => Effect.Effect<Drawn>,
+  shown: (was: Drawn) => Effect.Effect<void>,
+  look?: Look.Look
+): Effect.Effect<void> =>
   Effect.gen(function*() {
     const base = yield* baseOf(live)
-    const next = yield* f(base)
-    if (Option.isNone(next)) return Option.none()
-    const { drawn, look } = next.value
-    const committed = yield* committing(
+    const { doc, drawn: was } = base
+    if (look === doc.look) return
+    const drawn = yield* f(base)
+    const { hoverGone, value } = yield* committing(
       live,
       Effect.gen(function*() {
         const now = yield* baseOf(live)
-        const { look: was, version } = now.doc
-        if (version !== base.doc.version || was !== base.doc.look || now.drawn !== base.drawn) return false
-        yield* TxRef.set(live.committed, { ...now, doc: { ...now.doc, look }, drawn })
+        if (now.doc.version !== doc.version || now.doc.look !== doc.look || now.drawn !== was) return false
+        yield* TxRef.set(live.committed, { ...now, doc: { ...now.doc, look: look ?? doc.look }, drawn })
         return true
       })
     )
-    return committed.value
-      ? Option.some({ base, look, drawn, hoverGone: committed.hoverGone })
-      : yield* redraw(live, f)
+    if (!value) return yield* redraw(live, f, shown, look)
+    if (drawn === was) return
+    yield* shown(was)
+    if (hoverGone) yield* tell(live, { _tag: "Hovered", part: Option.none() })
+    yield* tell(live, { _tag: "Drawn", version: doc.version, provisional: false })
   })
-
-/** After a drawing-only commit: the part that went with the scene told, and the drawing. */
-const told = <M, E>(live: Live<M, E>, done: Redrawn<M>) =>
-  Effect.andThen(
-    done.hoverGone ? tell(live, { _tag: "Hovered", part: Option.none() }) : Effect.void,
-    tell(live, { _tag: "Drawn", version: done.base.doc.version, provisional: false })
-  )
 
 /**
  * The box changed: re-forms the drawing for the new width, each card at least as big as the page measured it. A drag
@@ -76,36 +60,15 @@ export const reform = <M, E>(
   Effect.gen(function*() {
     yield* abortDrag(live)
     if (measured !== undefined) yield* amend(live, { sizes: measured })
-    const done = yield* redraw(live, (base) =>
-      Effect.map(
-        draw(live, base.doc.model, base.doc.look, width, base.drawn.scene),
-        (d) => Option.some({ look: base.doc.look, drawn: { scene: d.scene, problems: d.problems, width } })
-      ))
-    if (Option.isNone(done)) return
-    yield* done.value.base.drawn.width === undefined
-      ? Effect.flatMap(drawnScene(live), (scene) => cut(live, scene))
-      : play(live, drawnScene(live))
-    yield* told(live, done.value)
-  })
-
-/** A look drawn as `Look.affects` says: nothing to draw, a repaint, or a draw (a drag in hand ends first). */
-const relooked = <M, E>(live: Live<M, E>, base: Base<M>, look: Look.Look): Effect.Effect<Option.Option<Drawing>> => {
-  if (base.doc.look === look) return Effect.succeedNone
-  const was = base.drawn
-  const impact = Look.affects(base.doc.look, look)
-  if (impact === "none") return Effect.succeedSome({ look, drawn: was })
-  if (impact === "paint") {
-    const scene = Scene.repaint(was.scene, drawnIn(look, base.doc.model, live.diagram.name))
-    return Effect.succeedSome({ look, drawn: { ...was, scene } })
-  }
-  return Effect.andThen(
-    abortDrag(live),
-    Effect.map(
-      draw(live, base.doc.model, look, was.width, was.scene, true),
-      (d) => Option.some({ look, drawn: { scene: d.scene, problems: d.problems, width: was.width } })
+    yield* redraw(
+      live,
+      ({ doc, drawn }) => draw(live, doc.model, doc.look, width, drawn.scene),
+      (was) =>
+        was.width === undefined
+          ? Effect.flatMap(drawnScene(live), (scene) => cut(live, scene))
+          : play(live, drawnScene(live))
     )
-  )
-}
+  })
 
 /**
  * A new look from the host's live theme (`Look.ThemeService`), landed as a look change draws (nothing, a repaint, or a
@@ -115,9 +78,13 @@ const relooked = <M, E>(live: Live<M, E>, base: Base<M>, look: Look.Look): Effec
  * `after`), so nothing plays over it: the new paint shows as the drag ends.
  */
 export const retheme = <M, E>(live: Live<M, E>, look: Look.Look): Effect.Effect<void> =>
-  Effect.gen(function*() {
-    const done = yield* redraw(live, (base) => relooked(live, base, look))
-    if (Option.isNone(done) || done.value.drawn === done.value.base.drawn) return
-    if ((yield* heldOf(live))?.drag === undefined) yield* play(live, drawnScene(live))
-    yield* told(live, done.value)
-  })
+  redraw(
+    live,
+    (base) => {
+      const drawn = drawnFor(live, base, "look", { model: base.doc.model, look })
+      const impact = Look.affects(base.doc.look, look)
+      return impact === "none" || impact === "paint" ? drawn : Effect.andThen(abortDrag(live), drawn)
+    },
+    () => Effect.flatMap(heldOf(live), (held) => held?.drag === undefined ? play(live, drawnScene(live)) : Effect.void),
+    look
+  )

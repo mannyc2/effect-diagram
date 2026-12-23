@@ -20,11 +20,10 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Hand from "../stage/hand.ts"
 import type { ByTag } from "../stage/stageTypes.ts"
 import { amend, drew, restatus, statusOf } from "./actor.ts"
-import { land } from "./commit.ts"
+import { change } from "./commit.ts"
 import * as Conflict from "./conflict.ts"
 import {
   baseOf,
-  dropping,
   emit,
   IDLE,
   type Live,
@@ -34,7 +33,8 @@ import {
   say,
   saySelection,
   set,
-  tell
+  tell,
+  within
 } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
@@ -89,8 +89,9 @@ const drop = <M, E>(live: Live<M, E>): Host<M>["land"] => (h, d, choice, motion)
   Effect.gen(function*() {
     const { mover, shown } = yield* moverFor(live, d)
     const plays = mover === undefined ? motion : landing(live, mover, shown, motion)
-    const landed = dropping(live, land(live, "model", choice.patch, "user", plays, h.baseVersion))
-    return Exit.isSuccess(yield* Effect.exit(landed))
+    const patch = () => Option.some(choice.patch)
+    const drops = change(live, { _tag: "Do", target: "model", patch, base: h.baseVersion, by: "user", motion: plays })
+    return Exit.isSuccess(yield* Effect.exit(within(live, "drop", drops)))
   })
 
 /** Plays back from what a drag showed to the board's state: a character's way home, else a plain change. */

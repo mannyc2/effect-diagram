@@ -140,7 +140,7 @@ describe("Mermaid", () => {
     expect(messages(ofFailure("---\n- a\n---\nnope\n"))).toEqual(["no reader here takes nope"])
   })
 
-  it("merges %%{init}%% and %%{wrap}%% into front matter config and blames directive unread keys on the directive", () => {
+  it("reads %%{init}%% and %%{wrap}%% after the front matter's config and blames directive unread keys on the directive", () => {
     const seen: Array<readonly [string, unknown]> = []
     const recording = Mermaid.make(Toy, {
       ...grammar,
@@ -149,7 +149,13 @@ describe("Mermaid", () => {
     const text =
       "---\nconfig:\n  toy:\n    a: 1\n    b: 2\n---\n%%{init: {'toy': {'b': 3}, 'theme': 'dark'}}%%\n%%{wrap}%%\n%%{other: x}%%\ntoy\n  node a"
     const { problems } = ok(text, [recording])
-    expect(seen).toEqual([["config.toy.a", 1], ["config.toy.b", 3], ["config.theme", "dark"], ["config.wrap", true]])
+    expect(seen).toEqual([
+      ["config.toy.a", 1],
+      ["config.toy.b", 2],
+      ["config.toy.b", 3],
+      ["config.theme", "dark"],
+      ["config.wrap", true]
+    ])
     expect(Array.map(problems, (p) => [p.code, p.message, p.span?.line])).toEqual([
       ["lossy", "the other directive is not kept", 9],
       ["lossy", "the init directive's theme is not kept", 7],

@@ -172,17 +172,44 @@ export const painted = (
 const isInk = (d: Drawing, value: string): boolean =>
   d.fills.has(value) || Record.has(d.palette, value) || safeCssValue(value)
 
+/**
+ * The gradient a mark's stroke of `width` takes. One spans the mark's box, and SVG draws none where that box has no width
+ * or no height (a level or an upright line): there it is laid out in px, over the box with that side as wide as the stroke.
+ */
+const strokeDef = (def: Element, m: Scene.Mark, width: number): Element => {
+  const box = Scene.bounds([{ ...m, transform: undefined, clip: undefined }])
+  const w = box.width < 0.01 ? width : box.width
+  const h = box.height < 0.01 ? width : box.height
+  if (def.tag === "pattern" || (w === box.width && h === box.height)) return def
+  // Shares of the box unless given; in px their defaults would be shares of the whole drawing.
+  const { cx = 0.5, cy = 0.5, r = 0.5 } = def.attrs
+  return {
+    ...def,
+    attrs: {
+      ...(def.tag === "radialGradient" ? { cx, cy, r } : def.attrs),
+      gradientUnits: "userSpaceOnUse",
+      gradientTransform: matrix([w, 0, 0, h, box.x + (box.width - w) / 2, box.y + (box.height - h) / 2])
+    }
+  }
+}
+
 /** A mark's own element: its shape, its colours and lines, its map. A stroke whose colour is refused has no width. */
 export const markOf = (d: Drawing, m: Scene.Mark): Element => {
   const { attrs, children, fill, paint: p = {}, refs, tag } = isImage(m) ? pictureOf(d, m) : shapeOf(m)
   const own = p.fill ?? (fill === "none" || (fill !== undefined && Record.has(d.palette, fill)) ? fill : undefined)
   const stroke = p.stroke === undefined || p.stroke === "none" || !isInk(d, p.stroke) ? undefined : p.stroke
+  const width = stroke === undefined ? undefined : p.strokeWidth ?? 1
+  const paint = painted(d, own, stroke, refs)
+  const { stroke: named } = paint.refs ?? {}
   return {
-    ...painted(d, own, stroke, refs),
+    colours: paint.colours,
+    refs: named === undefined || width === undefined
+      ? paint.refs
+      : { ...paint.refs, stroke: strokeDef(named, m, width) },
     tag,
     attrs: {
       ...attrs,
-      "stroke-width": stroke === undefined ? undefined : p.strokeWidth ?? 1,
+      "stroke-width": width,
       "stroke-dasharray": p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined,
       "stroke-dashoffset": p.dashOffset,
       "stroke-linecap": p.cap,

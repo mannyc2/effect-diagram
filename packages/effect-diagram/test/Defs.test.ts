@@ -294,6 +294,31 @@ describe("effects drawn by resvg", () => {
       expect(at(40, 40)).toEqual(at(90, 90))
     }).pipe(Effect.provide(layers)))
 
+  it.effect("paints a level and an upright line with the gradient their stroke names", () =>
+    Effect.gen(function*() {
+      const fills = { sky, down: { ...sky, angle: 90 }, sun: { _tag: "RadialGradient", stops: sky.stops } } as const
+      const line = (id: string, stroke: string, a: Scene.Point, b: Scene.Point): Scene.Path => ({
+        _tag: "Path",
+        id,
+        role: "edge",
+        outline: Scene.polyline([a, b]),
+        paint: { stroke, strokeWidth: 8 }
+      })
+      const lines = [
+        line("level", "sky", { x: 10, y: 10 }, { x: 90, y: 10 }),
+        line("upright", "down", { x: 10, y: 20 }, { x: 10, y: 90 }),
+        line("round", "sun", { x: 20, y: 50 }, { x: 90, y: 50 })
+      ]
+      const at = yield* draw(lines, "light", { defs: { fills } })
+      const red = (x: number, y: number) => {
+        const [r, , b = 0] = at(x, y)
+        return r - b
+      }
+      // Each runs red to blue: along the line, and for the round one from its middle out.
+      expect(Math.min(red(12, 10), red(10, 22), red(55, 50))).toBeGreaterThan(180)
+      expect(Math.max(red(88, 10), red(10, 88), red(88, 50))).toBeLessThan(-180)
+    }).pipe(Effect.provide(layers)))
+
   it.effect("outlines a sticker around what a picture draws, its own shape, not its box", () =>
     Effect.gen(function*() {
       const dot = yield* drawn(

@@ -516,7 +516,6 @@ describe("anomalies", () => {
       [22, slice(2, 5, false)],
       ...Array.map([0, 1, 0, 0], (dropped, i) => [30 + i, motion(i, dropped)] as const),
       ...Array.makeBy(20, (i) => [50 + i, cache(i < 10 ? "hit" : "miss")] as const),
-      [80, { _tag: "ScopeEvent", scope: "renderer", op: "open" }],
       [90, { _tag: "DetourStep", edge: "a->b", tries: 64, exhausted: true, obstacles: 12 }],
       [91, { _tag: "RuleEval", rule: "dim", target: "n1", property: "opacity", outcome: "unhonored" }],
       [92, { _tag: "RuleEval", rule: "dim", target: "n2", property: "opacity", outcome: "unhonored" }],
@@ -547,8 +546,6 @@ describe("anomalies", () => {
     expect(kinds("pool-wait")).toMatchObject([{ severity: "warning", score: 160, span: "leased" }])
     // Every hit in the first half, every miss in the second: a fall of 1, five times the least, so 100 + 100·4/5.
     expect(kinds("cache-collapse")).toMatchObject([{ severity: "warning", score: 180, seq: 23 }])
-    // Opened at 80, the recording ended at 3080: 3 s open.
-    expect(kinds("open-scope")).toMatchObject([{ severity: "warning", score: 175 }])
     expect(kinds("change-point")).toMatchObject([{ severity: "warning", span: "f20", score: 150 }])
     expect(kinds("bimodal")).toMatchObject([{ severity: "info" }])
     expect(kinds("exhausted-detour")).toMatchObject([{ severity: "warning", score: 100 }])

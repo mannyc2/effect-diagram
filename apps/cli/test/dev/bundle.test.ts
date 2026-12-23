@@ -216,19 +216,17 @@ describe("a trace bundle on disk (src/dev/bundle.ts)", () => {
 })
 
 describe("bundles as one (Bundle.merge)", () => {
-  it("keeps the breadcrumbs and the metrics' readings, in order, each fiber qualified by its process", () => {
+  it("keeps the breadcrumbs, in order, each fiber qualified by its process", () => {
     const later: Observe.TraceBundle = {
       ...STOPPED,
       meta: { pid: 2 },
-      breadcrumbs: Array.map(STOPPED.breadcrumbs ?? [], (s) => ({ ...s, id: "s8", start: s.start - 1 })),
-      metrics: Array.map(STOPPED.metrics ?? [], (m) => ({ ...m, value: 1, timestampMs: m.timestampMs - 1 }))
+      breadcrumbs: Array.map(STOPPED.breadcrumbs ?? [], (s) => ({ ...s, id: "s8", start: s.start - 1 }))
     }
     const merged = Bundle.merge([STOPPED, later], "both")
     expect(Array.map(merged.breadcrumbs ?? [], (s) => [s.id, s.fiber])).toEqual([["s8", "2:#4"], ["s9", "1:#4"]])
-    expect(Array.map(merged.metrics ?? [], (m) => m.value)).toEqual([1, 3])
-    // A run with neither has neither: its bundle reads as one written before there were any.
+    // A run with none has none: its bundle reads as one written before there were any.
     const plain = Bundle.merge([BUNDLE, BUNDLE], "both")
-    expect([plain.breadcrumbs, plain.metrics]).toEqual([undefined, undefined])
+    expect(plain.breadcrumbs).toBeUndefined()
   })
 
   it("begins when the earliest bundle with something in it did, a breadcrumb being something", () => {

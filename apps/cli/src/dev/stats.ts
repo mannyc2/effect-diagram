@@ -595,7 +595,6 @@ export interface Anomaly {
     | "dropped-frames"
     | "pool-wait"
     | "cache-collapse"
-    | "open-scope"
     | "deadlock"
     | "defect"
     | "change-point"
@@ -865,19 +864,6 @@ const cacheCollapses = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<An
   })
 }
 
-/** Scopes that opened and never closed, scored by how long they stayed open (in seconds) before the recording ended. */
-const openScopes = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<Anomaly> => {
-  const last = Array.reduce(entries, 0, (end, e) => Math.max(end, e.at))
-  return Array.map(Observe.openScopes(entries), (scope) =>
-    anomaly(
-      "open-scope",
-      "warning",
-      (last - scope.at) / 1000,
-      `scope ${scope.scope} opened and never closed (${ms(last - scope.at)} before the recording ended)`,
-      { span: scope.span, seq: scope.seq }
-    ))
-}
-
 /** Deadlocks and defects: the fiber report's, and the defects an error reporter was told of that it does not hold. */
 const fiberTrouble = (entries: ReadonlyArray<Observe.Entry>, report: Fibers.FiberReport): ReadonlyArray<Anomaly> => {
   const told = new Set(Array.map(report.unjoinedDefects, (d) => d.fiber))
@@ -984,7 +970,7 @@ const byScore = Order.combine(
 /**
  * A bundle's triage list, the highest score first. It holds slow spans (a robust z-score by span name), the failures'
  * origins, kernel overruns and starving fibers, dropped motion frames and drags over their render budget, pool waits,
- * collapsed cache hit rates, open scopes, deadlocks and defects, shifts in a span name's mean, bimodal span names,
+ * collapsed cache hit rates, deadlocks and defects, shifts in a span name's mean, bimodal span names,
  * exhausted detours, unhonored look rules, and events the recorder dropped.
  */
 export const anomalies = (bundle: Observe.TraceBundle): ReadonlyArray<Anomaly> => {
@@ -999,7 +985,6 @@ export const anomalies = (bundle: Observe.TraceBundle): ReadonlyArray<Anomaly> =
       ...droppedFrames(bundle.entries),
       ...poolWaits(bundle.spans),
       ...cacheCollapses(bundle.entries),
-      ...openScopes(bundle.entries),
       ...fiberTrouble(bundle.entries, report),
       ...shifts(byName),
       ...bimodal(byName),

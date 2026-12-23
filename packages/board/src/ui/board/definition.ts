@@ -11,8 +11,7 @@ import { UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type * as Board from "../../Board.ts"
 import { keyed, memoAll } from "../memo.ts"
-import { Heard } from "./heard.ts"
-import { Seen, ViewedSchema } from "./seen.ts"
+import { Heard, Seen, ViewedSchema } from "./seen.ts"
 
 /**
  * A piece of a board's view: what it draws over the board (`overlay`, in the drawing's box) and beside it (`toolbar`),
@@ -101,7 +100,7 @@ export const BoardViewMessage = /*#__PURE__*/ UiSchema.TaggedEnum({ Said: { word
 export type BoardViewMessage = typeof BoardViewMessage.Type
 
 /**
- * The board's view's definition, which `make` writes once `component.ts` finishes it. It reads the board through
+ * The board's view's definition, which `make` writes once `view.ts` finishes it. It reads the board through
  * `Seen` and hears what the board says through `Heard`, each picked by the adapter in its props: each new
  * announcement comes to the update as the words its live region says (`Said`).
  * @stability experimental

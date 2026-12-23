@@ -23,8 +23,9 @@
  * Then each frame's scene is written with literal colours (`Svg.write` with `colorMode: "literal"` and no faces), its
  * lines that keep their width (`strokeScaling: "fixed"`) drawn so that resvg keeps them, on its `background` (the
  * timeline's viewport's backdrop, else the canvas; `"transparent"` gives an alpha channel), and drawn. A frame whose
- * scene, or whose SVG, is the one before's is not drawn again: it carries that frame's bytes, marked `repeat`. The
- * pictures a frame names are read off its marks. With no session, frames are drawn one by one as PNG.
+ * scene, or whose SVG, is the one before's is not drawn again: it carries that frame's bytes, marked `repeat`. A
+ * drawing is handed the pictures its SVG names, noted as it is written. With no session, frames are drawn one by one
+ * as PNG.
  *
  * Each frame's `release` gives its buffer back once its bytes are written out (an encoder's pipe, a file): raw frames
  * are then drawn into the buffers released frames gave back, up to two per frame the session draws at once, which a
@@ -59,7 +60,7 @@ import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import { facesOf, fontKey } from "./internal/render/faces.ts"
 import { forResvg } from "./internal/render/forResvg.ts"
-import { drawIn, oneByOne, picturesFor, picturesNamed, tilesFor } from "./internal/render/frameSetup.ts"
+import { drawIn, oneByOne, picturesFor, tilesFor } from "./internal/render/frameSetup.ts"
 import * as Layers from "./internal/render/layers.ts"
 import { leases } from "./internal/render/lease.ts"
 import type { Lease } from "./internal/render/lease.ts"
@@ -168,29 +169,20 @@ export const times: {
   }
 )
 
-/** How each frame is written: literal colours, no faces (the session holds them), pictures and grain by address. */
-const svgOptionsFor = (
-  timeline: Seekable,
-  options: Options | undefined,
-  images: (href: string) => string | undefined,
-  tiles: ReadonlyMap<string, string>
-): Svg.Options => ({
-  colorMode: "literal",
-  font: "none",
-  scheme: options?.scheme ?? "light",
-  background: options?.background ?? timeline.viewport?.backdrop ?? "canvas",
-  images,
-  noise: (size, seed) => tiles.get(`${size} ${seed}`),
-  idPrefix: "f-"
-})
+/** A picture's bytes: those of one read, or of a sprite, drawn by the first that needs it. */
+type Picture = Effect.Effect<Uint8Array, Png.PngError>
 
-/** A frame to draw (its SVG, the pictures it names and the sprites it pastes), or one that repeats the frame before. */
+/** A scene as written: its SVG, and the pictures it names, by address. */
+interface Written {
+  readonly svg: string
+  readonly pictures: ReadonlyMap<string, Picture>
+}
+
+/** A frame to draw, or one that repeats the frame before (nothing written). */
 interface Due {
   readonly index: number
   readonly time: number
-  readonly svg: string | undefined
-  readonly pictures: ReadonlyArray<readonly [string, Uint8Array]>
-  readonly sprites: ReadonlyArray<readonly [string, Effect.Effect<Uint8Array, Png.PngError>]>
+  readonly written: Written | undefined
 }
 
 /** A frame as drawn, or as due again (a repeat). */
@@ -198,6 +190,35 @@ interface Rendered {
   readonly due: Due
   readonly raster: Png.Raster | undefined
 }
+
+/** How each drawing is written: literal colours, no faces (the session holds them), grain by address. */
+const svgOptionsFor = (
+  timeline: Seekable,
+  options: Options | undefined,
+  tiles: ReadonlyMap<string, string>
+): Svg.Options => ({
+  colorMode: "literal",
+  font: "none",
+  scheme: options?.scheme ?? "light",
+  background: options?.background ?? timeline.viewport?.backdrop ?? "canvas",
+  noise: (size, seed) => tiles.get(`${size} ${seed}`),
+  idPrefix: "f-"
+})
+
+/**
+ * A scene as resvg is handed it, its pictures by address, and those of `pictures` it names noted as it is written.
+ */
+const writer =
+  (pictures: ReadonlyMap<string, readonly [address: string, picture: Picture]>, options: Svg.Options) =>
+  (scene: Scene.Scene, background = options.background): Written => {
+    const named = new Map<string, Picture>()
+    const images = (href: string): string | undefined => {
+      const [address, picture] = pictures.get(href) ?? []
+      if (address !== undefined && picture !== undefined) named.set(address, picture)
+      return address
+    }
+    return { svg: Svg.write(scene, { ...options, background, images }), pictures: named }
+  }
 
 /** A frame's scene as the timeline gives it, as it is drawn (its camera on whole pixels), and its layers. */
 interface Read {
@@ -253,28 +274,31 @@ const open = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, optio
   const tiles = yield* tilesFor(r, manifest.grains, scale)
   const session = r.session === undefined ? oneByOne(r, scale) : yield* r.session({ scale, format, fonts })
   const picture = drawIn(session, format)
-  // The pictures are scaled down through the session, several at once; each drawing is handed those it names.
-  const { images, named } = yield* picturesFor(picture, scale, manifest.images, session.concurrency)
-  const picturesOf = picturesNamed(named, images)
-  // Sprites by address while a frame may still paste them: each drawn once, by the first frame that needs it.
-  const sprites = new Map<string, Effect.Effect<Uint8Array, Png.PngError>>()
-  const svgOptions = svgOptionsFor(
-    timeline,
-    options,
-    (href) => named.get(href) ?? (sprites.has(href) ? href : undefined),
-    tiles
-  )
+  // The pictures are scaled down through the session, several at once; each sprite joins them as a frame plans it.
+  const pictures = yield* picturesFor(picture, scale, manifest.images, session.concurrency)
+  const picturesRead = pictures.size
+  const written = writer(pictures, svgOptionsFor(timeline, options, tiles))
+  /** The bytes of the pictures a drawing names, those still to draw drawn as many at once as the session draws. */
+  const picturesOf = (w: Written): Effect.Effect<ReadonlyMap<string, Uint8Array>, Png.PngError> =>
+    Effect.map(
+      Effect.forEach(w.pictures, ([at, picture]) => Effect.map(picture, (bytes) => [at, bytes] as const), {
+        concurrency: session.concurrency
+      }),
+      (pairs) => new Map(pairs)
+    )
   const drawn = { drawn: 0, repeated: 0, layers: 0, width: 0, height: 0, allocatedBytes: 0, refilledBytes: 0 }
   const planner = reuse === "none" ? undefined : Layers.planner({
     scale,
     reuse,
-    write: (scene) => Svg.write(scene, { ...svgOptions, background: "transparent" })
+    write: (scene) => written(scene, "transparent").svg
   })
-  // A layer drawn once, to paste: planned once each, as a frame first needs it.
-  const sprite = (fresh: Layers.Fresh): Effect.Effect<Uint8Array, Png.PngError> => {
-    drawn.layers++
-    return picture(fresh.svg, new Map(picturesOf(fresh.hrefs)))
-  }
+  // A layer drawn once, to paste: by the first frame that needs it.
+  const sprite = (content: Scene.Scene): Picture =>
+    Effect.suspend(() => {
+      drawn.layers++
+      const w = written(content, "transparent")
+      return Effect.flatMap(picturesOf(w), (images) => picture(w.svg, images))
+    })
   // Each frame read once, in order and one ahead: a layer rests where the frame beside draws it the same.
   const reads = new Map<number, Read>()
   const readAt = (i: number): Read | undefined => {
@@ -285,7 +309,7 @@ const open = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, optio
     kept.delete(i)
     const baked = forResvg(given)
     const scene = planner === undefined ? baked : Layers.snapped(baked, scale)
-    const out = { given, scene, layers: planner === undefined ? [] : planner.read(scene) }
+    const out = { given, scene, layers: planner?.read(scene) ?? [] }
     reads.set(i, out)
     reads.delete(i - 3)
     return out
@@ -296,53 +320,38 @@ const open = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, optio
     Effect.gen(function*() {
       const time = at[index] ?? 0
       const now = readAt(index)
-      const repeat: Due = { index, time, svg: undefined, pictures: [], sprites: [] }
+      const repeat: Due = { index, time, written: undefined }
       if (now === undefined || now.given === shown) return repeat
       shown = now.given
       const plan = planner?.plan(now.scene, now.layers, readAt(index - 1)?.layers, readAt(index + 1)?.layers)
-      for (const f of plan?.fresh ?? []) sprites.set(f.address, yield* Effect.cached(sprite(f)))
-      for (const a of plan?.dropped ?? []) sprites.delete(a)
-      const drawnScene = plan?.scene ?? now.scene
-      const text = Svg.write(drawnScene, svgOptions)
-      if (text === svg) return repeat
-      svg = text
-      const pasted: Array<readonly [string, Effect.Effect<Uint8Array, Png.PngError>]> = []
-      for (const a of new Set(plan?.pastes ?? [])) {
-        const s = sprites.get(a)
-        if (s !== undefined) pasted.push([a, s])
+      for (const f of plan?.fresh ?? []) {
+        pictures.set(f.address, [f.address, yield* Effect.cached(sprite(f.content))])
       }
-      return { index, time, svg: text, pictures: picturesOf(Layers.hrefsOf(drawnScene)), sprites: pasted }
+      for (const a of plan?.dropped ?? []) pictures.delete(a)
+      const w = written(plan?.scene ?? now.scene)
+      if (w.svg === svg) return repeat
+      svg = w.svg
+      return { index, time, written: w }
     })
   // Raw frames are drawn into buffers released frames gave back: two for each frame the session draws at once.
   const buffers = leases(format === "rgba" ? 2 * Math.max(1, session.concurrency) : 0)
-  const draw = (d: Due): Effect.Effect<Rendered, Png.PngError> => {
-    if (d.svg === undefined) return Effect.succeed({ due: d, raster: undefined })
-    const text = d.svg
-    // The sprites it pastes, drawn through the session as many at once as it draws frames.
-    return Effect.forEach(
-      d.sprites,
-      ([a, s]) => Effect.map(s, (bytes): readonly [string, Uint8Array] => [a, bytes]),
-      { concurrency: session.concurrency }
-    ).pipe(
-      Effect.flatMap((pairs) =>
-        Effect.gen(function*() {
-          const images = new Map([...d.pictures, ...pairs])
-          const target = buffers.take()
-          const drawing = session.render(text, images.size === 0 ? undefined : images, target)
-          const [took, raster] = yield* Effect.timed(drawing)
-          yield* Metric.update(metrics.renderDuration, Duration.toMillis(took))
-          drawn.drawn++
-          drawn.width = raster.width
-          drawn.height = raster.height
-          drawn[raster.filled === true ? "refilledBytes" : "allocatedBytes"] += raster.data.byteLength
-          // A buffer the session did not take over stays this side, for the next frame.
-          if (target !== undefined && raster.filled !== true) buffers.give(target)
-          if (raster.filled !== true) yield* Metric.update(metrics.allocatedBytes, raster.data.byteLength)
-          return { due: d, raster }
-        })
-      )
-    )
-  }
+  const draw = (due: Due): Effect.Effect<Rendered, Png.PngError> =>
+    Effect.gen(function*() {
+      if (due.written === undefined) return { due, raster: undefined }
+      const images = yield* picturesOf(due.written)
+      const target = buffers.take()
+      const drawing = session.render(due.written.svg, images.size === 0 ? undefined : images, target)
+      const [took, raster] = yield* Effect.timed(drawing)
+      yield* Metric.update(metrics.renderDuration, Duration.toMillis(took))
+      drawn.drawn++
+      drawn.width = raster.width
+      drawn.height = raster.height
+      drawn[raster.filled === true ? "refilledBytes" : "allocatedBytes"] += raster.data.byteLength
+      // A buffer the session did not take over stays this side, for the next frame.
+      if (target !== undefined && raster.filled !== true) buffers.give(target)
+      if (raster.filled !== true) yield* Metric.update(metrics.allocatedBytes, raster.data.byteLength)
+      return { due, raster }
+    })
   // A repeat carries the bytes of the frame before it, which the ordered stream has just passed.
   const still = (before: Lease, { due: d, raster }: Rendered): readonly [Lease, ReadonlyArray<Frame>] => {
     const [lease, shown] = buffers.show(before, raster)
@@ -362,7 +371,7 @@ const open = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, optio
     engine: r.engine ?? "custom",
     sessions: r.session !== undefined,
     concurrency: session.concurrency,
-    pictures: images.size,
+    pictures: picturesRead,
     fonts: fonts.length,
     grains: tiles.size
   })

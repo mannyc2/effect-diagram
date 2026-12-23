@@ -275,6 +275,11 @@ describe("scene geometry & security regressions", () => {
     expect(Scene.near(scene, { x: 50, y: 30 }, globalThis.Number.NaN)).toEqual([])
   })
 
+  it("leaves a mark whose box is not a number out of what is nearest, though it holds the point", () => {
+    const s = Scene.overlay(Scene.empty(300, 200), [rect("endless", 0, 0, { width: Infinity }), rect("near", 0, 60)])
+    expect(Scene.index(s).kNearest({ x: 50, y: 30 }, 2)).toEqual(["near"])
+  })
+
   it("subdivides curved closed paths right of ray origin in within() / hit()", () => {
     // Straight left edge at x=0, cubic right edge bulging outward to x=150 at y=50 (chord is at x=10).
     const bulge: Scene.Path = {

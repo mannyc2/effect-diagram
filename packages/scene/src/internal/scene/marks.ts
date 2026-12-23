@@ -106,11 +106,16 @@ const NEAREST = /*#__PURE__*/ Order.mapInput(Order.Number, (m: { readonly distan
 
 /** Up to `k` of the marks `keep` passes, nearest a point by their boxes (0 inside one), then in the scene's order. */
 export const nearest = (scene: Scene.Scene, at: Point, k: number, keep: (m: Mark) => boolean): ReadonlyArray<Mark> => {
-  const gaps = Array.map(Array.zip(scene.marks, boxesOf(scene).boxes), ([mark, b]) => ({
-    mark,
-    distance: Math.hypot(Math.max(b.x - at.x, 0, at.x - b.x - b.width), Math.max(b.y - at.y, 0, at.y - b.y - b.height))
-  }))
-  const kept = Array.filter(gaps, (m) => Number.isFinite(m.distance) && keep(m.mark))
+  const kept = Array.flatMap(Array.zip(scene.marks, boxesOf(scene).boxes), ([mark, b]) =>
+    finite(b) && keep(mark)
+      ? [{
+        mark,
+        distance: Math.hypot(
+          Math.max(b.x - at.x, 0, at.x - b.x - b.width),
+          Math.max(b.y - at.y, 0, at.y - b.y - b.height)
+        )
+      }]
+      : [])
   return Array.map(Array.take(Array.sort(kept, NEAREST), k > 0 ? k : 0), (m) => m.mark)
 }
 

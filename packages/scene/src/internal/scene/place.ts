@@ -11,6 +11,7 @@ import { apply } from "../geometry/affine.ts"
 import * as Ids from "./ids.ts"
 import { matrixOf } from "./outline.ts"
 import type { Defs, Group, Matrix, Placement, Point, Scene } from "./sceneTypes.ts"
+import { chainOf } from "./space.ts"
 
 /** Where a guest goes in its host: the map from its space into the host's, and how opaque it is drawn. */
 export interface PlaceOptions {
@@ -32,36 +33,15 @@ export const combineDefs = (first: Defs, second: Defs): Defs => ({
     { effects: { ...first.effects, ...second.effects } })
 })
 
-/** A host's defs over its guest's. */
-const mergeDefs = (host: Defs | undefined, guest: Defs | undefined): Defs | undefined =>
-  host === undefined ? guest : guest === undefined ? host : combineDefs(guest, host)
-
-/** Whether `id` walks through `parent` links to `root`, guarding against cycles. */
-const reachesRoot = (byId: ReadonlyMap<string, Group>, root: string, id: string): boolean => {
-  const seen = new Set<string>()
-  let cur: string | undefined = id
-  while (cur !== undefined) {
-    if (cur === root) return true
-    if (seen.has(cur)) return false
-    seen.add(cur)
-    cur = byId.get(cur)?.parent
-  }
-  return false
-}
-
-/** The group ids that belong to an existing placed root group `root` (walking its `parent` tree). */
-const ownedOf = (groups: ReadonlyArray<Group>, root: string): ReadonlySet<string> => {
-  const byId = new Map(Array.map(groups, (g) => [g.id, g] as const))
-  if (!byId.has(root)) return new Set()
-  return new Set(Array.flatMap(groups, (g) => (reachesRoot(byId, root, g.id) ? [g.id] : [])))
-}
-
 /** The host with the guest placed in it; a guest placed before under the same id is replaced. */
 export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene => {
   const root = placement.id
   const prefix = (id: string) => Ids.under(root, id)
   const hostGroups = host.groups ?? []
-  const owned = ownedOf(hostGroups, root)
+  // The groups of a guest placed before under the same id: those that hang from its root.
+  const owned = new Set(
+    Array.map(Array.filter(hostGroups, (g) => Array.some(chainOf(host, g.id), (o) => o.id === root)), (g) => g.id)
+  )
   const siblingRoots = owned.size === 0
     ? []
     : Array.filter(hostGroups, (g) => !owned.has(g.id) && Ids.isUnder(root, g.id))
@@ -69,8 +49,8 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     owned.size > 0 && Ids.isUnder(root, key) && !Array.some(siblingRoots, (g) => Ids.isUnder(g.id, key))
   const rootGroup: Group = {
     id: root,
-    ...(placement.transform === undefined ? {} : { transform: placement.transform }),
-    ...(placement.opacity === undefined ? {} : { opacity: placement.opacity })
+    ...(placement.transform !== undefined && { transform: placement.transform }),
+    ...(placement.opacity !== undefined && { opacity: placement.opacity })
   }
   const groups: ReadonlyArray<Group> = [
     ...Array.filter(hostGroups, (g) => !owned.has(g.id)),
@@ -91,14 +71,13 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     ...Record.filter(host.points, (_, key) => !ownedPoint(key)),
     ...Record.mapEntries(guest.points, (p, key) => [prefix(key), apply(placement.transform, p)])
   }
-  const defs = mergeDefs(host.defs, guest.defs)
   return {
     ...host,
     marks,
     groups,
     points,
     palette: { ...guest.palette, ...host.palette },
-    ...(defs === undefined ? {} : { defs })
+    ...((host.defs ?? guest.defs) !== undefined && { defs: combineDefs(guest.defs ?? {}, host.defs ?? {}) })
   }
 }
 

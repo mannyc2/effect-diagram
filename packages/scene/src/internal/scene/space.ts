@@ -76,17 +76,16 @@ const spaceOf = /*#__PURE__*/ memoize((scene: Scene.Scene): Space => {
 })
 
 /** A group's chain, root first: its parents up to one with none, cut where a parent is unknown or closes a loop. */
-const chainOf = (space: Space, id: string): ReadonlyArray<Group> => {
-  const known = space.chains.get(id)
+export const chainOf = (scene: Scene.Scene, id: string): ReadonlyArray<Group> => {
+  const { byId, chains } = spaceOf(scene)
+  const known = chains.get(id)
   if (known !== undefined) return known
   const out: Array<Group> = []
-  const seen = new Set<string>()
-  for (let g = space.byId.get(id); g !== undefined && !seen.has(g.id);) {
-    seen.add(g.id)
+  for (let g = byId.get(id); g !== undefined && !out.includes(g);) {
     out.unshift(g)
-    g = g.parent === undefined ? undefined : space.byId.get(g.parent)
+    g = g.parent === undefined ? undefined : byId.get(g.parent)
   }
-  space.chains.set(id, out)
+  chains.set(id, out)
   return out
 }
 
@@ -94,49 +93,44 @@ const NO_GROUPS: ReadonlyArray<Group> = []
 
 /** The groups a mark sits in, root first; none when it names no group or one the scene does not have. */
 export const groupsOf = (scene: Scene.Scene, m: Mark): ReadonlyArray<Group> =>
-  m.group === undefined ? NO_GROUPS : chainOf(spaceOf(scene), m.group)
+  m.group === undefined ? NO_GROUPS : chainOf(scene, m.group)
 
 /** The box a group's marks take through `outer`, each mark's map and those of the groups inside this one applied first. */
-const boxThrough = (scene: Scene.Scene, space: Space, g: Group, outer: Matrix): Box => {
+const boxThrough = (scene: Scene.Scene, g: Group, outer: Matrix): Box => {
   const boxes: Array<Box> = []
   for (const m of scene.marks) {
     const chain = groupsOf(scene, m)
     const at = chain.indexOf(g)
     if (at < 0) continue
     let map = markMatrix(m) ?? ID
-    for (const inner of Array.reverse(chain.slice(at + 1))) map = times(groupMatrixIn(scene, space, inner) ?? ID, map)
+    for (const inner of Array.reverse(chain.slice(at + 1))) map = times(groupMatrix(scene, inner) ?? ID, map)
     boxes.push(flatOf(outlineOf(m), times(outer, map)).box)
   }
   return union(boxes) ?? NOWHERE
 }
 
-/** The box a group's marks take in the group's space, its own transform applied and its pose not. */
-const heldBox = (scene: Scene.Scene, space: Space, g: Group): Box => boxThrough(scene, space, g, g.transform ?? ID)
-
-const groupMatrixIn = (scene: Scene.Scene, space: Space, g: Group): Matrix | undefined => {
-  if (space.maps.has(g.id)) return space.maps.get(g.id)
+/** A group's map in its parent's space: its transform, then its pose about the box its marks take. */
+export const groupMatrix = (scene: Scene.Scene, g: Group): Matrix | undefined => {
+  const { maps } = spaceOf(scene)
+  if (maps.has(g.id)) return maps.get(g.id)
   // Its transform alone while its box is measured: a group in a loop of parents meets itself there, and stops.
-  space.maps.set(g.id, g.transform)
-  const pose = g.pose
+  maps.set(g.id, g.transform)
+  const { pose, transform = ID } = g
   if (pose === undefined) return g.transform
   // An origin given as a point needs no box; any other is found in the box of what the group holds.
-  const at = typeof pose.origin === "object" && "x" in pose.origin ? NOWHERE : undefined
-  const out = times(poseMatrix(pose, at ?? heldBox(scene, space, g)), g.transform ?? ID)
-  space.maps.set(g.id, out)
+  const needless = typeof pose.origin === "object" && "x" in pose.origin
+  const out = times(poseMatrix(pose, needless ? NOWHERE : boxThrough(scene, g, transform)), transform)
+  maps.set(g.id, out)
   return out
 }
-
-/** A group's map in its parent's space: its transform, then its pose about the box its marks take. */
-export const groupMatrix = (scene: Scene.Scene, g: Group): Matrix | undefined => groupMatrixIn(scene, spaceOf(scene), g)
 
 /**
  * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the
  * camera's not. None (all zero) for a group the scene lacks or one that holds nothing.
  */
 export const groupBounds = (scene: Scene.Scene, id: string): Box => {
-  const space = spaceOf(scene)
-  const g = space.byId.get(id)
-  return g === undefined ? NOWHERE : boxThrough(scene, space, g, groupMatrixIn(scene, space, g) ?? ID)
+  const g = spaceOf(scene).byId.get(id)
+  return g === undefined ? NOWHERE : boxThrough(scene, g, groupMatrix(scene, g) ?? ID)
 }
 
 /** How much of the camera a root group takes: none in the viewport, else its parallax (1 when it gives none). */
@@ -188,10 +182,8 @@ export const cutsOf = (scene: Scene.Scene, m: Mark): ReadonlyArray<Flat> => {
   return cuts
 }
 
-const clipped = (g: Scene.Group): boolean => g.clip !== undefined
-
 /** Whether any group of a scene is cut to a clip. */
-export const cuts = (scene: Scene.Scene): boolean => scene.groups !== undefined && Array.some(scene.groups, clipped)
+export const cuts = (scene: Scene.Scene): boolean => Array.some(scene.groups ?? [], (g) => g.clip !== undefined)
 
 /** Whether anything but a mark's own transform places it: a group, a pose or a camera. */
 export const spaced = (scene: Scene.Scene): boolean =>
@@ -226,10 +218,8 @@ export const opacityOf = (scene: Scene.Scene, m: Mark): number =>
 export const project = (scene: Scene.Scene, point: Point): Point => apply(scene.camera, point)
 
 /** The point of the drawing that shows at a point of the viewport: back through the camera; none when the camera flattens it. */
-export const unproject = (scene: Scene.Scene, point: Point): Option.Option<Point> => {
-  if (scene.camera === undefined) return Option.some(point)
-  return Option.map(Option.fromUndefinedOr(invertOver(scene.camera, 0)), (back) => apply(back, point))
-}
+export const unproject = (scene: Scene.Scene, point: Point): Option.Option<Point> =>
+  Option.map(Option.fromUndefinedOr(invertOver(scene.camera ?? ID, 0)), (back) => apply(back, point))
 
 /** Some marks added as one group: each takes the group's id, they follow the scene's marks, and the group is listed. */
 export const group = (scene: Scene.Scene, g: Group, marks: ReadonlyArray<Mark>): Scene.Scene => ({
@@ -252,53 +242,32 @@ type Open =
   }
   | { readonly _tag: "Layer"; readonly id: string }
 
-/** An open with the key its runs are known by: two marks in a row with the same key share the node. */
-interface Keyed {
-  readonly key: string
-  readonly open: Open
-}
-
-const NONE: ReadonlyArray<Keyed> = []
-
-const keyed = (made: Map<string, Keyed>, key: string, open: () => Open): Keyed => {
-  const known = made.get(key)
-  if (known !== undefined) return known
-  const out = { key, open: open() }
-  made.set(key, out)
-  return out
-}
+/** What two marks in a row share to be drawn in one node: how much of the camera they take, a layer's id, or a group. */
+type Level = number | string | Group
 
 /** What a writer opens around one mark, outermost first: the camera it takes, its groups, else its layer. */
-const opensOf = (scene: Scene.Scene, made: Map<string, Keyed>, m: Mark): ReadonlyArray<Keyed> => {
-  const camera = scene.camera
-  if (m.group === undefined && camera === undefined) {
-    return m.layer === undefined ? NONE : [keyed(made, `l${m.layer}`, () => ({ _tag: "Layer", id: m.layer ?? "" }))]
-  }
+const levelsOf = (scene: Scene.Scene, m: Mark): ReadonlyArray<Level> => {
   const chain = groupsOf(scene, m)
-  const out: Array<Keyed> = []
-  const w = weightOf(chain[0])
-  if (camera !== undefined && w > 0) {
-    out.push(keyed(made, `c${w}`, () => ({ _tag: "Camera", transform: cameraFor(scene, chain[0]) ?? camera })))
+  const held = chain.length > 0 || m.layer === undefined ? chain : [m.layer]
+  const w = scene.camera === undefined ? 0 : weightOf(chain[0])
+  return w > 0 ? [w, ...held] : held
+}
+
+/** A level as the node a writer opens for it, under a root group. */
+const openOf = (scene: Scene.Scene, level: Level, root: Group | undefined): Open => {
+  if (typeof level === "number") return { _tag: "Camera", transform: cameraFor(scene, root) ?? ID }
+  if (typeof level === "string") return { _tag: "Layer", id: level }
+  const { blend, clip, effect, id, opacity } = level
+  const transform = groupMatrix(scene, level)
+  return {
+    _tag: "Group",
+    id,
+    ...(transform !== undefined && { transform }),
+    ...(opacity !== undefined && opacity !== 1 && { opacity }),
+    ...(clip !== undefined && { clip }),
+    ...(effect !== undefined && { effect }),
+    ...(blend !== undefined && blend !== "normal" && { blend })
   }
-  for (const g of chain) {
-    out.push(keyed(made, `g${g.id}`, () => {
-      const transform = groupMatrix(scene, g)
-      const opacity = g.opacity === undefined || g.opacity === 1 ? undefined : g.opacity
-      return {
-        _tag: "Group",
-        id: g.id,
-        ...(transform !== undefined && { transform }),
-        ...(opacity !== undefined && { opacity }),
-        ...(g.clip !== undefined && { clip: g.clip }),
-        ...(g.effect !== undefined && { effect: g.effect }),
-        ...(g.blend !== undefined && g.blend !== "normal" && { blend: g.blend })
-      }
-    }))
-  }
-  if (chain.length === 0 && m.layer !== undefined) {
-    out.push(keyed(made, `l${m.layer}`, () => ({ _tag: "Layer", id: m.layer ?? "" })))
-  }
-  return out
 }
 
 /** One mark drawn with a pose: the map its own element takes (its transform, then its pose). */
@@ -320,48 +289,20 @@ const drawn = (m: Mark): Nested => {
   return own === undefined ? m : { _tag: "Posed", mark: m, transform: own }
 }
 
-/**
- * A scene without groups or a camera as writers draw it: its marks in order, each run of a layer in one node. Every
- * diagram's scene takes this way, which makes nothing for a mark in no layer: the general one cost `Svg.write` 2.6%.
- */
-const layered = (scene: Scene.Scene): ReadonlyArray<Nested> => {
-  const out: Array<Nested> = []
-  let run: { readonly _tag: "Layer"; readonly id: string; readonly children: Array<Nested> } | undefined
-  for (const m of scene.marks) {
-    if (m.layer === undefined) {
-      run = undefined
-      out.push(drawn(m))
-    } else if (run?.id === m.layer) {
-      run.children.push(drawn(m))
-    } else {
-      run = { _tag: "Layer", id: m.layer, children: [drawn(m)] }
-      out.push(run)
-    }
-  }
-  return out
-}
-
 /** The scene's marks as writers draw them, each consecutive run of a group, a layer or the camera opened once. */
 export const nested = (scene: Scene.Scene): ReadonlyArray<Nested> => {
-  if (scene.camera === undefined && (scene.groups === undefined || scene.groups.length === 0)) return layered(scene)
   const root: Array<Nested> = []
-  const made = new Map<string, Keyed>()
-  const open: Array<{ readonly key: string; readonly children: Array<Nested> }> = []
-  let into = root
+  const open: Array<{ readonly level: Level; readonly children: Array<Nested> }> = []
   for (const m of scene.marks) {
-    const opens = opensOf(scene, made, m)
+    const levels = levelsOf(scene, m)
     let depth = 0
-    while (depth < open.length && open[depth]?.key === opens[depth]?.key) depth++
-    if (depth < open.length) {
-      open.length = depth
-      into = depth === 0 ? root : open[depth - 1]?.children ?? root
-    }
-    for (let k = depth; k < opens.length; k++) {
-      const o = opens[k]
-      if (o === undefined) continue
+    while (depth < open.length && open[depth]?.level === levels[depth]) depth++
+    open.length = depth
+    let into = open[depth - 1]?.children ?? root
+    for (const level of levels.slice(depth)) {
       const children: Array<Nested> = []
-      into.push({ ...o.open, children })
-      open.push({ key: o.key, children })
+      into.push({ ...openOf(scene, level, groupsOf(scene, m)[0]), children })
+      open.push({ level, children })
       into = children
     }
     into.push(drawn(m))

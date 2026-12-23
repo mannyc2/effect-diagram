@@ -1,5 +1,5 @@
 /**
- * Info, part 4 of 4: the Mermaid grammar and codec. `info`, optional `showInfo`, `title`, `accTitle:` and `accDescr:`.
+ * Mermaid `info`: `showInfo`, a title and a description.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/info/parser.ts), Copyright (c) 2026 kepano, MIT License; the
  * licence's text is in test/corpus/LICENSE-pele.
@@ -7,28 +7,20 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/MermaidForm"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
-import * as String from "effect/String"
+import * as F from "@effect-diagram/grammar/Form"
 import { Info } from "./index.ts"
-import type { Info as Model } from "./model.ts"
 
-const line: Grammar.Pattern<Model> = {
-  pattern: "{s:Rest}",
-  read: (m, v, cx) => {
-    const t = String.trim(globalThis.String(v["s"] ?? ""))
-    if (/^(?:info|(?:info\s+)?showInfo)$/.test(t)) return String.endsWith(t, "showInfo") ? { ...m, showInfo: true } : m
-    return R.readMeta(m, t) ?? cx.fail("expected showInfo, a title or a description")
-  }
-}
+const lines = /*#__PURE__*/ F.of(Info)
+const SHOW = /*#__PURE__*/ F.words("showInfo", [[true, "showInfo"]])
 
-/** The info grammar: the header, with `showInfo` when the model asks for the version. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "info",
-  empty: () => ({}),
-  patterns: [line],
-  writeFront: R.plainFront,
-  write: (m, w) => w.line(m.showInfo === true ? "info showInfo" : "info")
-})
+  header: F.line`info${F.opt` ${SHOW}`}`,
+  expects: "showInfo, a title or a description",
+  lines: R.descrLines,
+  statements: [K.meta("front"), F.unwritten(lines.own(F.line`${F.opt`info`}${F.some(SHOW)}`))]
+}))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Info, grammar)

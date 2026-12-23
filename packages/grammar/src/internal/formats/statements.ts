@@ -66,6 +66,10 @@ export interface Options<in P = never> extends Omit<Block<P>, "coll" | "holds"> 
   readonly sep?: string | undefined
   readonly mention?: Statement["mention"]
   readonly asRead?: boolean | undefined
+  /** The line is one of a group's: what is wrong with one outside any. */
+  readonly outside?: ((got: Got) => string) | undefined
+  /** Whether a part has no block, though its line could open one: a deeper line is not in it. */
+  readonly leaf?: ((part: Fields) => boolean) | undefined
 }
 
 /** The parts of a collection as a model holds them. */
@@ -84,17 +88,21 @@ const statement = (coll: string, piece: Piece, o: Options, known: boolean, holds
       const said: Fields = {}
       piece.read(said, got, { ...cx, coll })
       if (block) cx.until(block)
+      if (o.outside && !cx.inside()) return cx.fail(o.outside(got))
       const { id } = said
       if (o.id && id === undefined) {
         const before = Array.fromIterable(cx.parts(coll))
         said["id"] = unique(o.id(said, before.length, before), (x) => cx.find(coll, x) !== undefined, o.sep ?? "_")
       }
-      const part = known && Predicate.isString(id) ? merge(cx.named(coll, { id }), said) : cx.add(coll, merge({}, said))
-      if (block && (o.open === undefined || got.at(-1) !== undefined)) cx.enter(part, block)
+      const part = known && Predicate.isString(id)
+        ? merge(cx.named(coll, { id }, true), said)
+        : cx.add(coll, merge({}, said))
+      if (block && (o.open === undefined || got.at(-1) !== undefined) && !o.leaf?.(part)) cx.enter(part, block)
     },
     coll,
     close: o.close,
     mention: o.mention,
+    holds,
     sections: holds && o.close === undefined && o.tree !== true,
     asRead: o.asRead,
     part: (part, out) => {
@@ -225,7 +233,11 @@ export const of = <M, E>(_: Part.Cataloged<M, E>) => {
     /** A line that sets fields of the model. */
     own: (piece: Piece<Full<M>>): Statement => ({
       line: piece,
-      read: (got, cx) => piece.read(cx.model, got, cx),
+      read: (got, cx) => {
+        const said: Fields = {}
+        piece.read(said, got, cx)
+        merge(cx.model, said)
+      },
       write: (out, group) => {
         if (group === undefined) Option.map(Option.fromUndefinedOr(piece.write(out.model, out)), out.line)
       }

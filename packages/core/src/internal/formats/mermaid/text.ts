@@ -109,15 +109,7 @@ export const unquote = (s: string, o?: Quoting): string => {
 const escaped = (inside: string, o: Quoting | undefined): string =>
   o?.escapes === false ? inside : unescape(inside, o?.escapes ?? PLAIN_ESCAPES, o?.breaks === true)
 
-/** A number written without scientific notation. */
-export const written = (v: number): string => {
-  const s = globalThis.String(v)
-  return !String.includes(s, "e")
-    ? s
-    : Math.abs(v) >= 1e21
-    ? BigInt(v).toString()
-    : String.replace(v.toFixed(20), /\.?0+$/, "")
-}
+export { written } from "@effect-diagram/grammar/Form"
 
 /** `<br>` tags, and the spaces round them, as line breaks; trimmed. */
 export const brs = (t: string): string => String.trim(String.replace(t, /\s*<br\s*\/?>\s*/gi, "\n"))

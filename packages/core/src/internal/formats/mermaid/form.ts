@@ -19,7 +19,7 @@ import * as Struct from "effect/Struct"
 import { DIRECTIONS } from "./meta.ts"
 import { joinLines } from "./scan.ts"
 import { carry, multiRuleLine, styleOf } from "./style.ts"
-import { brs, clean, defined, escapeQuote, quote, unescape } from "./text.ts"
+import { brs, clean, dashSlug, defined, escapeQuote, quote, slug, unescape } from "./text.ts"
 
 /** A label: quoted, or plain up to what follows it; Mermaid's entities and `<br>` read; written quoted. */
 export const LABEL: F.As = { re: "\"[^\"]*\"|.*?", read: clean, write: quote }
@@ -35,6 +35,24 @@ export const bare = (bad: RegExp, re = ".*?"): F.As => ({
   read: brs,
   write: (s) => String.trim(String.replace(Array.join(String.split(s, bad), " "), /\s*\n\s*/g, "<br>"))
 })
+
+/** The words that name a line's own part: `field` when its id, made of them, does not say them. */
+export const words = <const K extends string>(
+  field: K,
+  as: F.As
+): F.Piece<{ readonly id: string } & { readonly [k in K]: string | undefined }> => ({
+  re: `(${as.re})`,
+  read: (to, [raw = ""], cx) => {
+    const said = as.read(String.trim(raw))
+    const id = F.unique(slug(said), (id) => cx.find(cx.coll, id) !== undefined, "_")
+    Object.assign(to, { id }, said === id ? {} : { [field]: said })
+  },
+  write: ({ [field]: said, id }) => as.write(globalThis.String(said ?? id))
+})
+
+/** A `section` line, and how its id comes from its name. */
+export const SECTION = /*#__PURE__*/ (() => F.line`section ${F.text("name", bare(/:/))}`)()
+export const SECTIONED = { id: (s: F.Fields) => dashSlug(F.str(s["name"]), "section"), sep: "-" }
 
 /** The rows of `F.words` for values that are their own words. */
 export const same = <const A extends ReadonlyArray<string>>(...of: A): ReadonlyArray<readonly [A[number], string]> =>
@@ -72,15 +90,18 @@ export const dropped = (what: string): F.Piece<unknown> => ({
   read: (_, [rest], cx) => cx.report(lossy(`${what}: ${rest}`)),
   write: () => undefined
 })
-/** A line that is read and dropped: `what` says what was lost of the rest of it. */
+/** A line that is read and dropped: what was lost is `what`, then what `re` captured. */
 export const skip = (re: string, what: string): F.Statement =>
-  own(`${re}\\s+(.*)`, { read: ([rest], cx) => cx.report(lossy(`${what} ${rest} is not kept`)) })
+  own(re, { read: ([rest], cx) => cx.report(lossy(`${what}${rest} is not kept`)) })
 
 const decodeLook = /*#__PURE__*/ Schema.decodeUnknownOption(Look.OverrideSchema)
 const decodeLayout = /*#__PURE__*/ Schema.decodeUnknownOption(Layout.Settings)
 export const lookOf = (m: F.Fields): Look.Override => Option.getOrElse(decodeLook(m["look"]), () => ({}))
 export const layoutOf = (m: F.Fields): Layout.Settings => Option.getOrElse(decodeLayout(m["layout"]), () => ({}))
 export const lossy = (message: string, at = "") => Problem.make("lossy", at, message)
+/** What Mermaid itself would not read of a text that this reader does. */
+export const unread = (message: string) =>
+  Problem.make("unsupported", "", `Mermaid reads no ${message}`, { severity: "error" })
 
 /** Adds `more` to the list `key` of the object `field` of `o`, both made when they are missing. */
 export const push = (o: F.Fields, field: string, key: string, ...more: ReadonlyArray<unknown>): void => {
@@ -92,8 +113,11 @@ export const push = (o: F.Fields, field: string, key: string, ...more: ReadonlyA
 /** Lines that are read whole: a statement whose groups `read` takes itself. */
 const own = (re: string, rest: Omit<F.Statement, "line">): F.Statement => ({ line: { re }, ...rest })
 
-/** `accTitle` and `accDescr` lines, and with `title` that line too, written as one (`"line"`) or as front matter. */
-export const meta = (title?: "line" | "front", as: (s: string) => string = String.trim): F.Statement =>
+/**
+ * `accTitle` and `accDescr` lines, and with `title` that line too, written as one (`"line"`; `"only"`: the only one
+ * Mermaid has) or as front matter.
+ */
+export const meta = (title?: "line" | "only" | "front", as: (s: string) => string = String.trim): F.Statement =>
   own(`(?:(${title ? "title(?:\\s*:|\\s|$)|" : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
     read: ([word, said = "", descr, block], { model, report }) => {
       if (word === "title" && said === "") return
@@ -104,8 +128,8 @@ export const meta = (title?: "line" | "front", as: (s: string) => string = Strin
     },
     write: ({ line, model }, group) => {
       if (group !== undefined) return
-      if (title === "line" && isLine(model["title"])) line(`title ${model["title"]}`)
-      if (isLine(model["description"])) line(`accDescr: ${model["description"]}`)
+      if ((title === "line" || title === "only") && isLine(model["title"])) line(`title ${model["title"]}`)
+      if (title !== "only" && isLine(model["description"])) line(`accDescr: ${model["description"]}`)
     }
   })
 /** Whether a text stays as it is on a line with no quotes round it. */
@@ -153,7 +177,7 @@ export interface Styled {
   readonly quoted?: boolean | undefined
   /** The line for a look rule that `classDef` and `style` have none for. */
   readonly more?: ((r: Look.Rule, model: F.Fields) => string | undefined) | undefined
-  /** The type has no `classDef` and `style` lines: `more` has every line there is. */
+  /** The type has no `style` lines, and its parts' own lines have their classes: `more` has every line there is. */
   readonly only?: boolean | undefined
 }
 
@@ -169,8 +193,8 @@ export const ruleLine = (m: F.Fields, { colls, more, only }: Styled) => (r: Look
 
 /** `classDef` and `style` lines as look rules, and `class` lines (`word`) as the classes of the parts they name. */
 export const styles = (styled: Styled): F.Statement => {
-  const { colls, names, quoted = false, word = "class" } = styled
-  return own(`(classDef|style|${word})\\s+(\\S+)(?:\\s+(.*?))?`, {
+  const { colls, names, only, quoted = false, word = "class" } = styled
+  return own(`(${only ? "classDef" : `classDef|style|${word}`})\\s+(\\S+)(?:\\s+(.*?))?`, {
     read: ([kind, ids = "", rest = ""], cx) => {
       const set = kind === word ? undefined : styleOf(rest, cx)
       for (const raw of String.split(clean(ids), ",")) {
@@ -187,7 +211,7 @@ export const styles = (styled: Styled): F.Statement => {
     },
     write: ({ line, model }, group) => {
       if (group !== undefined) return
-      for (const { class: said, id } of Array.flatMap(colls, (c) => F.partsOf(model, c))) {
+      for (const { class: said, id } of only ? [] : Array.flatMap(colls, (c) => F.partsOf(model, c))) {
         const all = Predicate.isString(said) && id !== undefined ? String.split(said, " ") : []
         const name = quoted ? `"${globalThis.String(id)}"` : names.write(globalThis.String(id))
         for (const c of quoted || all.length === 0 ? all : [Array.join(all, ",")]) line(`${word} ${name} ${c}`)
@@ -199,7 +223,10 @@ export const styles = (styled: Styled): F.Statement => {
 
 const encodeJson = /*#__PURE__*/ Schema.encodeUnknownOption(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 /** A value as a message shows it. */
-const shown = (v: unknown): string => String.slice(Option.getOrElse(encodeJson(v), () => "nothing"), 0, 60)
+const shown = (v: unknown): string => {
+  const said = Option.getOrElse(encodeJson(v), () => "nothing")
+  return said.length > 60 ? `${String.slice(said, 0, 59)}…` : said
+}
 
 /** What the text a model was written as does not hold: each change from the model to what the text reads back as. */
 export const losses = <M, E>(
@@ -228,9 +255,14 @@ export const losses = <M, E>(
 
 /**
  * A key of `config.<section>`: the model's field, checked by that field's own Schema, or how it is read and written.
- * With `unless`, that value is what the field left out means.
+ * With `unless`, that value is what the field left out means (undefined: none is).
  */
-export type Setting = string | { readonly field: string; readonly unless: unknown } | {
+export type Setting = string | {
+  readonly field: string
+  readonly unless?: unknown
+  /** How many of the model's units one of Mermaid's is; the model takes whole ones. */
+  readonly scale?: number
+} | {
   /** `rest` is the path under the key, for a key that holds a mapping. */
   readonly read: (
     model: F.Fields,
@@ -249,8 +281,10 @@ export interface Form extends F.Form {
   readonly plain?: boolean | undefined
   /** What `styles` is given: front matter has the look rules its lines cannot say. */
   readonly styled?: Styled | undefined
-  /** Whether `direction` lines say the layout's direction and its groups'. */
-  readonly directed?: boolean | undefined
+  /** Whether lines say the layout's direction and its groups', or the directions the header can say. */
+  readonly directed?: boolean | ReadonlyArray<string> | undefined
+  /** Whether a layout rule is said by a line of the type's own. */
+  readonly ruled?: ((r: Layout.Rule) => boolean) | undefined
   /** The keys of `config.<section>`, and those beside it (`top`). */
   readonly config?: {
     readonly section: string
@@ -262,16 +296,23 @@ export interface Form extends F.Form {
 /** The front matter of a model: what its lines do not say. */
 export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
   const { direction: way, rules = [], ...layout } = layoutOf(m)
-  const kept = form.directed ? Array.filter(rules, (r) => !isWay(r)) : rules
-  const { config } = form
-  const said = config &&
-    defined(Record.map(config.keys, (k) => Predicate.isString(k) ? m[k] : "field" in k ? m[k.field] : k.write?.(m)))
+  const { config, directed, ruled } = form
+  const kept = Array.filter(rules, (r) => !(directed === true && isWay(r)) && !ruled?.(r))
+  const valueOf = (k: Setting) => {
+    if (Predicate.isString(k)) return m[k]
+    if (!("field" in k)) return k.write?.(m)
+    const v = m[k.field]
+    return k.scale !== undefined && Predicate.isNumber(v) ? v / k.scale : v
+  }
+  const said = config && defined(Record.map(config.keys, valueOf))
   return {
     title: form.titled && isLine(m["title"]) ? undefined : m["title"],
     description: !form.plain && isLine(m["description"]) ? undefined : m["description"],
     layout: defined({
       ...layout,
-      direction: form.directed ? undefined : way,
+      direction: directed === true || (Predicate.isIterable(directed) && Array.contains(directed, way))
+        ? undefined
+        : way,
       rules: kept.length > 0 ? kept : undefined
     }),
     look: form.styled ? carry(lookOf(m), ruleLine(m, form.styled)).look : m["look"],
@@ -291,10 +332,11 @@ export const setting = (kind: F.Kind, form: Form) => {
     const as = section === form.config?.section ? form.config?.keys[key] : form.config?.top?.[section ?? ""]
     if (as === undefined) return undefined
     if (!Predicate.isString(as) && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
-    const [field, unless] = Predicate.isString(as) ? [as, undefined] : [as.field, as.unless]
+    const { field, scale, unless } = Predicate.isString(as) ? { field: as } : as
     if (v === unless) return m
-    const read = Option.map(decode(field), (f) => f(v))
-    if (Option.exists(read, Result.isSuccess)) return { ...m, [field]: v }
+    const own = scale !== undefined && Predicate.isNumber(v) ? Math.round(v * scale) : v
+    const read = Option.map(decode(field), (f) => f(own))
+    if (Option.exists(read, Result.isSuccess)) return { ...m, [field]: own }
     const takes = Option.match(read, {
       onNone: () => "nothing",
       onSome: (r) =>

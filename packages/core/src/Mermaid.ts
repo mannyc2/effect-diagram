@@ -150,7 +150,7 @@ interface Engine<M> {
   }
   readonly setting: ReturnType<typeof K.setting>
   readonly front: (model: F.Fields) => Record<string, unknown>
-  readonly print: (model: F.Fields) => string
+  readonly print: (model: F.Fields, report: F.Writing["report"]) => string
   readonly losses: (
     text: string,
     back: () => Result.Result<Read<M>, Problem.DiagramError>,
@@ -283,8 +283,9 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form | Gramma
     const front = Record.filter(frontOf(own), Predicate.isNotUndefined)
     // Front matter that YAML cannot say is left out, and reading the text back says what went with it.
     const yaml = Record.isEmptyRecord(front) ? "" : Result.getOrElse(Yaml.stringify(front), () => "")
-    const text = `${yaml === "" ? "" : `---\n${yaml}---\n`}${print(own)}\n`
-    return { text, problems: losses(text, () => read(text), model) }
+    const said: Array<Prob> = []
+    const text = `${yaml === "" ? "" : `---\n${yaml}---\n`}${print(own, (p) => void said.push(p))}\n`
+    return { text, problems: [...said, ...losses(text, () => read(text), model)] }
   }
   const issue = (message: string, code: string, input: unknown) =>
     new SchemaIssue.InvalidValue({ message, "diagram/code": code }, input)

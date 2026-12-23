@@ -283,9 +283,6 @@ const BLOCK = {
       Array.filter(before, (b) => b["type"] === p["type"] && b["id"] !== undefined).length + 1
     }`
 } as const
-const branch = /*#__PURE__*/ lines.add("steps", F.line`${F.words("type", K.same("else", "and", "option"))}${label}`, {
-  divides: true
-})
 const NOTED: F.Names = { ...NAME, re: "[^,]+?" }
 
 /** Statements end at a line's end or at a `;`, and a `#` starts a comment, unless it starts an entity (`#59;`). */
@@ -337,7 +334,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     F.unwritten(lines.on("participants", F.line`link ${F.name(NAME)}: ${link}`)),
     lines.on("participants", F.line`links ${F.name(NAME)}: ${record("links")}`),
     lines.on("participants", F.line`properties ${F.name(NAME)}: ${record("properties")}`),
-    K.skip("details", "the details of"),
+    K.skip("details\\s+(.*)", "the details of "),
     lines.group("steps", F.line`par_over${F.is({ type: "par", over: true })}${label}`, BLOCK),
     lines.group("steps", F.line`rect${F.is({ type: "rect" })}${F.opt` ${F.text("color", RAW)}`}`, BLOCK),
     lines.group(
@@ -345,10 +342,10 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       F.line`${F.some(F.words("type", K.same("loop", "alt", "opt", "par", "critical", "break")))}${label}`,
       BLOCK
     ),
-    {
-      ...branch,
-      read: (got, cx) => cx.inside() ? branch.read(got, cx) : cx.fail(`${got[0]} is outside the block that takes it`)
-    },
+    lines.add("steps", F.line`${F.words("type", K.same("else", "and", "option"))}${label}`, {
+      divides: true,
+      outside: ([word]) => `${word} is outside the block that takes it`
+    }),
     message
   ],
   config: {

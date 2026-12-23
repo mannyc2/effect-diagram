@@ -41,10 +41,14 @@ export interface Reading {
   /** A part by its id, or an edge with none by its ends, `from->to`: the first there is. */
   readonly find: (coll: string, id: string) => Fields | undefined
   readonly add: (coll: string, part: Fields) => Fields
-  /** The part a name stands for, made when it is new. */
-  readonly named: (coll: string, name: Name) => Fields
+  /** The part a name stands for, made when it is new; `own`: the line is that part's own. */
+  readonly named: (coll: string, name: Name, own?: boolean) => Fields
   /** The part whose lines these are: the innermost open group or body. */
   readonly inside: () => Fields | undefined
+  /** Where on its line the text being read starts. */
+  readonly column: () => number
+  /** Takes the parts of a collection that `is` holds for out of it. */
+  readonly drop: (coll: string, is: (part: Fields) => boolean) => void
   /** Closes the open parts that a line of `block` ends: a section's the one before it, a tree's those as deep. */
   readonly until: (block: Block) => void
   /** Opens a part: the lines up to `close` are its own (`body`), or the form's, which it then holds. */
@@ -58,8 +62,12 @@ export interface Reading {
 /** What a line is written from. */
 export interface Writing {
   readonly model: Fields
+  /** Says what of a line only this reader takes. */
+  readonly report: (problem: Problem.Problem) => void
   /** The parts of a collection written so far. */
   readonly parts: (coll: string) => Iterable<Fields>
+  /** The parts of a collection that `group` holds. */
+  readonly held: (coll: string, group: Fields) => ReadonlyArray<Fields>
   readonly line: (text: string, out?: number) => void
   readonly block: (head: string, body: () => void, close?: string) => void
   /** Writes every line of what `group` holds. */
@@ -93,8 +101,8 @@ export interface Block<in P = never> {
   readonly tree?: boolean | undefined
   /** The block holds parts of its own, besides the lines of `body`. */
   readonly holds?: boolean | undefined
-  /** The block holds the parts that are new in it, not those an earlier line named. */
-  readonly fresh?: boolean | undefined
+  /** The block holds the parts that are new in it, not those an earlier line named (or those too that a line declares). */
+  readonly fresh?: boolean | "or declared" | undefined
   /** The block is there even when it is empty. */
   readonly always?: boolean | undefined
   readonly body?: ReadonlyArray<Body<P>> | undefined
@@ -113,6 +121,8 @@ export interface Statement {
   readonly close?: string | undefined
   /** The parts are written before the groups, in the model's order, and the block of a part's group only names it so. */
   readonly mention?: ((part: Fields) => string) | undefined
+  /** Its parts are groups, and the lines in a group's block are the parts it holds. */
+  readonly holds?: boolean | undefined
   /** The groups run to the next one's line, so what no group holds is written before them. */
   readonly sections?: boolean | undefined
   /** The parts keep the order they are read in: a group is written where the first part it holds comes. */
@@ -208,6 +218,12 @@ export const text = <const K extends string>(
   write: (from) => (from[field] === undefined ? empty : as.write(globalThis.String(from[field])))
 })
 
+/** A number written without scientific notation. */
+export const written = (v: number): string => {
+  const s = globalThis.String(v)
+  if (!String.includes(s, "e")) return s
+  return Math.abs(v) >= 1e21 ? BigInt(v).toString() : String.replace(v.toFixed(20), /\.?0+$/, "")
+}
 /** A number field; `what` names it in the problem a word that is no number gets. */
 export const num = <const K extends string>(
   field: K,
@@ -219,7 +235,7 @@ export const num = <const K extends string>(
       onNone: () => cx.fail(`${what} is a number: ${raw}`),
       onSome: (n) => void (to[field] = n)
     }),
-  write: (from) => (from[field] === undefined ? undefined : globalThis.String(from[field]))
+  write: ({ [field]: v }) => (v === undefined ? undefined : written(globalThis.Number(v)))
 })
 
 /** A list of texts with `sep` between them, the empty ones dropped. */
@@ -227,19 +243,25 @@ export const list = <const K extends string>(
   field: K,
   sep: string,
   as: As
-): Piece<{ readonly [k in K]: ReadonlyArray<string> | undefined }> => ({
-  re: `((?:${as.re})(?:\\s*${RegExp.escape(sep)}\\s*(?:${as.re}))*)`,
-  read: (to, [raw = ""]) => {
-    const all = Array.filter(Array.map(String.split(raw, sep), (t) => as.read(String.trim(t))), (t) => t !== "")
-    if (all.length > 0) to[field] = all
-  },
-  write: (from) => {
-    const v = from[field]
-    return Array.isArray(v) && v.length > 0
-      ? Array.join(Array.map(v, (t) => as.write(globalThis.String(t))), `${sep} `)
-      : undefined
+): Piece<{ readonly [k in K]: ReadonlyArray<string> | undefined }> => {
+  const one = new RegExp.RegExp(as.re, "gu")
+  return {
+    re: `((?:${as.re})(?:\\s*${RegExp.escape(sep)}\\s*(?:${as.re}))*)`,
+    read: (to, [raw = ""]) => {
+      const all = Array.filter(
+        Array.map([...String.matchAll(raw, one)], ([t]) => as.read(String.trim(t))),
+        (t) => t !== ""
+      )
+      if (all.length > 0) to[field] = all
+    },
+    write: (from) => {
+      const v = from[field]
+      return Array.isArray(v) && v.length > 0
+        ? Array.join(Array.map(v, (t) => as.write(globalThis.String(t))), sep === "," ? ", " : ` ${sep} `)
+        : undefined
+    }
   }
-})
+}
 
 export const longestFirst: Order.Order<string> = /*#__PURE__*/ Order.mapInput(
   /*#__PURE__*/ Order.flip(Order.Number),
@@ -323,17 +345,18 @@ export const name = (as: Names, labelled = false): Piece<{ readonly id: string }
   }
 })
 
-/** The name of another part: with `coll`, made there when no line named it before. */
+/** The name of another part: with `colls`, made in the first when no line named it in one of them before. */
 export const ref = <const K extends string>(
   field: K,
   as: Names,
-  coll?: string
+  ...colls: ReadonlyArray<string>
 ): Piece<{ readonly [k in K]: string | undefined }> => ({
   re: `(${as.re})`,
   read: (to, [raw = ""], cx) => {
     const said = as.read(raw)
     to[field] = said.id
-    if (coll !== undefined) cx.named(coll, said)
+    const coll = Array.findFirst(colls, (c) => cx.find(c, said.id) !== undefined)
+    if (colls.length > 0) cx.named(Option.getOrElse(coll, () => colls[0] ?? ""), said)
   },
   write: (from) => (from[field] === undefined ? undefined : as.write(globalThis.String(from[field])))
 })

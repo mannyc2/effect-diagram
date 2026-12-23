@@ -5,6 +5,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as RegExp from "effect/RegExp"
+import * as Result from "effect/Result"
 import type * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
@@ -36,8 +37,19 @@ export interface Kind {
 export const fieldsOf = ({ schema }: Pick<Kind, "schema">) =>
   SchemaAST.isObjects(schema.ast) ? schema.ast.propertySignatures : []
 
-/** The field that says which part holds a part of `coll`, and in which collections that part is. */
-const holderOf = (kind: Kind, coll: string) => Option.getOrUndefined(Part.parentRef(kind.catalog, coll))
+/**
+ * For a collection, the field that says which group holds a part, and the collections those groups are in: none when no
+ * line opens such a group, and the field is a line's own to say.
+ */
+const holdersOf = (kind: Kind, form: Form) => {
+  const nests = Array.flatMap(form.statements, (s) => (s.holds && s.coll !== undefined ? [s.coll] : []))
+  const of = (coll: string) =>
+    Option.getOrUndefined(
+      Option.filter(Part.parentRef(kind.catalog, coll), (r) => Array.some(r.to, (c) => nests.includes(c)))
+    )
+  const all = new Map(Array.map(kind.collections, ({ key }) => [key, of(key)]))
+  return (coll: string) => all.get(coll)
+}
 
 const spanOf = (l: Line): Span => {
   const column = l.column ?? 1
@@ -62,20 +74,23 @@ const grouped = <A>(all: ReadonlyArray<A>, key: (a: A) => unknown): Map<unknown,
 
 /** A collection in the order its lines are written: what no group holds, then what each group holds, by group. */
 const ordered = (
-  kind: Kind,
+  holderOf: ReturnType<typeof holdersOf>,
   coll: string,
   parts: (coll: string) => ReadonlyArray<Fields>,
   asRead = false
 ): ReadonlyArray<Fields> => {
   const all = parts(coll)
-  const holder = holderOf(kind, coll)
+  const holder = holderOf(coll)
   if (holder === undefined || asRead) return all
   const held = grouped(all, (p) => p[holder.field])
   const walk = (id: unknown): ReadonlyArray<Fields> =>
     Array.flatMap(held.get(id) ?? [], (p) => [p, ...(p["id"] === undefined ? [] : walk(p["id"]))])
   const out = holder.to.includes(coll)
     ? walk(undefined)
-    : Array.flatMap([undefined, ...Array.map(ordered(kind, holder.to[0] ?? "", parts), idOf)], (g) => held.get(g) ?? [])
+    : Array.flatMap(
+      [undefined, ...Array.map(ordered(holderOf, holder.to[0] ?? "", parts), idOf)],
+      (g) => held.get(g) ?? []
+    )
   return out.length === all.length ? out : all
 }
 
@@ -83,6 +98,7 @@ type Open = { readonly part: Fields; readonly block: Block; readonly at: Span; r
 
 /** Reads a text into the fields of a model, with each part's span; what no line reads is a `syntax` problem. */
 export const read = (kind: Kind, form: Form) => {
+  const holderOf = holdersOf(kind, form)
   const flags = `su${form.ignoreCase ? "i" : ""}`
   const compiled = new Map<Body | Statement | Form, globalThis.RegExp>()
   const regex = (of: Body | Statement | Form, re: string): globalThis.RegExp => {
@@ -95,12 +111,10 @@ export const read = (kind: Kind, form: Form) => {
   const required = Array.map(Array.filter(fieldsOf(kind), (p) => !SchemaAST.isOptional(p.type)), (p) => p.name)
   const inOrder = Array.flatMap(form.statements, (s) => (s.mention || s.asRead ? [s.coll] : []))
   const inTurn = Array.sortWith(form.statements, (s) => s.last === true, Order.Boolean)
-  const ends = new Map(Array.map(kind.collections, (c) => [c.key, c.ends]))
+  const keyings = new Map(Array.map(kind.collections, (c) => [c.key, c]))
   const keyOf = (coll: string, part: Fields): string => {
-    const [from, to] = ends.get(coll) ?? []
-    return part["id"] === undefined && from !== undefined && to !== undefined
-      ? `${str(part[from])}->${str(part[to])}`
-      : idOf(part)
+    const { ends, id = "id" } = keyings.get(coll) ?? {}
+    return part[id] === undefined && ends ? `${str(part[ends[0]])}->${str(part[ends[1]])}` : str(part[id])
   }
   return (text: string) => {
     const problems: Array<Problem.Problem> = []
@@ -123,7 +137,7 @@ export const read = (kind: Kind, form: Form) => {
     const leave = (): void => {
       const top = open.pop()
       for (const [coll, part] of top?.seen ?? []) {
-        const holder = holderOf(kind, coll)
+        const holder = holderOf(coll)
         if (top && part !== top.part && holder?.to.includes(top.block.coll)) part[holder.field] ??= top.part["id"]
       }
     }
@@ -139,12 +153,19 @@ export const read = (kind: Kind, form: Form) => {
         if (!ids.has(key)) ids.set(key, part)
         return see(coll, part)
       },
-      named: (coll, { label, ...said }) => {
+      named: (coll, { label, ...said }, own = false) => {
         const known = cx.find(coll, said.id)
-        if (known && open.at(-1)?.block.fresh !== true) see(coll, known)
+        const { fresh = false } = open.at(-1)?.block ?? {}
+        if (known && (!fresh || (own && fresh === "or declared"))) see(coll, known)
         return known ? merge(known, said) : cx.add(coll, merge({}, { ...said, label }))
       },
       inside: () => open.at(-1)?.part,
+      column: () => span.column,
+      drop: (coll, is) => {
+        const [gone, kept] = Array.partition(parts(coll), (p) => (is(p) ? Result.succeed(p) : Result.fail(p)))
+        for (const p of gone) ids.delete(`${coll}/${keyOf(coll, p)}`)
+        colls.set(coll, kept)
+      },
       until: (block) => {
         const over = (o: Open) =>
           block.tree ? o.at.column >= span.column : o.block.close === undefined && o.block.coll === block.coll
@@ -202,15 +223,13 @@ export const read = (kind: Kind, form: Form) => {
     }
     // A name that turned out to be a group's stood for no part of its own.
     for (const { key } of kind.collections) {
-      const groups = Array.filter(holderOf(kind, key)?.to ?? [], (c) => c !== key)
-      const isGroup = (p: Fields) => Array.some(groups, (g) => cx.find(g, idOf(p)) !== undefined)
-      for (const p of Array.filter(parts(key), isGroup)) ids.delete(`${key}/${idOf(p)}`)
-      colls.set(key, Array.filter(parts(key), (p) => !isGroup(p)))
+      const groups = Array.filter(holderOf(key)?.to ?? [], (c) => c !== key)
+      if (groups.length > 0) cx.drop(key, (p) => Array.some(groups, (g) => cx.find(g, idOf(p)) !== undefined))
     }
     for (const run of later) run()
     const found = Array.map(
       kind.collections,
-      ({ key }) => [key, ordered(kind, key, parts, inOrder.includes(key))] as const
+      ({ key }) => [key, ordered(holderOf, key, parts, inOrder.includes(key))] as const
     )
     for (const [key, all] of found) {
       colls.set(key, [...all])
@@ -224,12 +243,13 @@ export const read = (kind: Kind, form: Form) => {
 }
 
 /** Writes a model's lines: the header, then each statement's lines in turn, a group's inside it. */
-export const write = (kind: Kind, form: Form) => (model: Fields): string => {
+export const write = (kind: Kind, form: Form) => (model: Fields, report: Writing["report"]): string => {
+  const holderOf = holdersOf(kind, form)
   const out: Array<string> = []
   const said = new Map<string, Array<Fields>>()
   let depth = 0
   const holding = new Map(Array.map(kind.collections, ({ key }) => {
-    const holder = holderOf(kind, key)
+    const holder = holderOf(key)
     const ids = new Set(Array.map(Array.flatMap(holder?.to ?? [], (c) => partsOf(model, c)), (g) => g["id"]))
     const of = (p: Fields) => (holder && ids.has(p[holder.field]) ? p[holder.field] : undefined)
     return [key, grouped(partsOf(model, key), of)] as const
@@ -260,9 +280,14 @@ export const write = (kind: Kind, form: Form) => (model: Fields): string => {
     }
     Array.forEach(rest, (p) => put(coll, p))
   }
-  const sectionsLast = Array.sortWith(form.statements, (s) => s.sections === true, Order.Boolean)
+  // What no section holds comes before the first of them.
+  const [early, after] = Array.span(form.statements, (s) => !s.sections)
+  const sections = Array.flatMap(after, (s) => (s.sections ? [s.coll] : []))
+  const isLoose = (s: Statement) =>
+    !s.sections && Array.some(holderOf(s.coll ?? "")?.to ?? [], (c) => sections.includes(c))
+  const inPlace = [...early, ...Array.sortWith(after, (s) => !isLoose(s), Order.Boolean)]
   const scope = (group: Fields | undefined): void => {
-    for (const s of sectionsLast) {
+    for (const s of inPlace) {
       s.write?.(at, group)
       const { coll = "", mention } = s
       if (coll === "" || Array.findFirst(form.statements, (l) => l.coll === coll).pipe(Option.getOrUndefined) !== s) {
@@ -275,7 +300,9 @@ export const write = (kind: Kind, form: Form) => (model: Fields): string => {
   }
   const at: Writing = {
     model,
+    report,
     parts: (coll) => said.get(coll) ?? [],
+    held,
     line: (t, back = 0) => void out.push(String.repeat("  ", depth - back) + String.trimEnd(t)),
     block: (head, body, close) => {
       at.line(head)

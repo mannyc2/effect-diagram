@@ -119,7 +119,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     }),
     lines.on("classes", F.line`click ${F.name(NAME)} href ${TARGET}`),
     F.unwritten(lines.on("classes", F.line`link ${F.name(NAME)} ${TARGET}`)),
-    K.skip("(?:click|link|callback)", "the callback on"),
+    K.skip("(?:click|link|callback)\\s+(.*)", "the callback on "),
     // Lollipops last, as the relations that write them are.
     {
       ...K.styles(STYLED),

@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 import { ErDiagram } from "./index.ts"
@@ -19,20 +18,21 @@ const NAME: F.Names = {
   re: "(?:\"[^\"]*\"|[^\\s\"|{}:\\[\\]]+?)(?::::[\\w,-]+)?",
   read: (raw) => {
     const [, said = "", names] = /^("[^"]*"|.*?)(?::::([\w,-]+))?$/.exec(raw) ?? []
-    return { ...R.idOf(said, "entity"), class: names }
+    return { ...K.idOf(said, "entity"), class: names }
   },
   write: (id) => (/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
 }
 /** An attribute's type or name: in backticks when it holds a space. */
 const WORD: F.As = {
   re: "`[^`]*`|[^\\s\"`]+",
-  read: R.clean,
+  read: K.clean,
   write: (w) => (/^[^\s"`{}]+$/.test(w) ? w : `\`${w}\``)
 }
 const KEY: F.As = { re: "\\b(?:PK|FK|UK)\\b", read: String.toUpperCase, write: globalThis.String }
-const COMMENT: F.As = { ...K.LABEL, re: "\"[^\"]*\"" }
+const COMMENT: F.As = /*#__PURE__*/ (() => ({ ...K.LABEL, re: "\"[^\"]*\"" }))()
 /** A relationship's label: a word as it is, any other quoted. */
-const SAID: F.As = { ...K.LABEL, re: ".*", write: (s) => (/^[\w-]+$/.test(s) ? s : R.quote(s)) }
+const SAID: F.As =
+  /*#__PURE__*/ (() => ({ ...K.LABEL, re: ".*", write: (s) => (/^[\w-]+$/.test(s) ? s : K.quote(s)) }))()
 
 // dprint-ignore: a cardinality, its mark at the left end and at the right, and its words
 const CARDS = [
@@ -49,7 +49,7 @@ const STYLED: K.Styled = { colls: ["entities"], names: NAME }
 /** A crow's-foot mark's brace masked, so the block reader takes it for no block. */
 const split = (text: string): ReadonlyArray<F.Line> => {
   const masked = String.replace(String.replace(text, /([o|])\{/g, "$1\uE000"), /\}([o|])/g, "\uE001$1")
-  return Array.map(R.braced(masked), (l) => ({
+  return Array.map(K.braced(masked), (l) => ({
     ...l,
     text: String.replace(String.replace(l.text, /\uE000/g, "{"), /\uE001/g, "}")
   }))

@@ -6,10 +6,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 import { Cynefin } from "./index.ts"
@@ -17,7 +16,8 @@ import { Cynefin } from "./index.ts"
 const lines = /*#__PURE__*/ F.of(Cynefin)
 
 const ESCAPES: Readonly<Record<string, string>> = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "0": "\0" }
-const TEXT: F.As = { ...K.QUOTED, read: (raw) => R.unescape(String.slice(raw, 1, -1), ESCAPES) }
+const TEXT: F.As =
+  /*#__PURE__*/ (() => ({ ...K.QUOTED, read: (raw) => K.unescape(String.slice(raw, 1, -1), ESCAPES) }))()
 const NAME = "(complex|complicated|clear|chaotic|confusion)\\b"
 
 /** A domain by its name, which is its id. */
@@ -37,7 +37,7 @@ const block = /*#__PURE__*/ lines.group("domains", /*#__PURE__*/ domain("id"))
 
 /** A domain's name and the items after it, each on a line of its own. */
 const split = (text: string): ReadonlyArray<F.Line> =>
-  Array.flatMap(R.descrLines(text), (l) => {
+  Array.flatMap(K.descrLines(text), (l) => {
     const [, name = "", items] = /^\s*(\w*)((?:\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))+)\s*$/.exec(l.text) ?? []
     if (items === undefined) return [l]
     const all = Array.map([...String.matchAll(items, /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g)], ([text]) => text)
@@ -63,7 +63,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       }
     },
     lines.add("items", F.text("text", TEXT), {
-      id: (i) => R.slug(F.str(i["text"])),
+      id: (i) => K.slug(F.str(i["text"])),
       outside: () => "an item comes after its domain's name"
     }),
     lines.add("moves", F.line`${domain("from")} --> ${domain("to")}${F.opt` : ${F.text("label", TEXT)}`}`, {

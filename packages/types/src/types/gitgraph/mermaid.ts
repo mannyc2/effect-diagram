@@ -4,11 +4,10 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -25,7 +24,7 @@ const KINDS: Readonly<Record<string, string | undefined>> = {
   REVERSE: "reverse",
   HIGHLIGHT: "highlight"
 }
-const slug = (t: string) => (ID.test(t) ? t : R.dashSlug(t, "x"))
+const slug = (t: string) => (ID.test(t) ? t : K.dashSlug(t, "x"))
 /** An id for a name as written, and the name itself (`field`) when the id does not say it. */
 const idOf = (cx: F.Reading, coll: string, field: string, text: string): F.Fields => {
   const id = F.unique(slug(text), (id) => cx.find(coll, id) !== undefined, "-")
@@ -62,7 +61,7 @@ const wordsOf = (rest: string, cx: F.Reading): ReadonlyArray<Word> | undefined =
   if (left !== "") return cx.fail(`cannot read "${left}"`)
   return Array.map(
     [...String.matchAll(rest, word)],
-    ([, key = "", raw = ""]) => [key, R.unquote(raw, { escapes: false }), String.startsWith(raw, "\"")]
+    ([, key = "", raw = ""]) => [key, K.unquote(raw, true), String.startsWith(raw, "\"")]
   )
 }
 

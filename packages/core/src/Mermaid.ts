@@ -8,8 +8,7 @@ import * as Data from "@effect-diagram/doc/Data"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Yaml from "effect/encoding/Yaml"
@@ -138,69 +137,12 @@ const joined = (front: unknown, own: unknown): unknown => {
   return { ...front, ...own, ...(rules.length === 0 ? {} : { rules }) }
 }
 
-/** What `make` needs of a form, or of a grammar until the last type has a form. */
-interface Engine<M> {
-  readonly keyword: string
-  readonly aliases?: ReadonlyArray<string> | undefined
-  readonly ignoreCase?: boolean | undefined
-  readonly lines: (text: string, front: F.Fields) => {
-    readonly model: F.Fields
-    readonly problems: ReadonlyArray<Prob>
-    readonly spans: ReadonlyMap<string, ReadonlyArray<Span>>
-  }
-  readonly setting: ReturnType<typeof K.setting>
-  readonly front: (model: F.Fields) => Record<string, unknown>
-  readonly print: (model: F.Fields, report: F.Writing["report"]) => string
-  readonly losses: (
-    text: string,
-    back: () => Result.Result<Read<M>, Problem.DiagramError>,
-    model: M
-  ) => ReadonlyArray<Prob>
-}
-const formed = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Engine<M> => ({
-  ...form,
-  lines: F.read(diagram, form),
-  setting: K.setting(diagram, form),
-  front: K.front(form),
-  print: F.write(diagram, form),
-  losses: (_, back, model) => K.losses(diagram, back(), model)
-})
-/* oxlint-disable typescript/consistent-type-assertions -- the bridge to a grammar goes with the last one */
-const legacy = <M>(grammar: Grammar.Grammar<M>): Engine<M> => ({
-  keyword: grammar.keyword,
-  aliases: grammar.aliases,
-  ignoreCase: grammar.ignoreCase,
-  lines: (text, front) => {
-    const { model, problems, spans } = Grammar.read(grammar)(text, { front })
-    const fields = Predicate.isObject(model) ? Record.filter(model, Predicate.isNotUndefined) : {}
-    return { model: fields, problems, spans }
-  },
-  setting: (m, path, v, report) => {
-    const next = grammar.readFront?.(m as M, path, v, report)
-    return Predicate.isObject(next) ? next : undefined
-  },
-  front: (m) => ({ layout: m["layout"], look: m["look"], ...grammar.writeFront?.(m as M) }),
-  print: (m) => Grammar.print(grammar)(m as M).text,
-  losses: (_, back, model) => {
-    const read = back()
-    return [
-      ...Grammar.print(grammar)(model).problems,
-      ...(Result.isFailure(read) && "problems" in read.failure.reason
-        ? Array.map(
-          Array.filter(read.failure.reason.problems, (p) => p.code === "syntax"),
-          (p) =>
-            Problem.make("unsupported", "", `Mermaid would not read this back: ${p.message}`, { severity: "error" })
-        )
-        : [])
-    ]
-  }
-})
-/* oxlint-enable typescript/consistent-type-assertions */
-
 /** Pairs a diagram type with its form. */
-export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form | Grammar.Grammar<M>): Codec<M> => {
-  const engine: Engine<M> = "_read" in form ? legacy(form) : formed(diagram, form)
-  const { front: frontOf, lines, losses, print, setting } = engine
+export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<M> => {
+  const lines = F.read(diagram, form)
+  const print = F.write(diagram, form)
+  const setting = K.setting(diagram, form)
+  const frontOf = K.front(form)
   const core = (k: string) => CORE.includes(k) && Array.some(F.fieldsOf(diagram), (p) => p.name === k)
 
   /** Reads what a block says into the model: the core keys it keeps, what `setting` reads; the rest is lost. */
@@ -285,15 +227,15 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form | Gramma
     const yaml = Record.isEmptyRecord(front) ? "" : Result.getOrElse(Yaml.stringify(front), () => "")
     const said: Array<Prob> = []
     const text = `${yaml === "" ? "" : `---\n${yaml}---\n`}${print(own, (p) => void said.push(p))}\n`
-    return { text, problems: [...said, ...losses(text, () => read(text), model)] }
+    return { text, problems: [...said, ...K.losses(diagram, read(text), model)] }
   }
   const issue = (message: string, code: string, input: unknown) =>
     new SchemaIssue.InvalidValue({ message, "diagram/code": code }, input)
   return {
     _tag: "MermaidCodec",
-    keyword: engine.keyword,
-    keywords: [engine.keyword, ...(engine.aliases ?? [])],
-    ignoreCase: engine.ignoreCase === true,
+    keyword: form.keyword,
+    keywords: [form.keyword, ...(form.aliases ?? [])],
+    ignoreCase: form.ignoreCase === true,
     codec: Schema.String.pipe(Schema.decodeTo(Schema.toType(diagram.schema), {
       decode: SchemaGetter.transformEffect((text: string) =>
         Effect.fromResult(Result.mapBoth(read(text), {

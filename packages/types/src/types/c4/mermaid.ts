@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -26,7 +25,7 @@ const PLAIN = ["id", "label", "technology", "tags", "link"]
 const RELATION = ["from", "to", "label", "technology", "description"]
 
 const quoted = (s: string) =>
-  `"${String.replace(String.replace(String.slice(R.quote(s), 1, -1), /^`|`$/g, ""), /\n/g, "<br>")}"`
+  `"${String.replace(String.replace(String.slice(K.quote(s), 1, -1), /^`|`$/g, ""), /\n/g, "<br>")}"`
 const argument = (name: string, v: unknown): string => {
   const s = globalThis.String(v ?? "")
   return /^(id|from|to)$/.test(name) && /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(s) ? s : quoted(s)
@@ -44,7 +43,7 @@ const args = (
     const all = String.matchAll(raw, /\s*(?:"([^"]*)"\s*|\$(\w+)\s*=\s*"([^"]*)"\s*|([^,]*))(?:,|$)/g)
     Array.forEach([...all], ([, text, key, named, bare], i) => {
       const name = key === undefined ? places[i] : NAMES[key] ?? key
-      const value = R.clean(text ?? named ?? bare ?? "")
+      const value = K.clean(text ?? named ?? bare ?? "")
       if (value === "") return
       if (name !== undefined && name !== "sprite" && [...places, ...keyed].includes(name)) to[name] = value
       else cx.report(K.lossy(`${call}${name ?? "extra argument"} "${value}" is not kept`))
@@ -103,15 +102,17 @@ const relation = /*#__PURE__*/ args(RELATION)
 
 const PAINT = ["fill", "color", "stroke"] as const
 const paintOf = (said: F.Fields, names: ReadonlyArray<string>) =>
-  R.defined({ fill: said[names[0] ?? ""], color: said[names[1] ?? ""], stroke: said[names[2] ?? ""] })
+  K.defined({ fill: said[names[0] ?? ""], color: said[names[1] ?? ""], stroke: said[names[2] ?? ""] })
 const ELEMENT_PAINT = ["bgColor", "fontColor", "borderColor"]
 const RELATION_PAINT = ["", "textColor", "lineColor"]
-const elementStyle = /*#__PURE__*/ args(["id", ...ELEMENT_PAINT, "sprite", "technology"], {
-  call: "UpdateElementStyle's "
-})
-const relationStyle = /*#__PURE__*/ args(["from", "to", ...Array.drop(RELATION_PAINT, 1)], {
-  call: "UpdateRelStyle's "
-})
+const elementStyle = /*#__PURE__*/ (() =>
+  args(["id", ...ELEMENT_PAINT, "sprite", "technology"], {
+    call: "UpdateElementStyle's "
+  }))()
+const relationStyle = /*#__PURE__*/ (() =>
+  args(["from", "to", ...Array.drop(RELATION_PAINT, 1)], {
+    call: "UpdateRelStyle's "
+  }))()
 
 /** `UpdateElementStyle` and `UpdateRelStyle` lines as look rules. */
 const STYLED: K.Styled = {
@@ -166,12 +167,12 @@ const style: F.Statement = {
     else cx.report(K.lossy(`the style for ${key}, not yet named, is not kept`))
   },
   write: ({ line, model }, group) => {
-    if (!group) Array.forEach(R.carry(K.lookOf(model), K.ruleLine(model, STYLED)).lines, line)
+    if (!group) Array.forEach(K.carry(K.lookOf(model), K.ruleLine(model, STYLED)).lines, line)
   }
 }
 
 /** A relation; one more between the same two ends says the first again. */
-const relate: F.Statement = {
+const relate: F.Statement = /*#__PURE__*/ (() => ({
   coll: "relations",
   line: { re: `${way.re}${relation.re}` },
   read: ([kw = "", raw = ""], cx) => {
@@ -190,7 +191,7 @@ const relate: F.Statement = {
     out.line(`${way.write(r, out)}${relation.write({ ...r, label: r["label"] ?? "" }, out)}`)
     return true
   }
-}
+}))()
 
 /** How many a row holds: `$c4ShapeInRow="3", $c4BoundaryInRow="1"`, or both by place. */
 const rows: F.Piece<{ readonly elementsInRow: number; readonly boundariesInRow: number }> = {
@@ -213,7 +214,7 @@ const rows: F.Piece<{ readonly elementsInRow: number; readonly boundariesInRow: 
 
 /** A brace on a line of its own is the end of the line before it. */
 const split = (text: string): ReadonlyArray<F.Line> =>
-  Array.reduce(R.braced(text), Array.empty<F.Line>(), (out, l) => {
+  Array.reduce(K.braced(text), Array.empty<F.Line>(), (out, l) => {
     const last = String.trim(l.text) === "{" ? out.pop() : undefined
     out.push(last ? { ...last, text: `${last.text} {` } : l)
     return out

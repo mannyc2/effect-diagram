@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import { Journey } from "./index.ts"
 
 const lines = /*#__PURE__*/ F.of(Journey)
@@ -16,7 +15,7 @@ const ACTOR = /*#__PURE__*/ K.bare(/[:,]/, "[^,]*")
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "journey",
   expects: "a section, or a task with its score, such as Make tea: 3: Me",
-  lines: R.descrLines,
+  lines: K.descrLines,
   statements: [
     K.meta("front"),
     lines.group("sections", K.SECTION, K.SECTIONED),

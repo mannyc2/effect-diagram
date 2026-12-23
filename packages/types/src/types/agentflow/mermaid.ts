@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -29,7 +28,7 @@ const props: F.Piece<{ readonly meta: unknown }> = {
   re: "@\\{([^}]*)\\}",
   read: (to, [raw = ""], cx) => {
     const isFlow = cx.coll === "flows"
-    for (const [k, v] of R.metaOf(raw)) {
+    for (const [k, v] of K.metaOf(raw)) {
       if (k === "label") to["label"] = v
       else if (isFlow && k === "view" && v === "collapsed") to["collapsed"] = true
       else if (isFlow || k !== "shape") F.merge(to, { meta: { [k]: v } })
@@ -43,7 +42,7 @@ const props: F.Piece<{ readonly meta: unknown }> = {
       ...(kind === undefined || kind === "connector" ? [] : [`shape: ${F.str(kind)}`]),
       ...(collapsed === true ? ["view: \"collapsed\""] : [])
     ]
-    return first.length > 0 || !Record.isEmptyRecord(more) ? R.formatMeta(more, first) : undefined
+    return first.length > 0 || !Record.isEmptyRecord(more) ? K.formatMeta(more, first) : undefined
   }
 }
 const label = /*#__PURE__*/ (() => F.opt`[${F.text("label", K.LABEL)}]`)()
@@ -52,8 +51,9 @@ const read: F.Piece<unknown> = /*#__PURE__*/ (() => {
   const { re, read } = F.line`${{ ...props, optional: true }}${F.opt`${K.classes}`}`
   return { re, read, write: () => "" }
 })()
-const node = /*#__PURE__*/ F.line`${F.name(NAME)}${label}${{ ...props, optional: true }}${F.opt`${K.classes}`}`
-const named = /*#__PURE__*/ F.line`${F.name(NAME)}${label}${read}`
+const node =
+  /*#__PURE__*/ (() => F.line`${F.name(NAME)}${label}${{ ...props, optional: true }}${F.opt`${K.classes}`}`)()
+const named = /*#__PURE__*/ (() => F.line`${F.name(NAME)}${label}${read}`)()
 const flowProps = /*#__PURE__*/ (() => lines.on("flows", F.line`${F.name(NAME)}${props}`))()
 
 /** `--> `, `-.-`, `--x`, with the line's own id before it and its label in bars or amid the dashes. */
@@ -68,7 +68,7 @@ const link: F.Piece<{ readonly id: string; readonly kind: string; readonly label
     }),
   write: ({ id, kind, label }) =>
     (id === undefined ? "" : `${F.str(id)}@`) + (kind === "failure" ? "--x" : kind === "reference" ? "-.-" : "-->")
-    + (label === undefined ? "" : `|${R.quote(F.str(label))}|`)
+    + (label === undefined ? "" : `|${K.quote(F.str(label))}|`)
 }
 /** Every `global` block opens the one shared flow. */
 const shared: F.Piece<{ readonly shared: boolean }> = {
@@ -112,7 +112,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
         const [id = "", said = ""] = got
         if (cx.find("flows", id)) return flowProps.read(got, cx)
         if (cx.find("steps", id) || !cx.find("lines", id)) return false
-        cx.report(K.lossy(`${Array.join(R.metaOf(said).keys(), ", ")} on the line ${id} is not kept`))
+        cx.report(K.lossy(`${Array.join(K.metaOf(said).keys(), ", ")} on the line ${id} is not kept`))
       }
     },
     lines.chain("lines", { nodes: "steps", node, link, ends: ["from", "to"] }),

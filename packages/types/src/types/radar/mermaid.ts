@@ -3,10 +3,10 @@
  *
  * @since 1.0.0
  */
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Result from "effect/Result"
@@ -16,14 +16,14 @@ import { Radar } from "./index.ts"
 const lines = /*#__PURE__*/ F.of(Radar)
 const NAME: F.Names = { re: "\\w(?:[-\\w]*\\w)?", read: (id) => ({ id }), write: globalThis.String }
 /** The words shown for an axis or a curve, when they are not its id. */
-const label: F.Piece<{ readonly label: string | undefined }> = {
+const label: F.Piece<{ readonly label: string | undefined }> = /*#__PURE__*/ (() => ({
   re: `(${K.QUOTED.re})`,
   read: (to, [raw = ""]) => {
     const said = K.QUOTED.read(raw)
     if (said !== to["id"]) to["label"] = said
   },
   write: ({ label }) => (label === undefined ? undefined : K.QUOTED.write(F.str(label)))
-}
+}))()
 const number = (v: unknown, { report }: F.Writing) => {
   if (globalThis.Number(v) < 0) report(K.unread(`${F.str(v)} in a radar chart`))
   return F.written(globalThis.Number(v))
@@ -32,7 +32,7 @@ const bound = <const K extends "min" | "max">(field: K) => ({
   ...F.num(field, `the ${field}`),
   write: (m: F.Fields, out: F.Writing) => (m[field] === undefined ? undefined : number(m[field], out))
 })
-const ticks: F.Piece<{ readonly ticks: number }> = {
+const ticks: F.Piece<{ readonly ticks: number }> = /*#__PURE__*/ (() => ({
   ...F.num("ticks", "the ticks"),
   read: (to, [raw], cx) => {
     const said = globalThis.Number(raw)
@@ -41,7 +41,7 @@ const ticks: F.Piece<{ readonly ticks: number }> = {
     if (n !== said) cx.report(K.lossy(`ticks ${raw} is ${n}`, "/ticks"))
     to["ticks"] = n
   }
-}
+}))()
 
 /** A curve's values, in the axes' order or each after its axis's id. */
 const values: F.Piece<{ readonly values: ReadonlyArray<number> }> = {

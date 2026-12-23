@@ -107,6 +107,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
     )
       .toEqual([
         "Mermaid reads no y-axis with a high end ",
+        "Mermaid reads no name \"say \\\"hi\\\"\"",
         "line 3: does not read: classDef a-b; exp",
         "line 4: not a style: radius: 2.5"
       ])

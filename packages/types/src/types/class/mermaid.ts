@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 import { ClassDiagram } from "./index.ts"
@@ -27,8 +26,8 @@ const NAME: F.Names = {
   write: (id) => (PLAIN.test(id) ? id : `\`${id}\``)
 }
 const ANY: F.As = { re: ".*?", read: globalThis.String, write: globalThis.String }
-const COUNT: F.As = { ...K.LABEL, re: "\"[^\"]*\"" }
-const SAID: F.As = { ...K.LABEL, write: (s) => String.replace(s, /\n/g, "<br>") }
+const COUNT: F.As = /*#__PURE__*/ (() => ({ ...K.LABEL, re: "\"[^\"]*\"" }))()
+const SAID: F.As = /*#__PURE__*/ (() => ({ ...K.LABEL, write: (s) => String.replace(s, /\n/g, "<br>") }))()
 
 // dprint-ignore: an end, its mark at `from` and its mark at `to`
 const ENDS = [
@@ -36,7 +35,8 @@ const ENDS = [
   ["filled-diamond", "*", "*"]
 ] as const
 const LINE = [[undefined, "--"], ["dashed", ".."], ["solid", "--"]] as const
-const ARROW = /*#__PURE__*/ F.line`${F.words("tail", ENDS)}${F.words("line", LINE)}${F.words("head", ENDS, 1)}`
+const ARROW =
+  /*#__PURE__*/ (() => F.line`${F.words("tail", ENDS)}${F.words("line", LINE)}${F.words("head", ENDS, 1)}`)()
 
 const isCircle = (c: F.Fields): boolean => c["kind"] === "lollipop"
 /** A relation's end that is an interface's circle: a class of its own each time, named by its label. */
@@ -84,7 +84,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "classDiagram",
   expects: "a class, a member such as Duck : +swim(), or a relation such as Animal <|-- Duck",
   aliases: ["classDiagram-v2"],
-  lines: R.braced,
+  lines: K.braced,
   directed: true,
   styled: STYLED,
   statements: [

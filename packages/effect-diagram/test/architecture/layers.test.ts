@@ -85,7 +85,7 @@ type Group =
 const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["doc", /^(Part|Problem|Patch|Order|Data|GraphView|Kernel|Digest|Observe)\.ts$/],
   ["doc", /^internal\/(model\/[^/]+|observe\/[^/]+|formats\/lines\.ts)$/],
-  ["grammar", /^(Grammar\.ts|internal\/formats\/grammar(Types)?\.ts)$/],
+  ["grammar", /^(Grammar\.ts|internal\/formats\/(engine|pieces|statements)\.ts)$/],
   ["scale", /^(Scale|Time)\.ts$/],
   ["text", /^(Text\.ts|FontFiles\.ts|fonts\/[^/]+|internal\/scene\/(text|textTypes|geist)\.ts)$/],
   [

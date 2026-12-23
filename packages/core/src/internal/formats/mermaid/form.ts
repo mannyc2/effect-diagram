@@ -5,7 +5,7 @@
 import type * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
@@ -16,11 +16,15 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { DIRECTIONS } from "./meta.ts"
 import { joinLines } from "./scan.ts"
-import { carry, multiRuleLine, styleOf } from "./style.ts"
+import { carry, cssOf, styleOf } from "./style.ts"
 import { brs, clean, dashSlug, defined, escapeQuote, quote, slug, unescape } from "./text.ts"
 
+/** Mermaid's direction words and arrows as layout directions: `TD` is `TB`, and `v`, `^`, `>` and `<` point the way. */
+// dprint-ignore: a table
+export const DIRECTIONS: Readonly<Record<string, Layout.Direction>> = {
+  TB: "TB", TD: "TB", BT: "BT", LR: "LR", RL: "RL", v: "TB", "^": "BT", ">": "LR", "<": "RL"
+}
 /** A label: quoted, or plain up to what follows it; Mermaid's entities and `<br>` read; written quoted. */
 export const LABEL: F.As = { re: "\"[^\"]*\"|.*?", read: clean, write: quote }
 /** A text the chart grammars quote, its quotes and backslashes escaped. */
@@ -190,15 +194,20 @@ export interface Styled {
   readonly only?: boolean | undefined
 }
 
-/** A look rule as the line that says it. */
-export const ruleLine = (m: F.Fields, { colls, more, only }: Styled) => (r: Look.Rule) =>
-  only ? more?.(r, m) : more?.(r, m) ?? multiRuleLine(r, colls[0] ?? "", (id) =>
-    Option.getOrUndefined(
-      Option.map(
-        Array.findFirst(colls, (c) => Array.some(F.partsOf(m, c), (p) => p["id"] === id)),
-        (c) => `${c}/${id}`
-      )
-    ))
+/** A look rule as the line that says it: a class's or a collection's as `classDef`, one part's as `style`. */
+export const ruleLine = (m: F.Fields, { colls, more, only }: Styled) => (r: Look.Rule): string | undefined => {
+  const own = more?.(r, m)
+  if (own !== undefined || only) return own
+  const { when: { class: name, collection, ids = [] }, set } = r
+  const css = cssOf(set)
+  if (css === undefined || Struct.keys(r.when).length !== 1) return undefined
+  if (name && /^[\p{L}\p{N}_-]+$/u.test(name) && name !== "default") return `classDef ${name} ${css}`
+  if (collection !== undefined) return collection === colls[0] ? `classDef default ${css}` : undefined
+  const [key = "", ...others] = ids
+  const id = String.replace(key, /^[^/]*\//, "")
+  const coll = Array.findFirst(colls, (c) => Array.some(F.partsOf(m, c), (p) => p["id"] === id))
+  return others.length === 0 && Option.exists(coll, (c) => `${c}/${id}` === key) ? `style ${id} ${css}` : undefined
+}
 
 /** `classDef` and `style` lines as look rules, and `class` lines (`word`) as the classes of the parts they name. */
 export const styles = (styled: Styled): F.Statement => {

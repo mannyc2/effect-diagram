@@ -3,7 +3,7 @@
  *
  * @since 1.0.0
  */
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import { grammar as flowchart } from "../flowchart/mermaid.ts"
 import { Swimlane } from "./index.ts"

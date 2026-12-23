@@ -7,11 +7,10 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -21,21 +20,21 @@ import { Wardley } from "./index.ts"
 
 const lines = /*#__PURE__*/ F.of(Wardley)
 
-const strip = (s: string): string => R.unquote(String.trim(s), { escapes: false })
+const strip = (s: string): string => K.unquote(String.trim(s), true)
 /** A name, quoted when it is more than words. */
 const NAME: F.As = {
   re: "\"[^\"]*\"|[^\"[\\]]+?",
   read: strip,
   write: (s) => (/^[A-Za-z][\w&()]*(?:[ \t-][\w&()]+)*$/.test(s) && !/->/.test(s) ? s : `"${s}"`)
 }
-const QUOTED: F.As = { ...NAME, write: (s) => `"${s}"` }
+const QUOTED: F.As = /*#__PURE__*/ (() => ({ ...NAME, write: (s) => `"${s}"` }))()
 /** The part a name stands for: by its id, its label, or the id its words make. */
 const byName = (all: ReadonlyArray<F.Fields>, name: string): F.Fields | undefined =>
   Option.getOrUndefined(Option.firstSomeOf(Array.map(
     [
       (n: F.Fields) => n["id"] === name,
       (n: F.Fields) => n["label"] === name,
-      (n: F.Fields) => n["id"] === R.slug(name)
+      (n: F.Fields) => n["id"] === K.slug(name)
     ],
     (is) => Array.findFirst(all, is)
   )))
@@ -68,14 +67,14 @@ const place = /*#__PURE__*/ (() => F.line`[${share("visibility")}, ${evolution}]
 const pipeOf = (model: F.Fields, n: F.Fields) =>
   Array.findFirst(F.partsOf(model, "nodes"), (p) => n["pipeline"] !== undefined && p["id"] === n["pipeline"])
 /** A node's name and place: a part of a pipeline says its evolution alone, and is as visible as its pipeline. */
-const node: F.Piece<{ readonly id: string; readonly label: string }> = {
+const node: F.Piece<{ readonly id: string; readonly label: string }> = /*#__PURE__*/ (() => ({
   re: `(${NAME.re})\\s*\\[\\s*${NUMBER}\\s*(?:,\\s*${NUMBER}\\s*)?\\]`,
   read: (to, [raw = "", a, b], cx) => {
     const name = strip(raw)
     const pipe = cx.inside()
     if (pipe && b !== undefined) return cx.fail(`a part of a pipeline has one value, its evolution: ${name} [e]`)
     if (!pipe && b === undefined) return cx.fail(`${name} needs two values: [visibility, evolution]`)
-    const id = R.slug(pipe ? `${F.idOf(pipe)}_${name}` : name)
+    const id = K.slug(pipe ? `${F.idOf(pipe)}_${name}` : name)
     Object.assign(to, { id }, name === id ? {} : { label: name })
     if (pipe) Object.assign(to, { pipeline: pipe["id"], visibility: pipe["visibility"] })
     else place.read(to, [a, b], cx)
@@ -83,7 +82,7 @@ const node: F.Piece<{ readonly id: string; readonly label: string }> = {
   },
   write: (n, out) =>
     `${called(n)} ${Option.isSome(pipeOf(out.model, n)) ? `[${evolution.write(n, out)}]` : place.write(n, out)}`
-}
+}))()
 const offset: F.Piece<{ readonly labelOffset: unknown }> = {
   re: "label\\s*\\[\\s*(-?\\d+)\\s*,\\s*(-?\\d+)\\s*\\]",
   optional: true,
@@ -110,15 +109,15 @@ const component = /*#__PURE__*/ (() =>
   ))()
 
 /** `pipeline Kettle {`: the components up to `}` are in it. It is written where the first of them is. */
-const pipeline: F.Statement = {
+const pipeline: F.Statement = /*#__PURE__*/ (() => ({
   line: { re: `pipeline\\s+(${NAME.re})\\s*\\{?` },
   close: "}",
   read: ([raw = ""], cx) => {
-    const part = cx.find("nodes", R.slug(strip(raw)))
+    const part = cx.find("nodes", K.slug(strip(raw)))
     if (part) cx.enter(part, { coll: "nodes", close: "}" })
     else cx.fail(`pipeline ${raw} names no component written before it`)
   }
-}
+}))()
 
 const SIZE = { minimum: 200, maximum: 10000 }
 const size: F.Piece<{ readonly size: unknown }> = {
@@ -153,7 +152,7 @@ const stages: F.Piece<{ readonly stages: unknown }> = {
     return all.length > 0 ? Array.join(all, " -> ") : undefined
   }
 }
-const listed: F.Piece<{ readonly annotationsAt: unknown }> = {
+const listed: F.Piece<{ readonly annotationsAt: unknown }> = /*#__PURE__*/ (() => ({
   re: place.re,
   read: (to, got, cx) => {
     const at: F.Fields = {}
@@ -161,7 +160,7 @@ const listed: F.Piece<{ readonly annotationsAt: unknown }> = {
     to["annotationsAt"] = at
   },
   write: ({ annotationsAt: at }, out) => (Predicate.isObject(at) ? place.write(at, out) : undefined)
-}
+}))()
 
 const PORTS = /*#__PURE__*/ F.words("flow", [["bidirectional", "+<>"], ["backward", "+<"], ["forward", "+>"]])
 /** A link's end, by the name its node has, which a later line may give it. */
@@ -200,7 +199,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   titled: true,
   lines: (text) =>
     Array.map(
-      R.descrLines(text),
+      K.descrLines(text),
       (l) => (/^\s*(?:accDescr\s*\{|%%)/.test(l.text) ? l : { ...l, text: String.replace(l.text, /\s+%%.*$/, "") })
     ),
   statements: [

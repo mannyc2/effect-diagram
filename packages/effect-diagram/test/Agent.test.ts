@@ -126,7 +126,7 @@ layer(live)("Agent", (it) => {
   it.effect("text both readers refuse: the Mermaid reader's message first, then the line form's", () =>
     Effect.gen(function*() {
       const refused = {
-        "quadrantChart\n  title Reach\n  Campaign A: [1.5, 0.6]\n": "not a point (a name, then [x, y] from 0 to 1)",
+        "quadrantChart\n  title Reach\n  Campaign A: [1.5, 0.6]\n": "or a point (a name, then [x, y] from 0 to 1)",
         "gitGraph\n  commit\n  branch a\n  branch a\n": "branch a exists already",
         "pie\n  \"Dogs\" : -1\n": "Expected a valid value",
         "timeline\n  title History\n  : an event\n": "events need a period before them"

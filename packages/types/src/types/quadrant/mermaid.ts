@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -51,12 +50,18 @@ const style: F.Piece<unknown> = {
     )
 }
 
+/** How far a point is, from 0 to 1. */
+const far = <const A extends "x" | "y">(field: A) => ({
+  ...F.num(field, field),
+  re: "(0*(?:0?\\.\\d+|0)|0*1(?:\\.0*)?)"
+})
+
 const axis = (word: string, field: "xAxis" | "yAxis"): F.Statement => ({
   line: { re: `${word}\\s+(.*)` },
   read: ([raw = ""], cx) => {
     const [low, high, more] = Array.map(String.split(raw, /\s*--+>\s*/), (s) => NAME.read(String.trim(s)))
     if (more !== undefined) return cx.fail(`an axis has two ends: ${raw}`)
-    cx.model[field] = R.defined({ low: low && (high === "" ? `${low} →` : low), high: high || undefined }) ?? {}
+    cx.model[field] = K.defined({ low: low && (high === "" ? `${low} →` : low), high: high || undefined }) ?? {}
   },
   write: ({ line, model, report }) => {
     const { high, low } = Predicate.isObject(model[field]) ? model[field] : {}
@@ -76,6 +81,18 @@ const quadrant: F.Statement = {
       const name = Predicate.isObject(quadrants) ? quadrants[q] : undefined
       if (name !== undefined) line(`quadrant-${i + 1} ${NAME.write(F.str(name))}`)
     })
+}
+/** Says the names Mermaid has no way to quote; it writes no line. */
+const named: F.Statement = {
+  line: { re: "(?!)" },
+  read: () => {},
+  write: ({ model, report }) => {
+    const { quadrants, xAxis, yAxis } = model
+    const names = Array.flatMap([xAxis, yAxis, quadrants], (o) => (Predicate.isObject(o) ? Record.values(o) : []))
+    for (const name of [...names, ...Array.map(F.partsOf(model, "points"), (p) => p["label"] ?? p["id"])]) {
+      if (/^\s*$|["\n]/.test(F.str(name))) report(K.unread(`name ${K.chartQuote(F.str(name))}`))
+    }
+  }
 }
 const classDef: F.Statement = {
   line: { re: "classDef\\s+(\\S+)\\s+(\\S.*)" },
@@ -101,12 +118,11 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     axis("x-axis", "xAxis"),
     axis("y-axis", "yAxis"),
     quadrant,
+    named,
     classDef,
     lines.add(
       "points",
-      F.line`${F.text("label", NAME)}${F.opt`${K.className}`}: [${F.num("x", "how far across")}, ${
-        F.num("y", "how far up")
-      }] ${style}`
+      F.line`${F.text("label", NAME)}${F.opt`${K.className}`}: [${far("x")}, ${far("y")}] ${style}`
     )
   ],
   config: { section: "quadrantChart", keys: { chartWidth: "width", chartHeight: "height" } }

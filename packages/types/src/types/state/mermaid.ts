@@ -5,10 +5,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -183,7 +182,7 @@ const write = (out: F.Writing): void => {
     }
     const own = wayOf(id, way)
     const regions = Array.filter(held, isRegion)
-    out.block(`state ${label === undefined ? "" : `${R.quote(F.str(label))} as `}${F.str(id)} {`, () => {
+    out.block(`state ${label === undefined ? "" : `${K.quote(F.str(label))} as `}${F.str(id)} {`, () => {
       if (regions.length === 0) scope(id, own)
       Array.forEach(regions, (r, i) => {
         if (i > 0) line("--", 1)
@@ -202,12 +201,12 @@ const noted: F.Piece<{ readonly for: string }> = {
   write: ({ for: id }) => (id === undefined ? undefined : F.str(id))
 }
 const side = /*#__PURE__*/ F.words("side", [["right", "right"], ["left", "left"], [undefined, "right"]])
-const SAID: F.As = { re: ".*", read: K.LABEL.read, write: globalThis.String }
+const SAID: F.As = /*#__PURE__*/ (() => ({ re: ".*", read: K.LABEL.read, write: globalThis.String }))()
 /** A note's text on its own line; one of several lines is a block. */
-const said: F.Piece<{ readonly text: string }> = {
+const said: F.Piece<{ readonly text: string }> = /*#__PURE__*/ (() => ({
   ...F.text("text", SAID),
   write: ({ text }) => (String.includes(F.str(text), "\n") ? undefined : F.str(text))
-}
+}))()
 const NOTE = { id: (_: F.Fields, n: number) => `note${n}` }
 
 const STYLED: K.Styled = { colls: ["states"], names: NAME, apart: true }
@@ -217,7 +216,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   aliases: ["stateDiagram-v2"],
   header: F.words("", [[undefined, "stateDiagram-v2", "stateDiagram"]]),
   expects: "a move such as Still --> Moving : push, a state such as Still : It waits, or a note",
-  lines: (text) => R.braced(text, true),
+  lines: (text) => K.braced(text, true),
   directed: true,
   styled: STYLED,
   statements: [
@@ -263,7 +262,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       },
       write: ({ line, model }) => {
         for (const { id, link } of F.partsOf(model, "states")) {
-          if (link !== undefined) line(`click ${F.str(id)} href ${R.quote(F.str(link))}`)
+          if (link !== undefined) line(`click ${F.str(id)} href ${K.quote(F.str(link))}`)
         }
       }
     },

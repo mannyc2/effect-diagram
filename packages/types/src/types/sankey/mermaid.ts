@@ -3,17 +3,18 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
-import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { Sankey } from "./index.ts"
 import { ALIGNMENT, SHOW_VALUES } from "./model.ts"
 
+/** A cell of a row, and its text: what quotes hold as it is, `""` in them a quote. */
+const CELL = "((?:[^,\"]|\"[^\"]*\")*)"
+const textOf = (raw: string) => String.trim(String.replace(String.replace(raw, /"((?:[^"]|"")*)"/g, "$1"), /""/g, "\""))
 /** A cell, quoted when it holds a comma, a quote or a line break. */
 const cell = (u: unknown): string => {
   const s = globalThis.String(u)
@@ -21,22 +22,19 @@ const cell = (u: unknown): string => {
 }
 
 const flow: F.Statement = {
-  line: { re: "(.*)" },
+  line: { re: `${CELL},${CELL},${CELL}` },
   coll: "links",
-  read: ([raw = ""], cx) => {
-    const cells = Result.getOrElse(R.csvRow(raw), () => [])
-    const [source = "", target = "", amount = ""] = Array.map(cells, String.trim)
+  read: (cells, cx) => {
+    const [source = "", target = "", amount = ""] = Array.map(cells, (c = "") => textOf(c))
     const value = Number.parseFloat(amount)
-    if (cells.length !== 3 || !Number.isFinite(value) || value < 0) {
-      return cx.fail(`not a flow (source, target, a value of 0 or more): ${String.slice(raw, 0, 60)}`)
-    }
+    if (!Number.isFinite(value) || value < 0) return cx.fail(`a flow's value is 0 or more, not ${amount || "nothing"}`)
     for (const name of [source, target]) {
       if (!Array.some(Array.fromIterable(cx.parts("nodes")), (n) => n["name"] === name)) cx.add("nodes", { name })
     }
     cx.add("links", { source, target, value })
   },
   part: ({ source, target, value }, { line }) => {
-    line(`${cell(source)},${cell(target)},${R.written(Number(value))}`)
+    line(`${cell(source)},${cell(target)},${F.written(Number(value))}`)
     return true
   }
 }

@@ -8,7 +8,7 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Mermaid from "@effect-diagram/core/Mermaid"
-import type * as Form from "@effect-diagram/grammar/Form"
+import type * as Form from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import type * as Layer from "effect/Layer"
 import * as Record from "effect/Record"

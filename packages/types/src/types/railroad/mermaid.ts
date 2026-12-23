@@ -7,10 +7,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -72,7 +71,7 @@ const scan = (src: string, notation: Notation): Array<Tok> => {
 }
 
 const ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t" }
-const unescape = (q: string) => R.unescape(String.slice(q, 1, -1), ESCAPES, true)
+const unescape = (q: string) => K.unescape(String.slice(q, 1, -1), ESCAPES, true)
 
 const seq = (elements: ReadonlyArray<Node>): Node =>
   elements.length === 1 && elements[0] !== undefined ? elements[0] : { type: "sequence", elements }
@@ -276,16 +275,16 @@ const formatDef = (notation: Notation) => {
   const writeTerminal = (value: string) => {
     if (notation !== "abnf") {
       return notation === "railroad"
-        ? `terminal(${R.escapeQuote(value)})`
-        : R.escapeQuote(value)
+        ? `terminal(${K.escapeQuote(value)})`
+        : K.escapeQuote(value)
     }
     return NUMVAL.test(value) ? value : `"${String.replace(value, /["\n]/g, "")}"`
   }
   const writeSpecial = (text: string, level: number) => {
-    if (notation === "railroad") return `special(${R.escapeQuote(text)})`
+    if (notation === "railroad") return `special(${K.escapeQuote(text)})`
     if (notation === "ebnf") return `? ${text} ?`
     if (notation === "peg" && (text === "." || PREDICATE.test(text))) return level === 3 ? `(${text})` : text
-    return notation === "abnf" ? `"<${String.replace(text, /["\n]/g, "")}>"` : R.escapeQuote(text)
+    return notation === "abnf" ? `"<${String.replace(text, /["\n]/g, "")}>"` : K.escapeQuote(text)
   }
   const writeList = (items: ReadonlyArray<Node>, level: number, at: number, name: string, sep: string) =>
     notation === "railroad"
@@ -302,7 +301,7 @@ const formatDef = (notation: Notation) => {
   }
   const write = (n: Node, level: number): string => {
     if (n.type === "terminal") return writeTerminal(n.value)
-    if (n.type === "nonterminal") return notation === "railroad" ? `nonterminal(${R.escapeQuote(n.name)})` : n.name
+    if (n.type === "nonterminal") return notation === "railroad" ? `nonterminal(${K.escapeQuote(n.name)})` : n.name
     if (n.type === "special") return writeSpecial(n.text, level)
     if (n.type === "sequence") return writeList(n.elements, level, 2, "sequence", " ")
     if (n.type === "choice") return writeList(n.alternatives, level, 1, "choice", bar)

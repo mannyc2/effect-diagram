@@ -6,10 +6,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import { Info } from "./index.ts"
 
 const lines = /*#__PURE__*/ F.of(Info)
@@ -19,7 +18,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "info",
   header: F.line`info${F.opt` ${SHOW}`}`,
   expects: "showInfo, a title or a description",
-  lines: R.descrLines,
+  lines: K.descrLines,
   statements: [K.meta("front"), F.unwritten(lines.own(F.line`${F.opt`info`}${F.some(SHOW)}`))]
 }))()
 

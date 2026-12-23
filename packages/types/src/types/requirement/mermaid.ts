@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as String from "effect/String"
 import { RequirementDiagram } from "./index.ts"
 
@@ -18,10 +17,10 @@ const KEYWORD =
 /** A requirement's or an element's name: a word, or quoted. */
 const NAME: F.Names = {
   re: "\"[^\"]*\"|\\w[^:,{<>=\\-\"]*?",
-  read: (raw) => R.idOf(String.trim(raw), "requirement"),
+  read: (raw) => K.idOf(String.trim(raw), "requirement"),
   write: (id) => (/^\w+$/.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
 }
-const HEAD: F.Names = { ...NAME, re: "\"[^\"]*\"|[^:]+?" }
+const HEAD: F.Names = /*#__PURE__*/ (() => ({ ...NAME, re: "\"[^\"]*\"|[^:]+?" }))()
 
 // dprint-ignore: a table
 const KINDS = [
@@ -37,7 +36,7 @@ const STYLED: K.Styled = { colls: BOTH, names: NAME }
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "requirementDiagram",
   expects: "a requirement or element with its {, or a relation such as a - satisfies -> b",
-  lines: R.braced,
+  lines: K.braced,
   ignoreCase: true,
   directed: true,
   styled: STYLED,

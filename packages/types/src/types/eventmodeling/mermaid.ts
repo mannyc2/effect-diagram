@@ -3,10 +3,10 @@
  *
  * @since 1.0.0
  */
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
@@ -16,7 +16,7 @@ import { EventModeling } from "./index.ts"
 const lines = /*#__PURE__*/ F.of(EventModeling)
 
 const ID: F.Names = { re: "(?:(?!->>)\\S)+", read: (id) => ({ id }), write: globalThis.String }
-const SOURCE: F.As = { re: ID.re, read: globalThis.String, write: globalThis.String }
+const SOURCE: F.As = /*#__PURE__*/ (() => ({ re: ID.re, read: globalThis.String, write: globalThis.String }))()
 /** An entity's name, which Mermaid holds as one word. */
 const WORD: F.As = {
   re: "[\\w.]+",
@@ -42,19 +42,19 @@ const HELD: F.As = {
   write: (s) => (String.includes(s, "\n") ? BLOCK.write(s) : `{ ${s} }`)
 }
 /** The same, always on lines of its own. */
-const BLOCK: F.As = { ...HELD, write: (s) => `{\n${String.replace(s, /^(?=.)/gm, "  ")}\n}` }
+const BLOCK: F.As = /*#__PURE__*/ (() => ({ ...HELD, write: (s) => `{\n${String.replace(s, /^(?=.)/gm, "  ")}\n}` }))()
 const typed =
   /*#__PURE__*/ (() => F.opt` \`${F.text("dataType", { ...WORD, re: "\\w+", write: globalThis.String })}\``)()
 
 const kinds = /*#__PURE__*/ F.words("kind", KINDS)
-const kind: F.Piece<{ readonly kind: (typeof KINDS)[number][0] }> = {
+const kind: F.Piece<{ readonly kind: (typeof KINDS)[number][0] }> = /*#__PURE__*/ (() => ({
   re: "\\b(\\w+)\\b",
   read: (to, [word], cx) => {
     kinds.read(to, [word], cx)
     if (to["kind"] === undefined) cx.fail(`${word} is no entity type: ui, pcr, cmd, rmo or evt`)
   },
   write: kinds.write
-}
+}))()
 const statement = /*#__PURE__*/ (() => F.line`${kind} ${F.text("name", WORD)}`)()
 /** What is given, done or expected: kinds and names in turn. */
 const statements = <const K extends "given" | "when" | "then">(field: K): F.Piece<{ readonly [k in K]: unknown }> => ({

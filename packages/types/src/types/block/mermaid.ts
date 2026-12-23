@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -24,7 +23,7 @@ const NAME: F.Names = {
 const NODE = /*#__PURE__*/ (() =>
   `(${NAME.re})(?:${
     Array.join(
-      Array.map(R.BRACKETS, ([o, c]) => `${RegExp.escape(o)}\\s*("[^"]*"|[^"]*?)\\s*${RegExp.escape(c)}`),
+      Array.map(K.BRACKETS, ([o, c]) => `${RegExp.escape(o)}\\s*("[^"]*"|[^"]*?)\\s*${RegExp.escape(c)}`),
       "|"
     )
   }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`)()
@@ -51,13 +50,13 @@ const place = (cx: F.Reading, block: F.Fields): F.Fields => {
 }
 /** What a block's own text says of it, `got` what `NODE` captured. */
 const dress = (block: F.Fields, got: F.Got, cx: F.Reading): void => {
-  const [ways, span] = got.slice(R.BRACKETS.length + 2)
-  const texts = got.slice(1, R.BRACKETS.length + 2)
+  const [ways, span] = got.slice(K.BRACKETS.length + 2)
+  const texts = got.slice(1, K.BRACKETS.length + 2)
   const at = Array.findFirstIndex(texts, (t) => t !== undefined)
   if (Option.isSome(at)) {
-    const label = R.cleanXml(texts[at.value] ?? "")
+    const label = K.cleanXml(texts[at.value] ?? "")
     if (label !== "" && label !== block["id"]) block["label"] = label
-    const shape = R.BRACKETS[at.value]?.[2]
+    const shape = K.BRACKETS[at.value]?.[2]
     if (shape === undefined || shape === "box") delete block["shape"]
     else block["shape"] = shape
   }
@@ -102,7 +101,7 @@ const readLine = (text: string, cx: F.Reading): void => {
 }
 const edgeOf = ([tail, amid, close, plain = "", head, piped = ""]: F.Got): F.Fields => {
   const line = close ?? plain
-  const label = R.cleanXml(amid ?? piped)
+  const label = K.cleanXml(amid ?? piped)
   return F.merge({}, {
     label: label === "" ? undefined : label,
     line: String.includes(line, ".") ? "dotted" : String.includes(line, "=") ? "thick" : undefined,
@@ -111,9 +110,9 @@ const edgeOf = ([tail, amid, close, plain = "", head, piped = ""]: F.Got): F.Fie
   })
 }
 
-const quoted = (t: unknown) => String.replace(R.quote(F.str(t)), /&/g, "&amp;")
+const quoted = (t: unknown) => String.replace(K.quote(F.str(t)), /&/g, "&amp;")
 const textOf = ({ id, label, points, shape = "box", span }: F.Fields): string => {
-  const [open = "[", close = "]"] = Array.filter(R.BRACKETS, ([, , name]) => name === shape)[0] ?? []
+  const [open = "[", close = "]"] = Array.filter(K.BRACKETS, ([, , name]) => name === shape)[0] ?? []
   const said = Array.isArray(points)
     ? `<[${quoted(label)}]>(${Array.join(Array.map(points, F.str), ", ")})`
     : label === undefined && shape === "box"

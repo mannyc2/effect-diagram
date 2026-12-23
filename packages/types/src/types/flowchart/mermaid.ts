@@ -3,12 +3,11 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
 import * as RegExp from "effect/RegExp"
@@ -88,8 +87,8 @@ const QUOTE = "\"(?:[^\"\\\\]|\\\\.)*\""
 /** A node's brackets and the label in them, which runs to the first bracket that can close it. */
 const BRACKETED = /*#__PURE__*/ (() =>
   Array.join(
-    Array.map(R.BRACKETS, ([open, close]) => {
-      const closes = Array.flatMap(R.BRACKETS, ([o, c]) => (o === open ? [RegExp.escape(c)] : []))
+    Array.map(K.BRACKETS, ([open, close]) => {
+      const closes = Array.flatMap(K.BRACKETS, ([o, c]) => (o === open ? [RegExp.escape(c)] : []))
       const plain = `(?!")(?:(?!${Array.join(closes, "|")}).)*`
       return `${RegExp.escape(open)}\\s*(?:${QUOTE}\\s*|${plain})${RegExp.escape(close)}`
     }),
@@ -104,29 +103,29 @@ const shape: F.Piece<{ readonly label?: string | undefined; readonly shape?: Sha
   read: (to, [bracket = "", props = ""], cx) => {
     const has = ([open, close]: readonly [string, string, string]) =>
       String.startsWith(bracket, open) && String.endsWith(bracket, close)
-    for (const [open, close, name] of Array.take(Array.filter(R.BRACKETS, has), 1)) {
-      to["label"] = R.clean(String.slice(bracket, open.length, -close.length))
+    for (const [open, close, name] of Array.take(Array.filter(K.BRACKETS, has), 1)) {
+      to["label"] = K.clean(String.slice(bracket, open.length, -close.length))
       to["shape"] = name
     }
     for (const [, key = "", raw = ""] of String.matchAll(props, PAIR)) {
       const said = String.trim(raw)
       const [known] = Array.filter(SHAPES, ([, ...names]) => Array.contains(names, said))
-      if (key === "label") to["label"] = R.clean(raw)
+      if (key === "label") to["label"] = K.clean(raw)
       else if (key !== "shape") cx.report(K.lossy(`node ${F.str(to["id"])}'s ${key} is not kept`))
       else if (known) to["shape"] = known[0]
       else cx.report(Problem.make("unsupported", "", `node ${F.str(to["id"])}'s shape ${said} is drawn as a box`))
     }
   },
   write: ({ label, shape = "box" }) => {
-    const text = label === undefined ? undefined : R.quote(globalThis.String(label))
-    const [bracket] = Array.filter(R.BRACKETS, ([, , name]) => name === shape)
+    const text = label === undefined ? undefined : K.quote(globalThis.String(label))
+    const [bracket] = Array.filter(K.BRACKETS, ([, , name]) => name === shape)
     if (text !== undefined && bracket) return bracket[0] + text + bracket[1]
     if (shape === "box") return ""
     const [names] = Array.filter(SHAPES, ([name]) => name === shape)
     return `@{ shape: ${names?.[1]}${text === undefined ? "" : `, label: ${text}`} }`
   }
 }
-const node = /*#__PURE__*/ F.line`${F.name(NAME)}${shape}${F.opt`${K.classes}`}`
+const node = /*#__PURE__*/ (() => F.line`${F.name(NAME)}${shape}${F.opt`${K.classes}`}`)()
 
 // dprint-ignore: an end, as it is read and written at `to` and at `from`
 const ENDS = [["none", ""], ["arrow", ">", "<"], ["circle", "o"], ["cross", "x"]] as const
@@ -147,7 +146,7 @@ const link: F.Piece<Omit<Model["edges"][number], "from" | "to">> = {
     const length = line === "invisible" ? dots - 2 : line === "dotted" ? dots : run.length - 1
     Object.assign(to, {
       id,
-      label: label === undefined ? undefined : R.clean(label),
+      label: label === undefined ? undefined : K.clean(label),
       line: line === "solid" ? undefined : line,
       head: line === "invisible" ? "none" : endOf(head) === "arrow" ? undefined : endOf(head),
       tail: endOf(tail) === "none" ? undefined : endOf(tail),
@@ -165,7 +164,7 @@ const link: F.Piece<Omit<Model["edges"][number], "from" | "to">> = {
       ? `${t}-${String.repeat(".", n)}-${h}`
       : t + String.repeat(c, n + 1) + (h || c)
     return `${id === undefined ? "" : `${F.str(id)}@`}${run}${
-      label === undefined ? "" : `|${R.quote(globalThis.String(label))}|`
+      label === undefined ? "" : `|${K.quote(globalThis.String(label))}|`
     }`
   }
 }
@@ -175,11 +174,11 @@ const subgraph: F.Piece<{ readonly id: string; readonly label?: string | undefin
   re: "(?:\"([^\"]*)\"|([^\\s[]+))\\s*(?:\\[\\s*(\"[^\"]*\"|[^\\]]*)\\s*\\])?|(.*)",
   read: (to, [quoted, id, said, words], cx) => {
     const title = quoted ?? said ?? words
-    const plain = String.replace(R.clean(title ?? ""), /[*_`]/g, "")
-    to["id"] = id ?? R.dashSlug(plain, `group-${Array.fromIterable(cx.parts("groups")).length + 1}`)
-    if (title !== undefined) to["label"] = R.clean(title)
+    const plain = String.replace(K.clean(title ?? ""), /[*_`]/g, "")
+    to["id"] = id ?? K.dashSlug(plain, `group-${Array.fromIterable(cx.parts("groups")).length + 1}`)
+    if (title !== undefined) to["label"] = K.clean(title)
   },
-  write: ({ id, label }) => `${F.str(id)}${label === undefined ? "" : ` [${R.quote(globalThis.String(label))}]`}`
+  write: ({ id, label }) => `${F.str(id)}${label === undefined ? "" : ` [${K.quote(globalThis.String(label))}]`}`
 }
 
 /** Lines by their place among the model's, as `linkStyle` names them, and as look rules do. */
@@ -188,7 +187,7 @@ const STYLED: K.Styled = {
   colls: ["nodes", "edges", "groups"],
   names: NAME,
   more: ({ set, when }, model) => {
-    const css = R.cssOf(set)
+    const css = K.cssOf(set)
     if (css === undefined || Struct.keys(when).length !== 1) return undefined
     if (when.collection === "edges") return `linkStyle default ${css}`
     const [key = "", more] = when.ids ?? []
@@ -203,7 +202,7 @@ const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> =
 const linkStyle: F.Statement = {
   line: { re: "linkStyle\\s+(\\S+)\\s+(?:interpolate\\s+(\\S+)\\s*)?(.*)" },
   read: ([names = "", curve, css = ""], cx) => {
-    const set = R.styleOf(css, cx)
+    const set = K.styleOf(css, cx)
     if (names === "default" && curve !== undefined) {
       cx.model["layout"] = { ...K.layoutOf(cx.model), routes: CURVES[curve] ?? "curved" }
     } else if (curve !== undefined) cx.report(K.lossy(`the curve ${curve} of line ${names} is not kept`))
@@ -224,7 +223,7 @@ const click: F.Statement = {
   line: { re: `click\\s+(\\S+)\\s+(?:href\\s+)?(?:(${QUOTE})(?:\\s+(.+))?|.*)` },
   read: ([ids = "", target, rest], cx) => {
     if (target === undefined) return cx.report(K.lossy(`the click on ${ids} calls a function, which is not kept`))
-    const link = R.clean(target)
+    const link = K.clean(target)
     for (const id of String.split(ids, ",")) {
       const node = cx.find("nodes", id)
       if (node === undefined) return cx.fail(`click names no node ${id}`)
@@ -237,7 +236,7 @@ const click: F.Statement = {
   },
   write: ({ line, model }, group) => {
     for (const { id, link } of group ? [] : F.partsOf(model, "nodes")) {
-      if (link !== undefined) line(`click ${F.str(id)} href ${R.quote(F.str(link))}`)
+      if (link !== undefined) line(`click ${F.str(id)} href ${K.quote(F.str(link))}`)
     }
   },
   // A box is what no shape means.
@@ -246,23 +245,23 @@ const click: F.Statement = {
   }
 }
 /** An `@{ … }` on a line or a subgraph: none of it is kept. */
-const props: F.Statement = {
+const props: F.Statement = /*#__PURE__*/ (() => ({
   line: { re: `(${NAME.re})@\\{([^}]*)\\}` },
   read: ([id = "", said = ""], cx) => {
     const what = cx.find("edges", id) ? "line" : cx.find("groups", id) ? "group" : undefined
     if (what === undefined) return false
     for (const [, key] of String.matchAll(said, PAIR)) cx.report(K.lossy(`${what} ${id}'s ${key} is not kept`))
   }
-}
+}))()
 
 const heading = /*#__PURE__*/ K.heading("flowchart", "graph", "flowchart-elk")
-const header: F.Piece<unknown> = {
+const header: F.Piece<unknown> = /*#__PURE__*/ (() => ({
   ...heading,
   read: (model, got, cx) => {
     if (got[0] === "flowchart-elk") cx.report(K.lossy("flowchart-elk is drawn with the layered engine"))
     heading.read(model, got, cx)
   }
-}
+}))()
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "flowchart",

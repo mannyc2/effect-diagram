@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { Packet } from "./index.ts"
@@ -39,11 +38,11 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "packet",
   aliases: ["packet-beta"],
   expects: "a field, such as 0-15: \"Source Port\", or a title",
-  lines: R.descrLines,
+  lines: K.descrLines,
   statements: [
     K.meta("front"),
     lines.add("fields", F.line`${BITS}: ${F.text("label", K.QUOTED)}`, {
-      id: (f) => R.slug(globalThis.String(f["label"]))
+      id: (f) => K.slug(globalThis.String(f["label"]))
     })
   ],
   config: {

@@ -4,10 +4,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
@@ -19,6 +18,11 @@ const QUOTED = "\"(?:[^\"\\\\]|\\\\.)*\""
 /** A title: quoted, or words up to a list or a number. */
 const TITLE = `(${QUOTED}|[^["\\d\\s+-][^["]*?)`
 const POINT = /*#__PURE__*/ new RegExp(`^(${NUMBER})\\s*(${QUOTED})?$`)
+
+/** The items of a list, split at the commas outside quotes. */
+const ITEM = /(?<=^|,)(?:[^,"]|"(?:[^"\\]|\\.)*(?:"|$))*/gs
+const itemsOf = (list: string) =>
+  String.isNonEmpty(String.trim(list)) ? Array.map([...String.matchAll(list, ITEM)], ([item]) => String.trim(item)) : []
 
 interface Point {
   readonly value: number
@@ -65,9 +69,9 @@ const makeRows = (cx: F.Reading): void => {
 
 const title: F.Statement = {
   line: { re: "title\\s+(.*)" },
-  read: ([said = ""], { model }) => void (model["title"] = R.unquote(said)),
+  read: ([said = ""], { model }) => void (model["title"] = K.unquote(said)),
   write: ({ line, model }) => {
-    if (model["title"] !== undefined) line(`title ${R.chartQuote(F.str(model["title"]))}`)
+    if (model["title"] !== undefined) line(`title ${K.chartQuote(F.str(model["title"]))}`)
   }
 }
 
@@ -77,13 +81,13 @@ const axis: F.Statement = {
   read: ([name = "", title, min, max, list], cx) => {
     if (list !== undefined && name === "y") return cx.fail("y-axis takes a title, then min --> max, and no categories")
     const said = {
-      ...(title === undefined ? {} : { title: R.unquote(String.trim(title)) }),
+      ...(title === undefined ? {} : { title: K.unquote(String.trim(title)) }),
       ...(min === undefined ? {} : { min: globalThis.Number(min), max: globalThis.Number(max) })
     }
     if (title === undefined && min === undefined) delete cx.model[name]
     else cx.model[name] = said
     if (name === "y") return
-    if (list !== undefined) cx.model["categories"] = Array.map(R.splitComma(list), (c) => R.unquote(c))
+    if (list !== undefined) cx.model["categories"] = Array.map(itemsOf(list), (c) => K.unquote(c))
     else if (min !== undefined) delete cx.model["categories"]
     cx.later(() => makeRows(cx))
   },
@@ -91,10 +95,10 @@ const axis: F.Statement = {
     const labels = Array.map(F.partsOf(model, "rows"), (r) => F.str(r["label"]))
     const named = Array.join(labels, "\n") === Array.join(numbered(labels.length), "\n")
       ? ""
-      : ` [${Array.join(Array.map(labels, (l) => (/^\w+$/.test(l) ? l : R.chartQuote(l))), ", ")}]`
+      : ` [${Array.join(Array.map(labels, (l) => (/^\w+$/.test(l) ? l : K.chartQuote(l))), ", ")}]`
     for (const name of ["x", "y"]) {
       const { max, min, title } = Predicate.isObject(model[name]) ? model[name] : {}
-      const head = title === undefined ? "" : ` ${R.chartQuote(F.str(title))}`
+      const head = title === undefined ? "" : ` ${K.chartQuote(F.str(title))}`
       const rest = min !== undefined && max !== undefined
         ? ` ${F.written(globalThis.Number(min))} --> ${F.written(globalThis.Number(max))}`
         : name === "x"
@@ -109,15 +113,15 @@ const axis: F.Statement = {
 const series: F.Statement = {
   line: { re: `(bar|line)(?:\\s*${TITLE})?\\s*\\[(.*)\\]` },
   read: ([kind, title, list = ""], cx) => {
-    const items = R.splitComma(list)
+    const items = itemsOf(list)
     const points = Array.flatMap(items, (item): ReadonlyArray<Point> => {
       const [, value, note = ""] = POINT.exec(item) ?? []
-      return value === undefined ? [] : [{ value: globalThis.Number(value), note: R.unquote(note) }]
+      return value === undefined ? [] : [{ value: globalThis.Number(value), note: K.unquote(note) }]
     })
     if (points.length < items.length) {
       return cx.fail(`not a value: ${F.brief(Array.filter(items, (i) => !POINT.test(i))[0] ?? "")}`)
     }
-    const name = R.unquote(String.trim(title ?? ""))
+    const name = K.unquote(String.trim(title ?? ""))
     cx.add("series", { kind, ...(name === "" ? {} : { title: name }), points })
     cx.later(() => makeRows(cx))
   },
@@ -130,9 +134,9 @@ const series: F.Statement = {
       const values = Array.map(said, (r) => {
         const note = F.str(cell(r, "notes", i))
         const value = F.written(globalThis.Number(cell(r, "values", i)))
-        return note === "" || kind !== "line" ? value : `${value} ${R.chartQuote(note)}`
+        return note === "" || kind !== "line" ? value : `${value} ${K.chartQuote(note)}`
       })
-      const head = title === undefined ? "" : ` ${R.chartQuote(F.str(title))}`
+      const head = title === undefined ? "" : ` ${K.chartQuote(F.str(title))}`
       if (values.length > 0) line(`${F.str(kind)}${head} [${Array.join(values, ", ")}]`)
     })
   },

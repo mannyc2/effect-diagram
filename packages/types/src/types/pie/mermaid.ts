@@ -3,11 +3,10 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Number from "effect/Number"
 import { Pie } from "./index.ts"
 
@@ -15,8 +14,8 @@ const lines = /*#__PURE__*/ F.of(Pie)
 const TITLE: F.As = { re: ".*", read: globalThis.String, write: globalThis.String }
 const LABEL: F.As = {
   re: "\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s\"][^\"]*?",
-  read: (raw) => R.unquote(raw),
-  write: R.chartQuote
+  read: (raw) => K.unquote(raw),
+  write: K.chartQuote
 }
 
 /** A share of the radius, said in config as `key`: one past its range is drawn at `why`'s end of it. */

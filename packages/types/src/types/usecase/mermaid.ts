@@ -3,10 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
@@ -20,10 +19,10 @@ const KEYWORD = /^(actor|systemBoundary|end|json|note|for|class|classDef|style|d
 /** A part's name where only words and quoted names may stand. */
 const NAME: F.Names = {
   re: "\"[^\"]*\"|[\\w.]+",
-  read: (raw) => R.idOf(String.trim(raw), "usecase"),
+  read: (raw) => K.idOf(String.trim(raw), "usecase"),
   write: (id) => (/^[\w.]+$/.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
 }
-const DECLARED: F.Names = { ...NAME, re: "\"[^\"]*\"|(?!end$)[^\\s\"([@:<]+" }
+const DECLARED: F.Names = /*#__PURE__*/ (() => ({ ...NAME, re: "\"[^\"]*\"|(?!end$)[^\\s\"([@:<]+" }))()
 const COLLS = ["useCases", "actors", "boundaries", "data", "relationships"] as const
 const collOf = (cx: F.Reading, id: string) => Array.findFirst(COLLS, (c) => cx.find(c, id) !== undefined)
 
@@ -39,7 +38,7 @@ const label = (coll: string): F.Piece<unknown> => ({
   write: ({ id, label, shape }) => {
     const said = label ?? (shape === "rect" ? id : undefined)
     if (said === undefined) return undefined
-    return shape === "rect" || coll === "boundaries" ? `[${R.quote(F.str(said))}]` : `(${R.quote(F.str(said))})`
+    return shape === "rect" || coll === "boundaries" ? `[${K.quote(F.str(said))}]` : `(${K.quote(F.str(said))})`
   }
 })
 /** `@{ type: hollow, business: true }`: the values a part of its kind can have. */
@@ -47,7 +46,7 @@ const meta = (...takes: ReadonlyArray<string>): F.Piece<unknown> => ({
   re: "@\\{([^}]*)\\}",
   optional: true,
   read: (to, [raw = ""], cx) => {
-    for (const [k, v] of R.metaOf(raw)) {
+    for (const [k, v] of K.metaOf(raw)) {
       if (!takes.includes(k === "type" ? v : k)) cx.report(K.lossy(`${k}: ${v} on ${F.idOf(to)} is not kept`))
       else if (k === "type") to["kind"] = v
       else if (k === "icon") to["icon"] = v
@@ -58,9 +57,9 @@ const meta = (...takes: ReadonlyArray<string>): F.Piece<unknown> => ({
     const said = [
       ...(kind === undefined ? [] : [`type: ${F.str(kind)}`]),
       ...(business === true ? ["business: true"] : []),
-      ...(icon === undefined ? [] : [`icon: ${R.quote(F.str(icon))}`])
+      ...(icon === undefined ? [] : [`icon: ${K.quote(F.str(icon))}`])
     ]
-    return said.length > 0 ? R.formatMeta({}, said) : undefined
+    return said.length > 0 ? K.formatMeta({}, said) : undefined
   }
 })
 /** `<<stereotype>>`, before the classes or after them. */
@@ -147,7 +146,7 @@ const link: F.Piece<unknown> = {
     const at = id === undefined ? "" : `${F.str(id)}@`
     if (type === "include" || type === "extend") return `${at}..> : ${type}`
     const dashes = String.repeat("-", 1 + globalThis.Number(length))
-    const line = label === undefined ? dashes : `-- ${R.quote(F.str(label))} ${dashes}`
+    const line = label === undefined ? dashes : `-- ${K.quote(F.str(label))} ${dashes}`
     const from = tail === "arrow" ? "<" : MARKS[F.str(tail)] ?? ""
     return `${at}${from}${line}${type === "generalization" ? "|>" : MARKS[F.str(head)] ?? ""}`
   }

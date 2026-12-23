@@ -6,11 +6,10 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Patch from "@effect-diagram/doc/Patch"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { Treemap } from "./index.ts"
@@ -19,7 +18,7 @@ const lines = /*#__PURE__*/ F.of(Treemap)
 
 /** Each comma inside parentheses escaped (`\,`), so a `classDef` reads it as part of its value, not between two. */
 const commasEscaped = (css: string): string =>
-  R.replaceWith(css, /\([^)]*\)/g, (all) => String.replace(all, /,/g, "\\,"))
+  K.replaceWith(css, /\([^)]*\)/g, (all) => String.replace(all, /,/g, "\\,"))
 
 const STYLED: K.Styled = {
   colls: ["nodes"],
@@ -27,9 +26,9 @@ const STYLED: K.Styled = {
   only: true,
   // A rule on one class only, when its CSS reads back as the same style.
   more: ({ set, when }) => {
-    const css = commasEscaped(R.cssOf(set) ?? "")
+    const css = commasEscaped(K.cssOf(set) ?? "")
     const ok = Struct.keys(when).length === 1 && /^[A-Za-z_]\w+$/.test(when.class ?? "") && css !== ""
-    return ok && Patch.same(R.styleOf(css), set) ? `classDef ${when.class} ${css};` : undefined
+    return ok && Patch.same(K.styleOf(css), set) ? `classDef ${when.class} ${css};` : undefined
   }
 }
 
@@ -55,7 +54,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "treemap-beta",
   aliases: ["treemap"],
   expects: "a quoted node, such as \"Rent\": 1200, a classDef or a title",
-  lines: R.descrLines,
+  lines: K.descrLines,
   styled: STYLED,
   statements: [
     K.meta("front"),

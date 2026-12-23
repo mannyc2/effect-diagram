@@ -3,9 +3,9 @@
  *
  * @since 1.0.0
  */
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"
@@ -22,12 +22,12 @@ const TITLE: F.As = {
   write: (s) => (/[[\]"]|^\s|\s$/.test(s) && !String.includes(s, "\"") ? `"${s}"` : s)
 }
 const ICON: F.As = { re: "[\\w:-]+", read: globalThis.String, write: globalThis.String }
-const text = /*#__PURE__*/ F.text("text", { ...ICON, re: "[^\"]*" })
+const text = /*#__PURE__*/ (() => F.text("text", { ...ICON, re: "[^\"]*" }))()
 const label = /*#__PURE__*/ (() => F.opt`[${F.text("label", TITLE)}]`)()
 
 const SIDES = [["left", "L"], ["right", "R"], ["top", "T"], ["bottom", "B"]] as const
 /** An edge's line: a head at either end, and a label amid it. */
-const link: F.Piece<unknown> = {
+const link: F.Piece<unknown> = /*#__PURE__*/ (() => ({
   re: `(<)?\\s*(?:--|-\\[(${TITLE.re})\\]-)\\s*(>)?`,
   read: (to, [into, said, out]) => {
     to["label"] = TITLE.read(said ?? "") || undefined
@@ -37,7 +37,7 @@ const link: F.Piece<unknown> = {
     `${arrow === "from" || arrow === "both" ? "<" : ""}${
       label === undefined ? "--" : `-[${TITLE.write(F.str(label))}]-`
     }${arrow === "to" || arrow === "both" ? ">" : ""}`
-}
+}))()
 const group = <const K extends "fromGroup" | "toGroup">(field: K) => F.opt`{group}${F.is({ [field]: true })}`
 
 /** An `align` line's rule: parts by plain ids, their tops in a row or their middles in a column. */

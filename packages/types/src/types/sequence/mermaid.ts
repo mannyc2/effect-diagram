@@ -3,12 +3,11 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Data from "@effect-diagram/doc/Data"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Color from "@effect-diagram/scene/Color"
 import * as Array from "effect/Array"
 import * as Yaml from "effect/encoding/Yaml"
@@ -31,9 +30,9 @@ const NAMED: Readonly<Record<string, string>> = {
   euro: "€", pound: "£", yen: "¥", cent: "¢", check: "✓", star: "☆"
 }
 const entities = (s: string): string =>
-  R.replaceWith(s, /#(x[0-9a-f]+|\d+|[a-z]+);/gi, (all, code = "") =>
+  K.replaceWith(s, /#(x[0-9a-f]+|\d+|[a-z]+);/gi, (all, code = "") =>
     /^x?\d/i.test(code) || /^x[0-9a-f]+$/i.test(code)
-      ? R.safeCodePoint(Number(String.startsWith(String.toLowerCase(code), "x") ? `0${code}` : code), all)
+      ? K.safeCodePoint(Number(String.startsWith(String.toLowerCase(code), "x") ? `0${code}` : code), all)
       : Record.has(NAMED, code)
       ? (NAMED[code] ?? all)
       : all)
@@ -45,7 +44,7 @@ const words = (raw: string): { readonly text: string; readonly wrap: boolean | u
 const escape = (s: string): string =>
   String.replace(
     String.replace(
-      R.replaceWith(s, /[#;]/g, (c) => (c === "#" ? "#35;" : "#59;")),
+      K.replaceWith(s, /[#;]/g, (c) => (c === "#" ? "#35;" : "#59;")),
       /<(?=br\s*\/?>)/gi,
       "#lt;"
     ),
@@ -126,18 +125,20 @@ const declared: F.Piece<unknown> = {
   },
   write: () => ""
 }
-const KINDS = [
-  [undefined, "participant"],
-  ["actor", "actor"],
-  ...Array.map(kinds, (k) => [k, "participant"] as const)
-] as const
-const participant = /*#__PURE__*/ lines.part(
-  "participants",
-  F.line`${create}${F.words("kind", KINDS)} ${F.name(NAME)}${F.opt`${config}`}${F.opt` as ${
-    said("label")
-  }`}${declared}`,
-  { asRead: true }
-)
+const KINDS = /*#__PURE__*/ (() =>
+  [
+    [undefined, "participant"],
+    ["actor", "actor"],
+    ...Array.map(kinds, (k) => [k, "participant"] as const)
+  ] as const)()
+const participant = /*#__PURE__*/ (() =>
+  lines.part(
+    "participants",
+    F.line`${create}${F.words("kind", KINDS)} ${F.name(NAME)}${F.opt`${config}`}${F.opt` as ${
+      said("label")
+    }`}${declared}`,
+    { asRead: true }
+  ))()
 
 /** A box's colour, when its first word is one, and its label. */
 const box: F.Piece<{ readonly color: string | undefined }> = {
@@ -192,12 +193,12 @@ const ARROWS: ReadonlyArray<readonly [string, F.Fields]> = [
   ["\\\\-", { head: "stick", side: "bottom", ends: "sender" }],
   ["\\\\--", { line: "dotted", head: "stick", side: "bottom", ends: "sender" }]
 ]
-const tokens = /*#__PURE__*/ Array.sort(Array.map(ARROWS, ([t]) => t), F.longestFirst)
+const tokens = /*#__PURE__*/ (() => Array.sort(Array.map(ARROWS, ([t]) => t), F.longestFirst))()
 /** Which of a message's two ends. */
 const party = (sender: boolean, receiver: boolean) =>
   sender && receiver ? "both" : sender ? "sender" : receiver ? "receiver" : undefined
 /** What joins a message's ends: its arrow, a ring at either end, the activation it starts or ends. */
-const arrow: F.Piece<unknown> = {
+const arrow: F.Piece<unknown> = /*#__PURE__*/ (() => ({
   re: `(\\(\\))?(${Array.join(Array.map(tokens, RegExp.escape), "|")})(\\(\\)|[+-])?`,
   read: (to, [ring, token, mark]) => {
     const [, said] = Option.getOrElse(Array.findFirst(ARROWS, ([t]) => t === token), () => ["", {}] as const)
@@ -216,15 +217,16 @@ const arrow: F.Piece<unknown> = {
     const mark = connect === "receiver" || connect === "both" ? "()" : activate ? "+" : deactivate ? "-" : ""
     return `${connect === "sender" || connect === "both" ? "()" : ""}${token}${mark}`
   }
-}
-const sent = /*#__PURE__*/ lines.add(
-  "steps",
-  F.line`${F.is({ type: "message" })}${who("from")}${arrow}${who("to")}: ${said("text", "")}`
-)
+}))()
+const sent = /*#__PURE__*/ (() =>
+  lines.add(
+    "steps",
+    F.line`${F.is({ type: "message" })}${who("from")}${arrow}${who("to")}: ${said("text", "")}`
+  ))()
 /** The participants that `destroy` lines named since the last message. */
 const doomed = (model: F.Fields) => Array.filter(Array.ensure(model["destroy"]), Predicate.isString)
 /** A message; it makes the participant a `create` line before it named, and ends those `destroy` lines did. */
-const message: F.Statement = {
+const message: F.Statement = /*#__PURE__*/ (() => ({
   ...sent,
   read: (got, cx) => {
     sent.read(got, cx)
@@ -238,7 +240,7 @@ const message: F.Statement = {
     if (Array.some(ended, (id) => id !== step["from"] && id !== step["to"])) {
       return cx.fail(`${Array.join(ended, ", ")} is destroyed, so a message must come from or go to it`)
     }
-    Object.assign(step, R.defined({ create: create && true, destroy: party(from === true, to === true) }))
+    Object.assign(step, K.defined({ create: create && true, destroy: party(from === true, to === true) }))
     delete cx.model["create"]
     delete cx.model["destroy"]
   },
@@ -267,7 +269,7 @@ const message: F.Statement = {
     delete cx.model["create"]
     delete cx.model["destroy"]
   }
-}
+}))()
 const destroy: F.Statement = {
   line: { re: "destroy\\s+(\\S.*)" },
   read: ([raw = ""], cx) => {
@@ -275,7 +277,7 @@ const destroy: F.Statement = {
   }
 }
 
-const label = /*#__PURE__*/ F.opt` ${/*#__PURE__*/ F.text("label", WORDS)}`
+const label = /*#__PURE__*/ (() => F.opt` ${/*#__PURE__*/ F.text("label", WORDS)}`)()
 const BLOCK = {
   close: "end",
   id: (p: F.Fields, _: number, before: ReadonlyArray<F.Fields>) =>
@@ -283,11 +285,11 @@ const BLOCK = {
       Array.filter(before, (b) => b["type"] === p["type"] && b["id"] !== undefined).length + 1
     }`
 } as const
-const NOTED: F.Names = { ...NAME, re: "[^,]+?" }
+const NOTED: F.Names = /*#__PURE__*/ (() => ({ ...NAME, re: "[^,]+?" }))()
 
 /** Statements end at a line's end or at a `;`, and a `#` starts a comment, unless it starts an entity (`#59;`). */
 const split = (text: string): ReadonlyArray<F.Line> =>
-  Array.flatMap(R.joinLines(text, R.opensDescr), (l) => {
+  Array.flatMap(K.joinLines(text, K.opensDescr), (l) => {
     if (String.includes(l.text, "\n") || /^\s*%%/.test(l.text)) return [l]
     const [said] = String.split(l.text, /#(?!(?:x[0-9a-f]+|\d+|[a-z]+);)/i)
     let next = 1

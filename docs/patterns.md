@@ -361,11 +361,11 @@ imports carry the `.ts` extension.
 A public function whose first parameter is the value it works on, with more parameters after it, MUST be `dual`: the
 same call data-first, `Scene.translate(scene, by)`, or data-last in a pipe, `pipe(scene, Scene.translate(by))`. The
 subject is a value of a type the library defines: a scene, mark, outline or placement; a look, palette or metrics; a
-run; a timeline, transition or spring; a scale; a grammar; a diagram. Where the parameters after it are optional,
+run; a timeline, transition or spring; a scale; a diagram. Where the parameters after it are optional,
 `dual` takes a predicate, since the count cannot tell the forms apart, and the predicate MUST call the subject's
 named, total guard, `is<Name>(args[0])`, exported beside it. A value the library makes and hands back carries a brand,
 an own string key a spread keeps (`"~effect-diagram/scene/Scene"`), and its guard checks it: `Scene.isScene`,
-`Look.isLook`, `Film.isFilm`, `Grammar.isGrammar`, `Drag.isSpec`, `Curve.isCurve`, `Transition.isTransition`. A value an author writes by hand has no brand, and
+`Look.isLook`, `Film.isFilm`, `Drag.isSpec`, `Curve.isCurve`, `Transition.isTransition`. A value an author writes by hand has no brand, and
 its guard checks every field it must have: `Motion.isTimeline`, `Scene.isMark`, `Diagram.isDrawable`. A guard MUST NOT be `instanceof` (a copy or a second copy of the package fails
 it), one stray key (`hasProperty(u, "at")`, which an options object can have) or `isObject` (which every options object
 passes). The Schema of a branded value fills the brand in when it decodes and leaves it out when it encodes

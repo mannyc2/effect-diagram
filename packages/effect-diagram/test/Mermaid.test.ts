@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Grammar from "effect-diagram/Grammar"
+import * as Kit from "effect-diagram/kit/Mermaid"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
@@ -21,8 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as String from "effect/String"
-import { examples, grammar, mermaid } from "./toy-mermaid.ts"
+import { examples, grammar, ID, mermaid } from "./toy-mermaid.ts"
 import { example, type Model, Toy } from "./toy.ts"
 
 const read = (text: string, options?: Parameters<ReturnType<typeof Mermaid.read>>[1]) =>
@@ -72,18 +72,12 @@ describe("Mermaid", () => {
     }))
 
   it("dispatches by keyword or alias among several codecs, and refuses a text none takes", () => {
-    const plain = Mermaid.make(
-      Toy,
-      Grammar.make<Model>({
-        keyword: "plain",
-        empty: () => ({ nodes: [], edges: [] }),
-        header: { pattern: "plain", read: () => {} },
-        patterns: [{
-          pattern: "{id:Id}",
-          read: (m, v) => ({ ...m, nodes: [...m.nodes, { id: globalThis.String(v["id"]) }] })
-        }]
-      })
-    )
+    const plain = Mermaid.make(Toy, {
+      keyword: "plain",
+      expects: "a node",
+      lines: Kit.lines,
+      statements: [Grammar.of(Toy).add("nodes", Grammar.name(ID))]
+    })
     expect(ok("plain\n  a\n  b", [plain, mermaid]).model).toEqual({ nodes: [{ id: "a" }, { id: "b" }], edges: [] })
     expect(ok("%% first\n\ntoy-beta\n  node a", [plain, mermaid])).toMatchObject({
       type: "toy",
@@ -142,19 +136,26 @@ describe("Mermaid", () => {
 
   it("reads %%{init}%% and %%{wrap}%% after the front matter's config and blames directive unread keys on the directive", () => {
     const seen: Array<readonly [string, unknown]> = []
+    const recorded = (name: string, kept = false): Kit.Setting => ({
+      read: (m, value) => (seen.push([name, value]), kept ? m : undefined)
+    })
     const recording = Mermaid.make(Toy, {
       ...grammar,
-      readFront: (m, path, value) => (seen.push([path, value]), String.startsWith(path, "config.toy") ? m : undefined)
+      config: {
+        section: "toy",
+        keys: { a: recorded("toy.a", true), b: recorded("toy.b", true) },
+        top: { theme: recorded("theme"), wrap: recorded("wrap") }
+      }
     })
     const text =
       "---\nconfig:\n  toy:\n    a: 1\n    b: 2\n---\n%%{init: {'toy': {'b': 3}, 'theme': 'dark'}}%%\n%%{wrap}%%\n%%{other: x}%%\ntoy\n  node a"
     const { problems } = ok(text, [recording])
     expect(seen).toEqual([
-      ["config.toy.a", 1],
-      ["config.toy.b", 2],
-      ["config.toy.b", 3],
-      ["config.theme", "dark"],
-      ["config.wrap", true]
+      ["toy.a", 1],
+      ["toy.b", 2],
+      ["toy.b", 3],
+      ["theme", "dark"],
+      ["wrap", true]
     ])
     expect(Array.map(problems, (p) => [p.code, p.message, p.span?.line])).toEqual([
       ["lossy", "the other directive is not kept", 9],
@@ -327,7 +328,7 @@ describe("Mermaid", () => {
     })
     expect(reasonOf("toy\n  node a \"open\n  a ->> a")).toMatchObject({
       _tag: "Unreadable",
-      problems: [{ code: "syntax", message: "line 2: node a does not read: \"open\n  a ->> a" }]
+      problems: [{ code: "syntax", message: `line 2: does not read: node a "open; expected ${grammar.expects}` }]
     })
     const both = reasonOf("toy\n  group g\n  a --> b")
     expect(isUnreadable(both) && Array.map(both.problems, (p) => [p.code, p.span?.line])).toEqual([
@@ -337,25 +338,34 @@ describe("Mermaid", () => {
     ])
   })
 
-  it("writes front matter (layout, look and writeFront), and reports lossy and unsupported", () => {
+  it("writes front matter (what the config keys write), and reports lossy and unsupported", () => {
     expect(Mermaid.write(mermaid)(example)).toEqual({
       text:
-        "toy\n  title Review\n  group work \"Work\"\n  end\n  node draft \"Draft\" in work\n  node review \"Review\" in work after draft\n  node done\n  draft --> review : submit\n  work --> done as ship\n  note n1 \"two steps\" on draft\n",
+        "toy\n  title Review\n  group work \"Work\"\n    node draft \"Draft\"\n    node review \"Review\" after draft\n  end\n  node done\n  note n1 \"two steps\" on draft\n  draft --> review : submit\n  work --> done as ship\n",
       problems: []
     })
-    const fronted = Mermaid.make(Toy, { ...grammar, writeFront: () => ({ config: { toy: { compact: true } } }) })
+    const fronted = Mermaid.make(Toy, {
+      ...grammar,
+      config: { section: "toy", keys: { compact: { read: (m) => m, write: () => true } } }
+    })
     expect(Mermaid.write(fronted)({ nodes: [{ id: "a" }], edges: [] }).text).toBe(
       "---\nconfig:\n  toy:\n    compact: true\n---\ntoy\n  node a\n"
     )
     const odd: Model = {
       nodes: [{ id: "a" }, { id: "title" }],
-      edges: [{ from: "title", to: "a" }, { from: "a", to: "a", label: "two\nlines" }],
+      edges: [{ from: "title", to: "a" }],
       groups: [{ id: "inner", parent: "outer" }, { id: "outer" }]
     }
-    expect(Array.map(Mermaid.write(mermaid)(odd).problems, (p) => [p.code, p.severity, p.message])).toEqual([
-      ["lossy", "info", "groups are written as a tree, in its order"],
-      ["unsupported", "error", "an edge from title reads as a title line"],
-      ["unsupported", "error", "Mermaid would not read this back: line 10: does not read: lines"]
+    const lost = (model: Model) => Array.map(Mermaid.write(mermaid)(model).problems, (p) => [p.severity, p.message])
+    // The edge reads as a title, and the groups are written as a tree, in its order.
+    expect(lost(odd)).toEqual([
+      ["info", "/edges/title->a is not kept"],
+      ["info", "/groups/inner is not kept"],
+      ["info", "the text adds {\"id\":\"inner\",\"parent\":\"outer\"} at /groups"],
+      ["info", "the text adds \"--> a\" at /title"]
+    ])
+    expect(lost({ ...odd, edges: [{ from: "a", to: "a", label: "two\nlines" }] })).toEqual([
+      ["error", `Mermaid would not read this back: line 9: does not read: lines; expected ${grammar.expects}`]
     ])
     // A copy of a codec is the codec: it writes and reads as the one `Mermaid.make` made (PAT-19, no hidden table).
     const copy: Mermaid.Codec<Model> = { ...mermaid }
@@ -371,9 +381,11 @@ describe("Mermaid", () => {
     const bad = decodeMermaid("toy\n  a --> b")
     expect(Result.isFailure(bad) && bad.failure.message).toMatch(/b names no part|names nothing|a/)
     const refused = encodeMermaid({
-      nodes: [{ id: "title" }],
-      edges: [{ from: "title", to: "title" }]
+      nodes: [{ id: "a" }],
+      edges: [{ from: "a", to: "a", label: "two\nlines" }]
     })
-    expect(Result.isFailure(refused) && refused.failure.message).toContain("an edge from title reads as a title line")
+    expect(Result.isFailure(refused) && refused.failure.message).toContain(
+      "Mermaid would not read this back: line 4: does not read: lines"
+    )
   })
 })

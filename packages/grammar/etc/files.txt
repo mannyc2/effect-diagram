@@ -2,8 +2,10 @@ LICENSE
 README.md
 dist/Grammar.d.ts
 dist/Grammar.js
-dist/internal/formats/grammar.d.ts
-dist/internal/formats/grammar.js
-dist/internal/formats/grammarTypes.d.ts
-dist/internal/formats/grammarTypes.js
+dist/internal/formats/engine.d.ts
+dist/internal/formats/engine.js
+dist/internal/formats/pieces.d.ts
+dist/internal/formats/pieces.js
+dist/internal/formats/statements.d.ts
+dist/internal/formats/statements.js
 package.json

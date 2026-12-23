@@ -3,11 +3,10 @@
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as K from "@effect-diagram/core/kit/MermaidForm"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Ordered from "@effect-diagram/doc/Order"
-import * as F from "@effect-diagram/grammar/Form"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 import { Kanban } from "./index.ts"
@@ -18,11 +17,11 @@ const FIELDS = ["ticket", "assigned", "priority", "order"] as const
 /** A value's quotes taken off: a single-quoted one's doubled quotes undone, then a double-quoted one's, as written. */
 const unquoted = (raw: string) => {
   const t = String.trim(raw)
-  return R.unquote(String.startsWith(t, "'") ? R.unquote(t, { single: "''" }) : t, { escapes: false })
+  return /^'.*'$/s.test(t) ? K.unquote(String.replace(String.slice(t, 1, -1), /''/g, "'"), true) : K.unquote(t, true)
 }
 const fresh = (cx: F.Reading, coll: string, raw: string) =>
   F.unique(
-    /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u.test(raw) ? raw : R.dashSlug(raw, "column"),
+    /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u.test(raw) ? raw : K.dashSlug(raw, "column"),
     (id) => cx.find(coll, id) !== undefined,
     "-"
   )

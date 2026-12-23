@@ -1,42 +1,32 @@
 /**
- * Ishikawa, part 2 of 4: the drawing, Schema-free. Forms, widest first:
- * - `fish`: the effect at the head, the spine running to it, the categories on slanted bones alternating above and
- *   below in pairs, each cause on a twig off its parent's bone, the twigs turning at each level (Pele's fish).
- * - `list`: an indented outline on the tree engine, the effect first and each cause under the one it explains.
- *
- * A model that names an engine (`layout.engine`) is drawn as the list on that engine. In the fish, `Nudge` moves a
- * cause with its words, its bone bending from where it leaves its parent's, and every other rule is `unhonored`; the
- * look's rules paint a cause's box, words and bone.
- *
- * @since 1.0.0
+ * Ishikawa. In a wide room a fish: the effect at the head, the spine running to it, the categories on slanted bones
+ * above and below it in pairs, each cause on a twig off its parent's bone, the twigs turning at each level (Pele's
+ * fish). In a narrow one, or for a model that names an engine, an indented outline on that engine: the effect, then
+ * each cause under the one it explains. In the fish, `Nudge` moves a cause with its words, its bone bending from where
+ * it leaves its parent's.
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
-import { kidsOf } from "@effect-diagram/core/kit/Tree"
-import * as Layout from "@effect-diagram/layout/Layout"
+import * as S from "@effect-diagram/core/kit/Sheet"
+import * as Tree from "@effect-diagram/core/kit/Tree"
+import type * as Part from "@effect-diagram/doc/Part"
 import type * as Look from "@effect-diagram/scene/Look"
-import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as String from "effect/String"
 import type { Ishikawa } from "./model.ts"
 
 type Cause = Ishikawa["causes"][number]
-type Anchor = "start" | "middle" | "end"
-type Kids = ReadonlyMap<string | undefined, ReadonlyArray<Cause>>
+type Kids = ReturnType<typeof Tree.kidsOf<Cause>>
+/** A twig: how far back along the category's bone it starts, where its words end, and how far off the spine it is. */
 interface Bone {
-  readonly c: Cause
-  readonly depth: number
-  readonly parent: number
-  readonly slot: number
-  readonly kids: number
-  readonly box: Text.Box
+  readonly cause: Cause
+  readonly from: Bone | undefined
+  readonly flat: boolean
+  readonly words: S.Words
+  readonly at: number
+  readonly end: number
   rise: number
-  at: number
-  end: number
 }
 
 const SLANT = 0.5
@@ -49,26 +39,24 @@ const TEXT = 5
 const PAIR = 26
 const HEAD = 34
 const TAIL = 28
-const ARROW = 8
-const LEN = 1.118033988749895
+
+const collections: ReadonlyArray<Part.Keying> = [{ key: "causes", id: "id" }]
+const partOf = (c: Cause) => `causes/${c.id}`
+const nameOf = (c: Cause) => c.label ?? c.id
+const roots = (model: Ishikawa) => Tree.kidsOf(model.causes).get(undefined) ?? []
 
 /** The effect stressed in the list, and each category bold, under the author's rules. */
 const EFFECT: Look.Style = { fill: "accentTint", stroke: "accentLine", weight: 600 }
 const CATEGORY: Look.Style = { weight: 600 }
-// pattern-exception: PAT-04 — the categories' ids (bench: ishikawa draw 1.020 with Effect's map here and in withCategory, 0.991 native)
-// oxlint-disable-next-line effecttsgo/prefer-effect-array
-const rootIds = (kids: Kids) => new Set((kids.get(undefined) ?? []).map((c) => c.id))
-const withCategory = (model: Ishikawa, kids: Kids = kidsOf(model.causes)): ReadonlyArray<Cause> => {
-  const top = rootIds(kids)
-  // pattern-exception: PAT-04 — every cause, marked a category or not (bench: ishikawa draw 1.020 with Effect's map here and in rootIds, 0.991 native)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-array
-  return model.causes.map((c) => (top.has(c.id) ? { ...c, category: true } : c))
-}
-const derive = (model: Ishikawa): Ishikawa => ({ ...model, causes: withCategory(model) })
 
-/** Alt text: the effect, the counts, and the categories. */
-export const describe = (model: Ishikawa): string => {
-  const cats = kidsOf(model.causes).get(undefined) ?? []
+/** Each cause, a category marked one, for look rules to test. */
+const derive = (model: Ishikawa): Ishikawa => {
+  const top = new Set(roots(model))
+  return { ...model, causes: Array.map(model.causes, (c) => (top.has(c) ? { ...c, category: true } : c)) }
+}
+
+const describe = (model: Ishikawa): string => {
+  const cats = roots(model)
   return D.says({
     title: model.title,
     kind: "Ishikawa diagram",
@@ -79,212 +67,115 @@ export const describe = (model: Ishikawa): string => {
   })
 }
 
-type Measure = (text: string, f: Text.Font, maxWidth: number) => Text.Box
-const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Text.Font, small: Text.Font) => {
-  const label = measure(cat.label ?? cat.id, body, 180)
+/** A category's twigs: level ones, and between them ones along the slant, each a row further off the spine. */
+const grow = (s: S.Sheet, kids: Kids, category: Cause, up: boolean) => {
+  const label = s.words(nameOf(category), "body", { width: 180, breaks: true })
+  const width = label.width + 20
   const bones: Array<Bone> = []
-  const rows: Array<number> = []
-  const stack: Array<{ c: Cause; depth: number; parent: number; slot: number; bone: number }> = []
-  const seen = new Set<string>([cat.id])
-  const push = (list: ReadonlyArray<Cause>, depth: number, parent: number) => {
-    for (let slot = list.length - 1; slot >= 0; slot--) {
-      const c = list[up ? list.length - 1 - slot : slot]
-      if (c === undefined || seen.has(c.id)) continue
-      seen.add(c.id)
-      stack.push({ c, depth, parent, slot, bone: -1 })
-    }
-  }
-  push(kids.get(cat.id) ?? [], 2, -1)
-  for (let f = stack.pop(); f !== undefined; f = stack.pop()) {
-    if (f.bone !== -1) {
-      rows.push(f.bone)
-      continue
-    }
-    const index = bones.length
-    const list = kids.get(f.c.id) ?? []
-    const box = measure(f.c.label ?? f.c.id, small, 200)
-    const { c, depth, parent, slot } = f
-    bones.push({ c, depth, parent, slot, kids: list.length, box, rise: 0, at: 0, end: 0 })
-    if (f.depth % 2 === 0) rows.push(index)
-    else stack.push({ ...f, bone: index })
-    push(list, f.depth + 1, index)
-  }
   let rise = FIRST
-  for (const i of rows) {
-    const b = bones[i]
-    if (b === undefined) continue
-    const h = Math.max(b.box.height, small.size * 1.5) + GAP
-    b.rise = rise + h / 2
-    rise += h
+  let reach = width / 2
+  const walk = (parent: Cause, depth: number, from?: Bone) => {
+    const list = kids.get(parent.id) ?? []
+    const flat = depth % 2 === 0
+    Array.forEach(up ? Array.reverse(list) : list, (cause, slot) => {
+      const fill = depth > 2 ? "text2" : "text"
+      const words = s.words(nameOf(cause), "label", { width: 200, breaks: true, fill })
+      const under = kids.get(cause.id)?.length ?? 0
+      const at = (from?.at ?? 0) - (flat ? 0 : (list.length - slot) * STEP)
+      const end = at - (!flat ? 0 : under > 0 ? (under + 1) * STEP : STUB) - TEXT
+      const bone: Bone = { cause, from, flat, words, at, end, rise: 0 }
+      const row = () => {
+        const tall = Math.max(words.height, words.font.size * 1.5) + GAP
+        bone.rise = rise + tall / 2
+        rise += tall
+      }
+      bones.push(bone)
+      reach = Math.max(reach, words.width - end)
+      if (flat) row()
+      walk(cause, depth + 1, bone)
+      if (!flat) row()
+    })
   }
-  const boxW = label.width + 20
-  let reach = boxW / 2
-  for (const b of bones) {
-    const p = bones[b.parent]
-    b.at = b.depth % 2 === 0 ? (p?.at ?? 0) : (p?.at ?? 0) - ((p?.kids ?? 0) - b.slot) * STEP
-    b.end = b.at - (b.depth % 2 === 1 ? 0 : b.kids > 0 ? (b.kids + 1) * STEP : STUB) - TEXT
-    reach = Math.max(reach, b.box.width - b.end)
-  }
-  return { cat, label, boxW, boxH: label.height + 10, bones, rise: rise + END, reach }
+  walk(category, 2)
+  return { part: partOf(category), label, width, height: label.height + 10, bones, rise: rise + END, reach }
 }
 
-const fish = (model: Ishikawa, context: Diagram.DrawAttempt, kids: Kids): Effect.Effect<Scene.Scene> => {
-  const m = context.look.metrics
-  const body = D.fontOf(m, "body")
-  const small = D.fontOf(m, "label")
-  const bold = D.fontOf(m, "body", { weight: 600 })
-  const measure = (text: string, f: Text.Font, maxWidth: number) => context.measure({ text, font: f, maxWidth })
-  const marks: Array<Scene.Mark> = []
-  const ink = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge }
-  const stroke = (id: string, part: string | undefined, ...xy: Array<number>) =>
-    marks.push(D.path(id, "edge", part, D.poly(xy), ink))
-  const arrow = (id: string, part: string | undefined, x: number, y: number, dx: number, dy: number) =>
-    marks.push(D.arrowHead(id, part, "decoration", x, y, dx, dy, ARROW, "edge"))
-  const text = (id: string, box: Text.Box, font: Text.Font, x: number, mid: number, anchor: Anchor, fill = "text") => {
-    const part = String.startsWith(id, "causes/") ? String.split(id, "#")[0] : undefined
-    marks.push(D.text(id, part, "label", box, font, [x, mid - box.height / 2], fill, anchor))
-  }
-  const head = measure(model.effect ?? "", bold, 200)
-  const headH = Math.max(head.height + 24, 48)
-  const headW = head.width + 24 + headH / 2
-  const cats = Array.map(kids.get(undefined) ?? [], (c, i) => arrange(c, i % 2 === 0, kids, measure, body, small))
-  for (const c of cats) c.rise = Math.max(c.rise, headH / 2 + 14)
-  const xs: Array<number> = []
+const fish = (model: Ishikawa, attempt: Diagram.DrawAttempt, kids: Kids) => {
+  const s = S.sheet("ishikawa", model, attempt, { collections })
+  const { stroke } = s.m
+  const line = { stroke: "edge", strokeWidth: stroke.edge }
+  const head = s.words(model.effect, "body", { weight: 600, width: 200, breaks: true })
+  const tall = Math.max(head.height + 24, 48)
+  const wide = head.width + 24 + tall / 2
+  const cats = Array.map(kids.get(undefined) ?? [], (c, i) => grow(s, kids, c, i % 2 === 0))
+  // Each pair clear of the pair before it.
   let x = -HEAD
-  for (let i = 0; i < cats.length; i += 2) {
-    const gap = (s: number) => (cats[i - 2 + s]?.reach ?? 0) + (cats[i + s]?.boxW ?? 0) / 2
-    if (i > 0) x -= Math.max(gap(0), gap(1)) + PAIR
-    xs.push(x, x)
-  }
-  stroke("spine", undefined, cats.length > 0 ? x - TAIL : -HEAD, 0, 1 - ARROW, 0)
-  arrow("spine#head", undefined, 0, 0, 1, 0)
-  const boxPaint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
-  const headPaint = { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
-  Array.forEach(cats, (cat, i) => {
+  const xs = Array.map(cats, (_, i) => {
+    const gap = (k: number) => (cats[k - 2]?.reach ?? 0) + (cats[k]?.width ?? 0) / 2
+    if (i > 0 && i % 2 === 0) x -= Math.max(gap(i), gap(i + 1)) + PAIR
+    return x
+  })
+  s.arrow(undefined, "spine", [[cats.length > 0 ? x - TAIL : x, 0], [0, 0]])
+  Array.forEach(cats, ({ bones, height, label, part, rise: own, width }, i) => {
     const sign = i % 2 === 0 ? -1 : 1
-    const ax = xs[i] ?? 0
-    const key = `causes/${cat.cat.id}`
-    const px = (at: number, rise: number) => ax + at - rise * SLANT
-    const endX = px(0, cat.rise)
-    const endY = sign * cat.rise
-    const trim = ARROW - 1
-    stroke(key, key, ax - (SLANT / LEN) * trim, (sign * trim) / LEN, endX, endY)
-    arrow(`${key}#head`, key, ax, 0, SLANT / LEN, -sign / LEN)
-    for (const b of cat.bones) {
-      const y = sign * b.rise
-      const part = `causes/${b.c.id}`
-      const from = cat.bones[b.parent]?.rise ?? 0
-      if (b.depth % 2 === 0) stroke(part, part, px(b.at, b.rise), y, px(b.end + TEXT, b.rise), y)
-      else stroke(part, part, px(b.at, from), sign * from, px(b.at, b.rise), y)
-      text(`${part}#label`, b.box, small, px(b.end, b.rise), y, "end", b.depth > 2 ? "text2" : "text")
+    const spot = (at: number, rise: number, moved?: string): S.At => {
+      const [dx, dy] = moved === undefined ? [0, 0] : s.nudge(moved)
+      return [(xs[i] ?? 0) + at - rise * SLANT + dx, sign * rise + dy]
     }
-    const boxY = endY + (sign * cat.boxH) / 2
-    marks.push(
-      D.rect(`${key}#box`, "node", key, [endX - cat.boxW / 2, boxY - cat.boxH / 2, cat.boxW, cat.boxH], boxPaint, 4)
-    )
-    text(`${key}#label`, cat.label, body, endX, boxY, "middle")
-  })
-  marks.push(D.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2))
-  text("effect#label", head, bold, headW / 2, 0, "middle")
-  const up = new Map(
-    Array.flatMap([...kids], ([p, cs]) => (p === undefined ? [] : Array.map(cs, (c) => [c.id, `causes/${p}`])))
-  )
-  const keyed = Array.map(withCategory(model, kids), (c) => ["causes", c.id, c, `causes/${c.id}`] as const)
-  const moved = D.nudge("ishikawa", context, { marks, points: {} }, {
-    parts: keyed,
-    ends: (k) => (k.id === k.part ? [up.get(String.slice(k.id, 7)) ?? "", k.id] : undefined),
-    fixed: (k) => String.endsWith(k.id, "#head")
-  })
-  const margin = D.marginOf(m, context.width)
-  return D.frameScene(
-    "ishikawa",
-    m,
-    context.measure,
-    context.width,
-    margin,
-    Scene.bounds(moved.marks),
-    moved.marks,
-    {
-      title: model.title,
-      description: model.description ?? describe(model),
-      titleMaxWidth: 4000,
-      layout: moved.problems
+    const [endX, endY] = spot(0, Math.max(own, tall / 2 + 14), part)
+    s.arrow(part, "", [[endX, endY], spot(0, 0)])
+    for (const { at, cause, end, flat, from, rise, words } of bones) {
+      const twig = partOf(cause)
+      const start = spot(at, flat ? rise : from?.rise ?? 0, from && partOf(from.cause))
+      const [toX, toY] = spot(end, rise, twig)
+      s.path(twig, "", D.poly([...start, toX + TEXT, toY]), line)
+      s.text(twig, "label", words, [toX, toY - words.height / 2], { anchor: "end" })
     }
-  )
+    const y = endY + (sign * height) / 2
+    const paint = { fill: "surface", stroke: "border", strokeWidth: stroke.border }
+    s.rect(part, "box", [endX - width / 2, y - height / 2, width, height], paint, { radius: 4 })
+    s.text(part, "label", label, [endX, y - label.height / 2], { anchor: "middle" })
+  })
+  const paint = { fill: "accentTint", stroke: "accentLine", strokeWidth: stroke.border }
+  s.rect(undefined, "effect", [0, -tall / 2, wide, tall], paint, { radius: tall / 2 })
+  s.text(undefined, "effect#label", head, [wide / 2, -head.height / 2], { anchor: "middle" })
+  return s.done(describe(model))
 }
 
-/** The list: the effect as the root of an outline, each category under it, each cause under its own. */
-const list = (model: Ishikawa, context: Diagram.DrawAttempt, kids: Kids) => {
-  const head = {
-    key: "effect",
-    id: "effect",
-    element: undefined,
-    label: model.effect ?? "",
-    shape: "stadium"
-  }
-  const top = model.effect === undefined ? [] : [head]
-  const nodes = Array.map(withCategory(model, kids), (c) => ({
-    key: `causes/${c.id}`,
-    id: c.id,
-    element: c,
-    label: c.label ?? c.id,
-    shape: "text"
-  }))
-  const line = { line: "solid" as const, head: "none", tail: "none", element: undefined }
-  const edges = Array.flatMap(
-    globalThis.Array.from(kids),
-    ([p, cs]) =>
-      p === undefined && top.length === 0 ? [] : Array.map(cs, (c) => ({
-        ...line,
-        key: `lines/${c.id}`,
-        part: `causes/${c.id}`,
-        id: c.id,
-        from: p === undefined ? "effect" : `causes/${p}`,
-        to: `causes/${c.id}`
-      }))
-  )
-  const m = context.look.metrics
-  const look = {
-    ...context.look,
-    metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] as const } }
-  }
+const list = (model: Ishikawa, attempt: Diagram.DrawAttempt) => {
+  const top = model.effect === undefined ? undefined : "effect"
+  const { edges, nodes } = Tree.spec("causes", derive(model).causes, (c) => ({ label: nameOf(c), shape: "text" }), top)
+  const effect = { key: "effect", id: "effect", element: undefined, label: model.effect ?? "", shape: "stadium" }
+  const { look } = attempt
+  const { metrics } = look
+  const tight = { ...metrics, space: { ...metrics.space, nodePadding: [2, 6] as const } }
   const spec = {
     type: "ishikawa",
     title: model.title,
     description: model.description ?? describe(model),
-    nodes: [...top, ...nodes],
+    nodes: top === undefined ? nodes : [effect, ...nodes],
     edges,
     groups: []
   }
-  return Effect.map(Kit.draw(spec, { ...context, look }), (scene) => ({
+  return Effect.map(Kit.draw(spec, { ...attempt, look: { ...look, metrics: tight } }), (scene) => ({
     ...scene,
     marks: Array.map(scene.marks, (k) => (k.part === "effect" ? { ...k, part: undefined } : k))
   }))
 }
 
-export const drawing: Diagram.Drawing<Ishikawa> = (model, context) => {
-  const kids = kidsOf(model.causes)
-  return context.settings.engine === undefined ? fish(model, context, kids) : list(model, context, kids)
-}
-
-export const forms: ReadonlyArray<Fit.Form<Ishikawa>> = [
-  { name: "fish", settings: () => ({}), tight: false },
-  { name: "list", settings: () => ({ engine: "tree", spacing: { node: 3, rank: 20 } }), tight: false }
-]
-
-/** The tree engine for the list (the default), then layered and manual, for a model that names one. */
-export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layered, Layout.manual]
-
 export const drawable: Diagram.Drawable<Ishikawa> = {
   name: "ishikawa",
   describe,
-  drawing,
-  forms,
-  engines,
-  draws: (scene) => (scene.engine === "none" ? [] : Kit.DRAWS),
+  drawing: (model, attempt) =>
+    attempt.settings.engine === undefined
+      ? fish(model, attempt, Tree.kidsOf(derive(model).causes))
+      : list(model, attempt),
+  forms: [
+    { name: "fish", settings: () => ({}), tight: false },
+    { name: "list", settings: () => ({ engine: "tree", spacing: { node: 3, rank: 20 } }), tight: false }
+  ],
+  engines: Tree.engines,
+  draws: (scene) => (scene.engine === "ishikawa" ? [] : Kit.DRAWS),
   derive,
-  styles: (model) => [
-    ["effect", EFFECT],
-    ...Array.map(kidsOf(model.causes).get(undefined) ?? [], (c) => [`causes/${c.id}`, CATEGORY] as const)
-  ]
+  styles: (model) => [["effect", EFFECT], ...Array.map(roots(model), (c) => [partOf(c), CATEGORY] as const)]
 }

@@ -198,21 +198,6 @@ export const mixSwatches = (
 }
 
 /**
- * Colours some of which name palette tokens, mixed by weight as each palette reads them (`swatchesOf`), under a token
- * of the mix. None where a value reads as neither a token nor a colour, or every one reads alike.
- */
-export const tokenMix = (
-  values: ReadonlyArray<string | undefined>,
-  states: ReadonlyArray<number>,
-  weights: ReadonlyArray<number>,
-  paints: Paints,
-  space: Space | undefined
-): string | undefined => {
-  const swatches = swatchesOf(values, states, paints)
-  return swatches === undefined ? undefined : mixSwatches(swatches, weights, paints, space)
-}
-
-/**
  * The fill of the shape a text stands on: the nearest earlier shape whose fill is a written colour or a palette token
  * and whose box holds the text's middle.
  */

@@ -9,57 +9,17 @@
  * different numbers of contours pair in order, a missing contour (a hole one shape lacks) a point at the centroid of
  * the one it meets, so it grows from nothing. Plain.
  */
+import { closeExplicitly, reversed, segmentsOf, signedArea, split } from "@effect-diagram/scene/Geometry"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 
-/** A contour of one shape against one of another: the points to move from and to, and whether the end closes. */
-interface Paired {
-  readonly from: ReadonlyArray<number>
-  readonly to: ReadonlyArray<number>
-  readonly closed: boolean
-}
-
 /** How many segments a closed morph is cut to at least, when the two shapes have different counts. */
 export const SEGMENTS = 24
 
 const pt = (points: ReadonlyArray<number>, i: number) => points[i] ?? 0
-
-/** How many cubic segments a flat point list holds (a start, then six numbers a segment). */
-export const segmentsOf = (points: ReadonlyArray<number>): number => Math.max(0, Math.floor((points.length - 2) / 6))
-
-/** A closed contour's points with its closing segment written out: a straight one back to its start when it ends apart. */
-export const closedExplicitly = (points: ReadonlyArray<number>): ReadonlyArray<number> => {
-  const n = points.length
-  if (n < 2) return points
-  const x0 = pt(points, 0)
-  const y0 = pt(points, 1)
-  const x1 = pt(points, n - 2)
-  const y1 = pt(points, n - 1)
-  if (x0 === x1 && y0 === y1) return points
-  return [...points, x1 + (x0 - x1) / 3, y1 + (y0 - y1) / 3, x1 + ((x0 - x1) * 2) / 3, y1 + ((y0 - y1) * 2) / 3, x0, y0]
-}
-
-/** Twice the signed area of a contour's control polygon: its winding's sign (0 when it encloses nothing). */
-export const signedArea = (points: ReadonlyArray<number>): number => {
-  const n = Math.floor(points.length / 2)
-  let a = 0
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n
-    a += pt(points, 2 * i) * pt(points, 2 * j + 1) - pt(points, 2 * j) * pt(points, 2 * i + 1)
-  }
-  return a
-}
-
-/** A cubic chain run backwards: the same curve from its end to its start. */
-export const reversed = (points: ReadonlyArray<number>): ReadonlyArray<number> => {
-  const n = Math.floor(points.length / 2)
-  const out: Array<number> = []
-  for (let i = n - 1; i >= 0; i--) out.push(pt(points, 2 * i), pt(points, 2 * i + 1))
-  return out
-}
 
 /** A closed chain started `k` segments on. */
 export const rotated = (points: ReadonlyArray<number>, k: number): ReadonlyArray<number> => {
@@ -152,24 +112,6 @@ const shares = (p: ReadonlyArray<number>, total: number): ReadonlyArray<number> 
   return out
 }
 
-/** One cubic split at `t`: the six numbers of its first piece after the start, and its second piece's eight. */
-const split = (c: ReadonlyArray<number>, t: number): readonly [ReadonlyArray<number>, ReadonlyArray<number>] => {
-  const l = (a: number, b: number) => pt(c, a) + (pt(c, b) - pt(c, a)) * t
-  const ax = l(0, 2)
-  const ay = l(1, 3)
-  const bx = l(2, 4)
-  const by = l(3, 5)
-  const cx = l(4, 6)
-  const cy = l(5, 7)
-  const dx = ax + (bx - ax) * t
-  const dy = ay + (by - ay) * t
-  const ex = bx + (cx - bx) * t
-  const ey = by + (cy - by) * t
-  const fx = dx + (ex - dx) * t
-  const fy = dy + (ey - dy) * t
-  return [[ax, ay, dx, dy, fx, fy], [fx, fy, ex, ey, cx, cy, pt(c, 6), pt(c, 7)]]
-}
-
 /** A chain cut into `total` segments, each segment split exactly into pieces by its length: no corner moves. */
 export const subdivide = (p: ReadonlyArray<number>, total: number): ReadonlyArray<number> => {
   const n = segmentsOf(p)
@@ -180,7 +122,7 @@ export const subdivide = (p: ReadonlyArray<number>, total: number): ReadonlyArra
     let rest: ReadonlyArray<number> = p.slice(6 * s, 6 * s + 8)
     for (let k = counts[s] ?? 1; k > 1; k--) {
       const [first, second] = split(rest, 1 / k)
-      out.push(...first)
+      out.push(...first.slice(2))
       rest = second
     }
     out.push(...rest.slice(2))
@@ -216,8 +158,8 @@ const fitClosed = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): Readonly
 export const fitsAsWritten = (ca: Scene.Contour, cb: Scene.Contour): boolean => {
   if (linesMeetLoops([ca, cb])) return false
   if (!ca.closed || !cb.closed) return true
-  const pa = closedExplicitly(ca.points)
-  const pb = closedExplicitly(cb.points)
+  const pa = closeExplicitly(ca.points)
+  const pb = closeExplicitly(cb.points)
   if (pa.length !== pb.length) return true
   const fitted = fitClosed(pa, pb)
   return fitted === pb
@@ -262,7 +204,7 @@ const linesMeetLoops = (cs: ReadonlyArray<Scene.Contour>): boolean =>
 
 /** A loop as a chain: closed explicitly, of two segments at least (a loop of one is cut at its middle). */
 const loopOf = (c: Scene.Contour): ReadonlyArray<number> => {
-  const p = c.closed ? closedExplicitly(c.points) : c.points
+  const p = c.closed ? closeExplicitly(c.points) : c.points
   return segmentsOf(p) === 1 ? subdivide(p, 2) : p
 }
 
@@ -385,48 +327,23 @@ const retraced = (
   return Array.map(runs, ([out, back]) => [...subdivide(out, m), ...subdivide(back, total - m).slice(2)])
 }
 
-/**
- * Two contours as chains of as many segments, `to` fitted to `from`. Contours of one count that both close or both
- * stay open keep their points; a line met by a closed contour is retraced (`retraced`), and the pair closes; otherwise
- * both are cut to the larger count, and to at least `SEGMENTS` (held to one a `resample` px of the longer) when either
- * closes. None when either has no segment.
- */
-const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paired | undefined => {
-  if (linesMeetLoops([ca, cb])) {
-    const [from, to] = retraced([ca, cb], 0, resample) ?? []
-    return from === undefined || to === undefined ? undefined : { from, to, closed: true }
-  }
-  const closed = ca.closed && cb.closed
-  const [pa, pb] = closed ? [closedExplicitly(ca.points), closedExplicitly(cb.points)] : [ca.points, cb.points]
+/** How many segments two contours are both cut to: 0 when either has none. */
+const countFor = (a: Scene.Contour, b: Scene.Contour, resample: number): number => {
+  const [pa, pb] = a.closed && b.closed ? [closeExplicitly(a.points), closeExplicitly(b.points)] : [a.points, b.points]
   const sa = segmentsOf(pa)
   const sb = segmentsOf(pb)
-  if (sa === 0 || sb === 0) return undefined
-  const floor = ca.closed || cb.closed
-    ? Number.clamp(Math.floor(Math.max(lengthOf(pa), lengthOf(pb)) / Math.max(1e-9, resample)), {
-      minimum: 1,
-      maximum: SEGMENTS
-    })
-    : 0
-  const n = sa === sb && ca.closed === cb.closed ? sa : Math.max(floor, sa, sb)
-  const fa = subdivide(pa, n)
-  const fb = subdivide(pb, n)
-  if (fa.length !== fb.length) return undefined
-  return { from: fa, to: closed ? fitClosed(fa, fb) : fitOpen(fa, fb), closed: cb.closed }
+  if (sa === 0 || sb === 0 || (sa === sb && a.closed === b.closed)) return Math.min(sa, sb)
+  const room = Math.floor(Math.max(lengthOf(pa), lengthOf(pb)) / Math.max(1e-9, resample))
+  return Math.max(a.closed || b.closed ? Number.clamp(room, { minimum: 1, maximum: SEGMENTS }) : 0, sa, sb)
 }
 
-/** A contour of `segments` segments all at the centroid of `c`'s points: a hole that grows from nothing. */
+/** A contour of as many segments, all at the centroid of `c`'s points: a hole that grows from nothing. */
 const collapsed = (c: Scene.Contour): Scene.Contour => {
   const n = Math.floor(c.points.length / 2)
-  let x = 0
-  let y = 0
-  for (let i = 0; i < n; i++) {
-    x = x + pt(c.points, 2 * i) / n
-    y = y + pt(c.points, 2 * i + 1) / n
-  }
-  return {
-    points: globalThis.Array.from({ length: c.points.length }, (_, i) => (i % 2 === 0 ? x : y)),
-    closed: c.closed
-  }
+  const mean = (side: 0 | 1) => Array.reduce(c.points, 0, (sum, v, i) => (i % 2 === side ? sum + v / n : sum))
+  const x = mean(0)
+  const y = mean(1)
+  return { closed: c.closed, points: Array.map(c.points, (_, i) => (i % 2 === 0 ? x : y)) }
 }
 
 /**
@@ -437,33 +354,24 @@ const fitted = (
   own: ReadonlyArray<Scene.Contour>,
   anchor: number,
   lead: number,
-  resample: number | undefined
+  resample = 2
 ): ReadonlyArray<Scene.Contour> | undefined => {
   if (linesMeetLoops(own)) {
-    const loops = retraced(own, lead, resample ?? 2)
+    const loops = retraced(own, lead, resample)
     return loops === undefined ? undefined : Array.map(loops, (points) => ({ points, closed: true }))
   }
   const head = own[anchor] ?? own[lead]
   if (head === undefined) return undefined
-  const pairs = Array.map(own, (c) => align(head, c, resample))
-  const whole = head.closed ? closedExplicitly(head.points) : head.points
-  // Each pair may cut the anchor to its own count: cut every pair's to the most, then fit again.
-  const n = Array.reduce(
-    pairs,
-    segmentsOf(whole),
-    (most, q) => Math.max(most, q === undefined ? 0 : segmentsOf(q.from))
-  )
-  const from = subdivide(whole, n)
-  const out: Array<Scene.Contour> = []
-  for (const [i, c] of own.entries()) {
-    const shaped = subdivide(c.closed && head.closed ? closedExplicitly(c.points) : c.points, n)
-    if (shaped.length !== from.length) return undefined
-    const points = i === anchor ? from : head.closed && c.closed ? fitClosed(from, shaped) : fitOpen(from, shaped)
-    out.push({ points, closed: c.closed })
-  }
-  return out
+  const whole = (c: Scene.Contour) => (c.closed && head.closed ? closeExplicitly(c.points) : c.points)
+  const n = Array.reduce(own, segmentsOf(whole(head)), (most, c) => Math.max(most, countFor(head, c, resample)))
+  const from = subdivide(whole(head), n)
+  const cut = Array.map(own, (c) => subdivide(whole(c), n))
+  if (Array.some(cut, (p) => p.length !== from.length)) return undefined
+  return Array.map(own, ({ closed }, i) => ({
+    closed,
+    points: i === anchor ? from : (head.closed && closed ? fitClosed : fitOpen)(from, cut[i] ?? from)
+  }))
 }
-
 /**
  * Any number of outlines brought to one shape of points, each fitted to the anchor's (index `anchor`): contour by
  * contour (`fitted`), a missing one a point at the anchor's (or the first present) contour's centroid. None when one

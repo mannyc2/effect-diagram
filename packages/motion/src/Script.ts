@@ -77,7 +77,7 @@ export const at = Scripts.at
 export const after = Scripts.after
 
 /**
- * A fact on a word of the narration: when the narration says it.
+ * A fact on a word of the narration: when the narration says it. A word it never says is a Problem that names the word.
  * @stability unstable
  */
 export const onWord = Scripts.onWord

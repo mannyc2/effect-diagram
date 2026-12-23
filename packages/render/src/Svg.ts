@@ -15,8 +15,7 @@
  *   carries `textLength`, so a substituted font still fits. `writeWithFonts` embeds through the `Fonts` service.
  * - Accessible: `<title>` and `<desc>` (from the scene's description) with ids `<prefix>:title` and
  *   `<prefix>:desc`, `role="img"`. Each element carries `data-mark` with its mark id; its `id` is the prefix and the
- *   mark id in `[A-Za-z0-9_.-]`, so it never meets the drawing's own, which all hold a `:` (`<prefix>:fx-…`,
- *   `<prefix>:noise-…`, a mark's `<prefix><id>:clip`).
+ *   mark id in `[A-Za-z0-9_.-]`, so it never meets the drawing's own, which all hold a `:` (`<prefix>:fx-…`).
  * - Links and halos: a mark with a `link` is wrapped in `<a href rel="noopener">` for http, https, mailto, tel and
  *   relative addresses (the reader and the drawing refuse others with a warning); a text halo is a `paint-order`
  *   stroke.
@@ -24,8 +23,8 @@
  * - Groups as drawn: each run of a group's marks is one `<g data-group>` with the group's map and opacity, so a
  *   see-through group fades as one; the runs the camera moves sit in one `<g data-camera>` with the camera's map,
  *   and those pinned to the viewport outside it (`Scene.nested`).
- * - Pictures: an image is an `<image>` placed by `Scene.placeImage`, cut by a `<clipPath>` (its id the mark's
- *   with `:clip`) when it is cropped exactly or has round corners. `write` keeps each address as it is; an `asset:`
+ * - Pictures: an image is an `<image>` placed by `Scene.placeImage`, cut by a `<clipPath>` when it is
+ *   cropped exactly or has round corners. `write` keeps each address as it is; an `asset:`
  *   id, or an address the `images` option or `Scene.safeImageHref` refuses, is a dashed placeholder.
  *   `writeSelfContained` inlines every picture through `Assets`.
  * - Paints and effects: each gradient, pattern, filter and clip the scene's defs give a mark or a group is written
@@ -36,12 +35,11 @@
  * `responsive` writes one SVG per form range and switches between them with container queries, so a static page
  * re-forms at 390 px instead of shrinking.
  *
- * A renderer of one's own (a DOM, a canvas, a virtual DOM) draws what `write` writes with the writer's pieces, all
- * unstable: `describeMark` gives each mark's element, geometry and paint; `styledMark` says which marks sit in a
- * `<g>` for a clip, effects or a blend; `markFilter`, `groupFilter`, `fillNode` and `clipNode` give what the
- * drawing defines, as `DefNode`s that `writeNode` writes; `num`, `fontStack` and `cssVariable` write numbers, faces
- * and tokens as `write` does; `safeText`, `safeHref` and `safeCssValue` check what it writes. The live board's
- * views draw with them, each colour inline.
+ * A renderer of one's own (a DOM, a canvas, a virtual DOM) draws what `write` writes from `elements`, unstable: each
+ * element's tag, attributes, colours as the scene names them, and the definitions it names (a gradient, a clip, a
+ * filter), which the renderer defines once each. `num`, `fontStack` and `cssVariable` write numbers, faces and tokens
+ * as `write` does; `safeText` and `safeCssValue` check what it writes. The live board's views draw so, each colour
+ * inline.
  *
  * @since 1.0.0
  */
@@ -52,26 +50,17 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as Option from "effect/Option"
 import * as Assets from "./internal/render/assets.ts"
 import { toDataUrl } from "./internal/render/dataUrl.ts"
 import { fontKey } from "./internal/render/faces.ts"
-import {
-  groupFilter as groupFilterWith,
-  markFilter as markFilterWith,
-  writeNode as writeNodeWith
-} from "./internal/svg/defs.ts"
-import type { DefColour, DefNode } from "./internal/svg/defs.ts"
-import { describeMark as describeWith } from "./internal/svg/describe.ts"
-import type { DescribedMark } from "./internal/svg/describe.ts"
-import { safeHref as safeHrefOf } from "./internal/svg/escape.ts"
 import { containerRules, css, facesOf, fontsOf } from "./internal/svg/style.ts"
 import { writeSvg } from "./internal/svg/writer.ts"
 import type { Options } from "./internal/svg/writer.ts"
 
-export { clipNode, fillNode, styledMark } from "./internal/svg/defs.ts"
-export type { DefColour, DefNode } from "./internal/svg/defs.ts"
-export type { DescribedMark } from "./internal/svg/describe.ts"
+export type { Colour, Element } from "./internal/svg/describe.ts"
+export { matrix } from "./internal/svg/describe.ts"
+export { elements, faceOf } from "./internal/svg/elements.ts"
+export type { ElementOptions } from "./internal/svg/elements.ts"
 export { cssVariable, fontStack, num, safeCssValue, safeText } from "./internal/svg/escape.ts"
 export { containerRules } from "./internal/svg/style.ts"
 export type { Options } from "./internal/svg/writer.ts"
@@ -153,62 +142,3 @@ export const responsive = (
   )
   return `<div class="ed-responsive" style="container-type:inline-size"><style>${rules}</style>${parts}</div>`
 }
-
-/**
- * A mark as the element `write` draws it with: its tag, its geometry and type as attributes, and the paint it is drawn
- * with, a missing picture's in the first quiet ink of `palette` (the scene's). An image's address loads as `write`
- * loads it without `images`: kept when `Scene.safeImageHref` passes it and it names no asset, a placeholder
- * otherwise, so a renderer that maps `asset:` ids maps the mark's `href` first. Plain.
- * @stability unstable
- */
-export const describeMark: {
-  (palette: Scene.Scene["palette"]): (mark: Scene.Mark) => DescribedMark
-  (mark: Scene.Mark, palette: Scene.Scene["palette"]): DescribedMark
-} = /*#__PURE__*/ dual(2, describeWith)
-
-/**
- * The filter a mark's effects make (those `defs` defines), on the mark's box and line, as `write` defines it; none
- * when the mark takes none or they draw nothing (`Option.none`). Plain.
- * @stability unstable
- */
-export const markFilter: {
-  (defs: Scene.Defs | undefined): (mark: Scene.Mark) => Option.Option<DefNode>
-  (mark: Scene.Mark, defs: Scene.Defs | undefined): Option.Option<DefNode>
-} = /*#__PURE__*/ dual(
-  2,
-  (mark: Scene.Mark, defs: Scene.Defs | undefined): Option.Option<DefNode> =>
-    Option.fromUndefinedOr(markFilterWith(mark, defs))
-)
-
-/**
- * The filter a group's effects make (those `defs` defines), on all its run draws at once in the space that holds it,
- * as `write` defines it; none when it takes none or they draw nothing. Plain.
- * @stability unstable
- */
-export const groupFilter: {
-  (
-    defs: Scene.Defs | undefined
-  ): (group: Extract<Scene.Nested, { readonly _tag: "Group" }>) => Option.Option<DefNode>
-  (group: Extract<Scene.Nested, { readonly _tag: "Group" }>, defs: Scene.Defs | undefined): Option.Option<DefNode>
-} = /*#__PURE__*/ dual(
-  2,
-  (group: Extract<Scene.Nested, { readonly _tag: "Group" }>, defs: Scene.Defs | undefined): Option.Option<DefNode> =>
-    Option.fromUndefinedOr(groupFilterWith(group, defs))
-)
-
-/**
- * A link's address as the writer writes it, if it is http, https, mailto, tel or relative; none otherwise, and the
- * mark is drawn unlinked. Controls are stripped, spaces kept. Plain.
- * @stability unstable
- */
-export const safeHref = (href: string): Option.Option<string> => Option.fromUndefinedOr(safeHrefOf(href))
-
-/**
- * A definition as text, as `write` writes it in its `<defs>` but for its id; `paint` writes each colour it paints as
- * an attribute (a class, or a style). A renderer that names definitions by what they draw hashes it. Plain.
- * @stability unstable
- */
-export const writeNode: {
-  (paint: (colour: DefColour) => string): (node: DefNode) => string
-  (node: DefNode, paint: (colour: DefColour) => string): string
-} = /*#__PURE__*/ dual(2, writeNodeWith)

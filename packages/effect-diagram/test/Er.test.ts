@@ -212,4 +212,10 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
         )
       ) expect(drawn).toContain(word)
     }))
+
+  it("keeps the style of an entity with a quoted name in front matter: Mermaid's style line takes no quotes", () => {
+    const { text } = write(read("erDiagram\n  \"one\"\n  B\n  style \"one\" fill:red\n  style B fill:blue"))
+    expect(text).toContain("ids:\n          - entities/one\n")
+    expect(text).toContain("\n  style B fill:blue\n")
+  })
 })

@@ -184,7 +184,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       Effect.gen(function*() {
         const scene = { ...EMPTY, marks: Shapes.marksOf(s) }
         yield* Effect.ignore(
-          screen.show({ index: frame++, time: Duration.zero, scene, scroll: 0, poses: [], cues: [] })
+          screen.show({ index: frame++, time: Duration.zero, scene, scroll: 0, cues: [] })
         )
         if (s.words === words) return
         words = s.words

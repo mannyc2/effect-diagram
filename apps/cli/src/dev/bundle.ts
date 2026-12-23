@@ -279,19 +279,13 @@ const qualifiedEvent = (event: Observe.Event, qualify: (fiber: string) => string
  */
 const qualified = (bundle: Observe.TraceBundle, pid: string): Observe.TraceBundle => {
   const qualify = (fiber: string) => `${pid}:${fiber}`
+  const spanOf = (span: Observe.SpanData): Observe.SpanData =>
+    span.fiber === undefined ? span : { ...span, fiber: qualify(span.fiber) }
   return {
     ...bundle,
-    spans: Array.map(
-      bundle.spans,
-      (span) => (span.fiber === undefined ? span : { ...span, fiber: qualify(span.fiber) })
-    ),
+    spans: Array.map(bundle.spans, spanOf),
     entries: Array.map(bundle.entries, (entry) => ({ ...entry, event: qualifiedEvent(entry.event, qualify) })),
-    ...(bundle.breadcrumbs === undefined ? {} : {
-      breadcrumbs: Array.map(
-        bundle.breadcrumbs,
-        (crumb) => (crumb.fiberId === undefined ? crumb : { ...crumb, fiberId: qualify(crumb.fiberId) })
-      )
-    })
+    ...(bundle.breadcrumbs === undefined ? {} : { breadcrumbs: Array.map(bundle.breadcrumbs, spanOf) })
   }
 }
 
@@ -306,7 +300,7 @@ const startOf = (bundles: ReadonlyArray<Observe.TraceBundle>): number => {
   return globalThis.Number.isFinite(least) ? least : 0
 }
 
-const byStart = Order.mapInput(Order.Number, (crumb: Observe.BreadcrumbRecord) => crumb.startMs)
+const byStart = Order.mapInput(Order.Number, (span: Observe.SpanData) => span.start)
 const byRead = Order.mapInput(Order.Number, (metric: Observe.MetricRecord) => metric.timestampMs)
 
 /**

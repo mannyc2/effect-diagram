@@ -1,24 +1,17 @@
 /**
  * The clip AST (cleanup W3): a timeline built clip by clip compiles once, when first read; a clip spec is the node it
- * describes, so a decoded spec draws what the constructors draw; overlapping writes name their typed channels; and a
- * live line appends told facts to a copy of its plan, never the plan its playing line holds.
+ * describes, so a decoded spec draws what the constructors draw; and overlapping writes name their typed channels.
  */
-import { describe, expect, it, layer } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import * as Motion from "effect-diagram/Motion"
-import * as Page from "effect-diagram/Page"
 import * as Position from "effect-diagram/Position"
 import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
-import * as Duration from "effect/Duration"
-import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import { appended, begin, foldEntries } from "../../motion/src/internal/motion/plan.ts"
 import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
-import { dot, page, rest } from "./script-actor.ts"
 import { isRect } from "./tags.ts"
 
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
@@ -187,20 +180,4 @@ describe("Typed channels and copy ids", () => {
     ])
     expect(freshCopyId("g", "o", new Set(["g~o1", "g~o2"]))).toBe("g~o3")
   })
-})
-
-layer(Page.layerOf(page))("A live line's plan", (it) => {
-  it.effect("appends told facts to a copy, leaving the plan its playing line holds as it was", () =>
-    Effect.gen(function*() {
-      const arrive = Script.Arrived.make({ on: "headline" })
-      const press = Script.Pressed.make({ part: "copy", id: "call-1" })
-      const held = yield* begin(dot, rest, 0)
-      yield* foldEntries(held, dot, [{ fact: arrive, at: Duration.millis(0) }], 0, undefined)
-      const before = { states: [...held.rows.states], body: [...held.rows.body], state: held.state }
-      const next = yield* appended(held, dot, [{ fact: press }], 1)
-      expect(next.rows.states.length).toBe(before.states.length + 1)
-      expect(held.rows.states).toEqual(before.states)
-      expect(held.rows.body).toEqual(before.body)
-      expect(held.state).toEqual(before.state)
-    }))
 })

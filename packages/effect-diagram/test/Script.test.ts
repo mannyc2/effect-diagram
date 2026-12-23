@@ -117,6 +117,18 @@ layer(Page.layerOf(page))("Script.plan", (it) => {
       expect(line.states[4]?.presses).toBe(1)
     }))
 
+  it.effect("a fact on a word the narration never says is a Problem that names the word", () =>
+    Effect.gen(function*() {
+      const script = Script.make([
+        Script.onWord("Copy", Script.Arrived.make({ on: "copy" })),
+        Script.onWord("happily", Script.Posed.make({ name: "happy" }))
+      ])
+      const line = yield* Script.plan(script, dot, rest, { narration: [{ word: "copy", time: 3000 }] })
+      expect(codes(line)).toEqual(["script/unknown-word"])
+      expect(line.problems[0]?.at).toBe("/1")
+      expect(line.problems[0]?.message).toContain("happily")
+    }))
+
   it.effect("a line seeks by replay: the same state at a time, whichever order it is asked", () =>
     Effect.gen(function*() {
       const script = Script.make([

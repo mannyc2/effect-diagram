@@ -212,13 +212,15 @@ export const observedRun = (run: string, shift = 24): Observe.TraceBundle => {
     ],
     dropped: 0,
     breadcrumbs: [{
-      traceId: "t1",
-      spanId: "hung",
-      parentSpanId: "law",
+      trace: "t1",
+      id: "hung",
+      parent: "law",
       name: "effect-diagram/board/commit",
-      startMs: T0 + 30,
-      fiberId: "#9",
-      attributes: {}
+      start: T0 + 30,
+      ms: 0,
+      ok: true,
+      fiber: "#9",
+      attrs: {}
     }]
   }
 }

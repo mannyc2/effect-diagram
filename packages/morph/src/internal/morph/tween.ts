@@ -25,31 +25,29 @@
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Match } from "./blend.ts"
-import { clamp01, lerp } from "./curve.ts"
+import { clamp01 } from "./curve.ts"
 import {
   aligned,
   crossedAt,
-  drawsApart,
   type Frame,
   frameOf,
   guardedAt,
-  heldAt,
   markAt,
   placedAt,
   type Reading,
-  sameList,
   type Slot,
   slotOf
 } from "./engine.ts"
+import { posesOf, type TransformOptions, transformsOf } from "./held.ts"
 import {
   defined,
-  type Geometry,
   geometryOf,
   isEllipse,
   isIcon,
@@ -62,10 +60,9 @@ import {
   type Shape,
   tidy
 } from "./marks.ts"
-import { apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
+import { sameList } from "./mean.ts"
 import { BLACK, type Contrast, floorsOf, guard, type Guarded, inkOf, paintsOf, type Space } from "./paint.ts"
 import { type Kind, pair, type PairTally } from "./pair.ts"
-import { poseAt, posedOf } from "./pose.ts"
 import type { Held } from "./text.ts"
 
 type Mark = Scene.Mark
@@ -261,18 +258,13 @@ const tweenOf = (a: Mark, b: Mark, names: Names, ctx: Ctx): Tween => {
   const shapes = direct ? [a, b] : outlined(a, b, ctx)
   const slot = slotOf(present, ctx.reading, shapes ?? [a, b])
   // No outline both can be, or a slot of nothing: each fades where it stands.
-  const turned = (geometry: Geometry) => (now: Moment): Mark => {
-    const g = geometry.at(now.frame.ws)
-    const held = slot === undefined ? undefined : heldAt(slot, now.frame.ws, now.frame.options)
-    return held === undefined ? g : { ...g, ...held }
+  const turned = (m: Mark, among: ReadonlyArray<Mark>) => {
+    const geometry = geometryOf(tidy(m), Array.map(among, tidy))
+    return ({ frame }: Moment): Mark => ({ ...geometry(frame.ws), ...slot?.held?.(frame.ws, frame.options) })
   }
-  const still = (m: Mark) => turned(geometryOf(tidy(m), [tidy(m)]))
-  if (slot === undefined || shapes === undefined) return copies(a, b, still(a), still(b), names, ctx)
-  const both = Array.map([a, b], tidy)
-  if (showsOther(a, b)) {
-    return copies(a, b, turned(geometryOf(tidy(a), both)), turned(geometryOf(tidy(b), both)), names, ctx)
-  }
-  const blends = sameDiscrete(a, b) && !drawsApart(slot)
+  if (slot === undefined || shapes === undefined) return copies(a, b, turned(a, [a]), turned(b, [b]), names, ctx)
+  if (showsOther(a, b)) return copies(a, b, turned(a, [a, b]), turned(b, [a, b]), names, ctx)
+  const blends = sameDiscrete(a, b) && !slot.paint.apart
   if (slot.kinds.length > 0) return crossed(a, b, slot, blends, names, ctx)
   if (!blends) return copies(a, b, repainted(slot, a, b), (now) => placedAt(slot, now.frame.ws, now.frame), names, ctx)
   const hold = holding(slot, names.id, ctx)
@@ -482,11 +474,11 @@ const posedGroups = (from: Scene.Scene, groups: ReadonlyArray<Scene.Group>) => {
   const earlier = new Map(Array.map(from.groups ?? [], (g) => [g.id, g] as const))
   const all = Array.map(groups, (group) => {
     const was = earlier.get(group.id)
-    return { group, posed: was === undefined ? undefined : posedOf([was, group], group) }
+    return { group, posed: was === undefined ? undefined : posesOf([was, group], group) }
   })
   if (Array.every(all, ({ posed }) => posed === undefined)) return undefined
   return (weights: ReadonlyArray<number>): ReadonlyArray<Scene.Group> =>
-    Array.map(all, ({ group, posed }) => (posed === undefined ? group : { ...group, pose: poseAt(posed, weights) }))
+    Array.map(all, ({ group, posed }) => (posed === undefined ? group : { ...group, pose: posed(weights) }))
 }
 
 /**
@@ -692,7 +684,7 @@ export const between = (
   // The camera moves from the one scene's to the other's, as a mark's transform does.
   const camera = from.camera === undefined && to.camera === undefined
     ? undefined
-    : apart([from.camera ?? ID, to.camera ?? ID])
+    : transformsOf([from.camera ?? Geometry.ID, to.camera ?? Geometry.ID])
   const kept = groups === undefined ? to.groups : groups.groups
   const drawnGroups = kept === undefined ? undefined : Array.map(kept, (g) => defined(g))
   // Less motion slides no group: the later's stand where they do from the first frame, as its marks do.
@@ -732,11 +724,11 @@ export const between = (
     const frame = {
       ...shared,
       // The canvas holds its size between the two: only what is drawn runs past.
-      width: lerp(from.width, to.width, now.share),
-      height: lerp(from.height, to.height, now.share),
+      width: Geometry.lerp(from.width, to.width, now.share),
+      height: Geometry.lerp(from.height, to.height, now.share),
       marks: plan.contrast === undefined ? marks : guard(marks, now.texts, plan.contrast, paints),
       ...(groupsAt !== undefined && { groups: groupsAt(now.frame.ws) }),
-      ...(camera !== undefined && { camera: blendApart(camera, now.frame.ws, plan) })
+      ...(camera !== undefined && { camera: camera(now.frame.ws, plan) })
     }
     return mixes.size === 0 ? frame : { ...frame, palette: { ...palette, ...Record.fromEntries(mixes) } }
   }

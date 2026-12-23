@@ -431,8 +431,9 @@ describe("Svg.write for renderers (Frames)", () => {
     const tiled = Svg.write(grainy, { noise: (size, seed) => (asked.push([size, seed]), tile), idPrefix: "p-" })
     expect(asked).toEqual([[2, 7]])
     expect(tiled).not.toContain("<feTurbulence")
-    expect(tiled).toContain(`<image id="p-:noise-0" href="${tile}" width="256" height="256"/>`)
-    expect(tiled).toMatch(/<feImage [^>]*href="#p-:noise-0"/)
+    const [, id] = /<image id="(p-:fx-[^"]+)"/.exec(tiled) ?? []
+    expect(tiled).toContain(`<image id="${id}" href="${tile}" width="256" height="256"/>`)
+    expect(tiled).toMatch(new RegExp(`<feImage [^>]*href="#${id}"`))
     expect(tiled).toContain("<feTile")
     // A tile that is not a picture's address is refused: the noise is computed.
     expect(Svg.write(grainy, { noise: () => "javascript:alert(1)" })).toContain("<feTurbulence")

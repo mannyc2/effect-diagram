@@ -36,7 +36,7 @@ interface Held {
   readonly scale: number
 }
 
-const FREE: Held = { map: [1, 0, 0, 1, 0, 0], opacity: 1, turn: 0, scale: 1 }
+const FREE: Held = { map: Geometry.ID, opacity: 1, turn: 0, scale: 1 }
 
 /** The scene without its camera: a camera's motion is the view's, not any mark's. */
 const uncamera = (scene: Scene.Scene): Scene.Scene => {

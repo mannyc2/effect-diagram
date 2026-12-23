@@ -274,7 +274,7 @@ describe("Part & Keys regressions", () => {
     expect(Keys.descending([2], ["15"])).toBeLessThan(0)
     expect(Keys.descending([10], ["15"])).toBeLessThan(0)
     expect(Keys.distance(String.repeat("a", 20_000), "b", 3)).toBe(4)
-    expect(Keys.nearest(String.repeat("a", 20_000), ["b", "c"], undefined, 3)).toBeUndefined()
+    expect(Keys.suggest(String.repeat("a", 20_000), ["b", "c"], { most: 3 })).toEqual(Option.none())
     expect(Keys.errorMessage(new Error("boom"))).toBe("boom")
     expect(Keys.errorMessage(42)).toBe("42")
   })

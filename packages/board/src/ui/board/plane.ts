@@ -9,7 +9,6 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type * as Board from "../../Board.ts"
-import { matrix } from "../drawing/paint.ts"
 
 type Placing = Pick<Board.State<unknown>, "camera" | "scene">
 
@@ -26,7 +25,7 @@ const mapOf = (s: Placing) => {
 /** The camera's map of the scene into the view's px, as SVG's `transform`; none at home. */
 export const transformOf = (s: Placing): string | undefined => {
   const m = mapOf(s)
-  return m === undefined ? undefined : matrix(m)
+  return m === undefined ? undefined : Svg.matrix(m)
 }
 
 /** The camera's map as CSS for a layer the drawing's size: the move in percent of the box, then the turn and zoom. */

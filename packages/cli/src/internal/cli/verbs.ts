@@ -24,7 +24,6 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { collect, type FieldEntry, flagOf, formatAnswer, some } from "./args.ts"
-import { fairly } from "./batch.ts"
 import { capabilities, rows } from "./capabilities.ts"
 import type { After, CliRequirements, Errors, Given, Read } from "./cliTypes.ts"
 import { beside, writeBack, writePicture, writeSkill } from "./files.ts"
@@ -46,6 +45,9 @@ interface VerbOptions<A> {
     given: Given
   ) => Effect.Effect<void, Problem.DiagramError, Path.Path>
 }
+
+/** The most diagrams drawn at once: each holds its drawing in memory. */
+const AT_ONCE = 4
 
 const isFiles = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.NonEmptyArray(Schema.String))
 
@@ -104,7 +106,9 @@ const verb = <P, A>(
       return yield* ended
     }
     yield* options.together(files, given).pipe(sayAt(undefined))
-    const answers = yield* fairly(files, (diagram) => Effect.result(one({ ...given, diagram })))
+    const answers = yield* Effect.forEach(files, (diagram) => Effect.result(one({ ...given, diagram })), {
+      concurrency: AT_ONCE
+    })
     const failures: Array<CliError.UserError> = []
     for (const answer of answers) {
       if (Result.isFailure(answer)) {

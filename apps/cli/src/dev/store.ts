@@ -106,6 +106,12 @@ const SEEDS = ["seed", "soak.seed"] as const
 /** What a run's meta says of the moment it was written, which tags no run. */
 const isMoment = (key: string): boolean => String.startsWith("clock.")(key) || key === "triggerReason"
 
+/** A run's spans, ended and still open. */
+const spansOf = (bundle: Observe.TraceBundle): ReadonlyArray<Observe.SpanData> => [
+  ...bundle.spans,
+  ...bundle.breadcrumbs ?? []
+]
+
 /** Every tag of a run and its values, as text: its meta's, and its spans' attributes'. */
 const tagsOf = (bundle: Observe.TraceBundle): Record<string, ReadonlyArray<string>> => {
   const values = new Map<string, Set<string>>()
@@ -118,8 +124,7 @@ const tagsOf = (bundle: Observe.TraceBundle): Record<string, ReadonlyArray<strin
     }
   }
   add(bundle.meta ?? {})
-  for (const span of bundle.spans) add(span.attrs)
-  for (const crumb of bundle.breadcrumbs ?? []) add(crumb.attributes)
+  for (const span of spansOf(bundle)) add(span.attrs)
   return Record.fromEntries(Array.map(Array.fromIterable(values), ([key, held]) => [key, Array.fromIterable(held)]))
 }
 
@@ -153,9 +158,8 @@ const timesOf = (bundle: Observe.TraceBundle): { readonly startMs: number; reado
     first = Math.min(first, from)
     last = Math.max(last, to)
   }
-  for (const s of bundle.spans) see(s.start, s.start + s.ms)
+  for (const s of spansOf(bundle)) see(s.start, s.start + s.ms)
   for (const e of bundle.entries) see(e.at, e.at)
-  for (const b of bundle.breadcrumbs ?? []) see(b.startMs, b.startMs)
   const startMs = Number.isFinite(first) ? first : 0
   return { startMs, durationMs: Number.isFinite(last) ? Math.max(0, last - startMs) : 0 }
 }
@@ -165,11 +169,11 @@ type Contents = Pick<Row, "traceIds" | "spanNames" | "subsystems" | "seeds" | "t
 
 /** A run's names, traces, parts, seeds and tags, whole. */
 const contentsOf = (bundle: Observe.TraceBundle): Contents => {
-  const crumbs = bundle.breadcrumbs ?? []
-  const spanNames = Array.dedupe([...Array.map(bundle.spans, (s) => s.name), ...Array.map(crumbs, (c) => c.name)])
+  const spans = spansOf(bundle)
+  const spanNames = Array.dedupe(Array.map(spans, (s) => s.name))
   const tags = tagsOf(bundle)
   return {
-    traceIds: Array.dedupe([...Array.map(bundle.spans, (s) => s.trace), ...Array.map(crumbs, (c) => c.traceId)]),
+    traceIds: Array.dedupe(Array.map(spans, (s) => s.trace)),
     spanNames,
     subsystems: Array.dedupe([
       ...(tags["subsystem"] ?? []),

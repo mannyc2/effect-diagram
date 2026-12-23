@@ -6,7 +6,8 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import { Box, type Entry, isPassSnapshot, Route } from "./types.ts"
+import { isPassSnapshot } from "./cases.ts"
+import { Box, type Entry, Route } from "./types.ts"
 
 /** A box's move from one pass to the next. */
 export const Moved = /*#__PURE__*/ Schema.Struct({

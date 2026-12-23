@@ -3,6 +3,8 @@
  * through an animation's keyframes, or stressed by an emphasis; and when each of a step's targets takes its turn.
  * The built-in presets are data, as a user's are. Pure.
  */
+import * as Morph from "@effect-diagram/morph/Morph"
+import { lerp } from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -10,7 +12,7 @@ import * as Context from "effect/Context"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { type About, clamp01, curveOf, lerp, nonNeg, originAt } from "./curve.ts"
+import { clamp01, curveOf, nonNeg } from "./curve.ts"
 import type * as Motion from "./step.ts"
 
 /** A target as it is at a moment, against how it is drawn: posed, at a share of its opacity, blurred, cut, drawn. */
@@ -23,9 +25,9 @@ export interface State {
   readonly trim: number | undefined
 }
 
-/** A preset made ready to play: its curve built once, and whether it moves anything (else it only fades or draws). */
+/** A preset made ready to play: its pose and its curve built once, and whether it moves anything (else it only fades or draws). */
 export interface Entrance {
-  readonly from: Scene.Pose | undefined
+  readonly pose: (p: number) => Scene.Pose | undefined
   readonly opacity: number
   readonly blur: number
   readonly wipe: Look.Direction | undefined
@@ -71,12 +73,9 @@ export const presetOf = (
   return Option.getOrUndefined(Option.orElse(mine, () => Record.get(known, name)))
 }
 
-const still = (pose: Scene.Pose | undefined): boolean =>
-  pose === undefined ||
-  ((pose.x ?? 0) === 0 && (pose.y ?? 0) === 0 && (pose.rotate ?? 0) === 0 &&
-    (pose.scale === undefined || pose.scale === 1 ||
-      (typeof pose.scale !== "number" && Array.every(pose.scale, (s) => s === 1))) &&
-    (pose.skew === undefined || Array.every(pose.skew, (k) => k === 0)))
+/** Whether a pose holds a target as it is drawn. */
+const still = ({ rotate, scale = 1, skew = [0, 0], x, y }: Scene.Pose): boolean =>
+  Array.every([x, y, rotate, ...skew], (v) => (v ?? 0) === 0) && Array.every(Array.ensure(scale), (s) => s === 1)
 
 /** Every other target turned and moved the other way. */
 const mirrored = (pose: Scene.Pose): Scene.Pose => ({
@@ -85,6 +84,12 @@ const mirrored = (pose: Scene.Pose): Scene.Pose => ({
   ...(pose.rotate !== undefined && { rotate: -pose.rotate }),
   ...(pose.skew !== undefined && { skew: [-pose.skew[0], -pose.skew[1]] })
 })
+
+/** A pose `p` of the way from one to another: past either when a curve runs past. */
+const between = (from: Scene.Pose, to: Scene.Pose): (p: number) => Scene.Pose => {
+  const mix = Morph.poses([from, to])
+  return (p) => mix([1 - p, p])
+}
 
 /** A preset ready to play for the `index`th target of a step `duration` ms long, along `easing` when the step gives one. */
 export const entrance = (
@@ -96,34 +101,14 @@ export const entrance = (
   const from = p.from !== undefined && p.alternate === true && index % 2 === 1 ? mirrored(p.from) : p.from
   const blur = nonNeg(p.blur, 0)
   return {
-    from,
+    pose: from === undefined ? () => undefined : between(from, {}),
     opacity: clamp01(p.opacity ?? 0),
     blur,
     wipe: p.wipe,
     draw: p.draw === true,
     fade: clamp01(p.fade ?? 1),
     ease: curveOf(easing ?? p.easing, duration),
-    kinetic: !still(from) || blur > 0 || p.wipe !== undefined
-  }
-}
-
-/** A pose `p` of the way from `from` to as drawn: past its end when the curve runs past. */
-const toward = (from: Scene.Pose | undefined, p: number): Scene.Pose | undefined => {
-  if (from === undefined) return undefined
-  const k = 1 - p
-  const pair = (s: readonly [number, number]): readonly [number, number] => [lerp(s[0], 1, p), lerp(s[1], 1, p)]
-  const scale = from.scale === undefined
-    ? undefined
-    : typeof from.scale === "number"
-    ? lerp(from.scale, 1, p)
-    : pair(from.scale)
-  return {
-    ...(from.x !== undefined && { x: from.x * k }),
-    ...(from.y !== undefined && { y: from.y * k }),
-    ...(scale !== undefined && { scale }),
-    ...(from.rotate !== undefined && { rotate: from.rotate * k }),
-    ...(from.skew !== undefined && { skew: [from.skew[0] * k, from.skew[1] * k] }),
-    ...(from.origin !== undefined && { origin: from.origin })
+    kinetic: !still(from ?? {}) || blur > 0 || p.wipe !== undefined
   }
 }
 
@@ -134,7 +119,7 @@ export const alphaOf = (e: Entrance, x: number): number => lerp(e.opacity, 1, e.
 export const entering = (e: Entrance, x: number): State => {
   const p = e.ease(x)
   return {
-    pose: toward(e.from, p),
+    pose: e.pose(p),
     opacity: alphaOf(e, x),
     blur: Math.max(0, e.blur * (1 - p)),
     wipe: e.wipe === undefined ? undefined : { direction: e.wipe, share: clamp01(p) },
@@ -142,79 +127,18 @@ export const entering = (e: Entrance, x: number): State => {
   }
 }
 
-/** A target as drawn, entering nothing. */
-const STILL: Entrance = {
-  from: undefined,
-  opacity: 1,
-  blur: 0,
-  wipe: undefined,
-  draw: false,
-  fade: 1,
-  ease: clamp01,
-  kinetic: false
-}
-
-/** Numbers of a keyframe, each carried from the one before when it gives none. */
+/** A keyframe with what it leaves out carried from the one before, and the way its pose is reached from that one's. */
 interface Moment {
   readonly at: number
-  readonly x: number
-  readonly y: number
-  readonly sx: number
-  readonly sy: number
-  readonly rotate: number
-  readonly kx: number
-  readonly ky: number
-  readonly about: About
+  readonly pose: Scene.Pose
   readonly opacity: number
   readonly blur: number
   readonly trim: number
   readonly ease: (x: number) => number
+  readonly reach: (p: number) => Scene.Pose
 }
 
-const DRAWN: Omit<Moment, "at" | "ease"> = {
-  x: 0,
-  y: 0,
-  sx: 1,
-  sy: 1,
-  rotate: 0,
-  kx: 0,
-  ky: 0,
-  about: { origin: undefined, turns: false },
-  opacity: 1,
-  blur: 0,
-  trim: 1
-}
-
-type Numbers = Omit<Moment, "at" | "ease">
-
-/** A keyframe's pose as numbers, each carried from the moment before when it gives none. */
-const poseOf = (p: Scene.Pose, before: Numbers) => {
-  const s = p.scale
-  const origin = p.origin ?? before.about.origin
-  const [sx, sy] = s === undefined ? [before.sx, before.sy] : typeof s === "number" ? [s, s] : s
-  const rotate = p.rotate ?? before.rotate
-  const [kx, ky] = p.skew ?? [before.kx, before.ky]
-  return {
-    x: p.x ?? before.x,
-    y: p.y ?? before.y,
-    sx,
-    sy,
-    rotate,
-    kx,
-    ky,
-    about: { origin, turns: sx !== 1 || sy !== 1 || rotate !== 0 || kx !== 0 || ky !== 0 }
-  }
-}
-
-const momentOf = (k: Motion.Keyframe, before: Numbers, at: number, ease: (x: number) => number): Moment => ({
-  ...before,
-  ...(k.pose !== undefined && poseOf(k.pose, before)),
-  at,
-  opacity: k.opacity ?? before.opacity,
-  blur: k.blur ?? before.blur,
-  trim: k.trim ?? before.trim,
-  ease
-})
+const DRAWN: Moment = { at: 0, pose: {}, opacity: 1, blur: 0, trim: 1, ease: clamp01, reach: () => ({}) }
 
 /**
  * An animation's keyframes made ready: from how the target is drawn (unless the first is at 0) through each, at its
@@ -227,34 +151,25 @@ export const keyframes = (
 ): (x: number) => State => {
   const n = frames.length
   const first = frames[0]?.at === 0
-  const moments: Array<Moment> = first ? [] : [{ ...DRAWN, at: 0, ease: clamp01 }]
-  Array.forEach(frames, (k, i) => {
-    const spread = first ? (n > 1 ? i / (n - 1) : 1) : (i + 1) / n
-    const at = Math.max(moments[moments.length - 1]?.at ?? 0, clamp01(k.at ?? spread))
-    moments.push(
-      momentOf(k, moments[moments.length - 1] ?? DRAWN, at, curveOf(k.curve ?? k.easing ?? easing, duration))
-    )
+  const moments = Array.scan(frames.entries(), DRAWN, (before, [i, k]): Moment => {
+    const pose = { ...before.pose, ...k.pose }
+    return {
+      at: Math.max(before.at, clamp01(k.at ?? (first ? (n > 1 ? i / (n - 1) : 1) : (i + 1) / n))),
+      pose,
+      opacity: k.opacity ?? before.opacity,
+      blur: k.blur ?? before.blur,
+      trim: k.trim ?? before.trim,
+      ease: curveOf(k.curve ?? k.easing ?? easing, duration),
+      reach: between(before.pose, pose)
+    }
   })
   return (x) => {
-    let i = 1
-    while (i < moments.length && (moments[i]?.at ?? 1) < x) i++
-    const a = moments[Math.max(0, i - 1)]
-    const b = moments[Math.min(i, moments.length - 1)]
-    if (a === undefined || b === undefined) return entering(STILL, 1)
-    const span = b.at - a.at
-    const p = span > 0 ? b.ease(clamp01((x - a.at) / span)) : 1
-    const m = (k: "x" | "y" | "sx" | "sy" | "rotate" | "kx" | "ky") => lerp(a[k], b[k], p)
-    // No origin is no key: the scene's Schema reads a key that is there, so a frame still goes through it.
-    const origin = originAt(a.about, b.about, p)
+    const i = Option.getOrElse(Array.findFirstIndex(moments, (m, j) => j > (first ? 1 : 0) && m.at >= x), () => n)
+    const b = moments[i] ?? DRAWN
+    const a = moments[i - 1] ?? b
+    const p = b.at > a.at && x <= b.at ? b.ease(clamp01((x - a.at) / (b.at - a.at))) : 1
     return {
-      pose: {
-        x: m("x"),
-        y: m("y"),
-        scale: [m("sx"), m("sy")],
-        rotate: m("rotate"),
-        skew: [m("kx"), m("ky")],
-        ...(origin !== undefined && { origin })
-      },
+      pose: b.reach(p),
       opacity: clamp01(lerp(a.opacity, b.opacity, clamp01(p))),
       blur: Math.max(0, lerp(a.blur, b.blur, p)),
       wipe: undefined,
@@ -331,20 +246,10 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
   if (s === undefined || n <= 1 || each === 0) return Array.makeBy(n, () => 0)
   const mid = (n - 1) / 2
   const from = s.from ?? "first"
-  const order = from === "random" ? shuffled(n, Math.floor(nonNeg(s.seed, 0))) : undefined
+  const order = from === "random" ? shuffled(n, Math.floor(nonNeg(s.seed, 0))) : []
   const raw = Array.makeBy(n, (i) => {
-    switch (from) {
-      case "last":
-        return n - 1 - i
-      case "center":
-        return Math.abs(i - mid)
-      case "edges":
-        return mid - Math.abs(i - mid)
-      case "random":
-        return order?.[i] ?? i
-      default:
-        return i
-    }
+    const away = Math.abs(i - mid)
+    return { first: i, last: n - 1 - i, center: away, edges: mid - away, random: order[i] ?? i }[from]
   })
   const least = Number.ReducerMin.combineAll(raw)
   const ranks = Array.map(raw, (r) => r - least)
@@ -355,7 +260,6 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
 
 // ── registry ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** The presets a host offers by name (`Motion.Presets`): read by a player and by timelines built with them. */
 /** Presets a host offers by name: what `Motion.register` adds, for players and the timelines built with them. */
 export interface Registry {
   readonly presets: Readonly<Record<string, Look.PosePreset>>

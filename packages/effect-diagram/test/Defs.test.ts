@@ -184,23 +184,21 @@ describe("Svg.write with defs", () => {
     }
   ], { defs: { fills: { sky } } })
 
-  it("writes each def once after the style, names it by a prefixed id, and its fill by a class of its own", () => {
+  it("writes each def once after the style, names it by a prefixed id, from its fill, filter or clip", () => {
     const svg = Svg.write(styled, { idPrefix: "p-" })
     expect(Option.getOrNull(String.match(svg, /<linearGradient /g))).toHaveLength(1)
     // The two cards are one size: they share a filter, its region in shares of the box.
     expect(Option.getOrNull(String.match(svg, /<filter /g))).toHaveLength(2)
-    expect(svg).toMatch(/<\/style><defs><linearGradient id="p-:fx-[0-9a-z]{7}"/)
-    const [, hash] = /<linearGradient id="p-:fx-([0-9a-z]{7})"/.exec(svg) ?? []
-    expect(svg).toContain(`.ed-fx-p-${hash}{fill:url(#p-:fx-${hash})}`)
-    expect(svg).toMatch(/<g filter="url\(#p-:fx-[0-9a-z]{7}\)"><rect [^>]*class="ed-fx-p-/)
+    expect(svg).toMatch(/<\/style><defs><(?:filter|linearGradient) /)
+    const [, hash] = /<linearGradient id="p-:fx-([0-9a-z]+)"/.exec(svg) ?? []
+    expect(svg).toMatch(new RegExp(`<g filter="url\\(#p-:fx-[0-9a-z]+\\)"><rect [^>]*fill="url\\(#p-:fx-${hash}\\)"`))
     // A cut mark: the clip inside its map, which moves to the clip's group; the blend outside it.
     expect(svg).toMatch(
-      /<g style="mix-blend-mode:multiply"><g transform="matrix\(1 0 0 1 5 5\)" clip-path="url\(#p-:fx-[0-9a-z]{7}\)"><rect [^>]*data-mark="c"/
+      /<g style="mix-blend-mode:multiply"><g transform="matrix\(1 0 0 1 5 5\)" clip-path="url\(#p-:fx-[0-9a-z]+\)"><rect [^>]*data-mark="c"/
     )
     // A straight line has no height: its filter's region is in px.
-    expect(svg).toMatch(/<filter id="p-:fx-[0-9a-z]{7}" filterUnits="userSpaceOnUse" x="/)
-    // A class name takes the prefix with no dot.
-    expect(Svg.write(styled, { idPrefix: "fig.1-" })).toContain(`.ed-fx-fig_2e_1-${hash}{fill:url(#fig.1-:fx-${hash})}`)
+    expect(svg).toMatch(/<filter id="p-:fx-[0-9a-z]+" filterUnits="userSpaceOnUse" x="/)
+    expect(Svg.write(styled, { idPrefix: "fig.1-" })).toContain(`fill="url(#fig.1-:fx-${hash})"`)
   })
 
   it("writes a group's clip on its run and its effects around it", () => {
@@ -282,6 +280,18 @@ describe("effects drawn by resvg", () => {
       const dark = yield* draw(marks, "dark")
       expect(dark(42, 42)).toEqual([236, 239, 242, 255])
       expect(dark(25, 25)).toEqual([25, 29, 35, 255])
+    }).pipe(Effect.provide(layers)))
+
+  it.effect("paints a stroke with the gradient it names, as a fill", () =>
+    Effect.gen(function*() {
+      const at = yield* draw([rect("a", { stroke: "sky", strokeWidth: 8 })], "light", { defs: { fills: { sky } } })
+      const left = at(20, 40)
+      const right = at(60, 40)
+      expect(left[0]).toBeGreaterThan(200)
+      expect(left[2]).toBeLessThan(60)
+      expect(right[0]).toBeLessThan(60)
+      expect(right[2]).toBeGreaterThan(200)
+      expect(at(40, 40)).toEqual(at(90, 90))
     }).pipe(Effect.provide(layers)))
 
   it.effect("outlines a sticker around what a picture draws, its own shape, not its box", () =>

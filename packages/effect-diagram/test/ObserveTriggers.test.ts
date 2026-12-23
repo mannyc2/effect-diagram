@@ -52,6 +52,15 @@ const sync = (skewMs?: number): Observe.Event => ({
   entries: 1,
   ...(skewMs === undefined ? {} : { skewMs })
 })
+const span = (name: string, ms: number, attrs: Observe.Attrs = {}): Observe.SpanData => ({
+  name,
+  trace: "t",
+  id: "s",
+  start: 0,
+  ms,
+  ok: true,
+  attrs
+})
 
 /** Why a recorder made with `options` froze, having been handed `events` in order, and how many it kept. */
 const froze = (options: Observe.RingOptions, events: ReadonlyArray<Observe.Event>) => {
@@ -86,7 +95,7 @@ describe("tail triggers", () => {
     expect(froze(options, [sync(-250)])).toEqual(["skew: eventlog pull -250 ms, past 100 ms", 1])
   })
 
-  it("freezeOnLatencyMs: a unit of work, a commit, or a wait for a lease past the limit; a slice is not one", () => {
+  it("freezeOnLatencyMs: a unit of work, a commit, or a wait for a worker past the limit; a slice is not one", () => {
     const options = { freezeOnLatencyMs: 50 }
     const commit: Observe.Event = {
       _tag: "BoardCommit",
@@ -97,35 +106,37 @@ describe("tail triggers", () => {
       rounds: 1,
       ms: 80
     }
-    const lease: Observe.Event = {
-      _tag: "PoolSample",
-      pool: "render",
-      op: "acquire",
-      idle: 0,
-      used: 1,
-      acquiring: 0,
-      pending: 0,
-      max: 1,
-      waitMs: 60
-    }
     expect(froze(options, [wide("draw", 50), wide("draw", undefined), slice(500)])).toEqual([undefined, 3])
     expect(froze(options, [wide("draw", 51)])).toEqual(["latency: draw 51 ms > 50 ms", 1])
     expect(froze(options, [commit])).toEqual(["latency: BoardCommit 80 ms > 50 ms", 1])
-    expect(froze(options, [lease])).toEqual(["latency: PoolSample 60 ms > 50 ms", 1])
+    // The renderer tells its work on its spans; every other package's spans have events of their own.
+    const after = (span: Observe.SpanData) => {
+      const told: Array<string> = []
+      const r = Observe.ringBuffer({ ...options, onFreeze: (_, entry, reason) => told.push(`${entry?.seq} ${reason}`) })
+      r.spanEnded(span)
+      r.spanEnded(span)
+      // Told once, with no entry: a recorder keeps no spans.
+      expect(told).toEqual(r.triggerReason === undefined ? [] : [`undefined ${r.triggerReason}`])
+      return r.triggerReason
+    }
+    const worker = "effect-diagram/Png/worker"
+    expect(after(span(worker, 50, { waitMs: 50 }))).toBeUndefined()
+    expect(after(span(worker, 50, { waitMs: 60 }))).toBe(`latency: ${worker} waited 60 ms > 50 ms`)
+    expect(after(span(worker, 51))).toBe(`latency: ${worker} 51 ms > 50 ms`)
+    expect(after(span("effect-diagram/Layout/solve", 500, { waitMs: 500 }))).toBeUndefined()
   })
 
   describe("freezeOnP99", () => {
     const options = { freezeOnP99: true }
-    // 10 ms is in the bucket from 2^(106/8) to 2^(107/8) of 1/1024 ms: its ceiling, the percentile, is 10.375 ms.
     const steady = (n: number, unit = "draw") => Array.makeBy(n, () => wide(unit, 10))
 
     it("a spike freezes it once its unit has timed 100, and not before", () => {
       expect(froze(options, [...steady(99), wide("draw", 500)])).toEqual([undefined, 100])
-      expect(froze(options, [...steady(100), wide("draw", 500)])).toEqual(["p99: draw 500 ms > 10.375 ms", 101])
+      expect(froze(options, [...steady(100), wide("draw", 500)])).toEqual(["p99: draw 500 ms > 10 ms", 101])
     })
 
-    it("a time in the percentile's own bucket does not", () => {
-      expect(froze(options, [...steady(100), wide("draw", 10.37)])).toEqual([undefined, 101])
+    it("a time no longer than the percentile does not", () => {
+      expect(froze(options, [...steady(100), wide("draw", 10)])).toEqual([undefined, 101])
     })
 
     it("each unit is held to its own times: one slow by nature is no spike", () => {
@@ -137,7 +148,7 @@ describe("tail triggers", () => {
     it("only the last 1024 count: times since forgotten no longer hide a spike", () => {
       const early = Array.makeBy(100, () => wide("draw", 500))
       expect(froze(options, [...early, ...steady(900), wide("draw", 400)])[0]).toBeUndefined()
-      expect(froze(options, [...early, ...steady(1024), wide("draw", 400)])[0]).toBe("p99: draw 400 ms > 10.375 ms")
+      expect(froze(options, [...early, ...steady(1024), wide("draw", 400)])[0]).toBe("p99: draw 400 ms > 10 ms")
     })
 
     it("clear forgets the times too", () => {
@@ -167,13 +178,13 @@ describe("tail triggers", () => {
   })
 
   it("says why in `stats` and to `onFreeze`, keeps the first reason, and forgets it when thawed", () => {
-    const told: Array<readonly [number, string]> = []
+    const told: Array<readonly [number | undefined, string]> = []
     const r = Observe.ringBuffer({
       mask: Observe.ALL,
       now: () => 0,
       freezeOn: ["Failure"],
       freezeOnJankMs: 16,
-      onFreeze: (_, entry, reason) => told.push([entry.seq, reason])
+      onFreeze: (_, entry, reason) => told.push([entry?.seq, reason])
     })
     expect("triggerReason" in r.stats()).toBe(false)
     r.emit({ _tag: "Failure", severity: "Error", tag: "Boom", message: "boom", defect: false })

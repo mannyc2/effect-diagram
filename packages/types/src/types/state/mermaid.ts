@@ -1,348 +1,282 @@
 /**
- * State diagram, part 4 of 4: the Mermaid grammar and codec (`stateDiagram` / `stateDiagram-v2`).
+ * Mermaid `stateDiagram`: states inside states, their concurrent regions, moves between them, notes and links. A scope
+ * is the state or the region whose lines are being read: a state is in the last scope that names it, and each scope has
+ * a start and an end of its own, both written `[*]`.
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import type * as Problem from "@effect-diagram/doc/Problem"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
-import type * as Layout from "@effect-diagram/layout/Layout"
-import type * as Look from "@effect-diagram/scene/Look"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import { StateDiagram } from "./index.ts"
-import type { StateDiagram as Model } from "./model.ts"
 
-const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
-const isGroupRule = /*#__PURE__*/ ruleIs("Group")
+const lines = /*#__PURE__*/ F.of(StateDiagram)
 
-type St = R.Mut<Model["states"][number]>
-type Note = R.Mut<NonNullable<Model["notes"]>[number]>
-type Span = Problem.Span
-type Scope = {
-  id: string
-  owner: string
-  seq: number
-  region?: boolean
-  way?: Layout.Direction
-  start?: D
-  end?: D
-  span?: Span | undefined
+const ID = "\\[\\*\\]|[^:\\s{-]+"
+const NAME: F.Names = { re: ID, read: (raw) => ({ id: String.trim(raw) }), write: globalThis.String }
+const CLASS = "(?::::([\\w-]+))?"
+const COMPOSITE: F.Block = { coll: "states", close: "}" }
+const REGION: F.Block = { coll: "states" }
+const inline = (t: unknown) => String.replace(F.str(t), /\n/g, "<br>")
+const isRegion = (s: F.Fields | undefined) => s?.["kind"] === "region"
+const isPoint = (s: F.Fields | undefined) => s?.["kind"] === "start" || s?.["kind"] === "end"
+
+/** The state a line names, in the scope open here; while the text is read, `parent` is the scope's part itself. */
+const named = (cx: F.Reading, id: string, names?: string, point = "start"): F.Fields => {
+  const scope = cx.inside()
+  if (id === "[*]") {
+    const known = Array.findFirst(cx.parts("states"), (s) => s["kind"] === point && s["parent"] === scope)
+    return Option.getOrElse(known, () => cx.add("states", { kind: point, parent: scope }))
+  }
+  const state = cx.named("states", { id })
+  if (scope && scope !== state && !(isRegion(scope) && scope["parent"] === state)) state["parent"] = scope
+  F.classify(state, names)
+  return state
 }
-type D = St & { at?: Scope; span?: Span | undefined }
-type Move = { readonly from: D; readonly to: D; readonly label?: string; readonly span: Span }
-const rootScope = (): Scope => ({ id: "root", owner: "", seq: 0 })
-const init = () => ({
-  ...R.titled(),
-  n: 0,
-  states: new Map<string, D>(),
-  moves: R.arr<Move>(),
-  root: rootScope(),
-  scopes: R.arr<Scope>(),
-  notes: R.arr<Note>(),
-  rules: R.arr<Look.Rule>(),
-  later: R.arr<readonly [string, (st: D | undefined) => unknown]>()
+/** A state's label, then the lines under it. */
+const describe = (state: F.Fields, text: string | undefined): void => {
+  if (text === undefined || String.trim(text) === "") return
+  F.merge(state, state["label"] === undefined ? { label: K.LABEL.read(text) } : { details: [K.LABEL.read(text)] })
+}
+
+/** `state "Label" as id:::class <<fork>>`, and with a brace the states inside it. */
+const declared = (open: boolean): F.Statement => ({
+  line: {
+    re: `state\\s+(?:"([^"]*)"\\s+as\\s+)?([^:\\s{"]+)${CLASS}\\s*(?:<<(\\w+)>>|\\[\\[(\\w+)\\]\\])?${
+      open ? "\\s*\\{" : ""
+    }`
+  },
+  read: ([label, id = "", names, a, b], cx) => {
+    const kind = String.toLowerCase(a ?? b ?? "")
+    const known = cx.find("states", id)
+    const state = named(cx, id, names)
+    if (!known && /^(?:fork|join|choice)$/.test(kind)) state["kind"] = kind
+    describe(state, label)
+    if (!open) return
+    state["way"] ??= "TB"
+    cx.enter(state, COMPOSITE)
+  }
 })
-type State = ReturnType<typeof init>
-/** An open block's scope: the composite state (or region) it opens, or the note it writes. */
-type Opened = { readonly scope: Scope; readonly note: Note }
-type Cx = Grammar.Context<State, Opened>
 
-/** The innermost open scope, else the top. */
-const scopeOf = (s: State, cx: Cx): Scope => cx.enclosing("scope") ?? s.root
-const enter = (s: State, cx: Cx, scope: Scope): void => {
-  s.scopes.push(scope)
-  cx.scope.scope = scope
-}
-
-const KINDS: Readonly<Record<string, St["kind"]>> = { fork: "fork", join: "join", choice: "choice" }
-const MOVE = /^(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*-->\s*(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*(?::(.*))?$/
-const SAID = /^(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*(?::(.*))?$/
-const DECLARED = /^(?:"([^"]*)"\s+as\s+)?([^:\s{"]+)(?::::([\w-]+))?\s*(?:<<(\w+)>>|\[\[(\w+)\]\])?$/
-
-const named = (s: State, cx: Cx, id: string, cls?: string, last = false, kind?: St["kind"]): D => {
-  const at = scopeOf(s, cx)
-  const k = last ? "end" as const : "start" as const
-  const st = id === "[*]"
-    ? (at[k] ??= { id: "", kind: k, span: cx.span })
-    : s.states.get(id) ?? { id, ...(kind && { kind }), span: cx.span }
-  if (id !== "[*]") s.states.set(id, st)
-  if (at.seq > 0 && at.owner !== id) st.at = at
-  if (cls !== undefined) R.classify(st, cls)
-  return st
-}
-const describe = (st: St, text: string): void => {
-  if (st.label === undefined) st.label = R.clean(text)
-  else st.details = [...(st.details ?? []), R.clean(text)]
-}
-const declare = (s: State, text: string, cx: Cx): D | undefined => {
-  const d = DECLARED.exec(String.trim(text))
-  if (!d) return R.expected(cx, `a state, found "${String.slice(String.trim(text), 0, 24)}"`)
-  const st = named(s, cx, d[2] ?? "", d[3], false, KINDS[String.toLowerCase(d[4] ?? d[5] ?? "")])
-  if (d[1] !== undefined) describe(st, d[1])
-  return st
-}
-const noteOf = (s: State, cx: Cx, side: unknown, id: unknown, text: string): Note => {
-  const n: Note = {
-    id: `note${s.notes.length}`,
-    text,
-    for: named(s, cx, globalThis.String(id)).id,
-    side: side === "left" ? "left" : "right"
+const nextId = (cx: F.Reading) =>
+  `divider-id-${Array.filter(cx.parts("states"), (s) => isRegion(s) && s["id"] !== undefined).length + 1}`
+/** `--` ends a region: the first of a state takes what the state held so far. */
+const divider: F.Statement = {
+  line: { re: "--" },
+  read: (_, cx) => {
+    const scope = cx.inside()
+    if (scope === undefined) return cx.fail("-- divides a state's block, and none is open")
+    const state = isRegion(scope) && Predicate.isObject(scope["parent"]) ? scope["parent"] : scope
+    const region = () => cx.add("states", { kind: "region", parent: state })
+    if (state === scope) {
+      const held = Array.filter(cx.parts("states"), (s) => s["parent"] === state)
+      const id = nextId(cx)
+      const first = Object.assign(region(), { id, way: state["way"] })
+      state["way"] = "TB"
+      for (const s of held) s["parent"] = first
+    } else scope["id"] = nextId(cx)
+    cx.until(REGION)
+    cx.enter(region(), REGION)
   }
-  cx.track("notes", s.notes.push(n) - 1)
-  return n
 }
 
-const treeOrder = <T extends St>(all: ReadonlyArray<T>): Array<T> => {
-  const kids = R.groupBy(all, (st) => st.parent ?? "")
-  const point = (st: St) => Number(st.kind === "start" || st.kind === "end")
-  const out: Array<T> = []
-  const walk = (p: string): void => {
-    for (const st of Array.sortWith(kids.get(p) ?? [], point, Order.Number)) {
-      out.push(st)
-      walk(st.id)
+/** The scope a move is written in: its point's, or the one that holds both its ends; else the top. */
+const scopeOf = (states: ReadonlyArray<F.Fields>) => {
+  const byId = new Map(Array.map(states, (s) => [s["id"], s]))
+  return ({ from, to }: F.Fields): unknown => {
+    const a = byId.get(from)
+    const b = byId.get(to)
+    const parent = isPoint(a) ? a : isPoint(b) || a?.["parent"] === b?.["parent"] ? b : undefined
+    return parent?.["parent"]
+  }
+}
+
+/** Gives regions and points their ids, turns directions into layout rules, and puts states and moves in order. */
+const settle = (cx: F.Reading): void => {
+  const { model } = cx
+  const all = F.partsOf(model, "states")
+  const unnamed = Array.filter(all, (s) => isRegion(s) && s["id"] === undefined)
+  const place = (s: F.Fields) => Array.findFirstIndex(all, (p) => p === s["parent"]).pipe(Option.getOrElse(() => 0))
+  for (const region of Array.sortWith(unnamed, place, Order.Number)) {
+    if (Array.some(all, (s) => s["parent"] === region)) region["id"] = nextId(cx)
+  }
+  const kids = new Map<unknown, Array<F.Fields>>()
+  for (const s of all) {
+    if (isRegion(s) && s["id"] === undefined) continue
+    kids.set(s["parent"], [...(kids.get(s["parent"]) ?? []), s])
+  }
+  const ordered: Array<F.Fields> = []
+  const top = K.layoutOf(model).direction ?? "TB"
+  const rank = (s: F.Fields) => ["start", "end"].indexOf(F.str(s["kind"]))
+  const walk = (scope: F.Fields | undefined, way: unknown): void => {
+    for (const s of Array.sortWith(kids.get(scope) ?? [], rank, Order.Number)) {
+      if (isPoint(s)) s["id"] = `${F.str(scope?.["id"] ?? "root")}_${F.str(s["kind"])}`
+      const own = s["way"]
+      if (own !== undefined && own !== (isRegion(s) ? "TB" : way)) {
+        K.push(model, "layout", "rules", { _tag: "Group", group: s["id"], direction: own })
+      }
+      delete s["way"]
+      if (scope) s["parent"] = scope["id"]
+      else delete s["parent"]
+      ordered.push(s)
+      walk(s, own)
     }
   }
-  walk("")
-  return out.length === all.length ? out : [...all]
-}
-
-const scopeIds = (states: ReadonlyArray<St>) => {
-  const byId = new Map(Array.map(states, (st) => [st.id, st]))
-  const point = (id: string) => byId.get(id)?.kind === "start" || byId.get(id)?.kind === "end"
-  const parent = (id: string) => byId.get(id)?.parent ?? ""
-  return (from: string, to: string) =>
-    point(from) ? parent(from) : point(to) ? parent(to) : parent(from) === parent(to) ? parent(from) : ""
-}
-
-const dirRulesOf = (s: State, scopes: ReadonlyArray<Scope>, rank: ReadonlyMap<string, number>): Array<Layout.Rule> => {
-  const ways = new Map<string, Layout.Direction>()
-  for (const sc of scopes) {
-    const at = s.states.get(sc.owner)?.at
-    const own = sc.region ? "TB" : sc.way ?? "TB"
-    if (own !== (at ? at.way ?? "TB" : s.root.way ?? "TB")) ways.set(sc.owner, own)
-    if (sc.region && sc.way && sc.way !== "TB") ways.set(sc.id, sc.way)
+  walk(undefined, top)
+  model["states"] = ordered
+  for (const [coll, ...ends] of [["transitions", "from", "to"], ["notes", "for"]] as const) {
+    for (const part of F.partsOf(model, coll)) {
+      for (const end of ends) if (Predicate.isObject(part[end])) part[end] = part[end]["id"]
+    }
   }
-  return Array.map(
-    Array.sortWith(ways, ([group]) => rank.get(group) ?? 0, Order.Number),
-    ([group, direction]): Layout.Rule => ({ _tag: "Group", group, direction })
+  const scope = scopeOf(ordered)
+  const order = new Map(Array.map(ordered, (s, i) => [s["id"], i]))
+  model["transitions"] = Array.sortWith(
+    F.partsOf(model, "transitions"),
+    (t) => order.get(scope(t)) ?? -1,
+    Order.Number
   )
 }
 
-const finish = (s: State, cx: Cx): Model => {
-  for (const [id, change] of s.later) change(s.states.get(id))
-  const list = [...s.states.values()]
-  const ends = Array.flatMap([s.root, ...s.scopes], (sc) => [sc.start ?? [], sc.end ?? []].flat())
-  const used = new Set(Array.map([...list, ...ends], (st) => st.at))
-  const scopes = Array.filter(s.scopes, (sc) => sc.id !== "" || used.has(sc))
-  let n = s.n
-  for (const sc of Array.filter(scopes, (x) => x.id === "").sort((a, b) => a.seq - b.seq)) sc.id = `divider-id-${++n}`
-  const regions = Array.map(Array.filter(scopes, (x) => x.region === true), (x): D => ({
-    id: x.id,
-    kind: "region",
-    parent: x.owner,
-    span: x.span
-  }))
-  for (const p of ends) p.id = `${p.at?.id ?? "root"}_${p.kind}`
-  const ordered = treeOrder(
-    Array.map([...list, ...regions, ...ends], ({ at, ...st }) => (at ? { ...st, parent: at.id } : st))
-  )
-  const states: Array<St> = Array.map(ordered, ({ span: _, ...st }) => st)
-  const where = scopeIds(states)
-  const rank = new Map(Array.map(states, (st, i) => [st.id, i]))
-  const sorted = Array.map(s.moves, (t, i) => ({ t, i, at: rank.get(where(t.from.id, t.to.id)) ?? -1 })).sort((a, b) =>
-    a.at - b.at || a.i - b.i
-  )
-  const transitions = Array.map(
-    sorted,
-    ({ t: { from, to, span: _, ...label } }) => ({ from: from.id, to: to.id, ...label })
-  )
-  R.flushSpans(cx, "states", ordered, (st) => st.span)
-  R.flushSpans(cx, "transitions", sorted, (x) => x.t.span)
-  const dirs = dirRulesOf(s, scopes, rank)
-  const layout = R.defined({ direction: s.root.way, rules: dirs.length === 0 ? undefined : dirs })
-  return {
-    ...R.plainFront(s),
-    ...(layout ? { layout } : {}),
-    ...(s.rules.length === 0 ? {} : { look: { rules: s.rules } }),
-    states,
-    transitions,
-    ...(s.notes.length === 0 ? {} : { notes: s.notes })
+/** Writes the states and moves of each scope, inside the state that holds it. */
+const write = (out: F.Writing): void => {
+  const { line, model } = out
+  const states = F.partsOf(model, "states")
+  const byId = new Map(Array.map(states, (s) => [s["id"], s]))
+  const within = (scope: unknown) => Array.filter(states, (s) => byId.get(s["parent"])?.["id"] === scope)
+  const { direction, rules = [] } = K.layoutOf(model)
+  const wayOf = (id: unknown, way: string) =>
+    Option.getOrElse(
+      Option.flatMapNullishOr(
+        Array.findLast(rules, (r) => Predicate.isTagged(r, "Group") && "group" in r && r.group === id),
+        (r) => "direction" in r ? r.direction : undefined
+      ),
+      () => way
+    )
+  const scopes = scopeOf(states)
+  const end = (id: unknown, kind: string) => (byId.get(id)?.["kind"] === kind ? "[*]" : F.str(id))
+  const scope = (id: unknown, way: string): void => {
+    const said = id === undefined ? direction : way === "TB" ? undefined : way
+    if (said !== undefined) line(`direction ${said}`)
+    for (const s of within(id)) if (!isPoint(s) && !isRegion(s)) state(s, way)
+    for (const t of F.partsOf(model, "transitions")) {
+      if (scopes(t) !== id) continue
+      const label = t["label"] === undefined ? "" : ` : ${inline(t["label"])}`
+      line(`${end(t["from"], "start")} --> ${end(t["to"], "end")}${label}`)
+    }
   }
-}
-
-const inline = (t: string) => String.replace(t, /\n/g, "<br>")
-
-const writeNotes = (notes: ReadonlyArray<Note>, w: Grammar.Writer, said: (msg: string) => void): void => {
-  Array.forEach(notes, (n, i) => {
-    if (n.for === undefined) return w.line(`note ${R.quote(n.text)} as ${n.id}`)
-    const side = n.side ?? "right"
-    if (!String.includes(n.text, "\n")) return w.line(`note ${side} of ${n.for} : ${n.text}`)
-    if (n.id !== `note${i}`) said(`the note ${n.id} is renumbered note${i}`)
-    w.block(`note ${side} of ${n.for}`, () => Array.forEach(String.split(n.text, "\n"), w.line), "end note")
-  })
-}
-
-const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
-  const said = (msg: string) => R.lossy({ report }, msg)
-  const byId = new Map(Array.map(m.states, (st) => [st.id, st]))
-  const kids = R.groupBy(m.states, (st) => (st.parent && byId.has(st.parent) ? st.parent : ""))
-  const moves = R.groupBy(m.transitions, (t) => scopeIds(m.states)(t.from, t.to))
-  const dirs = new Map(
-    Array.flatMap(m.layout?.rules ?? [], (r) => (isGroupRule(r) ? [[r.group, r.direction]] : []))
-  )
-  const end = (id: string, scope: string, last: boolean) => {
-    const st = byId.get(id)
-    if (st?.kind !== (last ? "end" : "start")) return id
-    if (id !== `${scope || "root"}_${st.kind}`) said(`the ${st.kind} ${id} is written as [*] in ${scope || "the top"}`)
-    return "[*]"
-  }
-  const emitState = (st: St, way: Layout.Direction): void => {
-    const held = kids.get(st.id) ?? []
+  const state = (s: F.Fields, way: string): void => {
+    const { details, id, kind, label } = s
+    const held = within(id)
     if (held.length === 0) {
-      w.line(`state ${st.id}${st.kind ? ` <<${st.kind}>>` : ""}`)
-      if (st.label !== undefined) w.line(`${st.id} : ${inline(st.label)}`)
-      for (const d of st.details ?? []) w.line(`${st.id} : ${inline(d)}`)
-      return
+      const said = Array.filter([label, ...(Array.isArray(details) ? details : [])], (t) => F.str(t) !== "")
+      const bare = kind === undefined && said.length === 0 && id !== "note"
+      line(`${bare ? "" : "state "}${F.str(id)}${kind === undefined ? "" : ` <<${F.str(kind)}>>`}`)
+      return Array.forEach(said, (t) => line(`${F.str(id)} : ${inline(t)}`))
     }
-    const own = dirs.get(st.id) ?? way
-    const regions = Array.filter(held, (x) => x.kind === "region")
-    if (st.details !== undefined) said(`the composite ${st.id}'s details are not kept`)
-    const head = st.label === undefined ? st.id : `${R.quote(st.label)} as ${st.id}`
-    w.block(`state ${head} {`, () => {
-      Array.forEach(regions.length === 0 ? [st] : regions, (r, i) => {
-        if (i > 0) w.divider("--")
-        emitScope(r.id, dirs.get(r.id) ?? own)
+    const own = wayOf(id, way)
+    const regions = Array.filter(held, isRegion)
+    out.block(`state ${label === undefined ? "" : `${K.quote(F.str(label))} as `}${F.str(id)} {`, () => {
+      if (regions.length === 0) scope(id, own)
+      Array.forEach(regions, (r, i) => {
+        if (i > 0) line("--", 1)
+        scope(r["id"], wayOf(r["id"], own))
       })
-      if (regions.length === 1) w.divider("--")
+      if (regions.length === 1) line("--", 1)
     }, "}")
   }
-  const emitScope = (scope: string, way: Layout.Direction): void => {
-    const d = scope === "" ? m.layout?.direction : way === "TB" ? undefined : way
-    if (d !== undefined) w.line(`direction ${d}`)
-    for (const st of kids.get(scope) ?? []) {
-      if (st.kind !== "start" && st.kind !== "end" && st.kind !== "region") emitState(st, way)
-    }
-    for (const t of moves.get(scope) ?? []) {
-      w.line(
-        `${end(t.from, scope, false)} --> ${end(t.to, scope, true)}${
-          t.label === undefined ? "" : ` : ${inline(t.label)}`
-        }`
-      )
-    }
+  scope(undefined, direction ?? "TB")
+}
+
+/** The state a note is for. */
+const noted: F.Piece<{ readonly for: string }> = {
+  re: `(${ID})`,
+  read: (to, [id = ""], cx) => void (to["for"] = named(cx, id)),
+  write: ({ for: id }) => (id === undefined ? undefined : F.str(id))
+}
+const side = /*#__PURE__*/ F.words("side", [["right", "right"], ["left", "left"], [undefined, "right"]])
+const SAID: F.As = /*#__PURE__*/ (() => ({ re: ".*", read: K.LABEL.read, write: globalThis.String }))()
+/** A note's text on its own line; one of several lines is a block. */
+const said: F.Piece<{ readonly text: string }> = /*#__PURE__*/ (() => ({
+  ...F.text("text", SAID),
+  write: ({ for: id, text }, { report }) => {
+    if (text === "") report(K.unread(`note with no text, as ${F.str(id)}'s is`))
+    return String.includes(F.str(text), "\n") ? undefined : F.str(text)
   }
-  w.block("stateDiagram-v2", () => {
-    R.writeDescr(m, w)
-    emitScope("", m.layout?.direction ?? "TB")
-    writeNotes(m.notes ?? [], w, said)
-    for (const st of m.states) {
-      if (st.link !== undefined) w.line(`click ${st.id} href ${R.quote(st.link)}`)
-      if (st.class !== undefined) { for (const name of String.split(st.class, " ")) w.line(`class ${st.id} ${name}`) }
-    }
-    for (const l of R.carry(m.look, (r) => R.ruleLine(r, "states", (id) => byId.has(id))).lines) w.line(l)
-  })
-}
+}))()
+const NOTE = { id: (_: F.Fields, n: number) => `note${n}` }
 
-const structBlock: Grammar.Block<State, Opened> = {
-  open: {
-    pattern: "state {rest:Rest}{",
-    read: (s, v, cx) => {
-      const st = declare(s, globalThis.String(v["rest"]), cx)
-      if (st) enter(s, cx, { id: st.id, owner: st.id, seq: s.scopes.length + 1, span: cx.span })
-    }
-  },
-  close: "}",
-  dividers: [{
-    pattern: "--",
-    read: (s, _, cx) => {
-      const scope = Object.assign(scopeOf(s, cx), { region: true, id: `divider-id-${++s.n}` })
-      enter(s, cx, { id: "", owner: scope.owner, seq: scope.seq, region: true, span: cx.span })
-    }
-  }]
-}
-const noteBlock: Grammar.Block<State, Opened> = {
-  open: {
-    pattern: "note {side:Word} of {id:Id}",
-    slots: { side: { _tag: "Word", of: ["left", "right"] } },
-    read: (s, v, cx) => void (cx.scope.note = noteOf(s, cx, v["side"], v["id"], ""))
-  },
-  close: "end note",
-  body: [{
-    pattern: "{t:Rest}",
-    read: (_, v, cx) => {
-      const n = cx.scope.note
-      if (n !== undefined) {
-        n.text = Array.join(Array.filter([n.text, String.trim(globalThis.String(v["t"]))], Boolean), "\n")
+const STYLED: K.Styled = { colls: ["states"], names: NAME, apart: true }
+
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
+  keyword: "stateDiagram",
+  aliases: ["stateDiagram-v2"],
+  header: F.words("", [[undefined, "stateDiagram-v2", "stateDiagram"]]),
+  expects: "a move such as Still --> Moving : push, a state such as Still : It waits, or a note",
+  lines: (text) => K.braced(text, true),
+  directed: true,
+  styled: STYLED,
+  statements: [
+    K.meta(),
+    {
+      line: { re: "direction\\s+(TB|TD|BT|LR|RL)" },
+      read: ([d = ""], cx) => {
+        const way = d === "TD" ? "TB" : d
+        const scope = cx.inside()
+        if (scope) scope["way"] = way
+        else cx.model["layout"] = { ...K.layoutOf(cx.model), direction: way }
       }
-    }
-  }]
-}
-
-/** The state diagram grammar. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State, Opened>({
-    keyword: "stateDiagram",
-    aliases: ["stateDiagram-v2"],
-    init,
-    header: R.header("stateDiagram-v2", "stateDiagram"),
-    patterns: [
-      R.direction((s, d, cx) => void (scopeOf(s, cx).way = d)),
-      R.classDefLine("states", (s) => s.rules),
-      R.rest("class", (s, t) => {
-        const [, ids = "", name = ""] = /^(.*?)\s+(\S+)$/.exec(String.trim(t)) ?? []
-        for (const id of String.split(ids, ",")) s.later.push([String.trim(id), (st) => st && R.classify(st, name)])
-      }),
-      R.styleLine("states", (s) => s.rules),
-      R.rest("click", (s, t, cx) => {
-        const trimmed = String.trim(t)
-        const [, id = "", url] = /^(\S+)\s+(?:href\s+)?("[^"]*")?/.exec(trimmed) ?? []
-        if (url === undefined) return R.lossy(cx, `the click on ${id} calls a function`)
-        s.later.push([id, (st) => st && Object.assign(st, { link: R.clean(url) })])
-        const after = String.split(trimmed, url)[1]
-        if (after !== undefined && String.trim(after) !== "") R.lossy(cx, "the click's tooltip or target is not kept")
-      }),
-      R.rest("note", (s, t, cx) => {
-        const trimmed = String.trim(t)
-        const [, side, id, text = ""] = /^(left|right)\s+of\s+(\S+?)\s*:(.*)$/.exec(trimmed) ?? []
-        if (side) return void noteOf(s, cx, side, id, R.clean(text))
-        const hit = /^(".*"|\S+)\s+as\s+(\S+)$/.exec(trimmed)
-        if (!hit) return R.expected(cx, `a note, found "${trimmed}"`)
-        cx.track("notes", s.notes.push({ id: hit[2] ?? "", text: R.clean(hit[1] ?? "") }) - 1)
-      }),
-      R.rest("state", (s, t, cx) => void declare(s, t, cx)),
-      R.skipLine("hide", (t) => `"hide ${t}" is not kept`),
-      R.skipLine("scale", (t) => `"scale ${t}" is not kept`),
-      R.accTitle(),
-      R.accDescr(),
-      R.stmt((s, text, cx) => {
-        const t = MOVE.exec(text)
-        if (t) {
-          const from = named(s, cx, t[1] ?? "", t[2])
-          const to = named(s, cx, t[3] ?? "", t[4], true)
-          const label = t[5] === undefined ? undefined : String.trim(t[5])
-          return void s.moves.push(
-            label ? { from, to, label: R.clean(label), span: cx.span } : { from, to, span: cx.span }
-          )
-        }
-        const d = SAID.exec(text)
-        if (!d) return R.expected(cx, `a transition or a state, found "${String.slice(text, 0, 32)}"`)
-        const st = named(s, cx, d[1] ?? "", d[2])
-        if (d[3] !== undefined && String.trim(d[3]) !== "") describe(st, d[3])
-      })
-    ],
-    blocks: [structBlock, noteBlock],
-    lines: (text) => R.braced(text, true),
-    finish,
-    writeFront: (m) => {
-      const held = new Set(Array.map(m.states, (st) => st.id))
-      return R.graphFront(m, "states", (id) =>
-        held.has(id), (r) =>
-        isGroupRule(r) && r.direction !== undefined && held.has(r.group))
     },
-    write
-  }))()
+    declared(true),
+    declared(false),
+    divider,
+    lines.add("notes", F.line`note ${side} of ${noted} : ${said}`, NOTE),
+    lines.add("notes", F.line`note ${side} of ${noted}`, {
+      ...NOTE,
+      close: "end note",
+      body: [{
+        line: said,
+        read: (note, [t = ""]) => void (note["text"] = note["text"] === undefined ? t : `${F.str(note["text"])}\n${t}`),
+        write: ({ text }) => String.split(F.str(text), "\n")
+      }]
+    }),
+    lines.add("notes", F.line`note ${F.text("text", { ...K.LABEL, re: "\".*\"|\\S+" })} as ${F.name(NAME)}`),
+    {
+      line: { re: `(${ID})${CLASS}\\s*-->\\s*(${ID})${CLASS}\\s*(?::(.*))?` },
+      read: ([a = "", as, b = "", bs, label = ""], cx) => {
+        const from = named(cx, a, as)
+        const to = named(cx, b, bs, "end")
+        cx.add("transitions", { from, to, ...(String.trim(label) === "" ? {} : { label: K.LABEL.read(label) }) })
+      },
+      write: (out, group) => (group === undefined ? write(out) : undefined),
+      done: settle
+    },
+    {
+      line: { re: "click\\s+(\\S+)\\s+(?:href\\s+)?(\"[^\"]*\")\\s*(.*)" },
+      read: ([id = "", url = "", more], cx) => {
+        if (more) cx.report(K.lossy("the click's tooltip or target is not kept"))
+        cx.later(() => void Object.assign(cx.find("states", id) ?? {}, { link: K.LABEL.read(url) }))
+      },
+      write: ({ line, model }) => {
+        for (const { id, link } of F.partsOf(model, "states")) {
+          if (link !== undefined) line(`click ${F.str(id)} href ${K.quote(F.str(link))}`)
+        }
+      }
+    },
+    K.skip("click\\s+(.*)", "the callback on "),
+    K.skip("((?:hide|scale)\\s.*)", ""),
+    K.styles(STYLED),
+    {
+      line: { re: `(${ID})${CLASS}\\s*(?::(.*))?` },
+      last: true,
+      read: ([id = "", names, text], cx) => describe(named(cx, id, names), text)
+    }
+  ]
+}))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(StateDiagram, grammar)

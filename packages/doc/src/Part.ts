@@ -13,7 +13,6 @@
  */
 import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
-import * as Number from "effect/Number"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -21,9 +20,18 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
-import * as String from "effect/String"
 import * as Keys from "./internal/model/keys.ts"
-import type { Catalog, Collection, Keying, Ref, RefSite, Role, ValueField } from "./internal/model/ref.ts"
+import {
+  type Catalog,
+  type Collection,
+  type Keying,
+  KeyText,
+  PointerText,
+  type Ref,
+  type RefSite,
+  type Role,
+  type ValueField
+} from "./internal/model/ref.ts"
 
 export type {
   Catalog,
@@ -36,6 +44,8 @@ export type {
   Role,
   ValueField
 } from "./internal/model/ref.ts"
+
+export { elementsOf, indexOf, keysOf, tokensOf, valueAt } from "./internal/model/keys.ts"
 
 // Parts as text, each form with one codec: a part key (`collection/id`), a mark id (`nodes/review#label`) and an
 // id-pointer (`/nodes/review/label`), with the index test every pointer reader shares (`"01"` is no index); and the
@@ -52,6 +62,7 @@ export {
   parentRefs,
   parseMarkId,
   PartKeyFromString,
+  pointer,
   refsFrom,
   resolveRef
 } from "./internal/model/ref.ts"
@@ -99,18 +110,16 @@ export const Id: Schema.String = /*#__PURE__*/ Schema.String.check(
 ).annotate({ identifier: "Id" })
 
 /** A branded part key (`collection/id`). */
-export const PartKey = /*#__PURE__*/ Schema.String.check(
-  /*#__PURE__*/ Schema.makeFilter((s) =>
-    Option.exists(String.indexOf(s, "/"), Number.isGreaterThan(0)) ? undefined : "expected collection/id"
-  )
-).pipe(/*#__PURE__*/ Schema.brand("PartKey")).annotate({ identifier: "PartKey" })
+export const PartKey = /*#__PURE__*/ KeyText.pipe(/*#__PURE__*/ Schema.brand("PartKey")).annotate({
+  identifier: "PartKey"
+})
 
 export type PartKey = typeof PartKey.Type
 
 /** A branded RFC 6901 JSON Pointer (`""` or starting with `/`, with `~` only as `~0` or `~1`). */
-export const JsonPointer = /*#__PURE__*/ Schema.String.check(
-  /*#__PURE__*/ Schema.makeFilter((s) => (Keys.isPointer(s) ? undefined : "expected an RFC 6901 JSON Pointer"))
-).pipe(/*#__PURE__*/ Schema.brand("JsonPointer")).annotate({ identifier: "JsonPointer" })
+export const JsonPointer = /*#__PURE__*/ PointerText.pipe(/*#__PURE__*/ Schema.brand("JsonPointer")).annotate({
+  identifier: "JsonPointer"
+})
 
 export type JsonPointer = typeof JsonPointer.Type
 
@@ -142,53 +151,40 @@ export const ref = (
  */
 export const acyclic = (collection: string, field: string): SchemaAST.Filter<unknown> =>
   Schema.makeFilter((input: unknown, ast: SchemaAST.AST) => {
-    let idField = "id"
-    Keys.eachCollection(ast, (key, _, ann) => {
-      if (key === collection && isCollectionAnnotation(ann)) idField = ann.id
-    })
-    const next = new Map<string, string>()
-    const index = new Map<string, number>()
-    Array.forEach(Keys.elementsOf(input, collection), (e, i) => {
-      if (!Keys.isRec(e) || !Record.has(e, idField)) return
-      const id = e[idField]
-      if (typeof id !== "string" || index.has(id)) return
-      index.set(id, i)
-      const to = Record.has(e, field) ? e[field] : undefined
-      if (typeof to === "string") next.set(id, to)
+    const idField = Keys.collOf(catalogOf(ast).collections, collection)?.id ?? "id"
+    // Each part's place and the part its field names, by id.
+    const held = new Map<string, { readonly index: number; readonly to: unknown }>()
+    Array.forEach(Keys.elementsOf(input, collection), (e, index) => {
+      const id = Keys.valueAt(e, [idField])
+      if (typeof id === "string" && !held.has(id)) held.set(id, { index, to: Keys.valueAt(e, [field]) })
     })
     const issues: Array<Schema.FilterIssue> = []
     const done = new Set<string>()
-    for (const start of next.keys()) {
-      if (done.has(start)) continue
-      const path: Array<string> = []
-      const pos = new Map<string, number>()
-      for (let at: string | undefined = start; at !== undefined && !done.has(at); at = next.get(at)) {
-        const loop = pos.get(at)
-        if (loop === undefined) {
-          pos.set(at, path.length)
-          path.push(at)
-        } else {
-          // The part that closes the loop: the last one walked, which `index` holds (first-wins on duplicates).
-          const closer = path.at(-1) ?? at
-          const ring = path.slice(loop)
-          const fix = [{
+    for (const start of held.keys()) {
+      const walked: Array<string> = []
+      let at: unknown = start
+      while (typeof at === "string" && held.has(at) && !done.has(at)) {
+        done.add(at)
+        walked.push(at)
+        at = held.get(at)?.to
+      }
+      const ring = typeof at === "string" && walked.includes(at) ? walked.slice(walked.indexOf(at)) : []
+      // The part that closes the loop is the last one walked.
+      const closer = ring.at(-1)
+      if (closer === undefined) continue
+      issues.push({
+        path: [collection, held.get(closer)?.index ?? 0, field],
+        issue: new SchemaIssue.InvalidValue({
+          message: `${collection} ${Array.join([...ring, ...Array.take(ring, 1)], " > ")} loops`,
+          "diagram/code": "cycle",
+          "diagram/related": ring,
+          "diagram/fix": [{
             op: "remove",
             path: Keys.pointer([collection, closer, field]),
             description: `clears ${field} to break the loop`
           }]
-          issues.push({
-            path: [collection, index.get(closer) ?? 0, field],
-            issue: new SchemaIssue.InvalidValue({
-              message: `${collection} ${Array.join([...ring, at], " > ")} loops`,
-              "diagram/code": "cycle",
-              "diagram/related": ring,
-              "diagram/fix": fix
-            })
-          })
-          break
-        }
-      }
-      for (const p of path) done.add(p)
+        })
+      })
     }
     return issues.length === 0 ? undefined : issues
   })
@@ -239,11 +235,12 @@ const catalogOf = /*#__PURE__*/ memoize((root: SchemaAST.AST): Catalog => {
     }
     seen.delete(ast)
   }
-  Keys.eachCollection(root, (key, arr, c) => {
-    if (!isCollectionAnnotation(c) || Array.some(collections, (x) => x.key === key)) return
+  for (const { array, key } of Keys.collectionsIn(root)) {
+    const c = array.annotations?.["diagram/collection"]
+    if (!isCollectionAnnotation(c) || Array.some(collections, (x) => x.key === key)) continue
     collections.push({ key, id: c.id, role: c.role, label: c.label, order: c.order === true, value: c.value })
-    for (const t of arr.rest) walk(t, key, [], false)
-  })
+    for (const t of array.rest) walk(t, key, [], false)
+  }
   return { collections, refs: [...sites.values()] }
 })
 
@@ -308,14 +305,9 @@ export const at = <M, E, K extends Collections<M>>(
  * `at` in a problem and every path in a patch may use either form; ids win where a part has one.
  */
 export const toIdPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string): string => {
-  const parts = Keys.parsePointer(pointer)
-  if (parts === undefined) return pointer
-  const [head = "", token, ...rest] = parts
-  if (token === undefined) return pointer
-  const keys = Option.match(Array.findFirst(diagram.collections, (c) => c.key === head), {
-    onNone: (): Array<string> => [],
-    onSome: (coll) => Keys.keysOf(Keys.elementsOf(model, head), coll)
-  })
+  const [head = "", token = "", ...rest] = Keys.tokens(pointer)
+  const coll = Keys.collOf(diagram.collections, head)
+  const keys = coll === undefined ? [] : Keys.keysOf(Keys.elementsOf(model, head), coll)
   const tok = Keys.isIndex(token) && !keys.includes(token) ? Keys.tokensOf(keys)[globalThis.Number(token)] : undefined
   return tok === undefined ? pointer : Keys.pointer([head, tok, ...rest])
 }
@@ -325,14 +317,10 @@ export const fromIdPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, poin
 
 /** The part a pointer (either form) falls inside, if any. */
 export const fromPointer = <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string): Option.Option<Ref> => {
-  const colls = diagram.collections
-  const resolved = Keys.resolvePath(colls, model, pointer)
-  if (resolved === undefined) return Option.none()
-  const [collection = "", slot] = Keys.tokens(resolved)
-  const coll = Array.findFirst(colls, (c) => c.key === collection)
-  if (slot === undefined || Option.isNone(coll) || !Keys.isIndex(slot)) return Option.none()
-  const keys = Keys.keysOf(Keys.elementsOf(model, collection), coll.value)
-  return Option.map(Array.get(keys, globalThis.Number(slot)), (id) => ({ collection, id }))
+  const [head = "", slot = ""] = Keys.tokens(Keys.resolvePath(diagram.collections, model, pointer) ?? "")
+  const coll = Keys.collOf(diagram.collections, head)
+  const keys = coll === undefined || !Keys.isIndex(slot) ? [] : Keys.keysOf(Keys.elementsOf(model, head), coll)
+  return Option.map(Option.fromUndefinedOr(keys[globalThis.Number(slot)]), (id) => ({ collection: head, id }))
 }
 
 /** The roles a scene's marks play (`Scene.Role`), which a selector's `role` names. */
@@ -413,34 +401,9 @@ export const keyed = (model: unknown, keying: Keying): ReadonlyArray<readonly [k
   return Array.zip(Keys.keysOf(elements, keying), elements)
 }
 
-/**
- * Each element's key as `keying` gives it: its id; else `from->to` when both ends are set (`from->to#2` for a repeat);
- * else `#index`. A drawing keys its parts with it, as the catalog does.
- */
-export const keysOf: (elements: ReadonlyArray<unknown>, keying: Keying) => Array<string> = Keys.keysOf
-
-/**
- * Each element's token in an id-pointer, from the keys `keysOf` gives: its key where that names it (the first of
- * equal keys), else its index, `#`-prefixed while another part's id is that number.
- */
-export const tokensOf: (keys: ReadonlyArray<string>) => Array<string | number> = Keys.tokensOf
-
-/** A collection's elements in a model, in order; none when the model holds no such list. */
-export const elementsOf: (model: unknown, collection: string) => ReadonlyArray<unknown> = Keys.elementsOf
-
-/** The index of part `id` in `collection`, keyed as `keyings` key it; -1 when there is none. */
-export const indexOf: (keyings: ReadonlyArray<Keying>, model: unknown, collection: string, id: string) => number =
-  Keys.indexOf
-
 /** A catalog's collections as plain code keys them: each one's id field and, for an edge, its two end fields. */
 export const keyings: (catalog: Catalog) => ReadonlyArray<Keying & { readonly id: string }> = Keys.collsOf
-
-/** A JSON Pointer from its tokens, each escaped: `pointer(["nodes", "a/b", "label"])` is `/nodes/a~1b/label`. */
-export const pointer: (tokens: ReadonlyArray<string | number>) => string = Keys.pointer
 
 /** A JSON Pointer's tokens, unescaped; none when it is no strict RFC 6901 pointer. */
 export const tokens = (pointer: string): Option.Option<Array<string>> =>
   Option.fromUndefinedOr(Keys.parsePointer(pointer))
-
-/** The value at a path of keys and indexes; undefined where the path leaves the model. */
-export const valueAt: (model: unknown, path: ReadonlyArray<PropertyKey>) => unknown = Keys.valueAt

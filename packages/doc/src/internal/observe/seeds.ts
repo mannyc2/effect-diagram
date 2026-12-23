@@ -6,7 +6,8 @@
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import { type Attrs, type Entry, isWideEvent, type TraceBundle } from "./types.ts"
+import { isWideEvent } from "./cases.ts"
+import type { Attrs, Entry, TraceBundle } from "./types.ts"
 
 /** A recording to slice: its entries alone, or the whole bundle, whose spans say which run a draw was in. */
 export type Recording = ReadonlyArray<Entry> | TraceBundle
@@ -50,9 +51,8 @@ const keyOf = (trace: string | undefined, span: string | undefined): string => `
 /** A bundle's spans by trace and id, the ended and the open: a draw that hung is under spans still open. */
 const spansOf = (bundle: TraceBundle): ReadonlyMap<string, Above> => {
   const spans = new Map<string, Above>()
-  for (const s of bundle.spans) spans.set(keyOf(s.trace, s.id), { attrs: s.attrs, parent: s.parent })
-  for (const b of bundle.breadcrumbs ?? []) {
-    spans.set(keyOf(b.traceId, b.spanId), { attrs: b.attributes, parent: b.parentSpanId })
+  for (const s of [...bundle.spans, ...bundle.breadcrumbs ?? []]) {
+    spans.set(keyOf(s.trace, s.id), { attrs: s.attrs, parent: s.parent })
   }
   return spans
 }

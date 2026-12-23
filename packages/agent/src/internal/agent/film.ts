@@ -28,7 +28,6 @@ import type * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import type {
-  FilmCamera,
   FilmEntry,
   FilmInput,
   FilmMember,
@@ -36,15 +35,8 @@ import type {
   FilmPlate,
   FilmRate,
   FilmScript,
-  FilmScroll,
   PlannedLine
 } from "./filmTypes.ts"
-
-/** Where a line's facts came from: the line's fact `i` is the entry `entries[i]` of the script at `at`. */
-interface Source {
-  readonly at: string
-  readonly entries: ReadonlyArray<number>
-}
 
 /**
  * A key of a line on its time, its fact at the entry it came from: what a contact sheet shows.
@@ -81,37 +73,31 @@ export interface PlannedFilm {
 const SIXTY = /*#__PURE__*/ Rational.makeUnsafe(60n, 1n)
 
 /** A film's rate, exact: a number as the nearest ratio, a ratio as it is. */
-export const rateOf = (rate: FilmRate | undefined): Rational.Rational =>
-  rate === undefined
-    ? SIXTY
-    : typeof rate === "number"
-    ? Option.getOrElse(Rational.fromNumber(rate), () => SIXTY)
-    : rate
+export const rateOf = (rate: FilmRate = SIXTY): Rational.Rational =>
+  typeof rate === "number" ? Option.getOrElse(Rational.fromNumber(rate), () => SIXTY) : rate
 
-/** A path in the film written, given the path a reader reported inside one of its parts. */
-const under = (place: string, at: string): string => (at === "" ? place : `${place}${at}`)
+/** Problems moved to their place in the film: `to` maps each one's pointer, and each related one. */
+const placed = (problems: ReadonlyArray<Problem.Problem>, to: (at: string) => string): Array<Problem.Problem> =>
+  Array.map(problems, (p) => ({
+    ...p,
+    at: to(p.at),
+    ...(p.related === undefined ? {} : { related: Array.map(p.related, to) })
+  }))
 
-/** A Problem moved to its place in the film: `to` maps its pointer, and each related one. */
-const placed = (to: (at: string) => string) => (p: Problem.Problem): Problem.Problem => ({
-  ...p,
-  at: to(p.at),
-  ...(p.related === undefined ? {} : { related: Array.map(p.related, to) })
-})
-
-const INDEXED = /^\/(\d+)(.*)$/
-
-/** Where `Script.decode` reports a one-entry script's entry. */
-const ENTRY = /^\/entries\/0/
-
-/** A planner's pointer (`/2`, the line's third fact) at the entry its fact came from; others under the line. */
-const fromPlan = (source: Source, line: string) => (at: string): string => {
-  const found = INDEXED.exec(at)
-  const entry = found === null ? undefined : source.entries[globalThis.Number(found[1])]
-  return found === null || entry === undefined ? under(line, at) : `${source.at}/${entry}${found[2] ?? ""}`
+/** A pointer whose first token is an index, given what that index names; undefined when it names nothing. */
+const reindexed = (at: string, start: RegExp, name: (index: number) => string | undefined): string | undefined => {
+  const found = start.exec(at)
+  const named = found === null ? undefined : name(globalThis.Number(found[1]))
+  return found === null || named === undefined ? undefined : `${named}${String.slice(at, found[0].length)}`
 }
 
-/** The entry a line's fact came from. */
-const entryOf = (source: Source, fact: number): number => source.entries[fact] ?? fact
+/** A script as read: the entries that read, and each one's place in the film, by its fact's index in the script. */
+interface Read<F> {
+  readonly script: Script.Script<F>
+  readonly at: string
+  readonly entries: ReadonlyArray<number>
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
 
 /** An entry as `Script.decode` reads it: only the keys it has. */
 const entryJson = (entry: FilmEntry) => ({
@@ -120,37 +106,31 @@ const entryJson = (entry: FilmEntry) => ({
   fact: entry.fact
 })
 
-/**
- * A script's entries read against an actor's facts one at a time: the script of those that read, where each came
- * from, and the Problems of those that don't, at their place in the film.
- */
-const readScript = <F>(facts: Schema.Codec<F, unknown>, script: FilmScript | undefined, at: string) => {
+/** The script at `at`, its entries read against an actor's facts one at a time: one that doesn't read is left out. */
+const readScript = <F>(facts: Schema.Codec<F, unknown>, script: FilmScript | undefined, at: string): Read<F> => {
   const decode = Script.decode(facts)
-  const kept = Array.empty<number>()
-  const entries = Array.empty<Script.Entry<F>>()
-  const problems = Array.empty<Problem.Problem>()
-  Array.forEach(script?.entries ?? [], (entry, i) => {
-    const one = decode({ entries: [entryJson(entry)] })
-    if (Result.isSuccess(one)) {
-      kept.push(i)
-      entries.push(...one.success.entries)
-    } else {
-      problems.push(...Array.map(one.failure, placed((p) => `${at}/${i}${String.replace(p, ENTRY, "")}`)))
-    }
-  })
-  const source: Source = { at, entries: kept }
-  return { script: Script.make(entries), source, problems }
+  const [read, failed] = Array.partition(
+    script?.entries ?? [],
+    (entry, i) =>
+      Result.mapBoth(decode({ entries: [entryJson(entry)] }), {
+        onFailure: (problems) => placed(problems, (p) => `${at}/${i}${String.replace(p, /^\/entries\/0/, "")}`),
+        onSuccess: (one) => Array.map(one.entries, (entry) => ({ entry, i }))
+      })
+  )
+  const kept = Array.flatten(read)
+  return {
+    script: Script.make(Array.map(kept, (k) => k.entry)),
+    at,
+    entries: Array.map(kept, (k) => k.i),
+    problems: Array.flatten(failed)
+  }
 }
 
 /** A line of the cast, read: its actor, its first state and its script. */
-interface Member {
-  readonly at: string
-  readonly name: string
-  readonly type: string
+interface Member extends Pick<FilmLine, "at" | "name" | "type"> {
   readonly actor: Script.Actor<unknown, Script.Fact, Text.TextMetrics>
   readonly first: unknown
-  readonly script: Script.Script<Script.Fact>
-  readonly source: Source
+  readonly read: Read<Script.Fact>
   readonly offset: Page.Point | undefined
   readonly fixed: boolean
 }
@@ -163,49 +143,36 @@ const freeName = (taken: Set<string>, name: string): string => {
   return candidate
 }
 
-/** A line of the cast read against the types served, or the Problems that kept it out. */
+/** A line of the cast read against the types served: none when its type isn't one, and the Problems in it. */
 const readMember = (served: ReadonlyArray<Diagram.Any>, taken: Set<string>) =>
 (
   member: FilmMember,
   k: number
-): { readonly member: Option.Option<Member>; readonly problems: ReadonlyArray<Problem.Problem> } => {
+): { readonly members: ReadonlyArray<Member>; readonly problems: ReadonlyArray<Problem.Problem> } => {
   const at = `/cast/${k}`
   const found = Diagram.byName(served, member.type)
   if (Option.isNone(found)) {
     const names = Array.join(Array.map(served, (d) => d.name), ", ")
     const message = `no type here is named ${member.type}; served: ${names}`
-    return {
-      member: Option.none(),
-      problems: [Problem.make("unsupported", `${at}/type`, message, { severity: "error" })]
-    }
+    return { members: [], problems: [Problem.make("unsupported", `${at}/type`, message, { severity: "error" })] }
   }
   const d = found.value
-  const actor: Script.Actor<unknown, Script.Fact, Text.TextMetrics> = Diagram.actor(
-    d,
-    member.width === undefined ? undefined : { width: member.width }
-  )
+  const actor: Member["actor"] = Diagram.actor(d, member.width === undefined ? undefined : { width: member.width })
   const first = member.first === undefined
     ? { model: d.guide.example, problems: [] }
     : Diagram.salvage(d, member.first)
   const wanted = member.name ?? d.name
   const name = freeName(taken, wanted)
-  const renamed = name === wanted || member.name === undefined
-    ? []
-    : [Problem.make("duplicate-id", `${at}/name`, `another line is named ${wanted}: this one is ${name}`)]
-  const script = readScript(actor.facts, member.script, `${at}/script/entries`)
+  const renamed = Problem.make("duplicate-id", `${at}/name`, `another line is named ${wanted}: this one is ${name}`)
+  const read = readScript(actor.facts, member.script, `${at}/script/entries`)
+  const fixed = member.fixed === true
   return {
-    member: Option.some({
-      at,
-      name,
-      type: d.name,
-      actor,
-      first: first.model,
-      script: script.script,
-      source: script.source,
-      offset: member.at,
-      fixed: member.fixed === true
-    }),
-    problems: [...Array.map(first.problems, placed((p) => under(`${at}/first`, p))), ...renamed, ...script.problems]
+    members: [{ at, name, type: d.name, actor, first: first.model, read, offset: member.at, fixed }],
+    problems: [
+      ...placed(first.problems, (p) => `${at}/first${p}`),
+      ...(name === wanted || member.name === undefined ? [] : [renamed]),
+      ...read.problems
+    ]
   }
 }
 
@@ -224,21 +191,18 @@ const sizeOf = /*#__PURE__*/ Effect.fnUntraced(function*(input: FilmInput, membe
   return { width: input.width ?? most((s) => s.width), height: input.height ?? most((s) => s.height) }
 })
 
+/** The page a film names, as a snapshot; an empty page the frame's size when it names none. */
+const snapshotOf = (page: FilmPage | undefined, size: Size): Page.Snapshot => {
+  const { parts, view } = page ?? { parts: {}, view: { x: 0, y: 0, ...size } }
+  const snapshot = isPairs(parts)
+    ? { parts: HashMap.fromIterable(parts), surfaces: [], view }
+    : Page.snapshotOf(parts, view)
+  return { ...snapshot, surfaces: page?.surfaces ?? Page.tops(snapshot.parts) }
+}
+
 /** Whether a page's parts are a `Page.Snapshot`'s `[id, shape]` pairs rather than a record. */
 const isPairs = (parts: FilmPage["parts"]): parts is Extract<FilmPage["parts"], ReadonlyArray<unknown>> =>
   Array.isArray(parts)
-
-/** The page a film names, as a snapshot; an empty page the frame's size when it names none. */
-const snapshotOf = (page: FilmPage | undefined, size: Size): Page.Snapshot => {
-  if (page === undefined) {
-    return { parts: HashMap.empty<string, Page.Shape>(), surfaces: [], view: { x: 0, y: 0, ...size } }
-  }
-  const { parts, view } = page
-  const snapshot: Page.Snapshot = isPairs(parts)
-    ? { parts: HashMap.fromIterable(parts), surfaces: [], view }
-    : Page.snapshotOf(parts, view)
-  return { ...snapshot, surfaces: page.surfaces ?? Page.tops(snapshot.parts) }
-}
 
 /** A point moved by an offset. */
 const moved = (p: Page.Point, by: Page.Point): Page.Point => ({ x: p.x + by.x, y: p.y + by.y })
@@ -258,21 +222,6 @@ const castOf = <S>(line: Script.Line<S, Text.TextMetrics>, m: Member): Film.Cast
     point: (t, name) => Effect.map(cast.point(t, name), Option.map((p) => moved(p, by)))
   }
 }
-
-/** What a line reports: its moments, contacts, spans and keys, each fact at the entry it came from. */
-const reportOf = (
-  head: { readonly name: string; readonly type: string; readonly at: string },
-  cast: Pick<Film.Cast<unknown>, "duration" | "moments" | "contacts" | "spans">,
-  keys: ReadonlyArray<Script.Placed<unknown>>,
-  source: Source
-): FilmLine => ({
-  ...head,
-  duration: cast.duration,
-  moments: Array.map(cast.moments, (m) => ({ ...m, fact: entryOf(source, m.fact) })),
-  contacts: Array.map(cast.contacts, (c) => ({ ...c, index: entryOf(source, c.index) })),
-  spans: Array.map(cast.spans, (s) => ({ ...s, fact: entryOf(source, s.fact) })),
-  keys: Array.map(keys, (k) => ({ time: k.time, name: k.name, fact: entryOf(source, k.fact) }))
-})
 
 /** A size in px. */
 interface Size {
@@ -296,73 +245,36 @@ const plateOf = (plate: FilmPlate, view: Page.Box, size: Size): Film.Cast<never>
     moments: [],
     contacts: [],
     spans: [],
-    ...(plate.fixed === true ? { fixed: true } : {}),
+    fixed: plate.fixed === true,
     scene: () => Effect.succeed(scene),
     point: () => Effect.succeedNone
   }
 }
 
-type Narration = FilmInput["narration"]
-
-/** The page's scroll, planned: its `Scrolled` facts, the page as an actor. */
-const planScroll = /*#__PURE__*/ Effect.fnUntraced(function*(scroll: FilmScroll, narration: Narration) {
-  const { script, ...options } = scroll
-  const read = readScript(Script.Fact, script, "/scroll/script/entries")
-  const line = yield* Script.plan(read.script, View.scroller(options), View.top, { narration, seed: "scroll" })
-  return { line, read }
-})
-
-/** The camera, planned: its shots against the lines it watches, riding the page's scroll. */
-const planCamera = /*#__PURE__*/ Effect.fnUntraced(function*(
-  camera: FilmCamera,
-  casts: ReadonlyArray<Film.Cast<Text.TextMetrics>>,
-  scroll: Option.Option<Script.Line<number>>
-) {
-  const { shots, watching: names, ...framing } = camera
-  const read = readScript(View.Fact, shots, "/camera/shots/entries")
-  const named = (name: string) => Array.findFirst(casts, (c) => c.name === name)
-  const missing = Array.filterMap(names ?? [], (name, i) =>
-    Option.match(named(name), {
-      onNone: () =>
-        Result.succeed(Problem.make("dangling-ref", `/camera/watching/${i}`, `no line of the cast is named ${name}`)),
-      onSome: () => Result.failVoid
-    }))
-  const watching = names === undefined ? casts : Array.getSomes(Array.map(names, named))
-  const line = yield* View.plan(read.script, { ...framing, watching, scroll: Option.getOrUndefined(scroll) })
-  return { line, read, missing }
-})
-
-/** The cast's lines, planned on the page at the rate: each its script from its first state. */
-const planCast = (members: ReadonlyArray<Member>, narration: Narration) =>
-  Effect.forEach(
-    members,
-    (m) => Effect.map(Script.plan(m.script, m.actor, m.first, { narration, seed: m.name }), (line) => ({ m, line })),
-    { concurrency: 1 }
-  )
-
-/** Said when the cast is empty: a film draws its lines. */
-const EMPTY = /*#__PURE__*/ Problem.make(
-  "missing-field",
-  "/cast",
-  "the cast is empty: a film draws its lines, and has none"
-)
-
-const CAST = /^\/cast\/(\d+)/
-
-/**
- * What the film's frames show (`Motion.audit`): text a viewer sees too small to read or outside the frame, each at the
- * line written that draws it (`places[i]` for the film's line `i`), its frames in its words.
- */
-const audited = /*#__PURE__*/ Effect.fnUntraced(
-  function*(film: Film.Film<Text.TextMetrics>, places: ReadonlyArray<string>) {
-    const findings = yield* Motion.audit(film)
-    const lineOf = (at: string): string => {
-      const found = CAST.exec(at)
-      return (found === null ? undefined : places[globalThis.Number(found[1])]) ?? at
-    }
-    return Array.map(findings, (f) => placed(lineOf)(f.problem))
+/** A line as planned and what it says: each fact, and each Problem of the plan, at the entry it came from. */
+const planned = <S, R>(
+  { at, name, type }: Pick<FilmLine, "at" | "name" | "type">,
+  read: Read<unknown>,
+  line: Script.Line<S, R>,
+  cast: Pick<Film.Cast<R>, "duration" | "moments" | "contacts" | "spans"> = line
+): { readonly line: FilmLine; readonly problems: ReadonlyArray<Problem.Problem> } => {
+  const entry = (fact: number): number => read.entries[fact] ?? fact
+  const named = (i: number) => (read.entries[i] === undefined ? undefined : `${read.at}/${read.entries[i]}`)
+  return {
+    line: {
+      name,
+      type,
+      at,
+      duration: cast.duration,
+      moments: Array.map(cast.moments, (m) => ({ ...m, fact: entry(m.fact) })),
+      contacts: Array.map(cast.contacts, (c) => ({ ...c, index: entry(c.index) })),
+      spans: Array.map(cast.spans, (s) => ({ ...s, fact: entry(s.fact) })),
+      keys: Array.map(line.keys, (k) => ({ time: k.time, name: k.name, fact: entry(k.fact) }))
+    },
+    // A planner's pointer starts at a fact (`/2`, the line's third).
+    problems: placed(line.problems, (p) => reindexed(p, /^\/(\d+)/, named) ?? `${at}${p}`)
   }
-)
+}
 
 /**
  * A film written as data, planned on its page at its rate: the film its lines make, each line as planned, and every
@@ -374,58 +286,60 @@ export const film: (input: FilmInput) => Effect.Effect<PlannedFilm, never, Text.
 )(function*(input) {
   const served = Array.map(yield* Diagram.Types, Diagram.typeOf)
   const read = Array.map(input.cast, readMember(served, new Set<string>()))
-  const members = Array.getSomes(Array.map(read, (r) => r.member))
+  const members = Array.flatMap(read, (r) => r.members)
   const size = yield* sizeOf(input, members)
   const page = snapshotOf(input.page, size)
   const rate = rateOf(input.rate)
-  const reading = Page.Page.of({ now: Effect.succeed(page), changes: Stream.make(page) })
-  const onPage = <A, R>(effect: Effect.Effect<A, never, R>) =>
-    effect.pipe(Effect.provideService(Page.Page, reading), Effect.provideService(Script.FrameRate, rate))
-  const planned = yield* onPage(planCast(members, input.narration))
-  const casts = Array.map(planned, ({ line, m }) => castOf(line, m))
-  const scroll = input.scroll === undefined
-    ? Option.none()
-    : Option.some(yield* onPage(planScroll(input.scroll, input.narration)))
-  const scrollLine = Option.map(scroll, (s) => s.line)
-  const camera = input.camera === undefined
-    ? Option.none()
-    : Option.some(yield* onPage(planCamera(input.camera, casts, scrollLine)))
+  const { narration } = input
+  const { camera, casts, lines, scroll } = yield* Effect.gen(function*() {
+    const lines: Array<ReturnType<typeof planned>> = []
+    const casts: Array<Film.Cast<Text.TextMetrics>> = []
+    for (const m of members) {
+      const line = yield* Script.plan(m.read.script, m.actor, m.first, { narration, seed: m.name })
+      const cast = castOf(line, m)
+      casts.push(cast)
+      lines.push(planned(m, m.read, line, cast))
+    }
+    let scroll: Script.Line<number> | undefined
+    if (input.scroll !== undefined) {
+      const { script, ...options } = input.scroll
+      const read = readScript(Script.Fact, script, "/scroll/script/entries")
+      scroll = yield* Script.plan(read.script, View.scroller(options), View.top, { narration, seed: "scroll" })
+      const { line, problems } = planned({ name: "scroll", type: "scroll", at: "/scroll" }, read, scroll)
+      lines.push({ line, problems: [...read.problems, ...problems] })
+    }
+    if (input.camera === undefined) return { camera: undefined, casts, lines, scroll }
+    // The camera's shots are planned against the lines it watches, riding the page's scroll.
+    const { shots, watching: names, ...framing } = input.camera
+    const read = readScript(View.Fact, shots, "/camera/shots/entries")
+    const missing = Array.flatMap(names ?? [], (name, i) =>
+      Array.some(casts, (c) => c.name === name)
+        ? []
+        : [Problem.make("dangling-ref", `/camera/watching/${i}`, `no line of the cast is named ${name}`)])
+    const watching = names === undefined ? casts : Array.flatMap(names, (n) => Array.filter(casts, (c) => c.name === n))
+    const camera = yield* View.plan(read.script, { ...framing, watching, scroll })
+    const { line, problems } = planned({ name: "camera", type: "camera", at: "/camera" }, read, camera)
+    lines.push({ line, problems: [...missing, ...read.problems, ...problems] })
+    return { camera, casts, lines, scroll }
+  }).pipe(
+    Effect.provideService(Page.Page, Page.Page.of({ now: Effect.succeed(page), changes: Stream.make(page) })),
+    Effect.provideService(Script.FrameRate, rate)
+  )
   const plate = input.plate === undefined ? [] : [plateOf(input.plate, page.view, size)]
-  const film = Film.make({
-    cast: [...plate, ...casts],
-    ...size,
-    scroll: Option.getOrUndefined(scrollLine),
-    camera: Option.getOrUndefined(Option.map(camera, (c) => c.line)),
-    rate
-  })
-  const castLines = Array.map(planned, ({ line, m }, i) => ({
-    report: reportOf({ name: m.name, type: m.type, at: m.at }, casts[i] ?? line, line.keys, m.source),
-    problems: Array.map(line.problems, placed(fromPlan(m.source, m.at)))
-  }))
-  const scrollLines = Option.match(scroll, {
-    onNone: () => [],
-    onSome: ({ line, read }) => [{
-      report: reportOf({ name: "scroll", type: "scroll", at: "/scroll" }, line, line.keys, read.source),
-      problems: [...read.problems, ...Array.map(line.problems, placed(fromPlan(read.source, "/scroll")))]
-    }]
-  })
-  const cameraLines = Option.match(camera, {
-    onNone: () => [],
-    onSome: ({ line, missing, read }) => [{
-      report: reportOf({ name: "camera", type: "camera", at: "/camera" }, line, line.keys, read.source),
-      problems: [...missing, ...read.problems, ...Array.map(line.problems, placed(fromPlan(read.source, "/camera")))]
-    }]
-  })
-  const lines = [...castLines, ...scrollLines, ...cameraLines]
-  const places = [...Array.map(plate, () => "/plate"), ...Array.map(planned, ({ m }) => m.at)]
+  const film = Film.make({ cast: [...plate, ...casts], ...size, scroll, camera, rate })
+  // What the frames show (text too small to read, or outside the frame), at the line written that draws it.
+  const places = [...Array.map(plate, () => "/plate"), ...Array.map(members, (m) => m.at)]
+  const shown = Array.map(yield* Motion.audit(film), (f) => f.problem)
   return {
     film,
-    lines: Array.map(lines, (l) => l.report),
+    lines: Array.map(lines, (l) => l.line),
     problems: [
-      ...(input.cast.length === 0 ? [EMPTY] : []),
+      ...(input.cast.length > 0
+        ? []
+        : [Problem.make("missing-field", "/cast", "the cast is empty: a film draws its lines, and has none")]),
       ...Array.flatMap(read, (r) => r.problems),
       ...Array.flatMap(lines, (l) => l.problems),
-      ...(yield* audited(film, places))
+      ...placed(shown, (at) => reindexed(at, /^\/cast\/(\d+).*/s, (i) => places[i]) ?? at)
     ],
     page
   }

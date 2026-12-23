@@ -16,16 +16,11 @@
  * @stability unstable
  * @since 1.0.0
  */
-import * as Observe from "@effect-diagram/doc/Observe"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
-import * as Data from "effect/Data"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
-import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
@@ -101,56 +96,9 @@ export const durationOf = (frames: number, fps: Units.Fps): number =>
 /** A rate in frames a second. */
 const perSecond = (fps: Units.Fps): number => (typeof fps === "number" ? fps : fps[0] / fps[1])
 
-/** The span a video is encoded in. */
-const spanOf = (options: EncodeOptions) =>
-  Effect.withSpan("effect-diagram/Video/encode", { attributes: { format: options.format, out: options.out } })
-
-/** The frames through the program's `Encoder`, in the span a video is encoded in, telling nothing. */
-const encodeVia = <E, R>(
-  frames: Stream.Stream<Frames.Frame, E, R>,
-  options: EncodeOptions
-): Effect.Effect<EncodeReport, VideoError | E, R | Encoder> =>
-  Encoder.use((encoder) => encoder.encode(frames, options)).pipe(spanOf(options))
-
-/**
- * The frames through the program's `Encoder`, told to `sink` as one wide event (`video`) once the encoder answers: its
- * ms by the fiber's clock (its monotonic time, which no wall clock set back moves), whether it wrote the video, what
- * it was asked (container, rate, size), and what it wrote (frames, bytes, length in ms).
- */
-const observedEncode = <E, R>(
-  sink: Observe.Sink,
-  frames: Stream.Stream<Frames.Frame, E, R>,
-  options: EncodeOptions
-): Effect.Effect<EncodeReport, VideoError | E, R | Encoder> =>
-  Effect.clockWith((clock) => {
-    const start = clock.monotonicTimeNanosUnsafe()
-    return Effect.onExit(
-      Encoder.use((encoder) => encoder.encode(frames, options)),
-      (exit) =>
-        Effect.sync(() => {
-          const report = Exit.isSuccess(exit) ? exit.value : undefined
-          sink.emit({
-            _tag: "WideEvent",
-            unit: "video",
-            ms: globalThis.Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000,
-            ok: report !== undefined,
-            fields: {
-              format: options.format,
-              fps: perSecond(options.fps),
-              width: options.width,
-              height: options.height,
-              ...(report !== undefined &&
-                { frames: report.frames, bytes: report.bytes, durationMs: report.durationMs })
-            }
-          })
-        })
-    )
-  })
-
 /**
  * The frames as a video, through the program's `Encoder`: data-last for a pipe
- * (`Frames.stream(t).pipe(Video.encode(options))`), or data-first. Under a sink that takes `WIDE` (`Observe.Current`),
- * each video is one wide event, `video`.
+ * (`Frames.stream(t).pipe(Video.encode(options))`), or data-first. Its span says what it was asked and what it wrote.
  * @stability unstable
  */
 export const encode: {
@@ -166,11 +114,15 @@ export const encode: {
   <E, R>(
     frames: Stream.Stream<Frames.Frame, E, R>,
     options: EncodeOptions
-  ): Effect.Effect<EncodeReport, VideoError | E, R | Encoder> =>
-    Effect.flatMap(Observe.bound(Observe.WIDE), (sink) =>
-      sink === undefined
-        ? Encoder.use((encoder) => encoder.encode(frames, options))
-        : observedEncode(sink, frames, options)).pipe(spanOf(options))
+  ): Effect.Effect<EncodeReport, VideoError | E, R | Encoder> => {
+    const { format, height, out, width } = options
+    return Encoder.use((encoder) => encoder.encode(frames, options)).pipe(
+      Effect.tap(({ bytes, durationMs, frames }) => Effect.annotateCurrentSpan({ bytes, durationMs, frames })),
+      Effect.withSpan("effect-diagram/Video/encode", {
+        attributes: { format, out, fps: perSecond(options.fps), width, height }
+      })
+    )
+  }
 )
 
 // ── ffmpeg ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -232,6 +184,7 @@ export const makeFfmpeg = (executable = "ffmpeg"): Effect.Effect<Encoder["Servic
     const fs = yield* FileSystem.FileSystem
     const encode = <E, R>(frames: Stream.Stream<Frames.Frame, E, R>, options: EncodeOptions) =>
       Effect.gen(function*() {
+        yield* Effect.annotateCurrentSpan({ executable })
         const args = [
           ...["-hide_banner", "-loglevel", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgba"],
           ...["-s", `${options.width}x${options.height}`, "-r", rateArg(options.fps), "-i", "pipe:0"],
@@ -315,44 +268,11 @@ export const layerFfmpegAt = (executable: string): Layer.Layer<Encoder, never, P
  */
 export const layerFfmpeg: Layer.Layer<Encoder, never, Platform> = /*#__PURE__*/ layerFfmpegAt("ffmpeg")
 
-const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<ExecutionPlan.Event<unknown>>()
-const isAttemptStart = /*#__PURE__*/ eventIs("AttemptStart")
-const isAttemptSuccess = /*#__PURE__*/ eventIs("AttemptSuccess")
-
-/**
- * Each try of a plan of ffmpegs, once it settles, told to `sink` as a wide event (`video/attempt`): the step (its
- * index and the ffmpeg it runs), the try in all and within the step, how it came out (`success`, `failure` or
- * `interrupt`), and its ms.
- */
-const attemptsTo = (sink: Observe.Sink, executables: ReadonlyArray<string>) =>
-<E>(
-  event: ExecutionPlan.Event<E>
-): Effect.Effect<void> =>
-  isAttemptStart(event) ? Effect.void : Effect.sync(() =>
-    sink.emit({
-      _tag: "WideEvent",
-      unit: "video/attempt",
-      ms: Duration.toMillis(event.duration),
-      ok: isAttemptSuccess(event),
-      fields: {
-        step: event.stepIndex,
-        executable: executables[event.stepIndex] ?? "",
-        attempt: event.attempt,
-        stepAttempt: event.stepAttempt,
-        outcome: isAttemptSuccess(event)
-          ? "success"
-          : Cause.hasInterruptsOnly(event.cause)
-          ? "interrupt"
-          : "failure"
-      }
-    })
-  )
-
 /**
  * The ffmpeg programs at `executables`, tried in turn as one `Encoder` (an `ExecutionPlan` of their layers): a
  * video the first cannot write (not there, or failing) is written by the next, from the first frame again, so the
- * frames must be a stream that runs again (`Frames.stream` is): the command host's `ED_FFMPEG`, then PATH's. Under a
- * sink that takes `WIDE` (`Observe.Current`), each try is a wide event, `video/attempt`.
+ * frames must be a stream that runs again (`Frames.stream` is): the command host's `ED_FFMPEG`, then PATH's. Each try
+ * is a span of its own (`encode`'s), which names its `executable`.
  * @stability unstable
  */
 export const layerFfmpegFirst = (
@@ -370,12 +290,7 @@ export const layerFfmpegFirst = (
       )
       return Encoder.of({
         encode: (frames, options) =>
-          Effect.flatMap(Observe.bound(Observe.WIDE), (sink) =>
-            encodeVia(frames, options).pipe(
-              sink === undefined
-                ? Effect.withExecutionPlan(plan)
-                : Effect.withExecutionPlan(plan, { onEvent: attemptsTo(sink, executables) })
-            )).pipe(Effect.provideContext(platform))
+          encode(frames, options).pipe(Effect.withExecutionPlan(plan), Effect.provideContext(platform))
       })
     })
   )

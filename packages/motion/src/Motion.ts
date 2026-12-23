@@ -42,17 +42,15 @@
 import * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
-import * as Units from "@effect-diagram/scene/Units"
+import type * as Units from "@effect-diagram/scene/Units"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
-import * as Clock from "effect/Clock"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as Predicate from "effect/Predicate"
 import type * as Scope from "effect/Scope"
-import * as Stream from "effect/Stream"
+import type * as Stream from "effect/Stream"
 import * as Audits from "./internal/motion/audit.ts"
 import * as Clips from "./internal/motion/clip.ts"
 import * as ClipSignals from "./internal/motion/clipSignal.ts"
@@ -62,7 +60,6 @@ import { auditFilm } from "./internal/motion/film.ts"
 import type { Film } from "./internal/motion/filmTypes.ts"
 import * as Built from "./internal/motion/presets.ts"
 import { Presets } from "./internal/motion/presets.ts"
-import * as Signals from "./internal/motion/signal.ts"
 import {
   type Clip,
   type Composite,
@@ -163,13 +160,6 @@ export const audit: {
     Films.isFilm(self) ? auditFilm(self, options) : Audits.audit(self, options)
 )
 
-/** A rate as given, or 60 for a number that isn't a positive rate (an exact rate is checked where it is read). */
-const sanitizeFps = (fps: Units.Fps | undefined): Units.Fps => {
-  if (fps === undefined) return 60
-  if (!Predicate.isNumber(fps)) return fps
-  return Number.isFinite(fps) && fps > 0 ? Math.max(1, fps) : 60
-}
-
 /**
  * Reveals a drawn scene part by part in reading order (or `order`): the scene is one layout of the whole, so nothing
  * jumps. Each part takes `step` ms (default 400), lines growing from their start, or enters by `preset`. Plain.
@@ -219,30 +209,8 @@ export const play: {
   <R2, E, R>(film: Film<R2>, times: Stream.Stream<number, E, R>): Stream.Stream<Scene.Scene, E, R | R2>
 } = /*#__PURE__*/ dual(
   2,
-  <E, R, R2>(self: Timeline | Film<R2>, times: Stream.Stream<number, E, R>) =>
-    Films.isFilm(self) ? Films.playOf(self, times) : Stream.map(times, (time) => self.sample(time))
+  <E, R, R2>(self: Timeline | Film<R2>, times: Stream.Stream<number, E, R>) => Films.playOf(self, times)
 )
-
-/** A timeline's (or a transition's) frames at `fps`, paced on the `Clock` or pulled: what `frames` gives for one. */
-const timelineFrames = (motion: Timeline | Transition, options?: FramesOptions) => {
-  const timeline = motion
-  // Frame i shows time i / fps (exactly, where that is a whole ms: 18 times 1000 / 60 is a hair past 300); the
-  // last shows the end itself, the settled scene. Paced, it is due at that time to the whole ms, a clock's grain:
-  // a fractional sleep rounds to whole ns (Duration), so a TestClock moved to 300 ms would miss a frame due then.
-  // At an exact rate (`[30000, 1001]`) frame i is at `i × 1000 × den / num`, one division: nothing drifts.
-  const fps = sanitizeFps(options?.fps)
-  const duration = Number.isFinite(timeline.durationMs) && timeline.durationMs > 0 ? timeline.durationMs : 0
-  const time = (i: number) => Signals.frameTime(i, fps)
-  const at = (i: number) => timeline.sample(Math.min(time(i), duration))
-  const indexes = Stream.range(0, Signals.frameCount(duration, fps) - 1)
-  if (options?.paced === false) return Stream.map(indexes, at)
-  const pace = (start: number) => (i: number) =>
-    Effect.flatMap(
-      Clock.currentTimeMillis,
-      (now) => Effect.as(Effect.sleep(Math.max(0, start + Math.round(time(i)) - now)), at(i))
-    )
-  return Stream.unwrap(Effect.map(Clock.currentTimeMillis, (start) => Stream.mapEffect(indexes, pace(start))))
-}
 
 /**
  * Frames of a timeline at `fps` (R-CHAR-22): paced by Effect's `Clock`, which is real time on a page and a
@@ -262,8 +230,7 @@ export const frames: {
   <R>(film: Film<R>, options?: FramesOptions): Stream.Stream<Scene.Scene, never, R>
 } = /*#__PURE__*/ dual(
   (args) => isSeekable(args[0]) || Films.isFilm(args[0]),
-  <R>(self: Timeline | Transition | Film<R>, options?: FramesOptions) =>
-    Films.isFilm(self) ? Films.framesOf(self, options) : timelineFrames(self, options)
+  <R>(self: Timeline | Transition | Film<R>, options?: FramesOptions) => Films.framesOf(self, options)
 )
 
 /** How `frames` plays a timeline or a film. */

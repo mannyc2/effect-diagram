@@ -1,188 +1,107 @@
 /**
- * Radar, part 4 of 4: the Mermaid grammar and codec. `radar-beta`, `title`, `accTitle`, `accDescr`, `axis`, `curve`
- * (positional or keyed by axis id), options (`showLegend`, `ticks`, `min`, `max`, `graticule`), and `config.radar`.
+ * Mermaid `radar-beta`: axes, curves with their values in order or by axis, and options.
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as M from "@effect-diagram/core/kit/Model"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Result from "effect/Result"
 import * as String from "effect/String"
-import { Radar as RadarType } from "./index.ts"
-import type { Radar } from "./model.ts"
+import { Radar } from "./index.ts"
 
-type Entry = readonly [axis: string | undefined, value: number]
-const init = () => ({
-  ...R.titled(),
-  legend: R.opt<boolean>(),
-  ticks: R.opt<number>(),
-  min: R.opt<number>(),
-  max: R.opt<number>(),
-  graticule: R.opt<Radar["graticule"]>(),
-  axes: R.arr<Radar["axes"][number]>(),
-  curves: R.arr<Radar["curves"][number]>(),
-  byAxis: new Map<number, { readonly entries: ReadonlyArray<Entry>; readonly span: Problem.Span }>()
-})
-type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
-
-const ID = /^\w(?:[-\w]*\w)?$/
-const ITEM = /^(\w(?:[-\w]*\w)?)\s*(?:\[\s*"((?:[^"\\]|\\.)*)"\s*\])?\s*(?:\{([^}]*)\})?\s*(?:,\s*|$)/
-const NUM = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)"
-const NUMBER = /*#__PURE__*/ new RegExp(`^${NUM}$`)
-const ENTRY = /*#__PURE__*/ new RegExp(`^(?:(\\w(?:[-\\w]*\\w)?)(?:\\s*:\\s*|\\s+))?(${NUM})$`)
-const OPTIONS = ["showLegend", "ticks", "min", "max", "graticule"]
-
-const items = (rest: string, what: string, cx: Cx) => {
-  const out: Array<{ readonly id: string; readonly label?: string; readonly inside: string | undefined }> = []
-  for (let s = String.trim(rest); s !== "";) {
-    const m = ITEM.exec(s)
-    if (m === null) {
-      cx.fail(`not ${what}: ${String.slice(s, 0, 40)}`)
-      return undefined
-    }
-    const id = m[1] ?? ""
-    const label = m[2] === undefined ? id : R.unescape(m[2])
-    out.push({ id, ...(label === id ? {} : { label }), inside: m[3] })
-    s = String.slice(s, m[0].length)
-  }
-  return out
-}
-
-const number = (v: number, report: Grammar.Report) => {
-  if (v < 0) R.unsupported(report, `Mermaid's radar reads no ${v}`)
-  return R.written(v)
-}
-const named = (item: { readonly id: string; readonly label?: string | undefined }, report: Grammar.Report) => {
-  if (!ID.test(item.id)) R.unsupported(report, `Mermaid's radar reads no id ${item.id}`)
-  return `${item.id}${item.label === undefined ? "" : `[${R.chartQuote(item.label)}]`}`
-}
-
-const header: Grammar.Pattern<State> = {
-  pattern: "radar-beta{rest:Rest}",
-  read: (_, v, cx) => {
-    if (!/^:?\s*$/.test(globalThis.String(v["rest"] ?? ""))) {
-      cx.fail(`the header does not read: radar-beta${Grammar.text(v, "rest")}`)
-    }
-  }
-}
-
-const axis = /*#__PURE__*/ R.rest<State>("axis", (s, raw, cx) => {
-  const list = items(raw, "an axis", cx)
-  if (list === undefined) return
-  for (const { inside, ...a } of list) {
-    if (inside !== undefined) return cx.fail(`the axis ${a.id} takes no values`)
-    cx.track("axes", s.axes.push(a) - 1)
-  }
-})
-
-const curve = /*#__PURE__*/ R.rest<State>("curve", (s, raw, cx) => {
-  const list = items(raw, "a curve", cx)
-  if (list === undefined) return
-  for (const { inside, ...c } of list) {
-    if (inside === undefined) return cx.fail(`the curve ${c.id} has no values in braces`)
-    const entries: Array<Entry> = []
-    for (const e of Array.filter(Array.map(String.split(inside, ","), (x) => String.trim(x)), (x) => x !== "")) {
-      const x = ENTRY.exec(e)
-      if (x === null) return cx.fail(`not a value: ${String.slice(e, 0, 40)}`)
-      entries.push([x[1], globalThis.Number(x[2])])
-    }
-    if (Array.some(entries, ([a]) => a === undefined) && Array.some(entries, ([a]) => a !== undefined)) {
-      return cx.fail(`the curve ${c.id} gives some values by axis and some in order`)
-    }
-    const idx = s.curves.length
-    if (entries[0]?.[0] === undefined) s.curves.push({ ...c, values: Array.map(entries, ([, n]) => n) })
-    else {
-      s.byAxis.set(idx, { entries, span: cx.span })
-      s.curves.push({ ...c, values: [] })
-    }
-    cx.track("curves", idx)
-  }
-})
-
-const option: Grammar.Pattern<State> = {
-  pattern: "{kind:Word}{rest:Rest}",
-  slots: { kind: { _tag: "Word", of: OPTIONS } },
-  read: (s, v, cx) => {
-    for (const o of String.split(`${Grammar.text(v, "kind")} ${Grammar.text(v, "rest")}`, ",")) {
-      const [, k = "", x = ""] = /^\s*(\w+)\s+(\S+)\s*$/.exec(o) ?? []
-      if (k === "showLegend" && (x === "true" || x === "false")) s.legend = x === "true"
-      else if (k === "graticule" && (x === "circle" || x === "polygon")) s.graticule = x
-      else if (!OPTIONS.includes(k) || !NUMBER.test(x)) return cx.fail(`not an option: ${String.trim(o)}`)
-      else if (k === "min") s.min = globalThis.Number(x)
-      else if (k === "max") s.max = globalThis.Number(x)
-      else {
-        const ticks = Number.clamp(Math.ceil(globalThis.Number(x)), { minimum: 0, maximum: 32 })
-        if (ticks !== globalThis.Number(x)) R.lossy(cx, `ticks ${x} is ${ticks}`, "/ticks")
-        s.ticks = ticks
-      }
-    }
-  }
-}
-
-const finish = (s: State, cx: Cx): Radar => {
-  const curves = Array.map(s.curves, (c, i) => {
-    const p = s.byAxis.get(i)
-    if (p === undefined) return c
-    const by = new Map<string, number>()
-    for (const [a = "", n] of p.entries) if (!by.has(a)) by.set(a, n)
-    const missing = Array.map(Array.filter(s.axes, (a) => !by.has(a.id)), (a) => a.id)
-    const unknown = Array.filter([...by.keys()], (a) => !Array.some(s.axes, (x) => x.id === a))
-    if (missing.length > 0 || s.axes.length === 0) {
-      const what = s.axes.length === 0 ? "the chart has no axes" : `none for ${Array.join(missing, ", ")}`
-      cx.report(Problem.make("syntax", "", `the curve ${c.id} gives values by axis, ${what}`, { span: p.span }))
-    }
-    if (unknown.length > 0) {
-      R.lossy(cx, `the curve ${c.id} gives values for axes the chart has not: ${Array.join(unknown, ", ")}`, "", p.span)
-    }
-    return { ...c, values: Array.map(s.axes, (a) => by.get(a.id) ?? 0) }
-  })
-  return {
-    ...R.plainFront(s),
-    axes: s.axes,
-    curves,
-    ...(s.legend === undefined ? {} : { legend: s.legend }),
-    ...(s.ticks === undefined ? {} : { ticks: s.ticks }),
-    ...(s.min === undefined ? {} : { min: s.min }),
-    ...(s.max === undefined ? {} : { max: s.max }),
-    ...(s.graticule === undefined ? {} : { graticule: s.graticule })
-  }
-}
-
-/** The radar grammar. */
-export const grammar: Grammar.Grammar<Radar> = /*#__PURE__*/ Grammar.make<Radar, State>({
-  keyword: "radar-beta",
-  init,
-  header,
-  // dprint-ignore
-  patterns: [/*#__PURE__*/ R.title(), /*#__PURE__*/ R.accTitle(true), /*#__PURE__*/ R.accDescr(true), axis, curve, option],
-  finish,
-  front: {
-    section: "radar",
-    fields: {
-      width: /*#__PURE__*/ R.num("width", /*#__PURE__*/ M.bounds(RadarType, "width")),
-      height: /*#__PURE__*/ R.num("height", /*#__PURE__*/ M.bounds(RadarType, "height"))
-    },
-    write: (m) => R.chartFront(m)
+const lines = /*#__PURE__*/ F.of(Radar)
+const NAME: F.Names = { re: "\\w(?:[-\\w]*\\w)?", read: (id) => ({ id }), write: globalThis.String }
+/** The words shown for an axis or a curve, when they are not its id. */
+const label: F.Piece<{ readonly label: string | undefined }> = /*#__PURE__*/ (() => ({
+  re: `(${K.QUOTED.re})`,
+  read: (to, [raw = ""]) => {
+    const said = K.QUOTED.read(raw)
+    if (said !== to["id"]) to["label"] = said
   },
-  write: (m, w, report) => {
-    w.line("radar-beta")
-    R.writeChartMeta(m, w)
-    if (m.axes.length > 0) w.line(`axis ${Array.join(Array.map(m.axes, (a) => named(a, report)), ", ")}`)
-    for (const c of m.curves) {
-      w.line(`curve ${named(c, report)}{${Array.join(Array.map(c.values, (v) => number(v, report)), ", ")}}`)
-    }
-    if (m.legend !== undefined) w.line(`showLegend ${m.legend}`)
-    if (m.ticks !== undefined) w.line(`ticks ${m.ticks}`)
-    if (m.min !== undefined) w.line(`min ${number(m.min, report)}`)
-    if (m.max !== undefined) w.line(`max ${number(m.max, report)}`)
-    if (m.graticule !== undefined) w.line(`graticule ${m.graticule}`)
-  }
+  write: ({ label }) => (label === undefined ? undefined : K.QUOTED.write(F.str(label)))
+}))()
+const number = (v: unknown, { report }: F.Writing) => {
+  if (globalThis.Number(v) < 0) report(K.unread(`${F.str(v)} in a radar chart`))
+  return F.written(globalThis.Number(v))
+}
+const bound = <const K extends "min" | "max">(field: K) => ({
+  ...F.num(field, `the ${field}`),
+  write: (m: F.Fields, out: F.Writing) => (m[field] === undefined ? undefined : number(m[field], out))
 })
+const ticks: F.Piece<{ readonly ticks: number }> = /*#__PURE__*/ (() => ({
+  ...F.num("ticks", "the ticks"),
+  read: (to, [raw], cx) => {
+    const said = globalThis.Number(raw)
+    if (!globalThis.Number.isFinite(said)) return cx.fail(`the ticks are a number: ${raw}`)
+    const n = Number.clamp(Math.ceil(said), { minimum: 0, maximum: 32 })
+    if (n !== said) cx.report(K.lossy(`ticks ${raw} is ${n}`, "/ticks"))
+    to["ticks"] = n
+  }
+}))()
 
-/** `radar-beta` text in and out. */
-export const mermaid: Mermaid.Codec<Radar> = /*#__PURE__*/ Mermaid.make(RadarType, grammar)
+/** A curve's values, in the axes' order or each after its axis's id. */
+const values: F.Piece<{ readonly values: ReadonlyArray<number> }> = {
+  re: "([^}]*)",
+  read: (to, [raw = ""], cx) => {
+    const said = Array.filter(Array.map(String.split(raw, ","), String.trim), (t) => t !== "")
+    const all = Array.map(said, (t) => /^(?:(\w(?:[-\w]*\w)?)(?:\s*:\s*|\s+))?([+-]?(?:\d+(?:\.\d+)?|\.\d+))$/.exec(t))
+    const [plain, named] = Array.partition(all, (e) => (e?.[1] === undefined ? Result.succeed(e) : Result.fail(e)))
+    const what = `the curve ${F.str(to["id"])}`
+    const bad = all.indexOf(null)
+    if (bad >= 0) return cx.fail(`not a value: ${said[bad]}`)
+    if (named.length > 0 && plain.length > 0) return cx.fail(`${what} gives some values by axis and some in order`)
+    to["values"] = Array.map(plain, (e) => globalThis.Number(e?.[2]))
+    if (named.length === 0) return
+    const { id } = to
+    cx.later(() => {
+      const axes = Array.map(cx.parts("axes"), F.idOf)
+      const by = new Map(Array.map(Array.reverse(named), (e) => [e?.[1] ?? "", globalThis.Number(e?.[2])]))
+      const missing = Array.filter(axes, (a) => !by.has(a))
+      const unknown = Array.filter(Array.map(named, (e) => e?.[1] ?? ""), (a) => !axes.includes(a))
+      if (missing.length > 0 || axes.length === 0) {
+        const none = axes.length === 0 ? "the chart has no axes" : `none for ${Array.join(missing, ", ")}`
+        cx.report(Problem.make("syntax", "", `${what} gives values by axis, ${none}`))
+      }
+      if (unknown.length > 0) {
+        cx.report(K.lossy(`${what} gives values for axes the chart has not: ${Array.join(unknown, ", ")}`))
+      }
+      Object.assign(cx.find("curves", F.str(id)) ?? {}, { values: Array.map(axes, (a) => by.get(a) ?? 0) })
+    })
+  },
+  write: ({ values }, out) => Array.isArray(values) ? Array.join(Array.map(values, (v) => number(v, out)), ", ") : ""
+}
+
+/** Several axes, curves or options on a line, each on its own. */
+const split = (text: string): ReadonlyArray<F.Line> =>
+  Array.flatMap(K.lines(text), (l) => {
+    const [, word = "", rest] =
+      /^\s*(?:(axis|curve)\s+|(?=(?:showLegend|ticks|min|max|graticule)\s))(.*)$/s.exec(l.text) ?? []
+    if (rest === undefined) return [l]
+    const all = [...String.matchAll(rest, /(?:"(?:[^"\\]|\\.)*"|\{[^}]*\}|[^,"{]+)+/g)]
+    return Array.map(all, ([text]) => ({ ...l, text: `${word} ${text}` }))
+  })
+
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
+  keyword: "radar-beta",
+  header: { ...F.line`radar-beta${F.opt`:`}`, write: () => undefined },
+  titled: true,
+  expects: "an axis, a curve such as curve a{1, 2, 3}, or an option (showLegend, ticks, min, max or graticule)",
+  lines: split,
+  statements: [
+    K.meta("line"),
+    lines.add("axes", F.line`axis ${F.name(NAME)}${F.opt`[${label}]`}`),
+    lines.add("curves", F.line`curve ${F.name(NAME)}${F.opt`[${label}]`}{${values}}`),
+    lines.own(F.line`showLegend ${F.words("legend", [[true, "true"], [false, "false"]])}`),
+    lines.own(F.line`ticks ${ticks}`),
+    lines.own(F.line`min ${bound("min")}`),
+    lines.own(F.line`max ${bound("max")}`),
+    lines.own(F.line`graticule ${F.words("graticule", K.same("circle", "polygon"))}`)
+  ],
+  config: { section: "radar", keys: { width: "width", height: "height" } }
+}))()
+
+export const mermaid = /*#__PURE__*/ Mermaid.make(Radar, grammar)

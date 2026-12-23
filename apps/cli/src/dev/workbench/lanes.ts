@@ -81,7 +81,8 @@ const keyOf = (trace: string, span: string): string => `${trace}\n${span}`
 const partOf = (name: string, said: unknown): string =>
   Predicate.isString(said) && String.isNonEmpty(said) ? said : Observe.subsystemOf(name) ?? "host"
 
-const endedOf = (origin: number) => (s: Observe.SpanData): Item => ({
+/** A span on its lane; one still open lasts until the run's end. */
+const itemOf = (s: Observe.SpanData, startMs: number, endMs: number, open: boolean): Item => ({
   key: keyOf(s.trace, s.id),
   parent: s.parent === undefined ? undefined : keyOf(s.trace, s.parent),
   links: s.links,
@@ -92,29 +93,10 @@ const endedOf = (origin: number) => (s: Observe.SpanData): Item => ({
     trace: s.trace,
     ...(s.parent === undefined ? {} : { parent: s.parent }),
     name: s.name,
-    startMs: s.start - origin,
-    endMs: s.start - origin + s.ms,
+    startMs,
+    endMs,
     ok: s.ok,
-    open: false
-  }
-})
-
-/** A span still open: it lasts until the run's end. */
-const openOf = (origin: number, ms: number) => (b: Observe.BreadcrumbRecord): Item => ({
-  key: keyOf(b.traceId, b.spanId),
-  parent: b.parentSpanId === undefined ? undefined : keyOf(b.traceId, b.parentSpanId),
-  links: undefined,
-  subsystem: b.subsystem ?? partOf(b.name, b.attributes["subsystem"]),
-  fiber: b.fiberId ?? "main",
-  span: {
-    id: b.spanId,
-    trace: b.traceId,
-    ...(b.parentSpanId === undefined ? {} : { parent: b.parentSpanId }),
-    name: b.name,
-    startMs: b.startMs - origin,
-    endMs: ms,
-    ok: true,
-    open: true
+    open
   }
 })
 
@@ -177,7 +159,7 @@ const flowsOf = (items: ReadonlyArray<Item>, at: ReadonlyMap<string, At>): Reado
   return [...links, ...forks]
 }
 
-const latestBegun = Order.flip(Order.mapInput(Order.Number, (b: Observe.BreadcrumbRecord) => b.startMs))
+const latestBegun = Order.flip(Order.mapInput(Order.Number, (s: Observe.SpanData) => s.start))
 
 const byPart = Order.combine(
   Order.mapInput(Order.String, (l: ReadonlyArray<Item>) => l[0]?.subsystem ?? ""),
@@ -188,8 +170,8 @@ const byPart = Order.combine(
 export const swimlanes = (bundle: Observe.TraceBundle): Swimlanes => {
   // A bundle written as it goes tells each span as it begins, and again once it ends: only those that never did are open.
   const ended = new Set(Array.map(bundle.spans, (s) => keyOf(s.trace, s.id)))
-  const unended = Array.filter(bundle.breadcrumbs ?? [], (b) => !ended.has(keyOf(b.traceId, b.spanId)))
-  const starts = [...Array.map(bundle.spans, (s) => s.start), ...Array.map(unended, (b) => b.startMs)]
+  const unended = Array.filter(bundle.breadcrumbs ?? [], (s) => !ended.has(keyOf(s.trace, s.id)))
+  const starts = Array.map([...bundle.spans, ...unended], (s) => s.start)
   if (starts.length === 0) return { origin: bundle.started, ms: 0, lanes: [], flows: [], more: 0 }
   const origin = Array.reduce(starts, Infinity, (least, t) => Math.min(least, t))
   const end = Math.max(
@@ -200,7 +182,10 @@ export const swimlanes = (bundle: Observe.TraceBundle): Swimlanes => {
   const spans = chosen(bundle.spans)
   const open = Array.take(Array.sort(unended, latestBegun), LANE_OPEN)
   const items = Array.sort(
-    [...Array.map(spans, endedOf(origin)), ...Array.map(open, openOf(origin, end - origin))],
+    [
+      ...Array.map(spans, (s) => itemOf(s, s.start - origin, s.start - origin + s.ms, false)),
+      ...Array.map(open, (s) => itemOf(s, s.start - origin, end - origin, true))
+    ],
     earliest
   )
   const grouped = Array.sort(

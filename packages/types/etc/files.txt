@@ -76,8 +76,6 @@ dist/types/flowchart/mermaid.d.ts
 dist/types/flowchart/mermaid.js
 dist/types/flowchart/model.d.ts
 dist/types/flowchart/model.js
-dist/types/flowchart/write.d.ts
-dist/types/flowchart/write.js
 dist/types/gantt/dates.d.ts
 dist/types/gantt/dates.js
 dist/types/gantt/draw.d.ts
@@ -222,8 +220,6 @@ dist/types/sequence/plan.d.ts
 dist/types/sequence/plan.js
 dist/types/sequence/rows.d.ts
 dist/types/sequence/rows.js
-dist/types/sequence/write.d.ts
-dist/types/sequence/write.js
 dist/types/state/draw.d.ts
 dist/types/state/draw.js
 dist/types/state/index.d.ts

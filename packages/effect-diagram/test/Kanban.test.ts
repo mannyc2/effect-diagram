@@ -91,7 +91,8 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
       "done[\"Done\"]",
       "[\"Say  hi\"]@{ assigned: 'O''Neil' }"
     ])
-    expect(codes(r.problems)).toEqual(["lossy"])
+    // The double quotes are spaces, and To do's card is written before Done's.
+    expect(codes(r.problems)).toEqual(["lossy", "lossy"])
     expect(read(r.text)).toEqual({ ...m, cards: [m.cards[1], { ...m.cards[0], name: "Say  hi" }] })
   })
 

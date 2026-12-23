@@ -443,7 +443,7 @@ describe("Svg as XML", () => {
         (id) => String.replace(id, /^:/, "")
       )
       expect(named.length).toBeGreaterThan(2)
-      expect(named).toEqual(expect.arrayContaining(["title", "noise-0"]))
+      expect(named).toEqual(expect.arrayContaining(["title", expect.stringMatching(/^fx-/)]))
       expect(yield* faults(scene(named), "")).toEqual([])
       expect(yield* faults(scene(named), "p-")).toEqual([])
     }).pipe(Effect.provide(services)))

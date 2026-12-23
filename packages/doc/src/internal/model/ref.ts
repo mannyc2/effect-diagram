@@ -13,7 +13,6 @@
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
 import * as JsonPointer from "effect/JsonPointer"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -98,18 +97,6 @@ export const pointer = (tokens: ReadonlyArray<string | number>): string =>
 /** A part's key, `collection/id`; also the id of the part's main mark (`nodes/review`, `nodes/review#label`). */
 export const key = (ref: Ref): string => `${ref.collection}/${ref.id}`
 
-/** A part key's or mark id's collection: the text before its first `/`, when there is some. */
-const slashOf = (text: string): Option.Option<number> =>
-  Option.filter(String.indexOf(text, "/"), Number.isGreaterThan(0))
-
-const splitKey = (text: string, slash: number): Ref => ({
-  collection: String.slice(text, 0, slash),
-  id: String.slice(text, slash + 1)
-})
-
-/** A part key read back strictly: the id is all after the first `/`, roles and all. */
-const fromKeyStrict = (text: string): Option.Option<Ref> => Option.map(slashOf(text), (slash) => splitKey(text, slash))
-
 /**
  * A part's mark beside its main one: the part and the roles after its key, each after a `#` (`nodes/review#label`,
  * `edges/a->b#head0`, `nodes/n#0.1.2`). A part's main mark has none.
@@ -122,10 +109,11 @@ export interface MarkId extends Ref {
 const ROLE = /^(?:[a-z][a-z0-9-]*|\d+(?:\.\d+)+)$/
 
 /**
- * The trailing roles of a mark id's part text. Never a bare `#` (`C#`), an edge arrow (`C#->Go`), a leading index key
- * (`#1`) or a repeated edge's number (`a->b#2`): those are part of the key.
+ * A mark id's collection, before the first `/`, its part's id, and the roles that end it. Never a role: a bare `#`
+ * (`C#`), an edge arrow (`C#->Go`), a leading index key (`#1`) or a repeated edge's number (`a->b#2`): those are part
+ * of the id.
  */
-const ROLES = /(?!^)(?:#(?:[a-z][a-z0-9-]*|\d+(?:\.\d+)+))+$/
+const MARK_ID = /^([^/]+)\/(?:(.+?)((?:#(?:[a-z][a-z0-9-]*|\d+(?:\.\d+)+))*))?$/s
 
 /** A mark id: the part's key, then each role after a `#`. */
 export const markId = (ref: Ref, ...roles: ReadonlyArray<string>): string =>
@@ -133,54 +121,53 @@ export const markId = (ref: Ref, ...roles: ReadonlyArray<string>): string =>
 
 /** A part key or mark id read back: its part and its roles; none without a collection before a `/`. */
 export const parseMarkId = (text: string): Option.Option<MarkId> =>
-  Option.map(slashOf(text), (slash) => {
-    const part = splitKey(text, slash)
-    const suffix = Option.getOrElse(Option.map(String.match(part.id, ROLES), (m) => m[0]), () => "")
-    return {
-      collection: part.collection,
-      id: String.slice(part.id, 0, part.id.length - suffix.length),
-      roles: suffix === "" ? [] : String.split(String.slice(suffix, 1), "#")
-    }
-  })
+  Option.map(String.match(text, MARK_ID), ([, collection = "", id = "", roles = ""]) => ({
+    collection,
+    id,
+    roles: roles === "" ? [] : String.split(String.slice(roles, 1), "#")
+  }))
 
 /** Parses a key or a mark id back into a part, dropping the mark's roles. */
 export const fromKey = (text: string): Option.Option<Ref> =>
-  Option.map(parseMarkId(text), (m) => ({ collection: m.collection, id: m.id }))
+  Option.map(parseMarkId(text), ({ collection, id }) => ({ collection, id }))
 
-const isCollection = (s: string): boolean => s !== "" && !String.includes("/")(s)
-
-const RefSchema = /*#__PURE__*/ Schema.Struct({ collection: Schema.String, id: Schema.String }).check(
-  /*#__PURE__*/ Schema.makeFilter((r) => isCollection(r.collection) ? undefined : "expected a collection with no /")
+/** Text that reads as `collection/id`. */
+export const KeyText = /*#__PURE__*/ Schema.String.check(
+  /*#__PURE__*/ Schema.makeFilter((s) => Option.isSome(parseMarkId(s)) ? undefined : "expected collection/id")
 )
 
-const KeyText = /*#__PURE__*/ Schema.String.check(
-  /*#__PURE__*/ Schema.makeFilter((s) => Option.isSome(slashOf(s)) ? undefined : "expected collection/id")
+/** Text that reads as an RFC 6901 pointer. */
+export const PointerText = /*#__PURE__*/ Schema.String.check(
+  /*#__PURE__*/ Schema.makeFilter((s) => isPointer(s) ? undefined : "expected an RFC 6901 JSON Pointer")
+)
+
+const Collection = /*#__PURE__*/ Schema.String.check(
+  /*#__PURE__*/ Schema.makeFilter((s) =>
+    s !== "" && !String.includes("/")(s) ? undefined : "expected a collection with no /"
+  )
 )
 
 /** `collection/id` as its part; a part as its key. The id is all after the first `/`. */
 export const PartKeyFromString: Schema.Codec<Ref, string> = /*#__PURE__*/ KeyText.pipe(
-  /*#__PURE__*/ Schema.decodeTo(RefSchema, {
-    decode: /*#__PURE__*/ SchemaGetter.transform((s: string) =>
-      Option.getOrElse(fromKeyStrict(s), () => ({ collection: "", id: s }))
-    ),
+  /*#__PURE__*/ Schema.decodeTo(/*#__PURE__*/ Schema.Struct({ collection: Collection, id: Schema.String }), {
+    decode: /*#__PURE__*/ SchemaGetter.transform((s: string) => {
+      const [collection] = String.split(s, "/")
+      return { collection, id: String.slice(s, collection.length + 1) }
+    }),
     encode: /*#__PURE__*/ SchemaGetter.transform(key)
   })
 )
 
 const MarkIdSchema = /*#__PURE__*/ Schema.Struct({
-  collection: Schema.String,
+  collection: Collection,
   id: Schema.String,
   roles: /*#__PURE__*/ Schema.Array(Schema.String)
 }).check(
-  /*#__PURE__*/ Schema.makeFilter((m) =>
-    !isCollection(m.collection)
-      ? "expected a collection with no /"
-      : !Array.every(m.roles, (r) => ROLE.test(r))
-      ? "expected roles of lowercase words or dotted numbers"
-      : ROLES.test(m.id)
-      ? "expected an id that ends in no role"
-      : undefined
-  )
+  /*#__PURE__*/ Schema.makeFilter((m) => {
+    if (!Array.every(m.roles, (r) => ROLE.test(r))) return "expected roles of lowercase words or dotted numbers"
+    const ends = Option.exists(parseMarkId(key(m)), (read) => read.roles.length > 0)
+    return ends ? "expected an id that ends in no role" : undefined
+  })
 )
 
 /** A mark id as its part and roles (`nodes/review#label`); a part and roles as their mark id. */
@@ -194,9 +181,7 @@ export const MarkIdFromString: Schema.Codec<MarkId, string> = /*#__PURE__*/ KeyT
 )
 
 /** An id-pointer as its unescaped tokens (`/nodes/a~1b/label` is `nodes`, `a/b`, `label`); tokens as their pointer. */
-export const IdPointerFromString: Schema.Codec<ReadonlyArray<string>, string> = /*#__PURE__*/ Schema.String.check(
-  /*#__PURE__*/ Schema.makeFilter((s) => isPointer(s) ? undefined : "expected an RFC 6901 JSON Pointer")
-).pipe(
+export const IdPointerFromString: Schema.Codec<ReadonlyArray<string>, string> = /*#__PURE__*/ PointerText.pipe(
   /*#__PURE__*/ Schema.decodeTo(/*#__PURE__*/ Schema.Array(Schema.String), {
     decode: /*#__PURE__*/ SchemaGetter.transform((s: string): ReadonlyArray<string> => parsePointer(s) ?? []),
     encode: /*#__PURE__*/ SchemaGetter.transform((tokens: ReadonlyArray<string>) => pointer(tokens))

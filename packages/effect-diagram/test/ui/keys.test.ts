@@ -52,15 +52,13 @@ it.effect("the board's keys are its own, their default prevented; Tab, other cho
       given: [{ _tag: "Key", key: "Space", shift: true }]
     })
     // The pick-up is said once its drag has begun, which a key's own turn does not wait for.
-    const status = Effect.sync(() => container.querySelector("[role=status]")?.textContent ?? "")
-    yield* Effect.repeat(Effect.andThen(TestHost.settle, status), {
-      until: (words: string) => String.startsWith(words, "Holding ")
-    })
+    const status = () => container.querySelector("[role=status]")?.textContent ?? ""
+    while (!String.startsWith(status(), "Holding ")) yield* TestHost.settle
     expect(yield* press("Tab")).toEqual(page)
     expect(yield* press("x", { ctrlKey: true })).toEqual(page)
     expect(yield* press("c", { ctrlKey: true, altKey: true })).toEqual(page)
     expect(yield* press("c", { metaKey: true })).toEqual({ prevented: true, given: [] })
-    expect(yield* status).toBe("Said.")
+    expect(status()).toBe("Said.")
     const link = box.appendChild(document.createElement("a"))
     link.href = "#there"
     document.body.append(container)

@@ -163,7 +163,7 @@ const twoSided = (model: Mindmap, context: Diagram.DrawAttempt): Fit.Need => {
   const side = (r: Node, back: boolean) =>
     reach(r, spacing.rank * 1.5, Array.filter(k.kids.get(r.id) ?? [], (c) => k.before.has(c.id) === back)) +
     (w.get(r.id) ?? 0)
-  const texts = Array.flatMap(nodes, (n) => (Array.some(n.text.lines, (l) => l !== "") ? [n.font.size] : []))
+  const texts = Array.flatMap(nodes, (n) => (Array.some(n.text.box.lines, (l) => l !== "") ? [n.text.font.size] : []))
   const width = Math.max(0, Number.ReducerMax.combineAll(Array.map(k.roots, (r) => side(r, true) + side(r, false)))) +
     2 * margin
   return { width, smallestText: texts.length === 0 ? 0 : Number.ReducerMin.combineAll(texts) }

@@ -14,21 +14,7 @@
  *
  * @since 1.0.0
  */
-export { draw, DRAWS, EDGES, engines, forms, omit, TRIANGLE } from "../internal/kits/graph.ts"
+export { draw, drawPrepared, DRAWS, EDGES, engines, forms, omit, TRIANGLE } from "../internal/kits/graph.ts"
 export type { Arranged } from "../internal/kits/graphArrange.ts"
-export {
-  type EdgeSpec,
-  type GroupSpec,
-  type ImageSpec,
-  needs,
-  type NodeSpec,
-  type PartSpec,
-  prepare,
-  type Prepared,
-  type PreparedEdge,
-  type PreparedGroup,
-  type PreparedNode,
-  type PreparedNudge,
-  type PreparedPicture,
-  type Spec
-} from "../internal/kits/graphPrepare.ts"
+export { needs, prepare, type Prepared } from "../internal/kits/graphPrepare.ts"
+export type { EdgeSpec, GroupSpec, ImageSpec, NodeSpec, PartSpec, Spec } from "../internal/kits/graphSpec.ts"

@@ -10,8 +10,8 @@
  *
  * With it, a warning for a part left out and the hollow triangle of a generalisation.
  *
- * Its stages: graphPrepare.ts (the spec, measured), graphArrange.ts (before and after layout) and graphPaint.ts
- * (painting and the frame), on graphGeometry.ts.
+ * Its stages: graphPrepare.ts (the spec of graphSpec.ts, measured), graphArrange.ts (before and after layout), graphNode.ts
+ * (a node's size and its marks) and graphPaint.ts (groups, lines, labels and the frame), on graphGeometry.ts.
  */
 import type * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Part from "@effect-diagram/doc/Part"
@@ -23,8 +23,10 @@ import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Effect from "effect/Effect"
 import type { DrawAttempt, Form } from "../run/diagramTypes.ts"
 import { type Arranged, arranged, place } from "./graphArrange.ts"
-import { canvas, frame, paintGroupsAndLines, paintNodes, placeLabels } from "./graphPaint.ts"
-import { prepare, type Prepared, type Spec, STACKED } from "./graphPrepare.ts"
+import { canvas, paintNodes } from "./graphNode.ts"
+import { frame, paintGroupsAndLines, placeLabels } from "./graphPaint.ts"
+import { prepare, type Prepared, STACKED } from "./graphPrepare.ts"
+import type { Spec } from "./graphSpec.ts"
 
 /** How a graph type's `edges` are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
 export const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
@@ -33,17 +35,13 @@ export const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 export const DRAWS: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape", "head", "tail"]
 
 /**
- * Draws a graph spec: measure and size, lay out, place, paint, frame. `arrange` sees the
- * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). `prepared`:
- * the spec already measured in this context, as a form's `needs` measured it.
+ * Draws a graph measured already (`prepare`), as a form's `needs` measures it: lay out, place, paint, frame. `arrange`
+ * sees the measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells).
  */
-export const draw = (
-  spec: Spec,
-  attempt: DrawAttempt,
-  arrange?: (p: Prepared) => Arranged,
-  prepared?: Prepared
+export const drawPrepared = (
+  first: Prepared,
+  arrange?: (p: Prepared) => Arranged
 ): Effect.Effect<Scene.Scene, Solver.LayoutError | Kernel.BudgetExceeded> => {
-  const first = prepared ?? prepare(spec, attempt)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Effect.map(p.picked.engine.run(p.graph, p.spacing, { engines: p.engines }), (placed) => {
     const at = place(p, placed)
@@ -54,6 +52,10 @@ export const draw = (
     return frame(p, at, c)
   })
 }
+
+/** Draws a graph spec: measures it, then as `drawPrepared`. */
+export const draw = (spec: Spec, attempt: DrawAttempt, arrange?: (p: Prepared) => Arranged) =>
+  drawPrepared(prepare(spec, attempt), arrange)
 
 /**
  * A graph's forms, each filling only what the author left unset: tall, wide, narrow (labels as notes), and stacked

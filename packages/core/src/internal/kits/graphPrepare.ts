@@ -1,155 +1,34 @@
 /**
- * What a graph type describes, and its measuring: the spec (`Spec` and its parts), and `prepare`, which measures every
- * label once, sizes each shape round its label from the look's outline, expands the author's rules to part keys, and
- * builds the engine's graph; and `needs`, what the measured graph needs before layout, for a form's `needs`
+ * A graph's measuring: `prepare`, which measures every
+ * label once, sizes each node (`measureNodes`), expands the author's rules to part keys, and builds the engine's graph; and `needs`, what the measured graph needs before layout, for a form's `needs`
  * (`Fit.Form.needs`), against the layered engine's least width (`Layout.leastWidth`).
  */
+import type { Words } from "@effect-diagram/core/kit/Sheet"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
-import type * as Geometry from "@effect-diagram/scene/Geometry"
-import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
 import { dense } from "./density.ts"
 import { fontOf, marginOf } from "./draw.ts"
-import { DOTS, icon, own, parse, sizeOf } from "./graphGeometry.ts"
+import { icon, own, parse } from "./graphGeometry.ts"
+import { measureNodes } from "./graphNode.ts"
+import type { Spec } from "./graphSpec.ts"
 import { named, targetsOf } from "./rules.ts"
-import { isAlign, isGap, isGroup, isNudge, isOrder, isPin, isPort, isRect, isSize } from "./tags.ts"
+import { isGap, isGroup, isNudge, isPin, isPort, isRect, isSize } from "./tags.ts"
 
-/**
- * What each node, line and group of a spec is: a part of the model, by its key (`nodes/review`), its id, and the
- * element itself, for selectors and look rules.
- */
-export interface PartSpec {
-  /** Its part key, `<collection>/<id>`: what look rules, layout rules and the scene's marks name it by. */
-  readonly key: string
-  /** Its id in the model. */
-  readonly id: string
-  /** The model element, for selectors that match on its fields. */
-  readonly element: unknown
-}
-
-/**
- * A picture in a node: above its label (`top`, unless given), before it (`left`), behind it, filling the box the
- * node's shape is drawn round (`fill`), or small on the node's top right corner (`badge`).
- */
-export interface ImageSpec {
-  /** Where it comes from: an https or http address, a safe relative path, `asset:<id>`, or a raster data URL. */
-  readonly href: string
-  /**
-   * Its width in px; unless given, its height, else 48 above or before the label and 20 as a badge. A picture that
-   * fills its node makes the node at least this wide.
-   */
-  readonly width?: number | undefined
-  /** Its height in px, as `width`. */
-  readonly height?: number | undefined
-  /** How it fills its box: `cover` unless given. */
-  readonly fit?: Scene.ImageFit | undefined
-  /** Where it sits in the node. */
-  readonly position?: "top" | "left" | "fill" | "badge" | undefined
-  /** The round corners it is cut to; one that fills a box, round or stadium node takes the node's unless given. */
-  readonly radius?: number | undefined
-  /** What it shows, for readers who cannot see it. */
-  readonly alt?: string | undefined
-}
-
-/** A node: a shape round its label, a box of compartments, or a figure over its label. */
-export interface NodeSpec extends PartSpec {
-  /** Its words; Markdown emphasis is drawn as the words it marks. */
-  readonly label: string
-  /** The shape it is drawn as (`box`, `round`, `diamond`, the look's or the type's own); a look rule's shape wins. */
-  readonly shape: string
-  /** The part key of the group it is in. */
-  readonly group?: string | undefined
-  /** Where it links to. */
-  readonly link?: string | undefined
-  /**
-   * Compartments under the label, each a list of rows, each row its cells set in columns, left-aligned: a class's
-   * attributes and methods, an entity's attributes. The node is a box; an empty compartment keeps a thin band.
-   */
-  readonly sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined
-  /** The shape drawn this wide and high above the label, not round it: an actor's figure. */
-  readonly figure?: readonly [number, number] | undefined
-  /** A picture in it. */
-  readonly image?: ImageSpec | undefined
-}
-
-/** A line from one part to another, with its label, how it is drawn, and its ends. */
-export interface EdgeSpec extends PartSpec {
-  /** The part key of the part it starts at: a node or a group. */
-  readonly from: string
-  /** The part key of the part it ends at: a node or a group. */
-  readonly to: string
-  /** Its label: on the line, or a numbered note under the drawing when labels go there (`edgeLabels: "notes"`). */
-  readonly label?: string | undefined
-  /** How it is drawn; an invisible line is laid out but not drawn. */
-  readonly line: "solid" | "dotted" | "thick" | "invisible"
-  /** The line end at `to`: a marker of the look's or the type's (`arrow`, `none`). */
-  readonly head: string
-  /** The line end at `from`, as `head`. */
-  readonly tail: string
-  /** The fewest ranks it spans, for the layered engine (`minlen`). */
-  readonly length?: number | undefined
-  /** A label beside its start (a class relation's multiplicity), placed clear of nodes and other labels. */
-  readonly fromLabel?: string | undefined
-  /** A label beside its end, as `fromLabel`. */
-  readonly toLabel?: string | undefined
-  /** The part its marks belong to when the line is not a part itself (a note's line to what it is for). */
-  readonly part?: string | undefined
-}
-
-/** A group: a tinted box round its members, with a caption. */
-export interface GroupSpec extends PartSpec {
-  /** Its caption. */
-  readonly label?: string | undefined
-  /** The part key of the group it is in. */
-  readonly parent?: string | undefined
-  /** A shape drawn as line art before the caption, a line of it high: an architecture group's icon. */
-  readonly icon?: string | undefined
-}
-
-/** What a graph type draws: its nodes, lines and groups, with any shapes and line ends of its own. */
-export interface Spec {
-  /** The type's name, as the scene and its problems give it. */
-  readonly type: string
-  /** The title, drawn above. */
-  readonly title: string | undefined
-  /** The drawing's description, for those who cannot see it. */
-  readonly description: string
-  /** The nodes. */
-  readonly nodes: ReadonlyArray<NodeSpec>
-  /** The lines. */
-  readonly edges: ReadonlyArray<EdgeSpec>
-  /** The groups. */
-  readonly groups: ReadonlyArray<GroupSpec>
-  /** The type's own shapes (architecture's icons), under the look's. */
-  readonly shapes?: Readonly<Record<string, Look.ShapeDef>> | undefined
-  /** The type's own line ends (a class's triangle and diamonds), under the look's. */
-  readonly markers?: Readonly<Record<string, Look.MarkerDef>> | undefined
-  /** What the type found before drawing (a line to no node), listed first. */
-  readonly problems?: ReadonlyArray<Problem.Problem> | undefined
-  /**
-   * Narrow, in px (swimlane's lanes in its narrow form, each its share of the room): each node's words and each
-   * group's caption wrap at this width, or at their longest word where that is wider, never inside one; a node pads
-   * its words 6 px at the sides, and a group pads 4 px.
-   */
-  readonly narrow?: number | undefined
-}
-
-/** A marker of markdown emphasis: a text without one has nothing for `words` to take out. */
+/** A marker of markdown emphasis: a text without one has nothing for `plain` to take out. */
 const MARKER = /[*_]/
 
 /**
  * Markdown emphasis as the words it marks: the drawing shows the text, not the markers. Every label measured comes
  * through here, most with no marker, so they skip the two replaces.
  */
-const words = (s: string) =>
+const plain = (s: string) =>
   !MARKER.test(s)
     ? s
     : String.replace(
@@ -159,25 +38,7 @@ const words = (s: string) =>
     )
 
 /** A part key's collection: `nodes` in `nodes/review`. */
-const coll = (key: string): string =>
-  Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (at) => String.slice(key, 0, at) })
-
-/** Words in lines as wide as `max`; narrow, as the narrow width, or the longest word where that is wider. */
-const wrapIn = (
-  measure: (text: string, font: Text.Font, maxWidth: number) => ReturnType<Text.Measure>,
-  narrow: number | undefined
-) =>
-(text: string, font: Text.Font, max: number) => {
-  if (narrow === undefined) return measure(text, font, max)
-  const longest = Math.max(
-    1,
-    Number.ReducerMax.combineAll(Array.map(String.split(words(text), /\s+/), (w) => measure(w, font, Infinity).width))
-  )
-  // The longest word wins over `max`, so no word is cut.
-  // pattern-exception: PAT-04 — every label measured narrow (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-number
-  return measure(text, font, Math.max(Math.min(max, narrow), longest))
-}
+const coll = (key: string): string => Array.headNonEmpty(String.split(key, "/"))
 
 /**
  * The stacked form's order. Each level of groups is laid out on its own, so it is each level's members along its
@@ -216,54 +77,36 @@ const stackOrder = (spec: Spec): Array<string> => {
  */
 const recalled = (
   last: Scene.Scene | undefined,
-  parts: ReadonlyArray<{ readonly key: string }>,
-  nudged: ReadonlySet<string>,
+  keys: ReadonlyArray<string>,
   at: Scene.Point
 ): ReadonlyMap<string, Scene.Point> | undefined => {
   if (last === undefined) return undefined
-  const boxes = new Map<string, Scene.Point>()
-  for (const b of last.marks) {
-    if (isRect(b) && b.role === "group") boxes.set(b.id, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
-  }
-  const previous = new Map<string, Scene.Point>()
-  for (const { key } of parts) {
-    const q = boxes.get(key) ?? last.points[key]
-    if (q !== undefined && !nudged.has(key)) previous.set(key, { x: q.x - at.x, y: q.y - at.y })
-  }
+  const middles = new Map(
+    Array.flatMap(
+      last.marks,
+      (b) => isRect(b) && b.role === "group" ? [[b.id, { x: b.x + b.width / 2, y: b.y + b.height / 2 }] as const] : []
+    )
+  )
+  const previous = new Map(Array.flatMap(keys, (key) => {
+    const q = middles.get(key) ?? last.points[key]
+    return q === undefined ? [] : [[key, { x: q.x - at.x, y: q.y - at.y }] as const]
+  }))
   return previous.size > 0 ? previous : undefined
 }
 
-/** Expands author and stacked layout rules to part keys, applies Size rules to nodes, and collects Nudges. */
-const expandRules = (
-  spec: Spec,
-  context: DrawAttempt,
-  nodes: ReadonlyArray<{ key: string; w: number; h: number }>,
-  em: number
-) => {
-  const { settings } = context
-  const all = Array.map(
-    [...spec.nodes, ...spec.edges, ...spec.groups],
-    (p) => [coll(p.key), p.id, p.element, p.key] as const
-  )
+/**
+ * The author's rules by part key, each at its own index, then the stacked form's; the nudges, in px, which no engine
+ * applies; and the engine picked for them.
+ */
+const rulesOf = (spec: Spec, { engines, settings }: DrawAttempt, em: number) => {
+  const parts = [...spec.nodes, ...spec.edges, ...spec.groups]
+  const all = Array.map(parts, (p) => [coll(p.key), p.id, p.element, p.key] as const)
   const keyOf = (id: string) => named(id, all)[0] ?? id
-  const targets = (t: Layout.Targets): Array<string> => targetsOf(t, all, spec.type)
+  const targets = (t: Layout.Targets) => targetsOf(t, all, spec.type)
   const authored = Array.filter(settings.rules ?? [], (r) => !STACKED.includes(r))
-  const picked = Layout.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Layout.layered)
-  const pinned = new Set(Array.flatMap(authored, (r) => (isPin(r) && r.x !== undefined ? [keyOf(r.part)] : [])))
-  const ruleAt = new Map<Layout.Rule, number>()
-  const rules = Array.flatMap(settings.rules ?? [], (r, i): Array<Layout.Rule> => {
-    if (STACKED.includes(r)) {
-      if (picked.engine.name !== Layout.layered.name) return []
-      const free = Array.filter(Array.map([...spec.nodes, ...spec.groups], (p) => p.key), (k) => !pinned.has(k))
-      const out = isAlign(r)
-        ? { ...r, targets: free }
-        : isOrder(r)
-        ? { ...r, targets: stackOrder(spec) }
-        : r
-      ruleAt.set(out, -1)
-      return [out]
-    }
-    const out: Layout.Rule = isPin(r)
+  const picked = Layout.pick(engines, { ...settings, rules: authored }, engines[0] ?? Layout.layered)
+  const keyed = Array.map(authored, (r): Layout.Rule =>
+    isPin(r)
       ? { ...r, part: keyOf(r.part) }
       : isGap(r)
       ? { ...r, from: keyOf(r.from), to: keyOf(r.to) }
@@ -271,238 +114,118 @@ const expandRules = (
       ? { ...r, lines: targets(r.lines) }
       : isGroup(r)
       ? { ...r, group: keyOf(r.group) }
-      : { ...r, targets: targets(r.targets) }
-    ruleAt.set(out, i)
-    return [out]
-  })
-  if (Array.some(rules, isSize)) {
-    const raw: Layout.Graph = {
-      direction: settings.direction ?? "TB",
-      nodes: Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h })),
-      edges: [],
-      groups: [],
-      rules
-    }
-    const sized = Layout.sizes(raw, Layout.nodeIndex(raw))
-    Array.forEach(nodes, (n, i) => {
-      n.w = sized.w[i] ?? n.w
-      n.h = sized.h[i] ?? n.h
-    })
-  }
+      : { ...r, targets: targets(r.targets) })
+  const pinned = Array.flatMap(keyed, (r) => (isPin(r) && r.x !== undefined ? [r.part] : []))
+  const boxes = Array.map([...spec.nodes, ...spec.groups], (p) => p.key)
+  const stacked = !Array.some(settings.rules ?? [], (r) => STACKED.includes(r)) ||
+      picked.engine.name !== Layout.layered.name
+    ? []
+    : [
+      { _tag: "Order", targets: stackOrder(spec), axis: "flow" } as const,
+      { _tag: "Align", targets: Array.difference(boxes, pinned), axis: "x" } as const
+    ]
   const nudges = Array.flatMap(
-    settings.rules ?? [],
+    authored,
     (r, i) => isNudge(r) ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )
-  return [picked, rules, ruleAt, nudges] as const
-}
-
-/** Computes `[w, h, cx, cy]` for one node from its shape, measured text, figure, and compartments. */
-const sizeNode = (
-  n: NodeSpec,
-  shape: string,
-  text: Text.Box,
-  tw: number,
-  th: number,
-  pi: number,
-  inner: number,
-  bands: ReadonlyArray<number>,
-  fitOf: (shape: string) => { bx: number; by: number; cx: number; cy: number }
-): readonly [number, number, number, number] => {
-  if (shape === "rail") return [text.width + 28, Math.max(20, text.height + 4), 0, 0]
-  if (n.sections !== undefined) {
-    const h = th + Number.sumAll(bands)
-    return [Math.max(tw, inner + 2 * pi), h, 0.5, th / 2 / h]
-  }
-  if (n.figure !== undefined) {
-    return [Math.max(n.figure[0], text.width), n.figure[1] + (n.label === "" ? 0 : 4 + text.height), 0.5, 1]
-  }
-  if (DOTS.includes(shape)) return [Math.max(20, text.width), 24 + text.height, 0.5, 1]
-  if (shape === "circle" || shape === "dbl-circ") {
-    const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
-    return [d, d, 0.5, 0.5]
-  }
-  if (Look.NATIVE_SHAPES.includes(shape)) return [tw + (shape === "stadium" ? th / 2 : 0), th, 0.5, 0.5]
-  const f = fitOf(shape)
-  return [tw / 2 / f.bx, th / 2 / f.by, f.cx, f.cy]
+  return { picked, authored: authored.length, rules: [...keyed, ...stacked], nudges }
 }
 
 /**
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
  */
-export const prepare = (spec: Spec, context: DrawAttempt): Prepared => {
-  const { settings, width: room } = context
+export const prepare = (spec: Spec, context: DrawAttempt) => {
+  const { settings, style, width: room } = context
   const look = spec.shapes === undefined && spec.markers === undefined ? context.look : {
     ...context.look,
     shapes: { ...spec.shapes, ...context.look.shapes },
     markers: { ...spec.markers, ...context.look.markers }
   }
   const m = look.metrics
-  const style = context.style
   const rail = settings.engine === "rail"
-  const dir = settings.direction ?? "TB"
-  const tb = dir === "TB" || dir === "BT"
+  const direction = settings.direction ?? "TB"
+  const tb = direction === "TB" || direction === "BT"
   const em = m.font.size
   const wrap = rail
     ? Math.max(10 * em, (room ?? 400) - 72)
     : (settings.direction === undefined || !tb ? m.label.wrap : 10) * em
-  const measure = (text: string, font: Text.Font, maxWidth = wrap) =>
-    context.measure({ text: words(text), font, maxWidth })
-  const wrapped = wrapIn(measure, spec.narrow)
-  const pb = m.space.nodePadding[0]
-  const pi = spec.narrow === undefined ? m.space.nodePadding[1] : Math.min(6, m.space.nodePadding[1])
-  /** The look's outline for a shape, when it draws anything: a path with no subpath is no shape, drawn as a box. */
-  const ownPath = (shape: string) => {
-    const d = own(look.shapes, shape)?.path
-    return d !== undefined && parse(d).length > 0 ? d : undefined
+  const words = (text: string, font: Text.Font, maxWidth: number, fill = "text"): Words => {
+    const box = context.measure({ text: plain(text), font, maxWidth })
+    return { given: true, box, font, fill, width: box.width, height: box.height }
   }
-  const pathOf = (shape: string) => ownPath(shape) ?? "M0 0L1 0L1 1L0 1Z"
-  const unit = (shape: string) => parse(pathOf(shape))
+  /** As `words`; narrow, at the narrow width, or at the longest word where that is wider, so no word is cut. */
+  const wrapped: typeof words = (text, font, maxWidth, fill) => {
+    if (spec.narrow === undefined) return words(text, font, maxWidth, fill)
+    const longest = Array.map(String.split(plain(text), /\s+/), (w) => words(w, font, Infinity).width)
+    return words(text, font, Math.max(Math.min(maxWidth, spec.narrow), 1, ...longest), fill)
+  }
+  /** A shape's outline in a unit box, as the look (or the type) draws it: a box when it draws nothing. */
+  const unit = (shape: string) => {
+    const drawn = parse(own(look.shapes, shape)?.path ?? "")
+    return drawn.length > 0 ? drawn : parse("M0 0L1 0L1 1L0 1Z")
+  }
   const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
-  const say = (code: Problem.Code, at: string, message: string) => problems.push(Problem.make(code, `/${at}`, message))
+  const say = (code: Problem.Code, at: string, message: string) =>
+    void problems.push(Problem.make(code, `/${at}`, message))
 
-  const fitOf = (shape: string) => sizeOf(unit(shape))
-  // A look rule's shape over the type's.
-  const shapeOf = (n: NodeSpec, s: Look.Style) => {
-    const asked = s.shape ?? n.shape
-    const known = Look.NATIVE_SHAPES.includes(asked) || ownPath(asked) !== undefined
-    if (!known) {
-      const why = own(look.shapes, asked) ? "draws nothing" : "is not in the look"
-      say("unknown-shape", n.key, `the shape ${asked} ${why}; ${n.id} is drawn as a box`)
-    } else if (n.sections !== undefined && s.shape !== undefined && s.shape !== "box") {
-      say("unhonored", n.key, `${spec.type} draws ${n.id} with compartments, so a look rule's shape is left out`)
-    }
-    return rail ? "rail" : n.sections !== undefined ? "box" : known ? asked : "box"
-  }
-  /** Where a node's picture sits, and its size; a node that is not a plain shape takes it as a badge, said. */
-  const pictureOf = (n: NodeSpec, image: ImageSpec, shape: string) => {
-    const asked = image.position ?? "top"
-    const not = rail
-      ? "in the rail form"
-      : n.sections !== undefined
-      ? "with compartments"
-      : n.figure !== undefined
-      ? "as a figure"
-      : DOTS.includes(shape)
-      ? "as a dot"
-      : undefined
-    if (not !== undefined && asked !== "badge") {
-      const where = asked === "top" ? "above its label" : asked === "left" ? "before its label" : "behind its label"
-      say(
-        "unhonored",
-        n.key,
-        `${spec.type} draws ${n.id} ${not}, so its picture is a badge on its corner, not ${where}`
-      )
-    }
-    const at = not === undefined ? asked : "badge"
-    const side = at === "fill" ? 0 : at === "badge" ? 20 : 48
-    return { at, width: image.width ?? image.height ?? side, height: image.height ?? image.width ?? side, image }
-  }
-  /**
-   * The box a node's shape is drawn round, padded: its label's, or with a picture above or before the label, the two
-   * together a grid unit apart above and two beside; a picture that fills it grows it to the picture.
-   */
-  const around = (
-    n: NodeSpec,
-    text: Text.Box,
-    picture: ReturnType<typeof pictureOf>
-  ): readonly [number, number] => {
-    const tw = text.width + 2 * pi
-    const th = text.height + 2 * pb
-    if (picture.at === "badge") return [tw, th]
-    if (picture.at === "fill") return [Math.max(tw, picture.width), Math.max(th, picture.height)]
-    const [lw, lh] = n.label === "" ? [0, 0] : [text.width, text.height]
-    const gap = m.space.grid
-    return picture.at === "top"
-      ? [Math.max(lw, picture.width) + 2 * pi, picture.height + (lh > 0 ? gap + lh : 0) + 2 * pb]
-      : [picture.width + (lw > 0 ? 2 * gap + lw : 0) + 2 * pi, Math.max(lh, picture.height) + 2 * pb]
-  }
-  const nodes = Array.map(spec.nodes, (n) => {
-    const s = style(n.key, "node")
-    const font = fontOf(m, n.sections === undefined ? "body" : "label", s)
-    const rowFont = fontOf(m, "body", s)
-    const shape = shapeOf(n, s)
-    const rows = n.sections === undefined ? undefined : Array.map(
-      n.sections,
-      (sec) => Array.map(sec, (row) => Array.map(row, (t) => measure(t, rowFont, Math.max(wrap, 20 * em))))
-    )
-    const cols: Array<number> = []
-    for (const row of rows?.flat() ?? []) Array.forEach(row, (t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
-    const inner = Array.reduce(cols, -em, (a, b) => a + b + em)
-    const text = wrapped(n.label, font, Math.max(wrap, inner))
-    const bands = rows === undefined ? [] : Array.map(
-      rows,
-      (sec) =>
-        Array.reduce(sec, 8, (h, row) => h + Math.max(0, Number.ReducerMax.combineAll(Array.map(row, (t) => t.height))))
-    )
-    const sized = s.shape === undefined || s.shape === n.shape ? n : { ...n, figure: undefined }
-    const pic = sized.image === undefined ? undefined : pictureOf(sized, sized.image, shape)
-    let tw = text.width + 2 * pi
-    let th = text.height + 2 * pb
-    if (pic !== undefined) [tw, th] = around(sized, text, pic)
-    const [sw, sh, cx, cy] = sizeNode(sized, shape, text, tw, th, pi, inner, bands, fitOf)
-    // The picture keeps the box the shape is drawn round (`content`), which a picture that fills it covers.
-    const picture = pic === undefined ? undefined : { ...pic, content: [tw, th] as const }
-    // dprint-ignore: compact record
-    return {
-      ...sized, s, font, text, shape, w: Math.ceil(sw), h: Math.ceil(sh), cx, cy,
-      rows, rowFont, cols, bands, head: th, picture
-    }
-  })
-  const edgeFont = (e: EdgeSpec) => fontOf(m, "body", style(e.key, "label"))
-  const numbered = settings.edgeLabels === "notes"
-    ? Array.filter(spec.edges, (e) => e.label !== undefined && e.line !== "invisible")
-    : []
+  const nodes = measureNodes(spec, { look, rail, wrap, style, unit, words, wrapped, say })
+  const notes = settings.edgeLabels === "notes"
+  let numbered = 0
   const edges = Array.map(spec.edges, (e) => {
-    const font = edgeFont(e)
-    const n = numbered.indexOf(e)
-    const text = e.label === undefined || e.line === "invisible"
-      ? undefined
-      : measure(n >= 0 ? globalThis.String(n + 1) : e.label, font, rail ? Math.max(6 * em, wrap / 2) : 10 * em)
-    if (e.label !== undefined && e.line === "invisible") {
-      say("omitted", e.key, `the invisible line ${e.id} draws no label`)
+    const drawn = e.line !== "invisible"
+    const font = fontOf(m, "body", style(e.key, "label"))
+    const end = (t: string | undefined) => (t === undefined || !drawn ? undefined : words(t, font, 10 * em))
+    if (e.label !== undefined && !drawn) say("omitted", e.key, `the invisible line ${e.id} draws no label`)
+    const said = drawn ? e.label : undefined
+    if (said !== undefined && notes) numbered++
+    const shown = notes ? `${numbered}` : said ?? ""
+    return {
+      ...e,
+      part: e.part ?? e.key,
+      s: style(e.key, "edge"),
+      /** Its label's words, or its note's number. */
+      text: said === undefined ? undefined : words(shown, font, rail ? Math.max(6 * em, wrap / 2) : 10 * em),
+      fromText: end(e.fromLabel),
+      toText: end(e.toLabel)
     }
-    const [fromText, toText] = Array.map(
-      [e.fromLabel, e.toLabel],
-      (t) => t === undefined || e.line === "invisible" ? undefined : measure(t, font, 10 * em)
-    )
-    const s = style(e.key, "edge")
-    return { ...e, part: e.part ?? e.key, s, font, text, fromText, toText }
   })
+  if (numbered > 0) say("moved-label", "edges", `${numbered} line labels are numbered notes under the drawing`)
   const groups = Array.map(spec.groups, (g) => {
     const s = style(g.key, "group")
     const font = fontOf(m, "label", s)
-    return { ...g, s, font, text: g.label === undefined ? undefined : wrapped(g.label, font, Math.max(wrap, 12 * em)) }
+    const text = g.label === undefined ? undefined : wrapped(g.label, font, Math.max(wrap, 12 * em), s.color ?? "text2")
+    return { ...g, s, text }
   })
-  if (numbered.length > 0) {
-    say("moved-label", "edges", `${numbered.length} line labels are numbered notes under the drawing`)
-  }
 
-  const [picked, rules, ruleAt, nudges] = expandRules(spec, context, nodes, em)
-  const labelRoom = (e: (typeof edges)[number]) => {
-    const ends = Array.flatMap([e.fromText, e.toText], (t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
-    if (e.text === undefined && ends.length === 0) return {}
-    const w = (e.text?.width ?? 0) + 8
-    const h = (e.text?.height ?? 0) + 4
-    const more = 2 * Math.max(0, Number.ReducerMax.combineAll(ends))
-    return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
+  const { authored, nudges, picked, rules } = rulesOf(spec, context, em)
+  if (Array.some(rules, isSize)) {
+    const plainly = Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h }))
+    const raw: Layout.Graph = { direction, nodes: plainly, edges: [], groups: [], rules }
+    const { h, w } = Layout.sizes(raw, Layout.nodeIndex(raw))
+    Array.forEach(nodes, (n, i) => {
+      n.w = w[i] ?? n.w
+      n.h = h[i] ?? n.h
+    })
+  }
+  /** The room a line's labels take in the graph: its own, and twice the longer of its ends'. */
+  const labelRoom = ({ fromText, text, toText }: (typeof edges)[number]) => {
+    const ends = Array.flatMap([fromText, toText], (t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
+    if (text === undefined && ends.length === 0) return {}
+    const width = (text?.width ?? 0) + 8
+    const height = (text?.height ?? 0) + 4
+    const more = 2 * Math.max(0, ...ends)
+    return { label: tb ? { width, height: height + more } : { width: width + more, height } }
   }
   const width = room ?? 800
   const margin = marginOf(m, width)
-  const titleFont = fontOf(m, "title")
-  const title = !spec.title ? undefined : measure(spec.title, titleFont, Math.max(wrap, width - 2 * margin))
+  const title = !spec.title ? undefined : words(spec.title, fontOf(m, "title"), Math.max(wrap, width - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  const previous = recalled(
-    context.previous?.scene,
-    [...nodes, ...groups],
-    new Set(Array.flatMap(nudges, (r) => r.keys)),
-    {
-      x: margin,
-      y: top
-    }
-  )
+  const boxes = Array.map([...nodes, ...groups], (p) => p.key)
+  const still = Array.difference(boxes, Array.flatMap(nudges, (r) => r.keys))
+  const previous = recalled(context.previous?.scene, still, { x: margin, y: top })
   const graph: Layout.Graph = {
-    direction: dir,
+    direction,
     nodes: Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
     edges: Array.map(edges, (e) => ({
       id: e.key,
@@ -522,121 +245,52 @@ export const prepare = (spec: Spec, context: DrawAttempt): Prepared => {
     ...(previous !== undefined && { previous })
   }
   const gap = (v: number | undefined, or: number) => Number.clamp(v ?? or, { minimum: 0, maximum: 1000 })
-  const spacing = {
-    node: gap(settings.spacing?.node, dense(m, 24)),
-    rank: gap(settings.spacing?.rank, dense(m, 48)),
-    edge: dense(m, 12)
-  }
-  // dprint-ignore: compact record, as `Prepared` lists it
   return {
-    spec, look, m, room, settings, rail, tb, wrap, measure, unit, pathOf, problems, say,
-    nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, engines: context.engines,
-    spacing, margin, titleFont, title, top, ruleAt
+    spec,
+    /** The look, with the type's own shapes and line ends under its own. */
+    look,
+    m,
+    /** The room in px, as the context gives it. */
+    room,
+    settings,
+    /** Whether its direction runs top to bottom, or bottom up. */
+    tb,
+    /** The width a label wraps at, in px. */
+    wrap,
+    words,
+    unit,
+    /** What preparing found, after the spec's own. */
+    problems,
+    /** The nodes measured and sized, and the lines and groups with their words. */
+    nodes,
+    edges,
+    groups,
+    /** The author's `Nudge` rules: which each is, how far in px, and the parts it moves. */
+    nudges,
+    graph,
+    /** The graph's rules: first an arrangement's, so many, then so many of the author's, then the form's. */
+    arranged: 0,
+    authored,
+    /** The engine picked, and what picking it found. */
+    picked,
+    engines: context.engines,
+    spacing: {
+      node: gap(settings.spacing?.node, dense(m, 24)),
+      rank: gap(settings.spacing?.rank, dense(m, 48)),
+      edge: dense(m, 12)
+    },
+    margin,
+    title,
+    /** Where the drawing starts below the title. */
+    top
   }
-}
-
-/** Where a node's picture sits and its size, with the box its shape is drawn round (`content`). */
-export interface PreparedPicture {
-  readonly at: "top" | "left" | "fill" | "badge"
-  readonly width: number
-  readonly height: number
-  readonly image: ImageSpec
-  readonly content: readonly [number, number]
-}
-
-/**
- * A node measured and sized: its style under the look's rules (`s`), its words and their box, the shape it is drawn
- * as, its size (`w`, `h`, which a Size rule or an arrangement may change) and where its words sit in it (`cx`, `cy`);
- * a node with compartments, its rows measured in columns, and the height of its head and of each band.
- */
-export interface PreparedNode extends NodeSpec {
-  readonly s: Look.Style
-  readonly font: Text.Font
-  readonly text: Text.Box
-  w: number
-  h: number
-  readonly cx: number
-  readonly cy: number
-  readonly rows: ReadonlyArray<ReadonlyArray<ReadonlyArray<Text.Box>>> | undefined
-  readonly rowFont: Text.Font
-  readonly cols: ReadonlyArray<number>
-  readonly bands: ReadonlyArray<number>
-  readonly head: number
-  readonly picture: PreparedPicture | undefined
-}
-
-/** A line measured: its style, the part its marks belong to, and its label's and its ends' words. */
-export interface PreparedEdge extends EdgeSpec {
-  readonly part: string
-  readonly s: Look.Style
-  readonly font: Text.Font
-  readonly text: Text.Box | undefined
-  readonly fromText: Text.Box | undefined
-  readonly toText: Text.Box | undefined
-}
-
-/** A group measured: its style and its caption's words. */
-export interface PreparedGroup extends GroupSpec {
-  readonly s: Look.Style
-  readonly font: Text.Font
-  readonly text: Text.Box | undefined
-}
-
-/** A Nudge rule, by its index among the author's rules, in px, and the part keys it moves. */
-export interface PreparedNudge {
-  readonly i: number
-  readonly dx: number
-  readonly dy: number
-  readonly keys: ReadonlyArray<string>
 }
 
 /**
  * A spec measured and sized in a context, its graph built for the engine: what `prepare` gives and `draw` takes, and
  * what a form's `needs` and a type's arrangement read (the nodes and their sizes, the engine picked, the spacing).
  */
-export interface Prepared {
-  readonly spec: Spec
-  /** The look, with the type's own shapes and line ends under its own. */
-  readonly look: Look.Look
-  readonly m: Look.Metrics
-  /** The room in px, as the context gives it. */
-  readonly room: number | undefined
-  readonly settings: Layout.Settings
-  /** Whether it is drawn as a rail (the rail engine), and whether its direction runs top to bottom (or bottom up). */
-  readonly rail: boolean
-  readonly tb: boolean
-  /** The width a label wraps at, in px. */
-  readonly wrap: number
-  readonly measure: (text: string, font: Text.Font, maxWidth?: number) => Text.Box
-  /** A shape's outline in a unit box, as the look (or the type) draws it. */
-  readonly unit: (shape: string) => ReadonlyArray<Geometry.SubPath>
-  readonly pathOf: (shape: string) => string
-  /** What preparing found, after the spec's own; `say` adds to it. */
-  readonly problems: ReadonlyArray<Problem.Problem>
-  readonly say: (code: Problem.Code, at: string, message: string) => void
-  readonly nodes: ReadonlyArray<PreparedNode>
-  readonly edges: ReadonlyArray<PreparedEdge>
-  readonly groups: ReadonlyArray<PreparedGroup>
-  /** The lines whose labels are numbered notes under the drawing, in order. */
-  readonly numbered: ReadonlyArray<EdgeSpec>
-  readonly edgeFont: (e: EdgeSpec) => Text.Font
-  readonly nudges: ReadonlyArray<PreparedNudge>
-  readonly graph: Layout.Graph
-  /** The engine picked, and what picking it found. */
-  readonly picked: { readonly engine: Layout.Engine; readonly problems: ReadonlyArray<Problem.Problem> }
-  readonly engines: ReadonlyArray<Layout.Engine>
-  readonly spacing: { readonly node: number; readonly rank: number; readonly edge: number }
-  readonly margin: number
-  readonly titleFont: Text.Font
-  readonly title: Text.Box | undefined
-  /** Where the drawing starts below the title. */
-  readonly top: number
-  /** Each layout rule expanded, by the index of the author's rule it came from (-1: the stacked form's). */
-  readonly ruleAt: ReadonlyMap<Layout.Rule, number>
-}
-
-/** `Prepared`, as the kit's stages name it. */
-export type Prep = Prepared
+export interface Prepared extends ReturnType<typeof prepare> {}
 
 /**
  * The stacked form's rules, known by identity: `prepare` gives the order every node and group, sources first, and
@@ -662,8 +316,8 @@ export const needs = (p: Prepared): Fit.Need => {
   }
   let smallest = Infinity
   for (const t of [...p.nodes, ...p.groups]) {
-    if (t.s.hidden !== true && t.text !== undefined && Array.some(t.text.lines, (l) => l !== "")) {
-      smallest = Math.min(smallest, t.font.size)
+    if (t.s.hidden !== true && t.text !== undefined && Array.some(t.text.box.lines, (l) => l !== "")) {
+      smallest = Math.min(smallest, t.text.font.size)
     }
   }
   const width = Layout.leastWidth(Layout.layered, g, p.spacing, { engines: p.engines })

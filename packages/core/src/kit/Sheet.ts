@@ -530,7 +530,8 @@ export const round = ([x, y, w, h]: Box, l: Words, gap: number, ways = SIDES_FIR
 
 /**
  * Where each label goes, in turn: the first of its spots, each moved to lie within the box (an only one stays where
- * it was put), that is over the fewest words, then the fewest marks and lines, then the least of the marks; and what it is over there, a word counted as
+ * it was put), that is over the fewest words, then the fewest marks and lines, then the least of the marks; and what it is
+ * over there, a word counted as
  * 100, a mark or a line as 1.
  */
 export const dodge = (
@@ -540,22 +541,22 @@ export const dodge = (
 ): Array<readonly [spot: Box, over: number]> => {
   const words: Array<Box> = []
   return Array.map(labels, (spots) => {
-    const [spot, cost] = D.cheapest(
-      spots.length === 1
-        ? spots
-        : Array.map(spots, ([x, y, w, h]): Box => [D.clamp(x, px, px + pw - w), D.clamp(y, py, py + ph - h), w, h]),
-      (s) => {
-        const least = 1000 * s[2] * s[3]
-        return Array.reduce(
-          marks,
-          100 * Array.countBy(words, (w) => D.meets(s, w)) + Array.countBy(lines, (l) => D.crosses(l, s)),
-          (sum, b) => (D.meets(s, b) ? sum + 1 + D.overlapArea(s, b) / least : sum)
-        )
-      },
-      [0, 0, 0, 0]
-    )
-    words.push(spot)
-    return [spot, Math.floor(cost)] as const
+    let best: Box = [0, 0, 0, 0]
+    let least = Infinity
+    for (const [x, y, w, h] of spots) {
+      const s: Box = spots.length === 1
+        ? [x, y, w, h]
+        : [D.clamp(x, px, px + pw - w), D.clamp(y, py, py + ph - h), w, h]
+      let cost = 100 * Array.countBy(words, (b) => D.meets(s, b)) + Array.countBy(lines, (l) => D.crosses(l, s))
+      for (const b of marks) if (D.meets(s, b)) cost += 1 + D.overlapArea(s, b) / (1000 * w * h)
+      if (cost < least) {
+        best = s
+        least = cost
+      }
+      if (cost === 0) break
+    }
+    words.push(best)
+    return [best, Math.floor(least)] as const
   })
 }
 

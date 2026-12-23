@@ -10,7 +10,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
-import { ENGINE, movedSince, type State, vf, vi } from "./state.ts"
+import { ENGINE, movedSince, type State } from "./state.ts"
 
 const { v } = P
 
@@ -71,18 +71,18 @@ const pass = (st: State, mode: number): number => {
       let sum = 0
       let wsum = 0
       if (mode !== 1) {
-        for (let i = vi(upStart, u), b = vi(upStart, u + 1); i < b; i++) {
-          const o = vi(up, i)
+        for (let i = v(upStart, u), b = v(upStart, u + 1); i < b; i++) {
+          const o = v(up, i)
           const w = pull(n, u, o)
-          sum += w * vf(x, o)
+          sum += w * v(x, o)
           wsum += w
         }
       }
       if (mode !== 0) {
-        for (let i = vi(downStart, u), b = vi(downStart, u + 1); i < b; i++) {
-          const o = vi(down, i)
+        for (let i = v(downStart, u), b = v(downStart, u + 1); i < b; i++) {
+          const o = v(down, i)
           const w = pull(n, u, o)
-          sum += w * vf(x, o)
+          sum += w * v(x, o)
           wsum += w
         }
       }
@@ -94,7 +94,7 @@ const pass = (st: State, mode: number): number => {
       }
       const pin = pinU[u] ?? NaN
       const hasPin = !globalThis.Number.isNaN(pin)
-      want[u] = hasPin ? pin : wsum > 0 ? sum / wsum : vf(x, u)
+      want[u] = hasPin ? pin : wsum > 0 ? sum / wsum : v(x, u)
       weight[u] = hasPin ? 1e9 : wsum > 0 ? wsum : 0.01
     }
     place(st, layer, want, weight)

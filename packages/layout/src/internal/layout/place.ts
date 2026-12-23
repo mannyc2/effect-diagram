@@ -9,10 +9,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
-import { rounded, straight } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
-
-export { rounded, straight }
 
 type Graph = Layout.Graph
 type Placed = Layout.Placed
@@ -294,20 +291,28 @@ export const portEnd = (
   return [cx + (vx * w) / 2, cy + (vy * h) / 2, vx, vy]
 }
 
-/** Each line end's side from `Port` rules, keyed `line \0 from|to`. */
-export const portSides = (graph: Graph): Map<string, Layout.Side> => {
-  const out = new Map<string, Layout.Side>()
+/** What `Port` rules ask of a line's end: its side, and its place among the ends on that side. */
+interface Port {
+  readonly side: Layout.Side
+  readonly order: number | undefined
+}
+
+/** What the graph's `Port` rules ask of each line's end, the last rule winning. */
+export const portsOf = (graph: Graph): (line: string, end: "from" | "to") => Port | undefined => {
+  const out = { from: new Map<string, Port>(), to: new Map<string, Port>() }
   for (const r of graph.rules) {
     if (!isPort(r)) continue
     for (const id of targetIds(r.lines)) {
-      if (r.end !== "to") out.set(`${id}\u0000from`, r.side)
-      if (r.end !== "from") out.set(`${id}\u0000to`, r.side)
+      for (const end of r.end === "both" ? ["from", "to"] as const : [r.end]) {
+        out[end].set(id, { side: r.side, order: r.order ?? out[end].get(id)?.order })
+      }
     }
   }
-  return out
+  return (line, end) => out[end].get(line)
 }
 
-const loop = (cx: number, cy: number, w: number, h: number): Float64Array => {
+/** A line from a box to itself: out of its right side a quarter of its height above the middle, and back below it. */
+export const loop = (cx: number, cy: number, w: number, h: number): Float64Array => {
   const r = Math.max(14, h / 2)
   const x = cx + w / 2
   return Float64Array.of(x, cy - h / 4, x + r, cy - h / 4 - r / 2, x + r, cy + h / 4 + r / 2, x, cy + h / 4)
@@ -324,7 +329,7 @@ export const routeAll = (
   keep: (k: number) => boolean = () => true,
   dirOf: (i: number) => Layout.Direction = () => graph.direction
 ): Array<Float64Array> => {
-  const sides = portSides(graph)
+  const ports = portsOf(graph)
   return Array.map(graph.edges, (e, k) => {
     const a = index.get(e.from)
     const b = index.get(e.to)
@@ -339,8 +344,8 @@ export const routeAll = (
     const bw = v(w, b)
     const bh = v(h, b)
     return link(
-      portEnd(ax, ay, aw, ah, bx, by, sides.get(`${e.id}\u0000from`), dirOf(a)),
-      portEnd(bx, by, bw, bh, ax, ay, sides.get(`${e.id}\u0000to`), dirOf(b))
+      portEnd(ax, ay, aw, ah, bx, by, ports(e.id, "from")?.side, dirOf(a)),
+      portEnd(bx, by, bw, bh, ax, ay, ports(e.id, "to")?.side, dirOf(b))
     )
   })
 }

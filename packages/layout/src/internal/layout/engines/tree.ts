@@ -43,7 +43,7 @@ const forestOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>): Fore
 const walk = (
   graph: Layout.Graph,
   f: Forest,
-  ports: ReturnType<typeof P.portSides>,
+  ports: ReturnType<typeof P.portsOf>,
   flow: readonly [number, number]
 ) => {
   const pre: Array<number> = []
@@ -53,8 +53,8 @@ const walk = (
     const i = stack.pop() ?? 0
     pre.push(i)
     const p = P.v(f.parent, i)
-    const port = ports.get(`${graph.edges[P.v(f.via, i)]?.id}\u0000from`)
-    const [px, py] = port === undefined ? [0, 0] : P.sideVector(port, graph.direction)
+    const port = ports(graph.edges[P.v(f.via, i)]?.id ?? "", "from")
+    const [px, py] = port === undefined ? [0, 0] : P.sideVector(port.side, graph.direction)
     const along = px * flow[0] + py * flow[1]
     side[i] = along !== 0 ? Number.sign(along) : p < 0 ? 1 : P.v(side, p)
     depth[i] = p < 0 ? 0 : P.v(depth, p) + 1
@@ -163,7 +163,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const index = P.indexOf(graph)
   const size = P.sizes(graph, index)
   const { h, w } = size
-  const ports = P.portSides(graph)
+  const ports = P.portsOf(graph)
   const flow = P.sideVector("after", graph.direction)
   const fx = flow[0]
   const fy = flow[1]
@@ -182,8 +182,8 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const width = P.shiftToOrigin(x, w)
   const height = P.shiftToOrigin(y, h)
   // A child's line from its parent is the tree's own unless a `Port` places either end; the rest route plainly.
-  const own = (c: number, id = graph.edges[P.v(via, c)]?.id) =>
-    P.v(parent, c) >= 0 && !ports.has(`${id}\u0000from`) && !ports.has(`${id}\u0000to`)
+  const own = (c: number, id = graph.edges[P.v(via, c)]?.id ?? "") =>
+    P.v(parent, c) >= 0 && ports(id, "from") === undefined && ports(id, "to") === undefined
   const mine = new Set(Array.map(Array.filter(P.indices(n), (c) => own(c)), (c) => P.v(via, c)))
   const routes = P.routeAll(graph, index, x, y, w, h, (k) => !mine.has(k))
   const at = (i: number, vx: number, vy: number): P.End => [

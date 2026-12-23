@@ -63,9 +63,9 @@ export const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) 
       join(hints, P.v(m, i - 1), P.v(m, i), row ? [1, 0] : [0, 1], row ? [-1, 0] : [0, -1])
     }
   }
-  const sides = P.portSides(graph)
-  const way = (id: string, end: string, nodeIdx: number) => {
-    const s = sides.get(`${id}\u0000${end}`)
+  const ports = P.portsOf(graph)
+  const way = (id: string, end: "from" | "to", nodeIdx: number) => {
+    const s = ports(id, end)?.side
     return s === undefined ? undefined : P.sideVector(s, directionOf(P.v(up, nodeIdx)))
   }
   for (const like of [false, true]) {

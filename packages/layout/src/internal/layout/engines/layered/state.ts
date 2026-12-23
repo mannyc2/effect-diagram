@@ -11,10 +11,6 @@ import * as P from "../../place.ts"
 import { chains, ranks } from "./rank.ts"
 
 const { v } = P
-/** An entry of an index array, 0 past its end. */
-export const vi = (a: Int32Array, i: number): number => a[i] ?? 0
-/** An entry of a coordinate array, 0 past its end. */
-export const vf = (a: Float64Array, i: number): number => a[i] ?? 0
 
 /** The engine's name in what it says of its rounds (`EngineRound.engine`). */
 export const ENGINE = "layout/layered"

@@ -1,4 +1,4 @@
-/** Plain typed-array graph primitives: CSR, iterative DFS `acyclic`, `MinHeap`, FIFO/priority `topoSort`. */
+/** Plain typed-array graph primitives: CSR, iterative DFS `acyclic`, `MinHeap`, `topoSort` by priority. */
 import * as Array from "effect/Array"
 
 export interface Csr {
@@ -139,31 +139,22 @@ export class MinHeap {
   }
 }
 
-/** Kahn topological sort over CSR `fwd` (`O(V+E)` FIFO without `priority`, `O((V+E) log V)` MinHeap with it). */
-export const topoSort = (
-  n: number,
-  fwd: Csr,
-  indeg: Int32Array,
-  priority?: (u: number) => number,
-  appendRest = true
-): Array<number> => {
+/** A topological order of `fwd` (Kahn's), the least `priority` first among those free; what a cycle holds comes last. */
+export const topoSort = (n: number, fwd: Csr, priority: (u: number) => number = (u) => u): Array<number> => {
+  const into = new Int32Array(n)
+  for (const t of fwd.to) into[t] = (into[t] ?? 0) + 1
   const out: Array<number> = []
-  const heap = priority ? new MinHeap() : undefined
-  const add = (u: number) => (heap && priority ? heap.push(priority(u), u) : out.push(u))
-  for (let u = 0; u < n; u++) if (indeg[u] === 0) add(u)
-  const relax = (u: number) => {
+  const heap = new MinHeap()
+  for (let u = 0; u < n; u++) if (into[u] === 0) heap.push(priority(u), u)
+  for (let top = heap.pop(); top !== undefined; top = heap.pop()) {
+    const u = top[1]
+    out.push(u)
     for (let j = fwd.start[u] ?? 0, end = fwd.start[u + 1] ?? 0; j < end; j++) {
       const t = fwd.to[j] ?? 0
-      if ((indeg[t] = (indeg[t] ?? 0) - 1) === 0) add(t)
+      if ((into[t] = (into[t] ?? 0) - 1) === 0) heap.push(priority(t), t)
     }
   }
-  if (heap) {
-    for (let top = heap.pop(); top !== undefined; top = heap.pop()) {
-      out.push(top[1])
-      relax(top[1])
-    }
-  } else for (let i = 0; i < out.length; i++) relax(out[i] ?? 0)
-  if (appendRest && out.length < n) { for (let u = 0; u < n; u++) if ((indeg[u] ?? 0) > 0) out.push(u) }
+  if (out.length < n) { for (let u = 0; u < n; u++) if ((into[u] ?? 0) > 0) out.push(u) }
   return out
 }
 
@@ -177,13 +168,9 @@ export const flowOrder = (
   const dag = acyclic(n, edges, index)
   const src = new Int32Array(dag.es.length)
   const dst = new Int32Array(dag.es.length)
-  const into = new Int32Array(n)
   Array.forEach(dag.es, (k, i) => {
-    const a = endAt(dag, k, false)
-    const b = endAt(dag, k, true)
-    src[i] = a
-    dst[i] = b
-    into[b] = (into[b] ?? 0) + 1
+    src[i] = endAt(dag, k, false)
+    dst[i] = endAt(dag, k, true)
   })
-  return Array.map(topoSort(n, csr(n, src, dst, dag.es.length), into, (u) => u), (u) => nodes[u]?.id ?? "")
+  return Array.map(topoSort(n, csr(n, src, dst, dag.es.length)), (u) => nodes[u]?.id ?? "")
 }

@@ -6,6 +6,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import { rounded, straight } from "../geom.ts"
 import { acyclic, csr, topoSort } from "../graphOps.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
@@ -33,7 +34,7 @@ const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readon
     indeg[b] = P.v(indeg, b) + 1
   })
   const fwd = csr(n, src, dst, kept.length)
-  const topo = topoSort(n, fwd, Int32Array.from(indeg))
+  const topo = topoSort(n, fwd)
   for (let i = topo.length - 1; i >= 0; i--) {
     const u = P.v(topo, i)
     let best = 0
@@ -65,8 +66,7 @@ const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readon
   for (let u = 0; u < n; u++) if (!seen[u]) go(u, 0)
   const at = new Int32Array(n)
   Array.forEach(seq, (u, i) => (at[u] = i))
-  const sorted = topoSort(n, fwd, Int32Array.from(indeg), (u) => P.v(at, u), false)
-  const out = sorted.length === n ? sorted : seq
+  const out = topoSort(n, fwd, (u) => P.v(at, u))
   for (const r of graph.rules) if (P.isOrder(r)) P.reorder(out, P.members(r.targets, index))
   return { seq: out, depth }
 }
@@ -210,7 +210,7 @@ const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<type
     if (a === b) return Float64Array.of(x0 - 6, y0, x0 - 26, y0 - 14, x0 - 26, y0 + 14, x0 - 6, y0 + 4)
     const between = order.slice(Math.min(P.v(pos, a), P.v(pos, b)) + 1, Math.max(P.v(pos, a), P.v(pos, b)))
     const blocked = Array.some(between, (u) => spans(u, x0))
-    if (y1 > y0 && Math.abs(x1 - x0) < 1 && !blocked) return P.straight(x0, y0 + 6, x1, y1 - 6)
+    if (y1 > y0 && Math.abs(x1 - x0) < 1 && !blocked) return straight(x0, y0 + 6, x1, y1 - 6)
     if (y1 > y0 && x1 > x0 && !blocked) return Float64Array.of(x0, y0 + 6, x0, y1, x0, y1, x1 - 6, y1)
     if (y1 > y0 && x1 < x0 && !Array.some(between, (u) => spans(u, x1) || spans(u, x0))) {
       const mid = (y0 + y1) / 2
@@ -238,7 +238,7 @@ const routes = ({ graph, index, order, size: { h, w } }: Ctx, c: ReturnType<type
     }
     held.push([lx, lane.lo, lane.hi])
     for (const [k, x0, y0, under, x1, y1] of lane.lines) {
-      out[k] = P.rounded([[x0, y0 + 6], [x0, under], [lx, under], [lx, y1], [x1 - 6, y1]], 4)
+      out[k] = rounded([[x0, y0 + 6], [x0, under], [lx, under], [lx, y1], [x1 - 6, y1]], 4)
     }
   }
   return { routes: out, labels }

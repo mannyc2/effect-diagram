@@ -59,8 +59,7 @@ const clampRanks = (rank: Int32Array, n: number, unit: number): void => {
 export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.Dag, unit: number, tb: boolean) => {
   const n = g.nodes.length
   const { bwd, fwd, same } = rankGraph(g, index, dag, unit, tb)
-  const indeg = Int32Array.from({ length: n }, (_, u) => v(bwd.start, u + 1) - v(bwd.start, u))
-  const topo = G.topoSort(n, fwd, indeg)
+  const topo = G.topoSort(n, fwd)
   const rank = new Int32Array(n)
   const propagate = () => {
     for (const u of topo) {

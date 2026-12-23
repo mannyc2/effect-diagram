@@ -6,7 +6,7 @@
  * Honours Pin, Order, Align, Port, Group, Size. The cells and tracks are in `grid/cells.ts`.
  */
 import * as Array from "effect/Array"
-import { type Box4, K, overlaps, type Pt } from "../geom.ts"
+import { type Box4, K, overlaps, type Pt, straight } from "../geom.ts"
 import { MinHeap } from "../graphOps.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
@@ -44,7 +44,7 @@ const through = (p: Pt, q: Pt, boxes: ReadonlyArray<Box4>): boolean => {
 const cornered = (pts: ReadonlyArray<Pt>): Float64Array => {
   const s = pts[0] ?? [0, 0]
   const t = pts.at(-1) ?? [0, 0]
-  if (pts.length < 3) return P.straight(s[0], s[1], t[0], t[1])
+  if (pts.length < 3) return straight(s[0], s[1], t[0], t[1])
   const out: Array<number> = [s[0], s[1]]
   let from = s
   for (let k = 1; k < pts.length - 1; k++) {
@@ -199,12 +199,12 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     const top = P.v(py, i) - P.v(size.h, i) / 2
     return [P.v(px, i) - hw, top, P.v(px, i) + hw, top + P.v(size.h, i)]
   })
-  const sides = P.portSides(graph)
+  const ports = P.portsOf(graph)
   Array.forEach(graph.edges, (e, k) => {
     const a = index.get(e.from)
     const b = index.get(e.to)
     if (a === undefined || b === undefined || a === b) return
-    const end = (i: number, o: number, which: string): P.End =>
+    const end = (i: number, o: number, which: "from" | "to"): P.End =>
       P.portEnd(
         P.v(px, i),
         P.v(py, i),
@@ -212,7 +212,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
         P.v(size.h, i),
         P.v(px, o),
         P.v(py, o),
-        sides.get(`${e.id}\u0000${which}`),
+        ports(e.id, which)?.side,
         dirOf(i)
       )
     const s = end(a, b, "from")

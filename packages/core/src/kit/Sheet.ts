@@ -310,12 +310,18 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const words = (
     text: string | undefined,
     step: D.Step,
-    o: D.FontStyle & { readonly width?: number | undefined; readonly fill?: string; readonly breaks?: boolean } = {}
+    o: D.FontStyle & {
+      readonly width?: number | undefined
+      readonly fill?: string
+      /** Whether a word wider than the width breaks, and into how many lines at most. */
+      readonly breaks?: boolean
+      readonly rows?: number
+    } = {}
   ): Words => {
     const font = D.fontOf(m, step, o)
     const wrap = o.width === undefined || o.width === Infinity ? {} : { maxWidth: o.width }
     const box = o.breaks === true
-      ? measure({ text: text ?? "", font, ...wrap })
+      ? measure({ text: text ?? "", font, ...wrap, maxLines: o.rows })
       : D.wrapWhole(measure, text ?? "", font, o.width)
     return {
       given: text !== undefined,

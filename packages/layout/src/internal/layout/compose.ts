@@ -177,16 +177,23 @@ const builtin = (engine: Engine, meta: Layout.EngineMeta = {}, interactive = fal
 /** The layered engine's level engine: `least` reads its own extent, before placement. */
 const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: true })
 
+/** Layered (Sugiyama): honours Pin (as rank and order), Order, Rank, Align, Port, Group, Size, Nudge. */
 export const layered: Engine = /*#__PURE__*/ withGroups(layeredLevel)
+/** Rows and columns, with wire sides (today's Architecture placer, ported): honours Pin (to a cell), Order, Align, Port, Group, Size, Nudge. */
 export const grid: Engine = /*#__PURE__*/ withGroups(
   /*#__PURE__*/ builtin(gridFlat, { wholeGraph: true, rough: ["Order"] })
 )
+/** Pinned parts where they are pinned, the rest in a grid after them. Honours Pin, Size, Nudge. */
 export const manual: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(manualFlat, { obstacleDetour: true }))
+/** The phone rail: one column of stops with branches as indented runs. Honours Order, Nudge. */
 export const rail: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(railFlat, { rough: ["Order"] }))
+/** Trees and mind maps: honours Order, Port, Group, Size, Nudge. */
 export const tree: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(treeFlat, { rough: ["Order"] }))
+/** Rings around a centre: honours Order, Rank, Group, Size, Nudge. */
 export const radial: Engine = /*#__PURE__*/ withGroups(
   /*#__PURE__*/ builtin(radialFlat, { rough: ["Order", "Rank"] })
 )
+/** Stress majorization: honours Pin (exact), Align, Distribute, Gap, Near, Group, Size, Nudge. */
 export const stress: Engine = /*#__PURE__*/ withGroups(
   /*#__PURE__*/ builtin(stressFlat, {}, true)
 )

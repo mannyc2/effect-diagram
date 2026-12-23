@@ -4,26 +4,16 @@
  * the whole through an Optic lens, and a layer's move runs alongside the body's. The public `Move` re-exports these.
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
-import * as Pipeable from "effect/Pipeable"
 import { type Join, timingOf } from "./mix.ts"
 import type { Focus, Key, Layer, Length, Move } from "./scriptTypes.ts"
 
-class MoveImpl<S, R> extends Pipeable.Class implements Move<S, R> {
-  readonly from: S
-  readonly keys: Array.NonEmptyReadonlyArray<Key<S, R>>
-  readonly layers: ReadonlyArray<Layer<S, R>>
-  constructor(from: S, keys: Array.NonEmptyReadonlyArray<Key<S, R>>, layers: ReadonlyArray<Layer<S, R>>) {
-    super()
-    this.from = from
-    this.keys = keys
-    this.layers = layers
-  }
-}
+class MoveImpl<S, R> extends Data.Class<Omit<Move<S, R>, "pipe">> implements Move<S, R> {}
 
 /** A join's length: `natural`, giving down to `min` and up to `max`, each `natural` unless given. */
 export const length = (
@@ -88,7 +78,7 @@ const sized = <S, R>(from: S, keys: Array.NonEmptyReadonlyArray<Key<S, R>>): Arr
 
 /** A move from a state through its keys, the last the state it goes to. */
 export const make = <S, R = never>(from: S, keys: Array.NonEmptyReadonlyArray<Key<S, R>>): Move<S, R> =>
-  new MoveImpl(from, sized(from, keys), [])
+  new MoveImpl<S, R>({ from, keys: sized(from, keys), layers: [] })
 
 /** A move that goes nowhere: one key, the state itself, at no length. */
 export const still = <S>(state: S): Move<S> => make(state, [key(state)])
@@ -115,7 +105,11 @@ export const andThen: {
 } = /*#__PURE__*/ dual(
   2,
   <S, R, R2>(self: Move<S, R>, that: Move<S, R2>): Move<S, R | R2> =>
-    new MoveImpl<S, R | R2>(self.from, Array.appendAll(self.keys, that.keys), [...self.layers, ...that.layers])
+    new MoveImpl<S, R | R2>({
+      from: self.from,
+      keys: Array.appendAll(self.keys, that.keys),
+      layers: [...self.layers, ...that.layers]
+    })
 )
 
 /** A move with a layer's move running alongside it, on the layer's own track. */
@@ -125,7 +119,10 @@ export const alongside: {
 } = /*#__PURE__*/ dual(
   2,
   <S, R, R2>(self: Move<S, R>, layer: Layer<S, R2>): Move<S, R | R2> =>
-    new MoveImpl<S, R | R2>(self.from, self.keys, [...self.layers, { ...layer, keys: sized(self.from, layer.keys) }])
+    new MoveImpl<S, R | R2>({
+      ...self,
+      layers: [...self.layers, { ...layer, keys: sized(self.from, layer.keys) }]
+    })
 )
 
 /** A move whose key named `name` holds the line's time for `frames` frames once reached: a hit-stop. */
@@ -135,14 +132,13 @@ export const freeze: {
 } = /*#__PURE__*/ dual(
   3,
   <S, R>(self: Move<S, R>, name: string, frames: number): Move<S, R> =>
-    new MoveImpl(
-      self.from,
-      Array.map(
+    new MoveImpl<S, R>({
+      ...self,
+      keys: Array.map(
         self.keys,
         (k) => (Option.contains(k.name, name) ? { ...k, freeze: Math.max(0, Math.round(frames)) } : k)
-      ),
-      self.layers
-    )
+      )
+    })
 )
 
 /** A join of a part lifted into the whole: the rest of the state comes from the key it joins into. */
@@ -163,15 +159,15 @@ export const focus: {
 } = /*#__PURE__*/ dual(
   3,
   <S, A, R>(self: Move<A, R>, lens: Optic.Lens<S, A>, base: S): Move<S, R> =>
-    new MoveImpl<S, R>(
-      lens.replace(self.from, base),
-      Array.map(self.keys, (k): Key<S, R> => ({
+    new MoveImpl<S, R>({
+      from: lens.replace(self.from, base),
+      keys: Array.map(self.keys, (k): Key<S, R> => ({
         ...k,
         state: lens.replace(k.state, base),
         join: Option.map(k.join, (j) => lifted(j, lens))
       })),
-      []
-    )
+      layers: []
+    })
 )
 
 /** A track of part of a state, reached by an Optic lens, named for Problems. */

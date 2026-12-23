@@ -237,7 +237,7 @@ describe("Board.host", () => {
       const screen = yield* serviceOf(Host.Screen, Board.host(t.board))
       const dot: Scene.Mark = { _tag: "Rect", id: "film-dot", role: "decoration", x: 10, y: 20, width: 30, height: 40 }
       const scene: Scene.Scene = { ...Scene.empty(640, 480), marks: [dot] }
-      yield* screen.show({ index: 0, time: Duration.zero, scene, scroll: 0, poses: [], cues: [] })
+      yield* screen.show({ index: 0, time: Duration.zero, scene, scroll: 0, cues: [] })
       yield* t.frame()
       const drawn = t.marks().get("film-dot")
       expect([drawn?.["x"], drawn?.["y"], drawn?.["width"], drawn?.["height"]]).toEqual(["10", "20", "30", "40"])

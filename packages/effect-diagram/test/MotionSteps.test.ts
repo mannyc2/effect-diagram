@@ -277,7 +277,7 @@ describe("Motion with character", () => {
       easing: "linear",
       keyframes: [{ pose: { x: 40 } }, { pose: { y: -20 }, opacity: 0.5 }]
     }])
-    expect(holderOf(tl.at(50), "b")).toMatchObject({ id: "b~a0", pose: { x: 20, y: 0 } })
+    expect(holderOf(tl.at(50), "b")).toMatchObject({ id: "b~a0", pose: { x: 20 } })
     expect(holderOf(tl.at(150), "b")).toMatchObject({ pose: { x: 40, y: -10 }, opacity: 0.75 })
     expect(holderOf(tl.at(5000), "b")).toMatchObject({ pose: { x: 40, y: -20 }, opacity: 0.5 })
     expect(tl.durationMs).toBe(200)

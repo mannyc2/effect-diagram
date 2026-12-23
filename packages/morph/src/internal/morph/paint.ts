@@ -85,44 +85,6 @@ export const mixShades = (
   return labs === undefined ? Option.none() : mixLabs(labs, weights)
 }
 
-/** Some colours read, and the last mix made of them: its weights, its space and what it came to. */
-interface Mixed {
-  readonly shades: Shades
-  readonly weights: ReadonlyArray<number>
-  readonly space: Space
-  readonly out: Option.Option<string>
-}
-
-/** How many lists of colours `mixColors` keeps the last mix of: a drawing's are few, an author's stream unbounded. */
-const KEPT = 256
-
-/** The last mix of each list of colours: a frame's marks change colour together, so most ask for one just made. */
-const mixed = /*#__PURE__*/ new Map<string, Mixed>()
-
-/** Colours blended by weight in `space` (OKLCH only for two); none when one does not read. */
-export const mixColors = (
-  colors: ReadonlyArray<string>,
-  weights: ReadonlyArray<number>,
-  space: Space = "oklab"
-): Option.Option<string> => {
-  const key = Array.join(colors, "\u0000")
-  const last = mixed.get(key)
-  if (
-    last !== undefined && last.space === space && last.weights.length === weights.length &&
-    Array.every(weights, (w, i) => w === last.weights[i])
-  ) return last.out
-  const shades = last?.shades ?? shadesOf(colors)
-  const out = mixShades(shades, weights, space)
-  if (last === undefined && mixed.size >= KEPT) {
-    for (const oldest of mixed.keys()) {
-      mixed.delete(oldest)
-      break
-    }
-  }
-  mixed.set(key, { shades, weights, space, out })
-  return out
-}
-
 /**
  * How a blend reads paint: what names a palette token, a value's swatch in a state's palette and in the blend's (a
  * mix's, a token's, a written colour's own; none for a value that reads as no colour), and a mix's token.
@@ -233,21 +195,6 @@ export const mixSwatches = (
   const l = mixShades(light, weights, space)
   const d = dark === light ? l : mixShades(dark, weights, space)
   return Option.isSome(l) && Option.isSome(d) ? paints.tokenOf({ light: l.value, dark: d.value }) : undefined
-}
-
-/**
- * Colours some of which name palette tokens, mixed by weight as each palette reads them (`swatchesOf`), under a token
- * of the mix. None where a value reads as neither a token nor a colour, or every one reads alike.
- */
-export const tokenMix = (
-  values: ReadonlyArray<string | undefined>,
-  states: ReadonlyArray<number>,
-  weights: ReadonlyArray<number>,
-  paints: Paints,
-  space: Space | undefined
-): string | undefined => {
-  const swatches = swatchesOf(values, states, paints)
-  return swatches === undefined ? undefined : mixSwatches(swatches, weights, paints, space)
 }
 
 /**

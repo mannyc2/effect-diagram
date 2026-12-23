@@ -15,7 +15,9 @@
  * @stability unstable
  */
 import * as Curve from "@effect-diagram/morph/Curve"
+import * as Morph from "@effect-diagram/morph/Morph"
 import * as Color from "@effect-diagram/scene/Color"
+import { lerp } from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Units from "@effect-diagram/scene/Units"
@@ -25,7 +27,6 @@ import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import { type About, originAt } from "./internal/motion/curve.ts"
 import * as S from "./internal/motion/signal.ts"
 
 export { SignalError, TypeId } from "./internal/motion/signal.ts"
@@ -50,8 +51,6 @@ const ease = (curve: CurveInput | undefined, d: number): (x: number) => number =
 
 /** The share of `d` that `ms` has reached; 1 for a signal with no length (0 before it). */
 const shareOf = (ms: number, d: number): number => (d > 0 ? ms / d : ms < 0 ? 0 : 1)
-
-const lerp = (a: number, b: number, t: number): number => a * (1 - t) + b * t
 
 /** Whether a value is a signal. Total: any value may be asked. */
 export const isSignal: (u: unknown) => u is Signal<unknown> = S.isSignal
@@ -124,12 +123,9 @@ export const colorRamp = (
   })
 }
 
-const scaleOf = (s: Scene.Pose["scale"]): readonly [number, number] =>
-  s === undefined ? [1, 1] : typeof s === "number" ? [s, s] : s
-
 /**
- * A pose from `from` to `to` over `duration`: moves, scales, turns and skews blended, and the point they are about,
- * along `curve`.
+ * A pose from `from` to `to` over `duration`: every number either gives blended, and the point they are about, along
+ * `curve`.
  */
 export const pose = (
   from: Scene.Pose,
@@ -138,27 +134,10 @@ export const pose = (
 ): Signal<Scene.Pose> => {
   const d = S.msOf(options.duration)
   const c = ease(options.curve, d)
-  const fs = scaleOf(from.scale)
-  const ts = scaleOf(to.scale)
-  const fk = from.skew ?? [0, 0]
-  const tk = to.skew ?? [0, 0]
-  const turns = (p: Scene.Pose, s: readonly [number, number], k: readonly [number, number]): About => ({
-    origin: p.origin,
-    turns: s[0] !== 1 || s[1] !== 1 || (p.rotate ?? 0) !== 0 || k[0] !== 0 || k[1] !== 0
-  })
-  const before = turns(from, fs, fk)
-  const after = turns(to, ts, tk)
+  const mix = Morph.poses([from, to])
   return S.make(d, (ms) => {
     const t = c(shareOf(ms, d))
-    const origin = originAt(before, after, t)
-    const out: Scene.Pose = {
-      x: lerp(from.x ?? 0, to.x ?? 0, t),
-      y: lerp(from.y ?? 0, to.y ?? 0, t),
-      scale: [lerp(fs[0], ts[0], t), lerp(fs[1], ts[1], t)],
-      rotate: lerp(from.rotate ?? 0, to.rotate ?? 0, t),
-      skew: [lerp(fk[0], tk[0], t), lerp(fk[1], tk[1], t)]
-    }
-    return origin === undefined ? out : { ...out, origin }
+    return mix([1 - t, t])
   })
 }
 

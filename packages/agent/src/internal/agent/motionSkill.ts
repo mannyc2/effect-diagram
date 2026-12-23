@@ -41,7 +41,8 @@ const factLines = (facts: Schema.Top): ReadonlyArray<string> =>
 const TIMING = `## When a fact lands
 
 - \`at\`: ms from the film's start. The fact's moment lands on the first frame at or after it.
-- \`word\`: a word of the film's \`narration\`: the fact's moment lands when the narration says it.
+- \`word\`: a word of the film's \`narration\`: the fact's moment lands when the narration says it. A word it
+  never says is \`script/unknown-word\`, and its fact follows the one before it.
 - Neither: the fact follows the one before it, once that move is done and the actor's least hold has passed.
 - A timed fact pins one moment of its move: the one its actor names (a press's contact, a hop's touchdown, a pose's
   start), else the move's end. The move's keys are fitted before it; a move that can't fit lands late

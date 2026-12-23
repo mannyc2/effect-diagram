@@ -5,31 +5,25 @@
 import * as Data from "@effect-diagram/doc/Data"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
+import * as EffectData from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as Metric from "effect/Metric"
-import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Lines from "./line.ts"
 import type { Point } from "./pageTypes.ts"
-import { fold, type PlanOptions } from "./plan.ts"
+import { begin, onto, type PlanOptions } from "./plan.ts"
 import type { Actor, Entry, Ground, Line, Script } from "./scriptTypes.ts"
 
-class ScriptImpl<F> extends Pipeable.Class implements Script<F> {
-  readonly entries: ReadonlyArray<Entry<F>>
-  constructor(entries: ReadonlyArray<Entry<F>>) {
-    super()
-    this.entries = entries
-  }
-}
+class ScriptImpl<F> extends EffectData.Class<{ readonly entries: ReadonlyArray<Entry<F>> }> implements Script<F> {}
 
 /** A script of these entries, in order: its facts are any of theirs. */
 export const make = <E extends Entry<unknown>>(entries: Iterable<E>): Script<E["fact"]> =>
-  new ScriptImpl<E["fact"]>(Array.fromIterable(entries))
+  new ScriptImpl<E["fact"]>({ entries: Array.fromIterable(entries) })
 
 /** A fact on a time: a number is milliseconds. */
 export const at = <F>(time: Duration.Input, fact: F): Entry<F> => ({ at: Duration.fromInputUnsafe(time), fact })
@@ -84,12 +78,11 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/Script/plan")(functi
   options?: PlanOptions
 ) {
   const line = Hash.string(`${actor.name}\u0000${options?.seed ?? ""}`)
-  const [took, made] = yield* Effect.timed(
-    Effect.flatMap(
-      fold(actor, script.entries, first, line, options),
-      (st): Effect.Effect<Line<S, R>, never, R> => Lines.make(st, actor, script.entries, first)
-    )
-  )
+  const [took, made] = yield* Effect.timed(Effect.gen(function*() {
+    const st = yield* begin(actor, first, line)
+    yield* onto(st, script.entries, options)
+    return yield* Lines.make(st)
+  }))
   yield* Metric.update(planTime, took)
   yield* Effect.forEach(made.problems, (p) => Metric.update(problemCount, p.code), { concurrency: 1, discard: true })
   yield* Effect.annotateCurrentSpan({ facts: script.entries.length, problems: made.problems.length })
@@ -148,6 +141,7 @@ const ROWS: ReadonlyArray<readonly [code: `script/${string}`, summary: string]> 
   ["script/unknown-fact", "The actor doesn't understand the fact: it isn't one of the actor's facts, or the actor takes no fact of its kind. The fact doesn't happen."],
   ["script/unreachable", "The state the fact asks for can't be reached, for the reason given: the fact doesn't happen, or its move is the plain blend."],
   ["script/invalid-state", "The fact makes a state that doesn't hold (a patch the actor's Schema refuses): the fact doesn't happen."],
+  ["script/unknown-word", "A fact is on a word the narration never says: it follows the fact before it instead."],
   ["script/pin-order", "A fact is pinned to a time before the fact before it: its time is dropped, and it follows that fact instead."],
   ["script/no-room", "The move can't fit before the time its fact pins: its moment lands late, by `expected.late` ms. Give it more room, or pin another of its moments (`expected.keys`)."],
   ["script/late", "A live fact told `within` a time can't land by then: its moment lands late, by `expected.late` ms, and a host waiting on it (a presenter's lead) sends its input first. Tell it sooner, or give it longer."],

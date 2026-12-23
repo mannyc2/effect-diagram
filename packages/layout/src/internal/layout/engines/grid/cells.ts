@@ -2,71 +2,71 @@
  * The grid engine's cells: every part a cell and every group a solid rectangle of cells in its container, innermost
  * first, a part placed by the lines and `Port` and `Align` rules that join it to one already placed and sets
  * shelf-packed; then pins moved to their cells, and the columns and rows sized to their parts, labels, group insets
- * and captions.
+ * and captions. Axis 0 is x and axis 1 is y throughout: columns and rows are the same tracks along either.
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
 
-type Vec = readonly [number, number]
-type Link = readonly [a: number, b: number, sa: Vec, sb: Vec, ia: number, ib: number]
+const { v } = P
 
+type Vec = readonly [number, number]
+type Axis = 0 | 1
+type Both<A> = readonly [A, A]
+
+/** A line or an `Align` as one of its two items sees it: the item it leads to, its part in each, and the sides. */
+interface Link {
+  readonly to: number
+  readonly part: number
+  readonly other: number
+  readonly side: Vec
+  readonly otherSide: Vec
+}
+
+const same = (a: Vec, b: Vec): boolean => a[0] === b[0] && a[1] === b[1]
 const key = (x: number, y: number): number => (x + 2 ** 20) * 2 ** 21 + y + 2 ** 20
-const rank = (values: Iterable<number>): Map<number, number> =>
-  new Map(Array.map([...new Set(values)].sort(Number.Order), (c, j) => [c, j] as const))
+const raise = (xs: Float64Array, i: number, to: number): void => {
+  xs[i] = Math.max(v(xs, i), to)
+}
 
 /** Parts (0..N-1) and groups (N..N+G-1) as items in containers (the groups, then the top, G), and their links. */
 export const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) => {
   const N = graph.nodes.length
   const G = graph.groups.length
   const gt = P.groupTree(graph, index)
-  const up = new Int32Array(N + G).fill(G)
-  const depth = new Int32Array(G + 1)
-  Array.forEach(graph.nodes, (n, i) => (up[i] = gt.groupIx.get(gt.containerOf(n.id)) ?? G))
-  Array.forEach(graph.groups, (g, i) => {
-    up[N + i] = gt.groupIx.get(gt.parentOf.get(g.id) ?? "") ?? G
-    depth[i] = gt.chainOf(g.id).length
-  })
+  const up = Int32Array.from(
+    [...graph.nodes, ...graph.groups],
+    (part) => gt.groupIx.get(gt.containerOf(part.id)) ?? G
+  )
+  const depth = [...Array.map(graph.groups, (g) => gt.chainOf(g.id).length), 0]
   const kids = P.lists<number>(G + 1)
-  for (const i of P.ordered(graph, index)) kids[P.v(up, i)]?.push(i)
-  for (let g = 0; g < G; g++) kids[P.v(up, N + g)]?.push(N + g)
+  for (const i of [...P.ordered(graph, index), ...Array.map(graph.groups, (_, g) => N + g)]) kids[v(up, i)]?.push(i)
   const directionOf = (c: number): Layout.Direction =>
     c === G ? graph.direction : gt.directionOf(graph.groups[c]?.id ?? "")
-  const links = Array.empty<Link>()
-  const hints = P.lists<number>(N + G)
-  const lines = P.lists<number>(N + G)
-  const join = (to: Array<Array<number>>, a: number, b: number, sa: Vec, sb: Vec) => {
+  const hints = P.lists<Link>(N + G)
+  const lines = P.lists<Link>(N + G)
+  const join = (into: Array<Array<Link>>, a: number, b: number, sa: Vec, sb: Vec) => {
     let ia = a
     let ib = b
-    let ca = P.v(up, a)
-    let cb = P.v(up, b)
-    while (ca !== cb) {
-      if (P.v(depth, ca) >= P.v(depth, cb)) {
-        ia = N + ca
-        ca = P.v(up, N + ca)
-      } else {
-        ib = N + cb
-        cb = P.v(up, N + cb)
-      }
+    while (v(up, ia) !== v(up, ib)) {
+      if (v(depth, v(up, ia)) >= v(depth, v(up, ib))) ia = N + v(up, ia)
+      else ib = N + v(up, ib)
     }
     if (ia === ib) return
-    to[ia]?.push(links.length)
-    to[ib]?.push(links.length)
-    links.push([a, b, sa, sb, ia, ib])
+    into[ia]?.push({ to: ib, part: a, other: b, side: sa, otherSide: sb })
+    into[ib]?.push({ to: ia, part: b, other: a, side: sb, otherSide: sa })
   }
   for (const r of graph.rules) {
     if (!P.isAlign(r)) continue
     const m = P.members(r.targets, index)
-    const row = r.axis === "y"
-    for (let i = 1; i < m.length; i++) {
-      join(hints, P.v(m, i - 1), P.v(m, i), row ? [1, 0] : [0, 1], row ? [-1, 0] : [0, -1])
-    }
+    const [after, before]: Both<Vec> = r.axis === "y" ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]]
+    for (let i = 1; i < m.length; i++) join(hints, v(m, i - 1), v(m, i), after, before)
   }
   const ports = P.portsOf(graph)
-  const way = (id: string, end: "from" | "to", nodeIdx: number) => {
-    const s = ports(id, end)?.side
-    return s === undefined ? undefined : P.sideVector(s, directionOf(P.v(up, nodeIdx)))
+  const way = (id: string, end: "from" | "to", part: number) => {
+    const side = ports(id, end)?.side
+    return side === undefined ? undefined : P.sideVector(side, directionOf(v(up, part)))
   }
   for (const like of [false, true]) {
     for (const e of graph.edges) {
@@ -75,10 +75,10 @@ export const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) 
       if (a === undefined || b === undefined) continue
       const s = way(e.id, "from", a)
       const t = way(e.id, "to", b)
-      if (s && t && (s[0] === t[0] && s[1] === t[1]) === like) join(lines, a, b, s, t)
+      if (s && t && same(s, t) === like) join(lines, a, b, s, t)
     }
   }
-  return { N, G, up, depth, kids, links, hints, lines, directionOf }
+  return { N, G, up, depth, kids, hints, lines, directionOf }
 }
 /** Parts and groups as items in their containers, and the links between them. */
 export type Tree = ReturnType<typeof treeOf>
@@ -89,131 +89,90 @@ export type Tree = ReturnType<typeof treeOf>
  */
 interface Cells {
   readonly t: Tree
-  readonly x: Int32Array
-  readonly y: Int32Array
-  readonly w: Int32Array
-  readonly h: Int32Array
+  readonly at: Both<Int32Array>
+  readonly size: Both<Int32Array>
   readonly done: Uint8Array
   readonly order: Array<number>
   readonly taken: Map<number, number>
 }
 
-/** Where a part sits within the item `item` that holds it: its cell plus each of its containers' up to that item. */
-const anchorIn = (c: Cells, part: number, item: number): Vec => {
-  const { N, G, up } = c.t
-  let ax = 0
-  let ay = 0
-  for (let at = part; at !== item && at < N + G; at = N + P.v(up, at)) {
-    ax = ax + P.v(c.x, at)
-    ay = ay + P.v(c.y, at)
-  }
-  return [ax, ay]
+/** Where a part sits along an axis within the item that holds it: its cell plus each of its containers' up to it. */
+const within = ({ at, t: { G, N, up } }: Cells, axis: Axis, part: number, item: number): number => {
+  let sum = 0
+  for (let i = part; i !== item && i < N + G; i = N + (up[i] ?? 0)) sum += at[axis][i] ?? 0
+  return sum
 }
 
-/** Lays an item at a cell: laid, in order, and taking each cell its size covers. */
-const put = (c: Cells, i: number, px: number, py: number): void => {
-  c.x[i] = px
-  c.y[i] = py
-  c.done[i] = 1
-  c.order.push(i)
-  for (let cy = py; cy < py + P.v(c.h, i); cy++) {
-    for (let cx = px; cx < px + P.v(c.w, i); cx++) c.taken.set(key(cx, cy), i)
-  }
-}
-
-/** The item taking any cell of a `rw` by `rh` rectangle at (`rx`, `ry`), else -1. */
-const collide = (c: Cells, rx: number, ry: number, rw: number, rh: number): number => {
-  for (let cy = ry; cy < ry + rh; cy++) {
-    for (let cx = rx; cx < rx + rw; cx++) {
-      const hit = c.taken.get(key(cx, cy))
+/** The first item to take a cell of those `i` would cover at (`x`, `y`). */
+const collide = ({ size, taken }: Cells, i: number, [x, y]: Vec): number | undefined => {
+  for (let cy = y; cy < y + (size[1][i] ?? 0); cy++) {
+    for (let cx = x; cx < x + (size[0][i] ?? 0); cx++) {
+      const hit = taken.get(key(cx, cy))
       if (hit !== undefined) return hit
     }
   }
-  return -1
+  return undefined
 }
 
-/** How many cells a rectangle slides by (`sx`, `sy`) a step until it takes no cell another item takes. */
-const slide = (c: Cells, rx: number, ry: number, rw: number, rh: number, sx: number, sy: number): number => {
-  let k = 0
-  for (let hit = collide(c, rx, ry, rw, rh); hit >= 0; hit = collide(c, rx + k * sx, ry + k * sy, rw, rh)) {
-    k = sx > 0
-      ? P.v(c.x, hit) + P.v(c.w, hit) - rx
-      : sx < 0
-      ? rx + rw - P.v(c.x, hit)
-      : sy > 0
-      ? P.v(c.y, hit) + P.v(c.h, hit) - ry
-      : ry + rh - P.v(c.y, hit)
+/** `cell` moved along an axis. */
+const moved = (
+  cell: Vec,
+  axis: Axis,
+  by: number
+): Vec => (axis === 0 ? [cell[0] + by, cell[1]] : [cell[0], cell[1] + by])
+
+/** How many cells `i` slides from `cell` along an axis, forth (1) or back (-1), until it takes no cell another takes. */
+const slide = (c: Cells, i: number, cell: Vec, axis: Axis, sign: number): number => {
+  let by = 0
+  for (let hit = collide(c, i, cell); hit !== undefined; hit = collide(c, i, moved(cell, axis, by))) {
+    const start = c.at[axis][hit] ?? 0
+    by = sign > 0 ? start + (c.size[axis][hit] ?? 0) - cell[axis] : start - (c.size[axis][i] ?? 0) - cell[axis]
   }
-  return k
+  return by
 }
 
-/**
- * Where across its link the item `to` lines up with every laid item a line joins it by the same sides: the median of
- * their wants, when there are two or more.
- */
-const medianFor = (c: Cells, to: number, sp: Vec, sq: Vec, horiz: boolean): number | undefined => {
-  const wanted: Array<number> = []
-  for (const j of c.t.lines[to] ?? []) {
-    const o = c.t.links[j]
-    if (o === undefined) continue
-    const [other, os, ts, op, tp] = o[5] === to ? [o[4], o[2], o[3], o[0], o[1]] : [o[5], o[3], o[2], o[1], o[0]]
-    if (c.done[other] !== 1 || os[0] !== sp[0] || os[1] !== sp[1] || ts[0] !== sq[0] || ts[1] !== sq[1]) continue
-    const [oax, oay] = anchorIn(c, op, other)
-    const [tax, tay] = anchorIn(c, tp, to)
-    wanted.push(horiz ? P.v(c.y, other) + oay - tay : P.v(c.x, other) + oax - tax)
+/** Lays an item at a cell: laid, in order, and taking each cell its size covers. */
+const put = (c: Cells, i: number, [x, y]: Vec): void => {
+  c.at[0][i] = x
+  c.at[1][i] = y
+  c.done[i] = 1
+  c.order.push(i)
+  for (let cy = y; cy < y + (c.size[1][i] ?? 0); cy++) {
+    for (let cx = x; cx < x + (c.size[0][i] ?? 0); cx++) c.taken.set(key(cx, cy), i)
   }
-  return wanted.length > 1 ? wanted.sort(Number.Order)[(wanted.length - 1) >> 1] : undefined
 }
+
+/** Where along an axis the item `l` leads to lines its part up with this one's, `from` being laid. */
+const linedUp = (c: Cells, axis: Axis, from: number, l: Link): number =>
+  v(c.at[axis], from) + within(c, axis, l.part, from) - within(c, axis, l.other, l.to)
 
 /**
  * Lays the item a link joins to `from` (laid), when it is not laid yet: beside `from` on the link's side, its joined
  * parts lined up, then slid clear along the link (sides that do not face), or across it to the nearer clear place
- * (sides that face each other, lined up first with the median of its other links).
+ * (sides that face each other, lined up first with the median of what lines by the same sides want, when two or more).
  */
-const follow = (c: Cells, from: number, l: Link | undefined): void => {
-  if (l === undefined) return
-  const [p, q, sp, sq, to] = l[4] === from ? [l[0], l[1], l[2], l[3], l[5]] : [l[1], l[0], l[3], l[2], l[4]]
+const follow = (c: Cells, from: number, l: Link): void => {
+  const { otherSide, side, to } = l
   if (c.done[to] === 1) return
-  const [pax, pay] = anchorIn(c, p, from)
-  const [qax, qay] = anchorIn(c, q, to)
-  const facing = sp[0] + sq[0] === 0 && sp[1] + sq[1] === 0
-  const like = sp[0] === sq[0] && sp[1] === sq[1]
-  const [dx, dy] = like ? (sp[0] === 0 ? [1, 0] : [0, 1]) : sp
-  const [shx, shy] = facing || like ? [0, 0] : [-sq[0], -sq[1]]
-  const horiz = dx !== 0
-  const wt = P.v(c.w, to)
-  const ht = P.v(c.h, to)
-  const bx = horiz ? (dx > 0 ? P.v(c.x, from) + P.v(c.w, from) : P.v(c.x, from) - wt) : P.v(c.x, from) + pax + shx - qax
-  const by = horiz ? P.v(c.y, from) + pay + shy - qay : (dy > 0 ? P.v(c.y, from) + P.v(c.h, from) : P.v(c.y, from) - ht)
-  if (facing) return faceAcross(c, to, sp, sq, horiz, bx, by)
-  const far = slide(c, bx, by, wt, ht, dx, dy)
-  put(c, to, bx + dx * far, by + dy * far)
-}
-
-/**
- * Lays `to`, whose joined side faces the laid item's, from (bx, by): lined up with the median of its other links
- * (when it has them), then moved across the link to the nearer clear place.
- */
-const faceAcross = (
-  c: Cells,
-  to: number,
-  sp: Vec,
-  sq: Vec,
-  horiz: boolean,
-  bx: number,
-  by: number
-): void => {
-  const med = medianFor(c, to, sp, sq, horiz)
-  const x = med !== undefined && !horiz ? med : bx
-  const y = med !== undefined && horiz ? med : by
-  const wt = P.v(c.w, to)
-  const ht = P.v(c.h, to)
-  const px = horiz ? 0 : 1
-  const py = horiz ? 1 : 0
-  const forth = slide(c, x, y, wt, ht, px, py)
-  const back = forth === 0 ? 0 : slide(c, x, y, wt, ht, -px, -py)
-  const near = forth <= back ? forth : -back
-  put(c, to, x + px * near, y + py * near)
+  const like = same(side, otherSide)
+  const facing = side[0] + otherSide[0] === 0 && side[1] + otherSide[1] === 0
+  const axis = (side[0] !== 0) !== like ? 0 : 1
+  const cross = axis === 0 ? 1 : 0
+  const sign = like ? 1 : side[axis]
+  const beside = v(c.at[axis], from) + (sign > 0 ? v(c.size[axis], from) : -v(c.size[axis], to))
+  const cellAt = (across: number): Vec => (axis === 0 ? [beside, across] : [across, beside])
+  if (!facing) {
+    const cell = cellAt(linedUp(c, cross, from, l) - (like ? 0 : otherSide[cross]))
+    return put(c, to, moved(cell, axis, slide(c, to, cell, axis, sign)))
+  }
+  const wants = Array.map(
+    Array.filter(c.t.lines[to] ?? [], (o) => c.done[o.to] === 1 && same(o.otherSide, side) && same(o.side, otherSide)),
+    (o) => linedUp(c, cross, o.to, { to, part: o.other, other: o.part, side, otherSide })
+  ).sort(Number.Order)
+  const cell = cellAt(wants.length > 1 ? v(wants, (wants.length - 1) >> 1) : linedUp(c, cross, from, l))
+  const forth = slide(c, to, cell, cross, 1)
+  const back = forth === 0 ? 0 : slide(c, to, cell, cross, -1)
+  put(c, to, moved(cell, cross, forth <= -back ? forth : back))
 }
 
 /**
@@ -221,103 +180,144 @@ const faceAcross = (
  * its lines, in the order the items were laid.
  */
 const laySet = (c: Cells, start: number): void => {
-  const first = c.order.length
+  let hint = c.order.length
+  let line = c.order.length
   c.taken.clear()
-  put(c, start, 0, 0)
-  let hint = first
-  let line = first
-  let at = 0
-  while (line < c.order.length) {
-    const list = c.t.lines[P.v(c.order, line)] ?? []
-    if (hint < c.order.length) {
-      const from = P.v(c.order, hint++)
-      for (const k of c.t.hints[from] ?? []) follow(c, from, c.t.links[k])
-    } else if (at >= list.length) {
-      line = line + 1
-      at = 0
-    } else follow(c, P.v(c.order, line), c.t.links[list[at++] ?? -1])
+  put(c, start, [0, 0])
+  const hinted = () => {
+    for (; hint < c.order.length; hint++) {
+      const from = v(c.order, hint)
+      for (const l of c.t.hints[from] ?? []) follow(c, from, l)
+    }
+  }
+  hinted()
+  for (; line < c.order.length; line++) {
+    const from = v(c.order, line)
+    for (const l of c.t.lines[from] ?? []) {
+      follow(c, from, l)
+      hinted()
+    }
+  }
+}
+
+/** The cells a set of items covers along an axis: the first, and how many. */
+const covers = (c: Cells, axis: Axis, items: ReadonlyArray<number>) => {
+  const from = Number.ReducerMin.combineAll(Array.map(items, (i) => v(c.at[axis], i)))
+  const to = Number.ReducerMax.combineAll(Array.map(items, (i) => v(c.at[axis], i) + v(c.size[axis], i)))
+  return { from, long: to - from }
+}
+
+/**
+ * Lays a container: its sets each from a cell of its own, then shelf-packed along its flow, a shelf no longer than the
+ * longest set or the square root of their area; a group's size in cells is then known.
+ */
+const lay = (c: Cells, container: number): void => {
+  const { G, N } = c.t
+  const axis = P.dirTransform(c.t.directionOf(container)).tb ? 0 : 1
+  const cross = axis === 0 ? 1 : 0
+  const sets: Array<{ readonly items: ReadonlyArray<number>; readonly a: Covers; readonly b: Covers }> = []
+  for (const start of c.t.kids[container] ?? []) {
+    if (c.done[start] === 1) continue
+    c.order.length = 0
+    laySet(c, start)
+    const items = [...c.order]
+    sets.push({ items, a: covers(c, axis, items), b: covers(c, cross, items) })
+  }
+  const area = Array.reduce(sets, 0, (sum, { a, b }) => sum + a.long * b.long)
+  const limit = Array.reduce(sets, Math.ceil(Math.sqrt(area)), (most, { a }) => Math.max(most, a.long))
+  let along = 0
+  let down = 0
+  let shelf = 0
+  let most = 0
+  for (const { a, b, items } of sets) {
+    if (along > 0 && along + a.long > limit) {
+      along = 0
+      down += shelf
+      shelf = 0
+    }
+    for (const i of items) {
+      c.at[axis][i] = v(c.at[axis], i) - a.from + along
+      c.at[cross][i] = v(c.at[cross], i) - b.from + down
+    }
+    along += a.long
+    most = Math.max(most, along)
+    shelf = Math.max(shelf, b.long)
+  }
+  if (container === G) return
+  c.size[axis][N + container] = Math.max(1, most)
+  c.size[cross][N + container] = Math.max(1, down + shelf)
+}
+type Covers = ReturnType<typeof covers>
+
+/** Each item's cell from the top's corner, its size in cells, and the groups innermost first. */
+export const cellsOf = (t: Tree) => {
+  const { depth, G, N, up } = t
+  const cells = (fill: number): Both<Int32Array> => [new Int32Array(N + G).fill(fill), new Int32Array(N + G).fill(fill)]
+  const c: Cells = { t, at: cells(0), size: cells(1), done: new Uint8Array(N + G), order: [], taken: new Map() }
+  const inward = P.indices(G).sort((p, q) => v(depth, q) - v(depth, p))
+  for (const container of [...inward, G]) lay(c, container)
+  for (const i of [...Array.map(Array.reverse(inward), (g) => N + g), ...P.indices(N)]) {
+    if (v(up, i) < G) { for (const at of c.at) at[i] = v(at, i) + v(at, N + v(up, i)) }
+  }
+  return { at: c.at, size: c.size, inward }
+}
+type Laid = ReturnType<typeof cellsOf>
+
+/** Moves each pinned part to the cell its pin falls in, when that is free and in the same groups as the part. */
+const pinCells = (
+  graph: Layout.Graph,
+  index: ReadonlyMap<string, number>,
+  { G, N, up }: Tree,
+  { at, size }: Laid,
+  unit: Vec
+): void => {
+  const keyOf = (i: number) => key(v(at[0], i), v(at[1], i))
+  const taken = new Map(Array.map(graph.nodes, (_, i) => [keyOf(i), i] as const))
+  for (const [id, pin] of P.pinsOf(graph)) {
+    const i = index.get(id)
+    if (i === undefined) continue
+    const cellOn = (axis: Axis, asked: number | undefined) =>
+      Math.floor((asked ?? v(at[axis], i) * unit[axis]) / unit[axis])
+    const cell: Vec = [cellOn(0, pin.x), cellOn(1, pin.y)]
+    const holds = (k: number) => {
+      for (let g = v(up, i); g !== G; g = v(up, N + g)) if (g === k) return true
+      return false
+    }
+    const spans = (axis: Axis, k: number) =>
+      cell[axis] >= v(at[axis], N + k) && cell[axis] < v(at[axis], N + k) + v(size[axis], N + k)
+    const free = (taken.get(key(...cell)) ?? i) === i
+    if (!free || Array.some(graph.groups, (_, k) => (spans(0, k) && spans(1, k)) !== holds(k))) continue
+    taken.delete(keyOf(i))
+    at[0][i] = cell[0]
+    at[1][i] = cell[1]
+    taken.set(keyOf(i), i)
   }
 }
 
 /**
- * Shelf-packs a container's sets (`starts`: where each begins in the order laid) along its flow, a shelf no longer than
- * the longest set or the square root of their area, and gives a group its size in cells.
+ * The columns or the rows, of those cells an item starts or ends in: each item's first and last, and of each its size,
+ * the gap after it, the room before and after it for group edges, and where it starts; and how far each group's edges
+ * stand off its first and last.
  */
-const shelve = (c: Cells, container: number, starts: ReadonlyArray<number>): void => {
-  const { N, G } = c.t
-  const [along, across, long, deep] = !P.dirTransform(c.t.directionOf(container)).tb
-    ? [c.y, c.x, c.h, c.w]
-    : [c.x, c.y, c.w, c.h]
-  const box = Array.map(starts.slice(0, -1), (s, j) => {
-    const mine = c.order.slice(s, starts[j + 1])
-    const a0 = Number.ReducerMin.combineAll(Array.map(mine, (i) => P.v(along, i)))
-    const c0 = Number.ReducerMin.combineAll(Array.map(mine, (i) => P.v(across, i)))
-    const a1 = Number.ReducerMax.combineAll(Array.map(mine, (i) => P.v(along, i) + P.v(long, i)))
-    return {
-      mine,
-      a0,
-      c0,
-      long: a1 - a0,
-      deep: Number.ReducerMax.combineAll(Array.map(mine, (i) => P.v(across, i) + P.v(deep, i))) - c0
-    }
-  })
-  const limit = Math.max(
-    Number.ReducerMax.combineAll(Array.map(box, (b) => b.long)),
-    Math.ceil(Math.sqrt(Array.reduce(box, 0, (s, b) => s + b.long * b.deep)))
-  )
-  let a = 0
-  let cc = 0
-  let shelf = 0
-  let most = 0
-  for (const b of box) {
-    if (a > 0 && a + b.long > limit) {
-      a = 0
-      cc = cc + shelf
-      shelf = 0
-    }
-    for (const i of b.mine) {
-      along[i] = P.v(along, i) - b.a0 + a
-      across[i] = P.v(across, i) - b.c0 + cc
-    }
-    most = Math.max(most, a + b.long)
-    a = a + b.long
-    shelf = Math.max(shelf, b.deep)
-  }
-  if (container < G) {
-    long[N + container] = Math.max(1, most)
-    deep[N + container] = Math.max(1, cc + shelf)
+const tracksOf = ({ at, size }: Laid, axis: Axis, gap: number) => {
+  const from = at[axis]
+  const to = from.map((q, i) => q + v(size[axis], i) - 1)
+  const nth = new Map(Array.map([...new Set([...from, ...to])].sort(Number.Order), (q, j) => [q, j] as const))
+  const each = () => new Float64Array(nth.size)
+  return {
+    first: from.map((q) => nth.get(q) ?? 0),
+    last: to.map((q) => nth.get(q) ?? 0),
+    size: each(),
+    gap: each().fill(gap),
+    before: each(),
+    after: each(),
+    start: each(),
+    near: new Float64Array(from.length),
+    far: new Float64Array(from.length)
   }
 }
-
-/** Each item's cell in its container, and each group's size in cells: containers innermost first. */
-export const cellsOf = (t: Tree) => {
-  const { N, G, depth, kids } = t
-  const c: Cells = {
-    t,
-    x: new Int32Array(N + G),
-    y: new Int32Array(N + G),
-    w: new Int32Array(N + G).fill(1),
-    h: new Int32Array(N + G).fill(1),
-    done: new Uint8Array(N + G),
-    order: [],
-    taken: new Map()
-  }
-  const lay = (container: number) => {
-    c.order.length = 0
-    const starts: Array<number> = []
-    for (const start of kids[container] ?? []) {
-      if (c.done[start] === 1) continue
-      starts.push(c.order.length)
-      laySet(c, start)
-    }
-    starts.push(c.order.length)
-    shelve(c, container, starts)
-  }
-  const inward = P.indices(G).sort((p, q) => P.v(depth, q) - P.v(depth, p))
-  for (const container of inward) lay(container)
-  lay(G)
-  return { x: c.x, y: c.y, w: c.w, h: c.h, inward }
-}
+/** The columns or the rows. */
+export type Tracks = ReturnType<typeof tracksOf>
 
 /** Pins moved to their cells, then the columns' and rows' widths, gaps, paddings and group insets. */
 export const layoutTracks = (
@@ -325,136 +325,64 @@ export const layoutTracks = (
   index: ReadonlyMap<string, number>,
   t: Tree,
   size: ReturnType<typeof P.sizes>,
-  spacing: Layout.Spacing,
-  cells: ReturnType<typeof cellsOf>
+  spacing: Layout.Spacing
 ) => {
   const { G, kids, N, up } = t
-  const { h, inward, w, x, y } = cells
-  const gc = new Int32Array(G)
-  const gr = new Int32Array(G)
-  for (const g of [...inward].reverse()) {
-    const p = P.v(up, N + g)
-    gc[g] = P.v(x, N + g) + (p === G ? 0 : P.v(gc, p))
-    gr[g] = P.v(y, N + g) + (p === G ? 0 : P.v(gr, p))
+  const laid = cellsOf(t)
+  const unit: Vec = [
+    Number.ReducerMax.combineAll(size.w) + spacing.node || 1,
+    Number.ReducerMax.combineAll(size.h) + spacing.rank || 1
+  ]
+  pinCells(graph, index, t, laid, unit)
+  const cols = tracksOf(laid, 0, spacing.node)
+  const rows = tracksOf(laid, 1, spacing.rank)
+  const cell = (i: number): Vec => [v(cols.first, i), v(rows.first, i)]
+  const hold = (i: number, w: number, h: number) => {
+    raise(cols.size, v(cols.first, i), w)
+    raise(rows.size, v(rows.first, i), h)
   }
-  const col = Int32Array.from(graph.nodes, (_, i) => P.v(x, i) + (P.v(up, i) === G ? 0 : P.v(gc, P.v(up, i))))
-  const row = Int32Array.from(graph.nodes, (_, i) => P.v(y, i) + (P.v(up, i) === G ? 0 : P.v(gr, P.v(up, i))))
-  const cw = Number.ReducerMax.combineAll(size.w) + spacing.node || 1
-  const ch = Number.ReducerMax.combineAll(size.h) + spacing.rank || 1
-  const applyPins = () => {
-    const taken = new Map(Array.map(graph.nodes, (_, i) => [key(P.v(col, i), P.v(row, i)), i] as const))
-    for (const [id, pin] of P.pinsOf(graph)) {
-      const i = index.get(id)
-      if (i === undefined) continue
-      const cx = Math.floor((pin.x ?? P.v(col, i) * cw) / cw)
-      const cy = Math.floor((pin.y ?? P.v(row, i) * ch) / ch)
-      const holds = (k: number) => {
-        for (let c = P.v(up, i); c !== G; c = P.v(up, N + c)) if (c === k) return true
-        return false
-      }
-      const inside = (k: number) =>
-        cx >= P.v(gc, k) && cx < P.v(gc, k) + P.v(w, N + k) && cy >= P.v(gr, k) && cy < P.v(gr, k) + P.v(h, N + k)
-      if ((taken.get(key(cx, cy)) ?? i) !== i || Array.some(graph.groups, (_, k) => inside(k) !== holds(k))) continue
-      taken.delete(key(P.v(col, i), P.v(row, i)))
-      taken.set(key(cx, cy), i)
-      col[i] = cx
-      row[i] = cy
-    }
-  }
-  applyPins()
-  const edges = (start: Int32Array, extent: Int32Array) =>
-    Array.flatMap(graph.groups, (_, g) => [P.v(start, g), P.v(start, g) + P.v(extent, N + g) - 1])
-  const colOf = rank([...col, ...edges(gc, w)])
-  const rowOf = rank([...row, ...edges(gr, h)])
-  const colW = new Float64Array(colOf.size)
-  const rowH = new Float64Array(rowOf.size)
-  const gapX = new Float64Array(colOf.size).fill(spacing.node)
-  const gapY = new Float64Array(rowOf.size).fill(spacing.rank)
-  const cOf = (i: number) => colOf.get(P.v(col, i)) ?? 0
-  const rOf = (i: number) => rowOf.get(P.v(row, i)) ?? 0
-  const span = (g: number) =>
-    [
-      colOf.get(P.v(gc, g)) ?? 0,
-      colOf.get(P.v(gc, g) + P.v(w, N + g) - 1) ?? 0,
-      rowOf.get(P.v(gr, g)) ?? 0,
-      rowOf.get(P.v(gr, g) + P.v(h, N + g) - 1) ?? 0
-    ] as const
-  Array.forEach(graph.nodes, (_, i) => {
-    colW[cOf(i)] = Math.max(P.v(colW, cOf(i)), P.v(size.w, i))
-    rowH[rOf(i)] = Math.max(P.v(rowH, rOf(i)), P.v(size.h, i))
-  })
+  Array.forEach(graph.nodes, (_, i) => hold(i, v(size.w, i), v(size.h, i)))
   Array.forEach(graph.groups, (_, g) => {
-    if ((kids[g]?.length ?? 0) > 0) return
-    const c = colOf.get(P.v(gc, g)) ?? 0
-    const r = rowOf.get(P.v(gr, g)) ?? 0
-    colW[c] = Math.max(P.v(colW, c), 48)
-    rowH[r] = Math.max(P.v(rowH, r), 24)
+    if (kids[g]?.length === 0) hold(N + g, 48, 24)
   })
   for (const e of graph.edges) {
     const a = index.get(e.from)
     const b = index.get(e.to)
     if (e.label === undefined || a === undefined || b === undefined) continue
-    if (cOf(a) !== cOf(b)) {
-      const c = Math.min(cOf(a), cOf(b))
-      gapX[c] = Math.max(P.v(gapX, c), Math.ceil(e.label.width) + 28)
-      continue
-    }
-    colW[cOf(a)] = Math.max(P.v(colW, cOf(a)), 2 * Math.ceil(e.label.width / 2) + 8)
-    if (rOf(a) !== rOf(b)) {
-      const r = Math.min(rOf(a), rOf(b))
-      gapY[r] = Math.max(P.v(gapY, r), e.label.height + 24)
+    const [ca, ra] = cell(a)
+    const [cb, rb] = cell(b)
+    if (ca !== cb) raise(cols.gap, Math.min(ca, cb), Math.ceil(e.label.width) + 28)
+    else {
+      raise(cols.size, ca, 2 * Math.ceil(e.label.width / 2) + 8)
+      if (ra !== rb) raise(rows.gap, Math.min(ra, rb), e.label.height + 24)
     }
   }
-  const ins = [new Float64Array(G), new Float64Array(G), new Float64Array(G), new Float64Array(G)] as const
-  const pad = [
-    new Float64Array(colOf.size),
-    new Float64Array(colOf.size),
-    new Float64Array(rowOf.size),
-    new Float64Array(rowOf.size)
-  ] as const
-  for (const g of inward) {
+  /** Moves a group's edge `by` out from what it holds, making room for it, and its container's when at the same track. */
+  const edge = (g: number, track: Int32Array, out: Float64Array, room: Float64Array, by: number) => {
+    const i = N + g
+    const c = N + v(up, i)
+    out[i] = v(out, i) + by
+    raise(room, v(track, i), v(out, i))
+    if (c < N + G && v(track, c) === v(track, i)) raise(out, c, v(out, i))
+  }
+  for (const g of laid.inward) {
     const { label, padding } = graph.groups[g] ?? { padding: 0 }
-    const s = span(g)
-    let across = P.v(ins[0], g) + P.v(ins[1], g)
-    for (let c = s[0]; c <= s[1]; c++) {
-      across += P.v(colW, c) + (c < s[1] ? P.v(pad[1], c) + P.v(gapX, c) + P.v(pad[0], c + 1) : 0)
+    const last = v(cols.last, N + g)
+    let across = v(cols.near, N + g) + v(cols.far, N + g)
+    for (let c = v(cols.first, N + g); c <= last; c++) {
+      across += v(cols.size, c) + (c < last ? v(cols.after, c) + v(cols.gap, c) + v(cols.before, c + 1) : 0)
     }
-    const add = [
-      padding,
-      padding + Math.max(0, (label?.width ?? 0) - across),
-      padding + (label === undefined ? 0 : label.height + 4),
-      padding
-    ]
-    const p = P.v(up, N + g)
-    const ps = p === G ? undefined : span(p)
-    Array.forEach(ins, (a, d) => {
-      const val = P.v(a, g) + P.v(add, d)
-      const sd = P.v(s, d)
-      const pd = pad[d]
-      a[g] = val
-      if (pd !== undefined) pd[sd] = Math.max(P.v(pd, sd), val)
-      if (ps?.[d] === sd) a[p] = Math.max(P.v(a, p), val)
-    })
+    edge(g, cols.first, cols.near, cols.before, padding)
+    edge(g, cols.last, cols.far, cols.after, padding + Math.max(0, (label?.width ?? 0) - across))
+    edge(g, rows.first, rows.near, rows.before, padding + (label === undefined ? 0 : label.height + 4))
+    edge(g, rows.last, rows.far, rows.after, padding)
   }
-  const starts = (ext: Float64Array, before: Float64Array, after: Float64Array, gap: Float64Array) => {
-    const at = new Float64Array(ext.length)
+  for (const { after, before, gap, size, start } of [cols, rows]) {
     let sum = 0
-    for (let c = 0; c < ext.length; c++) {
-      at[c] = sum + P.v(before, c)
-      sum = P.v(at, c) + P.v(ext, c) + P.v(after, c) + (c < ext.length - 1 ? P.v(gap, c) : 0)
+    for (let c = 0; c < start.length; c++) {
+      start[c] = sum + v(before, c)
+      sum = v(start, c) + v(size, c) + v(after, c) + v(gap, c)
     }
-    return at
   }
-  return {
-    turn: Math.max(cw, ch),
-    cOf,
-    rOf,
-    span,
-    X: starts(colW, pad[0], pad[1], gapX),
-    Y: starts(rowH, pad[2], pad[3], gapY),
-    colW,
-    rowH,
-    pad,
-    ins
-  }
+  return { turn: Math.max(unit[0], unit[1]), cell, cols, rows }
 }

@@ -42,22 +42,22 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
   const rank = new Int32Array(n)
   const propagate = () => {
     for (const u of topo) {
-      const from = v(rank, u)
-      for (let j = v(fwd.start, u), end = v(fwd.start, u + 1); j < end; j++) {
-        const t = v(fwd.to, j)
-        rank[t] = Math.max(v(rank, t), from + v(fwd.len, j))
+      const from = rank[u] ?? 0
+      for (let j = fwd.start[u] ?? 0, end = fwd.start[u + 1] ?? 0; j < end; j++) {
+        const t = fwd.to[j] ?? 0
+        rank[t] = Math.max(rank[t] ?? 0, from + (fwd.len[j] ?? 0))
       }
     }
   }
   /** Each node with more lines in `use` than in `other` as near to its nearest neighbour there as the lines let it. */
   const slide = (order: ReadonlyArray<number>, use: G.Csr, other: G.Csr, sign: 1 | -1) => {
     for (const u of order) {
-      const lo = v(use.start, u)
-      const hi = v(use.start, u + 1)
-      if (hi === lo || v(other.start, u + 1) - v(other.start, u) >= hi - lo) continue
+      const lo = use.start[u] ?? 0
+      const hi = use.start[u + 1] ?? 0
+      if (hi === lo || (other.start[u + 1] ?? 0) - (other.start[u] ?? 0) >= hi - lo) continue
       let best = -Infinity
-      for (let j = lo; j < hi; j++) best = Math.max(best, sign * v(rank, v(use.to, j)) + v(use.len, j))
-      if (best < sign * v(rank, u)) rank[u] = sign * best
+      for (let j = lo; j < hi; j++) best = Math.max(best, sign * (rank[use.to[j] ?? 0] ?? 0) + (use.len[j] ?? 0))
+      if (best < sign * (rank[u] ?? 0)) rank[u] = sign * best
     }
   }
   const back = Array.reverse(topo)
@@ -68,7 +68,7 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
   }
   for (const t of same) {
     let r = -Infinity
-    for (const u of t) r = Math.max(r, v(rank, u))
+    for (const u of t) r = Math.max(r, rank[u] ?? 0)
     for (const u of t) rank[u] = r
     propagate()
   }
@@ -76,14 +76,14 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
   for (const r of g.rules) {
     if (!P.isRank(r) || r.rank === "same") continue
     const { start } = r.rank === "first" ? bwd : fwd
-    for (const u of P.members(r.targets, index)) if (v(start, u + 1) === v(start, u)) ends.set(u, r.rank)
+    for (const u of P.members(r.targets, index)) if ((start[u + 1] ?? 0) === (start[u] ?? 0)) ends.set(u, r.rank)
   }
   let low = Infinity
   let high = -Infinity
   for (let u = 0; u < n; u++) {
     if (ends.has(u)) continue
-    low = Math.min(low, v(rank, u))
-    high = Math.max(high, v(rank, u))
+    low = Math.min(low, rank[u] ?? 0)
+    high = Math.max(high, rank[u] ?? 0)
   }
   if (low === Infinity) low = high = 0
   return rank.map((r, u) => {
@@ -105,10 +105,10 @@ export const chains = (
 ) => {
   const first = new Int32Array(g.edges.length + 1).fill(g.nodes.length)
   for (let k = 0; k < g.edges.length; k++) {
-    const between = v(from, k) < 0 ? 0 : v(ranked, v(to, k)) - v(ranked, v(from, k)) - 1
-    first[k + 1] = v(first, k) + Math.max(0, between)
+    const between = (from[k] ?? 0) < 0 ? 0 : (ranked[to[k] ?? 0] ?? 0) - (ranked[from[k] ?? 0] ?? 0) - 1
+    first[k + 1] = (first[k] ?? 0) + Math.max(0, between)
   }
-  const N = v(first, g.edges.length)
+  const N = first[g.edges.length] ?? 0
   const W = new Float64Array(N)
   const H = new Float64Array(N)
   const rank = new Int32Array(N)
@@ -119,15 +119,15 @@ export const chains = (
   const dst: Array<number> = []
   const labelAt = new Int32Array(g.edges.length).fill(-1)
   for (const k of es) {
-    const lo = v(first, k)
-    const hi = v(first, k + 1)
-    src.push(v(from, k))
+    const lo = first[k] ?? 0
+    const hi = first[k + 1] ?? 0
+    src.push(from[k] ?? 0)
     for (let d = lo; d < hi; d++) {
-      rank[d] = v(ranked, v(from, k)) + 1 + d - lo
+      rank[d] = (ranked[from[k] ?? 0] ?? 0) + 1 + d - lo
       dst.push(d)
       src.push(d)
     }
-    dst.push(v(to, k))
+    dst.push(to[k] ?? 0)
     const label = g.edges[k]?.label
     if (label === undefined || !(label.width > 0) || hi === lo) continue
     const mid = labelAt[k] = lo + Math.max(1, (hi - lo + 1) >> 1) - 1

@@ -11,21 +11,22 @@ import { arrange, type State } from "./state.ts"
 const { v } = P
 
 /** Crossings between each rank and the next, by inversion counting on a Fenwick tree. */
-const crossings = ({ down, layers, pos, tree }: State): number => {
+const crossings = ({ down: { start, to }, layers, pos, tree }: State): number => {
   let total = 0
   for (let l = 0; l + 1 < layers.length; l++) {
     const size = layers[l + 1]?.length ?? 0
+    if (size < 2) continue
     tree.fill(0, 0, size + 1)
     let seen = 0
     for (const u of layers[l] ?? []) {
-      const lo = down.start[u] ?? 0
-      const hi = down.start[u + 1] ?? 0
+      const lo = start[u] ?? 0
+      const hi = start[u + 1] ?? 0
       for (let i = lo; i < hi; i++) {
         total += seen
-        for (let at = (pos[down.to[i] ?? 0] ?? 0) + 1; at > 0; at -= at & -at) total -= tree[at] ?? 0
+        for (let at = (pos[to[i] ?? 0] ?? 0) + 1; at > 0; at -= at & -at) total -= tree[at] ?? 0
       }
       for (let i = lo; i < hi; i++) {
-        for (let at = (pos[down.to[i] ?? 0] ?? 0) + 1; at <= size; at += at & -at) tree[at] = (tree[at] ?? 0) + 1
+        for (let at = (pos[to[i] ?? 0] ?? 0) + 1; at <= size; at += at & -at) tree[at] = (tree[at] ?? 0) + 1
       }
       seen += hi - lo
     }

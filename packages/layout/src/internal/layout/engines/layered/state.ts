@@ -18,17 +18,19 @@ const MOVED = 0.5
 /** Each rank's nodes, depth first from `roots`. */
 const depthFirst = (roots: ReadonlyArray<number>, { down, N, rank }: ReturnType<typeof chains>) => {
   let count = 0
-  for (const u of roots) count = Math.max(count, v(rank, u) + 1)
+  for (const u of roots) count = Math.max(count, (rank[u] ?? 0) + 1)
   const layers = P.lists<number>(count)
   const seen = new Uint8Array(N)
-  const stack = Array.empty<number>()
+  // Read from integers: a rank's nodes held as floats, as a plain list may hold them, make every sweep a third slower.
+  const stack = new Int32Array(down.to.length + 1)
   for (const root of roots) {
-    stack.push(root)
-    for (let u = stack.pop(); u !== undefined; u = stack.pop()) {
+    stack[0] = root
+    for (let top = 1; top > 0;) {
+      const u = stack[--top] ?? 0
       if (seen[u]) continue
       seen[u] = 1
-      layers[v(rank, u)]?.push(u)
-      for (let i = v(down.start, u + 1) - 1; i >= v(down.start, u); i--) stack.push(v(down.to, i))
+      layers[rank[u] ?? 0]?.push(u)
+      for (let i = (down.start[u + 1] ?? 0) - 1; i >= (down.start[u] ?? 0); i--) stack[top++] = down.to[i] ?? 0
     }
   }
   return layers
@@ -65,10 +67,11 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) =
   const recall = old > 1
   // Drawn from a last scene, a node new to it with no line and no pin goes last in its rank, after the nodes it had: a
   // part added alone takes the free end of its rank, not the place of the ones the reader knows.
-  const last = (u: number): boolean =>
-    recall && Number.isNaN(v(prevU, u)) && Number.isNaN(v(pinU, u)) &&
-    v(down.start, u + 1) === v(down.start, u) && v(up.start, u + 1) === v(up.start, u)
-  const roots = P.indices(n).sort((a, b) => +last(a) - +last(b) || v(rank, a) - v(rank, b))
+  const alone = (u: number): boolean =>
+    down.start[u + 1] === down.start[u] && up.start[u + 1] === up.start[u] &&
+    Number.isNaN(prevU[u]) && Number.isNaN(pinU[u])
+  const roots = P.indices(n).sort((a, b) => (rank[a] ?? 0) - (rank[b] ?? 0))
+  if (recall) roots.sort((a, b) => +alone(a) - +alone(b))
   const st = {
     ...c,
     g,
@@ -112,7 +115,7 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) =
       let total = 0
       let moved = 0
       for (let u = 0; u < n; u++) {
-        const d = Math.abs(v(now, u) - v(before, u))
+        const d = Math.abs((now[u] ?? 0) - (before[u] ?? 0))
         total += d
         if (d > MOVED) moved++
       }
@@ -128,7 +131,7 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) =
 export type State = ReturnType<typeof setup>
 
 /** A rank's order as the rules ask it, and each node's place in it noted. */
-export const arrange = (st: Pick<State, "orders" | "pos">, layer: Array<number>): void => {
-  for (const t of st.orders) P.reorder(layer, t)
-  for (let i = 0; i < layer.length; i++) st.pos[v(layer, i)] = i
+export const arrange = ({ orders, pos }: Pick<State, "orders" | "pos">, layer: Array<number>): void => {
+  for (const t of orders) P.reorder(layer, t)
+  for (let i = 0; i < layer.length; i++) pos[layer[i] ?? 0] = i
 }

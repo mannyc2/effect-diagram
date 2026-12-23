@@ -63,22 +63,28 @@ const ends = (st: State): ReadonlyArray<readonly [End, End] | undefined> => {
  * the sides' directions, half the gap long (at least 12 px).
  */
 const through = (st: State, deep: Float64Array, k: number, [start, stop]: readonly [End, End]): Array<number> => {
-  const out = [start.x, start.y]
-  let at: Pick<End, "x" | "y" | "dx" | "dy"> = start
-  const to = (x: number, y: number, dx: number, dy: number) => {
-    const reach = (d: number) => Math.max(12, Math.abs(d !== 0 ? y - at.y : x - at.x) / 2)
-    const r0 = reach(at.dy)
-    const r1 = reach(dy)
-    out.push(at.x + at.dx * r0, at.y + at.dy * r0, x - dx * r1, y - dy * r1, x, y)
-    at = { x, y, dx, dy }
+  let { dx: ax, dy: ay, x: px, y: py } = start
+  const out = [px, py]
+  const cubic = (x1: number, y1: number, x2: number, y2: number, x: number, y: number) => {
+    out.push(x1, y1)
+    out.push(x2, y2)
+    out.push(x, y)
+    px = x
+    py = y
   }
-  for (let d = st.first[k] ?? 0; d < (st.first[k + 1] ?? 0); d++) {
+  const to = (x: number, y: number, dx: number, dy: number) => {
+    const r0 = Math.max(12, Math.abs(ay !== 0 ? y - py : x - px) / 2)
+    const r1 = Math.max(12, Math.abs(dy !== 0 ? y - py : x - px) / 2)
+    cubic(px + ax * r0, py + ay * r0, x - dx * r1, y - dy * r1, x, y)
+    ax = dx
+    ay = dy
+  }
+  for (let d = st.first[k] ?? 0, end = st.first[k + 1] ?? 0; d < end; d++) {
     const x = st.x[d] ?? 0
     const band = (deep[st.rank[d] ?? 0] ?? 0) / 2
     const y = (st.y[d] ?? 0) - band
     to(x, y, 0, 1)
-    if (band > 0) out.push(x, y + (2 * band) / 3, x, y + (4 * band) / 3, x, y + 2 * band)
-    at = { x, y: y + 2 * band, dx: 0, dy: 1 }
+    if (band > 0) cubic(x, y + (2 * band) / 3, x, y + (4 * band) / 3, x, y + 2 * band)
   }
   to(stop.x, stop.y, -stop.dx, -stop.dy)
   return out

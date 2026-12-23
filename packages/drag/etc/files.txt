@@ -4,8 +4,6 @@ dist/Drag.d.ts
 dist/Drag.js
 dist/DragTesting.d.ts
 dist/DragTesting.js
-dist/internal/drag/actor.d.ts
-dist/internal/drag/actor.js
 dist/internal/drag/between.d.ts
 dist/internal/drag/between.js
 dist/internal/drag/clock.d.ts

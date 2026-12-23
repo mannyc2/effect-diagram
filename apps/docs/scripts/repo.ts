@@ -26,7 +26,11 @@ export class CommandFailed
       code: Schema.Finite
     }
   )
-{}
+{
+  override get message(): string {
+    return `${this.command} exited with ${this.code}`
+  }
+}
 
 /** What a script reads is not what it expects (a file without the line it looks for, a failed bundle): it stops. */
 export class Unexpected

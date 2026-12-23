@@ -58,7 +58,11 @@ export class FontError
       reason: Schema.String
     }
   )
-{}
+{
+  override get message(): string {
+    return `${this.family}: ${this.reason}`
+  }
+}
 
 /** Font files and their tables. */
 export class Fonts extends /*#__PURE__*/ Context.Service<Fonts, {

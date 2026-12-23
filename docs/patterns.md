@@ -10,21 +10,21 @@ phase of the 2026-12-08 plan that turns it on. Until its check is on, a rule sti
 oxlint rules (`effect-diagram/*`, ported from that standard's `@dvr/lint` into `bench/lint`, which is not published)
 are named under the rule each holds. They hold in every file, the docs app and the tests included.
 
-| Rule   | In short                                                                      | Held by                                                                            |
-| ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics, `layer-service-of`, `no-raw-context-provide`              |
-| PAT-02 | The command's configuration is a file of layers, checked after it is built    | the config tests (`CliConfig.test.ts`)                                             |
-| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (`Cli.capabilities`)       |
-| PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset; oxlint `no-raw-tag-check`                    |
-| PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                                |
-| PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal`, `no-throwing-url-globals`, `no-throw-in-effect`; review |
-| PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)                                             |
-| PAT-08 | A public function whose first argument is its subject is `dual`               | `Dual.test.ts`; the API report; review                                             |
-| PAT-09 | Tests run their Effects through `@effect/vitest`, never `Effect.run*`         | oxlint `no-restricted-properties` on the tests and the testing modules             |
-| PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry; `no-module-let`, `no-unbounded-module-collection`          |
-| PAT-18 | A batch of Effects names its bound, a number sized to the work                | `bounded-concurrency`; effect-tsgo `missing-concurrency-option`                    |
-| PAT-19 | A layer builds on the public API below it; no value is told by its identity   | `layers.test.ts`; the laws (`EffectLaws.typeIdGuardLaw`); review                   |
-| PAT-20 | A capability is declared once, apart from the layers that provide it          | the laws (`ContextLaws`); review                                                   |
+| Rule   | In short                                                                      | Held by                                                                                                    |
+| ------ | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics, `layer-service-of`, `no-raw-context-provide`                                      |
+| PAT-02 | The command's configuration is a file of layers, checked after it is built    | the config tests (`CliConfig.test.ts`)                                                                     |
+| PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (`Cli.capabilities`)                               |
+| PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset; oxlint `no-raw-tag-check`                                            |
+| PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                                                        |
+| PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal`, `no-throwing-url-globals`, `no-throw-in-effect`, `tagged-error-message`; review |
+| PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)                                                                     |
+| PAT-08 | A public function whose first argument is its subject is `dual`               | `Dual.test.ts`; the API report; review                                                                     |
+| PAT-09 | Tests run their Effects through `@effect/vitest`, never `Effect.run*`         | oxlint `no-restricted-properties` on the tests and the testing modules                                     |
+| PAT-14 | A registry is a `Context.Reference`; its layers merge over the outer one      | tests of each registry; `no-module-let`, `no-unbounded-module-collection`                                  |
+| PAT-18 | A batch of Effects names its bound, a number sized to the work                | `bounded-concurrency`; effect-tsgo `missing-concurrency-option`                                            |
+| PAT-19 | A layer builds on the public API below it; no value is told by its identity   | `layers.test.ts`; the laws (`EffectLaws.typeIdGuardLaw`); review                                           |
+| PAT-20 | A capability is declared once, apart from the layers that provide it          | the laws (`ContextLaws`); review                                                                           |
 
 ## PAT-01: Services
 
@@ -325,7 +325,9 @@ export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(functio
 ## PAT-06: Errors
 
 - A failure a caller can act on MUST be a `Schema.TaggedError` class, one family per group (`FontError`, `PngError`,
-  `DiagramError`), named for what went wrong, with the fields a caller needs to react.
+  `DiagramError`), named for what went wrong, with the fields a caller needs to react. Its `message` says the same in
+  words, as a getter over those fields or a field of its own: a log, a test and an uncaught failure print that and
+  nothing else (`effect-diagram/tagged-error-message`).
 - A mistake in a diagram is not a failure: drawing is total. Check, draw and read return `Problem` values (codes from
   `Problem`, with a fix where one exists) and draw what they can. A type MUST NOT fail or throw on a bad model.
 - `throw` is for defects only (a broken invariant, a bug), never for input. A thrown error carries a message that

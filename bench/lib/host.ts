@@ -41,6 +41,9 @@ export class Stop extends Schema.TaggedError<Stop, { readonly "~effect-diagram/b
   override get [Runtime.errorExitCode](): number {
     return this.code
   }
+  override get message(): string {
+    return `stopped with ${this.code}`
+  }
 }
 
 /**

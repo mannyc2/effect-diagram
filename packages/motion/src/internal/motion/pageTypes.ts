@@ -69,7 +69,11 @@ export class PageError
       reason: Schema.String
     }
   )
-{}
+{
+  override get message(): string {
+    return this.reason
+  }
+}
 
 /**
  * What an actor knows of where it acts: the latest reading of the page, and a new one on each load, resize, end of a

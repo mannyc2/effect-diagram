@@ -19,7 +19,11 @@ export class PngError
       cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
     }
   )
-{}
+{
+  override get message(): string {
+    return this.reason
+  }
+}
 
 /** How a session returns each frame: raw pixels (4 bytes a pixel, row by row, straight alpha) or PNG. */
 export type Format = "rgba" | "png"
@@ -95,9 +99,19 @@ export const badScale = (scale: number): PngError | undefined =>
     ? undefined
     : new PngError({ reason: `scale must be a positive finite number, got ${scale}` })
 
-/** What was thrown or failed beneath, kept as the error's `cause`, its message as the reason. */
-export const failed = (cause: unknown) =>
-  new PngError({ reason: cause instanceof Error ? cause.message : globalThis.String(cause), cause })
+/**
+ * What was thrown or failed beneath as a reason: its message, and for a crash of resvg's WASM, whose message is only the
+ * instruction it stopped at (`unreachable`), that it is one.
+ */
+const reasonOf = (cause: unknown): string =>
+  cause instanceof WebAssembly.RuntimeError
+    ? `resvg crashed on this drawing (${cause.message})`
+    : cause instanceof Error
+    ? cause.message
+    : globalThis.String(cause)
+
+/** What was thrown or failed beneath, kept as the error's `cause`, and what it says as the reason (`reasonOf`). */
+export const failed = (cause: unknown) => new PngError({ reason: reasonOf(cause), cause })
 
 /** resvg is an optional peer dependency: a host without it is told which package to install. */
 export const missing = (pkg: string) => (cause: unknown) =>

@@ -319,6 +319,28 @@ tester.run("no-module-let", plugin.rules["no-module-let"], {
   ]
 })
 
+tester.run("tagged-error-message", plugin.rules["tagged-error-message"], {
+  valid: [
+    `${schemaNs}class E extends Schema.TaggedError<E>()("E", { why: Schema.String }) { override get message() { return this.why; } }`,
+    `${schemaNs}export class E extends Schema.TaggedError<E, Brand>()("E", { message: Schema.String }) {}`,
+    // Fields the class does not write in place may hold one.
+    `${schemaNs}class E extends Schema.TaggedError<E>()("E", { ...shared }) {}`,
+    `${schemaNs}class E extends Schema.TaggedError<E>()("E", fields) {}`,
+    `${schemaNs}class R extends Schema.TaggedClass<R>()("R", { why: Schema.String }) {}`,
+    "import * as Schema from \"./Schema.ts\";\nclass E extends Schema.TaggedError<E>()(\"E\", { why: 1 }) {}"
+  ],
+  invalid: [
+    {
+      code: `${schemaNs}export class E extends Schema.TaggedError<E>()("E", { why: Schema.String }) {}`,
+      errors: [{ messageId: "message" }]
+    },
+    {
+      code: `${schemaNamed}class E extends Schema.TaggedError<E, Brand>()("E", {}) { get why() { return ""; } }`,
+      errors: [{ messageId: "message" }]
+    }
+  ]
+})
+
 tester.run("no-throwing-url-globals", plugin.rules["no-throwing-url-globals"], {
   valid: [
     "const e = encodeURIComponent(x);",

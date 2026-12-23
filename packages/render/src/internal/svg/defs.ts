@@ -5,8 +5,9 @@
  * - A gradient spans the box it fills, its angle taken on the box as if it were square, so one serves every mark. A
  *   pattern's tiles are px in the space of what it fills.
  * - A filter's region is the drawn box and as far as its effects reach past it, in shares of the box, so that marks
- *   of one size share one filter and a mark keeps its filter as it moves. A box with no width or no height (a
- *   straight line) takes its region in px, as no share of nothing reaches past it.
+ *   of one size share one filter and a mark keeps its filter as it moves. The box is the elements' own: a picture's
+ *   where it is placed, whatever is cut off it. A box with no width or no height (a straight line) takes its region in
+ *   px, as no share of nothing reaches past it.
  * - Effects chain in order, each reading what the one before drew: a shadow under it, a sticker's outline under it
  *   (and the outline's shadow under that), a glow under it or inside its edge, a blur, grain over it.
  */
@@ -17,6 +18,7 @@ import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import { type Element, pathData, rectOf } from "./describe.ts"
 import { fixed, num } from "./escape.ts"
+import { cropped, cutOf, type Place, uncut } from "./near.ts"
 import {
   isBlur,
   isCamera,
@@ -30,6 +32,7 @@ import {
   matchEffect,
   matchFill
 } from "./tags.ts"
+import { onPixel } from "./tiled.ts"
 
 const NONE: ReadonlyArray<never> = []
 
@@ -227,12 +230,26 @@ const glow = (out: Array<Element>, e: Scene.Glow, cur: string, at: string): stri
   return at
 }
 
+/** Where a filter draws, in the space of what it reads. */
+export interface Region {
+  /** Its region; and all of that, where the region is what is left of it near the canvas. */
+  readonly region: Scene.Box
+  readonly whole: Scene.Box
+  /** The place of what it reads, for a writer that keeps its layers near the canvas. */
+  readonly inside: Place | undefined
+}
+
+/** A tile of noise as a filter repeats it: its image, and the box that is laid in first. */
+export interface Laid extends Scene.Box {
+  readonly image: Element
+}
+
 /**
- * A tile of the noise grain of `size` and `seed` draws, `TILE` px square and seamless, as the image a filter repeats;
- * none to compute the noise in the filter (`feTurbulence`). A renderer that draws many frames makes each tile once
+ * A tile of the noise grain of `size` and `seed` draws, `TILE` px square and seamless, laid for a filter's region; none
+ * to compute the noise in the filter (`feTurbulence`). A renderer that draws many frames makes each tile once
  * (`Frames`).
  */
-export type Noise = (size: number, seed: number) => Element | undefined
+export type Noise = (size: number, seed: number, drawn: Region) => Laid | undefined
 
 /** A noise tile's side, in the space of what grain falls on. */
 export const TILE = 256
@@ -248,15 +265,9 @@ export const noiseTile = (size: number, seed: number): string =>
   }" numOctaves="2" seed="${num(seed)}" stitchTiles="stitch"/></filter><rect width="${TILE}" height="${TILE}" ` +
   `filter="url(#t)"/></svg>`
 
-/** Where a filter's region starts, in the space of what it draws: a noise tile is laid on the grid at or before it. */
-interface Corner {
-  readonly x: number
-  readonly y: number
-}
-
-/** The noise grain reads: computed, or a tile repeated from the `TILE` grid at or before the filter's corner. */
-const noiseOf = (out: Array<Element>, e: Scene.Grain, at: string, corner: Corner, noise: Noise | undefined): void => {
-  const tile = noise?.(e.size ?? 1, e.seed ?? 0)
+/** The noise grain reads: computed, or a tile repeated over the filter's region. */
+const noiseOf = (out: Array<Element>, e: Scene.Grain, at: string, drawn: Region, noise: Noise | undefined): void => {
+  const tile = noise?.(e.size ?? 1, e.seed ?? 0, drawn)
   if (tile === undefined) {
     out.push(node("feTurbulence", {
       type: "fractalNoise",
@@ -267,10 +278,9 @@ const noiseOf = (out: Array<Element>, e: Scene.Grain, at: string, corner: Corner
     }))
     return
   }
-  const x = Math.floor(corner.x / TILE) * TILE
-  const y = Math.floor(corner.y / TILE) * TILE
+  const { image, ...box } = tile
   out.push(
-    { tag: "feImage", attrs: { x, y, width: TILE, height: TILE, result: `${at}t` }, refs: { href: tile } },
+    { tag: "feImage", attrs: { ...box, result: `${at}t` }, refs: { href: image } },
     node("feTile", { in: `${at}t`, result: `${at}n` })
   )
 }
@@ -285,12 +295,12 @@ const grain = (
   e: Scene.Grain,
   cur: string,
   at: string,
-  corner: Corner,
+  drawn: Region,
   tiles: Noise | undefined
 ): string => {
   if (e.amount <= 0) return cur
   const noise = e.monochrome === true && e.color === undefined ? `${at}m` : `${at}n`
-  noiseOf(out, e, at, corner, tiles)
+  noiseOf(out, e, at, drawn, tiles)
   if (e.color !== undefined) {
     out.push(
       node("feComponentTransfer", { in: noise, result: `${at}a` }, [
@@ -322,7 +332,7 @@ const lower = (
   e: Scene.EffectDef,
   cur: string,
   at: string,
-  corner: Corner,
+  drawn: Region,
   noise: Noise | undefined
 ): string => {
   if (isShadow(e)) {
@@ -336,34 +346,46 @@ const lower = (
     out.push(node("feGaussianBlur", { in: cur, stdDeviation: e.radius, result: at }))
     return at
   }
-  return grain(out, e satisfies Scene.Grain, cur, at, corner, noise)
+  return grain(out, e satisfies Scene.Grain, cur, at, drawn, noise)
 }
 
 /** Rounded up to two places: a share of the box at least as far as the reach. */
 const up = (v: number): number => Math.ceil(v * 100) / 100
 
+/** A filter that draws what it reads as it is, and only what of it falls in `region`. */
+export const cutNode = (region: Scene.Box): Element =>
+  node("filter", { filterUnits: "userSpaceOnUse", ...region, "color-interpolation-filters": "sRGB" }, [
+    node("feOffset", {})
+  ])
+
 /**
- * The filter for effects on what an element draws in `box` (in the element's space), its lines `stroke` wide; none
- * when the effects draw nothing. Grain repeats `noise`'s tile when it gives one.
+ * The filter for effects on what `marks` draw (in the space that holds them); none when the effects draw nothing.
+ * Grain repeats `noise`'s tile when it gives one. In `inside`, the place of what they read, the region is in px, as what
+ * is left out of a group would have it take shares of a smaller box, and one far from the canvas is cut to what may
+ * show.
  */
 const filterNode = (
   effects: ReadonlyArray<Scene.EffectDef>,
-  box: Scene.Box,
-  stroke: number,
-  noise?: Noise
+  marks: ReadonlyArray<Scene.Mark>,
+  noise: Noise | undefined,
+  inside: Place | undefined
 ): Element | undefined => {
   const out: Array<Element> = []
-  const pad = reach(effects) + stroke / 2 + 1
-  const corner = { x: box.x - pad, y: box.y - pad }
+  const pad = reach(effects) + widest(marks) / 2 + 1
+  const box = Scene.bounds(Array.map(marks, uncut))
+  const whole = Geometry.inflate(box, pad)
+  const cut = inside &&
+    cutOf(inside, { whole, seen: Geometry.inflate(Scene.bounds(Array.map(marks, cropped)), pad) })
+  const left = cut ?? whole
+  const region = inside === undefined || noise === undefined ? left : onPixel(inside, left)
   let cur = "SourceGraphic"
-  for (const [i, e] of effects.entries()) cur = lower(out, e, cur, `e${i}`, corner, noise)
+  for (const [i, e] of effects.entries()) cur = lower(out, e, cur, `e${i}`, { region, whole, inside }, noise)
   if (out.length === 0) return undefined
-  const w = box.width
-  const h = box.height
-  const region = w >= 1 && h >= 1
+  const { height: h, width: w } = box
+  const sized = inside === undefined && w >= 1 && h >= 1
     ? { x: -up(pad / w), y: -up(pad / h), width: 1 + 2 * up(pad / w), height: 1 + 2 * up(pad / h) }
-    : { filterUnits: "userSpaceOnUse", x: corner.x, y: corner.y, width: w + 2 * pad, height: h + 2 * pad }
-  return node("filter", { ...region, "color-interpolation-filters": "sRGB" }, out)
+    : { filterUnits: "userSpaceOnUse", ...region }
+  return node("filter", { ...sized, "color-interpolation-filters": "sRGB" }, out)
 }
 
 /** A shape to cut to as a definition (`<clipPath>`), in the space of what it cuts. */
@@ -381,13 +403,23 @@ export const clipNode: (c: Scene.ClipShape) => Element = /*#__PURE__*/ matchClip
 export const strokeOf = (m: Scene.Mark): number =>
   m.paint?.stroke === undefined || m.paint.stroke === "none" ? 0 : Math.max(0, m.paint.strokeWidth ?? 1)
 
+/** The widest line marks draw with. */
+export const widest = (marks: ReadonlyArray<Scene.Mark>): number =>
+  Math.max(0, Number.ReducerMax.combineAll(Array.map(marks, strokeOf)))
+
 /**
  * The filter for a mark's effects (those `defs` defines), on the mark's box and line; none when it takes none or they
- * draw nothing. Grain repeats `noise`'s tile when it gives one.
+ * draw nothing. Grain repeats `noise`'s tile when it gives one. `inside` is the place of what they read, for a writer
+ * that keeps its layers near the canvas.
  */
-export const markFilter = (m: Scene.Mark, defs: Scene.Defs | undefined, noise?: Noise): Element | undefined => {
+export const markFilter = (
+  m: Scene.Mark,
+  defs: Scene.Defs | undefined,
+  noise?: Noise,
+  inside?: Place
+): Element | undefined => {
   const effects = effectsOf(defs, m.paint?.effect)
-  return effects.length === 0 ? undefined : filterNode(effects, Scene.bounds([m]), strokeOf(m), noise)
+  return effects.length === 0 ? undefined : filterNode(effects, [m], noise, inside)
 }
 
 type Matrix = Scene.Matrix
@@ -405,26 +437,26 @@ const marksOf = (all: ReadonlyArray<Scene.Nested>, t: Matrix | undefined, out: A
   }
 }
 
-/** What nodes draw, in the space that holds them (through `t`, a group's map): its box and its widest line. */
-export const drawnBy = (
-  all: ReadonlyArray<Scene.Nested>,
-  t: Matrix | undefined
-): { readonly box: Scene.Box; readonly stroke: number } => {
+/** The marks nodes draw, in the space that holds the nodes: through `t`, a group's map. */
+export const drawnBy = (all: ReadonlyArray<Scene.Nested>, t: Matrix | undefined): ReadonlyArray<Scene.Mark> => {
   const marks: Array<Scene.Mark> = []
   marksOf(all, t, marks)
-  return { box: Scene.bounds(marks), stroke: Math.max(0, Number.ReducerMax.combineAll(Array.map(marks, strokeOf))) }
+  return marks
 }
 
 /** A run of a group as writers draw it (`Scene.nested`): its map, opacity, clip, effects and blend, and what it holds. */
-type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
+export type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
 
 /**
  * The filter for a group's effects (those `defs` defines), on all it draws at once, in the space that holds it; none
- * when it takes none or they draw nothing. Grain repeats `noise`'s tile when it gives one.
+ * when it takes none or they draw nothing. `noise` and `inside` are as `markFilter` takes them.
  */
-export const groupFilter = (g: GroupNode, defs: Scene.Defs | undefined, noise?: Noise): Element | undefined => {
+export const groupFilter = (
+  g: GroupNode,
+  defs: Scene.Defs | undefined,
+  noise?: Noise,
+  inside?: Place
+): Element | undefined => {
   const effects = effectsOf(defs, g.effect)
-  if (effects.length === 0) return undefined
-  const drawn = drawnBy(g.children, g.transform)
-  return filterNode(effects, drawn.box, drawn.stroke, noise)
+  return effects.length === 0 ? undefined : filterNode(effects, drawnBy(g.children, g.transform), noise, inside)
 }

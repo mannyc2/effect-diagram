@@ -4,6 +4,23 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
+## Unreleased
+
+### Fixed
+
+- **A camera that zooms in no longer crashes `Png` and `Frames`, nor cuts off what is faded, clipped, filtered or
+  blended.** resvg draws each such mark or group in a layer, and keeps of it only what falls within two canvases of the
+  corner of the layer around it. One past that was cut short, or crashed resvg (its WASM threw `unreachable`, its native
+  module aborted the process). Layers are now written near the canvas, without what draws nothing on it. Turned near
+  45°, a canvas more than twice as wide as high may still lose their edges.
+- **Grain on a turned card** is as thick in a PNG or a video as on an upright one, where a card at a right angle had
+  almost none; and it no longer repeats early, with a seam, on a card partly off the canvas.
+- **An effect on a picture shown whole in its frame (`fit: "contain"`)** is no longer cut off, in an SVG or on a board
+  either: its filter's region was worked out from the frame, where a browser takes it from the picture.
+- **Every error says what went wrong in its `message`.** 19 of them had an empty one (`PngError`, `LayoutError`,
+  `DiagramError`, ...), so an uncaught one printed its name and nothing else. When resvg crashes, `PngError` says so,
+  and no longer `recursive use of an object detected`, which was only its clean-up failing after it.
+
 ## 3.0.0 — 2026-12-19
 
 Full migration table: [docs/MIGRATING.md, "3.0: one Effect pipeline"](docs/MIGRATING.md#30-one-effect-pipeline).

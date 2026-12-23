@@ -128,9 +128,11 @@
     "effect-diagram/no-raw-context-provide": "error",
     "effect-diagram/no-throwing-url-globals": "error",
     "effect-diagram/scoped-innermost": "error",
-    // A module-level collection a function grows (PAT-14) and a throw in a function an Effect runs (PAT-06).
+    // A module-level collection a function grows (PAT-14), and a throw in a function an Effect runs and an error whose
+    // message is empty (PAT-06).
     "effect-diagram/no-unbounded-module-collection": "error",
     "effect-diagram/no-throw-in-effect": "error",
+    "effect-diagram/tagged-error-message": "error",
     "effecttsgo/missing-concurrency-option": "error",
     // Deep imports only: the effect barrel is 88% of the root import time and hides unstable modules.
     "no-restricted-imports": [

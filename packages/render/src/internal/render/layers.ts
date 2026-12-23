@@ -19,7 +19,8 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { drawnBy, effectsOf, reach, strokeOf } from "../svg/defs.ts"
+import { drawnBy, effectsOf, reach, strokeOf, widest } from "../svg/defs.ts"
+import { through } from "../svg/near.ts"
 import { isCamera, isGroup, isImage, isLayer, isPosed, isText } from "../svg/tags.ts"
 import { layerAt } from "./resvg.ts"
 
@@ -93,13 +94,6 @@ const DENSE = 0.5
 
 /** The most device pixels a sprite takes: a layer larger than four 4K frames is drawn in each frame instead. */
 const MOST = 4 * 3840 * 2160
-
-/** A box through a map: the box around its four corners. */
-const through = (b: Box, m: Matrix): Box => {
-  const right = b.x + b.width
-  const bottom = b.y + b.height
-  return Geometry.boxOfFlat(Geometry.mapFlat(m, [b.x, b.y, right, b.y, b.x, bottom, right, bottom])) ?? b
-}
 
 const area = (b: Box): number => Math.max(0, b.width) * Math.max(0, b.height)
 
@@ -187,8 +181,8 @@ const worthOf = (scene: Scene.Scene): Box | undefined => {
         visit(n.children, isLayer(n) || n.transform === undefined ? t : Geometry.times(t, n.transform))
         const effects = isGroup(n) ? effectsOf(scene.defs, n.effect) : []
         if (!isGroup(n) || effects.length === 0) continue
-        const drawn = drawnBy(n.children, n.transform)
-        add(drawn.box, reach(effects) + drawn.stroke / 2, t, true)
+        const marks = drawnBy(n.children, n.transform)
+        add(Scene.bounds(marks), reach(effects) + widest(marks) / 2, t, true)
       } else {
         const m = isPosed(n) ? { ...n.mark, transform: n.transform } : n
         const effects = effectsOf(scene.defs, m.paint?.effect)
@@ -276,12 +270,13 @@ const pasted = (scene: Scene.Scene, pastes: ReadonlyMap<number, Paste>): Scene.S
 /**
  * A planner over one video: `read` finds a frame's layers (in order: it keeps each layer's key and box while what it
  * holds stays the same objects), and `plan` decides, frame by frame, what each frame pastes and which sprites it draws
- * first. `scale` is the device pixels a scene unit takes; `write` writes a scene as the frames are written.
+ * first. `scale` is the device pixels a scene unit takes; `key` writes all of a scene, whatever its canvas shows: scenes
+ * it writes alike draw the same.
  */
 export const planner = (options: {
   readonly scale: number
   readonly reuse: Reuse
-  readonly write: (scene: Scene.Scene) => string
+  readonly key: (scene: Scene.Scene) => string
 }) => {
   /** What the frame read last held, by root id. */
   let known: ReadonlyMap<string, Known> = new Map()
@@ -292,7 +287,7 @@ export const planner = (options: {
 
   const drawnOf = (content: Scene.Scene): Known["drawn"] => {
     const box = worthOf(content)
-    return box && { box, key: options.write({ ...content, width: 1, height: 1 }) }
+    return box && { box, key: options.key({ ...content, width: 1, height: 1 }) }
   }
 
   const read = (scene: Scene.Scene): ReadonlyArray<Layer> => {

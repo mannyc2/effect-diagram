@@ -115,7 +115,7 @@ export const ConfigSchema = /*#__PURE__*/ Schema.Struct({
 /** A config file's default export, as `ConfigSchema` reads it. */
 export type Config = typeof ConfigSchema.Type
 
-/** A thrown value or a failure as text: its message, else its reason (`PngError`, `FontError`), else itself. */
+/** A thrown value or a failure as text: its message, else its reason (a host's own error may say no more), else itself. */
 export const messageOf = (u: unknown): string =>
   Predicate.isString(u)
     ? u

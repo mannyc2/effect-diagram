@@ -65,7 +65,7 @@ import { reserved } from "./internal/render/resvg.ts"
 import { layer as webWorkers } from "./internal/render/webWorkers.ts"
 import { layer as workerLayer } from "./internal/render/worker.ts"
 import { safeCssValue } from "./internal/svg/escape.ts"
-import * as Svg from "./Svg.ts"
+import { writeNear } from "./internal/svg/writer.ts"
 
 export { PngError, Rasterizer } from "./internal/render/rasterizer.ts"
 export type { Format, Raster, RasterizeOptions, Session, SessionOptions } from "./internal/render/rasterizer.ts"
@@ -84,6 +84,9 @@ export interface WriteOptions {
    */
   readonly background?: "canvas" | "transparent" | (string & {}) | undefined
 }
+
+/** The scale a scene is drawn at: 2 unless given. */
+const scaleOf = (options: WriteOptions | undefined): number => options?.scale ?? 2
 
 /** The colour behind the marks: the look's canvas, else the scene's, else white; any other background as it is. */
 const backgroundOf = (scene: Scene.Scene, options: WriteOptions | undefined, scheme: "light" | "dark"): string => {
@@ -107,13 +110,13 @@ export const literalSvg = (
   named: (href: string) => string | undefined
 ): string => {
   const scheme = options?.scheme === "dark" ? "dark" : "light"
-  return Svg.write(forResvg(scene), {
+  return writeNear(forResvg(scene), {
     scheme,
     colorMode: "literal",
     font: "none",
     background: backgroundOf(scene, options, scheme),
     images: named
-  })
+  }, scaleOf(options))
 }
 
 /**
@@ -140,7 +143,7 @@ export const write: {
 } = /*#__PURE__*/ dual(
   (args) => Scene.isScene(args[0]),
   /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene: Scene.Scene, options?: WriteOptions) {
-    const scale = options?.scale ?? 2
+    const scale = scaleOf(options)
     const { height: sceneHeight, width: sceneWidth } = scene
     yield* Effect.annotateCurrentSpan({ scale, sceneWidth, sceneHeight, marks: scene.marks.length })
     const invalid = badScale(scale)

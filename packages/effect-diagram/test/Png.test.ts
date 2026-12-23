@@ -209,6 +209,22 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       expect(err.cause).toBeInstanceOf(Error)
       expect(err.reason).toBe((err.cause as Error).message)
     }))
+
+  it.effect("says that resvg crashed when it did, by itself and in a session, and draws the next picture", () =>
+    Effect.gen(function*() {
+      const r = yield* Png.Rasterizer
+      // resvg 2.6 panics on a layer that lies wholly past what it keeps around its canvas, and what it was drawing then
+      // can't be freed: that it can't is not why the picture failed.
+      const crash = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><g opacity="0.5">` +
+        `<rect x="-500" width="20" height="10"/></g></svg>`
+      const alone = yield* Effect.flip(r.rasterize(crash, { scale: 1 }))
+      const inSession = yield* Effect.flip(framed(crash, { scale: 1, format: "rgba" }))
+      for (const err of [alone, inSession]) {
+        expect(err.reason).toMatch(/^resvg crashed on this drawing \(.*unreachable/i)
+        expect(err.cause).toBeInstanceOf(WebAssembly.RuntimeError)
+      }
+      expect(isPng(yield* r.rasterize(busy, { scale: 1 }))).toBe(true)
+    }))
 })
 
 layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
@@ -239,10 +255,10 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       expect(svg).toContain(`stroke-dasharray="4 2"`)
     }))
 
-  it.effect("draws a fading mark wholly off the canvas above or to the left, which resvg cannot, as nothing", () =>
+  it.effect("draws a fading mark far off the canvas, which resvg cannot, as nothing", () =>
     Effect.gen(function*() {
-      // resvg 2.6 panics on a layer (an opacity under 1) whose box misses its canvas above or to the left: WASM throws
-      // `unreachable` and the native module aborts. A zoomed camera leaves a morph's entering marks there.
+      // resvg 2.6 panics on a layer (an opacity under 1) that lies wholly past what it keeps around its canvas: WASM
+      // throws `unreachable` and the native module aborts. A zoomed camera leaves a morph's entering marks there.
       const fading = (id: string, x: number, y: number, opacity: number): Scene.Mark => ({
         _tag: "Rect",
         id,
@@ -254,10 +270,16 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
         paint: { fill: "#000", opacity }
       })
       const png = yield* Png.write(
-        scene(100, 50, [fading("left", -500, 10, 0.5), fading("above", 10, -500, 0.25), fading("gone", 10, 10, 0)]),
+        scene(100, 50, [
+          fading("left", -500, 10, 0.5),
+          fading("above", 10, -500, 0.25),
+          fading("right", 500, 10, 0.5),
+          fading("below", 10, 500, 0.25),
+          fading("gone", 10, 10, 0)
+        ]),
         { scale: 1, background: "#fff" }
       )
-      // Nothing of the three is drawn: every pixel is the white it is laid on.
+      // Nothing of them is drawn: every pixel is the white it is laid on.
       const rgba = yield* pixels(png)
       expect([rgba.width, rgba.height]).toEqual([100, 50])
       expect(Array.every(Array.fromIterable(rgba.data), (b) => b === 255)).toBe(true)

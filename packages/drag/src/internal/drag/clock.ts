@@ -48,7 +48,11 @@ export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<
 >()("Unreachable", {
   /** Why, in words: how near the solve came, or what the target refused. */
   reason: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return this.reason
+  }
+}
 
 const unreachable = (reason: string) => new Unreachable({ reason })
 const px = (n: number): string => `${Number.round(n, 1)}`

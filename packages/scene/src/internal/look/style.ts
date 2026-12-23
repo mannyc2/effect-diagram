@@ -20,6 +20,7 @@ import * as Struct from "effect/Struct"
 import * as Color from "../../Color.ts"
 import { isGlyph, isImage, isPath, isText } from "../scene/guards.ts"
 import { lies } from "../scene/lint.ts"
+import { isOpen } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { ordered, styled, suits } from "./look.ts"
 import type * as Look from "./lookTypes.ts"
@@ -104,7 +105,7 @@ const shown = (c: unknown) => c !== undefined && c !== "none"
 const put = (p: Record<string, unknown>, k: string, v: unknown) => {
   if (v !== undefined) p[k] = v
 }
-const isLine = (m: Scene.Mark) => isPath(m) && Array.every(m.outline.contours, (c) => !c.closed)
+const isLine = (m: Scene.Mark) => isPath(m) && isOpen(m.outline)
 const isShape = (m: Scene.Mark) => !isGlyph(m) && !isImage(m)
 
 /** A mark no paint shows: one at opacity 0, or a shape with neither fill nor stroke (room, a press target). */
@@ -189,54 +190,10 @@ export const paint = (
 
 // ── What the cascade gave each mark, told to a sink ──────────────────────────
 
-/** The rules that suit a part's marks of one role, by their place in `styles.rules`, in the order the cascade takes them. */
-const pickersOf = (styles: Resolved, part: string | undefined, role: string): ReadonlyArray<number> => {
-  const at = part === undefined ? undefined : [...split(part), styles.parts?.get(part)] as const
-  return Array.flatMap(styles.rules, (r, k) => (suits(r.when, styles.type ?? "", at, role) ? [k] : []))
-}
-
-/** The fields the rule at `k` sets: those it gives a value. */
-const setBy = (rules: ReadonlyArray<Look.Rule>, k: number): ReadonlyArray<keyof Look.Style> => {
-  const set = rules[k]?.set ?? NONE
-  return Array.filter(Struct.keys(set), (f) => set[f] !== undefined)
-}
-
 /**
- * One mark's say from each rule that picks it, told as `RuleEval`s: for each field, the last rule to set it is the
- * one the mark kept (`applied`, or `unhonored` for a shaping field the type does not draw) and each earlier one lost
- * to it (`overridden`, `by` it). The rules that lost a field are counted in `overridden`.
- */
-const traceMark = (
-  sink: Observe.Sink,
-  m: Scene.Mark,
-  pickers: ReadonlyArray<number>,
-  rules: ReadonlyArray<Look.Rule>,
-  names: ReadonlyArray<string>,
-  draws: ReadonlyArray<keyof Look.Style>,
-  overridden: Array<number>
-): void => {
-  const last = new Map<keyof Look.Style, number>()
-  for (const k of pickers) for (const f of setBy(rules, k)) last.set(f, k)
-  const lost = new Set<number>()
-  for (const k of pickers) {
-    const rule = names[k] ?? ""
-    for (const f of setBy(rules, k)) {
-      const won = last.get(f) ?? k
-      if (won !== k) {
-        lost.add(k)
-        sink.emit({ _tag: "RuleEval", rule, target: m.id, property: f, outcome: "overridden", by: names[won] ?? "" })
-      } else {
-        const honored = !Array.contains(SHAPING, f) || Array.contains(draws, f)
-        sink.emit({ _tag: "RuleEval", rule, target: m.id, property: f, outcome: honored ? "applied" : "unhonored" })
-      }
-    }
-  }
-  for (const k of lost) overridden[k] = (overridden[k] ?? 0) + 1
-}
-
-/**
- * What the cascade gave each of a paint's marks, told to `sink`: each mark's `RuleEval`s (`traceMark`), then one
- * `MatchStat` a rule (subsystem `look`): the marks it picked (`matched`), the others (`missed`), and those on which a
+ * What the cascade gave each of a paint's marks, told to `sink`: a `RuleEval` for each field of each rule that picks a
+ * mark (`applied` for the last rule to set it, or `unhonored` for a shaping field the type does not draw; `overridden`,
+ * `by` that one, for each earlier), then one `MatchStat` a rule (subsystem `look`): the marks it picked (`matched`), the others (`missed`), and those on which a
  * later rule set a field it sets again (`overridden`). A rule is named by its place in the look painted with
  * (`/rules/3`), or in the cascade (`cascade/3`) when that look does not hold it. The cascade is no rule's own work
  * (each part's style is made once and kept), so a rule's time is not told.
@@ -256,33 +213,36 @@ const traceRules = (
   look: Look.Look,
   draws: ReadonlyArray<keyof Look.Style>
 ): void => {
-  const rules = styles.rules
-  const names = Array.map(rules, (r, k) =>
-    Option.match(Array.findFirstIndex(look.rules, (o) => o === r), {
+  const told = Array.map(styles.rules, (r, k) => ({
+    when: r.when,
+    rule: Option.match(Array.findFirstIndex(look.rules, (o) => o === r), {
       onNone: () => `cascade/${k}`,
       onSome: (i) => `/rules/${i}`
-    }))
-  const matched = Array.map(rules, () => 0)
-  const overridden = Array.map(rules, () => 0)
-  const picked = new Map<string, ReadonlyArray<number>>()
+    }),
+    sets: Array.filter(Struct.keys(r.set), (f) => r.set[f] !== undefined),
+    matched: 0,
+    overridden: 0
+  }))
   for (const m of marks) {
-    const key = `${m.role}\u0000${m.part ?? ""}`
-    const pickers = picked.get(key) ?? pickersOf(styles, m.part, m.role)
-    picked.set(key, pickers)
-    for (const k of pickers) matched[k] = (matched[k] ?? 0) + 1
-    traceMark(sink, m, pickers, rules, names, draws, overridden)
+    const at = m.part === undefined ? undefined : [...split(m.part), styles.parts?.get(m.part)] as const
+    const pickers = Array.filter(told, (r) => suits(r.when, styles.type ?? "", at, m.role))
+    // The last rule to set a field is the one the mark kept.
+    const kept = new Map(Array.flatMap(pickers, (r) => Array.map(r.sets, (f) => [f, r] as const)))
+    for (const r of pickers) {
+      r.matched++
+      if (Array.some(r.sets, (f) => kept.get(f) !== r)) r.overridden++
+      for (const property of r.sets) {
+        const by = kept.get(property) ?? r
+        const say = { _tag: "RuleEval", rule: r.rule, target: m.id, property } as const
+        const undrawn = Array.contains(SHAPING, property) && !Array.contains(draws, property)
+        if (by !== r) sink.emit({ ...say, outcome: "overridden", by: by.rule })
+        else sink.emit({ ...say, outcome: undrawn ? "unhonored" : "applied" })
+      }
+    }
   }
-  Array.forEach(names, (rule, k) => {
-    const hits = matched[k] ?? 0
-    sink.emit({
-      _tag: "MatchStat",
-      subsystem: "look",
-      rule,
-      matched: hits,
-      missed: marks.length - hits,
-      overridden: overridden[k] ?? 0
-    })
-  })
+  for (const { matched, overridden, rule } of told) {
+    sink.emit({ _tag: "MatchStat", subsystem: "look", rule, matched, missed: marks.length - matched, overridden })
+  }
 }
 
 /**

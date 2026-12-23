@@ -91,16 +91,16 @@ describe("geometry", () => {
       const wedges = yield* draw(Pie, pie)
       expect(Testing.geometry(wedges, "slices/a", { apart: ["slices/b", "slices/c"] }).ok).toBe(true)
       expect(Testing.geometry(wedges, "slices/a", { near: "slices/b" }).ok).toBe(true)
-      expect(Testing.geometry(wedges, "slices/c.share", { inside: "slices/c" }).ok).toBe(true)
+      expect(Testing.geometry(wedges, "slices/c#share", { inside: "slices/c" }).ok).toBe(true)
       const lines = yield* draw(Sequence, talk)
       // A part key that is also its main mark's id picks that mark (the head), so a lifeline goes by its own id;
       // the line stops short of Bob's lifeline, where its arrowhead takes over.
-      expect(Testing.geometry(lines, "steps/Alice->Bob", { near: "participants/Alice.line" }).ok).toBe(true)
-      expect(Testing.geometry(lines, "steps/Alice->Bob", { near: "participants/Bob.line" }).message)
-        .toBe("steps/Alice->Bob is 8.1 px from participants/Bob.line")
-      expect(Testing.geometry(lines, "steps/Alice->Bob.head", { near: "participants/Bob.line" }).ok).toBe(true)
+      expect(Testing.geometry(lines, "steps/Alice->Bob", { near: "participants/Alice#line" }).ok).toBe(true)
+      expect(Testing.geometry(lines, "steps/Alice->Bob", { near: "participants/Bob#line" }).message)
+        .toBe("steps/Alice->Bob is 8.1 px from participants/Bob#line")
+      expect(Testing.geometry(lines, "steps/Alice->Bob#head", { near: "participants/Bob#line" }).ok).toBe(true)
       expect(
-        Testing.geometry(lines, "steps/Alice->Bob.label", { apart: ["participants/Alice", "participants/Bob"] }).ok
+        Testing.geometry(lines, "steps/Alice->Bob#label", { apart: ["participants/Alice", "participants/Bob"] }).ok
       )
         .toBe(true)
       expect(Testing.geometry(lines, "steps/Alice->Bob#2", { inside: "steps/Alice->Bob" }).ok).toBe(false)

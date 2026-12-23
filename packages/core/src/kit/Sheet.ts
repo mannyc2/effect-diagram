@@ -72,7 +72,7 @@ interface Own {
   readonly honors?: ReadonlyArray<Layout.Tag> | string
   readonly collections: ReadonlyArray<Part.Keying>
   readonly names?: ReadonlyArray<string>
-  /** The engines a model may name: its own forms. */
+  /** The engines a model may name, a type with more than one drawing, this one first. */
   readonly engines?: ReadonlyArray<string>
 }
 
@@ -423,7 +423,14 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
         const description = model.description ?? describe
         const layout = [...problems, ...tints.problems]
-        const said = { type, engine: type, title: model.title ?? "", description, layout, palette: tints.palette }
+        const said = {
+          type,
+          engine: own.engines?.[0] ?? type,
+          title: model.title ?? "",
+          description,
+          layout,
+          palette: tints.palette
+        }
         return { ...moved, ...said, width: base.width, height: base.height, marks: [...head, ...moved.marks] }
       })
   }

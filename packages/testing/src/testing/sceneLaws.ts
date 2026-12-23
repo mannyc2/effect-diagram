@@ -3,7 +3,7 @@
  * in one more group is moved, scaled and faded by it, as `Scene.parts` and `Scene.effectiveOpacity` report it.
  * The geometry laws (`./traceLaws.ts`) hold for any scene: a trace stops on the outline, farthest along
  * (`traceOnBoundary`), moves with the mark's map (`traceAffine`) and is never a point that is not a number
- * (`traceTotal`); the R-tree agrees with a brute force (`indexAgrees`).
+ * (`traceTotal`); the index agrees with a brute force (`indexAgrees`).
  *
  * The plain laws of Layer 0 (spec 02 §4): zoom keeps the point under the pointer (`zoomAnchorLaw`), unproject
  * undoes project (`projectUnprojectRoundTripLaw`) and a camera flies van Wijk and Nuij's closed form (`flightLaw`); blends move as little as their weights (`mixContinuous`), two
@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -590,13 +591,17 @@ const ViewportArbitrary = /*#__PURE__*/ Arbitrary.schema(Viewport.Schema)
 
 /**
  * A viewport survives JSON: any viewport its Schema draws, written as JSON (without its brand) and read back, is a
- * viewport again, equal to the one written, and a preset is too.
+ * viewport again, equal to the one written but for its `undefined` fields, which are left out; a preset is too.
  */
 export const viewportSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check(
     "viewportSchemaRoundTrip",
     ViewportArbitrary,
-    [Viewport.vertical(), Viewport.slide({ fit: "cover", backdrop: "#101010" })],
+    [Viewport.vertical(), Viewport.slide({ fit: "cover", backdrop: "#101010" }), {
+      ...Viewport.slide(),
+      safe: { top: undefined, left: 8 },
+      fit: undefined
+    }],
     (v) => {
       const json = encodeViewport(v)
       const back = Result.flatMap(json, decodeViewport)
@@ -604,12 +609,17 @@ export const viewportSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<L
       if (Result.isSuccess(json) && String.includes("~effect-diagram")(json.success)) {
         return broken(v, `the JSON keeps the brand: ${json.success}`)
       }
-      return Viewport.isViewport(back.success) && Equal.equals(back.success, v)
+      return Viewport.isViewport(back.success) && Equal.equals(back.success, asJson(v))
         ? Effect.void
         : broken(v, `it came back as ${shownViewport(back.success)}`)
     },
     options
   )
+
+const set = (o: Readonly<Record<string, number | undefined>>) => Record.filter(o, Predicate.isNotUndefined)
+
+/** A viewport as JSON can hold it: a field that is `undefined` is a field left out. */
+const asJson = (v: Viewport.Viewport): Viewport.Viewport => Viewport.make({ ...v, safe: v.safe && set({ ...v.safe }) })
 
 /** A viewport as its JSON, for a law's message. */
 const shownViewport = (v: Viewport.Viewport): string =>

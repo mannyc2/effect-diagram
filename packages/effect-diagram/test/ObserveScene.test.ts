@@ -345,8 +345,16 @@ layer(Testing.TestTextMetrics.layer())("Scene's checks, observed", (it) => {
       const kept = yield* recorder
       const found = Scene.overlaps(scene, kept)
       expect(found).toEqual(Scene.overlaps(scene))
-      // Each text is checked against every mark before it.
-      const pairs = Array.reduce(scene.marks, 0, (n, m, i) => (isText(m) ? n + i : n))
+      // Each text is checked against the marks before it whose boxes meet its own.
+      const boxes = Array.map(scene.marks, (m) => Scene.boundsOf({ ...scene, marks: [m] }))
+      const meets = (a: Scene.Box, b: Scene.Box) =>
+        a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
+      const pairs = Array.reduce(
+        scene.marks,
+        0,
+        (n, m, i) => (isText(m) ? n + Array.countBy(Array.take(boxes, i), (b) => meets(b, boxes[i] ?? b)) : n)
+      )
+      expect(pairs).toBeGreaterThan(0)
       expect(wideOf(kept)).toEqual([{
         _tag: "WideEvent",
         unit: "scene/overlaps",

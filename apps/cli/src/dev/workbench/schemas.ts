@@ -67,7 +67,6 @@ export const Anomaly = Schema.Struct({
     "dropped-frames",
     "pool-wait",
     "cache-collapse",
-    "open-scope",
     "deadlock",
     "defect",
     "change-point",

@@ -301,14 +301,13 @@ const startOf = (bundles: ReadonlyArray<Observe.TraceBundle>): number => {
 }
 
 const byStart = Order.mapInput(Order.Number, (span: Observe.SpanData) => span.start)
-const byRead = Order.mapInput(Order.Number, (metric: Observe.MetricRecord) => metric.timestampMs)
 
 /**
  * Bundles as one: every span, by when it ended, and every event, by when it was kept, numbered again in that order
- * (each process numbers its own from 0); the breadcrumbs by when each span began, and the metrics' readings by when
- * they were read. The service and run are the first real bundle's, the drops summed, and the start the earliest a
- * bundle with something in it says (`startOf`). Bundles of more than one process (`meta.pid`) have their fibers
- * qualified by it (`123:#3`), so the fibers of two never meet; a bundle that names no process keeps its fibers' ids.
+ * (each process numbers its own from 0); and the breadcrumbs by when each span began. The service and run are the first
+ * real bundle's, the drops summed, and the start the earliest a bundle with something in it says (`startOf`). Bundles
+ * of more than one process (`meta.pid`) have their fibers qualified by it (`123:#3`), so the fibers of two never meet; a
+ * bundle that names no process keeps its fibers' ids.
  */
 export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string): Observe.TraceBundle => {
   const [first, ...rest] = bundles
@@ -330,7 +329,6 @@ export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string):
     ])
   )
   const breadcrumbs = Array.sort(Array.flatMap(each, (b) => b.breadcrumbs ?? []), byStart)
-  const metrics = Array.sort(Array.flatMap(each, (b) => b.metrics ?? []), byRead)
   return {
     version: 1,
     service: named.service,
@@ -340,8 +338,7 @@ export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string):
     entries: Array.map(ordered, ({ entry }, seq) => ({ ...entry, seq })),
     dropped: Array.reduce(bundles, 0, (n, b) => n + b.dropped),
     ...(named.meta === undefined ? {} : { meta: named.meta }),
-    ...(breadcrumbs.length === 0 ? {} : { breadcrumbs }),
-    ...(metrics.length === 0 ? {} : { metrics })
+    ...(breadcrumbs.length === 0 ? {} : { breadcrumbs })
   }
 }
 

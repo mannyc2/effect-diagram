@@ -6,7 +6,6 @@
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
-import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -14,19 +13,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Choice } from "./catalogTypes.ts"
-import {
-  at,
-  boxMid,
-  center,
-  type Context,
-  fixed,
-  hasTag,
-  isEnd,
-  nameOf,
-  type Rec,
-  slotPos,
-  slotWhere
-} from "./context.ts"
+import { at, boxMid, center, type Context, fixed, isEnd, nameOf, type Rec, slotPos, slotWhere } from "./context.ts"
 
 type Spec<M> = Drag.Spec<M, Choice>
 
@@ -302,86 +289,15 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
 }
 
 /**
- * Whether an engine lays groups out level by level, as `Layout`'s composer does an engine that honours `Group` (one
- * that places the whole drawing at once only where a `Group` rule, the last for its group, gives a group a gap or an
- * engine of its own): it draws no line between a group and a part inside it.
- */
-const levels = (cx: Context, engine: Layout.Engine): boolean => {
-  const level = engine.level ?? engine
-  if (!level.honors.includes("Group")) return false
-  if ((engine.meta ?? level.meta)?.wholeGraph !== true) return true
-  const layout = cx.rec["layout"]
-  const rules = Predicate.isObject(layout) ? layout["rules"] : undefined
-  const own = new Map<unknown, Rec>()
-  if (Array.isArray(rules)) {
-    for (const r of rules) if (Predicate.isObject(r) && hasTag(r, "Group")) own.set(r["group"], r)
-  }
-  return Array.some([...own.values()], (r) => r["gap"] !== undefined || (r["engine"] ?? engine.name) !== engine.name)
-}
-
-/** Whether a move's drawing may lay groups out level by level: an engine it may be laid out by (`drawnBy`) does. */
-const levelled = (cx: Context, engines: ReadonlyArray<Layout.Engine>, drawnBy: ReadonlyArray<string>): boolean =>
-  Array.some(engines, (e) => Array.contains(drawnBy, e.name) && levels(cx, e))
-
-/** Whether the press's model holds a part: what a reference's value is resolved against (`Part.resolveRef`). */
-const holds = (cx: Context) => (part: Part.Ref): boolean => cx.coll(part.collection)?.index.has(part.id) === true
-
-/** The part a part sits in (`collection/key`), by the first parent reference of its own that names one. */
-const parentOf = (cx: Context, part: string): Option.Option<string> =>
-  Option.flatMap(Part.fromKey(part), (ref) => {
-    const own = cx.coll(ref.collection)
-    const j = own?.index.get(ref.id)
-    const e = j === undefined ? undefined : own?.elements[j]
-    return Array.findFirst(Part.parentRefs(cx.catalog, ref.collection), (r) => {
-      const v = Predicate.isObject(e) ? e[r.field] : undefined
-      return typeof v === "string" ? Option.map(Part.resolveRef(r, v, holds(cx)), Part.key) : Option.none()
-    })
-  })
-
-/** The parts around a part, at any depth (a node's group, that group's parent, ...), each once. */
-const around = (cx: Context, part: string): ReadonlySet<string> => {
-  const out = new Set<string>()
-  for (let up = parentOf(cx, part); Option.isSome(up) && !out.has(up.value); up = parentOf(cx, up.value)) {
-    out.add(up.value)
-  }
-  return out
-}
-
-/**
- * Whether the line's grabbed end may go to the part `to` without joining a part to a group around it: neither `to`
- * nor the other end (`other`, the part it names) holds the other, at any depth. A part and itself are apart: a loop
- * is drawn.
- */
-const apartFrom = (cx: Context, other: Option.Option<string>) => {
-  if (Option.isNone(other)) return () => true
-  const outside = around(cx, other.value)
-  return (to: string) => !outside.has(to) && !around(cx, to).has(other.value)
-}
-
-/** The part the line's other end names, by its reference (`q`): `collection/key`, in the first collection that has it. */
-const otherEnd = (cx: Context, q: Option.Option<Part.RefSite>): Option.Option<string> =>
-  Option.flatMap(q, (ref) => {
-    const v = Option.getOrUndefined(Option.map(Array.head(ref.at), (field) => cx.element[field]))
-    return typeof v === "string" ? Option.map(Part.resolveRef(ref, v, holds(cx)), Part.key) : Option.none()
-  })
-
-/**
  * End: the grabbed end of a line goes to each other part its reference may name, but where the line would only
- * repeat one already drawn (the same ends, words and look), and, where an engine the move's drawing may be laid out
- * by lays groups out level by level (`drawnBy`, by name among `engines`), where the line would join a part to a group
- * around it, which that layout draws not at all. A repeat is legal, as Mermaid's `A --> B` twice is, and drawn bowed
- * apart; a drag that makes one adds nothing a reader sees but a second copy.
+ * repeat one already drawn (the same ends, words and look). A repeat is legal, as Mermaid's `A --> B` twice is, and
+ * drawn bowed apart; a drag that makes one adds nothing a reader sees but a second copy.
  */
-export const endSpecs = <M>(
-  cx: Context,
-  engines: ReadonlyArray<Layout.Engine>,
-  drawnBy: ReadonlyArray<string>
-): Array<Spec<M>> => {
+export const endSpecs = <M>(cx: Context): Array<Spec<M>> => {
   if (!isEnd(cx.grab)) return []
   const out: Array<Spec<M>> = []
   const id = cx.own.info.id
   const el = cx.element
-  const nested = levelled(cx, engines, drawnBy)
   for (const r of Part.fieldRefs(cx.catalog, cx.part.collection)) {
     const field = r.field
     if (r.end !== cx.grab.end) continue
@@ -399,13 +315,12 @@ export const endSpecs = <M>(
     Array.forEach(cx.own.elements, (x, j) => {
       if (j !== cx.i && Predicate.isObject(x) && sharesOther(x) && Patch.same(strip(x), base)) taken.add(x[field])
     })
-    const apart = nested ? apartFrom(cx, otherEnd(cx, q)) : () => true
     for (const t of r.to) {
       const target = cx.coll(t)
       if (target === undefined) continue
       Array.forEach(target.keys, (k, j) => {
         const to = Part.key({ collection: t, id: k })
-        if (taken.has(k) || !apart(to)) return
+        if (taken.has(k)) return
         const box = cx.boxes.get(to)
         const label = `Connect ${cx.label} ${r.end} ${nameOf(target, j)}`
         const patch: Patch.Patch = [{ op: "replace", path: at(cx, field), value: k }]

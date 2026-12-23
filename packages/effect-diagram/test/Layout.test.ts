@@ -250,6 +250,22 @@ describe("layout freedom: groups", () => {
       const [px, py] = end(placed, grouped, "sx", true)
       expect(Math.abs(px - xx) <= W / 2 + 0.5 && Math.abs(py - xy) <= H / 2 + 0.5).toBe(true)
     }))
+
+  it.effect("draws a line between a part and its own group straight to the nearest border it has a clear way to", () =>
+    Effect.gen(function*() {
+      // By hand: x, y and z one under another, 60 by 30, their group 16 px round them. y has a part above and below, so
+      // its line goes out to the right; z's goes down; the group's to x comes in from the right, as its label is above.
+      const graph = { ...grouped, edges: [...grouped.edges, edge("y", "g"), edge("z", "g"), edge("g", "x")] }
+      const placed = yield* place(Layout.layered, graph)
+      const x = at(graph, placed, "x")
+      const y = at(graph, placed, "y")
+      const z = at(graph, placed, "z")
+      const ends = (id: string) => [end(placed, graph, id), end(placed, graph, id, true)]
+      expect(ends("yg")).toEqual([[y[0] + 30, y[1]], [y[0] + 46, y[1]]])
+      expect(ends("zg")).toEqual([[z[0], z[1] + 15], [z[0], z[1] + 31]])
+      expect(ends("gx")).toEqual([[x[0] + 46, x[1]], [x[0] + 30, x[1]]])
+      expect(placed.problems).toBeUndefined()
+    }))
 })
 
 describe("layout freedom: rules that cannot all hold", () => {

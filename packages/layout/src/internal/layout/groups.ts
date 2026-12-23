@@ -172,10 +172,8 @@ export const structure = (
     const lca = Option.getOrElse(Array.findFirst(gt.chainOf(e.from), (c) => b.includes(c)), () => "")
     const ra = repAt(e.from, lca)
     const rb = repAt(e.to, lca)
-    if (ra !== undefined && rb !== undefined && (ra !== rb || e.from === e.to)) return lca
-    const msg = `the line ${e.id} joins a part to the group around it and is not drawn`
-    problems.push(Problem.make("omitted", "", msg, { related: [e.id] }))
-    return undefined
+    // A line between a part and a group around it lies in no level: `outward` draws it once the group has its box.
+    return ra !== undefined && rb !== undefined && (ra !== rb || e.from === e.to) ? lca : undefined
   })
   const children = new Map<string, Array<string>>()
   for (const g of graph.groups) P.pushMap(children, gt.parentOf.get(g.id) ?? "", g.id)

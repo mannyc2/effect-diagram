@@ -682,6 +682,35 @@ export const around = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void 
 }
 
 /**
+ * Each line between a part and a group around it, which no level lays out: straight from the part to the group's
+ * border, by the shortest of the four ways that meets no other part, else the shortest.
+ */
+export const outward = (k: DetourCtx, out: DetourOut): void =>
+  Array.forEach(k.graph.edges, ({ from, to }, i) => {
+    const leaves = k.chainOf(from).includes(to)
+    const [part, group] = leaves ? [from, to] : [to, from]
+    if (k.levelOfEdge[i] !== undefined || !k.chainOf(part).includes(group)) return
+    const box = boxOf(k, out, part)
+    const wall = boxOf(k, out, group)
+    if (box === undefined || wall === undefined) return
+    const [x, y, w, h] = box
+    const clear = obstaclesFor(k, indexBoxes(k, out), part, group, true)
+    const ways = Array.map([[0, 1], [0, -1], [1, 0], [-1, 0]] as const, ([dx, dy]) => {
+      const x0 = x + (dx * w) / 2
+      const y0 = y + (dy * h) / 2
+      const x1 = dx === 0 ? x : wall[0] + (dx * wall[2]) / 2
+      const y1 = dy === 0 ? y : wall[1] + (dy * wall[3]) / 2
+      return {
+        met: globalThis.Number(uvRect(clear, true, x0, x1, y0, y1).length > 0),
+        length: Math.abs(x1 - x0) + Math.abs(y1 - y0),
+        route: leaves ? G.straight(x0, y0, x1, y1) : G.straight(x1, y1, x0, y0)
+      }
+    })
+    const [best] = ways.sort((p, q) => p.met - q.met || p.length - q.length)
+    if (best !== undefined) out.routes[i] = best.route
+  })
+
+/**
  * A route's end inside its box, moved to the box's border: its first (or last) segment made a straight line from the
  * next point to where it meets the border facing that point.
  */

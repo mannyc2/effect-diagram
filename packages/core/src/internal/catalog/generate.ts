@@ -11,7 +11,6 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type { Form } from "../run/diagramTypes.ts"
 import type { Choice, Generated, Join, Placeless } from "./catalogTypes.ts"
 import { contextOf, fixed } from "./context.ts"
 import { endSpecs, intoSpecs, orderSpecs } from "./gestures.ts"
@@ -25,47 +24,19 @@ export const CENTER: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
 export const STAY: Choice = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }
 
 /**
- * The engines a move's drawing may be laid out by. The fit draws the first of the type's forms that fits the room
- * (`Fit.run`), and which form a model fits is known only once it is laid out, so a move from the scene may come out in
- * any of them: each lays out with the engine the author names, else its own, else the type's first (what `Layout.pick`
- * falls back on). The author's settings are the model's with `layer` over them, the settings a host lays every state
- * out with (`DrawOptions.layout`: later settings win). Where the author draws the model as written, the author's
- * settings alone are drawn. The scene's own engine is among them.
- */
-export const drawnBy = <M>(
-  forms: ReadonlyArray<Form<M>>,
-  engines: ReadonlyArray<Layout.Engine>,
-  model: M,
-  scene: Scene.Scene,
-  layer?: Layout.Settings
-): ReadonlyArray<string> => {
-  const layout = Predicate.isObject(model) ? model["layout"] : undefined
-  const authored = Predicate.isObject(layout) ? layout : {}
-  const named = layer?.engine ?? (Predicate.isString(authored["engine"]) ? authored["engine"] : undefined)
-  const asked = layer?.forms ?? authored["forms"]
-  const asWritten = Array.isArray(asked) && Array.contains(asked, "as-written")
-  const own = Array.map(asWritten ? [] : forms, (f) => f.settings?.(model, scene.fit.given ?? 0).engine)
-  const fallback = engines[0]?.name ?? "layered"
-  return Array.dedupe([scene.engine, ...Array.map(own.length === 0 ? [undefined] : own, (e) => named ?? e ?? fallback)])
-}
-
-/**
  * The catalog's drags for a press on `part`, grabbed at `grab`: one spec per gesture it has, `all` the default. `stay`
  * is guessed where the press grabbed the part on the scene pressed, its exact target, so the start's own state is known
  * from the press: a board's first move, matched before any render lands, finds it as it finds every other state. A
- * line's end is judged by every form the fit may draw a move in (`forms`, `drawnBy`), under the host's `layer`. A move
- * into a parent or of a line's end that the type's drawing gives the part no place in (`placeless`) is left out.
+ * move into a parent or of a line's end that the type's drawing gives the part no place in (`placeless`) is left out.
  */
 export const generate = <M>(
   catalog: Part.Catalog,
   engines: ReadonlyArray<Layout.Engine>,
-  forms: ReadonlyArray<Form<M>>,
   join: Join<M> | undefined,
   model: M,
   scene: Scene.Scene,
   part: Part.Ref,
   grab: Drag.Grab,
-  layer?: Layout.Settings,
   placeless?: Placeless<M>
 ): Generated<M> => {
   const stay = fixed<M>(STAY, Drag.grabPoint(scene, Part.key(part), grab))
@@ -90,7 +61,7 @@ export const generate = <M>(
   const { free, places } = moveSpecs<M>(cx, engines)
   const into = placed(intoSpecs<M>(cx))
   const order = orderSpecs<M>(cx)
-  const end = placed(endSpecs<M>(cx, engines, drawnBy(forms, engines, model, scene, layer)))
+  const end = placed(endSpecs<M>(cx))
   const value = valueOf<M>(cx)
   const some = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from

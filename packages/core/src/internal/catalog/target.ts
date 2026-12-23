@@ -11,7 +11,6 @@
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
-import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Mix from "@effect-diagram/motion/Mix"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -89,15 +88,13 @@ const chain = (before: Choice, after: Choice): Choice => ({
 /**
  * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by the end whose zone the
  * press is in, else by its body where it has one, else by its nearer end; a part that has no ends in the model by its
- * body), the catalog's drags generated for that grab and judged under the layout layer the target draws with
- * (`layer`), the type's own over them, and the page's over the type's, both told the press. A key that names no part
- * reaches nothing.
+ * body), the catalog's drags generated for that grab, the type's own over them, and the page's over the type's, both
+ * told the press. A key that names no part reaches nothing.
  */
 const specAtWith = <M, E>(
   self: Diagram<M, E>,
   page: Override<M> | undefined,
-  join: Join<M> | undefined,
-  layer: Layout.Settings | undefined
+  join: Join<M> | undefined
 ) =>
 (
   model: M,
@@ -121,13 +118,11 @@ const specAtWith = <M, E>(
       const generated = Catalog.generate(
         self.catalog,
         self.engines,
-        self.forms,
         join,
         model,
         scene,
         part,
         press.grab,
-        layer,
         self.placeless
       )
       const own = Option.match(self.drag, {
@@ -146,7 +141,7 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
       pastReach(self.catalog, model, choice) ? Option.none() : Result.getSuccess(apply(model, choice.patch)),
     render: (model, from) =>
       Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...draw }), (d) => d.scene),
-    specAt: specAtWith(self, drag, joinOf(self), draw.layout),
+    specAt: specAtWith(self, drag, joinOf(self)),
     keyOf: (choice) => choice.key,
     labelOf: (choice) => choice.label,
     chain,
@@ -182,13 +177,11 @@ const generateWith = <M, E>(
   Catalog.generate(
     self.catalog,
     self.engines,
-    self.forms,
     joinOf(self),
     model,
     scene,
     part,
     press?.grab ?? Catalog.CENTER,
-    undefined,
     self.placeless
   )
 

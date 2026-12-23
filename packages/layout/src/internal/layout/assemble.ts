@@ -9,7 +9,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { around, boxesAround, fixEnd, growGraph, reroute } from "./detour.ts"
+import { around, boxesAround, fixEnd, growGraph, outward, reroute } from "./detour.ts"
 import { type Extent, grow, growBox } from "./geom.ts"
 import { flat, type K, type Level, metaOf } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
@@ -187,8 +187,10 @@ export const finish = (k: K, sink?: Observe.Sink) => {
     if (cross && flat(k.engine).honors.includes(r._tag) && !out.unmet.includes(r)) out.unmet.push(r)
   }
   if (k.graph.groups.length > 0) {
-    if (k.recursive) reroute(k, out, sink)
-    else boxesAround(k, out)
+    if (k.recursive) {
+      reroute(k, out, sink)
+      outward(k, out)
+    } else boxesAround(k, out)
     Array.forEach(k.graph.edges, (e, i) => {
       if ((out.routes[i]?.length ?? 0) < 8) return
       const lv = k.levelOfEdge[i]

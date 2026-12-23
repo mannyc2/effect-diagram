@@ -231,14 +231,17 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
       points[part] = { x: x + dx, y: y + dy }
       return [x + dx, y + dy]
     },
-    /** How large something is: what the author's last `Size` on it says, else its own size, within `range`. */
-    size: (target: string, [w, h]: At, range: At = [0, 4000]): At =>
+    /**
+     * How large something is: what the author's last `Size` on it says, else its own size, within `range`. A side the
+     * rule leaves out keeps the shape, or its own length when the sides are `free`.
+     */
+    size: (target: string, [w, h]: At, range: At = [0, 4000], free = false): At =>
       Option.match(Array.last(of("Size", target)), {
         onNone: () => [w, h],
         onSome: (a) => {
           const { height, width } = a.rule
-          const wide = held(a, width ?? (height === undefined ? w : (w * height) / h), range)
-          return [wide, held(a, height ?? (width === undefined ? h : (h * width) / w), range)]
+          const wide = held(a, width ?? (free || height === undefined ? w : (w * height) / h), range)
+          return [wide, held(a, height ?? (free || width === undefined ? h : (h * width) / w), range)]
         }
       }),
     /** The room between two things: the author's `Gap`, else `own`. */

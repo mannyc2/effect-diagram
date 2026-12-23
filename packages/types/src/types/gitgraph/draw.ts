@@ -165,8 +165,8 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, attempt) => {
     const paint = ring ? { fill: "canvas", stroke: colour, strokeWidth: g } : { fill: colour }
     s.rect(part, "dot", [x - r, y - r, 2 * r, 2 * r], paint, { radius: c.kind === "highlight" ? 2 : r })
     if (c.kind !== "reverse") return
-    const [a, b] = [R / 2, -R / 2]
-    const strokes = [D.poly([x + b, y + b, x + a, y + a]), D.poly([x + b, y + a, x + a, y + b])]
+    const a = R / 2
+    const strokes = [D.poly([x - a, y - a, x + a, y + a]), D.poly([x - a, y + a, x + a, y - a])]
     s.paths(part, "cross", strokes, { stroke: "text", strokeWidth: m.stroke.edge }, { role: "node" })
   })
   Array.forEach(rows, ({ before, chips, label, part }, i) => {

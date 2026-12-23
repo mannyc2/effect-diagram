@@ -210,7 +210,8 @@ export const drawing: Diagram.Drawing<Radar> = (model, attempt) => {
     s.text(of, "name", words, [left + share * wide + dx, top + dy], { anchor })
   })
   paintCurves(s, model, curves, corner)
-  let [right, low] = [x1, y1]
+  let right = x1
+  let low = y1
   if (keyed) {
     const { draw, height } = legend(beside ? legendW : inner)
     const spot: S.At = beside ? [x1 + gap, Math.max(y0, -height / 2)] : [x0, y1 + gap]

@@ -127,7 +127,7 @@ describe("the held part, over the state behind it", () => {
       ])
       // The card's marks are the ones the drawing marks held, and the check tells a held part on top from one under.
       expect(Array.map(Array.filter(painted(t), (m) => m.held), (m) => m.id)).toEqual([
-        "cards/share/box",
+        "cards/share#box",
         "cards/share"
       ])
       expect([onTop([]), onTop([{ held: true }, { held: false }]), onTop([{ held: false }, { held: true }])]).toEqual(

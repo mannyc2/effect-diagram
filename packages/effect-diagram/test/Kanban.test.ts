@@ -129,11 +129,11 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
       const m = inputs[2] ?? { columns: [], cards: [] }
       const wide = (yield* draw(m, 1440)).scene
       expect(box(wide, "columns/id9").x).toBeGreaterThan(box(wide, "columns/Todo").x)
-      expect(box(wide, "cards/docs/box").y).toBeGreaterThan(box(wide, "cards/#0/box").y)
+      expect(box(wide, "cards/docs#box").y).toBeGreaterThan(box(wide, "cards/#0#box").y)
       const { scene, problems } = yield* draw(m, 390)
       expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-      expect(box(scene, "columns/id9").y).toBeGreaterThan(box(scene, "cards/docs/box").y)
-      expect(box(scene, "cards/id4/priority").width).toBeGreaterThan(0)
+      expect(box(scene, "columns/id9").y).toBeGreaterThan(box(scene, "cards/docs#box").y)
+      expect(box(scene, "cards/id4#priority").width).toBeGreaterThan(0)
     }))
 
   it.effect("sorts columns by an Order rule and reports a rule it does not honour", () =>
@@ -163,7 +163,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
         }
       })
       const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
-      expect([paint("cards/c1/box"), paint("cards/c1")?.fill, paint("columns/done/lane")?.fill]).toEqual([
+      expect([paint("cards/c1#box"), paint("cards/c1")?.fill, paint("columns/done#lane")?.fill]).toEqual([
         expect.objectContaining({ fill: "accentTint", opacity: 0.5 }),
         "accentText",
         "muted"
@@ -204,7 +204,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
       expect(move(again, 9, { column: "done", index: 0 })).toBe(again)
       // The drawing follows the keys: c's box is between a's and b's.
       const { scene } = yield* draw(again)
-      const top = (id: string) => box(scene, `cards/${id}/box`).y
+      const top = (id: string) => box(scene, `cards/${id}#box`).y
       expect(top("a") < top("c") && top("c") < top("b")).toBe(true)
       // And Mermaid keeps them: written with `order`, read back the same.
       const back = read(write(again).text)

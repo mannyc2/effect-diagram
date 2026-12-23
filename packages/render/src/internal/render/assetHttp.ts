@@ -304,6 +304,8 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
         const via = sink === undefined ? client : retried(retriesTold(given, sink, url))
         const sent = via.execute(request).pipe(
           Effect.provideServiceEffect(FetchHttpClient.RequestInit, manual),
+          // A picture's host is a stranger: it is told nothing of the trace that asks.
+          Effect.provideService(HttpClient.TracerPropagationEnabled, false),
           Effect.mapError((e) => refuse(href, `it did not load: ${e.message}`))
         )
         return Option.match(pinned, { onNone: () => sent, onSome: (p) => Effect.provideService(sent, PinnedHost, p) })

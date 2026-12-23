@@ -66,34 +66,8 @@ const sameBox = (a: Scene.Text, b: Scene.Text): boolean =>
 /** Scene's line height where a font gives none, as a share of its size (a text's box). */
 const LINE_HEIGHT = 1.25
 
-/** A box or a picture with no size or corner under 0. */
-const boxFloored = <M extends Scene.Rect | Scene.Image>(m: M): M => ({
-  ...m,
-  width: Math.max(0, m.width),
-  height: Math.max(0, m.height),
-  ...(m.radius !== undefined && { radius: Math.max(0, m.radius) })
-})
-
-/**
- * A mark with no size under 0: a box, a corner, an ellipse, an icon or a text (its lines' widths, its size and its line
- * height) a curve shrinks past nothing stays nothing.
- */
-const floored: (m: Mark) => Mark = /*#__PURE__*/ matchMark({
-  Rect: boxFloored,
-  Image: boxFloored,
-  Ellipse: (m) => ({ ...m, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) }),
-  Icon: (m) => ({ ...m, size: Math.max(0, m.size) }),
-  Text: (m) => ({
-    ...m,
-    widths: Array.map(m.widths, (w) => Math.max(0, w)),
-    font: {
-      ...m.font,
-      size: Math.max(0, m.font.size),
-      ...(m.font.lineHeight !== undefined && { lineHeight: Math.max(0, m.font.lineHeight) })
-    }
-  }),
-  Path: (m) => m
-})
+/** A size a blend gives: a curve past an end, a weight under 0, shrinks it to nothing, no further. */
+const size = (v: number | undefined, own = 0): number => Math.max(0, v ?? own)
 
 /** A shape: a mark with an outline any other shape can morph into. */
 export type Shape = Scene.Rect | Scene.Ellipse | Scene.Path
@@ -181,12 +155,7 @@ const numeric = <M extends Mark>(
   const lists = Array.map(peers, read)
   if (Array.every(lists, (l) => sameNumbers(l, own))) return { at: () => base }
   return {
-    at: (weights) => {
-      const m = lay(meanOf(lists, places, weights, own))
-      // Only a curve past an end, a weight under 0, can take a size under 0.
-      for (const w of weights) if (w < 0) return floored(m)
-      return m
-    }
+    at: (weights) => lay(meanOf(lists, places, weights, own))
   }
 }
 
@@ -239,13 +208,13 @@ const textGeometry = (base: Scene.Text, marks: ReadonlyArray<Mark>): Geometry =>
       ...Array.map(base.widths, (w, i) => o.widths[i] ?? w)
     ],
     (v) => {
-      const size = v[3] ?? base.font.size
+      const em = size(v[3], base.font.size)
       return {
         ...base,
         x: (v[0] ?? 0) + along(base) * (v[1] ?? 0),
         y: v[2] ?? base.y,
-        widths: Array.drop(v, 5),
-        font: { ...base.font, size, ...(spaced && size > 0 && { lineHeight: (v[4] ?? 0) / size }) }
+        widths: Array.map(Array.drop(v, 5), (w) => size(w)),
+        font: { ...base.font, size: em, ...(spaced && em > 0 && { lineHeight: size(v[4]) / em }) }
       }
     }
   )
@@ -259,9 +228,9 @@ const rectGeometry = (base: Scene.Rect, marks: ReadonlyArray<Mark>): Geometry =>
     ...base,
     x: v[0] ?? base.x,
     y: v[1] ?? base.y,
-    width: v[2] ?? base.width,
-    height: v[3] ?? base.height,
-    ...(rounded && { radius: v[4] ?? 0 })
+    width: size(v[2], base.width),
+    height: size(v[3], base.height),
+    ...(rounded && { radius: size(v[4]) })
   }))
 }
 
@@ -278,9 +247,9 @@ const imageGeometry = (base: Scene.Image, marks: ReadonlyArray<Mark>): Geometry 
       ...base,
       x: v[0] ?? base.x,
       y: v[1] ?? base.y,
-      width: v[2] ?? base.width,
-      height: v[3] ?? base.height,
-      ...(rounded && { radius: v[4] ?? 0 }),
+      width: size(v[2], base.width),
+      height: size(v[3], base.height),
+      ...(rounded && { radius: size(v[4]) }),
       ...(aimed && { focus: [v[5] ?? 0.5, v[6] ?? 0.5] as const })
     })
   )
@@ -292,8 +261,8 @@ const ellipseGeometry = (base: Scene.Ellipse, marks: ReadonlyArray<Mark>): Geome
     ...base,
     cx: v[0] ?? base.cx,
     cy: v[1] ?? base.cy,
-    rx: v[2] ?? base.rx,
-    ry: v[3] ?? base.ry
+    rx: size(v[2], base.rx),
+    ry: size(v[3], base.ry)
   }))
 
 /** An icon's place and size across the icons. */
@@ -302,7 +271,7 @@ const iconGeometry = (base: Scene.Icon, marks: ReadonlyArray<Mark>): Geometry =>
     base,
     peersOf(marks, isIcon),
     (o) => [o.x, o.y, o.size],
-    (v) => ({ ...base, x: v[0] ?? base.x, y: v[1] ?? base.y, size: v[2] ?? base.size })
+    (v) => ({ ...base, x: v[0] ?? base.x, y: v[1] ?? base.y, size: size(v[2], base.size) })
   )
 
 /** `base`'s geometry across `marks` (itself among them), each mark read once (its transform is blended apart). */

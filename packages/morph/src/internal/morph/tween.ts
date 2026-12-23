@@ -25,13 +25,14 @@
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
+import { lerp } from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Match } from "./blend.ts"
-import { clamp01, lerp } from "./curve.ts"
+import { clamp01 } from "./curve.ts"
 import {
   aligned,
   crossedAt,

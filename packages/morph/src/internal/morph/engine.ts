@@ -27,7 +27,6 @@ import {
   inkIn,
   inkOf,
   isLiteral,
-  mixColors,
   mixShades,
   mixSwatches,
   type Paints,
@@ -91,7 +90,7 @@ const fadedPaint = (
   const read = Array.map(kept, (i) => values[i] === undefined || values[i] === "none" ? CLEAR : values[i] ?? CLEAR)
   const ws = Array.map(kept, (i) => weights[i] ?? 0)
   return Array.every(read, (v) => isLiteral(v, paints.isToken))
-    ? Option.getOrUndefined(mixColors(read, ws, "oklab"))
+    ? Option.getOrUndefined(mixShades(shadesOf(read), ws))
     : tokenMix(read, Array.map(kept, (i) => states[i] ?? -1), ws, paints, "oklab")
 }
 

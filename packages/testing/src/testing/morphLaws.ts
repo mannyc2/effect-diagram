@@ -34,7 +34,7 @@ import { linearOf } from "../internal/testing/oklab.ts"
 import { broken, check } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
 import { isPath } from "../internal/testing/tags.ts"
-import type { CheckOptions, LawResult } from "./models.ts"
+import type { CheckOptions, LawError } from "./models.ts"
 
 const four = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s])
 const six = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s, s, s])
@@ -80,7 +80,7 @@ const turn = (
  * No collapse: a mark drawn through a map, blended with itself drawn through that map turned by any angles (a half
  * turn too) at any weights, has the map's area: the blended map's determinant is the map's, to a billionth.
  */
-export const noCollapseLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const noCollapseLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("noCollapse", Arbitrary.schema(Turned), [halfTurn], (c) => {
     const base = Geometry.times(turn(c.phi), [c.sx, 0, c.shear * c.sx, c.sy, 30, -20])
     const maps = [base, ...Array.map(Array.take(c.turns, c.count), (t) => Geometry.times(turn(t), base))]
@@ -175,7 +175,7 @@ const shares = (ws: ReadonlyArray<number>): ReadonlyArray<number> => {
  * 0.01 each, give every mark of the union an opacity no further apart than the weights moved (scaled to sum to one,
  * L1), a mark a blend leaves out counted at 0: nothing pops in or out. A mark no weighted state holds is at 0.
  */
-export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("unionContinuity", Arbitrary.schema(Union), [unionExample], (u) => {
     const states = Array.map(Array.take(u.states, u.count), stateOf)
     const one = Array.take(u.weights, u.count)
@@ -322,7 +322,7 @@ const SAMPLES = 64
  * from any corner, about centres up to 40 px apart) morph through simple polygons only: at 64 shares of the way from
  * 0 to 1, no two edges of the morph cross.
  */
-export const noBowTieLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const noBowTieLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("noBowTie", Arbitrary.schema(Stars), [starsExample], (s) => {
     const from = sceneOf([starMark(cornersOf(s.a, s.radius, 200, 150))])
     const to = sceneOf([starMark(cornersOf(s.b, s.radius, 200 + s.dx, 150 + s.dy))])
@@ -456,7 +456,7 @@ const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, 
  * of the way from 0 to 1: 4.5, or the lower end's own contrast when that is under it; or, where a text that faint can
  * reach no floor so high on the card under it, at the most black or white would read there.
  */
-export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("contrastNeverBelow", Arbitrary.schema(Cards), [cardsExample], (c) => {
     const from = cardScene(c.from, c.tokened)
     const to = cardScene(c.to, c.tokened)
@@ -561,7 +561,7 @@ const scaleOf = (s: Sprung): number =>
  * stepped `a` ms and then `b`, is where and as fast as stepped `a + b` ms at once, to a billionth of its size: a
  * spring that never snaps can be stepped at any frame rate.
  */
-export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("stepSemigroup", Arbitrary.schema(Sprung), [sprungExample], (s) => {
     const c = channelOf(s)
     const twice = Spring.step(Spring.step(c, s.a), s.b)
@@ -605,7 +605,7 @@ const slopesAt = (s: Sprung, turned: Spring.Channel) => {
  * is the velocity read right before it (the left derivative of the path that led there), to a millionth of its size:
  * the pull changes, the motion does not jump.
  */
-export const retargetC1Law = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const retargetC1Law = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("retargetC1", Arbitrary.schema(Sprung), [sprungExample], (s) => {
     const moving = Spring.step(channelOf(s), s.a)
     const turned = Spring.retarget(moving, Array.take(s.next, s.dims))
@@ -640,7 +640,7 @@ const startExample: Start = { frequency: 2, damping: 0.6, velocity: 4, durationM
  * A sprung curve starts at its spring's velocity and lands on 1: over a motion of `T` s, `y'(0)` is `T · v0` to within
  * 1e-9, and `y(1)` is exactly 1.
  */
-export const curveStartVelocityLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const curveStartVelocityLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("curveStartVelocity", Arbitrary.schema(Start), [startExample], (s) => {
     const curve = Curve.spring({ frequency: s.frequency, damping: s.damping, velocity: s.velocity })
     const y = (x: number) => curve.sample(x, s.durationMs)

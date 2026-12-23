@@ -308,7 +308,8 @@ const doing = <M, E>(
 ): Effect.Effect<unknown, never, Text.TextMetrics> => {
   return matchRecipe(recipe, {
     Draw: (r) => Diagram.drawUnknown(diagram, r.model, { width: r.width }),
-    Laws: (r) => Testing.laws(diagram, { seed: r.seed, runs: r.runs }),
+    // A law that fails says so in the events it told, as a run that went right.
+    Laws: (r) => Effect.ignore(Testing.laws(diagram, { seed: r.seed, runs: r.runs })),
     Board: (r) =>
       Effect.scoped(Effect.flatMap(
         Testing.TestSession.make(diagram)(Diagram.salvage(diagram, r.model).model, {

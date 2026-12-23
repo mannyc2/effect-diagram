@@ -7,8 +7,8 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import * as DragTesting from "@effect-diagram/drag/DragTesting"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
-import { failed, samples } from "../internal/testing/run.ts"
-import type { LawOptions, LawResult } from "./models.ts"
+import { samples } from "../internal/testing/run.ts"
+import { LawError, type LawOptions } from "./models.ts"
 
 /** What `dragFeel` checks: which models (`LawOptions`), whose drags, and which laws at which zooms. */
 export interface DragFeelOptions<M> extends LawOptions {
@@ -30,11 +30,15 @@ export interface DragFeelOptions<M> extends LawOptions {
 export const dragFeel = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: DragFeelOptions<M>
-): Effect.Effect<ReadonlyArray<LawResult & { readonly checked: number }>, never, Text.TextMetrics> =>
+): Effect.Effect<ReadonlyArray<DragTesting.Result>, LawError, Text.TextMetrics> =>
   Effect.flatMap(
     Effect.mapError(
       samples(diagram, { ...options, runs: options?.runs ?? 4 }),
-      (e) => `could draw only ${e.generated} models, ${e.discards} discarded (seed ${e.seed})`
+      ({ discards, generated, seed }) =>
+        new LawError({
+          law: "dragFeel",
+          message: `could draw only ${generated} models, ${discards} discarded (seed ${seed})`
+        })
     ),
     (models) =>
       Effect.flatMap(
@@ -49,4 +53,4 @@ export const dragFeel = <M, E>(
             zoomLevels: options?.zoomLevels
           })
       )
-  ).pipe(Effect.catch((why) => Effect.succeed([{ ...failed("dragFeel", undefined, why), checked: 0 }])))
+  )

@@ -34,7 +34,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { brokenIf, check, checklist, counted, type Tally } from "../internal/testing/run.ts"
-import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
+import { arbitrary, type LawError, type LawOptions } from "./models.ts"
 import { addPart } from "./smallEditLaw.ts"
 
 const LAW = "storyInheritance"
@@ -158,8 +158,8 @@ export const storyInheritanceLaw = <M, E>(
   b: (model: M) => M,
   fresh: M,
   parts?: StoryParts
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.map(inheritance(diagram, base, a, b, fresh, parts), (checks) => checklist(LAW, checks))
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
+  Effect.flatMap(inheritance(diagram, base, a, b, fresh, parts), (checks) => checklist(LAW, checks))
 
 /** A change adding a part keyed `key` (`addPart`), the model as the type checks it; the model as it was if none. */
 const adding = <M, E>(diagram: Diagram.Diagram<M, E>, key: string) => (model: M): M =>
@@ -179,7 +179,7 @@ const adding = <M, E>(diagram: Diagram.Diagram<M, E>, key: string) => (model: M)
 export const storyInheritanceProperty = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   Effect.suspend(() => {
     const example = diagram.guide.example
     const editable = (m: M) => Option.isSome(addPart(diagram, m, "story-a"))
@@ -198,7 +198,7 @@ export const storyInheritanceProperty = <M, E>(
           Option.map(Array.findFirst(checks, ([, ok]) => !ok), ([message]) => message)
         )
       })
-    return counted("no model's two changes were drawn apart", (tally) =>
+    return counted(LAW, "no model's two changes were drawn apart", (tally) =>
       check<readonly [M, M], Text.TextMetrics>(
         LAW,
         options?.models === undefined ? Arbitrary.all([bases, arbitrary(diagram)]) : undefined,

@@ -20,7 +20,7 @@ import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { centreOf, dist } from "../internal/testing/measure.ts"
 import { checklist } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import type { LawError } from "./models.ts"
 
 const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
@@ -179,7 +179,7 @@ export const smallEditSmallMoveLaw = <M, E>(
     readonly layout?: Layout.Settings | undefined
     readonly edits?: ReadonlyArray<SmallEdit> | undefined
   }
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "smallEditSmallMove"
     const layout = options?.layout
@@ -198,5 +198,5 @@ export const smallEditSmallMoveLaw = <M, E>(
         m.mean <= k
       ])
     }
-    return checklist(law, checks)
+    return yield* checklist(law, checks)
   })

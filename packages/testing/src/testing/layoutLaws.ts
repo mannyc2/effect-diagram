@@ -23,7 +23,7 @@ import * as String from "effect/String"
 import { encode, isRec } from "../internal/testing/doc.ts"
 import { broken, overModels } from "../internal/testing/run.ts"
 import { isAlign, isGap, isNudge, isPin } from "../internal/testing/tags.ts"
-import type { LawOptions, LawResult } from "./models.ts"
+import type { LawError, LawOptions } from "./models.ts"
 
 /** The codes that say a layout rule was not honoured. */
 const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-against-flow"]
@@ -345,7 +345,7 @@ const isRules = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.Array(Layout.Rule))
 export const layoutHonest = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+): Effect.Effect<void, LawError, Text.TextMetrics> => {
   const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
     Diagram.drawTotal(diagram, model, { look: options?.look, ...(rules && { layout: { rules } }) })
   return overModels("layoutHonest", diagram, (model) =>

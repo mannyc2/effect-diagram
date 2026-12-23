@@ -22,17 +22,14 @@ const Crowded = Diagram.make(Model, {
 describe("a law checks, not samples", () => {
   it.effect("a failure shrinks to a small model and replays from its token", () =>
     Effect.gen(function*() {
-      const first = yield* Testing.drawTotal(Crowded)
-      expect(first.ok).toBe(false)
+      const first = yield* Effect.flip(Testing.drawTotal(Crowded))
       expect(first.replay).toBeTypeOf("string")
       // Shrunk: the drawing that threw has the fewest nodes that break it, whether the model or its salvaged input.
       expect(first.message).toBe("the toy-crowded drawing threw: 5 nodes")
-      const again = yield* Testing.drawTotal(Crowded, { replay: first.replay })
+      const again = yield* Effect.flip(Testing.drawTotal(Crowded, { replay: first.replay }))
       expect(again).toEqual(first)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("the guide example passes, so a run of no models passes", () =>
-    Effect.gen(function*() {
-      expect(yield* Testing.drawTotal(Crowded, { runs: 0 })).toEqual({ law: "drawTotal", ok: true })
-    }).pipe(Effect.provide(Testing.fixedText())))
+    Testing.drawTotal(Crowded, { runs: 0 }).pipe(Effect.provide(Testing.fixedText())))
 })

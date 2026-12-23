@@ -15,7 +15,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 
 const types = Array.map(Types.all, (codec) => codec.diagram)
-const held = { law: "fitSound", ok: true }
 
 /** The same type with another word for its unmarked parts. */
 const saying = <M, E>(d: Diagram.Diagram<M, E>, unmarked: Diagram.Unmarked<M> | undefined): Diagram.Diagram<M, E> =>
@@ -59,19 +58,19 @@ describe("a type's own word for its unmarked parts", () => {
 
   it.effect("fitSound takes it from the type, and without it fails at the first of them", () =>
     Effect.gen(function*() {
-      expect(yield* Testing.fitSound(BlockDiagram, { models: [spaced] })).toEqual(held)
-      expect(yield* Testing.fitSound(Flowchart, { models: [lined] })).toEqual(held)
-      expect(yield* Testing.fitSound(Swimlane, { models: [lined] })).toEqual(held)
-      expect(yield* Testing.fitSound(saying(BlockDiagram, undefined), { models: [spaced] }))
-        .toMatchObject({ ok: false, message: "blocks/#1 is neither drawn nor reported omitted" })
-      expect(yield* Testing.fitSound(saying(Flowchart, undefined), { models: [lined] }))
-        .toMatchObject({ ok: false, message: "edges/a->b#2 is neither drawn nor reported omitted" })
+      yield* Testing.fitSound(BlockDiagram, { models: [spaced] })
+      yield* Testing.fitSound(Flowchart, { models: [lined] })
+      yield* Testing.fitSound(Swimlane, { models: [lined] })
+      expect((yield* Effect.flip(Testing.fitSound(saying(BlockDiagram, undefined), { models: [spaced] }))).message)
+        .toBe("blocks/#1 is neither drawn nor reported omitted")
+      expect((yield* Effect.flip(Testing.fitSound(saying(Flowchart, undefined), { models: [lined] }))).message)
+        .toBe("edges/a->b#2 is neither drawn nor reported omitted")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("a missing mark the type does not name still fails", () =>
     Effect.gen(function*() {
       const some = saying(Flowchart, (_, part) => part.id === "a->b#2")
-      expect(yield* Testing.fitSound(some, { models: [lined] }))
-        .toMatchObject({ ok: false, message: "edges/c is neither drawn nor reported omitted" })
+      expect((yield* Effect.flip(Testing.fitSound(some, { models: [lined] }))).message)
+        .toBe("edges/c is neither drawn nor reported omitted")
     }).pipe(Effect.provide(Testing.fixedText())))
 })

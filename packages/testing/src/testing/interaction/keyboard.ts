@@ -44,7 +44,7 @@ import { dist } from "../../internal/testing/measure.ts"
 import { broken, check, counted, explain, given } from "../../internal/testing/run.ts"
 import { int, Pick255 } from "../../internal/testing/schemas.ts"
 import { isDragging, isIdle } from "../../internal/testing/tags.ts"
-import { arbitrary, type LawOptions, type LawResult } from "../models.ts"
+import { arbitrary, type LawError, type LawOptions } from "../models.ts"
 
 /** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
 export type AnnouncerMaker = (
@@ -149,7 +149,7 @@ const words = (said: ReadonlyArray<A11y.Announcement>) => Array.map(said, (a) =>
  * throttle says, word, level and time; on no key are two things said less than a window apart; and all of it in time
  * order. Run on the TestClock (`it.effect` provides one): each gap is the clock moved.
  */
-export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Effect.Effect<LawResult> =>
+export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Effect.Effect<void, LawError> =>
   check(
     "announceRateLaw",
     Arbitrary.schema(Burst),
@@ -414,8 +414,8 @@ export const keyboardDragLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   make: BoardMaker<M, R>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, R | Text.TextMetrics> =>
-  counted("no model drew a part that moves", (tally) => {
+): Effect.Effect<void, LawError, R | Text.TextMetrics> =>
+  counted("keyboardDragLaw", "no model drew a part that moves", (tally) => {
     const target = Diagram.dragTarget(diagram)
     const holds = ([model, g]: readonly [M, Gesture]) =>
       Effect.scoped(Effect.gen(function*() {
@@ -483,8 +483,8 @@ const byBody = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, scene: Scene.Sce
 export const offeredMovesApplyLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: OfferedMovesOptions<M>
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  counted("no model drew a part that is offered a move", (tally) => {
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
+  counted("offeredMovesApplyLaw", "no model drew a part that is offered a move", (tally) => {
     const apply = Patch.apply(diagram)
     const moves: Moves<M> = options?.moves ?? ((model, scene, part) => Diagram.moves(diagram, model, scene, part))
     const offered = (model: M, scene: Scene.Scene, key: string): ReadonlyArray<Diagram.Choice> =>

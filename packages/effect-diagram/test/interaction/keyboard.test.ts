@@ -155,8 +155,6 @@ const fromOnly = <M, E>(diagram: Diagram.Diagram<M, E>): Testing.InteractionLaws
     }
   }))
 
-const OK = (law: string) => ({ law, ok: true })
-
 /** Kanbans whose cards all have ids: cards to reorder in a column, columns to carry them to, one column empty. */
 const KANBANS = [
   {
@@ -228,86 +226,81 @@ const FREE_NODES = Array.map(FREE, (model) => ({ ...model, edges: [] }))
 describe("InteractionLaws, suite 5: what a reader without a pointer meets", () => {
   it.effect("announceRateLaw holds on A11y.make, and fails on an announcer with no window or one window for all", () =>
     Effect.gen(function*() {
-      expect(yield* InteractionLaws.announceRateLaw(A11y.make)).toEqual(OK("announceRateLaw"))
-      const all = yield* InteractionLaws.announceRateLaw(noWindow)
-      expect([all.ok, all.message]).toEqual([false, "key a said two things within a window"])
-      const one = yield* InteractionLaws.announceRateLaw(oneWindow)
-      expect([one.ok, one.message]).toEqual([false, expect.stringMatching(/^key [abc] said otherwise$/)])
+      yield* InteractionLaws.announceRateLaw(A11y.make)
+      const all = yield* Effect.flip(InteractionLaws.announceRateLaw(noWindow))
+      expect(all.message).toBe("key a said two things within a window")
+      const one = yield* Effect.flip(InteractionLaws.announceRateLaw(oneWindow))
+      expect(one.message).toMatch(/^key [abc] said otherwise$/)
     }))
 
   it.effect("keyboardDragLaw holds on kanbans whose cards have ids and on flowcharts of nodes in groups or alone", () =>
     Effect.gen(function*() {
-      expect(yield* InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban), { models: KANBANS })).toEqual(
-        OK("keyboardDragLaw")
-      )
-      expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: NODES })).toEqual(
-        OK("keyboardDragLaw")
-      )
-      expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: ALONE })).toEqual(
-        OK("keyboardDragLaw")
-      )
+      yield* InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban), { models: KANBANS })
+      yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: NODES })
+      yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: ALONE })
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("keyboardDragLaw holds on the kanbans arbitrary draws", () =>
-    Effect.gen(function*() {
-      expect(yield* InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban))).toEqual(OK("keyboardDragLaw"))
-    }).pipe(Effect.provide(Testing.fixedText())))
+    InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban)).pipe(Effect.provide(Testing.fixedText())))
 
   // A line the keys pick up at its middle grabs its nearer end, and the engine reads that end where the press holds
   // it, as `Drag.targetOf` answers (drag-semantics 7): a pointer carried there lands what Enter lands.
   it.effect("keyboardDragLaw holds on the flowcharts arbitrary draws", () =>
-    Effect.gen(function*() {
-      expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart))).toEqual(OK("keyboardDragLaw"))
-    }).pipe(Effect.provide(Testing.fixedText())))
+    InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart)).pipe(Effect.provide(Testing.fixedText())))
 
   // A free node's moves are pins a step (8 px) from where it stands, closer than a pointer tells apart (16 px): the
   // keys are compared with `Diagram.moves` and Enter, and no pointer is carried (a pointer's free move is the feel law
   // `follow`'s).
   it.effect("keyboardDragLaw holds on free flowcharts of nodes alone, whose nodes the arrows nudge", () =>
-    Effect.gen(function*() {
-      expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: FREE_NODES })).toEqual(
-        OK("keyboardDragLaw")
-      )
-    }).pipe(Effect.provide(Testing.fixedText())))
+    InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: FREE_NODES }).pipe(
+      Effect.provide(Testing.fixedText())
+    ))
 
   // The grab offset above, on a free flowchart's lines, each pressed at its middle.
   it.effect("keyboardDragLaw holds on free flowcharts with lines", () =>
-    Effect.gen(function*() {
-      expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: FREE })).toEqual(
-        OK("keyboardDragLaw")
-      )
-    }).pipe(Effect.provide(Testing.fixedText())))
+    InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: FREE }).pipe(
+      Effect.provide(Testing.fixedText())
+    ))
 
   it.effect("keyboardDragLaw fails on a board whose Enter lands the first move offered, not the one shown", () =>
     Effect.gen(function*() {
       // Where the keys showed nothing, Enter lands nothing; where they showed a move, that move.
-      const landed = expect.stringMatching(/^Enter landed 1 edits at version 1, not (the choice shown|nothing)$/)
-      const cards = yield* InteractionLaws.keyboardDragLaw(Kanban, firstOnEnter(Kanban), { models: KANBANS })
-      expect([cards.ok, cards.message]).toEqual([false, landed])
-      const nodes = yield* InteractionLaws.keyboardDragLaw(Flowchart, firstOnEnter(Flowchart), { models: NODES })
-      expect([nodes.ok, nodes.message]).toEqual([false, landed])
-      const pins = yield* InteractionLaws.keyboardDragLaw(Flowchart, firstOnEnter(Flowchart), { models: FREE_NODES })
-      expect([pins.ok, pins.message]).toEqual([false, landed])
+      const landed = /^Enter landed 1 edits at version 1, not (the choice shown|nothing)$/
+      const cards = yield* Effect.flip(
+        InteractionLaws.keyboardDragLaw(Kanban, firstOnEnter(Kanban), { models: KANBANS })
+      )
+      expect(cards.message).toMatch(landed)
+      const nodes = yield* Effect.flip(
+        InteractionLaws.keyboardDragLaw(Flowchart, firstOnEnter(Flowchart), { models: NODES })
+      )
+      expect(nodes.message).toMatch(landed)
+      const pins = yield* Effect.flip(
+        InteractionLaws.keyboardDragLaw(Flowchart, firstOnEnter(Flowchart), { models: FREE_NODES })
+      )
+      expect(pins.message).toMatch(landed)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("keyboardDragLaw fails on a board whose keys reach a line's end from alone", () =>
     Effect.gen(function*() {
       // Shift+Space again drops the end from in hand, so the keys never hold the end to.
-      const lines = yield* InteractionLaws.keyboardDragLaw(Flowchart, fromOnly(Flowchart), { models: FREE })
-      expect([lines.ok, lines.message]).toEqual([
-        false,
-        expect.stringMatching(/^Shift\+Space, Shift\+Space did not pick \S+ up at its start \(Idle\)$/)
-      ])
+      const lines = yield* Effect.flip(
+        InteractionLaws.keyboardDragLaw(Flowchart, fromOnly(Flowchart), { models: FREE })
+      )
+      expect(lines.message).toMatch(/^Shift\+Space, Shift\+Space did not pick \S+ up at its start \(Idle\)$/)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("keyboardDragLaw fails on a board whose pointer lands nothing: a pointer compares on nodes alone or in groups", () =>
     Effect.gen(function*() {
       // A pointer carried to a move's place and let go lands nothing, where Enter there landed the move.
-      const otherwise = expect.stringMatching(/^a pointer carried to \S+'s place landed otherwise than Enter there$/)
-      const alone = yield* InteractionLaws.keyboardDragLaw(Flowchart, dropless(Flowchart), { models: ALONE })
-      expect([alone.ok, alone.message]).toEqual([false, otherwise])
-      const nodes = yield* InteractionLaws.keyboardDragLaw(Flowchart, dropless(Flowchart), { models: NODES })
-      expect([nodes.ok, nodes.message]).toEqual([false, otherwise])
+      const otherwise = /^a pointer carried to \S+'s place landed otherwise than Enter there$/
+      const alone = yield* Effect.flip(
+        InteractionLaws.keyboardDragLaw(Flowchart, dropless(Flowchart), { models: ALONE })
+      )
+      expect(alone.message).toMatch(otherwise)
+      const nodes = yield* Effect.flip(
+        InteractionLaws.keyboardDragLaw(Flowchart, dropless(Flowchart), { models: NODES })
+      )
+      expect(nodes.message).toMatch(otherwise)
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
@@ -328,16 +321,13 @@ describe("InteractionLaws, suite 5: keyboardDragLaw on every type whose parts mo
     if (STILL.includes(folder)) {
       it.effect(`keyboardDragLaw checks nothing on ${folder}, none of whose parts move`, () =>
         Effect.gen(function*() {
-          const result = yield* law
-          expect([result.ok, result.message]).toEqual([false, "checked nothing: no model drew a part that moves"])
+          const result = yield* Effect.flip(law)
+          expect(result.message).toBe("checked nothing: no model drew a part that moves")
         }).pipe(Effect.provide(Testing.fixedText())))
     } else {
       it.effect(
         `keyboardDragLaw holds on ${folder}`,
-        () =>
-          Effect.gen(function*() {
-            expect(yield* law).toEqual(OK("keyboardDragLaw"))
-          }).pipe(Effect.provide(Testing.fixedText()))
+        () => law.pipe(Effect.provide(Testing.fixedText()))
       )
     }
   }
@@ -357,7 +347,7 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
         nodes: [{ id: "a", visibility: 80, evolution: 20 }, { id: "b", visibility: 40, evolution: 60 }],
         links: [{ from: "a", to: "b" }]
       }
-      expect(yield* overOne(Wardley, model)).toEqual(OK("keyboardDragLaw"))
+      yield* overOne(Wardley, model)
     }))
 
   // Out of Operations, Tools is a thousandth of the chart, a strip under a pixel wide once the gap round the chart is
@@ -367,7 +357,7 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
       const model = {
         nodes: [{ id: "ops", name: "Operations", value: 1000 }, { id: "tools", name: "Tools", parent: "ops", value: 1 }]
       }
-      expect(yield* overOne(Treemap, model)).toEqual(OK("keyboardDragLaw"))
+      yield* overOne(Treemap, model)
     }))
 
   // The lanes' layout gives a line to an empty lane no route, so draws it not at all: the drag refuses the state, and
@@ -379,7 +369,7 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
         edges: [{ from: "a", to: "b" }],
         groups: [{ id: "l1" }, { id: "l2" }, { id: "l3" }]
       }
-      expect(yield* overOne(Swimlane, model)).toEqual(OK("keyboardDragLaw"))
+      yield* overOne(Swimlane, model)
     }))
 
   // The keys show a nudge as a drop lands it, on thousandths (x 0.262, y 0.123), and `Diagram.moves` offers it so: the
@@ -387,7 +377,7 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
   it.effect("keyboardDragLaw holds on a quadrant point off the thousandths a drop rounds to (M2)", () =>
     Effect.gen(function*() {
       const model = { points: [{ label: "Docs", x: 0.31234, y: 0.1234 }] }
-      expect(yield* overOne(QuadrantChart, model)).toEqual(OK("keyboardDragLaw"))
+      yield* overOne(QuadrantChart, model)
     }))
 
   // The same on hundredths: the keys show 25.12, and `Diagram.moves` offers it.
@@ -398,6 +388,6 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
         rows: [{ label: "Q1", values: [20.123] }, { label: "Q2", values: [50] }],
         y: { min: 0, max: 100 }
       }
-      expect(yield* overOne(XyChart, model)).toEqual(OK("keyboardDragLaw"))
+      yield* overOne(XyChart, model)
     }))
 })

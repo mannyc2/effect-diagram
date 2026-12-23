@@ -17,6 +17,7 @@
  */
 import type * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Schema from "effect/Schema"
 import type { Settings } from "./project.ts"
 
@@ -71,15 +72,18 @@ export const unchecked = (c: Check, done: ReadonlyArray<number>, why: string): R
     ]
   })
 
-/** A failed law's line: the type, the law, the seed, the message and the replay token. */
+/** A line for each law a run failed: the type, the law, the seed, the message and the replay token. */
 export const failures = (
   type: string,
   seed: number,
-  results: ReadonlyArray<Testing.LawResult>
+  cause: Cause.Cause<Testing.LawError>
 ): ReadonlyArray<string> =>
   Array.map(
-    Array.filter(results, (r) => !r.ok),
-    (r) => `${type} ${r.law} seed ${seed}: ${r.message ?? ""}${r.replay === undefined ? "" : ` (replay ${r.replay})`}`
+    Array.filter(cause.reasons, Cause.isFailReason),
+    ({ error }) =>
+      `${type} ${error.law} seed ${seed}: ${error.message}${
+        error.replay === undefined ? "" : ` (replay ${error.replay})`
+      }`
   )
 
 /**

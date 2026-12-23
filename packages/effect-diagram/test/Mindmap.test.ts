@@ -27,24 +27,7 @@ const box = (scene: Scene.Scene, part: string) => {
 }
 
 layer(Testing.TestTextMetrics.layer())("Mindmap", (it) => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(Mindmap)
-      expect(Array.map(results, (r) => r.law)).toEqual([
-        "roundTrip",
-        "drawTotal",
-        "fitSound",
-        "patchInverse",
-        "contrast",
-        "layoutHonest",
-        "nearStill",
-        "groupsCompose",
-        "paintOnly",
-        "cameraText",
-        "reducedCuts"
-      ])
-      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
-    }))
+  it.effect("passes every law", () => Testing.laws(Mindmap))
 
   it.effect("the corpus law holds on Mermaid's 13 examples", () => laws.verifyCorpusEffect(docs, "mindmap", 13))
 

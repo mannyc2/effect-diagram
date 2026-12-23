@@ -151,15 +151,13 @@ const planted = <A, E, R>(name: string, law: Effect.Effect<A, E, R>): Effect.Eff
   })))
 
 /** The law holds as the library is, and fails with mutant `name` planted, saying `says`. */
-const caught = <R>(law: Effect.Effect<Testing.LawResult, never, R>, name: string, says: string) =>
+const caught = <R>(law: Effect.Effect<void, Testing.LawError, R>, name: string, says: string) =>
   Effect.gen(function*() {
-    const clean = yield* law
-    expect(clean, clean.message).toMatchObject({ ok: true })
-    const result = yield* planted(name, law)
+    yield* law
+    const result = yield* Effect.flip(planted(name, law))
     // it.effect silences Effect's logger; whoever reruns `bun run laws` reads the counterexample here.
     // @effect-diagnostics-next-line globalConsoleInEffect:off
     console.log(`${result.law} fails on ${name}: ${result.message}`)
-    expect(result.ok).toBe(false)
     expect(result.message).toContain(says)
   })
 

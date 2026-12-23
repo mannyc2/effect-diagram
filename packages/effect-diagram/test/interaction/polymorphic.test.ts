@@ -22,8 +22,6 @@ import { app, casesOf, type Mode, MODES } from "./app.ts"
 
 const { InteractionLaws } = Testing
 
-const OK = { law: "dragPolymorphicLaw", ok: true }
-
 /**
  * A bug in the engine a feel law finds on the knob, by the law. `follow` found PAST_REACH (m2-diagnose's): pressed at
  * 50 in its continuous mode (case 2), at zoom 0.5, at rest 40 screen px past its anchors the solve stops at the
@@ -36,11 +34,7 @@ const KNOWN: Partial<Record<DragTesting.Law, string>> = {}
 describe("dragPolymorphicLaw: an app's own knob feels as a diagram's drags do", () => {
   for (const law of laws) {
     const known = KNOWN[law]
-    const run = () =>
-      Effect.map(
-        InteractionLaws.dragPolymorphicLaw(app, casesOf(MODES), { laws: [law] }),
-        (result) => expect(result).toEqual(OK)
-      )
+    const run = () => InteractionLaws.dragPolymorphicLaw(app, casesOf(MODES), { laws: [law] })
     if (known === undefined) it.effect(`${law} holds on the knob ${Array.join(MODES, ", ")}`, run)
     else it.effect.fails(`${law} on the knob fails: ${known}`, run)
   }
@@ -94,17 +88,16 @@ describe("dragPolymorphicLaw rejects the kernel mutants, each by the feel law ai
   for (const m of MUTANTS) {
     it.effect(`${m.law} on the knob ${m.on} rejects ${m.name}, as it passes the real kernel`, () =>
       Effect.gen(function*() {
-        const real = yield* InteractionLaws.dragPolymorphicLaw(app, casesOf([m.on]), {
+        yield* InteractionLaws.dragPolymorphicLaw(app, casesOf([m.on]), {
           laws: [m.law],
           feel: feelWith(planted({}))
         })
-        expect(real).toEqual(OK)
-        const result = yield* InteractionLaws.dragPolymorphicLaw(app, casesOf([m.on]), {
+        const failure = yield* Effect.flip(InteractionLaws.dragPolymorphicLaw(app, casesOf([m.on]), {
           laws: [m.law],
           feel: feelWith(planted(m.change))
-        })
-        expect([result.ok, result.counterexample]).toEqual([false, [m.law]])
-        expect(result.message).toContain(m.symptom)
+        }))
+        expect(failure.counterexample).toEqual([m.law])
+        expect(failure.message).toContain(m.symptom)
       }))
   }
 })

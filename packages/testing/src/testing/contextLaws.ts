@@ -8,7 +8,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import { checklist } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import type { LawError } from "./models.ts"
 
 /** Two overrides that touch the same fields and some of their own. */
 const inner: Look.Override = {
@@ -33,7 +33,7 @@ const current = /*#__PURE__*/ Effect.service(Look.Current)
 export const lookOverrideCompositionLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   Effect.gen(function*() {
     const base = Look.print
     const nested = yield* current.pipe(
@@ -59,5 +59,5 @@ export const lookOverrideCompositionLaw = <M, E>(
       ["a draw given no look takes the one around it", around === "outer"],
       ["options.look wins over the look around the draw", given === Look.contrast.name]
     ]
-    return checklist("lookOverrideComposition", checks)
+    return yield* checklist("lookOverrideComposition", checks)
   })

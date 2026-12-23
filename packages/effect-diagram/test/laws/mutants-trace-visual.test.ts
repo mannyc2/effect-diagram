@@ -147,7 +147,7 @@ vi.mock(import("@effect-diagram/scene/Visual"), async (importOriginal) => {
   }
 })
 
-type Law = Effect.Effect<Testing.LawResult, never, Text.TextMetrics>
+type Law = Effect.Effect<void, Testing.LawError, Text.TextMetrics>
 
 /** `law` with `name` planted while it runs, and taken out after, however it ends. */
 const planted = (name: string, law: Law): Law =>
@@ -161,13 +161,11 @@ const planted = (name: string, law: Law): Law =>
 /** The law holds as the library is, and fails with `name` planted, saying `why`. */
 const rejects = (name: string, law: Law, why: string) =>
   Effect.gen(function*() {
-    const clean = yield* law
-    expect(clean, clean.message).toEqual({ law: clean.law, ok: true })
-    const result = yield* planted(name, law)
+    yield* law
+    const result = yield* Effect.flip(planted(name, law))
     // it.effect silences Effect's logger; whoever reruns `bun run laws` reads the counterexample here.
     // @effect-diagnostics-next-line globalConsoleInEffect:off
     console.log(`${result.law} fails on ${name}: ${result.message}`)
-    expect(result.ok).toBe(false)
     expect(result.message).not.toContain("threw")
     expect(result.message).toContain(why)
   }).pipe(Effect.provide(Testing.fixedText()))

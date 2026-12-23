@@ -69,10 +69,9 @@ const Crowded = Diagram.make(Model, {
 describe("a law tells of each model it checks", () => {
   it.effect("nearStill: one law/model event a check, its run, its draws and its span the spans say", () =>
     Effect.gen(function*() {
-      const { entries, value: { spans, value: result } } = yield* recorded(
+      const { entries, value: { spans } } = yield* recorded(
         traced(Testing.nearStill(Toy, { runs: 3, seed: 5 }))
       )
-      expect(result).toEqual({ law: "nearStill", ok: true })
       const told = checks(entries)
       const models = Array.filter(spans, (s) => s.name === MODEL)
       // The guide example, then the three drawn: four checks, each told once, in order.
@@ -93,8 +92,9 @@ describe("a law tells of each model it checks", () => {
 
   it.effect("a law that breaks tells each check that broke it, why, and the shrinking's checks too", () =>
     Effect.gen(function*() {
-      const { entries, value: result } = yield* recorded(Testing.drawTotal(Crowded, { runs: 20, seed: 1 }))
-      expect(result.ok).toBe(false)
+      const { entries, value: result } = yield* recorded(
+        Effect.flip(Testing.drawTotal(Crowded, { runs: 20, seed: 1 }))
+      )
       const told = checks(entries)
       const broke = Array.filter(told, ({ event }) => !event.ok)
       expect(broke.length).toBeGreaterThan(0)
@@ -118,10 +118,9 @@ describe("a law tells of each model it checks", () => {
             return text.prepare(fonts)
           })
       })
-      const { entries, value: result } = yield* recorded(
+      const { entries } = yield* recorded(
         Effect.provideService(Testing.nearStill(Toy, { runs: 3, seed: 5 }), Text.TextMetrics, spying)
       )
-      expect(result).toEqual({ law: "nearStill", ok: true })
       expect(native.length).toBeGreaterThan(0)
       expect(Array.every(native, (n) => n)).toBe(true)
       // Still six draws a check, as the spans count them where a tracer keeps them (above).

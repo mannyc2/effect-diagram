@@ -26,7 +26,7 @@ import type { Tested } from "../../internal/testing/interaction.ts"
 import { dist } from "../../internal/testing/measure.ts"
 import { broken, check, countedBy, type Tally } from "../../internal/testing/run.ts"
 import { int } from "../../internal/testing/schemas.ts"
-import type { LawOptions, LawResult } from "../models.ts"
+import type { LawError, LawOptions } from "../models.ts"
 /** A host whose camera a law moves: what it is called, its input, and the scene it shows as its view draws it. */
 export interface CameraHost {
   /** What the law calls the host in what it says: `stage`, `board`. */
@@ -437,8 +437,9 @@ const camerasAgree = <R>(make: CameraHosts<R>, seen: Seen) => (c: Case) =>
  * given, and one to eight inputs. A run in which no input moved a camera, or no host showed a pinned mark across one
  * that did, checked nothing.
  */
-export const unifiedCameraLaw = <R>(hosts: CameraHosts<R>, options?: LawOptions): Effect.Effect<LawResult, never, R> =>
+export const unifiedCameraLaw = <R>(hosts: CameraHosts<R>, options?: LawOptions): Effect.Effect<void, LawError, R> =>
   countedBy(
+    "unifiedCameraLaw",
     { moved: "no input moved a camera", pinned: "no host showed a mark pinned to the viewport" },
     (seen) =>
       check("unifiedCameraLaw", Arbitrary.schema(Case), [FIRST, CONTROL, COMMAND], camerasAgree(hosts, seen), {

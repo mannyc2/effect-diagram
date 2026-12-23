@@ -50,7 +50,7 @@ export * as TestSession from "./session.ts"
 
 export { fixedText, TestTextMetrics } from "./text.ts"
 
-export { arbitrary, type LawOptions, type LawResult } from "./models.ts"
+export { arbitrary, LawError, type LawOptions, type LawResult } from "./models.ts"
 
 export { drawTotal, fitSound, nearStill } from "./drawLaws.ts"
 

@@ -162,8 +162,9 @@ describe("extreme looks", () => {
       for (const type of TYPES) {
         for (const [name, look] of Record.toEntries(LOOKS)) {
           const model = styled(type, look)
-          const law = yield* Testing.fitSound(type, { models: [model], widths: [390, 768, 1440] })
-          expect(law, `${type.name} in ${name}`).toEqual({ law: "fitSound", ok: true })
+          yield* Testing.fitSound(type, { models: [model], widths: [390, 768, 1440] }).pipe(
+            Effect.mapError((e) => `${type.name} in ${name}: ${e.message}`)
+          )
           for (const width of [390, 1440]) {
             const { scene } = yield* Diagram.draw(type, model, { width })
             const at = `${type.name} in ${name} at ${width} px`

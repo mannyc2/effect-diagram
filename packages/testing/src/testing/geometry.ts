@@ -9,7 +9,6 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { failed, passed } from "../internal/testing/run.ts"
 import type { LawResult } from "./models.ts"
 
 /** The marks a name picks: the mark of that id, else the marks that show that part. */
@@ -68,18 +67,24 @@ export const geometry = (
     | { readonly apart: ReadonlyArray<string> },
   tolerance = 0.5
 ): LawResult => {
-  const ok = passed("geometry")
+  const ok: LawResult = { law: "geometry", ok: true }
+  const failed = (message: string): LawResult => ({
+    law: "geometry",
+    ok: false,
+    counterexample: { part, ...expect },
+    message
+  })
   const own = marksOf(scene, part)
   const targets = "apart" in expect ? expect.apart : "near" in expect ? [expect.near] : [expect.inside]
   const missing = Array.findFirst(
     [part, ...targets],
     (t): t is string => typeof t === "string" && marksOf(scene, t).length === 0
   )
-  if (Option.isSome(missing)) return failed("geometry", { part, ...expect }, `${missing.value} is not drawn`)
+  if (Option.isSome(missing)) return failed(`${missing.value} is not drawn`)
   const name = (t: Scene.Point | Scene.Box | string) =>
     typeof t === "string" ? t : "width" in t ? `${t.x}, ${t.y}, ${t.width} x ${t.height}` : `${t.x}, ${t.y}`
   const check = (d: number, miss: (d: number) => string): LawResult =>
-    d <= tolerance ? ok : failed("geometry", { part, ...expect }, `${part} ${miss(Number.round(d, 1))}`)
+    d <= tolerance ? ok : failed(`${part} ${miss(Number.round(d, 1))}`)
   if ("near" in expect) {
     const to = expect.near
     const theirs = typeof to === "string" ? marksOf(scene, to) : []

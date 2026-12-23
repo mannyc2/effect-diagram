@@ -21,8 +21,8 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { encode, isRec, type Rec } from "../internal/testing/doc.ts"
-import { broken, brokenIf, overModels, sharedDraw, thrown, undeclared, verdict } from "../internal/testing/run.ts"
-import type { LawOptions, LawResult } from "./models.ts"
+import { broken, brokenIf, overModels, thrown, undeclared, verdict } from "../internal/testing/run.ts"
+import type { LawError, LawOptions } from "./models.ts"
 
 /** Input an LLM might still be writing: each top-level field in turn cut off, its list halved, the last part half written. */
 const prefixes = (doc: Rec): Array<unknown> => {
@@ -65,11 +65,11 @@ const writeJson = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.fromJso
 export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+): Effect.Effect<void, LawError, Text.TextMetrics> => {
   const unlisted = undeclared(diagram)
   const said = (drawn: Diagram.Drawn) => Option.orElse(verdict(drawn), () => unlisted(drawn.problems))
   const draw = (model: M, width?: number) =>
-    Effect.map(sharedDraw(diagram, model, { look: options?.look, width }), said)
+    Effect.map(Diagram.drawTotal(diagram, model, { look: options?.look, width }), said)
   // A salvaged model is drawn once, by this law alone: it is no draw to share.
   const drawSalvaged = (model: M) =>
     Effect.map(Diagram.drawTotal(diagram, model, { look: options?.look, width: 390 }), said)
@@ -143,7 +143,7 @@ const hiddenByRole = <M, E>(
 export const fitSound = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+): Effect.Effect<void, LawError, Text.TextMetrics> => {
   const look = options?.look ?? Look.standard
   const widths = options?.widths ?? [390, 768, ...Array.makeBy(15, (i) => 320 + 80 * i)]
   return overModels("fitSound", diagram, (model) =>
@@ -157,7 +157,7 @@ export const fitSound = <M, E>(
       const hidden = new Set(Array.flatMap(hides, (r) => Array.map(Part.select(diagram)(model, r.when), Part.key)))
       const parts = Part.select(diagram)(model, {})
       for (const width of widths) {
-        const { problems, scene } = yield* sharedDraw(diagram, model, { look, width })
+        const { problems, scene } = yield* Diagram.drawTotal(diagram, model, { look, width })
         const at = { model, width }
         const shown = scene.width * scene.fit.scale
         if (shown > width + 0.5 && !Array.some(problems, (p) => p.code === "scrolls")) {
@@ -196,11 +196,11 @@ export const fitSound = <M, E>(
 export const nearStill = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   overModels("nearStill", diagram, (model) =>
     Effect.gen(function*() {
       for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
-        const { scene } = yield* sharedDraw(diagram, model, { look: options?.look, width })
+        const { scene } = yield* Diagram.drawTotal(diagram, model, { look: options?.look, width })
         const again = (yield* Diagram.drawTotal(diagram, model, { look: options?.look, width, previous: scene })).scene
         if (Patch.same(again, scene)) continue
         const moved = Array.findFirst(again.marks, (m, i) => !Patch.same(m, scene.marks[i]))

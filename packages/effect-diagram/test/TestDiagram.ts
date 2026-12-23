@@ -3,7 +3,7 @@
  * preserves `Text.TextMetrics` in `R` (provided via `@effect/vitest` `layer(Testing.TestTextMetrics.layer())`),
  * and reports assertion mismatches as defects via `@effect/vitest/utils` instead of raw throws or `Effect.runSync`.
  */
-import { assertDefined, deepStrictEqual, fail, strictEqual } from "@effect/vitest/utils"
+import { assertDefined, fail, strictEqual } from "@effect/vitest/utils"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
@@ -106,31 +106,16 @@ export class Asserts<M, E = M> {
   laws() {
     const { codec, diagram } = this
     return {
-      verifyEffect: (options?: Testing.LawOptions): Effect.Effect<void, never, Text.TextMetrics> =>
-        Testing.laws(diagram, options).pipe(
-          Effect.map((results) => {
-            // A law that fails says the token that checks its shrunk model again: `{ replay }` in the options.
-            deepStrictEqual(
-              Array.map(
-                Array.filter(results, (r) => !r.ok),
-                (r) => `${r.law}: ${r.message}${r.replay === undefined ? "" : ` (replay ${r.replay})`}`
-              ),
-              []
-            )
-          })
-        ),
+      verifyEffect: (options?: Testing.LawOptions): Effect.Effect<void, Testing.LawError, Text.TextMetrics> =>
+        Testing.laws(diagram, options),
       verifyCorpusEffect: (
         docs: ReadonlyArray<string>,
         prefix: string,
-        expectedHeld = docs.length
-      ): Effect.Effect<void> =>
-        Testing.corpus(codec, Array.map(docs, (text, i) => ({ name: `${prefix} #${i}`, text }))).pipe(
-          Effect.map((result) => {
-            strictEqual(result.ok, true, `${prefix} corpus failed: ${result.message ?? ""}`)
-            strictEqual(result.held, expectedHeld)
-            strictEqual(result.total, docs.length)
-          })
-        )
+        expected = docs.length
+      ): Effect.Effect<void, Testing.LawError> => {
+        strictEqual(docs.length, expected)
+        return Testing.corpus(codec, Array.map(docs, (text, i) => ({ name: `${prefix} #${i}`, text })))
+      }
     }
   }
 

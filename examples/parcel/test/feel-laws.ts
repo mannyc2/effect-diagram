@@ -164,11 +164,10 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: "box", bug: BOX_BLEND }
 ]
 
-/** A law's result on a group, with the moves it checked. */
-type Entry = Testing.LawResult & { readonly checked: number }
-
 /** A group's laws, each one's result by name. */
-class FeelResults extends Context.Service<FeelResults, ReadonlyMap<DragTesting.Law, Entry>>()("parcel-feel/Results") {}
+class FeelResults
+  extends Context.Service<FeelResults, ReadonlyMap<DragTesting.Law, DragTesting.Result>>()("parcel-feel/Results")
+{}
 
 /** Every law on the group's drags, in one run. */
 const resultsLayer = (group: Group) =>

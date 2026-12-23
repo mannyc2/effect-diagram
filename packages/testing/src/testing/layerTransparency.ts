@@ -30,8 +30,8 @@ import type * as Layer from "effect/Layer"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
-import { failed, given, passed } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import { every, failed, given, guarded } from "../internal/testing/run.ts"
+import { LawError } from "./models.ts"
 
 /** One way to hold a value apart from itself: a name for reports, and the stand-in it makes. */
 export interface Wrap<V> {
@@ -81,7 +81,7 @@ export const wrappingLaw = <V, A, E, R>(
   value: V,
   observe: (value: V) => Effect.Effect<A, E, R>,
   options?: WrappingOptions<V, A>
-): Effect.Effect<LawResult, never, R> => {
+): Effect.Effect<void, LawError, R> => {
   const law = `wrapping: ${name}`
   const same = options?.equivalence ?? Equal.equals
   const sameOutcome = (a: Outcome<A>, b: Outcome<A>): boolean =>
@@ -91,14 +91,14 @@ export const wrappingLaw = <V, A, E, R>(
     for (const w of options?.wraps ?? wraps<V>()) {
       const held = outcomeOf(yield* Effect.exit(observe(w.wrap(value))))
       if (!sameOutcome(itself, held)) {
-        return failed(
+        return yield* failed(
           law,
           { wrap: w.name, itself, held },
           `${name} held by a ${w.name} reads differently from ${name} itself: a module keeps something behind it`
         )
       }
     }
-    return passed(law)
+    return
   })
 }
 
@@ -114,7 +114,7 @@ const unknownEngine = (drawn: Diagram.Drawn): boolean => Array.some(drawn.proble
  * `wrappingLaw` for a Mermaid codec: its type's guide example written by the codec, and that text read by it
  * (`Mermaid.write`, `Mermaid.read`), the same for its copy and its proxy as for the codec.
  */
-export const codecWrapping = <M>(codec: Mermaid.Codec<M>): Effect.Effect<LawResult> =>
+export const codecWrapping = <M>(codec: Mermaid.Codec<M>): Effect.Effect<void, LawError> =>
   wrappingLaw(
     `Mermaid codec ${codec.keyword}`,
     codec,
@@ -135,7 +135,7 @@ export const engineWrapping = <M>(
   drawable: Diagram.Drawable<M>,
   model: M,
   engine: Layout.Engine
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   wrappingLaw(`layout engine ${engine.name}`, engine, (e) =>
     Effect.orDie(Diagram.draw(
       { ...drawable, engines: [e, ...Array.filter(drawable.engines, (own) => own.name !== engine.name)] },
@@ -149,7 +149,7 @@ export const engineWrapping = <M>(
 export const boardWrapping = <M>(
   board: Board.Board<M>,
   drops: ReadonlyArray<{ readonly part: string; readonly into: string }>
-): Effect.Effect<LawResult> => {
+): Effect.Effect<void, LawError> => {
   const adapter = (w: Wrap<Board.ViewAdapter<M>>): Wrap<Board.Board<M>> => ({
     name: `${w.name} of its view adapter`,
     wrap: (b) => ({ ...b, viewAdapter: w.wrap(b.viewAdapter) })
@@ -169,7 +169,7 @@ export const boardWrapping = <M>(
 export const diagramWrapping = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   models?: ReadonlyArray<M>
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   wrappingLaw(`diagram ${diagram.name}`, diagram, (d) =>
     Effect.map(
       Effect.forEach(models ?? given(diagram, undefined), (model) => Effect.orDie(Diagram.draw(d, model)), {
@@ -188,32 +188,42 @@ export const layoutZeroGlobalStateLaw = <M>(
   drawable: Diagram.Drawable<M>,
   model: M,
   engine: Layout.Engine
-): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+): Effect.Effect<void, LawError, Text.TextMetrics> => {
   const law = "layout zero global state"
   const named = naming(model, engine.name)
   return Effect.gen(function*() {
     const offered = Record.keys((yield* Layout.Engines).engines)
-    if (offered.length > 0) return failed(law, offered, "Layout.Engines offers engines though no layer offered any")
+    if (offered.length > 0) {
+      return yield* failed(law, offered, "Layout.Engines offers engines though no layer offered any")
+    }
     if (Array.some(drawable.engines, (e) => e.name === engine.name)) {
-      return failed(law, engine.name, `${drawable.name} ships ${engine.name}: the law needs an engine it does not`)
+      return yield* failed(
+        law,
+        engine.name,
+        `${drawable.name} ships ${engine.name}: the law needs an engine it does not`
+      )
     }
     if (Array.some(Layout.builtins, (e) => e.name === engine.name)) {
-      return failed(law, engine.name, `Layout.builtins holds ${engine.name}, an engine made after it`)
+      return yield* failed(law, engine.name, `Layout.builtins holds ${engine.name}, an engine made after it`)
     }
     const before = yield* Effect.orDie(Diagram.draw(drawable, named))
     // @effect-diagnostics-next-line strictEffectProvide:off -- the offer is what the law checks: one draw is its whole scope
     const under = yield* Effect.provide(Effect.orDie(Diagram.draw(drawable, named)), Layout.register([engine]))
     const after = yield* Effect.orDie(Diagram.draw(drawable, named))
     if (!unknownEngine(before) || before.scene.engine === engine.name) {
-      return failed(law, before.scene.engine, `${engine.name} drew where nothing offered it`)
+      return yield* failed(law, before.scene.engine, `${engine.name} drew where nothing offered it`)
     }
     if (unknownEngine(under) || under.scene.engine !== engine.name) {
-      return failed(law, under.scene.engine, `${engine.name} did not draw where Layout.register offered it`)
+      return yield* failed(law, under.scene.engine, `${engine.name} did not draw where Layout.register offered it`)
     }
     if (!Equal.equals(before, after)) {
-      return failed(law, after.scene.engine, `the offer of ${engine.name} outlived its layer: drawn otherwise after it`)
+      return yield* failed(
+        law,
+        after.scene.engine,
+        `the offer of ${engine.name} outlived its layer: drawn otherwise after it`
+      )
     }
-    return passed(law)
+    return
   })
 }
 
@@ -224,21 +234,18 @@ export interface Provider<I, E = never, R = never> {
 }
 
 /**
- * A law suite run once under each provider of the service it needs: every result kept, its law named with its
- * provider (`drawTotal (under builtin)`). A provider whose layer fails to build is a failed law of its own.
+ * A law suite run once under each provider of the service it needs: every provider is tried, and those under which the
+ * suite does not hold fail together, each naming its provider (`drawTotal (under builtin)`). A provider whose layer
+ * fails to build is a failed law of its own.
  */
 export const providerSubstitutionLaw = <I, E, R, R2>(
-  suite: Effect.Effect<ReadonlyArray<LawResult>, never, I | R2>,
+  suite: Effect.Effect<void, LawError, I | R2>,
   providers: ReadonlyArray<Provider<I, E, R>>
-): Effect.Effect<ReadonlyArray<LawResult>, never, R | Exclude<R2, I>> =>
-  Effect.map(
-    Effect.forEach(providers, (provider) =>
-      // @effect-diagnostics-next-line strictEffectProvide:off -- each provider is the suite's entry point
-      Effect.provide(suite, provider.layer).pipe(
-        Effect.map(Array.map((r): LawResult => ({ ...r, law: `${r.law} (under ${provider.name})` }))),
-        Effect.catchCause((cause) =>
-          Effect.succeed([failed(`substitution (under ${provider.name})`, provider.name, Cause.pretty(cause))])
-        )
-      ), { concurrency: 1 }),
-    Array.flatten
-  )
+): Effect.Effect<void, LawError, R | Exclude<R2, I>> =>
+  every(Array.map(providers, ({ layer, name }) =>
+    // @effect-diagnostics-next-line strictEffectProvide:off -- each provider is the suite's entry point
+    guarded("substitution", Effect.provide(suite, layer)).pipe(
+      Effect.mapError(({ counterexample, law, message, replay }) =>
+        new LawError({ law: `${law} (under ${name})`, message, counterexample, replay })
+      )
+    )))

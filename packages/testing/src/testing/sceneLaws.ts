@@ -33,9 +33,9 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { dist } from "../internal/testing/measure.ts"
 import * as Oracle from "../internal/testing/oklab.ts"
-import { broken, brokenIf, check, overModelsWith, sharedDraw } from "../internal/testing/run.ts"
+import { broken, brokenIf, check, overModelsWith } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
-import type { CheckOptions, LawOptions, LawResult } from "./models.ts"
+import type { CheckOptions, LawError, LawOptions } from "./models.ts"
 
 export { clipAwareHitLaw, type HitTest } from "./clipHitLaw.ts"
 export { indexAgrees, traceAffine, traceOnBoundary, traceTotal } from "./traceLaws.ts"
@@ -133,7 +133,7 @@ const WrapArbitrary = /*#__PURE__*/ Arbitrary.schema(Wrap)
 export const groupsCompose = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   overModelsWith(
     "groupsCompose",
     diagram,
@@ -141,7 +141,7 @@ export const groupsCompose = <M, E>(
     { sx: 2, sy: 0.5, tx: 40, ty: -30, opacity: 0.5 },
     ([model, w]) =>
       Effect.gen(function*() {
-        const { camera: _camera, ...scene } = (yield* sharedDraw(diagram, model, { look: options?.look })).scene
+        const { camera: _camera, ...scene } = (yield* Diagram.drawTotal(diagram, model, { look: options?.look })).scene
         const off = Array.findFirst(scene.marks, (m) => {
           const o = Scene.effectiveOpacity(scene, m)
           return !Number.between(o, { minimum: 0, maximum: 1 })
@@ -197,7 +197,7 @@ const ZoomArbitrary = /*#__PURE__*/ Arbitrary.schema(Zoom)
  * Zoom keeps the point under the pointer: after `Camera.zoomAt` by any factor about any point of the viewport, the
  * world point that showed there shows there still, to within half a pixel.
  */
-export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("zoomAnchor", ZoomArbitrary, [zoomExample], (z) => {
     const camera = cameraOf(z)
     const viewport = { width: z.width, height: z.height }
@@ -218,7 +218,7 @@ export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> 
  * Unproject undoes project: a world point shown through any camera and brought back is where it was, to within a
  * millionth of a pixel (and of its size).
  */
-export const projectUnprojectRoundTripLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const projectUnprojectRoundTripLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("projectUnprojectRoundTrip", ZoomArbitrary, [zoomExample], (z) => {
     const camera = cameraOf(z)
     const viewport = { width: z.width, height: z.height }
@@ -344,7 +344,7 @@ const FlightArbitrary = /*#__PURE__*/ Arbitrary.schema(Flight)
  * closed form's; where the closed form's numbers overflow (a screen 1e300 px wide), the log-zoom's: the centre moved
  * evenly and the zoom's logarithm too.
  */
-export const flightLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const flightLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("flight", FlightArbitrary, [deepFlight, vastFlight], (f) => {
     const why = offFlight(f)
     return why === undefined ? Effect.void : broken(f, why)
@@ -412,7 +412,7 @@ const BlendArbitrary = /*#__PURE__*/ Arbitrary.schema(Blend)
  * is what premultiplying costs: no colour weighs more than twice another when every alpha is at least a half, and
  * sRGB's colours lie within 1 of each other in OKLab.
  */
-export const mixContinuous = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const mixContinuous = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("mixContinuous", BlendArbitrary, [blendExample], (b) => {
     const colors = Array.map(Array.take(b.colors, b.count), css)
     const one = shares(Array.take(b.weights, b.count))
@@ -488,7 +488,7 @@ const PairArbitrary = /*#__PURE__*/ Arbitrary.schema(Pair)
  * oracle works apart from the library (Ottosson's matrices, each colour's OKLab taken at its alpha), its alpha to the
  * fourth place.
  */
-export const mixOklabAgrees = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const mixOklabAgrees = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("mixOklabAgrees", PairArbitrary, [pairExample], (p) => {
     const from = css(p.from)
     const to = css(p.to)
@@ -560,7 +560,7 @@ const WideArbitrary = /*#__PURE__*/ Arbitrary.schema(Wide)
  * gamut (no channel past 0 or 1 by more than a millionth); and the gamut map keeps lightness: `toGamut` as light as
  * the colour, and the mixes in OKLab as light as the oracle's premultiplied mix.
  */
-export const inGamut = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const inGamut = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("inGamut", WideArbitrary, [wideExample, wideP3], (w) => {
     const wide = `oklch(${w.lightness} ${w.chroma} ${w.hue})`
     const lab = Oracle.labOfLch(w.lightness, w.chroma, w.hue)
@@ -593,7 +593,7 @@ const ViewportArbitrary = /*#__PURE__*/ Arbitrary.schema(Viewport.Schema)
  * A viewport survives JSON: any viewport its Schema draws, written as JSON (without its brand) and read back, is a
  * viewport again, equal to the one written but for its `undefined` fields, which are left out; a preset is too.
  */
-export const viewportSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<LawResult> =>
+export const viewportSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "viewportSchemaRoundTrip",
     ViewportArbitrary,
@@ -677,7 +677,7 @@ const ThreeDefsArbitrary = /*#__PURE__*/ Arbitrary.schema(ThreeDefs)
 export const combinerDefsLaw = (
   options?: CheckOptions,
   combiner: Combiner.Combiner<Scene.Defs> = Scene.CombinerDefs
-): Effect.Effect<LawResult> =>
+): Effect.Effect<void, LawError> =>
   check("combinerDefs", ThreeDefsArbitrary, [[{}, {}, {}]], ([a, b, c]) => {
     const { combine } = combiner
     if (!Equal.equals(combine(combine(a, b), c), combine(a, combine(b, c)))) return broken([a, b, c], "not associative")

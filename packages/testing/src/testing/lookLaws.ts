@@ -18,8 +18,8 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { isRec, rec } from "../internal/testing/doc.ts"
-import { broken, brokenIf, failed, overModelsWith, passed, sharedDraw } from "../internal/testing/run.ts"
-import type { LawOptions, LawResult } from "./models.ts"
+import { broken, brokenIf, overModelsWith } from "../internal/testing/run.ts"
+import type { LawError, LawOptions, LawResult } from "./models.ts"
 
 /**
  * The look passes `Look.audit`, and authors' colours keep it: every CSS colour name, tinted, is a wash on which the
@@ -27,7 +27,13 @@ import type { LawOptions, LawResult } from "./models.ts"
  */
 export const contrast = (look: Look.Look): LawResult => {
   const found = Look.audit(look)
-  if (found.length > 0) return failed("contrast", found, Array.join(Array.map(found, (p) => p.message), "; "))
+  const failed = (counterexample: unknown, message: string): LawResult => ({
+    law: "contrast",
+    ok: false,
+    counterexample,
+    message
+  })
+  if (found.length > 0) return failed(found, Array.join(Array.map(found, (p) => p.message), "; "))
   for (const css of Color.names()) {
     const { swatch, problems } = Look.tint(look, css)
     for (const [scheme, palette] of Look.schemesOf(look)) {
@@ -36,7 +42,6 @@ export const contrast = (look: Look.Look): LawResult => {
         const ratio = Option.getOrElse(Color.ratio(palette[token], wash), () => 0)
         if (problems.length > 0 || ratio < least) {
           return failed(
-            "contrast",
             { css, scheme, token, ratio },
             `${token} on ${css}'s ${scheme} tint is under ${least}:1`
           )
@@ -44,7 +49,7 @@ export const contrast = (look: Look.Look): LawResult => {
       }
     }
   }
-  return passed("contrast")
+  return { law: "contrast", ok: true }
 }
 
 /** What of an override is colour: its palettes but their dashes. A type reads them as it draws, so they redraw. */
@@ -124,11 +129,9 @@ const OverrideArbitrary = /*#__PURE__*/ Arbitrary.schema(Look.OverrideSchema)
 export const paintOnly = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+): Effect.Effect<void, LawError, Text.TextMetrics> => {
   const base = options?.look ?? Look.standard
   const draw = (model: M, look: Look.Look) => Effect.map(Diagram.drawTotal(diagram, model, { look }), (d) => d.scene)
-  // The base look's drawing is the other laws' too; a recoloured or restyled look is this law's alone.
-  const drawBase = (model: M) => Effect.map(sharedDraw(diagram, model, { look: base }), (d) => d.scene)
   return overModelsWith(
     "paintOnly",
     diagram,
@@ -141,7 +144,7 @@ export const paintOnly = <M, E>(
     },
     ([model, { colours, defs }]) =>
       Effect.gen(function*() {
-        const before = yield* drawBase(model)
+        const before = yield* draw(model, base)
         const recoloured = Look.merge(base, colours)
         const work = Look.affects(base, recoloured)
         if (work === "layout") return yield* broken({ colours }, "a change of palettes takes layout")

@@ -8,7 +8,7 @@ import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Mix from "effect-diagram/Mix"
-import { dragFeel, type LawResult } from "effect-diagram/testing"
+import { dragFeel } from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
@@ -92,9 +92,9 @@ interface Known {
 
 const KNOWN: ReadonlyArray<Known> = []
 
-type Entry = LawResult & { readonly checked: number }
-
-class FeelResults extends Context.Service<FeelResults, ReadonlyMap<DragTesting.Law, Entry>>()("posing-feel/Results") {}
+class FeelResults
+  extends Context.Service<FeelResults, ReadonlyMap<DragTesting.Law, DragTesting.Result>>()("posing-feel/Results")
+{}
 
 const resultsLayer = (id: Grabbed) =>
   Layer.effect(

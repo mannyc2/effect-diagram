@@ -6,6 +6,7 @@
  * `betweenFarField` (far outside the anchors, a blend mixes at most two of the listed renders). The weights themselves
  * are not in a preview: the last two laws read them off the scene, which is as close as a black box gets.
  */
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
@@ -13,62 +14,86 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import { check, HZ120, rest, type Run, type Seen, settledPreview, walk } from "../drive.ts"
+import { check, holds, HZ120, rest, type Run, type Seen, settledPreview } from "../drive.ts"
 import { shownFrom, type Starts, startsOf, walkKeeping } from "../epochs.ts"
-import { type Anchor, anchorPoints, heldGrip, heldIn, pressAt, ready, screenAnchors, session } from "../look.ts"
+import {
+  type Anchor,
+  anchorPoints,
+  arrive,
+  heldGrip,
+  heldIn,
+  missOf,
+  pressAt,
+  readySession,
+  screenAnchors,
+  settleFrames
+} from "../look.ts"
 import { line, middleOf, shuffle, through, toSegment } from "../paths.ts"
-import { type Frame, frameOf, leewayOf, type Near, outrunNear, ratesNear } from "../rate.ts"
-import { type Drawn, drawnOf, hyp, markChange, mostChanged, partMarks, type Point } from "../space.ts"
+import { isRated, leewayOf, type Near, type Outrun, outrunNear, ratesNear } from "../rate.ts"
+import { type Drawn, drawnOf, hyp, idsOf, markChange, mostChanged, partMarks, type Point } from "../space.ts"
 import { sameAction } from "./stamps.ts"
 
-/** Samples enough for any fade to end by time: `2 · admitMs` at 120 Hz. */
-export const settleFrames = <S, A, R, E>(ctx: Ctx<S, A, R, E>): number => Math.ceil((2 * ctx.feel.admitMs) / HZ120)
+/** Two previews held to the rate, and the scene each is read by: the one it shows, or its state's own. */
+interface Step<A> {
+  readonly seen: readonly [Seen<A>, Seen<A>]
+  readonly scenes: readonly [Scene.Scene, Scene.Scene]
+}
 
 /**
  * Each continuous preview, settled or not, with the last settled one before it in its epoch, none but continuous ones
  * between: the last whose scene stands for its state (an unsettled preview's need not yet: drag-semantics §5).
  */
-const sinceSettled = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> => {
-  const out: Array<readonly [Seen<A>, Seen<A>]> = []
+const sinceSettled = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<Step<A>> => {
+  const out: Array<Step<A>> = []
   let last: Seen<A> | undefined
   for (const b of seen) {
-    if (!b.preview.continuous) {
-      last = undefined
-      continue
+    const { continuous, epoch, scene, settled } = b.preview
+    if (continuous && last?.preview.epoch === epoch) {
+      out.push({ seen: [last, b], scenes: [last.preview.scene, scene] })
     }
-    if (last !== undefined && last.preview.epoch === b.preview.epoch) out.push([last, b])
-    if (b.preview.settled) last = b
+    last = !continuous ? undefined : settled ? b : last
   }
   return out
 }
 
 /** Each settled continuous preview with the settled one before it in its epoch, none but continuous ones between. */
-const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> =>
-  Array.filter(sinceSettled(seen), ([, b]) => b.preview.settled)
+const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<Step<A>> =>
+  Array.filter(sinceSettled(seen), ({ seen: [, b] }) => b.preview.settled)
 
 /**
- * Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), no mark changes more
- * than twice what the listed states change per px of the pointer's move, at the press or where either preview's state
- * is (`near`), and half a px, and as much as two the pointer passes and cannot tell apart change it (`rate.ts`).
+ * Holds each step to the rate: no mark changes more than twice what the listed states change per px of the pointer's
+ * move, at the press or where either preview's state is (`near`), and half a px, and as much as two the pointer passes
+ * and cannot tell apart change it (`rate.ts`), and `paid` px besides, by the pointer's move and its time. Where the
+ * listed states give no rate, there is none to hold it to.
  */
+const kept = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  near: Near<A, R>,
+  steps: ReadonlyArray<Step<A>>,
+  says: (most: Outrun, d: number) => string,
+  paid: (d: number, dt: number) => number = () => 0
+) =>
+  Effect.forEach(steps.length > 0 && isRated(leewayOf(ctx)) ? steps : [], ({ scenes, seen }) =>
+    Effect.gen(function*() {
+      const [{ sample: from }, { preview, sample: to }] = seen
+      const d = hyp(from.at, to.at)
+      const most = yield* outrunNear(ctx, near, seen, scenes, d, paid(d, to.t - from.t))
+      yield* holds(ctx, most.change <= most.allowed, says(most, d), () => ({
+        allowed: most.allowed,
+        at: to.at,
+        matchId: preview.matchId,
+        settled: preview.settled
+      }))
+    }), { concurrency: 1, discard: true })
+
+/** Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), as `kept` holds them. */
 export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
-  Effect.gen(function*() {
-    const pairs = settledPairs(run.seen)
-    if (pairs.length === 0) return
-    const leeway = leewayOf(ctx)
-    if (Option.isNone(leeway)) return
-    for (const [a, b] of pairs) {
-      const d = hyp(a.sample.at, b.sample.at)
-      const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
-      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], frames, d)
-      yield* check(
-        most.change <= most.allowed,
-        `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`,
-        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId })
-      )
-      ctx.tally.checked += 1
-    }
-  })
+  kept(
+    ctx,
+    near,
+    settledPairs(run.seen),
+    (most, d) => `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`
+  )
 
 /**
  * How much of a whole fade the pointer pays for from one sample to another, `d` px and `dt` ms apart (spec 04 §3.1's
@@ -93,29 +118,16 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
  * pointer pays (drag-semantics §5), and a frame that shows more of it, while its renders run too, jumps.
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
-  Effect.gen(function*() {
-    const pairs = sinceSettled(run.seen)
-    if (pairs.length === 0) return
-    const leeway = leewayOf(ctx)
-    if (Option.isNone(leeway)) return
-    for (const [a, b] of pairs) {
-      const d = hyp(a.sample.at, b.sample.at)
-      const paid = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
-      const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
-      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], frames, d, paid)
-      yield* check(
-        most.change <= most.allowed,
-        `mark ${most.id} moved ${most.change.toFixed(2)} px from the last settled frame, past the ${
-          most.allowed.toFixed(2)
-        } px the pointer's ${d.toFixed(2)} px move explains with the fade it pays for`,
-        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId, settled: b.preview.settled })
-      )
-      ctx.tally.checked += 1
-    }
-  })
-
-/** A frame's state shown, drawn: none where its epoch's spec lists it; else why it cannot be drawn from its start. */
-type Drawing = Result.Result<Option.Option<Frame>, string>
+  kept(
+    ctx,
+    near,
+    sinceSettled(run.seen),
+    (most, d) =>
+      `mark ${most.id} moved ${most.change.toFixed(2)} px from the last settled frame, past the ${
+        most.allowed.toFixed(2)
+      } px the pointer's ${d.toFixed(2)} px move explains with the fade it pays for`,
+    (d, dt) => admitted(ctx, d, dt) * ctx.diag
+  )
 
 /**
  * The state a preview shows, drawn by the law through the target's own `render` from its epoch's own start (the
@@ -126,15 +138,14 @@ const drawShown = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
   starts: Starts<S, A>,
   p: Drag.Preview<A>
-): Effect.Effect<Drawing, never, R> =>
+): Effect.Effect<Result.Result<Option.Option<Scene.Scene>, string>, never, R> =>
   Effect.gen(function*() {
-    const start = starts.get(p.epoch) ?? Result.fail(`its start is not known: epoch ${p.epoch} was never seen`)
     if (Option.isNone(p.shown)) return Result.succeed(Option.none())
-    if (Result.isFailure(start)) return Result.fail(start.failure)
     const shown = p.shown.value
-    const from = start.success
-    if (Array.some(from.listed, (l) => sameAction(ctx, l, shown))) return Result.succeed(Option.none())
-    return Result.map(yield* shownFrom(ctx, from, shown), (at) => Option.some(frameOf(at.scene)))
+    const start = starts.get(p.epoch) ?? Result.fail(`its start is not known: epoch ${p.epoch} was never seen`)
+    if (Result.isFailure(start)) return Result.fail(start.failure)
+    if (Array.some(start.success.listed, (l) => sameAction(ctx, l, shown))) return Result.succeed(Option.none())
+    return Result.map(yield* shownFrom(ctx, start.success, shown), (at) => Option.some(at.scene))
   })
 
 /**
@@ -152,65 +163,53 @@ const statesGlide = <S, A, R, E>(
   near: Near<A, R>
 ) =>
   Effect.gen(function*() {
-    const pairs = settledPairs(run.seen)
-    if (pairs.length === 0) return
-    const leeway = leewayOf(ctx)
-    if (Option.isNone(leeway)) return
-    const drawings = new Map<Seen<A>, Drawing>()
-    const drawingOf = (s: Seen<A>) =>
-      Effect.gen(function*() {
-        const known = drawings.get(s) ?? (yield* drawShown(ctx, starts, s.preview))
-        drawings.set(s, known)
-        return Result.getOrElse(known, () => Option.none<Frame>())
-      })
-    for (const [a, b] of pairs) {
-      const from = yield* drawingOf(a)
-      const to = yield* drawingOf(b)
-      if (Option.isNone(from) || Option.isNone(to)) continue
-      const d = hyp(a.sample.at, b.sample.at)
-      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], [from.value, to.value], d)
-      yield* check(
-        most.change <= most.allowed,
-        `the state shown jumped: mark ${most.id} moved ${most.change.toFixed(2)} px as the pointer moved ${
-          d.toFixed(2)
-        } px`,
-        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId })
+    const steps = settledPairs(run.seen)
+    if (steps.length === 0 || !isRated(leewayOf(ctx))) return
+    const drawings = new Map(
+      yield* Effect.forEach(
+        new Set(Array.flatMap(steps, (step) => step.seen)),
+        (s) => Effect.map(drawShown(ctx, starts, s.preview), (drawing) => [s, drawing] as const),
+        { concurrency: 1 }
       )
-      ctx.tally.checked += 1
-    }
+    )
+    const drawn = (s: Seen<A>) =>
+      Option.flatten(Option.flatMap(Option.fromUndefinedOr(drawings.get(s)), Result.getSuccess))
+    const states = Array.flatMap(steps, ({ seen }): ReadonlyArray<Step<A>> =>
+      Option.match(Option.all([drawn(seen[0]), drawn(seen[1])]), {
+        onNone: () => [],
+        onSome: (scenes) => [{ seen, scenes }]
+      }))
+    yield* kept(ctx, near, states, (most, d) =>
+      `the state shown jumped: mark ${most.id} moved ${most.change.toFixed(2)} px as the pointer moved ${
+        d.toFixed(2)
+      } px`)
     // Every frame that shows a state its spec does not list, and those of them that cannot be drawn, with why.
-    const undrawn: Array<readonly [Seen<A>, string]> = []
-    let frames = 0
-    for (const [s, d] of drawings) {
-      if (Result.isSuccess(d) && Option.isNone(d.success)) continue
-      frames += 1
-      if (Result.isFailure(d)) undrawn.push([s, d.failure])
-    }
+    const frames = Array.filter([...drawings], ([, d]) =>
+      Result.isFailure(d) || Option.isSome(d.success))
+    const undrawn = Array.flatMap(frames, ([s, d]) => (Result.isFailure(d) ? [{ s, why: d.failure }] : []))
     const [first] = undrawn
-    if (first === undefined) return
+    if (first === undefined) {
+      return
+    }
     yield* check(
       false,
-      `${undrawn.length} of ${frames} frames show a state that cannot be drawn from its epoch's start (epoch ${
-        first[0].preview.epoch
-      }: ${first[1]})`,
-      () => ({ at: first[0].sample.at, matchId: first[0].preview.matchId })
+      `${undrawn.length} of ${frames.length} frames show a state that cannot be drawn from its epoch's start (epoch ${first.s.preview.epoch}: ${first.why})`,
+      () => ({ at: first.s.sample.at, matchId: first.s.preview.matchId })
     )
   })
 
 /** The anchors on the screen, in a seeded order, with points `reach` px past the first and the last. */
 const sweep = <S, A, R, E>(ctx: Ctx<S, A, R, E>, reach: number): ReadonlyArray<Point> => {
   const points = shuffle(ctx.random, anchorPoints(ctx))
-  const first = points[0]
-  const last = points[points.length - 1]
-  if (first === undefined || last === undefined) return []
+  const m = middleOf(points)
   const out = (p: Point) => {
-    const m = middleOf(points)
     const d = hyp(p, m)
     return d < 1
       ? { x: p.x + reach, y: p.y }
       : { x: p.x + ((p.x - m.x) * reach) / d, y: p.y + ((p.y - m.y) * reach) / d }
   }
-  return [out(first), ...points, out(last)]
+  const past = (end: Option.Option<Point>) => Option.toArray(Option.map(end, out))
+  return [...past(Array.head(points)), ...points, ...past(Array.last(points))]
 }
 
 /**
@@ -219,13 +218,12 @@ const sweep = <S, A, R, E>(ctx: Ctx<S, A, R, E>, reach: number): ReadonlyArray<P
  * (feel/rate.ts `Twins`; spec 04 §4.1 item 4, M2).
  */
 const twinReach = (anchors: ReadonlyArray<Point>, p: Point): number => {
-  let most = Array.reduce(anchors, Infinity, (d, a) => Math.min(d, hyp(a, p)))
-  Array.forEach(anchors, (a, i) => {
-    for (const b of anchors.slice(i + 1)) {
-      if (hyp(a, b) < 1 && hyp(a, p) <= 1 && hyp(b, p) <= 1) most = Math.max(most, hyp(a, p), hyp(b, p))
-    }
-  })
-  return most
+  const by = Array.filter(anchors, (a) => hyp(a, p) <= 1)
+  const twins = Array.filter(by, (a) => Array.some(by, (b) => b !== a && hyp(a, b) < 1))
+  return Math.max(
+    Number.ReducerMin.combineAll(Array.map(anchors, (a) => hyp(a, p))),
+    ...Array.map(twins, (a) => hyp(a, p))
+  )
 }
 
 /**
@@ -245,26 +243,27 @@ const drawnAtRest = <S, A, R, E>(
 ) =>
   Effect.gen(function*() {
     for (const end of ends) {
-      for (const [e, spec] of yield* walkKeeping(run, line(run.sample.at, end, 6), HZ120)) {
+      for (const [e, spec] of yield* walkKeeping(run, line(run.sample.at, end, 6))) {
         if (!specs.has(e)) specs.set(e, spec)
       }
-      yield* rest(run, settleFrames(ctx), HZ120)
+      yield* rest(run, settleFrames(ctx))
       const p = yield* settledPreview(run)
-      const drawing = p.continuous ? yield* drawShown(ctx, yield* startsOf(ctx, run.seen, specs), p) : undefined
-      if (drawing === undefined || Result.isFailure(drawing) || Option.isNone(drawing.success)) continue
+      if (!p.continuous) continue
+      const drawing = yield* drawShown(ctx, yield* startsOf(ctx, run.seen, specs), p)
+      if (Result.isFailure(drawing) || Option.isNone(drawing.success)) continue
       const floats = ctx.driver.floats?.(specs.get(p.epoch) ?? ctx.spec, p.matchId) ?? false
-      const held = floats ? partMarks(p.scene, heldIn(ctx, p)) : new Set<string>()
-      const most = mostChanged(drawnOf(p.scene), drawing.success.value.drawn, ctx.zoom, ctx.diag, (id) => held.has(id))
-      const miss = floats ? Option.match(heldGrip(ctx, p), { onNone: () => Infinity, onSome: (g) => hyp(g, end) }) : 0
+      const held = floats ? partMarks(p.scene, heldIn(ctx, p)) : undefined
+      const most = mostChanged(ctx, p.scene, drawing.success.value, held)
+      const miss = floats ? missOf(ctx, p, end) : 0
       const what = most.change > 0.5
         ? `mark ${most.id} is ${most.change.toFixed(2)} px from where the state shown draws it`
         : `the floating part's grabbed point is ${miss.toFixed(2)} px from the pointer`
-      yield* check(
+      yield* holds(
+        ctx,
         most.change <= 0.5 && miss <= 0.5,
         `at rest past the anchors, ${what}`,
         () => ({ pointer: end, matchId: p.matchId })
       )
-      ctx.tally.checked += 1
     }
   })
 
@@ -275,28 +274,25 @@ const drawnAtRest = <S, A, R, E>(
  * the anchors, the preview is the state it shows, drawn (`drawnAtRest`).
  */
 export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  session(ctx, { opened: true }, (run) =>
-    Effect.gen(function*() {
-      yield* ready(ctx, run)
-      const anchors = anchorPoints(ctx)
-      if (anchors.length === 0) return
-      const from = run.seen.length
-      const swept = sweep(ctx, 40)
-      const specs = new Map(yield* walkKeeping(run, through(run.sample.at, swept, 1.5), HZ120))
-      for (const s of run.seen.slice(from)) {
-        if (!s.preview.continuous || !s.preview.settled) continue
-        const grip = heldGrip(ctx, s.preview)
-        const reach = twinReach(anchors, s.sample.at)
-        const miss = Option.match(grip, { onNone: () => Infinity, onSome: (g) => hyp(g, s.sample.at) })
-        yield* check(
-          miss <= reach + 0.5,
-          `the grabbed point is ${miss.toFixed(2)} px from the pointer, ${reach.toFixed(2)} px from a listed state`,
-          () => ({ pointer: s.sample.at, grip: Option.getOrUndefined(grip), matchId: s.preview.matchId })
-        )
-        ctx.tally.checked += 1
-      }
-      yield* drawnAtRest(ctx, run, specs, Array.getSomes([Array.last(swept), Array.head(swept)]))
-    }))
+  readySession(ctx, function*(run) {
+    const anchors = anchorPoints(ctx)
+    if (anchors.length === 0) return
+    const from = run.seen.length
+    const swept = sweep(ctx, 40)
+    const specs = yield* walkKeeping(run, through(run.sample.at, swept, 1.5))
+    for (const { preview: p, sample: { at } } of run.seen.slice(from)) {
+      if (!p.continuous || !p.settled) continue
+      const reach = twinReach(anchors, at)
+      const miss = missOf(ctx, p, at)
+      yield* holds(
+        ctx,
+        miss <= reach + 0.5,
+        `the grabbed point is ${miss.toFixed(2)} px from the pointer, ${reach.toFixed(2)} px from a listed state`,
+        () => ({ pointer: at, grip: Option.getOrUndefined(heldGrip(ctx, p)), matchId: p.matchId })
+      )
+    }
+    yield* drawnAtRest(ctx, run, specs, Array.getSomes([Array.last(swept), Array.head(swept)]))
+  })
 
 /**
  * `blend`: walking in 1.5 px steps through the anchors and well past them, settling at each, continuous previews glide
@@ -304,47 +300,22 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
  * (`paced`), and the state each shows glides too (`statesGlide`).
  */
 export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  session(ctx, { opened: true }, (run) =>
-    Effect.gen(function*() {
-      yield* ready(ctx, run)
-      const far = sweep(ctx, 2 * ctx.feel.farPx)
-      const specs = yield* walkKeeping(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
-      const starts = yield* startsOf(ctx, run.seen, specs)
-      const near = ratesNear(ctx, Effect.succeed(starts))
-      yield* glides(ctx, run, near)
-      yield* paced(ctx, run, near)
-      yield* statesGlide(ctx, run, starts, near)
-    }))
+  readySession(ctx, function*(run) {
+    const far = sweep(ctx, 2 * ctx.feel.farPx)
+    const specs = yield* walkKeeping(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5))
+    const starts = yield* startsOf(ctx, run.seen, specs)
+    const near = ratesNear(ctx, starts)
+    yield* glides(ctx, run, near)
+    yield* paced(ctx, run, near)
+    yield* statesGlide(ctx, run, starts, near)
+  })
 
 /** How near a preview must come to a render to be it: a twentieth of a screen px. */
 const EXACT = 0.05
 
-/** A twin of a listed state: its render, and how far apart the two draw each mark, by id. */
-interface Twin {
-  readonly render: ReadonlyMap<string, Drawn>
-  readonly apart: ReadonlyMap<string, number>
-}
-
-/**
- * The listed state at `a`'s twins: the listed states whose anchors lie under a screen px from its, which the pointer
- * cannot tell from it (feel/rate.ts `Twins`), each with how far apart the two draw each mark. Empty without twins.
- */
-const twinsOf = <S, A, R, E>(
-  ctx: Ctx<S, A, R, E>,
-  anchors: ReadonlyArray<Anchor<S, A>>,
-  a: Anchor<S, A>
-): ReadonlyArray<Twin> => {
-  const own = drawnOf(a.listed.scene)
-  return Array.flatMap(anchors, (b) => {
-    if (b === a || hyp(a.at, b.at) >= 1) return []
-    const render = drawnOf(b.listed.scene)
-    const apart = new Map<string, number>()
-    for (const id of new Set([...own.keys(), ...render.keys()])) {
-      apart.set(id, markChange(own.get(id), render.get(id), ctx.zoom, ctx.diag))
-    }
-    return [{ render, apart }]
-  })
-}
+/** The listed states at `a`'s twins: those whose anchors lie under a screen px from its (feel/rate.ts `Twins`). */
+const twinsOf = <S, A>(anchors: ReadonlyArray<Anchor<S, A>>, a: Anchor<S, A>): ReadonlyArray<Scene.Scene> =>
+  Array.flatMap(anchors, (b) => (b === a || hyp(a.at, b.at) >= 1 ? [] : [b.listed.scene]))
 
 /** How far a mark lies past what a render, or a split between it and a twin, allows it. */
 interface Past {
@@ -353,34 +324,33 @@ interface Past {
   readonly past: number
   /** How far off the render it lies, and off the twin of the split it lies nearest. */
   readonly change: number
-  readonly twin: number | undefined
+  readonly twin?: number | undefined
   /** How far the two draw it apart; with the render alone, the most any twin does; 0 with no twin. */
   readonly apart: number
 }
 
 /**
- * The mark that lies furthest past what `a`'s render and its twins allow: within `EXACT` of the render alone, or of a
- * split between it and a twin, as far off each of the two as they draw it apart. A mark off the render by the twins'
- * split, away from the twin, lies past the twin's render by twice it.
+ * The mark that lies furthest past what a listed state's render and its twins allow: within `EXACT` of the render
+ * alone, or of a split between it and a twin, as far off each of the two as they draw it apart. A mark off the render by
+ * the twins' split, away from the twin, lies past the twin's render by twice it.
  */
 const mostPast = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
-  shown: ReadonlyMap<string, Drawn>,
-  render: ReadonlyMap<string, Drawn>,
-  twins: ReadonlyArray<Twin>
+  shown: Scene.Scene,
+  render: Scene.Scene,
+  twins: ReadonlyArray<Scene.Scene>
 ): Past => {
-  let most: Past = { id: "", past: 0, change: 0, twin: undefined, apart: 0 }
-  const ids = new Set([...shown.keys(), ...render.keys(), ...Array.flatMap(twins, (t) => [...t.render.keys()])])
-  for (const id of ids) {
-    const change = markChange(shown.get(id), render.get(id), ctx.zoom, ctx.diag)
-    const widest = Array.reduce(twins, 0, (w, t) => Math.max(w, t.apart.get(id) ?? 0))
-    let best: Past = { id, past: change, change, twin: undefined, apart: widest }
-    for (const t of twins) {
-      const apart = t.apart.get(id) ?? 0
-      const twin = markChange(shown.get(id), t.render.get(id), ctx.zoom, ctx.diag)
-      const past = Math.max(change, twin) - apart
-      if (past <= best.past) best = { id, past, change, twin, apart }
-    }
+  const off = (a: Scene.Scene, b: Scene.Scene, id: string) => markChange(ctx, drawnOf(a).get(id), drawnOf(b).get(id))
+  let most: Past = { id: "", past: 0, change: 0, apart: 0 }
+  for (const id of new Set([...idsOf(shown, render), ...Array.flatMap(twins, (t) => [...drawnOf(t).keys()])])) {
+    const change = off(shown, render, id)
+    const splits = Array.map(twins, (t): Past => {
+      const apart = off(render, t, id)
+      const twin = off(shown, t, id)
+      return { id, past: Math.max(change, twin) - apart, change, twin, apart }
+    })
+    const alone: Past = { id, past: change, change, apart: Math.max(0, ...Array.map(splits, (s) => s.apart)) }
+    const best = Array.reduce(splits, alone, (least, s) => (s.past <= least.past ? s : least))
     if (best.past > most.past) most = best
   }
   return most
@@ -393,37 +363,29 @@ const mostPast = <S, A, R, E>(
  * `EXACT` px.
  */
 export const betweenExactAtVertices = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  session(ctx, { opened: true }, (run) =>
-    Effect.gen(function*() {
-      yield* ready(ctx, run)
-      const anchors = screenAnchors(ctx)
-      for (const a of shuffle(ctx.random, anchors)) {
-        yield* walk(run, line(run.sample.at, a.at, 6), HZ120)
-        yield* rest(run, settleFrames(ctx), HZ120)
-        const p = yield* settledPreview(run)
-        if (!p.continuous) continue
-        const most = mostPast(ctx, drawnOf(p.scene), drawnOf(a.listed.scene), twinsOf(ctx, anchors, a))
-        const twin = most.twin === undefined ? "" : ` and ${most.twin.toFixed(3)} px off its twin's`
-        const twins = most.apart > 0 ? `, past the ${most.apart.toFixed(3)} px the twins draw it apart` : ""
-        yield* check(
-          most.past <= EXACT,
-          `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render${twin}${twins}`,
-          () => ({ anchor: a.at, matchId: p.matchId })
-        )
-        ctx.tally.checked += 1
-      }
-    }))
+  readySession(ctx, function*(run) {
+    const anchors = screenAnchors(ctx)
+    for (const a of shuffle(ctx.random, anchors)) {
+      const p = yield* arrive(ctx, run, a.at)
+      if (!p.continuous) continue
+      const most = mostPast(ctx, p.scene, a.listed.scene, twinsOf(anchors, a))
+      const twin = most.twin === undefined ? "" : ` and ${most.twin.toFixed(3)} px off its twin's`
+      const twins = most.apart > 0 ? `, past the ${most.apart.toFixed(3)} px the twins draw it apart` : ""
+      yield* holds(
+        ctx,
+        most.past <= EXACT,
+        `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render${twin}${twins}`,
+        () => ({ anchor: a.at, matchId: p.matchId })
+      )
+    }
+  })
 
 // ── The far field ─────────────────────────────────────────────────────────────
 
 const cross = (o: Point, a: Point, b: Point): number => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
 
-/** Which way the path `o → a → p` turns at `a`: positive to the left. */
-const turn = (out: ReadonlyArray<Point>, p: Point): number => {
-  const o = out[out.length - 2]
-  const a = out[out.length - 1]
-  return o === undefined || a === undefined ? 1 : cross(o, a, p)
-}
+/** Which way a path turns at its last point, going on to `p`: positive to the left, and where it has no two yet. */
+const turn = ([o, a]: ReadonlyArray<Point>, p: Point): number => o === undefined || a === undefined ? 1 : cross(o, a, p)
 
 /** The convex hull of some points, counter-clockwise (Andrew's monotone chain). */
 const hullOf = (points: ReadonlyArray<Point>): ReadonlyArray<Point> => {
@@ -432,12 +394,12 @@ const hullOf = (points: ReadonlyArray<Point>): ReadonlyArray<Point> => {
   const chain = (ps: ReadonlyArray<Point>) => {
     const out: Array<Point> = []
     for (const p of ps) {
-      while (out.length >= 2 && turn(out, p) <= 0) out.pop()
+      while (turn(out.slice(-2), p) <= 0) out.pop()
       out.push(p)
     }
     return out.slice(0, -1)
   }
-  return [...chain(sorted), ...chain([...sorted].reverse())]
+  return [...chain(sorted), ...chain(sorted.reverse())]
 }
 
 /** How far a point lies outside a hull: zero inside it. */
@@ -450,37 +412,23 @@ const outsideHull = (hull: ReadonlyArray<Point>, p: Point): number => {
 /** Points far outside the anchors: past each, away from their middle and across the line they make, 1.5 to 6 `farPx`. */
 const farPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>, anchors: ReadonlyArray<Point>): ReadonlyArray<Point> => {
   const m = middleOf(anchors)
-  let ux = 1
-  let uy = 0
-  let longest = 1
-  for (const a of anchors) {
-    for (const b of anchors) {
-      const d = hyp(a, b)
-      if (d > longest) {
-        ux = (b.x - a.x) / d
-        uy = (b.y - a.y) / d
-        longest = d
-      }
-    }
-  }
-  const out: Array<Point> = []
-  for (const a of anchors) {
-    const d = hyp(a, m)
-    const [ox, oy] = d < 1 ? [ux, uy] : [(a.x - m.x) / d, (a.y - m.y) / d]
-    for (const k of [1.5, 3, 6]) {
+  const sides = Array.flatMap(anchors, (a) => Array.map(anchors, (b) => ({ x: b.x - a.x, y: b.y - a.y })))
+  const long = (v: Point) => Math.hypot(v.x, v.y)
+  const unit = (v: Point): Point => ({ x: v.x / long(v), y: v.y / long(v) })
+  const u = unit(Array.reduce(sides, { x: 1, y: 0 }, (w, v) => (long(v) > long(w) ? v : w)))
+  return Array.flatMap(anchors, (a) => {
+    const o = hyp(a, m) < 1 ? u : unit({ x: a.x - m.x, y: a.y - m.y })
+    return Array.flatMap([1.5, 3, 6], (k) => {
       const r = k * ctx.feel.farPx
-      out.push({ x: a.x + ox * r, y: a.y + oy * r }, { x: a.x - uy * r, y: a.y + ux * r }, {
-        x: a.x + uy * r,
-        y: a.y - ux * r
-      })
-    }
-  }
-  return out
+      return Array.map([o, { x: -u.y, y: u.x }, { x: u.y, y: -u.x }], (v) => ({ x: a.x + v.x * r, y: a.y + v.y * r }))
+    })
+  })
 }
 
-/** A mark as a share `t` of the way between two drawings would draw it: its box's edges and its opacity. */
-const edges = (d: Drawn): ReadonlyArray<number> => [d.box.x, d.box.y, d.box.x + d.box.width, d.box.y + d.box.height]
+/** A box's edges. */
+const edges = ({ box: b }: Drawn): ReadonlyArray<number> => [b.x, b.y, b.x + b.width, b.y + b.height]
 
+/** How far a drawing lies from the mix of two, a share `t` of the way: the most any mark's edge or opacity does. */
 const mixError = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
   shown: ReadonlyMap<string, Drawn>,
@@ -488,25 +436,15 @@ const mixError = <S, A, R, E>(
   b: ReadonlyMap<string, Drawn>,
   t: number
 ): number => {
-  const s = 1 - t
-  const zoom = ctx.zoom
-  const diag = ctx.diag
   let worst = 0
   for (const [id, mark] of shown) {
-    const qa = a.get(id)
-    const qb = b.get(id)
-    const p = qa ?? qb
-    const q = qb ?? qa
+    const p = a.get(id) ?? b.get(id)
+    const q = b.get(id) ?? a.get(id)
     if (p === undefined || q === undefined) return Infinity
-    const pb = p.box
-    const qb2 = q.box
-    const mb = mark.box
-    const dx0 = Math.abs(mb.x - (pb.x * s + qb2.x * t)) * zoom
-    const dy0 = Math.abs(mb.y - (pb.y * s + qb2.y * t)) * zoom
-    const dx1 = Math.abs(mb.x + mb.width - ((pb.x + pb.width) * s + (qb2.x + qb2.width) * t)) * zoom
-    const dy1 = Math.abs(mb.y + mb.height - ((pb.y + pb.height) * s + (qb2.y + qb2.height) * t)) * zoom
-    const op = Math.abs(mark.opacity - ((qa?.opacity ?? 0) * s + (qb?.opacity ?? 0) * t)) * diag
-    worst = Math.max(worst, dx0, dy0, dx1, dy1, op)
+    const mixed = Array.zipWith(edges(p), edges(q), (x, y) => x * (1 - t) + y * t)
+    const off = Array.zipWith(edges(mark), mixed, (x, y) => Math.abs(x - y) * ctx.zoom)
+    const shows = (a.get(id)?.opacity ?? 0) * (1 - t) + (b.get(id)?.opacity ?? 0) * t
+    worst = Math.max(worst, ...off, Math.abs(mark.opacity - shows) * ctx.diag)
   }
   return worst
 }
@@ -518,53 +456,40 @@ const within = <S, A, R, E>(
   candidates: ReadonlyArray<ReadonlyMap<string, Drawn>>
 ): boolean => {
   const slack = 0.5 / ctx.zoom
-  for (const [id, mark] of shown) {
-    const spans = Array.filterMap(candidates, (c) => Result.fromNullishOr(c.get(id), () => undefined))
-    if (spans.length === 0) return false
-    const own = edges(mark)
-    for (let k = 0; k < own.length; k++) {
-      const at = Array.map(spans, (d) => edges(d)[k] ?? 0)
-      const lo = Array.reduce(at, Infinity, (m, v) => Math.min(m, v))
-      const hi = Array.reduce(at, -Infinity, (m, v) => Math.max(m, v))
-      if (!Number.between(own[k] ?? 0, { minimum: lo - slack, maximum: hi + slack })) return false
-    }
-  }
-  return true
+  return Array.every([...shown], ([id, mark]) => {
+    const spans = Array.flatMap(candidates, (c) => Option.toArray(Option.map(Option.fromUndefinedOr(c.get(id)), edges)))
+    return spans.length > 0 && Array.every(edges(mark), (own, k) => {
+      const at = Array.map(spans, (s) => s[k] ?? 0)
+      return Number.between(own, {
+        minimum: Number.ReducerMin.combineAll(at) - slack,
+        maximum: Number.ReducerMax.combineAll(at) + slack
+      })
+    })
+  })
 }
 
 /**
- * The nearest a drawing comes to a mix of two candidates (or one), in screen px: the best pair at its best share.
- * Stops as soon as a candidate or pair meets `goal` (0.5 px), so passing points skip the remaining pairs while any
- * failing point still searches every pair to report its true distance.
+ * The nearest a drawing comes to a mix of two candidates (or one), in screen px: the best pair at its best share, or the
+ * first found within half a px, past which none is looked for.
  */
 const nearestMix = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
   shown: ReadonlyMap<string, Drawn>,
-  candidates: ReadonlyArray<ReadonlyMap<string, Drawn>>,
-  goal = 0.5
+  candidates: ReadonlyArray<ReadonlyMap<string, Drawn>>
 ): number => {
+  const alone = Array.map(candidates, (a) => [a, a] as const)
+  const pairs = Array.flatMap(candidates, (a, i) => Array.map(candidates.slice(i + 1), (b) => [a, b] as const))
   let best = Infinity
-  for (const a of candidates) {
-    best = Math.min(best, mixError(ctx, shown, a, a, 0))
-    if (best <= goal) return best
-  }
-  for (let i = 0; i < candidates.length; i++) {
-    const a = candidates[i]
-    if (a === undefined) continue
-    for (let j = i + 1; j < candidates.length; j++) {
-      const b = candidates[j]
-      if (b === undefined) continue
-      let lo = 0
-      let hi = 1
-      for (let k = 0; k < 32; k++) {
-        const m1 = lo + (hi - lo) / 3
-        const m2 = hi - (hi - lo) / 3
-        if (mixError(ctx, shown, a, b, m1) <= mixError(ctx, shown, a, b, m2)) hi = m2
-        else lo = m1
-      }
-      best = Math.min(best, mixError(ctx, shown, a, b, (lo + hi) / 2))
-      if (best <= goal) return best
+  for (const [a, b] of [...alone, ...pairs]) {
+    let lo = 0
+    let hi = a === b ? 0 : 1
+    for (let k = 0; k < 32 && hi > lo; k++) {
+      const third = (hi - lo) / 3
+      if (mixError(ctx, shown, a, b, lo + third) <= mixError(ctx, shown, a, b, hi - third)) hi -= third
+      else lo += third
     }
+    best = Math.min(best, mixError(ctx, shown, a, b, (lo + hi) / 2))
+    if (best <= 0.5) break
   }
   return best
 }
@@ -574,32 +499,22 @@ const nearestMix = <S, A, R, E>(
  * renders (every mark within their span) is a mix of at most two of them (or the start), within half a px.
  */
 export const betweenFarField = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  session(ctx, { opened: true }, (run) =>
-    Effect.gen(function*() {
-      const anchors = anchorPoints(ctx)
-      if (anchors.length < 2) return
-      yield* ready(ctx, run)
-      const hull = hullOf(anchors)
-      const candidates: ReadonlyArray<ReadonlyMap<string, Drawn>> = [
-        drawnOf(ctx.scene),
-        ...Array.map(screenAnchors(ctx), (a) => drawnOf(a.listed.scene))
-      ]
-      for (const q of shuffle(ctx.random, farPoints(ctx, anchors))) {
-        yield* walk(run, line(run.sample.at, q, 12), HZ120)
-        yield* rest(run, settleFrames(ctx), HZ120)
-        const p = yield* settledPreview(run)
-        if (!p.continuous || outsideHull(hull, run.sample.at) < ctx.feel.farPx) continue
-        const shown = drawnOf(p.scene)
-        if (!within(ctx, shown, candidates)) continue
-        const error = nearestMix(ctx, shown, candidates)
-        yield* check(
-          error <= 0.5,
-          `far outside the anchors the blend is ${error.toFixed(2)} px from any mix of two listed states`,
-          () => ({
-            pointer: run.sample.at,
-            matchId: p.matchId
-          })
-        )
-        ctx.tally.checked += 1
-      }
-    }))
+  readySession(ctx, function*(run) {
+    const anchors = anchorPoints(ctx)
+    if (anchors.length < 2) return
+    const hull = hullOf(anchors)
+    const candidates = Array.map([ctx.scene, ...Array.map(screenAnchors(ctx), (a) => a.listed.scene)], drawnOf)
+    for (const q of shuffle(ctx.random, farPoints(ctx, anchors))) {
+      const p = yield* arrive(ctx, run, q, 12)
+      if (!p.continuous || outsideHull(hull, run.sample.at) < ctx.feel.farPx) continue
+      const shown = drawnOf(p.scene)
+      if (!within(ctx, shown, candidates)) continue
+      const error = nearestMix(ctx, shown, candidates)
+      yield* holds(
+        ctx,
+        error <= 0.5,
+        `far outside the anchors the blend is ${error.toFixed(2)} px from any mix of two listed states`,
+        () => ({ pointer: run.sample.at, matchId: p.matchId })
+      )
+    }
+  })

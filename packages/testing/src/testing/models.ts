@@ -1,7 +1,7 @@
 /**
  * What a law takes and gives: random valid models of a type from its catalog (`arbitrary`), the options every law
- * takes (`LawOptions`, and `CheckOptions` for a plain law), and one law's result (`LawResult`), shared by every law of
- * the group and the drag feel (`./drag.ts`).
+ * takes (`LawOptions`, and `CheckOptions` for a plain law), and what one
+ * that does not hold fails with (`LawError`), shared by every law of the group; a plain check gives a `LawResult`.
  *
  * `arbitrary` exposes `effect/Arbitrary`, which Effect 4 marks unstable.
  *
@@ -13,6 +13,7 @@ import * as Data from "@effect-diagram/doc/Data"
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Arbitrary from "effect/Arbitrary"
+import * as Schema from "effect/Schema"
 import { connect, encode, wellFormed } from "../internal/testing/doc.ts"
 
 /**
@@ -62,7 +63,7 @@ export interface LawOptions {
   /** The seed the models are drawn from; 1 unless given, so a law checks the same models on every run. */
   readonly seed?: number | undefined
   /**
-   * A failing result's `replay` token: the law checks that one model again, and the steps that shrank it, in place
+   * A failure's `replay` token: the law checks that one model again, and the steps that shrank it, in place
    * of the guide example and the models it draws. Give it to the law that reported it.
    */
   readonly replay?: string | undefined
@@ -71,16 +72,28 @@ export interface LawOptions {
 /** How a plain law is checked: how many draws (50), from which seed (1), or the one draw a replay token names. */
 export type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">
 
-/** One law's result: the first counterexample, if any, the smallest one checking found. */
+/**
+ * A law that does not hold: why, the first counterexample, the smallest one checking found, and a token that checks the
+ * failing model again, with the steps that shrank it (`LawOptions.replay`): only for a model the law drew itself, not
+ * the guide example or a model it was given. The token is Effect's own (`Arbitrary.Replay`), which holds only for the
+ * Effect release that made it.
+ */
+export class LawError
+  extends /*#__PURE__*/ Schema.TaggedError<LawError, { readonly "~effect-diagram/testing/LawError": unique symbol }>()(
+    "LawError",
+    {
+      law: Schema.String,
+      message: Schema.String,
+      counterexample: /*#__PURE__*/ Schema.optional(Schema.Unknown),
+      replay: /*#__PURE__*/ Schema.optional(Schema.String)
+    }
+  )
+{}
+
+/** A plain check's result (`contrast`, `geometry`): the first counterexample, if any, the smallest one checking found. */
 export interface LawResult {
   readonly law: string
   readonly ok: boolean
   readonly counterexample?: unknown
   readonly message?: string | undefined
-  /**
-   * A token that checks the failing model again, with the steps that shrank it (`LawOptions.replay`): only for a
-   * model the law drew itself, not the guide example or a model it was given. Effect's own token
-   * (`Arbitrary.Replay`), which holds only for the Effect release that made it.
-   */
-  readonly replay?: string | undefined
 }

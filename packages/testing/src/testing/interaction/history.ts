@@ -35,7 +35,7 @@ import { broken, counted } from "../../internal/testing/run.ts"
 import { int, Pick255 } from "../../internal/testing/schemas.ts"
 import { isDragging, isKey, isPinch, isWheel } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawOptions, LawResult } from "../models.ts"
+import type { LawError, LawOptions } from "../models.ts"
 
 /** The laws' options: the chart a pointer's drag is checked against, `ToolState.pointer` unless given. */
 export interface ChartOptions extends LawOptions {
@@ -334,8 +334,8 @@ export const oneDragOneUndoLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   make: BoardMaker<M, R>,
   options?: ChartOptions
-): Effect.Effect<LawResult, never, R> =>
-  counted("no model drew a part that a drag holds", (tally) => {
+): Effect.Effect<void, LawError, R> =>
+  counted("oneDragOneUndoLaw", "no model drew a part that a drag holds", (tally) => {
     const chart = options?.chart ?? ToolState.pointer
     const holds = (
       [model, [g, made, how]]: readonly [M, readonly [Gesture, ReadonlyArray<Edit<M>>, "update" | "modify"]]
@@ -376,10 +376,10 @@ export const escapeNoHistoryLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   make: BoardMaker<M, R>,
   options?: ChartOptions
-): Effect.Effect<LawResult, never, R> => {
+): Effect.Effect<void, LawError, R> => {
   const chart = options?.chart ?? ToolState.pointer
   const over = (gestures: typeof Escapes | typeof KeptPress, why: string) =>
-    counted(why, (tally) => {
+    counted("escapeNoHistoryLaw", why, (tally) => {
       const holds = ([model, g]: readonly [M, Gesture]) =>
         Effect.scoped(Effect.gen(function*() {
           const dragged = yield* drag(make, chart, model, g)
@@ -395,10 +395,8 @@ export const escapeNoHistoryLaw = <M, E, R>(
         runs: options?.runs ?? 100
       })
     })
-  // The drags' result where it failed, else the kept presses'.
-  return Effect.filterOrElse(
+  return Effect.andThen(
     over(Escapes, "no model drew a part that a drag holds"),
-    (drawn) => !drawn.ok,
-    () => over(KeptPress, "no model drew a part that a press kept within the slop holds")
+    over(KeptPress, "no model drew a part that a press kept within the slop holds")
   )
 }

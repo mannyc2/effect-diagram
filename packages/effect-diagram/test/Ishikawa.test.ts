@@ -18,24 +18,7 @@ const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width }
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(Ishikawa)
-      expect(Array.map(results, (r) => r.law)).toEqual([
-        "roundTrip",
-        "drawTotal",
-        "fitSound",
-        "patchInverse",
-        "contrast",
-        "layoutHonest",
-        "nearStill",
-        "groupsCompose",
-        "paintOnly",
-        "cameraText",
-        "reducedCuts"
-      ])
-      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
-    }))
+  it.effect("passes every law", () => Testing.laws(Ishikawa))
 
   it.effect("the corpus law holds on Mermaid's example", () => laws.verifyCorpusEffect(docs, "ishikawa", 1))
 

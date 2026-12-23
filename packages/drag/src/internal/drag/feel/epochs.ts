@@ -14,9 +14,9 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import type * as Drag from "../../../Drag.ts"
-import { type Ctx, drawn } from "./context.ts"
+import { type Ctx, drawn, heldKey } from "./context.ts"
 import { move, type Run, type Seen, settledPreview } from "./drive.ts"
-import { heldKey, type Point } from "./space.ts"
+import type { Point } from "./space.ts"
 
 /** Where an epoch's states are drawn from. */
 export interface Start<S, A> {
@@ -44,19 +44,18 @@ export type Starts<S, A> = ReadonlyMap<number, Result.Result<Start<S, A>, string
 export type Specs<S, A> = ReadonlyMap<number, Drag.Spec<S, A>>
 
 /**
- * Sends samples at each point in turn, `dt` ms apart, letting the drag settle after each (`walkSettled`), and keeps
- * the spec each epoch goes on with, read once it settles there.
+ * Sends samples at each point in turn, a frame at 120 Hz apart, letting the drag settle after each, and keeps the spec
+ * each epoch goes on with, read once it settles there.
  */
-export const walkKeeping = <S, A, R, E>(run: Run<S, A, R, E>, points: ReadonlyArray<Point>, dt: number) =>
+export const walkKeeping = <S, A, R, E>(run: Run<S, A, R, E>, points: ReadonlyArray<Point>) =>
   Effect.gen(function*() {
     const specs = new Map<number, Drag.Spec<S, A>>()
     for (const p of points) {
-      yield* move(run, p, dt)
-      const settled = yield* settledPreview(run)
-      if (!specs.has(settled.epoch)) specs.set(settled.epoch, yield* run.session.spec)
+      yield* move(run, p)
+      const { epoch } = yield* settledPreview(run)
+      if (!specs.has(epoch)) specs.set(epoch, yield* run.session.spec)
     }
-    const kept: Specs<S, A> = specs
-    return kept
+    return specs
   })
 
 /** A start's path with `key` after it. */
@@ -80,10 +79,8 @@ const listedOf = <S, A, R, E>(
 }
 
 /** The state `from`'s spec reaches whose key `id` names next, the longest where two would: none where none is. */
-const nextKey = <S, A, R, E>(ctx: Ctx<S, A, R, E>, from: Start<S, A>, id: string) => {
-  const keyOf = ctx.target.keyOf
+const nextKey = <S, A, R, E>(ctx: Ctx<S, A, R, E>, from: Start<S, A>, keyOf: (action: A) => string, id: string) => {
   let best: { readonly action: A; readonly path: string } | undefined
-  if (keyOf === undefined) return best
   for (const action of ctx.driver.reach(from.spec, ctx.target)) {
     const path = join(from.path, keyOf(action))
     if (names(id, path) && path.length > (best?.path.length ?? -1)) best = { action, path }
@@ -98,41 +95,11 @@ const wentBack = <S, A>(from: Start<S, A>, id: string): Start<S, A> => {
   return at
 }
 
-/** A start as the drag goes on from it, not yet drawn: its path, state, the action to it and the start before it. */
-interface Next<S, A> {
-  readonly path: string
-  readonly state: S
-  readonly before: Option.Option<A>
-  readonly up: Option.Option<Start<S, A>>
-}
-
-/** The state `next` names, reached from `from` by its action: chained after `from`'s where the target chains. */
-const switchedTo = <S, A, R, E>(
-  ctx: Ctx<S, A, R, E>,
-  from: Start<S, A>,
-  next: { readonly action: A; readonly path: string },
-  state: S
-): Next<S, A> => {
-  const chain = ctx.target.chain
-  const before = Option.match(from.before, {
-    onNone: () => next.action,
-    onSome: (b) => (chain === undefined ? next.action : chain(b, next.action))
-  })
-  return { path: next.path, state, before: Option.some(before), up: Option.some(from) }
-}
-
-/** A start passed through, gone back to: its own path, state and action, the stack popped to it. */
-const goneBackTo = <S, A>(back: Start<S, A>): Next<S, A> => ({
-  path: back.path,
-  state: back.state,
-  before: back.before,
-  up: back.up
-})
-
 /**
  * The start epoch `e` goes on from, after `from`'s: the state `from`'s spec reaches that its `matchId` names next,
- * applied to `from`'s state; else the start passed through that it names, gone back to. Either drawn from `from`'s
- * scene, as the engine draws the state it switches to.
+ * applied to `from`'s state, its action chained after `from`'s where the target chains; else the start passed through
+ * that it names, gone back to, the stack popped to it. Either drawn from `from`'s scene, as the engine draws the state
+ * it switches to.
  */
 const nextStart = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
@@ -142,34 +109,34 @@ const nextStart = <S, A, R, E>(
   spec: Drag.Spec<S, A>
 ): Effect.Effect<Result.Result<Start<S, A>, string>, never, R> =>
   Effect.gen(function*() {
-    if (ctx.target.keyOf === undefined) return Result.fail(`its start is not known: the target keys no state`)
-    const to = Option.match(Option.fromUndefinedOr(nextKey(ctx, from, id)), {
-      onNone: () => Option.some(goneBackTo(wentBack(from, id))),
-      onSome: (next) =>
-        Option.map(ctx.target.apply(from.state, next.action), (state) => switchedTo(ctx, from, next, state))
-    })
-    if (Option.isNone(to)) {
-      return Result.fail(`its start is not known: the target refuses the state epoch ${e} goes on from`)
+    const { chain, keyOf } = ctx.target
+    if (keyOf === undefined) return Result.fail(`its start is not known: the target keys no state`)
+    const next = nextKey(ctx, from, keyOf, id)
+    let to: Omit<Start<S, A>, "scene" | "spec" | "listed"> = wentBack(from, id)
+    if (next !== undefined) {
+      const state = ctx.target.apply(from.state, next.action)
+      if (Option.isNone(state)) {
+        return Result.fail(`its start is not known: the target refuses the state epoch ${e} goes on from`)
+      }
+      const before = chain === undefined || Option.isNone(from.before)
+        ? next.action
+        : chain(from.before.value, next.action)
+      to = { path: next.path, state: state.value, before: Option.some(before), up: Option.some(from) }
     }
-    const scene = yield* drawn(ctx.target, to.value.state, from.scene)
+    const scene = yield* drawn(ctx.target, to.state, from.scene)
     return Option.match(scene, {
       onNone: () => Result.fail(`its start is not known: the state epoch ${e} goes on from fails to render`),
-      onSome: (onScreen) =>
-        Result.succeed({ ...to.value, scene: onScreen, spec, listed: listedOf(ctx, spec, to.value.before) })
+      onSome: (drawing) => Result.succeed({ ...to, scene: drawing, spec, listed: listedOf(ctx, spec, to.before) })
     })
   })
 
 /** Each epoch's `matchId`: its first continuous preview's, which names a combinator after its start, else its first. */
 const idsOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyMap<number, string> => {
-  const out = new Map<number, string>()
-  const continuous = new Set<number>()
-  for (const s of seen) {
-    const p = s.preview
-    if (continuous.has(p.epoch) || (out.has(p.epoch) && !p.continuous)) continue
-    out.set(p.epoch, p.matchId)
-    if (p.continuous) continuous.add(p.epoch)
+  const first = new Map<number, Drag.Preview<A>>()
+  for (const { preview: p } of seen) {
+    if (p.continuous && !first.get(p.epoch)?.continuous || !first.has(p.epoch)) first.set(p.epoch, p)
   }
-  return out
+  return new Map(Array.map([...first], ([e, p]) => [e, p.matchId] as const))
 }
 
 /** Each epoch's start, from the press's on: what a law reads off `seen`, the previews of a walk that kept `specs`. */
@@ -190,7 +157,7 @@ export const startsOf = <S, A, R, E>(
     }
     const out = new Map<number, Result.Result<Start<S, A>, string>>([[0, Result.succeed(press)]])
     const ids = idsOf(seen)
-    const last = Array.reduce([...ids.keys()], 0, (m, e) => Math.max(m, e))
+    const last = Math.max(0, ...ids.keys())
     for (let e = 1; e <= last; e++) {
       const from = out.get(e - 1)
       const id = ids.get(e)
@@ -208,7 +175,7 @@ export const startsOf = <S, A, R, E>(
 export interface Shown<S> {
   readonly state: S
   readonly scene: Scene.Scene
-  readonly key: string
+  readonly part: string
 }
 
 /**
@@ -226,9 +193,9 @@ export const shownFrom = <S, A, R, E>(
     const next = ctx.target.apply(from, shown)
     if (Option.isNone(next)) return Result.fail("the target refuses it there")
     const scene = yield* drawn(ctx.target, next.value, start.scene)
-    const key = heldKey(ctx.target, ctx.part, ctx.grab, Option.some(shown), from)
+    const key = heldKey(ctx, ctx.part, shown, from)
     return Option.match(scene, {
       onNone: () => Result.fail("its render fails there"),
-      onSome: (onScreen) => Result.succeed({ state: next.value, scene: onScreen, key })
+      onSome: (drawing) => Result.succeed({ state: next.value, scene: drawing, part: key })
     })
   })

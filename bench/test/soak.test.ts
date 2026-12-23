@@ -1,6 +1,8 @@
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import { describe, expect, it, layer } from "@effect/vitest"
+import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -24,12 +26,21 @@ const settings = (over: Partial<Project.Settings> = {}): Project.Settings => ({
 })
 
 describe("the soak", () => {
-  it("says a failed law's type, law, seed, message and replay token, and nothing of a law that held", () => {
-    expect(failures("packet", 910003, [
-      { law: "roundTrip", ok: false, message: "reads back to\nanother model", replay: "[0,\"910003\",4]" },
-      { law: "drawTotal", ok: true },
-      { law: "contrast", ok: false, message: "text under 4.5:1" }
-    ])).toEqual([
+  it("says each failed law's type, law, seed, message and replay token", () => {
+    expect(failures(
+      "packet",
+      910003,
+      Cause.fromReasons([
+        Cause.makeFailReason(
+          new Testing.LawError({
+            law: "roundTrip",
+            message: "reads back to\nanother model",
+            replay: "[0,\"910003\",4]"
+          })
+        ),
+        Cause.makeFailReason(new Testing.LawError({ law: "contrast", message: "text under 4.5:1" }))
+      ])
+    )).toEqual([
       "packet roundTrip seed 910003: reads back to\nanother model (replay [0,\"910003\",4])",
       "packet contrast seed 910003: text under 4.5:1"
     ])

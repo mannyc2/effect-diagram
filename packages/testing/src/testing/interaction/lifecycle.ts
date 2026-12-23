@@ -50,7 +50,7 @@ import { broken, check, counted, type Tally } from "../../internal/testing/run.t
 import { int } from "../../internal/testing/schemas.ts"
 import { isDragging } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawOptions, LawResult } from "../models.ts"
+import type { LawError, LawOptions } from "../models.ts"
 
 /** A stage a law plays a film on and presses: made afresh for each case, in the scope the law gives it. */
 export type StageMaker<S, A, R = never> = Effect.Effect<Stage.Stage<S, A>, never, Scope.Scope | R>
@@ -196,8 +196,8 @@ const owned = <S, A>(stage: Stage.Stage<S, A>, film: Motion.Timeline, c: Handoff
 export const stagePlayToInteractHandoffLaw = <S, A, R>(
   make: StageMaker<S, A, R>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, R> =>
-  counted("no press came while the film showed its part away", (tally) =>
+): Effect.Effect<void, LawError, R> =>
+  counted("stagePlayToInteractHandoffLaw", "no press came while the film showed its part away", (tally) =>
     check(
       "stagePlayToInteractHandoffLaw",
       Arbitrary.schema(Handoff),
@@ -287,14 +287,18 @@ export const boardScopeZeroLeakLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   make: BoardMaker<M, R>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, R> =>
-  counted("no case closed the board's scope with a drag, an accept, a kept change and an announcement under way", (
-    tally
-  ) =>
-    overModelsDrawn(
-      "boardScopeZeroLeakLaw",
-      diagram,
-      (model) => Arbitrary.all([edits(diagram, model), edits(diagram, model), Arbitrary.schema(int(0, 255))]),
-      closedMidway(make, tally),
-      { ...options, runs: options?.runs ?? 20 }
-    ))
+): Effect.Effect<void, LawError, R> =>
+  counted(
+    "boardScopeZeroLeakLaw",
+    "no case closed the board's scope with a drag, an accept, a kept change and an announcement under way",
+    (
+      tally
+    ) =>
+      overModelsDrawn(
+        "boardScopeZeroLeakLaw",
+        diagram,
+        (model) => Arbitrary.all([edits(diagram, model), edits(diagram, model), Arbitrary.schema(int(0, 255))]),
+        closedMidway(make, tally),
+        { ...options, runs: options?.runs ?? 20 }
+      )
+  )

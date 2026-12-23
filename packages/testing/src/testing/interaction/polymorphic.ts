@@ -10,8 +10,8 @@ import * as DragTesting from "@effect-diagram/drag/DragTesting"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { failed, passed } from "../../internal/testing/run.ts"
-import type { LawResult } from "../models.ts"
+import { outcome } from "../../internal/testing/run.ts"
+import type { LawError } from "../models.ts"
 
 /**
  * A target's requirements with no text measure among them: `unknown` where `R` holds no `Text.TextMetrics`, so any
@@ -43,25 +43,25 @@ export interface PolymorphicOptions extends FeelOptions {
  * An app's own drag target feels as a diagram's does: `target`, over a state of the app's own, takes no text measure
  * (its type says so: a target whose requirements hold `Text.TextMetrics` is refused where it is passed), and every
  * feel law (or `laws`) holds over every case, at zoom 0.5, 1 and 2 (or `zoomLevels`), each having checked a move: the
- * suite draws the moves itself, seeded alike on every run. Its result names each feel law that failed, and why. A run
+ * suite draws the moves itself, seeded alike on every run. It fails naming each feel law that failed, and why. A run
  * that met no law checked nothing.
  */
 export const dragPolymorphicLaw = <S, A, R, E>(
   target: Drag.Target<S, A, R, E> & NoText<R>,
   cases: ReadonlyArray<DragTesting.Case<S>>,
   options?: PolymorphicOptions
-): Effect.Effect<LawResult, never, R> =>
-  Effect.map(
+): Effect.Effect<void, LawError, R> =>
+  Effect.flatMap(
     (options?.feel ?? DragTesting.feel)(target, cases, { laws: options?.laws, zoomLevels: options?.zoomLevels }),
-    (results): LawResult => {
-      if (results.length === 0) return failed("dragPolymorphicLaw", undefined, "checked nothing: no feel law ran")
+    (results) => {
       const broken = Array.filter(results, (r) => !r.ok || r.checked === 0)
-      return broken.length === 0
-        ? passed("dragPolymorphicLaw")
-        : failed(
-          "dragPolymorphicLaw",
-          Array.map(broken, (r) => r.law),
-          Array.join(Array.map(broken, (r) => r.message ?? `${r.law} checked nothing`), "; ")
-        )
+      const why = results.length === 0
+        ? ["checked nothing: no feel law ran"]
+        : Array.map(broken, (r) => r.message ?? `${r.law} checked nothing`)
+      return outcome(
+        "dragPolymorphicLaw",
+        why.length === 0 ? undefined : Array.join(why, "; "),
+        Array.map(broken, (r) => r.law)
+      )
     }
   )

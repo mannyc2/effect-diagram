@@ -37,7 +37,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { leakFree } from "../internal/testing/leakFree.ts"
 import { guarded, outcome } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import type { LawError } from "./models.ts"
 
 /** An SVG's raw pixels through a session of the program's rasterizer. */
 const pixelsOf = (svg: string, scale: number) =>
@@ -92,7 +92,7 @@ const backings = (svg: string): number => String.split(svg, `<rect width="100%" 
 export const pngLiteralParity = (
   scene: Scene.Scene,
   options?: { readonly scale?: number | undefined; readonly scheme?: "light" | "dark" | undefined }
-): Effect.Effect<LawResult, never, Png.Rasterizer | Text.Fonts> =>
+): Effect.Effect<void, LawError, Png.Rasterizer | Text.Fonts> =>
   guarded(
     "pngLiteralParity",
     Effect.gen(function*() {
@@ -100,15 +100,19 @@ export const pngLiteralParity = (
       const scale = options?.scale ?? 1
       const scheme = options?.scheme ?? "light"
       const literal = Png.literalSvg(scene, { scheme }, () => undefined)
-      if (String.includes(literal, "var(")) return outcome(law, "the literal SVG reads a custom property", literal)
-      if (backings(literal) > 1) return outcome(law, `the literal SVG lays ${backings(literal)} backings`, literal)
+      if (String.includes(literal, "var(")) {
+        return yield* outcome(law, "the literal SVG reads a custom property", literal)
+      }
+      if (backings(literal) > 1) {
+        return yield* outcome(law, `the literal SVG lays ${backings(literal)} backings`, literal)
+      }
       const r = yield* Png.Rasterizer
       const written = yield* Png.write(scene, { scale, scheme })
       const direct = yield* r.rasterize(literal, { scale, fonts: yield* Png.faces(scene) })
-      if (!sameBytes(written, direct)) return outcome(law, "Png.write's bytes are not the literal SVG's")
+      if (!sameBytes(written, direct)) return yield* outcome(law, "Png.write's bytes are not the literal SVG's")
       const variables = Svg.write(scene, { scheme, font: "none", background: "canvas" })
       const diff = apart(yield* pixelsOf(literal, scale), yield* pixelsOf(resolveVariables(variables), scale))
-      return outcome(law, diff <= 1 ? undefined : `literal and custom-property colours differ by ${diff}`)
+      return yield* outcome(law, diff <= 1 ? undefined : `literal and custom-property colours differ by ${diff}`)
     })
   )
 
@@ -145,7 +149,7 @@ const inkedRows = (r: Png.Raster): number => {
  */
 export const pngStrokeScalingParity = (
   scale = 1
-): Effect.Effect<LawResult, never, Png.Rasterizer> =>
+): Effect.Effect<void, LawError, Png.Rasterizer> =>
   guarded(
     "pngStrokeScalingParity",
     Effect.gen(function*() {
@@ -155,8 +159,8 @@ export const pngStrokeScalingParity = (
       const plain = yield* draw(lineScene(false, "scale"))
       const scaled = yield* draw(lineScene(true, "scale"))
       const diff = apart(fixed, plain)
-      if (diff > 1) return outcome(law, `the fixed line differs from the plain one by ${diff}`, inkedRows(fixed))
-      return outcome(
+      if (diff > 1) return yield* outcome(law, `the fixed line differs from the plain one by ${diff}`, inkedRows(fixed))
+      return yield* outcome(
         law,
         inkedRows(scaled) >= 8 * inkedRows(plain) ? undefined : "a scaling line is not thicker: the law cannot tell"
       )
@@ -185,7 +189,7 @@ const counting = (scenes: ReadonlyArray<Scene.Scene>, manifest: boolean) => {
  */
 export const framesSinglePass = (
   scenes: ReadonlyArray<Scene.Scene>
-): Effect.Effect<LawResult, never, Png.Rasterizer | Text.Fonts> =>
+): Effect.Effect<void, LawError, Png.Rasterizer | Text.Fonts> =>
   guarded(
     "framesSinglePass",
     Effect.gen(function*() {
@@ -194,13 +198,13 @@ export const framesSinglePass = (
         const n = Frames.times(seekable, 30).length
         yield* Stream.runDrain(Frames.stream(seekable, { fps: 30, reuse: "none" }))
         if (asked.count > n) {
-          return outcome(
+          return yield* outcome(
             "framesSinglePass",
             `${asked.count} scenes asked for ${n} frames ${manifest ? "with" : "without"} a manifest`
           )
         }
       }
-      return outcome("framesSinglePass", undefined)
+      return yield* outcome("framesSinglePass", undefined)
     })
   )
 
@@ -215,7 +219,7 @@ const STEADY = 64 * 1024
 export const framesSteadyStateAlloc = (
   scenes: ReadonlyArray<Scene.Scene>,
   warm = 10
-): Effect.Effect<LawResult, never, Png.Rasterizer | Text.Fonts> =>
+): Effect.Effect<void, LawError, Png.Rasterizer | Text.Fonts> =>
   guarded(
     "framesSteadyStateAlloc",
     Effect.gen(function*() {
@@ -234,7 +238,7 @@ export const framesSteadyStateAlloc = (
         )
       )
       const steady = ((yield* read) - (atWarm || start)) / Math.max(1, frames - warm)
-      return outcome(
+      return yield* outcome(
         "framesSteadyStateAlloc",
         steady < STEADY ? undefined : `${Math.round(steady / 1024)} KB of new frame buffer a frame past frame ${warm}`,
         steady
@@ -248,7 +252,7 @@ export const framesSteadyStateAlloc = (
  */
 export const framesEarlyInterruptCleanup = (
   scenes: ReadonlyArray<Scene.Scene>
-): Effect.Effect<LawResult, never, Png.Rasterizer | Text.Fonts> =>
+): Effect.Effect<void, LawError, Png.Rasterizer | Text.Fonts> =>
   guarded(
     "framesEarlyInterruptCleanup",
     Effect.gen(function*() {
@@ -286,7 +290,7 @@ export const framesEarlyInterruptCleanup = (
         : session !== undefined && open.ever === 0
         ? "no session opened: the law did not see one close"
         : undefined
-      return outcome("framesEarlyInterruptCleanup", broke)
+      return yield* outcome("framesEarlyInterruptCleanup", broke)
     })
   )
 
@@ -297,7 +301,7 @@ export const framesEarlyInterruptCleanup = (
 export const framesReusePixelParity = (
   timeline: Frames.Seekable,
   options?: Omit<Frames.Options, "reuse" | "format">
-): Effect.Effect<LawResult, never, Png.Rasterizer | Text.Fonts> =>
+): Effect.Effect<void, LawError, Png.Rasterizer | Text.Fonts> =>
   guarded(
     "framesReusePixelParity",
     Effect.gen(function*() {
@@ -310,14 +314,14 @@ export const framesReusePixelParity = (
       const exact = yield* collect("exact")
       const whole = yield* collect("none")
       if (exact.length !== whole.length) {
-        return outcome("framesReusePixelParity", `${exact.length} frames pasted, ${whole.length} drawn whole`)
+        return yield* outcome("framesReusePixelParity", `${exact.length} frames pasted, ${whole.length} drawn whole`)
       }
       for (const [i, frame] of exact.entries()) {
         const other = whole[i]
         const diff = other === undefined ? Infinity : apart(frame, other)
-        if (diff > 1) return outcome("framesReusePixelParity", `frame ${i} differs by ${diff}`, i)
+        if (diff > 1) return yield* outcome("framesReusePixelParity", `frame ${i} differs by ${diff}`, i)
       }
-      return outcome("framesReusePixelParity", undefined)
+      return yield* outcome("framesReusePixelParity", undefined)
     })
   )
 
@@ -331,7 +335,7 @@ const PICTURE = /*#__PURE__*/ Uint8Array.from(
  * Twenty lookups of one address at once, and five more after (a later frame's), read the file behind it once:
  * `Assets.layerFiles` over a file system that counts its reads.
  */
-export const assetBatchDedup: Effect.Effect<LawResult> = /*#__PURE__*/ guarded(
+export const assetBatchDedup: Effect.Effect<void, LawError> = /*#__PURE__*/ guarded(
   "assetBatchDedup",
   /*#__PURE__*/ Effect.gen(function*() {
     const reads = { count: 0 }
@@ -348,7 +352,7 @@ export const assetBatchDedup: Effect.Effect<LawResult> = /*#__PURE__*/ guarded(
       // @effect-diagnostics-next-line strictEffectProvide:off -- the counting file system is the law's own
       Effect.provide(Assets.layerFiles("/pictures").pipe(Layer.provide(Layer.merge(files, Path.layer))))
     )
-    return outcome(
+    return yield* outcome(
       "assetBatchDedup",
       reads.count === 1 ? undefined : `the file was read ${reads.count} times`,
       reads.count

@@ -172,32 +172,18 @@ const planted = <A, E, R>(name: string, law: Effect.Effect<A, E, R>): Effect.Eff
       })
   )
 
-/** A plain law run with the mutant `name` planted, and taken out after. */
-const plantedPlain = <A>(name: string, law: () => A): A => {
-  mutant.on = name
-  try {
-    return law()
-  } finally {
-    mutant.on = ""
-  }
-}
-
-/** The law holds, unplanted. */
-const holds = (r: Testing.LawResult) => expect(r, r.message).toEqual({ law: r.law, ok: true })
-
 /** The law fails, for the reason it checks (`why`), not on a crash; whoever reruns `bun run laws` reads why. */
-const rejects = (r: Testing.LawResult, why: string) => {
+const rejects = (r: Testing.LawError, why: string) => {
   console.log(`${r.law} fails on its mutant: ${r.message}`)
-  expect(r.ok).toBe(false)
   expect(r.message).toContain(why)
   expect(r.message).not.toMatch(/threw|TypeError/)
 }
 
 /** A law that is an Effect, run clean and then with `name` planted: it holds, then fails saying `why`. */
-const plantedFails = <R>(name: string, law: Effect.Effect<Testing.LawResult, never, R>, why: string) =>
+const plantedFails = <R>(name: string, law: Effect.Effect<void, Testing.LawError, R>, why: string) =>
   Effect.gen(function*() {
-    holds(yield* law)
-    const r = yield* planted(name, law)
+    yield* law
+    const r = yield* Effect.flip(planted(name, law))
     yield* Effect.sync(() => rejects(r, why))
   })
 
@@ -205,20 +191,16 @@ const plantedFails = <R>(name: string, law: Effect.Effect<Testing.LawResult, nev
 const few = { runs: 5 }
 
 describe("EffectLaws: each law fails on a planted mutation", () => {
-  it("typeIdGuardLaw: Scene.isScene telling a scene by its marks, not its brand", () => {
-    holds(EffectLaws.typeIdGuardLaw())
-    rejects(plantedPlain("isScene", EffectLaws.typeIdGuardLaw), "Scene.isScene takes { marks: [] }")
-  })
+  it.effect("typeIdGuardLaw: Scene.isScene telling a scene by its marks, not its brand", () =>
+    plantedFails("isScene", EffectLaws.typeIdGuardLaw, "Scene.isScene takes { marks: [] }"))
 
   it.effect("pipeableAndDualParityLaw: a piped Scene.repaint that hands its scene back unpainted", () =>
     plantedFails("repaint", EffectLaws.pipeableAndDualParityLaw(Toy, example), "Scene.repaint").pipe(
       Effect.provide(Testing.fixedText())
     ))
 
-  it("durationValidationLaw: Units.millis taking a number unchecked for its kind", () => {
-    holds(EffectLaws.durationValidationLaw())
-    rejects(plantedPlain("millis", EffectLaws.durationValidationLaw), "a negative clip length fails")
-  })
+  it.effect("durationValidationLaw: Units.millis taking a number unchecked for its kind", () =>
+    plantedFails("millis", EffectLaws.durationValidationLaw, "a negative clip length fails"))
 })
 
 describe("ContextLaws: each law fails on a planted mutation", () => {
@@ -261,8 +243,8 @@ describe("SceneLaws: each law fails on a planted mutation", () => {
     Effect.gen(function*() {
       const firstWins = Combiner.make<Scene.Defs>((a, b) => Scene.CombinerDefs.combine(b, a))
       const options = { runs: 20 }
-      holds(yield* SceneLaws.combinerDefsLaw(options))
-      const r = yield* SceneLaws.combinerDefsLaw(options, firstWins)
+      yield* SceneLaws.combinerDefsLaw(options)
+      const r = yield* Effect.flip(SceneLaws.combinerDefsLaw(options, firstWins))
       yield* Effect.sync(() => rejects(r, "is not the second's def"))
     }))
 })

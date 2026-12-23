@@ -25,11 +25,8 @@ const noGroupClip: Testing.SceneLaws.HitTest = (scene, at, slop) =>
     slop
   )
 
-const fails = (result: Testing.LawResult) =>
-  Effect.sync(() => {
-    expect(result.ok, `${result.law} held on its mutant`).toBe(false)
-    return result.message ?? ""
-  })
+/** Why a law does not hold; the test fails where it does. */
+const why = <R>(law: Effect.Effect<void, Testing.LawError, R>) => Effect.map(Effect.flip(law), (e) => e.message)
 
 describe("Scene.hit under a clip", () => {
   const box: Scene.Rect = { _tag: "Rect", id: "a", part: "a", role: "node", x: 0, y: 0, width: 200, height: 100 }
@@ -72,37 +69,31 @@ describe("Scene.hit under a clip", () => {
 
 describe("the scene's M6 laws", () => {
   it.effect("clipAwareHit: a press finds a mark only where its clip, its group's or an outer group's shows it", () =>
-    Effect.gen(function*() {
-      const r = yield* Testing.SceneLaws.clipAwareHitLaw({ runs: 400 })
-      expect(r, r.message).toEqual({ law: "clipAwareHit", ok: true })
-    }))
+    Testing.SceneLaws.clipAwareHitLaw({ runs: 400 }))
 
   it.effect("clipAwareHit fails on a hit-test that reads no mark's clip, and on one that reads no group's", () =>
     Effect.gen(function*() {
-      const marks = yield* Effect.flatMap(Testing.SceneLaws.clipAwareHitLaw({ runs: 50 }, noMarkClip), fails)
+      const marks = yield* why(Testing.SceneLaws.clipAwareHitLaw({ runs: 50 }, noMarkClip))
       // The first example it breaks: the box cut to its own clip, pressed 60 px outside it, over a box with no clip.
       expect(marks).toContain("a press outside the mark's clip hit a, not b")
-      const groups = yield* Effect.flatMap(Testing.SceneLaws.clipAwareHitLaw({ runs: 50 }, noGroupClip), fails)
+      const groups = yield* why(Testing.SceneLaws.clipAwareHitLaw({ runs: 50 }, noGroupClip))
       expect(groups).toContain("a press outside the group's clip hit a, not nothing")
     }))
 
   it.effect("combinerDefs: defs merge by name, the second's def of a name over the first's, with {} neutral", () =>
-    Effect.gen(function*() {
-      const r = yield* Testing.SceneLaws.combinerDefsLaw({ runs: 300 })
-      expect(r, r.message).toEqual({ law: "combinerDefs", ok: true })
-    }))
+    Testing.SceneLaws.combinerDefsLaw({ runs: 300 }))
 
   it.effect("combinerDefs fails on a combiner the first wins, and on one that adds a family neither names", () =>
     Effect.gen(function*() {
       const firstWins = Combiner.make<Scene.Defs>((a, b) => Scene.CombinerDefs.combine(b, a))
-      const first = yield* Effect.flatMap(Testing.SceneLaws.combinerDefsLaw({ runs: 300 }, firstWins), fails)
+      const first = yield* why(Testing.SceneLaws.combinerDefsLaw({ runs: 300 }, firstWins))
       expect(first).toContain("is not the second's def")
       const padded = Combiner.make<Scene.Defs>((a, b) => ({
         fills: {},
         effects: {},
         ...Scene.CombinerDefs.combine(a, b)
       }))
-      const added = yield* Effect.flatMap(Testing.SceneLaws.combinerDefsLaw({ runs: 300 }, padded), fails)
+      const added = yield* why(Testing.SceneLaws.combinerDefsLaw({ runs: 300 }, padded))
       // Its first break is the first example, three defs with nothing in them: {} over {} is no longer {}.
       expect(added).toContain("{} changes it")
     }))

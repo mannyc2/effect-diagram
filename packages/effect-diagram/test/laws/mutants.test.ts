@@ -180,81 +180,83 @@ const ByVersion = { ...BoardsOwn, sync: Sync.make({ ...Sync.SEAMS, order: byVers
 const NoAccept = { ...BoardsOwn, sync: Sync.make({ ...Sync.SEAMS, accepts: false }) }
 const LogOrder = { ...BoardsOwn, compact: (events: ReadonlyArray<BoardEventLog.DiagramEvent>) => events }
 
-const fails = (result: Testing.LawResult) =>
+const fails = (result: Testing.LawError) =>
   Effect.sync(() => {
     // it.effect silences Effect's logger; whoever reruns `bun run laws` reads the counterexample here.
     // @effect-diagnostics-next-line globalConsoleInEffect:off
     console.log(`${result.law} fails on its mutant: ${result.message}`)
-    expect(result.ok).toBe(false)
     expect(result.message).toBeTypeOf("string")
   })
 
 describe("each law fails on a planted mutation", () => {
   it.effect("drawTotal: a drawing that reads an optional label", () =>
-    Testing.drawTotal(ReadsEveryLabel).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.drawTotal(ReadsEveryLabel).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("drawTotal: a drawing that raises a code its type does not list, or at the wrong severity, and passes once both match", () =>
     Effect.gen(function*() {
-      yield* fails(yield* Testing.drawTotal(RaisesUnlisted))
-      const wrong = yield* Testing.drawTotal(WrongSeverity)
+      yield* fails(yield* Effect.flip(Testing.drawTotal(RaisesUnlisted)))
+      const wrong = yield* Effect.flip(Testing.drawTotal(WrongSeverity))
       yield* fails(wrong)
       expect(wrong.message).toContain("is at info, not its code's warning")
-      expect(yield* Testing.drawTotal(ListsIt)).toEqual({ law: "drawTotal", ok: true })
+      yield* Testing.drawTotal(ListsIt)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("fitSound: a drawing that leaves the notes out silently", () =>
-    Testing.fitSound(DropsNotes).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.fitSound(DropsNotes).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("layoutHonest: a drawing that drops its rules silently", () =>
-    Testing.layoutHonest(SaysNoRule).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.layoutHonest(SaysNoRule).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("nearStill: a drawing that drifts from its own last scene", () =>
-    Testing.nearStill(Drifts).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.nearStill(Drifts).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("patchInverse: a label that trims when it decodes", () =>
-    Testing.patchInverse(TrimsLabels).pipe(Effect.flatMap(fails)))
+    Testing.patchInverse(TrimsLabels).pipe(Effect.flip, Effect.flatMap(fails)))
 
   it.effect("groupsCompose: a drawing whose marks name a group it does not draw", () =>
-    Testing.groupsCompose(LostGroup).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.groupsCompose(LostGroup).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("paintOnly: a drawing that leaves a mark out in another accent", () =>
-    Testing.paintOnly(AccentShy).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.paintOnly(AccentShy).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("paintOnly: a drawing that leaves a mark out with other defs", () =>
-    Testing.paintOnly(DefsShy).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.paintOnly(DefsShy).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("reducedCuts: a drawing whose camera moves with its model, so a reduced transition pans", () =>
-    Testing.reducedCuts(Pans).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+    Testing.reducedCuts(Pans).pipe(Effect.flip, Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("eventLogHlcConvergenceLaw: replicas that replay by integer version, each its own edits first", () =>
     Effect.gen(function*() {
-      const result = yield* EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, ByVersion)
+      const result = yield* Effect.flip(EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, ByVersion))
       yield* fails(result)
       expect(result.message).toContain("do not agree")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("eventLogHlcConvergenceLaw: replicas that replay without asking accept", () =>
     Effect.gen(function*() {
-      const result = yield* EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, NoAccept)
+      const result = yield* Effect.flip(EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, NoAccept))
       yield* fails(result)
       expect(result.message).toContain("not with the log replayed in time order")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("eventLogHlcConvergenceLaw: a compaction that keeps the log's order", () =>
     Effect.gen(function*() {
-      const result = yield* EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, LogOrder)
+      const result = yield* Effect.flip(EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, LogOrder))
       yield* fails(result)
       expect(result.message).toContain("does not keep the events in time order")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("roundTrip: a writer that drops the last edge", () =>
-    Testing.roundTrip(DropsLastEdge, Testing.arbitrary(Diagram.make(Model, options))).pipe(Effect.flatMap(fails)))
+    Testing.roundTrip(DropsLastEdge, Testing.arbitrary(Diagram.make(Model, options))).pipe(
+      Effect.flip,
+      Effect.flatMap(fails)
+    ))
 })
 
 describe("a law that checks nothing fails", () => {
   it.effect("given no models and drawing none, drawTotal fails rather than pass", () =>
     Effect.gen(function*() {
-      const result = yield* Testing.drawTotal(Diagram.make(Model, options), { models: [], runs: 0 })
+      const result = yield* Effect.flip(Testing.drawTotal(Diagram.make(Model, options), { models: [], runs: 0 }))
       yield* fails(result)
       expect(result.message).toContain("checked nothing")
     }).pipe(Effect.provide(Testing.fixedText())))

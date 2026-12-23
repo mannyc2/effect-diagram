@@ -59,63 +59,54 @@ const lookingAt = (looks: Array<string>): Testing.InteractionLaws.Moves<FlowMode
   return Diagram.moves(Flowchart, model, scene, part)
 }
 
-const OK = { law: "offeredMovesApplyLaw", ok: true }
-
 describe("InteractionLaws, suite 5: every move offered is one the model takes", () => {
   for (const folder of Types.folders) {
     const diagram: Diagram.Any = Types.byFolder[folder].mermaid.diagram
     if (NONE.includes(folder)) {
       it.effect(`offeredMovesApplyLaw checks nothing on ${folder}, which offers no move`, () =>
         Effect.gen(function*() {
-          const result = yield* InteractionLaws.offeredMovesApplyLaw(diagram, { runs: 8 })
-          expect([result.ok, result.message]).toEqual([
-            false,
-            "checked nothing: no model drew a part that is offered a move"
-          ])
+          const nothing = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw(diagram, { runs: 8 }))
+          expect(nothing.message).toBe("checked nothing: no model drew a part that is offered a move")
         }).pipe(Effect.provide(Testing.fixedText())))
     } else {
       it.effect(`offeredMovesApplyLaw holds on ${folder}`, () =>
-        Effect.gen(function*() {
-          expect(yield* InteractionLaws.offeredMovesApplyLaw(diagram, { runs: 8 })).toEqual(OK)
-        }).pipe(Effect.provide(Testing.fixedText())))
+        InteractionLaws.offeredMovesApplyLaw(diagram, { runs: 8 }).pipe(Effect.provide(Testing.fixedText())))
     }
   }
 
   it.effect("offeredMovesApplyLaw fails on what offers the model's refusals: every move reached, or a dangling end", () =>
     Effect.gen(function*() {
-      const refused = expect.stringMatching(/^\S+ is offered \S+, which the model refuses \(.+\)$/)
-      const reached = yield* InteractionLaws.offeredMovesApplyLaw<SequenceModel, unknown>(Sequence, {
+      const refused = /^\S+ is offered \S+, which the model refuses \(.+\)$/
+      const reached = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw<SequenceModel, unknown>(Sequence, {
         moves: everyReached(Sequence),
         runs: 0
-      })
-      expect([reached.ok, reached.message]).toEqual([false, refused])
-      const nowhere = yield* InteractionLaws.offeredMovesApplyLaw(Flowchart, { moves: toNowhere, runs: 0 })
-      expect([nowhere.ok, nowhere.message]).toEqual([
-        false,
-        expect.stringMatching(/^edges\/\S+ is offered end:to:nodes\/nowhere, which the model refuses \(.*dangling-ref/)
-      ])
+      }))
+      expect(reached.message).toMatch(refused)
+      const nowhere = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw(Flowchart, { moves: toNowhere, runs: 0 }))
+      expect(nowhere.message).toMatch(
+        /^edges\/\S+ is offered end:to:nodes\/nowhere, which the model refuses \(.*dangling-ref/
+      )
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("offeredMovesApplyLaw fails on what offers a part that is no line nothing, where its drags reach moves", () =>
     Effect.gen(function*() {
-      const dropped = yield* InteractionLaws.offeredMovesApplyLaw<SequenceModel, unknown>(Sequence, {
+      const dropped = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw<SequenceModel, unknown>(Sequence, {
         moves: dropsElse,
         runs: 0
-      })
-      expect([dropped.ok, dropped.message]).toEqual([
-        false,
+      }))
+      expect(dropped.message).toBe(
         "steps/#3 is offered no move, though pressed by its body its drags reach order:0, order:2, which the model takes"
-      ])
+      )
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("offeredMovesApplyLaw draws each model in the look it is given", () =>
     Effect.gen(function*() {
       const looks: Array<string> = []
-      const result = yield* InteractionLaws.offeredMovesApplyLaw(Flowchart, {
+      yield* InteractionLaws.offeredMovesApplyLaw(Flowchart, {
         look: Look.contrast,
         moves: lookingAt(looks),
         runs: 0
       })
-      expect([result.ok, Array.dedupe(looks)]).toEqual([true, ["contrast"]])
+      expect(Array.dedupe(looks)).toEqual(["contrast"])
     }).pipe(Effect.provide(Testing.fixedText())))
 })

@@ -42,8 +42,10 @@ describe("smallEditSmallMoveLaw", () => {
       const failed: Array<string> = []
       for (const d of types) {
         if (d.name === "info" || d.name in KNOWN) continue
-        const r = yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0)
-        if (!r.ok) failed.push(`${d.name}: ${r.message}`)
+        yield* Effect.catch(
+          DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0),
+          (e) => Effect.sync(() => failed.push(`${d.name}: ${e.message}`))
+        )
       }
       expect(failed).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))
@@ -52,8 +54,7 @@ describe("smallEditSmallMoveLaw", () => {
     it.effect.fails(`${name} moves its other parts past its kit's k: ${bug}`, () =>
       Effect.gen(function*() {
         const d = Option.getOrThrow(Array.findFirst(types, (t) => t.name === name))
-        const r = yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0)
-        expect(r, r.message).toMatchObject({ ok: true })
+        yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0)
       }).pipe(Effect.provide(Testing.fixedText())))
   }
 
@@ -79,8 +80,7 @@ describe("smallEditSmallMoveLaw", () => {
   it.effect("a model with no part to edit fails, as a law that checks nothing does (info is one title)", () =>
     Effect.gen(function*() {
       const info = Option.getOrThrow(Array.findFirst(types, (d) => d.name === "info"))
-      const r = yield* DiagramLaws.smallEditSmallMoveLaw(info, info.guide.example, 1)
-      expect(r.ok).toBe(false)
+      const r = yield* Effect.flip(DiagramLaws.smallEditSmallMoveLaw(info, info.guide.example, 1))
       expect(r.message).toContain("checks nothing")
     }).pipe(Effect.provide(Testing.fixedText())))
 
@@ -103,8 +103,7 @@ describe("smallEditSmallMoveLaw", () => {
         )
       for (const part of ["requirements/pay", "elements/shop"]) expect(xOf(after, part), part).toBe(xOf(before, part))
       expect(xOf(after, "requirements/pay-added")).toBeGreaterThan(xOf(after, "elements/shop"))
-      const r = yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0)
-      expect(r, r.message).toMatchObject({ ok: true })
+      yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("a treemap drawn ordered (slice and dice) keeps the model's order and holds the tree kit's k", () =>
@@ -120,9 +119,8 @@ describe("smallEditSmallMoveLaw", () => {
         Array.sort(Array.map(xs, (m) => m.x), Order.Number)
       )
       expect(scene.fit.form).toBe("ordered")
-      const r = yield* DiagramLaws.smallEditSmallMoveLaw(treemap, treemap.guide.example, bounds["tree"] ?? 0, {
+      yield* DiagramLaws.smallEditSmallMoveLaw(treemap, treemap.guide.example, bounds["tree"] ?? 0, {
         layout: { engine: "ordered" }
       })
-      expect(r, r.message).toMatchObject({ ok: true })
     }).pipe(Effect.provide(Testing.fixedText())))
 })

@@ -17,7 +17,7 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { broken, check } from "../internal/testing/run.ts"
 import { finite } from "../internal/testing/schemas.ts"
-import type { CheckOptions, LawResult } from "./models.ts"
+import type { CheckOptions, LawError } from "./models.ts"
 
 /**
  * A box cut to a clip, the map it is drawn through, and a point pressed.
@@ -171,7 +171,7 @@ export type HitTest = (scene: Scene.Scene, at: Scene.Point, slop: number) => Opt
 export const clipAwareHitLaw = (
   options?: CheckOptions,
   hit: HitTest = Scene.hit
-): Effect.Effect<LawResult> =>
+): Effect.Effect<void, LawError> =>
   check("clipAwareHit", Arbitrary.schema(Case), examples(), (c) => {
     const out = reach(c)
     if (!wellInBox(c) || (out > 0.9 && out < 1.1)) return Effect.void

@@ -190,10 +190,7 @@ const shownIn = (content: string): string => {
 
 describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
   it.effect("holds for the board's view and its plugins: over a proxy or a copy it shows and sends the same", () =>
-    Effect.gen(function*() {
-      const r = yield* law(real)
-      expect(r, r.message).toEqual({ law: "viewAdapterProxy", ok: true })
-    }))
+    law(real))
 
   it.effect("runs what it compares: the keys carry a column, the pointer a card, five hands move the camera", () =>
     Effect.gen(function*() {
@@ -262,7 +259,7 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
       // sends through the reading it finds under the adapter it was given. A proxy or a copy finds none, so its inputs
       // go nowhere: input 0 is the box's resize, which goes as it should, and the first key, input 1, is lost.
       const viewed = new WeakMap<object, Adapter>()
-      const r = yield* law({
+      const r = yield* Effect.flip(law({
         made: (adapter) => void viewed.set(adapter, adapter),
         view: (given) =>
           real.view({
@@ -273,11 +270,8 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
                 onSome: (board) => board.dispatch(input)
               })
           })
-      })
-      expect([r.ok, r.message]).toEqual([
-        false,
-        "over a forwarding proxy, the view parts from its run over the adapter at input 1"
-      ])
+      }))
+      expect(r.message).toBe("over a forwarding proxy, the view parts from its run over the adapter at input 1")
     }))
 
   it.effect("rejects a view that keeps state per adapter in a WeakMap: a second view over a new wrapper starts over", () =>
@@ -286,7 +280,7 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
       // samples from a count in its own WeakMap, keyed by the adapter it was given. A second view over the adapter
       // counts on from the first's 8; one over a new proxy counts from 1 again. Input 19 is the second view's first.
       const counts = new WeakMap<object, { n: number }>()
-      const r = yield* law({
+      const r = yield* Effect.flip(law({
         view: (given) => {
           const count = counts.get(given) ?? { n: 0 }
           counts.set(given, count)
@@ -296,18 +290,15 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
               given.dispatch("sample" in input ? { ...input, sample: { ...input.sample, seq: ++count.n } } : input)
           })
         }
-      })
-      expect([r.ok, r.message]).toEqual([
-        false,
-        "over a forwarding proxy, the view parts from its run over the adapter at input 19"
-      ])
+      }))
+      expect(r.message).toBe("over a forwarding proxy, the view parts from its run over the adapter at input 19")
     }))
 
   it.effect("rejects a view that reads a field Board.ViewAdapter does not declare, though it draws the same", () =>
     Effect.gen(function*() {
       // Planted: the view words its label from the board's `width`, an option of the board's that the adapter does not
       // declare. No adapter here has one, so the view draws and sends the same over each: only the proxy sees it ask.
-      const r = yield* law({
+      const r = yield* Effect.flip(law({
         view: (given) => {
           const width: unknown = Reflect.get(given, "width")
           return BoardView.make(given, {
@@ -315,31 +306,29 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
             plugins
           })
         }
-      })
-      expect([r.ok, r.message]).toEqual([false, "the view read width, which Board.ViewAdapter does not declare"])
+      }))
+      expect(r.message).toBe("the view read width, which Board.ViewAdapter does not declare")
     }))
 
   it.effect("fails a run that checks nothing: one that gives its view the adapter, never `over(adapter)`", () =>
     Effect.gen(function*() {
-      const r = yield* InteractionLaws.viewAdapterProxyLaw(() => runOf(real)((adapter) => adapter)).pipe(
-        Effect.provide(Text.layerBuiltin)
+      const r = yield* Effect.flip(
+        InteractionLaws.viewAdapterProxyLaw(() => runOf(real)((adapter) => adapter)).pipe(
+          Effect.provide(Text.layerBuiltin)
+        )
       )
-      expect([r.ok, r.message]).toEqual([
-        false,
-        "the view read nothing through the proxy: a run gives its view `over(adapter)`"
-      ])
+      expect(r.message).toBe("the view read nothing through the proxy: a run gives its view `over(adapter)`")
     }))
 
   it.effect("fails a run that differs each time it runs, which nothing can be compared with", () =>
     Effect.gen(function*() {
       // Planted: a run that counts the runs in a content after its last event, the 24th.
       let runs = 0
-      const r = yield* InteractionLaws.viewAdapterProxyLaw((over) =>
-        Effect.map(runOf(real)(over), (run) => ({ ...run, content: [...run.content, `run ${++runs}`] }))
-      ).pipe(Effect.provide(Text.layerBuiltin))
-      expect([r.ok, r.message]).toEqual([
-        false,
-        "two runs over the adapter itself part at the content after event 24: no run compares"
-      ])
+      const r = yield* Effect.flip(
+        InteractionLaws.viewAdapterProxyLaw((over) =>
+          Effect.map(runOf(real)(over), (run) => ({ ...run, content: [...run.content, `run ${++runs}`] }))
+        ).pipe(Effect.provide(Text.layerBuiltin))
+      )
+      expect(r.message).toBe("two runs over the adapter itself part at the content after event 24: no run compares")
     }))
 })

@@ -22,7 +22,7 @@ const measuring = Drag.target<AppState, Text.TextMetrics>({
 describe("dragPolymorphicLaw's type", () => {
   it("needs nothing on the app's knob, and refuses a target that measures text", () => {
     expectTypeOf(InteractionLaws.dragPolymorphicLaw(app, casesOf(["stops"]))).toEqualTypeOf<
-      Effect.Effect<Testing.LawResult, never, never>
+      Effect.Effect<void, Testing.LawError, never>
     >()
     // @ts-expect-error TS2345 a target whose requirements hold TextMetrics is no polymorphic drag
     const refused = InteractionLaws.dragPolymorphicLaw(measuring, casesOf(["stops"]))

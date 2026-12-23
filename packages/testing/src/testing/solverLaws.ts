@@ -33,7 +33,7 @@ import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import { broken, check } from "../internal/testing/run.ts"
 import { int } from "../internal/testing/schemas.ts"
-import type { CheckOptions, LawResult } from "./models.ts"
+import type { CheckOptions, LawError } from "./models.ts"
 
 /** How a solver law runs: how many requests it draws, from which seed, and a replay token. */
 export type SolverLawOptions = CheckOptions
@@ -219,7 +219,7 @@ const solved = (request: Solver.LayoutRequest) =>
  */
 export const capabilitiesHonestLaw = (
   options?: SolverLawOptions
-): Effect.Effect<LawResult, never, Solver.Solver> =>
+): Effect.Effect<void, LawError, Solver.Solver> =>
   check("capabilitiesHonest", Arbitrary.schema(ShapeSchema), [GUIDE], (s) =>
     Effect.gen(function*() {
       const { honours } = (yield* Solver.Solver).capabilities
@@ -289,7 +289,7 @@ const siblingsOf = (s: Siblings): ReadonlyArray<Solver.LayoutRequest> =>
  */
 export const effectEngineSinglePassLaw = (
   options?: SolverLawOptions
-): Effect.Effect<LawResult, never, Solver.Solver> =>
+): Effect.Effect<void, LawError, Solver.Solver> =>
   check("effectEngineSinglePass", Arbitrary.schema(SiblingsSchema), [SIBLINGS], (s) =>
     Effect.gen(function*() {
       const requests = siblingsOf(s)
@@ -345,7 +345,7 @@ const expectedRoute = (request: Solver.LayoutRequest): number =>
  * else the fallback) sends every request to exactly one of them, the first route whose `when` holds, and supports no
  * more than the fallback does.
  */
-export const routeTotalLaw = (options?: SolverLawOptions): Effect.Effect<LawResult, never, Solver.Solver> =>
+export const routeTotalLaw = (options?: SolverLawOptions): Effect.Effect<void, LawError, Solver.Solver> =>
   check("routeTotal", Arbitrary.schema(RoutedSchema), [ROUTED], (routed) =>
     Effect.gen(function*() {
       const counter = Effect.map(

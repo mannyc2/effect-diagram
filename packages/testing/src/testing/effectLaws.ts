@@ -23,8 +23,8 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { checklist } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import { checklist, guarded } from "../internal/testing/run.ts"
+import type { LawError } from "./models.ts"
 
 const SceneJson = /*#__PURE__*/ Schema.fromJsonString(Scene.Schema)
 const decodeScene = /*#__PURE__*/ Schema.decodeUnknownResult(SceneJson)
@@ -58,7 +58,7 @@ const guards: ReadonlyArray<readonly [string, (u: unknown) => boolean]> = [
  * Brands survive what the library does to a value (a spread, `Scene.modify`, a repaint, a transition's frames, the
  * Schema's round trip, `Look.merge`), and no guard takes an object that only looks like its value by a key.
  */
-export const typeIdGuardLaw = (): LawResult => {
+export const typeIdGuardLaw: Effect.Effect<void, LawError> = /*#__PURE__*/ Effect.suspend(() => {
   const scene = Scene.empty(120, 80)
   const tween = Transition.between(scene, Scene.modify(scene, () => ({ width: 160 })))
   const json = encodeScene(scene)
@@ -83,7 +83,7 @@ export const typeIdGuardLaw = (): LawResult => {
       ([name, guard]) => Array.map(ducks, ([label, duck]) => [`${name} takes ${label}`, !guard(duck)] as const)
     )
   ])
-}
+})
 
 /**
  * Piping is applying (`x.pipe(f)`, `pipe(x, f)` and `f(x)` agree), and every dual gives the same scene, mark or
@@ -93,32 +93,35 @@ export const typeIdGuardLaw = (): LawResult => {
 export const pipeableAndDualParityLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const drawn = yield* Diagram.draw(diagram, model)
-    const piped = yield* diagram.pipe(Diagram.draw(model))
-    const applied = yield* pipe(diagram, Diagram.draw(model))
-    const scene = drawn.scene
-    const at = Scene.point(scene.width / 2, scene.height / 2)
-    const id = Option.match(Array.head(scene.marks), { onNone: () => "none", onSome: (m) => m.id })
-    const resize = (s: Scene.Scene) => ({ width: s.width + 1 })
-    return checklist("pipeableAndDualParity", [
-      ["Diagram.draw: subject first and piped", Equal.equals(drawn.scene, piped.scene)],
-      ["Diagram.draw: x.pipe(f) and pipe(x, f)", Equal.equals(piped.scene, applied.scene)],
-      ["Scene.hit", Equal.equals(Scene.hit(scene, at), pipe(scene, Scene.hit(at)))],
-      ["Scene.find", Equal.equals(Scene.find(scene, id), Scene.find(id)(scene))],
-      ["Scene.modify", Equal.equals(Scene.modify(scene, resize), pipe(scene, Scene.modify(resize)))],
-      ["Scene.repaint", Equal.equals(Scene.repaint(scene, Look.print), pipe(scene, Scene.repaint(Look.print)))],
-      [
-        "Look.colorOf",
-        Equal.equals(Look.colorOf(Look.standard.light, "accent"), Look.colorOf("accent")(Look.standard.light))
-      ],
-      [
-        "Look.widthOf",
-        Equal.equals(Look.widthOf(Look.standard.metrics, "edge"), Look.widthOf("edge")(Look.standard.metrics))
-      ]
-    ])
-  }).pipe(Effect.orDie)
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
+  guarded(
+    "pipeableAndDualParity",
+    Effect.gen(function*() {
+      const drawn = yield* Diagram.draw(diagram, model)
+      const piped = yield* diagram.pipe(Diagram.draw(model))
+      const applied = yield* pipe(diagram, Diagram.draw(model))
+      const scene = drawn.scene
+      const at = Scene.point(scene.width / 2, scene.height / 2)
+      const id = Option.match(Array.head(scene.marks), { onNone: () => "none", onSome: (m) => m.id })
+      const resize = (s: Scene.Scene) => ({ width: s.width + 1 })
+      return yield* checklist("pipeableAndDualParity", [
+        ["Diagram.draw: subject first and piped", Equal.equals(drawn.scene, piped.scene)],
+        ["Diagram.draw: x.pipe(f) and pipe(x, f)", Equal.equals(piped.scene, applied.scene)],
+        ["Scene.hit", Equal.equals(Scene.hit(scene, at), pipe(scene, Scene.hit(at)))],
+        ["Scene.find", Equal.equals(Scene.find(scene, id), Scene.find(id)(scene))],
+        ["Scene.modify", Equal.equals(Scene.modify(scene, resize), pipe(scene, Scene.modify(resize)))],
+        ["Scene.repaint", Equal.equals(Scene.repaint(scene, Look.print), pipe(scene, Scene.repaint(Look.print)))],
+        [
+          "Look.colorOf",
+          Equal.equals(Look.colorOf(Look.standard.light, "accent"), Look.colorOf("accent")(Look.standard.light))
+        ],
+        [
+          "Look.widthOf",
+          Equal.equals(Look.widthOf(Look.standard.metrics, "edge"), Look.widthOf("edge")(Look.standard.metrics))
+        ]
+      ])
+    })
+  )
 
 /**
  * A time is parsed once, and checked for what it is for: `480`, `"480 millis"`, `"0.48 seconds"` and
@@ -126,7 +129,7 @@ export const pipeableAndDualParityLaw = <M, E>(
  * offset may be negative; only a loop may last `Infinity`. `Units.millisUnsafe`, the door a plain function parses
  * through, checks the same and throws where `Units.millis` fails, a number as a string.
  */
-export const durationValidationLaw = (): LawResult => {
+export const durationValidationLaw: Effect.Effect<void, LawError> = /*#__PURE__*/ Effect.suspend(() => {
   const ms = (input: Duration.Input, kind?: Units.DurationKind) => Result.getOrUndefined(Units.millis(input, kind))
   const fails = (input: Duration.Input, kind?: Units.DurationKind) => Result.isFailure(Units.millis(input, kind))
   const throws = (input: Duration.Input, kind?: Units.DurationKind) =>
@@ -150,4 +153,4 @@ export const durationValidationLaw = (): LawResult => {
       Units.millisUnsafe(Infinity, "loop") === Infinity
     ]
   ])
-}
+})

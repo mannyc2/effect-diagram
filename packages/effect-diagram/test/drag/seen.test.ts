@@ -45,7 +45,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { coloursOf, mostRepainted } from "../../../drag/src/internal/drag/feel/space.ts"
+import { coloursOf, repaint } from "../../../drag/src/internal/drag/feel/space.ts"
 import { seenMove, unseen } from "../../../drag/src/internal/drag/seen.ts"
 import { isRect } from "../tags.ts"
 import { along, continuous, KNOB, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
@@ -349,11 +349,20 @@ const inked = (tag: "Text" | "Icon", fill: string | undefined, palette: Scene.Sc
 describe("Drag's measure of a change and still's agree", () => {
   // `still` lets a frame move a mark its fade's pace over the frame's time, the pointer's travel and half a px: shown
   // at once with the pointer still, half a px. What the engine shows at once or lands nothing for (`unseen`) is what
-  // still's reading of a repaint (`mostRepainted`) puts under half a px, each counting a whole change as a whole fade.
+  // still's reading of a repaint (`repaint`) puts under half a px, each counting a whole change as a whole fade.
+  const mostRepainted = (from: Scene.Scene, to: Scene.Scene) => {
+    const after = coloursOf(to)
+    return Number.ReducerMax.combineAll(
+      Array.flatMap([...coloursOf(from)], ([id, colour]) => {
+        const now = after.get(id)
+        return now === undefined ? [] : [repaint(colour, now) * WHOLE]
+      })
+    )
+  }
   const both = (from: Scene.Scene, to: Scene.Scene) =>
     [
       unseen(from, to, 1, WHOLE),
-      Number.round(mostRepainted(coloursOf(from), coloursOf(to), WHOLE).change, 1)
+      Number.round(mostRepainted(from, to), 1)
     ] as const
 
   it("reads a colour's change alike, what the engine counts unseen still accepts at once, and no more", () => {

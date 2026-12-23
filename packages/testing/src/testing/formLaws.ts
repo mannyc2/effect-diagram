@@ -22,16 +22,16 @@ import {
   type Broken,
   broken,
   check,
+  every,
   explain,
-  failed,
   given,
-  passed,
+  outcome,
   threw,
   undeclared
 } from "../internal/testing/run.ts"
 import { Pick255 } from "../internal/testing/schemas.ts"
 import { isTooLarge } from "../internal/testing/tags.ts"
-import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
+import { arbitrary, type LawError, type LawOptions } from "./models.ts"
 import { TestTextMetrics } from "./text.ts"
 
 /**
@@ -42,7 +42,7 @@ export const roundTrip = <M>(
   codec: Schema.Codec<M, string>,
   models: Arbitrary.Arbitrary<M>,
   options?: LawOptions
-): Effect.Effect<LawResult> => {
+): Effect.Effect<void, LawError> => {
   const write = Schema.encodeUnknownResult(codec)
   const read = Schema.decodeResult(codec)
   return check("roundTrip", models, [], (model: M) => {
@@ -67,7 +67,10 @@ const PickArbitrary = /*#__PURE__*/ Arbitrary.schema(Pick)
  * and renamed (its edits' own patches applying). The models given, or the guide example, are each paired with the
  * next.
  */
-export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions): Effect.Effect<LawResult> => {
+export const patchInverse = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<void, LawError> => {
   const apply = Patch.apply(diagram)
   const same = (a: M, b: M) => Patch.same(encode(diagram, a), encode(diagram, b))
   /** Why applying `patch` to `from` does not give `expect`, if it does not. */
@@ -127,12 +130,12 @@ const raised = (r: ReturnType<ReturnType<typeof Mermaid.read>>): ReadonlyArray<P
  * Reads each example through `Mermaid.read([codec])`, so a codec whose `keyword` is not Mermaid's fails, then
  * writes it, reads it back, and draws what it read. Every problem on the way has a built-in code or one of the type's
  * `codes`, at its row's severity (exempting only `unsupported` at `error` from a write refusal and `omitted` at `error`
- * from a drawing that threw).
+ * from a drawing that threw). Every example is read, and those that do not hold fail together.
  */
 export const corpus = <M>(
   codec: Mermaid.Codec<M>,
   examples: ReadonlyArray<{ readonly name: string; readonly text: string }>
-): Effect.Effect<LawResult & { readonly held: number; readonly total: number }> =>
+): Effect.Effect<void, LawError> =>
   Effect.gen(function*() {
     const read = Mermaid.read([codec])
     const isModel = Schema.is(codec.diagram.schema)
@@ -168,15 +171,11 @@ export const corpus = <M>(
       if (Option.isSome(drawing)) return Option.some(`draws ${drawing.value}`)
       return Number.isFinite(scene.width) ? Option.none() : Option.some("draws no scene with a finite size")
     }
-    let held = 0
-    let failure: LawResult | undefined
-    for (const example of examples) {
+    yield* every(Array.map(examples, (example) => {
       const r = round(example.text)
-      const why = typeof r === "string"
-        ? Option.some(r)
-        : yield* Effect.map(Diagram.drawTotal(codec.diagram, r.model), drawn)
-      if (Option.isSome(why)) failure ??= failed("corpus", example, why.value)
-      else held++
-    }
-    return { ...(failure ?? passed("corpus")), held, total: examples.length }
+      return typeof r === "string"
+        ? outcome("corpus", r, example)
+        : Effect.flatMap(Diagram.drawTotal(codec.diagram, r.model), (d) =>
+          outcome("corpus", Option.getOrUndefined(drawn(d)), example))
+    }))
   }).pipe(Effect.provideService(Text.TextMetrics, TestTextMetrics.make()))

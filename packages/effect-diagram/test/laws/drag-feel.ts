@@ -65,13 +65,13 @@ const blending: Diagram.Override<Model> = (generated) =>
 type Laws = ReadonlyArray<DragTesting.Law>
 
 /** A law's result on a target, with the moves it checked. */
-type Entry = Testing.LawResult & { readonly checked: number }
+type Entry = DragTesting.Result
 
 /** One target: a type, the models it runs on (or `runs` its Schema draws), a page's drags, and the laws to check. */
 interface Target {
   readonly name: string
   /** `laws` in one run of the suite: a result each, in their order. */
-  readonly run: (laws: Laws) => Effect.Effect<ReadonlyArray<Entry>>
+  readonly run: (laws: Laws) => Effect.Effect<ReadonlyArray<Entry>, Testing.LawError>
   readonly laws: Laws
   /** The laws that have nothing to check on it. */
   readonly none?: Laws

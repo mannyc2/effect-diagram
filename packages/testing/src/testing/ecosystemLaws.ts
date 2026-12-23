@@ -46,7 +46,7 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { leakFree } from "../internal/testing/leakFree.ts"
 import { guarded, outcome } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import type { LawError } from "./models.ts"
 
 export { agUiStreamProtocolLaw } from "./agUiLaws.ts"
 export { type Convergence, eventLogHlcConvergenceLaw, type EventLogParts } from "./eventLogLaws.ts"
@@ -143,7 +143,7 @@ const resolveHost = (hostname: string) =>
  * reaches a writer; the redirect targets that must not be asked never are; and twenty lookups of one picture at once,
  * then five more, fetch it once.
  */
-export const assetsHttpSecurityLaw: Effect.Effect<LawResult> = /*#__PURE__*/ guarded(
+export const assetsHttpSecurityLaw: Effect.Effect<void, LawError> = /*#__PURE__*/ guarded(
   "assetsHttpSecurityLaw",
   /*#__PURE__*/ Effect.gen(function*() {
     const { hits, layer } = web()
@@ -206,7 +206,7 @@ export const assetsHttpSecurityLaw: Effect.Effect<LawResult> = /*#__PURE__*/ gua
       : fetched !== 1
       ? `twenty-five lookups of one picture fetched it ${fetched} times`
       : undefined
-    return outcome("assetsHttpSecurityLaw", broke, { passed, asked, fetched })
+    return yield* outcome("assetsHttpSecurityLaw", broke, { passed, asked, fetched })
   })
 )
 
@@ -227,7 +227,7 @@ class Built
 export const hotReloadServiceLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   guarded(
     "hotReloadServiceLaw",
     Effect.gen(function*() {
@@ -285,7 +285,7 @@ export const hotReloadServiceLaw = <M, E>(
           : live > 0
           ? `${live} fibers left running`
           : undefined)
-      return outcome("hotReloadServiceLaw", broke, { ...kept, ...counts })
+      return yield* outcome("hotReloadServiceLaw", broke, { ...kept, ...counts })
     })
   )
 
@@ -322,7 +322,7 @@ const recording = (eager: boolean, kept: Array<Uint8Array>) =>
  */
 export const encoderSwapLaw = (
   scenes: ReadonlyArray<Scene.Scene>
-): Effect.Effect<LawResult, never, Png.Rasterizer | Text.Fonts> =>
+): Effect.Effect<void, LawError, Png.Rasterizer | Text.Fonts> =>
   guarded(
     "encoderSwapLaw",
     Effect.gen(function*() {
@@ -362,6 +362,6 @@ export const encoderSwapLaw = (
               ? "no frame came: the law saw nothing"
               : undefined
         })
-      return outcome("encoderSwapLaw", broke, { frames: a.kept.length })
+      return yield* outcome("encoderSwapLaw", broke, { frames: a.kept.length })
     })
   )

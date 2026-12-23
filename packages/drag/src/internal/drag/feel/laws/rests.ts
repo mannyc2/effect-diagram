@@ -13,7 +13,8 @@ import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
 import {
   check,
-  HZ120,
+  goTo,
+  holds,
   HZ60,
   land,
   landWhere,
@@ -28,18 +29,17 @@ import {
 } from "../drive.ts"
 import { startsOf } from "../epochs.ts"
 import type { Job } from "../gate.ts"
-import { type Anchor, anchorPoints, pressAt, screenAnchors, session } from "../look.ts"
-import { around, flick as flickPath, line, middleOf, movedTo, shuffle, tremor } from "../paths.ts"
-import { frameOf, marksNear, outrunEach } from "../rate.ts"
-import { drawnOf, hyp, mostChanged, partMarks, type Point, repaintedPast, toScreen, toward } from "../space.ts"
-import { settleFrames } from "./continuous.ts"
+import { anchorPoints, nearest, pressAt, screenAnchors, session, settleFrames } from "../look.ts"
+import { type Area, around, flick as flickPath, middleOf, movedTo, shuffle, tremor } from "../paths.ts"
+import { marksNear, outrunEach } from "../rate.ts"
+import { drawnOf, hyp, lerp, mostChanged, partMarks, type Point, repaintedPast, toScreen, toward } from "../space.ts"
 import { anyOf } from "./stamps.ts"
 
 /** Rests at `at`: `n` samples within 0.4 px of it, a held render let through every other one. */
 const restAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, at: Point, n: number) =>
   Effect.gen(function*() {
     for (let i = 0; i < n; i++) {
-      yield* move(run, toward(at, ctx.random() * 2 * Math.PI, 0.4 * ctx.random()), HZ120)
+      yield* move(run, toward(at, ctx.random() * 2 * Math.PI, 0.4 * ctx.random()))
       if (i % 2 === 1) yield* land(run, anyOf(ctx))
     }
   })
@@ -47,16 +47,13 @@ const restAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, at: Poin
 /** The previews seen in rests: each maximal stretch whose samples stay within 0.5 px of where it began. */
 const restsOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<ReadonlyArray<Seen<A>>> => {
   const out: Array<Array<Seen<A>>> = []
-  let group: Array<Seen<A>> = []
   for (const s of seen) {
-    const first = group[0]
-    if (first !== undefined && s.why !== "command" && hyp(s.sample.at, first.sample.at) < 0.5) group.push(s)
-    else {
-      if (group.length > 1) out.push(group)
-      group = s.why === "command" ? [] : [s]
-    }
+    const group = out[out.length - 1]
+    const first = group?.[0]
+    if (s.why === "command") out.push([])
+    else if (first !== undefined && hyp(s.sample.at, first.sample.at) < 0.5) group?.push(s)
+    else out.push([s])
   }
-  if (group.length > 1) out.push(group)
   return out
 }
 
@@ -67,35 +64,29 @@ const restsOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<ReadonlyArray<S
  */
 const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A>>) =>
   Effect.gen(function*() {
-    const first = group[0]
-    if (first === undefined) return
-    for (let i = 1; i < group.length; i++) {
-      const a = group[i - 1]
-      const b = group[i]
-      if (a === undefined || b === undefined) continue
-      yield* check(b.preview.matchId === first.preview.matchId, "the match changed with the pointer at rest", () => ({
-        from: summary(first.preview),
+    for (const [a, b] of Array.window(group, 2)) {
+      const from = group[0]?.preview ?? a.preview
+      yield* check(b.preview.matchId === from.matchId, "the match changed with the pointer at rest", () => ({
+        from: summary(from),
         to: summary(b.preview),
         after: b.why
       }))
-      if (a.preview.scene === b.preview.scene) {
-        ctx.tally.checked += 1
-        continue
-      }
       const dt = b.sample.t - a.sample.t
       const paced = (ctx.diag * dt) / ctx.feel.admitMs + hyp(a.sample.at, b.sample.at)
-      const moved = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
-      const painted = repaintedPast(a.preview.scene, b.preview.scene, ctx.diag, paced)
-      const [most, allowed] = painted.change - painted.allowed > moved.change - paced - 0.5
-        ? [painted, painted.allowed]
-        : [moved, paced + 0.5]
-      yield* check(most.change <= allowed, `mark ${most.id} jumped ${most.change.toFixed(2)} px at rest`, () => ({
-        allowed,
-        dt,
-        after: b.why,
-        preview: summary(b.preview)
-      }))
-      ctx.tally.checked += 1
+      const moved = { ...mostChanged(ctx, a.preview.scene, b.preview.scene), allowed: paced + 0.5 }
+      const painted = repaintedPast(ctx, a.preview.scene, b.preview.scene, paced)
+      const most = painted.change - painted.allowed > moved.change - moved.allowed ? painted : moved
+      yield* holds(
+        ctx,
+        most.change <= most.allowed,
+        `mark ${most.id} jumped ${most.change.toFixed(2)} px at rest`,
+        () => ({
+          allowed: most.allowed,
+          dt,
+          after: b.why,
+          preview: summary(b.preview)
+        })
+      )
     }
   })
 
@@ -108,47 +99,37 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
  * never meets the first one (drag-semantics §1).
  */
 export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  session(ctx, {}, (run) =>
-    Effect.gen(function*() {
-      const press = pressAt(ctx)
-      const anchors = shuffle(ctx.random, anchorPoints(ctx))
-      const area = around([press, ...anchors], 40)
-      const stops: Array<Point> = []
-      for (let i = 0; i < anchors.length; i++) {
-        const a = anchors[i]
-        const b = anchors[i + 1]
-        if (a !== undefined) stops.push(a)
-        if (a !== undefined && b !== undefined) stops.push(middleOf([a, b]))
-      }
-      for (let i = 0; i < 4; i++) {
-        stops.push({ x: area.x0 + ctx.random() * (area.x1 - area.x0), y: area.y0 + ctx.random() * (area.y1 - area.y0) })
-      }
-      for (let i = 0; i < stops.length; i++) {
-        const at = stops[i] ?? press
-        yield* walk(run, i === 0 ? movedTo(press, at, ctx.feel.jitterPx) : line(run.sample.at, at, 6), HZ120)
-        yield* restAt(ctx, run, at, 24)
-      }
-      for (const group of restsOf(run.seen)) yield* restHolds(ctx, group)
-    }))
+  session(ctx, {}, function*(run) {
+    const press = pressAt(ctx)
+    const anchors = shuffle(ctx.random, anchorPoints(ctx))
+    const area = around([press, ...anchors], 40)
+    const somewhere = () => ({
+      x: area.x0 + ctx.random() * (area.x1 - area.x0),
+      y: area.y0 + ctx.random() * (area.y1 - area.y0)
+    })
+    const between = Array.map(Array.window(anchors, 2), middleOf)
+    const stops = [
+      ...Array.flatMap(anchors, (a, i) => [a, ...between.slice(i, i + 1)]),
+      ...Array.makeBy(4, somewhere)
+    ]
+    for (const [i, at] of stops.entries()) {
+      yield* i === 0 ? walk(run, movedTo(press, at, ctx.feel.jitterPx)) : goTo(run, at)
+      yield* restAt(ctx, run, at, 24)
+    }
+    for (const group of restsOf(run.seen)) yield* restHolds(ctx, group)
+  })
 
 /** The still points tremor is tried at: each anchor, and points either side of the middle between two anchors. */
 const stillPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
   const anchors = anchorPoints(ctx)
-  const out: Array<Point> = [...anchors]
-  for (let i = 0; i + 1 < anchors.length; i++) {
-    const a = anchors[i]
-    const b = anchors[i + 1]
-    if (a === undefined || b === undefined) continue
+  const sides = Array.flatMap(Array.window(anchors, 2), ([a, b]) => {
     const d = hyp(a, b)
-    if (d === 0) continue
+    if (d === 0) return []
     const m = middleOf([a, b])
     const s = (ctx.feel.stickinessPx * 0.4) / d
-    out.push({ x: m.x + (b.x - a.x) * s, y: m.y + (b.y - a.y) * s }, {
-      x: m.x - (b.x - a.x) * s,
-      y: m.y - (b.y - a.y) * s
-    })
-  }
-  return shuffle(ctx.random, out).slice(0, 8)
+    return Array.map([s, -s], (k) => ({ x: m.x + (b.x - a.x) * k, y: m.y + (b.y - a.y) * k }))
+  })
+  return shuffle(ctx.random, [...anchors, ...sides]).slice(0, 8)
 }
 
 /**
@@ -160,126 +141,89 @@ const stillPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => 
  */
 export const jitter = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(stillPoints(ctx), (at) =>
-    session(ctx, {}, (run) =>
-      Effect.gen(function*() {
-        yield* walk(run, movedTo(pressAt(ctx), at, ctx.feel.jitterPx), HZ120)
-        for (let i = 0; i < 64 && run.gate.waiting().length > 0; i++) {
-          yield* land(run, anyOf(ctx))
-          yield* move(run, at, HZ120)
-        }
-        yield* settle(run)
-        yield* rest(run, Math.ceil((2 * ctx.feel.admitMs) / HZ120), HZ120)
-        const base = run.last
-        const rates = yield* marksNear(ctx, yield* startsOf(ctx, run.seen, new Map()), base)
-        const frame = frameOf(base.scene)
-        for (const q of tremor(ctx.random, at, ctx.feel.jitterPx, Math.round(1000 / HZ120))) {
-          const p = yield* move(run, q, HZ120)
-          yield* check(p.matchId === base.matchId, "tremor changed the match", () => ({
-            at,
-            from: summary(base),
-            to: summary(p)
-          }))
-          if (p.scene === base.scene) {
-            ctx.tally.checked += 1
-            continue
-          }
-          const most = outrunEach(ctx, frame, frameOf(p.scene), rates, 4)
-          yield* check(
-            most.change <= most.allowed + 1e-9,
-            `tremor moved mark ${most.id} ${most.change.toFixed(2)} px, past the ${
-              most.allowed.toFixed(2)
-            } px its rate allows`,
-            () => ({ at })
-          )
-          ctx.tally.checked += 1
-        }
-      })), { concurrency: 1, discard: true })
+    session(ctx, {}, function*(run) {
+      yield* walk(run, movedTo(pressAt(ctx), at, ctx.feel.jitterPx))
+      for (let i = 0; i < 64 && run.gate.waiting().length > 0; i++) {
+        yield* land(run, anyOf(ctx))
+        yield* move(run, at)
+      }
+      yield* settle(run)
+      yield* rest(run, settleFrames(ctx))
+      const base = run.last
+      const rates = yield* marksNear(ctx, yield* startsOf(ctx, run.seen, new Map()), base)
+      for (const q of tremor(ctx.random, at, ctx.feel.jitterPx, 120)) {
+        const p = yield* move(run, q)
+        yield* check(p.matchId === base.matchId, "tremor changed the match", () => ({
+          at,
+          from: summary(base),
+          to: summary(p)
+        }))
+        const most = outrunEach(ctx, base.scene, p.scene, rates, 4)
+        yield* holds(
+          ctx,
+          most.change <= most.allowed + 1e-9,
+          `tremor moved mark ${most.id} ${most.change.toFixed(2)} px, past the ${
+            most.allowed.toFixed(2)
+          } px its rate allows`,
+          () => ({ at })
+        )
+      }
+    }), { concurrency: 1, discard: true })
 
-/** Where the segment from `a` to `b` crosses an edge of a box, as shares of the way. */
-const crossings = (a: Point, b: Point, box: { x0: number; y0: number; x1: number; y1: number }): Array<number> => {
-  const out: Array<number> = []
-  const along = (from: number, to: number, at: number) => (to === from ? undefined : (at - from) / (to - from))
-  for (const x of [box.x0, box.x1]) {
-    const t = along(a.x, b.x, x)
-    const y = t === undefined ? 0 : a.y + (b.y - a.y) * t
-    if (t !== undefined && t > 0 && t < 1 && y >= box.y0 - 3 && y <= box.y1 + 3) out.push(t)
+/** Where the way from `a` to `b` crosses an edge of a box, or passes within 3 px of its end, as shares of the way. */
+const crossings = (a: Point, b: Point, box: Area): ReadonlyArray<number> => {
+  const across = (at: number, from: number, to: number, other: (p: Point) => number, lo: number, hi: number) => {
+    const t = (at - from) / (to - from)
+    return t > 0 && t < 1 && Number.between(other(lerp(a, b, t)), { minimum: lo - 3, maximum: hi + 3 }) ? [t] : []
   }
-  for (const y of [box.y0, box.y1]) {
-    const t = along(a.y, b.y, y)
-    const x = t === undefined ? 0 : a.x + (b.x - a.x) * t
-    if (t !== undefined && t > 0 && t < 1 && x >= box.x0 - 3 && x <= box.x1 + 3) out.push(t)
-  }
-  return out
+  return [
+    ...Array.flatMap([box.x0, box.x1], (x) => across(x, a.x, b.x, (p) => p.y, box.y0, box.y1)),
+    ...Array.flatMap([box.y0, box.y1], (y) => across(y, a.y, b.y, (p) => p.x, box.x0, box.x1))
+  ]
 }
 
 /** Every mark's box that does not draw the part, in the start scene and each listed render, on the screen. */
-const unheldBoxes = <S, A, R, E>(ctx: Ctx<S, A, R, E>) => {
-  const out: Array<{ x0: number; y0: number; x1: number; y1: number }> = []
-  const scenes = [
-    { scene: ctx.scene, held: ctx.part },
-    ...Array.map(ctx.listed, (l) => ({ scene: l.scene, held: l.held }))
-  ]
-  for (const { scene, held } of scenes) {
+const unheldBoxes = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Area> =>
+  Array.flatMap([{ scene: ctx.scene, held: ctx.part }, ...ctx.listed], ({ held, scene }) => {
     const skip = partMarks(scene, held)
-    for (const [id, d] of drawnOf(scene)) {
-      if (skip.has(id)) continue
-      const p = toScreen(ctx.zoom, d.box)
-      const q = toScreen(ctx.zoom, { x: d.box.x + d.box.width, y: d.box.y + d.box.height })
-      out.push({ x0: p.x, y0: p.y, x1: q.x, y1: q.y })
-    }
-  }
-  return out
-}
+    return Array.map(Array.filter([...drawnOf(scene)], ([id]) => !skip.has(id)), ([, { box }]) => {
+      const p = toScreen(ctx.zoom, box)
+      const q = toScreen(ctx.zoom, { x: box.x + box.width, y: box.y + box.height })
+      return { x0: p.x, y0: p.y, x1: q.x, y1: q.y }
+    })
+  })
 
 /** No a, b, a in a row with the pointer pinned: a period-2 flip of the match in one epoch. */
 const noPeriodTwo = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A>>) =>
-  Effect.gen(function*() {
-    for (let i = 2; i < group.length; i++) {
-      const a = group[i - 2]
-      const b = group[i - 1]
-      const c = group[i]
-      if (a === undefined || b === undefined || c === undefined) continue
-      const pa = a.preview
-      const pb = b.preview
-      const pc = c.preview
-      const flip = pa.matchId === pc.matchId && pa.matchId !== pb.matchId && pa.epoch === pc.epoch
-      yield* check(
-        !flip,
-        `the match flipped ${pa.matchId} → ${pb.matchId} → ${pc.matchId} with the pointer still`,
-        () => ({
-          at: c.sample.at
-        })
-      )
-      ctx.tally.checked += 1
-    }
-  })
+  Effect.forEach(Array.window(group, 3), ([{ preview: a }, { preview: b }, { preview: c, sample }]) =>
+    holds(
+      ctx,
+      a.matchId !== c.matchId || a.matchId === b.matchId || a.epoch !== c.epoch,
+      `the match flipped ${a.matchId} → ${b.matchId} → ${c.matchId} with the pointer still`,
+      () => ({ at: sample.at })
+    ), { concurrency: 1, discard: true })
 
 /**
  * `nestedReflow`: resting a px or three either side of every edge of every mark that is not the held part's (at the
  * start and in every listed render), renders landing, the match never flips back and forth (a, b, a in one epoch).
  */
 export const nestedReflow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  session(ctx, {}, (run) =>
-    Effect.gen(function*() {
-      const boxes = unheldBoxes(ctx)
-      for (const target of shuffle(ctx.random, anchorPoints(ctx))) {
-        const from = run.sample.at
-        const d = hyp(from, target)
-        const ts = new Set<number>()
-        for (const box of boxes) {
-          for (const t of crossings(from, target, box)) {
-            for (const off of [-3, -1, 1, 3]) ts.add(Number.round(t + off / Math.max(d, 1), 4))
-          }
-        }
-        const rests = Array.take(Array.sort(Array.filter([...ts], (t) => t > 0 && t < 1), Number.Order), 48)
-        for (const t of [...rests, 1]) {
-          const at = { x: from.x + (target.x - from.x) * t, y: from.y + (target.y - from.y) * t }
-          yield* walk(run, line(run.sample.at, at, 6), HZ120)
-          yield* restAt(ctx, run, at, 12)
-        }
+  session(ctx, {}, function*(run) {
+    const boxes = unheldBoxes(ctx)
+    for (const target of shuffle(ctx.random, anchorPoints(ctx))) {
+      const from = run.sample.at
+      const d = Math.max(hyp(from, target), 1)
+      const edges = Array.flatMap(boxes, (box) => crossings(from, target, box))
+      const near = Array.flatMap(edges, (t) => Array.map([-3, -1, 1, 3], (off) => Number.round(t + off / d, 4)))
+      const rests = Array.sort(Array.filter(new Set(near), (t) => t > 0 && t < 1), Number.Order)
+      for (const t of [...Array.take(rests, 48), 1]) {
+        const at = lerp(from, target, t)
+        yield* goTo(run, at)
+        yield* restAt(ctx, run, at, 12)
       }
-      for (const group of restsOf(run.seen)) yield* noPeriodTwo(ctx, group)
-    }))
+    }
+    for (const group of restsOf(run.seen)) yield* noPeriodTwo(ctx, group)
+  })
 
 /** Where a listed state's render is let in: `at`, reached in one frame from `far` or from `near`. */
 interface Entry<S> {
@@ -297,22 +241,19 @@ interface Entry<S> {
  */
 const entries = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Entry<S>> => {
   const anchors = screenAnchors(ctx)
-  const out: Array<Entry<S>> = []
-  for (const b of shuffle(ctx.random, anchors).slice(0, 4)) {
-    let other: Anchor<S, A> | undefined
-    for (const a of anchors) {
-      const d = hyp(a.at, b.at)
-      if (d >= 1 && (other === undefined || d < hyp(other.at, b.at))) other = a
-    }
-    if (other === undefined) continue
-    const o = other.at
-    const d = hyp(other.at, b.at)
-    const s = Math.max(0, d / 2 - ctx.feel.stickinessPx) / d
-    const at = { x: b.at.x + (o.x - b.at.x) * s, y: b.at.y + (o.y - b.at.y) * s }
-    const off = (k: number): Point => ({ x: at.x - ((b.at.y - o.y) / d) * k, y: at.y + ((b.at.x - o.x) / d) * k })
-    out.push({ state: b.listed.state, at, far: off(1.5 * ctx.feel.admitPx), near: off(ctx.feel.admitPx / 3 + 1) })
-  }
-  return out
+  return Array.flatMap(
+    shuffle(ctx.random, anchors).slice(0, 4),
+    (b) =>
+      Option.match(nearest(anchors, (a) => a.at, b.at, 1), {
+        onNone: () => [],
+        onSome: ({ at: o }): ReadonlyArray<Entry<S>> => {
+          const d = hyp(o, b.at)
+          const at = lerp(b.at, o, Math.max(0, d / 2 - ctx.feel.stickinessPx) / d)
+          const off = (k: number): Point => ({ x: at.x - ((b.at.y - o.y) / d) * k, y: at.y + ((b.at.x - o.x) / d) * k })
+          return [{ state: b.listed.state, at, far: off(1.5 * ctx.feel.admitPx), near: off(ctx.feel.admitPx / 3 + 1) }]
+        }
+      })
+  )
 }
 
 /** What one entry showed: just before the entering render landed, and settled after the frame. */
@@ -327,22 +268,21 @@ interface Entered<A> {
  * `at`, and the drag settles there. None where the entering render is not held at the gate by then.
  */
 const enter = <S, A, R, E>(ctx: Ctx<S, A, R, E>, e: Entry<S>, short: boolean) =>
-  session(ctx, {}, (run) =>
-    Effect.gen(function*() {
-      const entering = (job: Job<S>) => Equal.equals(job.state, e.state)
-      for (const to of short ? [e.far, e.near] : [e.far]) {
-        yield* walk(run, line(run.sample.at, to, 6), HZ120)
-        for (let i = 0; i < 64 && (yield* landWhere(run, (job) => !entering(job))); i++) yield* move(run, to, HZ120)
-        yield* rest(run, settleFrames(ctx), HZ120)
-      }
-      // The newest of its renders: one asked in an epoch since left lands for nothing.
-      const newest = Array.findLastIndex(run.gate.waiting(), entering)
-      if (Option.isNone(newest)) return Option.none<Entered<A>>()
-      const before = run.last
-      yield* land(run, () => newest.value)
-      yield* move(run, e.at, HZ60)
-      return Option.some({ before, after: yield* settledPreview(run) })
-    }))
+  session(ctx, {}, function*(run) {
+    const entering = (job: Job<S>) => Equal.equals(job.state, e.state)
+    for (const to of short ? [e.far, e.near] : [e.far]) {
+      yield* goTo(run, to)
+      for (let i = 0; i < 64 && (yield* landWhere(run, (job) => !entering(job))); i++) yield* move(run, to)
+      yield* rest(run, settleFrames(ctx))
+    }
+    // The newest of its renders: one asked in an epoch since left lands for nothing.
+    const newest = Array.findLastIndex(run.gate.waiting(), entering)
+    if (Option.isNone(newest)) return Option.none<Entered<A>>()
+    const before = run.last
+    yield* land(run, () => newest.value)
+    yield* move(run, e.at, HZ60)
+    return Option.some({ before, after: yield* settledPreview(run) })
+  })
 
 /** Whether two previews show one blend: continuous, the same match in the same epoch, with as many renders drawn. */
 const sameBlend = <A>(a: Drag.Preview<A>, b: Drag.Preview<A>): boolean =>
@@ -364,19 +304,20 @@ const paysAThird = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       if (Option.isNone(short) || !sameBlend(long.value.before, short.value.before)) return
       const a = long.value.after
       const b = short.value.after
-      const most = mostChanged(drawnOf(a.scene), drawnOf(b.scene), ctx.zoom, ctx.diag)
+      const same = a.matchId === b.matchId
+      const most = mostChanged(ctx, a.scene, b.scene)
       const far = (1.5 * ctx.feel.admitPx).toFixed(2)
       const near = (ctx.feel.admitPx / 3 + 1).toFixed(2)
-      yield* check(
-        a.matchId === b.matchId && most.change <= 0.5,
+      yield* holds(
+        ctx,
+        same && most.change <= 0.5,
         `a frame paid more than a third of admitPx: after one of ${far} px the drag ${
-          a.matchId === b.matchId
+          same
             ? `drew mark ${most.id} ${most.change.toFixed(2)} px off where it drew it`
             : `showed "${a.matchId}" where it showed "${b.matchId}"`
         } after one of ${near} px`,
         () => ({ at: e.at, long: summary(a), short: summary(b) })
       )
-      ctx.tally.checked += 1
     }), { concurrency: 1, discard: true })
 
 /**
@@ -385,22 +326,20 @@ const paysAThird = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
  */
 export const flick = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.andThen(
-    session(ctx, {}, (run) =>
-      Effect.gen(function*() {
-        const press = pressAt(ctx)
-        const area = around([press, ...anchorPoints(ctx)], 60)
-        for (const frame of flickPath(ctx.random, press, area, 40)) {
-          yield* move(run, frame, HZ60)
-          yield* land(run, anyOf(ctx))
-          yield* rest(run, 3, HZ120)
-        }
-        let before = 0
-        for (const s of run.seen) {
-          yield* check(s.preview.pointerSeq >= before, `pointerSeq went back from ${before} to ${s.preview.pointerSeq}`)
-          before = s.preview.pointerSeq
-          ctx.tally.checked += 1
-        }
-        for (const group of restsOf(run.seen)) yield* noPeriodTwo(ctx, group)
-      })),
+    session(ctx, {}, function*(run) {
+      const press = pressAt(ctx)
+      const area = around([press, ...anchorPoints(ctx)], 60)
+      for (const frame of flickPath(ctx.random, press, area, 40)) {
+        yield* move(run, frame, HZ60)
+        yield* land(run, anyOf(ctx))
+        yield* rest(run, 3)
+      }
+      let before = 0
+      for (const { preview: { pointerSeq } } of run.seen) {
+        yield* holds(ctx, pointerSeq >= before, `pointerSeq went back from ${before} to ${pointerSeq}`)
+        before = pointerSeq
+      }
+      for (const group of restsOf(run.seen)) yield* noPeriodTwo(ctx, group)
+    }),
     paysAThird(ctx)
   )

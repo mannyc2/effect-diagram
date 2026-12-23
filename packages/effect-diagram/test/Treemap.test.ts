@@ -32,24 +32,7 @@ const words = (scene: Scene.Scene, id: string) => {
 }
 
 layer(Testing.TestTextMetrics.layer())("Treemap", (it) => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(Treemap)
-      expect(Array.map(results, (r) => r.law)).toEqual([
-        "roundTrip",
-        "drawTotal",
-        "fitSound",
-        "patchInverse",
-        "contrast",
-        "layoutHonest",
-        "nearStill",
-        "groupsCompose",
-        "paintOnly",
-        "cameraText",
-        "reducedCuts"
-      ])
-      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
-    }))
+  it.effect("passes every law", () => Testing.laws(Treemap))
 
   it.effect("the corpus law holds on Mermaid's 8 examples", () => laws.verifyCorpusEffect(docs, "treemap", 8))
 

@@ -45,10 +45,7 @@ describe("the fresh soak's architecture failures, each at its cause", () => {
         expect(dot.width).toBeCloseTo(10, 1)
         expect(service.x + service.width - (dot.x + dot.width)).toBeCloseTo(19, 1)
         expect(problems).toContainEqual(expect.objectContaining({ code: "unmet", at: "/layout/rules/0" }))
-        expect(yield* Testing.layoutHonest(ArchitectureDiagram, { models: [ends] })).toEqual({
-          law: "layoutHonest",
-          ok: true
-        })
+        yield* Testing.layoutHonest(ArchitectureDiagram, { models: [ends] })
       }).pipe(Effect.provide(Testing.fixedText())))
 
     it.effect("Mermaid's `align row` (tops) over a service and a junction is said unmet on every engine", () =>
@@ -64,10 +61,7 @@ describe("the fresh soak's architecture failures, each at its cause", () => {
           expect(Array.filter(problems, (p) => p.at === "/layout/rules/0")).toEqual([
             expect.objectContaining({ code: "unmet" })
           ])
-          expect(yield* Testing.layoutHonest(ArchitectureDiagram, { models: [row] })).toEqual({
-            law: "layoutHonest",
-            ok: true
-          })
+          yield* Testing.layoutHonest(ArchitectureDiagram, { models: [row] })
         }
       }).pipe(Effect.provide(Testing.fixedText())))
 
@@ -90,12 +84,7 @@ describe("the fresh soak's architecture failures, each at its cause", () => {
       }).pipe(Effect.provide(Testing.fixedText())))
 
     it.effect("seed 910009 holds", () =>
-      Effect.gen(function*() {
-        expect(yield* Testing.layoutHonest(ArchitectureDiagram, { seed: 910009, runs: 50 })).toEqual({
-          law: "layoutHonest",
-          ok: true
-        })
-      }).pipe(Effect.provide(Testing.fixedText())))
+      Testing.layoutHonest(ArchitectureDiagram, { seed: 910009, runs: 50 }).pipe(Effect.provide(Testing.fixedText())))
   })
 })
 

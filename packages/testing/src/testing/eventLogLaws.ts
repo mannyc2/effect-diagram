@@ -31,7 +31,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { hands, pressOn } from "../internal/testing/interaction.ts"
 import { guarded, outcome } from "../internal/testing/run.ts"
 import { isDragging } from "../internal/testing/tags.ts"
-import type { LawResult } from "./models.ts"
+import type { LawError } from "./models.ts"
 
 const LAW = "eventLogHlcConvergenceLaw"
 
@@ -152,14 +152,14 @@ const checked = <M, E>(diagram: Diagram.Diagram<M, E>, scenario: Convergence<M>,
     }
     const hand = hands(a)
     const at = pressOn((yield* hand.state).scene, scenario.held)
-    if (Option.isNone(at)) return outcome(LAW, `the first board draws no ${scenario.held} to press`)
+    if (Option.isNone(at)) return yield* outcome(LAW, `the first board draws no ${scenario.held} to press`)
     yield* hand.pointer("Down", at.value)
     yield* hand.pointer("Move", { x: at.value.x + 18, y: at.value.y + 18 })
     const dragging = Effect.map(
       hand.state,
       (s) => isDragging(s.interaction) && s.interaction.part === scenario.held
     )
-    if (!(yield* dragging)) return outcome(LAW, `a press and a move on ${scenario.held} did not start a drag`)
+    if (!(yield* dragging)) return yield* outcome(LAW, `a press and a move on ${scenario.held} did not start a drag`)
     const before = (yield* hand.state).model
     yield* parts.sync(b.board, { documentId: DOCUMENT })
     yield* parts.sync(a.board, { documentId: DOCUMENT })
@@ -189,7 +189,7 @@ const checked = <M, E>(diagram: Diagram.Diagram<M, E>, scenario: Convergence<M>,
       ? "the log's compaction replays to another model"
       : undefined
     yield* hand.key("Escape")
-    return outcome(LAW, broke, { a: ma, b: mb, expected: expected.model, events })
+    return yield* outcome(LAW, broke, { a: ma, b: mb, expected: expected.model, events })
   })
 
 /**
@@ -201,7 +201,7 @@ export const eventLogHlcConvergenceLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   scenario: Convergence<M>,
   parts: EventLogParts = OWN
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   guarded(
     LAW,
     Effect.scoped(Effect.gen(function*() {

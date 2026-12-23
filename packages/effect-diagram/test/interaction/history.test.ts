@@ -143,48 +143,35 @@ const deafToEnter: Chart = {
       : ToolState.pointer.on(input, ctx)
 }
 
-const OK = (law: string) => ({ law, ok: true })
-
 describe("InteractionLaws, suite 2: a board's history and its pointer's phases", () => {
   it.effect("oneDragOneUndoLaw and escapeNoHistoryLaw hold on the board for a kanban and a flowchart", () =>
     Effect.gen(function*() {
-      expect(yield* InteractionLaws.oneDragOneUndoLaw(Kanban, boardFor(Kanban))).toEqual(OK("oneDragOneUndoLaw"))
-      expect(yield* InteractionLaws.oneDragOneUndoLaw(Flowchart, boardFor(Flowchart))).toEqual(
-        OK("oneDragOneUndoLaw")
-      )
-      expect(yield* InteractionLaws.escapeNoHistoryLaw(Kanban, boardFor(Kanban))).toEqual(OK("escapeNoHistoryLaw"))
-      expect(yield* InteractionLaws.escapeNoHistoryLaw(Flowchart, boardFor(Flowchart))).toEqual(
-        OK("escapeNoHistoryLaw")
-      )
+      yield* InteractionLaws.oneDragOneUndoLaw(Kanban, boardFor(Kanban))
+      yield* InteractionLaws.oneDragOneUndoLaw(Flowchart, boardFor(Flowchart))
+      yield* InteractionLaws.escapeNoHistoryLaw(Kanban, boardFor(Kanban))
+      yield* InteractionLaws.escapeNoHistoryLaw(Flowchart, boardFor(Flowchart))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("oneDragOneUndoLaw fails on a board whose drop lands twice, and on one whose redo puts nothing back", () =>
     Effect.gen(function*() {
-      const double = yield* InteractionLaws.oneDragOneUndoLaw(Kanban, twice(Kanban))
-      expect([double.ok, double.message]).toEqual([
-        false,
-        expect.stringMatching(/^(Up|Enter) on \S+ told 2 edits and moved the version from 0 to 2: it lands one change$/)
-      ])
-      const stuck = yield* InteractionLaws.oneDragOneUndoLaw(Kanban, noRedo(Kanban))
-      expect([stuck.ok, stuck.message]).toEqual([
-        false,
-        expect.stringMatching(/^redo did not put it back, moving the version from 2 to 2 and telling 0 edits/)
-      ])
+      const double = yield* Effect.flip(InteractionLaws.oneDragOneUndoLaw(Kanban, twice(Kanban)))
+      expect(double.message).toMatch(
+        /^(Up|Enter) on \S+ told 2 edits and moved the version from 0 to 2: it lands one change$/
+      )
+      const stuck = yield* Effect.flip(InteractionLaws.oneDragOneUndoLaw(Kanban, noRedo(Kanban)))
+      expect(stuck.message).toMatch(/^redo did not put it back, moving the version from 2 to 2 and telling 0 edits/)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("oneDragOneUndoLaw fails with a chart that drags within the slop, loses a pinch's press, or ignores Enter", () =>
     Effect.gen(function*() {
       const run = (chart: Chart) =>
-        Effect.map(InteractionLaws.oneDragOneUndoLaw(Kanban, boardFor(Kanban), { chart }), (r) => [r.ok, r.message])
-      expect(yield* run(noSlop)).toEqual([
-        false,
-        "after pointer 1's Move the board is Idle where the chart is in dragging"
-      ])
-      expect(yield* run(pinchLoses)).toEqual([
-        false,
-        "after pointer 1's Move the board is Dragging where the chart is in idle"
-      ])
-      expect(yield* run(deafToEnter)).toEqual([false, "after Enter the board is Idle where the chart is in dragging"])
+        Effect.map(
+          Effect.flip(InteractionLaws.oneDragOneUndoLaw(Kanban, boardFor(Kanban), { chart })),
+          (e) => e.message
+        )
+      expect(yield* run(noSlop)).toBe("after pointer 1's Move the board is Idle where the chart is in dragging")
+      expect(yield* run(pinchLoses)).toBe("after pointer 1's Move the board is Dragging where the chart is in idle")
+      expect(yield* run(deafToEnter)).toBe("after Enter the board is Idle where the chart is in dragging")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   // On each target the law runs on: its random drags reached a press kept within the slop on the flowchart alone, so
@@ -192,23 +179,16 @@ describe("InteractionLaws, suite 2: a board's history and its pointer's phases",
   it.effect("escapeNoHistoryLaw fails on a board whose press, cancelled before it moves, keeps the selection it made", () =>
     Effect.gen(function*() {
       const kept = <M, E>(diagram: Diagram.Diagram<M, E>) =>
-        Effect.map(InteractionLaws.escapeNoHistoryLaw(diagram, keepsPress(diagram)), (r) => [r.ok, r.message])
-      const fails = [
-        false,
-        expect.stringMatching(
-          /^(Cancel|Escape) on no change, its drag not begun, left the selection \[\S+\] where it was \[\]: a press cancelled before it moves leaves the selection as it was$/
-        )
-      ]
-      expect(yield* kept(Kanban)).toEqual(fails)
-      expect(yield* kept(Flowchart)).toEqual(fails)
+        Effect.map(Effect.flip(InteractionLaws.escapeNoHistoryLaw(diagram, keepsPress(diagram))), (e) => e.message)
+      const fails =
+        /^(Cancel|Escape) on no change, its drag not begun, left the selection \[\S+\] where it was \[\]: a press cancelled before it moves leaves the selection as it was$/
+      expect(yield* kept(Kanban)).toMatch(fails)
+      expect(yield* kept(Flowchart)).toMatch(fails)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("escapeNoHistoryLaw fails on a board whose Escape lands the change its drag showed", () =>
     Effect.gen(function*() {
-      const left = yield* InteractionLaws.escapeNoHistoryLaw(Kanban, escapeLands(Kanban))
-      expect([left.ok, left.message]).toEqual([
-        false,
-        expect.stringMatching(/^Escape on \S+ left 1 edits and version 1: it lands nothing$/)
-      ])
+      const left = yield* Effect.flip(InteractionLaws.escapeNoHistoryLaw(Kanban, escapeLands(Kanban)))
+      expect(left.message).toMatch(/^Escape on \S+ left 1 edits and version 1: it lands nothing$/)
     }).pipe(Effect.provide(Testing.fixedText())))
 })

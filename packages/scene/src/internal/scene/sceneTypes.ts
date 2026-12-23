@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
 /** The decoded type of a Schema, for `export interface X extends Of<typeof _x> {}`. */
-type Of<S extends Schema.Top> = S["Type"]
+export type Of<S extends Schema.Top> = S["Type"]
 
 /**
  * A scene's brand: an own string key every scene carries, so a spread (`{ ...scene }`) keeps it, unlike a brand on a
@@ -40,7 +40,7 @@ export const within = (min: number, max: number, lo = min, hi = max) =>
  * A field that may be missing or `undefined`, as the types allow. Written, `undefined` is a missing key: JSON has no
  * `undefined`, and a `null` in its place would grow every scene and the JSON Schema a model reads.
  */
-const opt = <S extends Schema.Constraint>(schema: S) =>
+export const opt = <S extends Schema.Constraint>(schema: S) =>
   Schema.optionalKey(schema).pipe(Schema.decodeTo(Schema.optional(Schema.toType(schema)), {
     decode: SchemaGetter.passthrough(),
     encode: SchemaGetter.transformOptional(Option.filter(Predicate.isNotUndefined))

@@ -8,7 +8,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { applyXY, det, invertOver } from "../geometry/affine.ts"
-import { isFiniteBox } from "../geometry/box.ts"
+import { center, isFiniteBox } from "../geometry/box.ts"
 import { bernstein, slope } from "../geometry/cubic.ts"
 import { closedPoints, flatDistance, flatOf, inside, outlineOf } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
@@ -176,16 +176,15 @@ const crossings = (outline: Scene.Outline, o: Point, d: Point, slack: number): A
 /** The point inside rings farthest from their edges, found on a grid that closes in on the best cell 6 times. */
 const polylabel = (outline: Scene.Outline, box: Scene.Box): Point => {
   const f = flatOf(outline, undefined)
-  let cx = box.x + box.width / 2
-  let cy = box.y + box.height / 2
+  let middle = center(box)
   let half = Math.max(box.width, box.height) / 2
-  let best = { x: cx, y: cy }
+  let best = middle
   let score = -1
   for (let level = 0; level < 6 && half > 0; level++) {
     const step = half / 4
     for (let i = -4; i <= 4; i++) {
       for (let j = -4; j <= 4; j++) {
-        const at = { x: cx + i * step, y: cy + j * step }
+        const at = { x: middle.x + i * step, y: middle.y + j * step }
         if (!inside(f.rings, f.fillRule, at.x, at.y)) continue
         const d = flatDistance(f, at, true)
         if (d > score) {
@@ -194,8 +193,7 @@ const polylabel = (outline: Scene.Outline, box: Scene.Box): Point => {
         }
       }
     }
-    cx = best.x
-    cy = best.y
+    middle = best
     half = step
   }
   return best
@@ -258,7 +256,7 @@ const originOf = (
   back: Matrix | undefined
 ): Point =>
   from === "anchor"
-    ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    ? center(box)
     : from === "polylabel"
     ? polylabel(own, box)
     : applyXY(back, from.x, from.y)

@@ -21,7 +21,7 @@ import * as Color from "../../Color.ts"
 import { isGlyph, isImage, isPath, isText } from "../scene/guards.ts"
 import { lies } from "../scene/lint.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { ordered, styler } from "./look.ts"
+import { ordered, styled, suits } from "./look.ts"
 import type * as Look from "./lookTypes.ts"
 import { colorOf, schemesOf } from "./palettes.ts"
 
@@ -30,10 +30,6 @@ const SHAPING: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape",
 type Styles = Look.Styles
 
 const NONE: Look.Style = {}
-/** A rule that names no part: a chrome mark (no part) takes it when it names the mark's role. */
-const partless = (w: Part.Select) =>
-  w.ids === undefined && w.class === undefined && w.where === undefined && w.collection === undefined
-
 /** One type's styles, with what `unhonored` asks of its model: whether a rule picks a part, and whether it has any. */
 export interface Resolved extends Styles {
   /** Whether a rule picks any part of the model. */
@@ -74,19 +70,13 @@ export const make = (
   for (const c of rules.length === 0 ? [] : colls) {
     for (const [k, element] of Part.keyed(model, c)) parts.set(`${c.key}/${k}`, element)
   }
-  const of = styler(look, type)
-  // Chrome (no part) takes a rule only when it names the mark's role and no part.
-  const chrome = (role: string) =>
-    Array.reduce(
-      rules,
-      NONE,
-      (out, { set, when: w }) => w.role === role && partless(w) && (w.type ?? type) === type ? { ...out, ...set } : out
-    )
   const styles = (part: string | undefined, role: string): Look.Style => {
     const k = `${role}\u0000${part ?? ""}`
     let out = rules.length === 0 && mine.size === 0 ? NONE : memo.get(k)
     if (out === undefined) {
-      out = part === undefined ? chrome(role) : { ...mine.get(part), ...of(...split(part), parts.get(part), role) }
+      out = part === undefined
+        ? styled(rules, type, undefined, role)
+        : { ...mine.get(part), ...styled(rules, type, [...split(part), parts.get(part)], role) }
       memo.set(k, out = Struct.keys(out).length === 0 ? NONE : out)
     }
     return out
@@ -199,22 +189,10 @@ export const paint = (
 
 // ── What the cascade gave each mark, told to a sink ──────────────────────────
 
-/**
- * The rules that pick a part's marks of one role, by their place in `styles.rules`, in the order the cascade takes
- * them (`styler`'s test): a part's, every rule of its role or none that picks the part; a chrome mark's, the rules
- * that name its role and no part.
- */
-const pickersOf = (styles: Resolved, part: string | undefined, role: string): Array<number> => {
-  const type = styles.type ?? ""
-  const out: Array<number> = []
-  for (const [k, r] of styles.rules.entries()) {
-    const w = r.when
-    const on = part === undefined
-      ? w.role === role && partless(w) && (w.type ?? type) === type
-      : (w.role === undefined || w.role === role) && Part.picks(w, type, ...split(part), styles.parts?.get(part))
-    if (on) out.push(k)
-  }
-  return out
+/** The rules that suit a part's marks of one role, by their place in `styles.rules`, in the order the cascade takes them. */
+const pickersOf = (styles: Resolved, part: string | undefined, role: string): ReadonlyArray<number> => {
+  const at = part === undefined ? undefined : [...split(part), styles.parts?.get(part)] as const
+  return Array.flatMap(styles.rules, (r, k) => (suits(r.when, styles.type ?? "", at, role) ? [k] : []))
 }
 
 /** The fields the rule at `k` sets: those it gives a value. */
@@ -286,7 +264,7 @@ const traceRules = (
     }))
   const matched = Array.map(rules, () => 0)
   const overridden = Array.map(rules, () => 0)
-  const picked = new Map<string, Array<number>>()
+  const picked = new Map<string, ReadonlyArray<number>>()
   for (const m of marks) {
     const key = `${m.role}\u0000${m.part ?? ""}`
     const pickers = picked.get(key) ?? pickersOf(styles, m.part, m.role)
@@ -325,8 +303,7 @@ export const unhonored = (
   const pathOf = (r: Look.Rule) =>
     pipe(Array.findFirst(own, ([o]) => o === r), Option.map(([, at]) => at), Option.getOrElse(() => ""))
   for (const r of styles.rules) {
-    const isChrome = partless(r.when) && r.when.role !== undefined && (r.when.type ?? type) === type &&
-      Array.some(marks, (m) => m.part === undefined && m.role === r.when.role)
+    const isChrome = Array.some(marks, (m) => m.part === undefined && suits(r.when, type, undefined, m.role))
     if (!styles.parted && !isChrome) {
       const at = pathOf(r)
       if ((r.when.type ?? (at === "" && !scoped.includes(r) ? undefined : type)) === type) {

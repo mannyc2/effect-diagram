@@ -11,11 +11,8 @@ import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { blendMode, defs, effectNames, within } from "../scene/sceneTypes.ts"
+import { blendMode, defs, effectNames, type Of, within } from "../scene/sceneTypes.ts"
 import * as Motions from "./motion.ts"
-
-/** The decoded type of a Schema, for `export interface X extends Of<typeof _X> {}`. */
-type Of<S extends Schema.Top> = S["Type"]
 
 const opt = Schema.optionalKey
 

@@ -9,21 +9,12 @@
  * Effect.
  */
 import * as Array from "effect/Array"
+import { memoize, memoizeIdempotent } from "effect/Function"
 import * as Option from "effect/Option"
-import { mix } from "../geometry/affine.ts"
-import {
-  boxOf,
-  clipOutline,
-  closedAll,
-  flat,
-  flatOf,
-  flatten,
-  ID,
-  outlineOf,
-  rad,
-  ringPoints,
-  times
-} from "./outline.ts"
+import { apply, invertOver, mix, similarity, translation } from "../geometry/affine.ts"
+import { spot, union } from "../geometry/box.ts"
+import type { Vec } from "../geometry/vec.ts"
+import { clipOutline, closedAll, flat, flatOf, ID, outlineOf, rad, times } from "./outline.ts"
 import type { Flat } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 
@@ -33,7 +24,7 @@ type Box = Scene.Box
 type Group = Scene.Group
 type Point = Scene.Point
 
-const ORIGINS = {
+const ORIGINS: Readonly<Record<Extract<Scene.Origin, string>, Vec>> = {
   center: [0.5, 0.5],
   "top-left": [0, 0],
   top: [0.5, 0],
@@ -43,15 +34,14 @@ const ORIGINS = {
   "bottom-left": [0, 1],
   bottom: [0.5, 1],
   "bottom-right": [1, 1]
-} as const
+}
 
 /** The point an origin names in a box: a named spot, a share of the box (`[u, v]`), or a point as it is. */
 export const originIn = (origin: Scene.Origin | undefined, b: Box): Point => {
   if (origin === undefined || typeof origin === "string") {
-    const [u, v] = ORIGINS[origin ?? "center"]
-    return { x: b.x + u * b.width, y: b.y + v * b.height }
+    return spot(b, ...ORIGINS[origin ?? "center"])
   }
-  return "x" in origin ? origin : { x: b.x + origin[0] * b.width, y: b.y + origin[1] * b.height }
+  return "x" in origin ? origin : spot(b, ...origin)
 }
 
 /** A pose about its origin in `box`: scaled, skewed and turned about the origin (CSS's order), then moved. */
@@ -59,18 +49,9 @@ export const poseMatrix = (pose: Scene.Pose, box: Box): Matrix => {
   const o = originIn(pose.origin, box)
   const [sx, sy] = typeof pose.scale === "number" ? [pose.scale, pose.scale] : pose.scale ?? [1, 1]
   const [kx, ky] = pose.skew ?? [0, 0]
-  const r = rad(pose.rotate ?? 0)
-  const c = Math.cos(r)
-  const s = Math.sin(r)
-  const turned = times(times([c, s, -s, c, 0, 0], [1, Math.tan(rad(ky)), Math.tan(rad(kx)), 1, 0, 0]), [
-    sx,
-    0,
-    0,
-    sy,
-    0,
-    0
-  ])
-  return times([1, 0, 0, 1, o.x + (pose.x ?? 0), o.y + (pose.y ?? 0)], times(turned, [1, 0, 0, 1, -o.x, -o.y]))
+  const skewed = times(similarity(pose.rotate ?? 0, 1), [1, Math.tan(rad(ky)), Math.tan(rad(kx)), 1, 0, 0])
+  const held = times(times(skewed, [sx, 0, 0, sy, 0, 0]), translation(-o.x, -o.y))
+  return times(translation(o.x + (pose.x ?? 0), o.y + (pose.y ?? 0)), held)
 }
 
 /** A mark's own map: its transform, then its pose about the box it has after that transform. */
@@ -87,17 +68,12 @@ interface Space {
   /** The clips of each group and the groups around it, where they are drawn. */
   readonly cuts: Map<string, ReadonlyArray<Flat>>
 }
-const spaces = /*#__PURE__*/ new WeakMap<Scene.Scene, Space>()
 
-const spaceOf = (scene: Scene.Scene): Space => {
-  const known = spaces.get(scene)
-  if (known !== undefined) return known
+const spaceOf = /*#__PURE__*/ memoize((scene: Scene.Scene): Space => {
   const byId = new Map<string, Group>()
   for (const g of scene.groups ?? []) if (!byId.has(g.id)) byId.set(g.id, g)
-  const out: Space = { byId, chains: new Map(), maps: new Map(), cuts: new Map() }
-  spaces.set(scene, out)
-  return out
-}
+  return { byId, chains: new Map(), maps: new Map(), cuts: new Map() }
+})
 
 /** A group's chain, root first: its parents up to one with none, cut where a parent is unknown or closes a loop. */
 const chainOf = (space: Space, id: string): ReadonlyArray<Group> => {
@@ -122,17 +98,16 @@ export const groupsOf = (scene: Scene.Scene, m: Mark): ReadonlyArray<Group> =>
 
 /** The box a group's marks take through `outer`, each mark's map and those of the groups inside this one applied first. */
 const boxThrough = (scene: Scene.Scene, space: Space, g: Group, outer: Matrix): Box => {
-  const corners: Array<number> = []
+  const boxes: Array<Box> = []
   for (const m of scene.marks) {
     const chain = groupsOf(scene, m)
     const at = chain.indexOf(g)
     if (at < 0) continue
     let map = markMatrix(m) ?? ID
     for (const inner of Array.reverse(chain.slice(at + 1))) map = times(groupMatrixIn(scene, space, inner) ?? ID, map)
-    const b = boxOf(ringPoints(flatten(outlineOf(m), times(outer, map))))
-    corners.push(b.x, b.y, b.x + b.width, b.y + b.height)
+    boxes.push(flatOf(outlineOf(m), times(outer, map)).box)
   }
-  return corners.length === 0 ? NOWHERE : boxOf(corners)
+  return union(boxes) ?? NOWHERE
 }
 
 /** The box a group's marks take in the group's space, its own transform applied and its pose not. */
@@ -222,57 +197,38 @@ export const cuts = (scene: Scene.Scene): boolean => scene.groups !== undefined 
 export const spaced = (scene: Scene.Scene): boolean =>
   (scene.groups?.length ?? 0) > 0 || scene.camera !== undefined || Array.some(scene.marks, (m) => m.pose !== undefined)
 
-const placedScenes = /*#__PURE__*/ new WeakMap<Scene.Scene, Scene.Scene>()
-
 /**
  * The scene with each mark's whole map in its `transform` and its groups' opacity in its own, and no pose, group or
  * camera left to apply: itself when nothing but marks' transforms places them. Kept per scene; placing it again
  * changes nothing.
  */
-export const placed = (scene: Scene.Scene): Scene.Scene => {
-  const known = placedScenes.get(scene)
-  if (known !== undefined) return known
-  let out = scene
-  if (spaced(scene)) {
-    const { camera: _camera, groups: _groups, ...rest } = scene
-    out = {
-      ...rest,
-      marks: Array.map(scene.marks, (m): Mark => {
-        const map = worldMatrix(scene, m)
-        if (map === m.transform && m.pose === undefined && m.group === undefined) return m
-        const { group: _group, pose: _pose, ...own } = m
-        const opacity = opacityOf(scene, m)
-        const painted = opacity === (m.paint?.opacity ?? 1) ? own : { ...own, paint: { ...m.paint, opacity } }
-        return map === undefined ? painted : { ...painted, transform: map }
-      })
-    }
-    placedScenes.set(out, out)
+export const placed = /*#__PURE__*/ memoizeIdempotent((scene: Scene.Scene): Scene.Scene => {
+  if (!spaced(scene)) return scene
+  const { camera: _camera, groups: _groups, ...rest } = scene
+  return {
+    ...rest,
+    marks: Array.map(scene.marks, (m): Mark => {
+      const map = worldMatrix(scene, m)
+      if (map === m.transform && m.pose === undefined && m.group === undefined) return m
+      const { group: _group, pose: _pose, ...own } = m
+      const opacity = opacityOf(scene, m)
+      const painted = opacity === (m.paint?.opacity ?? 1) ? own : { ...own, paint: { ...m.paint, opacity } }
+      return map === undefined ? painted : { ...painted, transform: map }
+    })
   }
-  placedScenes.set(scene, out)
-  return out
-}
+})
 
 /** A mark's opacity as drawn: its own times each of its groups'. */
 export const opacityOf = (scene: Scene.Scene, m: Mark): number =>
   Array.reduce(groupsOf(scene, m), m.paint?.opacity ?? 1, (o, g) => o * (g.opacity ?? 1))
 
 /** Where a point of the drawing shows in the viewport: through the camera. */
-export const project = (scene: Scene.Scene, point: Point): Point => {
-  const c = scene.camera
-  return c === undefined
-    ? point
-    : { x: c[0] * point.x + c[2] * point.y + c[4], y: c[1] * point.x + c[3] * point.y + c[5] }
-}
+export const project = (scene: Scene.Scene, point: Point): Point => apply(scene.camera, point)
 
 /** The point of the drawing that shows at a point of the viewport: back through the camera; none when the camera flattens it. */
 export const unproject = (scene: Scene.Scene, point: Point): Option.Option<Point> => {
-  const c = scene.camera
-  if (c === undefined) return Option.some(point)
-  const det = c[0] * c[3] - c[1] * c[2]
-  if (det === 0 || !globalThis.Number.isFinite(det)) return Option.none()
-  const x = point.x - c[4]
-  const y = point.y - c[5]
-  return Option.some({ x: (c[3] * x - c[2] * y) / det, y: (c[0] * y - c[1] * x) / det })
+  if (scene.camera === undefined) return Option.some(point)
+  return Option.map(Option.fromUndefinedOr(invertOver(scene.camera, 0)), (back) => apply(back, point))
 }
 
 /** Some marks added as one group: each takes the group's id, they follow the scene's marks, and the group is listed. */

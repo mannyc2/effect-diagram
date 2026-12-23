@@ -4,12 +4,14 @@
  * No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { applyXY, similarity, times, translation } from "../geometry/affine.ts"
-import { boxOfAll, isFiniteBox } from "../geometry/box.ts"
+import { applyXY, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
+import { boxOfAll, center, spot, union } from "../geometry/box.ts"
 import { bernstein, evalAt, KAPPA, lineTo, segmentsOf as segmentsIn, split } from "../geometry/cubic.ts"
-import { deg, rad } from "../geometry/vec.ts"
+import { rayRings } from "../geometry/ray.ts"
+import { deg, type Vec } from "../geometry/vec.ts"
 import { isBoxed, isEllipse, isPath, isText, matchClip, matchMark } from "./guards.ts"
 import type * as Scene from "./sceneTypes.ts"
 
@@ -28,9 +30,6 @@ type Matrix = Scene.Matrix
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
 const pair = (q: Point): Array<number> => [q.x, q.y]
-
-export const cornersOf = (boxes: ReadonlyArray<Box>): Array<number> =>
-  Array.flatMap(boxes, (b) => [b.x, b.y, b.x + b.width, b.y + b.height])
 
 /** An outline of the contours given, their insides by `fillRule` ("nonzero" unless given). */
 export const cubicOutline = (
@@ -243,9 +242,6 @@ export interface Flat {
   readonly closed: boolean
   readonly box: Box
 }
-const flats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
-const clipFlats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
-
 /** An outline as polylines through a map, with its box. */
 export const flatOf = (o: Outline, t: Matrix | undefined): Flat => {
   const rings = flatten(o, t)
@@ -257,23 +253,13 @@ export const flatOf = (o: Outline, t: Matrix | undefined): Flat => {
   }
 }
 
-export const flat = (mark: Mark): Flat => {
-  const known = flats.get(mark)
-  if (known !== undefined) return known
-  const out = flatOf(outlineOf(mark), mark.transform)
-  flats.set(mark, out)
-  return out
-}
+/** A mark's outline flattened where its map draws it. Kept per mark. */
+export const flat = /*#__PURE__*/ memoize((mark: Mark): Flat => flatOf(outlineOf(mark), mark.transform))
 
 /** A mark's clip where it is drawn, through its map; none when it is not cut. Kept per mark. */
-export const clipFlat = (m: Mark): Flat | undefined => {
-  if (m.clip === undefined) return undefined
-  const known = clipFlats.get(m)
-  if (known !== undefined) return known
-  const out = flatOf(closedAll(clipOutline(m.clip)), m.transform)
-  clipFlats.set(m, out)
-  return out
-}
+export const clipFlat = /*#__PURE__*/ memoize((m: Mark): Flat | null =>
+  m.clip === undefined ? null : flatOf(closedAll(clipOutline(m.clip)), m.transform)
+)
 
 /** Where two boxes meet: a box with no width or no height where they do not. */
 export const meet = (a: Box, b: Box): Box => {
@@ -289,21 +275,9 @@ export const meet = (a: Box, b: Box): Box => {
 
 /** Exact axis-aligned bounding box of a rectangle transformed by affine matrix `t`. */
 export const transformBox = (b: Box, t: Matrix): Box => {
-  const x0 = b.x
-  const y0 = b.y
-  const x1 = b.x + b.width
-  const y1 = b.y + b.height
-  const ax = t[0] * x0 + t[2] * y0 + t[4]
-  const ay = t[1] * x0 + t[3] * y0 + t[5]
-  const bx = t[0] * x1 + t[2] * y0 + t[4]
-  const by = t[1] * x1 + t[3] * y0 + t[5]
-  const cx = t[0] * x1 + t[2] * y1 + t[4]
-  const cy = t[1] * x1 + t[3] * y1 + t[5]
-  const dx = t[0] * x0 + t[2] * y1 + t[4]
-  const dy = t[1] * x0 + t[3] * y1 + t[5]
-  const minX = Math.min(ax, bx, cx, dx)
-  const minY = Math.min(ay, by, cy, dy)
-  return { x: minX, y: minY, width: Math.max(ax, bx, cx, dx) - minX, height: Math.max(ay, by, cy, dy) - minY }
+  const right = b.x + b.width
+  const bottom = b.y + b.height
+  return boxOfAll(mapFlat(t, [b.x, b.y, right, b.y, right, bottom, b.x, bottom]))
 }
 
 /**
@@ -332,8 +306,8 @@ const shapeBox: (m: Mark) => Box = /*#__PURE__*/ matchMark({
 /** The box of what a mark draws: its shape's, where its clip cuts it. */
 export const boxed = (m: Mark): Box => {
   const own = shapeBox(m)
-  const clip = m.clip === undefined ? undefined : clipFlat(m)
-  return clip === undefined ? own : meet(own, clip.box)
+  const clip = m.clip === undefined ? null : clipFlat(m)
+  return clip === null ? own : meet(own, clip.box)
 }
 
 const looseShape: (m: Mark) => Box = /*#__PURE__*/ matchMark({
@@ -351,10 +325,8 @@ const looseShape: (m: Mark) => Box = /*#__PURE__*/ matchMark({
  */
 export const loose = (m: Mark): Box => (m.transform !== undefined ? boxed(m) : looseShape(m))
 
-export const bounds = (marks: ReadonlyArray<Mark>): Box => {
-  const corners = cornersOf(Array.filter(Array.map(marks, (m) => boxed(m)), (b) => isFiniteBox(b)))
-  return corners.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : boxOfAll(corners)
-}
+export const bounds = (marks: ReadonlyArray<Mark>): Box =>
+  union(Array.map(marks, (m) => boxed(m))) ?? { x: 0, y: 0, width: 0, height: 0 }
 
 const segment = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
   const dx = bx - ax
@@ -397,8 +369,8 @@ export const inside = (
  */
 export const distance = (mark: Mark, at: Point, edge = false): number => {
   const own = flatDistance(flat(mark), at, edge)
-  const clip = mark.clip === undefined ? undefined : clipFlat(mark)
-  return clip === undefined ? own : Math.max(own, flatDistance(clip, at, false))
+  const clip = mark.clip === undefined ? null : clipFlat(mark)
+  return clip === null ? own : Math.max(own, flatDistance(clip, at, false))
 }
 
 /** The distance from a point to polylines; 0 inside closed ones, unless `edge` asks for their edges'. */
@@ -417,36 +389,24 @@ export const flatDistance = (f: Flat, at: Point, edge: boolean): number => {
   return d
 }
 
+/** The middle of each side, as shares of a box. */
+const SIDES: Readonly<Record<"top" | "right" | "bottom" | "left", Vec>> = {
+  top: [0.5, 0],
+  right: [1, 0.5],
+  bottom: [0.5, 1],
+  left: [0, 0.5]
+}
+
 /** Where a line attaches to a mark, on a side or toward a point: the outline's nearest crossing of the ray. */
 export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point => {
   const { box: b, rings } = flat(mark)
-  const cx = b.x + b.width / 2
-  const cy = b.y + b.height / 2
-  const sides = {
-    top: { x: cx, y: b.y },
-    bottom: { x: cx, y: b.y + b.height },
-    left: { x: b.x, y: cy },
-    right: { x: b.x + b.width, y: cy }
-  }
-  if (typeof toward === "string") return sides[toward]
-  const dx = toward.x - cx
-  const dy = toward.y - cy
-  let best = Infinity
-  const ray = (x0: number, y0: number, x1: number, y1: number) => {
-    const ax = x0 - cx
-    const ay = y0 - cy
-    const ex = x1 - x0
-    const ey = y1 - y0
-    const den = dx * ey - dy * ex
-    const t = (ax * ey - ay * ex) / den
-    const s = (ax * dy - ay * dx) / den
-    if (den !== 0 && t > 0 && s >= 0 && s <= 1) best = Math.min(best, t)
-  }
-  for (const { closed, points: own } of rings) {
-    for (let i = 0; i + 3 < own.length; i += 2) ray(own[i] ?? 0, own[i + 1] ?? 0, own[i + 2] ?? 0, own[i + 3] ?? 0)
-    if (closed && own.length >= 4) ray(own[own.length - 2] ?? 0, own[own.length - 1] ?? 0, own[0] ?? 0, own[1] ?? 0)
-  }
-  return best === Infinity ? { x: cx, y: cy } : { x: cx + dx * best, y: cy + dy * best }
+  if (typeof toward === "string") return spot(b, ...SIDES[toward])
+  const from = center(b)
+  const dx = toward.x - from.x
+  const dy = toward.y - from.y
+  const sides = Array.map(rings, (r) => (r.closed ? [...r.points, ...r.points.slice(0, 2)] : r.points))
+  const t = rayRings(from.x, from.y, dx, dy, sides)
+  return t === Infinity ? from : { x: from.x + dx * t, y: from.y + dy * t }
 }
 
 /** A contour's points, a straight segment back to its start added when it closes away from it. */
@@ -465,11 +425,8 @@ interface Table {
   readonly at: Array<number>
   readonly len: Array<number>
 }
-const tables = /*#__PURE__*/ new WeakMap<Scene.Contour, Table>()
 
-const table = (c: Scene.Contour): Table => {
-  const known = tables.get(c)
-  if (known !== undefined) return known
+const table = /*#__PURE__*/ memoize((c: Scene.Contour): Table => {
   const pts = closedPoints(c)
   const segs = segmentsIn(pts)
   const out = { pts, at: [0], len: [0] }
@@ -484,9 +441,8 @@ const table = (c: Scene.Contour): Table => {
       out.len.push(total)
     }
   }
-  tables.set(c, out)
   return out
-}
+})
 
 const contourLength = (c: Scene.Contour): number => table(c).len.at(-1) ?? 0
 
@@ -599,10 +555,11 @@ export const trim = (o: Outline, from: number, to: number): Outline => {
   return { contours: [{ points: [point.x, point.y], closed: false }], fillRule: o.fillRule }
 }
 
-const placed = (p: Scene.Placement): Matrix => similarity(p.rotate, p.scale, p.x, p.y)
+/** A placement as a map: scaled, then turned about the origin, then moved to its `x`, `y`. */
+export const matrixOf = (p: Scene.Placement): Matrix => similarity(p.rotate, p.scale, p.x, p.y)
 
 export const compose = (outer: Scene.Placement, inner: Scene.Placement): Scene.Placement => ({
-  ...applyXY(placed(outer), inner.x, inner.y),
+  ...applyXY(matrixOf(outer), inner.x, inner.y),
   scale: outer.scale * inner.scale,
   rotate: outer.rotate + inner.rotate
 })
@@ -610,18 +567,15 @@ export const compose = (outer: Scene.Placement, inner: Scene.Placement): Scene.P
 export function toSpace(placement: Scene.Placement, point: Point): Point
 export function toSpace(placement: Scene.Placement, outline: Outline): Outline
 export function toSpace(placement: Scene.Placement, value: Point | Outline): Point | Outline {
-  const m = placed(placement)
+  const m = matrixOf(placement)
   if (!("contours" in value)) return applyXY(m, value.x, value.y)
   return mapPoints(value, (x, y) => applyXY(m, x, y))
 }
 
 export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
   if (placement.scale === 0 || !globalThis.Number.isFinite(placement.scale)) return { x: 0, y: 0 }
-  const c = Math.cos(rad(placement.rotate))
-  const s = Math.sin(rad(placement.rotate))
-  const dx = (point.x - placement.x) / placement.scale
-  const dy = (point.y - placement.y) / placement.scale
-  return { x: c * dx + s * dy, y: -s * dx + c * dy }
+  const { rotate, scale, x, y } = placement
+  return applyXY(similarity(-rotate, 1), (point.x - x) / scale, (point.y - y) / scale)
 }
 
 /** A mark moved by dx, dy: through its transform when it has one, else its geometry. */

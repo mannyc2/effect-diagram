@@ -7,7 +7,9 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import { apply } from "../geometry/affine.ts"
 import * as Ids from "./ids.ts"
+import { matrixOf } from "./outline.ts"
 import type { Defs, Group, Matrix, Placement, Point, Scene } from "./sceneTypes.ts"
 
 /** Where a guest goes in its host: the map from its space into the host's, and how opaque it is drawn. */
@@ -19,9 +21,6 @@ export interface PlaceOptions {
   /** How much of the guest shows, 0 to 1 (1 unless given), composited once for all of it. */
   readonly opacity?: number | undefined
 }
-
-const apply = (m: Matrix | undefined, p: Point): Point =>
-  m === undefined ? p : { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] }
 
 /**
  * Two sets of defs as one: each family (`fills`, `effects`) merged by name, the second's def of a name replacing
@@ -115,20 +114,9 @@ export interface PlacementOptions {
  */
 export const placementOf = (drawing: Scene, options: PlacementOptions): Placement => {
   const { at } = options
-  const p = options.by === undefined ? undefined : drawing.points[options.by]
-  const [px, py] = p === undefined ? [0, 0] : [p.x, p.y]
-  const r = (at.rotate * Math.PI) / 180
-  const c = Math.cos(r) * at.scale
-  const s = Math.sin(r) * at.scale
-  return { x: at.x - (c * px - s * py), y: at.y - (s * px + c * py), scale: at.scale, rotate: at.rotate }
-}
-
-/** A placement as a map: scaled, then turned about the origin, then moved to its `x`, `y`. */
-export const matrixOf = (placement: Placement): Matrix => {
-  const r = (placement.rotate * Math.PI) / 180
-  const c = Math.cos(r) * placement.scale
-  const s = Math.sin(r) * placement.scale
-  return [c, s, -s, c, placement.x, placement.y]
+  const by = options.by === undefined ? undefined : drawing.points[options.by]
+  const { x, y } = apply(matrixOf({ ...at, x: 0, y: 0 }), by ?? { x: 0, y: 0 })
+  return { x: at.x - x, y: at.y - y, scale: at.scale, rotate: at.rotate }
 }
 
 /** What can be stood on: a span from one point to another, its height read along it. */

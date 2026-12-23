@@ -10,7 +10,6 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import { combineDefs } from "../scene/place.ts"
-import type * as Scene from "../scene/sceneTypes.ts"
 import type * as Look from "./lookTypes.ts"
 
 const METRIC_GROUPS = ["font", "mono", "type", "space", "stroke", "radius", "arrowhead", "label", "maxWidth"] as const
@@ -35,56 +34,33 @@ const mergeFields = <T extends object>(base: T, patch: object, nested: ReadonlyA
 
 type Types = Readonly<Record<string, Look.Override>>
 
-const mergeTypes = (a: Types | undefined, b: Types | undefined): Types | undefined => {
-  if (a === undefined && b === undefined) return undefined
-  const out: Record<string, Look.Override> = {}
-  for (const [t, v] of Record.toEntries(a ?? {})) if (v !== undefined) out[t] = combine({}, v)
-  for (const [t, v] of Record.toEntries(b ?? {})) if (v !== undefined) out[t] = combine(out[t] ?? {}, v)
+const mergeTypes = (a: Types, b: Types): Types => {
+  const out: Record<string, Look.Override> = { ...a }
+  for (const [t, v] of Record.toEntries(b)) if (v !== undefined) out[t] = combine(out[t] ?? {}, v)
   return out
 }
 
-/** Two sets of defs as one: each family merged by name, the later's def of a name replacing the earlier's. */
-const mergeDefs = (a: Scene.Defs | undefined, b: Scene.Defs | undefined): Scene.Defs | undefined =>
-  a === undefined ? b : b === undefined ? a : combineDefs(a, b)
+/** A look, or an override, with an override's fields put over its own (see `merge`). */
+const over = <A extends Look.Override>(a: A, b: Look.Override): A => ({
+  ...mergeFields(a, b, OVER_GROUPS),
+  ...(b.metrics && { metrics: mergeFields(a.metrics ?? {}, b.metrics, METRIC_GROUPS) }),
+  ...(b.rules && { rules: [...(a.rules ?? []), ...b.rules] }),
+  ...(b.types && { types: mergeTypes(a.types ?? {}, b.types) }),
+  ...(b.defs && { defs: combineDefs(a.defs ?? {}, b.defs) })
+})
 
 /** Two overrides as one: objects one level deep (skipping explicit `undefined`), rules concatenated. Associative. */
-export const combine = (a: Look.Override, b: Look.Override): Look.Override => {
-  const out = mergeFields(mergeFields<Look.Override>({}, a, OVER_GROUPS), b, OVER_GROUPS)
-  const metrics = a.metrics || b.metrics
-    ? mergeFields(mergeFields({}, a.metrics ?? {}, METRIC_GROUPS), b.metrics ?? {}, METRIC_GROUPS)
-    : undefined
-  const rules = a.rules && b.rules ? [...a.rules, ...b.rules] : b.rules ?? a.rules
-  const types = mergeTypes(a.types, b.types)
-  const defs = mergeDefs(a.defs, b.defs)
-  return {
-    ...out,
-    ...(metrics && { metrics }),
-    ...(rules && { rules }),
-    ...(types && { types }),
-    ...(defs && { defs })
-  }
-}
+export const combine = (a: Look.Override, b: Look.Override): Look.Override => over(over({}, a), b)
 
 /** Overrides merged left to right: objects one level deep, skipping explicit `undefined`, rules concatenated. */
 export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Look.Override | undefined>): Look.Look =>
   Array.reduce(overrides, look, (out, o) => {
     if (o === undefined) return out
-    const light = mergeDefined(out.light, o.light)
-    const types = mergeTypes(out.types, o.types)
-    const defs = mergeDefs(out.defs, o.defs)
-    return {
-      ...out,
-      name: o.name ?? out.name,
-      metrics: o.metrics === undefined ? out.metrics : mergeFields(out.metrics, o.metrics, METRIC_GROUPS),
-      light,
-      dark: o.dark === undefined ? out.dark : mergeDefined(out.dark ?? light, o.dark),
-      shapes: mergeDefined(out.shapes, o.shapes),
-      markers: mergeDefined(out.markers, o.markers),
-      motion: mergeDefined(out.motion, o.motion),
-      rules: [...out.rules, ...(o.rules ?? [])],
-      ...(types === undefined ? {} : { types }),
-      ...(defs === undefined ? {} : { defs })
-    }
+    // A look with no dark palette takes a dark override over its light one.
+    return over(
+      o.dark === undefined || out.dark !== undefined ? out : { ...out, dark: mergeDefined(out.light, o.light) },
+      o
+    )
   })
 
 /**
@@ -180,16 +156,33 @@ export const ordered = (rules: ReadonlyArray<Look.Rule>): ReadonlyArray<Look.Rul
     ? rules
     : Array.map(Array.sort(Array.map(rules, (r) => ({ r, s: spec(r.when) })), LEAST_FIRST), ({ r }) => r)
 
+/** A part as a rule tests it: its collection, its own key and its element in the model. */
+export type Styled = readonly [collection: string, key: string, element: unknown]
+
+/** A rule that names no part. */
+const partless = (w: Part.Select) =>
+  w.ids === undefined && w.class === undefined && w.where === undefined && w.collection === undefined
+
+/**
+ * Whether a rule styles the marks of one role that draw a part: it picks the part, and names their role or none. The
+ * chrome's marks, which draw no part, take only a rule that names their role and no part.
+ */
+export const suits = (w: Part.Select, type: string, part: Styled | undefined, role: string): boolean =>
+  part === undefined
+    ? w.role === role && partless(w) && (w.type ?? type) === type
+    : (w.role === undefined || w.role === role) && Part.picks(w, type, ...part)
+
+/** What the rules that suit some marks set, each over the ones before it. */
+export const styled = (
+  rules: ReadonlyArray<Look.Rule>,
+  type: string,
+  part: Styled | undefined,
+  role: string
+): Look.Style => Array.reduce(rules, {}, (out, r) => (suits(r.when, type, part, role) ? { ...out, ...r.set } : out))
+
 /** The style a part's marks of one role get: every rule that picks them, least specific first, ties in order. */
 export const styler = (look: Look.Look, type: string) => {
   const rules = ordered(rulesOf(look, type))
-  return (collection: string, key: string, element: unknown, role: string): Look.Style => {
-    let out: Look.Style = {}
-    for (const r of rules) {
-      if ((r.when.role === undefined || r.when.role === role) && Part.picks(r.when, type, collection, key, element)) {
-        out = { ...out, ...r.set }
-      }
-    }
-    return out
-  }
+  return (collection: string, key: string, element: unknown, role: string): Look.Style =>
+    styled(rules, type, [collection, key, element], role)
 }

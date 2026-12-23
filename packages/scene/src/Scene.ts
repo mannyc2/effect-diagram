@@ -519,7 +519,7 @@ export const placementOf: {
  * A placement as a map, for `place` and a group's transform: scaled, turned about the origin, then moved.
  * @stability unstable
  */
-export const matrixOf: (placement: Placement) => Matrix = Places.matrixOf
+export const matrixOf: (placement: Placement) => Matrix = Outlines.matrixOf
 
 /**
  * The floor under a point: of the surfaces whose span covers its `x` (a scene's `surfaces`, or a stage's), the nearest

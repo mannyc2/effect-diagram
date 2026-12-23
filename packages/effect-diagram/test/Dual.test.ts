@@ -152,23 +152,16 @@ describe("dual", () => {
 
   it.effect("Svg, Grammar, Diagram: data-first and data-last agree", () =>
     Effect.gen(function*() {
-      const { mark, scene } = yield* drawn
+      const { scene } = yield* drawn
       expect(pipe(scene, Svg.write())).toBe(Svg.write(scene))
       expect(pipe(scene, Svg.write({ idPrefix: "x-" }))).toBe(Svg.write(scene, { idPrefix: "x-" }))
       expect(yield* pipe(scene, Svg.writeWithFonts())).toBe(yield* Svg.writeWithFonts(scene))
       expect(yield* pipe(scene, Svg.writeSelfContained({ idPrefix: "y-" }))).toBe(
         yield* Svg.writeSelfContained(scene, { idPrefix: "y-" })
       )
-      expect(pipe(mark, Svg.describeMark(scene.palette))).toStrictEqual(Svg.describeMark(mark, scene.palette))
-      const defs: Scene.Defs = { effects: { lift: { _tag: "Shadow", dx: 0, dy: 2, blur: 4, color: "#000" } } }
-      const lifted: Scene.Mark = { ...mark, paint: { ...mark.paint, effect: "lift" } }
-      const filter = Option.getOrUndefined(Svg.markFilter(lifted, defs))
-      expect(filter?.tag).toBe("filter")
-      expect(pipe(lifted, Svg.markFilter(defs))).toStrictEqual(Option.some(filter))
-      const group = { _tag: "Group", id: "g", effect: "lift", children: [lifted] } as const
-      expect(pipe(group, Svg.groupFilter(defs))).toStrictEqual(Svg.groupFilter(group, defs))
-      const paint = (c: Svg.DefColour) => ` ${c.property}="${c.value}"`
-      expect(pipe(filter!, Svg.writeNode(paint))).toBe(Svg.writeNode(filter!, paint))
+      expect(pipe(scene, Svg.elements())).toStrictEqual(Svg.elements(scene))
+      const clear = { background: "transparent" }
+      expect(pipe(scene, Svg.elements(clear))).toStrictEqual(Svg.elements(scene, clear))
       const renamed = pipe(grammar, Grammar.withKeyword("flow", ["flows"]))
       const text = "flows TD\n  a --> b"
       expect(Grammar.read(renamed)(text)).toStrictEqual(

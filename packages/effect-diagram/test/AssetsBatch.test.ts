@@ -109,8 +109,6 @@ describe("Assets.probe", () => {
       expect(cacheOf(r)).toEqual([
         "render/probes miss asset:a",
         "render/assets miss asset:a",
-        "render/assets store asset:a",
-        "render/probes store asset:a",
         "render/probes hit asset:a"
       ])
     }))

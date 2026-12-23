@@ -112,7 +112,7 @@ packages) is the contract every package reports into. A sink takes the events of
 | `kernel`      | The kernel's slices: units, wall time, the quantum, overruns.                                           |
 | `solver`      | Engine and solver rounds and their measure (crossings, stress, residual), detours and their tries.      |
 | `interactive` | Drag and motion frames, board commits, event log syncs.                                                 |
-| `fiber`       | Fibers, pools and their waits, scopes and their finalizers.                                             |
+| `fiber`       | Fibers, scopes and their finalizers.                                                                    |
 | `wide`        | One event per unit of work, with every field it knows: a draw, a commit, a drag session, a law's model. |
 | `log`         | Log lines, each with the trace and span it was made in.                                                 |
 

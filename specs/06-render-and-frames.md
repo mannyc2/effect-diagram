@@ -69,7 +69,7 @@ The current `@effect-diagram/render` package already transfers pixel buffers acr
    ```
    - `Video.layerFfmpeg` ships in render (`effect/process/ChildProcess`; the host provides the `ChildProcessSpawner`, so no platform code enters the package; moved from `apps/cli` in the 2026-12-16 cleanup); browser hosts can swap `Video.layerWebCodecs` or cloud transcoders in ~10 LOC.
 3. **`Assets.Assets` + `RequestResolver.withCache` (P1-12):**
-   - Exposes `ResolveImage` and `ProbeImage` `effect/Request`s wrapped with `RequestResolver.withCache` / `asCache` (deduplicating BOTH within a batch window AND across frames!) plus manifest upfront prefetch so frame 0 never stalls.
+   - Keeps each address it read and each size it found in an `effect/Cache` (as built: a cached lookup, not a `RequestResolver`; one read however many ask at once, and across frames) plus manifest upfront prefetch so frame 0 never stalls.
 
 ### 2.2 Zero-Hack Literal `Png.write` & Geometry-Baked Non-Scaling Strokes
 

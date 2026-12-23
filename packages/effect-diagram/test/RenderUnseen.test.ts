@@ -41,14 +41,28 @@ const ruled = (scene: Scene.Scene): ReadonlyArray<string> => {
   }
   // Every mark here is on the canvas (x 10) or far off it (x -500), and no group moves one.
   const off = (m: Scene.Mark) => isRect(m) && m.x < 0
-  const gone = (g: Scene.Group) =>
-    faded(g.opacity) && g.effect === undefined &&
-    Array.every(scene.marks, (m) => !groupsOf(m).includes(g) || off(m))
+  /** A mark's groups from one of them out: marks side by side that agree on it are drawn in one run of that group. */
+  const from = (m: Scene.Mark | undefined, g: Scene.Group): string | undefined => {
+    const chain = m === undefined ? [] : groupsOf(m)
+    return chain.includes(g) ? Array.join(Array.map(chain.slice(chain.indexOf(g)), (o) => o.id), " ") : undefined
+  }
+  /** Whether each mark of the run of `g` around the `at`th is off the canvas. */
+  const gone = (g: Scene.Group, at: number) => {
+    if (!faded(g.opacity) || g.effect !== undefined) return false
+    const run = from(scene.marks[at], g)
+    for (const step of [-1, 1]) {
+      for (let i = at; from(scene.marks[i], g) === run; i += step) {
+        const m = scene.marks[i]
+        if (m !== undefined && !off(m)) return false
+      }
+    }
+    return true
+  }
   const left = Array.filter(
     scene.marks,
-    (m) =>
+    (m, at) =>
       !(m.paint?.opacity === 0 || (faded(m.paint?.opacity) && m.paint?.effect === undefined && off(m)) ||
-        Array.some(groupsOf(m), gone))
+        Array.some(groupsOf(m), (g) => gone(g, at)))
   )
   return Array.map(left, (m) => m.id)
 }
@@ -95,6 +109,12 @@ describe("The marks no frame shows", () => {
       expect(dropped).toBeGreaterThan(1000)
     }))
 
+  it("are told a run at a time: a fading group drawn in two loses the one off the canvas", () => {
+    const marks = [rect("off", { group: "g", x: -500 }), rect("between"), rect("on", { group: "g" })]
+    const left = forResvg(sceneOf([{ id: "g", opacity: 0.5 }], marks)).marks
+    expect(Array.map(left, (m) => m.id)).toEqual(["between", "on"])
+  })
+
   /** How often the groups' parents are read for `n` groups, each in the one `parentOf` names, with two marks each. */
   const reads = (n: number, opacity: number | undefined, parentOf: (i: number) => string | undefined): number => {
     const told = { count: 0 }
@@ -114,14 +134,14 @@ describe("The marks no frame shows", () => {
   }
 
   it.each([
-    ["side by side, each faded", 0.5, () => undefined],
-    // Not faded: the map of a mark in a faded group is the scene's to find, up every group it sits in.
-    ["one in another", undefined, (i: number) => (i === 0 ? undefined : `g${i - 1}`)]
-  ])("are found in work that grows with the scene: groups %s", (_, opacity, parentOf) => {
+    ["side by side, each faded", 0.5, true, () => undefined],
+    // None fades, so none is asked about: the marks alone are.
+    ["one in another", undefined, false, (i: number) => (i === 0 ? undefined : `g${i - 1}`)]
+  ])("are found in work that grows with the scene: groups %s", (_, opacity, asked, parentOf) => {
     const small = reads(250, opacity, parentOf)
     const large = reads(2000, opacity, parentOf)
-    expect(small).toBeGreaterThan(0)
-    expect(large / small).toBeLessThan(8.5)
+    expect(small > 0).toBe(asked)
+    expect(large).toBeLessThanOrEqual(8.5 * small)
   })
 })
 

@@ -157,7 +157,7 @@ layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
       const mmd = yield* put("quoted.mmd", quoted)
       const kept = yield* run("check", mmd, "--fix").pipe(Effect.provide(Diagram.register([quadrant])))
       expect([kept.exit._tag, kept.said]).toEqual(["Failure", [
-        `effect-diagram: ${mmd}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the fixed diagram: Mermaid's quadrant chart reads no "Say \\"no\\""`
+        `effect-diagram: ${mmd}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the fixed diagram: Mermaid reads no name "Say \\"no\\""`
       ]])
       expect(yield* fs.readFileString(mmd)).toBe(quoted)
       const keptAnswer = yield* answer(kept.printed)
@@ -198,7 +198,7 @@ layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
         Effect.provide(Diagram.register([quadrant]))
       )
       expect([held.exit._tag, held.said]).toEqual(["Failure", [
-        `effect-diagram: ${qFile}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the edited diagram: Mermaid's quadrant chart reads no "Say \\"no\\""`
+        `effect-diagram: ${qFile}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the edited diagram: Mermaid reads no name "Say \\"no\\""`
       ]])
       expect(yield* fs.readFileString(qFile)).toBe(qSrc)
       const heldAnswer = yield* answer(held.printed)

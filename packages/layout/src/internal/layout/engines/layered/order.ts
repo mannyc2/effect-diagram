@@ -1,177 +1,127 @@
 /**
  * The layered engine's order within ranks: barycentre sweeps, down then up, each scored by its crossings (inversions
- * counted on a Fenwick tree), the best order kept; and a restart from the last scene's order when the best drops it.
- * Under a sink that takes `SOLVER`, each sweep says its crossings and the nodes it moved (`order`), and a restart the
- * crossings it starts from (`restart`).
+ * counted on a Fenwick tree), the best order kept; and the last scene's order, to sweep from again when the best drops
+ * it. Each sweep says its crossings and the nodes it moved (`order`), the end the order kept (`kept`), and a restart
+ * the crossings it starts from (`restart`).
  */
-import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as P from "../../place.ts"
-import { ENGINE, movedSince, type State } from "./state.ts"
+import { arrange, type State } from "./state.ts"
 
 const { v } = P
-const SORT_INSERTION = 256
 
-/** Crossings between one layer and the next, by inversion counting on a Fenwick tree. */
-const layerCrossings = (st: State, layer: ReadonlyArray<number>, size: number): number => {
-  const { ends, tree } = st.scratch
-  const { down, downStart, pos } = st
-  tree.fill(0, 0, size + 2)
+/** Crossings between each rank and the next, by inversion counting on a Fenwick tree. */
+const crossings = ({ down: { start, to }, layers, pos, tree }: State): number => {
   let total = 0
-  let seen = 0
-  for (let j = 0; j < layer.length; j++) {
-    const u = layer[j] ?? 0
-    let c = 0
-    for (let i = downStart[u] ?? 0, s1 = downStart[u + 1] ?? 0; i < s1; i++) {
-      const p = pos[down[i] ?? 0] ?? 0
-      let at = c++
-      for (; at > 0 && (ends[at - 1] ?? 0) > p; at--) ends[at] = ends[at - 1] ?? 0
-      ends[at] = p
-    }
-    for (let e = 0; e < c; e++) {
-      const p = ends[e] ?? 0
-      let le = 0
-      for (let i = p + 1; i > 0; i -= i & -i) le += tree[i] ?? 0
-      total += seen - le
-      for (let i = p + 1; i <= size; i += i & -i) tree[i] = (tree[i] ?? 0) + 1
-      seen++
+  for (let l = 0; l + 1 < layers.length; l++) {
+    const size = layers[l + 1]?.length ?? 0
+    if (size < 2) continue
+    tree.fill(0, 0, size + 1)
+    let seen = 0
+    for (const u of layers[l] ?? []) {
+      const lo = start[u] ?? 0
+      const hi = start[u + 1] ?? 0
+      for (let i = lo; i < hi; i++) {
+        total += seen
+        for (let at = (pos[to[i] ?? 0] ?? 0) + 1; at > 0; at -= at & -at) total -= tree[at] ?? 0
+      }
+      for (let i = lo; i < hi; i++) {
+        for (let at = (pos[to[i] ?? 0] ?? 0) + 1; at <= size; at += at & -at) tree[at] = (tree[at] ?? 0) + 1
+      }
+      seen += hi - lo
     }
   }
   return total
 }
 
-const crossings = (st: State): number => {
-  let total = 0
-  for (let l = 0; l + 1 < st.layers.length; l++) {
-    const size = st.layers[l + 1]?.length ?? 0
-    if (size >= 2) total += layerCrossings(st, st.layers[l] ?? [], size)
-  }
-  return total
-}
-
-const sortLayer = (layer: Array<number>, bary: Float64Array): void => {
-  const k = layer.length
-  if (k > SORT_INSERTION) {
-    layer.sort((a, b) => (bary[a] ?? 0) - (bary[b] ?? 0))
-    return
-  }
-  for (let i = 1; i < k; i++) {
-    const u = layer[i] ?? 0
-    const b = bary[u] ?? 0
-    let j = i - 1
-    for (; j >= 0 && (bary[layer[j] ?? 0] ?? 0) > b; j--) layer[j + 1] = layer[j] ?? 0
-    layer[j + 1] = u
+/** A rank sorted by `bary`: by insertion up to 256 nodes, being nearly sorted from one sweep to the next. */
+const sort = (layer: Array<number>, bary: Float64Array): void => {
+  if (layer.length > 256) layer.sort((a, b) => (bary[a] ?? 0) - (bary[b] ?? 0))
+  else {
+    for (let i = 1; i < layer.length; i++) {
+      const u = layer[i] ?? 0
+      const b = bary[u] ?? 0
+      let j = i - 1
+      for (; j >= 0 && (bary[layer[j] ?? 0] ?? 0) > b; j--) layer[j + 1] = layer[j] ?? 0
+      layer[j + 1] = u
+    }
   }
 }
 
 /** Each rank after the first in the sweep's direction sorted by its nodes' barycentres; the work it took. */
 const barycentre = (st: State, downward: boolean): number => {
-  const { bary } = st.scratch
-  const { pos } = st
-  const L = st.layers.length
-  const start = downward ? st.upStart : st.downStart
-  const list = downward ? st.up : st.down
+  const { layers, off: bary, pos } = st
+  const { start, to } = downward ? st.up : st.down
   let work = 0
-  for (let step = 1; step < L; step++) {
-    const layer = st.layers[downward ? step : L - 1 - step] ?? []
-    const k = layer.length
-    for (let j = 0; j < k; j++) {
-      const u = layer[j] ?? 0
+  for (let step = 1; step < layers.length; step++) {
+    const layer = layers[downward ? step : layers.length - 1 - step] ?? []
+    for (const u of layer) {
+      const lo = start[u] ?? 0
+      const hi = start[u + 1] ?? 0
       let sum = 0
-      const a = start[u] ?? 0
-      const b = start[u + 1] ?? 0
-      for (let i = a; i < b; i++) sum += pos[list[i] ?? 0] ?? 0
-      bary[u] = b === a ? pos[u] ?? 0 : sum / (b - a)
-      work += b - a + 1
+      for (let i = lo; i < hi; i++) sum += pos[to[i] ?? 0] ?? 0
+      bary[u] = hi === lo ? (pos[u] ?? 0) : sum / (hi - lo)
+      work += hi - lo + 1
     }
-    sortLayer(layer, bary)
-    for (const { t } of st.orderAcross) P.reorder(layer, t)
-    for (let i = 0; i < k; i++) pos[layer[i] ?? 0] = i
+    sort(layer, bary)
+    arrange(st, layer)
   }
   return work
 }
 
-/**
- * One barycentre sweep, down or up, then crossings; the best order so far is kept. Said to a sink that takes
- * `SOLVER` as the `order` round: its crossings, and the nodes it moved within their ranks.
- */
-export const sweep = (st: State, downward: boolean): number => {
-  const { pos, seen, sink } = st
-  if (seen !== undefined) seen.set(pos)
-  const work = barycentre(st, downward)
-  const cross = crossings(st)
-  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 && seen !== undefined) {
-    const { moved } = movedSince(seen, pos, st.n)
-    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "order", round: st.sweep, value: cross, moved })
-  }
-  if (cross < st.bestCross) {
-    st.bestCross = cross
-    // pattern-exception: PAT-04 — the best order copied through effect/Array.map made the layered engine a tenth slower (bench: layered loop, 200-node random graph, 1.93 ms against 1.78 ms native)
-    // oxlint-disable-next-line effecttsgo/prefer-effect-array
-    st.best = st.layers.map((l) => [...l])
-    st.stale = 0
-  } else st.stale++
-  return work + st.N
+const copy = (layers: ReadonlyArray<ReadonlyArray<number>>) => Array.map(layers, (l) => [...l])
+
+/** Sweeps down and up until four in turn better nothing, twelve at most, and keeps the best order under `least`. */
+export const sweeps = function*(st: State, least: number): Generator<number> {
+  let best = copy(st.layers)
+  let round = 0
+  let stale = 0
+  do {
+    const before = st.before(st.pos)
+    const work = barycentre(st, round % 2 === 0)
+    const cross = crossings(st)
+    if (before !== undefined) st.say("order", round, cross, st.since(before, st.pos).moved)
+    stale++
+    if (cross < least) {
+      least = cross
+      best = copy(st.layers)
+      stale = 0
+    }
+    yield work + st.N
+  } while (++round < 12 && stale < 4 && least > 0)
+  st.layers = best
+  st.say("kept", round, least)
 }
 
 /** Whether the order keeps the last scene's order across each rank. */
 export const kept = (st: State): boolean =>
   Array.every(st.layers, (layer) => {
-    let at = -Infinity
-    for (const u of layer) {
-      const q = u < st.n ? st.prevU[u] ?? NaN : NaN
-      if (q < at) return false
-      if (!Number.isNaN(q)) at = q
-    }
-    return true
+    const were = Array.filter(Array.map(layer, (u) => v(st.prevU, u)), (q) => !Number.isNaN(q))
+    return Array.every(were, (q, i) => i === 0 || q >= v(were, i - 1))
   })
 
-/** Restarts sweeps from the last scene's order, keeping a new one only with fewer crossings. */
-export const restart = (st: State): void => {
-  const { chain, chainStart: cs, n, rank } = st
-  const m = st.g.edges.length
-  const c = new Float64Array(st.N).fill(NaN)
-  c.set(st.prevU)
-  const pairs: Array<readonly [number, number]> = []
-  for (let k = 0; k < m; k++) {
-    const s = v(cs, k)
-    const e = v(cs, k + 1) - 1
-    if (e > s) pairs.push([v(chain, s), v(chain, e)])
-  }
-  P.recallAxes(n, pairs, (u) => !Number.isNaN(st.prevU[u] ?? NaN), [c])
-  for (let k = 0; k < m; k++) {
-    const s = v(cs, k)
-    const e = v(cs, k + 1) - 1
-    if (e <= s + 1) continue
-    const a = v(chain, s)
-    const b = v(chain, e)
-    const ca = c[a] ?? NaN
-    const cb = c[b] ?? NaN
-    const ra = v(rank, a)
-    const span = v(rank, b) - ra
-    for (let i = s + 1; i < e; i++) {
-      const d = v(chain, i)
-      c[d] = Number.isNaN(ca) ? cb : Number.isNaN(cb) ? ca : ca + ((cb - ca) * (v(rank, d) - ra)) / span
+/** Puts the ranks in the last scene's order, what is new to it by its neighbours; the crossings that has. */
+export const recalled = (st: State): number => {
+  const { es, first, from, prevU, rank, to } = st
+  const at = prevU.slice()
+  P.recallAxes(st.n, Array.map(es, (k) => [v(from, k), v(to, k)] as const), (u) => !Number.isNaN(v(prevU, u)), [at])
+  for (const k of es) {
+    const a = v(from, k)
+    const b = v(to, k)
+    const ca = v(at, a)
+    const cb = v(at, b)
+    for (let d = v(first, k); d < v(first, k + 1); d++) {
+      const part = (cb - ca) * (v(rank, d) - v(rank, a)) / (v(rank, b) - v(rank, a))
+      at[d] = Number.isNaN(ca) ? cb : Number.isNaN(cb) ? ca : ca + part
     }
   }
   for (const layer of st.layers) {
-    let at = -Infinity
-    for (const u of layer) {
-      const cu = c[u] ?? NaN
-      if (Number.isNaN(cu)) c[u] = at
-      else at = cu
-    }
-    layer.sort((a, b) => v(c, a) - v(c, b) || 0)
-    for (const { t } of st.orderAcross) P.reorder(layer, t)
-    for (let i = 0; i < layer.length; i++) st.pos[v(layer, i)] = i
+    let last = -Infinity
+    for (const u of layer) last = at[u] = Number.isNaN(v(at, u)) ? last : v(at, u)
+    layer.sort((a, b) => v(at, a) - v(at, b) || 0)
+    arrange(st, layer)
   }
-  st.best = Array.map(st.layers, (l) => [...l])
-  st.bestCross = crossings(st)
-  st.sweep = 0
-  st.stale = 0
-  st.recall = 2
-  const { sink } = st
-  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
-    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "restart", round: 0, value: st.bestCross })
-  }
+  const cross = crossings(st)
+  st.say("restart", 0, cross)
+  return cross
 }

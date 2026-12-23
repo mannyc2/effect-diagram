@@ -9,18 +9,15 @@ import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
-import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
-import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
-import { totalWith } from "./draw.ts"
-import { drawnOf } from "./pipeline.ts"
+import { lookOf, totalWith } from "./draw.ts"
+import { drawnOf } from "./drawn.ts"
 import * as Json from "./prefix.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
-const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
 
 /**
  * One model's drawing as a stream: each better scene the drawing shows on its way (`Kernel.Provisional`: what a
@@ -30,12 +27,8 @@ const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn<M>, never, Text.TextMetrics>((queue) =>
     Effect.flatMap(Look.Current, (current) => {
-      const theirs = Predicate.isObject(model) && Record.has(model, "look") ? model["look"] : undefined
-      // The look the drawing is painted in (`Pipeline.prepare`'s): the model's merged over the draw's, for its type.
-      const look = Look.forType(
-        Look.merge(options?.look ?? current, isOverride(theirs) ? theirs : undefined),
-        self.name
-      )
+      // The look the drawing is painted in.
+      const { look } = lookOf(self.name, model, options?.look ?? current)
       // A drawing that ends in a visual shows scenes; anything else shown is not yet the drawing.
       const shown = (seen: unknown) => {
         if (!Scene.isScene(seen)) return

@@ -41,12 +41,60 @@ describe("layout freedom: pins", () => {
       expect(at(fan, manual, "b")[1]).toBe(200)
     }))
 
-  it.effect("reports a pin against the flow as pin-against-flow instead of breaking the ranks", () =>
+  it.effect("meets a pin with its neighbours before zero: the drawing keeps its frame and says where it starts", () =>
     Effect.gen(function*() {
-      const rule: Layout.Rule = { _tag: "Pin", part: "c", y: 0 }
-      const placed = yield* place(Layout.layered, fan, [rule])
+      // By hand: boxes 60 by 30, ranks 48 apart, nodes 24. c in the third rank at y 0, so b is 78 above it and a 156, its
+      // top at -171. d at x 0 in b's rank, so b is 84 to its left at the least, its left edge at -114 or before.
+      const along = yield* place(Layout.layered, fan, [{ _tag: "Pin", part: "c", y: 0 }])
+      expect(Array.map(["a", "b", "c", "d"], (id) => at(fan, along, id)[1])).toEqual([-156, -78, 0, -78])
+      expect(along.origin).toEqual({ x: 0, y: -171 })
+      const across = yield* place(Layout.layered, fan, [{ _tag: "Pin", part: "d", x: 0 }])
+      expect(at(fan, across, "d")[0]).toBe(0)
+      expect(at(fan, across, "b")[0]).toBeLessThanOrEqual(-84)
+      expect(across.origin?.x).toBeLessThanOrEqual(-114)
+      for (const placed of [along, across]) expect([placed.unmet, placed.problems]).toEqual([[], undefined])
+    }))
+
+  it.effect("puts one pinned part where it was asked to be, on either axis, in every direction, or says it did not", () =>
+    Effect.gen(function*() {
+      const graphs = Array.flatMap(["TB", "BT", "LR", "RL"] as const, (direction) => [
+        { ...fan, direction },
+        {
+          ...fan,
+          direction,
+          nodes: Array.map(fan.nodes, (n, i) => ({ ...n, width: 30 + 25 * i, height: 60 - 12 * i }))
+        },
+        { ...fan, direction, edges: [...fan.edges, edge("d", "c"), edge("c", "a")] }
+      ])
+      const cases = Array.flatMap(
+        [Layout.layered, Layout.manual],
+        (engine) =>
+          Array.flatMap(
+            graphs,
+            (graph) =>
+              Array.flatMap(graph.nodes, ({ id }) =>
+                Array.flatMap(["x", "y"] as const, (axis) =>
+                  Array.map([-90, 0, 35, 400], (to) => ({ engine, graph, id, axis, to }))))
+          )
+      )
+      const missed: Array<string> = []
+      for (const { axis, engine, graph, id, to } of cases) {
+        const placed = yield* place(engine, graph, [{ _tag: "Pin", part: id, [axis]: to }])
+        const off = Math.abs(at(graph, placed, id)[axis === "x" ? 0 : 1] - to)
+        if (off > 0.5) missed.push(`${engine.name} ${graph.direction} ${id} ${axis}=${to}: ${off} px off`)
+      }
+      expect({ missed, tried: cases.length }).toEqual({ missed: [], tried: 768 })
+    }))
+
+  it.effect("reports a pin another pin leaves no room for as pin-against-flow instead of breaking the ranks", () =>
+    Effect.gen(function*() {
+      const placed = yield* place(Layout.layered, fan, [
+        { _tag: "Pin", part: "a", y: 0 },
+        { _tag: "Pin", part: "c", y: 0 }
+      ])
       expect(placed.unmet).toEqual([])
-      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["pin-against-flow", "/layout/rules/0"]])
+      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["pin-against-flow", "/layout/rules/1"]])
+      expect(at(fan, placed, "a")[1]).toBe(0)
       expect(at(fan, placed, "c")[1]).toBeGreaterThan(at(fan, placed, "b")[1])
     }))
 
@@ -201,6 +249,46 @@ describe("layout freedom: groups", () => {
       const [xx, xy] = at(grouped, placed, "x")
       const [px, py] = end(placed, grouped, "sx", true)
       expect(Math.abs(px - xx) <= W / 2 + 0.5 && Math.abs(py - xy) <= H / 2 + 0.5).toBe(true)
+    }))
+
+  it.effect("draws a line between a part and its own group straight to the nearest border it has a clear way to", () =>
+    Effect.gen(function*() {
+      // By hand: x, y and z one under another, 60 by 30, their group 16 px round them. y has a part above and below, so
+      // its line goes out to the right; z's goes down; the group's to x comes in from the right, as its label is above.
+      const graph = { ...grouped, edges: [...grouped.edges, edge("y", "g"), edge("z", "g"), edge("g", "x")] }
+      const placed = yield* place(Layout.layered, graph)
+      const x = at(graph, placed, "x")
+      const y = at(graph, placed, "y")
+      const z = at(graph, placed, "z")
+      const ends = (id: string) => [end(placed, graph, id), end(placed, graph, id, true)]
+      expect(ends("yg")).toEqual([[y[0] + 30, y[1]], [y[0] + 46, y[1]]])
+      expect(ends("zg")).toEqual([[z[0], z[1] + 15], [z[0], z[1] + 31]])
+      expect(ends("gx")).toEqual([[x[0] + 46, x[1]], [x[0] + 30, x[1]]])
+      expect(placed.problems).toBeUndefined()
+    }))
+})
+
+describe("layout freedom: rules that cannot all hold", () => {
+  it.effect("says the one a built-in engine drew broken, read off its placement", () =>
+    Effect.gen(function*() {
+      const three = (edges: Layout.Graph["edges"]): Layout.Graph => ({
+        direction: "TB",
+        nodes: Array.map(["a", "b", "c"], (id) => node(id)),
+        edges,
+        groups: [],
+        rules: []
+      })
+      // The line runs b to a, so a, asked before b, is drawn after it.
+      const order: Layout.Rule = { _tag: "Order", targets: ["a", "b"], axis: "flow" }
+      expect((yield* place(Layout.layered, three([edge("b", "a")]), [order])).unmet).toEqual([order])
+      // a is held at 160 and b stays at the top of their rank: their boxes, 30 px tall, share no band.
+      const same: Layout.Rule = { _tag: "Rank", targets: ["a", "b"], rank: "same" }
+      const pinned = yield* place(Layout.layered, three([]), [same, { _tag: "Pin", part: "a", y: 160 }])
+      expect(pinned.unmet).toEqual([same])
+      // a sits 188 px past c, as the later rule asks, so not on c's line.
+      const line: Layout.Rule = { _tag: "Align", targets: ["a", "c"], axis: "y" }
+      const gap: Layout.Rule = { _tag: "Gap", from: "c", to: "a", axis: "y", min: 188 }
+      expect((yield* place(Layout.stress, three([edge("a", "b")]), [line, gap])).unmet).toEqual([line])
     }))
 })
 
@@ -369,6 +457,63 @@ describe("layered: Align and Rank", () => {
     Effect.gen(function*() {
       const rule: Layout.Rule = { _tag: "Rank", targets: ["d"], rank: "first" }
       expect((yield* place(Layout.layered, tree, [rule])).unmet).toEqual([rule])
+    }))
+
+  it.effect("takes a part an Order names twice at its first place, and still places the rest", () =>
+    Effect.gen(function*() {
+      const nodes = Array.map(["a", "b", "c"], (id) => ({ id, width: 40, height: 20 }))
+      for (const engine of [Layout.rail, Layout.layered, Layout.grid, Layout.tree]) {
+        const order = (targets: ReadonlyArray<string>) =>
+          engine.run({
+            direction: "TB",
+            nodes,
+            edges: [],
+            groups: [],
+            rules: [{ _tag: "Order", targets, axis: "across" }]
+          }, SPACING)
+        expect(yield* order(["b", "b", "a", "b"]), engine.name).toEqual(yield* order(["b", "a"]))
+      }
+    }))
+
+  it.effect("lays a group out with grid when a part inside it has its name", () =>
+    Effect.gen(function*() {
+      const placed = yield* Layout.grid.run({
+        direction: "TB",
+        nodes: [{ id: "g", width: 40, height: 20, group: "g" }],
+        edges: [],
+        groups: [{ id: "g", padding: 10 }],
+        rules: []
+      }, SPACING)
+      expect([...placed.groups].slice(2)).toEqual([60, 40])
+    }))
+
+  it.effect("says a group's unknown engine once when a group inside it names its own", () =>
+    Effect.gen(function*() {
+      const placed = yield* Layout.layered.run({
+        direction: "TB",
+        nodes: [{ id: "a", width: 40, height: 20, group: "in" }],
+        edges: [],
+        groups: [{ id: "out", padding: 10 }, { id: "in", padding: 10, parent: "out" }],
+        rules: [{ _tag: "Group", group: "out", engine: "nosuch" }, { _tag: "Group", group: "in", engine: "grid" }]
+      }, SPACING)
+      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["unknown-engine", "/layout/rules/0"]])
+    }))
+
+  it.effect("keeps a Port rule on a line that has the name of a part in another group", () =>
+    Effect.gen(function*() {
+      const placed = yield* Layout.layered.run({
+        direction: "TB",
+        nodes: [{ id: "a", width: 40, height: 20 }, { id: "b", width: 40, height: 20 }, {
+          id: "ab",
+          width: 40,
+          height: 20,
+          group: "g"
+        }],
+        edges: [{ id: "ab", from: "a", to: "b" }, { id: "a", from: "b", to: "a" }],
+        groups: [{ id: "g", padding: 10 }],
+        rules: [{ _tag: "Port", lines: ["ab", "a"], side: "after", end: "from" }]
+      }, SPACING)
+      expect(placed.unmet).toEqual([])
     }))
 
   it.effect("keeps parts in order across a rank", () =>

@@ -67,6 +67,10 @@ export const quality = (graph: Layout.Graph, placed: Placed) => {
   }
 }
 
+/**
+ * The engine to run, from the settings, then the type's default. Unknown names and rules the chosen engine does
+ * not honour come back as problems whose fix names an engine that does; a group's own engine is chosen the same way.
+ */
 export const pick = (
   available: ReadonlyArray<Engine>,
   settings: Layout.Settings,

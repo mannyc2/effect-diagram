@@ -18,146 +18,132 @@ import { BLOCKS, STEPS } from "./kinds.ts"
 
 /** The branch each block that has parts takes. */
 export const BRANCH: Readonly<Record<string, string>> = { alt: "else", par: "and", critical: "option" }
-const BRANCHES: ReadonlySet<unknown> = /*#__PURE__*/ new Set(["else", "and", "option"])
+/** The block that takes each branch, as a message names it. */
+const TAKEN: Readonly<Record<string, string>> = { else: "an alt", and: "a par", option: "a critical" }
 
-interface Frame {
-  readonly entry: Map<string, number>
-  readonly exits: Array<Map<string, number>>
+/** How many activations each participant has begun. */
+type Active = Map<string, number>
+/** A block whose steps are being read: the activations it starts with, and those each branch before this one ends with. */
+interface Open {
+  readonly id: string
+  readonly type: string
+  readonly entry: Active
+  readonly exits: Array<Active>
 }
-/** An object as the raw model holds one. */
 type Rec = { readonly [key: string]: unknown }
 const str = (u: unknown): string => (typeof u === "string" ? u : "")
-const recAt = (list: ReadonlyArray<unknown>, i: number | undefined): Rec | undefined =>
-  i !== undefined && Predicate.isObject(list[i]) ? list[i] : undefined
+/** Of each participant, the most that any of `all` has. */
+const most = (all: ReadonlyArray<Active>): Active => {
+  const out: Active = new Map()
+  for (const [who, n] of Array.flatMap(all, (a) => [...a])) out.set(who, Math.max(n, out.get(who) ?? 0))
+  return out
+}
 
 /** Blocks hold the steps right after them, branches sit in the block that takes them, bars end only once begun. */
 export const steps = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   const raw = Predicate.isObject(input) ? input["steps"] : undefined
   const list: ReadonlyArray<unknown> = Array.isArray(raw) ? raw : []
   const tokens = Part.tokensOf(Part.keysOf(list, STEPS))
-  const stepIds = new Set(
-    Array.flatMap(list, (s) => (Predicate.isObject(s) && typeof s["id"] === "string" ? [s["id"]] : []))
-  )
+  const ids = new Set(Array.map(list, (s) => (Predicate.isObject(s) ? s["id"] : undefined)))
   const issues: Array<Schema.FilterIssue> = []
-  const at = (i: number, field: string) => Part.pointer(["steps", tokens[i] ?? i, field])
-  const fail = (i: number, field: string, code: string, message: string, fix?: Array<unknown>) =>
+  const known = new Set<string>()
+  const seen = new Set<string>()
+  const open: Array<Open> = []
+  let active: Active = new Map()
+  const begin = (who: string) => active.set(who, (active.get(who) ?? 0) + 1)
+  /** Ends an activation of `who`; false when none has begun. */
+  const end = (who: string): boolean => {
+    const n = active.get(who) ?? 0
+    if (n > 0) active.set(who, n - 1)
+    return n > 0
+  }
+  /** Ends the blocks past the first `depth`: each branch may be the one that ran. */
+  const close = (depth: number) => {
+    for (const { exits } of Array.reverse(open.splice(depth))) if (exits.length > 0) active = most([...exits, active])
+  }
+  /** Says what is wrong with a field of a step. The fix gives it `value`, or with none takes it out. */
+  const failOf = (i: number) => (field: string, code: string, message: string, fixed?: string, value?: string) => {
+    const path = Part.pointer(["steps", tokens[i] ?? i, field])
+    const fix = value === undefined ? { op: "remove", path } : { op: "replace", path, value }
+    const annotations = fixed === undefined ? {} : { "diagram/fix": [{ ...fix, description: fixed }] }
     issues.push({
       path: ["steps", i, field],
-      issue: new SchemaIssue.InvalidValue({ message, "diagram/code": code, ...(fix && { "diagram/fix": fix }) })
+      issue: new SchemaIssue.InvalidValue({ message, "diagram/code": `sequence/${code}`, ...annotations })
     })
-  const remove = (i: number, field: string, description: string) => [{ op: "remove", path: at(i, field), description }]
-  const blockAt = new Map<string, number>()
-  const open: Array<string> = []
-  const frames: Array<Frame> = []
-  let active = new Map<string, number>()
-  const seen = new Set<string>()
-  const activate = (who: string, by: number) => active.set(who, (active.get(who) ?? 0) + by)
-  const closeTo = (depth: number) => {
-    while (open.length > depth) {
-      open.pop()
-      const frame = frames.pop()
-      if (frame === undefined || frame.exits.length === 0) continue
-      const merged = new Map<string, number>()
-      for (const m of [...frame.exits, active]) for (const [k, v] of m) if (v > (merged.get(k) ?? 0)) merged.set(k, v)
-      active = merged
-    }
   }
-  // A step in the block it names closes the blocks inside that one; one in no block closes them all. A step in a
-  // block ended before it, or in none, is refused, with the block open there as its fix: true then.
-  const enter = (i: number, [type, isBranch]: readonly [unknown, boolean], within: string | undefined): boolean => {
-    if (within === undefined) {
-      closeTo(0)
+  type Fail = ReturnType<typeof failOf>
+  /** A step in the block it names ends the blocks inside that one; one in no block ends them all. True for a block not open. */
+  const place = ({ in: within, type }: Rec, fail: Fail): boolean => {
+    const depth = typeof within === "string" ? Array.map(open, (o) => o.id).lastIndexOf(within) + 1 : 0
+    if (typeof within !== "string" || depth > 0) {
+      close(depth)
       return false
     }
-    if (open.includes(within)) {
-      closeTo(open.indexOf(within) + 1)
-      return false
-    }
-    const inner = open.at(-1)
-    const ok = inner !== undefined && (!isBranch || BRANCH[str(recAt(list, blockAt.get(inner))?.["type"])] === type)
-    const fix = ok
-      ? [{
-        op: "replace",
-        path: at(i, "in"),
-        value: inner,
-        description: `puts the step in ${inner}, the block open here`
-      }]
-      : isBranch
-      ? undefined
-      : remove(i, "in", "takes the step out of any block")
-    if (blockAt.has(within)) {
-      const msg = `the step is in ${within}, which ended before it; a block holds the steps right after it`
-      fail(i, "in", "sequence/split-block", msg, fix)
-    } else {
-      // Leave the fix to `dangling-ref` when `within` names no step, avoiding duplicate conflicting fixes.
-      const msg = `in names ${within}, which is no block before this step`
-      fail(i, "in", "sequence/not-a-block", msg, stepIds.has(within) ? fix : undefined)
-    }
+    const ended = known.has(within)
+    const code = ended ? "split-block" : "not-a-block"
+    const message = ended
+      ? `the step is in ${within}, which ended before it; a block holds the steps right after it`
+      : `in names ${within}, which is no block before this step`
+    const top = open.at(-1)
+    const branch = TAKEN[str(type)] !== undefined
+    // `dangling-ref` has the fix for a name of no step.
+    if (!ended && !ids.has(within)) fail("in", code, message)
+    else if (top && (!branch || BRANCH[top.type] === type)) {
+      fail("in", code, message, `puts the step in ${top.id}, the block open here`, top.id)
+    } else fail("in", code, message, branch ? undefined : "takes the step out of any block")
     return true
   }
-  // A branch in the block that takes it (an alt's else, a par's and, a critical's option) starts its activations
-  // again from the block's entry, each part's kept for the block's end.
-  const branch = (i: number, type: unknown, within: string | undefined) => {
-    const bt = str(recAt(list, blockAt.get(within ?? ""))?.["type"])
-    const takes = bt === "" ? undefined : BRANCH[bt]
-    if (bt !== "" && takes !== type) {
-      const kind = type === "else" ? "an alt" : type === "and" ? "a par" : "a critical"
-      const msg = `${str(type)} belongs in ${kind} block; this one is in ${/^[aeiou]/.test(bt) ? "an" : "a"} ${bt}`
-      const fix = takes && [{ op: "replace", path: at(i, "type"), value: takes, description: `makes it ${takes}` }]
-      fail(i, "type", "sequence/wrong-branch", msg, fix || undefined)
-    } else if (bt !== "" && frames.at(-1) !== undefined) {
-      frames.at(-1)?.exits.push(active)
-      active = new Map(frames.at(-1)?.entry)
+  /** A branch starts its activations again from those its block started with. */
+  const branch = (type: string, { entry, exits, type: of }: Open, fail: Fail) => {
+    const takes = BRANCH[of]
+    if (takes !== type) {
+      const here = `${/^[aeiou]/.test(of) ? "an" : "a"} ${of}`
+      const message = `${type} belongs in ${TAKEN[type]} block; this one is in ${here}`
+      return fail("type", "wrong-branch", message, takes && `makes it ${takes}`, takes)
     }
+    exits.push(active)
+    active = new Map(entry)
   }
-  // A message creates only who has not taken part, ends only a begun activation, and begins its receiver's.
-  const message = (s: Rec, i: number) => {
+  /** A message creates only who has not taken part, ends only a begun activation, and begins its receiver's. */
+  const message = (s: Rec, fail: Fail) => {
     const from = str(s["from"])
     const to = str(s["to"])
     if (s["create"] === true && (seen.has(to) || from === to)) {
-      const msg = from === to ? `${to} cannot create itself` : `${to} took part before the message that creates it`
-      fail(i, "create", "sequence/created-twice", msg, remove(i, "create", "no longer creates"))
+      const why = from === to ? "cannot create itself" : "took part before the message that creates it"
+      fail("create", "created-twice", `${to} ${why}`, "no longer creates")
     }
-    if (s["deactivate"] === true && (active.get(from) ?? 0) < 1) {
-      const msg = `the message ends an activation of ${from}, which has none`
-      fail(i, "deactivate", "sequence/inactive", msg, remove(i, "deactivate", "ends no activation"))
-    } else if (s["deactivate"] === true) activate(from, -1)
-    if (s["activate"] === true) activate(to, 1)
+    if (s["deactivate"] === true && !end(from)) {
+      const message = `the message ends an activation of ${from}, which has none`
+      fail("deactivate", "inactive", message, "ends no activation")
+    }
+    if (s["activate"] === true) begin(to)
     seen.add(from).add(to)
-  }
-  // An activation step begins one, a deactivation ends a begun one.
-  const activation = (s: Rec, i: number, type: unknown) => {
-    const who = str(s["participant"])
-    if (type === "activate") activate(who, 1)
-    else if ((active.get(who) ?? 0) < 1) {
-      fail(i, "participant", "sequence/inactive", `${who} is deactivated with no activation to end`)
-    } else activate(who, -1)
-    seen.add(who)
-  }
-  // A note left or right of a participant takes one; over, one or two.
-  const note = (s: Rec, i: number) => {
-    if (s["side"] !== "over" && s["and"] !== undefined) {
-      const msg = `a note ${str(s["side"])} of a participant takes one; only a note over takes two`
-      fail(i, "and", "sequence/note-participants", msg, remove(i, "and", "keeps the first participant"))
-    }
-    if (typeof s["at"] === "string") seen.add(s["at"])
-    if (typeof s["and"] === "string") seen.add(s["and"])
   }
   Array.forEach(list, (s, i) => {
     if (!Predicate.isObject(s)) return
-    const type = s["type"]
-    const id = s["id"]
-    const isBranch = BRANCHES.has(type)
-    const within = typeof s["in"] === "string" ? s["in"] : undefined
-    const outOfBlock = enter(i, [type, isBranch], within)
+    const { id } = s
+    const type = str(s["type"])
+    const fail = failOf(i)
+    const lost = place(s, fail)
+    const top = open.at(-1)
     if (BLOCKS.has(type) && typeof id === "string") {
-      blockAt.set(id, i)
-      open.push(id)
-      frames.push({ entry: new Map(active), exits: [] })
-    } else if (isBranch && !outOfBlock) branch(i, type, within)
-    else if (type === "message") message(s, i)
-    else if (type === "activate" || type === "deactivate") activation(s, i, type)
-    else if (type === "note") note(s, i)
+      known.add(id)
+      open.push({ id, type, entry: new Map(active), exits: [] })
+    } else if (type in TAKEN) {
+      if (top && !lost) branch(type, top, fail)
+    } else if (type === "message") message(s, fail)
+    else if (type === "activate" || type === "deactivate") {
+      const who = str(s["participant"])
+      if (type === "activate") begin(who)
+      else if (!end(who)) fail("participant", "inactive", `${who} is deactivated with no activation to end`)
+      seen.add(who)
+    } else if (type === "note") {
+      if (s["side"] !== "over" && s["and"] !== undefined) {
+        const message = `a note ${str(s["side"])} of a participant takes one; only a note over takes two`
+        fail("and", "note-participants", message, "keeps the first participant")
+      }
+      for (const who of [s["at"], s["and"]]) if (typeof who === "string") seen.add(who)
+    }
   })
   return issues.length === 0 ? undefined : issues
 })

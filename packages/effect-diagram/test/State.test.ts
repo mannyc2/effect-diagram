@@ -270,4 +270,41 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
       expect(scene.width).toBeLessThanOrEqual(390)
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
     }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)))
+
+  it("writes a state of nothing but its id as the id, which Mermaid does not run into the line after it", () => {
+    const text = "stateDiagram-v2\n" +
+      "  Submitted\n" +
+      "  state Review {\n" +
+      "    A\n" +
+      "    B\n" +
+      "    A --> B\n" +
+      "  }\n" +
+      "  Submitted --> Review\n"
+    expect(write(read(text)).text).toBe(text)
+  })
+
+  it("indents every styling line alike", () => {
+    const text = "stateDiagram-v2\n" +
+      "  A\n" +
+      "  B\n" +
+      "  class A x\n" +
+      "  class B y\n" +
+      "  classDef x fill:red\n" +
+      "  classDef y fill:blue\n" +
+      "  classDef z fill:green\n"
+    expect(write(read(text)).text).toBe(text)
+  })
+
+  it("leaves an empty label out, and says Mermaid reads no empty note", () => {
+    const { problems, text } = write({
+      states: [{ id: "A", label: "" }],
+      transitions: [],
+      notes: [{ id: "note0", for: "A", side: "right", text: "" }]
+    })
+    expect(text).toBe("stateDiagram-v2\n  note right of A :\n  A\n")
+    expect(Array.map(problems, (p) => [p.severity, p.message])).toEqual([
+      ["error", "Mermaid reads no note with no text, as A's is"],
+      ["info", "/states/A/label is not kept"]
+    ])
+  })
 })

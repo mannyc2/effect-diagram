@@ -23,7 +23,7 @@
  * that size full of pass snapshots times the collector, not a draw. Each test of each type makes its recorders and
  * runtimes afresh, so none times the events, spans or heap another type left behind.
  *
- * Each type is timed twice: the plain stages (`Pipeline.prepare`, `fit`, `finish`, the hot path a sink is handed to
+ * Each type is timed twice: the plain stages (`Draw.ready`, `laid`, `painting`, the hot path a sink is handed to
  * directly, timed in a plain loop with no promise) and the whole Effect draw (`Diagram.drawTotal`, which reads the sink
  * from `Observe.Current`, each call awaited).
  *
@@ -70,7 +70,6 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import { afterAll, describe, test } from "vitest"
 import * as Draw from "../../packages/core/src/internal/run/draw.ts"
-import * as Pipeline from "../../packages/core/src/internal/run/pipeline.ts"
 
 const DEFAULT_TYPES = ["flowchart", "architecture", "c4", "packet", "sequence"]
 
@@ -130,12 +129,12 @@ const runsOf = (codec: Codec, model: unknown) =>
       capflight: over(captureOf(Observe.FLIGHT))
     }
     const stages = (sink: Observe.Sink | undefined) => () => {
-      const prepared = Pipeline.prepare(diagram, model, { look, measure })
+      const prepared = Draw.ready(diagram, model, undefined, { look, measure, engines: [] })
       const drawn = Effect.flatMap(
-        Pipeline.fit(diagram, model, prepared),
-        (fitted) => Pipeline.finish(diagram, model, prepared, fitted, sink)
+        Draw.laid(diagram, model, prepared, prepared.width),
+        (fitted) => Draw.painting(diagram, model, prepared, fitted, sink)
       )
-      return Effect.runSync(Effect.provideService(drawn, Observe.Current, sink)).drawn.scene.marks.length
+      return Effect.runSync(Effect.provideService(drawn, Observe.Current, sink)).scene.marks.length
     }
     const draw = Diagram.drawTotal(diagram, model, { look })
     return {
@@ -211,7 +210,7 @@ const baseOf = async (
     at("packages/effect-diagram/src/Look.ts"),
     at("packages/effect-diagram/src/Kernel.ts"),
     at("packages/core/src/internal/run/draw.ts"),
-    at("packages/core/src/internal/run/pipeline.ts")
+    at("packages/core/src/internal/run/told.ts")
   ])
   const m = { types, mermaid, look, kernel, draw, pipeline } as BaseModules
   const codec = Array.findFirst(m.types.all, (c) => c.diagram.name === name)

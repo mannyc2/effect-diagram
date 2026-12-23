@@ -1,7 +1,7 @@
 /**
  * What a capture says of a run that has not ended: each span begun and not ended is a breadcrumb, bounded, gone once
  * the span ends; a host's metric readings kept beside them; both through the bundle's lines and back, and bundles
- * written without them read as they were. And the part of the library a span, a breadcrumb and a log line are of.
+ * written without them read as they were. And the part of the library a span and a log line are of.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Observe from "effect-diagram/Observe"
@@ -45,15 +45,16 @@ describe("breadcrumbs", () => {
       yield* Effect.yieldNow
       const [draw, layout] = capture.breadcrumbs()
       expect(draw).toEqual({
-        traceId: layout?.traceId,
-        spanId: layout?.parentSpanId,
+        trace: layout?.trace,
+        id: layout?.parent,
         name: "effect-diagram/draw",
-        startMs: 5,
-        fiberId: `#${fiber.id}`,
-        subsystem: "draw",
-        attributes: {}
+        start: 5,
+        ms: 0,
+        ok: true,
+        fiber: `#${fiber.id}`,
+        attrs: {}
       })
-      expect(layout).toMatchObject({ subsystem: "layout", startMs: 5, attributes: { nodes: 9, round: 3 } })
+      expect(layout).toMatchObject({ start: 5, attrs: { nodes: 9, round: 3 } })
       expect(capture.spans()).toEqual([])
       expect(capture.bundle().breadcrumbs).toEqual([draw, layout])
       yield* Deferred.succeed(gate, undefined)
@@ -99,7 +100,7 @@ describe("metric records", () => {
 })
 
 describe("bundle lines", () => {
-  const crumb: Observe.BreadcrumbRecord = { traceId: "t", spanId: "s", name: "open", startMs: 7, attributes: { k: 1 } }
+  const crumb: Observe.SpanData = { trace: "t", id: "s", name: "open", start: 7, ms: 0, ok: true, attrs: { k: 1 } }
   const old: Observe.TraceBundle = {
     version: 1,
     service: "test",
@@ -166,7 +167,7 @@ describe("subsystem", () => {
       }).pipe(Effect.provide(loggers))
       expect(Array.map(lines, (l) => l.subsystem)).toEqual([undefined, undefined, "drag", "billing"])
       expect("subsystem" in (lines[0] ?? {})).toBe(false)
-      expect(printed[2]).toContain(" subsystem=drag message=inside")
+      expect(printed[2]).toMatch(/ message=inside .* subsystem=drag$/)
       expect(String.split(printed[3] ?? "", "subsystem=").length).toBe(2)
     }))
 })

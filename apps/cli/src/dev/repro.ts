@@ -191,14 +191,11 @@ const lawsIn = (bundle: Observe.TraceBundle): Option.Option<Recipe> => {
 
 /** A soak's seed, as its root span says it (ended or still open): for a run that kept none of its checks. */
 const soakIn = (bundle: Observe.TraceBundle): Option.Option<Recipe> => {
-  const roots = [
-    ...Array.map(bundle.spans, (s) => [s.name, s.attrs] as const),
-    ...Array.map(bundle.breadcrumbs ?? [], (c) => [c.name, c.attributes] as const)
-  ]
+  const roots = [...bundle.spans, ...bundle.breadcrumbs ?? []]
   return Array.head(
     Array.flatMap(
       roots,
-      ([name, { seed, types }]): ReadonlyArray<Recipe> =>
+      ({ attrs: { seed, types }, name }): ReadonlyArray<Recipe> =>
         name === "effect-diagram/soak/seed" && Predicate.isNumber(seed) && Predicate.isString(types)
           ? [{ _tag: "Laws", type: types, seed, runs: RUNS }]
           : []

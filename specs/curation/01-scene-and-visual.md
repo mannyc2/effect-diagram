@@ -1886,19 +1886,6 @@ export const isTraced: (fiber: Fiber.Fiber<unknown, unknown>) => boolean
 
 // ── 3. What a capture keeps of a run that has not ended ──────────────────────
 
-/** A span begun and not ended, or a moment a host marks. */
-export const BreadcrumbRecord: Schema.Codec<BreadcrumbRecord>
-export interface BreadcrumbRecord {
-  readonly traceId: string
-  readonly spanId: string
-  readonly parentSpanId?: string
-  readonly name: string
-  readonly startMs: number
-  readonly fiberId?: string
-  readonly subsystem?: string
-  readonly attributes: Attrs
-}
-
 /** A metric's value at a moment, an exemplar with `traceId` and `spanId`. */
 export const MetricRecord: Schema.Codec<MetricRecord>
 export interface MetricRecord {
@@ -1911,7 +1898,7 @@ export interface MetricRecord {
   readonly spanId?: string
 }
 
-/** Changed: optional `breadcrumbs` and `metrics`. */
+/** Changed: optional `breadcrumbs` (the spans begun and not ended) and `metrics`. */
 export const TraceBundle: Schema.Codec<TraceBundle>
 /** Changed: `Breadcrumb` and `Metric` lines, beside `Header`, `Span`, `Entry` and `Footer`. */
 export const BundleLine: Schema.Codec<BundleLine>
@@ -1936,7 +1923,7 @@ export interface CaptureOptions extends TailTriggers {
 
 /** Changed: `breadcrumbs()`, `recordMetric(record)` and `metrics()`; `tracer` gives back one it made as it is. */
 export declare class Capture {
-  breadcrumbs(): ReadonlyArray<BreadcrumbRecord>
+  breadcrumbs(): ReadonlyArray<SpanData>
   recordMetric(record: MetricRecord): void
   metrics(): ReadonlyArray<MetricRecord>
   tracer(inner: Tracer.Tracer): Tracer.Tracer
@@ -1959,7 +1946,7 @@ export interface CorrelatedLine {
   readonly cause: string | undefined
   readonly annotations: Record<string, unknown>
   readonly spans: Record<string, number>
-  readonly fiber_id: string
+  readonly fiberId: string
   readonly trace_id?: string
   readonly span_id?: string
   readonly trace_flags?: "00" | "01"

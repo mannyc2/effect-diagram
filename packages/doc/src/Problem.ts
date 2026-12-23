@@ -11,11 +11,11 @@
  */
 import * as Array from "effect/Array"
 import * as ErrorReporter from "effect/ErrorReporter"
-import type * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Keys from "./internal/model/keys.ts"
 import * as PatchSchema from "./internal/model/patch.ts"
+
+export { suggest } from "./internal/model/keys.ts"
 
 // dprint-ignore: the built-in codes, in the docs' order (a code's severity is `severityOf`'s)
 const CODES = [
@@ -150,17 +150,6 @@ export const make = (
 /** A problem whose fix removes what it is at (a rule not honoured or not met); at the whole document, no fix. */
 export const removable = (code: Problem["code"], at: string, message: string): Problem =>
   make(code, at, message, at === "" ? {} : { fix: [{ op: "remove", path: at }] })
-
-/**
- * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one, and
- * fewer than its letters, so none for a one-letter name), for a fix that names what was meant: a far name is a guess,
- * not a fix. Ties go to the first candidate; `avoid` loses them.
- */
-export const suggest: (
-  name: string,
-  candidates: Iterable<string>,
-  options?: { readonly avoid?: string | undefined; readonly most?: number | undefined }
-) => Option.Option<string> = Keys.suggest
 
 export const isError = (problem: Problem): boolean => problem.severity === "error"
 

@@ -182,17 +182,16 @@ describe("Svg.write", () => {
       idPrefix: "p-"
     })
     expect(svg).toContain(
-      `<image x="10" y="20" width="100" height="100" href="https://example.test/a.png?w=1&#38;h=2" preserveAspectRatio="xMidYMid slice" aria-label="A cat" id="p-photo" data-mark="photo"/>`
+      `<image id="p-photo" data-mark="photo" x="10" y="20" width="100" height="100" href="https://example.test/a.png?w=1&#38;h=2" preserveAspectRatio="xMidYMid slice" aria-label="A cat"/>`
     )
   })
 
-  it("cuts a picture of known size to its box with a clip path named for the mark", () => {
+  it("cuts a picture of known size to its box with a clip path it names", () => {
     const svg = Svg.write(sceneOf(image({ natural: { width: 400, height: 200 }, radius: 8 })), { idPrefix: "p-" })
+    const [, cut, id] = /(<clipPath id="([^"]+)">.*<\/clipPath>)/.exec(svg) ?? []
+    expect(cut).toBe(`<clipPath id="${id}"><rect x="10" y="20" width="100" height="100" rx="8"/></clipPath>`)
     expect(svg).toContain(
-      `<clipPath id="p-photo:clip"><rect x="10" y="20" width="100" height="100" rx="8"/></clipPath>`
-    )
-    expect(svg).toContain(
-      `<image x="-40" y="20" width="200" height="100" href="https://example.test/cat.png" preserveAspectRatio="none" id="p-photo" data-mark="photo" clip-path="url(#p-photo:clip)"/>`
+      `<image id="p-photo" data-mark="photo" x="-40" y="20" width="200" height="100" href="https://example.test/cat.png" preserveAspectRatio="none" clip-path="url(#${id})"/>`
     )
   })
 
@@ -202,7 +201,7 @@ describe("Svg.write", () => {
       expect(svg).not.toContain("<image")
       expect(svg).not.toContain(href)
       expect(svg).toMatch(
-        /<rect x="10" y="20" width="100" height="100" rx="6" id="p-photo" data-mark="photo" class="ed-s-text" fill="none" stroke-width="1" stroke-dasharray="4 4" opacity="0.5"\/>/
+        /<rect id="p-photo" data-mark="photo" x="10" y="20" width="100" height="100" rx="6" stroke-width="1" stroke-dasharray="4 4" opacity="0.5" class="ed-s-text" fill="none"\/>/
       )
     }
   })

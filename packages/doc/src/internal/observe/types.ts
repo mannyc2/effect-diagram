@@ -28,7 +28,7 @@ export const KERNEL = 8
 export const SOLVER = 16
 /** Interactive work: drag frames, motion frames, board commits, event log syncs. */
 export const INTERACTIVE = 32
-/** Concurrency: fibers, pools and their waits, scopes and their finalizers. */
+/** Concurrency: fibers, scopes and their finalizers. */
 export const FIBER = 64
 /** One wide event per unit of work: a draw, a commit, a session, a sync, a law's model. */
 export const WIDE = 128
@@ -239,18 +239,6 @@ export const Event = /*#__PURE__*/ Schema.TaggedUnion({
     conflicts: /*#__PURE__*/ Schema.optionalKey(Schema.Int),
     ms: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
   },
-  /** A pool's counts at a moment, and what happened then: a lease and its wait, a worker set up or let go. */
-  PoolSample: {
-    pool: Schema.String,
-    op: /*#__PURE__*/ Schema.Literals(["sample", "acquire", "release", "invalidate", "setup", "transfer", "clone"]),
-    idle: Schema.Int,
-    used: Schema.Int,
-    acquiring: Schema.Int,
-    pending: Schema.Int,
-    max: Schema.Int,
-    waitMs: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
-    bytes: /*#__PURE__*/ Schema.optionalKey(Schema.Int)
-  },
   /** A fiber began, ended, waited on something (`on`), went on, died, spun or deadlocked. */
   FiberEvent: {
     fiber: Schema.String,
@@ -298,19 +286,6 @@ export const Event = /*#__PURE__*/ Schema.TaggedUnion({
 export type Event = typeof Event.Type
 export type Tag = Event["_tag"]
 
-/**
- * `Event`'s cases told apart by tag: `matchEvent` (exhaustive), and a guard for each case the observe modules test.
- * Each is taken from the proxy once, here.
- */
-const { $is: isEventOf, $match: eventMatch } = /*#__PURE__*/ Data.taggedEnum<Event>()
-export const matchEvent: Data.TaggedEnum.Constructor<Event>["$match"] = eventMatch
-export const isPassSnapshot = /*#__PURE__*/ isEventOf("PassSnapshot")
-export const isMatchStat = /*#__PURE__*/ isEventOf("MatchStat")
-export const isRuleEval = /*#__PURE__*/ isEventOf("RuleEval")
-export const isCacheOp = /*#__PURE__*/ isEventOf("CacheOp")
-export const isScopeEvent = /*#__PURE__*/ isEventOf("ScopeEvent")
-export const isWideEvent = /*#__PURE__*/ isEventOf("WideEvent")
-
 /** The category each case of `Event` is in. */
 export const CATEGORY_OF: { readonly [K in Tag]: number } = {
   PassSnapshot: PASS,
@@ -325,18 +300,12 @@ export const CATEGORY_OF: { readonly [K in Tag]: number } = {
   MotionFrame: INTERACTIVE,
   BoardCommit: INTERACTIVE,
   EventLogSync: INTERACTIVE,
-  PoolSample: FIBER,
   FiberEvent: FIBER,
   ScopeEvent: FIBER,
   LogLine: LOG,
   Failure: WIDE,
   WideEvent: WIDE
 }
-
-/** The category of an event's case (`CATEGORY_OF`'s), through `matchEvent` hoisted with a constant case a category. */
-export const categoryOf: (event: Event) => number = /*#__PURE__*/ matchEvent(
-  /*#__PURE__*/ Record.map(CATEGORY_OF, (category) => () => category)
-)
 
 /** An event as a sink kept it: its number in the order taken, when (ms since the epoch), its span, and itself. */
 export const Entry = /*#__PURE__*/ Schema.Struct({
@@ -353,8 +322,8 @@ export const SpanEvent = /*#__PURE__*/ Schema.Struct({ name: Schema.String, ms: 
 export type SpanEvent = typeof SpanEvent.Type
 
 /**
- * A span that ended, as a trace bundle and the dev tools' span log hold it: its name, trace, id and parent; when it
- * began (ms since the epoch) and how many ms it took; whether it ended without a failure; its attributes and events;
+ * A span, as a trace bundle and the dev tools' span log hold it: its name, trace, id and parent; when it began (ms
+ * since the epoch) and how many ms it took (0 while it is open); whether it ended without a failure; its attributes and events;
  * the spans it links to (a drag's render to the pointer batch that asked for it), each with what the link was given
  * (`ed.link` names its kind: what `toPerfetto` calls its arrow); and the fiber it ran on.
  */
@@ -380,23 +349,6 @@ export const SpanData = /*#__PURE__*/ Schema.Struct({
 export type SpanData = typeof SpanData.Type
 
 /**
- * A span that has begun and not ended, or a moment a host marks in a run: where a run that hangs stopped, which no
- * `SpanData` says. Its ids, its parent's, its name, when it began (ms since the epoch), the fiber it runs on (`#12`),
- * the part of the library it is of (`subsystemOf`), and its attributes so far.
- */
-export const BreadcrumbRecord = /*#__PURE__*/ Schema.Struct({
-  traceId: Schema.String,
-  spanId: Schema.String,
-  parentSpanId: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  name: Schema.String,
-  startMs: Schema.Finite,
-  fiberId: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  subsystem: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  attributes: Attrs
-})
-export type BreadcrumbRecord = typeof BreadcrumbRecord.Type
-
-/**
  * A metric's value at a moment (ms since the epoch), with its tags: a counter's or a gauge's reading, or one value a
  * histogram, summary or frequency holds. With `traceId` and `spanId`, an exemplar: the span that value was recorded in.
  */
@@ -413,8 +365,8 @@ export type MetricRecord = typeof MetricRecord.Type
 
 /**
  * A run's trace in one value: the spans that ended, the events the sink kept, how many it could not keep, what the run
- * was (`meta`: the command, the seed, the type), and, when there are any, the spans still open (`breadcrumbs`) and the
- * metrics' values a host recorded (`metrics`). What the exporters (`toPerfetto`, `toSpeedscope`), the
+ * was (`meta`: the command, the seed, the type), and, when there are any, the spans still open (`breadcrumbs`: where a
+ * run that hangs stopped) and the metrics' values a host recorded (`metrics`). What the exporters (`toPerfetto`, `toSpeedscope`), the
  * slicer and the dev tools' workbench read.
  */
 export const TraceBundle = /*#__PURE__*/ Schema.Struct({
@@ -426,7 +378,7 @@ export const TraceBundle = /*#__PURE__*/ Schema.Struct({
   entries: /*#__PURE__*/ Schema.Array(Entry),
   dropped: Schema.Int,
   meta: /*#__PURE__*/ Schema.optionalKey(Attrs),
-  breadcrumbs: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(BreadcrumbRecord)),
+  breadcrumbs: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(SpanData)),
   metrics: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(MetricRecord))
 })
 export type TraceBundle = typeof TraceBundle.Type
@@ -515,7 +467,7 @@ export const BundleLine = /*#__PURE__*/ Schema.Union([
   }),
   /*#__PURE__*/ Schema.TaggedStruct("Span", { span: SpanData }),
   /*#__PURE__*/ Schema.TaggedStruct("Entry", { entry: Entry }),
-  /*#__PURE__*/ Schema.TaggedStruct("Breadcrumb", { breadcrumb: BreadcrumbRecord }),
+  /*#__PURE__*/ Schema.TaggedStruct("Breadcrumb", { breadcrumb: SpanData }),
   /*#__PURE__*/ Schema.TaggedStruct("Metric", { metric: MetricRecord }),
   /*#__PURE__*/ Schema.TaggedStruct("Footer", { dropped: Schema.Int })
 ])
@@ -551,7 +503,7 @@ export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
   const last: { header?: Extract<BundleLine, { readonly _tag: "Header" }> } = {}
   const spans: Array<SpanData> = []
   const entries: Array<Entry> = []
-  const breadcrumbs: Array<BreadcrumbRecord> = []
+  const breadcrumbs: Array<SpanData> = []
   const metrics: Array<MetricRecord> = []
   let dropped = 0
   const take = matchLine({
@@ -577,9 +529,8 @@ export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
   for (const line of lines) take(line)
   const header = last.header
   const started = header?.started ?? Math.min(
-    Array.reduce(spans, Infinity, (least, s) => Math.min(least, s.start)),
+    Array.reduce([...spans, ...breadcrumbs], Infinity, (least, s) => Math.min(least, s.start)),
     Array.reduce(entries, Infinity, (least, e) => Math.min(least, e.at)),
-    Array.reduce(breadcrumbs, Infinity, (least, b) => Math.min(least, b.startMs)),
     Array.reduce(metrics, Infinity, (least, m) => Math.min(least, m.timestampMs))
   )
   return {

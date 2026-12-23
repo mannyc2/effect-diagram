@@ -1,64 +1,67 @@
 /**
- * A mark as the element the writer draws it with, before its paint is written (`describeMark`), and an outline as path
- * data: sink-agnostic, so the SVG writer and a renderer of one's own (the live board's views) draw the same geometry.
+ * What a drawing is made of, for any writer: elements with their geometry, their colours as the scene names them, and
+ * the definitions they name. `markOf` gives a mark's own element, `elements.ts` the whole scene's.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { num } from "./escape.ts"
-import { isImage, matchDrawn } from "./tags.ts"
+import * as String from "effect/String"
+import { fixed, fontStack, num, safeCssValue } from "./escape.ts"
+import { isImage, isText, matchDrawn } from "./tags.ts"
 
 /**
- * A mark as the element the writer draws it with, before its paint is written: the element's `tag`, its geometry and
- * type as `attrs` (each number in `num`'s format, an attribute left out where it is undefined), the `paint` it is
- * drawn with, and `fill`, the token it fills with when its paint names none. A text's lines are `spans` (`<tspan>`)
- * and its `family` the face it asks for; an icon draws its `text`. A picture is drawn at `rect`, cut to `clip` when
- * it is cropped or round-cornered (in its own space); a picture the writer cannot load is a `placeholder`, its box
- * round-cornered and drawn in a dashed line. Text in `text` and `spans` is as the scene holds it: a writer escapes it.
+ * A colour an element paints: the property it sets, and a palette token, a CSS colour or `none`.
  * @stability unstable
  */
-export type DescribedMark =
-  | {
-    readonly tag: "rect" | "ellipse" | "path"
-    readonly fill: "none"
-    readonly attrs: Record<string, string | undefined>
-    readonly paint: Scene.Paint | undefined
-  }
-  | {
-    readonly tag: "icon"
-    readonly fill: "text2"
-    readonly attrs: Record<string, string | undefined>
-    readonly paint: Scene.Paint | undefined
-    readonly text: string
-  }
-  | {
-    readonly tag: "text"
-    readonly fill: "text"
-    readonly attrs: Record<string, string | undefined>
-    readonly paint: Scene.Paint | undefined
-    readonly family: string
-    readonly spans: ReadonlyArray<{ readonly attrs: Record<string, string | undefined>; readonly text: string }>
-  }
-  | {
-    readonly tag: "image"
-    readonly fill: undefined
-    readonly attrs: Record<string, string | undefined>
-    /** A picture's opacity alone: it takes no fill or stroke. */
-    readonly paint: Scene.Paint | undefined
-    /** The box the picture is cut to, in the image's own space, with its corners; none when it is not cut. */
-    readonly clip: Scene.Placed["clip"]
-    /** Where the picture is drawn. */
-    readonly rect: Scene.Box
-  }
-  | {
-    /** A picture the writer could not load: its box, round-cornered. */
-    readonly tag: "placeholder"
-    readonly fill: "none"
-    readonly attrs: Record<string, string | undefined>
-    /** A thin dashed line, half seen, in the first quiet ink the palette has. */
-    readonly paint: Scene.Paint
-  }
+export interface Colour {
+  readonly property: "fill" | "stroke" | "stop-color" | "flood-color"
+  readonly value: string
+}
+
+/**
+ * An element a scene is drawn with, or a part of a definition. A writer writes its numbers through `num`, each colour
+ * its own way (a class, a style, a value), and what `refs` name once in its `<defs>`, under an id of its own.
+ * @stability unstable
+ */
+export interface Element {
+  readonly tag: string
+  /** Its attributes; one left out where it is undefined. */
+  readonly attrs: Readonly<Record<string, string | number | undefined>>
+  readonly colours?: ReadonlyArray<Colour> | undefined
+  /** Attributes that name a definition: a gradient it is painted with, what it is cut to, filtered through or repeats. */
+  readonly refs?: Readonly<Record<string, Element | undefined>> | undefined
+  readonly children?: ReadonlyArray<Element | string> | undefined
+  /** The mark it draws. */
+  readonly mark?: Scene.Mark | undefined
+  /** Its name among its siblings: its mark's id, or its group's, layer's or camera's. */
+  readonly key?: string | undefined
+}
+
+/** What marks are drawn with: palette, gradients and patterns, face, and an image's address as written, if it is. */
+export interface Drawing {
+  readonly palette: Scene.Scene["palette"]
+  readonly fills: ReadonlyMap<string, Element>
+  readonly face: string
+  readonly load: (href: string) => string | undefined
+}
+
+/** A box, its corners no rounder than half its shorter side. */
+export const rectOf = (b: Scene.Box, radius = 0): Element["attrs"] => {
+  const width = Math.max(0, b.width)
+  const height = Math.max(0, b.height)
+  return { x: b.x, y: b.y, width, height, rx: radius > 0 ? Math.min(radius, width / 2, height / 2) : undefined }
+}
+
+/** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
+const part = /*#__PURE__*/ fixed(6)
+
+/**
+ * A map as `transform` takes it: its turn and scale to a millionth, its move to a hundredth of a px. Plain.
+ * @stability unstable
+ */
+export const matrix = (t: Scene.Matrix): string =>
+  `matrix(${part(t[0])} ${part(t[1])} ${part(t[2])} ${part(t[3])} ${num(t[4])} ${num(t[5])})`
 
 const ASSET = /^asset:/i
 
@@ -66,138 +69,160 @@ const ASSET = /^asset:/i
 export const loadAsIs = (href: string): string | undefined =>
   Option.isNone(Scene.safeImageHref(href)) || ASSET.test(href) ? undefined : href
 
-/** A missing picture's paint: a thin dashed line, half seen, in the first quiet ink the palette has. */
-const placeholderPaint = (palette: Scene.Scene["palette"], m: Scene.Mark): Scene.Paint => ({
-  fill: "none",
-  stroke: Record.has(palette, "border")
-    ? "border"
-    : Record.has(palette, "text2")
-    ? "text2"
-    : Record.has(palette, "text")
-    ? "text"
-    : "currentColor",
-  strokeWidth: 1,
-  dash: [4, 4],
-  opacity: (m.paint?.opacity ?? 1) / 2
-})
+/** A mark before its paint is written: its element, the paint it is drawn with, and what it fills with by default. */
+interface Shape extends Pick<Element, "tag" | "attrs" | "refs" | "children"> {
+  readonly paint: Scene.Paint | undefined
+  readonly fill?: string | undefined
+}
 
-/** An image's paint: its opacity alone, as a picture takes no fill or stroke. */
-const picturePaint = (p: Scene.Paint | undefined): Scene.Paint | undefined =>
-  p?.opacity === undefined ? undefined : { opacity: p.opacity }
-
-/** An image as `describeMark` gives it: placed by `Scene.placeImage`, or, with no address to load, a placeholder. */
-const describeImage = (m: Scene.Image, href: string | undefined, palette: Scene.Scene["palette"]): DescribedMark => {
-  const w = Math.max(0, m.width)
-  const h = Math.max(0, m.height)
+/** A picture placed in its box and cut to it; with no address to load, the box in a dashed line, half seen. */
+const pictureOf = (d: Drawing, m: Scene.Image): Shape => {
+  const opacity = m.paint?.opacity
+  const href = d.load(m.href)
   if (href === undefined) {
-    const rx = m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
+    const stroke = Array.findFirst(["border", "text2", "text"], (ink) => Record.has(d.palette, ink))
+    const paint = { strokeWidth: 1, dash: [4, 4], opacity: (opacity ?? 1) / 2 }
     return {
-      tag: "placeholder",
-      fill: "none",
-      attrs: { x: num(m.x), y: num(m.y), width: num(w), height: num(h), rx },
-      paint: placeholderPaint(palette, m)
+      tag: "rect",
+      attrs: rectOf(m, m.radius),
+      paint: { ...paint, stroke: Option.getOrElse(stroke, () => "currentColor") },
+      fill: "none"
     }
   }
   const { aspect, clip, rect } = Scene.placeImage(m)
+  const preserveAspectRatio = aspect === "xMidYMid meet" ? undefined : aspect
   return {
     tag: "image",
-    fill: undefined,
-    paint: picturePaint(m.paint),
-    clip,
-    rect,
-    attrs: {
-      x: num(rect.x),
-      y: num(rect.y),
-      width: num(rect.width),
-      height: num(rect.height),
-      href,
-      preserveAspectRatio: aspect === "xMidYMid meet" ? undefined : aspect,
-      "aria-label": m.alt
-    }
+    attrs: { ...rectOf(rect), href, preserveAspectRatio, "aria-label": m.alt },
+    refs: clip && {
+      "clip-path": { tag: "clipPath", attrs: {}, children: [{ tag: "rect", attrs: rectOf(clip.box, clip.radius) }] }
+    },
+    paint: { opacity }
   }
 }
 
-/**
- * Sink-agnostic geometry & typography description for one mark, clamping negative dimensions, with the paint it is
- * drawn with (a missing picture's from `palette`). `load` gives an image's address as the writer loads it (`loadAsIs`
- * without `Assets`); with none, the image is a placeholder.
- */
-export const describeMark = (
-  m: Scene.Mark,
-  palette: Scene.Scene["palette"],
-  load: (href: string) => string | undefined = loadAsIs
-): DescribedMark => (isImage(m) ? describeImage(m, load(m.href), palette) : drawnOf(m))
-
-/** Each mark but a picture as its element: a matcher, as the writer describes every mark it draws. */
-const drawnOf: (m: Exclude<Scene.Mark, Scene.Image>) => DescribedMark = /*#__PURE__*/ matchDrawn({
-  Rect: (m): DescribedMark => {
-    const w = Math.max(0, m.width)
-    const h = Math.max(0, m.height)
-    return {
-      tag: "rect",
-      fill: "none",
-      attrs: {
-        x: num(m.x),
-        y: num(m.y),
-        width: num(w),
-        height: num(h),
-        rx: m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
-      },
-      paint: m.paint
-    }
-  },
-  Ellipse: (m): DescribedMark => ({
+/** Each mark but a picture: a matcher, as every mark drawn goes through it. */
+const shapeOf: (m: Exclude<Scene.Mark, Scene.Image>) => Shape = /*#__PURE__*/ matchDrawn({
+  Rect: (m): Shape => ({ tag: "rect", attrs: rectOf(m, m.radius), paint: m.paint, fill: "none" }),
+  Ellipse: (m): Shape => ({
     tag: "ellipse",
-    fill: "none",
-    attrs: { cx: num(m.cx), cy: num(m.cy), rx: num(Math.max(0, m.rx)), ry: num(Math.max(0, m.ry)) },
-    paint: m.paint
+    attrs: { cx: m.cx, cy: m.cy, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) },
+    paint: m.paint,
+    fill: "none"
   }),
-  Path: (m): DescribedMark => ({
+  Path: (m): Shape => ({
     tag: "path",
-    fill: "none",
     attrs: { d: pathData(m.outline), "fill-rule": m.outline.fillRule === "evenodd" ? "evenodd" : undefined },
-    paint: m.paint
+    paint: m.paint,
+    fill: "none"
   }),
-  Icon: (m): DescribedMark => {
+  Icon: (m): Shape => {
     const size = Math.max(0, m.size)
-    return {
-      tag: "icon",
-      fill: "text2",
-      attrs: { x: num(m.x), y: num(m.y + size * 0.8), "font-size": num(size) },
-      paint: m.paint,
-      text: m.name
-    }
+    const attrs = { x: m.x, y: m.y + size * 0.8, "font-size": size }
+    return { tag: "text", attrs, paint: m.paint, fill: "text2", children: [m.name] }
   },
-  Text: (m): DescribedMark => {
+  Text: (m): Shape => {
     const f = m.font
     const size = Math.max(0, f.size)
-    const lh = (f.lineHeight ?? 1.25) * size
     return {
       tag: "text",
-      fill: "text",
-      family: f.family,
       attrs: {
-        "font-size": num(size),
-        "font-weight": f.weight && f.weight !== 400 ? num(f.weight) : undefined,
+        "font-size": size,
+        "font-weight": f.weight && f.weight !== 400 ? f.weight : undefined,
         "font-style": f.style === "italic" ? f.style : undefined,
         "text-anchor": m.anchor === "start" ? undefined : m.anchor
       },
       paint: m.paint,
-      spans: Array.map(m.lines, (text, i) => {
+      fill: "text",
+      children: Array.map(m.lines, (text, i): Element => {
         const w = m.widths[i] ?? 0
-        return {
-          text,
-          attrs: {
-            x: num(m.x),
-            y: num(m.y + i * lh),
-            textLength: w > 0 ? num(w) : undefined,
-            lengthAdjust: w > 0 ? "spacingAndGlyphs" : undefined
-          }
-        }
+        const fit = w > 0 ? { textLength: w, lengthAdjust: "spacingAndGlyphs" } : {}
+        return { tag: "tspan", attrs: { x: m.x, y: m.y + i * (f.lineHeight ?? 1.25) * size, ...fit }, children: [text] }
       })
     }
   }
 })
+
+/** The face a text asks for when it is not the drawing's: a style, as the drawing's own rule outranks an attribute. */
+const faceOf = (d: Drawing, m: Scene.Mark): string | undefined =>
+  !isText(m) || m.font.family === d.face || m.font.family === ""
+    ? undefined
+    : `font-family:${String.replaceAll(fontStack(m.font.family), "\"", "'")}`
+
+/** What an element is painted with: each colour as it is, or the gradient or pattern it names. */
+export const painted = (
+  d: Drawing,
+  fill: string | undefined,
+  stroke?: string,
+  refs?: Element["refs"]
+): Pick<Element, "colours" | "refs"> => {
+  const colours: Array<Colour> = []
+  let named = refs
+  const ink = (property: "fill" | "stroke", value: string | undefined) => {
+    const def = value === undefined ? undefined : d.fills.get(value)
+    if (def !== undefined) named = { ...named, [property]: def }
+    else if (value !== undefined) colours.push({ property, value })
+  }
+  ink("fill", fill)
+  ink("stroke", stroke)
+  return { colours, refs: named }
+}
+
+/** Whether a colour is written at all: one the drawing defines, a palette token, or a safe CSS value. */
+const isInk = (d: Drawing, value: string): boolean =>
+  d.fills.has(value) || Record.has(d.palette, value) || safeCssValue(value)
+
+/**
+ * The gradient a mark's stroke of `width` takes. One spans the mark's box, and SVG draws none where that box has no width
+ * or no height (a level or an upright line): there it is laid out in px, over the box with that side as wide as the stroke.
+ */
+const strokeDef = (def: Element, m: Scene.Mark, width: number): Element => {
+  const box = Scene.bounds([{ ...m, transform: undefined, clip: undefined }])
+  const w = box.width < 0.01 ? width : box.width
+  const h = box.height < 0.01 ? width : box.height
+  if (def.tag === "pattern" || (w === box.width && h === box.height)) return def
+  // Shares of the box unless given; in px their defaults would be shares of the whole drawing.
+  const { cx = 0.5, cy = 0.5, r = 0.5 } = def.attrs
+  return {
+    ...def,
+    attrs: {
+      ...(def.tag === "radialGradient" ? { cx, cy, r } : def.attrs),
+      gradientUnits: "userSpaceOnUse",
+      gradientTransform: matrix([w, 0, 0, h, box.x + (box.width - w) / 2, box.y + (box.height - h) / 2])
+    }
+  }
+}
+
+/** A mark's own element: its shape, its colours and lines, its map. A stroke whose colour is refused has no width. */
+export const markOf = (d: Drawing, m: Scene.Mark): Element => {
+  const { attrs, children, fill, paint: p = {}, refs, tag } = isImage(m) ? pictureOf(d, m) : shapeOf(m)
+  const own = p.fill ?? (fill === "none" || (fill !== undefined && Record.has(d.palette, fill)) ? fill : undefined)
+  const stroke = p.stroke === undefined || p.stroke === "none" || !isInk(d, p.stroke) ? undefined : p.stroke
+  const width = stroke === undefined ? undefined : p.strokeWidth ?? 1
+  const paint = painted(d, own, stroke, refs)
+  const { stroke: named } = paint.refs ?? {}
+  return {
+    colours: paint.colours,
+    refs: named === undefined || width === undefined
+      ? paint.refs
+      : { ...paint.refs, stroke: strokeDef(named, m, width) },
+    tag,
+    attrs: {
+      ...attrs,
+      "stroke-width": width,
+      "stroke-dasharray": p.dash === undefined ? undefined : Array.join(Array.map(p.dash, num), " ") || undefined,
+      "stroke-dashoffset": p.dashOffset,
+      "stroke-linecap": p.cap,
+      "vector-effect": p.strokeScaling === "fixed" ? "non-scaling-stroke" : undefined,
+      opacity: p.opacity,
+      transform: m.transform && matrix(m.transform),
+      style: faceOf(d, m)
+    },
+    children,
+    mark: m,
+    key: m.id
+  }
+}
 
 /** Path data for one contour; a cubic whose handles lie on its chord is written as a line. */
 const contourData = ({ closed, points: p }: Scene.Contour): string => {
@@ -219,11 +244,8 @@ const contourData = ({ closed, points: p }: Scene.Contour): string => {
 }
 
 /** Path data for an outline: each contour a subpath of its own, closed with `Z` when it closes. */
-export const pathData = (o: Scene.Outline): string =>
-  o.contours.length === 1 ? contourData(o.contours[0] ?? { points: [], closed: false }) : joined(o.contours)
-
-const joined = (contours: ReadonlyArray<Scene.Contour>): string => {
+export const pathData = (o: Scene.Outline): string => {
   let d = ""
-  for (const c of contours) d += contourData(c)
+  for (const c of o.contours) d += contourData(c)
   return d
 }

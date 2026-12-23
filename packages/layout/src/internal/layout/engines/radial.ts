@@ -117,7 +117,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const y = Float64Array.from(angle, (a, i) => Math.sin(a + turn) * P.v(radius, i))
   P.shiftToOrigin(x, size.w)
   P.shiftToOrigin(y, size.h)
-  return P.finishPlaced(graph, index, x, y, size, [])
+  return P.finishPlaced(graph, index, x, y, size)
 }
 
 /** The flat radial engine; `Layout.radial` is this one run through the composer. */

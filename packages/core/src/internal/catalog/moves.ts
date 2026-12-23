@@ -2,7 +2,7 @@
  * The catalog's moves: only what the engine that drew the scene meets. On a layered drawing, the places it keeps in
  * place (U-recommended: another place in the part's rank, or a later rank before any of its lines' far ends); a free
  * engine's pin; a sequence engine's places in reading order; a grid's cells. Each writes layout rules into the model,
- * never touching a bystander's. Moved from v1's drag (B7). Plain.
+ * never touching a bystander's. Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
@@ -12,122 +12,109 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import type { Choice } from "./catalogTypes.ts"
 import {
+  type Axis,
   boxMid,
   boxSize,
   center,
   type Context,
   fixed,
   grabAt,
-  hasTag,
   isEnd,
   nameOf,
   type Placed,
-  type Rec,
-  slotPos,
-  slotWhere
+  recOf,
+  slots
 } from "./context.ts"
 
-type Box = Scene.Box
 type Spec<M> = Drag.Spec<M, Choice>
 
 const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && Array.every(u, Predicate.isString)
 
-/**
- * Layout rules written into the model: strips earlier `Pin` / `Rank` rules ONLY for the moved `part` (never wiping
- * bystanders' pins or ranks), and replaces `Order` rules for `part` or subsets of the reordered `band` on the same axis.
- */
-const ruleOps = (
-  rec: Rec,
-  rules: ReadonlyArray<Layout.Rule>,
-  part: string,
-  band?: ReadonlySet<string>,
-  orderAxis?: string
-): Patch.Patch => {
-  const values = Array.map(rules, Patch.toJson)
-  const layout = rec["layout"]
-  if (!Predicate.isObject(layout)) return [{ op: "add", path: "/layout", value: { rules: values } }]
-  const existing = layout["rules"]
-  if (!Array.isArray(existing)) return [{ op: "add", path: "/layout/rules", value: values }]
-  const ops: Array<Patch.Operation> = []
-  for (let i = existing.length - 1; i >= 0; i--) {
-    const r: unknown = existing[i]
-    if (!Predicate.isObject(r)) continue
-    const targets = r["targets"]
-    const pinned = hasTag(r, "Pin") && r["part"] === part
-    const ranked = hasTag(r, "Rank") && isStrings(targets) && targets.includes(part)
-    const ordered = hasTag(r, "Order") && isStrings(targets) &&
-      (orderAxis === undefined || r["axis"] === orderAxis) &&
-      (targets.includes(part) || (band !== undefined && targets.length > 0 && Array.every(targets, (t) => band.has(t))))
-    if (pinned || ranked || ordered) ops.push({ op: "remove", path: `/layout/rules/${i}` })
-  }
-  for (const value of values) ops.push({ op: "add", path: "/layout/rules/-", value })
-  return ops
+/** The parts in an order along an axis, as an `Order` rule holds them. */
+interface Ordered {
+  readonly targets: ReadonlyArray<string>
+  readonly axis: "flow" | "across"
 }
 
+/**
+ * A move that writes `rules` and the `order` into the model, in place of the part's own `Pin` and `Rank` rules and of
+ * the `Order` rules (along the order's axis, where one is written) that name it or only parts of the order. A bystander's
+ * rules stay.
+ */
 const moveChoice = (
   cx: Context,
   key: string,
-  label: string,
-  rules: ReadonlyArray<Layout.Rule>,
-  band?: ReadonlySet<string>,
-  orderAxis?: string
-): Choice => ({
-  key,
-  gesture: "move",
-  label,
-  patch: ruleOps(cx.rec, rules, cx.part.id, band, orderAxis),
-  layout: rules
-})
+  where: string,
+  { order, rules = [] }: { readonly rules?: ReadonlyArray<Layout.Rule>; readonly order?: Ordered }
+): Choice => {
+  const { part, rec } = cx
+  const written: ReadonlyArray<Layout.Rule> = order === undefined ? rules : [...rules, { _tag: "Order", ...order }]
+  const stale = (u: unknown): boolean => {
+    const targets = recOf(u)["targets"]
+    if (Predicate.isTagged(u, "Pin")) return recOf(u)["part"] === part.id
+    if (!isStrings(targets)) return false
+    if (Predicate.isTagged(u, "Rank")) return targets.includes(part.id)
+    if (!Predicate.isTagged(u, "Order") || (order !== undefined && recOf(u)["axis"] !== order.axis)) return false
+    return targets.includes(part.id) ||
+      (order !== undefined && targets.length > 0 && Array.every(targets, (t) => order.targets.includes(t)))
+  }
+  const layout = rec["layout"]
+  const was = recOf(layout)["rules"]
+  const values = Array.map(written, Patch.toJson)
+  const patch: Patch.Patch = !Predicate.isObject(layout)
+    ? [{ op: "add", path: "/layout", value: { rules: values } }]
+    : !Array.isArray(was)
+    ? [{ op: "add", path: "/layout/rules", value: values }]
+    : [
+      // The last first, so each index still names its rule.
+      ...Array.reverse(
+        Array.flatMap(
+          was,
+          (rule, i): ReadonlyArray<Patch.Operation> => stale(rule) ? [{ op: "remove", path: `/layout/rules/${i}` }] : []
+        )
+      ),
+      ...Array.map(values, (value): Patch.Operation => ({ op: "add", path: "/layout/rules/-", value }))
+    ]
+  return { key: `move:${key}`, gesture: "move", label: `Move ${cx.label} ${where}`, patch, layout: written }
+}
 
 /** The direction the scene was drawn in: the author's, else the form's, else top to bottom. */
-const directionOf = (rec: Rec, scene: Scene.Scene): string => {
-  const layout = rec["layout"]
-  const own = Predicate.isObject(layout) ? layout["direction"] : undefined
-  if (typeof own === "string") return own
-  return Option.match(Array.findFirst(scene.fit.changes, (c) => c.path === "/layout/direction"), {
-    onNone: () => "TB",
-    onSome: (c) => ("value" in c && typeof c.value === "string" ? c.value : "TB")
-  })
+const directionOf = (rec: Context["rec"], scene: Scene.Scene): string => {
+  const own = recOf(rec["layout"])["direction"]
+  const form = Option.getOrUndefined(Array.findFirst(scene.fit.changes, (c) => c.path === "/layout/direction"))
+  const formed = form !== undefined && "value" in form ? form.value : undefined
+  return typeof own === "string" ? own : typeof formed === "string" ? formed : "TB"
 }
 
-/** Drawn boxes at the far end of the part's outgoing lines, resolving cross-collection edge target refs. */
-const successorBoxes = (cx: Context): Array<Box | undefined> => {
-  const out: Array<Box | undefined> = []
-  for (const c of Part.keyings(cx.catalog)) {
-    const [from, to] = c.ends ?? []
-    if (from === undefined || to === undefined) continue
-    const refs = Part.refsFrom(cx.catalog, c.key)
-    const fromRef = Array.findFirst(refs, (r) => r.end === "from")
-    if (Option.exists(fromRef, (r) => !r.to.includes(cx.part.collection))) continue
-    const toColls = Option.match(Array.findFirst(refs, (r) => r.end === "to"), {
-      onNone: (): ReadonlyArray<string> => [cx.part.collection],
-      onSome: (r) => r.to
-    })
-    for (const e of Part.elementsOf(cx.rec, c.key)) {
-      const r = Predicate.isObject(e) ? e : {}
-      const targetId = r[to]
-      if (r[from] !== cx.part.id || typeof targetId !== "string") continue
-      const box = Option.firstSomeOf(
-        Array.map(toColls, (k) => Option.fromUndefinedOr(cx.boxes.get(Part.key({ collection: k, id: targetId }))))
+/** The box at the far end of each of the part's outgoing lines, in every collection of lines; undefined if not drawn. */
+const successorBoxes = (cx: Context): ReadonlyArray<Scene.Box | undefined> =>
+  Array.flatMap(Part.keyings(cx.catalog), ({ ends, key }) => {
+    const refs = Part.refsFrom(cx.catalog, key)
+    const mayName = (end: "from" | "to") =>
+      Option.getOrUndefined(Array.findFirst(refs, (r) => r.end === end))?.to ?? [cx.part.collection]
+    if (ends === undefined || !mayName("from").includes(cx.part.collection)) return []
+    return Array.flatMap(Part.elementsOf(cx.rec, key), (e) => {
+      const { [ends[0]]: from, [ends[1]]: id } = recOf(e)
+      if (from !== cx.part.id || typeof id !== "string") return []
+      const boxes = Array.map(
+        [...mayName("to"), cx.part.collection],
+        (collection) => cx.boxes.get(Part.key({ collection, id }))
       )
-      out.push(Option.getOrUndefined(box) ?? cx.boxes.get(Part.key({ collection: cx.part.collection, id: targetId })))
-    }
-  }
-  return out
-}
+      return [Option.getOrUndefined(Array.findFirst(boxes, Predicate.isNotUndefined))]
+    })
+  })
 
-interface Band {
-  readonly at: number
-  readonly members: Array<Placed>
-}
+const alongAxis = (placed: ReadonlyArray<Placed>, axis: Axis): ReadonlyArray<Placed> =>
+  Array.sortWith(placed, (s) => boxMid(s.box, axis), Order.Number)
 
 /** The placed parts in bands along the flow: each within 2 px of its band's first. */
-const bandsOf = (placed: ReadonlyArray<Placed>, flow: "x" | "y"): ReadonlyArray<Band> => {
-  const bands: Array<Band> = []
-  for (const s of [...placed].sort((a, b) => boxMid(a.box, flow) - boxMid(b.box, flow))) {
+const bandsOf = (placed: ReadonlyArray<Placed>, flow: Axis) => {
+  const bands: Array<{ readonly at: number; readonly members: Array<Placed> }> = []
+  for (const s of alongAxis(placed, flow)) {
     const pos = boxMid(s.box, flow)
     const last = bands[bands.length - 1]
     if (last !== undefined && Math.abs(pos - last.at) <= 2) last.members.push(s)
@@ -136,80 +123,56 @@ const bandsOf = (placed: ReadonlyArray<Placed>, flow: "x" | "y"): ReadonlyArray<
   return bands
 }
 
-/** Where a layered drawing puts its ranks and its places in one: the flow axis, the axis across it, and the sign. */
-const axesOf = (dir: string) => {
-  const flow: "x" | "y" = dir === "TB" || dir === "BT" ? "y" : "x"
-  return { flow, across: flow === "y" ? "x" as const : "y" as const, sign: dir === "BT" || dir === "RL" ? -1 : 1 }
-}
-
 /**
  * A layered drawing's moves that the layout meets in place: another place in the part's rank (`Order` across), or a
  * place in a later rank that still comes before every part its lines lead to (`Rank` same, then `Order`). A rank the
  * longest path would not put the part in reflows the drawing, so it is not offered (U-recommended).
  */
-const layeredSpecs = <M>(cx: Context, home: Box): Array<Spec<M>> => {
-  const { across, flow, sign } = axesOf(directionOf(cx.rec, cx.scene))
-  const ownAt = boxMid(home, flow)
+const layeredSpecs = <M>(cx: Context, home: Scene.Box): ReadonlyArray<Spec<M>> => {
+  const dir = directionOf(cx.rec, cx.scene)
+  const down = dir === "TB" || dir === "BT"
+  const flow = down ? "y" : "x"
+  const across = down ? "x" : "y"
   const ends = successorBoxes(cx)
-  const later = (b: number) =>
-    sign * (b - ownAt) > 2 && Array.every(ends, (e) => e !== undefined && sign * (boxMid(e, flow) - b) > 2)
-  const out: Array<Spec<M>> = []
-  const byAcross = (xs: ReadonlyArray<Placed>) => [...xs].sort((a, b) => boxMid(a.box, across) - boxMid(b.box, across))
-  const addBand = (band: Band, mine: boolean) => {
-    const members = byAcross(Array.filter(band.members, (s) => s.j !== cx.i))
-    const ids = Array.map(members, (s) => s.id)
-    const current = mine ? Array.join(Array.map(byAcross(band.members), (s) => s.id), "\u0000") : ""
-    const first = members[0]
-    if (!mine && first === undefined) return
-    for (let s = 0; s <= members.length; s++) {
-      const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
-      if (mine && Array.join(ord, "\u0000") === current) continue
-      const prev = members[s - 1]
-      const nxt = members[s]
-      const pos = slotPos(prev, nxt, across, 12 + boxSize(home, across) / 2, boxMid(home, across))
-      const rules: Array<Layout.Rule> = []
-      if (!mine && first !== undefined) rules.push({ _tag: "Rank", targets: [cx.part.id, first.id], rank: "same" })
-      if (ord.length > 1) rules.push({ _tag: "Order", targets: ord, axis: "across" })
-      const where = slotWhere(cx, prev, nxt)
-      const label = mine
-        ? `Move ${cx.label} ${where}`
-        : `Move ${cx.label} to the rank of ${nameOf(cx.own, first?.j ?? 0)}, ${where}`
-      const c = flow === "y" ? { x: pos, y: band.at } : { x: band.at, y: pos }
-      const key = `move:${band.at.toFixed(1)}:${s}`
-      out.push(fixed(moveChoice(cx, key, label, rules, new Set(ord), "across"), grabAt(cx, home, c)))
-    }
-  }
-  for (const band of bandsOf(cx.placed, flow)) {
-    const mine = Array.some(band.members, (s) => s.j === cx.i)
-    if (mine || later(band.at)) addBand(band, mine)
-  }
-  return out
+  // How far past the part a place along the flow is, in the direction of the flow.
+  const past = (at: number, from: number) => (dir === "BT" || dir === "RL" ? from - at : at - from)
+  const later = (at: number) =>
+    past(at, boxMid(home, flow)) > 2 && Array.every(ends, (e) => e !== undefined && past(boxMid(e, flow), at) > 2)
+  return Array.flatMap(bandsOf(cx.placed, flow), (band) => {
+    const members = alongAxis(band.members, across)
+    const now = Option.getOrUndefined(Array.findFirstIndex(members, (s) => s.j === cx.i))
+    const others = Array.filter(members, (s) => s.j !== cx.i)
+    const first = others[0]
+    if (first === undefined || (now === undefined && !later(band.at))) return []
+    return Array.map(slots(cx, others, now), ({ at, order, s, where }) => {
+      const rules: ReadonlyArray<Layout.Rule> = now === undefined
+        ? [{ _tag: "Rank", targets: [cx.part.id, first.id], rank: "same" }]
+        : []
+      const pos = at(across, 12 + boxSize(home, across) / 2)
+      const words = now === undefined ? `to the rank of ${nameOf(cx.own, first.j)}, ${where}` : where
+      return fixed<M>(
+        moveChoice(cx, `${band.at.toFixed(1)}:${s}`, words, { rules, order: { targets: order, axis: "across" } }),
+        grabAt(cx, home, down ? { x: pos, y: band.at } : { x: band.at, y: pos })
+      )
+    })
+  })
 }
 
 /**
  * A sequence engine's moves (the rail, a tree's siblings): another place in reading order, an `Order` rule. On a
  * grid each place is a cell, and the part lands in the cell that place holds now.
  */
-const sequenceSpecs = <M>(cx: Context, home: Box, cells: boolean): Array<Spec<M>> => {
+const sequenceSpecs = <M>(cx: Context, home: Scene.Box, cells: boolean): ReadonlyArray<Spec<M>> => {
   const seq = [...cx.placed].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)
-  const others = Array.filter(seq, (s) => s.j !== cx.i)
-  const ids = Array.map(others, (s) => s.id)
-  const holds = Array.findFirstIndex(seq, (s) => s.j === cx.i)
-  const out: Array<Spec<M>> = []
-  for (let s = 0; s <= others.length && others.length > 0; s++) {
-    const prev = others[s - 1]
-    const nxt = others[s]
-    const cell = seq[s]
-    const ref = nxt ?? prev
-    if (Option.contains(holds, s) || ref === undefined) continue
-    const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
-    const y = slotPos(prev, nxt, "y", 12 + home.height / 2, 0)
-    const c = cells && cell !== undefined ? center(cell.box) : { x: ref.box.x + home.width / 2, y }
-    const rules: Array<Layout.Rule> = [{ _tag: "Order", targets: ord, axis: "flow" }]
-    const label = `Move ${cx.label} ${slotWhere(cx, prev, nxt)}`
-    out.push(fixed(moveChoice(cx, `move:seq:${s}`, label, rules, new Set(ord), "flow"), grabAt(cx, home, c)))
-  }
-  return out
+  const now = Option.getOrUndefined(Array.findFirstIndex(seq, (s) => s.j === cx.i))
+  return Array.map(slots(cx, Array.filter(seq, (s) => s.j !== cx.i), now), ({ at, by, order, s, where }) => {
+    const cell = cells ? seq[s] : undefined
+    const c = cell ? center(cell.box) : { x: by.box.x + home.width / 2, y: at("y", 12 + home.height / 2) }
+    return fixed<M>(
+      moveChoice(cx, `seq:${s}`, where, { order: { targets: order, axis: "flow" } }),
+      grabAt(cx, home, c)
+    )
+  })
 }
 
 /**
@@ -217,14 +180,14 @@ const sequenceSpecs = <M>(cx: Context, home: Box, cells: boolean): Array<Spec<M>
  * the engine's, whose 0, 0 the scene names `origin` (a drawing that names none is read in its own frame), so the
  * guess is exact while a candidate's drawing keeps the scene's frame (no mark of it past the margin shifts it).
  */
-const pinSpec = <M>(cx: Context, home: Box): Spec<M> => {
+const pinSpec = <M>(cx: Context, home: Scene.Box): Spec<M> => {
   const c0 = center(home)
   const o = cx.scene.points["origin"] ?? { x: 0, y: 0 }
   return Drag.vary<M, Choice>({
     params: [c0.x - o.x, c0.y - o.y],
     action: ([x = 0, y = 0]) => {
       const rule: Layout.Rule = { _tag: "Pin", part: cx.part.id, x: Number.round(x, 1), y: Number.round(y, 1) }
-      return moveChoice(cx, `move:pin:${rule.x}:${rule.y}`, `Move ${cx.label} to ${rule.x}, ${rule.y}`, [rule])
+      return moveChoice(cx, `pin:${rule.x}:${rule.y}`, `to ${rule.x}, ${rule.y}`, { rules: [rule] })
     },
     constraints: [([x = 0]) => home.width / 2 - x, ([, y = 0]) => home.height / 2 - y],
     guess: ([x = 0, y = 0]) => grabAt(cx, home, { x: x + o.x, y: y + o.y })
@@ -233,22 +196,16 @@ const pinSpec = <M>(cx: Context, home: Box): Spec<M> => {
 
 /** A part's moves: a free engine's pin, or the places the engine that drew the scene keeps; none for a line's end. */
 interface Moves<M> {
-  readonly free: Spec<M> | undefined
+  readonly free?: Spec<M>
   readonly places: ReadonlyArray<Spec<M>>
 }
 
 export const moveSpecs = <M>(cx: Context, engines: ReadonlyArray<Layout.Engine>): Moves<M> => {
-  const home = cx.home
-  if (cx.own.info.role !== "node" || home === undefined || isEnd(cx.grab)) {
-    return { free: undefined, places: [] }
-  }
-  const eng = cx.scene.engine
-  if (eng === "manual") return { free: pinSpec<M>(cx, home), places: [] }
-  if (eng === "layered") return { free: undefined, places: layeredSpecs<M>(cx, home) }
-  const honors = Option.match(Array.findFirst(engines, (e) => e.name === eng), {
-    onNone: (): ReadonlyArray<string> => [],
-    onSome: (e) => e.honors
-  })
-  const sequence = eng === "grid" || (!honors.includes("Pin") && honors.includes("Order"))
-  return { free: undefined, places: sequence ? sequenceSpecs<M>(cx, home, eng === "grid") : [] }
+  const { home, own, scene: { engine } } = cx
+  if (own.info.role !== "node" || home === undefined || isEnd(cx.grab)) return { places: [] }
+  if (engine === "manual") return { free: pinSpec<M>(cx, home), places: [] }
+  if (engine === "layered") return { places: layeredSpecs<M>(cx, home) }
+  const sequence = engine === "grid" ||
+    Array.some(engines, (e) => e.name === engine && !e.honors.includes("Pin") && e.honors.includes("Order"))
+  return { places: sequence ? sequenceSpecs<M>(cx, home, engine === "grid") : [] }
 }

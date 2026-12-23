@@ -4,8 +4,6 @@ dist/Cli.d.ts
 dist/Cli.js
 dist/internal/cli/args.d.ts
 dist/internal/cli/args.js
-dist/internal/cli/batch.d.ts
-dist/internal/cli/batch.js
 dist/internal/cli/capabilities.d.ts
 dist/internal/cli/capabilities.js
 dist/internal/cli/cliTypes.d.ts

@@ -81,10 +81,9 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
     expect([problems, String.includes(text, "width: 500")]).toEqual([[], true])
     expect(read(text).model).toEqual(model)
     const refused = write({ ...three, axes: [{ id: "a.b" }, ...three.axes.slice(1)], min: -1 })
-    expect(Array.map(refused.problems, (p) => [p.code, p.severity, String.slice(p.message, 0, 32)])).toEqual([
-      ["unsupported", "error", "Mermaid's radar reads no id a.b"],
-      ["unsupported", "error", "Mermaid's radar reads no -1"],
-      ["unsupported", "error", "Mermaid would not read this back"]
+    expect(Array.map(refused.problems, (p) => [p.code, p.severity, String.slice(p.message, 0, 64)])).toEqual([
+      ["unsupported", "error", "Mermaid reads no -1 in a radar chart"],
+      ["unsupported", "error", "Mermaid would not read this back: line 2: does not read: axis a."]
     ])
   })
 
@@ -191,4 +190,13 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       expect(mark(scene, "curves/c1").paint?.opacity).toBeLessThanOrEqual(0.1)
       expect(mark(scene, "curves/c3.outline").paint?.stroke).toBe("categorical.5")
     }))
+
+  it("writes its header with no colon", () => {
+    const text = "radar-beta\n" +
+      "  axis a\n" +
+      "  axis b\n" +
+      "  axis c\n" +
+      "  curve x{1, 2, 3}\n"
+    expect(write(read(text).model).text).toBe(text)
+  })
 })

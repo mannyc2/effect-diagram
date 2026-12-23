@@ -29,8 +29,8 @@ describe("the solver laws", () => {
 
   it.effect("catch a solver that claims a rule it keeps only in its own sense", () =>
     Effect.gen(function*() {
-      const claimed = Layout.capabilitiesOf(Layout.stress)
-      const boastful = { ...Layout.stress, capabilities: { ...claimed, honours: new Set([...claimed.honours, "Pin"]) } }
+      const claimed = Layout.capabilitiesOf(Layout.grid)
+      const boastful = { ...Layout.grid, capabilities: { ...claimed, honours: new Set([...claimed.honours, "Pin"]) } }
       const result = yield* SolverLaws.capabilitiesHonestLaw({ runs: 5 }).pipe(
         Effect.provide(Layout.layerEngine(boastful))
       )

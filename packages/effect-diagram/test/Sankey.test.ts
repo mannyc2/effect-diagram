@@ -78,12 +78,12 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       undefined,
       [
         ["lossy", "info", "linkColor gradient is drawn as source"],
-        ["unsupported", "warning", "config.sankey.height takes a number of at least 1, not 0: the default is kept"]
+        ["unsupported", "warning", "config.sankey.height takes a number from 1, not 0: the default is kept"]
       ]
     ])
   })
 
-  it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {
+  it("writes what the model holds back as Mermaid and config, and says what reads back otherwise", () => {
     const seventh = models[7]
     assertDefined(seventh)
     const model: Model = {
@@ -110,13 +110,17 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       links: [{ source: "Heat, \"homes\"", target: "two\nlines", value: 1.5 }]
     }
     expect(read(write(quoted).text).model).toEqual(quoted)
-    const refused = write({
+    // Names are trimmed, and only a flow names a node.
+    const { problems: lost } = write({
       nodes: [{ name: "b" }, { name: " a" }, { name: "lonely" }],
       links: [{ source: " a", target: "b", value: 1 }]
     })
-    expect(Array.map(refused.problems, (p) => [p.code, p.severity, String.slice(p.message, 0, 32)])).toEqual([
-      ["unsupported", "error", "Mermaid's sankey names nodes by "],
-      ["unsupported", "error", "Mermaid's sankey trims the name "]
+    expect(Array.map(lost, (p) => p.message)).toEqual([
+      "the text adds {\"name\":\"a\"} at /nodes/b",
+      "/nodes/ a is not kept",
+      "/nodes/lonely is not kept",
+      "/links/ a->b is not kept",
+      "the text adds {\"source\":\"a\",\"target\":\"b\",\"value\":1} at /links"
     ])
   })
 

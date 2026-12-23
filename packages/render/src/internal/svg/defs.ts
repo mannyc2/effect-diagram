@@ -1,7 +1,6 @@
 /**
  * What a styled drawing defines once and names from its marks and groups: the gradients and patterns its fills name,
- * the filters its effects make, and the shapes it is cut to. Nodes for any writer: `Svg.ts` writes them as text, each
- * colour a class, and `ui/BoardView.ts` as elements, each colour inline (through `Svg`'s public pieces).
+ * the filters its effects make, and the shapes it is cut to, each an element for any writer.
  *
  * - A gradient spans the box it fills, its angle taken on the box as if it were square, so one serves every mark. A
  *   pattern's tiles are px in the space of what it fills.
@@ -16,8 +15,8 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { pathData } from "./describe.ts"
-import { fixed, num, xmlAttr } from "./escape.ts"
+import { type Element, pathData, rectOf } from "./describe.ts"
+import { fixed, num } from "./escape.ts"
 import {
   isBlur,
   isCamera,
@@ -32,45 +31,16 @@ import {
   matchFill
 } from "./tags.ts"
 
-/**
- * A colour a definition paints: the property it sets, and a token or a CSS colour.
- * @stability unstable
- */
-export interface DefColour {
-  /** What it colours: a gradient's stop, a shadow's or a glow's flood, a pattern tile's fill or line. */
-  readonly property: "stop-color" | "flood-color" | "fill" | "stroke"
-  /** A palette token or a CSS colour, as the scene names it. */
-  readonly value: string
-}
-
-/**
- * One definition, or a part of one: an element, its attributes, the colour it paints, what it holds. A writer writes
- * it once in its `<defs>`, under an id of its own, and names it from what it fills, filters or cuts.
- * @stability unstable
- */
-export interface DefNode {
-  /** The element: `linearGradient`, `stop`, `filter`, `feGaussianBlur`, `clipPath`, `rect`... */
-  readonly tag: string
-  /** Its attributes, each number in `num`'s format; one left out where it is undefined. */
-  readonly attrs: Readonly<Record<string, string | undefined>>
-  /** Attributes that name another definition, written as they are: the id named holds the drawing's prefix. */
-  readonly refs?: Readonly<Record<string, string>> | undefined
-  /** The colour it paints, which a writer writes its own way (a class, a style, a value). */
-  readonly colour?: DefColour | undefined
-  /** What it holds: a gradient's stops, a filter's primitives, a clip's shape. */
-  readonly children?: ReadonlyArray<DefNode> | undefined
-}
-
 const NONE: ReadonlyArray<never> = []
 
-const node = (tag: string, attrs: DefNode["attrs"], children?: ReadonlyArray<DefNode>): DefNode =>
-  children === undefined ? { tag, attrs } : { tag, attrs, children }
+const node = (tag: string, attrs: Element["attrs"], children?: ReadonlyArray<Element>): Element => ({
+  tag,
+  attrs,
+  children
+})
 
 /** A number unless it is the default, which goes unwritten. */
-const unless = (
-  v: number | undefined,
-  def: number
-): string | undefined => (v === undefined || v === def ? undefined : num(v))
+const unless = (v: number | undefined, def: number): number | undefined => (v === def ? undefined : v)
 
 /** A number to four places: a frequency or a share too small for `num`'s two (a grain of no size, `0`). */
 const fine = /*#__PURE__*/ fixed(4)
@@ -88,17 +58,11 @@ export const effectsOf = (
   })
 }
 
-/** The gradient or pattern `name` names in `defs`, if it names one. */
-export const fillOf = (defs: Scene.Defs | undefined, name: string): Scene.FillDef | undefined => {
-  const own = defs?.fills
-  return own !== undefined && Record.has(own, name) ? own[name] : undefined
-}
-
-const stopsOf = (stops: ReadonlyArray<Scene.Stop>): ReadonlyArray<DefNode> =>
+const stopsOf = (stops: ReadonlyArray<Scene.Stop>): ReadonlyArray<Element> =>
   Array.map(stops, (s) => ({
     tag: "stop",
-    attrs: { offset: num(s.offset), "stop-opacity": unless(s.opacity, 1) },
-    colour: { property: "stop-color", value: s.color }
+    attrs: { offset: s.offset, "stop-opacity": unless(s.opacity, 1) },
+    colours: [{ property: "stop-color", value: s.color }]
   }))
 
 type Pattern = Extract<Scene.FillDef, { readonly _tag: "Pattern" }>
@@ -107,28 +71,28 @@ type Pattern = Extract<Scene.FillDef, { readonly _tag: "Pattern" }>
 const LEANS: ReadonlySet<Scene.PatternKind> = /*#__PURE__*/ new Set(["hatch", "cross", "stripes"])
 
 /** What one tile of a pattern draws: a dot, lines through its middle, a band over half of it, or its own path. */
-const tile = (p: Pattern): DefNode => {
-  const s = num(p.size)
-  const h = num(p.size / 2)
+const tile = (p: Pattern): Element => {
+  const s = p.size
+  const h = p.size / 2
   const opacity = unless(p.opacity, 1)
-  const shape = (tag: string, attrs: DefNode["attrs"]): DefNode => ({
+  const shape = (tag: string, attrs: Element["attrs"]): Element => ({
     tag,
     attrs: { ...attrs, opacity },
-    colour: { property: "fill", value: p.color }
+    colours: [{ property: "fill", value: p.color }]
   })
-  const lines = (d: string): DefNode => ({
+  const lines = (d: string): Element => ({
     tag: "path",
-    attrs: { d, fill: "none", "stroke-width": num(p.strokeWidth ?? 1), opacity },
-    colour: { property: "stroke", value: p.color }
+    attrs: { d, fill: "none", "stroke-width": p.strokeWidth ?? 1, opacity },
+    colours: [{ property: "stroke", value: p.color }]
   })
   switch (p.kind) {
     case "dots":
-      return shape("circle", { cx: h, cy: h, r: num(p.size / 5) })
+      return shape("circle", { cx: h, cy: h, r: p.size / 5 })
     case "grid":
     case "cross":
-      return lines(`M${h} 0V${s}M0 ${h}H${s}`)
+      return lines(`M${num(h)} 0V${num(s)}M0 ${num(h)}H${num(s)}`)
     case "hatch":
-      return lines(`M0 ${h}H${s}`)
+      return lines(`M0 ${num(h)}H${num(s)}`)
     case "stripes":
       return shape("rect", { width: s, height: h })
     case "custom":
@@ -140,10 +104,9 @@ const tile = (p: Pattern): DefNode => {
 
 /**
  * A gradient or a pattern as a definition: a gradient spans the box it fills, a pattern's tiles are px in the space of
- * what it fills. Plain.
- * @stability unstable
+ * what it fills.
  */
-export const fillNode: (def: Scene.FillDef) => DefNode = /*#__PURE__*/ matchFill({
+export const fillNode: (def: Scene.FillDef) => Element = /*#__PURE__*/ matchFill({
   LinearGradient: (def) => {
     // The line through the box's middle at the angle, ending where the farthest corners meet it square on.
     const a = (def.angle * Math.PI) / 180
@@ -160,12 +123,12 @@ export const fillNode: (def: Scene.FillDef) => DefNode = /*#__PURE__*/ matchFill
       stopsOf(def.stops)
     ),
   Pattern: (def) => {
-    const size = num(def.size)
+    const { background, size } = def
     const angle = def.angle ?? (LEANS.has(def.kind) ? 45 : 0)
-    const ground: ReadonlyArray<DefNode> = def.background === undefined ? NONE : [{
+    const ground: ReadonlyArray<Element> = background === undefined ? NONE : [{
       tag: "rect",
       attrs: { width: size, height: size },
-      colour: { property: "fill", value: def.background }
+      colours: [{ property: "fill", value: background }]
     }]
     return node("pattern", {
       patternUnits: "userSpaceOnUse",
@@ -192,25 +155,25 @@ const reachOf: (e: Scene.EffectDef) => number = /*#__PURE__*/ matchEffect({
   Grain: () => 0
 })
 
-const flood = (color: string, opacity: number | undefined, result: string): DefNode => ({
+const flood = (color: string, opacity: number | undefined, result: string): Element => ({
   tag: "feFlood",
   attrs: { "flood-opacity": unless(opacity, 1), result },
-  colour: { property: "flood-color", value: color }
+  colours: [{ property: "flood-color", value: color }]
 })
 
-const merged = (ins: ReadonlyArray<string>, result: string): DefNode =>
+const merged = (ins: ReadonlyArray<string>, result: string): Element =>
   node("feMerge", { result }, Array.map(ins, (i) => node("feMergeNode", { in: i })))
 
 /** `from`'s shadow, its alpha grown, blurred, moved and painted; the name of the result. */
-const shadowOf = (out: Array<DefNode>, s: Omit<Scene.Shadow, "_tag">, from: string, at: string): string => {
+const shadowOf = (out: Array<Element>, s: Omit<Scene.Shadow, "_tag">, from: string, at: string): string => {
   let src = from
-  const step = (tag: string, attrs: DefNode["attrs"], result: string) => {
+  const step = (tag: string, attrs: Element["attrs"], result: string) => {
     out.push(node(tag, { in: src, ...attrs, result }))
     src = result
   }
-  if ((s.spread ?? 0) > 0) step("feMorphology", { operator: "dilate", radius: num(s.spread ?? 0) }, `${at}m`)
-  if (s.blur > 0) step("feGaussianBlur", { stdDeviation: num(s.blur) }, `${at}b`)
-  if (s.dx !== 0 || s.dy !== 0) step("feOffset", { dx: num(s.dx), dy: num(s.dy) }, `${at}o`)
+  if ((s.spread ?? 0) > 0) step("feMorphology", { operator: "dilate", radius: s.spread ?? 0 }, `${at}m`)
+  if (s.blur > 0) step("feGaussianBlur", { stdDeviation: s.blur }, `${at}b`)
+  if (s.dx !== 0 || s.dy !== 0) step("feOffset", { dx: s.dx, dy: s.dy }, `${at}o`)
   out.push(
     flood(s.color, s.opacity, `${at}f`),
     node("feComposite", { in: `${at}f`, in2: src, operator: "in", result: `${at}s` })
@@ -219,12 +182,12 @@ const shadowOf = (out: Array<DefNode>, s: Omit<Scene.Shadow, "_tag">, from: stri
 }
 
 /** A die-cut outline: `cur` grown by the width in the outline's colour, its shadow under it, `cur` over it. */
-const sticker = (out: Array<DefNode>, e: Scene.Sticker, cur: string, at: string): string => {
+const sticker = (out: Array<Element>, e: Scene.Sticker, cur: string, at: string): string => {
   if (e.width <= 0 && e.shadow === undefined) return cur
   let edge = cur
   if (e.width > 0) {
     out.push(
-      node("feMorphology", { in: cur, operator: "dilate", radius: num(e.width), result: `${at}d` }),
+      node("feMorphology", { in: cur, operator: "dilate", radius: e.width, result: `${at}d` }),
       flood(e.color, undefined, `${at}c`),
       node("feComposite", { in: `${at}c`, in2: `${at}d`, operator: "in", result: `${at}e` })
     )
@@ -236,10 +199,10 @@ const sticker = (out: Array<DefNode>, e: Scene.Sticker, cur: string, at: string)
 }
 
 /** Light around `cur` (its alpha blurred and painted under it), or inside its edge (what it is not, blurred in). */
-const glow = (out: Array<DefNode>, e: Scene.Glow, cur: string, at: string): string => {
+const glow = (out: Array<Element>, e: Scene.Glow, cur: string, at: string): string => {
   const blur = (from: string, result: string): string => {
     if (e.blur <= 0) return from
-    out.push(node("feGaussianBlur", { in: from, stdDeviation: num(e.blur), result }))
+    out.push(node("feGaussianBlur", { in: from, stdDeviation: e.blur, result }))
     return result
   }
   if (e.inner !== true) {
@@ -265,11 +228,11 @@ const glow = (out: Array<DefNode>, e: Scene.Glow, cur: string, at: string): stri
 }
 
 /**
- * A tile of the noise grain of `size` and `seed` draws, `TILE` px square and seamless, as the address of the image a
- * filter repeats (`#id`); none to compute the noise in the filter (`feTurbulence`). A renderer that draws many frames
- * makes each tile once (`Frames`).
+ * A tile of the noise grain of `size` and `seed` draws, `TILE` px square and seamless, as the image a filter repeats;
+ * none to compute the noise in the filter (`feTurbulence`). A renderer that draws many frames makes each tile once
+ * (`Frames`).
  */
-export type Noise = (size: number, seed: number) => string | undefined
+export type Noise = (size: number, seed: number) => Element | undefined
 
 /** A noise tile's side, in the space of what grain falls on. */
 export const TILE = 256
@@ -292,7 +255,7 @@ interface Corner {
 }
 
 /** The noise grain reads: computed, or a tile repeated from the `TILE` grid at or before the filter's corner. */
-const noiseOf = (out: Array<DefNode>, e: Scene.Grain, at: string, corner: Corner, noise: Noise | undefined): void => {
+const noiseOf = (out: Array<Element>, e: Scene.Grain, at: string, corner: Corner, noise: Noise | undefined): void => {
   const tile = noise?.(e.size ?? 1, e.seed ?? 0)
   if (tile === undefined) {
     out.push(node("feTurbulence", {
@@ -307,11 +270,7 @@ const noiseOf = (out: Array<DefNode>, e: Scene.Grain, at: string, corner: Corner
   const x = Math.floor(corner.x / TILE) * TILE
   const y = Math.floor(corner.y / TILE) * TILE
   out.push(
-    {
-      tag: "feImage",
-      attrs: { x: num(x), y: num(y), width: `${TILE}`, height: `${TILE}`, result: `${at}t` },
-      refs: { href: tile }
-    },
+    { tag: "feImage", attrs: { x, y, width: TILE, height: TILE, result: `${at}t` }, refs: { href: tile } },
     node("feTile", { in: `${at}t`, result: `${at}n` })
   )
 }
@@ -322,7 +281,7 @@ const noiseOf = (out: Array<DefNode>, e: Scene.Grain, at: string, corner: Corner
  * `amount`, mixed over `cur` as soft light.
  */
 const grain = (
-  out: Array<DefNode>,
+  out: Array<Element>,
   e: Scene.Grain,
   cur: string,
   at: string,
@@ -349,7 +308,7 @@ const grain = (
   }
   out.push(
     node("feComponentTransfer", { in: noise, result: `${at}a` }, [
-      node("feFuncA", { type: "linear", slope: "0", intercept: num(e.amount) })
+      node("feFuncA", { type: "linear", slope: "0", intercept: e.amount })
     ]),
     node("feComposite", { in: `${at}a`, in2: cur, operator: "in", result: `${at}c` }),
     node("feBlend", { in: `${at}c`, in2: cur, mode: "soft-light", result: at })
@@ -359,7 +318,7 @@ const grain = (
 
 /** One effect's primitives, reading `cur`; the name of what it draws, `cur` itself when it draws nothing. */
 const lower = (
-  out: Array<DefNode>,
+  out: Array<Element>,
   e: Scene.EffectDef,
   cur: string,
   at: string,
@@ -374,7 +333,7 @@ const lower = (
   if (isGlow(e)) return glow(out, e, cur, at)
   if (isBlur(e)) {
     if (e.radius <= 0) return cur
-    out.push(node("feGaussianBlur", { in: cur, stdDeviation: num(e.radius), result: at }))
+    out.push(node("feGaussianBlur", { in: cur, stdDeviation: e.radius, result: at }))
     return at
   }
   return grain(out, e satisfies Scene.Grain, cur, at, corner, noise)
@@ -392,8 +351,8 @@ const filterNode = (
   box: Scene.Box,
   stroke: number,
   noise?: Noise
-): DefNode | undefined => {
-  const out: Array<DefNode> = []
+): Element | undefined => {
+  const out: Array<Element> = []
   const pad = reach(effects) + stroke / 2 + 1
   const corner = { x: box.x - pad, y: box.y - pad }
   let cur = "SourceGraphic"
@@ -402,71 +361,31 @@ const filterNode = (
   const w = box.width
   const h = box.height
   const region = w >= 1 && h >= 1
-    ? { x: num(-up(pad / w)), y: num(-up(pad / h)), width: num(1 + 2 * up(pad / w)), height: num(1 + 2 * up(pad / h)) }
-    : {
-      filterUnits: "userSpaceOnUse",
-      x: num(box.x - pad),
-      y: num(box.y - pad),
-      width: num(w + 2 * pad),
-      height: num(h + 2 * pad)
-    }
+    ? { x: -up(pad / w), y: -up(pad / h), width: 1 + 2 * up(pad / w), height: 1 + 2 * up(pad / h) }
+    : { filterUnits: "userSpaceOnUse", x: corner.x, y: corner.y, width: w + 2 * pad, height: h + 2 * pad }
   return node("filter", { ...region, "color-interpolation-filters": "sRGB" }, out)
 }
 
-/**
- * A shape to cut to as a definition (`<clipPath>`), in the space of what it cuts. Plain.
- * @stability unstable
- */
-export const clipNode: (c: Scene.ClipShape) => DefNode = /*#__PURE__*/ matchClip({
-  Rect: (c) => {
-    const w = Math.max(0, c.width)
-    const h = Math.max(0, c.height)
-    const rx = c.radius !== undefined && c.radius > 0 ? num(Math.min(c.radius, w / 2, h / 2)) : undefined
-    return node("clipPath", {}, [node("rect", { x: num(c.x), y: num(c.y), width: num(w), height: num(h), rx })])
-  },
+/** A shape to cut to as a definition (`<clipPath>`), in the space of what it cuts. */
+export const clipNode: (c: Scene.ClipShape) => Element = /*#__PURE__*/ matchClip({
+  Rect: (c) => node("clipPath", {}, [node("rect", rectOf(c, c.radius))]),
   Ellipse: (c) =>
-    node("clipPath", {}, [
-      node("ellipse", { cx: num(c.cx), cy: num(c.cy), rx: num(Math.max(0, c.rx)), ry: num(Math.max(0, c.ry)) })
-    ]),
+    node("clipPath", {}, [node("ellipse", { cx: c.cx, cy: c.cy, rx: Math.max(0, c.rx), ry: Math.max(0, c.ry) })]),
   Outline: (c) =>
     node("clipPath", {}, [
       node("path", { d: pathData(c.outline), "clip-rule": c.outline.fillRule === "evenodd" ? "evenodd" : undefined })
     ])
 })
 
-/** A definition as text, with `id` when given; `paint` writes its colour as an attribute (a class, or a style). */
-export const writeNode = (n: DefNode, paint: (c: DefColour) => string, id?: string): string => {
-  let out = id === undefined ? `<${n.tag}` : `<${n.tag} id="${id}"`
-  for (const k in n.attrs) {
-    const v = n.attrs[k]
-    if (v !== undefined) out += ` ${k}="${xmlAttr(v)}"`
-  }
-  // A reference is written as it is: escaping would drop the prefix's placeholder from the id it names.
-  for (const k in n.refs) out += ` ${k}="${n.refs[k]}"`
-  if (n.colour !== undefined) out += paint(n.colour)
-  if (n.children === undefined || n.children.length === 0) return `${out}/>`
-  out += ">"
-  for (const c of n.children) out += writeNode(c, paint)
-  return `${out}</${n.tag}>`
-}
-
 /** What a mark draws its lines with: its stroke's width, none without a stroke. */
 export const strokeOf = (m: Scene.Mark): number =>
   m.paint?.stroke === undefined || m.paint.stroke === "none" ? 0 : Math.max(0, m.paint.strokeWidth ?? 1)
 
 /**
- * Whether a mark is drawn through definitions or a wrapper: it is cut, takes effects, or blends. The writer draws such
- * a mark inside a `<g>` for its clip, inside one for its filter and blend. Plain.
- * @stability unstable
- */
-export const styledMark = (m: Scene.Mark): boolean =>
-  m.clip !== undefined || m.paint?.effect !== undefined || (m.paint?.blend !== undefined && m.paint.blend !== "normal")
-
-/**
  * The filter for a mark's effects (those `defs` defines), on the mark's box and line; none when it takes none or they
  * draw nothing. Grain repeats `noise`'s tile when it gives one.
  */
-export const markFilter = (m: Scene.Mark, defs: Scene.Defs | undefined, noise?: Noise): DefNode | undefined => {
+export const markFilter = (m: Scene.Mark, defs: Scene.Defs | undefined, noise?: Noise): Element | undefined => {
   const effects = effectsOf(defs, m.paint?.effect)
   return effects.length === 0 ? undefined : filterNode(effects, Scene.bounds([m]), strokeOf(m), noise)
 }
@@ -503,7 +422,7 @@ type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
  * The filter for a group's effects (those `defs` defines), on all it draws at once, in the space that holds it; none
  * when it takes none or they draw nothing. Grain repeats `noise`'s tile when it gives one.
  */
-export const groupFilter = (g: GroupNode, defs: Scene.Defs | undefined, noise?: Noise): DefNode | undefined => {
+export const groupFilter = (g: GroupNode, defs: Scene.Defs | undefined, noise?: Noise): Element | undefined => {
   const effects = effectsOf(defs, g.effect)
   if (effects.length === 0) return undefined
   const drawn = drawnBy(g.children, g.transform)

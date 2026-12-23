@@ -1,68 +1,14 @@
 /**
- * `draw` given several diagrams: an answer each, in their order, and every failure in the one line the command says;
- * and the turns they take (`fairly`), by size, so small diagrams named last are not left to the end.
+ * `draw` given several diagrams: an answer each, in their order, and every failure in the one line the command says.
  */
-import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
-import { describe, expect, it, layer } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Path from "effect/Path"
 import * as String from "effect/String"
-import { fairly } from "../../cli/src/internal/cli/batch.ts"
 import { environment, folder, modules, run } from "./cliHost.ts"
 import { host, isPng } from "./host.ts"
-
-describe("fairly", () => {
-  it.effect("gives each permit let go to the next size with a file waiting, four at once, results in order", () =>
-    Effect.gen(function*() {
-      const { put } = yield* folder("batch-")
-      const named = (names: ReadonlyArray<string>, size: number) =>
-        Effect.forEach(names, (name) => put(name, String.repeat("x", size)), { concurrency: 1 })
-      const large = yield* named(["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"], 5000)
-      const small = yield* named(["S1", "S2", "S3"], 50)
-      const files = [...large, ...small]
-      const started: Array<string> = []
-      let running = 0
-      let most = 0
-      const ran = yield* fairly([files[0] ?? "", ...files.slice(1)], (file) =>
-        Effect.gen(function*() {
-          started.push(String.slice(file, -2))
-          most = Math.max(most, ++running)
-          yield* Effect.yieldNow
-          running--
-          return file
-        }))
-      expect(ran).toEqual(files)
-      expect(most).toBe(4)
-      // First come, first served, the small ones would start last of all.
-      expect(started.slice(0, 4)).toEqual(["L1", "L2", "L3", "L4"])
-      expect(started.slice(4, 10).sort()).toEqual(["L5", "L6", "L7", "S1", "S2", "S3"])
-      expect(started[10]).toBe("L8")
-    }).pipe(Effect.provide(Layer.merge(BunFileSystem.layer, Path.layer))))
-
-  it.effect("one run that does not end holds up no other, and a failure lets its permit go", () =>
-    Effect.gen(function*() {
-      const { put } = yield* folder("batch-")
-      const long = yield* put("long", String.repeat("x", 5000))
-      const rest = yield* Effect.forEach(Array.range(1, 9), (n) => put(`s${n}`, "x"), { concurrency: 1 })
-      const all = yield* Deferred.make<void>()
-      let done = 0
-      const ran = yield* fairly([long, ...rest], (file) =>
-        Effect.result(
-          file === long ? Deferred.await(all) : Effect.suspend(() => {
-            done++
-            return Effect.andThen(
-              done === rest.length ? Deferred.succeed(all, undefined) : Effect.void,
-              Effect.fail(file)
-            )
-          })
-        ))
-      expect(Array.map(ran, (r) => r._tag)).toEqual(["Success", ...Array.map(rest, () => "Failure")])
-    }).pipe(Effect.provide(Layer.merge(BunFileSystem.layer, Path.layer))))
-})
 
 layer(Layer.merge(host, environment(modules().importer)))("draw, several diagrams", (it) => {
   it.effect("writes each PNG beside its diagram and prints their answers in the order they are named", () =>

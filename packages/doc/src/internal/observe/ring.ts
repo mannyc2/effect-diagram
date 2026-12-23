@@ -1,17 +1,60 @@
 /**
  * The flight recorder: a sink that keeps the last `capacity` events in a ring, in constant memory however long the
- * run. Taking an event writes four slots and moves one index: no list grows, nothing is copied, and the oldest event
- * is overwritten (and counted) once the ring is full. A tail trigger (`TailTriggers`: a failure, a lint error, jank, a
- * clock skew, a slow unit of work) freezes it and says why (`triggerReason`), so what led up to the trigger stays to be
- * read: past that, events are counted and not kept, until it is thawed. `snapshot` copies what it holds out, oldest
- * first.
+ * run: once the ring is full, each event takes the oldest's place, which is counted. A tail trigger (`TailTriggers`:
+ * a failure, a lint error, jank, a clock skew, a slow unit of work) freezes it and says why (`triggerReason`), so what
+ * led up to the trigger stays to be read: past that, events are counted and not kept, until it is thawed.
  */
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
+import { categoryOf } from "./cases.ts"
 import { type TailTriggers, type Trigger, triggerOf } from "./trigger.ts"
-import { categoryOf, type Entry, type Event, FLIGHT, type Link, type Sink } from "./types.ts"
+import { type Entry, type Event, FLIGHT, type Link, type Sink, type SpanData } from "./types.ts"
+
+/** A limit as given, when it is a number: at least one, whole; else `fallback`. */
+export const limitOf = (asked: number | undefined, fallback: number): number =>
+  asked !== undefined && Number.isFinite(asked) ? Math.max(1, Math.floor(asked)) : fallback
+
+/** The last so many things put in, and how many ever were: each past the most it keeps takes the oldest's place. */
+export class Ring<A> {
+  readonly capacity: number
+  taken = 0
+  private readonly slots: Array<A> = []
+
+  constructor(asked: number | undefined, fallback: number) {
+    this.capacity = limitOf(asked, fallback)
+  }
+
+  push(a: A): void {
+    this.slots[this.taken++ % this.capacity] = a
+  }
+
+  /** How many it holds. */
+  get size(): number {
+    return this.slots.length
+  }
+
+  /** How many it let go for a later one. */
+  get lost(): number {
+    return this.taken - this.slots.length
+  }
+
+  get last(): A | undefined {
+    return this.slots[(this.taken - 1) % this.capacity]
+  }
+
+  /** What it holds, the oldest first. */
+  all(): ReadonlyArray<A> {
+    const first = this.taken % this.slots.length
+    return this.lost === 0 ? [...this.slots] : [...this.slots.slice(first), ...this.slots.slice(0, first)]
+  }
+
+  clear(): void {
+    this.slots.length = 0
+    this.taken = 0
+  }
+}
 
 /** How a flight recorder is made: what it keeps, and what freezes it (`TailTriggers`). */
 export interface RingOptions extends TailTriggers {
@@ -21,8 +64,11 @@ export interface RingOptions extends TailTriggers {
   readonly mask?: number | undefined
   /** Now, in ms since the epoch: the live clock's unless given (`Observe.make` gives the fiber's). */
   readonly now?: (() => number) | undefined
-  /** Told when a trigger freezes it, with the entry that did and the reason (`RecorderStats.triggerReason`). */
-  readonly onFreeze?: ((recorder: FlightRecorder, entry: Entry, reason: string) => void) | undefined
+  /**
+   * Told when a trigger freezes it, with the entry that did, or none when the end of a span did, and the reason
+   * (`RecorderStats.triggerReason`).
+   */
+  readonly onFreeze?: ((recorder: FlightRecorder, entry: Entry | undefined, reason: string) => void) | undefined
 }
 
 /** The events a flight recorder keeps unless told. */
@@ -115,79 +161,61 @@ export interface RecorderStats {
  * `capacity` it is handed, stamped with its clock and the span they came from.
  */
 export class FlightRecorder extends Inspectable.Class implements Sink {
-  readonly capacity: number
   readonly mask: number
   readonly now: () => number
-  private readonly events: Array<Event | undefined>
-  private readonly times: Float64Array
-  private readonly seqs: Float64Array
-  private readonly traces: Array<string | undefined>
-  private readonly spans: Array<string | undefined>
+  private readonly kept: Ring<Entry>
   private readonly trigger: Trigger | undefined
   private readonly onFreeze: RingOptions["onFreeze"]
-  private head = 0
-  private taken = 0
   private refused = 0
   private stopped = false
   private reason: string | undefined = undefined
 
   constructor(options?: RingOptions) {
     super()
-    const asked = options?.capacity ?? CAPACITY
-    this.capacity = Number.isFinite(asked) ? Math.max(1, Math.floor(asked)) : CAPACITY
     this.mask = options?.mask ?? FLIGHT
     this.now = options?.now ?? liveNow
-    this.events = Array.allocate<Event>(this.capacity)
-    this.times = new Float64Array(this.capacity)
-    this.seqs = new Float64Array(this.capacity)
-    this.traces = Array.allocate<string>(this.capacity)
-    this.spans = Array.allocate<string>(this.capacity)
+    this.kept = new Ring(options?.capacity, CAPACITY)
     this.trigger = triggerOf(options)
     this.onFreeze = options?.onFreeze
   }
 
-  /** Takes an event: kept in the next slot, over the oldest once full; counted and not kept while frozen. */
+  /** Takes an event: kept as the last, over the oldest once full; counted and not kept while frozen. */
   readonly emit = (event: Event, link?: Link): void => {
     if (this.stopped) {
       this.refused++
       return
     }
-    const i = this.head
-    this.events[i] = event
-    this.times[i] = this.now()
-    this.seqs[i] = this.taken
-    this.traces[i] = link?.trace
-    this.spans[i] = link?.span
-    this.head = i + 1 === this.capacity ? 0 : i + 1
-    this.taken++
-    if (this.trigger !== undefined) this.check(this.trigger, event, i)
+    const seq = this.kept.taken
+    const at = this.now()
+    const entry: Entry = link === undefined
+      ? { seq, at, event }
+      : { seq, at, trace: link.trace, span: link.span, event }
+    this.kept.push(entry)
+    if (this.trigger !== undefined) this.check(this.trigger, entry)
   }
 
-  /** Freezes it when a trigger holds of the event just kept in slot `i`, and tells `onFreeze`. */
-  private check(trigger: Trigger, event: Event, i: number): void {
-    const reason = trigger.reasonOf(event) ?? (this.holds(trigger.when, i) ? "freezeWhen" : undefined)
-    if (reason === undefined) return
+  /** Freezes it when a trigger holds of the entry just kept. */
+  private check(trigger: Trigger, entry: Entry): void {
+    const reason = trigger.reasonOf(entry.event) ??
+      (quietly(() => trigger.when?.(entry)) === true ? "freezeWhen" : undefined)
+    if (reason !== undefined) this.trip(reason, entry)
+  }
+
+  /** Freezes it for a trigger's `reason`, and tells `onFreeze`. */
+  private trip(reason: string, entry?: Entry): void {
     this.freeze(reason)
-    if (this.onFreeze !== undefined) this.tellFrozen(i, reason)
+    quietly(() => this.onFreeze?.(this, entry, reason))
   }
 
-  /** Whether the host's predicate holds of the entry in slot `i`: what it throws is dropped, as `emit` never throws. */
-  private holds(when: Trigger["when"], i: number): boolean {
-    if (when === undefined) return false
-    try {
-      return when(this.entryAt(i))
-    } catch {
-      return false
-    }
+  /** Freezes it when a trigger holds of a span that ended, which it does not keep (`Capture` does). */
+  spanEnded(span: SpanData): void {
+    const reason = this.stopped ? undefined : this.trigger?.reasonOfSpan(span)
+    if (reason !== undefined) this.trip(reason)
   }
 
-  /** Tells `onFreeze` of the entry in slot `i`, which froze it: what it throws is dropped, as `emit` never throws. */
-  private tellFrozen(i: number, reason: string): void {
-    try {
-      this.onFreeze?.(this, this.entryAt(i), reason)
-    } catch {
-      // A host's listener failing must not fail the work that made the event: the recorder is frozen all the same.
-    }
+  /** The most events it keeps. */
+  get capacity(): number {
+    return this.kept.capacity
   }
 
   /** Whether it takes events of `category` (one of `Observe`'s categories). */
@@ -197,7 +225,7 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
 
   /** Whether it takes `event`'s case. */
   wants(event: Event): boolean {
-    return (this.mask & categoryOf(event)) !== 0
+    return this.takes(categoryOf(event))
   }
 
   /**
@@ -227,17 +255,22 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
 
   /** Events it holds now. */
   get size(): number {
-    return Math.min(this.taken, this.capacity)
+    return this.kept.size
   }
 
   /** Events it took, in all. */
   get written(): number {
-    return this.taken
+    return this.kept.taken
   }
 
   /** Events lost: overwritten once it was full, and handed while it was frozen. */
   get dropped(): number {
-    return Math.max(0, this.taken - this.capacity) + this.refused
+    return this.kept.lost + this.refused
+  }
+
+  /** The event it kept last. */
+  get last(): Entry | undefined {
+    return this.kept.last
   }
 
   /** Its counts, as one value. */
@@ -245,9 +278,9 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     return {
       capacity: this.capacity,
       size: this.size,
-      written: this.taken,
+      written: this.written,
       dropped: this.dropped,
-      overwritten: Math.max(0, this.taken - this.capacity),
+      overwritten: this.kept.lost,
       rejected: this.refused,
       frozen: this.stopped,
       mask: this.mask,
@@ -255,42 +288,19 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     }
   }
 
-  private entryAt(i: number): Entry {
-    const event = this.events[i]
-    const trace = this.traces[i]
-    const span = this.spans[i]
-    const base = { seq: this.seqs[i] ?? 0, at: this.times[i] ?? 0 }
-    // A slot is written before it is read: `snapshot` reads only the `size` slots written.
-    const kept = event ?? { _tag: "WideEvent", unit: "empty", ok: true, fields: {} }
-    return trace === undefined || span === undefined ? { ...base, event: kept } : { ...base, trace, span, event: kept }
-  }
-
-  /** What it holds, the oldest first: copies, which later events do not change. */
+  /** What it holds, the oldest first: a list later events do not change. */
   snapshot(): ReadonlyArray<Entry> {
-    const size = this.size
-    // `Array.makeBy` makes at least one.
-    if (size === 0) return []
-    const first = this.taken > this.capacity ? this.head : 0
-    return Array.makeBy(size, (k) => this.entryAt((first + k) % this.capacity))
+    return this.kept.all()
   }
 
-  /** The last `n` events it holds (all of them, `n` past its size), the oldest first: only those `n` are copied. */
+  /** The last `n` events it holds (all of them, `n` past its size), the oldest first. */
   tail(n: number): ReadonlyArray<Entry> {
-    const size = this.size
-    const count = n >= size ? size : n > 0 ? Math.floor(n) : 0
-    // `Array.makeBy` makes at least one.
-    if (count === 0) return []
-    const first = (this.taken > this.capacity ? this.head : 0) + size - count
-    return Array.makeBy(count, (k) => this.entryAt((first + k) % this.capacity))
+    return Array.takeRight(this.snapshot(), n)
   }
 
   /** Forgets every event and count, and thaws. */
   clear(): void {
-    this.events.fill(undefined)
-    this.traces.fill(undefined)
-    this.spans.fill(undefined)
-    this.head = 0
-    this.taken = 0
+    this.kept.clear()
     this.refused = 0
     this.thaw()
     this.trigger?.reset()
@@ -298,6 +308,15 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
 
   toJSON(): unknown {
     return { _id: "FlightRecorder", ...this.stats() }
+  }
+}
+
+/** What a host's own function gives, or nothing when it throws: `emit` never throws into the work that made the event. */
+const quietly = <A>(told: () => A): A | undefined => {
+  try {
+    return told()
+  } catch {
+    return undefined
   }
 }
 

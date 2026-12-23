@@ -92,8 +92,8 @@ Every architectural decision below is verified against live repo gates:
 
 ### Axis 5: Logging, Wide Events, Metrics & Signal Cohesion
 
-- **W3C Trace Context Correlation (`Observe.correlatedLogger`):** reads active `Tracer.ParentSpan` and `fiber.id` from `Logger.Options.fiber` and attaches `trace_id`, `span_id`, `fiber_id`, `subsystem` onto every structured log line (both JSON stderr and ring buffer). As built: `trace_id`, `span_id`, `trace_flags` and `fiber_id` on `Logger.formatStructured`'s line, printed by `correlatedJson`, `correlatedLogFmt` or `correlatedPretty` (`ED_LOG_FORMAT`); the ring gets `LogLine` events from `Observe.recordLogs`, filed under their span. `subsystem` is **Deferred**.
-- **Canonical Wide Events (`Observe.WideEvent`):** 1 rich structured summary per high-level unit of work (`draw`, `board.commit`, `drag.session`, `eventlog.sync`, `frames.batch`, `law.model`), carrying high-cardinality fields without log-line explosion. As built: the `WideEvent` case (`Observe.wide`), with units named by slashes: `draw`, `png`, `video`, `video/attempt`, `frames/batch`, `assets/http/retry`, `assets/http/redirect`, `morph/build`, `board/commit`, `board/conflict`, `drag/session`, `motion/player`, `motion/replan`, `layout/solver/batch`, `layout/elk/layout`, `layout/elk/decode`, `scene/overlaps`, `scene/lint`, `scene/legible` and `law/model`. An event log sync is an `EventLogSync` event, not a wide event.
+- **W3C Trace Context Correlation (`Observe.correlatedLogger`):** reads active `Tracer.ParentSpan` and `fiber.id` from `Logger.Options.fiber` and attaches `trace_id`, `span_id`, `fiberId`, `subsystem` onto every structured log line (both JSON stderr and ring buffer). As built: `trace_id`, `span_id`, `trace_flags` and `fiberId` on `Logger.formatStructured`'s line, printed by `correlatedJson`, `correlatedLogFmt` or `correlatedPretty` (`ED_LOG_FORMAT`); the ring gets `LogLine` events from `Observe.recordLogs`, filed under their span. `subsystem` is **Deferred**.
+- **Canonical Wide Events (`Observe.WideEvent`):** 1 rich structured summary per high-level unit of work (`draw`, `board.commit`, `drag.session`, `eventlog.sync`, `frames.batch`, `law.model`), carrying high-cardinality fields without log-line explosion. As built: the `WideEvent` case (`Observe.wide`), with units named by slashes: `draw`, `assets/http/retry`, `assets/http/redirect`, `morph/build`, `board/commit`, `board/conflict`, `drag/session`, `motion/player`, `motion/replan`, `layout/solver/batch`, `layout/elk/layout`, `layout/elk/decode`, `scene/overlaps`, `scene/lint`, `scene/legible` and `law/model`. An event log sync is an `EventLogSync` event, not a wide event.
 - **HDR-bucketed Histograms with OpenTelemetry Exemplars (`Observe.ExemplarMetric`; built as `Observe.exemplarHistogram`):** retains exact trace/span exemplars per histogram bucket (preferring tail outliers) and exports them in both OTLP JSON (`exemplars: [IExemplar]`) and OpenMetrics text format. As built: each bucket and label set keeps the largest value recorded inside a sampled span, under the ambient `Metric.CurrentMetricAttributes` merged with the record's labels; `Observe.openMetrics` and `Observe.otlpJson` print them. The buckets are whatever boundaries the host gives (the hosts use doubling ones), not HDR.
 - **Cardinality Guard (`Observe.CardinalityGuard`; built as `Observe.cardinalityGuard`):** enforces bounded distinct label combinations per metric (default cap 256), collapsing overflow to `__other__` and tracking overflow count. As built: `Observe.exemplarHistogram` keeps one, and the dev runtimes guard each of their metrics with one.
 
@@ -144,7 +144,7 @@ below, in `packages/doc/src/Observe.ts`; §3.8 lists what it did not build.
 | `KERNEL`      | `KernelSlice`                                             |
 | `SOLVER`      | `EngineRound`, `DetourStep`                               |
 | `INTERACTIVE` | `DragFrame`, `MotionFrame`, `BoardCommit`, `EventLogSync` |
-| `FIBER`       | `PoolSample`, `FiberEvent`, `ScopeEvent`                  |
+| `FIBER`       | `FiberEvent`, `ScopeEvent`                                |
 | `LOG`         | `LogLine`                                                 |
 | `WIDE`        | `Failure`, `WideEvent`                                    |
 
@@ -205,7 +205,7 @@ An event is filed under the span it was made in. A span the tracer made off (`wi
 | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `toPerfetto(bundle, options?)`, `PerfettoTrace`, `PerfettoEvent`, `ExportOptions`, `lanesOf`     | Chrome trace events (`X`, `i`, `C`, `s`, `f`, `M`); `skip` leaves cases out (`RuleEval` unless given). `lanesOf` gives each span's lane, and `laneOf(trace, id)`. |
 | `toSpeedscope(bundle)`, `SpeedscopeFile`                                                         | speedscope's evented profiles, one a lane.                                                                                                                        |
-| `correlatedLogger`, `correlatedJson`, `correlatedLogFmt`, `correlatedPretty`, `CorrelatedLine`   | `Logger.formatStructured` with `trace_id`, `span_id`, `trace_flags` and `fiber_id`, and three one-line printers.                                                  |
+| `correlatedLogger`, `correlatedJson`, `correlatedLogFmt`, `correlatedPretty`, `CorrelatedLine`   | `Logger.formatStructured` with `trace_id`, `span_id`, `trace_flags` and `fiberId`, and three one-line printers.                                                   |
 | `recordLogs`                                                                                     | Each log line to the sink in effect as a `LogLine`, its `cause` too.                                                                                              |
 | `flightRecorderErrorReporter(options?)`                                                          | An `ErrorReporter` that hands each reported failure to the sink as a `Failure`, and with `freeze: true` calls `Sink.freeze`.                                      |
 | `trackScope(name)`                                                                               | An effect in a scope of its own, told open and closed as `ScopeEvent`s carrying one `id`.                                                                         |
@@ -277,12 +277,13 @@ All eight Phase-4 items landed on `v3/en-3.0`:
 - **Tail triggers & deterministic reproducer re-run:** `Observe.TailTriggers` (`freezeOnLintError`, `freezeOnJankMs`,
   `freezeOnSkewMs`, `freezeOnLatencyMs`, `freezeOnP99`, `freezeWhen`) with `triggerReason` and CLI knobs
   `ED_FREEZE_ON_{LINT,JANK_MS,SKEW_MS,LATENCY_MS,P99}`; deterministic `dev repro-run` (`apps/cli/src/dev/repro.ts`).
-- **Start breadcrumbs, metric/breadcrumb bundle records & indexed trace store:** `Observe.BreadcrumbRecord` and
+- **Start breadcrumbs, metric/breadcrumb bundle records & indexed trace store:** open spans (`Observe.SpanData`) and
   `Observe.MetricRecord` in `TraceBundle` / `BundleLine` (`Capture.breadcrumbs()`, `Capture.recordMetric`), persisted by
   `apps/cli/src/telemetry.ts` & `dev/bundle.ts`; incremental on-disk index in `dev/store.ts` (`dev store`).
 - **Perfetto swimlanes & cross-handoff flow arrows:** `Observe.toPerfetto` assigns deterministic subsystem processes
   (`pid`) and fiber threads (`tid`), preserves `SpanData.links[].attrs`, and emits flow arrows across drag, layout
-  solver (`Layout/solve`), PNG worker pool (`Png/worker`), and `EventLog` sync (`eventlog.outbox`) handoffs.
+  solver (`Layout/solve`) and `EventLog` sync (`eventlog.outbox`) handoffs; a PNG worker's span (`Png/worker`) is a child
+  of its caller's.
 - **Stitched CPU & allocation flamegraphs + JSC profiles:** `apps/cli/src/dev/jsc.ts` + `profiles.ts` decode V8 and
   JavaScriptCore CPU/heap profiles; `dev/flamegraph.ts` & `dev flamegraph --cpu-profile / --heap-profile --stitch`
   stitch CPU and allocation profiles onto spans.

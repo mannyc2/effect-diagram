@@ -84,14 +84,10 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       sets: [{ id: "A", label: "say \"hi\"" }, { id: "B\"" }],
       overlaps: [{ sets: ["A"] }]
     })
-    expect(
-      Array.map(
-        refused.problems,
-        (p) => [p.code, String.slice(String.replace(p.message, /^Mermaid's venn reads no /, ""), 0, 24)]
-      )
-    )
-      .toContainEqual(["unsupported", "the label \"say \\\"hi\\\"\""])
-    expect(Array.filter(codes(refused.problems), (c) => c === "unsupported").length).toBeGreaterThanOrEqual(3)
+    expect(Array.map(refused.problems, (p) => [p.code, String.slice(p.message, 0, 78)])).toEqual([
+      ["unsupported", "Mermaid would not read this back: line 2: does not read: set A[\"say \"hi\"\"]; ex"],
+      ["unsupported", "Mermaid would not read this back: line 3: does not read: set \"B\"\"; expected a "]
+    ])
   })
 
   it.effect("checks for nothing to draw, sizes, overlaps too big, styles on nothing and colours", () =>
@@ -259,5 +255,27 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
     const defs = Record.keys(Diagram.toJsonSchema(Venn).definitions ?? {})
     expect(defs).toContain("VennRule")
     expect(Array.filter(defs, (k) => /_\d+$/.test(k))).toEqual([])
+  })
+
+  it("writes a text that names its sets at the start of its line, the one place Mermaid reads it", () => {
+    const text = "venn-beta\n" +
+      "  set A\n" +
+      "  set B\n" +
+      "  union A, B\n" +
+      "text A A1[\"React\"]\n" +
+      "text A, B t\n" +
+      "  style A fill:red\n" +
+      "  style B fill:blue\n"
+    expect(write(read(text).model).text).toBe(text)
+  })
+
+  it("reads a title with the quotes round it off, as Mermaid does", () => {
+    expect(read("venn-beta\ntitle \"Team overlap\"\nset A").model.title).toBe("Team overlap")
+  })
+
+  it("says an error for a label with a line break, which Mermaid reads none of", () => {
+    expect(Array.map(write({ sets: [{ id: "A", label: "a\nb" }] }).problems, (p) => [p.severity, p.message])).toEqual([
+      ["error", "Mermaid reads no line break in a label: a\nb"]
+    ])
   })
 })

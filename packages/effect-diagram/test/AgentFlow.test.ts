@@ -79,7 +79,7 @@ agentflow-beta LR
       rules: [{ _tag: "Group", group: "team", direction: "TB" }]
     })
     expect(m.look).toEqual({ rules: [{ when: { ids: ["steps/plan"] }, set: { fill: "#f96" } }] })
-    expect(problems).toEqual(["animate on the line e1 is not kept", "click lines are not kept"])
+    expect(problems).toEqual(["animate on the line e1 is not kept", "click ask \"https://example.com\" is not kept"])
     // Written and read again, the same model: steps declared first, then the flows that hold them.
     const w = write(m)
     expect(w.problems).toEqual([])
@@ -87,8 +87,8 @@ agentflow-beta LR
     expect(w.text).toContain("config:\n  agentflow:\n    nodeSpacing: 70\n")
     expect(w.text).toContain(`agentflow-beta LR
   connector api["Chat API"]
-  api@{ protocol: "http" }
   ask["Question"]@{ shape: input }`)
+    expect(w.text).toContain("\n  api@{ protocol: \"http\" }\n")
     expect(w.text).toContain(`  flow team["Team"]
     direction TB
     flow worker

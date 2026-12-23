@@ -39,8 +39,6 @@ export interface Layer {
   readonly id: string
   /** What it draws: the scene of what it holds, the root's own map and fade left out when the paste takes them. */
   readonly content: Scene.Scene
-  /** The objects that content is made of: when each is the one a frame before held, so is the content. */
-  readonly parts: ReadonlyArray<unknown>
   /** What it draws, as SVG: two frames with the same key draw the same picture at the same map. */
   readonly key: string
   /** Device pixels from the content's own coordinates. */
@@ -55,34 +53,23 @@ export interface Layer {
   readonly count: number
 }
 
-/** A sprite to draw: its address, its SVG, and its size in device pixels. */
+/** A sprite to draw: its address, and the scene it is a picture of. */
 export interface Fresh {
   readonly address: string
-  readonly svg: string
-  readonly width: number
-  readonly height: number
-  /** The pictures its marks name, by the scene's addresses: read off its marks, never off its SVG. */
-  readonly hrefs: ReadonlyArray<string>
+  readonly content: Scene.Scene
 }
 
-/** The addresses a scene's pictures are named by, once each, read off its marks. */
-export const hrefsOf = (scene: Scene.Scene): ReadonlyArray<string> => {
-  const out = new Set<string>()
-  for (const m of scene.marks) if (isImage(m)) out.add(m.href)
-  return [...out]
-}
-
-/** A frame as planned: its scene with each layer pasted, the sprites it pastes, those first drawn for it, and those no frame pastes again. */
+/** A frame as planned: its scene with each layer pasted, the sprites first drawn for it, and those no frame pastes again. */
 interface Plan {
   readonly scene: Scene.Scene
-  readonly pastes: ReadonlyArray<string>
   readonly fresh: ReadonlyArray<Fresh>
   readonly dropped: ReadonlyArray<string>
 }
 
-/** A sprite as drawn: its content's map, its rect in device pixels at that map, and the last frame that pasted it. */
+/** A sprite as drawn: what it draws, at which map, its rect in device pixels there, and the last frame that pasted it. */
 interface Sprite {
   readonly address: string
+  readonly key: string
   readonly map: Matrix
   readonly rect: Box
   last: number
@@ -107,234 +94,157 @@ const DENSE = 0.5
 /** The most device pixels a sprite takes: a layer larger than four 4K frames is drawn in each frame instead. */
 const MOST = 4 * 3840 * 2160
 
-const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9
-
-const sameMap = (p: Matrix, q: Matrix): boolean =>
-  near(p[0], q[0]) && near(p[1], q[1]) && near(p[2], q[2]) && near(p[3], q[3]) && near(p[4], q[4]) &&
-  near(p[5], q[5])
-
 /** A box through a map: the box around its four corners. */
 const through = (b: Box, m: Matrix): Box => {
-  let x0 = Infinity
-  let y0 = Infinity
-  let x1 = -Infinity
-  let y1 = -Infinity
-  for (const [x, y] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) {
-    const px = m[0] * (x ?? 0) + m[2] * (y ?? 0) + m[4]
-    const py = m[1] * (x ?? 0) + m[3] * (y ?? 0) + m[5]
-    x0 = Math.min(x0, px)
-    y0 = Math.min(y0, py)
-    x1 = Math.max(x1, px)
-    y1 = Math.max(y1, py)
-  }
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
-}
-
-const grow = (b: Box, by: number): Box => ({
-  x: b.x - by,
-  y: b.y - by,
-  width: b.width + 2 * by,
-  height: b.height + 2 * by
-})
-
-const union = (boxes: ReadonlyArray<Box>): Box => {
-  let x0 = Infinity
-  let y0 = Infinity
-  let x1 = -Infinity
-  let y1 = -Infinity
-  for (const b of boxes) {
-    if (
-      !(globalThis.Number.isFinite(b.x) && globalThis.Number.isFinite(b.y) && globalThis.Number.isFinite(b.width) &&
-        globalThis.Number.isFinite(b.height))
-    ) {
-      continue
-    }
-    x0 = Math.min(x0, b.x)
-    y0 = Math.min(y0, b.y)
-    x1 = Math.max(x1, b.x + b.width)
-    y1 = Math.max(y1, b.y + b.height)
-  }
-  return x1 < x0 ? { x: 0, y: 0, width: 0, height: 0 } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
-}
-
-/** What a layer's content draws: how far (its boxes) and the area that costs to draw (effects and pictures). */
-interface Extent {
-  readonly boxes: Array<Box>
-  costly: number
+  const right = b.x + b.width
+  const bottom = b.y + b.height
+  return Geometry.boxOfFlat(Geometry.mapFlat(m, [b.x, b.y, right, b.y, b.x, bottom, right, bottom])) ?? b
 }
 
 const area = (b: Box): number => Math.max(0, b.width) * Math.max(0, b.height)
-
-/**
- * How far nodes draw, through `t`: each mark's box with half its line, its effects' reach and, for text, half its
- * size (glyphs reach past their line's box), and each group's filter region; each filter region and picture is costly.
- */
-const extentOf = (defs: Scene.Defs | undefined, all: ReadonlyArray<Node>, t: Matrix, out: Extent): void => {
-  for (const n of all) {
-    if (isCamera(n)) {
-      extentOf(defs, n.children, Geometry.times(t, n.transform), out)
-    } else if (isGroup(n)) {
-      extentOf(defs, n.children, n.transform === undefined ? t : Geometry.times(t, n.transform), out)
-      const effects = effectsOf(defs, n.effect)
-      if (effects.length > 0) {
-        const drawn = drawnBy(n.children, n.transform)
-        const region = through(grow(drawn.box, reach(effects) + drawn.stroke / 2 + 1), t)
-        out.boxes.push(region)
-        out.costly += area(region)
-      }
-    } else if (isLayer(n)) {
-      extentOf(defs, n.children, t, out)
-    } else {
-      const m = isPosed(n) ? { ...n.mark, transform: n.transform } : n
-      const text = isText(m) ? m.font.size / 2 : 0
-      const effects = effectsOf(defs, m.paint?.effect)
-      const box = through(grow(Scene.bounds([m]), strokeOf(m) / 2 + reach(effects) + text + 1), t)
-      out.boxes.push(box)
-      if (isImage(m) || effects.length > 0) out.costly += area(box)
-    }
-  }
-}
-
-const hasEffect = (defs: Scene.Defs | undefined, names: string | ReadonlyArray<string> | undefined): boolean =>
-  effectsOf(defs, names).length > 0
 
 const blends = (b: Scene.BlendMode | undefined): boolean => b !== undefined && b !== "normal"
 
 /** Whether a group draws what it holds into a picture of its own first: its effects or its clip. */
 const isolates = (defs: Scene.Defs | undefined, g: GroupNode): boolean =>
-  hasEffect(defs, g.effect) || g.clip !== undefined
-
-/** A top-level group drawn in one run: its node, the camera it sits in, and its marks, `count` in a row from `first`. */
-interface Run {
-  readonly node: GroupNode
-  readonly outer: Matrix
-  readonly first: number
-  readonly count: number
-}
+  effectsOf(defs, g.effect).length > 0 || g.clip !== undefined
 
 /** How many marks nodes hold. */
 const marksIn = (nodes: ReadonlyArray<Node>): number =>
   Number.sumAll(Array.map(nodes, (n) => ("children" in n ? marksIn(n.children) : 1)))
 
+/** A top-level node: the camera it sits in, and its marks, `count` in a row from `first`. */
+interface Top<N> {
+  readonly node: N
+  readonly outer: Matrix
+  readonly first: number
+  readonly count: number
+}
+
 /** Each top-level group drawn in one run; a group drawn in more than one run (its marks apart) is none. */
-const runsOf = (nodes: ReadonlyArray<Node>): ReadonlyArray<Run> => {
-  const runs = new Map<string, Run>()
-  const split = new Set<string>()
-  let at = 0
+const runsOf = (nodes: ReadonlyArray<Node>): ReadonlyArray<Top<GroupNode>> => {
+  const runs = new Map<string, Top<GroupNode> | undefined>()
+  let first = 0
   const visit = (all: ReadonlyArray<Node>, outer: Matrix): void => {
-    for (const n of all) {
-      if (isCamera(n)) {
-        visit(n.children, n.transform)
+    for (const node of all) {
+      if (isCamera(node)) {
+        visit(node.children, node.transform)
         continue
       }
-      const count = "children" in n ? marksIn(n.children) : 1
-      if (isGroup(n)) {
-        if (runs.has(n.id)) split.add(n.id)
-        else runs.set(n.id, { node: n, outer, first: at, count })
-      }
-      at += count
+      const count = marksIn([node])
+      if (isGroup(node)) runs.set(node.id, runs.has(node.id) ? undefined : { node, outer, first, count })
+      first += count
     }
   }
   visit(nodes, Geometry.ID)
-  return Array.filter(Array.fromIterable(runs.values()), (r) => !split.has(r.node.id))
+  return Array.filter(Array.fromIterable(runs.values()), (r) => r !== undefined)
 }
 
 /**
- * Whether each blend in nodes falls inside a group that isolates (`isolated`: one around them does), noting in `seen`
- * whether they hold an effect or a picture.
+ * The groups a run opens inside it, as the scene gives them (`byId`), outermost first; none when it is not a layer: it
+ * holds no effect and no picture, or a blend inside it falls in no group that isolates (the root among them, whose own
+ * blend the paste takes).
  */
-const composes = (
+const groupsOf = (
   defs: Scene.Defs | undefined,
-  nodes: ReadonlyArray<Node>,
-  isolated: boolean,
-  seen: { pays: boolean }
-): boolean =>
-  Array.every(nodes, (n) => {
-    if (isGroup(n)) {
-      if (hasEffect(defs, n.effect)) seen.pays = true
-      return (isolated || !blends(n.blend)) && composes(defs, n.children, isolated || isolates(defs, n), seen)
-    }
-    if (isCamera(n) || isLayer(n)) return composes(defs, n.children, isolated, seen)
-    const m = isPosed(n) ? n.mark : n
-    if (isImage(m) || hasEffect(defs, m.paint?.effect)) seen.pays = true
-    return isolated || !blends(m.paint?.blend)
-  })
-
-/**
- * Whether a run is worth a sprite and composes as one: it holds an effect or a picture, and each blend inside it falls
- * inside a group that isolates, the root among them (whose own blend the paste takes).
- */
-const fits = (defs: Scene.Defs | undefined, root: GroupNode): boolean => {
-  const seen = { pays: hasEffect(defs, root.effect) }
-  return composes(defs, root.children, isolates(defs, root), seen) && seen.pays
+  root: GroupNode,
+  byId: ReadonlyMap<string, Group>
+): ReadonlySet<Group> | undefined => {
+  const groups = new Set<Group>()
+  let pays = effectsOf(defs, root.effect).length > 0
+  const composes = (nodes: ReadonlyArray<Node>, isolated: boolean): boolean =>
+    Array.every(nodes, (n) => {
+      if (isCamera(n) || isLayer(n)) return composes(n.children, isolated)
+      const group = isGroup(n)
+      const mark = isPosed(n) ? n.mark : n
+      const own = group ? n : "paint" in mark ? mark.paint : undefined
+      pays = pays || isImage(mark) || effectsOf(defs, own?.effect).length > 0
+      if (!isolated && blends(own?.blend)) return false
+      if (!group) return true
+      const given = byId.get(n.id)
+      if (given !== undefined) groups.add(given)
+      return composes(n.children, isolated || isolates(defs, n))
+    })
+  return composes(root.children, isolates(defs, root)) && pays ? groups : undefined
 }
 
-/** The groups nodes open, as the scene gives them, each once, outermost first. */
-const groupsIn = (nodes: ReadonlyArray<Node>, byId: ReadonlyMap<string, Group>, out: Set<Group>): Set<Group> => {
-  for (const n of nodes) {
-    const g = isGroup(n) ? byId.get(n.id) : undefined
-    if (g !== undefined) out.add(g)
-    if ("children" in n) groupsIn(n.children, byId, out)
+/**
+ * How far a scene draws: each mark's box with half its line, its effects' reach and, for text, half its size (glyphs
+ * reach past their line's box), and each group's filter region. None when what costs to draw, the filter regions and
+ * the pictures, covers too little of it to be worth a sprite.
+ */
+const worthOf = (scene: Scene.Scene): Box | undefined => {
+  const boxes: Array<Box> = []
+  let costly = 0
+  const add = (box: Box, by: number, t: Matrix, costs: boolean): void => {
+    const drawn = through(Geometry.inflate(box, by + 1), t)
+    boxes.push(drawn)
+    if (costs) costly += area(drawn)
   }
-  return out
+  const visit = (nodes: ReadonlyArray<Node>, t: Matrix): void => {
+    for (const n of nodes) {
+      if ("children" in n) {
+        visit(n.children, isLayer(n) || n.transform === undefined ? t : Geometry.times(t, n.transform))
+        const effects = isGroup(n) ? effectsOf(scene.defs, n.effect) : []
+        if (!isGroup(n) || effects.length === 0) continue
+        const drawn = drawnBy(n.children, n.transform)
+        add(drawn.box, reach(effects) + drawn.stroke / 2, t, true)
+      } else {
+        const m = isPosed(n) ? { ...n.mark, transform: n.transform } : n
+        const effects = effectsOf(scene.defs, m.paint?.effect)
+        const text = isText(m) ? m.font.size / 2 : 0
+        add(Scene.bounds([m]), strokeOf(m) / 2 + reach(effects) + text, t, isImage(m) || effects.length > 0)
+      }
+    }
+  }
+  visit(Scene.nested(scene), Geometry.ID)
+  const box = Geometry.union(boxes)
+  return box !== undefined && costly >= DENSE * area(box) ? box : undefined
 }
 
-/**
- * What a frame's layers are made of, kept by root id from one reading to the next, and dropped with the sprites once
- * no frame has read it in the last `KEEP` planned (a stream whose group ids come and go keeps none of the gone).
- */
+/** What a run was found to draw, and the objects that was made of: while they stay the same, so does it. */
 interface Known {
   readonly parts: ReadonlyArray<unknown>
-  /** Its key; none when it is not worth a sprite (what costs to draw covers too little of it). */
-  readonly key: string | undefined
-  readonly box: Box
-  /** The clock when a frame last read it. */
-  last: number
+  /** None when it is not worth a sprite. */
+  readonly drawn: { readonly box: Box; readonly key: string } | undefined
 }
 
 const sameParts = (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean =>
   a.length === b.length && Array.every(a, (p, i) => p === b[i])
 
-/** A layer in another frame drawn the same, at the same map. */
-const restsBeside = (l: Layer, other: ReadonlyArray<Layer> | undefined): boolean =>
-  other !== undefined && Array.some(other, (o) => o.id === l.id && o.key === l.key && sameMap(o.map, l.map))
+const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9
+
+const sameLinear = (p: Matrix, q: Matrix): boolean =>
+  near(p[0], q[0]) && near(p[1], q[1]) && near(p[2], q[2]) && near(p[3], q[3])
+
+const sameMap = (p: Matrix, q: Matrix): boolean => sameLinear(p, q) && near(p[4], q[4]) && near(p[5], q[5])
 
 /** The whole-pixel move from one map to another, when that is all that differs. */
-const whole = (to: Matrix, from: Matrix): readonly [number, number] | undefined => {
-  if (!(near(to[0], from[0]) && near(to[1], from[1]) && near(to[2], from[2]) && near(to[3], from[3]))) {
-    return undefined
-  }
+const whole = (to: Matrix, from: Matrix): Scene.Point | undefined => {
   const dx = to[4] - from[4]
   const dy = to[5] - from[5]
-  const rx = Math.round(dx)
-  const ry = Math.round(dy)
-  return Math.abs(dx - rx) <= 1e-6 && Math.abs(dy - ry) <= 1e-6 ? [rx, ry] : undefined
+  const x = Math.round(dx)
+  const y = Math.round(dy)
+  return sameLinear(to, from) && Math.abs(dx - x) <= 1e-6 && Math.abs(dy - y) <= 1e-6 ? { x, y } : undefined
 }
 
-/** Whether the next frame draws this layer's content again, so that a sprite made now is pasted there too. */
-const again = (reuse: Reuse, l: Layer, after: ReadonlyArray<Layer> | undefined): boolean =>
-  Option.match(Array.findFirst(after ?? [], (o) => o.id === l.id && o.key === l.key), {
-    onNone: () => false,
-    onSome: (next) => reuse === "moving" || whole(next.map, l.map) !== undefined
-  })
+/** A layer as the frame beside it draws it, when that one draws the same. */
+const beside = (l: Layer, other: ReadonlyArray<Layer> | undefined): Layer | undefined =>
+  Option.getOrUndefined(Array.findFirst(other ?? [], (o) => o.id === l.id && o.key === l.key))
 
-/** The sprite a moving layer pastes scaled and turned: the one whose scale is nearest, if any is near enough. */
+/** The map from the sprite a moving layer pastes scaled and turned: the one whose scale is nearest, if near enough. */
 const nearest = (
   l: Layer,
-  list: ReadonlyArray<Sprite>
+  sprites: ReadonlyArray<Sprite>
 ): { readonly sprite: Sprite; readonly by: Matrix } | undefined => {
   let best: { readonly sprite: Sprite; readonly by: Matrix; readonly off: number } | undefined
-  for (const sprite of list) {
+  for (const sprite of sprites) {
     const back = Geometry.invert(sprite.map)
     if (back === undefined) continue
     const by = Geometry.times(l.map, back)
     // The paste's two scales: the square roots of the eigenvalues of its linear part times its transpose.
-    const a = by[0]
-    const b = by[1]
-    const c = by[2]
-    const d = by[3]
-    const p = a * a + b * b + c * c + d * d
-    const q = Math.abs(a * d - b * c)
+    const p = by[0] * by[0] + by[1] * by[1] + by[2] * by[2] + by[3] * by[3]
+    const q = Geometry.det(by)
     const root = Math.sqrt(Math.max(0, p * p / 4 - q * q))
     const most = Math.sqrt(p / 2 + root)
     const least = Math.sqrt(Math.max(0, p / 2 - root))
@@ -345,39 +255,22 @@ const nearest = (
   return best
 }
 
-/** Whether a layer shows: some of it on a canvas of this many device pixels, and not faded out. */
-const shows = (l: Layer, width: number, height: number): boolean => {
-  const at = through(l.box, l.map)
-  return l.opacity > 0 && at.x < width && at.y < height && at.x + at.width > 0 && at.y + at.height > 0
+/** What a frame draws in a layer's place: its paste, or nothing where it does not show. */
+interface Paste {
+  readonly count: number
+  readonly mark: Scene.Mark | undefined
 }
 
-/** The scene with each layer's marks replaced by its paste (none for one not drawn), pastes in the viewport group. */
-const pasted = (
-  scene: Scene.Scene,
-  now: ReadonlyArray<Layer>,
-  pastes: ReadonlyMap<string, Scene.Mark | undefined>
-): Scene.Scene => {
-  const byFirst = new Map(Array.map(now, (l): readonly [number, Layer] => [l.first, l]))
+/** The scene with each layer's marks replaced by its paste, by where they start, the pastes in the viewport group. */
+const pasted = (scene: Scene.Scene, pastes: ReadonlyMap<number, Paste>): Scene.Scene => {
   const marks: Array<Scene.Mark> = []
   for (let i = 0; i < scene.marks.length; i++) {
-    const l = byFirst.get(i)
-    const m = scene.marks[i]
-    if (l === undefined || !pastes.has(l.id)) {
-      if (m !== undefined) marks.push(m)
-      continue
-    }
-    const mark = pastes.get(l.id)
+    const paste = pastes.get(i)
+    const mark = paste === undefined ? scene.marks[i] : paste.mark
     if (mark !== undefined) marks.push(mark)
-    i += l.count - 1
+    if (paste !== undefined) i += paste.count - 1
   }
   return { ...scene, marks, groups: [...(scene.groups ?? []), { id: PASTES, space: "viewport" }] }
-}
-
-/** What one frame's plan gathers: its device pixels per scene unit, the sprites it pastes, and those drawn for it. */
-interface Planning {
-  readonly k: number
-  readonly used: Array<string>
-  readonly fresh: Array<Fresh>
 }
 
 /**
@@ -390,120 +283,98 @@ export const planner = (options: {
   readonly reuse: Reuse
   readonly write: (scene: Scene.Scene) => string
 }) => {
-  const known = new Map<string, Known>()
-  const sprites = new Map<string, Array<Sprite>>()
+  /** What the frame read last held, by root id. */
+  let known: ReadonlyMap<string, Known> = new Map()
+  let sprites: ReadonlyArray<Sprite> = []
+  let fresh: Array<Fresh> = []
   let clock = 0
   let made = 0
 
-  /** A layer's extent and key, kept by its root's id for the frames after while its parts stay the same objects. */
-  const measured = (id: string, content: Scene.Scene, parts: ReadonlyArray<unknown>): Known => {
-    const extent: Extent = { boxes: [], costly: 0 }
-    extentOf(content.defs, Scene.nested(content), Geometry.ID, extent)
-    const box = union(extent.boxes)
-    const key = extent.costly >= DENSE * area(box) ? options.write({ ...content, width: 1, height: 1 }) : undefined
-    const out: Known = { parts, key, box, last: clock }
-    known.set(id, out)
-    return out
-  }
-
-  /** A run as a layer, when it composes as one and is worth a sprite. */
-  const layerOf = (scene: Scene.Scene, byId: ReadonlyMap<string, Group>, run: Run): ReadonlyArray<Layer> => {
-    const node = run.node
-    const root = byId.get(node.id)
-    if (root === undefined || !fits(scene.defs, node)) return []
-    const own = isolates(scene.defs, node) || blends(node.blend)
-    const below = groupsIn(node.children, byId, new Set())
-    const marks = scene.marks.slice(run.first, run.first + run.count)
-    const parts = [own ? root : root.id, scene.defs, scene.palette, ...below, ...marks]
-    const top: Group = own ? { ...root, parent: undefined, space: undefined, parallax: undefined } : { id: root.id }
-    const content: Scene.Scene = { ...scene, marks, groups: [top, ...below], camera: undefined }
-    const seen = known.get(root.id)
-    const kept = seen !== undefined && sameParts(seen.parts, parts) ? seen : measured(root.id, content, parts)
-    kept.last = clock
-    const { box, key } = kept
-    if (key === undefined) return []
-    const k = options.scale * scene.fit.scale
-    const m = own ? run.outer : Geometry.times(run.outer, node.transform ?? Geometry.ID)
-    return [{
-      id: root.id,
-      content,
-      parts,
-      key,
-      map: [k * m[0], k * m[1], k * m[2], k * m[3], k * m[4], k * m[5]],
-      box,
-      opacity: own ? 1 : root.opacity ?? 1,
-      blend: own && blends(root.blend) ? root.blend : undefined,
-      first: run.first,
-      count: run.count
-    }]
+  const drawnOf = (content: Scene.Scene): Known["drawn"] => {
+    const box = worthOf(content)
+    return box && { box, key: options.write({ ...content, width: 1, height: 1 }) }
   }
 
   const read = (scene: Scene.Scene): ReadonlyArray<Layer> => {
-    if (scene.groups === undefined || scene.groups.length === 0) return []
     const byId = new Map<string, Group>()
-    for (const g of scene.groups) if (!byId.has(g.id)) byId.set(g.id, g)
-    return Array.flatMap(runsOf(Scene.nested(scene)), (run) => layerOf(scene, byId, run))
+    for (const g of scene.groups ?? []) if (!byId.has(g.id)) byId.set(g.id, g)
+    const now = new Map<string, Known>()
+    const k = options.scale * scene.fit.scale
+    const layers = Array.flatMap(runsOf(Scene.nested(scene)), ({ count, first, node, outer }): ReadonlyArray<Layer> => {
+      const root = byId.get(node.id)
+      const below = groupsOf(scene.defs, node, byId)
+      if (root === undefined || below === undefined) return []
+      const own = isolates(scene.defs, node) || blends(node.blend)
+      const marks = scene.marks.slice(first, first + count)
+      const top: Group = own ? { ...root, parent: undefined, space: undefined, parallax: undefined } : { id: root.id }
+      const content: Scene.Scene = { ...scene, marks, groups: [top, ...below], camera: undefined }
+      const parts = [own ? root : root.id, scene.defs, scene.palette, ...below, ...marks]
+      const before = known.get(root.id)
+      const same = before !== undefined && sameParts(before.parts, parts)
+      const kept: Known = same ? before : { parts, drawn: drawnOf(content) }
+      now.set(root.id, kept)
+      if (kept.drawn === undefined) return []
+      const m = own ? outer : Geometry.times(outer, node.transform ?? Geometry.ID)
+      return [{
+        id: root.id,
+        content,
+        ...kept.drawn,
+        map: [k * m[0], k * m[1], k * m[2], k * m[3], k * m[4], k * m[5]],
+        opacity: own ? 1 : root.opacity ?? 1,
+        blend: own && blends(root.blend) ? root.blend : undefined,
+        first,
+        count
+      }]
+    })
+    known = now
+    return layers
   }
 
-  /** A sprite pasted for a layer: in place at a whole-pixel move, else through the map `by`. */
-  const paste = (frame: Planning, l: Layer, sprite: Sprite, by: Matrix | readonly [number, number]): Scene.Mark => {
+  /** A sprite pasted for a layer, moved by whole pixels or through a map; `k` is the device pixels per scene unit. */
+  const paste = (l: Layer, k: number, sprite: Sprite, moved: Scene.Point, by?: Matrix): Scene.Mark => {
     sprite.last = clock
-    frame.used.push(sprite.address)
-    const r = sprite.rect
-    const k = frame.k
-    const moved = by.length === 2
-    const [x, y] = moved ? [r.x + by[0], r.y + by[1]] : [r.x, r.y]
+    const { height, width, x, y } = sprite.rect
+    const faded = l.opacity < 1
     return {
       _tag: "Image",
       id: `${PASTES}:${l.id}`,
       role: "node",
       group: PASTES,
-      x: x / k,
-      y: y / k,
-      width: r.width / k,
-      height: r.height / k,
+      x: (x + moved.x) / k,
+      y: (y + moved.y) / k,
+      width: width / k,
+      height: height / k,
       href: sprite.address,
       fit: "fill",
-      ...(!moved && { transform: [by[0], by[1], by[2], by[3], by[4] / k, by[5] / k] }),
-      ...((l.opacity < 1 || l.blend !== undefined) && {
-        paint: { ...(l.opacity < 1 && { opacity: l.opacity }), ...(l.blend !== undefined && { blend: l.blend }) }
+      ...(by !== undefined && { transform: [by[0], by[1], by[2], by[3], by[4] / k, by[5] / k] }),
+      ...((faded || l.blend !== undefined) && {
+        paint: { ...(faded && { opacity: l.opacity }), ...(l.blend !== undefined && { blend: l.blend }) }
       })
     }
   }
 
   /** A new sprite of a layer at its map, cut to whole device pixels around it; none when it is too large. */
-  const draw = (frame: Planning, l: Layer): Sprite | undefined => {
+  const draw = (l: Layer): Sprite | undefined => {
     const at = through(l.box, l.map)
-    const x0 = Math.floor(at.x) - 1
-    const y0 = Math.floor(at.y) - 1
-    const rect = {
-      x: x0,
-      y: y0,
-      width: Math.ceil(at.x + at.width) + 1 - x0,
-      height: Math.ceil(at.y + at.height) + 1 - y0
-    }
-    if (!(rect.width > 0 && rect.height > 0) || rect.width * rect.height > MOST) return undefined
+    const x = Math.floor(at.x) - 1
+    const y = Math.floor(at.y) - 1
+    const width = Math.ceil(at.x + at.width) + 1 - x
+    const height = Math.ceil(at.y + at.height) + 1 - y
+    if (!(width > 0 && height > 0) || width * height > MOST) return undefined
     const s = options.scale
     const m = l.map
-    const camera: Matrix = [m[0] / s, m[1] / s, m[2] / s, m[3] / s, (m[4] - rect.x) / s, (m[5] - rect.y) / s]
-    const content = {
-      ...l.content,
-      width: rect.width / s,
-      height: rect.height / s,
-      camera,
-      fit: { ...l.content.fit, scale: 1 }
-    }
-    const sprite: Sprite = { address: layerAt(made++), map: l.map, rect, last: clock }
-    frame.fresh.push({
+    const sprite: Sprite = { address: layerAt(made++), key: l.key, map: m, rect: { x, y, width, height }, last: clock }
+    fresh.push({
       address: sprite.address,
-      svg: options.write(content),
-      width: rect.width,
-      height: rect.height,
-      hrefs: hrefsOf(content)
+      content: {
+        ...l.content,
+        width: width / s,
+        height: height / s,
+        camera: [m[0] / s, m[1] / s, m[2] / s, m[3] / s, (m[4] - x) / s, (m[5] - y) / s],
+        fit: { ...l.content.fit, scale: 1 }
+      }
     })
-    const list = sprites.get(l.key)
-    if (list === undefined) sprites.set(l.key, [sprite])
-    else list.push(sprite)
+    sprites = [...sprites, sprite]
     return sprite
   }
 
@@ -512,35 +383,25 @@ export const planner = (options: {
    * one drawn now, if it rests or the next frame pastes it too. None draws the layer in the frame.
    */
   const choose = (
-    frame: Planning,
     l: Layer,
+    k: number,
     before: ReadonlyArray<Layer> | undefined,
     after: ReadonlyArray<Layer> | undefined
   ): Scene.Mark | undefined => {
-    const list = sprites.get(l.key) ?? []
-    for (const sprite of list) {
-      const by = whole(l.map, sprite.map)
-      if (by !== undefined) return paste(frame, l, sprite, by)
+    const own = Array.filter(sprites, (s) => s.key === l.key)
+    for (const sprite of own) {
+      const moved = whole(l.map, sprite.map)
+      if (moved !== undefined) return paste(l, k, sprite, moved)
     }
-    const rests = restsBeside(l, before) || restsBeside(l, after)
-    const found = options.reuse === "moving" && !rests ? nearest(l, list) : undefined
-    if (found !== undefined) return paste(frame, l, found.sprite, found.by)
-    if (!(rests || again(options.reuse, l, after))) return undefined
-    const sprite = draw(frame, l)
-    return sprite === undefined ? undefined : paste(frame, l, sprite, [0, 0])
-  }
-
-  /** Drops the sprites no frame has pasted, and the layers no frame has read, in the last `KEEP` planned. */
-  const evict = (): ReadonlyArray<string> => {
-    for (const [id, k] of known) if (k.last < clock - KEEP) known.delete(id)
-    const dropped: Array<string> = []
-    for (const [key, list] of sprites) {
-      const kept = Array.filter(list, (s) => s.last >= clock - KEEP)
-      for (const s of list) if (s.last < clock - KEEP) dropped.push(s.address)
-      if (kept.length === 0) sprites.delete(key)
-      else sprites.set(key, kept)
-    }
-    return dropped
+    const still = { x: 0, y: 0 }
+    const next = beside(l, after)
+    const rests = Array.some([beside(l, before), next], (o) => o !== undefined && sameMap(o.map, l.map))
+    const moving = options.reuse === "moving"
+    const found = moving && !rests ? nearest(l, own) : undefined
+    if (found !== undefined) return paste(l, k, found.sprite, still, found.by)
+    if (!rests && (next === undefined || !(moving || whole(next.map, l.map) !== undefined))) return undefined
+    const sprite = draw(l)
+    return sprite && paste(l, k, sprite, still)
   }
 
   const plan = (
@@ -550,24 +411,18 @@ export const planner = (options: {
     after: ReadonlyArray<Layer> | undefined
   ): Plan => {
     clock++
-    const frame: Planning = { k: options.scale * scene.fit.scale, used: [], fresh: [] }
-    // A layer that shows takes its paste, if it has one; one that doesn't is left out (none).
-    const pastes = new Map<string, Scene.Mark | undefined>()
+    fresh = []
+    const k = options.scale * scene.fit.scale
+    const canvas: Box = { x: 0, y: 0, width: scene.width * k, height: scene.height * k }
+    const pastes = new Map<number, Paste>()
     for (const l of now) {
-      if (!shows(l, scene.width * frame.k, scene.height * frame.k)) {
-        pastes.set(l.id, undefined)
-        continue
-      }
-      const mark = choose(frame, l, before, after)
-      if (mark !== undefined) pastes.set(l.id, mark)
+      const shows = l.opacity > 0 && Geometry.overlaps(through(l.box, l.map), canvas)
+      const mark = shows ? choose(l, k, before, after) : undefined
+      if (!shows || mark !== undefined) pastes.set(l.first, { count: l.count, mark })
     }
-    const dropped = evict()
-    return {
-      scene: pastes.size === 0 ? scene : pasted(scene, now, pastes),
-      pastes: frame.used,
-      fresh: frame.fresh,
-      dropped
-    }
+    const dropped = Array.map(Array.filter(sprites, (s) => s.last < clock - KEEP), (s) => s.address)
+    sprites = Array.filter(sprites, (s) => s.last >= clock - KEEP)
+    return { scene: pastes.size === 0 ? scene : pasted(scene, pastes), fresh, dropped }
   }
 
   return { read, plan }

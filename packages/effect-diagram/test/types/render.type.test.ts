@@ -9,7 +9,6 @@ import * as Frames from "effect-diagram/Frames"
 import * as Motion from "effect-diagram/Motion"
 import type * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
-import * as Svg from "effect-diagram/Svg"
 import type * as Text from "effect-diagram/Text"
 import * as Transition from "effect-diagram/Transition"
 import * as Video from "effect-diagram/Video"
@@ -25,13 +24,10 @@ describe("render, used wrongly", () => {
   it("D6: a lookup or a check is an Option, not its value", () => {
     // @ts-expect-error TS2339 `mimeOf` gives an Option, which has no `startsWith`
     expect(() => Assets.mimeOf(PNG_HEAD).startsWith("image/")).toThrow()
-    // @ts-expect-error TS2339 `safeHref` gives an Option, which has no `length`
-    expect(Svg.safeHref("https://example.com/a.png").length).toBeUndefined()
     // @ts-expect-error TS2322 `sizeOf` gives an Option, not a size
     const size: Scene.Size = Assets.sizeOf(PNG_HEAD)
     expect(Option.isOption(size)).toBe(true)
     expect(Assets.mimeOf(PNG_HEAD)).toStrictEqual(Option.some("image/png"))
-    expect(Svg.safeHref("javascript:alert(1)")).toStrictEqual(Option.none())
   })
 
   it("D7: frames piped into an encoder need the rasterizer, the fonts and the encoder, and no Scope", () => {

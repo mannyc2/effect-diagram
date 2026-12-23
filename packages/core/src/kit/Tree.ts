@@ -1,9 +1,8 @@
 import * as Array from "effect/Array"
 /**
  * What the tree types are written with: items that name their parent (`parent`), grouped as a tree's children by
- * parent (`kidsOf`), as ishikawa, mindmap, treeview and treemap draw them. Reading and writing a tree as an indented
- * outline is kit/Mermaid's (`initTree`, `pushTree`, `writeTree`). Schema-free and Mermaid-free, so a page that only
- * draws loads no reader.
+ * parent (`kidsOf`), as ishikawa, mindmap, treeview and treemap draw them. Schema-free and Mermaid-free, so a page that
+ * only draws loads no reader.
  *
  * @since 1.0.0
  */

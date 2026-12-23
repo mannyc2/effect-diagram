@@ -279,19 +279,13 @@ const qualifiedEvent = (event: Observe.Event, qualify: (fiber: string) => string
  */
 const qualified = (bundle: Observe.TraceBundle, pid: string): Observe.TraceBundle => {
   const qualify = (fiber: string) => `${pid}:${fiber}`
+  const spanOf = (span: Observe.SpanData): Observe.SpanData =>
+    span.fiber === undefined ? span : { ...span, fiber: qualify(span.fiber) }
   return {
     ...bundle,
-    spans: Array.map(
-      bundle.spans,
-      (span) => (span.fiber === undefined ? span : { ...span, fiber: qualify(span.fiber) })
-    ),
+    spans: Array.map(bundle.spans, spanOf),
     entries: Array.map(bundle.entries, (entry) => ({ ...entry, event: qualifiedEvent(entry.event, qualify) })),
-    ...(bundle.breadcrumbs === undefined ? {} : {
-      breadcrumbs: Array.map(
-        bundle.breadcrumbs,
-        (crumb) => (crumb.fiberId === undefined ? crumb : { ...crumb, fiberId: qualify(crumb.fiberId) })
-      )
-    })
+    ...(bundle.breadcrumbs === undefined ? {} : { breadcrumbs: Array.map(bundle.breadcrumbs, spanOf) })
   }
 }
 
@@ -306,15 +300,14 @@ const startOf = (bundles: ReadonlyArray<Observe.TraceBundle>): number => {
   return globalThis.Number.isFinite(least) ? least : 0
 }
 
-const byStart = Order.mapInput(Order.Number, (crumb: Observe.BreadcrumbRecord) => crumb.startMs)
-const byRead = Order.mapInput(Order.Number, (metric: Observe.MetricRecord) => metric.timestampMs)
+const byStart = Order.mapInput(Order.Number, (span: Observe.SpanData) => span.start)
 
 /**
  * Bundles as one: every span, by when it ended, and every event, by when it was kept, numbered again in that order
- * (each process numbers its own from 0); the breadcrumbs by when each span began, and the metrics' readings by when
- * they were read. The service and run are the first real bundle's, the drops summed, and the start the earliest a
- * bundle with something in it says (`startOf`). Bundles of more than one process (`meta.pid`) have their fibers
- * qualified by it (`123:#3`), so the fibers of two never meet; a bundle that names no process keeps its fibers' ids.
+ * (each process numbers its own from 0); and the breadcrumbs by when each span began. The service and run are the first
+ * real bundle's, the drops summed, and the start the earliest a bundle with something in it says (`startOf`). Bundles
+ * of more than one process (`meta.pid`) have their fibers qualified by it (`123:#3`), so the fibers of two never meet; a
+ * bundle that names no process keeps its fibers' ids.
  */
 export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string): Observe.TraceBundle => {
   const [first, ...rest] = bundles
@@ -336,7 +329,6 @@ export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string):
     ])
   )
   const breadcrumbs = Array.sort(Array.flatMap(each, (b) => b.breadcrumbs ?? []), byStart)
-  const metrics = Array.sort(Array.flatMap(each, (b) => b.metrics ?? []), byRead)
   return {
     version: 1,
     service: named.service,
@@ -346,8 +338,7 @@ export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string):
     entries: Array.map(ordered, ({ entry }, seq) => ({ ...entry, seq })),
     dropped: Array.reduce(bundles, 0, (n, b) => n + b.dropped),
     ...(named.meta === undefined ? {} : { meta: named.meta }),
-    ...(breadcrumbs.length === 0 ? {} : { breadcrumbs }),
-    ...(metrics.length === 0 ? {} : { metrics })
+    ...(breadcrumbs.length === 0 ? {} : { breadcrumbs })
   }
 }
 

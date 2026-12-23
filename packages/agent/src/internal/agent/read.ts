@@ -53,18 +53,11 @@ export const replyField = (d: Diagram.Any, model: unknown, reply: Reply | undefi
 export const putRef = (d: Diagram.Any, model: unknown): Effect.Effect<RefId, never, Refs> =>
   Refs.use((r) => r.put({ type: d.name, model: encoded(d, model) }))
 
-export const dedupeProblems = (list: ReadonlyArray<Problem.Problem>): ReadonlyArray<Problem.Problem> => {
-  const seen = new Set<string>()
-  const out: Array<Problem.Problem> = []
-  for (const p of list) {
-    const key = `${p.code}\0${p.severity}\0${p.at}\0${p.message}`
-    if (!seen.has(key)) {
-      seen.add(key)
-      out.push(p)
-    }
-  }
-  return out
-}
+/** Each problem once: two that say the same thing at the same place are one, whatever fix they offer. */
+export const dedupeProblems: (list: ReadonlyArray<Problem.Problem>) => ReadonlyArray<Problem.Problem> =
+  /*#__PURE__*/ Array.dedupeWith((a, b) =>
+    a.at === b.at && a.code === b.code && a.severity === b.severity && a.message === b.message
+  )
 
 /** A request's diagram, read: its type, its model in the JSON form, what reading it found, and the budget. */
 export interface Read {
@@ -245,55 +238,38 @@ export const linesPatch = (
   return ops
 }
 
-type PaletteToken = Scene.Scene["palette"][string]
-const sameToken = (a: PaletteToken | undefined, b: PaletteToken): boolean =>
-  a !== undefined && a.light === b.light && a.dark === b.dark
-
-const remapPaint = (paint: Scene.Paint | undefined, rename: ReadonlyMap<string, string>): Scene.Paint | undefined => {
-  if (paint === undefined || rename.size === 0) return paint
-  const fill = paint.fill !== undefined ? rename.get(paint.fill) ?? paint.fill : undefined
-  const stroke = paint.stroke !== undefined ? rename.get(paint.stroke) ?? paint.stroke : undefined
-  return fill === paint.fill && stroke === paint.stroke ? paint : { ...paint, fill, stroke }
+/** `guest` with each of its palette's tokens that `host` gives another colour renamed: both keep their colours. */
+const recoloured = (host: Scene.Scene, guest: Scene.Scene, i: number): Scene.Scene => {
+  const clash = Record.filter(
+    guest.palette,
+    (own, token) =>
+      Option.exists(Record.get(host.palette, token), (their) => their.light !== own.light || their.dark !== own.dark)
+  )
+  if (Record.isEmptyReadonlyRecord(clash)) return guest
+  const named = (token: string) => (Record.has(clash, token) ? `s${i}-${token}` : token)
+  const paint = (p: Scene.Paint): Scene.Paint => ({
+    ...p,
+    ...(p.fill !== undefined && { fill: named(p.fill) }),
+    ...(p.stroke !== undefined && { stroke: named(p.stroke) })
+  })
+  return {
+    ...guest,
+    palette: Record.mapKeys(guest.palette, named),
+    marks: Array.map(guest.marks, (m) => (m.paint === undefined ? m : { ...m, paint: paint(m.paint) }))
+  }
 }
 
-/** Drawings side by side, 24 px apart, as one scene; conflicting palette tokens are namespaced instead of overwritten. */
+/** Drawings side by side, 24 px apart, as one scene, each a group of its own (`Scene.place`). */
 export const sheet = (scenes: ReadonlyArray<Scene.Scene>): Scene.Scene => {
   const [first] = scenes
   if (first === undefined || scenes.length === 1) return first ?? Scene.empty(0, 0)
-  const marks: Array<Scene.Mark> = []
-  const palette: Record<string, PaletteToken> = {}
+  const width = Number.sumAll(Array.map(scenes, (s) => s.width + 24)) - 24
+  const height = Number.ReducerMax.combineAll(Array.map(scenes, (s) => s.height))
+  const host: Scene.Scene = { ...Scene.empty(width, height), title: first.title, description: first.description }
   let x = 0
-  Array.forEach(scenes, (s, i) => {
-    const rename = new Map<string, string>()
-    for (const [k, tok] of Record.toEntries(s.palette)) {
-      const existing = Record.has(palette, k) ? palette[k] : undefined
-      if (existing === undefined || sameToken(existing, tok)) {
-        if (k === "__proto__") {
-          Object.defineProperty(palette, k, { value: tok, writable: true, enumerable: true, configurable: true })
-        } else palette[k] = tok
-      } else {
-        const alias = `s${i}-${k}`
-        palette[alias] = tok
-        rename.set(k, alias)
-      }
-    }
-    for (const m of s.marks) {
-      const [a, b, c, d, e, f] = m.transform ?? [1, 0, 0, 1, 0, 0]
-      const paint = remapPaint(m.paint, rename)
-      marks.push({
-        ...m,
-        id: `${i}-${m.id}`,
-        transform: [a, b, c, d, e + x, f],
-        ...(paint === undefined ? {} : { paint })
-      })
-    }
-    x += s.width + 24
+  return Array.reduce(scenes, host, (host, scene, i) => {
+    const placed = Scene.place(host, recoloured(host, scene, i), { id: `${i}`, transform: [1, 0, 0, 1, x, 0] })
+    x += scene.width + 24
+    return placed
   })
-  return {
-    ...first,
-    width: x - 24,
-    height: Number.ReducerMax.combineAll(Array.map(scenes, (s) => s.height)),
-    marks,
-    palette
-  }
 }

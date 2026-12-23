@@ -221,6 +221,24 @@ describe("what the view tells its board (`telling`)", () => {
       assert.strictEqual(logs.length, 1)
     })))
 
+  // A window dragged wider tells a size a frame, each a layout; the board drops a stale one for the newest itself.
+  it.effect("tells a newer size, and a key after it, while the board still lays out an older one", () =>
+    play(Effect.gen(function*() {
+      const { adapter, given, props } = yield* kanbanBoard()
+      const widths: Array<number> = []
+      const busy = {
+        ...adapter,
+        resize: (width: number) => Effect.andThen(Effect.sync(() => widths.push(width)), Effect.never)
+      }
+      const told = yield* telling(() => ({ ...props, adapter: busy }), () => {})
+      told.measured(500, {})
+      told.measured(510, {})
+      takesKey(told, key("End"))
+      yield* taken
+      assert.deepStrictEqual(widths, [500, 510])
+      assert.deepStrictEqual(given, [{ _tag: "Key", key: "End", shift: false }])
+    })))
+
   // The camera's keys are the board's now (v1 left `+` to the page on a board without its zoom).
   it.effect("sends the board's keys to the board, and leaves Tab and keys it doesn't take to the browser", () =>
     play(Effect.gen(function*() {

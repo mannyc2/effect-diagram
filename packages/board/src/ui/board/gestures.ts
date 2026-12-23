@@ -75,9 +75,11 @@ const alone = /*#__PURE__*/ Effect.catchDefect((defect) =>
 
 /**
  * A view's telling, for the scope's life, by the view's props as they are now: each input and size goes to the board's
- * adapter in the order told; a chord runs the first plugin's that takes it, in place of the last one's run, and gives
- * its words to `say`. As the scope ends, each pointer left pressed is cancelled through the adapter that took it, as the
- * pointer's own cancel would, so a page that drops the view mid-drag leaves its board holding nothing (UNMOUNT_HELD).
+ * adapter in the order told. A size is begun in its place and not waited for: its layout may take long, and the board
+ * drops a stale one for the newest itself. A chord runs the first plugin's that takes it, in place of the last one's
+ * run, and gives its words to `say`. As the scope ends, each pointer left pressed is cancelled through the adapter that
+ * took it, as the pointer's own cancel would, so a page that drops the view mid-drag leaves its board holding nothing
+ * (UNMOUNT_HELD).
  * @stability experimental
  */
 export const telling = (
@@ -98,6 +100,7 @@ export const telling = (
           { concurrency: 1, discard: true }
         ))
     )
+    const scope = yield* Effect.scope
     const work = yield* Queue.unbounded<Effect.Effect<void>>()
     yield* Effect.forkScoped(Effect.forever(alone(Effect.flatten(Queue.take(work)))))
     const runChord = yield* FiberHandle.makeRuntime<never>()
@@ -115,7 +118,8 @@ export const telling = (
         )
       },
       measured: (width, sizes) => {
-        Queue.offerUnsafe(work, props().adapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes))
+        const sized = props().adapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes)
+        Queue.offerUnsafe(work, Effect.asVoid(Effect.forkIn(alone(sized), scope, { startImmediately: true })))
       },
       chord: (key) => {
         const { plugins, scheme } = props()

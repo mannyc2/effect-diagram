@@ -1,448 +1,250 @@
 /**
- * C4 diagram, part 4 of 4: the Mermaid grammar and codec (`C4Context`..`C4Deployment`).
+ * Mermaid C4: elements, boundaries and relations as calls, `Person(id, "label", $tags="…")`.
  *
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/MermaidForm"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as F from "@effect-diagram/grammar/Form"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { C4Diagram } from "./index.ts"
-import type { C4Diagram as Model } from "./model.ts"
 
-type El = R.Mut<Model["elements"][number]>
-type Bd = R.Mut<NonNullable<Model["boundaries"]>[number]>
-type Rl = R.Mut<Model["relations"][number]>
-type Fields = Readonly<Record<string, string | undefined>>
-const init = () => ({
-  ...R.titled(),
-  level: R.opt<Model["level"]>(),
-  elementsInRow: R.opt<number>(),
-  boundariesInRow: R.opt<number>(),
-  elements: new Map<string, El>(),
-  bounds: new Map<string, Bd>(),
-  rels: new Map<string, Rl>(),
-  spans: R.spans(),
-  rules: R.arr<Look.Rule>()
-})
-type State = ReturnType<typeof init>
-/** An open boundary's scope: its id. */
-type Scope = { readonly id: string }
-type Cx = Grammar.Context<State, Scope>
+const lines = /*#__PURE__*/ F.of(C4Diagram)
 
-const HEADERS = ["C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment"]
-const LEVELS = ["context", "container", "component", "dynamic", "deployment"] as const
-// dprint-ignore: tables
-const KINDS: Readonly<Record<string, El["kind"]>> = { Person: "person", System: "system", Container: "container", Component: "component" }
-const ELEMENTS = /*#__PURE__*/ (() => [
-  "Person",
-  "Person_Ext",
-  ...Array.flatMap(
-    ["System", "Container", "Component"],
-    (k) => Array.flatMap(["", "Db", "Queue"], (v) => [k + v, `${k}${v}_Ext`])
-  )
-])()
-// dprint-ignore: tables
-const WAYS: Readonly<Record<string, Rl["way"] | "">> = {
-  Rel: "", RelIndex: "", BiRel: "both", Rel_U: "up", Rel_Up: "up", Rel_D: "down", Rel_Down: "down",
-  Rel_L: "left", Rel_Left: "left", Rel_R: "right", Rel_Right: "right", Rel_Back: "back"
-}
-const PERSON = ["id", "label", "descr", "sprite", "tags", "link"]
-const CONTAINER = ["id", "label", "techn", "descr", "sprite", "tags", "link"]
+/** The arguments' names in Mermaid that are not the model's. */
+const NAMES: Readonly<Record<string, string>> = { descr: "description", techn: "technology", type: "technology" }
+const KEYS: Readonly<Record<string, string>> = { description: "descr", technology: "techn" }
+const PERSON = ["id", "label", "description", "sprite", "tags", "link"]
+const CONTAINER = ["id", "label", "technology", "description", "sprite", "tags", "link"]
 const FRAME = ["id", "label", "tags", "link"]
-const PLAIN = ["id", "label", "type", "tags", "link"]
-const NODE = ["id", "label", "type", "descr", "sprite", "tags", "link"]
-const REL = ["from", "to", "label", "techn", "descr", "sprite", "tags", "link"]
-const STYLE = ["id", "bgColor", "fontColor", "borderColor", "shadowing", "shape", "sprite", "techn", "legendText"]
-const REL_STYLE = ["from", "to", "textColor", "lineColor", "offsetX", "offsetY"]
-const EL_KEPT = ["id", "label", "techn", "descr", "tags", "link"]
-const REL_KEPT = ["index", "from", "to", "label", "techn", "descr"]
-// dprint-ignore: tables
-const BOUNDS: Readonly<Record<string, readonly [Bd["kind"], ReadonlyArray<string>]>> = {
-  Enterprise_Boundary: ["enterprise", FRAME], System_Boundary: ["system", FRAME], Container_Boundary: ["container", FRAME],
-  Boundary: [undefined, PLAIN], Node: ["node", NODE], Deployment_Node: ["node", NODE], Node_L: ["node-left", NODE],
-  Node_R: ["node-right", NODE]
-}
+const PLAIN = ["id", "label", "technology", "tags", "link"]
+const RELATION = ["from", "to", "label", "technology", "description"]
 
-/** The id of the innermost open block that has one, or "". */
-const parentOf = (cx: Cx): string => cx.enclosing("id") ?? ""
-const put = (o: object, key: string, v: string | undefined): void => {
-  if (v === "") Reflect.deleteProperty(o, key)
-  else if (v !== undefined) Reflect.set(o, key, v)
+const quoted = (s: string) =>
+  `"${String.replace(String.replace(String.slice(R.quote(s), 1, -1), /^`|`$/g, ""), /\n/g, "<br>")}"`
+const argument = (name: string, v: unknown): string => {
+  const s = globalThis.String(v ?? "")
+  return /^(id|from|to)$/.test(name) && /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(s) ? s : quoted(s)
 }
-const putAll = (o: object, entries: ReadonlyArray<readonly [string, string | undefined]>) => {
-  for (const [k, v] of entries) put(o, k, v)
-}
-
-const fields = (cx: Cx, kw: string, raw: string, places: ReadonlyArray<string>, kept: ReadonlyArray<string>) => {
-  const f: Record<string, string | undefined> = {}
-  const arg = /\s*(?:"([^"]*)"\s*|\$(\w+)\s*=\s*"([^"]*)"\s*|([^,]*))(?:,|$)/y
-  for (let i = 0; arg.lastIndex < raw.length; i++) {
-    const a = arg.exec(raw)
-    if (!a) return R.expected(cx, "an argument")
-    const key = a[2] === undefined || kw === "UpdateLayoutConfig" ? places[i] : a[2]
-    const value = R.clean(a[1] ?? a[3] ?? a[4] ?? "")
-    if (key !== undefined && kept.includes(key)) f[key] = value
-    else if (value !== "") R.lossy(cx, `${kw}'s ${key ?? "extra argument"} "${value}" is not kept`)
-  }
-  return f
-}
-
-const rule = (s: State, cx: Cx, key: string, named: boolean, paint: Fields) => {
-  const set: { -readonly [K in "fill" | "color" | "stroke"]?: string } = {}
-  for (const k of ["fill", "color", "stroke"] as const) if (paint[k]) set[k] = paint[k]
-  if (Struct.keys(set).length === 0) return
-  if (named) s.rules.push({ when: { ids: [key] }, set })
-  else R.lossy(cx, `the style for ${key}, not yet named, is not kept`)
-}
-
-const element = (s: State, cx: Cx, kw: string, raw: string): void => {
-  const [, k = "", variant, ext] = /^([A-Za-z]+?)(Db|Queue)?(_Ext)?$/.exec(kw) ?? []
-  const kind = KINDS[k] ?? "system"
-  const f = fields(cx, kw, raw, kind === "person" || kind === "system" ? PERSON : CONTAINER, EL_KEPT)
-  if (!f) return
-  const id = f["id"]
-  if (!id) return R.expected(cx, "an element's id")
-  const e = R.ensure(s.elements, id, () => ({ id, kind }), s.spans, cx.span, `e:${id}`)
-  e.kind = kind
-  if (ext === undefined) delete e.external
-  else e.external = true
-  putAll(e, [
-    ["variant", variant === "Db" ? "database" : variant === "Queue" ? "queue" : ""],
-    ["label", f["label"] ?? ""],
-    ["technology", f["techn"]],
-    ["description", f["descr"]],
-    ["tags", f["tags"]],
-    ["link", f["link"]],
-    ["boundary", parentOf(cx)]
-  ])
-}
-
-const relation = (s: State, cx: Cx, kw: string, raw: string): void => {
-  const f = fields(cx, kw, raw, kw === "RelIndex" ? ["index", ...REL] : REL, REL_KEPT)
-  if (!f) return
-  const from = f["from"]
-  const to = f["to"]
-  const label = f["label"]
-  if (!from || !to || label === undefined) return R.lossy(cx, `a ${kw} without its two ends and words is not kept`)
-  const key = `${from}->${to}`
-  const r = R.ensure(s.rels, key, () => ({ from, to }), s.spans, cx.span, `r:${key}`)
-  putAll(r, [["way", WAYS[kw] ?? ""], ["label", label], ["technology", f["techn"]], ["description", f["descr"]]])
-}
-
-const style = (s: State, cx: Cx, kw: string, raw: string): void => {
-  if (kw === "UpdateRelStyle") {
-    const f = fields(cx, kw, raw, REL_STYLE, ["from", "to", "textColor", "lineColor"])
-    if (!f) return
-    const key = `${f["from"] ?? ""}->${f["to"] ?? ""}`
-    return rule(s, cx, `relations/${key}`, s.rels.has(key), { color: f["textColor"], stroke: f["lineColor"] })
-  }
-  const f = fields(cx, kw, raw, STYLE, ["id", "bgColor", "fontColor", "borderColor", "techn"])
-  if (!f) return
-  const id = f["id"] ?? ""
-  const e = s.elements.get(id)
-  const b = s.bounds.get(id)
-  put(e ?? b ?? {}, "technology", f["techn"])
-  const paint = { fill: f["bgColor"], color: f["fontColor"], stroke: f["borderColor"] }
-  rule(s, cx, `${e ? "elements" : "boundaries"}/${id}`, (e ?? b) !== undefined, paint)
-}
-
-const finish = (s: State, cx: Cx): Model => {
-  const elements = [...s.elements.values()]
-  const boundaries = [...s.bounds.values()]
-  const relations = [...s.rels.values()]
-  R.flushSpans(cx, "elements", elements, (e) => s.spans.get(`e:${e.id}`))
-  R.flushSpans(cx, "boundaries", boundaries, (b) => s.spans.get(`b:${b.id}`))
-  R.flushSpans(cx, "relations", relations, (r) => s.spans.get(`r:${r.from}->${r.to}`))
-  return {
-    ...R.plainFront(s),
-    ...(s.level ? { level: s.level } : {}),
-    ...(s.elementsInRow !== undefined ? { elementsInRow: s.elementsInRow } : {}),
-    ...(s.boundariesInRow !== undefined ? { boundariesInRow: s.boundariesInRow } : {}),
-    elements,
-    ...(boundaries.length === 0 ? {} : { boundaries }),
-    relations,
-    ...(s.rules.length === 0 ? {} : { look: { rules: s.rules } })
-  }
-}
-
-const q = (s: string) =>
-  `"${String.replace(String.replace(String.replace(s, /#(?=\w+;)/g, "#35;"), /"/g, "#quot;"), /\n/g, "<br>")}"`
-const bare = (id: string) => (/^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(id) ? id : q(id))
-const argsOf = (places: ReadonlyArray<string>, f: Fields): string => {
-  const placed = places.slice(
-    0,
-    Option.match(Array.findLastIndex(places, (k) => f[k] !== undefined), { onNone: () => 0, onSome: (i) => i + 1 })
-  )
-  const named = Array.filter(Record.keys(f), (k) => f[k] !== undefined && !placed.includes(k))
-  const fmt = (k: string) => (k === "id" || k === "from" || k === "to" ? bare(f[k] ?? "") : q(f[k] ?? ""))
-  return Array.join([...Array.map(placed, fmt), ...Array.map(named, (k) => `$${k}=${q(f[k] ?? "")}`)], ", ")
-}
-const plain = (t: string) => t === String.trim(t) && !/[#;{}<\n]|^["`]|["`]$/.test(t)
-const KW: Readonly<Record<string, string>> =
-  /*#__PURE__*/ (() => Record.fromEntries(Array.map(Record.toEntries(KINDS), ([k, v]) => [v, k])))()
-const FRAMES: Readonly<Record<string, string>> = /*#__PURE__*/ (() =>
-  Record.fromEntries(
-    Array.flatMap(Record.toEntries(BOUNDS), ([k, [kind]]) => (k === "Node" ? [] : [[kind ?? "", k]]))
-  ))()
-
-const styleLine = (m: Model) => (r: Look.Rule): string | undefined => {
-  const [key = "", more] = r.when.ids ?? []
-  const { fill, color, stroke, ...rest } = r.set
-  const paints = [fill, color, stroke]
-  if (more !== undefined || Struct.keys(r.when).length !== 1 || Struct.keys(rest).length > 0) return undefined
-  if (
-    Array.every(paints, (p) => p === undefined) || Array.some(paints, (p) => p !== undefined && typeof p !== "string")
-  ) return
-  const [coll, id = ""] = String.split(key, /\/(.*)/s)
-  const rel = coll === "relations"
-    ? Array.findFirst(m.relations, (x) => !x.id && `${x.from}->${x.to}` === id)
-    : Option.none()
-  if (Option.isSome(rel) && fill === undefined) {
-    return `UpdateRelStyle(${
-      argsOf(["from", "to"], { from: rel.value.from, to: rel.value.to, textColor: color, lineColor: stroke })
+/**
+ * The arguments of a call: by their places, or `$name="…"`, as those of `keyed` always are. An empty one is no value; one no
+ * field has is lost, `call` saying whose it was.
+ */
+const args = (
+  places: ReadonlyArray<string>,
+  { call = "the ", keyed = [] }: { readonly call?: string; readonly keyed?: ReadonlyArray<string> } = {}
+): F.Piece<unknown> => ({
+  re: "\\((.*)\\)",
+  read: (to, [raw = ""], cx) => {
+    const all = String.matchAll(raw, /\s*(?:"([^"]*)"\s*|\$(\w+)\s*=\s*"([^"]*)"\s*|([^,]*))(?:,|$)/g)
+    Array.forEach([...all], ([, text, key, named, bare], i) => {
+      const name = key === undefined ? places[i] : NAMES[key] ?? key
+      const value = R.clean(text ?? named ?? bare ?? "")
+      if (value === "") return
+      if (name !== undefined && name !== "sprite" && [...places, ...keyed].includes(name)) to[name] = value
+      else cx.report(K.lossy(`${call}${name ?? "extra argument"} "${value}" is not kept`))
+    })
+  },
+  write: (from) => {
+    const [first, last] = Array.splitWhere(places, (name) => name === "sprite")
+    const upTo = Option.getOrElse(Array.findLastIndex(first, (name) => from[name] !== undefined), () => 0)
+    const named = Array.filter([...last, ...keyed], (name) => from[name] !== undefined)
+    return `(${
+      Array.join([
+        ...Array.map(Array.take(first, Math.max(2, upTo + 1)), (name) => argument(name, from[name])),
+        ...Array.map(named, (name) => `$${KEYS[name] ?? name}=${argument(name, from[name])}`)
+      ], ", ")
     })`
   }
-  const own: ReadonlyArray<{ readonly id: string }> | undefined = coll === "elements"
-    ? m.elements
-    : coll === "boundaries" && !Array.some(m.elements, (e) => e.id === id)
-    ? m.boundaries
-    : []
-  if (own === undefined || !Array.some(own, (p) => p.id === id)) return undefined
-  return `UpdateElementStyle(${argsOf(["id"], { id, bgColor: fill, fontColor: color, borderColor: stroke })})`
-}
+})
 
-type Item = string | { readonly id: string; readonly open: string; readonly children: Array<Item> }
-const flushItems = (items: ReadonlyArray<Item>, w: Grammar.Writer): void => {
-  for (const it of items) {
-    if (typeof it === "string") w.line(it)
-    else {w.block(
-        it.open,
-        () => (it.children.length === 0 ? w.line(`UpdateElementStyle(${bare(it.id)})`) : flushItems(it.children, w)),
-        "}"
-      )}
+/** An element's word: its kind, one of `kinds`, then `Db` or `Queue`, and `_Ext` for one outside. */
+const element = (...kinds: ReadonlyArray<string>): F.Piece<unknown> => ({
+  re: `(${Array.join(kinds, "|")})(Db|Queue)?(_Ext)?`,
+  read: (to, [kind = "", variant, ext]) => {
+    to["kind"] = String.toLowerCase(kind)
+    to["variant"] = variant === "Db" ? "database" : variant && "queue"
+    to["external"] = ext && true
+  },
+  write: ({ external, kind, variant }) => {
+    const [word] = Array.filter(kinds, (k) => String.toLowerCase(k) === kind)
+    const as = variant === "database" ? "Db" : variant === "queue" ? "Queue" : ""
+    return word && `${word}${kind === "person" ? "" : as}${external ? "_Ext" : ""}`
+  }
+})
+
+// dprint-ignore: tables
+const LEVELS = [
+  [undefined, "C4Context"], ["context", "C4Context"], ["container", "C4Container"], ["component", "C4Component"],
+  ["dynamic", "C4Dynamic"], ["deployment", "C4Deployment"]
+] as const
+const FRAMES = [
+  ["enterprise", "Enterprise_Boundary"],
+  ["system", "System_Boundary"],
+  ["container", "Container_Boundary"]
+] as const
+const NODES = [["node", "Deployment_Node", "Node"], ["node-left", "Node_L"], ["node-right", "Node_R"]] as const
+const WAYS = [
+  [undefined, "Rel", "RelIndex"],
+  ["both", "BiRel"],
+  ["up", "Rel_U", "Rel_Up"],
+  ["down", "Rel_D", "Rel_Down"],
+  ["left", "Rel_L", "Rel_Left"],
+  ["right", "Rel_R", "Rel_Right"],
+  ["back", "Rel_Back"]
+] as const
+const way = /*#__PURE__*/ F.words("way", WAYS)
+const relation = /*#__PURE__*/ args(RELATION)
+
+const PAINT = ["fill", "color", "stroke"] as const
+const paintOf = (said: F.Fields, names: ReadonlyArray<string>) =>
+  R.defined({ fill: said[names[0] ?? ""], color: said[names[1] ?? ""], stroke: said[names[2] ?? ""] })
+const ELEMENT_PAINT = ["bgColor", "fontColor", "borderColor"]
+const RELATION_PAINT = ["", "textColor", "lineColor"]
+const elementStyle = /*#__PURE__*/ args(["id", ...ELEMENT_PAINT, "sprite", "technology"], {
+  call: "UpdateElementStyle's "
+})
+const relationStyle = /*#__PURE__*/ args(["from", "to", ...Array.drop(RELATION_PAINT, 1)], {
+  call: "UpdateRelStyle's "
+})
+
+/** `UpdateElementStyle` and `UpdateRelStyle` lines as look rules. */
+const STYLED: K.Styled = {
+  colls: ["elements", "boundaries", "relations"],
+  names: { re: "", read: (id) => ({ id }), write: globalThis.String },
+  only: true,
+  more: ({ set, when }: Look.Rule, model) => {
+    const [key = "", other] = when.ids ?? []
+    const [coll, ...rest] = String.split(key, "/")
+    const id = Array.join(rest, "/")
+    const paints = Array.map(PAINT, (k) => set[k])
+    const simple = Array.every(Struct.keys(set), (k) => Array.some(PAINT, (p) => p === k)) &&
+      Array.every(paints, (p) => p === undefined || typeof p === "string") && Array.some(paints, (p) => p !== undefined)
+    if (other !== undefined || Struct.keys(when).length !== 1 || !simple) return undefined
+    const said = (names: ReadonlyArray<string>) =>
+      Array.join(
+        Array.flatMap(names, (n, i) => (paints[i] === undefined ? [] : [`, $${n}=${quoted(`${paints[i]}`)}`])),
+        ""
+      )
+    const [r] = Array.filter(
+      F.partsOf(model, "relations"),
+      (r) => !r["id"] && `${F.str(r["from"])}->${F.str(r["to"])}` === id
+    )
+    if (coll === "relations") {
+      return r && set.fill === undefined
+        ? `UpdateRelStyle(${argument("from", r["from"])}, ${argument("to", r["to"])}${said(RELATION_PAINT)})`
+        : undefined
+    }
+    const first = Array.findFirst(
+      ["elements", "boundaries"],
+      (c) => Array.some(F.partsOf(model, c), (p) => p["id"] === id)
+    )
+    return Option.contains(first, coll) ? `UpdateElementStyle(${argument("id", id)}${said(ELEMENT_PAINT)})` : undefined
+  }
+}
+const style: F.Statement = {
+  line: { re: "(UpdateElementStyle|UpdateRelStyle)(\\(.*\\))" },
+  read: ([kw, raw = ""], cx) => {
+    const said: F.Fields = {}
+    const ofRelation = kw === "UpdateRelStyle"
+    ;(ofRelation ? relationStyle : elementStyle).read(said, [String.slice(raw, 1, -1)], cx)
+    const { from, technology, to } = said
+    const id = F.str(said["id"])
+    const [found = ""] = Array.filter(["elements", "boundaries"], (c) => cx.find(c, id) !== undefined)
+    const ends = `${F.str(from)}->${F.str(to)}`
+    const has = ofRelation ? cx.find("relations", ends) !== undefined : found !== ""
+    const key = ofRelation ? `relations/${ends}` : `${found}/${id}`
+    const set = paintOf(said, ofRelation ? RELATION_PAINT : ELEMENT_PAINT)
+    if (has && technology !== undefined) Object.assign(cx.find(found, id) ?? {}, { technology })
+    if (set === undefined) return
+    if (has) K.push(cx.model, "look", "rules", { when: { ids: [key] }, set })
+    else cx.report(K.lossy(`the style for ${key}, not yet named, is not kept`))
+  },
+  write: ({ line, model }, group) => {
+    if (!group) Array.forEach(R.carry(K.lookOf(model), K.ruleLine(model, STYLED)).lines, line)
   }
 }
 
-/** The title, the description and the row sizes: what comes before the elements. */
-const writeHead = (m: Model, w: Grammar.Writer): void => {
-  if (m.title !== undefined && plain(m.title)) w.line(`title ${m.title}`)
-  R.writeDescr(m, w)
-  const a = m.elementsInRow
-  const b = m.boundariesInRow
-  if (a !== undefined || b !== undefined) {
-    w.line(
-      `UpdateLayoutConfig(${a === undefined ? "\"\"" : `$c4ShapeInRow="${a}"`}${
-        b === undefined ? "" : `, $c4BoundaryInRow="${b}"`
+/** A relation; one more between the same two ends says the first again. */
+const relate: F.Statement = {
+  coll: "relations",
+  line: { re: `${way.re}${relation.re}` },
+  read: ([kw = "", raw = ""], cx) => {
+    const said: F.Fields = {}
+    way.read(said, [kw], cx)
+    args(RELATION, { call: `${kw}'s ` }).read(said, [kw === "RelIndex" ? String.replace(raw, /^[^,]*,/, "") : raw], cx)
+    const { from, to } = said
+    if (from === undefined || to === undefined || !/^(?:[^,]*,){2}/.test(raw)) {
+      return cx.report(K.lossy(`a ${kw} without its two ends and words is not kept`))
+    }
+    const known = cx.find("relations", `${F.str(from)}->${F.str(to)}`)
+    if (known) Object.assign(known, said)
+    else cx.add("relations", said)
+  },
+  part: (r, out) => {
+    out.line(`${way.write(r, out)}${relation.write({ ...r, label: r["label"] ?? "" }, out)}`)
+    return true
+  }
+}
+
+/** How many a row holds: `$c4ShapeInRow="3", $c4BoundaryInRow="1"`, or both by place. */
+const rows: F.Piece<{ readonly elementsInRow: number; readonly boundariesInRow: number }> = {
+  re: "\\((.*)\\)",
+  read: (to, [raw = ""], cx) => {
+    const said: F.Fields = {}
+    args(["elementsInRow", "boundariesInRow"]).read(said, [String.replace(raw, /\$\w+\s*=/g, "")], cx)
+    for (const key of ["elementsInRow", "boundariesInRow"]) {
+      const n = Math.min(Number.parseInt(globalThis.String(said[key]), 10) || 0, 1000)
+      if (n > 0) to[key] = n
+    }
+  },
+  write: ({ boundariesInRow: b, elementsInRow: a }) =>
+    a === undefined && b === undefined
+      ? undefined
+      : `(${a === undefined ? "\"\"" : `$c4ShapeInRow="${F.str(a)}"`}${
+        b === undefined ? "" : `, $c4BoundaryInRow="${F.str(b)}"`
       })`
-    )
-  }
 }
 
-/** An element's statement: its keyword, with its variant and `_Ext`, and its fields. */
-const elementLine = (e: Model["elements"][number]): string => {
-  const v = e.kind === "person" ? "" : e.variant === "database" ? "Db" : e.variant === "queue" ? "Queue" : ""
-  const places = e.kind === "person" || e.kind === "system"
-    ? ["id", "label", "descr"]
-    : ["id", "label", "techn", "descr"]
-  const f = {
-    id: e.id,
-    label: e.label ?? "",
-    techn: e.technology,
-    descr: e.description,
-    tags: e.tags,
-    link: e.link
-  }
-  return `${KW[e.kind] ?? "System"}${v}${e.external ? "_Ext" : ""}(${argsOf(places, f)})`
-}
-
-/** The elements and the boundaries as a tree, in order: each boundary opened once, around what is inside it. */
-const itemsOf = (m: Model): Array<Item> => {
-  const bounds = m.boundaries ?? []
-  const byId = new Map(Array.map(bounds, (x) => [x.id, x]))
-  const chain = (id: string | undefined): Array<string> => {
-    const out: Array<string> = []
-    for (let at = id; at !== undefined && byId.has(at) && !out.includes(at); at = byId.get(at)?.boundary) {
-      out.unshift(at)
-    }
+/** A brace on a line of its own is the end of the line before it. */
+const split = (text: string): ReadonlyArray<F.Line> =>
+  Array.reduce(R.braced(text), Array.empty<F.Line>(), (out, l) => {
+    const last = String.trim(l.text) === "{" ? out.pop() : undefined
+    out.push(last ? { ...last, text: `${last.text} {` } : l)
     return out
-  }
-  const root: Array<Item> = []
-  const open: Array<readonly [string, Array<Item>]> = []
-  const declared: Set<string> = new Set()
-  const shared = (c: ReadonlyArray<string>) => {
-    let k = 0
-    while (k < open.length && k < c.length && open[k]?.[0] === c[k]) k++
-    return k
-  }
-  const go = (c: ReadonlyArray<string>): Array<Item> => {
-    open.length = shared(c)
-    for (const id of c.slice(open.length)) {
-      const bd = byId.get(id)
-      const kw = FRAMES[bd?.kind ?? ""] ?? "Boundary"
-      const ps = BOUNDS[kw]?.[1]
-      const places = ps === FRAME ? ["id", "label"] : ps === NODE ? NODE.slice(0, 4) : PLAIN.slice(0, 3)
-      const f = {
-        id,
-        label: bd?.label ?? "",
-        type: places.includes("type") ? bd?.technology : undefined,
-        descr: bd?.description,
-        tags: bd?.tags,
-        link: bd?.link
-      }
-      const children: Array<Item> = []
-      ;(open.at(-1)?.[1] ?? root).push({ id, open: `${kw}(${argsOf(places, f)}) {`, children })
-      open.push([id, children])
-    }
-    return open.at(-1)?.[1] ?? root
-  }
-  const dist = (c: ReadonlyArray<string>) => open.length + c.length - 2 * shared(c)
-  for (let i = 0, j = 0; i < m.elements.length || j < bounds.length;) {
-    const e = m.elements[i]
-    const bd = bounds[j]
-    const ce = chain(e?.boundary)
-    const cb = bd ? [...chain(bd.boundary), bd.id] : []
-    if (e && (!bd || (Array.every(ce, (id) => declared.has(id)) && dist(ce) <= dist(cb)))) {
-      go(ce).push(elementLine(e))
-      i++
-    } else if (bd) {
-      go(cb)
-      for (const id of cb) declared.add(id)
-      j++
-    }
-  }
-  return root
-}
-
-/** The relations, each with the keyword of its way. */
-const writeRelations = (m: Model, w: Grammar.Writer): void => {
-  for (const r of m.relations) {
-    const kw = Option.getOrElse(
-      Array.findFirst(Record.keys(WAYS), (k) => k !== "RelIndex" && (WAYS[k] || undefined) === r.way),
-      () => "Rel"
-    )
-    const args = argsOf(["from", "to", "label", "techn", "descr"], {
-      from: r.from,
-      to: r.to,
-      label: r.label ?? "",
-      techn: r.technology,
-      descr: r.description
-    })
-    w.line(`${kw}(${args})`)
-  }
-}
-
-const write = (m: Model, w: Grammar.Writer): void =>
-  w.block(HEADERS[LEVELS.indexOf(m.level ?? "context")] ?? "C4Context", () => {
-    writeHead(m, w)
-    flushItems(itemsOf(m), w)
-    writeRelations(m, w)
-    for (const l of R.carry(m.look, styleLine(m)).lines) w.line(l)
   })
 
-const lines = (text: string): Array<Grammar.Line> => {
-  const out: Array<Grammar.Line> = []
-  for (const l of R.braced(text)) {
-    const last = out.at(-1)
-    if (String.trim(l.text) === "{" && last) out[out.length - 1] = { ...last, text: `${last.text} {` }
-    else out.push(l)
-  }
-  return out
-}
-
-/** The C4 grammar. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State, Scope>({
-    keyword: "C4Context",
-    aliases: HEADERS.slice(1),
-    init,
-    header: {
-      pattern: "{kw}",
-      slots: { kw: { _tag: "Word", of: HEADERS } },
-      read: (s, v) => {
-        const level = LEVELS[HEADERS.indexOf(globalThis.String(v["kw"]))]
-        if (level && level !== "context") s.level = level
-      }
-    },
-    patterns: [
-      R.title(R.clean),
-      R.accTitle(),
-      R.accDescr(),
-      {
-        pattern: "UpdateLayoutConfig({args:Rest})",
-        read: (s, v, cx) => {
-          const f = fields(cx, "UpdateLayoutConfig", globalThis.String(v["args"]), ["shapes", "boundaries"], [
-            "shapes",
-            "boundaries"
-          ])
-          if (!f) return
-          const [a, b] = Array.map([f["shapes"], f["boundaries"]], (t) => Math.min(Number.parseInt(t ?? "") || 0, 1000))
-          if (a && a > 0) s.elementsInRow = a
-          if (b && b > 0) s.boundariesInRow = b
-        }
-      },
-      {
-        pattern: "{kw}({args:Rest})",
-        slots: {
-          kw: { _tag: "Word", of: [...ELEMENTS, ...Record.keys(WAYS), "UpdateElementStyle", "UpdateRelStyle"] }
-        },
-        read: (s, v, cx) => {
-          const kw = globalThis.String(v["kw"])
-          const raw = globalThis.String(v["args"])
-          if (WAYS[kw] !== undefined) relation(s, cx, kw, raw)
-          else if (String.startsWith(kw, "Update")) style(s, cx, kw, raw)
-          else element(s, cx, kw, raw)
-        }
-      }
-    ],
-    blocks: [{
-      open: {
-        pattern: "{kw}({args:Rest}) {",
-        slots: { kw: { _tag: "Word", of: Record.keys(BOUNDS) } },
-        read: (s, v, cx) => {
-          const kw = globalThis.String(v["kw"])
-          const [kind, places] = BOUNDS[kw] ?? [undefined, PLAIN]
-          const typed = !kind || String.startsWith(kind, "node") ? ["type"] : []
-          const f = fields(cx, kw, globalThis.String(v["args"]), places, [
-            "id",
-            "label",
-            "descr",
-            "tags",
-            "link",
-            ...typed
-          ])
-          if (!f) return
-          const id = f["id"]
-          if (!id) return R.expected(cx, "a boundary's id")
-          const b = R.ensure(s.bounds, id, () => ({ id }), s.spans, cx.span, `b:${id}`)
-          putAll(b, [
-            ["kind", kind ?? ""],
-            ["label", f["label"] ?? ""],
-            ["technology", f["type"]],
-            ["description", f["descr"]],
-            ["tags", f["tags"]],
-            ["link", f["link"]],
-            ["boundary", parentOf(cx)]
-          ])
-          cx.scope.id = id
-        }
-      },
-      close: "}"
-    }],
-    finish,
-    lines,
-    writeFront: (m) => ({
-      ...(m.title === undefined || plain(m.title) ? {} : { title: m.title }),
-      ...(m.description !== undefined && String.includes(m.description, "\n") ? { description: m.description } : {}),
-      layout: m.layout,
-      look: R.carry(m.look, styleLine(m)).look
+const BLOCK = { open: "{", close: "}", always: true, asRead: true } as const
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
+  keyword: "C4Context",
+  aliases: ["C4Container", "C4Component", "C4Dynamic", "C4Deployment"],
+  header: F.words("level", LEVELS),
+  expects: "a call such as Person(id, \"Label\"), Rel(from, to, \"Label\") or System_Boundary(id, \"Label\") {",
+  lines: split,
+  titled: true,
+  styled: STYLED,
+  statements: [
+    K.meta("line"),
+    lines.own(F.line`UpdateLayoutConfig${rows}`),
+    lines.part("elements", F.line`${element("Person", "System")}${args(PERSON, { keyed: ["technology"] })}`, {
+      asRead: true
     }),
-    write
-  }))()
+    lines.part("elements", F.line`${element("Container", "Component")}${args(CONTAINER)}`, { asRead: true }),
+    lines.group(
+      "boundaries",
+      F.line`${F.some(F.words("kind", FRAMES))}${args(FRAME, { keyed: ["description"] })}`,
+      BLOCK
+    ),
+    lines.group("boundaries", F.line`${F.some(F.words("kind", NODES))}${args(CONTAINER)}`, BLOCK),
+    lines.group("boundaries", F.line`Boundary${args(PLAIN, { keyed: ["description"] })}`, BLOCK),
+    relate,
+    style
+  ]
+}))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(C4Diagram, grammar)

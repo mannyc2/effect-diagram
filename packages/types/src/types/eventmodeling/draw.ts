@@ -326,16 +326,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   ] as const
   const all = [...solve.problems, ...omitted(model, keys, later, [shown, notes])]
   const desc = model.description ?? describe(model)
-  return K.finish(
-    "eventmodeling",
-    context,
-    size,
-    D.layered(board),
-    model,
-    desc,
-    all,
-    K.boxesOf(solve.solved, margin, top)
-  )
+  return K.finish("eventmodeling", context, size, D.layered(board), model, desc, all)
 }
 
 /** Alt text: the title, the counts, the lanes. */

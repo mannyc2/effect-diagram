@@ -7,20 +7,7 @@ import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type { Box } from "./dodge.ts"
-import {
-  across,
-  along,
-  CIRCLE,
-  DOTS,
-  FLAT,
-  flatten,
-  once,
-  parse,
-  type Pt,
-  restyle,
-  SQUARE,
-  v
-} from "./graphGeometry.ts"
+import { across, along, CIRCLE, DOTS, parse, polyline, type Pt, restyle, SQUARE, v } from "./graphGeometry.ts"
 import type { Prep } from "./graphPrepare.ts"
 /** What a type settles once its parts are measured, before layout: sizes to grow nodes to, and rules by part key. */
 export interface Arranged {
@@ -151,7 +138,7 @@ export const place = (p: Prep, placed: Layout.Placed) => {
     let out: Array<number> | undefined
     if (n !== undefined && !SQUARE.includes(n.shape) && !DOTS.includes(n.shape) && !(n.figure && n.label !== "")) {
       const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
-      const pts = once(FLAT, d, () => flatten(parse(d)[0]?.points ?? []))
+      const pts = polyline(parse(d))
       const bx = v(x, i) - n.w / 2
       const by = v(y, i) - n.h / 2
       out = Array.map(pts, (q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))

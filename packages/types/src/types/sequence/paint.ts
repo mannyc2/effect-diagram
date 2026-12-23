@@ -411,7 +411,6 @@ export const list = (
   const marks = [...R.under.reverse(), ...tags, ...R.marks]
   return K.scene("sequence", [room, R.v.at() + margin - 14], marks, {
     ...more,
-    problems: [...R.problems, ...R.tints.problems],
-    env: context
+    problems: [...R.problems, ...R.tints.problems]
   })
 }

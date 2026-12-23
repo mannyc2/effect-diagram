@@ -5,6 +5,7 @@
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -15,7 +16,7 @@ import * as String from "effect/String"
 import { type Box, meets as hits } from "./dodge.ts"
 import * as D from "./draw.ts"
 import type { Placed } from "./graphArrange.ts"
-import { along, DOTS, icon, own, parse, passings, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
+import { along, DOTS, icon, own, parse, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
 import type { GroupSpec, Prep } from "./graphPrepare.ts"
 const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number => D.strokeWidth(m, s.strokeWidth, fallback)
 
@@ -119,8 +120,9 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     g.parent === undefined
       ? 0
       : 1 + Option.match(Array.findFirst(spec.groups, (q) => q.key === g.parent), { onNone: () => 0, onSome: depth })
-  // Where lines pass under a caption's strip, the lines' bounds found once for every group (not clipped till after).
-  const crossing = passings(at.routes)
+  // The lines' points, x then y, to find those under a caption's strip (not clipped till after).
+  const runs = groups.length === 0 ? [] : Array.map(at.routes, (r) => Geometry.flatten(r))
+  const boxes = Array.map(runs, (points) => Geometry.boxOfFlat(points))
   for (const g of Array.sortWith(groups, depth, Number.Order)) {
     const b = at.boxOf(g.key)
     if (g.s.hidden === true) continue
@@ -136,7 +138,16 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const ink = g.s.color ?? "text2"
     const h = g.text.height
     const wide = g.text.width + icon(g)
-    const passing = crossing(b[0], b[1], b[0] + b[2], b[1] + h + 8).sort(Number.Order)
+    const strip = { x: b[0], y: b[1], width: b[2], height: h + 8 }
+    const passing = Array.flatMap(runs, (points, k) => {
+      const box = boxes[k]
+      return box === undefined || !Geometry.overlaps(box, strip)
+        ? []
+        : Array.filter(points, (x, i) => {
+          const y = v(points, i + 1)
+          return i % 2 === 0 && x > b[0] && x < b[0] + b[2] && y > b[1] && y < b[1] + h + 8
+        })
+    }).sort(Number.Order)
     let start = b[0] + 8
     for (const q of [...passing, b[0] + b[2] - 4]) {
       if (q - 6 - start >= wide) break

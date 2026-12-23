@@ -186,7 +186,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     top + (stacked ? h : solved.height) + margin
   ] as const
   const desc = model.description ?? describe(model)
-  return K.finish("timeline", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
+  return K.finish("timeline", context, size, D.layered(board), model, desc, problems)
 }
 
 /** A section with no periods: nothing of it is drawn. */

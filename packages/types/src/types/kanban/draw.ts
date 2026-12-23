@@ -147,7 +147,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const desc = model.description ?? describe(model)
   const all = [...solve.problems, ...problems]
   const size = [width, bottom + 2 * grid + margin] as const
-  return K.finish("kanban", context, size, D.layered(board), model, desc, all, K.boxesOf(solve.solved, margin, top))
+  return K.finish("kanban", context, size, D.layered(board), model, desc, all)
 }
 
 /** Alt text: the title, the counts, the columns with how many cards each. */

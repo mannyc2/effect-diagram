@@ -6,14 +6,13 @@
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Diagram from "../../Diagram.ts"
-import * as Compose from "./compose.ts"
 import { flowWrap, type Rect } from "./dodge.ts"
 import * as D from "./draw.ts"
 
@@ -37,70 +36,13 @@ export const pieces = (text: string): Array<string> => {
 export const widest = (measure: Text.Measure, font: Text.Font, text: string): number =>
   Math.max(0, Number.ReducerMax.combineAll(Array.map(pieces(text), (p) => measure({ text: p, font }).width)))
 
-const group3 = (s: string): string => {
-  if (s.length <= 3) return s
-  const first = s.length % 3 || 3
-  let out = String.slice(s, 0, first)
-  for (let i = first; i < s.length; i += 3) out += `,${String.slice(s, i, i + 3)}`
-  return out
-}
+/** The decimals a number may be written with, 0 to 20: each count's format is made once and kept. */
+const DECIMALS = /*#__PURE__*/ Array.makeBy(21, (digits) => ({ maximumFractionDigits: digits }))
+const formatOf = /*#__PURE__*/ memoize((o: Intl.NumberFormatOptions) => new Intl.NumberFormat("en-US", o))
 
-const roundDecimal = (whole: string, part: string, digits: number): readonly [string, string] => {
-  let w = whole
-  let p = part
-  if (p.length > digits) {
-    const up = (p[digits] ?? "") >= "5"
-    p = String.slice(p, 0, digits)
-    if (up) {
-      let n = w + p
-      let i = n.length - 1
-      while (i >= 0 && n[i] === "9") i--
-      n = i < 0
-        ? `1${String.repeat("0", n.length)}`
-        : `${String.slice(n, 0, i)}${globalThis.Number(n[i]) + 1}${String.repeat("0", n.length - i - 1)}`
-      w = String.slice(n, 0, n.length - digits)
-      p = String.slice(n, n.length - digits)
-    }
-  }
-  while (String.endsWith(p, "0")) p = String.slice(p, 0, -1)
-  return [w, p]
-}
-
-/**
- * Numbers as people write them: thousands grouped, at most `digits` decimals, trailing zeros dropped (what
- * `toLocaleString("en-US", { maximumFractionDigits })` writes). Plain: a formatter per call took 84% of a pie's
- * draw (s4-9e), and the first `Intl.NumberFormat` of a process costs about 0.8 ms.
- */
-export const formatNumber = (v: number, digits = 2): string => {
-  if (!globalThis.Number.isFinite(v)) return globalThis.String(v)
-  const sign = v < 0 || Object.is(v, -0) ? "-" : ""
-  const shortest = globalThis.String(Math.abs(v))
-  if (String.includes(shortest, "e")) {
-    const [mant, expStr = "0"] = String.split(shortest, "e")
-    const exp = globalThis.Number(expStr)
-    const [whole, frac = ""] = String.split(mant, ".")
-    const sig = whole + frac
-    const intPos = whole.length + exp
-    if (intPos >= sig.length) {
-      const zeros = intPos - sig.length
-      const tailGroups = Math.floor(zeros / 3)
-      const head = sig + String.repeat("0", zeros - tailGroups * 3)
-      return `${sign}${group3(head)}${tailGroups > 0 ? String.repeat(",000", tailGroups) : ""}`
-    }
-    if (intPos <= 0) {
-      const leadZeros = -intPos
-      if (digits < leadZeros) return `${sign}0`
-      const [w, p] = roundDecimal("0", `${String.repeat("0", leadZeros)}${sig}`, digits)
-      return `${sign}${w}${p === "" ? "" : `.${p}`}`
-    }
-    const [w, p] = roundDecimal(String.slice(sig, 0, intPos), String.slice(sig, intPos), digits)
-    return `${sign}${group3(w)}${p === "" ? "" : `.${p}`}`
-  }
-  // Round the shortest decimal that reads back as `v`, half away from zero, as ICU does (1.005 is 1.01, not 1).
-  const [rawWhole, rawPart = ""] = String.split(shortest, ".")
-  const [whole, part] = roundDecimal(rawWhole, rawPart, digits)
-  return `${sign}${group3(whole)}${part === "" ? "" : `.${part}`}`
-}
+/** Numbers as people write them: thousands grouped, at most `digits` decimals (0 to 20; 2 unless given). */
+export const formatNumber = (v: number, digits = 2): string =>
+  globalThis.Number.isFinite(v) ? formatOf(DECIMALS[digits] ?? {}).format(v) : globalThis.String(v)
 
 /** A share as a percentage: one decimal under 10%, none above; a share that rounds to 0.0% is `<0.1%`, never 0%. */
 export const percent = (share: number): string =>
@@ -310,31 +252,26 @@ export const legend = (
 }
 
 /**
- * The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest. Its
- * marks compile through the public `Visual` (kit `compose`), each part a node at its box (`boxes`, a plot's frame).
+ * The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest.
  */
 export const finish = (o: {
   readonly type: string
   readonly width: number
   readonly height: number
   readonly marks: ReadonlyArray<Scene.Mark>
-  /** The look and measure the marks compile through `Visual` with: the drawing's. */
-  readonly env: Pick<Diagram.DrawAttempt, "look" | "measure">
-  /** The boxes a layout placed parts in; a part without one sits at its own marks' bounds. */
-  readonly boxes?: Compose.Boxes | undefined
   readonly title: string | undefined
   readonly description: string
   readonly layout: ReadonlyArray<Problem.Problem>
   readonly problems: ReadonlyArray<Problem.Problem>
   readonly points?: Readonly<Record<string, Scene.Point>> | undefined
   readonly palette?: Readonly<Record<string, Scene.Swatch>> | undefined
-}): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
-  Effect.map(Compose.compose(o.type, o.marks, o.env, o.boxes), (marks) => {
+}): Effect.Effect<Scene.Scene> =>
+  Effect.sync(() => {
     const base = Scene.empty(Math.ceil(o.width), Math.ceil(o.height))
     return {
       ...base,
       type: o.type,
-      marks,
+      marks: o.marks,
       title: o.title ?? "",
       description: o.description,
       engine: o.type,

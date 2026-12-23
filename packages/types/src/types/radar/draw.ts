@@ -320,7 +320,6 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   )
   const width = 2 * margin + x1 - x0 + (beside ? legendGap + legendCol : 0)
   return Chart.finish({
-    env: context,
     type: "radar",
     width: Math.max(width, head === undefined ? 0 : head.box.width + 2 * margin),
     height: Math.max(cy + y1, items.length > 0 ? ly + legend.height : 0) + margin,

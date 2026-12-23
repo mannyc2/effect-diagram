@@ -9,8 +9,7 @@
  *   `namer`), solved boxes as tuples (`boxOf`), arrows along runs with rounded corners (`arrow`), and a run cut
  *   around what crosses it (`pieces`).
  * - Sections: runs of neighbouring items in one section (`runs`), and sections nothing is in (`unused`).
- * - The scene a drawing returns (`scene`, and `finish` for the `tracks` engine), its marks compiled through the public
- *   `Visual` (`compose`): each part a node at its box, the solver's where it placed the part (`boxesOf`).
+ * - The scene a drawing returns (`scene`, and `finish` for the `tracks` engine).
  *
  * @since 1.0.0
  */
@@ -19,13 +18,11 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import * as Track from "@effect-diagram/layout/Track"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Diagram from "../Diagram.ts"
 import type * as Fit from "../Fit.ts"
-import * as Compose from "../internal/kits/compose.ts"
 import type { Box } from "../internal/kits/dodge.ts"
 import { fontOf, lines, quarter, text as markText } from "../internal/kits/draw.ts"
 import { type Named, targetsOf } from "../internal/kits/rules.ts"
@@ -177,10 +174,7 @@ export const solve = (
   }
 }
 
-/**
- * A `tracks`-engine scene record, its marks compiled through `Visual` with the solver's boxes (`boxes`, from
- * `boxesOf`); the draw paints it in the look's rules.
- */
+/** A `tracks`-engine scene record; the draw paints it in the look's rules. */
 export const finish = (
   type: string,
   ctx: Pick<Diagram.DrawAttempt, "width" | "look" | "measure">,
@@ -188,39 +182,15 @@ export const finish = (
   marks: ReadonlyArray<Scene.Mark>,
   model: { readonly title?: string | undefined },
   description: string,
-  problems: ReadonlyArray<Problem.Problem>,
-  boxes?: Compose.Boxes
-): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
+  problems: ReadonlyArray<Problem.Problem>
+): Effect.Effect<Scene.Scene> =>
   scene(type, size, marks, {
     title: model.title,
     description,
     given: ctx.width,
     engine: "tracks",
-    problems,
-    env: ctx,
-    boxes
+    problems
   })
-
-/**
- * A part's box as the solver placed it, from `boxOf`'s placement: the item named by the part (`lineOf` maps a part to
- * its item where the names differ), none for a part no item stands for.
- */
-export const boxesOf = (
-  solved: Track.Solved,
-  ox: number,
-  oy: number,
-  itemOf: (part: string) => string = (part) => part
-): Compose.Boxes =>
-(part) => {
-  const b = solved.boxes.get(itemOf(part))
-  return b === undefined ? undefined : { x: ox + b.x, y: oy + b.y, width: b.width, height: b.height }
-}
-
-/** A drawing's marks compiled through the public `Visual`: each part a node at its box (kit `compose`). */
-export const compose = Compose.compose
-
-/** Boxes by part, for `finish` and `compose`. */
-export type Boxes = Compose.Boxes
 
 /** Runs of neighbouring items in one section, each with its line (`sections/<id>`, numbered after the first run). */
 export const runs = (
@@ -251,7 +221,7 @@ export const unused = (
 export const scene = (
   type: string,
   [width, height]: readonly [number, number],
-  drawn: ReadonlyArray<Scene.Mark>,
+  marks: ReadonlyArray<Scene.Mark>,
   more: {
     readonly title?: string | undefined
     readonly description: string
@@ -260,13 +230,9 @@ export const scene = (
     readonly problems: ReadonlyArray<Problem.Problem>
     readonly palette?: Readonly<Record<string, Scene.Swatch>>
     readonly points?: Readonly<Record<string, Scene.Point>>
-    /** The look and measure the marks compile through `Visual` with. */
-    readonly env: Pick<Diagram.DrawAttempt, "look" | "measure">
-    /** The boxes a layout placed parts in (`boxesOf`); a part without one sits at its own marks' bounds. */
-    readonly boxes?: Compose.Boxes | undefined
   }
-): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
-  Effect.map(Compose.compose(type, drawn, more.env, more.boxes), (marks) => {
+): Effect.Effect<Scene.Scene> =>
+  Effect.sync(() => {
     let small = 0
     for (const m of marks) {
       if (isText(m) && Array.some(m.lines, (l) => l !== "")) {

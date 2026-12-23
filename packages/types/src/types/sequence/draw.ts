@@ -241,18 +241,10 @@ const paint = (model: Sequence, context: Diagram.DrawAttempt, plan: L.Plan, extr
   const points = Record.fromEntries(Array.map(plan.cols, (c) => [c.key, { x: c.x, y: c.top + c.h / 2 }]))
   const description = model.description ?? describe(model)
   const more = { title: model.title, description, given: context.width, palette: P.tints.palette, points }
-  // A participant is a node at the box the track solver gave its head, down its lifeline.
-  const cols = new Map(Array.map(plan.cols, (c) => [c.key, c] as const))
-  const boxes: K.Boxes = (part) => {
-    const c = cols.get(part)
-    return c === undefined ? undefined : { x: c.left, y: c.top, width: c.w, height: Math.max(c.h, c.lifeEnd - c.top) }
-  }
   return K.scene("sequence", [plan.width, plan.height], marks, {
     ...more,
     engine: "lanes",
-    problems,
-    env: context,
-    boxes
+    problems
   })
 }
 

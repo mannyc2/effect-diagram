@@ -17,7 +17,7 @@ import type * as Fit from "../../Fit.ts"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
 import { dense } from "./density.ts"
 import { fontOf, marginOf, type SubPath } from "./draw.ts"
-import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
+import { DOTS, icon, own, parse, sizeOf } from "./graphGeometry.ts"
 import { named, targetsOf } from "./rules.ts"
 import { isAlign, isGap, isGroup, isNudge, isOrder, isPin, isPort, isRect, isSize } from "./tags.ts"
 
@@ -360,7 +360,7 @@ export const prepare = (spec: Spec, context: DrawAttempt): Prepared => {
   const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
   const say = (code: Problem.Code, at: string, message: string) => problems.push(Problem.make(code, `/${at}`, message))
 
-  const fitOf = (shape: string) => once(FITS, pathOf(shape), () => sizeOf(unit(shape)))
+  const fitOf = (shape: string) => sizeOf(unit(shape))
   // A look rule's shape over the type's.
   const shapeOf = (n: NodeSpec, s: Look.Style) => {
     const asked = s.shape ?? n.shape

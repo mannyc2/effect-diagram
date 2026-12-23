@@ -189,7 +189,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   }
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return K.finish("journey", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
+  return K.finish("journey", context, size, D.layered(board), model, desc, problems)
 }
 
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */

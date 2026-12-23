@@ -88,19 +88,24 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
   const leaves = new Map<string, Leaf<M, A>>()
   const varies = new Map<string, VaryMemory<A>>()
   let chains = false
-  const addLeaf = (choice: Choice<A>, geom: LeafTarget, blended: boolean, follow?: (model: M) => WrittenNode<M, A>) =>
-    void leaves.set(choice.key, {
+  // A leaf's part is asked for once its state is drawn: a press offers hundreds of choices and draws a few.
+  const addLeaf = (choice: Choice<A>, geom: LeafTarget, blended: boolean, follow?: (model: M) => WrittenNode<M, A>) => {
+    let held: string | undefined
+    leaves.set(choice.key, {
       key: choice.key,
       choice,
       geom,
       follow,
-      part: o.heldAfter === undefined ? part : o.heldAfter(part, choice.action, o.grab, model),
+      get part() {
+        return held ??= o.heldAfter?.(part, choice.action, o.grab, model) ?? part
+      },
       same: false,
       penalty: 0,
       fade: 0,
       blended,
       status: { _tag: "Pending" }
     })
+  }
   const walk = (s: Keyed<M, A>, blended: boolean): void => {
     if (isFixed(s) || isSwitch(s)) {
       const known = leaves.get(s.state.key)

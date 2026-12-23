@@ -245,6 +245,8 @@ export interface Live<M, E> extends Acting<M> {
   readonly decide: Conflict.Rule
   /** How a drag reads the board's camera (`space.ts`'s `dragCamera`, or a test's mutant). */
   readonly dragCamera: (camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera
+  /** How long a frame of a change lasts, ms: 16, or a film's own. */
+  readonly frame: number
   /** Whether the reader asks for less motion (`Preferences`), as they ask now. */
   readonly reduced: () => boolean
   /**
@@ -308,16 +310,6 @@ export const draw = <M, E>(
   width?: number,
   last?: Scene.Scene,
   near = false
-) => Effect.tap(drawOf(live, model, look, width, last, near), () => drew(live))
-
-/** A drawing as `draw` makes it, not counted among the board's draws: what a film of the board lands a drop with. */
-export const drawOf = <M, E>(
-  live: Live<M, E>,
-  model: M,
-  look: Look.Look,
-  width?: number,
-  last?: Scene.Scene,
-  near = false
 ) =>
   Effect.flatMap(Ref.get(live.actor), ({ sizes }) =>
     Diagram.drawTotal(live.diagram, model, {
@@ -325,7 +317,7 @@ export const drawOf = <M, E>(
       width,
       previous: near ? last : undefined,
       layout: last && sized(last, sizes)
-    })).pipe(Effect.provideContext(live.services))
+    })).pipe(Effect.provideContext(live.services), Effect.tap(() => drew(live)))
 
 /** Ends the drag in hand, if any, with no transition; the status forgets its preview, so who waits on it looks again. */
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>

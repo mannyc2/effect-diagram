@@ -97,7 +97,8 @@ const forkScoped: Fork = (effect) => Effect.forkScoped(effect)
  * Seams for planted mutants (`test/board/`, `test/interaction/`), each the board's own when absent: how a change
  * commits, how a mark names the history, how far a reader of `events` may fall behind, how a drag in hand meets a
  * change landed under it, how a drag reads the board's camera, how many rounds the bindings react in, and how the
- * board forks the fibers it runs for its life.
+ * board forks the fibers it runs for its life. A film's board (`cast.ts`) is made by three more: the drawing it stands
+ * at, in place of a fresh one, how long its frames are, and whether its reader asks for less motion.
  */
 export interface Seams {
   readonly commit?: Commit | undefined
@@ -107,6 +108,9 @@ export interface Seams {
   readonly camera?: ((camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera) | undefined
   readonly rounds?: number | undefined
   readonly fork?: Fork | undefined
+  readonly first?: Pick<Drawn, "scene" | "problems"> | undefined
+  readonly frame?: number | undefined
+  readonly reduced?: (() => boolean) | undefined
 }
 
 /** What `make` makes: the board and its live context. */
@@ -178,7 +182,7 @@ const liveFor = <M, E, R>(
     // A host's live theme, when it has one and the board is given no look, is the board's look now and after.
     const theme = options.look === undefined ? yield* Effect.serviceOption(Look.ThemeService) : Option.none()
     const look = yield* lookOf(options.look, theme)
-    const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width })
+    const first = seams.first ?? (yield* Diagram.drawTotal(diagram, model, { look, width: options.width }))
     const replica = options.replica ?? `r${(yield* Random.nextIntBetween(0, 2 ** 30)).toString(36)}`
     const doc: BoardDoc<M> = { model, look, version: 0, hlc: Hlc.zero(replica), history: Histories.empty }
     const drawn: Drawn = { scene: first.scene, problems: first.problems, width: options.width }
@@ -232,11 +236,12 @@ const liveFor = <M, E, R>(
       commit: seams.commit ?? Commits.commit,
       decide: seams.decide ?? Conflict.decide,
       dragCamera: seams.camera ?? dragCamera,
-      reduced: () =>
+      frame: seams.frame ?? 16,
+      reduced: seams.reduced ?? (() =>
         Option.match(preferences, {
           onNone: () => false,
           onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
-        }),
+        })),
       own: new WeakSet(),
       moves: new WeakMap(),
       actor: yield* Ref.make<ActorState<M>>({

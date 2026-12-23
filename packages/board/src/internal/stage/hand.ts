@@ -235,7 +235,7 @@ export const middle = (scene: Scene.Scene, part: string): Scene.Point | undefine
 }
 
 /** The part's drag for a press at `at`, and how many actions it reaches; none where none of them counts. */
-export const pressed = <S, A>(host: Moving<S, A>, { scene, state }: Drawn<S>, part: string, at: Scene.Point) => {
+const pressed = <S, A>(host: Moving<S, A>, { scene, state }: Drawn<S>, part: string, at: Scene.Point) => {
   const spec = host.target.specAt(state, scene, part, at)
   const reached = Drag.reach(spec, host.target)
   return Array.some(reached, host.counts) ? { spec, reached: reached.length } : undefined
@@ -246,7 +246,7 @@ export const moves = <S, A>(host: Moving<S, A>, drawn: Drawn<S>, part: string): 
   pressed(host, drawn, part, middle(drawn.scene, part) ?? { x: 0, y: 0 }) !== undefined
 
 /** A press's part: the mark under it, else the nearest whose press plate, `plate` px at least, holds the point. */
-export const pressedAt = (scene: Scene.Scene, at: Scene.Point, plate: number): string | undefined => {
+const pressedAt = (scene: Scene.Scene, at: Scene.Point, plate: number): string | undefined => {
   const under = Option.getOrUndefined(Scene.hit(scene, at))?.part
   if (under !== undefined || plate === 0) return under
   const r = plate / 2 / (scene.fit.scale || 1)

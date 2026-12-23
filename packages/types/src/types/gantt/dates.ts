@@ -258,6 +258,8 @@ export const excluder = (model: Gantt, template: string): ((t: number) => boolea
   const names = Array.map(WEEKDAYS, String.toLowerCase)
   const weekend = model.weekend === "friday" ? ["friday", "saturday"] : ["saturday", "sunday"]
   const whole = WHOLE_DATE.test(template)
+  // Mermaid asks for a day in both, and one entry can name two days (`YYYY-DD-MM`).
+  const formats = whole ? ["YYYY-MM-DD", template] : ["YYYY-MM-DD"]
   /** Whether a list names a day (days since 1970, a Thursday); an entry known by no number is compared as written. */
   const naming = (list: ReadonlyArray<string> | undefined, more: ReadonlyArray<string>) => {
     const entries = Array.map(list ?? [], (e) => String.toLowerCase(String.trim(e)))
@@ -266,9 +268,9 @@ export const excluder = (model: Gantt, template: string): ((t: number) => boolea
     const dates = new Set<number>()
     const written = new Set<string>()
     for (const e of entries) {
-      const t = parse(e, "YYYY-MM-DD", 0) ?? (whole ? parse(e, template, 0) : undefined)
-      if (t !== undefined) dates.add(t / DAY)
-      else if (!whole && e !== "weekends" && !names.includes(e)) written.add(e)
+      const days = Array.flatMap(formats, (format) => Array.fromNullishOr(parse(e, format, 0)))
+      Array.forEach(days, (t) => dates.add(t / DAY))
+      if (days.length === 0 && !whole && e !== "weekends" && !names.includes(e)) written.add(e)
     }
     return (day: number, t: number) =>
       weekdays[((day % 7) + 11) % 7] === true || dates.has(day) ||

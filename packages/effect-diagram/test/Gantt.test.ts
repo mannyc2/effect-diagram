@@ -443,6 +443,10 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
     expect(monday?.(Date.UTC(2024, 0, 1))).toBe(false)
     const saturday = excluder({ tasks: [], excludes: ["weekends", "2024-01-06"], includes: ["saturday"] }, "YYYY-MM-DD")
     expect([saturday?.(Date.UTC(2024, 0, 6)), saturday?.(Date.UTC(2024, 0, 7))]).toEqual([false, true])
+    // Mermaid asks for a day as an ISO date and in the chart's format: here 6 September and 9 June, no other day of either.
+    const both = excluder({ tasks: [], excludes: ["2012-09-06"] }, "YYYY-DD-MM")
+    const days = [Date.UTC(2012, 8, 6), Date.UTC(2012, 5, 9), Date.UTC(2012, 8, 9), Date.UTC(2012, 5, 6)]
+    expect(Array.map(days, (day) => both?.(day))).toEqual([true, true, false, false])
     const pushed = plan({
       excludes: ["2024-01-01"],
       includes: ["monday"],

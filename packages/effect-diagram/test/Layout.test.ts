@@ -459,6 +459,22 @@ describe("layered: Align and Rank", () => {
       expect((yield* place(Layout.layered, tree, [rule])).unmet).toEqual([rule])
     }))
 
+  it.effect("takes a part an Order names twice at its first place, and still places the rest", () =>
+    Effect.gen(function*() {
+      const nodes = Array.map(["a", "b", "c"], (id) => ({ id, width: 40, height: 20 }))
+      for (const engine of [Layout.rail, Layout.layered, Layout.grid, Layout.tree]) {
+        const order = (targets: ReadonlyArray<string>) =>
+          engine.run({
+            direction: "TB",
+            nodes,
+            edges: [],
+            groups: [],
+            rules: [{ _tag: "Order", targets, axis: "across" }]
+          }, SPACING)
+        expect(yield* order(["b", "b", "a", "b"]), engine.name).toEqual(yield* order(["b", "a"]))
+      }
+    }))
+
   it.effect("keeps parts in order across a rank", () =>
     Effect.gen(function*() {
       const placed = yield* place(Layout.layered, tree, [{ _tag: "Order", targets: ["c", "b"], axis: "across" }])

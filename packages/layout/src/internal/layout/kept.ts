@@ -47,7 +47,7 @@ export const unkept = (
     Pin: (r) => at(r.part, "x", r.x) && at(r.part, "y", r.y),
     Align: (r) => spread(on(r.targets, r.axis, SIDE[r.at ?? "center"])) <= 0.5,
     Distribute: (r) => spread(steps(Array.sort(on(r.targets, r.axis), Number.Order))) <= 1,
-    Gap: (r) => Array.every(steps(on([r.from, r.to], r.axis)), (d) => d >= r.min - 0.5),
+    Gap: (r) => Array.every(steps([...on([r.from], r.axis), ...on([r.to], r.axis)]), (d) => d >= r.min - 0.5),
     Order: (r) =>
       Array.every(steps(r.axis === "flow" ? along(r.targets) : on(r.targets, tb ? "x" : "y")), (d) => d > 0),
     Rank: (r) => (r.rank === "last" ? level(all, r.targets) : level(r.targets, r.rank === "same" ? r.targets : all)),

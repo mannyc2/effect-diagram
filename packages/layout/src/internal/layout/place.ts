@@ -87,14 +87,14 @@ export const targetIds = (t: Layout.Targets): ReadonlyArray<string> => ("length"
 export const indexOf = (graph: Graph): Map<string, number> =>
   new Map(Array.map(graph.nodes, (node, i) => [node.id, i] as const))
 
-/** A rule's targets as node indexes, in the rule's order; ids that name no node are left out. */
+/** A rule's targets as node indexes, in the rule's order, each once; ids that name no node are left out. */
 export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): Array<number> => {
-  const out: Array<number> = []
+  const out = new Set<number>()
   for (const id of targetIds(t)) {
     const i = index.get(id)
-    if (i !== undefined) out.push(i)
+    if (i !== undefined) out.add(i)
   }
-  return out
+  return [...out]
 }
 
 /** Puts `t`'s members in the slots they hold in `seq`, in `t`'s order (an `Order` rule over a sequence). */

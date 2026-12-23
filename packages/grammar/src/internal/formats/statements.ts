@@ -21,13 +21,13 @@ import {
   unique
 } from "./pieces.ts"
 
-/** Lines inside a part that give fields of the part itself, the first of each. */
-export const own = <P>(piece: Piece<P>): Body<P> => ({
+/** Lines inside a part that give fields of the part itself: the first of each stands, or with `last` the last. */
+export const own = <P>(piece: Piece<P>, last = false): Body<P> => ({
   line: piece,
   read: (part, got, cx) => {
     const said: Fields = {}
     piece.read(said, got, cx)
-    Object.assign(part, { ...said, ...part })
+    Object.assign(part, last ? said : { ...said, ...part })
   },
   write: (part, out) => Array.fromNullishOr(piece.write(part, out))
 })
@@ -93,7 +93,9 @@ const statement = (coll: string, piece: Piece, o: Options, known: boolean, holds
       if (block && (o.open === undefined || got.at(-1) !== undefined)) cx.enter(part, block)
     },
     coll,
+    close: o.close,
     mention: o.mention,
+    sections: holds && o.close === undefined && o.tree !== true,
     asRead: o.asRead,
     part: (part, out) => {
       const said = piece.write(part, out)
@@ -102,7 +104,7 @@ const statement = (coll: string, piece: Piece, o: Options, known: boolean, holds
       if (!holds && !o.always && lines.length === 0) out.line(said, o.divides ? 1 : 0)
       else {
         out.block(o.open === undefined ? said : `${said} ${o.open}`, () => {
-          Array.forEach(lines, out.line)
+          Array.forEach(lines, (l) => out.line(l))
           if (holds) out.inside(part)
         }, o.close)
       }
@@ -118,6 +120,8 @@ interface Chain {
   readonly node: Piece
   readonly ends: readonly [string, string]
 }
+/** The start of a text, for a message about it. */
+export const brief = (text: string): string => String.slice(String.split(text, "\n")[0], 0, 80)
 const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): Statement => {
   const start = (re: string) => new RegExp.RegExp(`^${re}\\s*`, "su")
   const nodeAt = start(node.re)
@@ -132,9 +136,9 @@ const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): St
         rest = String.slice(rest, got?.[0].length ?? 0)
         return got?.slice(1)
       }
-      const take = (re: globalThis.RegExp, piece: Piece, coll: string): Fields | undefined => {
+      const take = (what: string, re: globalThis.RegExp, piece: Piece, coll: string): Fields | undefined => {
         const got = eat(re)
-        if (got === undefined) return cx.fail(`does not read: ${String.slice(rest, 0, 80)}`)
+        if (got === undefined) return cx.fail(`expected a ${what}, found "${brief(rest)}"`)
         const said: Fields = {}
         piece.read(said, got, { ...cx, coll })
         return said
@@ -142,7 +146,7 @@ const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): St
       const some = (): ReadonlyArray<string> => {
         const all: Array<string> = []
         do {
-          const said = take(nodeAt, node, nodes)
+          const said = take("name", nodeAt, node, nodes)
           if (said === undefined) return []
           merge(cx.named(nodes, { id: idOf(said) }), said)
           all.push(idOf(said))
@@ -152,7 +156,9 @@ const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): St
       let before = some()
       while (before.length > 0 && rest !== "") {
         const ended = eat(/^;\s*/)
-        const { id, ...said } = ended ? {} : take(linkAt, link, coll) ?? {}
+        const joins = ended ? {} : take("link", linkAt, link, coll)
+        if (joins === undefined) return
+        const { id, ...said } = joins
         const after = ended && rest === "" ? [] : some()
         // The link's own id is its first line's.
         Array.forEach(
@@ -234,6 +240,8 @@ export interface Form {
   /** The header line, when it is more than the keyword. */
   readonly header?: Piece | undefined
   readonly statements: ReadonlyArray<Statement>
+  /** What a line may be, for the problem one that does not read gets: `a task, such as Walk: 3: Me`. */
+  readonly expects: string
   readonly lines: (text: string) => ReadonlyArray<Line>
   readonly ignoreCase?: boolean | undefined
 }

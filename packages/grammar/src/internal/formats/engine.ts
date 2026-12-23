@@ -17,10 +17,11 @@ import {
   merge,
   type Reading,
   type Statement,
+  str,
   words,
   type Writing
 } from "./pieces.ts"
-import { type Form, partsOf } from "./statements.ts"
+import { brief, type Form, partsOf } from "./statements.ts"
 
 type Span = Problem.Span
 
@@ -94,6 +95,13 @@ export const read = (kind: Kind, form: Form) => {
   const required = Array.map(Array.filter(fieldsOf(kind), (p) => !SchemaAST.isOptional(p.type)), (p) => p.name)
   const inOrder = Array.flatMap(form.statements, (s) => (s.mention || s.asRead ? [s.coll] : []))
   const inTurn = Array.sortWith(form.statements, (s) => s.last === true, Order.Boolean)
+  const ends = new Map(Array.map(kind.collections, (c) => [c.key, c.ends]))
+  const keyOf = (coll: string, part: Fields): string => {
+    const [from, to] = ends.get(coll) ?? []
+    return part["id"] === undefined && from !== undefined && to !== undefined
+      ? `${str(part[from])}->${str(part[to])}`
+      : idOf(part)
+  }
   return (text: string) => {
     const problems: Array<Problem.Problem> = []
     const colls = new Map<string, Array<Fields>>()
@@ -127,12 +135,14 @@ export const read = (kind: Kind, form: Form) => {
       add: (coll, part) => {
         parts(coll).push(part)
         spans.set(part, span)
-        if (part["id"] !== undefined) ids.set(`${coll}/${idOf(part)}`, part)
+        const key = `${coll}/${keyOf(coll, part)}`
+        if (!ids.has(key)) ids.set(key, part)
         return see(coll, part)
       },
       named: (coll, { label, ...said }) => {
         const known = cx.find(coll, said.id)
-        return known ? merge(see(coll, known), said) : cx.add(coll, merge({}, { ...said, label }))
+        if (known && open.at(-1)?.block.fresh !== true) see(coll, known)
+        return known ? merge(known, said) : cx.add(coll, merge({}, { ...said, label }))
       },
       inside: () => open.at(-1)?.part,
       until: (block) => {
@@ -169,7 +179,11 @@ export const read = (kind: Kind, form: Form) => {
         const got = regex(s, s.line.re).exec(t)
         if (got && s.read(got.slice(1), cx) !== false) return
       }
-      cx.fail(`does not read: ${String.slice(t, 0, 80)}`)
+      cx.fail(
+        Array.some(form.statements, (s) => s.close === said)
+          ? `${said} closes no block`
+          : `does not read: ${brief(t)}; expected ${form.expects}`
+      )
     }
     let headed = false
     for (const l of form.lines(text)) {
@@ -246,8 +260,9 @@ export const write = (kind: Kind, form: Form) => (model: Fields): string => {
     }
     Array.forEach(rest, (p) => put(coll, p))
   }
+  const sectionsLast = Array.sortWith(form.statements, (s) => s.sections === true, Order.Boolean)
   const scope = (group: Fields | undefined): void => {
-    for (const s of form.statements) {
+    for (const s of sectionsLast) {
       s.write?.(at, group)
       const { coll = "", mention } = s
       if (coll === "" || Array.findFirst(form.statements, (l) => l.coll === coll).pipe(Option.getOrUndefined) !== s) {

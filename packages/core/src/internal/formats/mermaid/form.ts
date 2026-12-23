@@ -33,7 +33,7 @@ export const QUOTED: F.As = {
 export const bare = (bad: RegExp, re = ".*?"): F.As => ({
   re,
   read: brs,
-  write: (s) => String.trim(String.replace(String.replace(s, bad, " "), /\s*\n\s*/g, "<br>"))
+  write: (s) => String.trim(String.replace(Array.join(String.split(s, bad), " "), /\s*\n\s*/g, "<br>"))
 })
 
 /** The rows of `F.words` for values that are their own words. */
@@ -57,8 +57,8 @@ export const lines = (text: string): ReadonlyArray<F.Line> =>
 
 /** The keyword and, after it, the direction the layout runs. */
 export const heading = (...words: Array.NonEmptyReadonlyArray<string>): F.Piece<unknown> => ({
-  re: `(?:${Array.join(words, "|")})(?:\\s+(\\S+))?`,
-  read: (model, [d], cx) => {
+  re: `(${Array.join(words, "|")})(?:\\s+(\\S.*?))?`,
+  read: (model, [, d], cx) => {
     if (d === undefined) return
     if (DIRECTIONS[d] === undefined) return cx.fail(`${d} is not a direction (TB, TD, BT, LR or RL)`)
     model["layout"] = { ...layoutOf(model), direction: DIRECTIONS[d] }
@@ -94,8 +94,9 @@ const own = (re: string, rest: Omit<F.Statement, "line">): F.Statement => ({ lin
 
 /** `accTitle` and `accDescr` lines, and with `title` that line too, written as one (`"line"`) or as front matter. */
 export const meta = (title?: "line" | "front", as: (s: string) => string = String.trim): F.Statement =>
-  own(`(?:(${title ? "title(?:\\s*:|\\s)|" : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
+  own(`(?:(${title ? "title(?:\\s*:|\\s|$)|" : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
     read: ([word, said = "", descr, block], { model, report }) => {
+      if (word === "title" && said === "") return
       if (word === undefined) {
         model["description"] = as(String.replace(String.trim(descr ?? block ?? ""), /\n\s+/g, "\n"))
       } else if (model["title"] === undefined || String.startsWith(word, "title")) model["title"] = as(said)
@@ -196,6 +197,10 @@ export const styles = (styled: Styled): F.Statement => {
   })
 }
 
+const encodeJson = /*#__PURE__*/ Schema.encodeUnknownOption(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+/** A value as a message shows it. */
+const shown = (v: unknown): string => String.slice(Option.getOrElse(encodeJson(v), () => "nothing"), 0, 60)
+
 /** What the text a model was written as does not hold: each change from the model to what the text reads back as. */
 export const losses = <M, E>(
   diagram: Part.Cataloged<M, E>,
@@ -208,17 +213,24 @@ export const losses = <M, E>(
       return [Problem.make("unsupported", "", `Mermaid would not read this back: ${why}`, { severity: "error" })]
     },
     onSuccess: (read) =>
-      Array.map(Patch.diff(diagram)(model, read.model), ({ op, path }) =>
-        lossy(
-          `${path} is not kept: the text reads back ${
-            op === "add" ? "with" : op === "remove" ? "without" : "changed"
-          } it`,
-          path
-        ))
+      Array.map(Patch.diff(diagram)(model, read.model), (p) => {
+        const at = String.replace(p.path, /\/-$/, "")
+        return lossy(
+          p.op === "remove"
+            ? `${at} is not kept`
+            : p.op === "add"
+            ? `the text adds ${shown(p.value)} at ${at}`
+            : `${at} reads back as ${shown(p.value)}`,
+          at
+        )
+      })
   })
 
-/** A key of `config.<section>`: the model's field, checked by that field's own Schema, or how it is read and written. */
-export type Setting = string | {
+/**
+ * A key of `config.<section>`: the model's field, checked by that field's own Schema, or how it is read and written.
+ * With `unless`, that value is what the field left out means.
+ */
+export type Setting = string | { readonly field: string; readonly unless: unknown } | {
   /** `rest` is the path under the key, for a key that holds a mapping. */
   readonly read: (
     model: F.Fields,
@@ -252,7 +264,8 @@ export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
   const { direction: way, rules = [], ...layout } = layoutOf(m)
   const kept = form.directed ? Array.filter(rules, (r) => !isWay(r)) : rules
   const { config } = form
-  const said = config && defined(Record.map(config.keys, (k) => (Predicate.isString(k) ? m[k] : k.write?.(m))))
+  const said = config &&
+    defined(Record.map(config.keys, (k) => Predicate.isString(k) ? m[k] : "field" in k ? m[k.field] : k.write?.(m)))
   return {
     title: form.titled && isLine(m["title"]) ? undefined : m["title"],
     description: !form.plain && isLine(m["description"]) ? undefined : m["description"],
@@ -271,15 +284,27 @@ export const setting = (kind: F.Kind, form: Form) => {
   const decode = (field: string) =>
     Option.map(
       Array.findFirst(F.fieldsOf(kind), (p) => p.name === field),
-      (p) => Schema.decodeUnknownOption(Schema.make<Schema.Codec<unknown>>(p.type))
+      (p) => Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(p.type))
     )
   return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
     const [, section, key = "", ...rest] = String.split(path, ".")
     const as = section === form.config?.section ? form.config?.keys[key] : form.config?.top?.[section ?? ""]
     if (as === undefined) return undefined
-    if (!Predicate.isString(as)) return as.read(m, v, report, Array.join(rest, "."))
-    if (Option.isSome(Option.flatMap(decode(as), (f) => f(v)))) return { ...m, [as]: v }
-    report(Problem.make("unsupported", "", `${path} does not take ${globalThis.String(v)}: the default is kept`))
+    if (!Predicate.isString(as) && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
+    const [field, unless] = Predicate.isString(as) ? [as, undefined] : [as.field, as.unless]
+    if (v === unless) return m
+    const read = Option.map(decode(field), (f) => f(v))
+    if (Option.exists(read, Result.isSuccess)) return { ...m, [field]: v }
+    const takes = Option.match(read, {
+      onNone: () => "nothing",
+      onSome: (r) =>
+        Result.isFailure(r)
+          ? String.replace(String.replace(r.failure.message, /^Expected /, ""), /^boolean/, "true or false")
+          : ""
+    })
+    report(
+      Problem.make("unsupported", "", `${path} takes ${takes}, not ${shown(v)}: the default is kept`)
+    )
     return m
   }
 }

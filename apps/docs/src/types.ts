@@ -22,7 +22,9 @@ export const codecs = Record.fromEntries(Array.map(keys, (k) => [k, Types.byFold
 export const all = Types.all
 
 /** Each type's Mermaid grammar: its keyword, the aliases `Mermaid.read` also takes, and whether their case matters. */
-export const grammars = Record.fromEntries(Array.map(keys, (k) => [k, Types.byFolder[k].grammar])) as Readonly<
+export const grammars = Record.fromEntries(
+  Array.map(keys, (k): readonly [string, Types.Entry["grammar"]] => [k, Types.byFolder[k].grammar])
+) as Readonly<
   Record<Key, Types.Entry["grammar"]>
 >
 

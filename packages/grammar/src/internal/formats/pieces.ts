@@ -38,6 +38,7 @@ export interface Reading {
   readonly coll: string
   /** The parts of a collection read so far. */
   readonly parts: (coll: string) => Iterable<Fields>
+  /** A part by its id, or an edge with none by its ends, `from->to`: the first there is. */
   readonly find: (coll: string, id: string) => Fields | undefined
   readonly add: (coll: string, part: Fields) => Fields
   /** The part a name stands for, made when it is new. */
@@ -92,6 +93,8 @@ export interface Block<in P = never> {
   readonly tree?: boolean | undefined
   /** The block holds parts of its own, besides the lines of `body`. */
   readonly holds?: boolean | undefined
+  /** The block holds the parts that are new in it, not those an earlier line named. */
+  readonly fresh?: boolean | undefined
   /** The block is there even when it is empty. */
   readonly always?: boolean | undefined
   readonly body?: ReadonlyArray<Body<P>> | undefined
@@ -106,8 +109,12 @@ export interface Statement {
   readonly last?: boolean | undefined
   /** The collection its parts are in: a part is written by the first of its collection's lines that can. */
   readonly coll?: string | undefined
+  /** The line that ends its parts' blocks. */
+  readonly close?: string | undefined
   /** The parts are written before the groups, in the model's order, and the block of a part's group only names it so. */
   readonly mention?: ((part: Fields) => string) | undefined
+  /** The groups run to the next one's line, so what no group holds is written before them. */
+  readonly sections?: boolean | undefined
   /** The parts keep the order they are read in: a group is written where the first part it holds comes. */
   readonly asRead?: boolean | undefined
   /** Writes a part's line and block; false when the part gives the line nothing to say. */
@@ -268,6 +275,21 @@ export const words = <const K extends string, const V>(
     }
   }
 }
+
+/** A field that is one of `values`, in any case; another word is said to be none of them, `what` naming the field. */
+export const choice = <const K extends string, const V extends string>(
+  field: K,
+  what: string,
+  values: ReadonlyArray<V>
+): Piece<{ readonly [k in K]: V | undefined }> => ({
+  re: "(\\S.*)",
+  read: (to, [raw = ""], cx) =>
+    Option.match(Array.findFirst(values, (v) => v === String.toLowerCase(raw)), {
+      onNone: () => cx.fail(`${what} is ${Array.join(values, ", ")}: ${raw}`),
+      onSome: (v) => void (to[field] = v)
+    }),
+  write: (from) => (from[field] === undefined ? undefined : globalThis.String(from[field]))
+})
 
 /** `words` for a line that says only some of a field's values: other lines of the collection say the rest. */
 export const some = <const K extends string>(

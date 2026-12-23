@@ -21,7 +21,7 @@ import * as String from "effect/String"
 import { drag } from "./drag.ts"
 import { drawable } from "./draw.ts"
 import { Model, type XyChart as Chart_ } from "./model.ts"
-import { drawnOf, valueRange } from "./prep.ts"
+import { drawnOf, valueRange } from "./range.ts"
 
 export * from "./model.ts"
 export type { XyChart as Model_ } from "./model.ts"
@@ -79,11 +79,11 @@ const numericX = (model: Chart_): Chart.Domain | undefined =>
     : undefined
 
 /** The value axis's domain; none for a chart with no value and no range written, whose 0 to 1 is no data's. */
-const valueY = (model: Chart_): Chart.Domain | undefined =>
-  model.y?.min === undefined && model.y?.max === undefined &&
-    Array.every(model.rows, (r) => drawnOf(model, r).length === 0)
-    ? undefined
-    : valueRange(model)
+const valueY = (model: Chart_): Chart.Domain | undefined => {
+  const { hi, lo } = valueRange(model)
+  const ranged = model.y?.min !== undefined || model.y?.max !== undefined
+  return ranged || Array.some(model.rows, (r) => drawnOf(model, r).length > 0) ? [lo, hi] : undefined
+}
 
 /**
  * Sibling charts on shared scales, as Vega-Lite's `resolve` puts charts side by side: every chart's value axis set to

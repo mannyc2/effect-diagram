@@ -12,7 +12,6 @@ import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Part from "@effect-diagram/doc/Part"
-import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Graph from "effect/Graph"
 import * as JsonPointer from "effect/JsonPointer"
@@ -128,7 +127,7 @@ const lint: ReadonlyArray<Diagram.Lint<Sankey>> = [
 ]
 
 /** The bars, bands and labels of a chart `width` by `height`, its labels between `lo` and `hi` where they fit. */
-const plan = (s: S.Sheet, model: Sankey, measure: Text.Measure, [width, height]: S.At, [lo, hi]: S.At) => {
+const plan = (s: S.Sheet, model: Sankey, [width, height]: S.At, [lo, hi]: S.At) => {
   const { g } = s
   const gap = 1.5 * g
   const line = s.m.type.caption.line
@@ -168,7 +167,7 @@ const plan = (s: S.Sheet, model: Sankey, measure: Text.Measure, [width, height]:
   const labels = Array.map(placed.nodes, ({ height: tall, value, x, y }, i) => {
     const name = model.nodes[i]?.name ?? ""
     const text = model.showValues ?? SHOW_VALUES ? `${name} ${valueOf(model, value)}` : name
-    const least = Chart.widest(measure, D.fontOf(s.m, "caption"), text)
+    const least = s.least(text, "caption")
     const set = (room: number) => s.words(text, "caption", { width: Math.max(least, room), breaks: true })
     const inner = set(width / 2)
     const edge = x <= left || x >= right
@@ -224,7 +223,7 @@ const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {
   const own: S.At = [held(model.width ?? WIDTH), held(model.height ?? HEIGHT)]
   const [width, height] = s.size("sankey", own, [1, 10000], true)
   const avail = s.room < Infinity ? s.room : width
-  const first = plan(s, model, attempt.measure, [Math.max(16 * g, Math.min(avail, width)), height], [
+  const first = plan(s, model, [Math.max(16 * g, Math.min(avail, width)), height], [
     -Infinity,
     Infinity
   ])
@@ -234,7 +233,7 @@ const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {
     const over = across - Math.max(16 * g, Math.min(avail, width))
     const chart = Math.max(avail / 2, avail - over)
     const spare = Math.max(0, avail - chart) / Math.max(1, over)
-    return plan(s, model, attempt.measure, [chart, height * Math.min(3, across / avail)], [
+    return plan(s, model, [chart, height * Math.min(3, across / avail)], [
       spare * x,
       chart + spare * (over + x)
     ])

@@ -11,7 +11,7 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { Row, XyChart } from "./model.ts"
-import { LARGEST } from "./prep.ts"
+import { LARGEST } from "./range.ts"
 
 /** `v` rounded to `1 / prec`, where that is exact enough to matter. */
 const roundAt = (v: number, prec: number): number => Math.abs(v) < 1e15 / prec ? Math.round(v * prec) / prec : v

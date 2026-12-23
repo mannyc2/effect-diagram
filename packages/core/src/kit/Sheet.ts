@@ -20,6 +20,7 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import type * as Diagram from "../Diagram.ts"
+import { widest } from "../internal/kits/chart.ts"
 import { paints } from "../internal/kits/chartPaints.ts"
 import * as D from "./Draw.ts"
 
@@ -234,16 +235,31 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
       return [x + dx, y + dy]
     },
     /**
-     * How large something is: what the author's last `Size` on it says, else its own size, within `range`. A side the
-     * rule leaves out keeps the shape, or its own length when the sides are `free`.
+     * How large something is: what the author's last `Size` on it says, else its own size, a width of at most `widest`.
+     * A side the rule leaves out keeps the shape, or its own length when the sides are `free`; an `aspect` sets the
+     * height it leaves out, and a `minWidth` is what it is at least, with room for it or not.
      */
-    size: (target: string, [w, h]: At, range: At = [0, 4000], free = false): At =>
+    size: (
+      target: string,
+      [w, h]: At,
+      [lo, hi, widest = hi]: readonly [lo: number, hi: number, widest?: number] = [0, 4000],
+      free = false
+    ): At =>
       Option.match(Array.last(of("Size", target)), {
         onNone: () => [w, h],
         onSome: (a) => {
-          const { height, width } = a.rule
-          const wide = held(a, width ?? (free || height === undefined ? w : (w * height) / h), range)
-          return [wide, held(a, height ?? (free || width === undefined ? h : (h * width) / w), range)]
+          const { aspect, height, minWidth = 0, width } = a.rule
+          const shaped = held(a, width ?? (free || height === undefined ? w : (w * height) / h), [
+            Math.min(lo, widest),
+            widest
+          ])
+          const wide = Math.max(shaped, minWidth)
+          const tall = aspect !== undefined && aspect > 0
+            ? wide / aspect
+            : free || width === undefined
+            ? h
+            : (h * width) / w
+          return [wide, held(a, height ?? tall, [lo, hi])]
         }
       }),
     /** The room between two things: the author's `Gap`, else `own`. */
@@ -355,6 +371,8 @@ export const sheet = <M extends { readonly title?: string; readonly description?
       return Array.zip(Array.map(ids, (id) => `${key}/${id}`), list)
     },
     words,
+    /** How wide words are at the least, none broken but where a hyphen or the like lets them. */
+    least: (text: string, step: D.Step): number => widest(measure, D.fontOf(m, step), text),
     say,
     ink,
     /** The colour of words on a fill: the look's, or a swatch of the ones that read on it in each scheme. */

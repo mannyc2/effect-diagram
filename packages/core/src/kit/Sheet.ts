@@ -56,7 +56,8 @@ export type Of = string | undefined | {
   readonly parts?: ReadonlyArray<string>
 }
 
-interface Options {
+/** How a mark is drawn, past its paint. */
+export interface Options {
   readonly role?: Scene.Role
   readonly radius?: number
   readonly label?: string
@@ -66,7 +67,7 @@ interface Options {
   readonly halo?: boolean | number
 }
 /** An arrow's line, when not the look's, and whether it has a head at its first point too, or its points are a cubic's. */
-interface ArrowOptions extends Options {
+export interface ArrowOptions extends Options {
   readonly both?: boolean
   readonly curve?: boolean
   readonly paint?: Scene.Paint

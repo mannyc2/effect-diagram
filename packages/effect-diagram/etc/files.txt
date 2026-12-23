@@ -154,8 +154,12 @@ dist/kit/Mermaid.d.ts
 dist/kit/Mermaid.js
 dist/kit/Model.d.ts
 dist/kit/Model.js
-dist/kit/Order.d.ts
-dist/kit/Order.js
+dist/kit/Sectioned.d.ts
+dist/kit/Sectioned.js
+dist/kit/Sheet.d.ts
+dist/kit/Sheet.js
+dist/kit/Table.d.ts
+dist/kit/Table.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
 dist/testing/Ecosystem.d.ts

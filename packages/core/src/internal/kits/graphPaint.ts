@@ -31,7 +31,7 @@ const set = (box: Text.Box, font: Text.Font, fill = "text"): S.Words => ({
 })
 
 /**
- * A graph's board (kit/Draw's `Board`): lines and boxes in `marks`, labels and their backings `over` them, the boxes
+ * A graph's board: lines and boxes in `marks`, labels and their backings `over` them, the boxes
  * labels keep clear of, the groups of a node drawn as one (a node with a picture), and what painting this draw found
  * (a group holding nothing, a line with no route, an end the look lacks): its own, never the preparation's, which a
  * form's `needs` and its draw share and a draw may be run on again.

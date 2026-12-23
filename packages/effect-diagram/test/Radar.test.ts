@@ -129,7 +129,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
           expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
           expect(codes(problems)).not.toContain("scrolls")
-          for (const axis of model.axes) expect(mark(scene, `axes/${axis.id}.name`)._tag).toBe("Text")
+          for (const axis of model.axes) expect(mark(scene, `axes/${axis.id}#name`)._tag).toBe("Text")
         }
       }
     }))
@@ -142,7 +142,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       const narrow = yield* draw(first, 390)
       expect([wide.scene.fit.form, narrow.scene.fit.form]).toEqual(["beside", "below"])
       expect(codes(narrow.problems)).toContain("form-changed")
-      expect(box(narrow.scene, "curves/a.swatch").y).toBeGreaterThan(box(narrow.scene, "axes/h.name").y)
+      expect(box(narrow.scene, "curves/a#swatch").y).toBeGreaterThan(box(narrow.scene, "axes/h#name").y)
     }))
 
   it.effect("sizes the circle, sets the legend's gap and nudges a name with layout rules", () =>
@@ -155,9 +155,9 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       )
       const plain = (yield* draw(three)).scene
       const gapped = (yield* rules({ _tag: "Gap", from: "radar", to: "legend", axis: "x", min: 40 })).scene
-      expect(box(gapped, "curves/x.swatch").x - box(plain, "curves/x.swatch").x).toBeCloseTo(16, 6)
+      expect(box(gapped, "curves/x#swatch").x - box(plain, "curves/x#swatch").x).toBeCloseTo(16, 6)
       const nudged = (yield* rules({ _tag: "Nudge", targets: ["axes/a"], dy: 1 })).scene
-      expect(box(nudged, "axes/a.name").y - box(plain, "axes/a.name").y).toBeCloseTo(14, 6)
+      expect(box(nudged, "axes/a#name").y - box(plain, "axes/a#name").y).toBeCloseTo(14, 6)
     }))
 
   it.effect("reports a rule it does not honour and an engine that is not its own", () =>
@@ -177,10 +177,10 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       const curves = globalThis.Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, values: [1, 2, 3] }))
       const { scene } = yield* draw({ ...three, curves })
       const paint = (id: string) => mark(scene, id).paint
-      expect(paint("curves/c5.outline")?.dash).toBeDefined()
-      expect(paint("curves/c5.swatch")?.dash).toEqual(paint("curves/c5.outline")?.dash)
-      expect(paint("curves/c5.swatch")?.stroke).toBe(paint("curves/c0.swatch")?.fill)
-      expect(paint("curves/c0.swatch")?.dash).toBeUndefined()
+      expect(paint("curves/c5#outline")?.dash).toBeDefined()
+      expect(paint("curves/c5#swatch")?.dash).toEqual(paint("curves/c5#outline")?.dash)
+      expect(paint("curves/c5#swatch")?.stroke).toBe(paint("curves/c0#swatch")?.fill)
+      expect(paint("curves/c0#swatch")?.dash).toBeUndefined()
     }))
 
   it.effect("keeps curve fill wash light enough for overlapping outlines to hold 3:1 contrast (WCAG 1.4.11)", () =>
@@ -189,6 +189,6 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       assertDefined(second)
       const { scene } = yield* draw(second, 1440)
       expect(mark(scene, "curves/c1").paint?.opacity).toBeLessThanOrEqual(0.1)
-      expect(mark(scene, "curves/c3.outline").paint?.stroke).toBe("categorical.5")
+      expect(mark(scene, "curves/c3#outline").paint?.stroke).toBe("categorical.5")
     }))
 })

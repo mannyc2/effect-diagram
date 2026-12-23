@@ -380,6 +380,38 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         }
       }
     },
+    /** A legend in `width`: a swatch (or a stroke of a `line`) and its words an item, set as words wrap; moved with its part. */
+    legend: (
+      items: ReadonlyArray<{
+        readonly of: { readonly part: string; readonly key?: string; readonly row?: number }
+        readonly text: string
+        readonly paint: Scene.Paint
+        readonly line?: boolean
+      }>,
+      width: number
+    ) => {
+      const flow = D.flowWrap(0, 0, width, 5 * g, g)
+      const placed = Array.map(items, (item) => {
+        const set = words(item.text, "caption", { fill: "text2", width: Math.max(3 * g, width - 5 * g), breaks: true })
+        const [x, y] = flow.place(5 * g + set.width, set.height)
+        return { ...item, set, x, y }
+      })
+      const draw = ([left, top]: At) =>
+        Array.forEach(placed, ({ line, of, paint, set, x, y }) => {
+          const pen = painter(m, layers.marks)
+          const [dx, dy] = answers.nudge(of.part)
+          const at = left + x + dx
+          const to = top + y + dy
+          const mid = to + m.type.caption.line / 2
+          const look = { role: "legend", radius: 2 } as const
+          if (line === true) {
+            const stroke = { ...paint, strokeWidth: m.stroke.emphasis }
+            pen.path(of, "swatch", D.poly([at, mid, at + 3 * g, mid]), stroke, look)
+          } else pen.rect(of, "swatch", [at, mid - g, 3 * g, 2 * g], paint, look)
+          pen.text(of, "text", set, [at + 5 * g, to], look)
+        })
+      return { height: flow.bottom(), draw }
+    },
     /** An author's CSS colour, or the look's in its place, which is said. */
     colour: (css: string | undefined, none: string, code: Code, at: string): string => {
       if (css === undefined || Look.tint(look, css).problems.length === 0) return css ?? none
@@ -418,7 +450,8 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         const low = Math.max(py + ph, all.y + all.height - margin)
         answers.idle()
         const inner = Math.max(right - x, title.width)
-        const base = Scene.empty(Math.ceil(inner + 2 * margin), Math.ceil(top(gap) + low - y + margin))
+        const whole = (v: number) => Math.ceil(v - 1e-6)
+        const base = Scene.empty(whole(inner + 2 * margin), whole(top(gap) + low - y + margin))
         const named = { ...base, marks: laid(), points: { ...points, ...o.points } }
         const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
         const description = model.description ?? describe

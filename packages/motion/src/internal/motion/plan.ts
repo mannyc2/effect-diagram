@@ -91,11 +91,14 @@ const wordAt = (word: string, options: PlanOptions | undefined): number | undefi
   )?.time
 
 /**
- * When a fact is said: its time, or its word's; none, after the one before it, as is one on a word never said or out
- * of order (a Problem).
+ * When a fact is said: its time, or its word's; none, after the one before it, as is one on a word never said, or out
+ * of order (each a Problem).
  */
 const saidOf = <S, F, R>(st: Plan<S, F, R>, { at, word }: Entry<F>, i: number, options: PlanOptions | undefined) => {
   const said = at !== undefined ? Duration.toMillis(at) : word === undefined ? undefined : wordAt(word, options)
+  if (said === undefined && word !== undefined) {
+    st.problems.push(Problem.make("script/unknown-word", `/${i}`, `The narration never says "${word}".`))
+  }
   if (said === undefined || said >= st.lastPin) return said
   st.problems.push(
     Problem.make("script/pin-order", `/${i}`, `The fact is pinned at ${said} ms, before the one before it.`, {

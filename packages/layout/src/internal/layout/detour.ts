@@ -533,8 +533,8 @@ export const reroute = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void
     const down =
       (tb ? b[1] : b[0]) * sign - (tb ? b[3] : b[2]) / 2 >= (tb ? a[1] : a[0]) * sign + (tb ? a[3] : a[2]) / 2
     const r = P.link(
-      down ? sideEnd(a, sign, tb) : P.facing(a[0], a[1], a[2], a[3], b[0], b[1]),
-      down ? sideEnd(b, -sign, tb) : P.facing(b[0], b[1], b[2], b[3], a[0], a[1])
+      down ? sideEnd(a, sign, tb) : P.facing(a, b[0], b[1]),
+      down ? sideEnd(b, -sign, tb) : P.facing(b, a[0], a[1])
     )
     ix ??= indexBoxes(k, out)
     const d = throughBoxes(r, obstaclesFor(k, ix, e.from, e.to, false))
@@ -719,7 +719,7 @@ const snapInside = (route: Float64Array, box: P.Box, atEnd: boolean): Float64Arr
   const next = atEnd ? n - 8 : 6
   const nx = P.v(route, next)
   const ny = P.v(route, next + 1)
-  const border = P.facing(box[0], box[1], box[2], box[3], nx, ny)
+  const border = P.facing(box, nx, ny)
   const segment = atEnd
     ? G.straight(nx, ny, border[0], border[1]).subarray(2)
     : G.straight(border[0], border[1], nx, ny)
@@ -735,7 +735,7 @@ const snapInside = (route: Float64Array, box: P.Box, atEnd: boolean): Float64Arr
  */
 const extendToBorder = (route: Float64Array, box: P.Box, atEnd: boolean, px: number, py: number): Float64Array => {
   const n = route.length
-  const border = P.facing(box[0], box[1], box[2], box[3], px, py)
+  const border = P.facing(box, px, py)
   const reach = Math.max(10, Math.hypot(border[0] - px, border[1] - py) / 2)
   const handle = atEnd ? n - 4 : 2
   const tx = px - P.v(route, handle)

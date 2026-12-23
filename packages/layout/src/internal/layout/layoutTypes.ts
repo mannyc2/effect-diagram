@@ -195,20 +195,20 @@ export interface RunOptions {
 
 /**
  * What the group composer knows of an engine, carried on the engine itself: a wrapped or copied engine says the same,
- * and an engine of one's own may say it too. Absent, every field is false.
+ * and an engine of one's own may say it too. A field left out is false.
  */
 export interface EngineMeta {
   /** It lays a graph's groups out itself, as a whole, rather than level by level (grid). */
-  readonly wholeGraph: boolean
+  readonly wholeGraph?: boolean | undefined
   /** It places along a flow, where a pin can fall before the lines into it (layered). */
-  readonly flowOriented: boolean
+  readonly flowOriented?: boolean | undefined
   /** Its straight lines are routed round the parts they cross (manual). */
-  readonly obstacleDetour: boolean
+  readonly obstacleDetour?: boolean | undefined
   /**
    * Its routes are its own, kept as they come, with no routing after it. (Not `Solver.Capabilities.deterministic`,
    * which says equal requests give equal placements.)
    */
-  readonly ownsRoutes: boolean
+  readonly ownsRoutes?: boolean | undefined
   /**
    * The rules it honours in its own sense only, so a placement is not checked for them: grid orders cells in reading
    * order, rail and tree along their column or branch, and radial ranks in rings and orders around them.

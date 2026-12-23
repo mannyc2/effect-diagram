@@ -4,14 +4,12 @@
  * fixed, and the whole moved to start at zero, but where a pin keeps its engine's frame. Plain.
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
-import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import * as Record from "effect/Record"
 import { around, boxesAround, fixEnd, growGraph, outward, reroute } from "./detour.ts"
 import { type Extent, grow, growBox } from "./geom.ts"
-import { flat, type K, type Level, metaOf } from "./groups.ts"
+import { crosses, inset, type K, type Level, metaOf } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 
@@ -48,9 +46,6 @@ const unmetAs = (k: K, l: Level, r: Rule): Problem.Problem | undefined => {
   return Problem.make("pin-against-flow", k.pointer(r), msg)
 }
 
-/** A rule without the parts it addresses, to find the authored rule a narrowed one came from. */
-const strip = (r: Rule) => Record.filter<string, unknown>(r, (_, k) => k !== "targets" && k !== "lines")
-
 const makeOut = (graph: Graph) => ({
   X: new Float64Array(graph.nodes.length),
   Y: new Float64Array(graph.nodes.length),
@@ -76,41 +71,35 @@ const assemble = (k: K, kept: boolean): Out => {
   const place = (l: Level, ox: number, oy: number) => {
     const p = l.placed
     const [dx, dy] = l.id === "" && kept ? [0, 0] : [ox - l.minX, oy - l.minY]
-    for (const r of p.unmet) {
-      const orig = k.origOf.get(r) ??
-        (graph.rules.includes(r)
-          ? r
-          : Option.getOrElse(Array.findFirst(graph.rules, (o) => Patch.same(strip(o), strip(r))), () => r))
-      if (out.unmet.includes(orig) || out.said.has(orig)) continue
-      const why = unmetAs(k, l, orig)
-      if (why === undefined) out.unmet.push(orig)
-      else {
-        out.said.add(orig)
-        k.problems.push(why)
-      }
+    for (const r of new Set(Array.map(p.unmet, (r) => k.origOf.get(r) ?? r))) {
+      if (out.said.has(r)) continue
+      out.said.add(r)
+      const why = unmetAs(k, l, r)
+      if (why === undefined) out.unmet.push(r)
+      else k.problems.push(why)
     }
     Array.forEach(l.graph.nodes, (node, i) => {
       const cx = P.v(p.x, i) + dx
       const cy = P.v(p.y, i) + dy
-      const ni = k.nodeIx.get(node.id)
-      if (ni !== undefined && (!k.recursive || k.containerOf(node.id) === l.id)) {
+      if (i < l.own) {
+        const ni = k.nodeIx.get(node.id) ?? 0
         out.X[ni] = cx
         out.Y[ni] = cy
         return
       }
-      const gi = k.groupIx.get(node.id)
-      const b = graph.groups[gi ?? -1]
+      const gi = k.groupIx.get(node.id) ?? 0
+      const b = graph.groups[gi]
       const inner = k.levels.get(node.id)
-      if (gi === undefined || b === undefined || inner === undefined) return
+      if (b === undefined || inner === undefined) return
       const x = cx - node.width / 2
       const y = cy - node.height / 2
       out.G.set([x, y, node.width, node.height], gi * 4)
-      place(inner, x + b.padding, y + b.padding + (b.label === undefined ? 0 : b.label.height + 4))
+      place(inner, x + b.padding, y + inset(b))
     })
     const own = metaOf(l.engine).ownsRoutes
     Array.forEach(l.edges, (i, j) => {
       const r = p.routes[j]
-      if (r === undefined || i < 0) return
+      if (r === undefined) return
       const moved = own ? r : new Float64Array(r)
       P.moveFlat(moved, dx, dy)
       out.routes[i] = moved
@@ -177,15 +166,7 @@ const normalise = (k: K, out: Out, kept: boolean): Placed & { readonly labels: F
 export const finish = (k: K, sink?: Observe.Sink) => {
   const kept = keepsFrame(k)
   const out = assemble(k, kept)
-  for (const r of k.recursive ? k.graph.rules : []) {
-    const ids = P.isGap(r)
-      ? [r.from, r.to]
-      : P.isSize(r) || P.isNudge(r) || !("targets" in r)
-      ? []
-      : P.targetIds(r.targets)
-    const cross = new Set(Array.map(Array.filter(ids, k.known), k.containerOf)).size > 1
-    if (cross && flat(k.engine).honors.includes(r._tag) && !out.unmet.includes(r)) out.unmet.push(r)
-  }
+  for (const r of k.graph.rules) if (crosses(k, r) && !out.unmet.includes(r)) out.unmet.push(r)
   if (k.graph.groups.length > 0) {
     if (k.recursive) {
       reroute(k, out, sink)

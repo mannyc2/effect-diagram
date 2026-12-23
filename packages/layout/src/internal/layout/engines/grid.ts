@@ -204,17 +204,9 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     const a = index.get(e.from)
     const b = index.get(e.to)
     if (a === undefined || b === undefined || a === b) return
+    const at = (i: number): P.Box => [P.v(px, i), P.v(py, i), P.v(size.w, i), P.v(size.h, i)]
     const end = (i: number, o: number, which: "from" | "to"): P.End =>
-      P.portEnd(
-        P.v(px, i),
-        P.v(py, i),
-        P.v(size.w, i),
-        P.v(size.h, i),
-        P.v(px, o),
-        P.v(py, o),
-        ports(e.id, which)?.side,
-        dirOf(i)
-      )
+      P.portEnd(at(i), at(o), ports(e.id, which)?.side, dirOf(i))
     const s = end(a, b, "from")
     const tEnd = end(b, a, "to")
     const simple = square(s, tEnd)

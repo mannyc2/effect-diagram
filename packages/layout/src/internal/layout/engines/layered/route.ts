@@ -99,7 +99,7 @@ const selfLoop = (st: State, put: Put, k: number): Float64Array => {
   const e = st.g.edges[k]
   const u = e === undefined || e.from !== e.to ? undefined : st.index.get(e.from)
   if (u === undefined) return P.NONE
-  const r = P.loop(v(st.x, u), v(st.y, u), v(st.W, u), v(st.H, u))
+  const r = P.loop([v(st.x, u), v(st.y, u), v(st.W, u), v(st.H, u)])
   for (let i = 0; i < r.length;) i = put(r, i, v(r, i), v(r, i + 1))
   return r
 }

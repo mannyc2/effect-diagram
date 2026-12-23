@@ -115,18 +115,11 @@ export const ordered = (graph: Graph, index: ReadonlyMap<string, number>): Array
 export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => {
   const groupIx = new Map(Array.map(graph.groups, (g, i) => [g.id, i] as const))
   const parentOf = new Map<string, string>()
-  for (const g of graph.groups) {
-    if (g.parent !== undefined && groupIx.has(g.parent) && g.parent !== g.id) parentOf.set(g.id, g.parent)
-  }
-  for (const g of graph.groups) {
-    const seen = new Set([g.id])
-    for (let at = parentOf.get(g.id); at !== undefined; at = parentOf.get(at)) {
-      if (seen.has(at)) {
-        parentOf.delete(g.id)
-        break
-      }
-      seen.add(at)
-    }
+  // Of groups round one another, the first is inside none.
+  for (const { id, parent } of Array.reverse(graph.groups)) {
+    let around = parent
+    while (around !== undefined && around !== id) around = parentOf.get(around)
+    if (parent !== undefined && groupIx.has(parent) && around !== id) parentOf.set(id, parent)
   }
   const groupRules = new Map<string, GroupRule>()
   for (const r of graph.rules) if (isGroup(r)) groupRules.set(r.group, r)
@@ -136,18 +129,8 @@ export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => 
     const g = graph.nodes[ni]?.group
     return g !== undefined && groupIx.has(g) ? g : ""
   }
-  const chains = new Map<string, Array<string>>()
-  const chainOf = (id: string): ReadonlyArray<string> => {
-    const cached = chains.get(id)
-    if (cached !== undefined) return cached
-    const out: Array<string> = []
-    chains.set(id, out)
-    for (let c = containerOf(id); out.length <= graph.groups.length + 1; c = parentOf.get(c) ?? "") {
-      out.push(c)
-      if (c === "") break
-    }
-    return out
-  }
+  const outward = (g: string): ReadonlyArray<string> => g === "" ? [g] : [g, ...outward(parentOf.get(g) ?? "")]
+  const chainOf = (id: string): ReadonlyArray<string> => outward(containerOf(id))
   const directionOf = (g: string): Layout.Direction =>
     g === "" ? graph.direction : groupRules.get(g)?.direction ?? directionOf(parentOf.get(g) ?? "")
   return { groupIx, parentOf, groupRules, containerOf, chainOf, directionOf }
@@ -243,7 +226,7 @@ export const pinsOf = (graph: Graph): Map<string, Pin> => {
 }
 
 /** The middle of the side of a box that faces `(tx, ty)`, and the way out of it. */
-export const facing = (cx: number, cy: number, w: number, h: number, tx: number, ty: number): End => {
+export const facing = ([cx, cy, w, h]: Box, tx: number, ty: number): End => {
   const dx = tx - cx
   const dy = ty - cy
   if (Math.abs(dx) * h > Math.abs(dy) * w) return dx > 0 ? [cx + w / 2, cy, 1, 0] : [cx - w / 2, cy, -1, 0]
@@ -275,18 +258,10 @@ export const sideVector = (side: Layout.Side, dir: Layout.Direction): readonly [
   return fy !== 0 ? [s, 0] : [0, s]
 }
 
-/** Where a line end leaves a box: its `Port` side when asked, else the side facing `(ox, oy)`. */
-export const portEnd = (
-  cx: number,
-  cy: number,
-  w: number,
-  h: number,
-  ox: number,
-  oy: number,
-  side: Layout.Side | undefined,
-  dir: Layout.Direction
-): End => {
-  if (side === undefined) return facing(cx, cy, w, h, ox, oy)
+/** Where a line end leaves a box: its `Port` side when asked, else the side facing the `other` box. */
+export const portEnd = (box: Box, other: Box, side: Layout.Side | undefined, dir: Layout.Direction): End => {
+  if (side === undefined) return facing(box, other[0], other[1])
+  const [cx, cy, w, h] = box
   const [vx, vy] = sideVector(side, dir)
   return [cx + (vx * w) / 2, cy + (vy * h) / 2, vx, vy]
 }
@@ -312,7 +287,7 @@ export const portsOf = (graph: Graph): (line: string, end: "from" | "to") => Por
 }
 
 /** A line from a box to itself: out of its right side a quarter of its height above the middle, and back below it. */
-export const loop = (cx: number, cy: number, w: number, h: number): Float64Array => {
+export const loop = ([cx, cy, w, h]: Box): Float64Array => {
   const r = Math.max(14, h / 2)
   const x = cx + w / 2
   return Float64Array.of(x, cy - h / 4, x + r, cy - h / 4 - r / 2, x + r, cy + h / 4 + r / 2, x, cy + h / 4)
@@ -330,39 +305,28 @@ export const routeAll = (
   dirOf: (i: number) => Layout.Direction = () => graph.direction
 ): Array<Float64Array> => {
   const ports = portsOf(graph)
+  const boxAt = (i: number): Box => [v(x, i), v(y, i), v(w, i), v(h, i)]
   return Array.map(graph.edges, (e, k) => {
     const a = index.get(e.from)
     const b = index.get(e.to)
     if (a === undefined || b === undefined || !keep(k)) return NONE
-    const ax = v(x, a)
-    const ay = v(y, a)
-    const aw = v(w, a)
-    const ah = v(h, a)
-    if (a === b) return loop(ax, ay, aw, ah)
-    const bx = v(x, b)
-    const by = v(y, b)
-    const bw = v(w, b)
-    const bh = v(h, b)
-    return link(
-      portEnd(ax, ay, aw, ah, bx, by, ports(e.id, "from")?.side, dirOf(a)),
-      portEnd(bx, by, bw, bh, ax, ay, ports(e.id, "to")?.side, dirOf(b))
+    const from = boxAt(a)
+    const to = boxAt(b)
+    return a === b ? loop(from) : link(
+      portEnd(from, to, ports(e.id, "from")?.side, dirOf(a)),
+      portEnd(to, from, ports(e.id, "to")?.side, dirOf(b))
     )
   })
 }
 
 /** The placement with every line an engine left unrouted given a curve between facing sides (or its ports). */
 export const withRoutes = (graph: Graph, placed: Placed): Placed => {
-  if (Array.every(graph.edges, (_, k) => (placed.routes[k]?.length ?? 0) >= 4)) return placed
+  const routed = (k: number) => (placed.routes[k]?.length ?? 0) >= 4
+  if (Array.every(graph.edges, (_, k) => routed(k))) return placed
   const index = indexOf(graph)
   const { h, w } = sizes(graph, index)
-  const fill = routeAll(graph, index, placed.x, placed.y, w, h)
-  return {
-    ...placed,
-    routes: Array.map(graph.edges, (
-      _,
-      k
-    ) => ((placed.routes[k]?.length ?? 0) >= 4 ? placed.routes[k] ?? NONE : fill[k] ?? NONE))
-  }
+  const fill = routeAll(graph, index, placed.x, placed.y, w, h, (k) => !routed(k))
+  return { ...placed, routes: Array.map(fill, (r, k) => (routed(k) ? placed.routes[k] ?? r : r)) }
 }
 
 /** A flat engine's placement from its centres: the extent, and routes between the boxes. */

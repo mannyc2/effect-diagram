@@ -141,11 +141,10 @@ describe("the soak's first failures, each at its cause", () => {
         // that; it is shown here in a frame of 816 px, which its right end is past.
         const y = { min: -1e220, max: 0 }
         const model = { y, series: [{ kind: "bar" as const }], rows: [{ label: "a", values: [0] }] }
-        const { scene: chart } = yield* Diagram.drawTotal(XyChart, model)
-        const scene = { ...chart, width: 816 }
+        const { scene } = yield* Diagram.drawTotal(XyChart, model)
         // The law's camera, at the zoom it holds a given model at: one half.
         const timeline = Motion.timeline([
-          { _tag: "Show", scene },
+          { _tag: "Show", scene: { ...scene, width: 816 } },
           { _tag: "Camera", frame: "all", duration: 300, minZoom: 0.5, maxZoom: 0.5 }
         ])
         const end = timeline.at(timeline.duration)

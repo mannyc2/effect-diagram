@@ -15,6 +15,7 @@ import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import * as Schema_ from "effect/Schema"
+import { type Of, opt } from "./internal/scene/sceneTypes.ts"
 import type * as Scene from "./Scene.ts"
 
 /** A viewport's brand: an own string key every viewport carries, so a spread keeps it. `isViewport` checks it. */
@@ -23,36 +24,48 @@ export const TypeId = "~effect-diagram/scene/Viewport" as const
 /** The type of a viewport's brand. */
 export type TypeId = typeof TypeId
 
+const _margins = /*#__PURE__*/ (() =>
+  Schema_.Struct({
+    /** Kept clear from the top edge, in px. */
+    top: opt(Schema_.Finite),
+    /** Kept clear from the right edge, in px. */
+    right: opt(Schema_.Finite),
+    /** Kept clear from the bottom edge, in px. */
+    bottom: opt(Schema_.Finite),
+    /** Kept clear from the left edge, in px. */
+    left: opt(Schema_.Finite)
+  }))()
+
 /** Margins in px a viewport keeps text out of, from each edge; 0 when not given. */
-export interface Margins {
-  /** Kept clear from the top edge, in px. */
-  readonly top?: number | undefined
-  /** Kept clear from the right edge, in px. */
-  readonly right?: number | undefined
-  /** Kept clear from the bottom edge, in px. */
-  readonly bottom?: number | undefined
-  /** Kept clear from the left edge, in px. */
-  readonly left?: number | undefined
-}
+export interface Margins extends Of<typeof _margins> {}
+
+const margins: Schema_.Codec<Margins> = _margins
+
+const fitMode = /*#__PURE__*/ (() => Schema_.Literals(["contain", "cover", "none"]))()
 
 /** How a scene of another size takes a viewport: whole inside it, filling it, or as it is. */
-export type FitMode = "contain" | "cover" | "none"
+export type FitMode = Of<typeof fitMode>
+
+const _viewport = /*#__PURE__*/ (() => {
+  const positive = Schema_.Finite.check(Schema_.isGreaterThan(0))
+  return Schema_.Struct({
+    /** The viewport's brand. */
+    [TypeId]: Schema_.tagDefaultOmit(TypeId),
+    /** Its width in CSS px, above 0. */
+    width: positive,
+    /** Its height in CSS px, above 0. */
+    height: positive,
+    /** The margins text keeps out of: a player's controls, captions or a profile cover them. */
+    safe: opt(margins),
+    /** How a scene of another size takes it (`"contain"` when not given). */
+    fit: opt(fitMode),
+    /** What shows behind the scene: the look's `"canvas"`, nothing (`"transparent"`), or any colour. */
+    backdrop: opt(Schema_.String)
+  }).annotate({ identifier: "Viewport" })
+})()
 
 /** A fixed viewport: its size in px, how a scene fits it, what shows behind it and the margins text keeps out of. */
-export interface Viewport {
-  /** The viewport's brand. */
-  readonly [TypeId]: TypeId
-  /** Its width in CSS px, above 0. */
-  readonly width: number
-  /** Its height in CSS px, above 0. */
-  readonly height: number
-  /** The margins text keeps out of: a player's controls, captions or a profile cover them. */
-  readonly safe?: Margins | undefined
-  /** How a scene of another size takes it (`"contain"` when not given). */
-  readonly fit?: FitMode | undefined
-  /** What shows behind the scene: the look's `"canvas"`, nothing (`"transparent"`), or any colour. */
-  readonly backdrop?: string | undefined
-}
+export interface Viewport extends Of<typeof _viewport> {}
 
 /** What the constructors and presets take: any field of a viewport, over the preset's own. */
 export interface ViewportOptions {
@@ -75,18 +88,7 @@ export const isViewport = (u: unknown): u is Viewport => Predicate.hasProperty(u
  * A viewport as data, for configs, RPC and agents: decoding checks a finite size above 0 and brands it; encoding
  * leaves the brand out.
  */
-export const Schema: Schema_.Codec<Viewport, unknown> = /*#__PURE__*/ (() => {
-  const positive = Schema_.Finite.check(Schema_.isGreaterThan(0))
-  const margin = Schema_.optionalKey(Schema_.Finite)
-  return Schema_.Struct({
-    [TypeId]: Schema_.tagDefaultOmit(TypeId),
-    width: positive,
-    height: positive,
-    safe: Schema_.optionalKey(Schema_.Struct({ top: margin, right: margin, bottom: margin, left: margin })),
-    fit: Schema_.optionalKey(Schema_.Literals(["contain", "cover", "none"])),
-    backdrop: Schema_.optionalKey(Schema_.String)
-  }).annotate({ identifier: "Viewport" })
-})()
+export const Schema: Schema_.Codec<Viewport, unknown> = _viewport
 
 /** The given fields that are set, so an option left out keeps the preset's. */
 const given = (options: ViewportOptions | undefined): ViewportOptions => {

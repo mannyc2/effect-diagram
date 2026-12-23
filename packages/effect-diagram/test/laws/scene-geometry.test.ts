@@ -1,4 +1,4 @@
-/** The scene's geometry laws (spec 02 §5): a trace on the outline, farthest along, mapped with its mark, total; the R-tree. */
+/** The scene's geometry laws (spec 02 §5): a trace on the outline, farthest along, mapped with its mark, total; the index. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
 import * as Effect from "effect/Effect"
@@ -22,7 +22,7 @@ describe("the scene's geometry laws", () => {
       expect(r, r.message).toEqual({ law: "traceTotal", ok: true })
     }))
 
-  it.effect("indexAgrees: the R-tree's search and kNearest are a brute force's", () =>
+  it.effect("indexAgrees: the index's search and kNearest are a brute force's", () =>
     Effect.gen(function*() {
       const r = yield* Testing.SceneLaws.indexAgrees({ runs: 60 })
       expect(r, r.message).toEqual({ law: "indexAgrees", ok: true })

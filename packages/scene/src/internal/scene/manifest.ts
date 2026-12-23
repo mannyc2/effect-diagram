@@ -7,8 +7,8 @@
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
+import { isGrain, isImage, isText } from "./guards.ts"
 import type { Defs, EffectDef, Matrix, Scene } from "./sceneTypes.ts"
-import { isGrain, isImage, isText } from "./sceneTypes.ts"
 import { worldMatrix } from "./space.ts"
 
 /**

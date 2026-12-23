@@ -20,7 +20,7 @@ import * as Schema from "effect/Schema"
 import { paints } from "../../core/src/internal/kits/chartPaints.ts"
 import * as Palettes from "../../scene/src/internal/look/palettes.ts"
 import * as Presets from "../../scene/src/internal/look/presets.ts"
-import * as Lints from "../../scene/src/internal/scene/lint.ts"
+import * as Lints from "../../scene/src/internal/scene/legible.ts"
 import * as Manifests from "../../scene/src/internal/scene/manifest.ts"
 import * as Scenes from "../../scene/src/internal/scene/scene.ts"
 

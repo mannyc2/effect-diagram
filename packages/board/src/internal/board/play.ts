@@ -10,7 +10,7 @@ import { restatus } from "./actor.ts"
 import { emit, type Live } from "./live.ts"
 
 /** A frame of a transition with the held part as the target draws it: the part never lags the pointer. */
-export const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined): Scene.Scene =>
+const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | undefined): Scene.Scene =>
   part === undefined
     ? scene
     : {
@@ -23,14 +23,14 @@ export const keep = (scene: Scene.Scene, target: Scene.Scene, part: string | und
 
 /**
  * Runs a change's frames on the board's one playing fiber: a newer change interrupts it. `frames` is given the wait for
- * the next frame, 16 ms on the Clock, the board settled meanwhile: a test steps a change frame by frame. The status is
+ * the next frame (`Live.frame`) on the Clock, the board settled meanwhile: a test steps a change frame by frame. The status is
  * the newest change's to write: an older one, interrupted, leaves it alone.
  */
 export const running = <M, E>(live: Live<M, E>, frames: (next: Effect.Effect<void>) => Effect.Effect<void>) =>
   Effect.suspend(() => {
     const token = {}
     const busy = (on: boolean) => restatus(live, (s) => (s.play === token ? { ...s, busy: on } : s))
-    const next = Effect.andThen(busy(false), Effect.andThen(Effect.sleep(16), busy(true)))
+    const next = Effect.andThen(busy(false), Effect.andThen(Effect.sleep(live.frame), busy(true)))
     const over = restatus(live, (s) => (s.play === token ? { ...s, play: undefined, busy: false } : s))
     return Effect.uninterruptible(Effect.andThen(
       restatus(live, (s) => ({ ...s, play: token, busy: true })),
@@ -50,7 +50,7 @@ export const cut = <M, E>(live: Live<M, E>, scene: Scene.Scene): Effect.Effect<v
  * A change from one scene to another as the board plays it: `Transition.between` for 200 ms unless `motion` says
  * otherwise, in its reduced form (a cut or a cross-fade) for a reader who asks for less motion.
  */
-export const changeOf = (
+const changeOf = (
   reduced: boolean,
   from: Scene.Scene,
   to: Scene.Scene,

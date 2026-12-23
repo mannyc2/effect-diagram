@@ -166,7 +166,7 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab,
    * the grab is the centre; held there, an edit from elsewhere puts the slider at 104. Regenerated for the drag's grab,
    * 104 is guessed at (104, 50) and 100 at (100, 50), under the pointer: the match takes 100 (gap 0, against 4), and
    * law 14 keeps the knob's box at 95 every frame (the scene on screen till 100's render lands). The engine asked for
-   * the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part, m.pointer)`, where a respec asks at
+   * the spec at the pointer (engine.ts `Regenerate`: `specAt(state, scene, part, m.pointer)`, where a respec asks at
    * the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at u = 0.1: 104 was guessed at
    * (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own state, drawn as the new
    * scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99, every frame, as tremor
@@ -176,7 +176,7 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab,
    * EDIT_MOVES_HELD's, below.
    */
   it.effect(
-    "a target guessing by the grab at `at`, regenerated while the pointer is still, is guessed for the drag's grab: the state pressed keeps the match, the knob at 95 (actor.ts Regenerate asks as engine.ts respec does)",
+    "a target guessing by the grab at `at`, regenerated while the pointer is still, is guessed for the drag's grab: the state pressed keeps the match, the knob at 95 (engine.ts Regenerate asks as engine.ts respec does)",
     () =>
       Effect.gen(function*() {
         expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(["value=100", 95], 17))
@@ -192,7 +192,7 @@ describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part keeps it wher
    * its box at 95; an edit from elsewhere puts the slider at 104, and the rebase keeps no choice (each writes the
    * knob's value, which the edit wrote). The start, now 104, shows. Law 14(a) holds the held part's grab within 0.5
    * screen px of the pointer through an edit: the knob's box at 95, every frame. The engine draws the start as the
-   * edit's scene draws it: once the start showed, the scene kept on screen went at once (actor.ts `reflowIn`), and the
+   * edit's scene draws it: once the start showed, the scene kept on screen went at once (engine.ts `reflowIn`), and the
    * reflow eased only the marks the drag does not hold (reflow.ts), so the knob's box was at 99, 4 px off, every frame.
    * Now the drag keeps the held part where the edit found it on screen while the pointer rests (`Memory.hold`): 95.
    */
@@ -206,7 +206,7 @@ describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part keeps it wher
   })
 
   it.effect(
-    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (actor.ts reflowIn, Memory.hold)",
+    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (engine.ts reflowIn, Memory.hold)",
     () =>
       Effect.gen(function*() {
         const s = yield* rebasedAt104
@@ -241,7 +241,7 @@ describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part keeps it wher
    * 95.
    */
   it.effect(
-    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (actor.ts reflowIn, Memory.hold)",
+    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (engine.ts reflowIn, Memory.hold)",
     () =>
       Effect.map(
         regeneratedKnobs(Drag.start, byGrab()),
@@ -257,7 +257,7 @@ describe("COALESCED: a 60 Hz move matches at each point coalesced into it, then 
    * is 9 px nearer than 100, past the 8 px stickiness, and takes it; 108 and 105 hold it (100 is 3 px nearer at most);
    * at 102, 100 is 9 px nearer and takes it back: "", value=113, "". Law 12 sends the same path at 60 Hz, every other
    * point coalesced into the next sample (103 into 106, 111 into 108, 105 into 102), and asks for the same deduplicated
-   * matches. The engine matched a move at its `at` alone (kernel.ts `defaultKernel.matched`; actor.ts runs `step` on
+   * matches. The engine matched a move at its `at` alone (kernel.ts `defaultKernel.matched`; engine.ts runs `step` on
    * each point it gives), the coalesced points feeding the velocity only, so 111 was never matched and the start held
    * at 106, 108 and 102: "". Now it matches each coalesced point in turn, then the move's own: the 120 Hz matches, and
    * the docs body's `rateInvariance` holds. A kernel matching a move at its `at` alone gives "" at 60 Hz again.

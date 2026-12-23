@@ -1,18 +1,17 @@
 /**
- * The board's view's definition (`BoardView.make`), which its update, view and subscriptions are typed against: its
- * props, Model and messages, and what a plugin is. The board's view adapter rides in the props through
+ * The board's view's definition (`BoardView.make`), which its update, view and mount are typed against: its props,
+ * Model and message, and what a plugin is. The board's view adapter rides in the props through
  * `Schema.declare`, never serialized, as do the page's plugins, each placed over that adapter by `make`.
  */
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
-import type { View } from "effect/ui"
+import { UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type * as Board from "../../Board.ts"
 import { keyed, memoAll } from "../memo.ts"
 import { Heard } from "./heard.ts"
-import { BoardViewMessage, Scheme } from "./messages.ts"
 import { Seen, ViewedSchema } from "./seen.ts"
 
 /**
@@ -66,8 +65,8 @@ const placings = /*#__PURE__*/ keyed<ReadonlyArray<Placed>>()
 
 /**
  * The page's plugins placed over `adapter` (`placedOf`), the same array for the same adapter and plugins, each told by
- * its id and members (L6): so `plugins.zoomHud()` made again is the same, and a view that calls `BoardView.make` on
- * every render keeps its chord Command (`update.ts`'s `chordOf`). A plugin made with arguments (`build`, `cards`,
+ * its id and members (L6): so `plugins.zoomHud()` made again is the same, and a page that calls `BoardView.make` on
+ * every render gives the view the same props. A plugin made with arguments (`build`, `cards`,
  * `copy`) is the same only when the page keeps it.
  * @stability experimental
  */
@@ -77,6 +76,8 @@ export const placedAll = <M>(adapter: Board.ViewAdapter<M>, plugins: ReadonlyArr
     [adapter, ...Array.flatMap(plugins, (p) => [p.id, p.overlay, p.toolbar, p.chord])],
     () => Array.map(plugins, (plugin) => placedOf(plugin, adapter))
   )
+
+const Scheme = /*#__PURE__*/ Schema.Literals(["light", "dark", "attribute", "auto"])
 
 const isPlaced = (u: unknown): u is ReadonlyArray<Placed> => Array.isArray(u)
 
@@ -92,16 +93,12 @@ export const BoardViewProps = /*#__PURE__*/ Schema.Struct({
 })
 
 /**
- * The board's view's Model: the pointer's samples counted, so the board reads them in order whatever adapter it was
- * given, and the live region's words: the board's, as it says them (`Heard`), and the view's own (focus from the
- * keyboard, a plugin's chord). The board's words are the board's to say since M2, so the view keeps nothing of the
- * board's last change to read the next one against.
+ * The board's view's one message: the live region's words, the board's, as it says them (`Heard`), or the view's own
+ * (focus from the keyboard, a plugin's chord). Its input goes straight to the board (`gestures.ts`).
  * @stability unstable
  */
-export const BoardViewModel = /*#__PURE__*/ Schema.Struct({
-  seq: Schema.Finite,
-  said: Schema.String
-})
+export const BoardViewMessage = /*#__PURE__*/ UiSchema.TaggedEnum({ Said: { words: Schema.String } })
+export type BoardViewMessage = typeof BoardViewMessage.Type
 
 /**
  * The board's view's definition, which `make` writes once `component.ts` finishes it. It reads the board through
@@ -112,7 +109,7 @@ export const BoardViewModel = /*#__PURE__*/ Schema.Struct({
 export const BoardViewDef = /*#__PURE__*/ Html.component({
   name: "BoardView",
   props: BoardViewProps,
-  model: BoardViewModel,
+  model: /*#__PURE__*/ Schema.Struct({ said: Schema.String }),
   message: BoardViewMessage,
   reads: {
     board: { provider: Seen, select: (_model, props) => props.adapter },

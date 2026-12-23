@@ -53,7 +53,7 @@ const reading = (land: Land) =>
     const m = yield* made({ animate: true })
     yield* carry(m, Array.take(handPath((yield* m.state).scene), 15))
     for (let t = 0; t < 400; t += 16) yield* tick(m)
-    const was = m.live.doc.value.look
+    const was = m.live.committed.value.doc.look
     const look = Look.merge(was, { defs: { effects: { glow: GLOW } } })
     const frames = m.live.log?.frames ?? []
     const seen = frames.length

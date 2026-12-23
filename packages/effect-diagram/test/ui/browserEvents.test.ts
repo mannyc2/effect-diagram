@@ -12,6 +12,7 @@ import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
@@ -19,7 +20,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Mount } from "effect/ui"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
-import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+import { TakeInput } from "../../../board/src/ui/board/gestures.ts"
+import { inputsOf } from "./inputs.ts"
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -40,7 +42,7 @@ describe("the board under the events Chrome fires", () => {
    * dropping it there. Expected: a view's end ends the drag its pointer holds, as the pointer's cancel would: the board
    * idle again at the version it began at. A view mounted again over it then carries nothing: the mouse's move with no
    * button held, 20 px on from where the drag was let go, is a hover, and the board stays at that version. Fixed: the
-   * view keeps the pointers it pressed on the board, and its end cancels each it left there (`pressed.ts`).
+   * view keeps the pointers it pressed on the board, and its end cancels each it left there (`telling`).
    */
   it.effect(
     "a view unmounted mid-drag leaves its board holding nothing: idle, at the version it began at, and a view mounted again carries nothing (UNMOUNT_HELD)",
@@ -55,9 +57,9 @@ describe("the board under the events Chrome fires", () => {
         yield* Effect.scoped(Effect.gen(function*() {
           const t = yield* TestBoard.mount(recorded, BoardView.make(recorded.board))
           // Pressed on it and carried 40 px right: past the board's 3 px slop, so it drags.
-          yield* t.answer(TrackGestures.name, Gesture.Down({ ...docs, pointer: 1 }))
+          yield* t.down(docs)
           for (let i = 1; i <= 4; i++) {
-            yield* t.answer(TrackGestures.name, Gesture.Move({ x: docs.x + 10 * i, y: docs.y, pointer: 1 }))
+            yield* t.move({ x: docs.x + 10 * i, y: docs.y })
             yield* t.frame(16)
           }
           expect((yield* now).interaction).toBe("Dragging")
@@ -66,7 +68,7 @@ describe("the board under the events Chrome fires", () => {
         expect(yield* now).toEqual({ interaction: "Idle", version: began })
         yield* Effect.scoped(Effect.gen(function*() {
           const again = yield* TestBoard.mount(recorded, BoardView.make(recorded.board))
-          yield* again.answer(TrackGestures.name, Gesture.Move({ x: docs.x + 60, y: docs.y, pointer: 1 }))
+          yield* again.hover({ x: docs.x + 60, y: docs.y })
           yield* again.frame(16)
           expect((yield* now).interaction).not.toBe("Dragging")
           expect((yield* now).version).toBe(began)
@@ -93,13 +95,10 @@ describe("the board under the events Chrome fires", () => {
         const node = document.createElement("div")
         page.append(node)
         document.body.append(page)
-        const got: Array<string> = []
+        const board = yield* Board.make(Kanban, kanban, { width: 640 })
+        const { props, given } = inputsOf(board)
         yield* Effect.forkScoped(
-          Mount.run(TrackGestures, {
-            node,
-            args: { wheelBehavior: undefined },
-            send: (g) => Effect.sync(() => void got.push("pointer" in g ? `${g._tag} ${g.pointer}` : g._tag))
-          }),
+          Mount.run(TakeInput, { node, args: props, send: () => Effect.void }),
           { startImmediately: true }
         )
         // The mouse as Chrome fired it: pressed, its capture shown at its first move, two moves with the button held.
@@ -131,6 +130,7 @@ describe("the board under the events Chrome fires", () => {
         document.body.dispatchEvent(mouse("pointermove", docs.x + 30, -1, 1))
         document.body.dispatchEvent(mouse("pointerup", docs.x + 30, 0, 0))
         yield* TestHost.settle
+        const got = Array.map(given, (g) => "pointer" in g ? `${g._tag} ${g.pointer}` : g._tag)
         expect(got).toEqual(["Down 1", "Up 1", "Down 1", "Move 1", "Move 1", "Cancel 1"])
       }))
   )

@@ -58,7 +58,7 @@ export interface Kernel {
   readonly drawFrom: (press: Scene.Scene, epoch: Scene.Scene) => Scene.Scene
   /**
    * Whether a regenerating rebase asks the target for its spec at the drag's grab in the edit's scene, as a chained
-   * state's spec is asked (`Actor.respec`), rather than at the pointer.
+   * state's spec is asked (`Drag.respec` in `engine.ts`), rather than at the pointer.
    */
   readonly regrab: boolean
   /** Whether the status is written on going from `before` to `after`: only when it changes. */

@@ -80,10 +80,10 @@ const moved = (keeping: Keeping) =>
     })
     yield* keeping.edit(board, move("done"))
     const edited = Array.flatMap(yield* told, (e) => (isEdited(e) ? [{ [e.version]: paths(e.patch) }] : []))
-    const steps = Array.map(live.doc.value.history.done, (e) => paths(e.patch))
+    const steps = Array.map(live.committed.value.doc.history.done, (e) => paths(e.patch))
     const before = [...asked]
     yield* board.undo
-    const { assigned, column } = named(live.doc.value.model)
+    const { assigned, column } = named(live.committed.value.doc.model)
     return { asked: before, edited, steps, undone: { column, assigned } }
   }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 

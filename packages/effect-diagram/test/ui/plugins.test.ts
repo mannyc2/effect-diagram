@@ -34,7 +34,6 @@ import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { placedAll } from "../../../board/src/ui/board/definition.ts"
 import { guidesOf } from "../../../board/src/ui/board/plugins/snapGuides.ts"
-import { chordOf } from "../../../board/src/ui/board/update.ts"
 import { logged, mark } from "./log.ts"
 
 /** Whether a test host's node is an element. */
@@ -300,7 +299,7 @@ describe("BoardView.make", () => {
 
   /**
    * L6: a view that calls `make` on every render, its plugins made again each time, places them once: the same placed
-   * array for the same adapter and plugins (each by its id and members), so the chord Command memo (`chordOf`) hits.
+   * array for the same adapter and plugins (each by its id and members), so the view's props stay as they were.
    * Another adapter, or another plugin made with its own arguments, is placed anew.
    */
   it.effect("places the same plugins over the same adapter once, made again or not", () =>
@@ -313,7 +312,6 @@ describe("BoardView.make", () => {
       ]
       const placed = placedAll(board.viewAdapter, fresh())
       expect(placedAll(board.viewAdapter, fresh())).toBe(placed)
-      expect(chordOf(placedAll(board.viewAdapter, fresh()))).toBe(chordOf(placed))
       expect(placedAll(board.viewAdapter, [])).not.toBe(placed)
       const narrow = yield* Board.make(Kanban, kanban, { width: 400 })
       expect(placedAll(narrow.viewAdapter, fresh())).not.toBe(placed)

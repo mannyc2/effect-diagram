@@ -19,15 +19,15 @@ import type { CameraOptions, Input } from "./stageTypes.ts"
 /** The zoom steps the keys walk when the page gives none. */
 export const ZOOM_STEPS: ReadonlyArray<number> = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]
 
-/** The viewport the stage's camera is read in: none, so its `(x, y)` is the scene point at the view's `(0, 0)`. */
-const AT_ORIGIN: Scene.Size = { width: 0, height: 0 }
+/** A viewport of no size: a camera read over it has its point at the view's `(0, 0)`. */
+export const AT_ORIGIN: Scene.Size = { width: 0, height: 0 }
 
-/** The scene point a view point shows. */
-export const toScene = (camera: Camera.Camera, at: Scene.Point): Scene.Point =>
+/** The scene point a view point shows through a stage's camera, or a drag's. */
+export const sceneAt = (camera: Camera.Camera, at: Scene.Point): Scene.Point =>
   Option.getOrElse(Camera.unproject(camera, AT_ORIGIN, at), () => at)
 
-/** The view point a scene point shows at. */
-export const toView = (camera: Camera.Camera, at: Scene.Point): Scene.Point => Camera.project(camera, AT_ORIGIN, at)
+/** The view point a scene point shows at through a stage's camera, or a drag's. */
+export const screenAt = (camera: Camera.Camera, at: Scene.Point): Scene.Point => Camera.project(camera, AT_ORIGIN, at)
 
 /** The zoom steps in order, and the bounds every zoom is kept within. */
 export interface Bounds {
@@ -77,7 +77,7 @@ const { $match: matchCameraInput } = /*#__PURE__*/ Data.taggedEnum<CameraInput>(
 
 /** The camera moved by a wheel's deltas, in view px. */
 const panned = (camera: Camera.Camera, dx: number, dy: number): Camera.Camera => {
-  const [from, to] = [toScene(camera, { x: 0, y: 0 }), toScene(camera, { x: dx, y: dy })]
+  const [from, to] = [sceneAt(camera, { x: 0, y: 0 }), sceneAt(camera, { x: dx, y: dy })]
   return Camera.panBy(camera, { x: to.x - from.x, y: to.y - from.y })
 }
 

@@ -36,7 +36,7 @@
  *
  * A board is also a film's host and one of a film's cast (DESIGN-3 §15, §9 item 7): `page` reads its parts as the
  * page a line plans on, `host` adds its view as the screen and its pointer as the input, and `cast` draws it in a
- * film at any time, its drags replayed from their presses.
+ * film at any time, as a board like it, given the film's inputs, shows it.
  *
  * Sources: d3 (session with SubscriptionRef, mailbox, PubSub, versioned patches, veto, restyle by patch, resize
  * re-forms), d2 (drag states drive gestures), d4 (snapshot for agents), s1 (the session), today's board (motion).
@@ -209,10 +209,9 @@ export const host: <M>(
  * board as it shows then, answering those lines' inputs as `Film.perform` sends them to a host and a live board
  * answers `host`'s. A grip presses it, the part held is carried to its holder's point on each frame, the first move
  * past the slop starts the part's drag, and a drop lands what the drag shows through the board's checks and its
- * `accept`. A frame inside a drag is found by replaying the drag's own inputs from its press, at the film's frame
- * times, every render landed (`Drag.play`); a change of the state shown plays as the board plays it, sampled at the
- * film's time. The frames are worked out once, the first time one is asked for, so the film gives the same frame for
- * the same time in any order. The board starts as it stands when the cast is made, and is not changed by it.
+ * `accept`. The frames are those a board like it, made as it stands when the cast is, shows on a clock the film steps,
+ * each read once every render has landed: worked out once, the first time one is asked for, so the film gives the same
+ * frame for the same time in any order. The board itself is not changed.
  *
  * @stability unstable
  */

@@ -28,7 +28,8 @@ import * as Ref from "effect/Ref"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { heldOf, statusOf } from "../../../board/src/internal/board/actor.ts"
+import { statusOf } from "../../../board/src/internal/board/actor.ts"
+import { heldOf } from "../../../board/src/internal/stage/hand.ts"
 import { carry, handPath, type Made, made } from "./flow.ts"
 
 const ROOM = 256
@@ -113,10 +114,10 @@ describe("the board's mailbox", () => {
       yield* Deferred.await(asked)
       yield* sending(m, ROOM - (yield* Queue.size(m.live.mailbox)))
       expect(yield* m.board.edit(titled(1))).toBe(1)
-      expect([(yield* heldOf(m.live))?.baseVersion, (yield* heldOf(m.live))?.rebasing]).toEqual([0, true])
+      expect([(yield* heldOf(m.live))?.baseVersion, (yield* Ref.get(m.live.actor)).rebasing]).toEqual([0, true])
       yield* Deferred.succeed(gate, undefined)
       yield* m.settle
-      expect([(yield* heldOf(m.live))?.baseVersion, (yield* heldOf(m.live))?.rebasing]).toEqual([1, false])
+      expect([(yield* heldOf(m.live))?.baseVersion, (yield* Ref.get(m.live.actor)).rebasing]).toEqual([1, false])
       expect((yield* m.state).interaction._tag).toBe("Dragging")
     }).pipe(Effect.scoped, Effect.provide(Testing.TestTextMetrics.layer())))
 })

@@ -1,6 +1,6 @@
 /**
  * The live board's context, which every step of the session shares (`Live`): its type and options; its document and
- * the drawing of it, in `TxRef`s only a commit writes and only a transaction reads; what its actor keeps beside them
+ * the drawing of it, in one `TxRef` only a commit writes; what its actor keeps beside them
  * (`actor.ts`); the state a view reads, published from them; its streams. With it, the small steps every other part
  * takes: draw, publish the state, show a frame, tell an event, put a message in the mailbox, run a commit's transaction.
  */
@@ -25,14 +25,15 @@ import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
-import * as ScopedRef from "effect/ScopedRef"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import { sceneAt } from "../stage/camera.ts"
+import * as Hand from "../stage/hand.ts"
 import { hoveredPart, isDragging, isHover, isInteraction, matchInteraction } from "../stage/stageTypes.ts"
 import type * as A11y from "./a11y.ts"
-import { type Acting, type ActorState, amend, dragOf, drew, heldOf, letGo, restatus } from "./actor.ts"
+import { type Acting, amend, drew, restatus } from "./actor.ts"
 import type {
   AcceptResult,
   Author,
@@ -52,7 +53,7 @@ import type { Marks } from "./history.ts"
 import type { Tally } from "./observed.ts"
 import type { Outgoing } from "./persistence.ts"
 import { changed, invalidated, type Reactive } from "./reactive.ts"
-import { atHome, home, sceneAt } from "./space.ts"
+import { atHome, home } from "./space.ts"
 import { labelOf, selected, unpinned } from "./words.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
@@ -110,29 +111,24 @@ export interface Landed {
   readonly ops: Patch.Patch
 }
 
-/** What a change read before it was made: the document, its drawing and the changes landed lately, as committed. */
+/** What the board has committed, replaced whole by one commit, and what a change read before it was made. */
 export interface Base<M> {
   readonly doc: BoardDoc<M>
+  /** The document's drawing. */
   readonly drawn: Drawn
+  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
   readonly landed: ReadonlyArray<Landed>
 }
 
+/** The document, its drawing and the changes landed lately, as committed now. */
+export const baseOf = <M, E>(live: Live<M, E>): Effect.Effect<Base<M>> => Effect.tx(TxRef.get(live.committed))
+
 /** The document as committed now. */
-export const docOf = <M, E>(live: Live<M, E>): Effect.Effect<BoardDoc<M>> => Effect.tx(TxRef.get(live.doc))
+export const docOf = <M, E>(live: Live<M, E>): Effect.Effect<BoardDoc<M>> => Effect.map(baseOf(live), (b) => b.doc)
 
 /** The committed drawing's scene now: what a change plays to, read again as it plays (`play.ts`). */
 export const drawnScene = <M, E>(live: Live<M, E>): Effect.Effect<Scene.Scene> =>
-  Effect.tx(Effect.map(TxRef.get(live.drawn), (drawn) => drawn.scene))
-
-/** The document, its drawing and the changes landed lately, as committed now, read in one transaction. */
-export const baseOf = <M, E>(live: Live<M, E>): Effect.Effect<Base<M>> =>
-  Effect.tx(Effect.gen(function*() {
-    return {
-      doc: yield* TxRef.get(live.doc),
-      drawn: yield* TxRef.get(live.drawn),
-      landed: yield* TxRef.get(live.landed)
-    }
-  }))
+  Effect.map(baseOf(live), (b) => b.drawn.scene)
 
 /**
  * A change made ready outside any transaction (`commit.ts`): what it lands, and how; the drawing of what it lands; and
@@ -194,6 +190,8 @@ export interface Live<M, E> extends Acting<M> {
   readonly options: Omit<Options<M>, "accept">
   /** The drags (`Options.target`, else the diagram's own). */
   readonly target: Diagram.DragTarget<M>
+  /** Whether a choice changes the model (as `Diagram.moves` leaves out `stay`). */
+  readonly counts: (choice: Diagram.Choice) => boolean
   /** The page's veto, given the services it was made with (`Options.accept`). */
   readonly accept: ((change: Change<M>) => Effect.Effect<AcceptResult>) | undefined
   readonly bindings: ReadonlyArray<Binding<M>>
@@ -212,14 +210,8 @@ export interface Live<M, E> extends Acting<M> {
   readonly mailbox: Queue.Queue<Message>
   /** The camera a page moves (`Board.camera`); the state shows it. */
   readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
-  /** The scope of the drag in hand, its session in it: a new drag's replaces it, a drag's end closes it. */
-  readonly drag: ScopedRef.ScopedRef<Option.Option<Drag.Session<M, Diagram.Choice>>>
-  /** The document: one commit writes it whole (`commit.ts`). */
-  readonly doc: TxRef.TxRef<BoardDoc<M>>
-  /** The document's drawing, written with it. */
-  readonly drawn: TxRef.TxRef<Drawn>
-  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
-  readonly landed: TxRef.TxRef<ReadonlyArray<Landed>>
+  /** The document and its drawing: one commit writes them whole (`commit.ts`). */
+  readonly committed: TxRef.TxRef<Base<M>>
   /** Every event, told in the transaction a commit lands in: what `Board.events` reads. */
   readonly bus: TxPubSub.TxPubSub<Event>
   /** Each commit's entry for the host's `Persistence`, offered in its transaction; none without one. */
@@ -253,6 +245,8 @@ export interface Live<M, E> extends Acting<M> {
   readonly decide: Conflict.Rule
   /** How a drag reads the board's camera (`space.ts`'s `dragCamera`, or a test's mutant). */
   readonly dragCamera: (camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera
+  /** How long a frame of a change lasts, ms: 16, or a film's own. */
+  readonly frame: number
   /** Whether the reader asks for less motion (`Preferences`), as they ask now. */
   readonly reduced: () => boolean
   /**
@@ -296,7 +290,7 @@ export const formed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
 export const LIVE: unique symbol = /*#__PURE__*/ Symbol("effect-diagram/board/Live")
 
 const isLive = (u: unknown): u is Live<unknown, unknown> =>
-  Predicate.hasProperty(u, "doc") && Predicate.hasProperty(u, "diagram") && Predicate.hasProperty(u, "ref")
+  Predicate.hasProperty(u, "committed") && Predicate.hasProperty(u, "diagram") && Predicate.hasProperty(u, "ref")
 
 /** The live context behind a board, or a defect: only `Board.make` makes a board. */
 export const liveOf = (board: object): Live<unknown, unknown> =>
@@ -316,16 +310,6 @@ export const draw = <M, E>(
   width?: number,
   last?: Scene.Scene,
   near = false
-) => Effect.tap(drawOf(live, model, look, width, last, near), () => drew(live))
-
-/** A drawing as `draw` makes it, not counted among the board's draws: what a film of the board lands a drop with. */
-export const drawOf = <M, E>(
-  live: Live<M, E>,
-  model: M,
-  look: Look.Look,
-  width?: number,
-  last?: Scene.Scene,
-  near = false
 ) =>
   Effect.flatMap(Ref.get(live.actor), ({ sizes }) =>
     Diagram.drawTotal(live.diagram, model, {
@@ -333,45 +317,21 @@ export const drawOf = <M, E>(
       width,
       previous: near ? last : undefined,
       layout: last && sized(last, sizes)
-    })).pipe(Effect.provideContext(live.services))
+    })).pipe(Effect.provideContext(live.services), Effect.tap(() => drew(live)))
 
-/** Ends the held drag, if any, without playing a transition: its scope closed, its session with it. */
+/** Ends the drag in hand, if any, with no transition; the status forgets its preview, so who waits on it looks again. */
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
-  Effect.flatMap(
-    letGo(live),
-    (h) => (dragOf(h) === undefined ? Effect.void : ScopedRef.set(live.drag, Effect.succeedNone))
-  )
-
-/** The middle of a part's main mark: where the keys pick the part up, and a press tests whether it moves. */
-export const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
-  const m = Drag.mainMarks(scene).get(part)
-  if (m === undefined) return undefined
-  const b = Scene.bounds([m])
-  return { x: b.x + 0.5 * b.width, y: b.y + 0.5 * b.height }
-}
-
-/**
- * The part's drag for a press at `at` (a scene point) and how many actions it reaches; undefined where none of them
- * changes the model (as `Diagram.moves` leaves out `stay`).
- */
-export const pressed = <M, E>(
-  live: Live<M, E>,
-  s: State<M>,
-  part: string,
-  at: Scene.Point
-): { readonly spec: Drag.Spec<M, Diagram.Choice>; readonly reached: number } | undefined => {
-  const spec = live.target.specAt(s.model, s.scene, part, at)
-  const reached = Drag.reach(spec, live.target)
-  return Array.some(reached, (choice) => choice.patch.length > 0) ? { spec, reached: reached.length } : undefined
-}
+  Effect.andThen(Hand.abort(live), restatus(live, (s) => (s.shown === undefined ? s : { ...s, shown: undefined })))
 
 /** Whether a part moves, pressed at its centre; kept for the scene, so a walk tests each part once while drawn. */
-export const movable = <M, E>(live: Live<M, E>, s: State<M>, part: string): boolean => {
+export const movable = <M, E>(
+  live: Live<M, E>,
+  s: Pick<State<M>, "model" | "scene">,
+  part: string
+): boolean => {
   const known = live.moves.get(s.scene) ?? new Map<string, boolean>()
   live.moves.set(s.scene, known)
-  const was = known.get(part)
-  if (was !== undefined) return was
-  const moves = pressed(live, s, part, middle(s.scene, part) ?? { x: 0, y: 0 }) !== undefined
+  const moves = known.get(part) ?? Hand.moves(live, { state: s.model, scene: s.scene }, part)
   known.set(part, moves)
   return moves
 }
@@ -409,18 +369,18 @@ type Viewing<M> = Pick<State<M>, "selection" | "interaction">
 /**
  * The state as a view reads it: the document and its drawing as committed, and the camera, over the view's own (`s`'s
  * selection and interaction). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no
- * longer held shows as idle once its end is settled: its drop's own commit, or the end itself (`ending`).
+ * longer held shows as idle once its end is settled: its drop's own commit, or the end itself (`Hand.ending`).
  */
 const project = <M>(
   { doc, drawn }: Base<M>,
   camera: Camera.Camera,
-  actor: ActorState<M>,
+  { ending, held }: Hand.Hand<M, Diagram.Choice>,
   s: State<M>
 ): State<M> => {
   const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
   const kept = (part: string) => present === undefined || present.has(part)
   const i = s.interaction
-  const gone = (isDragging(i) && actor.held === undefined && !actor.ending) || (isHover(i) && !kept(i.part))
+  const gone = (isDragging(i) && held === undefined && !ending) || (isHover(i) && !kept(i.part))
   return {
     ...s,
     model: doc.model,
@@ -503,14 +463,9 @@ export const handling = <M, E>(live: Live<M, E>, handle: Effect.Effect<void>): E
  */
 export const due = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.uninterruptible(Effect.gen(function*() {
-    if (dragOf(yield* heldOf(live)) === undefined) return
-    const { version } = yield* docOf(live)
-    const asks = yield* Ref.modify(live.actor, (a) => {
-      const h = a.held
-      return h === undefined || dragOf(h) === undefined || h.rebasing || h.baseVersion === version
-        ? [false, a]
-        : [true, { ...a, held: { ...h, rebasing: true } }]
-    })
+    const h = yield* Hand.heldOf(live)
+    if (h?.drag === undefined || h.baseVersion === (yield* docOf(live)).version) return
+    const asks = yield* Ref.modify(live.actor, (a) => [!a.rebasing, a.rebasing ? a : { ...a, rebasing: true }])
     if (asks) yield* post(live, REBASE)
   }))
 
@@ -541,9 +496,12 @@ const hovered = <M>(
  * none. The state's own interaction where the mouse has no point (none has moved, or it left the box) or a part is in
  * hand: pressed, dragged, or let go and not yet ended.
  */
-const underMouse = <M, E>(live: Live<M, E>, actor: ActorState<M>, s: State<M>): Interaction => {
-  const mouse = actor.pointers.mouse
-  if (mouse === undefined || actor.held !== undefined || isDragging(s.interaction)) return s.interaction
+const underMouse = <M, E>(
+  live: Live<M, E>,
+  { held, pointers: { mouse } }: Hand.Hand<M, Diagram.Choice>,
+  s: State<M>
+): Interaction => {
+  if (mouse === undefined || held !== undefined || isDragging(s.interaction)) return s.interaction
   const part = Option.getOrUndefined(Scene.hit(s.scene, sceneAt(live.dragCamera(s.camera, s.scene), mouse.at)))?.part
   return part === undefined ? IDLE : { _tag: "Hover", part }
 }
@@ -577,11 +535,11 @@ const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
       Effect.gen(function*() {
         yield* moved
         const base = yield* baseOf(live)
-        const actor = yield* Ref.get(live.actor)
+        const hand = yield* Ref.get(live.hand)
         const asked = next === undefined ? s : { ...s, ...next }
-        const projected = project(base, yield* SubscriptionRef.get(live.camera), actor, asked)
+        const projected = project(base, yield* SubscriptionRef.get(live.camera), hand, asked)
         const now = ask.rehover === true
-          ? { ...projected, interaction: underMouse(live, actor, projected) }
+          ? { ...projected, interaction: underMouse(live, hand, projected) }
           : projected
         const keys = reactive === undefined ? [] : yield* changed(reactive, s, now, base.doc.history)
         return same(s, now)
@@ -650,7 +608,7 @@ export const tell = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> 
 
 /**
  * The boards whose drag's drop the fiber lands (`input.ts`'s `decided`): a commit there that moves the document's
- * version is the drop's own, and settles the drag's end as landed (`ActorState.ending`). The fiber's own, so another's
+ * version is the drop's own, and settles the drag's end as landed (`Hand.ending`). The fiber's own, so another's
  * change landing while the drop waits in `accept` settles nothing.
  */
 export class Dropping extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
@@ -668,14 +626,12 @@ export const dropping = <M, E, A, Err, R>(
   })
 
 /** The transaction, and whether it moved the document's version: a change it landed. */
-const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) => {
-  const version = Effect.map(TxRef.get(live.doc), (doc) => doc.version)
-  return Effect.tx(Effect.gen(function*() {
-    const was = yield* version
+const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) =>
+  Effect.tx(Effect.gen(function*() {
+    const was = yield* docOf(live)
     const value = yield* transaction
-    return { value, moved: (yield* version) !== was }
+    return { value, moved: (yield* docOf(live)).version !== was.version }
   }))
-}
 
 /**
  * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the
@@ -694,7 +650,7 @@ export const committing = <M, E, A>(
       Effect.onExit(Effect.tap(moving(live, transaction), () => formed(live)), (exit) =>
         Effect.gen(function*() {
           const drops = Exit.isSuccess(exit) && exit.value.moved && (yield* Dropping).includes(live)
-          if (drops) yield* amend(live, { ending: false })
+          if (drops) yield* Hand.amend(live, { ending: false })
           told.hoverGone = yield* publish(live)
         })),
       ({ value }) => ({ value, hoverGone: told.hoverGone })

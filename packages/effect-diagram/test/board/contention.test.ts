@@ -58,14 +58,14 @@ const contend = (editor: Editor, base: number | undefined) =>
     yield* Deferred.succeed(a.release, undefined)
     const ea = yield* Fiber.join(fa)
     const eb = yield* Fiber.join(fb)
-    const { column, todo } = named(live.doc.value.model)
+    const { column, todo } = named(live.committed.value.doc.model)
     return {
       together,
       bFirst,
       a: outcome(ea),
       b: outcome(eb),
       asked: [a.asked, b.asked],
-      version: live.doc.value.version,
+      version: live.committed.value.doc.version,
       model: { todo, column },
       told: Array.flatMap(yield* told, (e) => (isDrawn(e) ? [] : [e._tag]))
     }

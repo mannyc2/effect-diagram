@@ -9,7 +9,8 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as TxRef from "effect/TxRef"
-import { amend, dragOf, heldOf } from "./actor.ts"
+import { heldOf } from "../stage/hand.ts"
+import { amend } from "./actor.ts"
 import type { Size } from "./boardTypes.ts"
 import { drawnIn } from "./commit.ts"
 import { abortDrag, type Base, baseOf, committing, draw, type Drawn, drawnScene, type Live, tell } from "./live.ts"
@@ -43,11 +44,10 @@ const redraw = <M, E>(
     const committed = yield* committing(
       live,
       Effect.gen(function*() {
-        const doc = yield* TxRef.get(live.doc)
-        const was = yield* TxRef.get(live.drawn)
-        if (doc.version !== base.doc.version || doc.look !== base.doc.look || was !== base.drawn) return false
-        if (look !== doc.look) yield* TxRef.set(live.doc, { ...doc, look })
-        yield* TxRef.set(live.drawn, drawn)
+        const now = yield* baseOf(live)
+        const { look: was, version } = now.doc
+        if (version !== base.doc.version || was !== base.doc.look || now.drawn !== base.drawn) return false
+        yield* TxRef.set(live.committed, { ...now, doc: { ...now.doc, look }, drawn })
         return true
       })
     )
@@ -118,6 +118,6 @@ export const retheme = <M, E>(live: Live<M, E>, look: Look.Look): Effect.Effect<
   Effect.gen(function*() {
     const done = yield* redraw(live, (base) => relooked(live, base, look))
     if (Option.isNone(done) || done.value.drawn === done.value.base.drawn) return
-    if (dragOf(yield* heldOf(live)) === undefined) yield* play(live, drawnScene(live))
+    if ((yield* heldOf(live))?.drag === undefined) yield* play(live, drawnScene(live))
     yield* told(live, done.value)
   })

@@ -1,6 +1,6 @@
 /**
- * A browser's hands for `TestBoard`, where the test has a DOM (happy-dom's, a browser's): the view's gesture mount
- * (`TrackGestures`, with the args the view gave it) runs on a box of the hands' own, and each hand fires there the
+ * A browser's hands for `TestBoard`, where the test has a DOM (happy-dom's, a browser's): the view's input mount
+ * (`TakeInput`, with the props the view gave it) runs on a box of the hands' own, and each hand fires there the key,
  * pointer and wheel events Chrome fires for it, in Chrome's order, so the board gets what the mount makes of them and
  * nothing else. Recorded in headless Chrome 151 (m2's `ui-events.md`): a mouse goes to a point, to hover there or
  * before it presses there, in a move with no button held (`buttons` 0, `button` -1), a `pointerover` before it where it
@@ -32,27 +32,11 @@ import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Mount } from "effect/ui"
-import { type Gesture, TrackGestures } from "./board/gestures.ts"
+import type { BoardViewMessage, BoardViewProps } from "./board/definition.ts"
+import { TakeInput } from "./board/gestures.ts"
 
 /**
- * The gesture mount's args as the view issues them on its box: the board's `wheelBehavior`.
- * @stability unstable
- */
-export interface GestureArgs {
-  readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
-}
-
-/**
- * An issued gesture mount's args, read as the mount reads them: a `wheelBehavior` it does not know is none given.
- * @stability unstable
- */
-export const argsOf = (args: unknown): GestureArgs => {
-  const given = typeof args === "object" && args !== null && "wheelBehavior" in args ? args.wheelBehavior : undefined
-  return { wheelBehavior: given === "zoom" || given === "pan" || given === "none" ? given : undefined }
-}
-
-/**
- * Whether the test has a DOM whose events a gesture mount hears: happy-dom's, or a browser's.
+ * Whether the test has a DOM whose events an input mount hears: happy-dom's, or a browser's.
  * @stability unstable
  */
 export const hasDom = (): boolean =>
@@ -167,6 +151,8 @@ const wheelEvent = (at: Scene.Point, by: Scene.Point, key: WheelKey | undefined)
  * @stability unstable
  */
 export interface Hands {
+  /** A key pressed on the box, with the keys held. */
+  readonly key: (pressed: KeyboardEventInit) => Effect.Effect<void>
   /** A press and a release where it pressed. */
   readonly press: (at: Scene.Point) => Effect.Effect<void>
   /** A press, the main button held. */
@@ -220,16 +206,16 @@ interface Finger {
 type Fired = Event | { readonly landing: Scene.Point; readonly press: Event }
 
 /**
- * The hands' box, for the scope's life: the view's gesture mount runs on it with the args `args` reads, followed as
- * they change, and what it reports goes to `forward`, on the test's scheduler, which `TestHost.settle` drains.
+ * The hands' box, for the scope's life: the view's input mount runs on it with the view's props (`props`), followed
+ * as they change, and the words it reports go to `say`, on the test's scheduler, which `TestHost.settle` drains.
  * `drawnAt` is the style the view drew its topmost mark at a point with, as a browser hits the drawing there, or
  * `undefined` over nothing: a finger's press is fired at an element in the box so drawn. `viewport` is the view's size
  * now, in view px: the box's on the screen.
- * @stability unstable
+ * @stability experimental
  */
 export const make = (
-  forward: (gesture: Gesture) => void,
-  args: () => GestureArgs,
+  say: (said: BoardViewMessage) => void,
+  props: () => typeof BoardViewProps.Type,
   drawnAt: (at: Scene.Point) => string | undefined,
   viewport: () => Scene.Size
 ): Effect.Effect<Hands, never, Scope.Scope> =>
@@ -239,13 +225,13 @@ export const make = (
       Effect.sync(() => document.body.appendChild(document.createElement("div"))),
       (box) => Effect.sync(() => box.remove())
     )
-    const given = yield* SubscriptionRef.make(args())
+    const given = yield* SubscriptionRef.make(props())
     yield* Effect.forkScoped(
-      Mount.run(TrackGestures, {
+      Mount.run(TakeInput, {
         node,
-        args: args(),
+        args: props(),
         changes: SubscriptionRef.changes(given),
-        send: (gesture) => Effect.sync(() => forward(gesture))
+        send: (said) => Effect.sync(() => say(said))
       }),
       { startImmediately: true }
     )
@@ -291,7 +277,7 @@ export const make = (
     }
     const fire = (events: ReadonlyArray<Fired>) =>
       Effect.andThen(
-        SubscriptionRef.set(given, args()),
+        SubscriptionRef.set(given, props()),
         Effect.sync(() => {
           for (const e of events) {
             onScreen(e instanceof Event ? e : e.press)
@@ -352,6 +338,7 @@ export const make = (
       return [...shown(at), mouse("pointerup", at, 0, 0), mouse("lostpointercapture", at, 0, 0), ...click]
     }
     return {
+      key: (pressed) => fire([new KeyboardEvent("keydown", { ...pressed, bubbles: true, cancelable: true })]),
       press: (at) => fire([...pressed(at), ...released(at)]),
       down: (at) => fire(pressed(at)),
       move: (at, merged = []) => {

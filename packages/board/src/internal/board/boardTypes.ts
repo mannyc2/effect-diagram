@@ -326,7 +326,7 @@ export interface History {
   readonly next: number
 }
 
-/** What one commit replaces, in the board's one `TxRef<BoardDoc<M>>`. */
+/** The board's document, replaced whole, with its drawing, by one commit. */
 export interface BoardDoc<M> {
   readonly model: M
   readonly look: Look.Look

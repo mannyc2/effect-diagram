@@ -43,20 +43,20 @@ nodes/National Defense Rect 273 608.2 10 94 r2 fill=categorical.0
 nodes/Income Security Rect 273 714.2 10 67.6 r2 fill=categorical.1
 nodes/Veterans Benefits and Services Rect 273 793.8 10 40.5 r2 fill=categorical.3
 nodes/12 other functions, net Rect 273 846.4 10 49 r2 fill=accent
-nodes/Individual Income Taxes.label Text 19 217.6 start "Individual\nIncome Taxes\n$2,845.5" widths=55.1 79 50.8 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Social Insurance and Retirement.label Text 17.7 448.4 start "Social\nInsurance and\nRetirement\n$1,811.8" widths=34.9 80.3 64.3 42.4 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Corporation Income Taxes.label Text 23.1 575.2 start "Corporation\nIncome\nTaxes $381.4" widths=68.4 41.8 74.8 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Customs Duties.label Text 21.7 630.2 start "Customs\nDuties $173.2" widths=51.1 76.3 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Excise Taxes.label Text 32.9 663.8 start "Excise\nTaxes $106" widths=37.8 65.1 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Miscellaneous.label Text 16 699.3 start "Miscellaneous\n$46.7" widths=82 31.4 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Estate and Gift Taxes.label Text 120 707.6 start "Estate and Gift\nTaxes $38.7" widths=85.8 68.8 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Borrowing (the deficit).label Text 32.2 786.6 start "Borrowing\n(the deficit)\n$1,992.5" widths=59.2 65.8 47.5 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Fiscal year 2026.label Text 152.3 96.3 start "Fiscal year\n2026 $7,395.9" widths=61.6 82.3 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Social Security.label Text 289 160.4 start "Social\nSecurity\n$1,667.1" widths=34.9 47.9 43.4 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Medicare.label Text 289 313.8 start "Medicare\n$1,072.6" widths=53.2 47 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Net Interest.label Text 289 429.3 start "Net Interest\n$1,051.8" widths=69 45.8 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Health.label Text 289 542.5 start "Health\n$1,025.6" widths=37.7 48.3 font=12/500 leading=16 "Geist ED" fill=text
-nodes/National Defense.label Text 289 643.5 start "National\nDefense\n$965.2" widths=48.1 47.6 40.1 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Income Security.label Text 289 736.3 start "Income\nSecurity\n$694.2" widths=41.8 47.9 39.9 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Veterans Benefits and Services.label Text 289 794.4 start "Veterans\nBenefits and\nServices\n$416.2" widths=52.1 72.7 49.4 37.5 font=12/500 leading=16 "Geist ED" fill=text
-nodes/12 other functions, net.label Text 289 859.1 start "12 other\nfunctions,\nnet $503.2" widths=46.1 57 63 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Individual Income Taxes#label Text 19 217.6 start "Individual\nIncome Taxes\n$2,845.5" widths=55.1 79 50.8 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Social Insurance and Retirement#label Text 17.7 448.4 start "Social\nInsurance and\nRetirement\n$1,811.8" widths=34.9 80.3 64.3 42.4 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Corporation Income Taxes#label Text 23.1 575.2 start "Corporation\nIncome\nTaxes $381.4" widths=68.4 41.8 74.8 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Customs Duties#label Text 21.7 630.2 start "Customs\nDuties $173.2" widths=51.1 76.3 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Excise Taxes#label Text 32.9 663.8 start "Excise\nTaxes $106" widths=37.8 65.1 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Miscellaneous#label Text 16 699.3 start "Miscellaneous\n$46.7" widths=82 31.4 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Estate and Gift Taxes#label Text 120 707.6 start "Estate and Gift\nTaxes $38.7" widths=85.8 68.8 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Borrowing (the deficit)#label Text 32.2 786.6 start "Borrowing\n(the deficit)\n$1,992.5" widths=59.2 65.8 47.5 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Fiscal year 2026#label Text 152.3 96.3 start "Fiscal year\n2026 $7,395.9" widths=61.6 82.3 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Social Security#label Text 289 160.4 start "Social\nSecurity\n$1,667.1" widths=34.9 47.9 43.4 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Medicare#label Text 289 313.8 start "Medicare\n$1,072.6" widths=53.2 47 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Net Interest#label Text 289 429.3 start "Net Interest\n$1,051.8" widths=69 45.8 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Health#label Text 289 542.5 start "Health\n$1,025.6" widths=37.7 48.3 font=12/500 leading=16 "Geist ED" fill=text
+nodes/National Defense#label Text 289 643.5 start "National\nDefense\n$965.2" widths=48.1 47.6 40.1 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Income Security#label Text 289 736.3 start "Income\nSecurity\n$694.2" widths=41.8 47.9 39.9 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Veterans Benefits and Services#label Text 289 794.4 start "Veterans\nBenefits and\nServices\n$416.2" widths=52.1 72.7 49.4 37.5 font=12/500 leading=16 "Geist ED" fill=text
+nodes/12 other functions, net#label Text 289 859.1 start "12 other\nfunctions,\nnet $503.2" widths=46.1 57 63 font=12/500 leading=16 "Geist ED" fill=text

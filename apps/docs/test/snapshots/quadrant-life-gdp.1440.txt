@@ -6,12 +6,12 @@ text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 title Text 32 53.1 start "Life expectancy and GDP per head, 2022" widths=396.2 font=20/600 "Geist ED" fill=text
 quadrant.topRight Rect 332.7 72 216 184 r4 fill=subtle
-quadrant.topRight.name Text 440.7 95 middle "Richer, longer lives" widths=122.7 font=14/400 "Geist ED" fill=text2
 quadrant.topLeft Rect 112.7 72 216 184 r4 fill=subtle
-quadrant.topLeft.name Text 220.7 95 middle "Poorer, longer lives" widths=124.6 font=14/400 "Geist ED" fill=text2
 quadrant.bottomLeft Rect 112.7 260 216 184 r4 fill=subtle
-quadrant.bottomLeft.name Text 220.7 431 middle "Poorer, shorter lives" widths=130.6 font=14/400 "Geist ED" fill=text2
 quadrant.bottomRight Rect 332.7 260 216 184 r4 fill=subtle
+quadrant.topRight.name Text 440.7 95 middle "Richer, longer lives" widths=122.7 font=14/400 "Geist ED" fill=text2
+quadrant.topLeft.name Text 220.7 95 middle "Poorer, longer lives" widths=124.6 font=14/400 "Geist ED" fill=text2
+quadrant.bottomLeft.name Text 220.7 431 middle "Poorer, shorter lives" widths=130.6 font=14/400 "Geist ED" fill=text2
 quadrant.bottomRight.name Text 440.7 431 middle "Richer, shorter lives" widths=128.8 font=14/400 "Geist ED" fill=text2
 xAxis.low Text 221.7 464.3 middle "Lower GDP per head" widths=116.3 font=12/500 "Geist ED" fill=text2
 xAxis.high Text 439.7 464.3 middle "Higher" widths=37.7 font=12/500 "Geist ED" fill=text2
@@ -29,15 +29,15 @@ points/Russia Ellipse 413.6 272.9 5 5 fill=accent
 points/Mexico Ellipse 356.9 261.7 5 5 fill=accent
 points/Ethiopia Ellipse 112.7 325 5 5 fill=accent
 points/Japan Ellipse 465.9 168.7 5 5 fill=accent
-points/India.label Text 251.5 301.6 start "India" widths=27.6 font=12/500 "Geist ED" fill=text
-points/China.label Text 362.4 242.1 start "China" widths=32.6 font=12/500 "Geist ED" fill=text
-points/United States.label Text 470.4 245.8 start "United States" widths=78.4 font=12/500 "Geist ED" fill=text
-points/Indonesia.label Text 303.2 309 start "Indonesia" widths=55.1 font=12/500 "Geist ED" fill=text
-points/Pakistan.label Text 196.6 342.5 start "Pakistan" widths=50.3 font=12/500 "Geist ED" fill=text
-points/Nigeria.label Text 192.6 411.3 start "Nigeria" widths=40.8 font=12/500 "Geist ED" fill=text
-points/Brazil.label Text 327.4 237.8 start "Brazil" widths=32.9 font=12/500 "Geist ED" fill=text
-points/Bangladesh.label Text 175 279.3 start "Bangladesh" widths=67.3 font=12/500 "Geist ED" fill=text
-points/Russia.label Text 394.6 294.1 start "Russia" widths=38 font=12/500 "Geist ED" fill=text
-points/Mexico.label Text 336 283 start "Mexico" widths=41.8 font=12/500 "Geist ED" fill=text
-points/Ethiopia.label Text 112.7 346.2 start "Ethiopia" widths=46.6 font=12/500 "Geist ED" fill=text
-points/Japan.label Text 448.3 190 start "Japan" widths=35.3 font=12/500 "Geist ED" fill=text
+points/India#label Text 251.5 301.6 start "India" widths=27.6 font=12/500 "Geist ED" fill=text
+points/China#label Text 362.4 242.1 start "China" widths=32.6 font=12/500 "Geist ED" fill=text
+points/United States#label Text 470.4 245.8 start "United States" widths=78.4 font=12/500 "Geist ED" fill=text
+points/Indonesia#label Text 303.2 309 start "Indonesia" widths=55.1 font=12/500 "Geist ED" fill=text
+points/Pakistan#label Text 196.6 342.5 start "Pakistan" widths=50.3 font=12/500 "Geist ED" fill=text
+points/Nigeria#label Text 192.6 411.3 start "Nigeria" widths=40.8 font=12/500 "Geist ED" fill=text
+points/Brazil#label Text 327.4 237.8 start "Brazil" widths=32.9 font=12/500 "Geist ED" fill=text
+points/Bangladesh#label Text 175 279.3 start "Bangladesh" widths=67.3 font=12/500 "Geist ED" fill=text
+points/Russia#label Text 394.6 294.1 start "Russia" widths=38 font=12/500 "Geist ED" fill=text
+points/Mexico#label Text 336 283 start "Mexico" widths=41.8 font=12/500 "Geist ED" fill=text
+points/Ethiopia#label Text 112.7 346.2 start "Ethiopia" widths=46.6 font=12/500 "Geist ED" fill=text
+points/Japan#label Text 448.3 190 start "Japan" widths=35.3 font=12/500 "Geist ED" fill=text

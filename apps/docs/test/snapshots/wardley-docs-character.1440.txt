@@ -1,16 +1,16 @@
-wardley 836x642.4
+wardley 836x643
 canvas #ffffff #111418
 edge #565e69 #989fa8
 grid #dfe3e8 #2c3136
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 title Text 16 37.1 start "The docs character's value chain" widths=317.2 font=20/600 "Geist ED" fill=text
-stage-0#label Text 116.5 601.4 middle "Genesis" widths=45.4 font=12/500 "Geist ED" fill=text2
 stage-1 Path 217 77.1 217 245.1 217 413.1 217 581.1 fill=none stroke=grid strokeWidth=1 dash=4 4
-stage-1#label Text 317.5 601.4 middle "Custom Built" widths=74.2 font=12/500 "Geist ED" fill=text2
 stage-2 Path 418 77.1 418 245.1 418 413.1 418 581.1 fill=none stroke=grid strokeWidth=1 dash=4 4
-stage-2#label Text 518.5 601.4 middle "Product" widths=45.7 font=12/500 "Geist ED" fill=text2
 stage-3 Path 619 77.1 619 245.1 619 413.1 619 581.1 fill=none stroke=grid strokeWidth=1 dash=4 4
+stage-0#label Text 116.5 601.4 middle "Genesis" widths=45.4 font=12/500 "Geist ED" fill=text2
+stage-1#label Text 317.5 601.4 middle "Custom Built" widths=74.2 font=12/500 "Geist ED" fill=text2
+stage-2#label Text 518.5 601.4 middle "Product" widths=45.7 font=12/500 "Geist ED" fill=text2
 stage-3#label Text 719.5 601.4 middle "Commodity" widths=65.9 font=12/500 "Geist ED" fill=text2
 axis Path 16 77.1 16 245.1 16 413.1 16 581.1 284 581.1 552 581.1 820 581.1 fill=none stroke=edge strokeWidth=1.5
 axis#evolution Text 418 623.4 middle "Evolution" widths=55.2 font=12/600 "Geist ED" fill=text
@@ -37,16 +37,16 @@ nodes/Effect_UI Rect 245.2 317.1 24 24 r12 fill=none
 nodes/Browser#dot Ellipse 699.4 480.3 6 6 fill=canvas stroke=edge strokeWidth=1
 nodes/Browser Rect 687.4 468.3 24 24 r12 fill=none
 nodes/Reader#label#back Rect 390.6 88.3 54.7 22 r3 fill=canvas
-nodes/Reader#label Text 418 104.3 middle "Reader" widths=48.7 font=14/600 "Geist ED" fill=text
-nodes/Docs_page#label#back Rect 101.4 184.9 74.4 22 r3 fill=canvas
-nodes/Docs_page#label Text 104.4 200.9 start "Docs page" widths=68.4 font=14/400 "Geist ED" fill=text
-nodes/Character#label#back Rect 101.4 224.5 71 22 r3 fill=canvas
-nodes/Character#label Text 104.4 240.5 start "Character" widths=65 font=14/400 "Geist ED" fill=text
-nodes/Score#label#back Rect 101.4 300.1 43.8 22 r3 fill=canvas
-nodes/Score#label Text 104.4 316.1 start "Score" widths=37.8 font=14/400 "Geist ED" fill=text
-nodes/effect-diagram#label#back Rect 262.2 375.7 104.8 22 r3 fill=canvas
-nodes/effect-diagram#label Text 265.2 391.7 start "effect-diagram" widths=98.8 font=14/400 "Geist ED" fill=text
-nodes/Effect_UI#label#back Rect 262.2 300.1 63.4 22 r3 fill=canvas
-nodes/Effect_UI#label Text 265.2 316.1 start "Effect UI" widths=57.4 font=14/400 "Geist ED" fill=text
-nodes/Browser#label#back Rect 704.4 451.3 60.8 22 r3 fill=canvas
-nodes/Browser#label Text 707.4 467.3 start "Browser" widths=54.8 font=14/400 "Geist ED" fill=text
+nodes/Reader#label Text 393.6 104.3 start "Reader" widths=48.7 font=14/600 "Geist ED" fill=text
+nodes/Docs_page#label#back Rect 102.9 186.4 74.4 22 r3 fill=canvas
+nodes/Docs_page#label Text 105.9 202.4 start "Docs page" widths=68.4 font=14/400 "Geist ED" fill=text
+nodes/Character#label#back Rect 102.9 223 71 22 r3 fill=canvas
+nodes/Character#label Text 105.9 239 start "Character" widths=65 font=14/400 "Geist ED" fill=text
+nodes/Score#label#back Rect 46.1 298.6 43.8 22 r3 fill=canvas
+nodes/Score#label Text 49.1 314.6 start "Score" widths=37.8 font=14/400 "Geist ED" fill=text
+nodes/effect-diagram#label#back Rect 263.7 374.2 104.8 22 r3 fill=canvas
+nodes/effect-diagram#label Text 266.7 390.2 start "effect-diagram" widths=98.8 font=14/400 "Geist ED" fill=text
+nodes/Effect_UI#label#back Rect 263.7 298.6 63.4 22 r3 fill=canvas
+nodes/Effect_UI#label Text 266.7 314.6 start "Effect UI" widths=57.4 font=14/400 "Geist ED" fill=text
+nodes/Browser#label#back Rect 705.9 449.8 60.8 22 r3 fill=canvas
+nodes/Browser#label Text 708.9 465.8 start "Browser" widths=54.8 font=14/400 "Geist ED" fill=text

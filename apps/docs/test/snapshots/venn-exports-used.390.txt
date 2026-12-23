@@ -6,19 +6,19 @@ strong #202730 #dadee5
 text #1a2028 #eceff2
 title Text 16 37.1 start "Who uses the 265 public\nnames (32: no one)" widths=239 182.4 font=20/600 leading=28 "Geist ED" fill=text
 sets/tests Ellipse 135.5 184.5 100.5 100.5 fill=accent opacity=0.2
-sets/tests.outline Ellipse 135.5 184.5 100.5 100.5 fill=none stroke=accent strokeWidth=1
+sets/tests#outline Ellipse 135.5 184.5 100.5 100.5 fill=none stroke=accent strokeWidth=1
 sets/docs Ellipse 194.6 184.5 41.4 41.4 fill=strong opacity=0.2
-sets/docs.outline Ellipse 194.6 184.5 41.4 41.4 fill=none stroke=strong strokeWidth=1
+sets/docs#outline Ellipse 194.6 184.5 41.4 41.4 fill=none stroke=strong strokeWidth=1
 sets/examples Ellipse 167.4 223.7 57.4 57.4 fill=categorical.5 opacity=0.2
-sets/examples.outline Ellipse 167.4 223.7 57.4 57.4 fill=none stroke=categorical.5 strokeWidth=1
+sets/examples#outline Ellipse 167.4 223.7 57.4 57.4 fill=none stroke=categorical.5 strokeWidth=1
 overlaps/#0 Path 194.6 143.1 217.4 143.1 236 161.6 236 184.5 236 207.3 217.4 225.8 194.6 225.8 171.7 225.8 153.2 207.3 153.2 184.5 153.2 161.6 171.7 143.1 194.6 143.1 z fill=none
 overlaps/#1 Path 224.2 231.6 211.5 255.6 189.5 273.4 163.4 281 139.9 279.3 119.8 263.5 112.7 241 105.6 218.6 113 194 131.2 179.2 149.5 164.4 175 162.2 195.5 173.8 216.1 185.3 227.4 208.3 224.2 231.6 z fill=none
 overlaps/#2 Path 156.9 167.3 172 164.6 187.5 167.9 200 176.6 212.6 185.3 221.2 198.6 223.9 213.7 209.7 227.8 187.5 229.9 171 218.5 154.6 207.1 148.7 185.6 156.9 167.3 z fill=none
 overlaps/#3 Path 156.9 167.3 172 164.6 187.5 167.9 200 176.6 212.6 185.3 221.2 198.6 223.9 213.7 209.7 227.8 187.5 229.9 171 218.5 154.6 207.1 148.7 185.6 156.9 167.3 z fill=none
-sets/tests.label Text 114.8 131.4 middle "Tests" widths=36.8 font=14/500 "Geist ED" fill=text
+sets/tests#label Text 114.8 131.4 middle "Tests" widths=36.8 font=14/500 "Geist ED" fill=text
 texts/onlyTests Text 114.8 148.7 middle "141" widths=17.3 font=12/500 "Geist ED" fill=text
-sets/docs.label Text 194.6 189.4 middle "Docs app" widths=61.8 font=14/500 "Geist ED" fill=text
-sets/examples.label Text 167.4 228.7 middle "Examples" widths=65.4 font=14/500 "Geist ED" fill=text
-overlaps/#0.label Text 206.9 167.1 middle "17" widths=12.7 font=14/400 "Geist ED" fill=text
-overlaps/#1.label Text 155.7 251.4 middle "50" widths=18 font=14/400 "Geist ED" fill=text
-overlaps/#3.label Text 188.2 204.2 middle "22" widths=17.3 font=14/400 "Geist ED" fill=text
+sets/docs#label Text 194.6 189.4 middle "Docs app" widths=61.8 font=14/500 "Geist ED" fill=text
+sets/examples#label Text 167.4 228.7 middle "Examples" widths=65.4 font=14/500 "Geist ED" fill=text
+overlaps/#0#label Text 206.9 167.1 middle "17" widths=12.7 font=14/400 "Geist ED" fill=text
+overlaps/#1#label Text 155.7 251.4 middle "50" widths=18 font=14/400 "Geist ED" fill=text
+overlaps/#3#label Text 188.2 204.2 middle "22" widths=17.3 font=14/400 "Geist ED" fill=text

@@ -8,12 +8,6 @@ strong #202730 #dadee5
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 title Text 16 37.1 start "Dragging on a chain of 100 nodes, µs" widths=353.3 font=20/600 "Geist ED" fill=text
-series/#0.swatch Rect 16 64 12 8 r2 fill=accent
-series/#0.text Text 36 72.3 start "a node" widths=38.1 font=12/500 "Geist ED" fill=text2
-series/#1.swatch Rect 94.1 64 12 8 r2 fill=strong
-series/#1.text Text 114.1 72.3 start "a line" widths=30.2 font=12/500 "Geist ED" fill=text2
-series/#2.swatch Path 164.2 68 168.2 68 172.2 68 176.2 68 fill=none stroke=categorical.5 strokeWidth=2
-series/#2.text Text 184.2 72.3 start "limit" widths=25.1 font=12/500 "Geist ED" fill=text2
 axis.value.title Text 374 72.3 end "µs" widths=13.8 font=12/600 "Geist ED" fill=text2
 grid.0 Path 16 112 16 219.3 16 326.7 16 434 fill=none stroke=grid strokeWidth=1
 axis.0 Text 16 104.3 middle "0" widths=8.1 font=12/500 "Geist ED" fill=text2
@@ -28,48 +22,64 @@ axis.4 Text 302.4 104.3 middle "4000" widths=31.8 font=12/500 "Geist ED" fill=te
 grid.5 Path 374 112 374 219.3 374 326.7 374 434 fill=none stroke=grid strokeWidth=1
 axis.5 Text 366 104.3 middle "5000" widths=31.9 font=12/500 "Geist ED" fill=text2
 axis.base Path 16 112 16 219.3 16 326.7 16 434 fill=none stroke=border strokeWidth=1
-rows/start.#0 Rect 16 140 5.4 12 r2.7 fill=accent
-rows/start.#1 Rect 16 154 5.6 12 r2.8 fill=strong
-rows/start p95.#0 Rect 16 206 5.4 12 r2.7 fill=accent
-rows/start p95.#1 Rect 16 220 5.9 12 r3 fill=strong
-rows/a step.#0 Rect 16 272 0.1 12 r0 fill=accent
-rows/a step.#1 Rect 16 286 0.3 12 r0.2 fill=strong
-rows/frame p95.#0 Rect 16 338 0.7 12 r0.3 fill=accent
-rows/frame p95.#1 Rect 16 352 1.1 12 r0.5 fill=strong
-rows/worst frame.#0 Rect 16 404 35.8 12 r3 fill=accent
-rows/worst frame.#1 Rect 16 418 33.9 12 r3 fill=strong
-rows/start.#2 Rect 158.2 136 2 34 fill=categorical.5
-rows/start p95.#2 Rect 301.4 202 2 34 fill=categorical.5
-rows/a step.#2 Rect 22.2 268 2 34 fill=categorical.5
-rows/frame p95.#2 Rect 158.2 334 2 34 fill=categorical.5
-rows/worst frame.#2 Rect 373 400 2 34 fill=categorical.5
-rows/start.label.halo Rect 14 116 35.3 20 r2 fill=canvas
-rows/start.label Text 16 131 start "start" widths=31.3 font=14/400 "Geist ED" fill=text
-rows/start p95.label.halo Rect 14 182 64.2 20 r2 fill=canvas
-rows/start p95.label Text 16 197 start "start p95" widths=60.2 font=14/400 "Geist ED" fill=text
-rows/a step.label.halo Rect 14 248 44.2 20 r2 fill=canvas
-rows/a step.label Text 16 263 start "a step" widths=40.2 font=14/400 "Geist ED" fill=text
-rows/frame p95.label.halo Rect 14 314 71.6 20 r2 fill=canvas
-rows/frame p95.label Text 16 329 start "frame p95" widths=67.6 font=14/400 "Geist ED" fill=text
-rows/worst frame.label.halo Rect 14 380 83.7 20 r2 fill=canvas
-rows/worst frame.label Text 16 395 start "worst frame" widths=79.7 font=14/400 "Geist ED" fill=text
-rows/start.#0.value.halo Rect 248.5 116 127.5 20 r2 fill=canvas
-rows/start.#0.value Text 250.5 131 start "75.2" widths=28.9 font=14/600 "Geist ED" fill=text
-rows/start.#0.value.1 Text 283.3 131 start "/ 78.6" widths=37.1 font=14/400 "Geist ED" fill=text2
-rows/start.#0.value.2 Text 324.5 131 start "/ 2,000" widths=49.5 font=14/400 "Geist ED" fill=text2
-rows/start p95.#0.value.halo Rect 262.9 182 113.1 20 r2 fill=canvas
-rows/start p95.#0.value Text 264.9 197 start "76" widths=16.1 font=14/600 "Geist ED" fill=text
-rows/start p95.#0.value.1 Text 285.1 197 start "/ 83.1" widths=35.4 font=14/400 "Geist ED" fill=text2
-rows/start p95.#0.value.2 Text 324.5 197 start "/ 4,000" widths=49.5 font=14/400 "Geist ED" fill=text2
-rows/a step.#0.value.halo Rect 279.3 248 96.7 20 r2 fill=canvas
-rows/a step.#0.value Text 281.3 263 start "0.7" widths=20.2 font=14/600 "Geist ED" fill=text
-rows/a step.#0.value.1 Text 305.5 263 start "/ 4.2" widths=30.3 font=14/400 "Geist ED" fill=text2
-rows/a step.#0.value.2 Text 339.8 263 start "/ 100" widths=34.2 font=14/400 "Geist ED" fill=text2
-rows/frame p95.#0.value.halo Rect 257.9 314 118.1 20 r2 fill=canvas
-rows/frame p95.#0.value Text 259.9 329 start "9.3" widths=20.7 font=14/600 "Geist ED" fill=text
-rows/frame p95.#0.value.1 Text 284.6 329 start "/ 15.2" widths=35.8 font=14/400 "Geist ED" fill=text2
-rows/frame p95.#0.value.2 Text 324.5 329 start "/ 2,000" widths=49.5 font=14/400 "Geist ED" fill=text2
-rows/worst frame.#0.value.halo Rect 227.6 380 148.4 20 r2 fill=canvas
-rows/worst frame.#0.value Text 229.6 395 start "500.5" widths=40.6 font=14/600 "Geist ED" fill=text
-rows/worst frame.#0.value.1 Text 274.2 395 start "/ 473.3" widths=46.1 font=14/400 "Geist ED" fill=text2
-rows/worst frame.#0.value.2 Text 324.4 395 start "/ 5,000" widths=49.6 font=14/400 "Geist ED" fill=text2
+series/#0#swatch Rect 16 64 12 8 r2 fill=accent
+series/#0#text Text 36 72.3 start "a node" widths=38.1 font=12/500 "Geist ED" fill=text2
+series/#1#swatch Rect 94.1 64 12 8 r2 fill=strong
+series/#1#text Text 114.1 72.3 start "a line" widths=30.2 font=12/500 "Geist ED" fill=text2
+series/#2#swatch Path 164.2 68 168.2 68 172.2 68 176.2 68 fill=none stroke=categorical.5 strokeWidth=2
+series/#2#text Text 184.2 72.3 start "limit" widths=25.1 font=12/500 "Geist ED" fill=text2
+rows/start#0 Rect 16 140 5.4 12 r2.7 fill=accent
+rows/start#1 Rect 16 154 5.6 12 r2.8 fill=strong
+rows/start#2 Rect 158.2 136 2 34 fill=categorical.5
+rows/start p95#0 Rect 16 206 5.4 12 r2.7 fill=accent
+rows/start p95#1 Rect 16 220 5.9 12 r3 fill=strong
+rows/start p95#2 Rect 301.4 202 2 34 fill=categorical.5
+rows/a step#0 Rect 16 272 0.1 12 r0 fill=accent
+rows/a step#1 Rect 16 286 0.3 12 r0.2 fill=strong
+rows/a step#2 Rect 22.2 268 2 34 fill=categorical.5
+rows/frame p95#0 Rect 16 338 0.7 12 r0.3 fill=accent
+rows/frame p95#1 Rect 16 352 1.1 12 r0.5 fill=strong
+rows/frame p95#2 Rect 158.2 334 2 34 fill=categorical.5
+rows/worst frame#0 Rect 16 404 35.8 12 r3 fill=accent
+rows/worst frame#1 Rect 16 418 33.9 12 r3 fill=strong
+rows/worst frame#2 Rect 373 400 2 34 fill=categorical.5
+rows/start#label#back Rect 13 115 37.3 22 r3 fill=canvas
+rows/start#label Text 16 131 start "start" widths=31.3 font=14/400 "Geist ED" fill=text
+rows/start#0#value#back Rect 247.5 115 34.9 22 r3 fill=canvas
+rows/start#0#value Text 250.5 131 start "75.2" widths=28.9 font=14/600 "Geist ED" fill=text
+rows/start#1#value#back Rect 280.3 115 43.1 22 r3 fill=canvas
+rows/start#1#value Text 283.3 131 start "/ 78.6" widths=37.1 font=14/400 "Geist ED" fill=text2
+rows/start#2#value#back Rect 321.5 115 55.5 22 r3 fill=canvas
+rows/start#2#value Text 324.5 131 start "/ 2,000" widths=49.5 font=14/400 "Geist ED" fill=text2
+rows/start p95#label#back Rect 13 181 66.2 22 r3 fill=canvas
+rows/start p95#label Text 16 197 start "start p95" widths=60.2 font=14/400 "Geist ED" fill=text
+rows/start p95#0#value#back Rect 261.9 181 22.1 22 r3 fill=canvas
+rows/start p95#0#value Text 264.9 197 start "76" widths=16.1 font=14/600 "Geist ED" fill=text
+rows/start p95#1#value#back Rect 282.1 181 41.4 22 r3 fill=canvas
+rows/start p95#1#value Text 285.1 197 start "/ 83.1" widths=35.4 font=14/400 "Geist ED" fill=text2
+rows/start p95#2#value#back Rect 321.5 181 55.5 22 r3 fill=canvas
+rows/start p95#2#value Text 324.5 197 start "/ 4,000" widths=49.5 font=14/400 "Geist ED" fill=text2
+rows/a step#label#back Rect 13 247 46.2 22 r3 fill=canvas
+rows/a step#label Text 16 263 start "a step" widths=40.2 font=14/400 "Geist ED" fill=text
+rows/a step#0#value#back Rect 278.3 247 26.2 22 r3 fill=canvas
+rows/a step#0#value Text 281.3 263 start "0.7" widths=20.2 font=14/600 "Geist ED" fill=text
+rows/a step#1#value#back Rect 302.5 247 36.3 22 r3 fill=canvas
+rows/a step#1#value Text 305.5 263 start "/ 4.2" widths=30.3 font=14/400 "Geist ED" fill=text2
+rows/a step#2#value#back Rect 336.8 247 40.2 22 r3 fill=canvas
+rows/a step#2#value Text 339.8 263 start "/ 100" widths=34.2 font=14/400 "Geist ED" fill=text2
+rows/frame p95#label#back Rect 13 313 73.6 22 r3 fill=canvas
+rows/frame p95#label Text 16 329 start "frame p95" widths=67.6 font=14/400 "Geist ED" fill=text
+rows/frame p95#0#value#back Rect 256.9 313 26.7 22 r3 fill=canvas
+rows/frame p95#0#value Text 259.9 329 start "9.3" widths=20.7 font=14/600 "Geist ED" fill=text
+rows/frame p95#1#value#back Rect 281.6 313 41.8 22 r3 fill=canvas
+rows/frame p95#1#value Text 284.6 329 start "/ 15.2" widths=35.8 font=14/400 "Geist ED" fill=text2
+rows/frame p95#2#value#back Rect 321.5 313 55.5 22 r3 fill=canvas
+rows/frame p95#2#value Text 324.5 329 start "/ 2,000" widths=49.5 font=14/400 "Geist ED" fill=text2
+rows/worst frame#label#back Rect 13 379 85.7 22 r3 fill=canvas
+rows/worst frame#label Text 16 395 start "worst frame" widths=79.7 font=14/400 "Geist ED" fill=text
+rows/worst frame#0#value#back Rect 226.6 379 46.6 22 r3 fill=canvas
+rows/worst frame#0#value Text 229.6 395 start "500.5" widths=40.6 font=14/600 "Geist ED" fill=text
+rows/worst frame#1#value#back Rect 271.2 379 52.1 22 r3 fill=canvas
+rows/worst frame#1#value Text 274.2 395 start "/ 473.3" widths=46.1 font=14/400 "Geist ED" fill=text2
+rows/worst frame#2#value#back Rect 321.4 379 55.6 22 r3 fill=canvas
+rows/worst frame#2#value Text 324.4 395 start "/ 5,000" widths=49.6 font=14/400 "Geist ED" fill=text2

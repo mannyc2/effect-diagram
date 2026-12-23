@@ -12,21 +12,21 @@ ring.2 Ellipse 231.7 276 64 64 fill=none stroke=grid strokeWidth=1
 ring.3 Ellipse 231.7 276 96 96 fill=none stroke=grid strokeWidth=1
 ring.4 Ellipse 231.7 276 128 128 fill=none stroke=grid strokeWidth=1
 ring.5 Ellipse 231.7 276 160 160 fill=none stroke=grid strokeWidth=1
-axes/flowchart.spoke Path 231.7 276 231.7 222.7 231.7 169.3 231.7 116 fill=none stroke=border strokeWidth=1
-axes/flowchart.name Text 231.7 96.3 middle "Flowchart" widths=57.8 font=12/500 "Geist ED" fill=text2
-axes/sequence.spoke Path 231.7 276 282.4 259.5 333.1 243 383.8 226.6 fill=none stroke=border strokeWidth=1
-axes/sequence.name Text 399.1 217.9 start "Sequence" widths=56.8 font=12/500 "Geist ED" fill=text2
-axes/class.spoke Path 231.7 276 263 319.1 294.4 362.3 325.7 405.4 fill=none stroke=border strokeWidth=1
-axes/class.name Text 335.1 430.6 start "Class" widths=31.6 font=12/500 "Geist ED" fill=text2
-axes/state.spoke Path 231.7 276 200.3 319.1 169 362.3 137.6 405.4 fill=none stroke=border strokeWidth=1
-axes/state.name Text 128.2 430.6 end "State" widths=31.4 font=12/500 "Geist ED" fill=text2
-axes/gantt.spoke Path 231.7 276 180.9 259.5 130.2 243 79.5 226.6 fill=none stroke=border strokeWidth=1
-axes/gantt.name Text 64.3 217.9 end "Gantt" widths=32.3 font=12/500 "Geist ED" fill=text2
+axes/flowchart#spoke Path 231.7 276 231.7 222.7 231.7 169.3 231.7 116 fill=none stroke=border strokeWidth=1
+axes/flowchart#name Text 231.7 96.3 middle "Flowchart" widths=57.8 font=12/500 "Geist ED" fill=text2
+axes/sequence#spoke Path 231.7 276 282.4 259.5 333.1 243 383.8 226.6 fill=none stroke=border strokeWidth=1
+axes/sequence#name Text 399.1 217.9 start "Sequence" widths=56.8 font=12/500 "Geist ED" fill=text2
+axes/class#spoke Path 231.7 276 263 319.1 294.4 362.3 325.7 405.4 fill=none stroke=border strokeWidth=1
+axes/class#name Text 335.1 430.6 start "Class" widths=31.6 font=12/500 "Geist ED" fill=text2
+axes/state#spoke Path 231.7 276 200.3 319.1 169 362.3 137.6 405.4 fill=none stroke=border strokeWidth=1
+axes/state#name Text 128.2 430.6 end "State" widths=31.4 font=12/500 "Geist ED" fill=text2
+axes/gantt#spoke Path 231.7 276 180.9 259.5 130.2 243 79.5 226.6 fill=none stroke=border strokeWidth=1
+axes/gantt#name Text 64.3 217.9 end "Gantt" widths=32.3 font=12/500 "Geist ED" fill=text2
 curves/model Path 231.7 248.2 271.6 244.4 381.8 219 383.8 226.6 385.9 234.1 271.1 281.7 243.6 292.4 216.1 303 238.2 296.5 222.1 289.2 206 281.8 147.2 256 148.8 249.1 150.4 242.1 191.7 252 231.7 248.2 z fill=accent opacity=0.1
-curves/model.outline Path 231.7 248.2 271.6 244.4 381.8 219 383.8 226.6 385.9 234.1 271.1 281.7 243.6 292.4 216.1 303 238.2 296.5 222.1 289.2 206 281.8 147.2 256 148.8 249.1 150.4 242.1 191.7 252 231.7 248.2 z fill=none stroke=accent strokeWidth=1.5
+curves/model#outline Path 231.7 248.2 271.6 244.4 381.8 219 383.8 226.6 385.9 234.1 271.1 281.7 243.6 292.4 216.1 303 238.2 296.5 222.1 289.2 206 281.8 147.2 256 148.8 249.1 150.4 242.1 191.7 252 231.7 248.2 z fill=none stroke=accent strokeWidth=1.5
 curves/reader Path 231.7 219.2 245.3 217.8 281.5 244.3 285 258.7 288.4 273.1 264.2 296.6 251.9 303.9 239.7 311.2 220.9 308 212.9 301.8 204.9 295.6 201.6 281.3 204.8 267.3 208 253.2 218 220.7 231.7 219.2 z fill=strong opacity=0.1
-curves/reader.outline Path 231.7 219.2 245.3 217.8 281.5 244.3 285 258.7 288.4 273.1 264.2 296.6 251.9 303.9 239.7 311.2 220.9 308 212.9 301.8 204.9 295.6 201.6 281.3 204.8 267.3 208 253.2 218 220.7 231.7 219.2 z fill=none stroke=strong strokeWidth=1.5
-curves/model.swatch Rect 479.8 262 12 8 r2 fill=accent
-curves/model.text Text 499.8 270.3 start "Model and drawing" widths=108.6 font=12/500 "Geist ED" fill=text2
-curves/reader.swatch Rect 479.8 282 12 8 r2 fill=strong
-curves/reader.text Text 499.8 290.3 start "Mermaid reader" widths=90.4 font=12/500 "Geist ED" fill=text2
+curves/reader#outline Path 231.7 219.2 245.3 217.8 281.5 244.3 285 258.7 288.4 273.1 264.2 296.6 251.9 303.9 239.7 311.2 220.9 308 212.9 301.8 204.9 295.6 201.6 281.3 204.8 267.3 208 253.2 218 220.7 231.7 219.2 z fill=none stroke=strong strokeWidth=1.5
+curves/model#swatch Rect 479.8 262 12 8 r2 fill=accent
+curves/model#text Text 499.8 270.3 start "Model and drawing" widths=108.6 font=12/500 "Geist ED" fill=text2
+curves/reader#swatch Rect 479.8 282 12 8 r2 fill=strong
+curves/reader#text Text 499.8 290.3 start "Mermaid reader" widths=90.4 font=12/500 "Geist ED" fill=text2

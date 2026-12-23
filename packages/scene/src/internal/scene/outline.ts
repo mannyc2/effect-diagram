@@ -7,7 +7,7 @@ import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { applyXY, ID, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
+import { applyXY, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
 import { boxOfAll, center, spot, union } from "../geometry/box.ts"
 import { bernstein, closeExplicitly, evalAt, KAPPA, lineTo, segmentsOf, split } from "../geometry/cubic.ts"
 import { rayRings } from "../geometry/ray.ts"
@@ -170,8 +170,7 @@ export const outlineOf = (mark: Mark): Outline => (isPath(mark) ? mark.outline :
 const flattenContour = ({ points: p }: Scene.Contour, t: Matrix | undefined): ReadonlyArray<number> => {
   const v = (i: number) => p[i] ?? 0
   const out = p.length < 2 ? [] : [v(0), v(1)]
-  const [a, b, c, d] = t ?? ID
-  const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d))
+  const scale = t === undefined ? 1 : Math.max(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
   for (let i = 0; i < segmentsOf(p) * 6; i += 6) {
     const bend = scale * Math.max(
       Math.hypot(v(i) - 2 * v(i + 2) + v(i + 4), v(i + 1) - 2 * v(i + 3) + v(i + 5)),
@@ -184,12 +183,13 @@ const flattenContour = ({ points: p }: Scene.Contour, t: Matrix | undefined): Re
     // pattern-exception: PAT-04 — once a cubic, for every curve flattened (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
     // oxlint-disable-next-line effecttsgo/prefer-effect-number
     const n = Math.min(256, Math.max(1, Math.ceil(Math.sqrt(1.5 * bend))))
-    for (let k = 1; k <= n; k++) {
+    for (let k = 1; k < n; k++) {
       out.push(
         bernstein(v(i), v(i + 2), v(i + 4), v(i + 6), k / n),
         bernstein(v(i + 1), v(i + 3), v(i + 5), v(i + 7), k / n)
       )
     }
+    out.push(v(i + 6), v(i + 7))
   }
   return t === undefined ? out : mapFlat(t, out)
 }

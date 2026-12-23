@@ -18,8 +18,8 @@
  * to a state, how a state draws, and which spec a press drags (`target` makes one where a drag's actions are its
  * states).
  *
- * A session (`start`) is a single-owner actor: one fiber owns the kernel's memory; moves reach it through a sliding
- * queue (the latest wins), commands (`drop`, `cancel`, `rebase`) through a bounded one taken first each turn. The
+ * A session (`start`) is a single-owner actor: one fiber owns the kernel's memory and takes a turn at a time, an ask
+ * (`drop`, `cancel`, `rebase`) before a landed render, and that before the newest move (one it overtook is let go). The
  * renders run behind the pointer, nearest first, each on a fiber of its own that posts its result to the actor, and
  * the pointer pays for every change: a target read from a render glides from its guess at most a third of `admitPx` a
  * sample, and under hand tremor (`jitterPx`) by time instead (`admitMs`), never changing the match nor making the

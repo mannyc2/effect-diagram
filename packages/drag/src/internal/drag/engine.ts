@@ -758,7 +758,7 @@ export const makeEngine =
         model: state,
         scene,
         part,
-        at,
+        pointer: at,
         t: options.pointer.t,
         root: resolve(nodeOf(spec), target),
         check: checkOf(target, thrown),
@@ -767,9 +767,10 @@ export const makeEngine =
         feel,
         solver,
         kernel,
+        before: undefined,
+        beforeKeys: [],
         chain: target.chain,
-        heldAfter: target.heldAfter,
-        decide: false
+        heldAfter: target.heldAfter
       })
       const framed = framedOf(memory)
       // The press is a sample the pointer passed: the velocity's first, its coalesced points before it.

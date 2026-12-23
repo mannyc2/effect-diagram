@@ -69,6 +69,7 @@ import {
   formed,
   handling,
   IDLE,
+  isWithin,
   LIVE,
   type Live,
   type Log,
@@ -383,7 +384,6 @@ const boardOf = <M, E>(
       target: "model",
       patch: (doc) =>
         Option.liftPredicate(live.diagram.differ.diff(doc.model, f(doc.model)), Array.isReadonlyArrayNonEmpty),
-      base: undefined,
       by: o?.by ?? "user"
     })
   // The state as published, as no transaction runs here: its `hlc` is the last write's, which another replica's time
@@ -455,7 +455,7 @@ export const make = <M, E, R>(
     // whose change waits on the drawing it read, a re-form is skipped.
     const resizing = yield* FiberHandle.make<void, never>()
     const resize = (width: number, measured?: Readonly<Record<string, Size>>) =>
-      Effect.flatMap(Commits.accepting(live), (inside) =>
+      Effect.flatMap(isWithin(live, "accept"), (inside) =>
         inside
           ? Effect.void
           : FiberHandle.run(resizing, reform(live, width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid))

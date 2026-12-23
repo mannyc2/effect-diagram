@@ -116,7 +116,7 @@ export const read = (kind: Kind, form: Form) => {
     const { ends, id = "id" } = keyings.get(coll) ?? {}
     return part[id] === undefined && ends ? `${str(part[ends[0]])}->${str(part[ends[1]])}` : str(part[id])
   }
-  return (text: string) => {
+  return (text: string, front: Fields = {}) => {
     const problems: Array<Problem.Problem> = []
     const colls = new Map<string, Array<Fields>>()
     const ids = new Map<string, Fields>()
@@ -144,6 +144,7 @@ export const read = (kind: Kind, form: Form) => {
       }
     }
     const cx: Reading = {
+      front,
       model,
       coll: "",
       of: (coll) => {
@@ -168,7 +169,6 @@ export const read = (kind: Kind, form: Form) => {
       },
       inside: () => open.at(-1)?.part,
       column: () => span.column,
-      spanOf: (part) => spans.get(part),
       drop: (coll, is) => {
         const [gone, kept] = Array.partition(parts(coll), (p) => (is(p) ? Result.succeed(p) : Result.fail(p)))
         for (const p of gone) if (cx.find(coll, keyOf(coll, p)) === p) ids.delete(`${coll}/${keyOf(coll, p)}`)
@@ -187,7 +187,7 @@ export const read = (kind: Kind, form: Form) => {
           run()
         })
       },
-      report: (p) => void problems.push(p.span ? p : { ...p, span }),
+      report: (p, part) => void problems.push(p.span ? p : { ...p, span: (part && spans.get(part)) ?? span }),
       fail: (message) => {
         failed++
         cx.report(Problem.make("syntax", "", `line ${span.line}: ${message}`, { severity: "error" }))

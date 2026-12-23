@@ -347,11 +347,16 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
     // Every value written is the model's own: a series up to its first gap, none for a series that starts with one.
     expect(Array.map(back.rows, (r) => r.values)).toEqual([[1, 5, 7], [2, null, null], [null, null, null]])
     expect(Array.map(Array.filter(problems, (p) => p.code === "lossy"), (p) => [p.severity, p.at])).toEqual([
-      ["info", "/series/annual/id"],
+      ["info", "/series/annual"],
       ["info", "/series/decade"],
-      ["info", "/series/#2"],
-      ["info", "/rows/a/notes/2"],
-      ["info", "/series/#3"]
+      ["info", "/series/#0"],
+      ["info", "/series/#1"],
+      ["info", "/series/#2/kind"],
+      ["info", "/series/#3"],
+      ["info", "/rows/a/notes"],
+      ["info", "/rows/a/values"],
+      ["info", "/rows/b/values"],
+      ["info", "/rows/c/values"]
     ])
   })
 

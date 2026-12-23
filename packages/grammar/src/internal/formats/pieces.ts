@@ -32,6 +32,8 @@ export interface Line {
 
 /** What a line reads into. */
 export interface Reading {
+  /** What the text's front matter and directives say. */
+  readonly front: Fields
   /** The model's own fields. */
   readonly model: Fields
   /** The collection of the part being read. */
@@ -49,8 +51,6 @@ export interface Reading {
   readonly inside: () => Fields | undefined
   /** Where on its line the text being read starts. */
   readonly column: () => number
-  /** Where the line that made a part is. */
-  readonly spanOf: (part: Fields) => Problem.Span | undefined
   /** Takes the parts of a collection that `is` holds for out of it. */
   readonly drop: (coll: string, is: (part: Fields) => boolean) => void
   /** Closes the open parts that a line of `block` ends: a section's the one before it, a tree's those as deep. */
@@ -59,7 +59,8 @@ export interface Reading {
   readonly enter: (part: Fields, block: Block) => void
   /** Runs once every line is read, before the parts are put in order: for a line that names what a later one makes. */
   readonly later: (run: () => void) => void
-  readonly report: (problem: Problem.Problem) => void
+  /** Says a problem at the line being read, or at the one that made `part`. */
+  readonly report: (problem: Problem.Problem, part?: Fields) => void
   readonly fail: (message: string) => undefined
   /** How many lines have failed so far. */
   readonly failed: () => number

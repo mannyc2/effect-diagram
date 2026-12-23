@@ -12,7 +12,6 @@ import * as F from "@effect-diagram/grammar/Form"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Dates from "./dates.ts"
 import { Gantt } from "./index.ts"
@@ -121,17 +120,19 @@ const settle = (cx: F.Reading): void => {
         const dropped = Problem.make(
           "gantt/dropped-ref",
           `${path}/${k}`,
-          `${f} names ${id}, which is no task, so it is dropped`,
-          Record.filter({ span: cx.spanOf(t) }, Predicate.isNotUndefined)
+          `${f} names ${id}, which is no task, so it is dropped`
         )
-        cx.report(Option.match(near(id), {
-          onNone: () => dropped,
-          onSome: (to) => {
-            const value = Array.dedupe(Array.getSomes(Array.map(said, near)))
-            const description = `retargets ${id} to ${to}, the nearest task`
-            return { ...dropped, fix: [{ op: "add", path, value, description }] }
-          }
-        }))
+        cx.report(
+          Option.match(near(id), {
+            onNone: () => dropped,
+            onSome: (to) => {
+              const value = Array.dedupe(Array.getSomes(Array.map(said, near)))
+              const description = `retargets ${id} to ${to}, the nearest task`
+              return { ...dropped, fix: [{ op: "add", path, value, description }] }
+            }
+          }),
+          t
+        )
       })
       const kept = Array.filter(said, (id) => ids.includes(id))
       if (kept.length > 0) t[f] = kept

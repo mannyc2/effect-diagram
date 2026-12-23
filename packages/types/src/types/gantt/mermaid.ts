@@ -165,15 +165,6 @@ const click: F.Statement = {
   done: settle
 }
 
-/** A setting that a line of the text says over. */
-const under = (key: string, ok: Predicate.Predicate<unknown>): K.Setting => ({
-  read: (m, v) => (ok(v) ? { [key]: v, ...m } : undefined)
-})
-const compact = {
-  read: (m: F.Fields, v: unknown) => (v === "compact" ? { ...m, compact: true } : m),
-  write: (m: F.Fields) => (m["compact"] === true ? "compact" : undefined)
-}
-
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "gantt",
   expects: "a task, which is a name, a colon and its dates, such as Draw : a1, 2014-01-01, 3d, a section, a click or "
@@ -206,19 +197,12 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   config: {
     section: "gantt",
     keys: {
-      displayMode: { read: compact.read },
-      axisFormat: under("axisFormat", Predicate.isString),
-      tickInterval: under("tickInterval", Predicate.isString),
-      weekday: under("weekday", (v) => Array.some(weekdays, (d) => d === v)),
-      topAxis: under("topAxis", (v) => v === true),
-      barGap: {
-        read: (m, v) => {
-          const layout = K.layoutOf(m)
-          return Predicate.isNumber(v)
-            ? { ...m, layout: { ...layout, spacing: { ...layout.spacing, node: v } } }
-            : undefined
-        }
-      },
+      displayMode: { field: "compact", of: [["compact", true]], line: true },
+      axisFormat: { field: "axisFormat", line: true },
+      tickInterval: { field: "tickInterval", line: true },
+      weekday: { field: "weekday", line: true },
+      topAxis: { field: "topAxis", of: [[true, true]], line: true },
+      barGap: { field: "layout.spacing.node", line: true },
       barHeight: {
         read: (m, v) => {
           if (!Predicate.isNumber(v)) return undefined
@@ -228,7 +212,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
         }
       }
     },
-    top: { displayMode: compact }
+    top: { displayMode: { field: "compact", of: [["compact", true]] } }
   }
 }))()
 

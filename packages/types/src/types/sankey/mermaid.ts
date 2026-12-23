@@ -69,10 +69,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       nodeAlignment: { field: "alignment", unless: ALIGNMENT },
       prefix: affix("prefix"),
       suffix: affix("suffix"),
-      labelStyle: {
-        read: (m, v) => (v === "default" ? m : v === "outlined" ? { ...m, outlined: true } : undefined),
-        write: (m) => (m["outlined"] === true ? "outlined" : undefined)
-      },
+      labelStyle: { field: "outlined", of: [["default"], ["outlined", true]] },
       linkColor: {
         read: (m, v, report) => {
           if (typeof v !== "string") return undefined

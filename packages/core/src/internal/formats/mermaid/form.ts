@@ -287,16 +287,8 @@ export const losses = <M, E>(
       })
   })
 
-/**
- * A key of `config.<section>`: the model's field, checked by that field's own Schema, or how it is read and written.
- * With `unless`, that value is what the field left out means (undefined: none is).
- */
-export type Setting = string | {
-  readonly field: string
-  readonly unless?: unknown
-  /** How many of the model's units one of Mermaid's is; the model takes whole ones. */
-  readonly scale?: number
-} | {
+/** A key of `config.<section>`: the model's field, checked by that field's own Schema, or how it is read and written. */
+export type Setting = string | Keyed | {
   /** `rest` is the path under the key, for a key that holds a mapping. */
   readonly read: (
     model: F.Fields,
@@ -306,6 +298,38 @@ export type Setting = string | {
   ) => F.Fields | undefined
   readonly write?: ((model: F.Fields) => unknown) | undefined
 }
+interface Keyed {
+  /** The field, or the path to one inside it (`layout.routes`). */
+  readonly field: string
+  /** The value that leaves the field out. */
+  readonly unless?: unknown
+  /** The values it takes, each with the model's; one with none leaves the field out. */
+  readonly of?: ReadonlyArray<readonly [said: unknown, value?: unknown]>
+  /** How many of the model's units one of Mermaid's is; the model takes whole ones. */
+  readonly scale?: number
+  /** A line says it too, and says it over this key: it is only read. */
+  readonly line?: boolean
+}
+const keyed = (k: Exclude<Setting, { readonly read: unknown }>): Keyed => (Predicate.isString(k) ? { field: k } : k)
+/** The model's value for what a key says: none for the field left out, undefined for what the key does not take. */
+const toModel = ({ of, scale, unless }: Keyed, v: unknown): ReadonlyArray<unknown> | undefined => {
+  if (of) return Array.map(Array.filter(of, ([said]) => said === v), ([, ...value]) => value)[0]
+  if (v === unless) return []
+  return [scale !== undefined && Predicate.isNumber(v) ? Math.round(v * scale) : v]
+}
+const fromModel = ({ field, line, of, scale }: Keyed, m: F.Fields): unknown => {
+  const v = line ? undefined : valueAt(m, field)
+  if (of) return v === undefined ? undefined : Array.filter(of, ([, value]) => value === v)[0]?.[0]
+  return scale !== undefined && Predicate.isNumber(v) ? v / scale : v
+}
+const fieldsIn = (u: unknown): F.Fields => (Predicate.isObject(u) ? u : {})
+const valueAt = (m: F.Fields, path: string): unknown => {
+  let v: unknown = m
+  for (const key of String.split(path, ".")) v = fieldsIn(v)[key]
+  return v
+}
+const withValue = (m: F.Fields, [key, ...rest]: ReadonlyArray<string>, v: unknown): F.Fields =>
+  key === undefined ? m : { ...m, [key]: rest.length === 0 ? v : withValue(fieldsIn(m[key]), rest, v) }
 
 /** What a Mermaid form says besides its lines: what front matter carries because no line does. */
 export interface Form extends F.Form {
@@ -334,12 +358,7 @@ export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
   const { direction: way, rules = [], ...layout } = layoutOf(m)
   const { config, directed, ruled } = form
   const kept = Array.filter(rules, (r) => !(directed === true && isWay(r)) && !ruled?.(r))
-  const valueOf = (k: Setting) => {
-    if (Predicate.isString(k)) return m[k]
-    if (!("field" in k)) return k.write?.(m)
-    const v = m[k.field]
-    return k.scale !== undefined && Predicate.isNumber(v) ? v / k.scale : v
-  }
+  const valueOf = (k: Setting) => (typeof k === "object" && "read" in k ? k.write?.(m) : fromModel(keyed(k), m))
   const said = config && defined(Record.map(config.keys, valueOf))
   return {
     title: form.titled && isLine(m["title"]) ? undefined : m["title"],
@@ -358,35 +377,30 @@ export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
 }
 
 /** Reads one leaf of the front matter's `config` into the model; undefined when the form has no key for it. */
-export const setting = (kind: F.Kind, form: Form) => {
-  const decode = (field: string) =>
-    Option.map(
-      Array.findFirst(F.fieldsOf(kind), (p) => p.name === field),
-      (p) => Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(p.type))
-    )
+export const setting = (kind: F.Kind, { config }: Form) => {
+  /** What a field takes instead of `v`, as its Schema says it; undefined when it takes `v`. */
+  const refused = (field: string, v: unknown): string | undefined => {
+    const [as] = Array.filter(F.fieldsOf(kind), (p) => p.name === field)
+    const read = as && Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown>>(as.type))(v)
+    return read && Result.isFailure(read)
+      ? String.replace(String.replace(read.failure.message, /^Expected /, ""), /^boolean/, "true or false")
+      : undefined
+  }
   return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
     const [, section, key = "", ...rest] = String.split(path, ".")
-    const { also, section: own } = form.config ?? {}
-    const as = section !== undefined && (section === own || section === also)
-      ? form.config?.keys[key]
-      : form.config?.top?.[section ?? path]
+    const own = section !== undefined && (section === config?.section || section === config?.also)
+    const as = own ? config?.keys[key] : config?.top?.[section ?? path]
     if (as === undefined) return undefined
-    if (!Predicate.isString(as) && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
-    const { field, scale, unless } = Predicate.isString(as) ? { field: as } : as
-    if (v === unless) return m
-    const said = scale !== undefined && Predicate.isNumber(v) ? Math.round(v * scale) : v
-    const read = Option.map(decode(field), (f) => f(said))
-    if (Option.exists(read, Result.isSuccess)) return { ...m, [field]: said }
-    const takes = Option.match(read, {
-      onNone: () => "nothing",
-      onSome: (r) =>
-        Result.isFailure(r)
-          ? String.replace(String.replace(r.failure.message, /^Expected /, ""), /^boolean/, "true or false")
-          : ""
-    })
-    report(
-      Problem.make("unsupported", "", `${path} takes ${takes}, not ${shown(v)}: the default is kept`)
-    )
+    if (typeof as === "object" && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
+    const { field, line } = keyed(as)
+    const said = toModel(keyed(as), v)
+    if (said === undefined || said.length === 0) return said && m
+    if (line && valueAt(m, field) !== undefined) return m
+    const steps = String.split(field, ".")
+    const next = withValue(m, steps, said[0])
+    const takes = refused(steps[0], next[steps[0]])
+    if (takes === undefined) return next
+    report(Problem.make("unsupported", "", `${path} takes ${takes}, not ${shown(v)}: the default is kept`))
     return m
   }
 }

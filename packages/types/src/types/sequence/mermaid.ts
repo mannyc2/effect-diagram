@@ -300,11 +300,7 @@ const split = (text: string): ReadonlyArray<F.Line> =>
     })
   })
 
-const optionsOf = ({ options }: F.Fields): F.Fields => (Predicate.isObject(options) ? options : {})
-const flag = (name: string): K.Setting => ({
-  read: (m, v) => v === true ? { ...m, options: { ...optionsOf(m), [name]: true } } : v === false ? m : undefined,
-  write: (m) => optionsOf(m)[name] === true ? true : undefined
-})
+const flag = (field: string, value: unknown = true): K.Setting => ({ field, of: [[true, value], [false]] })
 const said_ = (s: F.Fields) => (s["type"] === "message" || s["type"] === "note") && s["wrap"] === undefined
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
@@ -353,21 +349,11 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   config: {
     section: "sequence",
     keys: {
-      mirrorActors: flag("mirror"),
-      showSequenceNumbers: flag("numbered"),
-      hideUnusedParticipants: flag("hideUnused"),
-      messageAlign: {
-        read: (m, v) =>
-          v === "left" || v === "center" || v === "right"
-            ? { ...m, options: { ...optionsOf(m), align: v } }
-            : undefined,
-        write: (m) => optionsOf(m)["align"]
-      },
-      rightAngles: {
-        read: (m, v) =>
-          v === true ? { ...m, layout: { ...K.layoutOf(m), routes: "orthogonal" } } : v === false ? m : undefined,
-        write: (m) => K.layoutOf(m).routes === "orthogonal" ? true : undefined
-      }
+      mirrorActors: flag("options.mirror"),
+      showSequenceNumbers: flag("options.numbered"),
+      hideUnusedParticipants: flag("options.hideUnused"),
+      messageAlign: { field: "options.align" },
+      rightAngles: flag("layout.routes", "orthogonal")
     },
     top: {
       wrap: {

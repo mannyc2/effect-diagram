@@ -61,7 +61,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   ],
   config: {
     section: "timeline",
-    keys: { disableMulticolor: { read: (m, v) => typeof v === "boolean" ? m : undefined } }
+    keys: { disableMulticolor: { field: "", of: [[true], [false]] } }
   }
 }))()
 

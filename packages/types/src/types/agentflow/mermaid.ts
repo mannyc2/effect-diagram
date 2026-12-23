@@ -81,13 +81,6 @@ const shared: F.Piece<{ readonly shared: boolean }> = {
 }
 
 const STYLED: K.Styled = { colls: ["steps", "flows", "lines"], names: NAME }
-const spacing = (key: string): K.Setting => ({
-  read: (m, v) => {
-    const layout = K.layoutOf(m)
-    return Predicate.isNumber(v) ? { ...m, layout: { ...layout, spacing: { ...layout.spacing, [key]: v } } } : undefined
-  },
-  write: (m) => K.layoutOf(m).spacing?.[key === "node" ? "node" : "rank"]
-})
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "agentflow-beta",
@@ -118,7 +111,10 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     lines.chain("lines", { nodes: "steps", node, link, ends: ["from", "to"] }),
     K.styles(STYLED)
   ],
-  config: { section: "agentflow", keys: { nodeSpacing: spacing("node"), rankSpacing: spacing("rank") } }
+  config: {
+    section: "agentflow",
+    keys: { nodeSpacing: { field: "layout.spacing.node" }, rankSpacing: { field: "layout.spacing.rank" } }
+  }
 }))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(AgentFlow, grammar)

@@ -162,11 +162,9 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       width: "width",
       height: "height",
       showDataLabel: "showValues",
-      showDataLabelOutsideBar: { read: (m, v) => (v === true ? m : undefined) },
+      showDataLabelOutsideBar: { field: "", of: [[true]] },
       showLegend: "legend",
-      chartOrientation: {
-        read: (m, v) => (v === "horizontal" || v === "vertical" ? { orientation: v, ...m } : undefined)
-      }
+      chartOrientation: { field: "orientation", line: true }
     }
   }
 }))()

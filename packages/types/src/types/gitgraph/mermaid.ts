@@ -208,7 +208,7 @@ export const grammar: K.Form = {
       showBranches: "showBranches",
       showCommitLabel: "showCommitLabel",
       parallelCommits: "parallelCommits",
-      rotateCommitLabel: { read: (m, v) => (v === false ? m : undefined) },
+      rotateCommitLabel: { field: "", of: [[false]] },
       // The header's line has read it.
       mainBranchName: {
         read: (m, v) => (isName(v) ? m : undefined),

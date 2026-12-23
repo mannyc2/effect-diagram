@@ -1,0 +1,432 @@
+/**
+ * One drawing's sheet: its words measured once, its marks drawn by part in three layers, the author's layout rules
+ * answered in one place, and the scene they make, the title over them and the margin round them. A drawing places
+ * its parts from (0, 0); `done` moves them under the title. And `dodge`, the one way a label finds a free spot.
+ */
+import * as Part from "@effect-diagram/doc/Part"
+import * as Problem from "@effect-diagram/doc/Problem"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Track from "@effect-diagram/layout/Track"
+import * as Geometry from "@effect-diagram/scene/Geometry"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Text from "@effect-diagram/text/Text"
+import * as Array from "effect/Array"
+import * as Data from "effect/Data"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
+import type * as Diagram from "../Diagram.ts"
+import * as D from "./Draw.ts"
+
+const { $is: isRule } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isGap = /*#__PURE__*/ isRule("Gap")
+const isNudge = /*#__PURE__*/ isRule("Nudge")
+
+export type At = readonly [x: number, y: number]
+export type Box = D.Box
+type Code = Problem.Problem["code"]
+type Points = ReadonlyArray<number>
+
+/** Words measured in the font and colour they are set in. No words: no size, and nothing drawn. */
+export interface Words {
+  readonly box: Text.Box
+  readonly font: Text.Font
+  readonly fill: string
+  readonly width: number
+  readonly height: number
+}
+
+/** What a mark draws: a part by its key, or with an id of its own, a link, the morph key, data row and other parts. */
+export type Of = string | undefined | {
+  readonly part: string
+  readonly id?: string
+  readonly link?: string
+  readonly key?: string
+  readonly row?: number
+  readonly parts?: ReadonlyArray<string>
+}
+
+interface Options {
+  readonly role?: Scene.Role
+  readonly radius?: number
+  readonly label?: string
+  readonly closed?: boolean
+  readonly anchor?: Scene.Text["anchor"]
+  /** Set on a box of the canvas's colour, so it reads over a line or a mark; a number shows that much of the box. */
+  readonly halo?: boolean | number
+}
+/** An arrow's line, when not the look's, and whether it has a head at its first point too. */
+interface ArrowOptions extends Options {
+  readonly both?: boolean
+  readonly paint?: Scene.Paint
+}
+
+/** What a type says of itself: the rules it honours besides `Nudge` (or none), its parts, what else a rule may name. */
+interface Own {
+  readonly honors?: ReadonlyArray<Layout.Tag> | false
+  readonly collections: ReadonlyArray<Part.Keying>
+  readonly names?: ReadonlyArray<string>
+  /** The engines a model may name: its own forms. */
+  readonly engines?: ReadonlyArray<string>
+}
+
+/** A mark's id (its part's key, then what it is of the part), its role, what it draws and what it says. */
+const base = (of: Of, name: string, plain: Scene.Role, { label, role = plain }: Options) => {
+  const tags = Predicate.isString(of) ? { part: of } : of
+  const own = tags?.id ?? tags?.part
+  const id = own === undefined ? name : name === "" ? own : `${own}#${name}`
+  return { ...tags, ...(label === undefined ? {} : { label }), role, id }
+}
+
+/** A path through corner points, its corners rounded by up to `radius`. */
+export const rounded = (points: ReadonlyArray<At>, radius: number): Array<number> =>
+  Array.fromIterable(Layout.rounded(points, radius))
+
+/** Draws marks into one layer. */
+export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
+  const rect = (of: Of, name: string, [x, y, width, height]: Box, paint: Scene.Paint, o: Options = {}) => {
+    out.push({ _tag: "Rect", ...base(of, name, "node", o), x, y, width, height, paint, radius: o.radius ?? 0 })
+  }
+  /** One path of several runs. */
+  const paths = (of: Of, name: string, runs: ReadonlyArray<Points>, paint: Scene.Paint, o: Options = {}) => {
+    const outline = Scene.cubicOutline(Array.map(runs, (points) => ({ points, closed: o.closed ?? false })))
+    out.push({ _tag: "Path", ...base(of, name, "edge", o), outline, paint })
+  }
+  const path = (of: Of, name: string, points: Points, paint: Scene.Paint, o: Options = {}) =>
+    paths(of, name, [points], paint, o)
+  return {
+    rect,
+    path,
+    paths,
+    circle: (of: Of, name: string, [cx, cy, r]: readonly [...At, number], paint: Scene.Paint, o: Options = {}) => {
+      out.push({ _tag: "Ellipse", ...base(of, name, "node", o), cx, cy, rx: r, ry: r, paint })
+    },
+    text: (of: Of, name: string, w: Words, [x, top]: At, o: Options = {}) => {
+      if (w.height === 0) return
+      const { anchor = "start", halo = false } = o
+      const { ascent, lines, widths } = w.box
+      if (halo !== false && halo !== 0) {
+        const shown = globalThis.Number(halo)
+        const paint = shown < 1 ? { fill: "canvas", opacity: shown } : { fill: "canvas" }
+        rect(of, `${name}.back`, D.textBox(w.box, x, top, anchor), paint, {
+          role: o.role ?? "label",
+          radius: 3
+        })
+      }
+      const set = { x, y: top + ascent, lines, widths, font: w.font, anchor, paint: { fill: w.fill } }
+      out.push({ _tag: "Text", ...base(of, name, "label", o), ...set })
+    },
+    /** A line through points, its corners rounded, a head at its last point, and at its first when `both`. */
+    arrow: (of: Of, name: string, points: ReadonlyArray<At>, o: ArrowOptions = {}) => {
+      const paint = { stroke: "edge", strokeWidth: m.stroke.edge, ...o.paint }
+      const long = m.arrowhead.lengthPerStroke * m.stroke.edge
+      const half = m.arrowhead.halfWidthPerStroke / m.arrowhead.lengthPerStroke
+      const unit = D.poly([0, 0.5 - half, 1, 0.5, 0, 0.5 + half])
+      /** The line cut short at its last point, for the head drawn there. */
+      const headed = (line: ReadonlyArray<At>, id: string): ReadonlyArray<At> => {
+        const [x, y] = line.at(-1) ?? [0, 0]
+        const [x0, y0] = line.at(-2) ?? [x, y]
+        const far = Math.hypot(x - x0, y - y0) || 1
+        const ux = (x - x0) / far
+        const uy = (y - y0) / far
+        const head = Geometry.placeMarker(unit, x, y, ux, uy, long)
+        path(of, id, head, { fill: paint.stroke }, { ...o, closed: true })
+        return [...line.slice(0, -1), [x - ux * long, y - uy * long]]
+      }
+      const cut = headed(points, `${name}.head`)
+      const line = o.both === true ? headed(Array.reverse(cut), `${name}.head1`) : cut
+      path(of, name, rounded(line, o.radius ?? 2 * m.space.grid), paint, o)
+    }
+  }
+}
+
+/** The author's rules as a type answers them: each one's targets as part keys, those it cannot honour or meet said. */
+const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.Settings, own: Own, em: number) => {
+  const { engines = [], honors = [], names = [] } = own
+  const parts = Array.flatMap(
+    own.collections,
+    (c) => Array.map(Part.keyed(model, c), ([id, e]) => [c.key, id, e, Part.key({ collection: c.key, id })] as const)
+  )
+  const known = new Set([type, "title", ...names, ...Array.map(parts, (p) => p[3])])
+  const targets = (t: Layout.Targets) => D.targetsOf(t, parts, type)
+  const problems: Array<Problem.Problem> = []
+  /** The rules the drawing has taken something from. */
+  const used = new Set<number>()
+  if (engine !== undefined && !engines.includes(engine)) {
+    const message = `a ${type} has its own layout, not ${engine}`
+    problems.push(Problem.removable("unknown-engine", "/layout/engine", message))
+  }
+  const honored: ReadonlyArray<Layout.Tag> = honors === false ? [] : ["Nudge", ...honors]
+  const miss = (code: Code, i: number, { _tag }: Layout.Rule, why: string) => {
+    const at = Layout.ruleAt(i)
+    if (Array.some(problems, (p) => p.at === at)) return
+    problems.push(Problem.removable(code, at, `the ${_tag} rule is not ${why}`))
+  }
+  const asked = Array.flatMap(rules, (rule, i) => {
+    const keys = "targets" in rule ? targets(rule.targets) : isGap(rule) ? [rule.from, rule.to] : []
+    const can = honored.includes(rule._tag)
+    if (can && Array.some(keys, (k) => known.has(k))) return [{ rule, keys, i }]
+    if (can) miss("unmet", i, rule, "met: it names no part")
+    else miss("unhonored", i, rule, `honoured: this form of a ${type} honours ${Array.join(honored, ", ") || "none"}`)
+    return []
+  })
+  /** The rules of a tag that name all of these. */
+  const of = <T extends Layout.Tag>(tag: T, ...named: ReadonlyArray<string>) =>
+    Array.flatMap(asked, ({ i, keys, rule }) => {
+      if (!Predicate.isTagged(rule, tag) || !Array.every(named, (k) => keys.includes(k))) return []
+      used.add(i)
+      return [{ rule, keys, i }]
+    })
+  /** A rule's number within what a drawing can take, which is said when it was not. */
+  const held = ({ i, rule }: { readonly i: number; readonly rule: Layout.Rule }, v: number, [lo, hi]: At) => {
+    const h = Number.clamp(v, { minimum: lo, maximum: hi })
+    if (h !== v) miss("unmet", i, rule, `met: ${v} is held to ${h}`)
+    return h
+  }
+  /** How far the author's nudges move something, in px. */
+  const nudge = (target: string): At => {
+    const by = Array.map(of("Nudge", target), (a) => {
+      const { dx = 0, dy = 0 } = a.rule
+      return [held(a, dx, [-50, 50]) * em, held(a, dy, [-50, 50]) * em] as const
+    })
+    return [Number.sumAll(Array.map(by, ([dx]) => dx)), Number.sumAll(Array.map(by, ([, dy]) => dy))]
+  }
+  const points: Record<string, Scene.Point> = {}
+  return {
+    problems,
+    points,
+    nudge,
+    /** Says each rule that changed nothing, once all is drawn. */
+    idle: () =>
+      Array.forEach(asked, ({ i, rule }) => {
+        if (!used.has(i)) miss("unmet", i, rule, "met: it names nothing it can change here")
+      }),
+    /** Where a part goes, its named point: where the drawing puts it, moved by the author's nudges, with all its marks. */
+    put: (part: string, [x, y]: At): At => {
+      const [dx, dy] = nudge(part)
+      points[part] = { x: x + dx, y: y + dy }
+      return [x + dx, y + dy]
+    },
+    /** How large something is: what the author's last `Size` on it says, else its own size, within `range`. */
+    size: (target: string, [w, h]: At, range: At = [0, 4000]): At =>
+      Option.match(Array.last(of("Size", target)), {
+        onNone: () => [w, h],
+        onSome: (a) => {
+          const { height, width } = a.rule
+          const wide = held(a, width ?? (height === undefined ? w : (w * height) / h), range)
+          return [wide, held(a, height ?? (width === undefined ? h : (h * width) / w), range)]
+        }
+      }),
+    /** The room between two things: the author's `Gap`, else `own`. */
+    gap: (from: string, to: string, own: number): number =>
+      Option.match(Array.head(of("Gap", from, to)), {
+        onNone: () => own,
+        onSome: (a) => held(a, a.rule.min, [0, 100 * em])
+      }),
+    /** A list as the author's `Order` rules have it: by value, largest first, by label, or those a rule names first. */
+    order: <A extends { readonly part: string; readonly label: string; readonly value: number }>(
+      list: ReadonlyArray<A>
+    ): ReadonlyArray<A> =>
+      Array.reduce(of("Order"), list, (now, { keys, rule: { by } }) =>
+        by === "value"
+          ? Array.sortWith(now, (a) => -a.value, Order.Number)
+          : by === "label"
+          ? Array.sortWith(now, (a) => a.label, String.localeCompare)
+          : Array.sortWith(now, (a) => keys.indexOf(a.part) >>> 0, Order.Number)),
+    /**
+     * Items placed on tracks as the author's rules have them (`Order`, `Size`, `Gap`, and `Nudge` unless the drawing
+     * moves its parts itself): each one's box.
+     */
+    solve: (tracks: Track.Tracks, items: ReadonlyArray<Track.Item>, nudged = true) => {
+      const taken = Array.filter(asked, (a) => nudged || !isNudge(a.rule))
+      const { boxes, unhonored, unmet } = Track.solve(tracks, items, Array.map(taken, (a) => a.rule), {
+        names: targets,
+        em
+      })
+      Array.forEach(taken, (a) => used.add(a.i))
+      Array.forEach(
+        unhonored,
+        ({ index, rule }) => miss("unhonored", taken[index]?.i ?? index, rule, "one tracks honour")
+      )
+      Array.forEach(
+        unmet,
+        ({ index, rule }) => miss("unmet", taken[index]?.i ?? index, rule, "met: it names no parts it can use")
+      )
+      return (id: string): Box => {
+        const b = boxes.get(id)
+        return b === undefined ? [0, 0, 0, 0] : [b.x, b.y, b.width, b.height]
+      }
+    }
+  }
+}
+
+/** The sheet of one draw of a `type`. */
+export const sheet = <M extends { readonly title?: string; readonly description?: string }>(
+  type: string,
+  model: M,
+  { look, measure, settings, width: given }: Diagram.DrawAttempt,
+  own: Own
+) => {
+  const m = look.metrics
+  const g = m.space.grid
+  const width = Math.min(given ?? Infinity, m.maxWidth[type] ?? Infinity)
+  const margin = D.marginOf(m, width, true)
+  const room = width - 2 * margin
+  const layers = { under: Array.empty<Scene.Mark>(), marks: Array.empty<Scene.Mark>(), over: Array.empty<Scene.Mark>() }
+  const { points, problems, ...answers } = answered(type, model, settings, own, m.font.size)
+  const tints = D.tinter(look)
+  const say = (code: Code, at: string, message: string, more: Partial<Problem.Problem> = {}) =>
+    void problems.push(Problem.make(code, at, message, more))
+  const words = (
+    text: string | undefined,
+    step: D.Step,
+    o: D.FontStyle & { readonly width?: number | undefined; readonly fill?: string; readonly breaks?: boolean } = {}
+  ): Words => {
+    const font = D.fontOf(m, step, o)
+    const wrap = o.width === undefined || o.width === Infinity ? {} : { maxWidth: o.width }
+    const box = o.breaks === true
+      ? measure({ text: text ?? "", font, ...wrap })
+      : D.wrapWhole(measure, text ?? "", font, o.width)
+    return { box, font, fill: o.fill ?? "text", width: text ? box.width : 0, height: text ? box.height : 0 }
+  }
+  const title = words(model.title, "title", { width: room })
+  const top = (gap: number) => margin + (title.height === 0 ? 0 : title.height + gap)
+  const laid = () => [...layers.under, ...layers.marks, ...layers.over]
+  /** The box what is drawn takes: a halo or an empty press target may reach past it, into the margin. */
+  const extent = () =>
+    Scene.bounds(Array.filter(laid(), (k) => !String.endsWith(k.id, ".back") && k.paint?.fill !== "none"))
+  return {
+    ...answers,
+    m,
+    g,
+    room,
+    /** What the title and the margins take of the drawing's width and height. */
+    frame: [2 * margin, top(3 * g) + margin] as const,
+    /** A collection's elements, each with its part's key. */
+    keyed: <A>(key: string, list: ReadonlyArray<A> = []): Array<[part: string, element: A]> => {
+      const keying = Array.findFirst(own.collections, (c) => c.key === key)
+      const ids = Part.keysOf(list, Option.getOrElse(keying, () => ({ key })))
+      return Array.zip(Array.map(ids, (id) => `${key}/${id}`), list)
+    },
+    words,
+    say,
+    ...painter(m, layers.marks),
+    under: painter(m, layers.under),
+    over: painter(m, layers.over),
+    /** What a pointer finds of a part besides its marks: an empty box over `box`, 24 px at least each way. */
+    press: (of: Of, [x, y, w, h]: Box) => {
+      const wide = Math.max(24, w)
+      const tall = Math.max(24, h)
+      const pen = painter(m, layers.under)
+      pen.rect(of, "", [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall], { fill: "none" })
+    },
+    /** Words one under another in a padded box: its size, and what draws it in a box of at least that. */
+    card: (lines: ReadonlyArray<readonly [name: string, words: Words, of?: Of]>, [px, py]: At = [3 * g, 2 * g]) => {
+      const shown = Array.filter(lines, ([, w]) => w.height > 0)
+      const heights = Number.sumAll(Array.map(shown, ([, w]) => w.height))
+      return {
+        width: Math.max(0, ...Array.map(shown, ([, w]) => w.width)) + 2 * px,
+        height: heights + g * Math.max(0, shown.length - 1) + 2 * py,
+        draw: (of: Of, box: Box, paint: Scene.Paint, o: Options = {}) => {
+          const pen = painter(m, layers.marks)
+          pen.rect(of, "box", box, paint, { radius: m.radius.bar, ...o })
+          let y = box[1] + py
+          for (const [name, w, whose = of] of shown) {
+            pen.text(whose, name, w, [box[0] + px, y])
+            y += w.height + g
+          }
+        }
+      }
+    },
+    /** An author's CSS colour, or the look's in its place, which is said. */
+    colour: (css: string | undefined, none: string, code: Code, at: string): string => {
+      if (css === undefined || Look.tint(look, css).problems.length === 0) return css ?? none
+      say(code, at, `${css} is not a CSS colour; the look's colour is drawn`)
+      return none
+    },
+    /** An author's CSS colour as a tint of the look's, or the look's in its place, which is said. */
+    tint: tints.of,
+    /** How far the marks drawn so far reach past the room's width. */
+    past: () => extent().width - room,
+    /**
+     * The scene: the marks `gap` under the title, inside the margin, `least` wide or more, with what the sheet found.
+     * A drawing with a `plot` keeps it in place: what reaches past it takes the margin first.
+     */
+    done: (
+      describe: string,
+      o: {
+        readonly gap?: number
+        readonly least?: number
+        readonly plot?: Box
+        readonly points?: Readonly<Record<string, Scene.Point>>
+      } = {}
+    ): Effect.Effect<Scene.Scene> =>
+      Effect.sync(() => {
+        const { gap = 3 * g, least = 0 } = o
+        const head = Array.empty<Scene.Mark>()
+        const [dx, dy] = answers.nudge("title")
+        painter(m, head).text(undefined, "title", title, [margin + dx, margin + dy], { role: "title" })
+        const all = extent()
+        const [px, py, pw, ph] = o.plot ?? [all.x, all.y, all.width, all.height]
+        const x = o.plot === undefined && least === 0 ? all.x : Math.min(0, px, all.x + (least > 0 ? 0 : margin))
+        const y = Math.min(py, all.y + gap)
+        const right = Math.max(px + pw, all.x + all.width - margin)
+        const low = Math.max(py + ph, all.y + all.height - margin)
+        answers.idle()
+        const inner = Math.max(right - x, title.width, least)
+        const base = Scene.empty(Math.ceil(inner + 2 * margin), Math.ceil(top(gap) + low - y + margin))
+        const named = { ...base, marks: laid(), points: { ...points, ...o.points } }
+        const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
+        const description = model.description ?? describe
+        const layout = [...problems, ...tints.problems]
+        const said = { type, engine: type, title: model.title ?? "", description, layout, palette: tints.palette }
+        return { ...moved, ...said, width: base.width, height: base.height, marks: [...head, ...moved.marks] }
+      })
+  }
+}
+
+/** What `sheet` gives a drawing. */
+export type Sheet = ReturnType<typeof sheet>
+
+/** The ways a label may lie from what it names: the sides first, below before above, or the corners first, up right. */
+// dprint-ignore: eight ways a list
+export const SIDES_FIRST: ReadonlyArray<At> = [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]
+// dprint-ignore: eight ways a list
+export const CORNERS_FIRST: ReadonlyArray<At> = [[1, -1], [1, 1], [-1, -1], [-1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]]
+
+/** A label's spots round a box, `gap` from it, then a line further. */
+export const round = ([x, y, w, h]: Box, l: Words, gap: number, ways = SIDES_FIRST): Array<Box> =>
+  Array.flatMap([gap, 2 * gap + l.height], (d) =>
+    Array.map(ways, ([ux, uy]) => [
+      x + w / 2 + ux * (w / 2 + d) - (l.width * (1 - Math.sign(ux))) / 2,
+      y + h / 2 + uy * (h / 2 + d) - (l.height * (1 - Math.sign(uy))) / 2,
+      l.width,
+      l.height
+    ]))
+
+/**
+ * Where each label goes, in turn: the first of its spots, each moved to lie within `within`, that is over the fewest
+ * words, then the fewest marks and lines.
+ */
+export const dodge = (
+  labels: ReadonlyArray<ReadonlyArray<Box>>,
+  [px, py, pw, ph]: Box,
+  over: { readonly marks?: ReadonlyArray<Box>; readonly lines?: ReadonlyArray<D.Seg> }
+): Array<Box> => {
+  const words: Array<Box> = []
+  return Array.map(labels, (spots) => {
+    const [spot] = D.cheapest(
+      Array.map(spots, ([x, y, w, h]): Box => [D.clamp(x, px, px + pw - w), D.clamp(y, py, py + ph - h), w, h]),
+      (s) =>
+        100 * Array.countBy(words, (w) => D.meets(s, w)) + Array.countBy(over.marks ?? [], (b) => D.meets(s, b)) +
+        Array.countBy(over.lines ?? [], (l) => D.crosses(l, s)),
+      [0, 0, 0, 0]
+    )
+    words.push(spot)
+    return spot
+  })
+}

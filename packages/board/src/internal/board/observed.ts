@@ -1,8 +1,7 @@
 /**
  * What the board says of its changes when a sink takes it (`Observe.INTERACTIVE`, `Observe.WIDE`): a change's tally,
- * made only then and kept as its attempts go (`commit.ts`), and the two events it ends in, a `BoardCommit` and a wide
- * event (`board/commit`). With no sink no tally is made: each site in the commit core pays one comparison, `tally !==
- * undefined`, and the commit runs as it would.
+ * a few counts kept as its attempts go (`commit.ts`), sink or none, and the two events it ends in where one takes them,
+ * a `BoardCommit` and a wide event (`board/commit`).
  *
  * A change is prepared outside any transaction and committed in one (`commit.ts`): its tally counts the attempts (each
  * a prepare and a commit: the document moving under it makes it again), the runs of its commit transaction past the
@@ -20,10 +19,10 @@ import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import type { Author } from "./boardTypes.ts"
 
-/** The categories a change's events go to: one of them taken, its tally is kept. */
+/** The categories a change's events go to: one of them taken, it is told. */
 export const SAYS = Observe.INTERACTIVE | Observe.WIDE
 
-/** What a change went through, counted while a sink takes it. */
+/** What a change went through. */
 export interface Tally {
   /** Its attempts: each a prepare and a commit, so 1 unless the document moved under it. */
   attempt: number
@@ -178,15 +177,19 @@ const said = (
 }
 
 /**
- * A change run with a tally (`run`), timed by the fiber's clock, its events handed to `sink` once it ends, however
- * it ends: what `commit.ts`'s `change` runs in place of the plain change while a sink takes `SAYS`.
+ * A change run with a tally (`run`): where a sink takes it, timed by the fiber's clock, and its events handed over once
+ * it ends, however it ends.
  */
 export const observed = (
-  sink: Observe.Sink,
+  sink: Observe.Sink | undefined,
   request: string,
   run: (tally: Tally) => Effect.Effect<number, Problem.DiagramError>
 ): Effect.Effect<number, Problem.DiagramError> =>
-  Effect.flatMap(stopwatch, (lap) => {
+  Effect.suspend(() => {
     const tally = fresh()
-    return Effect.onExit(run(tally), (exit) => Effect.sync(() => said(sink, request, tally, exit, lap())))
+    if (sink === undefined) return run(tally)
+    return Effect.flatMap(
+      stopwatch,
+      (lap) => Effect.onExit(run(tally), (exit) => Effect.sync(() => said(sink, request, tally, exit, lap())))
+    )
   })

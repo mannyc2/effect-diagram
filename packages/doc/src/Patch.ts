@@ -11,7 +11,7 @@ import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import type * as Differ from "effect/Differ"
 import type * as Equivalence from "effect/Equivalence"
-import { dual, pipe } from "effect/Function"
+import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -64,17 +64,23 @@ const decodePatch = (patch: unknown): Checked<Patch> => {
 }
 
 /** Applies operations as they are, with no check; a failed one is a problem at its path. */
-const plain = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, ops: Patch): Checked<unknown> => {
-  const r = Plain.apply(colls, doc, ops)
-  return "doc" in r ? Result.succeed(r.doc) : Check.wrong(ops[r.at]?.path ?? "", r.message)
-}
+const plain = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, ops: Patch) =>
+  Result.orElse(Plain.apply(colls, doc, ops), (e) => Check.wrong(e.op?.path ?? "", e.message))
 
-/**
- * Applies operations with no check; a failed one is a problem at its path. An agent's operations are decoded before
- * any applies: an unknown `op` or a missing `value` changes nothing.
- */
-const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Checked<unknown> =>
+/** `plain`, for an agent's operations: decoded before any applies, so an unknown `op` or a missing `value` changes nothing. */
+const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown) =>
   Result.flatMap(decodePatch(patch), (ops) => plain(colls, doc, ops))
+
+/** A function of a model that answers once for each: kept by the model itself, or not at all when it is no object. */
+const keptBy = <M, A>(f: (model: M) => A): (model: M) => A => {
+  const kept = new WeakMap<object, { readonly answer: A }>()
+  return (model) => {
+    if (!Predicate.isObject(model)) return f(model)
+    const known = kept.get(model) ?? { answer: f(model) }
+    kept.set(model, known)
+    return known.answer
+  }
+}
 
 /**
  * Applies a patch to the encoded model, then decodes through the diagram, so every check runs. One `apply(diagram)`
@@ -87,29 +93,12 @@ export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
 } => {
   // Benign memos (PAT-19): a model's encoding and its empty-patch check are pure functions of the model, kept no
   // longer than the model itself.
-  const encoded = new WeakMap<object, unknown>()
-  const emptyChecked = new WeakMap<object, Checked<M>>()
-  const encode = (model: M): unknown => {
-    if (!Predicate.isObject(model)) return Check.encode(diagram.schema, model)
-    const known = encoded.get(model)
-    if (known !== undefined) return known
-    const doc = Check.encode(diagram.schema, model)
-    encoded.set(model, doc)
-    return doc
-  }
-  return dual(
-    2,
-    (model: M, patch: Patch): Checked<M> => {
-      if (patch.length === 0 && Predicate.isObject(model)) {
-        const hit = emptyChecked.get(model)
-        if (hit !== undefined) return hit
-        const checked = Check.check(diagram.schema, encode(model))
-        emptyChecked.set(model, checked)
-        return checked
-      }
-      return Result.flatMap(run(diagram.collections, encode(model), patch), (doc) => Check.check(diagram.schema, doc))
-    }
-  )
+  const encode = keptBy((model: M) => Check.encode(diagram.schema, model))
+  const unchanged = keptBy((model: M) => Check.check(diagram.schema, encode(model)))
+  return dual(2, (model: M, patch: Patch): Checked<M> =>
+    patch.length === 0
+      ? unchanged(model)
+      : Result.flatMap(run(diagram.collections, encode(model), patch), ({ doc }) => Check.check(diagram.schema, doc)))
 }
 
 /**
@@ -125,7 +114,10 @@ export const applyUnknown = <M, E>(diagram: Part.Cataloged<M, E>) =>
   Option.match(Check.overParts(diagram.catalog, input, options?.budget), {
     onSome: (e) => Result.fail(e),
     onNone: () =>
-      Result.flatMap(run(diagram.collections, input, patch), (doc) => Check.check(diagram.schema, doc, options?.budget))
+      Result.flatMap(
+        run(diagram.collections, input, patch),
+        ({ doc }) => Check.check(diagram.schema, doc, options?.budget)
+      )
   })
 
 /**
@@ -140,24 +132,20 @@ export const applyUnknown = <M, E>(diagram: Part.Cataloged<M, E>) =>
 export const applyUnchecked =
   <M, E>(diagram: Part.Cataloged<M, E>) =>
   (input: unknown, patch: Patch): Result.Result<unknown, Problem.DiagramError> =>
-    plain(diagram.collections, input, patch)
-
-type Writer = ReturnType<typeof Plain.writer>
-
-/** A record's own keys with a value: an undefined value is an absent key, as in JSON text. */
-const present = (r: Keys.Rec): Array<string> => Array.filter(Record.keys(r), (k) => r[k] !== undefined)
+    Result.map(plain(diagram.collections, input, patch), (landed) => landed.doc)
 
 /** Field operations from one record to another: nested records recurse, anything else is replaced whole. */
-const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: Writer): void => {
-  const had = new Set(present(a))
-  const has = new Set(present(b))
-  for (const k of had) if (!has.has(k)) w.push({ op: "remove", path: [...base, k] })
-  for (const k of has) {
-    const was = a[k]
-    const now = b[k]
-    if (!had.has(k)) w.push({ op: "add", path: [...base, k], value: Keys.toJson(now) })
-    else if (Keys.isRec(was) && Keys.isRec(now)) fields([...base, k], was, now, w)
-    else if (!Keys.same(was, now)) w.push({ op: "replace", path: [...base, k], value: Keys.toJson(now) })
+const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: ReturnType<typeof Plain.writer>): void => {
+  const was = Keys.present(a)
+  const now = Keys.present(b)
+  for (const k of Record.keys(was)) if (!Record.has(now, k)) w.push({ op: "remove", path: [...base, k] })
+  for (const [k, value] of Record.toEntries(now)) {
+    const path = [...base, k]
+    const old = was[k]
+    // Asked of the record itself: every object answers to `toString`.
+    if (!Record.has(was, k)) w.push({ op: "add", path, value: Keys.toJson(value) })
+    else if (Keys.isRec(old) && Keys.isRec(value)) fields(path, old, value, w)
+    else if (!Keys.same(old, value)) w.push({ op: "replace", path, value: Keys.toJson(value) })
   }
 }
 
@@ -216,100 +204,72 @@ export const invert =
   <M, E>(diagram: Part.Cataloged<M, E>) => (before: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
     const colls = diagram.collections
     const doc = Check.encode(diagram.schema, before)
-    return Result.map(run(colls, doc, patch), (after) => between(colls, after, doc))
+    return Result.map(run(colls, doc, patch), (landed) => between(colls, landed.doc, doc))
   }
 
 /** Renames a part and every reference to it, found through the catalog. */
 export const rename = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
-  const cat = diagram.catalog
   const colls = diagram.collections
   const doc = Check.encode(diagram.schema, model)
-  const found = Keys.idField(colls, part.collection)
+  const coll = Keys.collOf(colls, part.collection)
   const index = Keys.indexOf(colls, doc, part.collection, part.id)
-  if (Option.isNone(found) || index < 0) return []
-  const field = found.value
-  const old = Keys.valueAt(doc, [part.collection, index, field])
+  if (coll === undefined || index < 0) return []
+  const path = [coll.key, index, coll.id]
+  const old = Keys.valueAt(doc, path)
   const w = Plain.writer(colls, doc)
   const description = `renames ${part.id} to ${id}`
-  w.push({ op: old === undefined ? "add" : "replace", path: [part.collection, index, field], value: id, description })
-  for (const { site, i, path, v } of typeof old === "string" ? Keys.references(cat.refs, doc) : []) {
-    if (v === old && site.to.includes(part.collection)) {
-      w.push({ op: "replace", path: [site.from, i, ...path], value: id })
-    }
+  w.push({ op: old === undefined ? "add" : "replace", path, value: id, description })
+  for (const { i, path, site, v } of typeof old === "string" ? Keys.references(diagram.catalog.refs, doc) : []) {
+    if (v === old && site.to.includes(coll.key)) w.push({ op: "replace", path: [site.from, i, ...path], value: id })
   }
   return w.out
 }
 
 /** Removes a part and what depends on it: parts that must name it go too; optional references to it are unset. */
 export const remove = <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, part: Part.Ref): Patch => {
-  const cat = diagram.catalog
   const colls = diagram.collections
   const doc = Check.encode(diagram.schema, model)
-  const refs = Keys.references(cat.refs, doc)
-  const tests = Check.elementTests(diagram.schema)
-  // The parts that go, and the unique holder paths each part that stays unsets, both keyed `collection/index`.
+  const decodes = Check.elementTests(diagram.schema)
+  // The parts that go, by `collection/index`, and the ids they take with them.
   const gone = new Map<string, Keys.Path>()
-  const unsets = new Map<
-    string,
-    { readonly key: string; readonly index: number; readonly paths: Map<string, Keys.Path> }
-  >()
-  const visit = (key: string, index: number): void => {
-    if (index < 0 || gone.has(`${key}/${index}`)) return
+  const ids = new Set<string>()
+  const go = (key: string, index: number): void => {
     gone.set(`${key}/${index}`, [key, index])
-    const id = Keys.valueAt(doc, [key, index, Option.getOrElse(Keys.idField(colls, key), () => "")])
-    for (const { site, e, i, path, v } of typeof id === "string" ? refs : []) {
-      if (v !== id || !site.to.includes(key)) continue
-      const holder = Check.holder(site, path, tests, e)
-      const at = `${site.from}/${i}`
-      if (holder.length === 0) visit(site.from, i)
-      else {
-        const entry = unsets.get(at) ?? { key: site.from, index: i, paths: new Map<string, Keys.Path>() }
-        entry.paths.set(Keys.pointer(holder), holder)
-        unsets.set(at, entry)
-      }
-    }
+    const id = Keys.valueAt(doc, [key, index, Keys.collOf(colls, key)?.id ?? ""])
+    if (typeof id === "string") ids.add(`${key}/${id}`)
   }
-  visit(part.collection, Keys.indexOf(colls, doc, part.collection, part.id))
-  // An element whose combined unsets would break it (a reference optional in one union member, required in another) goes whole.
-  for (let changed = true; changed;) {
-    changed = false
-    for (const [at, { key, index, paths }] of unsets) {
-      if (gone.has(at) || !Check.breaks(tests, key, Keys.valueAt(doc, [key, index]), [...paths.values()])) continue
-      visit(key, index)
-      changed = true
+  const index = Keys.indexOf(colls, doc, part.collection, part.id)
+  if (index < 0) return []
+  go(part.collection, index)
+  const held = Array.groupBy(Keys.references(diagram.catalog.refs, doc), (r) => `${r.site.from}/${r.i}`)
+  let unset: Array<Keys.Path> = []
+  // Round after round, until no part goes that the last one kept: what a part names may go after it was looked at.
+  for (let before = 0; before < gone.size;) {
+    before = gone.size
+    unset = []
+    for (const [at, refs] of Record.toEntries(held)) {
+      const hits = Array.filter(
+        refs,
+        ({ site, v }) => typeof v === "string" && Array.some(site.to, (to) => ids.has(`${to}/${v}`))
+      )
+      const [first] = hits
+      if (gone.has(at) || first === undefined) continue
+      const { e, i, site: { from } } = first
+      const inner = Array.map(hits, (r) => Check.holder(r, decodes))
+      // A reference one union member may leave out can be required in another: the unsets together may break the part.
+      if (Array.some(inner, Array.isReadonlyArrayEmpty) || Check.breaks(decodes, from, e, inner)) go(from, i)
+      else unset.push(...Array.map(inner, (path) => [from, i, ...path]))
     }
   }
   const w = Plain.writer(colls, doc)
-  const stays = Array.flatMap(
-    Array.fromIterable(unsets),
-    ([at, u]) =>
-      gone.has(at)
-        ? []
-        : pipe(Array.fromIterable(u.paths.values()), Array.map((p): Keys.Path => [u.key, u.index, ...p]))
-  )
-  for (const path of Check.prunePaths([...gone.values(), ...stays])) w.push({ op: "remove", path })
+  for (const path of Check.prunePaths([...gone.values(), ...unset])) w.push({ op: "remove", path })
   return w.out
 }
 
 /** Rewrites id-pointer paths to index paths against a model (what `apply` does first), validating once. */
 export const resolve =
   <M, E>(diagram: Part.Cataloged<M, E>) => (model: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> =>
-    Result.flatMap(decodePatch(patch), (ops) => {
-      const doc = Check.encode(diagram.schema, model)
-      if (!Keys.isJson(doc)) return Check.wrong("", "the document is not JSON")
-      const colls = diagram.collections
-      let at: Schema.Json = doc
-      const out: Array<Operation> = []
-      for (const op of ops) {
-        const path = Keys.resolvePath(colls, at, op.path)
-        if (path === undefined) return Check.wrong(op.path, `${op.path} names no part`)
-        const next = Plain.stepAt(at, op, path)
-        if (Result.isFailure(next)) return Check.wrong(op.path, next.failure)
-        out.push({ ...op, path })
-        at = next.success
-      }
-      return Result.succeed(out)
-    })
+    Result.map(run(diagram.collections, Check.encode(diagram.schema, model), patch), (landed) => landed.ops)
 
 /**
  * Patches as Effect's `Differ` for a type's models: `diff` is `Patch.diff`, `combine` concatenation, and `patch` is
@@ -317,11 +277,10 @@ export const resolve =
  * that encode and decode back.
  */
 export const differ = <M, E>(diagram: Part.Cataloged<M, E>): Differ.Differ<M, Patch> => {
-  const changes = diff(diagram)
   const applied = apply(diagram)
   return {
     empty,
-    diff: (before, after) => changes(before, after),
+    diff: diff(diagram),
     combine: (first, second) => combine(first, second),
     patch: (model, patch) => Result.getOrElse(applied(model, patch), () => model)
   }

@@ -30,6 +30,8 @@ dist/internal/model/ref.d.ts
 dist/internal/model/ref.js
 dist/internal/observe/capture.d.ts
 dist/internal/observe/capture.js
+dist/internal/observe/cases.d.ts
+dist/internal/observe/cases.js
 dist/internal/observe/current.d.ts
 dist/internal/observe/current.js
 dist/internal/observe/geometry.d.ts

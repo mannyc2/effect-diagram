@@ -19,6 +19,8 @@ import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import type { Cynefin } from "./model.ts"
 
 type Name = Cynefin["domains"][number]["name"]
@@ -150,7 +152,7 @@ const plan = (s: S.Sheet, model: Cynefin) => {
   const { confusion, ...quarters } = blocks
   const rx = Math.max(88, confusion.width * 0.71 + 8)
   const ry = Math.max(64, confusion.height * 0.71 + 6)
-  const four = Object.values(quarters)
+  const four = Record.values(quarters)
   let cx = Math.max(Math.min(320, most), ...Array.map(four, (b) => b.width + 2 * MARGIN))
   let cy = Math.max(220, ...Array.map(four, (b) => b.height + 2 * MARGIN))
   // A block sits in the middle of its quarter, so its inner corner has to stay clear of the oval.
@@ -298,7 +300,7 @@ const moves = (s: S.Sheet, model: Cynefin, p: Plan, taken: ReadonlyArray<S.Box>)
       return []
     }
     const { cut, nx, ny } = way
-    s.arrow(part, "", Array.map(Array.chunksOf(cut, 2), ([x = 0, y = 0]): S.At => [x, y]), {
+    s.arrow(part, "", Array.map(Array.chunksOf(cut, 2), ([x, y = 0]): S.At => [x, y]), {
       curve: true,
       paint: { stroke: "text2" }
     })
@@ -334,7 +336,7 @@ export const drawable: Diagram.Drawable<Cynefin> = {
     const { counted, cards } = p.blocks.confusion
     for (const part of counted) {
       const said = `Confusion shows ${MOST} of its ${cards.length + counted.length} items`
-      s.say("omitted", `/${part}`, `${said}: ${part.slice(6)} is counted, not written`)
+      s.say("omitted", `/${part}`, `${said}: ${String.slice(part, 6)} is counted, not written`)
     }
     moves(s, model, p, taken)
     return s.done(describe(model), { gap: 4 * s.g, plot: [0, 0, 2 * p.cx, 2 * p.cy] })

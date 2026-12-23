@@ -148,11 +148,11 @@ describe("the soak's first failures, each at its cause", () => {
           { _tag: "Camera", frame: "all", duration: 300, minZoom: 0.5, maxZoom: 0.5 }
         ])
         const end = timeline.at(timeline.duration)
-        const value = Array.filter(end.marks, (m) => m.id === "rows/a.#0.value")
+        const value = Array.filter(end.marks, (m) => m.id === "rows/a#0#value")
         // The value is one glyph of the 14 px body text, 7 px wide, set against the right margin: 816 - 32 - 7.
         expect(Array.map(value, (m) => Scene.bounds([m]).x)).toEqual([777])
         // At a zoom of one half it is drawn at 7 px, under the 12 px floor, and wholly past the frame's right edge.
-        const [box] = drawnAt(end, "rows/a.#0.value")
+        const [box] = drawnAt(end, "rows/a#0#value")
         expect(end.width).toBe(816)
         expect(box?.width).toBe(3.5)
         expect(box?.x).toBeGreaterThanOrEqual(816)
@@ -162,8 +162,8 @@ describe("the soak's first failures, each at its cause", () => {
           Motion.audit(timeline, { minText: 12 }),
           (f) => f.problem.code === "small-text" && f.end >= timeline.durationMs ? [f.problem.message] : []
         )
-        expect(Array.map(Array.filter(small, String.startsWith("rows/a.")), String.replace(/ is .*$/, ""))).toEqual([
-          "rows/a.label"
+        expect(Array.map(Array.filter(small, String.startsWith("rows/a#")), String.replace(/ is .*$/, ""))).toEqual([
+          "rows/a#label"
         ])
         expect(yield* Testing.cameraText(XyChart, { models: [model] })).toEqual({ law: "cameraText", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
@@ -205,7 +205,7 @@ describe("the soak's first failures, each at its cause", () => {
         // law reads an id by what the scenes draw before it reads its ending.
         const model = { sets: [{ id: "~0" }] }
         const { scene } = yield* Diagram.drawTotal(Venn, model)
-        expect(Array.map(scene.marks, (m) => m.id)).toEqual(["sets/~0", "sets/~0.outline", "sets/~0.label"])
+        expect(Array.map(scene.marks, (m) => m.id)).toEqual(["sets/~0", "sets/~0#outline", "sets/~0#label"])
         expect(yield* Testing.reducedCuts(Venn, { models: [model] })).toEqual({ law: "reducedCuts", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
   })

@@ -1,437 +1,361 @@
 /**
- * Sequence, part 4 of 4: the Mermaid grammar and codec (`sequenceDiagram`).
+ * Mermaid `sequenceDiagram`: who takes part, in boxes or not, then what passes between them, in nested blocks.
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
+import * as Data from "@effect-diagram/doc/Data"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
-import type * as Layout from "@effect-diagram/layout/Layout"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Color from "@effect-diagram/scene/Color"
 import * as Array from "effect/Array"
 import * as Yaml from "effect/encoding/Yaml"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as RegExp from "effect/RegExp"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { Sequence } from "./index.ts"
-import { blockKinds, kinds, type Sequence as Model, type Step } from "./model.ts"
-import { ARROWS, write, writeFront } from "./write.ts"
+import { kinds } from "./model.ts"
 
-type Participant = Model["participants"][number]
+const lines = /*#__PURE__*/ F.of(Sequence)
 
-const init = () => ({
-  ...R.titled(),
-  create: R.opt<string>(),
-  participants: R.arr<R.Mut<Participant>>(),
-  boxes: R.arr<NonNullable<Model["boxes"]>[number]>(),
-  steps: R.arr<Step>(),
-  index: new Map<string, number>(),
-  count: new Map<string, number>(),
-  destroy: R.arr<string>()
-})
-type State = ReturnType<typeof init>
-/** An open block's scope: the box it draws, or the step (a loop, an alt…) it is. */
-type Scope = { readonly box: string; readonly step: string }
-type P = Grammar.Pattern<State, Scope>
-type Cx = Grammar.Context<State, Scope>
-
-// dprint-ignore: a table
-const NAMED: Readonly<Record<string, string>> = {
-  quot: "\"", amp: "&", lt: "<", gt: ">", nbsp: " ", apos: "'", num: "#", semi: ";", colon: ":", infin: "∞",
-  hearts: "♥", copy: "©", reg: "®", trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", larr: "←", rarr: "→",
-  uarr: "↑", darr: "↓", harr: "↔", laquo: "«", raquo: "»", mdash: "—", ndash: "–", hellip: "…", bull: "•", middot: "·",
-  euro: "€", pound: "£", yen: "¥", cent: "¢", check: "✓", star: "☆"
-}
-
-const entities = (s: string): string =>
-  R.replaceWith(s, /#(x[0-9a-f]+|\d+|[a-z]+);/gi, (all, code = "") =>
-    /^\d+$/.test(code)
-      ? R.safeCodePoint(Number(code), all)
-      : /^x/i.test(code)
-      ? R.safeCodePoint(Number.parseInt(String.slice(code, 1), 16), all)
-      : Record.has(NAMED, code)
-      ? (NAMED[code] ?? all)
-      : all)
-
-// pattern-exception: PAT-04 — a label's line breaks and lines, for every label read (bench: sequence parse 1.049 with this, the line splitter and the step lookups through Effect, 1.006 all three native)
-/* oxlint-disable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
 const words = (raw: string): { readonly text: string; readonly wrap: boolean | undefined } => {
-  const m = /^\s*(no)?wrap:/i.exec(raw)
-  const body = entities((m === null ? raw : raw.slice(m[0].length)).replace(/<br\s*\/?>/gi, "\n"))
-  return { text: body.split("\n").map((l) => l.trim()).join("\n").trim(), wrap: m === null ? undefined : !m[1] }
+  const [all = "", no] = /^\s*(no)?wrap:/i.exec(raw) ?? []
+  const body = K.entities(String.replace(String.slice(raw, all.length), /<br\s*\/?>/gi, "\n"))
+  return { text: String.trim(String.replace(body, /[^\S\n]*\n[^\S\n]*/g, "\n")), wrap: all === "" ? undefined : !no }
 }
-/* oxlint-enable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
-
-// pattern-exception: PAT-04 — every line split at its `;` and `#` (bench: sequence parse 1.049 with this, the label reader and the step lookups through Effect, 1.006 all three native)
-/* oxlint-disable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
-const lines = (text: string): Array<Grammar.Line> => {
-  const out: Array<Grammar.Line> = []
-  const raw = text.split(/\r?\n/)
-  for (let i = 0; i < raw.length; i++) {
-    const line = raw[i] ?? ""
-    if (line.trimStart().startsWith("%%")) continue
-    if (/^\s*accDescr\s*\{/i.test(line) && !line.includes("}")) {
-      let j = i
-      while (j + 1 < raw.length && !(raw[j] ?? "").includes("}")) j++
-      out.push({ line: i + 1, endLine: j + 1, text: raw.slice(i, j + 1).join("\n") })
-      i = j
-      continue
-    }
-    let from = 0
-    for (const m of line.matchAll(/#(?:x[0-9a-f]+|\d+|[a-z]+);|#|;/gi)) {
-      if (m[0].length > 1) continue
-      out.push({ line: i + 1, column: from + 1, endLine: i + 1, text: line.slice(from, m.index) })
-      from = m[0] === "#" ? Infinity : m.index + 1
-      if (from === Infinity) break
-    }
-    if (from <= line.length) out.push({ line: i + 1, column: from + 1, endLine: i + 1, text: line.slice(from) })
-  }
-  return out
-}
-/* oxlint-enable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array */
-
-/** An object as YAML reads one. */
-type Rec = { readonly [key: string]: unknown }
-
-const object = (text: string, cx: Cx): Rec | undefined => {
-  const r = Yaml.parse(text)
-  if (Result.isFailure(r) || !Predicate.isObject(r.success)) {
-    cx.fail(`${String.slice(text, 0, 40)} is no object`)
-    return undefined
-  }
-  return r.success
-}
-
-const ID = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
-const participant = (s: State, name: string, cx: Cx): R.Mut<Participant> | undefined => {
-  if (name === "") {
-    cx.fail("a participant has no name")
-    return undefined
-  }
-  const known = s.participants[s.index.get(name) ?? -1]
-  if (known !== undefined) return known
-  const id = ID.test(name) ? name : String.replace(String.replace(name, /[^\p{L}\p{N}_.-]+/gu, "_"), /^-+/, "") || "_"
-  const p: R.Mut<Participant> = id === name ? { id } : { id, label: name }
-  const idx = s.participants.push(p) - 1
-  s.index.set(name, idx)
-  cx.track("participants", idx)
-  return p
-}
-
-/** A participant declared in a box stands in it; one in a box already is refused another. */
-const intoBox = (p: R.Mut<Participant>, cx: Cx) => {
-  // The outermost box open: a box inside a box is in it.
-  const box = Option.getOrUndefined(Array.findFirst(cx.blocks, (b) => Option.fromUndefinedOr(b.scope.box)))
-  if (box === undefined) return
-  if (p.box !== undefined && p.box !== box) {
-    const message = `${p.id} is in a box already and can't be in another; declare each participant inside one box only`
-    cx.report(Problem.make("sequence/participant-in-two-boxes", "", message, { severity: "error" }))
-  } else p.box = box
-}
-
-const declare = (s: State, v: Grammar.Values, cx: Cx): R.Mut<Participant> | undefined => {
-  const parts = /^(.+?)\s*(@\{[\s\S]*\})?(?:\s+as\s+([\s\S]+))?$/i.exec(globalThis.String(v["rest"]))
-  const p = participant(s, String.trim(parts?.[1] ?? ""), cx)
-  if (p === undefined) return undefined
-  const config = parts?.[2] === undefined ? {} : object(String.slice(parts[2], 1), cx)
-  if (config === undefined) return undefined
-  const kind = Option.getOrElse(
-    Array.findFirst(kinds, (k) => k === config["type"]),
-    () => (v["kw"] === "actor" ? "actor" : "participant")
+const escape = (s: string): string =>
+  String.replace(
+    String.replace(
+      K.replaceWith(s, /[#;]/g, (c) => (c === "#" ? "#35;" : "#59;")),
+      /<(?=br\s*\/?>)/gi,
+      "#lt;"
+    ),
+    /\n/g,
+    "<br/>"
   )
-  if (kind !== "participant") p.kind = kind
-  for (const k of Record.keys(config)) if (k !== "type" && k !== "alias") R.lossy(cx, `${k} on ${p.id} is not kept`)
-  const named = parts?.[3] ?? config["alias"]
-  const alias = typeof named === "string" ? words(named) : undefined
-  if (alias !== undefined && alias.text !== p.id) p.label = alias.text
-  if (alias?.wrap !== undefined) p.wrap = alias.wrap
-  intoBox(p, cx)
-  return p
-}
 
-const DECLARE = { kw: { _tag: "Word", of: ["participant", "actor"] } } as const
-const participantLine: P = { pattern: "{kw} {rest:Rest}", slots: DECLARE, read: (s, v, cx) => void declare(s, v, cx) }
-const createLine: P = {
-  pattern: "create {kw} {rest:Rest}",
-  slots: DECLARE,
-  read: (s, v, cx) => {
-    const p = declare(s, v, cx)
-    if (p) s.create = p.id
-  }
-}
-const destroyLine: P = {
-  pattern: "destroy {who:Rest}",
-  read: (s, v, cx) => {
-    const p = participant(s, globalThis.String(v["who"]), cx)
-    if (p) s.destroy.push(p.id)
-  }
-}
-
-const boxLine: P = {
-  pattern: "{kw}{rest:Rest}",
-  slots: { kw: { _tag: "Word", of: ["box"] } },
-  read: (s, v, cx) => {
-    const rest = String.trim(globalThis.String(v["rest"] ?? ""))
-    const first = /^(?:(?:rgba?|hsla?)\([^)]*\)|#[0-9a-f]{3,8}\b|[a-z]+)/i.exec(rest)?.[0] ?? ""
-    const lower = String.toLowerCase(first)
-    const color = /[(#]/.test(first) || lower === "transparent" || Color.names().includes(lower) ? first : undefined
-    const label = words(String.slice(rest, color?.length ?? 0))
-    const id = `box${s.boxes.length + 1}`
-    const idx = s.boxes.push({
-      id,
-      ...(label.text === "" ? {} : { label: label.text }),
-      ...(color === undefined ? {} : { color }),
-      ...(label.wrap === undefined ? {} : { wrap: label.wrap })
-    }) - 1
-    cx.track("boxes", idx)
-    cx.scope.box = id
-  }
-}
-
-/** A link, written label @ url: the label is all before the last @. */
-const linkOf = (text: string, cx: Cx): Readonly<Record<string, string>> | undefined =>
-  Option.match(String.lastIndexOf(text, "@"), {
-    onNone: () => {
-      cx.fail("a link is written label @ url")
-      return undefined
-    },
-    onSome: (at) => ({ [String.trim(String.slice(text, 0, at))]: String.trim(String.slice(text, at + 1)) })
-  })
-/** Links or properties written as an object: each value as text. */
-const propertiesOf = (text: string, cx: Cx): Readonly<Record<string, string>> | undefined => {
-  const obj = object(text, cx)
-  return obj === undefined
-    ? undefined
-    : Record.fromEntries(Array.map(Record.toEntries(obj), ([k, x]) => [k, globalThis.String(x)]))
-}
-
-const menuLine: P = {
-  pattern: "{kw} {who:Rest}: {text:Rest}",
-  slots: { kw: { _tag: "Word", of: ["links", "link", "properties", "details"] } },
-  read: (s, v, cx) => {
-    const p = participant(s, globalThis.String(v["who"]), cx)
-    if (p === undefined) return
-    const text = entities(globalThis.String(v["text"]))
-    if (v["kw"] === "details") return R.lossy(cx, `the details of ${p.id} are Mermaid's own and are not kept`)
-    const add = v["kw"] === "link" ? linkOf(text, cx) : propertiesOf(text, cx)
-    if (add === undefined) return
-    if (v["kw"] === "properties") p.properties = { ...p.properties, ...add }
-    else p.links = { ...p.links, ...add }
-  }
-}
-
-/** The innermost step a line is in, past its own block when it opens one (`own`). */
-const within = (cx: Cx, own = false): string | undefined => cx.enclosing("step", own ? 1 : 0)
-const push = (s: State, cx: Cx, step: Exclude<Step, { readonly type: "else" | "and" | "option" }>, own = false) => {
-  const parent = within(cx, own)
-  cx.track("steps", s.steps.push(parent === undefined ? step : { ...step, in: parent }) - 1)
-}
-
-/** Which ends of a message meet a central ring: `()` before the arrow at the sender, after it at the receiver. */
-const connectOf = (central: boolean, mark: unknown) =>
-  central && mark === "()" ? "both" : central ? "sender" : mark === "()" ? "receiver" : undefined
-
-/** Which of a message's ends the destroy steps before it name: the sender, the receiver, or both. */
-const destroyOf = (s: State, from: string, to: string) => {
-  const ds = s.destroy.includes(from)
-  const dr = s.destroy.includes(to)
-  return ds && dr ? "both" : ds ? "sender" : dr ? "receiver" : undefined
-}
-
-/** Each arrow by its token, as the message pattern's `arrow` slot reads it. */
-const ARROW_OF = /*#__PURE__*/ new Map(ARROWS)
-
-const message: P = {
-  pattern: "{from:Rest}{central}{arrow}{mark}{to:Rest}: {text:Rest}",
-  slots: {
-    central: { _tag: "Word", of: ["()", ""] },
-    arrow: { _tag: "Word", of: /*#__PURE__*/ Array.map(ARROWS, ([t]) => t) },
-    mark: { _tag: "Word", of: ["()", "+", "-", ""] }
+const RAW: F.As = { re: "\\S.*", read: String.trim, write: globalThis.String }
+const WORDS: F.As = { re: ".*", read: (raw) => words(raw).text, write: escape }
+/** A text that may say `wrap:` or `nowrap:` first; one that is the part's id already is no label. `needs`: "" is one. */
+const said = <const K extends string>(
+  field: K,
+  empty?: string,
+  needs = false
+): F.Piece<{ readonly [k in K]: string | undefined } & { readonly wrap: boolean | undefined }> => ({
+  re: "(.*)",
+  read: (to, [raw = ""]) => {
+    const { text, wrap } = words(raw)
+    if ((needs || text !== "") && text !== to["id"]) to[field] = text
+    if (wrap !== undefined) to["wrap"] = wrap
   },
-  read: (s, v, cx) => {
-    const a = participant(s, globalThis.String(v["from"]), cx)
-    const b = a === undefined ? undefined : participant(s, globalThis.String(v["to"]), cx)
-    if (a === undefined || b === undefined) return
-    const from = a.id
-    const to = b.id
-    const { text, wrap } = words(globalThis.String(v["text"]))
-    const mark = v["mark"]
-    const created = s.create
-    const connect = connectOf(v["central"] === "()", mark)
-    if (created !== undefined && created !== to) return cx.fail(`${created} is created, so a message must go to it`)
-    if (Array.some(s.destroy, (x) => x !== from && x !== to)) {
-      return cx.fail(`${Array.join(s.destroy, ", ")} is destroyed, so a message must come from or go to it`)
+  write: ({ [field]: text, id, wrap }) =>
+    text === undefined && wrap === undefined
+      ? empty
+      : `${wrap === undefined ? "" : wrap ? "wrap:" : "nowrap:"}${escape(globalThis.String(text ?? id ?? ""))}`
+})
+
+/** The names Mermaid reads as participants. */
+const PARTY =
+  /^(?!(?:title|end|note|actor|participant|loop|alt|opt|par|rect|box|activate|create|destroy|and|else|option|break|critical|autonumber|over|accTitle)$)(?!.*--)/i
+const NAME: F.Names = {
+  re: ".+?",
+  read: (raw) => {
+    const label = String.trim(raw)
+    const id = String.replace(String.replace(label, /[^\p{L}\p{N}_.-]+/gu, "_"), /^-+/, "") || "_"
+    return id === label ? { id } : { id, label }
+  },
+  write: globalThis.String
+}
+const who = <const K extends string>(field: K) => F.ref(field, NAME, "participants")
+
+const object = (text: string, cx: F.Reading): F.Fields => {
+  const r = Yaml.parse(text)
+  if (Result.isSuccess(r) && Predicate.isObject(r.success)) return r.success
+  cx.fail(`${String.slice(text, 0, 40)} is no object`)
+  return {}
+}
+/** `@{ "type": "database" }` after a name: its kind and its label. */
+const config: F.Piece<{ readonly kind: string | undefined }> = {
+  re: "@(\\{.*?\\})",
+  read: (to, [raw = ""], cx) => {
+    const { alias, type, ...rest } = object(raw, cx)
+    if (Array.some(kinds, (k) => k === type)) to["kind"] = type
+    if (Predicate.isString(alias)) said("label").read(to, [alias], cx)
+    for (const k of Record.keys(rest)) cx.report(K.lossy(`${k} on ${globalThis.String(to["id"])} is not kept`))
+  },
+  write: ({ kind }) =>
+    kind === undefined || kind === "actor" || kind === "participant" ? undefined : `@{ "type": "${F.str(kind)}" }`
+}
+
+const isMade = (model: F.Fields, { id }: F.Fields) =>
+  Array.some(F.partsOf(model, "steps"), (s) => s["create"] === true && s["to"] === id)
+/** `create ` before a participant that the next message makes. */
+const create: F.Piece<unknown> = {
+  re: "(create\\s+)?",
+  read: (to, [kw]) => void (to["create"] = kw && true),
+  write: (p, { model }) => (isMade(model, p) ? "create " : "")
+}
+/** What a declared participant is besides its line: what the next message makes, and in one box at most. */
+const declared: F.Piece<unknown> = {
+  re: "",
+  read: (to, _, cx) => {
+    const id = globalThis.String(to["id"])
+    if (to["create"]) cx.model["create"] = id
+    delete to["create"]
+    const was = cx.find("participants", id)?.["box"]
+    const box = cx.find("boxes", globalThis.String(cx.inside()?.["id"]))?.["id"]
+    if (was === undefined || box === undefined || was === box) return
+    const message = `${id} is in a box already and can't be in another; declare each participant inside one box only`
+    cx.report(Problem.make("sequence/participant-in-two-boxes", "", message, { severity: "error" }))
+  },
+  write: () => ""
+}
+const KINDS = /*#__PURE__*/ (() =>
+  [
+    [undefined, "participant"],
+    ["actor", "actor"],
+    ...Array.map(kinds, (k) => [k, "participant"] as const)
+  ] as const)()
+const participant = /*#__PURE__*/ (() =>
+  lines.part(
+    "participants",
+    F.line`${create}${F.words("kind", KINDS)} ${F.name(NAME)}${F.opt`${config}`}${F.opt` as ${
+      said("label")
+    }`}${declared}`,
+    { asRead: true }
+  ))()
+
+/** A box's colour, when its first word is one, and its label. */
+const box: F.Piece<{ readonly color: string | undefined }> = {
+  re: "(\\S.*)",
+  read: (to, [rest = ""], cx) => {
+    const first = /^(?:(?:rgba?|hsla?)\([^)]*\)|#[0-9a-f]{3,8}\b|[a-z]+)/i.exec(rest)?.[0] ?? ""
+    const color = /[(#]/.test(first) || ["transparent", ...Color.names()].includes(String.toLowerCase(first))
+      ? first
+      : ""
+    if (color !== "") to["color"] = color
+    said("label").read(to, [String.slice(rest, color.length)], cx)
+  },
+  write: (b, out) => {
+    const label = b["label"] === undefined ? undefined : said("label").write(b, out)
+    return Array.join(Array.filter([b["color"], label], Predicate.isString), " ")
+  }
+}
+
+/** A participant's addresses or properties, as an object. */
+const record = <const K extends string>(field: K): F.Piece<{ readonly [k in K]: F.Fields | undefined }> => ({
+  re: "(\\{.*)",
+  read: (to, [raw = ""], cx) => void (to[field] = Record.map(object(K.entities(raw), cx), (v) => globalThis.String(v))),
+  write: ({ [field]: r }) =>
+    Predicate.isObject(r)
+      ? escape(
+        `{${Array.join(Array.map(Record.toEntries(r), ([k, v]) => `${Data.quote(k)}: ${Data.quote(F.str(v))}`), ", ")}}`
+      )
+      : undefined
+})
+/** One address, label @ url: the label is all before the last @. */
+const link: F.Piece<unknown> = {
+  re: "(.*)@(.*)",
+  read: (to, [label = "", url = ""]) =>
+    void (to["links"] = { [K.entities(String.trim(label))]: K.entities(String.trim(url)) }),
+  write: () => undefined
+}
+
+// dprint-ignore: Mermaid's 26 arrows: line, head, side, ends
+const ARROWS: ReadonlyArray<readonly [string, F.Fields]> = [
+  ["->", { head: "none" }], ["-->", { line: "dotted", head: "none" }], ["->>", {}], ["-->>", { line: "dotted" }],
+  ["<<->>", { ends: "both" }], ["<<-->>", { line: "dotted", ends: "both" }],
+  ["-x", { head: "cross" }], ["--x", { line: "dotted", head: "cross" }],
+  ["-)", { head: "async" }], ["--)", { line: "dotted", head: "async" }],
+  ["-|\\", { head: "half" }], ["--|\\", { line: "dotted", head: "half" }],
+  ["-|/", { head: "half", side: "bottom" }], ["--|/", { line: "dotted", head: "half", side: "bottom" }],
+  ["-\\\\", { head: "stick" }], ["--\\\\", { line: "dotted", head: "stick" }],
+  ["-//", { head: "stick", side: "bottom" }], ["--//", { line: "dotted", head: "stick", side: "bottom" }],
+  ["/|-", { head: "half", ends: "sender" }], ["/|--", { line: "dotted", head: "half", ends: "sender" }],
+  ["\\|-", { head: "half", side: "bottom", ends: "sender" }],
+  ["\\|--", { line: "dotted", head: "half", side: "bottom", ends: "sender" }],
+  ["//-", { head: "stick", ends: "sender" }], ["//--", { line: "dotted", head: "stick", ends: "sender" }],
+  ["\\\\-", { head: "stick", side: "bottom", ends: "sender" }],
+  ["\\\\--", { line: "dotted", head: "stick", side: "bottom", ends: "sender" }]
+]
+const tokens = /*#__PURE__*/ (() => Array.sort(Array.map(ARROWS, ([t]) => t), F.longestFirst))()
+/** Which of a message's two ends. */
+const party = (sender: boolean, receiver: boolean) =>
+  sender && receiver ? "both" : sender ? "sender" : receiver ? "receiver" : undefined
+/** What joins a message's ends: its arrow, a ring at either end, the activation it starts or ends. */
+const arrow: F.Piece<unknown> = /*#__PURE__*/ (() => ({
+  re: `(\\(\\))?(${Array.join(Array.map(tokens, RegExp.escape), "|")})(\\(\\)|[+-])?`,
+  read: (to, [ring, token, mark]) => {
+    const [, said] = Option.getOrElse(Array.findFirst(ARROWS, ([t]) => t === token), () => ["", {}] as const)
+    const ends = { connect: party(ring !== undefined, mark === "()") }
+    Object.assign(to, said, ends, mark === "+" ? { activate: true } : mark === "-" ? { deactivate: true } : {})
+  },
+  write: ({ activate, connect, deactivate, ends, head = "arrow", line = "solid", side = "top" }) => {
+    const like = (at: unknown) =>
+      Array.findFirst(
+        ARROWS,
+        ([, a]) =>
+          (a["line"] ?? "solid") === line && (a["head"] ?? "arrow") === head && (a["side"] ?? "top") === side &&
+          a["ends"] === at
+      )
+    const [token] = Option.getOrElse(Option.orElse(like(ends), () => like(undefined)), () => ["->>"] as const)
+    const mark = connect === "receiver" || connect === "both" ? "()" : activate ? "+" : deactivate ? "-" : ""
+    return `${connect === "sender" || connect === "both" ? "()" : ""}${token}${mark}`
+  }
+}))()
+const sent = /*#__PURE__*/ (() =>
+  lines.add(
+    "steps",
+    F.line`${F.is({ type: "message" })}${who("from")}${arrow}${who("to")}: ${said("text", "")}`
+  ))()
+/** The participants that `destroy` lines named since the last message. */
+const doomed = (model: F.Fields) => Array.filter(Array.ensure(model["destroy"]), Predicate.isString)
+/** A message; it makes the participant a `create` line before it named, and ends those `destroy` lines did. */
+const message: F.Statement = /*#__PURE__*/ (() => ({
+  ...sent,
+  read: (got, cx) => {
+    sent.read(got, cx)
+    const step = cx.parts("steps").at(-1) ?? {}
+    const { create } = cx.model
+    const ended = doomed(cx.model)
+    const [from, to] = Array.map([step["from"], step["to"]], (id) => Array.some(ended, (d) => d === id))
+    if (create !== undefined && create !== step["to"]) {
+      return cx.fail(`${globalThis.String(create)} is created, so a message must go to it`)
     }
-    const destroy = destroyOf(s, from, to)
-    const arrow = ARROW_OF.get(Grammar.text(v, "arrow"))
-    s.create = undefined
-    s.destroy.length = 0
-    push(s, cx, {
-      type: "message",
-      from,
-      to,
-      ...(text === "" ? {} : { text }),
-      ...arrow,
-      ...(mark === "+" ? { activate: true } : mark === "-" ? { deactivate: true } : {}),
-      ...(connect && { connect }),
-      ...(created === undefined ? {} : { create: true }),
-      ...(destroy && { destroy }),
-      ...(wrap === undefined ? {} : { wrap })
-    })
-  }
-}
-
-const noteLine: P = {
-  pattern: "Note {side} {who:Rest}: {text:Rest}",
-  slots: { side: { _tag: "Word", of: ["left of", "right of", "over"] } },
-  read: (s, v, cx) => {
-    const who = Array.map(String.split(globalThis.String(v["who"]), ","), (w) => String.trim(w))
-    if (who.length > 2) return cx.fail("a note is over one or two participants")
-    const ids: Array<string> = []
-    for (const w of who) {
-      const p = participant(s, w, cx)
-      if (p === undefined) return
-      ids.push(p.id)
+    if (Array.some(ended, (id) => id !== step["from"] && id !== step["to"])) {
+      return cx.fail(`${Array.join(ended, ", ")} is destroyed, so a message must come from or go to it`)
     }
-    const { text, wrap } = words(globalThis.String(v["text"]))
-    const side = v["side"] === "over" ? "over" : v["side"] === "left of" ? "left" : "right"
-    push(s, cx, {
-      type: "note",
-      side,
-      at: ids[0] ?? "",
-      text,
-      ...(ids[1] === undefined ? {} : { and: ids[1] }),
-      ...(wrap === undefined ? {} : { wrap })
-    })
-  }
-}
-
-const activation: P = {
-  pattern: "{kw} {who:Rest}",
-  slots: { kw: { _tag: "Word", of: ["activate", "deactivate"] } },
-  read: (s, v, cx) => {
-    const p = participant(s, globalThis.String(v["who"]), cx)
-    if (p !== undefined) push(s, cx, { type: v["kw"] === "activate" ? "activate" : "deactivate", participant: p.id })
-  }
-}
-
-const autonumber: P = {
-  pattern: "{kw}{rest:Rest}",
-  slots: { kw: { _tag: "Word", of: ["autonumber"] } },
-  read: (s, v, cx) => {
-    const rest = String.trim(globalThis.String(v["rest"] ?? ""))
-    if (/^off$/i.test(rest)) return push(s, cx, { type: "autonumber", off: true })
-    const [start, step, ...more] = rest === "" ? [] : Array.map(String.split(rest, /\s+/), Number)
-    if (more.length > 0 || !Array.every([start ?? 0, step ?? 0], Number.isFinite)) {
-      return cx.fail(`autonumber takes a start and a step: ${rest}`)
+    Object.assign(step, K.defined({ create: create && true, destroy: party(from === true, to === true) }))
+    delete cx.model["create"]
+    delete cx.model["destroy"]
+  },
+  part: (step, out) => {
+    const made = Array.filter(
+      F.partsOf(out.model, "participants"),
+      (p) => step["create"] === true && p["id"] === step["to"]
+    )
+    Array.forEach(made, (p) => participant.part?.(p, out))
+    for (const end of ["from", "to"]) {
+      const as = end === "from" ? "sender" : "receiver"
+      if (step["destroy"] === as || step["destroy"] === "both") out.line(`destroy ${globalThis.String(step[end])}`)
     }
-    push(s, cx, {
-      type: "autonumber",
-      ...(start === undefined ? {} : { start }),
-      ...(step === undefined ? {} : { step })
+    return sent.part?.(step, out) === true
+  },
+  done: (cx) => {
+    const { create } = cx.model
+    const ended = doomed(cx.model)
+    if (create !== undefined) {
+      cx.report(Problem.make("syntax", "", `${globalThis.String(create)} is created, and no message goes to it after`))
+    }
+    if (ended.length > 0) {
+      const names = Array.join(ended, ", ")
+      cx.report(Problem.make("syntax", "", `${names} is destroyed, and no message comes from or goes to it after`))
+    }
+    delete cx.model["create"]
+    delete cx.model["destroy"]
+  }
+}))()
+const destroy: F.Statement = {
+  line: { re: "destroy\\s+(\\S.*)" },
+  read: ([raw = ""], cx) => {
+    cx.model["destroy"] = [...doomed(cx.model), cx.named("participants", NAME.read(raw))["id"]]
+  }
+}
+
+const label = /*#__PURE__*/ (() => F.opt` ${/*#__PURE__*/ F.text("label", WORDS)}`)()
+const BLOCK = {
+  close: "end",
+  id: (p: F.Fields, _: number, before: ReadonlyArray<F.Fields>) =>
+    `${globalThis.String(p["type"])}${
+      Array.filter(before, (b) => b["type"] === p["type"] && b["id"] !== undefined).length + 1
+    }`
+} as const
+const NOTED: F.Names = /*#__PURE__*/ (() => ({ ...NAME, re: "[^,]+?" }))()
+
+/** Statements end at a line's end or at a `;`, and a `#` starts a comment, unless it starts an entity (`#59;`). */
+const split = (text: string): ReadonlyArray<F.Line> =>
+  Array.flatMap(K.joinLines(text, K.opensDescr), (l) => {
+    if (String.includes(l.text, "\n") || /^\s*%%/.test(l.text)) return [l]
+    const [said] = String.split(l.text, /#(?!(?:x[0-9a-f]+|\d+|[a-z]+);)/i)
+    let next = 1
+    return Array.map(String.split(said, /(?<!#(?:x[0-9a-f]+|\d+|[a-z]+));/i), (text) => {
+      const column = next
+      next += text.length + 1
+      return { ...l, column, text }
     })
-  }
-}
+  })
 
-const blockLine: P = {
-  pattern: "{kind}{label:Rest}",
-  slots: { kind: { _tag: "Word", of: ["loop", "alt", "opt", "par", "par_over", "critical", "break", "rect"] } },
-  read: (s, v, cx) => {
-    const kind = v["kind"] === "par_over" ? "par" : v["kind"]
-    const type = Option.getOrElse(Array.findFirst(blockKinds, (k) => k === kind), () => "rect" as const)
-    const n = (s.count.get(type) ?? 0) + 1
-    const id = `${type}${n}`
-    s.count.set(type, n)
-    cx.scope.step = id
-    const label = String.trim(globalThis.String(v["label"] ?? ""))
-    const text = label === "" ? {} : type === "rect" ? { color: label } : { label: words(label).text }
-    push(s, cx, { type, id, ...text, ...(v["kind"] === "par_over" ? { over: true } : {}) }, true)
-  }
-}
+const flag = (field: string, value: unknown = true): K.Setting => ({ field, of: [[true, value], [false]] })
+const said_ = (s: F.Fields) => (s["type"] === "message" || s["type"] === "note") && s["wrap"] === undefined
 
-const branchLine: P = {
-  pattern: "{kind}{label:Rest}",
-  slots: { kind: { _tag: "Word", of: ["else", "and", "option"] } },
-  read: (s, v, cx) => {
-    const label = words(globalThis.String(v["label"] ?? "")).text
-    const type = v["kind"] === "else" ? "else" : v["kind"] === "and" ? "and" : "option"
-    cx.track("steps", s.steps.push({ type, in: within(cx) ?? "", ...(label === "" ? {} : { label }) }) - 1)
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
+  keyword: "sequenceDiagram",
+  ignoreCase: true,
+  expects: "a participant, a message such as Ann->>Bob: Hi, a note or a block",
+  lines: split,
+  takes: { "participants.id": PARTY },
+  statements: [
+    K.meta("front", (s) => words(s).text),
+    // The message that makes one writes its line.
+    { ...participant, part: (p, out) => isMade(out.model, p) || participant.part?.(p, out) === true },
+    lines.group("boxes", F.line`box${F.opt` ${box}`}`, { close: "end", asRead: true, id: (_, n) => `box${n + 1}` }),
+    destroy,
+    lines.add("steps", F.line`${F.words("type", K.same("activate", "deactivate"))} ${who("participant")}`),
+    lines.add(
+      "steps",
+      F.line`autonumber${F.is({ type: "autonumber" })}${F.opt` ${F.some(F.words("off", [[true, "off"]]))}`}${F.opt` ${
+        F.num("start", "a start")
+      }${F.opt` ${F.num("step", "a step")}`}`}`
+    ),
+    lines.add(
+      "steps",
+      F.line`Note ${F.is({ type: "note" })}${
+        F.words("side", [["left", "left of"], ["right", "right of"], ["over", "over"]])
+      } ${F.ref("at", NOTED, "participants")}${F.opt`,${F.ref("and", NOTED, "participants")}`}: ${
+        said("text", "", true)
+      }`
+    ),
+    F.unwritten(lines.on("participants", F.line`link ${F.name(NAME)}: ${link}`)),
+    lines.on("participants", F.line`links ${F.name(NAME)}: ${record("links")}`),
+    lines.on("participants", F.line`properties ${F.name(NAME)}: ${record("properties")}`),
+    K.skip("details\\s+(.*)", "the details of "),
+    lines.group("steps", F.line`par_over${F.is({ type: "par", over: true })}${label}`, BLOCK),
+    lines.group("steps", F.line`rect${F.is({ type: "rect" })}${F.opt` ${F.text("color", RAW)}`}`, BLOCK),
+    lines.group(
+      "steps",
+      F.line`${F.some(F.words("type", K.same("loop", "alt", "opt", "par", "critical", "break")))}${label}`,
+      BLOCK
+    ),
+    lines.add("steps", F.line`${F.words("type", K.same("else", "and", "option"))}${label}`, {
+      divides: true,
+      outside: ([word]) => `${word} is outside the block that takes it`
+    }),
+    message
+  ],
+  config: {
+    section: "sequence",
+    keys: {
+      mirrorActors: flag("options.mirror"),
+      showSequenceNumbers: flag("options.numbered"),
+      hideUnusedParticipants: flag("options.hideUnused"),
+      messageAlign: { field: "options.align" },
+      rightAngles: flag("layout.routes", "orthogonal")
+    },
+    top: {
+      wrap: {
+        read: (m, v) =>
+          v === true
+            ? { ...m, steps: Array.map(F.partsOf(m, "steps"), (s) => (said_(s) ? { ...s, wrap: true } : s)) }
+            : v === false
+            ? m
+            : undefined
+      }
+    }
   }
-}
+}))()
 
-const finish = (s: State, cx: Cx): Model => {
-  const syntax = (message: string) => cx.report(Problem.make("syntax", "", message))
-  if (s.create !== undefined) syntax(`${s.create} is created, and no message goes to it after`)
-  if (s.destroy.length > 0) {
-    syntax(`${Array.join(s.destroy, ", ")} is destroyed, and no message comes from or goes to it after`)
-  }
-  return {
-    ...R.plainFront(s),
-    participants: s.participants,
-    ...(s.boxes.length === 0 ? {} : { boxes: s.boxes }),
-    steps: s.steps
-  }
-}
-
-const FLAGS: Readonly<Record<string, "mirror" | "numbered" | "hideUnused">> = {
-  mirrorActors: "mirror",
-  showSequenceNumbers: "numbered",
-  hideUnusedParticipants: "hideUnused"
-}
-
-const readFront = (m: Model, path: string, value: unknown): Model | undefined => {
-  const key = path === "config.wrap"
-    ? "wrap"
-    : String.startsWith(path, "config.sequence.")
-    ? String.slice(path, 16)
-    : ""
-  const flag = FLAGS[key]
-  if (typeof value === "boolean" && !value && (flag !== undefined || key === "rightAngles" || key === "wrap")) return m
-  if (value === true && flag !== undefined) {
-    const options: R.Mut<NonNullable<Model["options"]>> = { ...m.options }
-    options[flag] = true
-    return { ...m, options }
-  }
-  const layout: Layout.Settings = m.layout ?? {}
-  if (key === "rightAngles" && value === true) return { ...m, layout: { ...layout, routes: "orthogonal" } }
-  if (key === "messageAlign" && (value === "left" || value === "center" || value === "right")) {
-    return { ...m, options: { ...m.options, align: value } }
-  }
-  if (key !== "wrap" || value !== true) return undefined
-  const wrap = (
-    s: Step
-  ): Step => ((s.type === "message" || s.type === "note") && s.wrap === undefined ? { ...s, wrap: true } : s)
-  return { ...m, steps: Array.map(m.steps, wrap) }
-}
-
-/** The sequence grammar. Writing reports what Mermaid cannot hold (`lossy`). */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State, Scope>({
-    keyword: "sequenceDiagram",
-    init,
-    ignoreCase: true,
-    lines,
-    header: R.header("sequenceDiagram"),
-    patterns: [
-      ...R.titles<State>((t) => words(t).text, entities),
-      createLine,
-      participantLine,
-      destroyLine,
-      activation,
-      autonumber,
-      noteLine,
-      menuLine,
-      message
-    ],
-    blocks: [{ open: boxLine, close: "end" }, { open: blockLine, close: "end", dividers: [branchLine] }],
-    finish,
-    readFront,
-    writeFront,
-    write
-  }))()
-
-/** `sequenceDiagram` text in and out. */
 export const mermaid = /*#__PURE__*/ Mermaid.make(Sequence, grammar)

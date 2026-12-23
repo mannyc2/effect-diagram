@@ -1,523 +1,308 @@
 /**
- * Flowchart, part 4 of 4: the Mermaid grammar and codec (`flowchart`, `graph`, `flowchart-elk`).
+ * Mermaid `flowchart`: chains of nodes and links, subgraphs, clicks and `linkStyle`.
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Part from "@effect-diagram/doc/Part"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as Problem from "@effect-diagram/doc/Problem"
+import * as F from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
-import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
-import * as Option from "effect/Option"
-import * as Record from "effect/Record"
+import * as RegExp from "effect/RegExp"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { Flowchart, Shape as Shapes } from "./index.ts"
+import { Flowchart } from "./index.ts"
 import type { Flowchart as Model } from "./model.ts"
-import { EDGES, write, writeFront } from "./write.ts"
 
-type Node = R.Mut<Model["nodes"][number]>
-type Edge = R.Mut<Model["edges"][number]>
-type Group = R.Mut<NonNullable<Model["groups"]>[number]>
-type End = NonNullable<Edge["head"]>
+const lines = /*#__PURE__*/ F.of(Flowchart)
 
-const init = () => ({
-  ...R.titled(),
-  scan: scanners(),
-  layout: R.opt<Layout.Settings>(),
-  nodeList: R.arr<Node>(),
-  edgeList: R.arr<Edge>(),
-  nodes: new Map<string, Node>(),
-  groups: new Map<string, Group>(),
-  edges: new Map<string, Edge>(),
-  spans: R.spans(),
-  owner: new Map<string, string>(),
-  rules: R.arr<(keys: ReadonlyArray<string>) => Look.Rule>(),
-  dirs: R.arr<Layout.Rule>()
-})
-type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State, R.Group>
-
-/** Each shape's other names in an `@{ shape: … }`, as Mermaid spells them. */
-const ALIASES: Readonly<Record<typeof Shapes.Type, ReadonlyArray<string>>> = {
-  box: ["rect", "proc", "process", "rectangle", "square", "squareRect"],
-  round: ["rounded", "event", "roundedRect"],
-  stadium: ["terminal", "pill"],
-  subroutine: ["fr-rect", "subproc", "subprocess", "framed-rectangle"],
-  cylinder: ["cyl", "db", "database"],
-  datastore: ["data-store"],
-  folder: ["directory"],
-  circle: ["circ"],
-  diamond: ["diam", "decision", "question"],
-  hexagon: ["hex", "prepare"],
-  parallelogram: ["lean-r", "lean-right", "in-out", "lean_right"],
-  "lean-l": ["lean-left", "out-in", "lean_left"],
-  "trap-b": ["priority", "trapezoid-bottom", "trapezoid"],
-  "trap-t": ["manual", "trapezoid-top", "inv-trapezoid", "inv_trapezoid"],
-  "dbl-circ": ["double-circle", "doublecircle"],
-  "notch-rect": ["card", "notched-rectangle"],
-  "lin-rect": ["lined-rectangle", "lined-process", "lin-proc", "shaded-process"],
-  "sm-circ": ["start", "small-circle", "stateStart"],
-  "fr-circ": ["stop", "framed-circle", "stateEnd"],
-  fork: ["join", "forkJoin"],
-  hourglass: ["collate"],
-  brace: ["comment", "brace-l"],
-  bolt: ["com-link", "lightning-bolt"],
-  doc: ["document"],
-  delay: ["half-rounded-rectangle"],
-  "h-cyl": ["das", "horizontal-cylinder"],
-  "lin-cyl": ["disk", "lined-cylinder"],
-  "curv-trap": ["curved-trapezoid", "display"],
-  "div-rect": ["div-proc", "divided-rectangle", "divided-process"],
-  tri: ["extract", "triangle"],
-  "win-pane": ["internal-storage", "window-pane"],
-  "f-circ": ["junction", "filled-circle"],
-  "notch-pent": ["loop-limit", "notched-pentagon"],
-  "flip-tri": ["manual-file", "flipped-triangle"],
-  "sl-rect": ["manual-input", "sloped-rectangle"],
-  docs: ["documents", "st-doc", "stacked-document"],
-  "st-rect": ["procs", "processes", "stacked-rectangle"],
-  "bow-rect": ["stored-data", "bow-tie-rectangle"],
-  "cross-circ": ["summary", "crossed-circle"],
-  "tag-doc": ["tagged-document"],
-  "tag-rect": ["tagged-rectangle", "tag-proc", "tagged-process"],
-  flag: ["paper-tape"],
-  odd: ["rect_left_inv_arrow"],
-  "lin-doc": ["lined-document"],
-  text: [],
-  note: [],
-  bucket: [],
-  console: [],
-  browser: [],
-  person: [],
-  bang: [],
-  cloud: [],
-  "brace-r": [],
-  braces: []
+const NAME: F.Names = {
+  re: "[\\p{L}\\p{N}_.](?:[\\p{L}\\p{N}_.]|-(?=[\\p{L}\\p{N}_]))*",
+  read: (id) => ({ id }),
+  write: globalThis.String
 }
 
-/** A shape by any of its names, its own included. */
-const SHAPES: ReadonlyMap<string, typeof Shapes.Type> = /*#__PURE__*/ new Map(
-  /*#__PURE__*/ Array.flatMap(
-    /*#__PURE__*/ Record.toEntries(ALIASES),
-    ([shape, names]) => Array.map([shape, ...names], (n) => [n, shape] as const)
-  )
-)
-const shapeOf = (name: string): string | undefined => SHAPES.get(name)
+/** Each shape's names in an `@{ shape: … }`, as Mermaid spells them: the first is the one written. */
+const SHAPES = [
+  ["box", "rect", "proc", "process", "rectangle", "square", "squareRect", "box"],
+  ["round", "rounded", "event", "roundedRect", "round"],
+  ["stadium", "stadium", "terminal", "pill"],
+  ["subroutine", "fr-rect", "subproc", "subprocess", "framed-rectangle", "subroutine"],
+  ["cylinder", "cyl", "db", "database", "cylinder"],
+  ["datastore", "datastore", "data-store"],
+  ["folder", "folder", "directory"],
+  ["circle", "circle", "circ"],
+  ["diamond", "diam", "decision", "question", "diamond"],
+  ["hexagon", "hex", "prepare", "hexagon"],
+  ["parallelogram", "lean-r", "lean-right", "in-out", "lean_right", "parallelogram"],
+  ["lean-l", "lean-l", "lean-left", "out-in", "lean_left"],
+  ["trap-b", "trap-b", "priority", "trapezoid-bottom", "trapezoid"],
+  ["trap-t", "trap-t", "manual", "trapezoid-top", "inv-trapezoid", "inv_trapezoid"],
+  ["dbl-circ", "dbl-circ", "double-circle", "doublecircle"],
+  ["notch-rect", "notch-rect", "card", "notched-rectangle"],
+  ["lin-rect", "lin-rect", "lined-rectangle", "lined-process", "lin-proc", "shaded-process"],
+  ["sm-circ", "sm-circ", "start", "small-circle", "stateStart"],
+  ["fr-circ", "fr-circ", "stop", "framed-circle", "stateEnd"],
+  ["fork", "fork", "join", "forkJoin"],
+  ["hourglass", "hourglass", "collate"],
+  ["brace", "brace", "comment", "brace-l"],
+  ["bolt", "bolt", "com-link", "lightning-bolt"],
+  ["doc", "doc", "document"],
+  ["delay", "delay", "half-rounded-rectangle"],
+  ["h-cyl", "h-cyl", "das", "horizontal-cylinder"],
+  ["lin-cyl", "lin-cyl", "disk", "lined-cylinder"],
+  ["curv-trap", "curv-trap", "curved-trapezoid", "display"],
+  ["div-rect", "div-rect", "div-proc", "divided-rectangle", "divided-process"],
+  ["tri", "tri", "extract", "triangle"],
+  ["win-pane", "win-pane", "internal-storage", "window-pane"],
+  ["f-circ", "f-circ", "junction", "filled-circle"],
+  ["notch-pent", "notch-pent", "loop-limit", "notched-pentagon"],
+  ["flip-tri", "flip-tri", "manual-file", "flipped-triangle"],
+  ["sl-rect", "sl-rect", "manual-input", "sloped-rectangle"],
+  ["docs", "docs", "documents", "st-doc", "stacked-document"],
+  ["st-rect", "st-rect", "procs", "processes", "stacked-rectangle"],
+  ["bow-rect", "bow-rect", "stored-data", "bow-tie-rectangle"],
+  ["cross-circ", "cross-circ", "summary", "crossed-circle"],
+  ["tag-doc", "tag-doc", "tagged-document"],
+  ["tag-rect", "tag-rect", "tagged-rectangle", "tag-proc", "tagged-process"],
+  ["flag", "flag", "paper-tape"],
+  ["odd", "odd", "rect_left_inv_arrow"],
+  ["lin-doc", "lin-doc", "lined-document"],
+  ["text", "text"],
+  ["note", "note"],
+  ["bucket", "bucket"],
+  ["console", "console"],
+  ["browser", "browser"],
+  ["person", "person"],
+  ["bang", "bang"],
+  ["cloud", "cloud"],
+  ["brace-r", "brace-r"],
+  ["braces", "braces"]
+] as const
+type Shape = (typeof SHAPES)[number][0]
 
-const GROUPED_BRACKETS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string]>]> =
-  /*#__PURE__*/ (() => {
-    const by = new Map<string, Array<readonly [string, string]>>()
-    for (const [o, c, sh] of R.BRACKETS) {
-      const list = by.get(o)
-      if (list === undefined) by.set(o, [[c, sh]])
-      else list.push([c, sh])
+const QUOTE = "\"(?:[^\"\\\\]|\\\\.)*\""
+/** A node's brackets and the label in them, which runs to the first bracket that can close it. */
+const BRACKETED = /*#__PURE__*/ (() =>
+  Array.join(
+    Array.map(K.BRACKETS, ([open, close]) => {
+      const closes = Array.flatMap(K.BRACKETS, ([o, c]) => (o === open ? [RegExp.escape(c)] : []))
+      const plain = `(?!")(?:(?!${Array.join(closes, "|")}).)*`
+      return `${RegExp.escape(open)}\\s*(?:${QUOTE}\\s*|${plain})${RegExp.escape(close)}`
+    }),
+    "|"
+  ))()
+/** The pairs of an `@{ … }`. */
+const PAIR = /([\w-]+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*)/g
+
+/** A node's shape and label: its brackets, or an `@{ shape, label }`. */
+const shape: F.Piece<{ readonly label?: string | undefined; readonly shape?: Shape | undefined }> = {
+  re: `(${BRACKETED})?(?:@\\{([^}]*)\\})?`,
+  read: (to, [bracket = "", props = ""], cx) => {
+    const has = ([open, close]: readonly [string, string, string]) =>
+      String.startsWith(bracket, open) && String.endsWith(bracket, close)
+    for (const [open, close, name] of Array.take(Array.filter(K.BRACKETS, has), 1)) {
+      to["label"] = K.clean(String.slice(bracket, open.length, -close.length))
+      to["shape"] = name
     }
-    return [...by]
-  })()
+    for (const [, key = "", raw = ""] of String.matchAll(props, PAIR)) {
+      const said = String.trim(raw)
+      const [known] = Array.filter(SHAPES, ([, ...names]) => Array.contains(names, said))
+      if (key === "label") to["label"] = K.clean(raw)
+      else if (key !== "shape") cx.report(K.lossy(`node ${F.str(to["id"])}'s ${key} is not kept`))
+      else if (known) to["shape"] = known[0]
+      else cx.report(Problem.make("unsupported", "", `node ${F.str(to["id"])}'s shape ${said} is drawn as a box`))
+    }
+  },
+  write: ({ label, shape = "box" }) => {
+    const text = label === undefined ? undefined : K.quote(globalThis.String(label))
+    const [bracket] = Array.filter(K.BRACKETS, ([, , name]) => name === shape)
+    if (text !== undefined && bracket) return bracket[0] + text + bracket[1]
+    if (shape === "box") return ""
+    const [names] = Array.filter(SHAPES, ([name]) => name === shape)
+    return `@{ shape: ${names?.[1]}${text === undefined ? "" : `, label: ${text}`} }`
+  }
+}
+const node = /*#__PURE__*/ (() => F.line`${F.name(NAME)}${shape}${F.opt`${K.classes}`}`)()
 
-const idOf = (title: string, n: number): string =>
-  String.replace(String.replace(String.replace(title, /[*_`]/g, ""), /[^\p{L}\p{N}_.-]+/gu, "-"), /^[-.]+|-+$/g, "") ||
-  `group-${n}`
+// dprint-ignore: an end, as it is read and written at `to` and at `from`
+const ENDS = [["none", ""], ["arrow", ">", "<"], ["circle", "o"], ["cross", "x"]] as const
+const endOf = (mark = "") => Array.filter(ENDS, ([, ...marks]) => Array.contains(marks, mark))[0]?.[0] ?? "none"
+const markOf = (end: unknown, at: 0 | 1) => {
+  const [, head = "", tail = head] = Array.filter(ENDS, ([name]) => name === end)[0] ?? []
+  return at === 0 ? head : tail
+}
+/** A line: an end, the dashes, equals signs, dots or tildes, an end, and a label amid them or in bars after them. */
+const link: F.Piece<Omit<Model["edges"][number], "from" | "to">> = {
+  re: `(?:([\\p{L}\\p{N}_][\\p{L}\\p{N}_.-]*)@(?=[-=~.<ox]))?([<ox]?)(?:(--+(?=[->ox])|==+(?=[=>ox])|-?\\.+-|~~~+)|`
+    + `--(.*?)\\s*(--+)(?=[->ox])|==(.*?)\\s*(==+)(?=[=>ox])|-\\.(.*?)\\s*(\\.+-))([->=ox]?)`
+    + `(?:\\s*\\|\\s*(${QUOTE}|[^|]*)\\s*\\|)?`,
+  read: (to, [id, tail, whole, a, solid, b, thick, c, dotted, head, label = a ?? b ?? c]) => {
+    const run = whole ?? solid ?? thick ?? dotted ?? ""
+    const dots = String.replace(run, /-/g, "").length
+    const line = run[0] === "~" ? "invisible" : dots === 0 ? "solid" : run[0] === "=" ? "thick" : "dotted"
+    const length = line === "invisible" ? dots - 2 : line === "dotted" ? dots : run.length - 1
+    Object.assign(to, {
+      id,
+      label: label === undefined ? undefined : K.clean(label),
+      line: line === "solid" ? undefined : line,
+      head: line === "invisible" ? "none" : endOf(head) === "arrow" ? undefined : endOf(head),
+      tail: endOf(tail) === "none" ? undefined : endOf(tail),
+      length: length > 1 ? length : undefined
+    })
+  },
+  write: ({ head = "arrow", id, label, length, line, tail = "none" }) => {
+    const n = Math.max(1, globalThis.Number(length ?? 1))
+    const h = markOf(head, 0)
+    const t = markOf(tail, 1)
+    const c = line === "thick" ? "=" : "-"
+    const run = line === "invisible"
+      ? String.repeat("~", n + 2)
+      : line === "dotted"
+      ? `${t}-${String.repeat(".", n)}-${h}`
+      : t + String.repeat(c, n + 1) + (h || c)
+    return `${id === undefined ? "" : `${F.str(id)}@`}${run}${
+      label === undefined ? "" : `|${K.quote(globalThis.String(label))}|`
+    }`
+  }
+}
 
+/** A subgraph's id and title: `id [title]`, `"title"`, or words that are both. */
+const subgraph: F.Piece<{ readonly id: string; readonly label?: string | undefined }> = {
+  re: "(?:\"([^\"]*)\"|([^\\s[]+))\\s*(?:\\[\\s*(\"[^\"]*\"|[^\\]]*)\\s*\\])?|(.*)",
+  read: (to, [quoted, id, said, words], cx) => {
+    const title = quoted ?? said ?? words
+    const plain = String.replace(K.clean(title ?? ""), /[*_`]/g, "")
+    to["id"] = id ?? K.dashSlug(plain, `group-${cx.parts("groups").length + 1}`)
+    if (title !== undefined) to["label"] = K.clean(title)
+  },
+  write: ({ id, label }) => `${F.str(id)}${label === undefined ? "" : ` [${K.quote(globalThis.String(label))}]`}`
+}
+
+/** Lines by their place among the model's, as `linkStyle` names them, and as look rules do. */
+const keysOf = (model: F.Fields) => Part.keysOf(F.partsOf(model, "edges"), { key: "edges", ends: ["from", "to"] })
+const STYLED: K.Styled = {
+  colls: ["nodes", "edges", "groups"],
+  names: NAME,
+  more: ({ set, when }, model) => {
+    const css = K.cssOf(set)
+    if (css === undefined || Struct.keys(when).length !== 1) return undefined
+    if (when.collection === "edges") return `linkStyle default ${css}`
+    const [key = "", more] = when.ids ?? []
+    const at = keysOf(model).indexOf(String.replace(key, /^edges\//, ""))
+    return at >= 0 && more === undefined && String.startsWith(key, "edges/") ? `linkStyle ${at} ${css}` : undefined
+  }
+}
 // dprint-ignore: a table
 const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> = {
   linear: "straight", step: "orthogonal", stepBefore: "orthogonal", stepAfter: "orthogonal"
 }
-
-/** What a statement is read with, made for each parse: an expression keeps its place in the text (`lastIndex`). */
-const scanners = () => ({
-  id: /[\p{L}\p{N}_.](?:[\p{L}\p{N}_.]|-(?=[\p{L}\p{N}_]))*/uy,
-  cls: /:::([\p{L}\p{N}_-]+)/uy,
-  edgeId: /([\p{L}\p{N}_][\p{L}\p{N}_.-]*)@(?=[-=~.<ox])/uy,
-  link: /([<ox]?)(?:(-{2,})([->ox])|(={2,})([=>ox])|-?(\.+)-([>ox]?)|(~{3,}))/y,
-  open: /([<ox]?)(--|==|-\.)/y,
-  dash: /\s*(-{2,})([->ox])/g,
-  thick: /\s*(={2,})([=>ox])/g,
-  dots: /\s*(\.+)-([>ox]?)/g
-})
-const END: Readonly<Record<string, End>> = { ">": "arrow", "<": "arrow", o: "circle", x: "cross" }
-
-interface Link {
-  readonly line: NonNullable<Edge["line"]>
-  readonly head: End
-  readonly tail: End
-  readonly length: number
-  label?: string | undefined
-  id?: string | undefined
-}
-
-const tokenLink = (m: RegExpExecArray): Link => {
-  const [, tail = "", solid, sEnd, thick, tEnd, dots, dEnd, tildes] = m
-  const [line, head, length] = solid !== undefined
-    ? ["solid", sEnd, solid.length - 1] as const
-    : thick !== undefined
-    ? ["thick", tEnd, thick.length - 1] as const
-    : dots !== undefined
-    ? ["dotted", dEnd, dots.length] as const
-    : ["invisible", "", (tildes?.length ?? 3) - 2] as const
-  return { line, head: END[head ?? ""] ?? "none", tail: END[tail] ?? "none", length }
-}
-
-const statement = (text: string, s: State, cx: Cx): void => {
-  let i = 0
-  let failed = false
-  const ws = () => {
-    while (i < text.length && /\s/.test(text[i] ?? "")) i++
-  }
-  const fail = (what: string): undefined => {
-    if (!failed) cx.fail(`expected ${what} at column ${i + 1}, found "${String.slice(text, i, i + 16)}"`)
-    failed = true
-    return undefined
-  }
-  const sticky = (re: RegExp): RegExpExecArray | null => {
-    re.lastIndex = i
-    const m = re.exec(text)
-    if (m !== null) i = re.lastIndex
-    return m
-  }
-  const quoted = (): string | null | undefined => {
-    if (text[i] !== "\"") return undefined
-    let j = i + 1
-    while (j < text.length && text[j] !== "\"") {
-      if (text[j] === "\\") j++
-      j++
-    }
-    if (j >= text.length) return (fail("a closing quote"), null)
-    const out = String.slice(text, i, j + 1)
-    i = j + 1
-    return out
-  }
-  const readBracket = (id: string): { label?: string | undefined; shape?: string | undefined } | undefined => {
-    // pattern-exception: PAT-04 — the bracket a node's shape opens with, for every node read (bench: flowchart parse 1.017 with this and the closing search through effect/Array and effect/String, 0.982 native)
-    // oxlint-disable-next-line effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string
-    const bracket = GROUPED_BRACKETS.find(([open]) => text.startsWith(open, i))
-    if (bracket === undefined) return {}
-    const [open, closes] = bracket
-    i += open.length
-    ws()
-    const q = quoted()
-    if (q === null) return undefined
-    if (q !== undefined) ws()
-    // The closing bracket that ends the label: the nearest after it, or the one right after a quoted label; on a tie,
-    // the first in `closes`.
-    let hit: { readonly at: number; readonly close: string; readonly shape: string } | undefined
-    for (const [close, shape] of closes) {
-      // pattern-exception: PAT-04 — each closing bracket of a node's shape, for every node read (bench: flowchart parse 1.017 with this and the opening search through effect/Array and effect/String, 0.982 native)
-      // oxlint-disable-next-line effecttsgo/prefer-effect-string
-      const at = q === undefined ? text.indexOf(close, i) : text.startsWith(close, i) ? i : -1
-      if (at >= 0 && (hit === undefined || at < hit.at)) hit = { at, close, shape }
-    }
-    if (hit === undefined) return fail(`the end of ${id}'s shape`)
-    const label = R.clean(q ?? String.slice(text, i, hit.at))
-    i = hit.at + hit.close.length
-    return { label, shape: hit.shape }
-  }
-  const readAttrs = (
-    id: string,
-    cur: { label?: string | undefined; shape?: string | undefined }
-  ): boolean | undefined => {
-    const end = String.indexOf(text, "}", i)
-    if (Option.isNone(end)) return fail("}")
-    const props = String.slice(text, i + 2, end.value)
-    i = end.value + 1
-    const edge = s.edges.get(id)
-    const isGroup = s.groups.has(id)
-    const isNode = edge === undefined && !isGroup
-    const at = edge !== undefined ? `line ${id}` : isGroup ? `group ${id}` : `node ${id}`
-    for (const [, k = "", v = ""] of String.matchAll(props, /([\w-]+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*)/g)) {
-      if (isNode && k === "label") cur.label = R.clean(v)
-      else if (isNode && k === "shape") {
-        cur.shape = shapeOf(String.trim(v))
-        if (cur.shape === undefined) R.warn(cx, `${at}'s shape ${String.trim(v)} is drawn as a box`)
-      } else R.lossy(cx, `${at}'s ${k} is not kept`)
-    }
-    return isNode
-  }
-  const vertex = (): string | undefined => {
-    const id = sticky(s.scan.id)?.[0]
-    if (id === undefined) return fail("a node id")
-    const cur = readBracket(id)
-    if (cur === undefined) return undefined
-    if (String.startsWith(text, "@{", i)) {
-      const keep = readAttrs(id, cur)
-      if (keep === undefined) return undefined
-      if (!keep) return id
-    }
-    const cls = sticky(s.scan.cls)?.[1]
-    if (!s.nodes.has(id) && s.groups.has(id) && cur.label === undefined && cur.shape === undefined) return id
-    const n = R.ensure(
-      s.nodes,
-      id,
-      () => {
-        const v: Node = { id }
-        s.nodeList.push(v)
-        return v
-      },
-      s.spans,
-      cx.span,
-      `n:${id}`
-    )
-    if (cur.label !== undefined) n.label = cur.label
-    if (cur.shape === "box") delete n.shape
-    else if (cur.shape !== undefined) {
-      const sh = Array.findFirst(Shapes.literals, (x) => x === cur.shape)
-      if (Option.isSome(sh)) n.shape = sh.value
-    }
-    if (cls !== undefined) R.classify(n, cls)
-    cx.scope.seen?.add(id)
-    return id
-  }
-  const vertices = (): Array<string> | undefined => {
-    const first = vertex()
-    if (first === undefined) return undefined
-    const out = [first]
-    for (ws(); text[i] === "&"; ws()) {
-      i++
-      ws()
-      const next = vertex()
-      if (next === undefined) return undefined
-      out.push(next)
-    }
-    return out
-  }
-  const inlineLink = (): Link | undefined => {
-    const open = sticky(s.scan.open)
-    if (open === null) return fail("a link")
-    const [, tail = "", kind = "--"] = open
-    const close = kind === "==" ? s.scan.thick : kind === "-." ? s.scan.dots : s.scan.dash
-    close.lastIndex = i
-    const c = close.exec(text)
-    if (c === null) return fail("the end of the link's label")
-    const [, marks = "", head = ""] = c
-    const label = R.clean(String.slice(text, i, c.index))
-    i = close.lastIndex
-    return {
-      line: kind === "==" ? "thick" : kind === "-." ? "dotted" : "solid",
-      head: END[head] ?? "none",
-      tail: END[tail] ?? "none",
-      length: kind === "-." ? marks.length : marks.length - 1,
-      label
-    }
-  }
-  const link = (): Link | undefined => {
-    const id = sticky(s.scan.edgeId)?.[1]
-    const m = sticky(s.scan.link)
-    const out = m !== null ? tokenLink(m) : inlineLink()
-    if (out === undefined) return undefined
-    ws()
-    if (text[i] === "|") {
-      i++
-      ws()
-      const q = quoted()
-      if (q === null) return undefined
-      const j = String.indexOf(text, "|", i)
-      if (Option.isNone(j)) return fail("the closing |")
-      out.label = R.clean(q ?? String.slice(text, i, j.value))
-      i = j.value + 1
-    }
-    if (id !== undefined) out.id = id
-    return out
-  }
-  let from = vertices()
-  if (from === undefined) return
-  for (ws(); i < text.length; ws()) {
-    const l = link()
-    if (l === undefined) return
-    ws()
-    const to = vertices()
-    if (to === undefined) return
-    let first = true
-    for (const a of from) {
-      for (const b of to) {
-        const e: Edge = { from: a, to: b }
-        if (first && l.id !== undefined) {
-          e.id = l.id
-          s.edges.set(l.id, e)
-        }
-        first = false
-        if (l.label !== undefined) e.label = l.label
-        if (l.line !== "solid") e.line = l.line
-        if (l.head !== "arrow") e.head = l.head
-        if (l.tail !== "none") e.tail = l.tail
-        if (l.length > 1) e.length = l.length
-        cx.track("edges", s.edgeList.push(e) - 1)
+const linkStyle: F.Statement = {
+  line: { re: "linkStyle\\s+(\\S+)\\s+(?:interpolate\\s+(\\S+)\\s*)?(.*)" },
+  read: ([names = "", curve, css = ""], cx) => {
+    const set = K.styleOf(css, cx)
+    if (names === "default" && curve !== undefined) {
+      cx.model["layout"] = { ...K.layoutOf(cx.model), routes: CURVES[curve] ?? "curved" }
+    } else if (curve !== undefined) cx.report(K.lossy(`the curve ${curve} of line ${names} is not kept`))
+    for (const n of Struct.keys(set).length === 0 ? [] : String.split(names, ",")) {
+      if (n !== "default" && cx.parts("edges")[globalThis.Number(n)] === undefined) {
+        return cx.fail(`linkStyle ${n} names no line`)
       }
+      cx.later(() => {
+        const keys = keysOf({ edges: cx.parts("edges") })
+        const when = n === "default" ? { collection: "edges" } : { ids: [`edges/${keys[globalThis.Number(n)]}`] }
+        K.push(cx.model, "look", "rules", { when, set })
+      })
     }
-    from = to
   }
 }
 
-const statements = (t: string): Array<string> => {
-  const out: Array<string> = []
-  let depth = 0
-  let quoted = false
-  let start = 0
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i] ?? ""
-    if (quoted && c === "\\") {
-      i++
-      continue
+const click: F.Statement = {
+  line: { re: `click\\s+(\\S+)\\s+(?:href\\s+)?(?:(${QUOTE})(?:\\s+(.+))?|.*)` },
+  read: ([ids = "", target, rest], cx) => {
+    if (target === undefined) return cx.report(K.lossy(`the click on ${ids} calls a function, which is not kept`))
+    const link = K.clean(target)
+    for (const id of String.split(ids, ",")) {
+      const node = cx.find("nodes", id)
+      if (node === undefined) return cx.fail(`click names no node ${id}`)
+      node["link"] = link
     }
-    // Compared one by one, not looked up in a string: this runs for every character of the text.
-    if (c === "\"") quoted = !quoted
-    else if (!quoted && (c === "(" || c === "[" || c === "{")) depth++
-    else if (!quoted && (c === ")" || c === "]" || c === "}")) depth--
-    else if (!quoted && depth <= 0 && c === ";") {
-      out.push(String.slice(t, start, i))
-      start = i + 1
+    if (/^[a-z][\w+.-]*:/i.test(link) && !/^(https?|mailto|tel):/i.test(link)) {
+      cx.report(Problem.make("unsupported", "", `a drawing does not open ${link}`))
     }
-  }
-  return Array.filter([...out, String.slice(t, start)], (s) => String.trim(s) !== "")
-}
-
-const header: Grammar.Pattern<State> = {
-  pattern: "{kw}{rest:Rest}",
-  slots: { kw: { _tag: "Word", of: ["flowchart", "graph", "flowchart-elk"] } },
-  read: (s, v, cx) => {
-    const word = String.trim(globalThis.String(v["rest"] ?? ""))
-    if (v["kw"] === "flowchart-elk") R.lossy(cx, "flowchart-elk is drawn with the layered engine")
-    if (word === "") return
-    const direction = R.DIRECTIONS[word]
-    if (direction === undefined) return cx.fail(`${word} is not a direction (TB, TD, BT, LR or RL)`)
-    s.layout = { direction }
+    if (rest !== undefined) cx.report(K.lossy(`the click's ${rest} (tooltip or target) is not kept`))
+  },
+  write: ({ line, model }, group) => {
+    for (const { id, link } of group ? [] : F.partsOf(model, "nodes")) {
+      if (link !== undefined) line(`click ${F.str(id)} href ${K.quote(F.str(link))}`)
+    }
+  },
+  // A box is what no shape means.
+  done: (cx) => {
+    for (const n of cx.parts("nodes")) if (n["shape"] === "box") delete n["shape"]
   }
 }
-
-const SUBGRAPH = /^\s*(?:"([^"]*)"|([^\s[]+))\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*$/u
-const subgraph = /*#__PURE__*/ R.rest<State>("subgraph", (s, rest, cx) => {
-  const parts = SUBGRAPH.exec(rest)
-  const title = parts === null ? rest : parts[1] ?? parts[3]
-  const id = parts?.[2] ?? idOf(R.clean(title ?? ""), s.groups.size + 1)
-  const g = R.openGroup(
-    cx,
-    s.groups,
-    id,
-    (parent) => (parent === undefined ? { id } : { id, parent }),
-    s.spans,
-    `g:${id}`
-  )
-  if (title !== undefined) g.label = R.clean(title)
-})
-
-const classDef = /*#__PURE__*/ R.rest<State>("classDef", (s, rest, cx) => {
-  const [names, ...css] = String.split(rest, /\s+/)
-  const set = R.styleOf(Array.join(css, " "), cx)
-  for (const name of String.split(names, ",")) {
-    s.rules.push(() => ({ when: name === "default" ? { collection: "nodes" } : { class: name }, set }))
+/** An `@{ … }` on a line or a subgraph: none of it is kept. */
+const props: F.Statement = /*#__PURE__*/ (() => ({
+  line: { re: `(${NAME.re})@\\{([^}]*)\\}` },
+  read: ([id = "", said = ""], cx) => {
+    const what = cx.find("edges", id) ? "line" : cx.find("groups", id) ? "group" : undefined
+    if (what === undefined) return false
+    for (const [, key] of String.matchAll(said, PAIR)) cx.report(K.lossy(`${what} ${id}'s ${key} is not kept`))
   }
-})
+}))()
 
-const classLine = /*#__PURE__*/ R.rest<State>("class", (s, rest, cx) => {
-  const [ids, ...names] = String.split(String.trim(rest), /\s+/)
-  for (const id of String.split(ids, ",")) {
-    const part = s.nodes.get(id) ?? s.edges.get(id) ?? s.groups.get(id)
-    if (part === undefined) R.warn(cx, `class names no part ${id}`)
-    else for (const name of names) R.classify(part, name)
+const heading = /*#__PURE__*/ K.heading("flowchart", "graph", "flowchart-elk")
+const header: F.Piece<unknown> = /*#__PURE__*/ (() => ({
+  ...heading,
+  read: (model, got, cx) => {
+    if (got[0] === "flowchart-elk") cx.report(K.lossy("flowchart-elk is drawn with the layered engine"))
+    heading.read(model, got, cx)
   }
-})
+}))()
 
-const style = /*#__PURE__*/ R.rest<State>("style", (s, rest, cx) => {
-  const [id, ...css] = String.split(String.trim(rest), /\s+/)
-  const set = R.styleOf(Array.join(css, " "), cx)
-  s.rules.push(() => ({ when: { ids: [`${s.groups.has(id) && !s.nodes.has(id) ? "groups" : "nodes"}/${id}`] }, set }))
-})
-
-const linkStyle = /*#__PURE__*/ R.rest<State>("linkStyle", (s, rest, cx) => {
-  const [list, ...more] = String.split(String.trim(rest), /\s+/)
-  const curve = more[0] === "interpolate" ? more.splice(0, 2)[1] : undefined
-  const set = R.styleOf(Array.join(more, " "), cx)
-  if (curve !== undefined) {
-    const layout: Layout.Settings = s.layout ?? {}
-    if (list === "default") s.layout = { ...layout, routes: CURVES[curve] ?? "curved" }
-    else R.lossy(cx, `the curve ${curve} of line ${list} is not kept`)
-  }
-  if (Struct.keys(set).length === 0) return
-  for (const n of String.split(list, ",")) {
-    const k = Number(n)
-    if (n !== "default" && !(Number.isInteger(k) && k >= 0 && k < s.edgeList.length)) {
-      return cx.fail(`linkStyle ${n} names no line`)
-    }
-    s.rules.push((keys) => ({ when: n === "default" ? { collection: "edges" } : { ids: [`edges/${keys[k]}`] }, set }))
-  }
-})
-
-const click = /*#__PURE__*/ R.rest<State>("click", (s, rest, cx) => {
-  const [ids, ...more] = String.split(String.trim(rest), /\s+(?=(?:[^"]*"[^"]*")*[^"]*$)/)
-  if (more[0] === "href") more.shift()
-  const target = more.shift() ?? ""
-  if (!String.startsWith(target, "\"")) return R.lossy(cx, `the click on ${ids} calls a function, which is not kept`)
-  const link = R.clean(target)
-  for (const id of String.split(ids, ",")) {
-    const n = s.nodes.get(id)
-    if (n === undefined) return cx.fail(`click names no node ${id}`)
-    n.link = link
-  }
-  if (/^[a-z][\w+.-]*:/i.test(link) && !/^(https?|mailto|tel):/i.test(link)) {
-    R.warn(cx, `a drawing does not open ${link}`)
-  }
-  if (more.length > 0) R.lossy(cx, `the click's ${Array.join(more, " ")} (tooltip or target) is not kept`)
-})
-
-const finish = (s: State, cx: Cx): Model => {
-  const nodes = Array.filter(s.nodeList, (n) => !s.groups.has(n.id))
-  for (const n of nodes) {
-    const g = s.owner.get(n.id)
-    if (g !== undefined) n.group = g
-  }
-  const groups = [...s.groups.values()]
-  const keys = Part.keysOf(s.edgeList, EDGES)
-  const rules = Array.map(s.rules, (r) => r(keys))
-  const settings: Layout.Settings = s.layout ?? {}
-  const layout = s.dirs.length === 0 ? s.layout : { ...settings, rules: s.dirs }
-  R.flushSpans(cx, "nodes", nodes, (n) => s.spans.get(`n:${n.id}`))
-  R.flushSpans(cx, "groups", groups, (g) => s.spans.get(`g:${g.id}`))
-  return {
-    ...R.plainFront(s),
-    ...(layout !== undefined && { layout }),
-    ...(rules.length > 0 && { look: { rules } }),
-    nodes,
-    edges: s.edgeList,
-    ...(groups.length > 0 && { groups })
-  }
-}
-
-/** The flowchart grammar: `A[Label] --> B`, subgraphs, classDef and style lines, direction, front matter. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State, R.Group>({
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "flowchart",
   aliases: ["graph", "flowchart-elk"],
-  init,
   header,
-  patterns: [
-    /*#__PURE__*/ R.direction((s, to, cx) => {
-      const group = cx.scope.id
-      const layout: Layout.Settings = s.layout ?? {}
-      if (group !== undefined) s.dirs.push({ _tag: "Group", group, direction: to })
-      else s.layout = { ...layout, direction: to }
-    }),
-    classDef,
-    classLine,
-    style,
-    linkStyle,
-    click,
-    /*#__PURE__*/ R.accTitle(),
-    /*#__PURE__*/ R.accDescr(),
-    /*#__PURE__*/ R.stmt((s, raw, cx) => {
-      for (const t of statements(raw)) statement(t, s, cx)
-    })
-  ],
-  blocks: [{ open: subgraph, close: "end", closed: /*#__PURE__*/ R.closeOwner((s) => s.owner) }],
-  finish,
-  readFront: (m, path, value, report) => {
-    if (path !== "config.flowchart.curve" || typeof value !== "string") return undefined
-    if (!(value in CURVES)) R.lossy({ report }, `the curve ${value} is drawn curved`)
-    const layout: Layout.Settings = m.layout ?? {}
-    return { ...m, layout: { ...layout, routes: CURVES[value] ?? "curved" } }
+  expects: "a node, a link such as a --> b, or a subgraph",
+  lines: K.lines,
+  directed: true,
+  styled: STYLED,
+  takes: {
+    "nodes.id": K.except("end|class|style|graph|subgraph|classDef|linkStyle|flowchart|href|call|interpolate"),
+    "groups.id": K.except("default|href|call|interpolate")
   },
-  writeFront,
-  write
-})
+  statements: [
+    K.meta(),
+    K.direction("groups", true),
+    props,
+    // A node's own line is read as a chain of one.
+    F.unread(lines.part("nodes", node, { mention: F.idOf })),
+    lines.group("groups", F.line`subgraph ${subgraph}`, { close: "end" }),
+    lines.chain("edges", { nodes: "nodes", node, link, ends: ["from", "to"] }),
+    click,
+    linkStyle,
+    K.styles(STYLED)
+  ],
+  config: {
+    section: "flowchart",
+    keys: {
+      curve: {
+        read: (m, v, report) => {
+          if (typeof v !== "string") return undefined
+          if (!(v in CURVES)) report(K.lossy(`the curve ${v} is drawn curved`))
+          return { ...m, layout: { ...K.layoutOf(m), routes: CURVES[v] ?? "curved" } }
+        },
+        write: (m) => {
+          const { routes } = K.layoutOf(m)
+          return routes === "straight" ? "linear" : routes === "orthogonal" ? "step" : routes && "basis"
+        }
+      }
+    }
+  }
+}))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Flowchart, grammar)

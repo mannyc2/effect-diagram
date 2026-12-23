@@ -68,7 +68,14 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
     }
     const r = write(m)
     expect(lines(r.text)).toEqual(["title: T", "journey", "x  y: 4: Me  too", "section A", "z: 1"])
-    expect(codes(r.problems)).toEqual(["lossy", "lossy"])
+    // A section's id comes from its name, and a colon or a comma in a name or an actor is a space.
+    expect(Array.map(r.problems, (p) => p.message)).toEqual([
+      "/sections/a is not kept",
+      "the text adds {\"id\":\"A\",\"name\":\"A\"} at /sections",
+      "/tasks/#0/name reads back as \"x  y\"",
+      "/tasks/#0/actors reads back as [\"Me  too\"]",
+      "/tasks/#1/section reads back as \"A\""
+    ])
   })
 
   it.effect("draws the example and a longer day inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>

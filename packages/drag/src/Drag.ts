@@ -198,7 +198,6 @@ export const between = <S, A>(
   options?: {
     readonly interpolation?: "delaunay" | "natural-neighbor" | undefined
     readonly sharpness?: number | undefined
-    readonly outside?: "project" | "nearest-edge" | undefined
     readonly join?: ((from: S, weighted: ReadonlyArray<readonly [S, number]>) => A) | undefined
   }
 ): Spec<S, A> =>

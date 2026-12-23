@@ -23,7 +23,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     x[i] = pin?.x ?? (i % cols) * cw + P.v(size.w, i) / 2
     y[i] = pin?.y ?? Math.floor(i / cols) * ch + P.v(size.h, i) / 2
   })
-  return P.finishPlaced(graph, index, x, y, size, [])
+  return P.finishPlaced(graph, index, x, y, size)
 }
 
 /** The flat manual engine; `Layout.manual` is this one run through the composer. */

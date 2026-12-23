@@ -533,8 +533,8 @@ export const reroute = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void
     const down =
       (tb ? b[1] : b[0]) * sign - (tb ? b[3] : b[2]) / 2 >= (tb ? a[1] : a[0]) * sign + (tb ? a[3] : a[2]) / 2
     const r = P.link(
-      down ? sideEnd(a, sign, tb) : P.facing(a[0], a[1], a[2], a[3], b[0], b[1]),
-      down ? sideEnd(b, -sign, tb) : P.facing(b[0], b[1], b[2], b[3], a[0], a[1])
+      down ? sideEnd(a, sign, tb) : P.facing(a, b[0], b[1]),
+      down ? sideEnd(b, -sign, tb) : P.facing(b, a[0], a[1])
     )
     ix ??= indexBoxes(k, out)
     const d = throughBoxes(r, obstaclesFor(k, ix, e.from, e.to, false))
@@ -682,6 +682,38 @@ export const around = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void 
 }
 
 /**
+ * Each line between a part and a group around it, which no level lays out: straight from the part to the group's
+ * border, by the shortest of the four ways that meets no other part, else the shortest.
+ */
+export const outward = (k: DetourCtx, out: DetourOut): void => {
+  let ix: Boxes | undefined
+  Array.forEach(k.graph.edges, ({ from, to }, i) => {
+    const leaves = k.chainOf(from).includes(to)
+    const [part, group] = leaves ? [from, to] : [to, from]
+    if (k.levelOfEdge[i] !== undefined || !k.chainOf(part).includes(group)) return
+    const box = boxOf(k, out, part)
+    const wall = boxOf(k, out, group)
+    if (box === undefined || wall === undefined) return
+    const [x, y, w, h] = box
+    ix ??= indexBoxes(k, out)
+    const clear = obstaclesFor(k, ix, part, group, true)
+    const ways = Array.map([[0, 1], [0, -1], [1, 0], [-1, 0]] as const, ([dx, dy]) => {
+      const x0 = x + (dx * w) / 2
+      const y0 = y + (dy * h) / 2
+      const x1 = dx === 0 ? x : wall[0] + (dx * wall[2]) / 2
+      const y1 = dy === 0 ? y : wall[1] + (dy * wall[3]) / 2
+      return {
+        met: globalThis.Number(uvRect(clear, true, x0, x1, y0, y1).length > 0),
+        length: Math.abs(x1 - x0) + Math.abs(y1 - y0),
+        route: leaves ? G.straight(x0, y0, x1, y1) : G.straight(x1, y1, x0, y0)
+      }
+    })
+    const [best] = ways.sort((p, q) => p.met - q.met || p.length - q.length)
+    if (best !== undefined) out.routes[i] = best.route
+  })
+}
+
+/**
  * A route's end inside its box, moved to the box's border: its first (or last) segment made a straight line from the
  * next point to where it meets the border facing that point.
  */
@@ -690,7 +722,7 @@ const snapInside = (route: Float64Array, box: P.Box, atEnd: boolean): Float64Arr
   const next = atEnd ? n - 8 : 6
   const nx = P.v(route, next)
   const ny = P.v(route, next + 1)
-  const border = P.facing(box[0], box[1], box[2], box[3], nx, ny)
+  const border = P.facing(box, nx, ny)
   const segment = atEnd
     ? G.straight(nx, ny, border[0], border[1]).subarray(2)
     : G.straight(border[0], border[1], nx, ny)
@@ -706,7 +738,7 @@ const snapInside = (route: Float64Array, box: P.Box, atEnd: boolean): Float64Arr
  */
 const extendToBorder = (route: Float64Array, box: P.Box, atEnd: boolean, px: number, py: number): Float64Array => {
   const n = route.length
-  const border = P.facing(box[0], box[1], box[2], box[3], px, py)
+  const border = P.facing(box, px, py)
   const reach = Math.max(10, Math.hypot(border[0] - px, border[1] - py) / 2)
   const handle = atEnd ? n - 4 : 2
   const tx = px - P.v(route, handle)

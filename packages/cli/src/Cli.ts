@@ -16,8 +16,8 @@
  * fits best; other text is Mermaid or the line form) and the rest of its Schema as flags: strings, numbers and choices
  * as they are, anything else JSON, inline or in a file (numbers may be listed as `300,600`). The answer is printed as
  * JSON on stdout, with `wrote` naming the file a command wrote. `draw` writes its PNG beside the diagram (`a.mmd` to
- * `a.png`), or the picture to `--png`'s or `--svg`'s file; given several diagrams it draws a few at once, large and
- * small by turns, and prints an answer for each in their order. `check --fix` applies each problem's fix, checks again
+ * `a.png`), or the picture to `--png`'s or `--svg`'s file; given several diagrams it draws a few at once, and
+ * prints an answer for each in their order. `check --fix` applies each problem's fix, checks again
  * until no fix changes anything, and writes the diagram back in its file's own form (JSON, the line form or Mermaid),
  * so salvage's removals never reach the file; `edit --write` writes its new diagram back the same way. Neither turns
  * a file into another form: where its own can't hold the diagram, nothing is written. Every file is written whole or
@@ -61,7 +61,7 @@ import * as Data from "effect/Data"
 import * as Layer from "effect/Layer"
 import type * as Option from "effect/Option"
 import * as Capabilities from "./internal/cli/capabilities.ts"
-import type { CliRequirements, ConfigFileError } from "./internal/cli/cliTypes.ts"
+import type { CliFailure, CliRequirements } from "./internal/cli/cliTypes.ts"
 import * as Loader from "./internal/cli/config.ts"
 import * as Film from "./internal/cli/film.ts"
 import * as Render from "./internal/cli/render.ts"
@@ -79,85 +79,15 @@ export {
 } from "./internal/cli/capabilities.ts"
 export {
   /**
-   * A config slot's layer failed as it was built.
+   * Why the command stopped: `code` tells the reasons apart, and `message` is the one line it says.
    * @stability unstable
    */
-  BuildFailed,
-  /**
-   * A registry slot registers names the host already serves, which the config's `override` does not name.
-   * @stability unstable
-   */
-  Clash,
-  /**
-   * The config file failed: its message names the file and the slot.
-   * @stability unstable
-   */
-  ConfigFileError,
+  CliFailure,
   /**
    * A module imported by its file URL, handed in by the host (the bin's is `(url) => import(url)`).
    * @stability unstable
    */
-  ConfigImport,
-  /**
-   * The encoder exited with a code other than 0.
-   * @stability unstable
-   */
-  /**
-   * A config slot built, but holds nothing of what it promises.
-   * @stability unstable
-   */
-  Missing,
-  /**
-   * The encoder is not on PATH.
-   * @stability unstable
-   */
-  NoEncoder,
-  /**
-   * The animation gave no frame.
-   * @stability unstable
-   */
-  NoFrames,
-  /**
-   * No rasterizer is provided, and the frames asked for need one: the message names the layers that provide one.
-   * @stability unstable
-   */
-  NoRasterizer,
-  /**
-   * The config module's default export is not a record of slots.
-   * @stability unstable
-   */
-  NotAConfig,
-  /**
-   * A module's default export is not what the command films (render's `Frames.Seekable`, film's film), or the module
-   * did not import.
-   * @stability unstable
-   */
-  NotAnimation,
-  /**
-   * The config module did not import.
-   * @stability unstable
-   */
-  NotLoaded,
-  /**
-   * Where frames were to go is taken.
-   * @stability unstable
-   */
-  OutTaken,
-  /**
-   * Rendering or filming failed.
-   * @stability unstable
-   */
-  RenderError,
-  /**
-   * Raw frames asked for on a stdout that is a terminal.
-   * @stability unstable
-   */
-  ToTerminal,
-  /**
-   * The host's `Video.Encoder` could not write the video, and said why.
-   * @stability unstable
-   */
-  VideoFailed
+  ConfigImport
 } from "./internal/cli/cliTypes.ts"
 export type {
   /**
@@ -232,7 +162,7 @@ export const command: Command.Command<
   "effect-diagram",
   { readonly config: Option.Option<string> },
   { readonly config: Option.Option<string> },
-  CliError.UserError | ConfigFileError,
+  CliError.UserError | CliFailure,
   CliRequirements
 > = /*#__PURE__*/ (() =>
   Command.make("effect-diagram").pipe(

@@ -1,70 +1,42 @@
 /**
- * Colours and definitions as one drawing writes them: each colour a class that reads the palette's custom properties
- * (or, with literal colours, its value), each gradient, pattern, filter, clip and noise tile written once in the
- * drawing's `<defs>` under the hash of what it draws. Ids carry a placeholder for the drawing's prefix (`PREFIX`),
- * which the writer fills in once the drawing's hash is known.
+ * Elements as SVG text: each colour a class that reads the palette's custom properties (or, with literal colours, its
+ * value), each definition written once in the drawing's `<defs>` under the hash of what it draws. Ids carry a
+ * placeholder for the drawing's prefix (`PREFIX`), which the writer fills in once the drawing's hash is known.
  */
 import * as Digest from "@effect-diagram/doc/Digest"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { fillNode, fillOf, TILE, writeNode } from "./defs.ts"
-import type { DefColour, DefNode, Noise } from "./defs.ts"
-import { loadAsIs } from "./describe.ts"
-import { cssVariable, ident, safeCssValue, xmlAttr } from "./escape.ts"
+import type { Colour, Element } from "./describe.ts"
+import { cssVariable, ident, idOf, num, safeCssValue, xml, xmlAttr } from "./escape.ts"
 
-export type Palette = Scene.Scene["palette"]
-/**
- * A drawing's palette and rules, and each colour's class by property (`fill`, `stroke`), each found once; a fill
- * that names a gradient or a pattern finds its definition's class there. With literal colours, the maps hold each
- * colour's value instead (a fill naming a gradient or a pattern, its `url()`), and there are no rules.
- */
-export interface Writer extends Readonly<Record<"fill" | "stroke", Map<string, string>>> {
-  readonly palette: Palette
-  readonly rules: Map<string, string>
-  /** An image's address as written, none for a placeholder. */
-  readonly load: (href: string) => string | undefined
-  /** The scene's gradients, patterns and effects. */
-  readonly defs: Scene.Defs | undefined
+/** A drawing being written: its palette, how it writes colours, and what it has found and defined so far. */
+export interface Writer {
+  readonly palette: Scene.Scene["palette"]
   /** Colours as their values (`colorMode: "literal"`), in the dark scheme's when `dark`. */
   readonly literal: boolean
   readonly dark: boolean
-  /** The tile grain repeats, when the writer was given tiles. */
-  readonly noise: Noise | undefined
-  /** What the drawing defines, made when it first defines something. */
-  fx: Fx | undefined
-}
-
-/** What a drawing defines, each written once in its `<defs>`: by what it is, the hash its id takes. */
-export interface Fx {
-  readonly ids: Map<string, string>
-  readonly taken: Set<string>
-  readonly out: Array<string>
-  /** Each stop's and flood's colour class, by property and colour. */
-  readonly colours: Map<string, string>
+  /** Each colour as written, by property and value, found once. */
+  readonly found: Readonly<Record<Colour["property"], Map<string, string>>>
+  /** Each class's rule. */
+  readonly rules: Map<string, string>
+  /** Each definition's id, by itself and by its text, and the `<defs>` they make. */
+  readonly ids: Map<Element | string, string>
+  defs: string
 }
 
 /** Stands for the id prefix until the drawing's hash is known; control characters never reach the output. */
 export const PREFIX = "\u0001"
-/** Stands for the id prefix as a class name takes it, with no `.`, in the class a gradient's or pattern's fill takes. */
-export const CLASS = "\u0002"
+
+const SHORT = { fill: "f", stroke: "s", "stop-color": "sc", "flood-color": "fc" } as const
 
 /** A colour's class, made: a token's names its variable; a literal's is named by a hash of its rule. */
-const classFor = (w: Writer, property: string, short: string, value: string): string => {
+const classFor = (w: Writer, { property, value }: Colour): string => {
   const token = Record.has(w.palette, value)
+  if (!token && !safeCssValue(value)) return ""
   const rule = `{${property}:${token ? `var(${cssVariable(value)})` : value}}`
-  const name = token || safeCssValue(value) ? `ed-${short}${token ? `-${ident(value)}` : Digest.of(rule)}` : ""
-  if (name !== "") w.rules.set(name, rule)
-  return name
-}
-
-/** A colour as a class, each found once. */
-export const paintClass = (w: Writer, property: "fill" | "stroke", value: string | undefined): string => {
-  if (value === undefined || value === "none") return ""
-  const known = w[property].get(value)
-  if (known !== undefined) return known
-  const name = classFor(w, property, property === "fill" ? "f" : "s", value)
-  w[property].set(value, name)
+  const name = `ed-${SHORT[property]}${token ? `-${ident(value)}` : Digest.of(rule)}`
+  w.rules.set(name, rule)
   return name
 }
 
@@ -75,102 +47,58 @@ const literalOf = (w: Writer, value: string): string => {
   return safeCssValue(c) ? c : ""
 }
 
-/** A colour as its value, each found once (a fill naming a gradient or a pattern, its `url()`); `""` for none. */
-export const paintValue = (w: Writer, property: "fill" | "stroke", value: string | undefined): string => {
-  if (value === undefined || value === "none") return ""
-  const known = w[property].get(value)
+const colourOf = (w: Writer, c: Colour): string => {
+  const known = w.found[c.property].get(c.value)
   if (known !== undefined) return known
-  const v = literalOf(w, value)
-  w[property].set(value, v)
-  return v
+  const made = w.literal ? literalOf(w, c.value) : classFor(w, c)
+  w.found[c.property].set(c.value, made)
+  return made
 }
 
-/** A definition's colour as an attribute: a tile's fill or line as a mark's, a stop's or a flood's its own class. */
-const colourAttr = (w: Writer, fx: Fx, c: DefColour): string => {
-  if (c.value === "none") return ` ${c.property}="none"`
-  if (w.literal) {
-    const fills = c.property === "fill" || c.property === "stroke"
-    // A tile painted with a gradient or a pattern could name its own: it takes no paint.
-    const v = !fills
-      ? literalOf(w, c.value)
-      : fillOf(w.defs, c.value) === undefined
-      ? paintValue(w, c.property, c.value)
-      : ""
-    return v === "" ? "" : ` ${c.property}="${v}"`
+/** An element's colours: classes, or as attributes `none` and, with literal colours, each value. */
+const colours = (w: Writer, all: ReadonlyArray<Colour>): string => {
+  let classes = ""
+  let out = ""
+  for (const c of all) {
+    const v = c.value === "none" ? "none" : colourOf(w, c)
+    // Class names and safe values hold nothing to escape.
+    if (v !== "" && (w.literal || v === "none")) out += ` ${c.property}="${v}"`
+    else if (v !== "") classes += classes === "" ? v : ` ${v}`
   }
-  let name = ""
-  if (c.property === "fill" || c.property === "stroke") {
-    // A tile painted with a gradient or a pattern could name its own: it takes no paint.
-    if (fillOf(w.defs, c.value) === undefined) name = paintClass(w, c.property, c.value)
-  } else {
-    const key = `${c.property}\n${c.value}`
-    name = fx.colours.get(key) ?? classFor(w, c.property, c.property === "stop-color" ? "sc" : "fc", c.value)
-    fx.colours.set(key, name)
-  }
-  return name === "" ? "" : ` class="${name}"`
+  return classes === "" ? out : ` class="${classes}"${out}`
 }
 
-export const newFx = (): Fx => ({ ids: new Map(), taken: new Set(), out: [], colours: new Map() })
+/** An element as text. */
+export const write = (w: Writer, n: Element): string => {
+  let out = `<${n.tag}`
+  if (n.mark !== undefined) out += ` id="${PREFIX}${idOf(n.mark.id)}" data-mark="${xmlAttr(n.mark.id)}"`
+  for (const k in n.attrs) {
+    const v = n.attrs[k]
+    if (v !== undefined) out += ` ${k}="${typeof v === "number" ? num(v) : xmlAttr(v)}"`
+  }
+  if (n.colours !== undefined) out += colours(w, n.colours)
+  for (const k in n.refs) {
+    const def = n.refs[k]
+    if (def !== undefined) out += k === "href" ? ` href="#${define(w, def)}"` : ` ${k}="url(#${define(w, def)})"`
+  }
+  if (n.children === undefined) return `${out}/>`
+  out += ">"
+  for (const c of n.children) out += typeof c === "string" ? xml(c) : write(w, c)
+  return `${out}</${n.tag}>`
+}
 
-/** A definition written once in the drawing's `<defs>`: the hash its id takes, of what it is. */
-export const define = (w: Writer, n: DefNode): string => {
-  const fx = (w.fx ??= newFx())
-  const body = writeNode(n, (c) => colourAttr(w, fx, c))
-  const known = fx.ids.get(body)
+/** A definition's id: written once in the drawing's `<defs>`, under the hash of what it draws. */
+const define = (w: Writer, n: Element): string => {
+  const known = w.ids.get(n)
   if (known !== undefined) return known
-  let h = Digest.of(body)
-  let seed = 0
-  while (fx.taken.has(h)) h = Digest.of(body, ++seed)
-  fx.taken.add(h)
-  fx.ids.set(body, h)
-  fx.out.push(`<${n.tag} id="${PREFIX}:fx-${h}"${String.slice(body, n.tag.length + 1)}`)
-  return h
+  const body = write(w, n)
+  const id = w.ids.get(body) ?? `${PREFIX}:fx-${Digest.ofLong(body)}`
+  if (!w.ids.has(body)) w.defs += `<${n.tag} id="${id}"${String.slice(body, n.tag.length + 1)}`
+  w.ids.set(n, id).set(body, id)
+  return id
 }
 
-/** What `define` wrote, as `filter`, `clip-path` or `fill` names it: written as it is, as `attr` would drop the prefix. */
-export const url = (h: string): string => `url(#${PREFIX}:fx-${h})`
-
-/**
- * Each gradient and pattern as the class a fill naming it takes (with literal colours, the `url()` itself), so a
- * mark's paint finds it as it finds a colour.
- */
-export const defineFills = (w: Writer): void => {
-  const fills = w.defs?.fills
-  if (fills === undefined) return
-  for (const [name, def] of Record.toEntries(fills)) {
-    const h = define(w, fillNode(def))
-    if (w.literal) {
-      w.fill.set(name, url(h))
-      continue
-    }
-    const cls = `ed-fx-${CLASS}${h}`
-    w.rules.set(cls, `{fill:${url(h)}}`)
-    w.fill.set(name, cls)
-  }
-}
-
-/**
- * Grain's tiles, each defined once in the drawing's `<defs>` as the image a filter repeats (`#id`), from the
- * addresses `tile` gives; none, and the noise computed, where it gives none or a refused one.
- */
-export const tilesOf = (
-  tile: (size: number, seed: number) => string | undefined,
-  add: (def: string) => void
-): Noise => {
-  const made = new Map<string, string>()
-  return (size, seed) => {
-    const key = `${size} ${seed}`
-    let ref = made.get(key)
-    if (ref === undefined) {
-      const given = tile(size, seed)
-      const n = made.size
-      const href = given === undefined ? undefined : loadAsIs(given)
-      ref = href === undefined ? "" : `#${PREFIX}:noise-${n}`
-      if (href !== undefined) {
-        add(`<image id="${PREFIX}:noise-${n}" href="${xmlAttr(href)}" width="${TILE}" height="${TILE}"/>`)
-      }
-      made.set(key, ref)
-    }
-    return ref === "" ? undefined : ref
-  }
+export const writerOf = (palette: Scene.Scene["palette"], literal: boolean, dark: boolean): Writer => {
+  const found = { fill: new Map(), stroke: new Map(), "stop-color": new Map(), "flood-color": new Map() }
+  return { palette, literal, dark, found, rules: new Map(), ids: new Map(), defs: "" }
 }

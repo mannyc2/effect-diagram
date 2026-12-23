@@ -11,9 +11,9 @@
  *
  *   read    `Mermaid.read`: the text parsed and checked (corpus only: a generated model has no text)
  *   check   `Diagram.salvage` of the model's document: checked, and repaired where it must be
- *   layout  `Pipeline.prepare` and `Pipeline.fit`, run to their end in place (`Effect.runSync`): the type's drawing,
+ *   layout  `ready` and `laid`, run to their end in place (`Effect.runSync`): the type's drawing,
  *           fitted to the look's reading width; the `effect-diagram/layout` span of a draw
- *   paint   `Pipeline.finish` on that fitting: the look painted, the scene linted (overlaps, legibility), its
+ *   paint   `painting` on that fitting: the look painted, the scene linted (overlaps, legibility), its
  *           problems gathered; the `effect-diagram/paint` span
  *   draw    `Diagram.drawTotal` whole, in Effect, measuring with `Testing.fixedText()` as the laws do
  *
@@ -42,7 +42,6 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import { describe, test } from "vitest"
 import * as Draw from "../../packages/core/src/internal/run/draw.ts"
-import * as Pipeline from "../../packages/core/src/internal/run/pipeline.ts"
 
 const DEFAULT_TYPES = ["flowchart", "sequence", "pie", "packet", "usecase"]
 
@@ -85,7 +84,7 @@ type Codec = (typeof Types.all)[number]
 interface Input {
   readonly codec: Codec
   readonly doc: unknown
-  readonly measure: Parameters<typeof Pipeline.prepare>[2]["measure"]
+  readonly measure: Effect.Success<ReturnType<typeof Draw.measureFor>>
 }
 
 /** A model with what its stages are made from: the document is its Schema's encoding. */
@@ -101,23 +100,22 @@ const stagesOf = (model: unknown, { codec, doc, measure }: Input) => {
   const diagram: Diagram.Diagram<unknown, unknown> = codec.diagram
   const salvage = Diagram.salvage
   const drawTotal = Diagram.drawTotal
-  const prepare = Pipeline.prepare
-  const fit = Pipeline.fit
-  const finish = Pipeline.finish
+  const { laid, painting, ready } = Draw
   const runSync = Effect.runSync
   const look = Look.standard
-  const prepared = prepare(diagram, model, { look, measure })
-  const fitted = runSync(fit(diagram, model, prepared))
+  const host = { look, measure, engines: [] }
+  const prepared = ready(diagram, model, undefined, host)
+  const fitted = runSync(laid(diagram, model, prepared, prepared.width))
   return {
-    marks: runSync(finish(diagram, model, prepared, fitted)).drawn.scene.marks.length,
+    marks: runSync(painting(diagram, model, prepared, fitted, undefined)).scene.marks.length,
     check: () => {
       salvage(diagram, doc)
     },
     layout: () => {
-      runSync(fit(diagram, model, prepare(diagram, model, { look, measure })))
+      runSync(laid(diagram, model, ready(diagram, model, undefined, host), prepared.width))
     },
     paint: () => {
-      runSync(finish(diagram, model, prepared, fitted))
+      runSync(painting(diagram, model, prepared, fitted, undefined))
     },
     draw: () => runtime.runPromise(drawTotal(diagram, model, { look }))
   }

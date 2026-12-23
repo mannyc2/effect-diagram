@@ -286,7 +286,7 @@ describe("Player.interrupt carries every channel (spec 03 §3.6, M6)", () => {
       // 1.5, turning 90° and growing 1 a second as drawn.
       const spin = Motion.animate("b", [{ pose: { rotate: 90, scale: 2 } }], { duration: 1000, curve: "linear" })
       const last = yield* cut(Motion.seq([Motion.show(base), spin]), 500)
-      expect(holderOf(last, "b")?.pose).toMatchObject({ rotate: 45, scale: [1.5, 1.5] })
+      expect(holderOf(last, "b")?.pose).toMatchObject({ rotate: 45, scale: 1.5 })
       // The holder stays where the cut found it and the mark takes the carry on: 90 K degrees more, and, inside a
       // holder at 1.5, (1 / 1.5) K of its own size more, so it is drawn 1 · K larger.
       const pose = markOf(last, "b")?.pose

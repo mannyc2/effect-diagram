@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 /**
- * A board's view lets go of the presses it left on its board when it ends, and of its own alone (`pressed.ts`): each
+ * A board's view lets go of the presses it left on its board when it ends, and of its own alone (`telling`): each
  * view keeps the pointers it pressed, so a page that drops one of two views of a board mid-drag ends that view's drag.
  *
- * Two views of the Kanban board, 640 px wide, on one page, the first above the second. The first view's gesture mount
- * reports a press of pointer 1 on Write the docs (Todo's first card, at (128, 94)) and four moves 10 px right,
+ * Two views of the Kanban board, 640 px wide, on one page, the first above the second. The first view's input mount
+ * tells its board of a press of pointer 1 on Write the docs (Todo's first card, at (128, 94)) and four moves 10 px right,
  * a frame apart: past the board's 3 px slop, so the board drags. The page then drops the first view and keeps the
  * second: the first's end cancels its press, as the pointer's own cancel would, so the board is idle again at the
  * version it began at.
  *
- * Planted for the check (not kept): the views sharing one set of pressed pointers (`component.ts` providing it with no
- * `local`), whose end waits for the last view of the page to end, so the board stays Dragging under the view kept.
+ * Planted for the check (not kept): the views sharing one set of pressed pointers, whose end waits for the
+ * last view of the page to end, so the board stays Dragging under the view kept.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -27,9 +27,8 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { Html } from "effect/ui/html"
-import { TestAnimationFrames } from "effect/ui/html/testing"
-import { Locator, TestHost } from "effect/ui/testing"
-import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
+import { TestHost } from "effect/ui/testing"
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -70,18 +69,18 @@ describe("a board's view's end", () => {
         concurrency: 1,
         discard: true
       })
-      const host = yield* TestHost.TestHost
-      const root = yield* TestHost.mount(twoViews(recorded.board), { both: true })
+      const { container, root } = yield* ssr(twoViews(recorded.board), { both: true })
       yield* settle
-      // The first view's gesture mount: the one on the first board's box.
-      const box = Option.getOrThrow(Array.head(root.all(Locator.attr("role", "application"))))
-      const first = Option.getOrThrow(
-        Array.findFirst(host.host.mounts(), (m) => m.mount.name === TrackGestures.name && m.node === box)
-      )
-      first.answer(Gesture.Down({ ...docs, pointer: 1 }))
+      // The first view's box, which happy-dom lays out nowhere: a point of the page is the view's own.
+      const box = Option.getOrThrow(Array.head(Array.fromIterable(container.querySelectorAll("[role=application]"))))
+      const mouse = (type: string, x: number) =>
+        box.dispatchEvent(
+          new PointerEvent(type, { clientX: x, clientY: docs.y, pointerId: 1, pointerType: "mouse", bubbles: true })
+        )
+      mouse("pointerdown", docs.x)
       yield* settle
       for (let i = 1; i <= 4; i++) {
-        first.answer(Gesture.Move({ x: docs.x + 10 * i, y: docs.y, pointer: 1 }))
+        mouse("pointermove", docs.x + 10 * i)
         yield* TestClock.adjust(16)
         yield* TestAnimationFrames.fire(16)
         yield* settle

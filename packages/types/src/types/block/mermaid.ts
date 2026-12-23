@@ -1,284 +1,206 @@
 /**
- * Block diagram, part 4 of 4: the Mermaid grammar and codec (`block` / `block-beta`).
+ * Mermaid `block`: a grid of blocks, spaces and groups with grids of their own, and the edges between them.
  *
  * @since 1.0.0
  */
-import * as Array from "effect/Array"
-import * as Option from "effect/Option"
-
-import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import type * as Problem from "@effect-diagram/doc/Problem"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
-import type * as Look from "@effect-diagram/scene/Look"
-import * as Record from "effect/Record"
+import * as F from "@effect-diagram/grammar/Grammar"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as RegExp from "effect/RegExp"
 import * as String from "effect/String"
 import { BlockDiagram } from "./index.ts"
-import type { BlockDiagram as Model } from "./model.ts"
+import { Way } from "./model.ts"
 
-type B = R.Mut<Model["blocks"][number]>
-type E = R.Mut<Model["edges"][number]>
-type Shape = NonNullable<B["shape"]>
-type Point = NonNullable<B["points"]>[number]
-const init = () => ({
-  ...R.titled(),
-  scan: scanners(),
-  columns: R.opt<number>(),
-  n: 0,
-  blocks: R.arr<B>(),
-  spans: new Map<B, Problem.Span>(),
-  byId: new Map<string, B>(),
-  early: new Set<B>(),
-  edges: R.arr<E>(),
-  rules: R.arr<Look.Rule>(),
-  classes: R.arr<readonly [string, string]>()
-})
-type State = ReturnType<typeof init>
-/** An open block's scope: the group it opened. */
-type Scope = { readonly id: string }
-type Cx = Grammar.Context<State, Scope>
-
-// dprint-ignore: table
-const SHAPES: ReadonlyArray<Shape> = [
-  "dbl-circ", "circle", "stadium", "round", "subroutine", "cylinder",
-  "parallelogram", "trap-b", "lean-l", "trap-t", "hexagon", "diamond", "odd"
-]
-const WAYS: ReadonlyArray<Point> = ["right", "left", "up", "down", "x", "y"]
-const ID = "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.]|-(?=[\\p{L}\\p{N}_]))*"
+const NAME: F.Names = {
+  re: "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.]|-(?=[\\p{L}\\p{N}_]))*",
+  read: (id) => ({ id }),
+  write: globalThis.String
+}
+/** A block: its id, a label in the brackets of its shape or in an arrow's with its ways, and the columns it spans. */
 const NODE = /*#__PURE__*/ (() =>
-  `(${ID})(?:${
+  `(${NAME.re})(?:${
     Array.join(
-      Array.map(R.BRACKETS, ([o, c]) => `${RegExp.escape(o)}\\s*("[^"]*"|[^"]*?)\\s*${RegExp.escape(c)}`),
+      Array.map(K.BRACKETS, ([o, c]) => `${RegExp.escape(o)}\\s*("[^"]*"|[^"]*?)\\s*${RegExp.escape(c)}`),
       "|"
     )
   }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`)()
-/** What a line is read with, made for each parse: an expression keeps its place in the text (`lastIndex`). */
-const scanners = () => ({
-  node: new RegExp.RegExp(NODE, "uy"),
-  edge:
-    /([<xo]?)(?:(--|==|-\.)\s*("[^"]*"|[^\s"-][^"]*?)\s*(-{2,}|={2,}|\.+-)|(-{3,}|-{2}(?=[>xo])|={2,}|-?\.+-))([>xo]?)(?:\s*\|([^|]*)\|)?/y,
-  space: /space(?::(\S+))?(?![\p{L}\p{N}_.-])/uy
-})
+const start = (re: string) => new RegExp.RegExp(`^${re}\\s*`, "u")
+const nodeAt = /*#__PURE__*/ start(NODE)
+const spaceAt = /*#__PURE__*/ start("space(?::(\\S+))?(?![\\p{L}\\p{N}_.-])")
+const edgeAt = /*#__PURE__*/ start(
+  "([<xo]?)(?:(?:--|==|-\\.)\\s*(\"[^\"]*\"|[^\\s\"-][^\"]*?)\\s*(-{2,}|={2,}|\\.+-)|(-{3,}|-{2}(?=[>xo])|={2,}|-?\\.+-))"
+    + "([>xo]?)(?:\\s*\\|([^|]*)\\|)?"
+)
 
-const count = (raw: string | undefined, cx: Cx): number | null | undefined => {
+const spanOf = (raw: string | undefined, cx: F.Reading): number | undefined => {
   if (raw === undefined) return undefined
-  if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 1000) {
-    cx.fail(`expected a span of 1 to 1000, found ":${raw}"`)
-    return null
+  if (!/^\d+$/.test(raw) || !Number.between(globalThis.Number(raw), { minimum: 1, maximum: 1000 })) {
+    return cx.fail(`expected a span of 1 to 1000, found ":${raw}"`)
   }
-  return Number(raw) === 1 ? undefined : Number(raw)
+  return globalThis.Number(raw) === 1 ? undefined : globalThis.Number(raw)
 }
-
-/** The id of the innermost open block that has one. */
-const parentOf = (cx: Cx): string | undefined => cx.enclosing("id")
-
-const named = (s: State, cx: Cx, m: RegExpExecArray, placed: boolean): B | undefined => {
-  const id = m[1] ?? ""
-  const span = count(m[4 + R.BRACKETS.length], cx)
-  if (span === null) return undefined
-  let b = s.byId.get(id)
-  if (b === undefined || (placed && s.early.has(b))) {
-    if (b !== undefined) s.blocks.splice(s.blocks.indexOf(b), 1)
-    b = b ?? { id }
-    const parent = parentOf(cx)
-    if (parent === undefined) delete b.parent
-    else b.parent = parent
-    s.blocks.push(b)
-    s.byId.set(id, b)
-    s.spans.set(b, cx.span)
-    if (placed) s.early.delete(b)
-    else s.early.add(b)
+/** A new block, space or group, in the group open here. */
+const place = (cx: F.Reading, block: F.Fields): F.Fields => {
+  cx.drop("blocks", (b) => b === block)
+  delete block["parent"]
+  return cx.add("blocks", F.merge(block, { parent: cx.inside()?.["id"] }))
+}
+/** What a block's own text says of it, `got` what `NODE` captured. */
+const dress = (block: F.Fields, got: F.Got, cx: F.Reading): void => {
+  const [ways, span] = got.slice(K.BRACKETS.length + 2)
+  const texts = got.slice(1, K.BRACKETS.length + 2)
+  const at = Array.findFirstIndex(texts, (t) => t !== undefined)
+  if (Option.isSome(at)) {
+    const label = K.cleanXml(texts[at.value] ?? "")
+    if (label !== "" && label !== block["id"]) block["label"] = label
+    const shape = K.BRACKETS[at.value]?.[2]
+    if (shape === undefined || shape === "box") delete block["shape"]
+    else block["shape"] = shape
   }
-  // Which bracket's group matched: its text is the label, its shape the block's.
-  const k = Array.findFirstIndex(R.BRACKETS, (_, i) => m[2 + i] !== undefined)
-  const raw = Option.match(k, { onNone: () => m[2 + R.BRACKETS.length], onSome: (i) => m[2 + i] })
-  if (raw !== undefined) {
-    const label = R.cleanXml(raw)
-    if (label !== "" && label !== id) b.label = label
-    const shape = Option.flatMap(k, (i) => Array.findFirst(SHAPES, (x) => x === R.BRACKETS[i]?.[2]))
-    if (Option.isSome(shape)) b.shape = shape.value
-    else delete b.shape
-  }
-  const ways = m[3 + R.BRACKETS.length]
   if (ways !== undefined) {
-    b.points = Array.flatMap(
-      Array.map(String.split(ways, ","), (w) => String.trim(w)),
-      (w) => Array.filter(WAYS, (p) => p === w)
-    )
+    const said = Array.map(String.split(ways, ","), String.trim)
+    block["points"] = Array.flatMap(said, (w) => Array.filter(Way.literals, (way) => way === w))
   }
-  if (span !== undefined) b.span = span
-  return b
+  F.merge(block, { span: spanOf(span, cx) })
 }
 
-const edgeOf = (e: RegExpExecArray, from: string, to: string): E => {
-  const [, start = "", , said, close, plain, end = "", piped] = e
-  const line = close ?? plain ?? ""
-  const raw = said ?? piped
-  const out: E = { from, to }
-  if (raw !== undefined && R.cleanXml(raw) !== "") out.label = R.cleanXml(raw)
-  if (String.includes(line, ".")) out.line = "dotted"
-  else if (String.includes(line, "=")) out.line = "thick"
-  if (end === "") out.head = "none"
-  if (start !== "") out.tail = "arrow"
-  return out
-}
-
-const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
-  const { edge: edgeRe, node: nodeRe, space: spaceRe } = s.scan
-  const linked = /--|==|-\./.test(text)
-  let at = 0
-  let last: B | undefined
-  let edge: RegExpExecArray | undefined
-  for (;;) {
-    while (/\s/.test(text[at] ?? "")) at++
-    if (at >= text.length) break
-    edgeRe.lastIndex = spaceRe.lastIndex = nodeRe.lastIndex = at
-    const e = last === undefined || edge !== undefined ? null : edgeRe.exec(text)
-    const gap = e !== null || edge !== undefined ? null : spaceRe.exec(text)
-    const addSpace = (rawSpan: string | undefined): boolean => {
-      const span = count(rawSpan, cx)
-      if (span === null) return false
-      const parent = parentOf(cx)
-      const sp: B = { kind: "space", ...(span && { span }), ...(parent && { parent }) }
-      s.blocks.push(sp)
-      s.spans.set(sp, cx.span)
-      return true
-    }
-    if (e !== null) {
-      edge = e
-      at = edgeRe.lastIndex
-    } else if (gap !== null) {
-      if (!addSpace(gap[1])) return
-      at = spaceRe.lastIndex
+/** Blocks and spaces, each a cell, or blocks joined by edges: a block an edge names is placed by its own line. */
+const readLine = (text: string, cx: F.Reading): void => {
+  const placed = !/--|==|-\./.test(text)
+  let rest = text
+  const eat = (re: globalThis.RegExp): F.Got | undefined => {
+    const got = re.exec(rest)
+    rest = String.slice(rest, got?.[0].length ?? 0)
+    return got?.slice(1)
+  }
+  let last: F.Fields | undefined = undefined
+  let edge: F.Fields | undefined = undefined
+  while (rest !== "") {
+    const link: F.Got | undefined = last && !edge ? eat(edgeAt) : undefined
+    const gap = link || edge ? undefined : eat(spaceAt)
+    if (link) edge = edgeOf(link)
+    else if (gap) {
+      place(cx, { kind: "space", ...F.merge({}, { span: spanOf(gap[0], cx) }) })
       last = undefined
     } else {
-      const n = nodeRe.exec(text)
-      if (n === null) return R.expected(cx, `a block, found "${String.slice(text, at, at + 24)}"`)
-      at = nodeRe.lastIndex
-      const b = named(s, cx, n, !linked)
-      if (b === undefined) return
-      if (edge !== undefined && last?.id !== undefined && b.id !== undefined) {
-        cx.track("edges", s.edges.push(edgeOf(edge, last.id, b.id)) - 1)
-      }
-      last = b
+      const got = eat(nodeAt)
+      if (got === undefined) return cx.fail(`expected a block, found "${F.brief(rest)}"`)
+      const known = cx.find("blocks", got[0] ?? "")
+      const block: F.Fields = known ?? { id: got[0] }
+      if (!known || (placed && known["early"])) place(cx, block)["early"] = !placed
+      dress(block, got, cx)
+      if (edge && last) cx.add("edges", { from: last["id"], to: block["id"], ...edge })
+      last = block
       edge = undefined
     }
   }
-  if (edge !== undefined) R.expected(cx, "a block after the edge")
-})
-
-const opened = (anonymous: boolean): Grammar.Block<State, Scope> => ({
-  open: {
-    pattern: anonymous ? "block" : "block:{rest:Rest}",
-    read: (s, v, cx) => {
-      s.scan.node.lastIndex = 0
-      const n = anonymous ? undefined : s.scan.node.exec(String.trim(globalThis.String(v["rest"])))
-      if (n === null) return R.expected(cx, "a group's id")
-      const id = n?.[1] ?? `group-${++s.n}`
-      const prior = s.byId.get(id)
-      if (prior !== undefined) s.blocks.splice(s.blocks.indexOf(prior), 1)
-      const parent = parentOf(cx)
-      const g: B = { id, kind: "group", ...(parent && { parent }) }
-      s.blocks.push(g)
-      s.byId.set(id, g)
-      s.spans.set(g, cx.span)
-      if (n !== undefined && named(s, cx, n, true) === undefined) return
-      cx.scope.id = id
-    }
-  },
-  close: "end"
-})
-
-const columns = /*#__PURE__*/ R.rest<State>("columns", (s, rawRest, cx) => {
-  const raw = String.trim(rawRest)
-  const c = raw === "auto" ? undefined : count(raw, cx)
-  if (c === null) return
-  const n = raw === "auto" ? undefined : c ?? 1
-  const g = s.byId.get(parentOf(cx) ?? "")
-  if (g === undefined) s.columns = n
-  else if (n === undefined) delete g.columns
-  else g.columns = n
-})
-
-const finish = (s: State, cx: Cx): Model => {
-  for (const [id, name] of s.classes) {
-    const b = s.byId.get(id)
-    if (b !== undefined) R.classify(b, name)
-  }
-  R.flushSpans(cx, "blocks", s.blocks, (b) => s.spans.get(b))
-  return {
-    ...R.plainFront(s),
-    ...(s.columns === undefined ? {} : { columns: s.columns }),
-    blocks: s.blocks,
-    edges: s.edges,
-    ...(s.rules.length === 0 ? {} : { look: { rules: s.rules } })
-  }
+  if (edge) cx.fail("expected a block after the edge")
 }
-
-const OPEN: Readonly<Record<string, readonly [string, string]>> =
-  /*#__PURE__*/ (() => Record.fromEntries(Array.map(R.BRACKETS, ([o, c, shape]) => [shape, [o, c] as const])))()
-
-const textOf = (b: Model["blocks"][number]): string => {
-  const said = b.label === undefined ? "" : String.replace(R.quote(b.label), /&/g, "&amp;")
-  const [o, c] = OPEN[b.shape ?? "box"] ?? ["[", "]"]
-  const words = b.points !== undefined
-    ? `<[${said === "" ? "\"\"" : said}]>(${Array.join(b.points, ", ")})`
-    : said === "" && b.shape === undefined
-    ? ""
-    : `${o}${said === "" ? R.quote(b.id ?? "") : said}${c}`
-  return `${b.id ?? ""}${words}${b.span === undefined ? "" : `:${b.span}`}`
-}
-
-const write = (m: Model, w: Grammar.Writer): void =>
-  w.block("block", () => {
-    const ids = new Set(Array.flatMap(m.blocks, (b) => (b.kind === "group" && b.id !== undefined ? [b.id] : [])))
-    const inside = (p: string | undefined): void => {
-      const n = p === undefined
-        ? Option.fromNullishOr(m.columns)
-        : Option.flatMapNullishOr(Array.findFirst(m.blocks, (b) => b.id === p && b.kind === "group"), (g) => g.columns)
-      if (Option.isSome(n)) w.line(`columns ${n.value}`)
-      for (const b of m.blocks) {
-        if ((b.parent !== undefined && ids.has(b.parent) ? b.parent : undefined) !== p) continue
-        if (b.kind === "group") w.block(`block:${textOf(b)}`, () => inside(b.id), "end")
-        else if (b.kind === "space") w.line(`space${b.span === undefined ? "" : `:${b.span}`}`)
-        else w.line(textOf(b))
-      }
-    }
-    R.writeDescr(m, w)
-    inside(undefined)
-    for (const e of m.edges) {
-      const [l, r] = e.line === "dotted" ? ["-.", ".-"] : e.line === "thick" ? ["==", "=="] : ["--", "--"]
-      const tail = e.tail === "arrow" ? "<" : ""
-      const head = e.head === "none" ? "" : ">"
-      const plain = e.line === "dotted" ? `-.-${head}` : `${(e.line === "thick" ? "==" : "--") + (head || l[0])}`
-      const op = e.label === undefined ? plain : `${l} ${String.replace(R.quote(e.label), /&/g, "&amp;")} ${r}${head}`
-      w.line(`${e.from} ${tail}${op} ${e.to}`)
-    }
-    for (const b of m.blocks) if (b.class !== undefined && b.id !== undefined) w.line(`class ${b.id} ${b.class}`)
-    const has = (id: string) => Array.some(m.blocks, (b) => b.id === id)
-    for (const l of R.carry(m.look, (r) => R.ruleLine(r, "blocks", has)).lines) w.line(l)
+const edgeOf = ([tail, amid, close, plain = "", head, piped = ""]: F.Got): F.Fields => {
+  const line = close ?? plain
+  const label = K.cleanXml(amid ?? piped)
+  return F.merge({}, {
+    label: label === "" ? undefined : label,
+    line: String.includes(line, ".") ? "dotted" : String.includes(line, "=") ? "thick" : undefined,
+    head: head ? undefined : "none",
+    tail: tail ? "arrow" : undefined
   })
+}
 
-/** The block grammar (`header` precedence over `blocks` handles `block` on line 1 cleanly). */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State, Scope>({
+const quoted = (t: unknown) => String.replace(K.quote(F.str(t)), /&/g, "&amp;")
+const textOf = ({ id, label, points, shape = "box", span }: F.Fields): string => {
+  const [open = "[", close = "]"] = Array.filter(K.BRACKETS, ([, , name]) => name === shape)[0] ?? []
+  const said = Array.isArray(points)
+    ? `<[${quoted(label ?? id)}]>(${Array.join(Array.map(points, F.str), ", ")})`
+    : label === undefined && shape === "box"
+    ? ""
+    : `${open}${quoted(label ?? id)}${close}`
+  return `${F.str(id)}${said}${span === undefined ? "" : `:${F.str(span)}`}`
+}
+/** Writes the cells of a grid in order: the top one's, or a group's, which has them by its id; `opened`: the groups so far. */
+const writeGrid = (out: F.Writing, grid: F.Fields, opened: Array<F.Fields>, group?: unknown): void => {
+  const { line, model } = out
+  const blocks = F.partsOf(model, "blocks")
+  const groups = Array.map(Array.filter(blocks, (b) => b["kind"] === "group"), (g) => g["id"])
+  if (grid["columns"] !== undefined) line(`columns ${F.str(grid["columns"])}`)
+  for (const b of blocks) {
+    if ((groups.includes(b["parent"]) ? b["parent"] : undefined) !== group) continue
+    if (b["kind"] === "space") line(b["span"] === undefined ? "space" : `space:${F.str(b["span"])}`)
+    else if (b["kind"] !== "group") line(textOf(b))
+    else {
+      opened.push(b)
+      // A group the text does not name is read as this one; one with no id holds nothing, as no block can name it.
+      const nameless = `group-${opened.length}`
+      const taken = (id: string) => Array.some(blocks, (o) => o["id"] === id)
+      const { id = nameless } = b
+      const said = textOf({ ...b, id: b["id"] ?? F.unique(`group_${opened.length}`, taken, "_") })
+      const plain = id === nameless && textOf({ ...b, id }) === nameless
+      out.block(plain ? "block" : `block:${said}`, () => writeGrid(out, b, opened, id), "end")
+    }
+  }
+}
+const edgeText = ({ from, head, label, line, tail, to }: F.Fields): string => {
+  const [open, close, plain] = line === "dotted"
+    ? ["-.", ".-", "-.-"]
+    : line === "thick"
+    ? ["==", "==", head === "none" ? "===" : "=="]
+    : ["--", "--", head === "none" ? "---" : "--"]
+  const said = label === undefined ? plain : `${open} ${quoted(label)} ${close}`
+  return `${F.str(from)} ${tail === "arrow" ? "<" : ""}${said}${head === "none" ? "" : ">"} ${F.str(to)}`
+}
+
+const STYLED: K.Styled = { colls: ["blocks"], names: NAME, apart: true }
+
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "block",
   aliases: ["block-beta"],
-  init,
-  header: /*#__PURE__*/ R.header("block", "block-beta"),
-  patterns: [
-    /*#__PURE__*/ R.accTitle(),
-    /*#__PURE__*/ R.accDescr(),
-    columns,
-    /*#__PURE__*/ R.classDefLine("blocks", (s) => s.rules),
-    /*#__PURE__*/ R.styleLine("blocks", (s) => s.rules),
-    /*#__PURE__*/ R.classLine((s, id, name) => void s.classes.push([id, name])),
-    items
-  ],
-  blocks: [/*#__PURE__*/ opened(true), /*#__PURE__*/ opened(false)],
-  finish,
-  writeFront: (m) => R.graphFront(m, "blocks", (id) => Array.some(m.blocks, (b) => b.id === id)),
-  write
-})
+  expects: "blocks such as a[\"One\"] b:2 space, or an edge such as a --> b",
+  lines: K.lines,
+  plain: true,
+  styled: STYLED,
+  comments: true,
+  // A group the text does not name is `group-1`, which no line has.
+  takes: { "blocks.id": /^(?:group-\d+$|(?!(?:end|linkStyle|space|block|default)(?!\w))[^-]*$)/ },
+  statements: [
+    F.unwritten(K.meta()),
+    {
+      line: { re: "columns\\s+(\\S.*)" },
+      read: ([raw], cx) => {
+        const grid = cx.inside() ?? cx.model
+        if (raw === "auto") delete grid["columns"]
+        else grid["columns"] = spanOf(raw, cx) ?? 1
+      }
+    },
+    {
+      line: { re: `block(?::\\s*${NODE})?` },
+      close: "end",
+      read: (got, cx) => {
+        const groups = Array.filter(cx.parts("blocks"), (b) => b["kind"] === "group").length
+        const id = got[0] ?? F.unique(`group-${groups + 1}`, (id) => cx.find("blocks", id) !== undefined, "-")
+        cx.drop("blocks", (b) => b["id"] === id)
+        const group = place(cx, { id, kind: "group" })
+        dress(group, got, cx)
+        cx.enter(group, { coll: "blocks", close: "end" })
+      }
+    },
+    {
+      line: { re: "(.+)" },
+      last: true,
+      read: ([text = ""], cx) => readLine(text, cx),
+      write: (out, group) => {
+        if (group !== undefined) return
+        writeGrid(out, out.model, [])
+        Array.forEach(F.partsOf(out.model, "edges"), (e) => out.line(edgeText(e)))
+      },
+      done: (cx) => {
+        for (const b of cx.parts("blocks")) delete b["early"]
+      }
+    },
+    K.styles(STYLED)
+  ]
+}))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(BlockDiagram, grammar)

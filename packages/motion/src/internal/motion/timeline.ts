@@ -5,6 +5,7 @@
  * as a transition is.
  */
 import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Transitions from "@effect-diagram/morph/Transition"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -39,7 +40,7 @@ import {
   type Window
 } from "./step.ts"
 import { countWhile, type Named, namedIn, picker, touched, type Vis, visible, type Wrap, wrapAll } from "./targets.ts"
-import { between, durationOf, FADE, reducedTransition, softly } from "./tween.ts"
+import { durationOf, FADE } from "./tween.ts"
 
 type Box = Scene.Box
 type Along = Extract<Leaf, { readonly _tag: "Along" }>
@@ -479,8 +480,8 @@ export const timeline = (
     const raw = last === undefined
       ? undefined
       : moving
-      ? between(last, held.scene, step.transition)
-      : softly(last, held.scene, step.transition ?? {}, nonNeg(fade, FADE))
+      ? Transitions.between(last, held.scene, step.transition)
+      : Transitions.reduced(Transitions.between(last, held.scene, step.transition), { fade: nonNeg(fade, FADE) })
     const tr = raw !== undefined && k === 1 && wrapFirst !== undefined ? wrapFirst(raw) : raw
     const w = { start, end: start + (tr?.durationMs ?? 0) }
     const spot = spots[i]
@@ -637,7 +638,7 @@ export const lazily = (build: () => Placed, own: object): Placed => {
 export function reduced(motion: Motion.Transition, options?: Fade): Motion.Transition
 export function reduced(motion: Motion.Timeline, options?: Fade): Motion.Timeline
 export function reduced(m: Motion.Transition | Motion.Timeline, o?: Fade): Motion.Transition | Motion.Timeline {
-  if (!isTimeline(m)) return reducedTransition(m, o)
+  if (!isTimeline(m)) return Transitions.reduced(m, o)
   const fade = nonNeg(o?.fade, FADE)
   const meta = isPlaced(m) ? m[INSIDE].meta : {}
   return timeline(

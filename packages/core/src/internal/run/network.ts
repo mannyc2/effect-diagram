@@ -29,86 +29,64 @@ export const draw = (
   const omit = (at: string, message: string) => {
     problems.push(Problem.make("omitted", `/${at}`, message))
   }
-  const parts = Array.flatMap(catalog.collections, (c, i) => {
-    const elements = Part.elementsOf(model, c.key)
-    const coll: Part.Keying = colls[i] ?? c
-    return Array.map(Part.keysOf(elements, coll), (id, j) => {
-      const element: Readonly<Record<string, unknown>> = Predicate.isObject(elements[j]) ? elements[j] : {}
-      const said = element[c.label ?? ""]
-      const text = typeof said === "string" && said !== "" ? said : undefined
-      return {
-        c,
-        id,
-        key: Part.key({ collection: c.key, id }),
-        element,
-        text,
-        line: c.role === "edge" && coll.ends !== undefined
-      }
+  const partsOf = (line: boolean) =>
+    Array.flatMap(catalog.collections, (c, i) => {
+      const elements = Part.elementsOf(model, c.key)
+      const coll: Part.Keying = colls[i] ?? c
+      if ((c.role === "edge" && coll.ends !== undefined) !== line) return []
+      return Array.map(Part.keysOf(elements, coll), (id, j) => {
+        const element: Readonly<Record<string, unknown>> = Predicate.isObject(elements[j]) ? elements[j] : {}
+        const said = element[c.label ?? ""]
+        const text = typeof said === "string" && said !== "" ? said : undefined
+        return { from: c.key, key: Part.key({ collection: c.key, id }), id, element, text }
+      })
     })
-  })
-  const boxes = new Set(Array.flatMap(parts, (p) => (p.line ? [] : [p.key])))
-  /** The box a part's ref field names, by the catalog's site for the field `pick` finds. */
-  const named = (p: (typeof parts)[number], pick: (r: Part.RefSite) => boolean) =>
-    Option.match(Array.findFirst(catalog.refs, (r) => r.from === p.c.key && r.at.length === 1 && pick(r)), {
-      onNone: () => ({ to: Option.none<string>(), given: undefined, at: p.key }),
-      onSome: (s) => {
-        const field = s.at[0] ?? ""
-        const v = p.element[field]
-        const given = typeof v === "string" ? v : undefined
-        const to = given === undefined
-          ? Option.none<string>()
-          : Option.map(
-            Array.findFirst(s.to, (t) => boxes.has(Part.key({ collection: t, id: given }))),
-            (t) => Part.key({ collection: t, id: given })
-          )
-        return { to, given, at: `${p.key}/${field}` }
-      }
-    })
+  const boxes = partsOf(false)
+  const keys = new Set(Array.map(boxes, (p) => p.key))
+  /** What a part's ref field says and the box it names, by the catalog's site for the field `pick` finds. */
+  const named = (p: (typeof boxes)[number], pick: (r: Part.RefSite) => boolean) => {
+    const site = Array.findFirst(catalog.refs, (r) => r.from === p.from && r.at.length === 1 && pick(r))
+    const { at: [field = ""], to } = Option.getOrElse(site, () => ({ at: [], to: [] }))
+    const given = p.element[field]
+    if (typeof given !== "string") return undefined
+    const named = Array.map(to, (collection) => Part.key({ collection, id: given }))
+    return { given, field, to: Option.getOrUndefined(Array.findFirst(named, (key) => keys.has(key))) }
+  }
   const parent = new Map<string, string>()
-  for (const p of parts) {
-    if (p.line) continue
+  for (const p of boxes) {
     const up = named(p, (r) => r.parent)
-    if (Option.isSome(up.to)) parent.set(p.key, up.to.value)
-    else if (up.given !== undefined) omit(up.at, `${p.key} sits in ${up.given}, which names no part: drawn outside`)
+    if (up === undefined) continue
+    const at = `${p.key}/${up.field}`
     // A parent that leads back to the part would hold it inside itself: it is drawn outside.
-    for (let at = parent.get(p.key), n = 0; at !== undefined && n <= boxes.size; at = parent.get(at), n++) {
-      if (at !== p.key) continue
-      parent.delete(p.key)
-      omit(up.at, `${p.key} would sit inside itself: drawn outside`)
-    }
+    let around = up.to
+    while (around !== undefined && around !== p.key) around = parent.get(around)
+    if (up.to === undefined) omit(at, `${p.key} sits in ${up.given}, which names no part: drawn outside`)
+    else if (around === undefined) parent.set(p.key, up.to)
+    else omit(at, `${p.key} would sit inside itself: drawn outside`)
   }
   const holds = new Set(parent.values())
-  const box = (p: (typeof parts)[number]) => ({ key: p.key, id: p.id, element: p.element, label: p.text ?? p.id })
+  const box = ({ element, id, key, text }: (typeof boxes)[number]) => ({ key, id, element, label: text ?? id })
   const title = Part.valueAt(model, ["title"])
   return Kit.draw({
     type: "network",
     title: typeof title === "string" ? title : undefined,
     description,
-    nodes: Array.flatMap(
-      parts,
-      (p) => p.line || holds.has(p.key) ? [] : [{ ...box(p), shape: "box", group: parent.get(p.key) }]
+    nodes: Array.map(
+      Array.filter(boxes, (p) => !holds.has(p.key)),
+      (p) => ({ ...box(p), shape: "box", group: parent.get(p.key) })
     ),
-    edges: Array.flatMap(parts, (p): Array<Kit.EdgeSpec> => {
-      if (!p.line) return []
-      const from = named(p, (r) => r.end === "from").to
-      const to = named(p, (r) => r.end === "to").to
-      if (Option.isSome(from) && Option.isSome(to)) {
-        return [{
-          ...box(p),
-          from: from.value,
-          to: to.value,
-          label: p.text,
-          line: "solid",
-          head: "arrow",
-          tail: "none"
-        }]
+    edges: Array.flatMap(partsOf(true), (p): Array<Kit.EdgeSpec> => {
+      const from = named(p, (r) => r.end === "from")?.to
+      const to = named(p, (r) => r.end === "to")?.to
+      if (from !== undefined && to !== undefined) {
+        return [{ ...box(p), from, to, label: p.text, line: "solid", head: "arrow", tail: "none" }]
       }
       omit(p.key, `the line ${p.key} names no part at one end`)
       return []
     }),
-    groups: Array.flatMap(
-      parts,
-      (p) => (!p.line && holds.has(p.key) ? [{ ...box(p), parent: parent.get(p.key) }] : [])
+    groups: Array.map(
+      Array.filter(boxes, (p) => holds.has(p.key)),
+      (p) => ({ ...box(p), parent: parent.get(p.key) })
     ),
     problems
   }, context)

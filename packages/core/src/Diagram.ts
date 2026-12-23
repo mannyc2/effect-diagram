@@ -37,7 +37,6 @@ import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import type * as Differ from "effect/Differ"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
@@ -46,15 +45,13 @@ import * as Option from "effect/Option"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import * as Result from "effect/Result"
+import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import type * as Fit from "./Fit.ts"
 import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
 import { says } from "./internal/kits/draw.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
-import { cuts } from "./internal/run/cuts.ts"
 import {
   type Any,
   type Diagram,
@@ -63,16 +60,15 @@ import {
   type Drawing,
   type Drawn,
   type DrawOptions,
-  type Guide,
-  type Lint,
   type Members,
   type SelectOptions,
   TypeId,
   type Unmarked
 } from "./internal/run/diagramTypes.ts"
-import { finishedWith, type Fitting, fittings, totalWith, visualWith } from "./internal/run/draw.ts"
+import { totalWith, visualWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Parts from "./internal/run/parts.ts"
+import { type Ranged, responsiveWith, type Widths } from "./internal/run/responsive.ts"
 import { type Served, typeOf } from "./internal/run/served.ts"
 
 export type {
@@ -108,6 +104,7 @@ export type {
   Unmarked
 } from "./internal/run/diagramTypes.ts"
 export { draw, DrawError, drawTotal, isDrawable } from "./internal/run/draw.ts"
+export type { Ranged, Widths } from "./internal/run/responsive.ts"
 
 // Types and register live in their own module: a page that never serves types loads no import of Context or Layer
 // for them, as an external import Diagram itself made would stay in every bundle that draws.
@@ -124,17 +121,16 @@ export const fields = {
   layout: /*#__PURE__*/ Schema.optionalKey(Layout.Settings)
 }
 
-/** What `make` needs besides the Schema. */
-export interface Options<M> {
-  readonly name: string
-  readonly drawing: Drawing<M>
+/** What `make` needs besides the Schema: what its drawing is drawn with, the guide, and what else only the type knows. */
+export interface Options<M>
+  extends
+    Pick<Members<M>, "name" | "drawing" | "guide">,
+    Pick<Drawable<M>, "lint" | "describe" | "draws" | "derive" | "styles">
+{
   /** Widest first; the last should be the family's rail. Absent: one form, "as-is". */
-  readonly forms?: ReadonlyArray<Fit.Form<M>> | undefined
+  readonly forms?: Members<M>["forms"] | undefined
   /** The engines this type can run, first is the default. Absent for types that place with tracks and scales. */
-  readonly engines?: ReadonlyArray<Layout.Engine> | undefined
-  readonly lint?: ReadonlyArray<Lint<M>> | undefined
-  readonly describe?: ((model: M) => string) | undefined
-  readonly guide: Guide<M>
+  readonly engines?: Members<M>["engines"] | undefined
   /** How a table maps onto the model; absent, columns map onto the first collection's fields by header. */
   readonly table?: Data.Table | undefined
   /** The type's own drags over the generated ones (`generate`); absent, the generated `all`. */
@@ -144,13 +140,7 @@ export interface Options<M> {
   /** The parts its drawing gives no mark by design, which `fitSound` expects none for; absent, every part is marked. */
   readonly unmarked?: Unmarked<M> | undefined
   /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
-  readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
-  /** The rule fields its drawing honours itself (`Drawable.draws`). */
-  readonly draws?: Drawable<M>["draws"]
-  /** The model as look rules see it, with fields its drawing derives for them to test (`Drawable.derive`). */
-  readonly derive?: ((model: M) => M) | undefined
-  /** The type's own style for some parts, under the look's rules (`Drawable.styles`). */
-  readonly styles?: Drawable<M>["styles"]
+  readonly codes?: Members<M>["codes"] | undefined
 }
 
 const isTest = /*#__PURE__*/ Schema.is(Part.Test)
@@ -175,56 +165,9 @@ const selectOf = (type: string, collection: string, options: SelectOptions<unkno
   }
 }
 
-/** The struct `make` builds: own fields only, so a copy or a spread keeps every member. */
-class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
-  readonly [TypeId]: TypeId = TypeId
-  readonly schema: Schema.Codec<M, E>
-  readonly name: string
-  readonly drawing: Drawing<M>
-  readonly forms: ReadonlyArray<Fit.Form<M>>
-  readonly engines: ReadonlyArray<Layout.Engine>
-  readonly lint: ReadonlyArray<Lint<M>>
-  readonly describe: ((model: M) => string) | undefined
-  readonly guide: Guide<M>
-  readonly table: Option.Option<Data.Table>
-  readonly drag: Option.Option<Override<M>>
-  readonly placeless: Placeless<M> | undefined
-  readonly unmarked: Unmarked<M> | undefined
-  readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
-  readonly catalog: Part.Catalog
-  readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
-  readonly draws: Drawable<M>["draws"]
-  readonly derive: Drawable<M>["derive"]
-  readonly styles: Drawable<M>["styles"]
-  readonly differ: Differ.Differ<M, Patch.Patch>
-  constructor(schema: Schema.Codec<M, E>, members: Members<M>) {
-    super()
-    this.schema = schema
-    this.name = members.name
-    this.drawing = members.drawing
-    this.forms = members.forms
-    this.engines = members.engines
-    this.lint = members.lint
-    this.describe = members.describe
-    this.guide = members.guide
-    this.table = members.table
-    this.drag = members.drag
-    this.placeless = members.placeless
-    this.unmarked = members.unmarked
-    this.codes = members.codes
-    this.catalog = members.catalog
-    this.collections = members.collections
-    this.draws = members.draws
-    this.derive = members.derive
-    this.styles = members.styles
-    this.differ = Patch.differ(this)
-  }
-  readonly part = <K extends Part.Collections<M>>(collection: K, id: string): Part.Ref => ({ collection, id })
-  readonly at = <K extends Part.Collections<M>>(collection: K, id: string) => Part.at(this, collection, id)
-  readonly select = <K extends Part.Collections<M>>(
-    collection: K,
-    options?: SelectOptions<Part.ElementOf<M, K>>
-  ): Part.Select => selectOf(this.name, collection, options)
+/** What every diagram has by its kind: it pipes, and inspects as its name. */
+class Kind extends Inspectable.Class {
+  declare readonly name: string
   pipe() {
     // oxlint-disable-next-line prefer-rest-params -- Effect's pipeArguments reads the arguments object
     return pipeArguments(this, arguments)
@@ -234,9 +177,26 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
   }
 }
 
-/** A frozen diagram of these members, with any field a builder adds (`moving`'s `motion`). */
-const build = <M, E, X extends object = object>(schema: Schema.Codec<M, E>, members: Members<M>, extra?: X) =>
-  Object.freeze(Object.assign(new DiagramImpl(schema, members), extra))
+/**
+ * A frozen diagram of these members, with any field a builder adds (`moving`'s `motion`), all its own: a copy or a
+ * spread keeps every one.
+ */
+const build = <M, E, X extends object = object>(
+  schema: Schema.Codec<M, E>,
+  members: Members<M>,
+  extra?: X
+): Diagram<M, E> & X => {
+  const self = { ...members, schema }
+  const typed: Omit<Diagram<M, E>, keyof Members<M> | keyof Kind> = {
+    [TypeId]: TypeId,
+    schema,
+    part: (collection, id) => ({ collection, id }),
+    at: (collection, id) => Part.at(self, collection, id),
+    select: (collection, options) => selectOf(members.name, collection, options),
+    differ: Patch.differ(self)
+  }
+  return Object.freeze(Object.assign(new Kind(), members, typed, extra))
+}
 
 /**
  * A diagram type from its model Schema and its members: the Schema kept as it is (`schema`), the catalog read off it.
@@ -248,23 +208,18 @@ export const make: {
 } = /*#__PURE__*/ dual(2, <M, E>(schema: Schema.Codec<M, E>, options: Options<M>): Diagram<M, E> => {
   const catalog = Part.catalog(schema)
   return build(schema, {
-    name: options.name,
-    drawing: options.drawing,
+    ...options,
     forms: options.forms ?? [],
     engines: options.engines ?? [],
     lint: options.lint ?? [],
+    codes: options.codes ?? [],
     describe: options.describe,
-    guide: options.guide,
-    table: Option.fromUndefinedOr(options.table),
-    drag: Option.fromUndefinedOr(options.drag),
     placeless: options.placeless,
     unmarked: options.unmarked,
-    codes: options.codes ?? [],
+    table: Option.fromUndefinedOr(options.table),
+    drag: Option.fromUndefinedOr(options.drag),
     catalog,
-    collections: Part.keyings(catalog),
-    draws: options.draws,
-    derive: options.derive,
-    styles: options.styles
+    collections: Part.keyings(catalog)
   })
 })
 
@@ -309,56 +264,30 @@ export const moving: {
     build(self.schema, self, { motion })
 )
 
-const checkWith = <M, E>(
-  self: Diagram<M, E>,
-  input: unknown,
-  options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-): Result.Result<M, Problem.DiagramError> => Data.check(self.schema, input, options)
-
 /** Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. */
 export const check: {
-  (
-    input: unknown,
-    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-  ): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
-  <M, E>(
-    self: Diagram<M, E>,
-    input: unknown,
-    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-  ): Result.Result<M, Problem.DiagramError>
-} = /*#__PURE__*/ dual(first, checkWith)
-
-const problemsWith = <M, E>(
-  self: Diagram<M, E>,
-  input: unknown,
-  options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-): ReadonlyArray<Problem.Problem> => {
-  const { model, problems: found } = Data.problems(self.schema, input, options)
-  return model === undefined ? found : [...found, ...Array.flatMap(self.lint, (lint) => lint(model))]
-}
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Result.Result<M, Problem.DiagramError>
+} = /*#__PURE__*/ dual(
+  first,
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking) => Data.check(self.schema, input, options)
+)
 
 /** Every problem in unknown input, warnings included; past `maxParts` it reports `too-large` and checks no further. */
 export const problems: {
-  (
-    input: unknown,
-    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-  ): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
-  <M, E>(
-    self: Diagram<M, E>,
-    input: unknown,
-    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-  ): ReadonlyArray<Problem.Problem>
-} = /*#__PURE__*/ dual(first, problemsWith)
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): ReadonlyArray<Problem.Problem>
+} = /*#__PURE__*/ dual(first, <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking) => {
+  const { model, problems: found } = Data.problems(self.schema, input, options)
+  return model === undefined ? found : [...found, ...Array.flatMap(self.lint, (lint) => lint(model))]
+})
 
-const salvageWith = <M, E>(
-  self: Diagram<M, E>,
-  input: unknown,
-  options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-): {
+/** What `salvage` makes of unknown input: a model that draws, the fixes applied, and every problem found. */
+export interface Salvaged<M> {
   readonly model: M
   readonly applied: Patch.Patch
   readonly problems: ReadonlyArray<Problem.Problem>
-} => Data.salvage(self.schema, input, self.guide.example, options)
+}
 
 /**
  * The largest drawable model in unknown input: certain fixes applied (a dangling edge removed, a duplicate id
@@ -366,24 +295,13 @@ const salvageWith = <M, E>(
  * `too-large`. Agents and editors see the picture and the problems together (d4).
  */
 export const salvage: {
-  (
-    input: unknown,
-    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-  ): <M, E>(self: Diagram<M, E>) => {
-    readonly model: M
-    readonly applied: Patch.Patch
-    readonly problems: ReadonlyArray<Problem.Problem>
-  }
-  <M, E>(
-    self: Diagram<M, E>,
-    input: unknown,
-    options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-  ): {
-    readonly model: M
-    readonly applied: Patch.Patch
-    readonly problems: ReadonlyArray<Problem.Problem>
-  }
-} = /*#__PURE__*/ dual(first, salvageWith)
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Salvaged<M>
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Salvaged<M>
+} = /*#__PURE__*/ dual(
+  first,
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Salvaged<M> =>
+    Data.salvage(self.schema, input, self.guide.example, options)
+)
 
 /** `useCases` as `use cases`. */
 const spoken = (name: string): string => String.toLowerCase(String.replace(name, /(?<=[a-z])(?=[A-Z])/g, " "))
@@ -432,11 +350,6 @@ const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: st
   })
 }
 
-const describeWith = <M, E>(self: Diagram<M, E>, model: M): string =>
-  self.describe === undefined || typeof Part.valueAt(model, ["description"]) === "string"
-    ? said(self.catalog, self.collections, self.name, model)
-    : self.describe(model)
-
 /**
  * Plain-language description (alt text, an agent's summary): the model's own `description`, as each built-in drawing
  * writes it, else the type's hook, else one from the catalog and the labels: the title, each collection's count, and
@@ -445,7 +358,13 @@ const describeWith = <M, E>(self: Diagram<M, E>, model: M): string =>
 export const describe: {
   <M>(model: M): <E>(self: Diagram<M, E>) => string
   <M, E>(self: Diagram<M, E>, model: M): string
-} = /*#__PURE__*/ dual(2, describeWith)
+} = /*#__PURE__*/ dual(
+  2,
+  <M, E>(self: Diagram<M, E>, model: M): string =>
+    self.describe === undefined || typeof Part.valueAt(model, ["description"]) === "string"
+      ? said(self.catalog, self.collections, self.name, model)
+      : self.describe(model)
+)
 
 const drawUnknownWith = <M, E>(
   self: Diagram<M, E>,
@@ -456,7 +375,7 @@ const drawUnknownWith = <M, E>(
     const budget = yield* Kernel.Budget
     // No stack captured: it would cost an Error a check, and point only into this library.
     const { model, problems } = yield* Effect.withSpan(
-      Effect.sync(() => salvageWith(self, input, { budget })),
+      Effect.sync(() => salvage(self, input, { budget })),
       "effect-diagram/check",
       { captureStackTrace: false }
     )
@@ -489,14 +408,6 @@ export function actor<M, E, F, R>(self: Diagram<M, E> & Partial<Moving<M, F, R>>
   return self.motion === undefined ? fromMotion(self, thesis(self), options) : fromMotion(self, self.motion, options)
 }
 
-const atWidthsWith = <M, E, Err, R>(
-  self: Diagram<M, E>,
-  model: M,
-  widths: Stream.Stream<number, Err, R>,
-  options?: DrawOptions
-): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
-  Stream.mapEffect(widths, (width) => totalWith(self, model, { ...options, width }))
-
 /** One drawing per width of a resizing box, re-formed rather than shrunk. */
 export const atWidths: {
   <M, Err, R>(
@@ -510,31 +421,16 @@ export const atWidths: {
     widths: Stream.Stream<number, Err, R>,
     options?: DrawOptions
   ): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics>
-} = /*#__PURE__*/ dual(first, atWidthsWith)
-
-const responsiveWith = <M, E>(
-  self: Diagram<M, E>,
-  model: M,
-  options: DrawOptions & { readonly min: number; readonly max: number }
-): Effect.Effect<ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const { max, min, ...rest } = options
-    const { fitAt, p } = yield* fittings(self, model, rest)
-    const fitted = new Map<number, Option.Option<Fitting>>()
-    const formAt = (width: number) =>
-      Effect.map(fitAt(width), (fitting) => {
-        fitted.set(width, fitting)
-        return Option.match(fitting, { onNone: () => "", onSome: ({ shot }) => shot.scene.fit.form })
-      })
-    return yield* Effect.forEach(yield* cuts(formAt, { min, max }), ({ from }) =>
-      Effect.map(
-        Option.match(Option.flatten(Option.fromUndefinedOr(fitted.get(from))), {
-          onNone: () => totalWith(self, model, { ...rest, width: from }),
-          onSome: (fitting) => finishedWith(self, model, p, fitting, from)
-        }),
-        (drawn) => ({ from, drawn })
-      ), { concurrency: 1 })
-  })
+} = /*#__PURE__*/ dual(
+  first,
+  <M, E, Err, R>(
+    self: Diagram<M, E>,
+    model: M,
+    widths: Stream.Stream<number, Err, R>,
+    options?: DrawOptions
+  ): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
+    Stream.mapEffect(widths, (width) => totalWith(self, model, { ...options, width }))
+)
 
 /**
  * One drawing per form range in `[min, max]`, for `Svg.responsive` (boundaries found by bisection). A range's drawing
@@ -545,15 +441,13 @@ const responsiveWith = <M, E>(
 export const responsive: {
   <M>(
     model: M,
-    options: DrawOptions & { readonly min: number; readonly max: number }
-  ): <E>(
-    self: Diagram<M, E>
-  ) => Effect.Effect<ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>, never, Text.TextMetrics>
+    widths: Widths
+  ): <E>(self: Diagram<M, E>) => Effect.Effect<ReadonlyArray<Ranged<M>>, never, Text.TextMetrics>
   <M, E>(
     self: Diagram<M, E>,
     model: M,
-    options: DrawOptions & { readonly min: number; readonly max: number }
-  ): Effect.Effect<ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>, never, Text.TextMetrics>
+    widths: Widths
+  ): Effect.Effect<ReadonlyArray<Ranged<M>>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual(3, responsiveWith)
 
 /** The JSON Schema an LLM writes models against (draft 2020-12), from the model Schema and its annotations. */
@@ -579,16 +473,6 @@ type VisualEnv =
   & Pick<DrawAttempt, "look" | "measure" | "engines">
   & Partial<Pick<DrawAttempt, "width" | "previous">>
 
-const toVisualWith = <M>(
-  self: Drawable<M>,
-  model: M,
-  env: VisualEnv
-): Effect.Effect<Visual.Visual, Solver.LayoutError> =>
-  Effect.map(visualWith(self, model, env), ({ drawn: { scene }, visual }) => {
-    const solved = Array.some([...self.engines, ...env.engines], (e) => e.name === scene.engine)
-    return visual ?? Parts.partsOf(scene, solved ? scene.engine : undefined)
-  })
-
 /**
  * A model drawn as a public `Visual`: what `Visual.compile` (or `prepare` and `evaluate`) turns into the scene
  * `draw` draws with the same look, measure and engines, so a diagram composes with any visual. It reads `env`'s
@@ -603,4 +487,11 @@ const toVisualWith = <M>(
 export const toVisual: {
   <M>(model: M, env: VisualEnv): (self: Drawable<M>) => Effect.Effect<Visual.Visual, Solver.LayoutError>
   <M>(self: Drawable<M>, model: M, env: VisualEnv): Effect.Effect<Visual.Visual, Solver.LayoutError>
-} = /*#__PURE__*/ dual(3, toVisualWith)
+} = /*#__PURE__*/ dual(
+  3,
+  <M>(self: Drawable<M>, model: M, env: VisualEnv) =>
+    Effect.map(visualWith(self, model, env), ({ drawn: { scene }, visual }) => {
+      const solved = Array.some([...self.engines, ...env.engines], (e) => e.name === scene.engine)
+      return visual ?? Parts.partsOf(scene, solved ? scene.engine : undefined)
+    })
+)

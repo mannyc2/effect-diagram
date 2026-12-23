@@ -247,4 +247,18 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
         }
       }
     }))
+
+  it("gives an empty boundary the line Mermaid needs in it, and indents every styling line alike", () => {
+    const text = "C4Context\n" +
+      "  Boundary(c, \"C\") {\n" +
+      "    UpdateElementStyle(c)\n" +
+      "  }\n" +
+      "  Person(a, \"A\")\n" +
+      "  Person(b, \"B\")\n" +
+      "  Rel(a, b, \"x\")\n" +
+      "  UpdateElementStyle(a, $bgColor=\"red\")\n" +
+      "  UpdateElementStyle(b, $bgColor=\"blue\")\n" +
+      "  UpdateRelStyle(a, b, $lineColor=\"red\")\n"
+    expect(write(read(text)).text).toBe(text)
+  })
 })

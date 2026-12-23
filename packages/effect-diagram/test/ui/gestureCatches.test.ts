@@ -22,10 +22,19 @@
  *   hover go (a cancel). Was: the leave was taken as the spent finger's, and nothing was sent.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as Text from "effect-diagram/Text"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import { Mount } from "effect/ui"
 import { TestHost } from "effect/ui/testing"
-import { TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+import { TakeInput } from "../../../board/src/ui/board/gestures.ts"
+import { inputsOf } from "./inputs.ts"
+
+const services = Layer.merge(TestHost.layer(), Text.layerBuiltin)
 
 /** A box in a page, beside a sidebar, the gesture mount on it: what it sends, and where the page has scrolled it. */
 const mounted = Effect.gen(function*() {
@@ -41,15 +50,14 @@ const mounted = Effect.gen(function*() {
       throw new DOMException("refused", "NotFoundError")
     }
   })
-  const got: Array<string> = []
+  const board = yield* Board.make(Kanban, Kanban.guide.example as KanbanModel, { width: 640 })
+  const { props, given } = inputsOf(board)
   yield* Effect.forkScoped(
-    Mount.run(TrackGestures, {
-      node,
-      args: { wheelBehavior: undefined },
-      send: (g) => Effect.sync(() => void got.push("pointer" in g ? `${g._tag} ${g.pointer} ${g.x},${g.y}` : g._tag))
-    }),
+    Mount.run(TakeInput, { node, args: props, send: () => Effect.void }),
     { startImmediately: true }
   )
+  const got = () =>
+    Array.map(given, (g) => "pointer" in g ? `${g._tag} ${g.pointer} ${g.sample.at.x},${g.sample.at.y}` : g._tag)
   return { page, node, side, box, got }
 })
 
@@ -88,8 +96,8 @@ describe("the gesture mount's catches (M2's audit)", () => {
       page.dispatchEvent(scroll())
       document.dispatchEvent(scroll())
       yield* TestHost.settle
-      expect(got).toEqual(["Move 1 100,50", "Move 1 100,70", "Move 1 100,70"])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())))
+      expect(got()).toEqual(["Move 1 100,50", "Move 1 100,70", "Move 1 100,70"])
+    }).pipe(Effect.scoped, Effect.provide(services)))
 
   it.effect("a scroll that takes the box from under the mouse, no leave before it, is its leave; a press goes on", () =>
     Effect.gen(function*() {
@@ -104,8 +112,8 @@ describe("the gesture mount's catches (M2's audit)", () => {
       box.top = -150
       document.dispatchEvent(scroll())
       yield* TestHost.settle
-      expect(got).toEqual(["Move 1 100,50", "Cancel 1 0,0", "Move 1 100,50", "Down 1 100,50", "Move 1 100,200"])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())))
+      expect(got()).toEqual(["Move 1 100,50", "Cancel 1 0,0", "Move 1 100,50", "Down 1 100,50", "Move 1 100,200"])
+    }).pipe(Effect.scoped, Effect.provide(services)))
 
   it.effect("a wheel is the mouse's: the page's scroll after it re-hovers at the wheel's point", () =>
     Effect.gen(function*() {
@@ -115,8 +123,8 @@ describe("the gesture mount's catches (M2's audit)", () => {
       box.top = -10
       document.dispatchEvent(scroll())
       yield* TestHost.settle
-      expect(got).toEqual(["Move 1 100,50", "Move 1 300,70"])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())))
+      expect(got()).toEqual(["Move 1 100,50", "Move 1 300,70"])
+    }).pipe(Effect.scoped, Effect.provide(services)))
 
   it.effect("a press let go off the box, its capture refused, ends there: a finger's tap after it is a tap", () =>
     Effect.gen(function*() {
@@ -132,7 +140,7 @@ describe("the gesture mount's catches (M2's audit)", () => {
       node.dispatchEvent(pointer("pointerup", 100, 50))
       node.dispatchEvent(pointer("pointerleave", 300, 50, 5, "touch"))
       yield* TestHost.settle
-      expect(got).toEqual([
+      expect(got()).toEqual([
         "Down 1 100,50",
         "Up 1 700,50",
         "Down 2 200,50",
@@ -141,5 +149,5 @@ describe("the gesture mount's catches (M2's audit)", () => {
         "Up 1 100,50",
         "Cancel 5 0,0"
       ])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())))
+    }).pipe(Effect.scoped, Effect.provide(services)))
 })

@@ -32,7 +32,7 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
 
   it.effect("a name with no space breaks inside its box", () =>
     Effect.gen(function*() {
-      const { scene } = yield* draw({ periods: [{ name: "com.example.orders.".repeat(4) }] })
+      const { scene } = yield* draw({ periods: [{ name: String.repeat("com.example.orders.", 4) }] })
       const own = Array.filter(scene.marks, (m) => String.startsWith(m.part ?? "", "periods/"))
       const words = Array.filter(own, (m) => m._tag === "Text")
       const all = Scene.bounds(Array.filter(own, (m) => m._tag === "Rect"))
@@ -64,11 +64,13 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
     const at = (text: string) =>
       Array.map(Array.filter(readAll(text).problems, (p) => p.code === "syntax"), (p) => p.message)
     expect(at("timeline\n  : orphan")).toEqual([expect.stringMatching(/^line 2: events need a period/)])
-    expect(at("timeline\n  10:30 : meeting")).toEqual([expect.stringMatching(/^line 2: .*is no period/)])
+    expect(at("timeline\n  10:30 : meeting")).toEqual([
+      expect.stringMatching(/^line 2: .*expected a section, or a period/)
+    ])
     expect(at("timeline BT\n  2002")).toEqual([expect.stringMatching(/^line 1: timeline takes LR or TD/)])
   })
 
-  it("writes sections where they start, line breaks as <br>, and says what Mermaid cannot hold", () => {
+  it("writes what no section holds, then the sections, line breaks as <br>, and says what Mermaid cannot hold", () => {
     const m: Model = {
       title: "T",
       layout: { direction: "TB" },
@@ -80,12 +82,23 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
       "title: T",
       "timeline TD",
       "x : e  f : g<br>h",
+      "z",
       "section A  one",
       "y",
-      "z",
       "section Empty"
     ])
-    expect(codes(r.problems)).toEqual(["lossy", "lossy", "lossy"])
+    // A section's id comes from its name, a colon before a space is a space, and z comes before y.
+    expect(Array.map(r.problems, (p) => p.message)).toEqual([
+      "/sections/a is not kept",
+      "/sections/b is not kept",
+      "the text adds {\"id\":\"A-one\",\"name\":\"A  one\"} at /sections",
+      "the text adds {\"id\":\"Empty\",\"name\":\"Empty\"} at /sections",
+      "/periods/#0/events reads back as [\"e  f\",\"g\\nh\"]",
+      "/periods/#1/section is not kept",
+      "/periods/#1/name reads back as \"z\"",
+      "/periods/#2/name reads back as \"y\"",
+      "the text adds \"A-one\" at /periods/#2/section"
+    ])
   })
 
   it.effect("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>

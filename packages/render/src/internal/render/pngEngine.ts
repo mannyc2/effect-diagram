@@ -17,10 +17,10 @@ import * as String from "effect/String"
 import * as Worker from "effect/workers/Worker"
 import { resvgFace } from "./dataUrl.ts"
 import { FontSet } from "./faces.ts"
-import { pooled } from "./pool.ts"
+import { poolSession } from "./pool.ts"
 import { badScale, failed, missing, PngError, Rasterizer } from "./rasterizer.ts"
 import type { Session, SessionOptions } from "./rasterizer.ts"
-import { drawFrame, FACE, pngOf } from "./resvg.ts"
+import { drawFrame, FAMILIES, pngOf } from "./resvg.ts"
 import type { Parse, Tree } from "./resvg.ts"
 
 const NO_IMAGES: ReadonlyMap<string, Uint8Array> = /*#__PURE__*/ new Map()
@@ -53,8 +53,6 @@ interface Engine {
  * frame's size (resvg's own copy of the pixels is dropped as soon as they are copied in), else into a new one.
  */
 const inPlace = (engine: Engine, options: SessionOptions): Effect.Effect<Session, PngError, Scope.Scope> => {
-  const invalid = badScale(options.scale)
-  if (invalid !== undefined) return Effect.fail(invalid)
   const setup = { format: options.format, images: options.images ?? NO_IMAGES }
   return Effect.map(engine.reader(options.fonts ?? []), (parse) => ({
     concurrency: 1,
@@ -87,8 +85,14 @@ const serviceOf = (load: Effect.Effect<Engine, PngError, Scope.Scope>, engine: s
               })))
         )
       },
-      session: (options) =>
-        Effect.flatMap(RcRef.get(ref), (engine) => engine.session(options))
+      session: (options) => {
+        const invalid = badScale(options.scale)
+        if (invalid !== undefined) {
+          return Effect.fail(invalid)
+        }
+        return Effect.flatMap(RcRef.get(ref), (engine) =>
+          engine.session(options))
+      }
     }))
 
 /** The default face's weights, as the package's own files (`fonts/`, three folders up from this module). */
@@ -96,14 +100,6 @@ const faceFile = (weight: number): Effect.Effect<URL, PngError> =>
   Effect.mapError(Effect.fromResult(Url.fromString(`../../../fonts/geist-${weight}.ttf`, import.meta.url)), failed)
 
 const WEIGHTS: ReadonlyArray<number> = [400, 500, 600]
-
-/** resvg's font setup: the faces given, then the default face, which every generic family is. */
-const fontOptions = <A>(given: ReadonlyArray<A>, faces: ReadonlyArray<A>) => ({
-  defaultFontFamily: FACE,
-  sansSerifFamily: FACE,
-  monospaceFamily: FACE,
-  fonts: [...given, ...faces]
-})
 
 export const WASM = "@resvg/resvg-wasm"
 
@@ -141,17 +137,18 @@ const wasmEngine = (fs: FileSystem.FileSystem, path: Path.Path, pool: Pooling | 
     const faces = yield* Effect.forEach(WEIGHTS, (w) => Effect.flatMap(faceFile(w), read), { concurrency: 1 })
     const engine: Engine = {
       reader: (given) => {
-        const { fonts, ...names } = fontOptions(given, faces)
-        const font = { fontBuffers: fonts, ...names }
+        const font = { fontBuffers: [...given, ...faces], ...FAMILIES }
         return Effect.succeed((svg, value) => new resvg.Resvg(svg, { fitTo: { mode: "zoom", value }, font }))
       },
-      session: (options) =>
-        pool === undefined
-          ? inPlace(engine, options)
-          : pooled(module, fontOptions(options.fonts ?? [], faces).fonts, pool.size, options).pipe(
-            Effect.provideService(Worker.WorkerPlatform, pool.platform),
-            Effect.provideService(Worker.Spawner, pool.spawner)
-          )
+      session: (options) => {
+        if (pool === undefined) return inPlace(engine, options)
+        const { format, images = NO_IMAGES, scale } = options
+        const fonts = [...(options.fonts ?? []), ...faces]
+        return poolSession(pool.size, { wasm: module, fonts, images: [...images], scale, format }).pipe(
+          Effect.provideService(Worker.WorkerPlatform, pool.platform),
+          Effect.provideService(Worker.Spawner, pool.spawner)
+        )
+      }
     }
     return engine
   })
@@ -220,8 +217,7 @@ export const nativeService = /*#__PURE__*/ Effect.gen(function*() {
             ? Effect.succeed<ReadonlyArray<string>>([])
             : ScopedCache.get(files, new FontSet(given)),
           (paths) => {
-            const { fonts, ...names } = fontOptions(paths, faces)
-            const font = { loadSystemFonts: false, fontFiles: fonts, ...names }
+            const font = { loadSystemFonts: false, fontFiles: [...paths, ...faces], ...FAMILIES }
             return (svg, value) => new resvg.Resvg(svg, { fitTo: { mode: "zoom", value }, font })
           }
         ),

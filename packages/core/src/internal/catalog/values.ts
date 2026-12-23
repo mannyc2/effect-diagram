@@ -15,8 +15,18 @@ import { type Context, isEnd } from "./context.ts"
 
 type Params = ReadonlyArray<number>
 
-/** A strict RFC 6901 array index: `0`, or digits with no leading zero. */
-const isIndex = (t: string): boolean => /^(?:0|[1-9]\d*)$/.test(t)
+/** The fields a collection's `value` names (`"value"`, `"values/0"` or `["x", "y"]`), each as its path in an element. */
+const fieldsOf = (value: Part.Collection["value"]): ReadonlyArray<ReadonlyArray<string | number>> =>
+  Array.map(
+    value === undefined ? [] : typeof value === "string" ? [value] : value,
+    (field) => Array.map(String.split(field, "/"), (t) => (Part.isIndex(t) ? globalThis.Number(t) : t))
+  )
+
+/** The number at `path` in an element, if it is a finite one. */
+const numberAt = (element: unknown, path: ReadonlyArray<string | number>): number | undefined => {
+  const v = Part.valueAt(element, path)
+  return typeof v === "number" && globalThis.Number.isFinite(v) ? v : undefined
+}
 
 /** `v` to `1 / prec`, where that is still exact; a number too large to round is itself. */
 const roundAt = (v: number, prec: number): number => Math.abs(v) < 1e15 / prec ? Math.round(v * prec) / prec : v
@@ -114,36 +124,30 @@ const MOST = 100
 export const pastReach = (catalog: Part.Catalog, model: unknown, choice: Choice): boolean =>
   choice.gesture === "value" && Array.some(choice.patch, (op) => {
     if (op.op !== "replace" || typeof op.value !== "number") return false
-    const [collection, , ...field] = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
+    const [collection = "", , ...field] = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
     const value = Option.getOrUndefined(Array.findFirst(catalog.collections, (c) => c.key === collection))?.value
-    const fields = value === undefined ? [] : typeof value === "string" ? [value] : value
-    if (collection === undefined || !Array.contains(fields, Array.join(field, "/"))) return false
-    const segs = Array.map(field, (t) => (isIndex(t) ? globalThis.Number(t) : t))
-    const total = Number.sumAll(Array.map(Part.elementsOf(model, collection), (e) => {
-      const v = Part.valueAt(e, segs)
-      return typeof v === "number" && globalThis.Number.isFinite(v) ? Math.abs(v) : 0
-    }))
+    const path = Array.findFirst(
+      fieldsOf(value),
+      (f) => Array.join(Array.map(f, globalThis.String), "/") === Array.join(field, "/")
+    )
+    if (Option.isNone(path)) return false
+    const elements = Part.elementsOf(model, collection)
+    const total = Number.sumAll(Array.map(elements, (e) => Math.abs(numberAt(e, path.value) ?? 0)))
     return op.value > MOST * Math.max(1, total)
   })
 
 /** One or two values along the type's scale (`"value"`, `"values/0"`, or `["x", "y"]`): a vary with no guess. */
 export const valueOf = <M>(cx: Context): Drag.Spec<M, Choice> | undefined => {
-  const spec = cx.own.info.value
-  if (spec === undefined || isEnd(cx.grab)) return undefined
-  const axes: Array<ValueAxis> = []
-  for (const s of typeof spec === "string" ? [spec] : spec) {
-    const segs: ReadonlyArray<string | number> = Array.map(
-      String.split(s, "/"),
-      (t) => (isIndex(t) ? globalThis.Number(t) : t)
-    )
-    const v0 = Part.valueAt(cx.element, segs)
-    if (typeof v0 !== "number" || !globalThis.Number.isFinite(v0)) return undefined
-    axes.push({
-      path: Part.pointer([cx.part.collection, cx.part.id, ...segs]),
-      value: v0,
-      step: Math.max(1, Math.abs(v0) / 10)
-    })
-  }
+  const fields = fieldsOf(cx.own.info.value)
+  const axes = Array.flatMap(fields, (path): ReadonlyArray<ValueAxis> => {
+    const value = numberAt(cx.element, path)
+    return value === undefined ? [] : [{
+      path: Part.pointer([cx.part.collection, cx.part.id, ...path]),
+      value,
+      step: Math.max(1, Math.abs(value) / 10)
+    }]
+  })
+  if (axes.length === 0 || axes.length < fields.length || isEnd(cx.grab)) return undefined
   return valueVary<M>(
     axes,
     (shown) => `Set ${cx.label} to ${Array.join(Array.map(shown, (v) => `${v}`), ", ")}`,

@@ -4,7 +4,7 @@
  * does.
  */
 import * as Array from "effect/Array"
-import { memoize, pipe } from "effect/Function"
+import { memoize } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
@@ -14,8 +14,7 @@ import * as String from "effect/String"
 import type { Catalog, Keying, RefSite } from "./ref.ts"
 import * as Ref from "./ref.ts"
 
-export { escape, isIndex, isPointer, parsePointer, pointer } from "./ref.ts"
-export type { Catalog, Collection, Keying, RefSite, Role, ValueField } from "./ref.ts"
+export { isIndex, isPointer, parsePointer, pointer } from "./ref.ts"
 
 /** Plain error text from an unknown thrown value. */
 export const errorMessage = (u: unknown): string => (u instanceof Error ? u.message : globalThis.String(u))
@@ -42,68 +41,55 @@ export const isRec = (u: unknown): u is Rec => {
 export const isStrings = (u: unknown): u is ReadonlyArray<string> =>
   Array.isArray(u) && Array.every(u, (x) => typeof x === "string")
 
-const isJsonAt = (u: unknown, seen?: WeakSet<object>): boolean => {
+/** A record with only its keys that hold a value: an undefined value is an absent key, as in JSON text. */
+export const present = (r: Rec): Rec => Record.filter(r, (v) => v !== undefined)
+
+const isJsonIn = (u: unknown, inside: ReadonlyArray<unknown>): boolean => {
   if (u === null || typeof u === "string" || typeof u === "boolean") return true
   if (typeof u === "number") return Number.isFinite(u)
-  if ((!Array.isArray(u) && !isRec(u)) || seen?.has(u)) return false
-  const next = seen ?? new WeakSet<object>()
-  next.add(u)
-  const ok = Array.isArray(u)
-    ? Array.every(u, (x) => isJsonAt(x, next))
-    : Array.every(Record.values(u), (v) => v === undefined || isJsonAt(v, next))
-  next.delete(u)
-  return ok
+  const values = Array.isArray(u) ? u : isRec(u) ? Array.filter(Record.values(u), (v) => v !== undefined) : undefined
+  return values !== undefined && !inside.includes(u) && Array.every(values, (v) => isJsonIn(v, [...inside, u]))
 }
 
 /** A finite, acyclic JSON value as JsonPatch takes it; an object's undefined values count as absent keys. */
-export const isJson = (u: unknown): u is Schema.Json => isJsonAt(u)
+export const isJson = (u: unknown): u is Schema.Json => isJsonIn(u, [])
 
 /** A value for a patch: itself when it is JSON, null for nothing, else its text (a bigint literal). */
 export const toJson = (u: unknown): Schema.Json => (isJson(u) ? u : u === undefined ? null : globalThis.String(u))
 
-/** Walks a Schema AST's top-level `diagram/collection` arrays (through `Suspend` and `Union`, incl. `Schema.optional`). */
-export const eachCollection = (
+/** A Schema AST's top-level `diagram/collection` arrays, each with its key. */
+export const collectionsIn = (
   ast: SchemaAST.AST,
-  visit: (key: string, array: SchemaAST.Arrays, ann: unknown) => void
-): void => {
-  const unwrap = (t: SchemaAST.AST): Option.Option<SchemaAST.Arrays> => {
-    if (SchemaAST.isSuspend(t)) return unwrap(t.thunk())
-    if (SchemaAST.isUnion(t)) return Array.findFirst(t.types, unwrap)
+  seen = new Set<SchemaAST.AST>()
+): Array<{ readonly key: string; readonly array: SchemaAST.Arrays }> => {
+  const arrayOf = (t: SchemaAST.AST): Option.Option<SchemaAST.Arrays> => {
+    if (SchemaAST.isSuspend(t)) return arrayOf(t.thunk())
+    if (SchemaAST.isUnion(t)) return Array.findFirst(t.types, arrayOf)
     return SchemaAST.isArrays(t) && t.annotations?.["diagram/collection"] !== undefined ? Option.some(t) : Option.none()
   }
-  const seen = new Set<SchemaAST.AST>()
-  const top = (node: SchemaAST.AST): void => {
-    if (seen.has(node)) return
-    seen.add(node)
-    if (SchemaAST.isSuspend(node)) top(node.thunk())
-    else if (SchemaAST.isUnion(node)) Array.forEach(node.types, top)
-    else if (SchemaAST.isObjects(node)) {
-      for (const ps of node.propertySignatures) {
-        const arr = unwrap(ps.type)
-        if (Option.isSome(arr)) {
-          visit(globalThis.String(ps.name), arr.value, arr.value.annotations?.["diagram/collection"])
-        }
-      }
-    }
-  }
-  top(ast)
+  if (seen.has(ast)) return []
+  seen.add(ast)
+  if (SchemaAST.isSuspend(ast)) return collectionsIn(ast.thunk(), seen)
+  if (SchemaAST.isUnion(ast)) return Array.flatMap(ast.types, (t) => collectionsIn(t, seen))
+  return Array.flatMap(
+    SchemaAST.isObjects(ast) ? ast.propertySignatures : [],
+    ({ name, type }) => Array.map(Option.toArray(arrayOf(type)), (array) => ({ key: globalThis.String(name), array }))
+  )
 }
 
 /** A catalog's collections with their end fields: the `end: "from"` and `end: "to"` sites on an element's own fields. */
-export const collsOf: (catalog: Catalog) => Colls = /*#__PURE__*/ memoize((catalog: Catalog): Colls => {
-  const end = (key: string, which: "from" | "to") =>
-    pipe(
-      Array.findFirst(catalog.refs, (r) => r.from === key && r.end === which && r.at.length === 1),
-      Option.flatMap((r) => Array.head(r.at))
-    )
-  return Array.map(catalog.collections, (c): Coll => ({
-    key: c.key,
-    id: c.id,
-    ends: Option.getOrUndefined(Option.all([end(c.key, "from"), end(c.key, "to")]))
-  }))
-})
+export const collsOf: (catalog: Catalog) => Colls = /*#__PURE__*/ memoize((catalog: Catalog): Colls =>
+  Array.map(catalog.collections, ({ id, key }): Coll => {
+    const ends = Ref.fieldRefs(catalog, key)
+    const end = (which: "from" | "to") => Option.map(Array.findFirst(ends, (r) => r.end === which), (r) => r.field)
+    return { key, id, ends: Option.getOrUndefined(Option.all([end("from"), end("to")])) }
+  })
+)
 
-/** Each element's key: its id; else `from->to` when both ends are set (`#2` for a repeat); else `#index`. */
+/**
+ * Each element's key as its `Keying` gives it: its id; else `from->to` when both ends are set (`from->to#2` for a
+ * repeat); else `#index`. A drawing keys its parts with it, as the catalog does.
+ */
 export const keysOf = (elements: ReadonlyArray<unknown>, coll: Keying): Array<string> => {
   const seen = new Map<string, number>()
   const field = coll.id ?? "id"
@@ -121,14 +107,24 @@ export const keysOf = (elements: ReadonlyArray<unknown>, coll: Keying): Array<st
   })
 }
 
-/** The id field of collection `key`, when the model has that collection. */
-export const idField = (colls: ReadonlyArray<Coll>, key: string): Option.Option<string> =>
-  Option.map(Array.findFirst(colls, (c) => c.key === key), (c) => c.id)
+/** How `colls` keys collection `key`, when it is one of them. */
+export const collOf = <C extends Keying>(colls: ReadonlyArray<C>, key: string): C | undefined =>
+  Option.getOrUndefined(Array.findFirst(colls, (c) => c.key === key))
+
+/** A collection's elements in a model, in order; none when the model holds no such list. */
+export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
+  isRec(doc) && Array.isArray(doc[key]) ? doc[key] : []
+
+/** The index of part `id` in collection `key`, keyed as `colls` key it; -1 when there is none. */
+export const indexOf = (colls: ReadonlyArray<Keying>, doc: unknown, key: string, id: string): number => {
+  const coll = collOf(colls, key)
+  return coll === undefined ? -1 : keysOf(elementsOf(doc, key), coll).indexOf(id)
+}
 
 export const tokens = (pointer: string): Array<string> => Ref.parsePointer(pointer) ?? []
 
 /**
- * Every element's token in a pointer: its key where that names it (the first of equal keys), else its index —
+ * Each element's token in an id-pointer, from the keys `keysOf` gives: its key where that names it (the first of equal keys), else its index —
  * prefixed with `#` when another part's id is that number, so numeric ids cannot hijack index-fallback pointers.
  */
 export const tokensOf = (keys: ReadonlyArray<string>): Array<string | number> => {
@@ -152,18 +148,17 @@ export const tokensOf = (keys: ReadonlyArray<string>): Array<string | number> =>
 export const tokenPath = (colls: Colls, doc: unknown, path: PropPath, add = false, memo?: Map<unknown, Path>) => {
   const parts = Array.map(path, (p) => (typeof p === "number" ? p : globalThis.String(p)))
   const [head, index, ...rest] = parts
-  const coll = Array.findFirst(colls, (c) => c.key === head)
-  const elements = isRec(doc) ? doc[globalThis.String(head)] : undefined
-  if (Option.isNone(coll) || typeof index !== "number" || !Array.isArray(elements)) return Ref.pointer(parts)
+  const coll = collOf(colls, globalThis.String(head))
+  if (coll === undefined || typeof index !== "number") return Ref.pointer(parts)
+  const elements = elementsOf(doc, coll.key)
+  const keys = () => keysOf(elements, coll)
+  // The end is named as one more part keyed `-` would be: `-`, unless a part has that key.
   if (add && rest.length === 0 && index >= elements.length) {
-    const keys = keysOf(elements, coll.value)
-    let t: string | number = keys.includes("-") ? elements.length : "-"
-    while (t !== "-" && keys.includes(globalThis.String(t))) t = `#${t}`
-    return Ref.pointer([coll.value.key, t])
+    return Ref.pointer([coll.key, tokensOf([...keys(), "-"])[elements.length] ?? index])
   }
-  const tokens = memo?.get(elements) ?? tokensOf(keysOf(elements, coll.value))
+  const tokens = memo?.get(elements) ?? tokensOf(keys())
   memo?.set(elements, tokens)
-  return Ref.pointer([coll.value.key, tokens[index] ?? index, ...rest])
+  return Ref.pointer([coll.key, tokens[index] ?? index, ...rest])
 }
 
 /** The value at one key of a record or one index of an array, undefined when it holds none of its own there. */
@@ -174,16 +169,12 @@ const child = (at: unknown, k: PropertyKey): unknown => {
   return isRec(at) && Record.has(at, key) ? at[key] : undefined
 }
 
-const badArrayIndex = (doc: unknown, parts: ReadonlyArray<string>): boolean => {
-  let at = doc
-  for (const t of parts) {
-    if (Array.isArray(at)) {
-      if (t !== "-" && !Ref.isIndex(t)) return true
-      at = t === "-" ? undefined : at[Number(t)]
-    } else at = child(at, t)
-  }
-  return false
-}
+/** The value at a path of keys and indexes; undefined where the path leaves the model. */
+export const valueAt = (doc: unknown, path: PropPath): unknown => Array.reduce(path, doc, child)
+
+/** Whether every token that meets an array is a place in one: an index, or `-` for the end. */
+const placed = (doc: unknown, parts: ReadonlyArray<string>): boolean =>
+  Array.every(parts, (t, i) => t === "-" || Ref.isIndex(t) || !Array.isArray(valueAt(doc, Array.take(parts, i))))
 
 /**
  * The index path of an id-pointer against `doc`. Ids win: a token that is a part's key is that part, a strict RFC 6901
@@ -194,24 +185,14 @@ export const resolvePath = (colls: Colls, doc: unknown, path: string): string | 
   const parts = Ref.parsePointer(path)
   if (parts === undefined) return undefined
   const [head = "", token, ...rest] = parts
-  if (token === undefined || !Array.some(colls, (c) => c.key === head)) {
-    return badArrayIndex(doc, parts) ? undefined : path
-  }
+  if (token === undefined || collOf(colls, head) === undefined) return placed(doc, parts) ? path : undefined
   const elements = elementsOf(doc, head)
-  const i = indexOf(colls, doc, head, token)
-  if (i >= 0) return badArrayIndex(elements[i], rest) ? undefined : Ref.pointer([head, i, ...rest])
-  if (token === "-" || Ref.isIndex(token)) {
-    return token === "-" || !badArrayIndex(elements[Number(token)], rest) ? path : undefined
-  }
-  if (/^#+(?:0|[1-9]\d*)$/.test(token)) {
-    const idx = Number(String.replace(token, /^#+/, ""))
-    return idx <= elements.length && !badArrayIndex(elements[idx], rest) ? Ref.pointer([head, idx, ...rest]) : undefined
-  }
-  return undefined
+  const found = indexOf(colls, doc, head, token)
+  const bare = String.replace(token, /^#+(?=\d)/, "")
+  if (found < 0 && bare !== token && Number(bare) > elements.length) return undefined
+  const at = [found < 0 ? bare : `${found}`, ...rest]
+  return placed(elements, at) ? Ref.pointer([head, ...at]) : undefined
 }
-
-/** The value at a path, undefined when the path leaves the document. */
-export const valueAt = (doc: unknown, path: PropPath): unknown => Array.reduce(path, doc, child)
 
 /** Every value a ref site's path reaches in one element, with its concrete path (`"*"` expands over arrays and records). */
 const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
@@ -224,17 +205,6 @@ const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Arra
   }
   return isRec(value) && Record.has(value, head) ? reach(value[head], rest, [...path, head]) : []
 }
-
-/** A collection's elements in a document, or none. */
-export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
-  isRec(doc) && Array.isArray(doc[key]) ? doc[key] : []
-
-/** The index of part `id` in collection `key`, -1 when there is none. */
-export const indexOf = (colls: ReadonlyArray<Keying>, doc: unknown, key: string, id: string): number =>
-  Option.match(Array.findFirst(colls, (c) => c.key === key), {
-    onNone: () => -1,
-    onSome: (coll) => keysOf(elementsOf(doc, key), coll).indexOf(id)
-  })
 
 /** Every value at the catalog's reference sites: the site, the element and its index, the path in it, the value. */
 export const references = (refs: ReadonlyArray<RefSite>, doc: unknown) =>
@@ -256,37 +226,27 @@ const byStep: Order.Order<string | number> = (x, y) =>
  */
 export const descending: Order.Order<Path> = /*#__PURE__*/ Order.flip(/*#__PURE__*/ Order.Array(byStep))
 
-/** A record's own keys with a value: an undefined value is an absent key. */
-const definedKeys = (r: Rec): Array<string> => Array.filter(Record.keys(r), (k) => r[k] !== undefined)
-
-const eqObj = (a: object, b: object, map: WeakMap<object, WeakSet<object>>): boolean => {
-  if (Array.isArray(a)) {
-    return Array.isArray(b) && a.length === b.length && Array.every(a, (x, i) => eq(x, b[i], map))
-  }
-  if (a instanceof Map && b instanceof Map) {
-    return a.size === b.size && Array.every([...a], ([k, v]) => b.has(k) && eq(v, b.get(k), map))
-  }
-  if (a instanceof Set && b instanceof Set) return a.size === b.size && Array.every([...a], (v) => b.has(v))
-  if (!isRec(a) || !isRec(b)) return false
-  const keys = definedKeys(a)
-  return keys.length === definedKeys(b).length && Array.every(keys, (k) => Record.has(b, k) && eq(a[k], b[k], map))
-}
-
-const eq = (a: unknown, b: unknown, seen?: WeakMap<object, WeakSet<object>>): boolean => {
+/** `same`, with each pair being compared kept in `open`: a pair met again inside itself is taken as the same. */
+const eq = (a: unknown, b: unknown, open: ReadonlyArray<readonly [unknown, unknown]>): boolean => {
   if (Object.is(a, b) || a === b) return true
-  if (typeof a !== "object" || !a || typeof b !== "object" || !b) return false
   if (a instanceof Date) return b instanceof Date && Object.is(a.getTime(), b.getTime())
-  if (a instanceof RegExp) return b instanceof RegExp && a.source === b.source && a.flags === b.flags
-  const map = seen ?? new WeakMap<object, WeakSet<object>>()
-  let set = map.get(a)
-  if (set?.has(b)) return true
-  if (!set) map.set(a, set = new WeakSet())
-  set.add(b)
-  return eqObj(a, b, map)
+  if (a instanceof RegExp) return b instanceof RegExp && `${a}` === `${b}`
+  if (Array.some(open, ([x, y]) => x === a && y === b)) return true
+  const inner = (x: unknown, y: unknown) => eq(x, y, [...open, [a, b]])
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && Array.every(a, (x, i) => inner(x, b[i]))
+  if (a instanceof Map) {
+    return b instanceof Map && a.size === b.size && Array.every([...a], ([k, v]) => b.has(k) && inner(v, b.get(k)))
+  }
+  if (a instanceof Set) return b instanceof Set && a.size === b.size && Array.every([...a], (v) => b.has(v))
+  if (!isRec(a) || !isRec(b)) return false
+  const mine = present(a)
+  const theirs = present(b)
+  return Record.size(mine) === Record.size(theirs) &&
+    Record.every(mine, (v, k) => Record.has(theirs, k) && inner(v, theirs[k]))
 }
 
 /** Deep equality over plain records, arrays, Map, Set, Date and RegExp; guards cycles and treats undefined as absent. */
-export const same = (a: unknown, b: unknown): boolean => eq(a, b)
+export const same = (a: unknown, b: unknown): boolean => eq(a, b, [])
 
 /** The selector shape `Part.Select` decodes to, as plain data. */
 export interface Selector {
@@ -303,34 +263,25 @@ type Test =
   | { readonly in: ReadonlyArray<unknown> }
   | { readonly from?: number | undefined; readonly to?: number | undefined }
 
+/** A key the test only inherits (a polluted prototype) makes it fail, never pass. */
 const passes = (value: unknown, test: Test): boolean => {
-  // A key the test only inherits (a polluted prototype) makes it fail, never pass.
-  const rec: unknown = test
-  const own = (key: string) => isRec(rec) && Record.has(rec, key)
-  if ("is" in test) return own("is") && same(value, test.is)
-  if ("in" in test) return own("in") && Array.some(test.in, (v) => same(value, v))
-  const { from, to } = test
-  if ((from === undefined && to === undefined) || (from !== undefined && to !== undefined && from > to)) return false
-  return typeof value === "number" && Number.isFinite(value) &&
-    (from === undefined || value >= from) && (to === undefined || value <= to)
+  if ("is" in test) return Record.has(test, "is") && same(value, test.is)
+  if ("in" in test) return Record.has(test, "in") && Array.some(test.in, (v) => same(value, v))
+  const { from = -Infinity, to = Infinity } = test
+  return (test.from !== undefined || test.to !== undefined) && typeof value === "number" && Number.isFinite(value) &&
+    from <= value && value <= to
 }
 
 /** Whether a selector picks one element (`role` narrows marks, not parts, so it is ignored here). */
 export const picks = (selector: Selector, type: string, collection: string, key: string, element: unknown): boolean => {
-  if (
-    (selector.type !== undefined && selector.type !== type) ||
-    (selector.collection !== undefined && selector.collection !== collection) ||
-    (selector.ids && !selector.ids.includes(key) && !selector.ids.includes(Ref.key({ collection, id: key })))
-  ) return false
-  if (!isRec(element)) return selector.class === undefined && !selector.where
+  const { class: name, ids, where } = selector
   const own = child(element, "class")
-  if (
-    selector.class !== undefined &&
-    (typeof own !== "string" || !Array.some(String.split(own, /\s+/), (t) => t !== "" && t === selector.class))
-  ) {
-    return false
-  }
-  return Array.every(Record.toEntries(selector.where ?? {}), ([field, test]) => passes(child(element, field), test))
+  return (selector.type === undefined || selector.type === type) &&
+    (selector.collection === undefined || selector.collection === collection) &&
+    (ids === undefined || ids.includes(key) || ids.includes(Ref.key({ collection, id: key }))) &&
+    (name === undefined || (name !== "" && typeof own === "string" && String.split(own, /\s+/).includes(name))) &&
+    (where === undefined ||
+      (isRec(element) && Array.every(Record.toEntries(where), ([field, test]) => passes(child(element, field), test))))
 }
 
 /** The parts a selector picks in a model, in model order. */
@@ -370,42 +321,28 @@ export const distance = (a: string, b: string, cap = Infinity): number => {
 }
 
 /**
- * How far a suggestion for `name` may be: a third of its length, at least one edit (the reach of rustc's), and fewer
- * edits than it has letters. One edit rewrites a one-letter name whole, so every other short id is as near as the
- * next and none is a misspelling: such a name has no reach.
- */
-const reachOf = (name: string): number => (name.length < 2 ? 0 : Math.max(1, Math.floor(name.length / 3)))
-
-/** The nearest candidate by edit distance, ties to the first; `avoid` loses ties; undefined when none within `cap`. */
-export const nearest = (
-  to: string,
-  candidates: Iterable<string>,
-  avoid?: string,
-  cap = Infinity
-): string | undefined => {
-  let best: string | undefined
-  let score = Infinity
-  for (const c of candidates) {
-    const bias = c === avoid ? 0.5 : 0
-    const limit = Math.min(cap, Number.isFinite(score) ? Math.ceil(score - bias) - 1 : cap)
-    if (limit < 0) continue
-    const d = distance(to, c, limit)
-    if (d <= limit && d + bias < score) {
-      best = c
-      score = d + bias
-    }
-  }
-  return best
-}
-
-/**
- * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one, and
- * fewer than its letters, so none for a one-letter name): a far name is a guess, not a fix. Ties go to the first
- * candidate, and `avoid` loses them.
+ * The candidate nearest `name` within `most` edits, by default its reach: a third of its length, at least one (the
+ * reach of rustc's), and fewer edits than it has letters. One edit rewrites a one-letter name whole, so every other
+ * short id is as near as the next and none is a misspelling: such a name has no reach, and a far name is a guess, not
+ * a fix. Ties go to the first candidate, and `avoid` loses them.
  */
 export const suggest = (
   name: string,
   candidates: Iterable<string>,
   options?: { readonly avoid?: string | undefined; readonly most?: number | undefined }
-): Option.Option<string> =>
-  Option.fromUndefinedOr(nearest(name, candidates, options?.avoid, options?.most ?? reachOf(name)))
+): Option.Option<string> => {
+  const most = options?.most ?? (name.length < 2 ? 0 : Math.max(1, Math.floor(name.length / 3)))
+  let best = Option.none<string>()
+  let least = Infinity
+  for (const c of candidates) {
+    // Half an edit more: enough to lose a tie, never to a farther name.
+    const extra = c === options?.avoid ? 0.5 : 0
+    const cap = Math.min(most, least - extra)
+    const d = distance(name, c, cap)
+    if (d <= cap && d + extra < least) {
+      best = Option.some(c)
+      least = d + extra
+    }
+  }
+  return best
+}

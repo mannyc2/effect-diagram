@@ -20,9 +20,7 @@
  *
  * @since 1.0.0
  */
-import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Solver from "@effect-diagram/scene/Solver"
-import type * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import type * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
@@ -32,26 +30,15 @@ import * as Record from "effect/Record"
 import * as Reducer from "effect/Reducer"
 import * as Struct from "effect/Struct"
 import * as Compose from "./internal/layout/compose.ts"
-import * as Contract from "./internal/layout/contract.ts"
-import * as GraphOps from "./internal/layout/graphOps.ts"
-import type {
-  Engine,
-  EngineInfo,
-  Graph,
-  Placed,
-  RunOptions,
-  Settings,
-  Spacing,
-  Tag,
-  Targets
-} from "./internal/layout/layoutTypes.ts"
-import * as Pick from "./internal/layout/pick.ts"
-import * as Place from "./internal/layout/place.ts"
+import type { Engine, Settings } from "./internal/layout/layoutTypes.ts"
 import * as SolverImpl from "./internal/layout/solver.ts"
-import * as Visuals from "./internal/layout/visual.ts"
+import type * as Visuals from "./internal/layout/visual.ts"
 
 /** A line through points as cubics, its corners rounded by up to `radius`: what lines and arrows are drawn as. */
+export { builtins, grid, layered, leastWidth, manual, radial, rail, stress, tree } from "./internal/layout/compose.ts"
+export { honoursOf, placementOf, requestOf } from "./internal/layout/contract.ts"
 export { rounded } from "./internal/layout/geom.ts"
+export { flowOrder } from "./internal/layout/graphOps.ts"
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
 export type {
   Engine,
@@ -63,6 +50,10 @@ export type {
   Spacing,
   Tag
 } from "./internal/layout/layoutTypes.ts"
+export { best, pick, quality } from "./internal/layout/pick.ts"
+export { indexOf as nodeIndex, sizes, targetIds } from "./internal/layout/place.ts"
+export { capabilitiesOf, isBuiltins, singlePass, solveAll } from "./internal/layout/solver.ts"
+export { visualGraph, visualTrack } from "./internal/layout/visual.ts"
 
 /** Where the layout rule at `index` sits in a model, for a problem about it or a fix that removes it. */
 export const ruleAt = (index: number): string => `/layout/rules/${index}`
@@ -89,28 +80,6 @@ export const ReducerSettings: Reducer.Reducer<Settings> = /*#__PURE__*/ Reducer.
 
 /** Alias for `ReducerSettings` as a `Combiner`. */
 export const combiner: Combiner.Combiner<Settings> = ReducerSettings
-
-/** Layered (Sugiyama): honours Pin (as rank and order), Order, Rank, Align, Port, Group, Size, Nudge. */
-export const layered: Engine = Compose.layered
-/** Trees and mind maps: honours Order, Port, Group, Size, Nudge. */
-export const tree: Engine = Compose.tree
-/** Rows and columns, with wire sides (today's Architecture placer, ported): honours Pin (to a cell), Order, Align, Port, Group, Size, Nudge. */
-export const grid: Engine = Compose.grid
-/** Rings around a centre: honours Order, Rank, Group, Size, Nudge. */
-export const radial: Engine = Compose.radial
-/** Stress majorization: honours Pin (exact), Align, Distribute, Gap, Near, Group, Size, Nudge. */
-export const stress: Engine = Compose.stress
-/** The phone rail: one column of stops with branches as indented runs. Honours Order, Nudge. */
-export const rail: Engine = Compose.rail
-/** Pinned parts where they are pinned, the rest in a grid after them. Honours Pin, Size, Nudge. */
-export const manual: Engine = Compose.manual
-
-/**
- * The built-in engines, in the order a group looks for one it names: what a group may name whatever engines a run is
- * handed. A fixed list: importing this module registers nothing, and an engine of one's own is named only when a run is
- * handed it (`RunOptions.engines`, `Diagram.DrawAttempt.engines`).
- */
-export const builtins: ReadonlyArray<Engine> = Compose.builtins
 
 /**
  * A custom engine, whose placement the composer finishes: groups laid out on their own when it honours Group (else
@@ -149,77 +118,6 @@ export const register = (engines: ReadonlyArray<Engine>): Layer.Layer<never> =>
 export const provide: (engines: ReadonlyArray<Engine>) => Layer.Layer<never> = register
 
 /**
- * The engine to run, from the settings, then the type's default. Unknown names and rules the chosen engine does
- * not honour come back as problems whose fix names an engine that does; a group's own engine is chosen the same way.
- */
-export const pick: (
-  available: ReadonlyArray<Engine>,
-  settings: Settings,
-  fallback: Engine
-) => { readonly engine: Engine; readonly problems: ReadonlyArray<Problem.Problem> } = Pick.pick
-
-/** An engine that runs several and keeps the placement with the lowest score (fewest crossings by default). */
-export const best: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number) => Engine = Pick.best
-
-/**
- * The least width a graph's placement by `engine` spans, known before it is placed: by the layered engine with no
- * rules, its ranks' extent; by any other, its widest part; with groups, each group's own inside its parent's, as the
- * composer lays them out (0 when the engine does not lay its groups out one by one). A form's `needs` reads it. Plain.
- */
-export const leastWidth: (engine: Engine, graph: Graph, spacing: Spacing, options?: RunOptions) => number =
-  Compose.leastWidth
-
-/** Node ids in topological order along the flow: back edges reversed, ties in input order. Plain. */
-export const flowOrder: (
-  nodes: ReadonlyArray<{ readonly id: string }>,
-  edges: ReadonlyArray<{ readonly from: string; readonly to: string }>
-) => Array<string> = GraphOps.flowOrder
-
-/** A rule's target ids, once its selectors are expanded to ids (a selector here names only its `ids`). Plain. */
-export const targetIds: (targets: Targets) => ReadonlyArray<string> = Place.targetIds
-
-/** Each node's index in the graph, by id. Plain. */
-export const nodeIndex: (graph: Graph) => Map<string, number> = Place.indexOf
-
-/** Each node's size with the graph's `Size` rules applied, each kept within 0 to 65,536 px. Plain. */
-export const sizes: (
-  graph: Graph,
-  index: ReadonlyMap<string, number>
-) => { readonly w: Float64Array; readonly h: Float64Array } = Place.sizes
-
-/** Crossings, total edge length, bends, area and aspect ratio of a placement. Plain. */
-export const quality: (graph: Graph, placed: Placed) => {
-  readonly crossings: number
-  readonly length: number
-  readonly bends: number
-  readonly area: number
-  readonly aspect: number
-} = Pick.quality
-
-/**
- * What an engine supports in the solver contract's terms (`Solver.Capabilities`): its own `capabilities`, else its
- * `honors` as the tags it meets, claiming neither seeding, reuse nor determinism. Plain.
- */
-export const capabilitiesOf: (engine: EngineInfo) => Solver.Capabilities = SolverImpl.capabilitiesOf
-
-/**
- * A graph as the solver contract's request, of the `kind` its engine is named: what a request can carry travels (a
- * pin on both axes, an order across the flow, a rank, a `Port` rule as ports fixed to their sides, where the nodes
- * were before); a group's padding and label, `minlen` and any other rule do not. Plain.
- */
-export const requestOf: (kind: string, graph: Graph, spacing: Spacing) => Solver.LayoutRequest = Contract.requestOf
-
-/**
- * A solver's answer as the placement a drawing paints, routes straight: a rule among `honours` is unmet when the
- * solver left its tag unhonoured, or a request could not carry it. Plain.
- */
-export const placementOf: (graph: Graph, placed: Solver.Placed, honours: ReadonlyArray<string>) => Placed =
-  Contract.placementOf
-
-/** The tags of an engine's rules a solver honours too, and a request can carry: what the engine keeps under it. Plain. */
-export const honoursOf: (engine: Engine, solver: Solver.Capabilities) => ReadonlyArray<Tag> = Contract.honoursOf
-
-/**
  * The solver contract kept by one engine: a request read as a graph (a node another names as its `parent` is a
  * group), the engine run within the fiber's budget, and its placement read back as boxes and polylines.
  * Rule tags the engine does not honour, or honours but missed, come back in `Placed.unhonored`.
@@ -240,17 +138,6 @@ export const layerBuiltins: Layer.Layer<Solver.Solver> = /*#__PURE__*/ Layer.eff
     ]))))
 )
 
-/**
- * Whether a solver places as the built-in engines in process do: one `layerBuiltins` built, or a `singlePass` of one,
- * or a `route` whose every solver is one (a mark carried as data on the solver). With a `request`, also true when a
- * hybrid `route` (or `singlePass` around it) sends that request to built-ins, so a draw keeps small graphs on its own
- * engines while routing other requests through the solver.
- */
-export const isBuiltins: (
-  solver: Context.Service.Shape<typeof Solver.Solver>,
-  request?: Solver.LayoutRequest
-) => boolean = SolverImpl.isBuiltins
-
 /** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
 export type Route<E = never, R = never> = SolverImpl.Route<E, R>
 
@@ -266,38 +153,11 @@ export const route: <E1 = never, R1 = never, E2 = never, R2 = never>(
   otherwise: Layer.Layer<Solver.Solver, E2, R2>
 ) => Layer.Layer<Solver.Solver, E1 | E2, R1 | R2> = SolverImpl.route
 
-/**
- * The solver a layer builds, run at most once per distinct request: equal requests, concurrent or later, share one
- * solve (an `effect/Cache` of up to `capacity` placements, 256 by default).
- */
-export const singlePass: <E, R>(
-  layer: Layer.Layer<Solver.Solver, E, R>,
-  capacity?: number
-) => Layer.Layer<Solver.Solver, E, R> = SolverImpl.singlePass
-
 /** How `solveAll` runs: how many distinct requests at once, and how many a batch gathers. */
 export type SolveAllOptions = SolverImpl.SolveAllOptions
-
-/**
- * Solves many requests (sibling subgraphs, say) with the solver in context: the distinct ones concurrently, each
- * once, gathered into batches of at most `batch` (`RequestResolver.batchN`), every request answered in order.
- */
-export const solveAll: (
-  requests: ReadonlyArray<Solver.LayoutRequest>,
-  options?: SolveAllOptions
-) => Effect.Effect<ReadonlyArray<Solver.Placed>, Solver.LayoutError, Solver.Solver> = SolverImpl.solveAll
 
 /** Options of `visualGraph`. */
 export type VisualGraphOptions = Visuals.GraphOptions
 
 /** Options of `visualTrack`. */
 export type VisualTrackOptions = Visuals.TrackOptions
-
-/**
- * A graph laid out inside a visual (`Visual.customLayout`): its nodes and labels measured, an engine (`layered` by
- * default) run on their sizes, each child put at its box and each edge drawn along its route.
- */
-export const visualGraph: (options: VisualGraphOptions) => Visual.Visual = Visuals.visualGraph
-
-/** Items laid out on named tracks inside a visual (`Track.solve` on their measured sizes): synchronous. */
-export const visualTrack: (options: VisualTrackOptions) => Visual.Visual = Visuals.visualTrack

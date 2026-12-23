@@ -1,27 +1,37 @@
 /**
- * `Diagram.draw`, in a module of its own so that the streaming forms (`./streams.ts`), which `Diagram` re-exports, draw
- * without importing `Diagram`.
+ * A model drawn, in steps every way of drawing shares: `measured` takes what the host gives (the look, a measure for its
+ * font, the engines it offers), `ready` settles what the drawing reads, `laid` lays it out in the form that fits
+ * (`Fit.run`) within the budget, and `painted` paints it in the look and gathers every problem found. In a module of
+ * its own so that the streaming forms (`./streams.ts`), which `Diagram` re-exports, draw without importing `Diagram`.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
-import * as Observe from "@effect-diagram/doc/Observe"
+import type * as Observe from "@effect-diagram/doc/Observe"
+import type * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Solver from "@effect-diagram/scene/Solver"
+import * as Visual from "@effect-diagram/scene/Visual"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import type { Drawable, DrawAttempt, Drawn, DrawOptions } from "./diagramTypes.ts"
+import * as Fit from "../../Fit.ts"
+import { spaced } from "../kits/density.ts"
+import type { Drawable, DrawAttempt, Drawn, DrawOptions, Picture } from "./diagramTypes.ts"
+import { drawnOf, preparedOf } from "./drawn.ts"
+import { engineIn } from "./engines.ts"
 import * as Meter from "./meter.ts"
-import * as Pipeline from "./pipeline.ts"
+import * as Parts from "./parts.ts"
+import { inRange } from "./range.ts"
+import { observing, snapshot, type Tally } from "./told.ts"
 
 /** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
@@ -29,7 +39,8 @@ const SPAN = { captureStackTrace: false } as const
 /**
  * Why a draw failed where it could: its layout ran past `Kernel.Budget`'s `maxUnits` (`BudgetExceeded`, its `detail`
  * the units it was allowed, its `cause` the `Problem.DiagramError` that says `TooLarge`), an engine could not place it
- * (`LayoutFailed`), or the model was not one the type draws (`InvalidModel`). A drawing that throws is no `DrawError`: it is a defect, and `drawTotal` turns it into a scene.
+ * (`LayoutFailed`), or the model was not one the type draws (`InvalidModel`). A drawing that throws is no `DrawError`:
+ * it is a defect, and `drawTotal` turns it into a scene.
  */
 export class DrawError
   extends /*#__PURE__*/ Schema.TaggedError<DrawError, { readonly "~effect-diagram/core/DrawError": unique symbol }>()(
@@ -44,9 +55,43 @@ export class DrawError
   )
 {}
 
+type Failure = DrawError | Solver.LayoutError
+
 /** A draw's failures, told apart by tag; the guard is taken from the proxy once, here. */
-const { $is: isFailure } = /*#__PURE__*/ Data.taggedEnum<DrawError | Solver.LayoutError>()
+const { $is: isFailure } = /*#__PURE__*/ Data.taggedEnum<Failure>()
 const isDrawError = /*#__PURE__*/ isFailure("DrawError")
+
+/** A model's `layout` field: its type's Schema has checked it, so an object there is settings. */
+const isSettings = (u: unknown): u is Layout.Settings => Predicate.isObject(u)
+/** A model's `look` field, checked by its type's Schema as an override. */
+const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
+
+/** A model's lists as `Part.collection` keys them by default, by `id`, else by `from` and `to`: for a page with no catalog. */
+export const listsOf = (model: unknown): ReadonlyArray<Part.Keying> =>
+  Predicate.isObject(model)
+    ? Array.flatMap(Record.keys(model), (
+      key
+    ) => (Array.isArray(model[key]) ? [{ key, id: "id", ends: ["from", "to"] as const }] : []))
+    : []
+
+/** The look a model is drawn in, the model's own merged over the draw's and refined for its type, and its own. */
+export const lookOf = (name: string, model: unknown, given: Look.Look) => {
+  const theirs = Predicate.isObject(model) ? model["look"] : undefined
+  const mine = isOverride(theirs) ? theirs : undefined
+  return { look: Look.forType(Look.merge(given, mine), name), mine }
+}
+
+/** The model's own look rules, by where a fix removes them. */
+const rulesOf = (name: string, mine: Look.Override | undefined) => {
+  const type = `/look/types/${JsonPointer.escapeToken(name)}`
+  return [
+    ...Array.map(mine?.rules ?? [], (r, i) => [r, `/look/rules/${i}`] as const),
+    ...Array.map(mine?.types?.[name]?.rules ?? [], (r, i) => [r, `${type}/rules/${i}`] as const)
+  ]
+}
+
+/** What the host gives a draw: its look, a measure for the look's font, and the engines it offers by name. */
+type Host = Pick<DrawAttempt, "look" | "measure" | "engines">
 
 /** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */
 export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
@@ -55,248 +100,285 @@ export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, 
     (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Text.measureBuiltin)
   )
 
-/** What a draw measures in: its look, and the host's text service prepared for the look's font. */
-interface Measured {
-  readonly look: Look.Look
-  readonly measure: Text.Measure
-}
-
 /**
- * The look a draw is in (`options.look`, else `Look.Current`) and its measure, as a span: the host's part of a draw.
- * A text service that dies dies here, before the drawing runs, so no caller takes it for the drawing's defect.
+ * What the host gives a draw, its measure as a span. A text service that dies dies here, before the drawing runs, so no
+ * caller takes it for the drawing's defect.
  */
-const measured = (options: DrawOptions | undefined): Effect.Effect<Measured, never, Text.TextMetrics> =>
+export const measured = (options: DrawOptions | undefined): Effect.Effect<Host, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const look = options?.look ?? (yield* Look.Current)
     const measure = yield* Effect.withSpan(measureFor(look), "effect-diagram/measure", SPAN)
-    return { look, measure }
+    return { look, measure, engines: Record.values((yield* Layout.Engines).engines) }
+  })
+
+/** What a draw reads, settled before anything is laid out. */
+export type Ready = ReturnType<typeof ready>
+
+/**
+ * What a draw reads: the look and its rules for the model, the engines (the type's own first, so a name it uses is its
+ * own engine), the settings layered (the model's, then the draw's), the room (the look's reading width when none is
+ * given), the type's cap on it, the text floor and the last drawing.
+ */
+export const ready = <M>(self: Drawable<M>, model: M, options: DrawOptions | undefined, host: Host) => {
+  const { look: own, mine } = lookOf(self.name, model, host.look)
+  // Drawn with its `space` at its density; painted alike, since no paint reads the space.
+  const look = spaced(own)
+  const colls = Array.map(self.collections ?? listsOf(model), (c) => ({ ...c, id: c.id ?? "id" }))
+  const settings = Predicate.isObject(model) ? model["layout"] : undefined
+  const { maxWidth, minText, readingWidth } = look.metrics
+  const last = options?.previous
+  return {
+    attempt: {
+      look,
+      style: Look.stylesOf(look, self.name, colls, self.derive?.(model) ?? model, self.styles?.(model)),
+      measure: host.measure,
+      engines: [...self.engines, ...host.engines]
+    },
+    ownRules: rulesOf(self.name, mine),
+    scoped: host.look.types?.[self.name]?.rules,
+    authored: Layout.ReducerSettings.combine(isSettings(settings) ? settings : {}, options?.layout ?? {}),
+    width: options?.width ?? readingWidth,
+    cap: maxWidth[self.name] ?? Infinity,
+    minText: options?.minText ?? minText,
+    previous: last === undefined || Visual.isPreparedVisual(last) ? last : preparedOf(last)
+  }
+}
+
+/**
+ * What a scene was drawn from, for a type whose drawing gives a visual: the visual, and what `painted` prepares it over
+ * (its attempt's preparation, else the last drawing the attempt was drawn over).
+ */
+interface Drew {
+  readonly visual: Visual.Visual
+  readonly over: Visual.PreparedVisual | undefined
+}
+
+/** A fitted scene and what it was drawn from. */
+export interface Fitted {
+  readonly scene: Scene.Scene
+  readonly from: Drew | undefined
+}
+
+/** Layout past its budget as a draw's failure. */
+const overBudget = (diagram: string) => ({ max, over }: Kernel.BudgetExceeded) =>
+  Effect.fail(
+    new DrawError({
+      reason: "BudgetExceeded",
+      diagram,
+      detail: `${max}`,
+      cause: new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "units", max, actual: over }) })
+    })
+  )
+
+/**
+ * The drawing laid out at `width`, within the type's cap, in the first of its forms that fits (`Fit.run`): its runs on
+ * one meter of the budget, an attempt drawn costing a unit a mark and one more beside its layout's. It waits where it
+ * must, on an engine or the solver in context (`engineIn`), and counts on `tally` what a wide event says.
+ */
+export const laid = <M>(
+  self: Drawable<M>,
+  model: M,
+  { attempt, authored, cap, minText, previous }: Ready,
+  width: number,
+  tally?: Tally
+): Effect.Effect<Fitted, Failure> =>
+  Effect.gen(function*() {
+    const solver = Option.filter(yield* Effect.serviceOption(Solver.Solver), (s) => !Layout.isBuiltins(s))
+    const meet = engineIn(Option.getOrUndefined(solver), (by) => {
+      if (tally !== undefined) tally[by === "solver" ? "solved" : "waited"] += 1
+    })
+    const engines = Array.map(attempt.engines, meet)
+    const { look, measure } = attempt
+    // What each attempt's scene was drawn from, by its marks, which fitting keeps as they are.
+    const drew = new Map<Scene.Scene["marks"], Drew>()
+    // What an attempt's drawing gave, as its scene: a visual laid out, unless the scene it compiles to is known.
+    const sceneOf = (out: Picture, previous: Visual.PreparedVisual | undefined) => {
+      if (!Visual.isVisual(out)) return Effect.succeed(out)
+      const known = Parts.compiled(out)
+      const from = (scene: Scene.Scene, over: Visual.PreparedVisual | undefined) => {
+        drew.set(scene.marks, { visual: out, over })
+        return scene
+      }
+      return known !== undefined
+        ? Effect.succeed(from(known, previous))
+        : Effect.map(Visual.prepare(out, { look, measure, previous }), (made) => from(made.scene, made))
+    }
+    const context = (
+      settings: Layout.Settings,
+      width: number | undefined,
+      previous?: Visual.PreparedVisual,
+      prepared?: unknown
+    ): DrawAttempt => ({ ...attempt, engines, settings, width, previous, prepared })
+    const draw = (
+      m: M,
+      settings: Layout.Settings,
+      width: number | undefined,
+      previous?: Visual.PreparedVisual,
+      prepared?: unknown
+    ) =>
+      self.drawing(m, context(settings, width, previous, prepared)).pipe(
+        Effect.flatMap((out) => sceneOf(out, previous)),
+        Effect.flatMap((scene) => {
+          // A graph's drawing says the engine that placed it; one that runs none names its own way of drawing.
+          if (tally !== undefined && Array.some(engines, (e) => e.name === scene.engine)) {
+            tally.engines.add(scene.engine)
+          }
+          return Meter.charged(scene, scene.marks.length + 1)
+        })
+      )
+    const room = Math.min(width, cap)
+    const meter = yield* Effect.withFiberSucceed(Meter.meterIn)
+    if (tally !== undefined) Object.assign(tally, { width: room, meter })
+    const fitting = Fit.run(draw, self.forms, model, authored, { width: room, minText, context, previous })
+    const scene = yield* Effect.catchTag(Meter.metered(fitting, meter), "BudgetExceeded", overBudget(self.name))
+    if (tally !== undefined) tally.passes = 1
+    return { scene, from: drew.get(scene.marks) }
+  })
+
+/** A drawing painted, and for a type whose drawing gave a visual, the visual it is prepared from. */
+interface Painted<M> {
+  readonly drawn: Drawn<M>
+  readonly visual: Visual.Visual | undefined
+}
+
+/**
+ * The fitted scene painted in the look, its text made to read on authors' colours (`legible`), what SVG cannot draw left
+ * out (`inRange`), with every problem found on the way: the type's lint, the layout's, fitting's, the look's, each mark
+ * left out, each label overlap the drawing leaves, and each text that does not read. The painting is told to `sink`.
+ *
+ * A type's visual is prepared again under the painted scene emptied of marks, over the attempt's preparation (whose kept
+ * subtrees it reuses). The type painted its marks as the draw paints them, so it prepares to the painted scene; where the
+ * painting changed a mark, it is not the drawing, and the painted scene stands as it.
+ */
+const painted = <M>(
+  self: Drawable<M>,
+  model: M,
+  p: Ready,
+  { from, scene: fitted }: Fitted,
+  sink?: Observe.Sink
+): Effect.Effect<Painted<M>, Solver.LayoutError> =>
+  Effect.suspend(() => {
+    const { look, measure, style } = p.attempt
+    const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
+    // The look's rules first: a width or dash they set can be past SVG's range too.
+    const [held, lost] = inRange(Look.paint(fitted, style, look, draws, sink))
+    const [scene, legible] = Scene.legible(Scene.repaint(held, look), look, sink)
+    const overlaps = Scene.overlaps(scene, sink)
+    const problems = [
+      ...Array.flatMap(self.lint ?? [], (rule) => rule(model)),
+      ...scene.layout,
+      ...scene.fit.problems,
+      ...Look.unhonored(style, self.name, draws, p.ownRules, p.scoped, fitted.marks),
+      ...lost,
+      ...overlaps
+    ]
+    // A drawing that says its own contrast (venn, radar, xychart) is not said twice.
+    const said = new Set(Array.flatMap(problems, (q) => (q.code === "low-contrast" ? [q.at] : [])))
+    const all = [...problems, ...Array.filter(legible, (q) => !said.has(q.at))]
+    const kept = scene.marks.length === fitted.marks.length && Array.every(scene.marks, (m, i) => m === fitted.marks[i])
+    if (from === undefined || !kept) {
+      return Effect.succeed<Painted<M>>({ drawn: drawnOf(model, scene, all), visual: undefined })
+    }
+    const visual = Visual.withBackdrop(Visual.fromScene({ ...scene, marks: [] }), from.visual)
+    return Effect.map(Visual.prepare(visual, { look, measure, previous: from.over }), (prepared): Painted<M> => ({
+      drawn: { ...drawnOf(model, prepared.scene, all), prepared },
+      visual
+    }))
+  })
+
+/** The fitted scene painted as the draw's paint span; the fitted and the painted scene each a snapshot (`draw/pass`, `draw/paint`). */
+export const painting = <M>(
+  self: Drawable<M>,
+  model: M,
+  p: Ready,
+  fitted: Fitted,
+  sink: Observe.Sink | undefined
+): Effect.Effect<Drawn<M>, Solver.LayoutError> =>
+  Effect.suspend(() => {
+    snapshot(sink, "draw/pass", fitted.scene)
+    return Effect.map(
+      Effect.withSpan(painted(self, model, p, fitted, sink), "effect-diagram/paint", SPAN),
+      ({ drawn }) => {
+        snapshot(sink, "draw/paint", drawn.scene)
+        return drawn
+      }
+    )
   })
 
 /**
  * A draw's own span: its type and the width it was asked for, and once drawn, how many marks its scene holds, so a
  * trace says what each draw cost for how much of a drawing.
  */
-const spanned = <M>(name: string, options: DrawOptions | undefined) => <E, R>(drawn: Effect.Effect<Drawn<M>, E, R>) =>
+export const spanned = (type: string, width: number | undefined) => <M, E, R>(drawn: Effect.Effect<Drawn<M>, E, R>) =>
   Effect.withSpan(
     Effect.tap(drawn, (d) => Effect.annotateCurrentSpan("marks", d.scene.marks.length)),
     "effect-diagram/draw",
-    { ...SPAN, attributes: options?.width === undefined ? { type: name } : { type: name, width: options.width } }
+    { ...SPAN, attributes: width === undefined ? { type } : { type, width } }
   )
 
-/** The solver in context that places a draw's graphs: none when it is the built-in engines, which draw runs itself. */
-const solverIn = /*#__PURE__*/ Effect.map(
-  /*#__PURE__*/ Effect.serviceOption(Solver.Solver),
-  /*#__PURE__*/ Option.filter((s) => !Layout.isBuiltins(s))
-)
-
-/** Layout past its budget as a draw's failure. */
-const overBudget = (diagram: string) => ({ max, over }: Kernel.BudgetExceeded): DrawError =>
-  new DrawError({
-    reason: "BudgetExceeded",
-    diagram,
-    detail: `${max}`,
-    cause: new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "units", max, actual: over }) })
-  })
-
-/**
- * What a draw that is observed tallies as it goes, for its wide event: made only when the sink in effect takes `WIDE`.
- */
-interface Tally {
-  /** The room the drawing was fitted to. */
-  width: number | undefined
-  /** 1 once its fitting is done, else 0. */
-  passes: number
-  /** The meter its layouts' units of work are counted on, once it lays out. */
-  meter: { readonly units: number } | undefined
-  /** The graphs engines not of `Layout`'s names placed (a custom one, ELK), and those the solver in context placed. */
-  waited: number
-  solved: number
-  /** The names of the engines that placed the attempts the drawing drew, in the order first drawn (`Pipeline.prepare`). */
-  readonly engines: Set<string>
-  /** Why it failed, when `drawTotal` made its failure a scene. */
-  failed: string | undefined
+/** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no caller fails. */
+const failed = <M>(name: string, model: M, width: number | undefined, code: Problem.Code, why: unknown): Drawn<M> => {
+  const said = why instanceof Error ? why.message : String(why)
+  const message = `the ${name} drawing ${code === "omitted" ? "threw" : "ran past its units of work"}: ${said}`
+  const scene = { ...Scene.empty(width ?? 0, 0), type: name }
+  return drawnOf(model, scene, [Problem.make(code, "", message, { severity: "error" })])
 }
 
-/** How a draw's drawing meets its engines (`Pipeline.engineIn`): the solver in context, and the graphs tallied. */
-const meeting = (tally: Tally | undefined) =>
-  Effect.map(solverIn, (solver) =>
-    Pipeline.engineIn(Option.getOrUndefined(solver), (by) => {
-      if (tally !== undefined) tally[by === "solver" ? "solved" : "waited"] += 1
-    }))
-
-/** A scene's marks' boxes as a snapshot of the draw's one pass, when the sink takes `PASS`. */
-const snapshot = (
-  sink: Observe.Sink | undefined,
-  stage: "draw/pass" | "draw/paint",
-  drawn: Drawn<unknown>["scene"]
-) => {
-  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
-    sink.emit({ _tag: "PassSnapshot", stage, pass: 1, boxes: Pipeline.boxesOf(drawn) })
+/** A draw that cannot fail: one that did, or threw, gives a scene that says why; `tally` keeps the reason. */
+export const total =
+  <M>(self: Drawable<M>, model: M, width: number | undefined, tally: Tally | undefined) =>
+  (drawn: Effect.Effect<Drawn<M>, Failure>): Effect.Effect<Drawn<M>> => {
+    const none = (reason: string, code: Problem.Code, why: unknown) => {
+      if (tally !== undefined) tally.failed = reason
+      return Effect.succeed(failed(self.name, model, width, code, why))
+    }
+    return drawn.pipe(
+      Effect.catch((e) =>
+        isDrawError(e) && e.reason === "BudgetExceeded"
+          ? none(e.reason, "too-large", e.detail)
+          : none(e.reason, "omitted", e)
+      ),
+      Effect.catchDefect((e) => none("defect", "omitted", e))
+    )
   }
-}
 
-/** The fitted scene finished, as the draw's paint span. */
-const finishing = <M>(
-  self: Drawable<M>,
-  model: M,
-  p: Pipeline.Prepared<M>,
-  fitted: Pipeline.Fitted,
-  sink: Observe.Sink | undefined
-) =>
-  Effect.withSpan(
-    // Suspended, so the span times the painting.
-    Effect.suspend(() => Pipeline.finish(self, model, p, fitted, sink)),
-    "effect-diagram/paint",
-    SPAN
-  )
-
-/**
- * The drawing's part of a draw, once measured: layout within the budget, its runs sharing one meter, then painting.
- * The drawing waits where it must, on an engine or the solver in context. Observed (`sink`), the fitted scene and the
- * painted one are each a `PassSnapshot` of every mark's box (`draw/pass`, `draw/paint`), and `tally` keeps what the
- * wide event says.
- */
-const drawMeasured = <M>(
+/** One draw, observed in a span of its own, what it fails with left as `leave` leaves it. */
+const drawing = <M, E>(
   self: Drawable<M>,
   model: M,
   options: DrawOptions | undefined,
-  { look, measure }: Measured,
-  sink: Observe.Sink | undefined,
-  tally: Tally | undefined
-): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError> =>
-  Effect.gen(function*() {
-    const engines = Record.values((yield* Layout.Engines).engines)
-    const { sliceMs } = Kernel.limits(yield* Kernel.Budget)
-    const meet = yield* meeting(tally)
-    const p = Pipeline.prepare(self, model, { ...options, look, engines, measure, meet, ran: tally?.engines })
-    const meter = yield* Effect.withFiberSucceed(Meter.meterIn)
-    if (tally !== undefined) {
-      tally.width = p.width
-      tally.meter = meter
-    }
-    const began = meter.since
-    const fitted = yield* Effect.withSpan(
-      Meter.metered(Effect.suspend(() => Pipeline.fit(self, model, p)), meter),
-      "effect-diagram/layout",
-      SPAN
-    ).pipe(Effect.catchTag("BudgetExceeded", (e) => Effect.fail(overBudget(self.name)(e))))
-    if (tally !== undefined) tally.passes = 1
-    snapshot(sink, "draw/pass", fitted.scene)
-    // Painting is a slice of its own after a layout that ran past half a slice, by the fiber's `Clock`. The yield comes
-    // before the paint span, so the span times the painting alone.
-    if (meter.now() - began > sliceMs / 2) yield* Effect.yieldNow
-    const { drawn } = yield* finishing(self, model, p, fitted, sink)
-    snapshot(sink, "draw/paint", drawn.scene)
-    return drawn
-  })
-
-/** Why a draw failed: its error's reason (a `DrawError`'s, a `LayoutError`'s), else `defect` or `interrupted`. */
-const whyFailed = (cause: Cause.Cause<unknown>): string =>
-  Option.match(Cause.findErrorOption(cause), {
-    onNone: () => (Cause.hasInterrupts(cause) ? "interrupted" : "defect"),
-    onSome: (e) => (Predicate.hasProperty(e, "reason") && Predicate.isString(e.reason) ? e.reason : "failed")
-  })
-
-/** The engines a drawing ran, comma-joined in the order first run: one pass over the set, no list made. */
-const enginesOf = (engines: ReadonlySet<string>): string => {
-  let out = ""
-  for (const name of engines) out = out === "" ? name : `${out},${name}`
-  return out
-}
-
-/**
- * A drawing's problems' codes, each once, comma-joined in the order first found: no list made of them, and with none
- * or one, nothing made at all.
- */
-const codesOf = (problems: Drawn["problems"]): string => {
-  if (problems.length <= 1) return problems[0]?.code ?? ""
-  const seen = new Set<string>()
-  let out = ""
-  for (const { code } of problems) {
-    if (seen.has(code)) continue
-    seen.add(code)
-    out = out === "" ? code : `${out},${code}`
-  }
-  return out
-}
-
-/**
- * A draw's wide event (`unit` "draw"): its time, whether it drew, and its fields: the type, the room, the passes (1
- * once fitted) and the units of work fitting took, the engines the drawing ran and the graphs engines not of
- * `Layout`'s names (`placedByEffectEngines`) and the solver placed; drawn,
- * the marks, the form, the problems and their codes (distinct, comma-joined); else why it failed.
- */
-const wideOf = <M>(name: string, tally: Tally, exit: Exit.Exit<Drawn<M>, unknown>, ms: number): Observe.Event => {
-  const fields: Record<string, string | number | boolean> = {
-    type: name,
-    passes: tally.passes,
-    units: tally.meter?.units ?? 0,
-    engines: enginesOf(tally.engines),
-    placedByEffectEngines: tally.waited,
-    placedBySolver: tally.solved
-  }
-  if (tally.width !== undefined && Number.isFinite(tally.width)) fields["width"] = tally.width
-  if (Exit.isSuccess(exit)) {
-    const drawn = exit.value
-    fields["marks"] = drawn.scene.marks.length
-    fields["form"] = drawn.form
-    fields["problems"] = drawn.problems.length
-    fields["problemCodes"] = codesOf(drawn.problems)
-  }
-  const failed = Exit.isSuccess(exit) ? tally.failed : whyFailed(exit.cause)
-  if (failed !== undefined) fields["reason"] = failed
-  return { _tag: "WideEvent", unit: "draw", ms, ok: failed === undefined, fields }
-}
-
-/**
- * A draw observed: the sink in effect read once, inside the draw's span, and handed to `draw` bound to the span
- * (`Observe.boundIn`, in the one step the fiber is read in); when it takes `WIDE`, the draw's wide event once it ends,
- * however it ends (drawn, failed, died or interrupted), timed by the sink's clock. With no sink, `draw` is all there
- * is: one read of the fiber's context.
- */
-const observing = <M, E, R>(
-  name: string,
-  draw: (sink: Observe.Sink | undefined, tally: Tally | undefined) => Effect.Effect<Drawn<M>, E, R>
-): Effect.Effect<Drawn<M>, E, R> =>
-  Effect.withFiber((fiber) => {
-    const sink = Observe.boundIn(fiber)
-    if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return draw(sink, undefined)
-    const tally: Tally = {
-      width: undefined,
-      passes: 0,
-      meter: undefined,
-      waited: 0,
-      solved: 0,
-      engines: new Set(),
-      failed: undefined
-    }
-    const now = Observe.clockOf(sink)
-    const began = now()
-    // Told as the draw ends, in the one step `onExit` takes: an interrupted draw is told too, not ok.
-    return Effect.onExitPrimitive(draw(sink, tally), (exit) => {
-      sink.emit(wideOf(name, tally, exit, now() - began))
-      return undefined
-    })
-  })
+  leave: (tally: Tally | undefined) => (drawn: Effect.Effect<Drawn<M>, Failure>) => Effect.Effect<Drawn<M>, E>
+): Effect.Effect<Drawn<M>, E, Text.TextMetrics> =>
+  observing(
+    self.name,
+    (sink, tally) =>
+      Effect.flatMap(measured(options), (host) =>
+        leave(tally)(Effect.gen(function*() {
+          const { sliceMs } = Kernel.limits(yield* Kernel.Budget)
+          const p = ready(self, model, options, host)
+          const { now, since } = yield* Effect.withFiberSucceed(Meter.meterIn)
+          const fitted = yield* Effect.withSpan(laid(self, model, p, p.width, tally), "effect-diagram/layout", SPAN)
+          // Painting is a slice of its own after a layout that ran past half a slice, by the fiber's `Clock`. The yield
+          // comes before the paint span, so the span times the painting alone.
+          if (now() - since > sliceMs / 2) yield* Effect.yieldNow
+          return yield* painting(self, model, p, fitted, sink)
+        })))
+  ).pipe(spanned(self.name, options?.width))
 
 /**
  * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
  * `TextMetrics`, in `options.look` or else the look around it (`Look.Current`, `Look.standard` unless provided).
  * Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
- * `Layout.register`; an engine or a solver that waits holds up its own draw alone. The budget's
- * `maxParts` is the cap the doors that take unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is drawn whatever its
- * parts, its layout within `maxUnits`, past which it fails with `DrawError` (`BudgetExceeded`). A drawing that throws
- * is a defect, not a scene: `drawTotal` turns either into a scene that says so.
+ * `Layout.register`; an engine or a solver that waits holds up its own draw alone. The budget's `maxParts` is the cap
+ * the doors that take unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is
+ * drawn whatever its parts, its layout within `maxUnits`, past which it fails with `DrawError` (`BudgetExceeded`). A
+ * drawing that throws is a defect, not a scene: `drawTotal` turns either into a scene that says so.
  */
 export const drawWith = <M>(
   self: Drawable<M>,
   model: M,
   options?: DrawOptions
-): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics> =>
-  observing(
-    self.name,
-    (sink, tally) => Effect.flatMap(measured(options), (m) => drawMeasured(self, model, options, m, sink, tally))
-  ).pipe(spanned(self.name, options))
+): Effect.Effect<Drawn<M>, Failure, Text.TextMetrics> => drawing(self, model, options, () => identity)
 
 /**
  * `drawWith` for input one does not trust: a draw that fails gives a scene with nothing drawn that says `too-large`
@@ -309,118 +391,20 @@ export const totalWith = <M>(
   model: M,
   options?: DrawOptions
 ): Effect.Effect<Drawn<M>, never, Text.TextMetrics> =>
-  observing(
-    self.name,
-    (sink, tally) =>
-      Effect.flatMap(measured(options), (m) =>
-        drawMeasured(self, model, options, m, sink, tally).pipe(
-          Effect.catch((e) => {
-            if (tally !== undefined) tally.failed = e.reason
-            return Effect.succeed(
-              isDrawError(e) && e.reason === "BudgetExceeded"
-                ? Pipeline.failed(self.name, model, options?.width, "too-large", e.detail)
-                : Pipeline.failed(self.name, model, options?.width, "omitted", e)
-            )
-          }),
-          Effect.catchDefect((e) => {
-            if (tally !== undefined) tally.failed = "defect"
-            return Effect.succeed(Pipeline.failed(self.name, model, options?.width, "omitted", e))
-          })
-        ))
-  ).pipe(spanned(self.name, options))
-
-/**
- * A fitting done already (`Diagram.responsive`'s bisection fits each width it tries): what it fitted, its meter and the
- * engines that placed its attempts (kept only when observed).
- */
-export interface Fitting {
-  readonly shot: Pipeline.Fitted
-  readonly meter: { readonly units: number }
-  readonly engines: ReadonlyArray<string>
-  readonly waited: number
-  readonly solved: number
-}
-
-/**
- * How `Diagram.responsive` fits a model at each width it tries: as a draw there fits it, on a meter of its own, so what
- * it fitted is that draw's. `none` where it would fail or the drawing throws: a draw there says why.
- */
-export const fittings = <M>(self: Drawable<M>, model: M, options: DrawOptions | undefined) =>
-  Effect.gen(function*() {
-    const { look, measure } = yield* measured(options)
-    const engines = Record.values((yield* Layout.Engines).engines)
-    const ran = new Set<string>()
-    const count = { waited: 0, solved: 0 }
-    const meet = Pipeline.engineIn(Option.getOrUndefined(yield* solverIn), (by) => {
-      count[by === "solver" ? "solved" : "waited"] += 1
-    })
-    const p = Pipeline.prepare(self, model, { ...options, look, engines, measure, meet, ran })
-    const cap = p.look.metrics.maxWidth[self.name] ?? Infinity
-    const fitAt = (width: number): Effect.Effect<Option.Option<Fitting>> =>
-      Effect.withFiber((fiber) => {
-        ran.clear()
-        count.waited = 0
-        count.solved = 0
-        const meter = Meter.meterIn(fiber)
-        const fitted = Effect.suspend(() => Pipeline.fit(self, model, p, Math.min(width, cap)))
-        return Meter.metered(fitted, meter).pipe(
-          Effect.map((shot) => Option.some({ shot, meter, engines: Array.fromIterable(ran), ...count })),
-          Effect.catch(() => Effect.succeedNone),
-          Effect.catchDefect(() => Effect.succeedNone)
-        )
-      })
-    return { p, fitAt }
-  })
-
-/**
- * A drawing finished from a fitting done already, observed as the draw it stands for (`totalWith` at `width`) is: in a
- * draw span of its own, under which its painting and checks are told; a snapshot of its one pass and of the painted
- * scene (`draw/pass`, `draw/paint`) when the sink takes `PASS`; one wide event (`unit` "draw", the fitting's units and
- * engines) when it takes `WIDE`. One that fails or throws is a scene that says so (`omitted`).
- */
-export const finishedWith = <M>(
-  self: Drawable<M>,
-  model: M,
-  p: Pipeline.Prepared<M>,
-  { engines, meter, shot, solved, waited }: Fitting,
-  width: number
-): Effect.Effect<Drawn<M>> =>
-  observing(self.name, (sink, tally) => {
-    if (tally !== undefined) {
-      Object.assign(tally, { width: shot.scene.fit.given, passes: 1, meter, solved, waited })
-      for (const name of engines) tally.engines.add(name)
-    }
-    snapshot(sink, "draw/pass", shot.scene)
-    const omitted = (reason: string) => (e: unknown) => {
-      if (tally !== undefined) tally.failed = reason
-      return Effect.succeed(Pipeline.failed(self.name, model, width, "omitted", e))
-    }
-    return finishing(self, model, p, shot, sink).pipe(
-      Effect.map(({ drawn }) => {
-        snapshot(sink, "draw/paint", drawn.scene)
-        return drawn
-      }),
-      Effect.catch((e) => omitted(e.reason)(e)),
-      Effect.catchDefect(omitted("defect"))
-    )
-  }).pipe(spanned(self.name, { width }))
+  drawing(self, model, options, (tally) => total(self, model, options?.width, tally))
 
 /** A model's drawing as a visual, with what `Diagram.toVisual` is given in place of the services a draw reads. */
 export const visualWith = <M>(
   self: Drawable<M>,
   model: M,
-  { engines, look, measure, previous, width }:
-    & Pick<DrawAttempt, "look" | "measure" | "engines">
-    & Partial<Pick<DrawAttempt, "width" | "previous">>
-): Effect.Effect<Pipeline.Finished<M>, Solver.LayoutError> =>
-  Effect.gen(function*() {
-    const meet = yield* meeting(undefined)
-    const p = Pipeline.prepare(self, model, { look, measure, engines, width, previous, meet })
-    const meter = yield* Effect.withFiberSucceed(Meter.meterIn)
-    return yield* Meter.metered(Pipeline.fit(self, model, p), meter).pipe(
-      Effect.flatMap((fitted) => Pipeline.finish(self, model, p, fitted)),
-      Effect.catchTag("BudgetExceeded", (e) =>
-        Effect.succeed({ drawn: Pipeline.failed(self.name, model, width, "too-large", e.max), visual: undefined }))
+  env: Host & Partial<Pick<DrawAttempt, "width" | "previous">>
+): Effect.Effect<Painted<M>, Solver.LayoutError> =>
+  Effect.suspend(() => {
+    const p = ready(self, model, env, env)
+    return laid(self, model, p, p.width).pipe(
+      Effect.flatMap((fitted) => painted(self, model, p, fitted)),
+      Effect.catchTag("DrawError", (e) =>
+        Effect.succeed({ drawn: failed(self.name, model, env.width, "too-large", e.detail), visual: undefined }))
     )
   })
 
@@ -438,15 +422,8 @@ export const isDrawable = (u: unknown): u is Drawable<unknown> =>
  * defect. `drawTotal` draws untrusted input.
  */
 export const draw: {
-  <M>(
-    model: M,
-    options?: DrawOptions
-  ): (self: Drawable<M>) => Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
-  <M>(
-    self: Drawable<M>,
-    model: M,
-    options?: DrawOptions
-  ): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
+  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
+  <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), drawWith)
 
 /**

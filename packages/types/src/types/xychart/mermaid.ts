@@ -1,251 +1,187 @@
 /**
- * XY chart, part 4 of 4: the Mermaid grammar and codec. `xychart` or `xychart-beta` with orientation, `title`,
- * `x-axis`, `y-axis`, `bar` and `line` series with optional point labels, and `config.xyChart` front matter.
+ * Mermaid `xychart`: an orientation, a title, two axes, and `bar` and `line` series whose values, in the order of the
+ * categories, are the columns of the model's rows.
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
-import * as M from "@effect-diagram/core/kit/Model"
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import type * as Problem from "@effect-diagram/doc/Problem"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
-import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { XyChart as XyChartType } from "./index.ts"
-import type { XyChart } from "./model.ts"
-
-interface Plot {
-  readonly kind: "bar" | "line"
-  readonly title: string | undefined
-  readonly points: ReadonlyArray<{ readonly value: number; readonly note: string }>
-  readonly span: Problem.Span
-}
-const init = () => ({
-  ...R.titled(),
-  orientation: R.opt<XyChart["orientation"]>(),
-  categories: R.opt<Array<string>>(),
-  xSpan: R.opt<Problem.Span>(),
-  xTitle: R.opt<string>(),
-  xRange: R.opt<readonly [number, number]>(),
-  yTitle: R.opt<string>(),
-  yRange: R.opt<readonly [number, number]>(),
-  plots: R.arr<Plot>()
-})
-type State = ReturnType<typeof init>
-
-const titled = (rest: string): { readonly title: string | undefined; readonly rest: string } => {
-  const t = String.trim(rest)
-  const q = /^"((?:[^"\\]|\\.)*)"\s*([\s\S]*)$/.exec(t)
-  if (q !== null) return { title: R.unescape(q[1] ?? ""), rest: q[2] ?? "" }
-  const bare = /^([^["\d\s+-][^["]*?)\s*(\[[\s\S]*|[+-]?\d[\s\S]*)?$/.exec(t)
-  if (bare !== null && !/^[+-]?\.?\d/.test(t)) return { title: String.trim(bare[1] ?? ""), rest: bare[2] ?? "" }
-  return { title: undefined, rest: t }
-}
+import { XyChart } from "./index.ts"
 
 const NUMBER = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)"
-const RANGE = /*#__PURE__*/ new RegExp(`^(${NUMBER})\\s*-->\\s*(${NUMBER})$`)
-const POINT = /*#__PURE__*/ new RegExp(`^(${NUMBER})\\s*("(?:[^"\\\\]|\\\\.)*")?$`)
-const BARE = /^[A-Za-z0-9_]+$/
+const QUOTED = "\"(?:[^\"\\\\]|\\\\.)*\""
+/** A title: quoted, or words up to a list or a number. */
+const TITLE = `(${QUOTED}|[^["\\d\\s+-][^["]*?)`
+const POINT = /*#__PURE__*/ new RegExp(`^(${NUMBER})\\s*(${QUOTED})?$`)
 
-const header: Grammar.Pattern<State> = {
-  pattern: "xychart{rest:Rest}",
-  read: (s, v, cx) => {
-    const t = /^(?:-beta)?\s*(horizontal|vertical)?$/.exec(String.trim(globalThis.String(v["rest"] ?? "")))
-    if (t === null) return cx.fail(`the xychart header does not read: xychart${Grammar.text(v, "rest")}`)
-    if (t[1] === "horizontal" || t[1] === "vertical") s.orientation = t[1]
-  }
+/** The items of a list, split at the commas outside quotes. */
+const ITEM = /(?<=^|,)(?:[^,"]|"(?:[^"\\]|\\.)*(?:"|$))*/gs
+const itemsOf = (list: string) =>
+  String.isNonEmpty(String.trim(list)) ? Array.map([...String.matchAll(list, ITEM)], ([item]) => String.trim(item)) : []
+
+interface Point {
+  readonly value: number
+  readonly note: string
 }
+const isPoints = (u: unknown): u is ReadonlyArray<Point> => Array.isArray(u)
+const pointsOf = ({ points }: F.Fields) => (isPoints(points) ? points : [])
+const isNoted = (s: F.Fields) => s["kind"] === "line" && Array.some(pointsOf(s), (p) => p.note !== "")
+const numbered = (n: number) => Array.makeBy(n, (i) => F.str(i + 1))
 
-const axis = (name: "x" | "y"): Grammar.Pattern<State> => ({
-  pattern: `${name}-axis{rest:Rest}`,
-  read: (s, v, cx) => {
-    const { title: t, rest } = titled(globalThis.String(v["rest"] ?? ""))
-    const r = String.trim(rest)
-    if (name === "x") s.xTitle = t
-    else s.yTitle = t
-    const range = RANGE.exec(r)
-    const list = /^\[([\s\S]*)\]$/.exec(r)
-    if (range !== null) {
-      const at = [globalThis.Number(range[1]), globalThis.Number(range[2])] as const
-      if (name === "y") s.yRange = at
-      else {
-        s.xRange = at
-        s.categories = undefined
-        s.xSpan = cx.span
-      }
-    } else if (list !== null && name === "x") {
-      s.categories = Array.map(R.splitComma(list[1] ?? ""), (c) => R.unquote(c))
-      s.xRange = undefined
-      s.xSpan = cx.span
-    } else if (r !== "") {
-      cx.fail(
-        `${name}-axis takes a title, then ${name === "x" ? "[categories] or " : ""}min --> max: ${
-          String.slice(r, 0, 60)
-        }`
-      )
-    }
-  }
-})
-
-const series: Grammar.Pattern<State> = {
-  pattern: "{kind:Word}{rest:Rest}",
-  slots: { kind: { _tag: "Word", of: ["bar", "line"] } },
-  read: (s, v, cx) => {
-    const kind = v["kind"] === "line" ? "line" : "bar"
-    const { title: t, rest } = titled(globalThis.String(v["rest"] ?? ""))
-    const list = /^\[([\s\S]*)\]$/.exec(String.trim(rest))
-    if (list === null) return cx.fail(`${kind} takes an optional title, then [values]: ${String.slice(rest, 0, 60)}`)
-    const points: Array<{ readonly value: number; readonly note: string }> = []
-    for (const it of R.splitComma(list[1] ?? "")) {
-      const p = POINT.exec(it)
-      if (p === null) return cx.fail(`not a value: ${String.slice(it, 0, 40)}`)
-      points.push({ value: globalThis.Number(p[1]), note: p[2] === undefined ? "" : R.unquote(p[2]) })
-    }
-    s.plots.push({ kind, title: t, points, span: cx.span })
-  }
-}
-
-const finish = (s: State, cx: Grammar.Context<State>): XyChart => {
-  const n = s.categories?.length ??
-    Math.max(0, Number.ReducerMax.combineAll(Array.map(s.plots, (p) => p.points.length)))
-  const [lo, hi] = s.xRange ?? [0, 0]
-  const at = (i: number) => globalThis.String(n <= 1 ? lo : Number.round(lo + ((hi - lo) * i) / (n - 1), 6))
-  const labels = s.categories ??
-    globalThis.Array.from({ length: n }, (_, i) => (s.xRange === undefined ? globalThis.String(i + 1) : at(i)))
-  Array.forEach(s.plots, (p, i) => {
-    const name = `${p.kind} ${p.title ?? i + 1}`
-    if (p.points.length > n) {
-      const past = Array.map(p.points.slice(n), (x) => globalThis.String(x.value))
-      R.lossy(
-        cx,
-        `${name} has ${p.points.length} values for ${n} categories: ${Array.join(past, ", ")} not kept`,
-        `/series/${i}`,
-        p.span
-      )
-    }
-    if (p.kind === "bar" && Array.some(p.points, (x) => x.note !== "")) {
-      R.lossy(cx, `${name}: point labels are kept for lines only`, `/series/${i}`, p.span)
-    }
+/** Makes the rows once every line is read: a category each, or a step of the axis's range, with each series' value. */
+const makeRows = (cx: F.Reading): void => {
+  if (cx.parts("rows").length > 0) return
+  const { categories, x } = cx.model
+  const series = cx.parts("series")
+  const most = Math.max(0, Number.ReducerMax.combineAll(Array.map(series, (s) => pointsOf(s).length)))
+  const { max, min } = Predicate.isObject(x) ? x : {}
+  const lo = globalThis.Number(min)
+  const step = most > 1 ? (globalThis.Number(max) - lo) / (most - 1) : 0
+  const labels = Array.isArray(categories)
+    ? categories
+    : min === undefined
+    ? numbered(most)
+    : most === 0
+    ? []
+    : Array.makeBy(most, (i) => F.str(Number.round(lo + step * i, 6)))
+  const noted = Array.some(series, isNoted)
+  Array.forEach(labels, (label, r) => {
+    const values = Array.map(series, (s) => pointsOf(s)[r]?.value ?? null)
+    const notes = Array.map(series, (s) => (isNoted(s) ? pointsOf(s)[r]?.note ?? "" : ""))
+    cx.add("rows", noted ? { label, values, notes } : { label, values })
   })
-  const noted = Array.some(s.plots, (p) => p.kind === "line" && Array.some(p.points, (x) => x.note !== ""))
-  const axisOf = (t: string | undefined, range: readonly [number, number] | undefined) =>
-    t === undefined && range === undefined
-      ? undefined
-      : { ...(t === undefined ? {} : { title: t }), ...(range === undefined ? {} : { min: range[0], max: range[1] }) }
-  const x = axisOf(s.xTitle, s.xRange)
-  const y = axisOf(s.yTitle, s.yRange)
-  const outSeries = Array.map(
-    s.plots,
-    (p) => p.title === undefined || p.title === "" ? { kind: p.kind } : { kind: p.kind, title: p.title }
-  )
-  const rows = Array.map(labels, (label, r) => ({
-    label,
-    values: Array.map(s.plots, (p) => p.points[r]?.value ?? null),
-    ...(noted ? { notes: Array.map(s.plots, (p) => (p.kind === "line" ? p.points[r]?.note ?? "" : "")) } : {})
-  }))
-  R.flushSpans(cx, "series", s.plots, (p) => p.span)
-  const rowSpan = s.xSpan ?? s.plots[0]?.span
-  if (rowSpan !== undefined) R.flushSpans(cx, "rows", rows, () => rowSpan)
-  return {
-    ...R.plainFront(s),
-    ...(s.orientation === undefined ? {} : { orientation: s.orientation }),
-    ...(x === undefined ? {} : { x }),
-    ...(y === undefined ? {} : { y }),
-    series: outSeries,
-    rows
+  Array.forEach(series, (s, i) => {
+    const points = pointsOf(s)
+    const name = `${F.str(s["kind"])} ${F.str(s["title"] ?? i + 1)}`
+    const lossy = (message: string) => cx.report(K.lossy(`${name}${message}`, `/series/${i}`), s)
+    const past = Array.map(points.slice(labels.length), (p) => F.str(p.value))
+    if (past.length > 0) {
+      lossy(` has ${points.length} values for ${labels.length} categories: ${Array.join(past, ", ")} not kept`)
+    }
+    if (s["kind"] === "bar" && Array.some(points, (p) => p.note !== "")) lossy(": point labels are kept for lines only")
+  })
+}
+
+const title: F.Statement = {
+  line: { re: "title\\s+(.*)" },
+  read: ([said = ""], { model }) => void (model["title"] = K.unquote(said)),
+  write: ({ line, model }) => {
+    if (F.str(model["title"]) !== "") line(`title ${K.chartQuote(F.str(model["title"]))}`)
   }
 }
 
-const writeAxis = (m: XyChart, name: "x" | "y", w: Grammar.Writer): void => {
-  const a = name === "x" ? m.x : m.y
-  const head = a?.title === undefined ? "" : ` ${R.chartQuote(a.title)}`
-  if (a?.min !== undefined && a.max !== undefined) {
-    return w.line(`${name}-axis${head} ${R.written(a.min)} --> ${R.written(a.max)}`)
+/** `x-axis Month [jan, feb]`, or a title and a range: `y-axis "Sales" 0 --> 100`. */
+const axis: F.Statement = {
+  line: { re: `([xy])-axis(?:\\s*${TITLE})?(?:\\s*(${NUMBER})\\s*-->\\s*(${NUMBER})|\\s*\\[(.*)\\])?` },
+  read: ([name = "", title, min, max, list], cx) => {
+    if (list !== undefined && name === "y") return cx.fail("y-axis takes a title, then min --> max, and no categories")
+    const said = {
+      ...(title === undefined ? {} : { title: K.unquote(String.trim(title)) }),
+      ...(min === undefined ? {} : { min: globalThis.Number(min), max: globalThis.Number(max) })
+    }
+    if (title === undefined && min === undefined) delete cx.model[name]
+    else cx.model[name] = said
+    if (name === "y") return
+    if (list !== undefined) cx.model["categories"] = Array.map(itemsOf(list), (c) => K.unquote(c))
+    else if (min !== undefined) delete cx.model["categories"]
+    cx.later(() => makeRows(cx))
+  },
+  write: ({ line, model }) => {
+    const labels = Array.map(F.partsOf(model, "rows"), (r) => F.str(r["label"]))
+    const named = Array.join(labels, "\n") === Array.join(numbered(labels.length), "\n")
+      ? ""
+      : ` [${
+        Array.join(
+          Array.map(
+            labels,
+            (l) => (/^(?!(?:title|bar|line|horizontal|vertical|xychart)$)\w+$/i.test(l) ? l : K.chartQuote(l))
+          ),
+          ", "
+        )
+      }]`
+    for (const name of ["x", "y"]) {
+      const { max, min, title } = Predicate.isObject(model[name]) ? model[name] : {}
+      const head = title === undefined ? "" : ` ${K.chartQuote(F.str(title))}`
+      const rest = min !== undefined && max !== undefined
+        ? ` ${F.written(globalThis.Number(min))} --> ${F.written(globalThis.Number(max))}`
+        : name === "x"
+        ? named
+        : ""
+      if (head + rest !== "") line(`${name}-axis${head}${rest}`)
+    }
   }
-  if (name === "x" && !Array.every(m.rows, (r, i) => r.label === globalThis.String(i + 1))) {
-    const cats = Array.join(Array.map(m.rows, (r) => (BARE.test(r.label) ? r.label : R.chartQuote(r.label))), ", ")
-    return w.line(`x-axis${head} [${cats}]`)
-  }
-  if (head !== "") w.line(`${name}-axis${head}`)
 }
 
-/** The XY chart grammar. */
-export const grammar: Grammar.Grammar<XyChart> = /*#__PURE__*/ Grammar.make<XyChart, State>({
+/** `bar "Sales" [5, 6]`, a line's values each with the words by its point. */
+const series: F.Statement = {
+  line: { re: `(bar|line)(?:\\s*${TITLE})?\\s*\\[(.*)\\]` },
+  read: ([kind, title, list = ""], cx) => {
+    const items = itemsOf(list)
+    const points = Array.flatMap(items, (item): ReadonlyArray<Point> => {
+      const [, value, note = ""] = POINT.exec(item) ?? []
+      return value === undefined ? [] : [{ value: globalThis.Number(value), note: K.unquote(note) }]
+    })
+    if (points.length < items.length) {
+      return cx.fail(`not a value: ${F.brief(Array.filter(items, (i) => !POINT.test(i))[0] ?? "")}`)
+    }
+    const name = K.unquote(String.trim(title ?? ""))
+    cx.add("series", { kind, ...(name === "" ? {} : { title: name }), points })
+    cx.later(() => makeRows(cx))
+  },
+  write: ({ line, model }) => {
+    const rows = F.partsOf(model, "rows")
+    const cell = (r: F.Fields, field: string, i: number): unknown => Array.isArray(r[field]) ? r[field][i] : undefined
+    Array.forEach(F.partsOf(model, "series"), ({ kind, title }, i) => {
+      // Mermaid has no gaps: a series runs to its first.
+      const said = Array.takeWhile(rows, (r) => Predicate.isNumber(cell(r, "values", i)))
+      const values = Array.map(said, (r) => {
+        const note = F.str(cell(r, "notes", i))
+        const value = F.written(globalThis.Number(cell(r, "values", i)))
+        return note === "" || kind !== "line" ? value : `${value} ${K.chartQuote(note)}`
+      })
+      const head = title === undefined ? "" : ` ${K.chartQuote(F.str(title))}`
+      if (values.length > 0) line(`${F.str(kind)}${head} [${Array.join(values, ", ")}]`)
+    })
+  },
+  done: (cx) => {
+    delete cx.model["categories"]
+    for (const s of cx.parts("series")) delete s["points"]
+  }
+}
+
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "xychart",
   aliases: ["xychart-beta"],
-  init,
-  header,
-  patterns: [
-    /*#__PURE__*/ R.title((t) => R.unquote(String.trim(t))),
-    /*#__PURE__*/ R.accTitle(true),
-    /*#__PURE__*/ R.accDescr(true),
-    /*#__PURE__*/ axis("x"),
-    /*#__PURE__*/ axis("y"),
-    series
-  ],
-  finish,
-  front: {
+  header: F.line`xychart${{ re: "(?:-beta)?", read: () => {}, write: () => "" }}${F
+    .opt` ${F.words("orientation", K.same("horizontal", "vertical"))}`}`,
+  expects: "a title, an axis such as x-axis [jan, feb] or y-axis \"Sales\" 0 --> 100, or a series such as bar [5, 6]",
+  titled: true,
+  lines: K.lines,
+  takes: Record.fromEntries(
+    Array.map(
+      ["title", "x.title", "y.title", "series.title", "rows.label", "rows.notes"],
+      (at) => [at, /^(?!.*(?:"|%%))/s]
+    )
+  ),
+  statements: [title, K.meta(), axis, series],
+  config: {
     section: "xyChart",
-    fields: {
-      width: /*#__PURE__*/ R.num("width", /*#__PURE__*/ M.bounds(XyChartType, "width")),
-      height: /*#__PURE__*/ R.num("height", /*#__PURE__*/ M.bounds(XyChartType, "height")),
-      showDataLabel: /*#__PURE__*/ R.bool("showValues"),
-      showDataLabelOutsideBar: { read: (m, v) => (v === true ? m : undefined) },
-      showLegend: /*#__PURE__*/ R.bool("legend"),
-      chartOrientation: {
-        read: (m, v) => (v === "horizontal" || v === "vertical" ? { ...m, orientation: m.orientation ?? v } : undefined)
-      }
-    },
-    write: (m) => R.chartFront(m)
-  },
-  write: (m, w, report) => {
-    w.line(`xychart${m.orientation === undefined ? "" : ` ${m.orientation}`}`)
-    R.writeChartMeta(m, w, R.chartQuote)
-    writeAxis(m, "x", w)
-    writeAxis(m, "y", w)
-    Array.forEach(m.series, (s, i) => {
-      const key = s.id ?? `#${i}`
-      const head = s.title === undefined ? "" : ` ${R.chartQuote(s.title)}`
-      const name = `the ${s.kind} series ${s.title ?? key}`
-      // Mermaid writes a series up to its first gap; the values after that are lost.
-      const gap = Array.findFirstIndex(m.rows, (r) => (r.values[i] ?? null) === null)
-      const upTo = Option.getOrElse(gap, () => m.rows.length)
-      const left = Array.countBy(m.rows.slice(upTo), (r) => (r.values[i] ?? null) !== null)
-      if (Option.exists(gap, (k) => k === 0)) {
-        return R.lossy(
-          { report },
-          `${name} starts with a gap; it is not written`,
-          `/series/${JsonPointer.escapeToken(key)}`
-        )
-      }
-      if (s.id !== undefined) {
-        R.lossy({ report }, `Mermaid holds no series id: ${s.id} is lost`, `/series/${JsonPointer.escapeToken(key)}/id`)
-      }
-      if (left > 0) {
-        R.lossy(
-          { report },
-          `${name} has a gap at ${m.rows[upTo]?.label}: the ${left} values after it are not written`,
-          `/series/${JsonPointer.escapeToken(key)}`
-        )
-      }
-      const values = Array.map(m.rows.slice(0, upTo), (r) => {
-        const note = r.notes?.[i] ?? ""
-        if (note !== "" && s.kind !== "line") {
-          R.lossy(
-            { report },
-            `Mermaid keeps point labels on lines only: ${note}`,
-            `/rows/${JsonPointer.escapeToken(r.label)}/notes/${i}`
-          )
-        }
-        return `${R.written(r.values[i] ?? 0)}${note === "" || s.kind !== "line" ? "" : ` ${R.chartQuote(note)}`}`
-      })
-      w.line(`${s.kind}${head} [${Array.join(values, ", ")}]`)
-    })
+    keys: {
+      width: "width",
+      height: "height",
+      showDataLabel: "showValues",
+      showDataLabelOutsideBar: { field: "", of: [[true]] },
+      showLegend: "legend",
+      chartOrientation: { field: "orientation", line: true }
+    }
   }
-})
+}))()
 
 /** `xychart` and `xychart-beta` text in and out. */
-export const mermaid: Mermaid.Codec<XyChart> = /*#__PURE__*/ Mermaid.make(XyChartType, grammar)
+export const mermaid = /*#__PURE__*/ Mermaid.make(XyChart, grammar)

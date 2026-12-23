@@ -121,7 +121,13 @@ const changes = Effect.gen(function*() {
   const ahead = yield* Effect.flip(board.edit(retitle("x"), { base: 9 }))
   yield* board.undo
   const same = yield* board.update((m) => m)
-  return { versions, same, refused: [nobody._tag, ahead._tag], model: live.doc.value.model, told: yield* told }
+  return {
+    versions,
+    same,
+    refused: [nobody._tag, ahead._tag],
+    model: live.committed.value.doc.model,
+    told: yield* told
+  }
 }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
 describe("a board's changes, observed", () => {
@@ -250,7 +256,7 @@ describe("a board's changes, observed", () => {
         Effect.gen(function*() {
           const { board, live } = yield* made({ bindings: [shipped], replica: "r1" })
           yield* board.edit(move("done"))
-          return named(live.doc.value.model)
+          return named(live.committed.value.doc.model)
         }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
       )
       expect(Array.map(commits(entries), (c) => c.rounds)).toEqual([1])
@@ -312,7 +318,7 @@ describe("a board's changes at their edges, observed", () => {
           const edit = yield* Effect.forkChild(board.edit(rename("Doing")), { startImmediately: true })
           const heard = yield* TxQueue.take(first)
           yield* Fiber.interrupt(edit)
-          return { heard: heard._tag, version: live.doc.value.version }
+          return { heard: heard._tag, version: live.committed.value.doc.version }
         }).pipe(
           Effect.scoped,
           Effect.provide(Testing.fixedText()),

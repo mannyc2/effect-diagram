@@ -1,12 +1,12 @@
-kanban 390x2036
+kanban 390x2056
 border #808790 #6e757e
 canvas #ffffff #111418
 subtle #f5f7f9 #161a1f
 surface #ffffff #191d23
 text #1a2028 #eceff2
 columns/error/lane Rect 12 12 358 432 r12 fill=subtle
-columns/warning/lane Rect 12 448 358 1212 r12 fill=subtle
-columns/info/lane Rect 12 1664 358 352 r12 fill=subtle
+columns/warning/lane Rect 12 448 358 1232 r12 fill=subtle
+columns/info/lane Rect 12 1684 358 352 r12 fill=subtle
 columns/error Text 28 39 start "Errors" widths=42 font=14/600 "Geist ED" fill=text
 cards/duplicate-id/box Rect 16 52 350 56 r3 fill=surface stroke=border strokeWidth=1
 cards/duplicate-id Text 28 75 start "duplicate-id: two nodes named\na. Fix: renames the later a to a-2" widths=201.7 210.5 font=14/400 leading=20 "Geist ED" fill=text
@@ -33,52 +33,52 @@ cards/unmet/box Rect 16 660 350 56 r3 fill=surface stroke=border strokeWidth=1
 cards/unmet Text 28 683 start "unmet: a nudge on a group.\nFix: removes /layout/rules/0" widths=176.6 189.3 font=14/400 leading=20 "Geist ED" fill=text
 cards/clash/box Rect 16 724 350 36 r3 fill=surface stroke=border strokeWidth=1
 cards/clash Text 28 747 start "clash: two pins, then an align" widths=187.9 font=14/400 "Geist ED" fill=text
-cards/pin-against-flow/box Rect 16 768 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/pin-against-flow Text 28 791 start "pin-against-flow: b pinned before a, its source" widths=299.9 font=14/400 "Geist ED" fill=text
-cards/unknown-engine/box Rect 16 812 350 56 r3 fill=surface stroke=border strokeWidth=1
-cards/unknown-engine Text 28 835 start "unknown-engine: the engine elk.\nFix: sets /layout/engine to layered" widths=212.3 225.4 font=14/400 leading=20 "Geist ED" fill=text
-cards/too-narrow/box Rect 16 876 350 56 r3 fill=surface stroke=border strokeWidth=1
-cards/too-narrow Text 28 899 start "too-narrow: eight steps held across,\nat 390 px. Fix: removes /layout/forms" widths=235.1 248.7 font=14/400 leading=20 "Geist ED" fill=text
-cards/scrolls/box Rect 16 940 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/scrolls Text 28 963 start "scrolls: eight steps held across, at 390 px" widths=271.1 font=14/400 "Geist ED" fill=text
-cards/omitted/box Rect 16 984 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/omitted Text 28 1007 start "omitted: a move from a domain to itself" widths=256.5 font=14/400 "Geist ED" fill=text
-cards/overflow/box Rect 16 1028 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/overflow Text 28 1051 start "overflow: a section named wider than its box" widths=292.5 font=14/400 "Geist ED" fill=text
-cards/low-contrast/box Rect 16 1072 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/low-contrast Text 28 1095 start "low-contrast: #eeeeee words on #ffffff" widths=252.6 font=14/400 "Geist ED" fill=text
-cards/small-text/box Rect 16 1116 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/small-text Text 28 1139 start "small-text: a caption under the look's floor" widths=276.8 font=14/400 "Geist ED" fill=text
-cards/series-too-close/box Rect 16 1160 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/series-too-close Text 28 1183 start "series-too-close: two series in one blue" widths=255.9 font=14/400 "Geist ED" fill=text
-cards/unknown-shape/box Rect 16 1204 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/unknown-shape Text 28 1227 start "unknown-shape: a look rule's shape blob" widths=265.2 font=14/400 "Geist ED" fill=text
-cards/unknown-marker/box Rect 16 1248 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/unknown-marker Text 28 1271 start "unknown-marker: a look rule's line end weird" widths=292.3 font=14/400 "Geist ED" fill=text
-cards/overlap/box Rect 16 1292 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/overlap Text 28 1315 start "overlap: a note on a component" widths=205.1 font=14/400 "Geist ED" fill=text
-cards/split-group/box Rect 16 1336 350 56 r3 fill=surface stroke=border strokeWidth=1
-cards/split-group Text 28 1359 start "split-group: a half-faded card with its tape\ndrawn between the photo and the caption" widths=276.8 272.8 font=14/400 leading=20 "Geist ED" fill=text
-cards/outside-safe-area/box Rect 16 1400 350 56 r3 fill=surface stroke=border strokeWidth=1
-cards/outside-safe-area Text 28 1423 start "outside-safe-area: a label\nin a reel's top 220 px, linted" widths=167.4 179.5 font=14/400 leading=20 "Geist ED" fill=text
-cards/missing-image/box Rect 16 1464 350 56 r3 fill=surface stroke=border strokeWidth=1
-cards/missing-image Text 28 1487 start "missing-image: a photo whose\naddress is SVG data, linted" widths=198.7 173.9 font=14/400 leading=20 "Geist ED" fill=text
-cards/unknown-effect/box Rect 16 1528 350 56 r3 fill=surface stroke=border strokeWidth=1
-cards/unknown-effect Text 28 1551 start "unknown-effect: a card that names a\nshadow its scene does not define, linted" widths=242.1 260.9 font=14/400 leading=20 "Geist ED" fill=text
-cards/unknown-preset/box Rect 16 1592 350 56 r3 fill=surface stroke=border strokeWidth=1
-cards/unknown-preset Text 28 1615 start "unknown-preset: a timeline that reveals a\nnode by a preset it never registered, audited" widths=271.5 287.1 font=14/400 leading=20 "Geist ED" fill=text
-columns/info Text 28 1691 start "Notes" widths=40.9 font=14/600 "Geist ED" fill=text
-cards/lossy/box Rect 16 1704 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/lossy Text 28 1727 start "lossy: an init directive" widths=141.6 font=14/400 "Geist ED" fill=text
-cards/form-changed/box Rect 16 1748 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/form-changed Text 28 1771 start "form-changed: five steps across, at 390 px" widths=280.8 font=14/400 "Geist ED" fill=text
-cards/wrapped/box Rect 16 1792 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/wrapped Text 28 1815 start "wrapped: a word wider than its card" widths=234.3 font=14/400 "Geist ED" fill=text
-cards/text-floor/box Rect 16 1836 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/text-floor Text 28 1859 start "text-floor: eight steps held across, at 390 px" widths=291.6 font=14/400 "Geist ED" fill=text
-cards/moved-label/box Rect 16 1880 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/moved-label Text 28 1903 start "moved-label: nine slices and a legend" widths=243.8 font=14/400 "Geist ED" fill=text
-cards/thinned-ticks/box Rect 16 1924 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/thinned-ticks Text 28 1947 start "thinned-ticks: a tick a day for 60 days, at 390 px" widths=316.4 font=14/400 "Geist ED" fill=text
-cards/small-target/box Rect 16 1968 350 36 r3 fill=surface stroke=border strokeWidth=1
-cards/small-target Text 28 1991 start "small-target: eight steps at 390 px, linted" widths=271 font=14/400 "Geist ED" fill=text
+cards/pin-against-flow/box Rect 16 768 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/pin-against-flow Text 28 791 start "pin-against-flow: a and b,\nits target, pinned at one x" widths=166.1 166.3 font=14/400 leading=20 "Geist ED" fill=text
+cards/unknown-engine/box Rect 16 832 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/unknown-engine Text 28 855 start "unknown-engine: the engine elk.\nFix: sets /layout/engine to layered" widths=212.3 225.4 font=14/400 leading=20 "Geist ED" fill=text
+cards/too-narrow/box Rect 16 896 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/too-narrow Text 28 919 start "too-narrow: eight steps held across,\nat 390 px. Fix: removes /layout/forms" widths=235.1 248.7 font=14/400 leading=20 "Geist ED" fill=text
+cards/scrolls/box Rect 16 960 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/scrolls Text 28 983 start "scrolls: eight steps held across, at 390 px" widths=271.1 font=14/400 "Geist ED" fill=text
+cards/omitted/box Rect 16 1004 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/omitted Text 28 1027 start "omitted: a move from a domain to itself" widths=256.5 font=14/400 "Geist ED" fill=text
+cards/overflow/box Rect 16 1048 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/overflow Text 28 1071 start "overflow: a section named wider than its box" widths=292.5 font=14/400 "Geist ED" fill=text
+cards/low-contrast/box Rect 16 1092 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/low-contrast Text 28 1115 start "low-contrast: #eeeeee words on #ffffff" widths=252.6 font=14/400 "Geist ED" fill=text
+cards/small-text/box Rect 16 1136 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/small-text Text 28 1159 start "small-text: a caption under the look's floor" widths=276.8 font=14/400 "Geist ED" fill=text
+cards/series-too-close/box Rect 16 1180 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/series-too-close Text 28 1203 start "series-too-close: two series in one blue" widths=255.9 font=14/400 "Geist ED" fill=text
+cards/unknown-shape/box Rect 16 1224 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/unknown-shape Text 28 1247 start "unknown-shape: a look rule's shape blob" widths=265.2 font=14/400 "Geist ED" fill=text
+cards/unknown-marker/box Rect 16 1268 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/unknown-marker Text 28 1291 start "unknown-marker: a look rule's line end weird" widths=292.3 font=14/400 "Geist ED" fill=text
+cards/overlap/box Rect 16 1312 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/overlap Text 28 1335 start "overlap: a note on a component" widths=205.1 font=14/400 "Geist ED" fill=text
+cards/split-group/box Rect 16 1356 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/split-group Text 28 1379 start "split-group: a half-faded card with its tape\ndrawn between the photo and the caption" widths=276.8 272.8 font=14/400 leading=20 "Geist ED" fill=text
+cards/outside-safe-area/box Rect 16 1420 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/outside-safe-area Text 28 1443 start "outside-safe-area: a label\nin a reel's top 220 px, linted" widths=167.4 179.5 font=14/400 leading=20 "Geist ED" fill=text
+cards/missing-image/box Rect 16 1484 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/missing-image Text 28 1507 start "missing-image: a photo whose\naddress is SVG data, linted" widths=198.7 173.9 font=14/400 leading=20 "Geist ED" fill=text
+cards/unknown-effect/box Rect 16 1548 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/unknown-effect Text 28 1571 start "unknown-effect: a card that names a\nshadow its scene does not define, linted" widths=242.1 260.9 font=14/400 leading=20 "Geist ED" fill=text
+cards/unknown-preset/box Rect 16 1612 350 56 r3 fill=surface stroke=border strokeWidth=1
+cards/unknown-preset Text 28 1635 start "unknown-preset: a timeline that reveals a\nnode by a preset it never registered, audited" widths=271.5 287.1 font=14/400 leading=20 "Geist ED" fill=text
+columns/info Text 28 1711 start "Notes" widths=40.9 font=14/600 "Geist ED" fill=text
+cards/lossy/box Rect 16 1724 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/lossy Text 28 1747 start "lossy: an init directive" widths=141.6 font=14/400 "Geist ED" fill=text
+cards/form-changed/box Rect 16 1768 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/form-changed Text 28 1791 start "form-changed: five steps across, at 390 px" widths=280.8 font=14/400 "Geist ED" fill=text
+cards/wrapped/box Rect 16 1812 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/wrapped Text 28 1835 start "wrapped: a word wider than its card" widths=234.3 font=14/400 "Geist ED" fill=text
+cards/text-floor/box Rect 16 1856 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/text-floor Text 28 1879 start "text-floor: eight steps held across, at 390 px" widths=291.6 font=14/400 "Geist ED" fill=text
+cards/moved-label/box Rect 16 1900 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/moved-label Text 28 1923 start "moved-label: nine slices and a legend" widths=243.8 font=14/400 "Geist ED" fill=text
+cards/thinned-ticks/box Rect 16 1944 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/thinned-ticks Text 28 1967 start "thinned-ticks: a tick a day for 60 days, at 390 px" widths=316.4 font=14/400 "Geist ED" fill=text
+cards/small-target/box Rect 16 1988 350 36 r3 fill=surface stroke=border strokeWidth=1
+cards/small-target Text 28 2011 start "small-target: eight steps at 390 px, linted" widths=271 font=14/400 "Geist ED" fill=text

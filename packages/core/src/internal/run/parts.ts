@@ -16,7 +16,7 @@
  * `pictured`: its drawing painted in the look as `draw` paints it, taken apart so, each leaf as large as its marks
  * reach within the drawing (`"reach"`); the draw's own painting, run again over marks painted already, leaves them as
  * they are. The painted scene is kept beside the visual (`compiled`): what the visual compiles back to, so fitting
- * measures each attempt by it and lays out only the one it keeps (`finish`).
+ * measures each attempt by it and lays out only the one it keeps (`painted`).
  */
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -139,7 +139,7 @@ export const compiled = (visual: Visual.Visual): Scene.Scene | undefined => pain
 
 /**
  * A drawn scene as a type's visual: painted in the attempt's look as `draw` paints it, then taken apart. Unobserved:
- * this painting is each attempt's, and the draw's own painting of the fitted scene (`Pipeline.finishWith`) is the one
+ * this painting is each attempt's, and the draw's own painting of the fitted scene (`painted`) is the one
  * it tells, once a draw however many attempts fitting runs.
  */
 const visualOf = (

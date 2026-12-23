@@ -211,4 +211,22 @@ layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {
           ["unmet", "/layout/rules/2"]
         ])
     }))
+
+  it("writes a namespace in another with no label its name says", () => {
+    const text = "classDiagram\n" +
+      "  namespace Company {\n" +
+      "    namespace Engineering {\n" +
+      "      class A\n" +
+      "    }\n" +
+      "    namespace Sales[\"The sales team\"] {\n" +
+      "      class B\n" +
+      "    }\n" +
+      "  }\n"
+    expect(write(read(text)).text).toBe(text)
+  })
+
+  it("says an error for a member with a brace, where Mermaid ends the class", () => {
+    const { problems } = write({ classes: [{ id: "A", members: ["x{y"] }], relations: [] })
+    expect(problems[0]).toMatchObject({ severity: "error", message: "Mermaid reads no brace in a member: x{y" })
+  })
 })

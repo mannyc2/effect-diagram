@@ -8,7 +8,7 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Mermaid from "@effect-diagram/core/Mermaid"
-import type * as Grammar from "@effect-diagram/grammar/Grammar"
+import type * as Form from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import type * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
@@ -52,8 +52,7 @@ export interface Entry {
   // oxlint-disable-next-line typescript/no-explicit-any -- one record holds every type's codec
   readonly mermaid: Mermaid.Codec<any>
   /** Its grammar: the keyword and aliases a text names it by, and whether their case matters. */
-  // oxlint-disable-next-line typescript/no-explicit-any -- as `mermaid`
-  readonly grammar: Grammar.Grammar<any>
+  readonly grammar: Pick<Form.Form, "keyword" | "aliases" | "ignoreCase">
 }
 
 /** Each type's Mermaid module, by folder, typed by its own model (`byFolder.flowchart.mermaid` reads flowcharts). */

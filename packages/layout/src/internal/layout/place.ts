@@ -9,10 +9,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
-import { rounded, straight } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
-
-export { rounded, straight }
 
 type Graph = Layout.Graph
 type Placed = Layout.Placed
@@ -90,14 +87,14 @@ export const targetIds = (t: Layout.Targets): ReadonlyArray<string> => ("length"
 export const indexOf = (graph: Graph): Map<string, number> =>
   new Map(Array.map(graph.nodes, (node, i) => [node.id, i] as const))
 
-/** A rule's targets as node indexes, in the rule's order; ids that name no node are left out. */
+/** A rule's targets as node indexes, in the rule's order, each once; ids that name no node are left out. */
 export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): Array<number> => {
-  const out: Array<number> = []
+  const out = new Set<number>()
   for (const id of targetIds(t)) {
     const i = index.get(id)
-    if (i !== undefined) out.push(i)
+    if (i !== undefined) out.add(i)
   }
-  return out
+  return [...out]
 }
 
 /** Puts `t`'s members in the slots they hold in `seq`, in `t`'s order (an `Order` rule over a sequence). */
@@ -118,18 +115,11 @@ export const ordered = (graph: Graph, index: ReadonlyMap<string, number>): Array
 export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => {
   const groupIx = new Map(Array.map(graph.groups, (g, i) => [g.id, i] as const))
   const parentOf = new Map<string, string>()
-  for (const g of graph.groups) {
-    if (g.parent !== undefined && groupIx.has(g.parent) && g.parent !== g.id) parentOf.set(g.id, g.parent)
-  }
-  for (const g of graph.groups) {
-    const seen = new Set([g.id])
-    for (let at = parentOf.get(g.id); at !== undefined; at = parentOf.get(at)) {
-      if (seen.has(at)) {
-        parentOf.delete(g.id)
-        break
-      }
-      seen.add(at)
-    }
+  // Of groups round one another, the first is inside none.
+  for (const { id, parent } of Array.reverse(graph.groups)) {
+    let around = parent
+    while (around !== undefined && around !== id) around = parentOf.get(around)
+    if (parent !== undefined && groupIx.has(parent) && around !== id) parentOf.set(id, parent)
   }
   const groupRules = new Map<string, GroupRule>()
   for (const r of graph.rules) if (isGroup(r)) groupRules.set(r.group, r)
@@ -139,18 +129,8 @@ export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => 
     const g = graph.nodes[ni]?.group
     return g !== undefined && groupIx.has(g) ? g : ""
   }
-  const chains = new Map<string, Array<string>>()
-  const chainOf = (id: string): ReadonlyArray<string> => {
-    const cached = chains.get(id)
-    if (cached !== undefined) return cached
-    const out: Array<string> = []
-    chains.set(id, out)
-    for (let c = containerOf(id); out.length <= graph.groups.length + 1; c = parentOf.get(c) ?? "") {
-      out.push(c)
-      if (c === "") break
-    }
-    return out
-  }
+  const outward = (g: string): ReadonlyArray<string> => g === "" ? [g] : [g, ...outward(parentOf.get(g) ?? "")]
+  const chainOf = (id: string): ReadonlyArray<string> => outward(containerOf(id))
   const directionOf = (g: string): Layout.Direction =>
     g === "" ? graph.direction : groupRules.get(g)?.direction ?? directionOf(parentOf.get(g) ?? "")
   return { groupIx, parentOf, groupRules, containerOf, chainOf, directionOf }
@@ -246,7 +226,7 @@ export const pinsOf = (graph: Graph): Map<string, Pin> => {
 }
 
 /** The middle of the side of a box that faces `(tx, ty)`, and the way out of it. */
-export const facing = (cx: number, cy: number, w: number, h: number, tx: number, ty: number): End => {
+export const facing = ([cx, cy, w, h]: Box, tx: number, ty: number): End => {
   const dx = tx - cx
   const dy = ty - cy
   if (Math.abs(dx) * h > Math.abs(dy) * w) return dx > 0 ? [cx + w / 2, cy, 1, 0] : [cx - w / 2, cy, -1, 0]
@@ -278,36 +258,36 @@ export const sideVector = (side: Layout.Side, dir: Layout.Direction): readonly [
   return fy !== 0 ? [s, 0] : [0, s]
 }
 
-/** Where a line end leaves a box: its `Port` side when asked, else the side facing `(ox, oy)`. */
-export const portEnd = (
-  cx: number,
-  cy: number,
-  w: number,
-  h: number,
-  ox: number,
-  oy: number,
-  side: Layout.Side | undefined,
-  dir: Layout.Direction
-): End => {
-  if (side === undefined) return facing(cx, cy, w, h, ox, oy)
+/** Where a line end leaves a box: its `Port` side when asked, else the side facing the `other` box. */
+export const portEnd = (box: Box, other: Box, side: Layout.Side | undefined, dir: Layout.Direction): End => {
+  if (side === undefined) return facing(box, other[0], other[1])
+  const [cx, cy, w, h] = box
   const [vx, vy] = sideVector(side, dir)
   return [cx + (vx * w) / 2, cy + (vy * h) / 2, vx, vy]
 }
 
-/** Each line end's side from `Port` rules, keyed `line \0 from|to`. */
-export const portSides = (graph: Graph): Map<string, Layout.Side> => {
-  const out = new Map<string, Layout.Side>()
+/** What `Port` rules ask of a line's end: its side, and its place among the ends on that side. */
+interface Port {
+  readonly side: Layout.Side
+  readonly order: number | undefined
+}
+
+/** What the graph's `Port` rules ask of each line's end, the last rule winning. */
+export const portsOf = (graph: Graph): (line: string, end: "from" | "to") => Port | undefined => {
+  const out = { from: new Map<string, Port>(), to: new Map<string, Port>() }
   for (const r of graph.rules) {
     if (!isPort(r)) continue
     for (const id of targetIds(r.lines)) {
-      if (r.end !== "to") out.set(`${id}\u0000from`, r.side)
-      if (r.end !== "from") out.set(`${id}\u0000to`, r.side)
+      for (const end of r.end === "both" ? ["from", "to"] as const : [r.end]) {
+        out[end].set(id, { side: r.side, order: r.order ?? out[end].get(id)?.order })
+      }
     }
   }
-  return out
+  return (line, end) => out[end].get(line)
 }
 
-const loop = (cx: number, cy: number, w: number, h: number): Float64Array => {
+/** A line from a box to itself: out of its right side a quarter of its height above the middle, and back below it. */
+export const loop = ([cx, cy, w, h]: Box): Float64Array => {
   const r = Math.max(14, h / 2)
   const x = cx + w / 2
   return Float64Array.of(x, cy - h / 4, x + r, cy - h / 4 - r / 2, x + r, cy + h / 4 + r / 2, x, cy + h / 4)
@@ -324,65 +304,29 @@ export const routeAll = (
   keep: (k: number) => boolean = () => true,
   dirOf: (i: number) => Layout.Direction = () => graph.direction
 ): Array<Float64Array> => {
-  const sides = portSides(graph)
+  const ports = portsOf(graph)
+  const boxAt = (i: number): Box => [v(x, i), v(y, i), v(w, i), v(h, i)]
   return Array.map(graph.edges, (e, k) => {
     const a = index.get(e.from)
     const b = index.get(e.to)
     if (a === undefined || b === undefined || !keep(k)) return NONE
-    const ax = v(x, a)
-    const ay = v(y, a)
-    const aw = v(w, a)
-    const ah = v(h, a)
-    if (a === b) return loop(ax, ay, aw, ah)
-    const bx = v(x, b)
-    const by = v(y, b)
-    const bw = v(w, b)
-    const bh = v(h, b)
-    return link(
-      portEnd(ax, ay, aw, ah, bx, by, sides.get(`${e.id}\u0000from`), dirOf(a)),
-      portEnd(bx, by, bw, bh, ax, ay, sides.get(`${e.id}\u0000to`), dirOf(b))
+    const from = boxAt(a)
+    const to = boxAt(b)
+    return a === b ? loop(from) : link(
+      portEnd(from, to, ports(e.id, "from")?.side, dirOf(a)),
+      portEnd(to, from, ports(e.id, "to")?.side, dirOf(b))
     )
   })
 }
 
 /** The placement with every line an engine left unrouted given a curve between facing sides (or its ports). */
 export const withRoutes = (graph: Graph, placed: Placed): Placed => {
-  if (Array.every(graph.edges, (_, k) => (placed.routes[k]?.length ?? 0) >= 4)) return placed
+  const routed = (k: number) => (placed.routes[k]?.length ?? 0) >= 4
+  if (Array.every(graph.edges, (_, k) => routed(k))) return placed
   const index = indexOf(graph)
   const { h, w } = sizes(graph, index)
-  const fill = routeAll(graph, index, placed.x, placed.y, w, h)
-  return {
-    ...placed,
-    routes: Array.map(graph.edges, (
-      _,
-      k
-    ) => ((placed.routes[k]?.length ?? 0) >= 4 ? placed.routes[k] ?? NONE : fill[k] ?? NONE))
-  }
-}
-
-/** `Align` rules a placement misses: its parts' centres, or their starts or ends (`at`), apart. */
-export const misaligned = (
-  graph: Graph,
-  index: ReadonlyMap<string, number>,
-  x: Float64Array,
-  y: Float64Array,
-  size: { readonly w: Float64Array; readonly h: Float64Array }
-): Array<Rule> => {
-  const out: Array<Rule> = []
-  for (const r of graph.rules) {
-    if (!isAlign(r)) continue
-    const [at, ext] = r.axis === "x" ? [x, size.w] : [y, size.h]
-    const side = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
-    let lo = Infinity
-    let hi = -Infinity
-    for (const i of members(r.targets, index)) {
-      const p = v(at, i) + side * v(ext, i)
-      lo = Math.min(lo, p)
-      hi = Math.max(hi, p)
-    }
-    if (hi - lo > 0.5) out.push(r)
-  }
-  return out
+  const fill = routeAll(graph, index, placed.x, placed.y, w, h, (k) => !routed(k))
+  return { ...placed, routes: Array.map(fill, (r, k) => (routed(k) ? placed.routes[k] ?? r : r)) }
 }
 
 /** A flat engine's placement from its centres: the extent, and routes between the boxes. */
@@ -391,8 +335,7 @@ export const finishPlaced = (
   index: ReadonlyMap<string, number>,
   x: Float64Array,
   y: Float64Array,
-  size: { readonly w: Float64Array; readonly h: Float64Array },
-  unmet: Array<Rule>
+  size: { readonly w: Float64Array; readonly h: Float64Array }
 ): Placed => {
   let width = 0
   let height = 0
@@ -400,7 +343,7 @@ export const finishPlaced = (
     width = Math.max(width, v(x, i) + v(size.w, i) / 2)
     height = Math.max(height, v(y, i) + v(size.h, i) / 2)
   }
-  return { width, height, x, y, routes: routeAll(graph, index, x, y, size.w, size.h), groups: NONE, unmet }
+  return { width, height, x, y, routes: routeAll(graph, index, x, y, size.w, size.h), groups: NONE, unmet: [] }
 }
 
 /** An engine's one round said to the sink (`done`, the nodes it placed) when it takes `SOLVER`. */

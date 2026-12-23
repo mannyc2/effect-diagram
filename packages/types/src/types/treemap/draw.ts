@@ -19,6 +19,7 @@ import * as D from "@effect-diagram/core/kit/Draw"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import { kidsOf } from "@effect-diagram/core/kit/Tree"
 import type * as Part from "@effect-diagram/doc/Part"
+import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -260,7 +261,7 @@ const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
   const { m } = s
   const { categorical } = attempt.look.light
   const { height = HEIGHT, valueFormat = VALUE_FORMAT } = model
-  const width = Math.min(model.width ?? WIDTH, Math.max(200, s.room))
+  const width = Number.clamp(s.room, { minimum: 200, maximum: model.width ?? WIDTH })
   const { leaves, roots } = grow(model)
   const crowd = Number.clamp(Math.log10((width * height) / Math.max(1, leaves) / 800), { minimum: 0, maximum: 1 })
   const side = Math.round(3 + 3 * crowd)
@@ -271,53 +272,66 @@ const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
     said.add(n)
     s.say(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`)
   }
-  for (const { box, branch, depth, head, kids, n, value } of cells) {
+  /** A cell's box: a leaf in its branch's wash, a section in the greys, by its depth, bare when it has no header. */
+  const boxed = ({ box, branch, depth, head, kids, n }: Cell, own: Look.Style) => {
     const [x, y, w, h] = box
+    const part = `nodes/${n.id}`
+    const wash = categorical[branch % categorical.length] ?? attempt.look.light.accent
+    const fill = kids.length === 0
+      ? s.tint(wash, "subtle", "")
+      : head === 0
+      ? "none"
+      : depth % 2 === 0
+      ? "subtle"
+      : "muted"
+    const paint = { fill, stroke: own.stroke ?? (head > 0 ? "border" : "none"), strokeWidth: m.stroke.border }
+    const role = kids.length > 0 ? "group" : "node"
+    s.put(part, [x + w / 2, y + h / 2])
+    s.rect(part, "", box, paint, { role, radius: Math.min(4, Math.min(w, h) / 4) })
+  }
+  /** A cell's words in its box, in this colour unless its own: its name, cut short or not, and its value or none. */
+  const worded = ({ box: [, , w, h], head, kids, n, value }: Cell, own: Look.Style) => {
+    // On an author's fill, `ink`: the paint picks the look's text that reads there, in each scheme.
+    const ink = own.color ?? (own.fill === undefined ? undefined : "ink")
+    const amount = s.words(model.showValues ?? SHOW_VALUES ? fmt(value) : undefined, "caption", {
+      fill: ink ?? "text2"
+    })
+    const set = { weight: own.weight, fill: ink ?? "text" }
+    const name = n.name ?? n.id
+    if (kids.length === 0) {
+      const label = fitted(s, name, set, [w - 8, h], amount.given && amount.width <= w - 8 ? amount.height : h)
+      return label && { ...label, amount }
+    }
+    // A section's name at the start of its header, its value at the end where the name keeps three captions.
+    const across = w - 2 * side - 4
+    const left = across - amount.width - 12
+    const valued = amount.given && head === HEADER && left >= 3 * amount.font.size
+    const label = held(s, name, "caption", { ...set, weight: own.weight ?? 600 }, valued ? left : across, 1)
+    return label && { ...label, valued, amount }
+  }
+  for (const cell of cells) {
+    const { box: [x, y, w, h], head, kids, n } = cell
     if (w < 1 || h < 1) {
       say("omitted", n, " has no room to be drawn")
       continue
     }
     const part = `nodes/${n.id}`
     const section = kids.length > 0
-    const role = section ? "group" : "node"
-    const own = attempt.style(part, role)
-    const wash = categorical[branch % categorical.length] ?? attempt.look.light.accent
-    const fill = !section ? s.tint(wash, "subtle", "") : head === 0 ? "none" : depth % 2 === 0 ? "subtle" : "muted"
-    const paint = { fill, stroke: own.stroke ?? (head > 0 ? "border" : "none"), strokeWidth: m.stroke.border }
-    s.put(part, [x + w / 2, y + h / 2])
-    s.rect(part, "", box, paint, { role, radius: Math.min(4, Math.min(w, h) / 4) })
-    if (section ? head === 0 : h - 4 < m.type.caption.line) {
-      say("omitted", n, "'s name is not drawn: its box is too small")
-      continue
-    }
-    // On an author's fill, `ink`: the paint picks the look's text that reads there, in each scheme.
-    const ink = own.color ?? (own.fill === undefined ? undefined : "ink")
-    const name = n.name ?? n.id
-    const shown = model.showValues ?? SHOW_VALUES ? fmt(value) : undefined
-    const amount = s.words(shown, "caption", { fill: ink ?? "text2" })
-    const set = { weight: own.weight ?? (section ? 600 : undefined), fill: ink ?? "text" }
-    // A section's name at the start of its header, its value at the end where the name keeps three captions.
-    const across = section ? w - 2 * side - 4 : w - 8
-    const left = across - amount.width - 12
-    const beside = amount.given && head === HEADER && left >= 3 * amount.font.size
-    const heading = () => {
-      const label = held(s, name, "caption", set, beside ? left : across, 1)
-      return label && { ...label, valued: beside }
-    }
-    const label = section
-      ? heading()
-      : fitted(s, name, set, [across, h], amount.given && amount.width <= across ? amount.height : h)
+    const own = attempt.style(part, section ? "group" : "node")
+    boxed(cell, own)
+    const bare = section ? head === 0 : h - 4 < m.type.caption.line
+    const label = bare ? undefined : worded(cell, own)
     if (label === undefined) {
       say("omitted", n, "'s name is not drawn: its box is too small")
       continue
     }
-    const { short, valued, words } = label
-    const middle = y + (head > 0 ? head : h) / 2
+    const { amount, short, valued, words } = label
     if (section) {
+      const middle = y + head / 2
       s.text(part, "label", words, [x + side + 2, middle - words.height / 2])
       if (valued) s.text(part, "value", amount, [x + w - side - 2, middle - amount.height / 2], { anchor: "end" })
     } else {
-      const top = middle - (words.height + (valued ? amount.height : 0)) / 2
+      const top = y + (h - words.height - (valued ? amount.height : 0)) / 2
       s.text(part, "label", words, [x + w / 2, top], { anchor: "middle" })
       if (valued) s.text(part, "value", amount, [x + w / 2, top + words.height], { anchor: "middle" })
     }

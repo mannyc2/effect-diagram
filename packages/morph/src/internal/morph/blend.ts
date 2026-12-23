@@ -12,6 +12,7 @@
  * into a `BlendPlan`: marks keyed, and each key's read by the engine a transition's pairs are read by (`engine.ts`).
  * The second is arithmetic over the plan at the weights given. Plain.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -19,12 +20,10 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import {
-  apartOf,
   crossedAt,
   type Frame,
   frameOf,
   guardedAt,
-  heldAt,
   markAt,
   placeOf,
   type Reading,
@@ -33,10 +32,9 @@ import {
   slotsIn,
   weightsOf
 } from "./engine.ts"
+import { type Holding, holdingOf, type TransformOptions, transformsOf } from "./held.ts"
 import { defined, isText } from "./marks.ts"
-import { type Apart, apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { type Contrast, floorsOf, guard, type Guarded, namer, paintsOf, type Space } from "./paint.ts"
-import { type Posed, posedOf } from "./pose.ts"
 import { asCopy, asMain, type Held } from "./text.ts"
 
 type Mark = Scene.Mark
@@ -49,13 +47,11 @@ type Mark = Scene.Mark
 // weights cross. A group one state alone draws is that state's: its marks fade with that state's weight, so the group
 // does not fade as well.
 
-/** One group across the states that draw it, heaviest first: the groups, their transforms and poses taken apart. */
+/** One group across the states that draw it, heaviest first: the groups, and what holds them at any weights. */
 interface GroupSlot {
   readonly groups: Array.NonEmptyReadonlyArray<Scene.Group>
   readonly states: ReadonlyArray<number>
-  readonly anchor: number
-  readonly apart: Apart | undefined
-  readonly posed: Posed | undefined
+  readonly held: Holding | undefined
   readonly fades: boolean
 }
 
@@ -79,9 +75,7 @@ const groupSlots = (
     return {
       groups,
       states: drawnIn,
-      anchor: placeOf(drawnIn, anchor),
-      apart: apartOf(groups),
-      posed: posedOf(groups, groups[0]),
+      held: holdingOf(groups, groups[0], placeOf(drawnIn, anchor)),
       fades: Array.some(groups, (g) => g.opacity !== undefined)
     }
   })
@@ -95,7 +89,7 @@ const mixedGroup = (slot: GroupSlot, ws: ReadonlyArray<number>, options: Transfo
   if (slot.groups.length < 2 || !(sum > 0)) return first
   return {
     ...first,
-    ...heldAt(slot, weights, options),
+    ...slot.held?.(weights, options),
     ...(slot.fades && {
       opacity: Array.reduce(slot.groups, 0, (s, g, j) => s + (g.opacity ?? 1) * (weights[j] ?? 0)) / sum
     })
@@ -244,7 +238,7 @@ interface Lineup {
   readonly defs: Scene.Scene["defs"]
   readonly slots: ReadonlyArray<Slot>
   readonly groups: ReadonlyArray<GroupSlot>
-  readonly camera: Apart | undefined
+  readonly camera: ReturnType<typeof transformsOf> | undefined
 }
 
 /** A blend's first stage: some states' marks by key, under some options, and each lineup asked of them so far. */
@@ -341,7 +335,7 @@ const lineupOf = (
     slots: slotsOf(plan.lists, live, reading),
     groups: groupSlots(states, live, options.anchor),
     camera: Array.some(live, (i) => states[i]?.camera !== undefined)
-      ? apart(Array.map(live, (i) => states[i]?.camera ?? ID))
+      ? transformsOf(Array.map(live, (i) => states[i]?.camera ?? Geometry.ID))
       : undefined
   }
   if (plan.lineups.size >= LINEUPS) {
@@ -440,6 +434,6 @@ export const blendScene = (
     marks,
     ...(defs !== undefined && { defs }),
     ...(groups.length > 0 && { groups: Array.map(groups, (g) => mixedGroup(g, ws, options)) }),
-    ...(camera !== undefined && { camera: blendApart(camera, Array.map(live, (i) => ws[i] ?? 0), options) })
+    ...(camera !== undefined && { camera: camera(Array.map(live, (i) => ws[i] ?? 0), options) })
   }
 }

@@ -30,7 +30,7 @@ const trimmed = (marks: Histories.Marks, after: (board: Board.Board<Model>) => E
     yield* board.mark("m")
     for (const name of ["d", "e"]) yield* board.edit(retitle(name))
     yield* after(board)
-    const doc = live.doc.value
+    const doc = live.committed.value.doc
     return {
       title: named(doc.model).title,
       version: doc.version,

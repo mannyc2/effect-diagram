@@ -10,6 +10,7 @@ import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
+import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
@@ -37,6 +38,8 @@ const pngHeader = (width: number, height: number): Uint8Array => {
 /** One request the web answered: where to, the addresses it was handed, and whether its response was let go. */
 interface Exchange {
   readonly href: string
+  /** The trace headers it was asked with. */
+  readonly trace: ReadonlyArray<string>
   readonly pinned: Option.Option<{ readonly hostname: string; readonly addresses: ReadonlyArray<string> }>
   readonly signal: AbortSignal
   readonly body: { ended: boolean; cancelled: boolean }
@@ -83,6 +86,7 @@ const web = (answers: Readonly<Record<string, Answer>>) => {
         )
         exchanges.push({
           href: url.href,
+          trace: Array.filter(["b3", "traceparent", "tracestate"], (name) => Headers.has(request.headers, name)),
           pinned: Context.getOption(fiber.context, Assets.PinnedHost),
           signal,
           body,
@@ -117,6 +121,18 @@ const resolver = (table: Readonly<Record<string, ReadonlyArray<string>>>) => (ho
   Effect.succeed(table[hostname] ?? ["93.184.216.34"])
 
 describe("Assets.layerHttp: the connection", () => {
+  it.effect("tells an outside host nothing of the trace it is fetched in, on any hop", () =>
+    Effect.gen(function*() {
+      const { exchanges, outcome } = yield* Effect.withSpan(
+        through("https://a.test/dot.png", {}, {
+          "https://a.test/dot.png": { status: 302, headers: { location: "https://b.test/dot.png" }, body: DOT }
+        }),
+        "page"
+      )
+      expect(outcome).toBe("image/png")
+      expect(Array.map(exchanges, (e) => e.trace)).toEqual([[], []])
+    }))
+
   it.effect("is handed the addresses checked for its host, in their one canonical form, on every hop", () =>
     Effect.gen(function*() {
       const resolveHost = resolver({

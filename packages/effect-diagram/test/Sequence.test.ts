@@ -212,7 +212,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
   it("reports lines it cannot read with their span, and what Mermaid cannot hold as lossy", () => {
     const at = (text: string) => Array.map(readAll(text).problems, (p) => [p.message, p.span])
     expect(at("sequenceDiagram\n  A->>B: ok\n  A=>B: no")[0]).toEqual([
-      "line 3: does not read: A=>B: no",
+      "line 3: does not read: A=>B: no; expected a participant, a message such as Ann->>Bob: Hi, a note or a block",
       { line: 3, column: 3, endLine: 3, endColumn: 11 }
     ])
     expect(at("sequenceDiagram\n  else y")[0]?.[0]).toBe("line 2: else is outside the block that takes it")
@@ -231,12 +231,18 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
         in: "again"
       }]
     })
+    // The text has the box round a and c, with b after it, and an arrow with one head: ids come from order and kind.
     expect(Array.map(problems, (p) => p.message)).toEqual([
-      "box ids are made from their order; front is read back as box1",
-      "box front stands in two places; written as two boxes",
-      "box ids are made from their order; front is read back as box1",
-      "block ids are made from their kind; again is read back as loop1",
-      "Mermaid has no arrow for a cross head at both; written at the receiver"
+      "/participants/a/box reads back as \"box1\"",
+      "/participants/b is not kept",
+      "/participants/c/box reads back as \"box1\"",
+      "the text adds {\"id\":\"b\"} at /participants",
+      "/boxes/front is not kept",
+      "the text adds {\"id\":\"box1\",\"label\":\"Front\"} at /boxes",
+      "/steps/again is not kept",
+      "the text adds {\"type\":\"loop\",\"id\":\"loop1\"} at /steps/a->b",
+      "/steps/a->b/ends is not kept",
+      "/steps/a->b/in reads back as \"loop1\""
     ])
   })
 

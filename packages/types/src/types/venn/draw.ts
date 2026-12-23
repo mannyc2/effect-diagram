@@ -163,7 +163,7 @@ const regionsOf = (s: S.Sheet, model: Venn) => {
     const region = regions.get(Layout.keyOf(t.in))
     if (region === undefined) {
       const why = t.in.length === 0 ? "in no set" : "where the diagram states no region"
-      omit(`texts/${JsonPointer.escapeToken(part.slice(6))}`, `${t.id} is written ${why}`)
+      omit(`texts/${JsonPointer.escapeToken(String.slice(part, 6))}`, `${t.id} is written ${why}`)
     } else region.lines.push({ part, name: "", text: t.label ?? t.id, step: "caption", style: styleOf([t.id]) })
   }
   return [...regions.values()]
@@ -214,10 +214,10 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
     })
   )
   const [left, top, right, low] = circles.length === 0 ? [0, 0, 1, 1] : [
-    Math.min(...Array.map(circles, (c) => c.x - c.r)),
-    Math.min(...Array.map(circles, (c) => c.y - c.r)),
-    Math.max(...Array.map(circles, (c) => c.x + c.r)),
-    Math.max(...Array.map(circles, (c) => c.y + c.r))
+    Number.ReducerMin.combineAll(Array.map(circles, (c) => c.x - c.r)),
+    Number.ReducerMin.combineAll(Array.map(circles, (c) => c.y - c.r)),
+    Number.ReducerMax.combineAll(Array.map(circles, (c) => c.x + c.r)),
+    Number.ReducerMax.combineAll(Array.map(circles, (c) => c.y + c.r))
   ]
   const span = right - left
   const scale = Math.min(base * growth, Math.max(LEAST, s.room) / span)
@@ -259,7 +259,7 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
       ...(opacity === undefined ? {} : { opacity })
     }
     const points = Array.map(outline, (v, i) => v + (i % 2 === 0 ? dx : dy))
-    s.path({ part, key: part.slice(9), row }, "", points, paint, { role: "group", closed: true })
+    s.path({ part, key: String.slice(part, 9), row }, "", points, paint, { role: "group", closed: true })
   }
   for (const { lines, row, spot } of placed) {
     // What is still too wide for its region wraps to it, between words.
@@ -267,7 +267,7 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
     let top = spot.y * scale - height / 2
     for (const [{ name, part, text }, w] of Array.zip(lines, words)) {
       const [dx, dy] = s.nudge(part)
-      const of = { part, key: part.slice(part.indexOf("/") + 1), row }
+      const of = { part, key: String.replace(part, /^[^/]*\//, ""), row }
       s.text(of, name, w, [spot.x * scale + dx, top + dy], { anchor: "middle" })
       if (w.fill !== "text" && s.ink.ratio(w.fill, "canvas") < 4.5) {
         s.say("low-contrast", `/${part}`, `${text} in ${w.fill} is under 4.5:1 on the canvas`)

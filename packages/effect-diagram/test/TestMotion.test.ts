@@ -76,14 +76,14 @@ describe("TestMotion", () => {
         { _tag: "Show", scene: pie, transition: { duration: 600 } }
       ])
       const motion = yield* TestMotion.make(timeline)
-      expect(Testing.geometry(yield* motion.scene, "rows/a.#0", { inside: box(bars, "rows/a.#0") }).ok).toBe(true)
+      expect(Testing.geometry(yield* motion.scene, "rows/a#0", { inside: box(bars, "rows/a#0") }).ok).toBe(true)
 
       // 300 ms is the 18th frame at 60 fps, shown exactly: the bar, now the slice's outline, has left the bar's
       // place and not reached the slice's; it lies in the box between them (ease-in-out is halfway at the middle).
       const mid = yield* motion.advance(300)
       expect(mid).toEqual(timeline.at(300))
       for (const row of ["a", "b", "c"]) {
-        const from = box(bars, `rows/${row}.#0`)
+        const from = box(bars, `rows/${row}#0`)
         const to = box(pie, `slices/${row}`)
         expect(Testing.geometry(mid, `slices/${row}`, { inside: hull(from, to) }).ok).toBe(true)
         expect(Testing.geometry(mid, `slices/${row}`, { inside: halfway(from, to) }, 1).ok).toBe(true)

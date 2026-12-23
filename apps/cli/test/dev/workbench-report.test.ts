@@ -347,16 +347,9 @@ describe("the workbench's report: swimlanes (src/dev/workbench/lanes.ts)", () =>
   })
 
   it("marks a span that began and never ended, open to the run's end, and not one that did end", () => {
-    const crumb = (spanId: string, name: string, at: number): Observe.BreadcrumbRecord => ({
-      traceId: "t1",
-      spanId,
-      name: `effect-diagram/${name}`,
-      startMs: T0 + at,
-      attributes: {}
-    })
     const bundle = {
       ...runOf([entry(90, { _tag: "CacheOp", cache: "c", op: "hit" })], [spanned("d", "draw", 0, 4)]),
-      breadcrumbs: [crumb("d", "draw", 0), crumb("hung", "layout", 5)]
+      breadcrumbs: [spanned("d", "draw", 0, 0), spanned("hung", "layout", 5, 0)]
     }
     const { swimlanes } = reportOf(bundle)
     expect(Array.flatMap(swimlanes.lanes, (l) => Array.map(l.spans, (s) => [s.id, s.open, s.startMs, s.endMs])))

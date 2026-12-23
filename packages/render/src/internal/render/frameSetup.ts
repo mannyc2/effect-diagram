@@ -10,7 +10,7 @@ import { resolveAll } from "./assets.ts"
 import { toDataUrl } from "./dataUrl.ts"
 import { sizeOf } from "./imageHeader.ts"
 import type { Format, PngError, Rasterizer, Session } from "./rasterizer.ts"
-import { pictureAt, reserved } from "./resvg.ts"
+import { pictureAt } from "./resvg.ts"
 import { stored } from "./storedPng.ts"
 
 /** How far past its own size a picture is kept: a quarter, so a frame that draws it a little larger stays sharp. */
@@ -62,28 +62,36 @@ const drawn = (
   )
 }
 
-const entry = (href: string, bytes: Uint8Array): readonly [string, Uint8Array] => [href, bytes]
+/** A picture as frames name it: its reserved address, and its bytes. */
+type Named = readonly [address: string, bytes: Effect.Effect<Uint8Array, PngError>]
 
 /**
- * Each picture's bytes under its reserved address: read once, and scaled down once where every frame draws it smaller
- * than it is, `concurrency` at a time. Pictures nothing resolves are left out (they draw as placeholders).
+ * Each picture by the address the scenes name it by: read once, and scaled down once where every frame draws it
+ * smaller than it is, `concurrency` at a time. Pictures nothing resolves are left out (they draw as placeholders).
  */
 export const picturesFor = (draw: Draw, scale: number, wanted: Scene.Manifest["images"], concurrency: number) =>
   Effect.gen(function*() {
     const found = yield* resolveAll([...wanted.keys()])
-    const kept = yield* Effect.forEach(found, ([href, picture]) => {
-      const own = sizeOf(picture.bytes)
+    const fitted = (href: string, bytes: Uint8Array) => {
+      const own = sizeOf(bytes)
       const css = wanted.get(href)
-      if (own === undefined || css === undefined || !(own.width > 0 && own.height > 0)) {
-        return Effect.succeed(entry(href, picture.bytes))
-      }
+      if (own === undefined || css === undefined || !(own.width > 0 && own.height > 0)) return Effect.succeed(bytes)
       const k = Math.min(1, Math.max((css.width * scale) / own.width, (css.height * scale) / own.height) * SPARE)
       const to = { width: Math.max(1, Math.ceil(own.width * k)), height: Math.max(1, Math.ceil(own.height * k)) }
       return to.width < own.width && to.height < own.height
-        ? Effect.map(shrink(draw, scale, picture.bytes, own, to), (bytes) => entry(href, bytes))
-        : Effect.succeed(entry(href, picture.bytes))
-    }, { concurrency })
-    return reserved(kept)
+        ? shrink(draw, scale, bytes, own, to)
+        : Effect.succeed(bytes)
+    }
+    const named = yield* Effect.forEach(
+      [...found],
+      ([href, picture], i) =>
+        Effect.map(fitted(href, picture.bytes), (bytes): readonly [string, Named] => [
+          href,
+          [pictureAt(i), Effect.succeed(bytes)]
+        ]),
+      { concurrency }
+    )
+    return new Map(named)
   })
 
 /** Each grain's tile, drawn once at the frames' scale, as a data URL. */
@@ -106,22 +114,3 @@ export const oneByOne = (r: Rasterizer["Service"], scale: number): Session => ({
       return { data, width: size?.width ?? 0, height: size?.height ?? 0 }
     })
 })
-
-/**
- * The pictures a scene's marks name (`hrefs`, read off the marks, never the SVG), each once, by its reserved address:
- * what a drawing is handed beside its SVG.
- */
-export const picturesNamed =
-  (named: ReadonlyMap<string, string>, images: ReadonlyMap<string, Uint8Array>) =>
-  (hrefs: Iterable<string>): Array<readonly [string, Uint8Array]> => {
-    const out: Array<readonly [string, Uint8Array]> = []
-    const seen = new Set<string>()
-    for (const href of hrefs) {
-      const address = named.get(href)
-      const bytes = address === undefined ? undefined : images.get(address)
-      if (address === undefined || bytes === undefined || seen.has(address)) continue
-      seen.add(address)
-      out.push([address, bytes])
-    }
-    return out
-  }

@@ -12,9 +12,6 @@
  * thin triangles they make farther off would hand it from one to the other in less than a px. Outside it the projection
  * is exact, so a target under a px inside an edge of the hull still takes the blend within that px.
  *
- * `outside: "project"` and `"nearest-edge"` read the same here: the hull is convex, so the nearest point on it lies on
- * its nearest edge.
- *
  * The triangles, their circles and neighbours, and the hull's edges are the targets' alone, so they are made once and
  * kept while the targets stay where they are (`meshOf`): a pointer sample finds its triangle and weighs.
  */

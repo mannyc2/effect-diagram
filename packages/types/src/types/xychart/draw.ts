@@ -23,6 +23,7 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 import type { XyChart } from "./model.ts"
 import { drawnOf, held, LARGEST, span, valueRange } from "./range.ts"
 
@@ -132,7 +133,7 @@ const chartOf = (model: XyChart, attempt: Diagram.DrawAttempt) => {
   const base = s.ink.series(Array.map(model.series, (x) => x.kind))
   const series = Array.map(s.keyed("series", model.series), ([part, { kind, title }], i) => {
     const own = style(part, "series")
-    const key = part.slice(7)
+    const key = String.slice(part, 7)
     const colour = Chart.colourOf(kind, own, undefined, base[i]?.colour)
     const { ratio, scheme } = s.ink.worst(colour, "canvas")
     if (kind === "line" && ratio < 3) {
@@ -141,7 +142,7 @@ const chartOf = (model: XyChart, attempt: Diagram.DrawAttempt) => {
     }
     const { dash = base[i]?.dash, opacity } = own
     // Its marks on a row are named by its key, `rows/jan#0` for the first when it has no id.
-    return { i, kind, title, part, key, name: key.replace(/^#/, ""), colour, dash, opacity }
+    return { i, kind, title, part, key, name: String.replace(key, /^#/, ""), colour, dash, opacity }
   })
   type Row = (typeof rows)[number]
   type Series = (typeof series)[number]
@@ -232,7 +233,7 @@ const chartOf = (model: XyChart, attempt: Diagram.DrawAttempt) => {
       const [thick, long] = vertical ? [across, up] : [up, across]
       const side = vertical ? "height" : "width"
       for (const r of long === own ? [] : settings.rules ?? []) {
-        const plot = Predicate.isTagged(r, "Size") && globalThis.Array.isArray(r.targets) && r.targets.includes("plot")
+        const plot = Predicate.isTagged(r, "Size") && Array.isArray(r.targets) && r.targets.includes("plot")
         if (Predicate.isTagged(r, "Size") && !plot && r[side] !== undefined) s.unmet(r, `a bar's ${side} is its value`)
       }
       return thick
@@ -390,7 +391,7 @@ const across = (c: Chart_): Laid => {
     y += band
   })
   const bottom = y - (rail ? 3 * g : 0)
-  const [start, end] = [scale.range[0] ?? 0, scale.range[1] ?? 0]
+  const [start = 0, end = 0] = scale.range
   const ticks = Scale.ticks(scale, { room: end - start, width: (l) => s.words(l, "caption").width, format: tick })
   const margin = s.frame[0] / 2
   const marks = Array.map(c.ticks("/y", ticks), ({ value, words }) => {
@@ -414,6 +415,35 @@ const notesOf = ({ rows, valueOf }: Chart_, l: Series) =>
     const note = row.row.notes?.[l.i] ?? ""
     return note === "" || valueOf(row, l) === undefined ? [] : [[row, l, note] as const]
   })
+
+/** The scale of a category axis the author gives as numbers, from its first category to its last. */
+const numericAxis = ({ x }: XyChart, range: S.At) =>
+  x?.min === undefined || x.max === undefined
+    ? undefined
+    : Scale.make({ kind: "linear", domain: span(x.min, x.max), range })
+
+/** Each line, cut at its gaps, over a casing of the canvas's where it crosses bars. */
+const drawLines = ({ bars, lines, rows, s }: Chart_, at: (k: number) => number, y: (v: number) => number) => {
+  const { border, emphasis } = s.m.stroke
+  for (const { colour, dash, key, opacity, part, ...l } of lines) {
+    const [dx, dy] = s.nudge(part)
+    const points = Array.map(rows, (row, k) => {
+      const v = row.row.values[l.i] ?? null
+      return v === null ? undefined : [at(k) + dx, y(held(v)) + dy]
+    })
+    const runs = Array.map(Array.filter(cut(points), (run) => run.length >= 4), D.poly)
+    if (runs.length === 0) continue
+    const casing = { stroke: "canvas", strokeWidth: emphasis + 2 * border }
+    const paint = {
+      stroke: colour,
+      strokeWidth: emphasis,
+      ...(dash && { dash }),
+      ...(opacity === undefined ? {} : { opacity })
+    }
+    if (bars.length > 0) s.paths({ part, key }, "casing", runs, casing, { role: "series" })
+    s.paths({ part, key }, "", runs, paint, { role: "series" })
+  }
+}
 
 /** Vertical columns: categories across under the plot, the value axis up the left. */
 const upright = (c: Chart_, model: XyChart): Laid => {
@@ -448,16 +478,13 @@ const upright = (c: Chart_, model: XyChart): Laid => {
   const slots = Math.max(1, n + padding)
   const step = (x1 - x0 - Number.sumAll(before)) / slots
   const band = step * (1 - padding)
-  const [least, most] = span(model.x?.min ?? 0, model.x?.max ?? 1)
-  const numeric = model.x?.min === undefined || model.x.max === undefined
-    ? undefined
-    : Scale.make({ kind: "linear", domain: [least, most], range: [x0, x1] })
+  const numeric = numericAxis(model, [x0, x1])
   const middles = numeric === undefined
     ? Array.map(
       before,
       (_, k) => x0 + step * (padding + k) + Number.sumAll(before.slice(0, k + 1)) + band / 2
     )
-    : Array.map(rows, (_, k) => numeric.map(n <= 1 ? least : least + ((most - least) * k) / (n - 1)))
+    : Array.map(rows, (_, k) => x0 + (n <= 1 ? 0 : ((x1 - x0) * k) / (n - 1)))
   const at = (k: number) => middles[k] ?? 0
 
   // Every category label wraps to its step on at most two lines; a word wider than that needs a wider chart.
@@ -501,26 +528,9 @@ const upright = (c: Chart_, model: XyChart): Laid => {
   })
   const width = inner + (need > step + 0.01 ? (need - step) * slots : 0) + Math.max(0, wide - (inner - x0))
 
-  // Each line, cut at its gaps, then a dot at each value, bare where points sit closer than a press target: a line
-  // draws its dots only where they are told apart.
-  for (const { colour, dash, key, opacity, part, ...l } of lines) {
-    const [dx, dy] = s.nudge(part)
-    const points = Array.map(rows, (row, k) => {
-      const v = row.row.values[l.i] ?? null
-      return v === null ? undefined : [at(k) + dx, y(held(v)) + dy]
-    })
-    const runs = Array.filter(cut(points), (run) => run.length >= 4)
-    if (runs.length === 0) continue
-    const casing = { stroke: "canvas", strokeWidth: m.stroke.emphasis + 2 * m.stroke.border }
-    const paint = {
-      stroke: colour,
-      strokeWidth: m.stroke.emphasis,
-      ...(dash && { dash }),
-      ...(opacity === undefined ? {} : { opacity })
-    }
-    if (bars.length > 0) s.paths({ part, key }, "casing", Array.map(runs, D.poly), casing, { role: "series" })
-    s.paths({ part, key }, "", Array.map(runs, D.poly), paint, { role: "series" })
-  }
+  // Each line, then a dot at each value, bare where points sit closer than a press target: a line draws its dots only
+  // where they are told apart.
+  drawLines(c, at, y)
   const r = m.stroke.emphasis * 1.5
   const bare = n > 1 && Math.abs(at(1) - at(0)) < PRESS
   const listed: Array<readonly [Row, Series, string]> = []
@@ -583,7 +593,7 @@ const upright = (c: Chart_, model: XyChart): Laid => {
 
 /** Points as runs of numbers, a new run after each gap. */
 const cut = (points: ReadonlyArray<ReadonlyArray<number> | undefined>): Array<Array<number>> =>
-  Array.reduce(points, [[]] as Array<Array<number>>, (runs, p) => {
+  Array.reduce(points, Array.of<Array<number>>([]), (runs, p) => {
     if (p === undefined) runs.push([])
     else runs.at(-1)?.push(...p)
     return runs

@@ -74,9 +74,6 @@ export const rateOf = (fps: Units.Fps): Units.Fps => {
 /** `Units.frameTime` at a rate checked first (`rateOf`). */
 export const frameTime = (i: number, fps: Units.Fps): number => Units.frameTime(i, rateOf(fps))
 
-/** `Units.frameCount` at a rate checked first (`rateOf`). */
-export const frameCount = (durationMs: number, fps: Units.Fps): number => Units.frameCount(durationMs, rateOf(fps))
-
 /**
  * How near a pass's end, in ms, is its end: a nanosecond, as times are kept to (less for a pass that is itself so
  * short). A frame's time and a pass's length are each the nearest float to a share of a rate, so the frame a pass

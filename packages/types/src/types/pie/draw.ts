@@ -115,7 +115,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
       (x) => s.words(showData ? `${x.written}  ${x.percent}` : x.percent, "caption", { fill: "text2" })
     )
     const names = named(Math.max(free, ...Array.map(figures, (w) => w.width)))
-    const col = Math.max(...Array.map([...names, ...figures], (w) => w.width))
+    const col = Number.ReducerMax.combineAll(Array.map([...names, ...figures], (w) => w.width))
     const labels = Array.map(
       Array.zip(slots, Array.zip(names, figures)),
       ([x, [name, figure]]) => ({ x, name, figure })
@@ -144,7 +144,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
   const table = (): readonly [...At: S.At, d: number, least: number] => {
     const { direction } = attempt.settings
     const side = model.legend ?? (direction === "TB" || direction === "BT" ? "bottom" : "right")
-    const beside = side === "left" || side === "right"
+    const beside = Array.contains(["left", "right"], side)
     const gap = s.gap("pie", "legend", 8 * g)
     const shares = Array.map(slots, (x) => s.words(x.percent, "body", { fill: "text2" }))
     const values = Array.map(slots, (x) => s.words(showData ? x.written : undefined, "body"))

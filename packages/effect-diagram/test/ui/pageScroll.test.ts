@@ -31,7 +31,6 @@ import type * as Scope from "effect/Scope"
 import * as String from "effect/String"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
-import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
 
 /** Whether a test host's node is text. */
 const isTextNode = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Text")
@@ -133,9 +132,9 @@ describe("BoardView: a wheel or a swipe the board does not take scrolls the page
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
       // Write the docs, Todo's first card (192 x 56 at (32, 76)), pressed on it and carried 40 px right.
-      yield* t.answer(TrackGestures.name, Gesture.Down({ x: 128, y: 94, pointer: 1 }))
+      yield* t.down({ x: 128, y: 94 })
       for (let i = 1; i <= 4; i++) {
-        yield* t.answer(TrackGestures.name, Gesture.Move({ x: 128 + 10 * i, y: 94, pointer: 1 }))
+        yield* t.move({ x: 128 + 10 * i, y: 94 })
         yield* t.frame(16)
       }
       expect(t.page.container.children.length > 0 && t.marks().size > 0).toBe(true)

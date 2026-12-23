@@ -1,7 +1,7 @@
 # @effect-diagram/grammar
 
-Line grammars in Effect: one table gives the reader and the indented writer, with blocks, front matter and problems that
-point at the text.
+Line grammars in Effect: each line described once, as it looks, is read and written by that description, with blocks,
+sections, trees and problems that point at the text.
 
 It is the `grammar` group of [effect-diagram](https://github.com/mannyc2/effect-diagram) (docs/layout.md, LAY-02),
 published on its own. `effect-diagram` re-exports it at the paths it always had, so `effect-diagram/Grammar` and

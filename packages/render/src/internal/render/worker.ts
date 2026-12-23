@@ -27,7 +27,7 @@ import { failed } from "./rasterizer.ts"
 import type { PngError } from "./rasterizer.ts"
 import { RenderRpc, Setup } from "./renderRpc.ts"
 import type { RenderRpc as RenderRpcs } from "./renderRpc.ts"
-import { drawFrame, FACE } from "./resvg.ts"
+import { drawFrame, FAMILIES } from "./resvg.ts"
 import type { Frame, Tree } from "./resvg.ts"
 
 /** A frame drawn by a worker set up: its SVG, the pictures it alone draws and the buffer to fill. */
@@ -39,12 +39,7 @@ const drawerOf = (setup: Setup): Effect.Effect<Draw, PngError> =>
     const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: failed })
     yield* Effect.tryPromise({ try: () => resvg.initWasm(setup.wasm), catch: failed })
     const options = { format: setup.format, images: new Map(setup.images) }
-    const font = {
-      fontBuffers: [...setup.fonts],
-      defaultFontFamily: FACE,
-      sansSerifFamily: FACE,
-      monospaceFamily: FACE
-    }
+    const font = { fontBuffers: [...setup.fonts], ...FAMILIES }
     const parse = (svg: string): Tree => new resvg.Resvg(svg, { fitTo: { mode: "zoom", value: setup.scale }, font })
     return (svg, extra, target) => drawFrame(parse, options, svg, extra, target)
   })

@@ -179,7 +179,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, attempt) => {
     ([a, b]) => (a.grows + b.grows > 0 ? (avail - a.fixed - b.fixed) / (a.grows + b.grows) : Infinity)
   )
   const least = beside ? 2 / 3 : 3 / 8
-  const r = (natural / 2) * Number.clamp(Math.min(...shares), { minimum: least, maximum: 1 })
+  const r = (natural / 2) * Number.clamp(Number.ReducerMin.combineAll(shares), { minimum: least, maximum: 1 })
   const at = r * REACH + lift
   const boxes = Array.map(names, ({ ux, uy, words: { height, width } }): S.Box => [
     ux * at + ((side(ux) - 1) * width) / 2,

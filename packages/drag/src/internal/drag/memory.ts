@@ -545,9 +545,6 @@ export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): 
   anchor: node.guess === undefined && start !== undefined ? { params: node.params, grab: start } : undefined
 })
 
-/** A member's action, as a blend weighs it. */
-export const memberAction = <M, A>(m: Member<M, A>): A => isLeaf(m) ? m.leaf.choice.action : m.vary.choice.action
-
 /**
  * The state a `between`'s weights blend to by its join: the action from the start to the weighted members' models
  * mixed, keyed by the between and its members' weights to four places (a drop's own key, never a match id). Undefined

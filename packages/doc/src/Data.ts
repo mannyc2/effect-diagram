@@ -49,17 +49,11 @@ const stripBom = (s: string): string => (String.startsWith(s, "\uFEFF") ? String
 const decodeJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 const readJson: Op<string, unknown> = (s) => decodeJson(stripBom(s))
 
-const tooLong = (
-  text: string,
-  maxSource: number | undefined
-): Result.Result<never, Problem.DiagramError> | undefined => {
-  if (maxSource === undefined || !Number.isFinite(maxSource)) return undefined
+const tooLong = (text: string, maxSource = Infinity): Result.Result<never, Problem.DiagramError> | undefined => {
   const max = Math.round(Math.max(0, maxSource))
-  return text.length > max
-    ? Result.fail(
-      new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "source", max, actual: text.length }) })
-    )
-    : undefined
+  if (text.length <= max || Number.isNaN(max)) return undefined
+  const reason = new Problem.TooLarge({ limit: "source", max, actual: text.length })
+  return Result.fail(new Problem.DiagramError({ reason }))
 }
 
 /** A Schema getter from a function that returns a `Result`; a failure is a `syntax` issue. */
@@ -119,23 +113,23 @@ const toml: Op<unknown, string> = (doc) => {
 const PARSE = { json5: Json5.parse, jsonc: Jsonc.parse, yaml: Yaml.parse, toml: Toml.parse }
 const PRINT: Partial<Record<Format, Op<unknown, string>>> = { yaml: Yaml.stringify, toml }
 
-const parserOf = <M, E>(
-  diagram: Part.Cataloged<M, E>,
-  format: Format,
-  maxSource?: number
-): Op<string, unknown> =>
+const parserOf = <M, E>(diagram: Part.Cataloged<M, E>, format: Format): Op<string, unknown> =>
   format === "json"
     ? readJson
     : format === "lines"
-    ? Lines.read(diagram.catalog, diagram.name, { maxSource })
+    ? Lines.read(diagram.catalog, diagram.name)
     : (s) => PARSE[format](stripBom(s))
 
 /** A model codec for one text format. */
 export const codec = <M, E>(diagram: Part.Cataloged<M, E>, format: Format): Schema.Codec<M, string> => {
   if (format === "json") return Schema.fromJsonString(diagram.schema, { space: 2 })
   const to: Schema.Codec<M, unknown> = diagram.schema
-  const print = format === "lines" ? Lines.print(diagram.catalog, diagram.name) : PRINT[format]
-  const encode = print ? getter(print) : SchemaGetter.stringifyJson({ space: 2 })
+  const print = PRINT[format]
+  const encode = format === "lines"
+    ? SchemaGetter.transform(printLines(diagram))
+    : print
+    ? getter(print)
+    : SchemaGetter.stringifyJson({ space: 2 })
   return Schema.String.pipe(Schema.decodeTo(to, { decode: getter(parserOf(diagram, format)), encode }))
 }
 
@@ -220,7 +214,7 @@ export const parse = <M, E>(
 (text: string): Result.Result<unknown, Problem.DiagramError> => {
   const over = tooLong(text, options?.maxSource)
   if (over !== undefined) return over
-  const r = parserOf(diagram, format, options?.maxSource)(text)
+  const r = parserOf(diagram, format)(text)
   if (Result.isSuccess(r)) return Result.succeed(r.success)
   const name = format === "lines" ? "line form" : String.toUpperCase(format)
   return Result.fail(unreadable(Check.error("syntax", "", `the ${name} does not read: ${r.failure.message}`)))
@@ -342,10 +336,8 @@ export const quote: (s: string) => string = Lines.quote
  *
  * @stability unstable
  */
-export const printLines = <M, E>(diagram: Part.Cataloged<M, E>): (doc: unknown) => string => {
-  const print = Lines.print(diagram.catalog, diagram.name)
-  return (doc) => Result.merge(print(doc))
-}
+export const printLines = <M, E>(diagram: Part.Cataloged<M, E>): (doc: unknown) => string =>
+  Lines.print(diagram.catalog, diagram.name)
 
 /**
  * The type a text in the line form names: the first word of its first line that is neither blank nor a `#` comment,
@@ -354,7 +346,7 @@ export const printLines = <M, E>(diagram: Part.Cataloged<M, E>): (doc: unknown) 
  *
  * @stability unstable
  */
-export const linesType = (text: string): Option.Option<string> => Option.fromUndefinedOr(Lines.headerName(text))
+export const linesType: (text: string) => Option.Option<string> = Lines.headerName
 
 /**
  * One line of the line form as its tokens: split at whitespace outside double-quoted strings and outside `[]` and `{}`
@@ -362,4 +354,4 @@ export const linesType = (text: string): Option.Option<string> => Option.fromUnd
  *
  * @stability unstable
  */
-export const lineTokens = (line: string): Array<string> => Lines.tokenize(line)
+export const lineTokens: (line: string) => Array<string> = Lines.tokenize

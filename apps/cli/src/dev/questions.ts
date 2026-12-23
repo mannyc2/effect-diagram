@@ -427,7 +427,7 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
   question({
     name: "anomalies",
     description: "What in the run is worth a look, the worst first: slow spans (robust z-score by name), failed " +
-      "spans, kernel overruns, dropped frames, pool waits, a cache's hit rate collapsing, scopes left open, " +
+      "spans, kernel overruns, dropped frames, pool waits, a cache's hit rate collapsing, " +
       "deadlocks and unjoined defects, change points and bimodal timings, exhausted detours, unhonored rules and " +
       "dropped events.",
     input: Schema.Struct({

@@ -25,6 +25,7 @@ import * as Frames from "@effect-diagram/render/Frames"
 import * as Png from "@effect-diagram/render/Png"
 import * as Svg from "@effect-diagram/render/Svg"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Units from "@effect-diagram/scene/Units"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Argument from "effect/cli/Argument"
@@ -40,15 +41,15 @@ import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { NoRasterizer, RenderError } from "./cliTypes.ts"
 import { pretty } from "./files.ts"
 import {
   behind,
   defaultExport,
   deliver,
   MODULE,
+  noRasterizer,
   notAnimation,
-  type Picture,
+  NOTHING,
   positive,
   say,
   type Shape
@@ -114,12 +115,15 @@ const UTF8 = /*#__PURE__*/ new TextEncoder()
 const pulled = <R>(film: Film.Film<R>) => Motion.frames(film, { paced: false })
 
 /** Each frame's SVG, at the film's size. */
-const svgs = <R>(film: Film.Film<R>) =>
-  Stream.map(pulled(film), (scene, index): Picture => ({
+const svgs = <R>(film: Film.Film<R>, fps: number) =>
+  Stream.map(pulled(film), (scene, index): Frames.Frame => ({
     index,
+    timeMs: (index * 1000) / fps,
     width: film.width,
     height: film.height,
-    data: UTF8.encode(Svg.write(scene))
+    data: UTF8.encode(Svg.write(scene)),
+    repeat: false,
+    release: Effect.void
   }))
 
 /** The film's frames as a timeline to film: frame `i` at `i / fps`, the last held to the end. */
@@ -155,6 +159,10 @@ const rasterized = <R>(
 const rateText = (rate: Rational.Rational): string =>
   rate.denominator === 1n ? `${rate.numerator}` : Rational.format(rate)
 
+/** A rate as an encoder takes it: `30`, or `[30000, 1001]`. */
+const fpsOf = ({ denominator, numerator }: Rational.Rational): Units.Fps =>
+  denominator === 1n ? globalThis.Number(numerator) : [globalThis.Number(numerator), globalThis.Number(denominator)]
+
 /** `film`: a film's frames as PNG or SVG files, raw RGBA or a video, with the answer as JSON. */
 export const command = () =>
   Command.make(
@@ -188,7 +196,7 @@ export const command = () =>
     Effect.fn("effect-diagram/Cli/film")(function*({ input, to, out, scale, background }) {
       if (!positive(scale)) return yield* invalid([wrongValue("--scale must be a positive number")])
       const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
-      if (to !== "svg" && Option.isNone(rasterizer)) return yield* new RenderError({ reason: new NoRasterizer() })
+      if (to !== "svg" && Option.isNone(rasterizer)) return yield* noRasterizer()
       const { film, problems, cast } = MODULE.test(input)
         ? yield* sayAt(input)(fromModule(input))
         : yield* sayAt(input)(fromFile(input))
@@ -196,21 +204,27 @@ export const command = () =>
       const answer = (shape: Shape, wrote: string | undefined) =>
         pretty({ problems, to, ...shape, rate, duration: Duration.toMillis(film.duration), wrote })
       if (!cast) {
-        yield* say(to, yield* answer({ frames: 0, width: 0, height: 0 }, undefined))
+        yield* say(to, yield* answer(NOTHING, undefined))
         yield* refuse(problems).pipe(sayAt(input))
         return yield* invalid([wrongValue("nothing to film: no line of the cast was planned")])
       }
       const fps = Rational.toNumberUnsafe(film.rate)
       const format = to === "png" ? "png" : "rgba"
       const frames: Stream.Stream<
-        Picture,
+        Frames.Frame,
         Png.PngError | Text.FontError,
         Text.TextMetrics | Text.Fonts
       > = Option.match(Option.filter(rasterizer, () => to !== "svg"), {
-        onNone: () => svgs(film),
+        onNone: () => svgs(film, fps),
         onSome: (r) => rasterized(film, r, { fps, scale, format, background: behind(to, background) })
       })
-      const { shape, wrote } = yield* deliver(frames, { input, to, out, rate, command: "film" })
+      const { shape, wrote } = yield* deliver(frames, {
+        input,
+        to,
+        out,
+        fps: fpsOf(film.rate),
+        command: "film"
+      })
       yield* say(to, yield* answer(shape, wrote))
     }, sayAt(undefined))
   ).pipe(

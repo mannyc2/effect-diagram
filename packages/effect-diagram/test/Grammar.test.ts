@@ -1,175 +1,83 @@
 /**
- * Grammar v2 tests: nested blocks, dividers vs scoped `body`, line-1 `header` precedence, typed mutable state
- * `init`/`finish`, zero-throw `cx.fail`, `cx.track`, escaped quotes & `%%` inside quotes, declarative `front`,
- * direct indented `Writer`, and legacy `pattern.print`.
+ * Line forms: one description of a line reads a part and writes it. Nested groups, dividers, blocks with lines of their
+ * own, trees, chains and the lines that are none of these; each piece of a line, both ways; and the problems a bad line
+ * gets, with their spans.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Grammar from "effect-diagram/Grammar"
+import * as Kit from "effect-diagram/kit/Mermaid"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
+import { grammar, ID, QUOTED, REST } from "./toy-mermaid.ts"
+import { Toy } from "./toy.ts"
 
-interface Step {
-  readonly type: string
-  readonly id?: string
-  readonly label?: string
-  readonly over?: true
-  readonly from?: string
-  readonly arrow?: string
-  readonly to?: string
-  readonly text?: string
-  readonly in?: string
+const toy = Grammar.of(Toy)
+const id = Grammar.name(ID)
+const label = Grammar.text("label", REST)
+const form = (statements: ReadonlyArray<Grammar.Statement>, more: Partial<Grammar.Form> = {}): Grammar.Form => ({
+  keyword: "toy",
+  expects: "a toy",
+  lines: Kit.lines,
+  statements,
+  ...more
+})
+const readAs = (of: Grammar.Form, body: string) => Grammar.read(Toy, of)(`toy\n${body}`)
+const writeAs = (of: Grammar.Form, model: Grammar.Fields) => Grammar.write(Toy, of)(model, () => {})
+/** What `body` reads as, after the text it is written back as is checked to be `body` itself. */
+const both = (of: Grammar.Form, body: string) => {
+  const { model, problems } = readAs(of, body)
+  expect(problems).toEqual([])
+  expect(writeAs(of, model)).toBe(`toy\n${body}`)
+  return model
 }
-interface Steps {
-  readonly steps: ReadonlyArray<Step>
-}
-/** An open block's scope: the step it opened. */
-type Scope = { readonly id: string }
-type P = Grammar.Pattern<Steps, Scope>
-
-const word = (...of: Array<string>): Grammar.Slot => ({ _tag: "Word", of })
-const REST: Grammar.Slot = { _tag: "Rest" }
-const push = (m: Steps, step: Step): Steps => ({ steps: [...m.steps, step] })
-const label = (v: unknown) => (typeof v === "string" && v !== "" ? { label: v } : {})
-const within = (cx: Grammar.Context<Steps, Scope>, own: boolean) => {
-  const id = cx.enclosing("id", own ? 1 : 0)
-  return id === undefined ? {} : { in: id }
-}
-
-const header: P = { pattern: "{kw}", slots: { kw: word("steps") }, read: () => {} }
-const message: P = {
-  pattern: "{from:Id}{arrow}{to:Id}: {text:Rest}",
-  slots: { arrow: word("->>", "-x") },
-  read: (m, v, cx) =>
-    push(m, {
-      type: "message",
-      from: globalThis.String(v["from"]),
-      arrow: globalThis.String(v["arrow"]),
-      to: globalThis.String(v["to"]),
-      text: globalThis.String(v["text"]),
-      ...within(cx, false)
-    })
-}
-const blockLine: P = {
-  pattern: "{kind}{label}",
-  slots: { kind: word("loop", "alt", "opt", "par", "par_over", "critical", "break"), label: REST },
-  read: (m, v, cx) => {
-    const kind = globalThis.String(v["kind"])
-    const type = kind === "par_over" ? "par" : kind
-    const id = `${type}${Array.filter(m.steps, (s) => s.type === type).length + 1}`
-    cx.scope.id = id
-    return push(m, {
-      type,
-      id,
-      ...label(v["label"]),
-      ...(kind === "par_over" ? { over: true } : {}),
-      ...within(cx, true)
-    })
-  }
-}
-const branch: P = {
-  pattern: "{kind}{label}",
-  slots: { kind: word("else", "and", "option"), label: REST },
-  read: (m, v, cx) => push(m, { type: globalThis.String(v["kind"]), ...label(v["label"]), ...within(cx, false) })
-}
-const DIVIDERS = ["else", "and", "option"]
-
-type Node =
-  | { readonly k: "line"; readonly text: string }
-  | { readonly k: "div"; readonly text: string }
-  | { readonly k: "block"; readonly open: string; readonly items: Array<Node> }
-
-const flush = (nodes: ReadonlyArray<Node>, w: Grammar.Writer): void => {
-  for (const n of nodes) {
-    if (n.k === "line") w.line(n.text)
-    else if (n.k === "div") w.divider(n.text)
-    else w.block(n.open, () => flush(n.items, w), "end")
-  }
-}
-
-const write = (m: Steps, w: Grammar.Writer): void =>
-  w.block("steps", () => {
-    const top: Array<Node> = []
-    const byId = new Map<string, Array<Node>>()
-    for (const s of m.steps) {
-      const into = (s.in === undefined ? undefined : byId.get(s.in)) ?? top
-      const head = `${s.over === true ? "par_over" : s.type}${s.label === undefined ? "" : ` ${s.label}`}`
-      if (s.type === "message") into.push({ k: "line", text: `${s.from}${s.arrow}${s.to}: ${s.text}` })
-      else if (DIVIDERS.includes(s.type)) into.push({ k: "div", text: head })
-      else {
-        const items: Array<Node> = []
-        into.push({ k: "block", open: head, items })
-        if (s.id !== undefined) byId.set(s.id, items)
-      }
-    }
-    flush(top, w)
-  })
-
-const stepsSpec: Grammar.ModelSpec<Steps, Scope> = {
-  keyword: "steps",
-  empty: () => ({ steps: [] }),
-  header,
-  patterns: [message],
-  blocks: [{ open: blockLine, close: "end", dividers: [branch] }],
-  write
-}
-const steps = Grammar.make(stepsSpec)
-const read = Grammar.read(steps)
-const print = (m: Steps) => Grammar.print(steps)(m).text
+const said = (of: Grammar.Form, body: string) =>
+  Array.map(readAs(of, body).problems, (p) => [p.message, p.span?.line, p.span?.column, p.span?.endColumn])
 
 describe("Grammar", () => {
-  it("reads blocks with the stack of open blocks, branches split them, and prints them nested", () => {
+  it("reads groups as blocks that nest, gives each part to the group it is in, and writes them nested", () => {
     const text =
-      "steps\n  alt ok\n    A->>B: yes\n    loop each\n      B->>B: work\n    end\n  else not ok\n    A-xB: no\n  end\n  par_over both\n    A->>B: one\n  and\n    B->>A: two\n  end\n  critical db\n    A->>B: connect\n  option timeout\n    A->>A: log\n  end\n  break gone\n    A->>B: bye\n  end\n  opt maybe\n  end"
-    const { model, problems } = read(text)
-    expect(problems).toEqual([])
-    expect(Array.map(model.steps, (s) => [s.type, s.id, s.in])).toEqual([
-      ["alt", "alt1", undefined],
-      ["message", undefined, "alt1"],
-      ["loop", "loop1", "alt1"],
-      ["message", undefined, "loop1"],
-      ["else", undefined, "alt1"],
-      ["message", undefined, "alt1"],
-      ["par", "par1", undefined],
-      ["message", undefined, "par1"],
-      ["and", undefined, "par1"],
-      ["message", undefined, "par1"],
-      ["critical", "critical1", undefined],
-      ["message", undefined, "critical1"],
-      ["option", undefined, "critical1"],
-      ["message", undefined, "critical1"],
-      ["break", "break1", undefined],
-      ["message", undefined, "break1"],
-      ["opt", "opt1", undefined]
-    ])
-    expect(model.steps[6]).toEqual({ type: "par", id: "par1", label: "both", over: true })
-    expect(print(model)).toBe(text)
-    expect(read(print(model)).model).toEqual(model)
+      "  node top\n  group a \"A\"\n    node one\n    group b\n      node two after one, top\n    end\n    node three\n  end"
+    expect(both(grammar, text)).toEqual({
+      nodes: [
+        { id: "top" },
+        { id: "one", group: "a" },
+        { id: "two", group: "b", after: ["one", "top"] },
+        { id: "three", group: "a" }
+      ],
+      edges: [],
+      groups: [{ id: "a", label: "A" }, { id: "b", parent: "a" }]
+    })
   })
 
-  it("matches whole words only: opt is not option, alt is not alternative", () => {
-    const { model, problems } = read("steps\n  critical x\n  option y\n  end\n  alternative z")
-    expect(Array.map(model.steps, (s) => s.type)).toEqual(["critical", "option"])
-    expect(Array.map(problems, (p) => p.message)).toEqual(["line 5: does not read: alternative z"])
+  it("matches whole words only: opt is not option", () => {
+    const WORDS: ReadonlyArray<readonly [string, string]> = [["one", "opt"], ["two", "option"]]
+    const words = form([
+      toy.add("nodes", Grammar.line`${Grammar.words("label", WORDS)} ${id}`)
+    ])
+    expect(both(words, "  opt a\n  option b")["nodes"]).toEqual([{ id: "a", label: "one" }, { id: "b", label: "two" }])
+    expect(said(words, "options c")).toEqual([["line 2: does not read: options c; expected a toy", 2, 1, 10]])
   })
 
-  it("reports lines it cannot read with their span: unreadable, unclosed, a stray end, a branch outside its block", () => {
-    const at = (text: string) => Array.map(read(text).problems, (p) => [p.code, p.message, p.span])
-    expect(at("steps\n  A->>B: ok\n  A=>B: no")).toEqual([
-      ["syntax", "line 3: does not read: A=>B: no", { line: 3, column: 3, endLine: 3, endColumn: 11 }]
+  it("says what is wrong where it is: a line none reads, a block left open, a stray end, a line outside its group", () => {
+    const inGroup = form([
+      toy.group("groups", Grammar.line`group ${id}`, { close: "end" }),
+      toy.add("nodes", Grammar.line`else ${id}`, {
+        divides: true,
+        outside: ([name]) => `else ${name ?? ""} is outside the group that takes it`
+      })
     ])
-    expect(at("steps\n  loop x\n    A->>B: hi")).toEqual([
-      ["syntax", "the block opened on line 2 has no end", { line: 2, column: 1, endLine: 2, endColumn: 1 }]
+    expect(said(inGroup, "  group a\n    else x\n  end\n  A=>B: no")).toEqual([
+      ["line 5: does not read: A=>B: no; expected a toy", 5, 3, 11]
     ])
-    expect(at("steps\n  end")[0]?.[1]).toBe("line 2: end closes no block")
-    expect(at("steps\n  else y")[0]?.[1]).toBe("line 2: else is outside the block that takes it")
-    expect(Array.map(read("steps\n  loop x\n  else y\n  end").model.steps, (s) => [s.type, s.in])).toEqual([
-      ["loop", undefined],
-      ["else", "loop1"]
-    ])
+    expect(said(inGroup, "  group a\n    else x")).toEqual([["line 2: the block opened here has no end", 2, 3, 10]])
+    expect(said(inGroup, "  end")).toEqual([["line 2: end closes no block", 2, 3, 6]])
+    expect(said(inGroup, "  else x")).toEqual([["line 2: else x is outside the group that takes it", 2, 3, 9]])
+    // A line that divides its group is written as deep as the group's own.
+    expect(both(inGroup, "  group a\n  else x\n  end")["nodes"]).toEqual([{ id: "x", group: "a" }])
   })
 
-  it("takes a grammar's own lines and case: ; ends a statement, # starts a comment, keywords in any case", () => {
-    const semis = (text: string): Array<Grammar.Line> =>
+  it("takes a form's own lines and case: ; ends a statement, # starts a comment, keywords in any case", () => {
+    const semis = (text: string): ReadonlyArray<Grammar.Line> =>
       Array.flatMap(String.split(text, "\n"), (raw, i) => {
         let column = 1
         return Array.map(String.split(String.replace(raw, /#.*$/, ""), ";"), (piece) => {
@@ -178,211 +86,142 @@ describe("Grammar", () => {
           return line
         })
       })
-    const lexed = Grammar.make({ ...stepsSpec, lines: semis, ignoreCase: true })
-    const { model, problems } = Grammar.read(lexed)(
-      "STEPS\n  A->>B: one; B->>A: two # not this\n  ALT x; A-xB: no;\n  END"
+    const lexed = { ...grammar, lines: semis, ignoreCase: true }
+    const { model, problems } = Grammar.read(Toy, lexed)(
+      "TOY\n  node a; NODE b # not this\n  GROUP x; node c;\n  END\n a --> b"
     )
     expect(problems).toEqual([])
-    expect(model.steps).toEqual([
-      { type: "message", from: "A", arrow: "->>", to: "B", text: "one" },
-      { type: "message", from: "B", arrow: "->>", to: "A", text: "two" },
-      { type: "alt", id: "alt1", label: "x" },
-      { type: "message", from: "A", arrow: "-x", to: "B", text: "no", in: "alt1" }
-    ])
-    expect(Array.map(Grammar.read(lexed)("steps\n  A->>B: one; B=>A: two").problems, (p) => p.span)).toEqual([
-      { line: 2, column: 15, endLine: 2, endColumn: 24 }
+    expect(model).toEqual({
+      nodes: [{ id: "a" }, { id: "b" }, { id: "c", group: "x" }],
+      edges: [{ from: "a", to: "b" }],
+      groups: [{ id: "x" }]
+    })
+    expect(said(lexed, "  node a; B=>A: two")).toEqual([
+      [`line 2: does not read: B=>A: two; expected ${grammar.expects}`, 2, 11, 20]
     ])
   })
 
-  it("reads typed slots (incl. Date format) and reports zero-throw errors via cx.fail", () => {
-    interface Rows {
-      readonly rows: ReadonlyArray<Readonly<Record<string, unknown>>>
-    }
-    const g = Grammar.make<Rows>({
-      keyword: "rows",
-      empty: () => ({ rows: [] }),
-      header: { pattern: "rows", read: () => {} },
-      patterns: [
-        { pattern: "task {name:Label} {start:Date} {days:Number}", read: (m, v) => ({ rows: [...m.rows, { ...v }] }) },
-        {
-          pattern: "on {when:Date} {name:Id}",
-          slots: { when: { _tag: "Date", format: "D/M/YYYY" } },
-          read: (m, v) => ({ rows: [...m.rows, { ...v }] })
-        },
-        {
-          pattern: "all {list:Rest}",
-          read: (m, v, cx) => {
-            const ids = Array.map(String.split(globalThis.String(v["list"]), "&"), (s) => String.trim(s))
-            if (Array.some(ids, (id) => id === "")) {
-              cx.report({ code: "syntax", severity: "error", at: "", message: "an empty name" })
-            }
-            return { rows: [...m.rows, { ids: Array.filter(ids, (id) => id !== "") }] }
-          }
-        },
-        { pattern: "bad {x:Rest}", read: (_, __, cx) => cx.fail("no such thing") }
+  it("keeps escaped quotes and %% inside quotes, and runs a line on while a quote is open", () => {
+    const { model, problems } = readAs(
+      grammar,
+      "node a \"say \\\"hi\\\"\"\n%% a comment\nnode b \"100%% ok\"\nnode c \"path\\\\\"\nnode d \"multi\nline\""
+    )
+    expect(problems).toEqual([])
+    expect(Array.map(Grammar.partsOf(model, "nodes"), (n) => n["label"])).toEqual([
+      "say \"hi\"",
+      "100%% ok",
+      "path\\",
+      "multi\nline"
+    ])
+  })
+
+  it("reads a block's own lines into its part, and the lines of a tree by how deep they are", () => {
+    const lines = form([
+      toy.part("nodes", Grammar.line`node ${id}`, {
+        open: "{",
+        close: "}",
+        body: [
+          Grammar.own(Grammar.line`label: ${label}`),
+          Grammar.each("after", Grammar.line`after ${Grammar.text("", REST)}`)
+        ]
+      })
+    ], { lines: Kit.descrLines })
+    expect(both(lines, "  node a\n  node b {\n    label: B\n    after a\n    after c\n  }\n  node c")["nodes"]).toEqual(
+      [
+        { id: "a" },
+        { id: "b", label: "B", after: ["a", "c"] },
+        { id: "c" }
       ]
-    })
-    const { model, problems } = Grammar.read(g)(
-      "rows\ntask \"Say \\\"hi\\\"\" 2026-12-02 3.5\ntask plain words 2026-01-01 -2\non 2/12/2026 x.y\nall a & b &\nbad up"
     )
-    expect(model.rows).toEqual([
-      { name: "Say \"hi\"", start: "2026-12-02", days: 3.5 },
-      { name: "plain words", start: "2026-01-01", days: -2 },
-      { when: "2/12/2026", name: "x.y" },
-      { ids: ["a", "b"] }
+    const tree = form([toy.group("groups", id, { tree: true })])
+    expect(both(tree, "  a\n    b\n      c\n    d\n  e")["groups"]).toEqual([
+      { id: "a" },
+      { id: "b", parent: "a" },
+      { id: "c", parent: "b" },
+      { id: "d", parent: "a" },
+      { id: "e" }
     ])
-    expect(Array.map(problems, (p) => [p.message, p.span?.line])).toEqual([["an empty name", 5], [
-      "line 6: no such thing",
-      6
-    ]])
   })
-})
 
-describe("Grammar", () => {
-  it("handles escaped quotes and %% inside quoted strings without merging lines (#4)", () => {
-    interface Items {
-      readonly items: ReadonlyArray<string>
-    }
-    const g = Grammar.make<Items>({
-      keyword: "items",
-      empty: () => ({ items: [] }),
-      header: { pattern: "items", read: () => {} },
-      patterns: [{ pattern: "item {s:Label}", read: (m, v) => ({ items: [...m.items, globalThis.String(v["s"])] }) }]
+  it("reads sections up to the next one, and writes what no section holds before them", () => {
+    const sections = form([
+      toy.group("groups", Grammar.line`section ${id}`),
+      toy.add("nodes", Grammar.line`node ${id}`)
+    ])
+    expect(both(sections, "  node a\n  section s\n    node b\n  section t\n    node c")).toMatchObject({
+      nodes: [{ id: "a" }, { id: "b", group: "s" }, { id: "c", group: "t" }],
+      groups: [{ id: "s" }, { id: "t" }]
     })
-    const { model, problems } = Grammar.read(g)(
-      "items\nitem \"say \\\"hi\\\"\"\nitem \"100%% ok\"\nitem \"path\\\\\"\nitem \"multi\nline\""
-    )
+  })
+
+  it("reads a chain as links from each part to each of the next, and one more line of a part into it", () => {
+    const chains = form([
+      toy.on("nodes", Grammar.line`${id} = ${label}`),
+      toy.chain("edges", {
+        nodes: "nodes",
+        node: id,
+        ends: ["from", "to"],
+        link: Grammar.line`-->${Grammar.opt`|${Grammar.text("label", { ...REST, re: "[^|]*" })}|`}`
+      })
+    ])
+    const { model, problems } = readAs(chains, "a & b --> c -->|go| d\nd = Done")
     expect(problems).toEqual([])
-    expect(model.items).toEqual(["say \"hi\"", "100%% ok", "path\\", "multi\nline"])
+    expect(model).toMatchObject({
+      nodes: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d", label: "Done" }],
+      edges: [{ from: "a", to: "c" }, { from: "b", to: "c" }, { from: "c", to: "d", label: "go" }]
+    })
+    expect(writeAs(chains, model)).toBe("toy\n  d = Done\n  a --> c\n  b --> c\n  c -->|go| d")
+    expect(said(chains, "a --> ")).toEqual([["line 2: expected a name, found \"\"", 2, 1, 7]])
   })
 
-  it("supports typed mutable state S, Block.body scoping, and line-1 header precedence over blocks", () => {
-    interface Doc {
-      readonly notes: ReadonlyArray<string>
-      readonly nested: number
+  it("gives a part whose line has no id one of its own, past the ones there are", () => {
+    const named = form([
+      toy.add("nodes", Grammar.line`node ${label}`, { id: ({ label }) => String.toLowerCase(Grammar.str(label)) })
+    ])
+    expect(readAs(named, "node A\nnode a\nnode A").model["nodes"]).toEqual([
+      { id: "a", label: "A" },
+      { id: "a_2", label: "a" },
+      { id: "a_3", label: "A" }
+    ])
+  })
+
+  it("reads pieces into fields and writes them back, and says what a wrong word should have been", () => {
+    const part: Grammar.Fields = {}
+    const failed: Array<string> = []
+    const pieceOf = (piece: Grammar.Piece, text: string) => {
+      const said = form([{ line: piece, read: (got, cx) => piece.read(part, got, cx) }])
+      failed.push(...Array.map(readAs(said, text).problems, (p) => p.message))
+      return Grammar.write(
+        Toy,
+        form([{
+          line: piece,
+          read: () => {},
+          write: (out) => out.line(piece.write(part, out) ?? "nothing")
+        }])
+      )(part, () => {})
     }
-    interface State {
-      readonly notes: Array<string>
-      nested: number
-    }
-    const g = Grammar.make<Doc, State>({
-      keyword: "box",
-      init: () => ({ notes: [], nested: 0 }),
-      header: { pattern: "box", read: () => {} },
-      patterns: [],
-      blocks: [
-        {
-          open: {
-            pattern: "box",
-            read: (s) => {
-              s.nested++
-            }
-          },
-          close: "end"
-        },
-        {
-          open: { pattern: "note", read: () => {} },
-          close: "end note",
-          body: [{ pattern: "{t:Rest}", read: (s, v) => void s.notes.push(globalThis.String(v["t"])) }]
-        }
-      ],
-      finish: (s) => ({ notes: s.notes, nested: s.nested })
-    })
-    const ok = Grammar.read(g)("box\n  box\n  end\n  note\n    hello\n    world\n  end note")
-    expect(ok.problems).toEqual([])
-    expect(ok.model).toEqual({ notes: ["hello", "world"], nested: 1 })
-    const outside = Grammar.read(g)("box\n  stray")
-    expect(Array.map(outside.problems, (p) => p.message)).toEqual(["line 2: does not read: stray"])
+    expect(pieceOf(Grammar.num("size", "a size"), "2.50")).toBe("toy\n  2.5")
+    expect(pieceOf(Grammar.num("size", "a size"), "big")).toBe("toy\n  2.5")
+    expect(pieceOf(Grammar.list("tags", ",", { ...REST, re: "[^,]*" }), "a,, b ,c")).toBe("toy\n  a, b, c")
+    expect(pieceOf(Grammar.choice("side", "a side", ["left", "right"]), "LEFT")).toBe("toy\n  left")
+    expect(pieceOf(Grammar.choice("side", "a side", ["left", "right"]), "up")).toBe("toy\n  left")
+    expect(pieceOf(Grammar.text("none", QUOTED, "-"), "\"\"")).toBe("toy\n  -")
+    expect(pieceOf(Grammar.is({ kind: "x" }), "")).toBe("toy\n  nothing")
+    expect(part).toEqual({ size: 2.5, tags: ["a", "b", "c"], side: "left" })
+    expect(failed).toEqual(["line 2: a size is a number: big", "line 2: a side is left, right: up"])
+    expect(Array.map([1e-7, 1e21, 0.5, -3], Grammar.written)).toEqual([
+      "0.0000001",
+      "1000000000000000000000",
+      "0.5",
+      "-3"
+    ])
   })
 
-  it("runs closed when a block closes or is left open, and finish once at the end", () => {
-    const closes: Array<number> = []
-    const g = Grammar.make<Steps>({
-      ...stepsSpec,
-      blocks: [{
-        open: blockLine,
-        close: "end",
-        dividers: [branch],
-        closed: (m, cx) => (closes.push(cx.span.line), m)
-      }],
-      finish: (m, cx) => push(m, { type: "finished", label: globalThis.String(cx.blocks.length) })
-    })
-    const { model } = Grammar.read(g)("steps\n  loop a\n  end\n  loop b\n    A->>B: x")
-    expect(closes).toEqual([3, 4])
-    expect(model.steps.at(-1)).toEqual({ type: "finished", label: "0" })
-  })
-
-  it("prints each pattern's lines in table order when the grammar has no write, with what they report", () => {
-    const g = Grammar.make<Steps>({
-      keyword: "steps",
-      empty: () => ({ steps: [] }),
-      header: { ...header, print: () => [{ kw: "steps" }] },
-      patterns: [{
-        ...message,
-        print: (m, report) => {
-          report({ code: "lossy", severity: "info", at: "", message: "no labels" })
-          return Array.map(m.steps, (s) => ({ ...s }))
-        }
-      }],
-      blocks: [{ open: { ...blockLine, print: () => [{ kind: "loop", label: " again" }] }, close: "end" }]
-    })
-    const out = Grammar.print(g)({ steps: [{ type: "message", from: "a", arrow: "->>", to: "b", text: "hi" }] })
-    expect(out.text).toBe("steps\na->>b: hi\nloop again\nend")
-    expect(Array.map(out.problems, (p) => p.code)).toEqual(["lossy"])
-  })
-})
-
-describe("Grammar slots and scopes", () => {
-  type Row = { readonly values: Grammar.Values }
-  type Rows = { readonly rows: ReadonlyArray<Row> }
-  const rowsOf = (pattern: string, slots?: Readonly<Record<string, Grammar.Slot>>) =>
-    Grammar.make<Rows>({
-      keyword: "rows",
-      empty: () => ({ rows: [] }),
-      header: { pattern: "rows", read: () => {} },
-      patterns: [{ pattern, slots, read: (m, values) => ({ rows: [...m.rows, { values }] }) }]
-    })
-  const valuesOf = (g: Grammar.Grammar<Rows>, line: string) => {
-    const out = Grammar.read(g)(`rows\n${line}`)
-    expect(out.problems).toEqual([])
-    return out.model.rows[0]?.values ?? {}
-  }
-
-  it("a slot tag no inline slot has throws where the grammar is made, naming the pattern", () => {
-    expect(() => rowsOf("{n:Nmber}")).toThrow(/no inline slot is \{n:Nmber\} in "\{n:Nmber\}"/)
-    expect(() => rowsOf("{kw:Word}")).toThrow(/\{kw:Word\}/)
-    expect(Grammar.text(valuesOf(rowsOf("{kw:Word}", { kw: { _tag: "Word", of: ["go"] } }), "go"), "kw")).toBe("go")
-  })
-
-  it("each open block keeps its own scope; enclosing looks outward past the innermost blocks it skips", () => {
-    type Seen = { readonly at: ReadonlyArray<string> }
-    type Scope = { readonly name: string; readonly tag: string }
-    const seen: Array<string> = []
-    const g = Grammar.make<Seen, Seen, Scope>({
-      keyword: "nest",
-      init: () => ({ at: [] }),
-      finish: (s) => s,
-      header: { pattern: "nest", read: () => {} },
-      patterns: [{
-        pattern: "{x:Id}",
-        read: (s, v, cx) => ({
-          at: [...s.at, `${Grammar.text(v, "x")}:${cx.scope.name ?? "-"}:${cx.enclosing("tag") ?? "-"}`]
-        })
-      }],
-      blocks: [{
-        open: {
-          pattern: "open {name:Id}",
-          read: (_, v, cx) => {
-            seen.push(cx.enclosing("name", 1) ?? "-")
-            cx.scope.name = Grammar.text(v, "name")
-            if (cx.blocks.length === 1) cx.scope.tag = "top"
-          }
-        },
-        close: "end"
-      }]
-    })
-    const { model } = Grammar.read(g)("nest\na\nopen o\nb\nopen i\nc\nend\nd\nend\ne")
-    expect(model.at).toEqual(["a:-:-", "b:o:top", "c:i:top", "d:o:top", "e:-:-"])
-    expect(seen).toEqual(["-", "o"])
+  it("checks a line against the fields its collection has", () => {
+    // @ts-expect-error -- a node has no text
+    toy.add("nodes", Grammar.line`node ${Grammar.text("text", QUOTED)}`)
+    // @ts-expect-error -- the toy has no such collection
+    toy.add("tasks", id)
+    expect(toy.add("notes", Grammar.line`note ${Grammar.text("text", QUOTED)}`).coll).toBe("notes")
   })
 })

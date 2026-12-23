@@ -8,8 +8,6 @@ import * as Data from "effect/Data"
 import * as Num from "effect/Number"
 import * as Option from "effect/Option"
 
-/** Exact at both ends: `lerp(a, b, 1) === b` for every finite pair. */
-export const lerp = (a: number, b: number, t: number): number => a * (1 - t) + b * t
 /** A share held to 0 to 1. */
 export const clamp01 = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x)
 /** A time or rate an option gave: at least 0 when finite, else `fallback`. */

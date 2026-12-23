@@ -41,16 +41,16 @@ import {
 const afterwards = (m: Made) =>
   Effect.gen(function*() {
     const s = yield* SubscriptionRef.get(m.board.state)
-    const doc = m.live.doc.value
+    const doc = m.live.committed.value.doc
     const left = {
       landed: doc.version,
       state: s.version === doc.version && s.model === doc.model && s.canUndo === doc.history.done.length > 0,
       told: edits(yield* m.told),
-      screen: m.board.viewAdapter.onScreen() === m.live.drawn.value.scene
+      screen: m.board.viewAdapter.onScreen() === m.live.committed.value.drawn.scene
     }
     const next = yield* m.board.edit(retitle("next"), { base: s.version })
     yield* m.board.undo
-    return { ...left, next, undone: named(m.live.doc.value.model).title }
+    return { ...left, next, undone: named(m.live.committed.value.doc.model).title }
   })
 
 /** What the board is left as when nothing landed, or when the change landed at version 1. */

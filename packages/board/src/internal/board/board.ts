@@ -31,13 +31,12 @@ import * as Queue from "effect/Queue"
 import * as Random from "effect/Random"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
-import * as ScopedRef from "effect/ScopedRef"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
-import * as Pointers from "../stage/pointers.ts"
+import * as Hand from "../stage/hand.ts"
 import * as A11y from "./a11y.ts"
 import { type ActorState, IDLING, settled } from "./actor.ts"
 import {
@@ -59,17 +58,17 @@ import * as Commits from "./commit.ts"
 import * as Conflict from "./conflict.ts"
 import * as Histories from "./history.ts"
 import * as Hlc from "./hlc.ts"
-import { stepped } from "./input.ts"
+import { hostOf, stepped } from "./input.ts"
 import { reform, retheme } from "./land.ts"
 import {
   abortDrag,
+  type Base,
   baseOf,
   type Commit,
   type Drawn,
   formed,
   handling,
   IDLE,
-  type Landed,
   LIVE,
   type Live,
   type Log,
@@ -86,8 +85,6 @@ import { reactiveOf } from "./reactive.ts"
 import { dragCamera, home } from "./space.ts"
 import { percentOf, zoomed } from "./words.ts"
 
-export { pressedAt } from "./input.ts"
-
 /** The events a slow reader of `events`, or the entries a slow store, may fall behind by before commits wait for it. */
 const CAPACITY = 256
 
@@ -100,7 +97,8 @@ const forkScoped: Fork = (effect) => Effect.forkScoped(effect)
  * Seams for planted mutants (`test/board/`, `test/interaction/`), each the board's own when absent: how a change
  * commits, how a mark names the history, how far a reader of `events` may fall behind, how a drag in hand meets a
  * change landed under it, how a drag reads the board's camera, how many rounds the bindings react in, and how the
- * board forks the fibers it runs for its life.
+ * board forks the fibers it runs for its life. A film's board (`cast.ts`) is made by three more: the drawing it stands
+ * at, in place of a fresh one, how long its frames are, and whether its reader asks for less motion.
  */
 export interface Seams {
   readonly commit?: Commit | undefined
@@ -110,6 +108,9 @@ export interface Seams {
   readonly camera?: ((camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera) | undefined
   readonly rounds?: number | undefined
   readonly fork?: Fork | undefined
+  readonly first?: Pick<Drawn, "scene" | "problems"> | undefined
+  readonly frame?: number | undefined
+  readonly reduced?: (() => boolean) | undefined
 }
 
 /** What `make` makes: the board and its live context. */
@@ -181,7 +182,7 @@ const liveFor = <M, E, R>(
     // A host's live theme, when it has one and the board is given no look, is the board's look now and after.
     const theme = options.look === undefined ? yield* Effect.serviceOption(Look.ThemeService) : Option.none()
     const look = yield* lookOf(options.look, theme)
-    const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width })
+    const first = seams.first ?? (yield* Diagram.drawTotal(diagram, model, { look, width: options.width }))
     const replica = options.replica ?? `r${(yield* Random.nextIntBetween(0, 2 ** 30)).toString(36)}`
     const doc: BoardDoc<M> = { model, look, version: 0, hlc: Hlc.zero(replica), history: Histories.empty }
     const drawn: Drawn = { scene: first.scene, problems: first.problems, width: options.width }
@@ -204,9 +205,11 @@ const liveFor = <M, E, R>(
       width: options.width
     }
     const live: Live<M, E> = {
+      ...(yield* Hand.make<M, Diagram.Choice>(options.tools)),
       diagram,
       options,
       target: options.target ?? Diagram.dragTarget(diagram),
+      counts: (choice) => choice.patch.length > 0,
       accept: accept === undefined ? undefined : closed(accept, yield* Effect.context<R>()),
       bindings: options.bindings ?? [],
       rounds: seams.rounds ?? Commits.ROUNDS,
@@ -214,10 +217,7 @@ const liveFor = <M, E, R>(
       services: Context.pick(...DRAWS_WITH)(yield* Effect.context<Text.TextMetrics>()),
       mailbox: yield* Queue.bounded<Message>(MAILBOX),
       camera: yield* SubscriptionRef.make(camera),
-      drag: yield* ScopedRef.make((): Option.Option<Drag.Session<M, Diagram.Choice>> => Option.none()),
-      doc: yield* TxRef.make(doc),
-      drawn: yield* TxRef.make(drawn),
-      landed: yield* TxRef.make<ReadonlyArray<Landed>>([]),
+      committed: yield* TxRef.make<Base<M>>({ doc, drawn, landed: [] }),
       bus: yield* TxPubSub.bounded<Event>(seams.capacity ?? CAPACITY),
       outbox: Option.isSome(yield* Effect.serviceOption(Persistence))
         ? yield* TxQueue.bounded<Outgoing>(CAPACITY)
@@ -236,19 +236,17 @@ const liveFor = <M, E, R>(
       commit: seams.commit ?? Commits.commit,
       decide: seams.decide ?? Conflict.decide,
       dragCamera: seams.camera ?? dragCamera,
-      reduced: () =>
+      frame: seams.frame ?? 16,
+      reduced: seams.reduced ?? (() =>
         Option.match(preferences, {
           onNone: () => false,
           onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
-        }),
+        })),
       own: new WeakSet(),
       moves: new WeakMap(),
       actor: yield* Ref.make<ActorState<M>>({
-        tools: Array.map(options.tools ?? [], (t) => t.start()),
-        held: undefined,
+        rebasing: false,
         press: undefined,
-        ending: false,
-        pointers: Pointers.make(),
         onScreen: first.scene,
         shown: undefined,
         drawnAs: undefined,
@@ -435,6 +433,7 @@ export const make = <M, E, R>(
     yield* formed(live)
     const fork = seams.fork ?? forkScoped
     const mailbox = live.mailbox
+    const host = hostOf(live)
     yield* Effect.addFinalizer(() =>
       Effect.all(
         [
@@ -449,7 +448,7 @@ export const make = <M, E, R>(
     )
     yield* keep(live, fork)
     yield* fork(
-      Effect.forever(Effect.flatMap(Queue.take(mailbox), (message) => handling(live, stepped(live, message))))
+      Effect.forever(Effect.flatMap(Queue.take(mailbox), (message) => handling(live, stepped(live, host, message))))
     )
     const input = (event: Input) => offered(live, event)
     // A newer size interrupts the stale layout: one re-form at a time, the latest wins. Inside the page's `accept`,

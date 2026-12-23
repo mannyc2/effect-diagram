@@ -51,7 +51,7 @@ const onScreen = <M, E>(live: Live<M, E>, shown: M | undefined): Effect.Effect<M
   Effect.map(Ref.get(live.actor), (a) => a.drawnAs?.scene === a.onScreen ? a.drawnAs.model : shown)
 
 /** A move that takes some time, and ends. */
-export const lasts = (length: Duration.Duration): boolean => Duration.isPositive(length) && Duration.isFinite(length)
+const lasts = (length: Duration.Duration): boolean => Duration.isPositive(length) && Duration.isFinite(length)
 
 /**
  * Plays a change of a character's state as its move, from the state on screen to `to`, each of its states drawn on

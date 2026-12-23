@@ -6,7 +6,8 @@ import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { finish, verify } from "./assemble.ts"
+import * as Number from "effect/Number"
+import { finish } from "./assemble.ts"
 import { grid as gridFlat } from "./engines/grid.ts"
 import { layered as layeredFlat, leastExtent } from "./engines/layered.ts"
 import { manual as manualFlat } from "./engines/manual.ts"
@@ -14,11 +15,11 @@ import { radial as radialFlat } from "./engines/radial.ts"
 import { rail as railFlat } from "./engines/rail.ts"
 import { stress as stressFlat } from "./engines/stress.ts"
 import { tree as treeFlat } from "./engines/tree.ts"
-import { build, flat, type K, type Level, measure, metaOf, structure } from "./groups.ts"
+import { boxed, build, flat, type K, type Level, measure, metaOf, structure } from "./groups.ts"
+import { unkept } from "./kept.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 
-type Rule = Layout.Rule
 type Graph = Layout.Graph
 type Placed = Layout.Placed
 type Engine = Layout.Engine
@@ -41,22 +42,19 @@ const saidLevel = (sink: Observe.Sink | undefined, level: Level, index: number):
 }
 
 /**
- * A level's placement kept: routed and checked against its engine's rules unless the engine's routes are its own, its
- * box measured for the level around it, and said to the sink.
+ * A level's placement kept: routed unless the engine's routes are its own, the rules it does not keep said, its box
+ * measured for the level around it, and said to the sink.
  */
-const settled = (k: K, level: Level, placed: Placed, index: number, sink: Observe.Sink | undefined): void => {
+const settled = (k: K, level: Level, given: Placed, index: number, sink: Observe.Sink | undefined): void => {
   const { engine, graph } = level
-  level.placed = metaOf(engine).ownsRoutes
-    ? placed
-    : { ...P.withRoutes(graph, placed), unmet: [...placed.unmet, ...verify(graph, placed, flat(engine).honors)] }
+  const { ownsRoutes, rough = [] } = metaOf(engine)
+  const placed = ownsRoutes ? given : P.withRoutes(graph, given)
+  const missed = unkept(graph, placed, Array.difference(flat(engine).honors, rough))
+  level.placed = missed.length === 0 ? placed : { ...placed, unmet: [...new Set([...placed.unmet, ...missed])] }
   measure(k, level)
   k.levels.set(level.id, level)
   saidLevel(sink, level, index)
 }
-
-/** A level's spacing: its group's own gap between nodes when it has one. */
-const spacingOf = (level: Level, spacing: Layout.Spacing): Layout.Spacing =>
-  level.gap === undefined ? spacing : { ...spacing, node: level.gap }
 
 /**
  * The levels put together (`finish`), its detours said to the sink, with the problems found on the way; and under
@@ -69,11 +67,6 @@ const finished = (k: K, sink: Observe.Sink | undefined): Composed["placed"] => {
     sink.emit(P.snapshot("layout/compose", k.order.length, k.graph, placed))
   }
   return problems.length === 0 ? placed : { ...placed, problems }
-}
-
-const at = (graph: Graph) => (r: Rule): string => {
-  const i = graph.rules.indexOf(r)
-  return i < 0 ? "/layout/rules" : `/layout/rules/${i}`
 }
 
 /** The categories the composer says anything in: its levels' passes and its rounds and detours. */
@@ -92,7 +85,7 @@ const compose = (
 ): ReturnType<Engine["run"]> =>
   Effect.withFiber((fiber) => {
     const sink = Observe.boundIn(fiber, SAID)
-    const k = structure(engine, graph, spacing, at(graph), poolOf(options?.engines))
+    const k = structure(engine, graph, spacing, poolOf(options?.engines))
     // One at a time, each built as its turn comes: from the levels inside it, settled by then.
     let index = 0
     let level: Level
@@ -100,7 +93,7 @@ const compose = (
       while: () => index < k.order.length,
       body: () => {
         level = build(k, k.order[index] ?? "")
-        return flat(level.engine).run(level.graph, spacingOf(level, spacing), options)
+        return flat(level.engine).run(level.graph, level.spacing, options)
       },
       step: (placed) => settled(k, level, placed, index++, sink)
     })
@@ -114,12 +107,10 @@ const compose = (
  * A level's least width: laid out by the layered engine with no rules, its ranks' extent left to right, its widest
  * rank's row top to bottom; by any other engine, its widest part, which any placement spans.
  */
-const least = (g: Graph, s: Layout.Spacing, engine: Engine): number => {
-  if (flat(engine) === layeredLevel && g.rules.length === 0) return leastExtent(g, s)
-  let widest = 0
-  for (const n of g.nodes) widest = Math.max(widest, n.width)
-  return widest
-}
+const least = (g: Graph, s: Layout.Spacing, engine: Engine): number =>
+  flat(engine) === layeredLevel && g.rules.length === 0
+    ? leastExtent(g, s)
+    : Number.ReducerMax.combineAll([0, ...Array.map(g.nodes, (n) => n.width)])
 
 /**
  * The least width a graph's placement by `engine` spans, before it is placed: a level's least, with each group's own
@@ -132,20 +123,15 @@ export const leastWidth = (
   options?: Layout.RunOptions
 ): number => {
   if (graph.groups.length === 0) return least(graph, spacing, engine)
-  const k = structure(engine, graph, spacing, undefined, poolOf(options?.engines))
+  const k = structure(engine, graph, spacing, poolOf(options?.engines))
   if (!k.recursive) return 0
-  const wide = new Map<string, number>()
+  let width = 0
   for (const id of k.order) {
     const l = build(k, id)
-    const nodes = Array.map(l.graph.nodes, (n) => (k.groupIx.has(n.id) ? { ...n, width: wide.get(n.id) ?? 0 } : n))
-    const own = least({ ...l.graph, nodes }, l.gap === undefined ? spacing : { ...spacing, node: l.gap }, l.engine)
-    const b = k.graph.groups[k.groupIx.get(id) ?? -1]
-    wide.set(
-      id,
-      b === undefined ? own : b.padding * 2 + Math.max(own, nodes.length === 0 ? 48 : 0, b.label?.width ?? 0)
-    )
+    width = boxed(k, l, least(l.graph, l.spacing, l.engine), 0).width
+    k.levels.set(id, { ...l, w: width })
   }
-  return wide.get("") ?? 0
+  return width
 }
 
 /**
@@ -155,62 +141,61 @@ export const leastWidth = (
  */
 export const withGroups = (engine: Engine): Engine => {
   const level = flat(engine)
-  const meta = engine.meta ?? level.meta
-  const capabilities = engine.capabilities ?? level.capabilities
   const wrapped: Engine = {
-    name: engine.name,
-    honors: engine.honors,
+    ...level,
+    ...engine,
     run: (graph, spacing, options) => compose(wrapped, graph, spacing, options),
-    level,
-    ...(meta === undefined ? {} : { meta }),
-    ...(capabilities === undefined ? {} : { capabilities })
+    level
   }
   return wrapped
 }
 
-/** What a built-in says of itself beyond `meta`: the rules it honours only loosely, and whether it seeds from `previous`. */
-interface Said {
-  readonly loose?: ReadonlyArray<string> | undefined
-  readonly interactive?: boolean | undefined
-}
-
 /**
  * A built-in's level engine with what it says of itself: each places its own routes and keeps them. Its capabilities
- * are its `honors` less the rules it keeps only in its own sense, not the contract's (`Solver.LayoutRule`): layered
- * and grid read `Pin` as a rank and an order or a cell, and stress pins before it moves the drawing to the origin, not
- * at an exact place; grid orders cells in reading order, rail and tree along the flow, and radial ranks in rings and
- * orders around them, not along a rank. `capabilitiesHonestLaw` holds each to every tag it lists.
+ * are its `honors` less the rules it keeps only roughly (`EngineMeta.rough`), and less `Pin` for one that does not
+ * always keep the frame a pin is in (`keepsFrame`): grid reads a pin as a cell, and layered and stress keep the frame of
+ * a graph that has one. `capabilitiesHonestLaw` holds each to every tag it lists.
  */
-const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}, said: Said = {}): Engine => ({
+const builtin = (engine: Engine, meta: Layout.EngineMeta = {}, interactive = false): Engine => ({
   ...engine,
-  meta: { wholeGraph: false, flowOriented: false, obstacleDetour: false, ownsRoutes: true, ...meta },
+  meta: { ownsRoutes: true, ...meta },
   capabilities: {
     // An engine that keeps `Port` sides keeps a port's side: the contract's `PortConstraint`.
     honours: new Set([
-      ...Array.filter(engine.honors, (tag) => !(said.loose ?? []).includes(tag)),
-      ...(engine.honors.includes("Port") && !(said.loose ?? []).includes("Port") ? ["PortConstraint"] : [])
+      ...Array.filter(
+        engine.honors,
+        (tag) => (tag !== "Pin" || engine === manualFlat) && meta.rough?.includes(tag) !== true
+      ),
+      ...(engine.honors.includes("Port") ? ["PortConstraint"] : [])
     ]),
-    interactive: said.interactive ?? false,
+    interactive,
     incremental: false,
     deterministic: true
   }
 })
 
 /** The layered engine's level engine: `least` reads its own extent, before placement. */
-const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: true }, { loose: ["Pin"] })
+const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: true })
 
+/** Layered (Sugiyama): honours Pin (as rank and order), Order, Rank, Align, Port, Group, Size, Nudge. */
 export const layered: Engine = /*#__PURE__*/ withGroups(layeredLevel)
+/** Rows and columns, with wire sides (today's Architecture placer, ported): honours Pin (to a cell), Order, Align, Port, Group, Size, Nudge. */
 export const grid: Engine = /*#__PURE__*/ withGroups(
-  /*#__PURE__*/ builtin(gridFlat, { wholeGraph: true }, { loose: ["Pin", "Order"] })
+  /*#__PURE__*/ builtin(gridFlat, { wholeGraph: true, rough: ["Order"] })
 )
+/** Pinned parts where they are pinned, the rest in a grid after them. Honours Pin, Size, Nudge. */
 export const manual: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(manualFlat, { obstacleDetour: true }))
-export const rail: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(railFlat, {}, { loose: ["Order"] }))
-export const tree: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(treeFlat, {}, { loose: ["Order"] }))
+/** The phone rail: one column of stops with branches as indented runs. Honours Order, Nudge. */
+export const rail: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(railFlat, { rough: ["Order"] }))
+/** Trees and mind maps: honours Order, Port, Group, Size, Nudge. */
+export const tree: Engine = /*#__PURE__*/ withGroups(/*#__PURE__*/ builtin(treeFlat, { rough: ["Order"] }))
+/** Rings around a centre: honours Order, Rank, Group, Size, Nudge. */
 export const radial: Engine = /*#__PURE__*/ withGroups(
-  /*#__PURE__*/ builtin(radialFlat, {}, { loose: ["Order", "Rank"] })
+  /*#__PURE__*/ builtin(radialFlat, { rough: ["Order", "Rank"] })
 )
+/** Stress majorization: honours Pin (exact), Align, Distribute, Gap, Near, Group, Size, Nudge. */
 export const stress: Engine = /*#__PURE__*/ withGroups(
-  /*#__PURE__*/ builtin(stressFlat, {}, { loose: ["Pin"], interactive: true })
+  /*#__PURE__*/ builtin(stressFlat, {}, true)
 )
 
 /**

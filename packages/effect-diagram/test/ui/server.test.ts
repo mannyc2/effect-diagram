@@ -471,14 +471,14 @@ describe("DiagramView, Responsive and Figure", () => {
       const dark = yield* view("dark")
       const defined = [...light.querySelectorAll("defs > [id]")]
       expect(Array.map(defined, (e) => [String.toLowerCase(e.tagName), String.slice(e.id, 0, 6)])).toEqual([
-        ["lineargradient", "ed-fx-"],
         ["filter", "ed-fx-"],
+        ["lineargradient", "ed-fx-"],
         ["clippath", "ed-fx-"]
       ])
       // Every url() the drawing names is one its defs hold, and each is held once.
       const named = Array.map([...String.matchAll(light.body.innerHTML, /url\(#([^)]+)\)/g)], (m) => m[1])
       expect(new Set(named)).toEqual(new Set(Array.map(defined, (e) => e.id)))
-      const [sky, shadow, cut] = Array.map(defined, (e) => `url(#${e.id})`)
+      const [shadow, sky, cut] = Array.map(defined, (e) => `url(#${e.id})`)
       const mark = (id: string) => light.querySelector(`[data-mark="${id}"]`)
       expect([mark("a")?.getAttribute("fill"), mark("b")?.getAttribute("fill")]).toEqual([sky, sky])
       expect(mark("a")?.closest("g[filter]")?.getAttribute("filter")).toBe(shadow)
@@ -488,6 +488,39 @@ describe("DiagramView, Responsive and Figure", () => {
       const stops = (doc: Document) => Array.map([...doc.querySelectorAll("stop")], (s) => s.getAttribute("style"))
       expect(stops(light)).toEqual(["stop-color:var(--ed-accent,#3764cd)", "stop-color:#ffffff"])
       expect(stops(dark)).toEqual(["stop-color:var(--ed-accent,#94b7fe)", "stop-color:#ffffff"])
-      expect(dark.querySelector("defs > [id]")?.id).not.toBe(defined[0]?.id)
+      expect(dark.querySelector("defs > [id]:has(stop)")?.id).not.toBe(defined[1]?.id)
+    })))
+
+  it.effect("paints a stroke with a gradient, and keeps a map's turn and scale and a fixed line's width", () =>
+    run(Effect.gen(function*() {
+      const fills: Scene.Defs["fills"] = {
+        sky: { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color: "#f00" }, { offset: 1, color: "#00f" }] }
+      }
+      const scene = Scene.repaint({
+        ...Scene.empty(100, 100),
+        type: "test",
+        defs: { fills },
+        marks: [{
+          _tag: "Rect",
+          id: "a",
+          role: "node",
+          x: 10,
+          y: 10,
+          width: 40,
+          height: 40,
+          transform: [0.843891, 0, 0, 0.843891, 0, 0],
+          paint: { stroke: "sky", strokeWidth: 2, strokeScaling: "fixed" }
+        }]
+      }, Look.standard)
+      const doc = parse(yield* server((h) => DiagramView(h, scene)))
+      const mark = doc.querySelector(`[data-mark="a"]`)
+      expect(Array.map(["stroke", "stroke-width", "vector-effect", "transform"], (k) => mark?.getAttribute(k))).toEqual(
+        [
+          `url(#${doc.querySelector("defs > [id]")?.id})`,
+          "2",
+          "non-scaling-stroke",
+          "matrix(0.843891 0 0 0.843891 0 0)"
+        ]
+      )
     })))
 })

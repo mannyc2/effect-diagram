@@ -242,7 +242,6 @@ export declare const between: <S, A>(
   options?: {
     readonly interpolation?: "delaunay" | "natural-neighbor" | undefined
     readonly sharpness?: number | undefined
-    readonly outside?: "project" | "nearest-edge" | undefined
     /**
      * The states blended by the target's own join (a character's, DESIGN-3 §10): that action is drawn and a drop lands
      * on it. Absent, the states' marks are mixed (`Morph.blend`) and a drop lands on the heaviest. Why here and not on

@@ -169,7 +169,7 @@ export interface Placed {
   readonly groups: Float64Array
   /** Per edge: the label centre (x, y) the engine chose, when it places labels (layered puts them on a half rank). */
   readonly labels?: Float64Array | undefined
-  /** Rules the engine honours but could not meet (a pin inside another node, a cycle of orders). */
+  /** Rules the engine honours but could not meet: what it says itself, and what the composer finds the placement misses. */
   readonly unmet: ReadonlyArray<Rule>
   /**
    * Where the content starts when it passes the top or left edge and stays there (an engine that honours `Pin` keeps a
@@ -195,20 +195,25 @@ export interface RunOptions {
 
 /**
  * What the group composer knows of an engine, carried on the engine itself: a wrapped or copied engine says the same,
- * and an engine of one's own may say it too. Absent, every field is false.
+ * and an engine of one's own may say it too. A field left out is false.
  */
 export interface EngineMeta {
   /** It lays a graph's groups out itself, as a whole, rather than level by level (grid). */
-  readonly wholeGraph: boolean
+  readonly wholeGraph?: boolean | undefined
   /** It places along a flow, where a pin can fall before the lines into it (layered). */
-  readonly flowOriented: boolean
+  readonly flowOriented?: boolean | undefined
   /** Its straight lines are routed round the parts they cross (manual). */
-  readonly obstacleDetour: boolean
+  readonly obstacleDetour?: boolean | undefined
   /**
-   * Its routes are its own, and its placement is kept as it comes, with no routing or rule check after it. (Not
-   * `Solver.Capabilities.deterministic`, which says equal requests give equal placements.)
+   * Its routes are its own, kept as they come, with no routing after it. (Not `Solver.Capabilities.deterministic`,
+   * which says equal requests give equal placements.)
    */
-  readonly ownsRoutes: boolean
+  readonly ownsRoutes?: boolean | undefined
+  /**
+   * The rules it honours in its own sense only, so a placement is not checked for them: grid orders cells in reading
+   * order, rail and tree along their column or branch, and radial ranks in rings and orders around them.
+   */
+  readonly rough?: ReadonlyArray<Tag> | undefined
 }
 
 /** What every engine says of itself. */

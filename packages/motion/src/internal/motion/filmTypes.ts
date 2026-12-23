@@ -71,12 +71,6 @@ export interface Film<R = never> extends Pipeable.Pipeable {
   readonly cues: ReadonlyArray<Cue>
 }
 
-/** An element of the page held in a pose by the film: moved, turned or scaled about its box. */
-export interface ElementPose {
-  readonly part: string
-  readonly transform: Scene.Matrix
-}
-
 /** What a host is shown on a frame. */
 export interface Frame {
   readonly index: number
@@ -88,7 +82,6 @@ export interface Frame {
   readonly scene: Scene.Scene
   /** The page's scroll, document px from its top. */
   readonly scroll: number
-  readonly poses: ReadonlyArray<ElementPose>
   /** The contacts due on this frame, in order. */
   readonly cues: ReadonlyArray<Cue>
 }

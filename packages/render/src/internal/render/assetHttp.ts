@@ -17,7 +17,7 @@
  *    refused;
  * 6. each refusal and each network failure an `AssetError` naming the address and why.
  *
- * What reads is kept (`RequestResolver.asCache`, `cacheCapacity` addresses), so the frames of a video fetch a picture
+ * What reads is kept (`Cache`, `cacheCapacity` addresses), so the frames of a video fetch a picture
  * once and lookups asked at once are one fetch; what fails is tried again next time.
  *
  * Under a sink that takes `WIDE` (`Observe.Current`, read once a fetch), each try of a request again and each redirect
@@ -304,6 +304,8 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
         const via = sink === undefined ? client : retried(retriesTold(given, sink, url))
         const sent = via.execute(request).pipe(
           Effect.provideServiceEffect(FetchHttpClient.RequestInit, manual),
+          // A picture's host is a stranger: it is told nothing of the trace that asks.
+          Effect.provideService(HttpClient.TracerPropagationEnabled, false),
           Effect.mapError((e) => refuse(href, `it did not load: ${e.message}`))
         )
         return Option.match(pinned, { onNone: () => sent, onSome: (p) => Effect.provideService(sent, PinnedHost, p) })

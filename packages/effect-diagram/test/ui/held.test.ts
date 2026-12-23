@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * The part a drag holds, as a reader sees it on the board mid-drag: driven through `TestBoard`, the pointer's press and
- * moves sent as the view's gesture mount sends them, and not yet released. The catalog builds each type's drag with
+ * moves fired as Chrome fires them, and not yet released. The catalog builds each type's drag with
  * `Drag.withFloating`, "the grabbed part drawn at the pointer over the state behind it, so it never leaves the
  * pointer". A page built in Chrome found it broken twice: a Kanban card dragged over the next card drawn under it, and
  * a mind map's topic carried up past the top of its short drawing cut off at the drawing's edge.
@@ -37,7 +37,6 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
 
 /** Whether the board's pointer drags a part. */
 const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
@@ -66,10 +65,9 @@ const release = {
 /** A press at `from`, then `steps` moves to `to`, a frame after each, as a hand drags: the part stays held. */
 const hold = <M>(t: TestBoard.TestBoard<M>, from: Scene.Point, to: Scene.Point, steps: number) =>
   Effect.gen(function*() {
-    yield* t.answer(TrackGestures.name, Gesture.Down({ ...from, pointer: 1 }))
+    yield* t.down(from)
     for (let i = 1; i <= steps; i++) {
-      const at = { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }
-      yield* t.answer(TrackGestures.name, Gesture.Move({ ...at, pointer: 1 }))
+      yield* t.move({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps })
       yield* t.frame(16)
     }
   })

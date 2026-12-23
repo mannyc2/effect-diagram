@@ -81,7 +81,6 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
-import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
 
 /** Whether the board's pointer drags a part. */
 const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
@@ -225,10 +224,10 @@ const letGo = (to: Scene.Point) =>
   run(Effect.gen(function*() {
     const t = yield* TestBoard.make(Kanban)(release, { width: 640 })
     const from = { x: 77, y: 94 }
-    yield* t.answer(TrackGestures.name, Gesture.Down({ ...from, pointer: 1 }))
+    yield* t.down(from)
     const choices: Array<string> = []
     for (let k = 1; k <= 6; k++) {
-      yield* t.answer(TrackGestures.name, Gesture.Move({ ...along(from, to, k, 6), pointer: 1 }))
+      yield* t.move(along(from, to, k, 6))
       yield* t.frame(16)
       const s = yield* SubscriptionRef.get(t.board.state)
       choices.push(
@@ -237,7 +236,7 @@ const letGo = (to: Scene.Point) =>
           : s.interaction._tag
       )
     }
-    yield* t.answer(TrackGestures.name, Gesture.Up({ ...to, pointer: 1 }))
+    yield* t.up(to)
     yield* t.frame(16)
     const after = yield* SubscriptionRef.get(t.board.state)
     const column = Option.map(Array.findFirst(after.model.cards, (c) => c.id === "share"), (c) => c.column)

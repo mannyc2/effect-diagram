@@ -299,7 +299,7 @@ type Stepped = "Done" | "Wait" | "Again"
 const step = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<Stepped> =>
   Effect.gen(function*() {
     const [doc, replicas] = yield* Effect.tx(
-      Effect.all([TxRef.get(s.live.doc), TxRef.get(s.hub.replicas)], { concurrency: 1 })
+      Effect.all([docOf(s.live), TxRef.get(s.hub.replicas)], { concurrency: 1 })
     )
     if (mine(s) + s.refused < doc.version - Hubs.replicaOf(replicas, s.own).pulls) return "Wait"
     const to = yield* Effect.withSpan(
@@ -321,7 +321,7 @@ const step = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<Stepped
         base = landed.value
         continue
       }
-      if ((yield* TxRef.get(s.live.doc)).version !== base) return "Again"
+      if ((yield* docOf(s.live)).version !== base) return "Again"
       yield* Effect.logWarning("BoardEventLog: a pull did not land", landed.cause)
       return "Done"
     }

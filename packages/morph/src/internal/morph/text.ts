@@ -7,7 +7,8 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import { isText, meanOf, sameText, widest } from "./marks.ts"
+import { isText, sameText, widest } from "./marks.ts"
+import { meanAt, type Means, meansOf } from "./mean.ts"
 
 type Mark = Scene.Mark
 
@@ -16,14 +17,9 @@ export type Held = readonly [mark: Mark, weight: number, state: number]
 
 /** Whether the held marks cross-fade: every one a text, and some two not one text (`sameText`). */
 export const crossfades = (present: ReadonlyArray<Held>): boolean => {
-  const first = present[0]?.[0]
-  if (first === undefined || !isText(first)) return false
-  let differ = false
-  for (const [m] of present) {
-    if (!isText(m)) return false
-    if (!sameText(first, m)) differ = true
-  }
-  return differ
+  const texts = Array.filter(Array.map(present, ([m]) => m), isText)
+  const [first] = texts
+  return first !== undefined && texts.length === present.length && Array.some(texts, (t) => !sameText(first, t))
 }
 
 /** The held texts in kinds, each kind the texts that are one text, in the order each kind first appears. */
@@ -45,18 +41,16 @@ export const kindsOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArr
 const boxOf = (t: Scene.Text) => Scene.bounds([{ ...t, transform: undefined, pose: undefined, clip: undefined }])
 
 /** Each held text's box, read once for `mixedBox`: left, top, width and height. */
-export const boxesOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArray<number>> =>
-  Array.map(present, ([m]) => {
+export const boxesOf = (present: ReadonlyArray<Held>): Means =>
+  meansOf(Array.map(present, ([m]) => {
     const b = isText(m) ? boxOf(m) : Scene.bounds([m])
     return [b.x, b.y, b.width, b.height]
-  })
-
-const NOWHERE = [0, 0, 0, 0]
+  }))
 
 /** The mean of boxes (`boxesOf`) by weight, never under 0 wide or tall (as a curve past an end shrinks a box). */
-export const mixedBox = (boxes: ReadonlyArray<ReadonlyArray<number>>, weights: ReadonlyArray<number>): Scene.Box => {
-  const b = meanOf(boxes, Array.makeBy(boxes.length, (j) => j), weights, NOWHERE)
-  return Scene.box(b[0] ?? 0, b[1] ?? 0, Math.max(0, b[2] ?? 0), Math.max(0, b[3] ?? 0))
+export const mixedBox = (boxes: Means, weights: ReadonlyArray<number>): Scene.Box => {
+  const [x = 0, y = 0, width = 0, height = 0] = meanAt(boxes, weights)
+  return Scene.box(x, y, Math.max(0, width), Math.max(0, height))
 }
 
 /**

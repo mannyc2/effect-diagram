@@ -183,14 +183,10 @@ const settled = (found: Assets.Found): Assets.Assets["Service"] => {
 export type Written =
   | { readonly _tag: "Png"; readonly png: Uint8Array; readonly problems: ReadonlyArray<Problem.Problem> }
   | { readonly _tag: "Svg"; readonly svg: string; readonly problems: ReadonlyArray<Problem.Problem> }
-  | { readonly _tag: "Neither"; readonly problems: ReadonlyArray<Problem.Problem> }
+  | { readonly _tag: "Refused"; readonly problems: ReadonlyArray<Problem.Problem> }
 
-/** `Written`'s variants, told apart by tag. */
-const { $is: isWritten } = /*#__PURE__*/ Data.taggedEnum<Written>()
-/** Whether a scene was written as PNG bytes. */
-export const isPng = /*#__PURE__*/ isWritten("Png")
-/** Whether a scene was written as SVG text. */
-export const isSvg = /*#__PURE__*/ isWritten("Svg")
+/** Whether a scene was written as neither. */
+export const isRefused = /*#__PURE__*/ Data.taggedEnum<Written>().$is("Refused")
 /** Whether a mark is a picture, read through `Assets`. */
 const isImage = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Image")
 
@@ -211,7 +207,7 @@ export const write = /*#__PURE__*/ Effect.fnUntraced(function*(
   const found = yield* Assets.findAll(Array.dedupe(Array.map(images, (m) => m.href)))
   const missing = missingImages(images, found)
   const failed = (kind: string, more: ReadonlyArray<Problem.Problem>) => (e: { readonly reason: string }): Written => ({
-    _tag: "Neither",
+    _tag: "Refused",
     problems: [...missing, ...more, said("unsupported", `no ${kind}: ${e.reason}`, "warning")]
   })
   const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
@@ -264,12 +260,7 @@ export const draw: (params: DrawParams) => Effect.Effect<DrawResult, never, Requ
     return { _tag: "Parts", ...base, parts }
   }
   const written = yield* write(sheet(Array.map(drawn, (d) => d.scene)), as, { scheme: params.scheme, look })
-  const problems = [...base.problems, ...written.problems]
-  return isPng(written)
-    ? { _tag: "Png", ...base, problems, png: written.png }
-    : isSvg(written)
-    ? { _tag: "Svg", ...base, problems, svg: written.svg }
-    : { _tag: "Refused", ...base, problems }
+  return { ...base, ...written, problems: [...base.problems, ...written.problems] }
 })
 
 export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs> = /*#__PURE__*/ Effect.fn(
@@ -333,13 +324,8 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
   }
   if (params.as !== "png") return result
   const sides = yield* Effect.forEach([sx.model, sy.model], (m) => Diagram.drawTotal(a.diagram, m), { concurrency: 1 })
-  const written = yield* write(sheet(Array.map(sides, (s) => s.scene)), "png", {})
-  const problems = [...result.problems, ...written.problems]
-  return isPng(written)
-    ? { ...result, problems, png: written.png }
-    : isSvg(written)
-    ? { ...result, problems, svg: written.svg }
-    : { ...result, problems }
+  const { _tag: _, problems, ...picture } = yield* write(sheet(Array.map(sides, (s) => s.scene)), "png", {})
+  return { ...result, ...picture, problems: [...result.problems, ...problems] }
 })
 
 export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =

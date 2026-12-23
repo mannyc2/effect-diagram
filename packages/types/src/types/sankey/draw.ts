@@ -17,6 +17,7 @@ import * as Graph from "effect/Graph"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as String from "effect/String"
 import { layout } from "./layout.ts"
 import { ALIGNMENT, HEIGHT, NODE_PADDING, NODE_WIDTH, type Sankey, SHOW_VALUES, WIDTH } from "./model.ts"
 
@@ -204,13 +205,13 @@ const plan = (s: S.Sheet, model: Sankey, [width, height]: S.At, [lo, hi]: S.At) 
     return { ...best, value, covered: low % 1e4 > 0 }
   })
   const all = [...bars, ...taken, [0, 0, width, height] as const]
-  const x = Math.min(...Array.map(all, ([x]) => x))
-  const y = Math.min(...Array.map(all, ([, y]) => y))
+  const x = Number.ReducerMin.combineAll(Array.map(all, ([x]) => x))
+  const y = Number.ReducerMin.combineAll(Array.map(all, ([, y]) => y))
   const box: S.Box = [
     x,
     y,
-    Math.max(...Array.map(all, ([x, , w]) => x + w)) - x,
-    Math.max(...Array.map(all, ([, y, , h]) => y + h)) - y
+    Number.ReducerMax.combineAll(Array.map(all, ([x, , w]) => x + w)) - x,
+    Number.ReducerMax.combineAll(Array.map(all, ([, y, , h]) => y + h)) - y
   ]
   return { bars, bands, labels, box }
 }
@@ -222,14 +223,12 @@ const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {
   const own: S.At = [held(model.width ?? WIDTH), held(model.height ?? HEIGHT)]
   const [width, height] = s.size("sankey", own, [1, 10000], true)
   const avail = s.room < Infinity ? s.room : width
-  const first = plan(s, model, [Math.max(16 * g, Math.min(avail, width)), height], [
-    -Infinity,
-    Infinity
-  ])
+  const room = Number.clamp(width, { minimum: 16 * g, maximum: Math.max(16 * g, avail) })
+  const first = plan(s, model, [room, height], [-Infinity, Infinity])
   // Too wide with its labels: the chart gives up what they take, to half the room, and they wrap in what is left.
   const again = () => {
     const [x, , across] = first.box
-    const over = across - Math.max(16 * g, Math.min(avail, width))
+    const over = across - room
     const chart = Math.max(avail / 2, avail - over)
     const spare = Math.max(0, avail - chart) / Math.max(1, over)
     return plan(s, model, [chart, height * Math.min(3, across / avail)], [
@@ -258,7 +257,7 @@ const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {
       D.lines(line, x1, ty + half)
       line.push(mid, ty + half, mid, sy + half, x0, sy + half)
       const fill = Chart.colourOf("bar", look, fixed, colours[linkColor === "target" ? target : source])
-      s.path({ part, key: part.slice(6), row }, "", Array.map(line, (v, i) => v + (i % 2 === 0 ? dx : dy)), {
+      s.path({ part, key: String.slice(part, 6), row }, "", Array.map(line, (v, i) => v + (i % 2 === 0 ? dx : dy)), {
         fill,
         opacity: 0.4
       }, {

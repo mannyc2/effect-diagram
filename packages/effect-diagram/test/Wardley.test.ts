@@ -215,4 +215,13 @@ effect-diagram -> Browser`)
           ["unmet", "/layout/rules/2"]
         ])
     }))
+
+  it("writes a link with no label with no ;", () => {
+    const text = "wardley-beta\n" +
+      "  component A [0.5, 0.5]\n" +
+      "  component B [0.4, 0.4]\n" +
+      "  A -> B\n" +
+      "  B -> A ; back\n"
+    expect(write(read(text).model).text).toBe(text)
+  })
 })

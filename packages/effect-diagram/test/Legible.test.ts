@@ -15,7 +15,7 @@ import * as Result from "effect/Result"
 import * as String from "effect/String"
 import * as Palettes from "../../scene/src/internal/look/palettes.ts"
 import * as Presets from "../../scene/src/internal/look/presets.ts"
-import * as Lints from "../../scene/src/internal/scene/lint.ts"
+import * as Lints from "../../scene/src/internal/scene/legible.ts"
 import * as Scenes from "../../scene/src/internal/scene/scene.ts"
 import venn from "./corpus/venn-docs.json" with { type: "json" }
 import { isText } from "./tags.ts"

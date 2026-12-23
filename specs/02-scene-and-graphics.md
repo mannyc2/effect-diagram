@@ -35,7 +35,7 @@ Visual (declarative 2D tree: shapes, text, bulk Visual.marks, containers, Bluefi
       - Applies live poses/opacities/paints & active Camera (preserving space: "viewport" pins)
       - O(bends) similarity rubber-band + orthogonal elbow repair on live connect/callout endpoints via Scene.trace
       - Premultiplied OKLab + CSS Color 4 gamut-mapped paint resolution
-      -> Scene.Scene (own-field TypeId brand, method-free IR + optional Scene.index packed STR R-tree)
+      -> Scene.Scene (own-field TypeId brand, method-free IR + optional Scene.index boxes round runs of marks)
 ```
 
 - **Explicit `Text.TextMetrics` (`Context.Service`, P0-09):** `Visual.prepare` and `Visual.compile` declare `R = Text.TextMetrics` (NOT a silent `Context.Reference` default) so server/CI renders never silently measure with wrong fallback fonts. Hosts wire `Text.layerBuiltin` or `Layers.standard` in 1 line.
@@ -388,7 +388,7 @@ export const unproject: (camera: Camera, viewport: Scene.Size, screen: Scene.Poi
      (self: Scene.Mark, direction: Scene.Point, options?: TraceOptions): Option.Option<Scene.Point>
    }
    ```
-5. **`Scene.index` (Packed STR R-Tree, P2-03):**
+5. **`Scene.index` (boxes round runs of marks in drawing order, P2-03):**
    ```ts
    export interface SpatialIndex {
      readonly search: (box: Scene.Box) => ReadonlyArray<string>
@@ -396,7 +396,7 @@ export const unproject: (camera: Camera, viewport: Scene.Size, screen: Scene.Poi
    }
    export const index: (scene: Scene.Scene) => SpatialIndex
    ```
-   Powers viewport culling (> 5k marks), O(log n) `Scene.hit`, and static drag candidate `kNearest` selection (replacing `TxPriorityQueue`).
+   `Scene.hit`, `Scene.near` and the checks search the same boxes; a drag picks its candidate by `kNearest`, which measures every mark.
 6. **`Scene.boundsOf`, `Scene.unproject`, `Scene.hit`/`find` (`Option`), own-field `Scene.TypeId`, `Scene.modify`, `Scene.CombinerDefs`, and `Look.rule` + `Look.Style.effect`.**
    `Scene.CombinerDefs: Combiner.Combiner<Scene.Defs>` (M6) merges two scenes' defs by name, family by family: a name both give keeps the second's def, a family neither gives stays absent, `{}` is neutral. `Scene.place` and `Look`'s defs merge through it.
 
@@ -418,7 +418,7 @@ export const unproject: (camera: Camera, viewport: Scene.Size, screen: Scene.Poi
 
 - [x] `@effect-diagram/scene/Solver` & `@effect-diagram/scene/Camera` implemented in Layer 0 (zero `scene ↔ layout` cycle). Proof: A1 in §6.
 - [x] `@effect-diagram/scene/Visual` implemented with per-dimension ownership, Tarjan SCC, LCA frames, `BoxConstraints`, relayout boundaries, `qualify`/`localize`, `envelope`/`beside`, `Visual.marks`, Fletcher anchors, Stage-1/Stage-2 routing, verified cache key, and sync-typed `compileSync`. Proof: A2 in §6.
-- [x] `Scene.trace`, multi-contour `Outline`, `stroke.scaling`, `Scene.index` (STR R-tree), premultiplied OKLab `Color.mix`/`mixMany`/`toGamut`, `Look.rule` + `effect`, and `Viewport` implemented. Proof: A3 in §6.
+- [x] `Scene.trace`, multi-contour `Outline`, `stroke.scaling`, `Scene.index`, premultiplied OKLab `Color.mix`/`mixMany`/`toGamut`, `Look.rule` + `effect`, and `Viewport` implemented. Proof: A3 in §6.
 - [x] All 9 `SceneLaws` & `VisualLaws` pass under `@effect/vitest` (10 with M6's `combinerDefsLaw`). Proof: A4 in §6.
 
 ### Landed (2026-12-13, branch `v2/phases`)

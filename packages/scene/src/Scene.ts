@@ -13,7 +13,7 @@
  * A picture is an `Image` mark: an address (`safeImageHref` says which load), a fit, a focus and round corners.
  * Writers draw a picture they cannot load as a dashed placeholder; `Assets` resolves `asset:` ids and embeds bytes.
  *
- * Hit-testing is code (`hit`, through the packed R-tree `index` builds once per scene), never invisible bands in the SVG.
+ * Hit-testing is code (`hit`, over boxes `index` keeps once per scene), never invisible bands in the SVG.
  *
  * Geometry for whatever moves over a drawing: placements (`Camera.Placement`, `Camera.toSpace`) map a drawing into a
  * page and back, a page the library does not draw arrives as boxes and becomes a scene, outlines are measured by arc
@@ -25,15 +25,16 @@ import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Arr from "effect/Array"
 import * as Combiner from "effect/Combiner"
-import { dual } from "effect/Function"
+import { constTrue, dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
-import * as Hits from "./internal/scene/hit.ts"
+import { isBoxed, isEllipse, isGlyph, isPath } from "./internal/scene/guards.ts"
 import * as Images from "./internal/scene/image.ts"
+import * as Legibles from "./internal/scene/legible.ts"
 import * as Lints from "./internal/scene/lint.ts"
 import * as Manifests from "./internal/scene/manifest.ts"
+import * as Marks from "./internal/scene/marks.ts"
 import * as Outlines from "./internal/scene/outline.ts"
 import * as Places from "./internal/scene/place.ts"
 import * as Plain from "./internal/scene/scene.ts"
@@ -53,10 +54,8 @@ import type {
   Role,
   Scene
 } from "./internal/scene/sceneTypes.ts"
-import { isBoxed, isEllipse, isGlyph, isPath, TypeId } from "./internal/scene/sceneTypes.ts"
-import { codec } from "./internal/scene/schema.ts"
+import { SceneSchema, TypeId } from "./internal/scene/sceneTypes.ts"
 import * as Space from "./internal/scene/space.ts"
-import * as Spatial from "./internal/scene/spatial.ts"
 import * as Traces from "./internal/scene/trace.ts"
 
 export type { Placed } from "./internal/scene/image.ts"
@@ -104,7 +103,7 @@ export type {
 export type { Nested, Posed } from "./internal/scene/space.ts"
 export type { TraceOptions } from "./internal/scene/trace.ts"
 
-/** A scene's packed R-tree over its marks where they are drawn (`index`): what meets a box, and what is nearest a point. */
+/** A scene's marks by their boxes where they are drawn (`index`): what meets a box, and what is nearest a point. */
 export interface SpatialIndex {
   /** The ids of the marks whose boxes, where they are drawn, meet `box` (edges touching count), in the scene's order. */
   readonly search: (box: Box) => ReadonlyArray<string>
@@ -114,12 +113,6 @@ export interface SpatialIndex {
    */
   readonly kNearest: (point: Point, k: number, keep?: (id: string) => boolean) => ReadonlyArray<string>
 }
-
-/**
- * The scene's Schema: scenes cross RPC, hydration and the board's props through it. Decoding brands the scene
- * (`TypeId`); encoding leaves the brand out, so the JSON is as it was.
- */
-const SceneSchema: Schema.Codec<Scene, unknown> = /*#__PURE__*/ codec()
 
 export {
   /**
@@ -185,39 +178,30 @@ export const size = (width: number, height: number): Size => ({ width, height })
  * The topmost mark of a part under a point (decorations are skipped): a shape within `slop` px (default 4), a line
  * within `slop + 2` px of its drawn curve, never its control polygon (cubics cut into chords within half a pixel,
  * by Wang's bound). A point a clip hides, the mark's own or a group's it sits in, is as far as the clip's edge.
- * Only the marks the scene's R-tree (`index`) finds near the point are measured. None when no part is under the point.
+ * Only the marks whose boxes (`index`) are near the point are measured. None when no part is under the point.
  */
 export const hit: {
   (at: Point, slop?: number): (scene: Scene) => Option.Option<Mark>
   (scene: Scene, at: Point, slop?: number): Option.Option<Mark>
 } = /*#__PURE__*/ dual(
   (args) => isScene(args[0]),
-  (scene: Scene, at: Point, slop?: number): Option.Option<Mark> => Option.fromUndefinedOr(Hits.hit(scene, at, slop))
+  (scene: Scene, at: Point, slop?: number): Option.Option<Mark> => Option.fromUndefinedOr(Marks.hit(scene, at, slop))
 )
 
 /** The marks within `radius` of a point, nearest first, each with its `distance` from the point (R-CHAR-05). */
 export const near: {
   (at: Point, radius: number): (scene: Scene) => ReadonlyArray<{ readonly mark: Mark; readonly distance: number }>
   (scene: Scene, at: Point, radius: number): ReadonlyArray<{ readonly mark: Mark; readonly distance: number }>
-} = /*#__PURE__*/ dual(3, Hits.near)
-
-const idAt = (scene: Scene, i: number): Option.Option<string> =>
-  Option.map(Option.fromUndefinedOr(scene.marks[i]), (m) => m.id)
-const idsAt = (scene: Scene, indices: ReadonlyArray<number>): ReadonlyArray<string> =>
-  Arr.getSomes(Arr.map(indices, (i) => idAt(scene, i)))
+} = /*#__PURE__*/ dual(3, Marks.near)
 
 /**
- * The scene's packed R-tree (Sort-Tile-Recursive) over its marks' boxes where they are drawn, every group, pose and the
- * camera applied: built on first use and kept for the scene. A mark whose box is not a number is in none of its
- * answers. `hit` and `near` ask it which marks to measure.
+ * The scene's marks by their boxes where they are drawn, every group, pose and the camera applied: boxes round runs of
+ * marks in drawing order, made on first use and kept for the scene. A mark whose box is not a number is in none of its
+ * answers. `hit`, `near` and the checks search the same boxes.
  */
 export const index = (self: Scene): SpatialIndex => ({
-  search: (box) => idsAt(self, Spatial.searchIndices(self, box)),
-  kNearest: (point, k, keep) =>
-    idsAt(
-      self,
-      Spatial.nearestIndices(self, point, k, keep === undefined ? undefined : (i) => Option.exists(idAt(self, i), keep))
-    )
+  search: (box) => Arr.map(Marks.meeting(self, box), (m) => m.id),
+  kNearest: (point, k, keep = constTrue) => Arr.map(Marks.nearest(self, point, k, (m) => keep(m.id)), (m) => m.id)
 })
 
 /**
@@ -355,7 +339,7 @@ export const parts: (
 export const boundsOf: {
   (ids?: ReadonlyArray<string>, padding?: number): (self: Scene) => Box
   (self: Scene, ids?: ReadonlyArray<string>, padding?: number): Box
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Plain.boundsOf)
+} = /*#__PURE__*/ dual((args) => isScene(args[0]), Marks.boundsOf)
 
 /** Top edges of boxes and shapes, left to right: surfaces a character can stand on. */
 export const surfaces: (
@@ -405,7 +389,7 @@ export const lint: {
 export const legible: {
   (look: Look.Look): (scene: Scene) => readonly [Scene, ReadonlyArray<Problem.Problem>]
   (scene: Scene, look: Look.Look, sink?: Observe.Sink): readonly [Scene, ReadonlyArray<Problem.Problem>]
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Lints.legible)
+} = /*#__PURE__*/ dual((args) => isScene(args[0]), Legibles.legible)
 
 /** Text over text, lines or another part's shape: the one check of `lint` that every draw reports. Plain. */
 export const overlaps: (scene: Scene, sink?: Observe.Sink) => ReadonlyArray<Problem.Problem> = Lints.overlapsOf
@@ -535,7 +519,7 @@ export const placementOf: {
  * A placement as a map, for `place` and a group's transform: scaled, turned about the origin, then moved.
  * @stability unstable
  */
-export const matrixOf: (placement: Placement) => Matrix = Places.matrixOf
+export const matrixOf: (placement: Placement) => Matrix = Outlines.matrixOf
 
 /**
  * The floor under a point: of the surfaces whose span covers its `x` (a scene's `surfaces`, or a stage's), the nearest

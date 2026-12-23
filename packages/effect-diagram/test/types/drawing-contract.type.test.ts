@@ -69,7 +69,7 @@ describe("Diagram's drawing holds to contract C1", () => {
 
   it("refuses a scene as the last drawing", () => {
     holds(
-      // @ts-expect-error TS2740 C1: DrawAttempt.previous is the last drawing's preparation, not its scene
+      // @ts-expect-error TS2322 C1: DrawAttempt.previous is the last drawing's preparation, not its scene
       (): Diagram.DrawAttempt => ({ ...env, previous: scene }),
       // The draw's options take either: a caller may have kept only the scene.
       (): Diagram.DrawOptions => ({ previous: scene }),

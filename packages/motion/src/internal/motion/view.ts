@@ -7,7 +7,9 @@
  * page's own line: a part shown, scrolled to by a move of its own.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type { Size } from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
@@ -42,6 +44,7 @@ import {
   UnknownWay,
   Unreachable
 } from "./scriptTypes.ts"
+import { ms } from "./step.ts"
 import {
   type CameraOptions,
   Fact,
@@ -58,12 +61,6 @@ const isFollowed = /*#__PURE__*/ Data.taggedEnum<Fact>().$is("Followed")
 const isPressed = /*#__PURE__*/ isFact("Pressed")
 const isScrolled = /*#__PURE__*/ isFact("Scrolled")
 
-/** A frame's size, in the page's px. */
-export interface Size {
-  readonly width: number
-  readonly height: number
-}
-
 /** How a camera frames and moves, every default filled in, for one frame. */
 interface Settings {
   readonly frame: Size
@@ -77,9 +74,7 @@ interface Settings {
   readonly ease: (share: number) => number
 }
 
-export const ms = (d: Duration.Input): number => Duration.toMillis(Duration.fromInputUnsafe(d))
-
-export const positive = (n: number | undefined, otherwise: number): number =>
+const positive = (n: number | undefined, otherwise: number): number =>
   n !== undefined && globalThis.Number.isFinite(n) && n > 0 ? n : otherwise
 
 const settingsOf = (framing: Framing | undefined, frame: Size): Settings => {
@@ -103,20 +98,7 @@ const isBox = /*#__PURE__*/ Schema.is(Box)
 const isView = /*#__PURE__*/ Schema.is(View)
 
 /** The box round some boxes; none for none. */
-const union = (boxes: ReadonlyArray<Box>): Option.Option<Box> =>
-  Option.map(Array.head(boxes), (first) => {
-    const [x0, y0, x1, y1] = Array.reduce(
-      boxes,
-      [first.x, first.y, first.x + first.width, first.y + first.height],
-      ([a, b, c, d], box) => [
-        Math.min(a, box.x),
-        Math.min(b, box.y),
-        Math.max(c, box.x + box.width),
-        Math.max(d, box.y + box.height)
-      ]
-    )
-    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
-  })
+const union = (boxes: ReadonlyArray<Box>): Option.Option<Box> => Option.fromUndefinedOr(Geometry.union(boxes))
 
 /** The smallest view that fits a box into the frame's focus, padded, within the zoom limits. */
 const fitBox = (box: Box, s: Settings): View => {
@@ -162,7 +144,7 @@ export const shows = (view: View, scroll: number, frame: Size, box: Box, area?: 
     y0 + box.height * z <= a.y + a.height + slop
 }
 
-export const partBox = (snapshot: Snapshot, part: string): Option.Option<Box> =>
+const partBox = (snapshot: Snapshot, part: string): Option.Option<Box> =>
   Option.map(HashMap.get(snapshot.parts, part), (shape) => shape.box)
 
 const FOLLOW = "the action and a follow are read from the lines a camera watches: plan the camera with View.plan"
@@ -200,7 +182,7 @@ const mixView = (from: View, to: View, share: number): View =>
 const sameView = (a: View, b: View): boolean => a.x === b.x && a.y === b.y && a.zoom === b.zoom
 
 /** One move to a state, at a length that grows with how far it goes and gives down to nothing, or a cut. */
-export const moveTo = <S>(
+const moveTo = <S>(
   from: S,
   to: S,
   room: Room,
@@ -542,6 +524,8 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/View/plan")(function
   const line = yield* Scripts.plan(Scripts.make(Array.map(directed, (d) => d.entry)), camera(options), first)
   const sources = Array.map(directed, (d) => d.source)
   const at = remap(sources)
+  const back = <A extends { readonly fact: number }>(list: ReadonlyArray<A>) =>
+    Array.map(list, (a) => ({ ...a, fact: sources[a.fact] ?? a.fact }))
   const threshold = options?.shake?.threshold ?? Infinity
   const hits = Array.map(
     Array.filter(
@@ -557,19 +541,12 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/View/plan")(function
       return by.x === 0 && by.y === 0 ? view : { ...view, x: view.x - by.x / view.zoom, y: view.y - by.y / view.zoom }
     })
   return Lines.of<View, never>({
-    name: line.name,
-    rate: line.rate,
-    duration: line.duration,
+    ...line,
     at: shakenAt,
-    draw: line.draw,
-    scene: line.scene,
-    point: line.point,
-    moments: Array.map(line.moments, (m) => ({ ...m, fact: sources[m.fact] ?? m.fact })),
-    contacts: line.contacts,
-    spans: Array.map(line.spans, (span) => ({ ...span, fact: sources[span.fact] ?? span.fact })),
-    problems: [...problems, ...Array.map(line.problems, (p) => ({ ...p, at: at(p.at) }))],
-    states: line.states,
-    keys: Array.map(line.keys, (k) => ({ ...k, fact: sources[k.fact] ?? k.fact }))
+    moments: back(line.moments),
+    spans: back(line.spans),
+    keys: back(line.keys),
+    problems: [...problems, ...Array.map(line.problems, (p) => ({ ...p, at: at(p.at) }))]
   })
 })
 

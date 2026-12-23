@@ -1,7 +1,7 @@
 /**
  * The scene's geometry laws, on shapes drawn from a Schema: a ray traced at a mark stops on its outline, at the
  * crossing farthest along (`traceOnBoundary`); a mark moved, turned, scaled or sheared traces the same point mapped
- * (`traceAffine`); a trace is never a point that is not a number (`traceTotal`); and the scene's R-tree answers as a
+ * (`traceAffine`); a trace is never a point that is not a number (`traceTotal`); and the scene's index answers as a
  * brute force over its marks' boxes does (`indexAgrees`).
  *
  * @stability unstable
@@ -534,7 +534,7 @@ const same = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && Array.every(a, (x, i) => x === b[i])
 
 /**
- * The scene's R-tree answers as a brute force does: on scenes of up to 300 boxes, ellipses and lines (in a group that
+ * The scene's index answers as a brute force does: on scenes of up to 300 boxes, ellipses and lines (in a group that
  * turns, scales and moves them, or in none), `Scene.index(scene).search` gives exactly the ids, in the scene's order,
  * of the marks whose boxes where drawn (`Scene.boundsOf`) meet each box asked about, and `kNearest` exactly the `k`
  * ids nearest each point by those boxes, those its filter keeps, nearest first and then in the scene's order.

@@ -4,11 +4,13 @@
  * and the camera applied); and a scene laid over, moved, filtered, deformed or repainted. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
+import { union } from "../geometry/box.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
-import { boxesOf, lookupOf, unionExtents } from "./index.ts"
+import { boxesOf, lookupOf } from "./marks.ts"
 import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { isPattern, isText, matchEffect, TypeId } from "./sceneTypes.ts"
@@ -24,16 +26,12 @@ export const find = (scene: Scene.Scene, id: string): Mark | undefined => {
   return first === undefined ? undefined : scene.marks[first]
 }
 
-export const ofPart = (scene: Scene.Scene, part: string): ReadonlyArray<Mark> => {
-  const indices = lookupOf(scene).byPart.get(part)
-  if (indices === undefined) return []
-  const out: Array<Mark> = []
-  for (const i of indices) {
-    const m = scene.marks[i]
-    if (m !== undefined) out.push(m)
-  }
-  return out
-}
+/** Items of a list by where they stand in it. */
+const at = <A>(all: ReadonlyArray<A>, indices: ReadonlyArray<number> = []): ReadonlyArray<A> =>
+  Array.getSomes(Array.map(indices, (i) => Array.get(all, i)))
+
+export const ofPart = (scene: Scene.Scene, part: string): ReadonlyArray<Mark> =>
+  at(scene.marks, lookupOf(scene).byPart.get(part))
 
 // dprint-ignore: the fields of a scene with nothing drawn
 export const empty = (width: number, height: number): Scene.Scene => ({
@@ -56,25 +54,18 @@ export const fromPage = (boxes: ReadonlyArray<Scene.PageBox>, space: "viewport" 
 }
 
 export const parts = (scene: Scene.Scene) => {
-  const { drawn, extents } = boxesOf(scene)
-  const { byPart } = lookupOf(scene)
-  const all: Array<{ readonly part: string; readonly role: Scene.Role; readonly label: string; readonly box: Box }> = []
-  for (const [part, indices] of byPart) {
-    let main: Mark | undefined
-    let first: Mark | undefined
-    let text: Scene.Text | undefined
-    for (const i of indices) {
-      const m = drawn.marks[i]
-      if (m === undefined) continue
-      first ??= m
-      if (!isText(m)) main ??= m
-      else text ??= m
+  const { boxes, drawn } = boxesOf(scene)
+  const all = Array.map(Array.fromIterable(lookupOf(scene).byPart), ([part, indices]) => {
+    const marks = at(drawn.marks, indices)
+    const words = Option.getOrUndefined(Array.findFirst(marks, isText))
+    const lead = Option.getOrElse(Array.findFirst(marks, (m) => !isText(m)), () => words)
+    return {
+      part,
+      role: lead?.role ?? "node",
+      label: lead?.label ?? (words === undefined ? part : Array.join(words.lines, " ")),
+      box: union(at(boxes, indices)) ?? { x: 0, y: 0, width: 0, height: 0 }
     }
-    const lead = main ?? first
-    if (lead === undefined) continue
-    const label = lead.label ?? (text === undefined ? undefined : Array.join(text.lines, " ")) ?? part
-    all.push({ part, role: lead.role, label, box: unionExtents(extents, indices) })
-  }
+  })
   return Array.sort(all, READING)
 }
 
@@ -84,50 +75,6 @@ const READING: Order.Order<{ readonly part: string; readonly box: Box }> = /*#__
   /*#__PURE__*/ Order.mapInput(Order.Number, ({ box }) => Math.round(box.x)),
   /*#__PURE__*/ Order.mapInput(Order.String, ({ part }) => part)
 ])
-
-const pad = (b: Box, by: number): Box => ({
-  x: b.x - by,
-  y: b.y - by,
-  width: b.width + by * 2,
-  height: b.height + by * 2
-})
-
-const growIndices = (
-  extents: Float64Array,
-  indices: ReadonlyArray<number> | undefined,
-  acc: [number, number, number, number]
-): void => {
-  if (indices === undefined) return
-  for (let k = 0; k < indices.length; k++) {
-    const off = (indices[k] ?? 0) * 4
-    const mx0 = extents[off] ?? NaN
-    if (globalThis.Number.isNaN(mx0)) continue
-    const my0 = extents[off + 1] ?? 0
-    const mx1 = extents[off + 2] ?? 0
-    const my1 = extents[off + 3] ?? 0
-    if (mx0 < acc[0]) acc[0] = mx0
-    if (my0 < acc[1]) acc[1] = my0
-    if (mx1 > acc[2]) acc[2] = mx1
-    if (my1 > acc[3]) acc[3] = my1
-  }
-}
-
-export const boundsOf = (scene: Scene.Scene, ids?: ReadonlyArray<string>, padding = 0): Box => {
-  const { allBounds, extents } = boxesOf(scene)
-  if (ids === undefined) return pad(allBounds, padding)
-  if (ids.length === 0) return pad({ x: 0, y: 0, width: 0, height: 0 }, padding)
-  const { byGroup, byId, byPart } = lookupOf(scene)
-  const acc: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const id of ids) {
-    growIndices(extents, byId.get(id), acc)
-    growIndices(extents, byPart.get(id), acc)
-    if (byGroup.size > 0) growIndices(extents, byGroup.get(id), acc)
-  }
-  const b: Box = acc[0] === Infinity
-    ? { x: 0, y: 0, width: 0, height: 0 }
-    : { x: acc[0], y: acc[1], width: acc[2] - acc[0], height: acc[3] - acc[1] }
-  return pad(b, padding)
-}
 
 export const surfaces = (scene: Scene.Scene) =>
   Array.sort(

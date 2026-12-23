@@ -20,7 +20,7 @@
     `LayoutError`), `Color` (perceptual premultiplied OKLab / OKLCH + CSS Color 4 gamut mapping), `Viewport`
     (aspect/safe-area/fit framing), `Camera` (anchored zoom, van Wijk–Nuij / log-zoom flight, projection), `Look`
     (composable theme IR, rules, `Look.Current` reference, `Look.ThemeService`), and `Scene` (own-field `TypeId` vector
-    IR, multi-contour cubic Bézier `Outline`, `Scene.trace`, packed STR R-tree `Scene.index`, `Scene.lint`).
+    IR, multi-contour cubic Bézier `Outline`, `Scene.trace`, `Scene.index`, `Scene.lint`).
   - **Layer 1a (Declarative 2D Visual Algebra):** `Visual` (composable 2D tree unifying atomic marks, `Visual.marks` bulk
     nodes, box containers, `Envelope`/`beside`, per-dimension Bluefish relations with Tarjan SCC + LCA frames, Fletcher
     anchors, `Visual.connect`/`callout`, `Visual.customLayout`, and the 2-stage incremental compiler `prepare` →
@@ -1138,7 +1138,7 @@ export interface TraceOptions {
   readonly setback?: number | undefined
 }
 
-/** Packed STR R-tree spatial index over a `Scene`'s marks (`Scene.index`). */
+/** A `Scene`'s marks by their boxes where they are drawn (`Scene.index`). */
 export interface SpatialIndex {
   /** Return mark ids whose world bounds intersect `box`. */
   readonly search: (box: Box) => ReadonlyArray<string>

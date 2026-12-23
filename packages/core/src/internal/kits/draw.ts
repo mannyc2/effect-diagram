@@ -103,7 +103,10 @@ export const textBox = (b: Text.Box, x: number, top: number, anchor: Scene.Text[
 export const tinter = (look: Look.Look) => {
   const palette: Record<string, Scene.Swatch> = {}
   const problems: Array<Problem.Problem> = []
+  const named = new Map<string, string>()
   const of = (css: string | undefined, none: string, at: string): string => {
+    const known = named.get(css ?? "")
+    if (known !== undefined) return known
     if (css === undefined || !String.hasNonWhitespace(css)) return none
     const t = Look.tint(look, css)
     if (t.problems.length > 0) {
@@ -117,6 +120,7 @@ export const tinter = (look: Look.Look) => {
     for (const c of css) h = (h * 31 + Option.getOrElse(String.codePointAt(c, 0), () => 0)) >>> 0
     const name = `tint-${h.toString(36)}`
     palette[name] = t.swatch
+    named.set(css, name)
     return name
   }
   return { palette, problems, of }

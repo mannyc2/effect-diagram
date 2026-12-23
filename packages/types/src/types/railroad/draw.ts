@@ -94,15 +94,18 @@ const pieces = (s: S.Sheet, part: string) => {
   const tracks: Array<Array<number>> = []
   /** A line along the axes through points, a quarter turn of `R` at each corner: legs of `R` are all bend. */
   const track = (...points: ReadonlyArray<S.At>) => {
-    const toward = ([x, y]: S.At, [a, b]: S.At) => [x + R * Math.sign(a - x), y + R * Math.sign(b - y)] as const
     const out: Array<number> = []
-    for (const [i, at] of points.entries()) {
-      const from = points[i - 1] ?? at
-      const to = points[i + 1] ?? at
-      if (i === 0) out.push(...at)
-      else if (from[1] === to[1] || to === at) D.lines(out, ...at)
-      else D.quarter(D.lines(out, ...toward(at, from)), ...toward(at, to), from[1] === at[1])
-    }
+    Array.forEach(points, (at, i) => {
+      const [x, y] = at
+      const [fx, fy] = points[i - 1] ?? at
+      const [tx, ty] = points[i + 1] ?? at
+      if (i === 0) out.push(x, y)
+      else if (fy === ty || i === points.length - 1) D.lines(out, x, y)
+      else {
+        D.lines(out, x + R * Math.sign(fx - x), y + R * Math.sign(fy - y))
+        D.quarter(out, x + R * Math.sign(tx - x), y + R * Math.sign(ty - y), fy === y)
+      }
+    })
     tracks.push(out)
   }
   let n = 0

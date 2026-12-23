@@ -212,6 +212,8 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
   }
   /** How far the author's nudges move something, in px. */
   const nudge = (target: string): At => {
+    // Asked of every part drawn, and most drawings have no rules.
+    if (asked.length === 0) return [0, 0]
     const by = Array.map(of("Nudge", target), (a) => {
       const { dx = 0, dy = 0 } = a.rule
       return [held(a, dx, [-50, 50]) * em, held(a, dy, [-50, 50]) * em] as const
@@ -356,12 +358,11 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const title = words(model.title || undefined, "title", { width: room })
   const top = (gap: number) => margin + (title.height === 0 ? 0 : title.height + gap)
   const laid = () => [...layers.under, ...layers.marks, ...layers.over]
-  /** The box what is drawn takes: a halo or an empty press target may reach past it, into the margin. */
-  const extent = () =>
-    Scene.bounds(Array.filter(laid(), ({ id, paint }) => {
-      const { fill, stroke = "none" } = paint ?? {}
-      return !String.endsWith(id, "#back") && (fill !== "none" || stroke !== "none")
-    }))
+  /** Whether a mark counts for the box what is drawn takes: a halo or an empty press target may reach into the margin. */
+  const counts = ({ id, paint }: Scene.Mark) => {
+    const { fill, stroke = "none" } = paint ?? {}
+    return !String.endsWith(id, "#back") && (fill !== "none" || stroke !== "none")
+  }
   return {
     ...answers,
     m,
@@ -453,7 +454,7 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     /** An author's CSS colour as a tint of the look's, or the look's in its place, which is said. */
     tint: tints.of,
     /** How far the marks drawn so far reach past the room's width. */
-    past: () => extent().width - room,
+    past: () => Scene.bounds(Array.filter(laid(), counts)).width - room,
     /**
      * The scene: the marks `gap` under the title, inside the margin, with what the sheet found. A drawing with a `plot`,
      * or with a width it has at `least`, keeps that in place: what reaches past it takes the margin first.
@@ -472,8 +473,9 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         const head = Array.empty<Scene.Mark>()
         const [dx, dy] = answers.nudge("title")
         painter(m, head).text(undefined, "title", title, [margin + dx, margin + dy], { role: "title" })
-        const drawn = extent()
-        const all = Scene.bounds(laid())
+        const marks = laid()
+        const drawn = Scene.bounds(Array.filter(marks, counts))
+        const all = Scene.bounds(marks)
         const across = least > 0 ? [0, least] as const : [drawn.x, drawn.width] as const
         const [px, py, pw, ph] = o.plot ?? [across[0], drawn.y, across[1], drawn.height]
         const x = Math.min(px, all.x + margin)
@@ -487,7 +489,7 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         const wide = inner + 2 * margin
         const taken = wide > width && wide <= width + 0.5 ? width : whole(wide)
         const base = Scene.empty(taken, whole(top(gap) + low - y + margin))
-        const named = { ...base, marks: laid(), points: { ...points, ...o.points } }
+        const named = { ...base, marks, points: { ...points, ...o.points } }
         const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
         const description = model.description ?? describe
         const layout = [...problems, ...tints.problems]

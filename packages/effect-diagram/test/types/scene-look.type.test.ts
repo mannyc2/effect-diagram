@@ -48,9 +48,9 @@ describe("scene and look, used wrongly", () => {
     Viewport.make({ width: 100 })
     // @ts-expect-error TS2345 fits are named: `contain`, `cover` or `none`
     Viewport.withFit(Viewport.square(), "stretch")
-    // @ts-expect-error TS2741 a plain size is not a viewport: it lacks the brand
+    // @ts-expect-error TS2322 a plain size is not a viewport: it lacks the brand
     const plain: Viewport.Viewport = { width: 100, height: 100 }
-    // @ts-expect-error TS2741 a plain record is not a camera: it lacks the brand
+    // @ts-expect-error TS2322 a plain record is not a camera: it lacks the brand
     const camera: Camera.Camera = { x: 0, y: 0, zoom: 1, rotate: 0 }
     expect([plain, camera].length).toBe(2)
   })

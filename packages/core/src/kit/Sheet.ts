@@ -20,6 +20,7 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import type * as Diagram from "../Diagram.ts"
+import { paints } from "../internal/kits/chartPaints.ts"
 import * as D from "./Draw.ts"
 
 const { $is: isRule } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
@@ -279,6 +280,7 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const layers = { under: Array.empty<Scene.Mark>(), marks: Array.empty<Scene.Mark>(), over: Array.empty<Scene.Mark>() }
   const { points, problems, ...answers } = answered(type, model, settings, own, m.font.size)
   const tints = D.tinter(look)
+  const ink = paints(look)
   const say = (code: Code, at: string, message: string, more: Partial<Problem.Problem> = {}) =>
     void problems.push(Problem.make(code, at, message, more))
   const words = (
@@ -298,7 +300,10 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const laid = () => [...layers.under, ...layers.marks, ...layers.over]
   /** The box what is drawn takes: a halo or an empty press target may reach past it, into the margin. */
   const extent = () =>
-    Scene.bounds(Array.filter(laid(), (k) => !String.endsWith(k.id, ".back") && k.paint?.fill !== "none"))
+    Scene.bounds(Array.filter(laid(), ({ id, paint }) => {
+      const { fill, stroke = "none" } = paint ?? {}
+      return !String.endsWith(id, ".back") && (fill !== "none" || stroke !== "none")
+    }))
   return {
     ...answers,
     m,
@@ -314,6 +319,13 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     },
     words,
     say,
+    ink,
+    /** The colour of words on a fill: the look's, or a swatch of the ones that read on it in each scheme. */
+    onFill: (fill: string): string => {
+      const [token, swatch] = ink.onFill(fill)
+      if (swatch !== undefined) tints.palette[token] = swatch
+      return token
+    },
     ...painter(m, layers.marks),
     under: painter(m, layers.under),
     over: painter(m, layers.over),

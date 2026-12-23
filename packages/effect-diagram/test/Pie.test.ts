@@ -138,8 +138,8 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
     Effect.gen(function*() {
       const { problems, scene } = yield* draw({ slices: [{ label: "big", value: 99 }, { label: "tiny", value: 1 }] })
       expect(codes(problems)).toEqual(["moved-label"])
-      expect(Array.some(scene.marks, (m) => m.id === "slices/tiny.legend-share")).toBe(true)
-      expect(Array.some(scene.marks, (m) => m.id === "slices/tiny.share")).toBe(false)
+      expect(Array.some(scene.marks, (m) => m.id === "slices/tiny#legend-share")).toBe(true)
+      expect(Array.some(scene.marks, (m) => m.id === "slices/tiny#share")).toBe(false)
     }))
 
   it.effect("paints each share in the look's colours, never a literal one the paint would take for an author's", () =>
@@ -150,7 +150,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       // black in both, a colour the paint took for the author's.
       const slices = Array.map(["a", "b", "c", "d", "e"], (label) => ({ label, value: 20 }))
       const { problems, scene } = yield* draw({ slices })
-      const shares = Array.filter(scene.marks, (m) => String.endsWith(m.id, ".share"))
+      const shares = Array.filter(scene.marks, (m) => String.endsWith(m.id, "#share"))
       expect([codes(problems), shares.length]).toEqual([[], 5])
       expect(Array.map(shares, (m) => [m.paint?.fill, scene.palette[m.paint?.fill ?? ""]])).toEqual([
         ["textOnAccent", { light: "#ffffff", dark: "#03060d" }],
@@ -168,8 +168,8 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
         const { problems, scene } = yield* draw({ slices }, width)
         expect(problems).toEqual([])
         for (const s of slices) {
-          expect(mark(scene, `slices/${s.label}.leader`).role).toBe("decoration")
-          expect(mark(scene, `slices/${s.label}.name`)._tag).toBe("Text")
+          expect(mark(scene, `slices/${s.label}#leader`).role).toBe("decoration")
+          expect(mark(scene, `slices/${s.label}#name`)._tag).toBe("Text")
         }
         expect(Array.filter(scene.marks, (m) => m.role === "legend")).toEqual([])
       }
@@ -195,7 +195,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const p = isPath(tip) ? tip.outline.contours[0]?.points ?? [] : []
       expect(Math.hypot((p[0] ?? 0) - c.x, (p[1] ?? 0) - c.y)).toBeCloseTo(14, 6)
       const gapped = (yield* rules({ _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 })).scene
-      expect(box(gapped, "slices/a.swatch").x - box(plain, "slices/a.swatch").x).toBeCloseTo(80 - 32, 0)
+      expect(box(gapped, "slices/a#swatch").x - box(plain, "slices/a#swatch").x).toBeCloseTo(80 - 32, 0)
     }))
 })
 
@@ -240,8 +240,8 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
         const m = mark(scene, id)
         return isText(m) ? Array.join(m.lines, " ") : ""
       }
-      expect(Array.map(["b", "c", "d"], (s) => words(`slices/${s}.legend-share`))).toEqual(["0.4%", "<0.1%", "<0.1%"])
-      expect(words("slices/e.legend-share")).toBe("0%")
+      expect(Array.map(["b", "c", "d"], (s) => words(`slices/${s}#legend-share`))).toEqual(["0.4%", "<0.1%", "<0.1%"])
+      expect(words("slices/e#legend-share")).toBe("0%")
     }))
 
   it.effect("drags a slice's value: the drag solves it under the pointer, and a drop sets it", () =>

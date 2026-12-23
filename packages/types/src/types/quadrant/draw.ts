@@ -127,8 +127,7 @@ const placed = (
 
 export const drawing: Diagram.Drawing<QuadrantChart> = (model, attempt) => {
   const s = S.sheet("quadrantChart", model, attempt, { honors: ["Size"], collections })
-  const { g } = s
-  const ink = Chart.paints(attempt.look)
+  const { g, ink } = s
   // The axes' ends: up in a column left of the plot, across in a row under it, or over it when it has no points.
   const end = (text: string | undefined, width: number) => s.words(text, "caption", { width, fill: "text2" })
   const y1 = end(model.yAxis?.high, s.room / 4)

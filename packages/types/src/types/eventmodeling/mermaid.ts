@@ -1,167 +1,145 @@
 /**
- * Mermaid `eventmodeling` as a Grammar table: frames (`tf`/`rf`), `data`/`note` blocks, `gwt` specs, `entity` names.
+ * Mermaid `eventmodeling`: frames in time order (`tf 01 cmd AddItem`), their data and notes, and `gwt` lines.
  *
  * @since 1.0.0
  */
-import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/MermaidForm"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as F from "@effect-diagram/grammar/Form"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
-import * as Record from "effect/Record"
+import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
-import { EventModeling as Type } from "./index.ts"
-import type { EventModeling, Kind } from "./model.ts"
+import { EventModeling } from "./index.ts"
 
-type Cx = Grammar.Context<EventModeling>
-type Statements = ReadonlyArray<{ readonly kind: Kind; readonly name: string }>
+const lines = /*#__PURE__*/ F.of(EventModeling)
 
-const KINDS: Record<string, Kind> = { ui: "ui", pcr: "processor", cmd: "command", rmo: "readmodel", evt: "event" }
-const SHORT: Record<Kind, string> = { ui: "ui", processor: "pcr", command: "cmd", readmodel: "rmo", event: "evt" }
-const FRAME =
-  /^(\S+)\s+(\w+)\s+([\w.]+)((?:\s*->>\s*\S+)*)\s*(?:\[\[\s*([^\]\s]+)\s*\]\])?\s*(?:`(\w+)`)?\s*(\{[\s\S]*\}|"[^"]*"|'[^']*')?$/
-const BLOCK = /^(\S+)\s*(?:`(\w+)`)?\s*(\{[\s\S]*\})$/
-
-const kindOf = (w: string, cx: Cx): Kind | undefined => {
-  const k = KINDS[w] ?? Option.getOrUndefined(Array.findFirst(Record.keys(SHORT), (l): l is Kind => l === w))
-  if (!k) cx.fail(`${w} is no entity type: ui, pcr, cmd, rmo or evt`)
-  return k
+const ID: F.Names = { re: "(?:(?!->>)\\S)+", read: (id) => ({ id }), write: globalThis.String }
+const SOURCE: F.As = { re: ID.re, read: globalThis.String, write: globalThis.String }
+/** An entity's name, which Mermaid holds as one word. */
+const WORD: F.As = {
+  re: "[\\w.]+",
+  read: globalThis.String,
+  write: (s) => String.replace(s, /[^\w.]+/g, "_") || "_"
 }
-const inner = (raw: string) => {
-  // A block or a quoted value, each ending in the brace or quote it starts with.
-  const ls = String.split(String.slice(raw, 1, -1), "\n")
-  while (String.trim(ls[0] ?? "x") === "") ls.shift()
-  while (String.trim(ls.at(-1) ?? "x") === "") ls.pop()
-  const indent = Number.ReducerMin.combineAll(
-    Array.map(Array.filter(ls, (l) => String.trim(l) !== ""), (l) => l.length - String.trimStart(l).length)
-  )
-  return Array.join(Array.map(ls, (l) => String.trimEnd(String.slice(l, Math.min(indent, l.length)))), "\n")
+const KINDS = [
+  ["ui", "ui"],
+  ["processor", "pcr", "processor"],
+  ["command", "cmd", "command"],
+  ["readmodel", "rmo", "readmodel"],
+  ["event", "evt", "event"]
+] as const
+/** What braces or quotes hold, less the indent its lines share. */
+const HELD: F.As = {
+  re: "\\{.*\\}|\"[^\"]*\"|'[^']*'",
+  read: (raw) => {
+    const all = String.split(String.replace(String.slice(raw, 1, -1), /^(?:[^\S\n]*\n)+|(?:\n[^\S\n]*)+$/g, ""), "\n")
+    const deep = Array.filter(all, String.hasNonWhitespace)
+    const indent = Number.ReducerMin.combineAll(Array.map(deep, (l) => l.length - String.trimStart(l).length))
+    return Array.join(Array.map(all, (l) => String.trimEnd(String.slice(l, Math.min(indent, l.length)))), "\n")
+  },
+  write: (s) => (String.includes(s, "\n") ? BLOCK.write(s) : `{ ${s} }`)
 }
-const typed = (t: string | undefined) => (t === undefined ? {} : { dataType: t })
-const statements = (t: string, cx: Cx): Array<{ readonly kind: Kind; readonly name: string }> | undefined => {
-  const out: Array<{ readonly kind: Kind; readonly name: string }> = []
-  for (const [, k = "", name = ""] of String.matchAll(t, /(\w+)\s+([\w.]+)/g)) {
-    const kind = kindOf(k, cx)
-    if (!kind) return undefined
-    out.push({ kind, name })
+/** The same, always on lines of its own. */
+const BLOCK: F.As = { ...HELD, write: (s) => `{\n${String.replace(s, /^(?=.)/gm, "  ")}\n}` }
+const typed =
+  /*#__PURE__*/ (() => F.opt` \`${F.text("dataType", { ...WORD, re: "\\w+", write: globalThis.String })}\``)()
+
+const kinds = /*#__PURE__*/ F.words("kind", KINDS)
+const kind: F.Piece<{ readonly kind: (typeof KINDS)[number][0] }> = {
+  re: "\\b(\\w+)\\b",
+  read: (to, [word], cx) => {
+    kinds.read(to, [word], cx)
+    if (to["kind"] === undefined) cx.fail(`${word} is no entity type: ui, pcr, cmd, rmo or evt`)
+  },
+  write: kinds.write
+}
+const statement = /*#__PURE__*/ (() => F.line`${kind} ${F.text("name", WORD)}`)()
+/** What is given, done or expected: kinds and names in turn. */
+const statements = <const K extends "given" | "when" | "then">(field: K): F.Piece<{ readonly [k in K]: unknown }> => ({
+  re: "((?:\\w+\\s+[\\w.]+\\s*?)*?)",
+  read: (to, [raw = ""], cx) => {
+    to[field] = Array.map([...String.matchAll(raw, /(\w+)\s+([\w.]+)/g)], ([, kind, name]) => {
+      const said: F.Fields = {}
+      statement.read(said, [kind, name], cx)
+      return said
+    })
+  },
+  write: ({ [field]: all }, out) =>
+    Array.isArray(all)
+      ? Array.join(Array.map(Array.filter(all, Predicate.isObject), (s) => statement.write(s, out) ?? ""), " ")
+      : undefined
+})
+
+const frame = /*#__PURE__*/ (() =>
+  lines.add(
+    "frames",
+    F.line`${F.words("reset", [[undefined, "tf", "timeframe"], [true, "rf", "resetframe"], [false, "tf"]])} ${
+      F.name(ID)
+    } ${kind} ${F.text("entity", WORD)}${F.opt` ->> ${F.list("sources", "->>", SOURCE)}`}${F.opt` [[${
+      F.ref("ref", ID)
+    }]]`}${typed}${F.opt` ${F.text("data", HELD)}`}`
+  ))()
+const entity = /*#__PURE__*/ (() => lines.own(F.line`entity ${F.item("entities", { ...WORD, re: ".+" })}`))()
+
+/** Drops what names a frame or a data block that is not there. */
+const settle = ({ model, report }: F.Reading): void => {
+  const has = (coll: string, id: unknown) => Array.some(F.partsOf(model, coll), (p) => p["id"] === id)
+  const kept = (ok: boolean, what: string) => {
+    if (!ok) report(Problem.make("eventmodeling/dropped-ref", "", `${what}, so it is dropped`))
+    return ok
   }
-  return out
-}
-
-const finish = (m: EventModeling, cx: Cx): EventModeling => {
-  const ids = new Set(Array.map(m.frames, (f) => f.id))
-  const blocks = new Set(Array.map(m.data ?? [], (d) => d.id))
-  const kept = (ok: boolean, what: string) =>
-    ok || (cx.report(Problem.make("eventmodeling/dropped-ref", "", `${what}, so it is dropped`)), false)
-  const frames = Array.map(m.frames, ({ sources = [], ref, ...f }) => {
-    const s = Array.filter(sources, (id) => kept(ids.has(id), `frame ${f.id} is fed by ${id}, which is no frame`))
-    const shows = ref !== undefined && kept(blocks.has(ref), `frame ${f.id} shows ${ref}, which is no data block`)
-    return { ...f, ...(s.length > 0 ? { sources: s } : {}), ...(shows ? { ref } : {}) }
-  })
-  const on = <T extends { readonly frame: string }>(l: ReadonlyArray<T> | undefined) =>
-    l === undefined
-      ? undefined
-      : Array.filter(l, (n) => kept(ids.has(n.frame), `${n.frame} is no frame for a note on it`))
-  const notes = on(m.notes)
-  const specifications = on(m.specifications)
-  return { ...m, frames, ...(notes ? { notes } : {}), ...(specifications ? { specifications } : {}) }
-}
-
-export const grammar: Grammar.Grammar<EventModeling> = /*#__PURE__*/ (() =>
-  Grammar.make<EventModeling>({
-    keyword: "eventmodeling",
-    empty: () => ({ frames: [] }),
-    header: R.header("eventmodeling"),
-    patterns: [
-      { pattern: "//{rest:Rest}", read: () => {} },
-      ...R.titles<EventModeling>(),
-      {
-        pattern: "{kw} {rest:Rest}",
-        slots: { kw: { _tag: "Word", of: ["tf", "rf", "timeframe", "resetframe"] } },
-        read: (m, v, cx) => {
-          const [, id = "", k = "", entity = "", arrows = "", ref, type, data] =
-            FRAME.exec(globalThis.String(v["rest"])) ?? []
-          if (!id) return cx.fail("write a frame as tf 01 cmd AddItem")
-          if (Array.some(m.frames, (f) => f.id === id)) {
-            return cx.fail(`frame ${id} is used twice: give the later one a number`)
-          }
-          const kind = kindOf(k, cx)
-          if (!kind) return
-          const sources = Array.map([...String.matchAll(arrows, /->>\s*(\S+)/g)], ([, s = ""]) => s)
-          const f = {
-            id,
-            kind,
-            entity,
-            ...(/^r/.test(globalThis.String(v["kw"])) ? { reset: true } : {}),
-            ...(sources.length ? { sources } : {}),
-            ...(ref === undefined ? {} : { ref }),
-            ...typed(type),
-            ...(data === undefined ? {} : { data: inner(data) })
-          }
-          return { ...m, frames: [...m.frames, f] }
-        }
-      },
-      {
-        pattern: "{kw} {rest:Rest}",
-        slots: { kw: { _tag: "Word", of: ["data", "note"] } },
-        read: (m, v, cx) => {
-          const [, id = "", type, body] = BLOCK.exec(globalThis.String(v["rest"])) ?? []
-          if (body === undefined) return cx.fail(`write ${Grammar.text(v, "kw")} ${id || "name"} { ... }`)
-          return v["kw"] === "data"
-            ? { ...m, data: [...(m.data ?? []), { id, ...typed(type), value: inner(body) }] }
-            : { ...m, notes: [...(m.notes ?? []), { frame: id, ...typed(type), text: inner(body) }] }
-        }
-      },
-      {
-        pattern: "gwt {frame:Id} given {rest:Rest}",
-        read: (m, v, cx) => {
-          const [, given = "", , when, then] =
-            /^([\s\S]*?)(\s+when\s+([\s\S]*?))?\s+then\s+([\s\S]*)$/.exec(` ${Grammar.text(v, "rest")}`) ?? []
-          if (then === undefined) return cx.fail("a specification ends with then and what follows")
-          const g = statements(given, cx)
-          const t = statements(then, cx)
-          const w = when === undefined ? undefined : statements(when, cx)
-          if (!g || !t || (when !== undefined && !w)) return
-          return {
-            ...m,
-            specifications: [...(m.specifications ?? []), {
-              frame: globalThis.String(v["frame"]),
-              given: g,
-              then: t,
-              ...(w ? { when: w } : {})
-            }]
-          }
-        }
-      },
-      R.rest("entity", (m, name) => ({ ...m, entities: [...(m.entities ?? []), String.trim(name)] }))
-    ],
-    finish,
-    writeFront: (m) => R.orderFront(m, []),
-    write: (m, w, report) => {
-      const word = (t: string) => {
-        if (!/^[\w.]+$/.test(t)) R.lossy({ report }, `Mermaid holds an entity's name as one word: ${t}`)
-        return String.replace(t, /[^\w.]+/g, "_") || "_"
-      }
-      const typeOf = (t: string | undefined) => (t === undefined ? "" : ` \`${t}\``)
-      const braces = (t: string) => `{\n${String.replace(t, /^(?=.)/gm, "  ")}\n}`
-      const names = (l: Statements) => Array.join(Array.map(l, (s) => `${SHORT[s.kind]} ${word(s.name)}`), " ")
-      w.line("eventmodeling")
-      for (const name of m.entities ?? []) w.line(`entity ${name}`)
-      for (const f of m.frames) {
-        const own = f.data === undefined ? "" : ` ${String.includes(f.data, "\n") ? braces(f.data) : `{ ${f.data} }`}`
-        const tail = `${Array.join(Array.map(f.sources ?? [], (s) => ` ->> ${s}`), "")}${
-          f.ref === undefined ? "" : ` [[${f.ref}]]`
-        }`
-        w.line(`${f.reset ? "rf" : "tf"} ${f.id} ${SHORT[f.kind]} ${word(f.entity)}${tail}${typeOf(f.dataType)}${own}`)
-      }
-      for (const d of m.data ?? []) w.line(`data ${d.id}${typeOf(d.dataType)} ${braces(d.value)}`)
-      for (const n of m.notes ?? []) w.line(`note ${n.frame}${typeOf(n.dataType)} ${braces(n.text)}`)
-      for (const s of m.specifications ?? []) {
-        w.line(`gwt ${s.frame} given ${names(s.given)}${s.when ? ` when ${names(s.when)}` : ""} then ${names(s.then)}`)
-      }
+  for (const f of F.partsOf(model, "frames")) {
+    const { ref, sources } = f
+    const id = F.idOf(f)
+    const fed = Array.isArray(sources) ? Array.map(sources, F.str) : []
+    const from = Array.filter(fed, (s) => kept(has("frames", s), `frame ${id} is fed by ${s}, which is no frame`))
+    if (from.length > 0) f["sources"] = from
+    else delete f["sources"]
+    if (ref !== undefined && !kept(has("data", ref), `frame ${id} shows ${F.str(ref)}, which is no data block`)) {
+      delete f["ref"]
     }
-  }))()
+  }
+  for (const coll of ["notes", "specifications"]) {
+    if (model[coll] === undefined) continue
+    model[coll] = Array.filter(
+      F.partsOf(model, coll),
+      ({ frame }) => kept(has("frames", frame), `${F.str(frame)} is no frame for a note on it`)
+    )
+  }
+}
 
-export const mermaid = /*#__PURE__*/ Mermaid.make(Type, grammar)
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
+  keyword: "eventmodeling",
+  expects: "a frame such as tf 01 cmd AddItem (its type ui, pcr, cmd, rmo or evt), data 01 { … }, note 01 { … }, "
+    + "gwt 01 given … then …, or an entity",
+  lines: K.lines,
+  statements: [
+    { line: { re: "//.*" }, read: () => {}, done: settle },
+    K.meta("front"),
+    {
+      ...entity,
+      write: ({ line, model: { entities } }) => {
+        if (Array.isArray(entities)) Array.forEach(entities, (name) => line(`entity ${F.str(name)}`))
+      }
+    },
+    {
+      ...frame,
+      read: (got, cx) =>
+        cx.find("frames", F.str(got[1]))
+          ? cx.fail(`frame ${got[1]} is used twice: give the later one a number`)
+          : frame.read(got, cx)
+    },
+    lines.add("data", F.line`data ${F.name(ID)}${typed} ${F.text("value", BLOCK)}`),
+    lines.add("notes", F.line`note ${F.ref("frame", ID)}${typed} ${F.text("text", BLOCK)}`),
+    lines.add(
+      "specifications",
+      F.line`gwt ${F.ref("frame", ID)} given ${statements("given")}${F.opt` when ${statements("when")}`} then ${
+        statements("then")
+      }`
+    )
+  ]
+}))()
+
+export const mermaid = /*#__PURE__*/ Mermaid.make(EventModeling, grammar)

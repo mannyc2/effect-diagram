@@ -16,7 +16,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Lines from "./line.ts"
 import type { Point } from "./pageTypes.ts"
-import { fold, type PlanOptions } from "./plan.ts"
+import { begin, onto, type PlanOptions } from "./plan.ts"
 import type { Actor, Entry, Ground, Line, Script } from "./scriptTypes.ts"
 
 class ScriptImpl<F> extends Pipeable.Class implements Script<F> {
@@ -84,12 +84,11 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/Script/plan")(functi
   options?: PlanOptions
 ) {
   const line = Hash.string(`${actor.name}\u0000${options?.seed ?? ""}`)
-  const [took, made] = yield* Effect.timed(
-    Effect.flatMap(
-      fold(actor, script.entries, first, line, options),
-      (st): Effect.Effect<Line<S, R>, never, R> => Lines.make(st, actor, script.entries, first)
-    )
-  )
+  const [took, made] = yield* Effect.timed(Effect.gen(function*() {
+    const st = yield* begin(actor, first, line)
+    yield* onto(st, script.entries, options)
+    return yield* Lines.make(st)
+  }))
   yield* Metric.update(planTime, took)
   yield* Effect.forEach(made.problems, (p) => Metric.update(problemCount, p.code), { concurrency: 1, discard: true })
   yield* Effect.annotateCurrentSpan({ facts: script.entries.length, problems: made.problems.length })

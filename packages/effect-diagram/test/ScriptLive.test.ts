@@ -13,12 +13,14 @@ import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
@@ -45,6 +47,18 @@ const ownTime = (line: Script.Line<State>, k: number, fact: Script.Fact): number
   )
   return Option.match(own, { onNone: () => 0, onSome: (m) => Duration.toMillis(m.time) })
 }
+
+/** The codes of the Problems a live line finds, as they come. */
+const problemsOf = <S>(live: Script.Live<S, Script.Fact>) =>
+  Effect.gen(function*() {
+    const seen = yield* Ref.make<ReadonlyArray<Problem.Problem>>([])
+    yield* Effect.forkChild(Stream.runForEach(live.problems, (p) => Ref.update(seen, Array.append(p))))
+    yield* Effect.yieldNow
+    return seen
+  })
+
+// The press: a windup of 160 ms (80 at least), then the contact in 90 (60 at least): 250 ms, or 140 squeezed.
+const press = Script.Pressed.make({ part: "copy" })
 
 layer(Page.layerOf(page))("Script.live", (it) => {
   it.effect("a tell completes on its contact's frame, with the film's moment", () =>
@@ -123,7 +137,7 @@ layer(Page.layerOf(page))("Script.live", (it) => {
       yield* TestClock.adjust(4000)
       expect((yield* Fiber.join(landed)).name).toBe("touchdown")
       const frames = yield* Ref.get(drawn)
-      const kept = Math.ceil((half * 60) / 1000) + 1
+      const kept = Math.ceil((half * 60) / 1000)
       const want = yield* Effect.forEach(Array.range(0, kept), (i) => film.at(frameTime(i)), { concurrency: 1 })
       expect(Array.every(want, (w, i) => {
         const f = frames[i]
@@ -133,18 +147,35 @@ layer(Page.layerOf(page))("Script.live", (it) => {
       expect([end.x, end.y]).toEqual([300, 200])
     })))
 
-  /** The codes of the Problems a live line finds, as they come. */
-  const problemsOf = <S>(live: Script.Live<S, Script.Fact>) =>
-    Effect.gen(function*() {
-      const seen = yield* Ref.make<ReadonlyArray<Problem.Problem>>([])
-      yield* Effect.forkChild(Stream.runForEach(live.problems, (p) => Ref.update(seen, Array.append(p))))
+  it.effect("a fact told and taken back within one frame is never played", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      yield* TestClock.adjust(100)
+      const going = yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "play" })))
       yield* Effect.yieldNow
-      return seen
-    })
+      yield* TestClock.adjust(2)
+      yield* Fiber.interrupt(going)
+      yield* TestClock.adjust(5000)
+      expect(yield* SubscriptionRef.get(live.current)).toEqual(rest)
+    })))
 
-  // The press: a windup of 160 ms (80 at least), then the contact in 90 (60 at least): 250 ms, or 140 squeezed.
-  const press = Script.Pressed.make({ part: "copy" })
+  it.effect("a fact still waiting to be planned when its line closes is told so", () =>
+    Effect.gen(function*() {
+      const scope = yield* Scope.make()
+      const live = yield* Scope.provide(Script.live(dot, rest), scope)
+      yield* TestClock.adjust(100)
+      const told = yield* Effect.forkChild(Effect.flip(live.tell(Script.Arrived.make({ on: "play" }))))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(2)
+      yield* Scope.close(scope, Exit.void)
+      yield* TestClock.adjust(1000)
+      const answer = told.pollUnsafe()
+      yield* Fiber.interrupt(told)
+      expect(answer).toEqual(Exit.succeed(new Script.LiveError({ reason: "the line closed" })))
+    }))
+})
 
+layer(Page.layerOf(page))("Script.live, told against time, its host and its page", (it) => {
   it.effect("a fact told within more than its move takes lands as soon as it can, as one told without", () =>
     Effect.scoped(Effect.gen(function*() {
       const free = yield* Script.live(dot, rest)

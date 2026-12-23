@@ -13,24 +13,38 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
-import * as Result from "effect/Result"
+import type * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { frameAt, frameLength, frameMillis, onNanos, snap } from "./frames.ts"
-import type { Rows, State } from "./line.ts"
-import * as Tracks from "./line.ts"
+import { evaluate, layerAt, type Plan, rested, type Segment } from "./line.ts"
 import * as Manners from "./manner.ts"
-import type { Inner, Mixer } from "./mix.ts"
 import * as Mixes from "./mix.ts"
 import * as Moves from "./move.ts"
 import { Page } from "./pageTypes.ts"
-import { type Actor, type Entry, type Focus, FrameRate, type Key, type Move, type ScriptError } from "./scriptTypes.ts"
+import { type Actor, type Entry, FrameRate, type Key, type Move, type ScriptError, UnknownFact } from "./scriptTypes.ts"
+import { countWhile } from "./targets.ts"
 
 /** What the plan may be told besides the script: the narration's words on their times, and a seed. */
 export interface PlanOptions {
   readonly narration?: ReadonlyArray<{ readonly word: string; readonly time: number }> | undefined
   readonly seed?: string | undefined
+}
+
+/** An entry as a plan takes it: a live fact may be due by a deadline, in ms on the plan's time. */
+export interface Planned<F> extends Entry<F> {
+  readonly deadline?: number | undefined
+}
+
+/** Where a fact's move is pinned: which key (−1 for its start), on what time or, when `due`, by what deadline. */
+interface Pin<F> {
+  readonly index: number
+  readonly target: number | undefined
+  readonly due: boolean
+  readonly fact: number
+  readonly id: string | undefined
+  readonly own: F
 }
 
 /** A script's mistake as its problem's code and message. */
@@ -46,195 +60,44 @@ const codeAndMessage = /*#__PURE__*/ Match.typeTags<
   InvalidState: (error) => ["script/invalid-state", `The fact makes a state that doesn't hold: ${error.reason}.`]
 })
 
-const problemOf = (error: ScriptError, at: string): Problem.Problem => {
-  const [code, message] = codeAndMessage(error)
-  return Problem.make(code, at, message)
-}
-
-/** When an entry's fact is said: its time, its word's, or none (after the fact before it). */
-const timeOf = <F>(entry: Entry<F>, options: PlanOptions | undefined): number | undefined => {
-  if (entry.at !== undefined) return Duration.toMillis(entry.at)
-  if (entry.word === undefined) return undefined
-  const word = String.toLowerCase(entry.word)
-  return Array.findFirst(options?.narration ?? [], (w) => String.toLowerCase(w.word) === word).pipe(
-    Option.map((w) => w.time),
-    Option.getOrUndefined
+/** What a seam gives on the plan's reading of the page; none, with a Problem at the fact, when it fails. */
+const tried = <S, F, R, A, R2>(st: Plan<S, F, R>, at: string, seam: Effect.Effect<A, ScriptError, R2>) =>
+  seam.pipe(
+    st.seam,
+    Effect.asSome,
+    Effect.catch((error) => {
+      const [code, message] = codeAndMessage(error)
+      st.problems.push(Problem.make(code, at, message))
+      return Effect.succeedNone
+    })
   )
+
+/** A field of a fact, when it is text. */
+const textOf = (fact: unknown, field: string): string | undefined => {
+  const value: unknown = Predicate.hasProperty(fact, field) ? fact[field] : undefined
+  return Predicate.isString(value) ? value : undefined
 }
 
-/** Which key a fact's time pins: the one `align` names (−1 for the start), else the last. */
-const pinOf = <S, R>(move: Move<S, R>, name: Option.Option<string>): { index: number; known: boolean } =>
-  Option.match(name, {
-    onNone: () => ({ index: move.keys.length - 1, known: true }),
-    onSome: (n) => {
-      if (n === "start") return { index: -1, known: true }
-      return Option.match(Array.findFirstIndex(move.keys, (k) => Option.contains(k.name, n)), {
-        onNone: () => ({ index: move.keys.length - 1, known: n === "end" }),
-        onSome: (i) => ({ index: i, known: true })
-      })
-    }
-  })
+/**
+ * The fields a fact names its part by, in the order they are read: where a drop goes before what it drops, and the
+ * part an arrival is over or beside before the surface it stands on (a word of a long line, not the whole line).
+ */
+const PART_FIELDS = ["into", "over", "near", "on", "to", "part", "toward"] as const
 
-/** The velocity at the end of a join, a second, in the state's shape: from its last millisecond. */
-const endVelocity = <S, R>(
-  mixer: Mixer<S>,
-  segment: Tracks.Joined<S, R>,
-  line: number
-): Effect.Effect<S, never, R> =>
-  Effect.gen(function*() {
-    const length = segment.end - segment.start
-    if (length <= 0) return Mixes.still(mixer, segment.to)
-    const dt = Math.min(1, length / 4)
-    const [a, b] = yield* Effect.all([
-      Tracks.evaluate(segment, segment.end - dt, undefined, line),
-      Tracks.evaluate(segment, segment.end, undefined, line)
-    ], { concurrency: 1 })
-    return Mixes.velocity(mixer, a, b, dt)
-  })
+/** When the narration says a word, whatever its case. */
+const wordAt = (word: string, options: PlanOptions | undefined): number | undefined =>
+  Option.getOrUndefined(
+    Array.findFirst(options?.narration ?? [], (w) => String.toLowerCase(w.word) === String.toLowerCase(word))
+  )?.time
 
-/** Places a move's keys from `start`, each joined from the one before, hit-stops held; returns where it ends. */
-const placeKeys = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
-  st: State<S, R>,
-  move: Move<S, R>,
-  lengths: ReadonlyArray<number>,
-  start: number,
-  fact: number,
-  id: string | undefined,
-  moment: number,
-  target: number | undefined
-) {
-  const { rows, mixer, frame, line } = st
-  let at = start
-  let from = st.at
-  let velocity = st.velocity
-  for (let j = 0; j < move.keys.length; j++) {
-    const key = move.keys[j]
-    if (key === undefined) continue
-    const length = lengths[j] ?? 0
-    // The pinned key lands on its frame's time exactly, not a float's width either side of it.
-    const end = j === moment && target !== undefined && Math.abs(at + length - target) < 0.5
-      ? target
-      : onNanos(at + length)
-    const join = Option.getOrElse(key.join, () => st.join)
-    const segment: Tracks.Joined<S, R> = {
-      _tag: "Join",
-      start: at,
-      end,
-      from,
-      to: key.state,
-      join,
-      velocity: join.carries ? velocity : Mixes.still(mixer, from)
-    }
-    if (end > at) {
-      rows.body.push(segment)
-      velocity = yield* endVelocity(mixer, segment, line)
-      // The moments the join names inside itself (a flight's top), where the fitted join puts them.
-      const inner = join.moments === undefined ? [] : join.moments(from, key.state, Duration.millis(end - at))
-      for (const m of Array.sort(inner, Order.mapInput(Order.Number, (i: Inner) => i.share))) {
-        if (!(m.share > 0 && m.share < 1)) continue
-        const time = onNanos(at + m.share * (end - at))
-        const state = yield* Tracks.evaluate(segment, time, undefined, line)
-        rows.keys.push({ time: Duration.millis(time), state, name: Option.some(m.name), fact })
-        rows.raws.push({ name: m.name, fact, id, time, own: false, pinned: false, point: undefined })
-      }
-    }
-    at = end
-    rows.keys.push({ time: Duration.millis(at), state: key.state, name: key.name, fact })
-    if (Option.isSome(key.name) || moment === j) {
-      rows.raws.push({
-        name: Option.getOrElse(key.name, () => "end"),
-        fact,
-        id,
-        time: at,
-        own: moment === j,
-        pinned: moment === j && target !== undefined,
-        point: Option.getOrUndefined(key.point)
-      })
-    }
-    if (key.freeze > 0) {
-      const thawed = onNanos(at + key.freeze * frame)
-      rows.body.push({ _tag: "Hold", start: at, end: thawed, state: key.state, rest: undefined })
-      at = thawed
-      velocity = Mixes.still(mixer, key.state)
-    }
-    from = key.state
-  }
-  return { end: at, state: from, velocity }
-})
-
-/** Puts a layer's move on its track from `start`, each key `lengths` apart, starting from the layer as it is then. */
-const placeLayer = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
-  st: State<S, R>,
-  focus: Focus<S>,
-  keys: ReadonlyArray<Key<S, R>>,
-  lengths: ReadonlyArray<number>,
-  start: number
-) {
-  const { rows, mixer, line } = st
-  const track = rows.layers.get(focus) ?? []
-  const from = yield* Tracks.at(track, start, undefined, line, st.at)
-  let at = start
-  let prev = from
-  const kept = Array.filter(track, (s) => s.start < start)
-  const placed: Array<Tracks.Segment<S, R>> = [...kept]
-  for (const [j, key] of keys.entries()) {
-    const length = lengths[j] ?? Duration.toMillis(key.length.natural)
-    const join = Option.getOrElse(key.join, () => st.join)
-    if (length > 0) {
-      placed.push({
-        _tag: "Join",
-        start: at,
-        end: onNanos(at + length),
-        from: prev,
-        to: key.state,
-        join,
-        velocity: Mixes.still(mixer, prev)
-      })
-    }
-    at = onNanos(at + length)
-    prev = key.state
-  }
-  placed.push({ _tag: "Hold", start: at, end: Infinity, state: prev, rest: undefined })
-  rows.layers.set(focus, placed)
-  return at
-})
-
-/** The move a fact asks for, or the thesis's blend with a Problem when its manner fails (`fell`). */
-const moveFor = <S, F, R>(
-  st: State<S, R>,
-  actor: Actor<S, F, R>,
-  next: S,
-  room: { length: Duration.Duration; by: Option.Option<string> },
-  at: string
-): Effect.Effect<{ readonly move: Move<S, R>; readonly fell: boolean }, never, R> =>
-  Effect.gen(function*() {
-    const tried = yield* actor.manner(st.at, next, room).pipe(st.seam, Effect.result)
-    if (Result.isSuccess(tried)) return { move: tried.success, fell: false }
-    st.rows.problems.push(problemOf(tried.failure, at))
-    return { move: yield* Manners.blend<S, R>()(st.at, next, room).pipe(st.seam, Effect.orDie), fell: true }
-  })
-
-/** What a fact makes true; none, with a Problem, when `update` fails: then the fact doesn't happen. */
-const updateFor = <S, F, R>(st: State<S, R>, actor: Actor<S, F, R>, state: S, fact: F, at: string) =>
-  Effect.gen(function*() {
-    const tried = yield* actor.update(state, fact).pipe(st.seam, Effect.result)
-    if (Result.isSuccess(tried)) return Option.some(tried.success)
-    st.rows.problems.push(problemOf(tried.failure, at))
-    return Option.none<S>()
-  })
-
-/** A field of a fact, when it is a string: its `id` or its `by`. */
-const stringField = (fact: unknown, key: "id" | "by"): string | undefined => {
-  if (typeof fact !== "object" || fact === null || !(key in fact)) return undefined
-  const value: unknown = Reflect.get(fact, key)
-  return typeof value === "string" ? value : undefined
-}
-
-/** When an entry's fact is said, or none (after the one before) with a Problem when it is pinned out of order. */
-const saidOf = <S, R, F>(st: State<S, R>, entry: Entry<F>, i: number, options: PlanOptions | undefined) => {
-  const said = timeOf(entry, options)
+/**
+ * When a fact is said: its time, or its word's; none, after the one before it, as is one on a word never said or out
+ * of order (a Problem).
+ */
+const saidOf = <S, F, R>(st: Plan<S, F, R>, { at, word }: Entry<F>, i: number, options: PlanOptions | undefined) => {
+  const said = at !== undefined ? Duration.toMillis(at) : word === undefined ? undefined : wordAt(word, options)
   if (said === undefined || said >= st.lastPin) return said
-  st.rows.problems.push(
+  st.problems.push(
     Problem.make("script/pin-order", `/${i}`, `The fact is pinned at ${said} ms, before the one before it.`, {
       related: [`/${i - 1}`]
     })
@@ -242,280 +105,292 @@ const saidOf = <S, R, F>(st: State<S, R>, entry: Entry<F>, i: number, options: P
   return undefined
 }
 
-/**
- * Where a fact's moment is pinned, and its time snapped to the first frame at or after it; or, for a fact due by a
- * deadline its move can't make as soon as it can, the deadline, on the last frame by then (`due`).
- */
-interface Pin {
-  readonly index: number
-  readonly target: number | undefined
-  readonly due: boolean
-  readonly fact: number
-  readonly id: string | undefined
+/** Which key a fact's time pins: the one named (−1 for `start`), else the last, `named` when that was asked for. */
+const pinOf = <S, R>(move: Move<S, R>, name: string): { readonly index: number; readonly named: boolean } =>
+  name === "start"
+    ? { index: -1, named: true }
+    : Option.match(Array.findFirstIndex(move.keys, (k) => Option.contains(k.name, name)), {
+      onNone: () => ({ index: move.keys.length - 1, named: name === "end" }),
+      onSome: (index) => ({ index, named: true })
+    })
+
+/** The last frame by a deadline. One already gone stays where it was, so how late a moment lands is told from it. */
+const frameBy = (rate: Rational.Rational, deadline: number): number =>
+  deadline > 0 && deadline < Infinity ? frameMillis(rate, frameAt(rate, deadline)) : deadline
+
+/** The earliest a fact with no time of its own may follow the ones so far. */
+export const nextAt = <S, F, R>(st: Plan<S, F, R>): number =>
+  st.lastEnd + (st.actor.hold === undefined ? 0 : Duration.toMillis(st.actor.hold))
+
+/** Tells a moment of a fact's move: `own` when it is the one its time names, and pinned when it lands on that time. */
+const tell = <S, F, R>(st: Plan<S, F, R>, pin: Pin<F>, name: string, time: number, own: boolean, point?: string) => {
+  const { fact, id, target } = pin
+  st.marks.push({ name, fact, id, time, own: own ? pin.own : undefined, pinned: own && time === target, point })
 }
 
-/** An entry as a plan takes it: a live fact may be due by a deadline, in ms on the plan's time. */
-export interface Planned<F> extends Entry<F> {
-  readonly deadline?: number | undefined
+/** The velocity at the end of a join, a second, in the state's shape: from its last millisecond. */
+const endVelocity = <S, F, R>(st: Plan<S, F, R>, segment: Segment<S, R>) => {
+  const dt = Math.min(1, (segment.end - segment.start) / 4)
+  return Effect.zipWith(
+    evaluate(segment, segment.end - dt, st.seed),
+    evaluate(segment, segment.end, st.seed),
+    (a, b) => Mixes.velocity(st.mixer, a, b, dt)
+  )
 }
 
-/** The keys of a body move as `fit` takes them. */
-const spansOf = <S, R>(st: State<S, R>, move: Move<S, R>): Array<Span> =>
-  Array.map(move.keys, (k) => ({
-    natural: Duration.toMillis(k.length.natural),
-    min: Duration.toMillis(k.length.min),
-    freeze: k.freeze * st.frame
-  }))
+/** When a key lands: on its pin's time exactly, not a float's width either side of it. */
+const landing = (time: number, target: number | undefined): number =>
+  target !== undefined && Math.abs(time - target) < 0.5 ? target : onNanos(time)
 
 /**
- * Where a fact due by `deadline` is pinned: nowhere when its body's moment lands by then as soon as it can, and else on
- * the deadline, its keys to give. A move that leaves the body still lands as soon as it can.
+ * Lays keys on a track from `start`, each joined from the one before, the last held; where they end. The body's, which
+ * have a pin, carry their velocity on, stop for their hit-stops and tell their moments.
  */
-const dueBy = <S, R>(st: State<S, R>, move: Move<S, R>, index: number, free: number, deadline: number) =>
-  Moves.isStill(move) || free + leadIn(spansOf(st, move), index) <= deadline ? undefined : deadline
+const lay = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
+  st: Plan<S, F, R>,
+  track: Array<Segment<S, R>>,
+  keys: ReadonlyArray<Key<S, R>>,
+  lengths: ReadonlyArray<number>,
+  start: number,
+  from: S,
+  pin?: Pin<F>
+) {
+  let at = start
+  let prev = from
+  for (const [j, key] of keys.entries()) {
+    const own = pin !== undefined && pin.index === j
+    const end = landing(at + (lengths[j] ?? 0), own ? pin.target : undefined)
+    const join = Option.getOrElse(key.join, () => st.join)
+    if (end > at) {
+      const velocity = pin !== undefined && join.carries ? st.velocity : Mixes.still(st.mixer, prev)
+      const segment: Segment<S, R> = { start: at, end, to: key.state, via: { from: prev, join, velocity } }
+      track.push(segment)
+      if (pin !== undefined) {
+        st.velocity = yield* endVelocity(st, segment)
+        yield* layInner(st, segment, pin)
+      }
+    }
+    at = end
+    prev = key.state
+    if (pin === undefined) continue
+    st.keys.push({ time: Duration.millis(at), state: prev, name: key.name, fact: pin.fact })
+    if (own || Option.isSome(key.name)) {
+      tell(st, pin, Option.getOrElse(key.name, () => "end"), at, own, Option.getOrUndefined(key.point))
+    }
+    if (key.freeze > 0) {
+      const thawed = onNanos(at + key.freeze * frameLength(st.rate))
+      track.push({ start: at, end: thawed, to: prev })
+      at = thawed
+      st.velocity = Mixes.still(st.mixer, prev)
+    }
+  }
+  track.push({ start: at, end: Infinity, to: prev, rest: pin === undefined ? undefined : at })
+  return at
+})
 
-/** Fits a body move to its pin and places it; where it ends. */
+/** The moments a join names inside itself (a flight's top), where the fitted join puts them. */
+const layInner = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
+  st: Plan<S, F, R>,
+  segment: Segment<S, R>,
+  pin: Pin<F>
+) {
+  const { end, start, to, via } = segment
+  const inner = via?.join.moments?.(via.from, to, Duration.millis(end - start)) ?? []
+  for (const { name, share } of Array.sortWith(inner, (m) => m.share, Order.Number)) {
+    if (!(share > 0 && share < 1)) continue
+    const time = onNanos(start + share * (end - start))
+    const state = yield* evaluate(segment, time, st.seed)
+    st.keys.push({ time: Duration.millis(time), state, name: Option.some(name), fact: pin.fact })
+    tell(st, pin, name, time, false)
+  }
+})
+
+/** Ends the hold the body is in at `time`: it leaves from the state held then, its idle and its ride included. */
+const holdUntil = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(st: Plan<S, F, R>, time: number) {
+  const last = st.body.pop()
+  if (last === undefined) return
+  st.body.push({ ...last, end: time })
+  if (last.rest === undefined || time <= last.start || (st.actor.idle ?? st.actor.ride) === undefined) return
+  st.at = yield* rested(st, last, st.at, time)
+  st.velocity = Mixes.still(st.mixer, st.at)
+})
+
+/**
+ * Fits a move free to start at `free` so its pinned moment lands on time: slack goes to a hold before it; a shortfall
+ * comes out of the keys up to the pinned one, all by one scale, none below its `min` (as CSS flexbox shares it); and
+ * what still can't fit is how late the moment lands.
+ */
+const fit = <S, F, R>(st: Plan<S, F, R>, move: Move<S, R>, { index, target }: Pin<F>, free: number) => {
+  const lengths = Array.map(move.keys, (k) => Duration.toMillis(k.length.natural))
+  if (target === undefined) return { start: free, lengths, late: 0 }
+  const before = Moves.naturalUpTo(move, index, frameLength(st.rate))
+  const need = free + before - target
+  if (need <= 0) return { start: target - before, lengths, late: 0 }
+  const least = Array.map(move.keys, (k, j) => (j > index ? Infinity : Duration.toMillis(k.length.min)))
+  const scaled = (scale: number) =>
+    Array.zipWith(lengths, least, (n, min) => Number.clamp(n * scale, { minimum: Math.min(n, min), maximum: n }))
+  const given = (scale: number) => Number.sumAll(lengths) - Number.sumAll(scaled(scale))
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2
+    if (given(mid) < need) high = mid
+    else low = mid
+  }
+  return { start: free, lengths: scaled(low), late: Math.max(0, need - given(0)) }
+}
+
+/** Fits a body's move to its pin and lays it; where it ends. */
 const placeBody = /*#__PURE__*/ Effect.fnUntraced(
-  function*<S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, free: number) {
-    const fitted = fit(spansOf(st, move), pin.index, free, pin.target)
+  function*<S, F, R>(st: Plan<S, F, R>, move: Move<S, R>, pin: Pin<F>, free: number) {
+    const fitted = fit(st, move, pin, free)
+    const late = Math.round(fitted.late)
     if (fitted.late > 0.5) {
-      const late = Math.round(fitted.late)
-      const keys = Array.getSomes(Array.map(move.keys, (k) => k.name))
-      st.rows.problems.push(
+      const expected = { late, keys: Array.getSomes(Array.map(move.keys, (k) => k.name)) }
+      st.problems.push(
         pin.due
-          ? Problem.make("script/late", `/${pin.fact}`, `The moment lands ${late} ms after its deadline.`, {
-            expected: { late, keys }
-          })
+          ? Problem.make("script/late", `/${pin.fact}`, `The moment lands ${late} ms after its deadline.`, { expected })
           : Problem.make("script/no-room", `/${pin.fact}`, `The moment lands ${late} ms late: the move can't fit.`, {
-            expected: { late, keys }
+            expected
           })
       )
     }
-    yield* holdUntil(st, onNanos(fitted.start))
-    if (pin.index < 0) {
-      st.rows.raws.push({
-        name: "start",
-        fact: pin.fact,
-        id: pin.id,
-        time: onNanos(fitted.start),
-        own: true,
-        pinned: pin.target !== undefined,
-        point: undefined
-      })
-    }
-    const target = fitted.late > 0 ? undefined : pin.target
-    const placed = yield* placeKeys(
-      st,
-      move,
-      fitted.lengths,
-      onNanos(fitted.start),
-      pin.fact,
-      pin.id,
-      pin.index,
-      target
-    )
-    st.at = placed.state
-    st.velocity = placed.velocity
-    st.free = placed.end
-    st.rows.spans.push({ fact: pin.fact, id: pin.id, start: onNanos(fitted.start), end: placed.end })
-    st.rows.body.push({ _tag: "Hold", start: placed.end, end: Infinity, state: placed.state, rest: placed.end })
-    return placed.end
+    const start = onNanos(fitted.start)
+    yield* holdUntil(st, start)
+    if (pin.index < 0) tell(st, pin, "start", start, true)
+    st.free = yield* lay(st, st.body, move.keys, fitted.lengths, start, st.at, pin)
+    st.at = Moves.bodyEnd(move)
+    const part = Array.findFirst(PART_FIELDS, (field) => Option.fromUndefinedOr(textOf(pin.own, field)))
+    st.spans.push({
+      fact: pin.fact,
+      ...(pin.id === undefined ? {} : { id: pin.id }),
+      start: Duration.millis(start),
+      end: Duration.millis(st.free),
+      ...Option.match(part, { onNone: () => ({}), onSome: (named) => ({ part: named }) })
+    })
+    return st.free
   }
 )
 
-/** Places a move that goes nowhere: the change at its time, the body's track otherwise as it was; when it lands. */
+/**
+ * Places a move that goes nowhere: the change at its time once the body is free, or, for a body that stays as it is,
+ * its moment alone, on its time however busy the body is.
+ */
 const placeStill = /*#__PURE__*/ Effect.fnUntraced(
-  function*<S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, free: number) {
-    const when = Math.max(free, pin.target ?? free)
-    st.rows.raws.push({
-      name: pin.index < 0 ? "start" : "end",
-      fact: pin.fact,
-      id: pin.id,
-      time: when,
-      own: true,
-      pinned: pin.target !== undefined && when === pin.target,
-      point: undefined
-    })
+  function*<S, F, R>(st: Plan<S, F, R>, move: Move<S, R>, pin: Pin<F>, free: number) {
+    const stays = st.same(Moves.bodyEnd(move), st.at)
+    const when = stays ? pin.target ?? onNanos(free) : Math.max(free, pin.target ?? free)
+    tell(st, pin, pin.index < 0 ? "start" : "end", when, true)
+    if (stays) return when
     yield* holdUntil(st, when)
     st.at = Moves.end(move)
-    st.rows.body.push({ _tag: "Hold", start: when, end: Infinity, state: st.at, rest: when })
+    st.body.push({ start: when, end: Infinity, to: st.at, rest: when })
     st.free = when
     return when
   }
 )
 
-/** Places a move that leaves the body as it is: its moment on its time, the body's track untouched. */
-const placeNothing = <S, R>(st: State<S, R>, pin: Pin, free: number): number => {
-  const when = pin.target ?? onNanos(free)
-  st.rows.raws.push({
-    name: pin.index < 0 ? "start" : "end",
-    fact: pin.fact,
-    id: pin.id,
-    time: when,
-    own: true,
-    pinned: pin.target !== undefined,
-    point: undefined
-  })
-  return when
-}
-
 /**
- * Where a layer's keys land when some are named like keys of the body's move: each such key on the time its namesake
- * landed, the keys between spread over the time between as their natural lengths share it, and the keys before the
- * first and after the last at their natural lengths. None when no key is named like one of the body's.
+ * When a layer's keys land, its start first, when some are named like moments of the body's move: those when their
+ * namesakes do, the ones between sharing the time between as their natural lengths share it, the rest at their natural
+ * lengths, squeezed to start no earlier than 0. None when no key is named so.
  */
-export const alignLayer = <S, R>(
-  keys: ReadonlyArray<Key<S, R>>,
-  timeOf: (name: string) => number | undefined,
-  earliest: number
-): { readonly start: number; readonly lengths: ReadonlyArray<number> } | undefined => {
-  const anchors: Array<readonly [index: number, time: number]> = []
-  for (const [j, key] of keys.entries()) {
-    const time = Option.getOrUndefined(Option.map(key.name, timeOf))
-    if (time !== undefined && time >= (anchors.at(-1)?.[1] ?? -Infinity)) anchors.push([j, time])
+const alignLayer = (
+  names: ReadonlyArray<number | undefined>,
+  natural: ReadonlyArray<number>
+): ReadonlyArray<number> | undefined => {
+  const reached = Array.scan(natural, 0, (sum, n) => sum + n)
+  const anchors: Array<{ readonly j: number; readonly time: number }> = []
+  for (const [j, time] of names.entries()) {
+    if (time !== undefined && time >= (anchors.at(-1)?.time ?? 0)) anchors.push({ j: j + 1, time })
   }
   const first = anchors[0]
   const last = anchors.at(-1)
   if (first === undefined || last === undefined) return undefined
-  // The keys up to the first named one squeezed, if need be, to start no earlier than `earliest`.
-  const natural = Array.map(keys, (k) => Duration.toMillis(k.length.natural))
-  const leadIn = Number.sumAll(natural.slice(0, first[0] + 1))
-  const squeeze = leadIn > first[1] - earliest ? Math.max(0, first[1] - earliest) / leadIn : 1
-  const lengths = Array.map(natural, (n, j) => (j <= first[0] ? n * squeeze : n))
-  const reached = Array.scan(lengths, 0, (sum, n) => sum + n).slice(1)
-  const times = Array.map(reached, (c, j) => {
-    if (j <= first[0]) return first[1] - ((reached[first[0]] ?? 0) - c)
-    if (j >= last[0]) return last[1] + (c - (reached[last[0]] ?? 0))
-    // Between two named keys: their time shared as the natural lengths share it.
-    const b = Array.findFirstIndex(anchors, ([index]) => index >= j).pipe(Option.getOrElse(() => anchors.length - 1))
-    const [ia, ta] = anchors[b - 1] ?? first
-    const [ib, tb] = anchors[b] ?? last
-    const ca = reached[ia] ?? 0
-    const cb = reached[ib] ?? 0
-    return cb > ca ? ta + ((c - ca) * (tb - ta)) / (cb - ca) : tb
+  const at = (j: number) => reached[j] ?? 0
+  const knots = [{ j: 0, time: Math.max(0, first.time - at(first.j)) }, ...anchors]
+  return Array.map(reached, (x, j) => {
+    const b = countWhile(knots, (k) => k.j < j)
+    const to = knots[b]
+    if (to === undefined) return last.time + (x - at(last.j))
+    const from = knots[b - 1] ?? to
+    const span = at(to.j) - at(from.j)
+    return span > 0 ? from.time + ((x - at(from.j)) * (to.time - from.time)) / span : to.time
   })
-  const start = (times[0] ?? first[1]) - (lengths[0] ?? 0)
-  return { start, lengths: Array.map(times, (t, j) => Math.max(0, t - (j === 0 ? start : times[j - 1] ?? start))) }
 }
 
 /**
- * Puts each layer's move on its track. A layer whose keys are named like the body's moments lands them on those
- * moments' times (`alignLayer`), however the body's lengths were fitted. Otherwise it runs from the fact's time when
- * its start is pinned, and else ends there.
+ * Lays each layer's move on its own track. A layer whose keys are named like the body's moments lands them on those
+ * moments' times, however the body's lengths were fitted. Otherwise it runs from the fact's time when its start is
+ * pinned, and else ends there.
  */
 const placeLayers = /*#__PURE__*/ Effect.fnUntraced(
-  function*<S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, end: number) {
+  function*<S, F, R>(st: Plan<S, F, R>, move: Move<S, R>, pin: Pin<F>, end: number) {
     let last = end
-    const timeOf = (name: string): number | undefined =>
-      Array.findLast(st.rows.keys, (k) => k.fact === pin.fact && Option.contains(k.name, name)).pipe(
-        Option.map((k) => Duration.toMillis(k.time)),
-        Option.getOrUndefined
+    const timeOf = (name: string) =>
+      Option.map(
+        Array.findLast(st.keys, (k) => k.fact === pin.fact && Option.contains(k.name, name)),
+        (k) => Duration.toMillis(k.time)
       )
-    for (const layer of move.layers) {
-      const aligned = Moves.isStill(move) ? undefined : alignLayer(layer.keys, timeOf, 0)
-      const start = aligned !== undefined
-        ? aligned.start
-        : pin.target === undefined
-        ? Math.max(st.lastEnd + st.hold, 0)
-        : pin.index < 0
-        ? pin.target
-        : pin.target - Array.reduce(layer.keys, 0, (sum, k) => sum + Duration.toMillis(k.length.natural))
-      const lengths = aligned?.lengths ?? Array.map(layer.keys, (k) => Duration.toMillis(k.length.natural))
-      last = Math.max(last, yield* placeLayer(st, layer.focus, layer.keys, lengths, onNanos(Math.max(0, start))))
+    for (const { focus, keys } of move.layers) {
+      const natural = Array.map(keys, (k) => Duration.toMillis(k.length.natural))
+      const named = Array.map(keys, (k) => Option.getOrUndefined(Option.flatMap(k.name, timeOf)))
+      const times = Moves.isStill(move) ? undefined : alignLayer(named, natural)
+      const from = pin.target === undefined ? nextAt(st) : pin.target - (pin.index < 0 ? 0 : Number.sumAll(natural))
+      const start = onNanos(Math.max(0, times?.[0] ?? from))
+      const lengths = times === undefined ? natural : Array.zipWith(times, times.slice(1), (a, b) => b - a)
+      const before = yield* layerAt(st, focus, start, st.at)
+      const track = Array.filter(st.layers.get(focus) ?? [], (s) => s.start < start)
+      last = Math.max(last, yield* lay(st, track, keys, lengths, start, before))
+      st.layers.set(focus, track)
     }
     return last
   }
 )
 
-/**
- * A fact due by a deadline, and no time of its own: its moment on the last frame by then, at the latest. A deadline
- * already gone stays where it was, so how late it lands is told from it.
- */
-const deadlineOf = <S, R>(st: State<S, R>, deadline: number | undefined): number | undefined => {
-  if (deadline === undefined) return undefined
-  return deadline > 0 ? frameMillis(st.rate, frameAt(st.rate, deadline)) : deadline
-}
-
-/** Places a move's body: a moving body on its keys, a still one held, or nothing when it stays where it stands. */
-const placeMove = <S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, free: number) => {
-  if (!Moves.isStill(move)) return placeBody(st, move, pin, free)
-  if (st.same(Moves.bodyEnd(move), st.at)) return Effect.succeed(placeNothing(st, pin, free))
-  return placeStill(st, move, pin, free)
-}
-
-/** Plans one fact: its state, its move fitted to its pin, its layers. */
-const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
-  st: State<S, R>,
-  actor: Actor<S, F, R>,
-  entry: Planned<F>,
-  i: number,
-  options: PlanOptions | undefined
-) {
-  const at = `/${i}`
-  const said = saidOf(st, entry, i, options)
-  if (said !== undefined) st.lastPin = said
-  const updated = yield* updateFor(st, actor, st.state, entry.fact, at)
-  if (Option.isNone(updated)) return st.rows.states.push(st.state)
-  const next = updated.value
-  st.rows.states.push(next)
-  const pinned = said === undefined ? undefined : snap(st.rate, said)
-  const deadline = said === undefined ? deadlineOf(st, entry.deadline) : undefined
-  const free = Math.max(st.free, said === undefined ? st.lastEnd + st.hold : -Infinity)
-  const by = pinned ?? deadline
-  const room = {
-    length: by === undefined ? Duration.infinity : Duration.millis(Math.max(0, by - free)),
-    by: Option.fromNullishOr(stringField(entry.fact, "by"))
+/** Plans one fact onto a plan: its state, its move fitted to its pin, its layers. */
+const planFact = /*#__PURE__*/ Effect.fnUntraced(
+  function*<S, F, R>(st: Plan<S, F, R>, entry: Planned<F>, options: PlanOptions | undefined) {
+    const { fact } = entry
+    const i = st.states.length
+    const at = `/${i}`
+    const known = st.isFact(fact)
+    const said = known ? saidOf(st, entry, i, options) : undefined
+    if (said !== undefined) st.lastPin = said
+    const unknown = Effect.fail(new UnknownFact({ fact: textOf(fact, "_tag") ?? "?" }))
+    const updated = yield* tried(st, at, known ? st.actor.update(st.state, fact) : unknown)
+    st.state = Option.getOrElse(updated, () => st.state)
+    st.states.push(st.state)
+    if (Option.isNone(updated)) return
+    const pinned = said === undefined ? undefined : snap(st.rate, said)
+    const by = pinned ?? frameBy(st.rate, entry.deadline ?? Infinity)
+    const free = Math.max(st.free, said === undefined ? nextAt(st) : -Infinity)
+    const room = {
+      length: Duration.millis(Math.max(0, by - free)),
+      by: Option.fromUndefinedOr(textOf(fact, "by"))
+    }
+    const made = yield* tried(st, at, st.actor.manner(st.at, st.state, room))
+    const blended = Manners.blend<S, R>()(st.at, st.state, room).pipe(st.seam, Effect.orDie)
+    const move = yield* Option.match(made, { onNone: () => blended, onSome: Effect.succeed })
+    const asked = Option.getOrElse(st.actor.align?.(fact) ?? Option.none(), () => "end")
+    const { index, named } = pinOf(move, asked)
+    // A fallback blend has none of the moments the manner's move would have had: its end is pinned, said once.
+    if (!named && Option.isSome(made)) {
+      st.problems.push(
+        Problem.make("script/unknown-moment", at, `The move has no moment "${asked}"; its end is pinned.`)
+      )
+    }
+    const still = Moves.isStill(move)
+    // A fact due by a deadline goes as soon as it can, and is pinned to it only when that is too late.
+    const late = !still && free + Moves.naturalUpTo(move, index, frameLength(st.rate)) > by
+    const target = pinned ?? (late ? by : undefined)
+    const pin: Pin<F> = { index, target, due: pinned === undefined, fact: i, id: textOf(fact, "id"), own: fact }
+    const end = yield* (still ? placeStill(st, move, pin, free) : placeBody(st, move, pin, free))
+    st.lastEnd = yield* placeLayers(st, move, pin, end)
+    // Where the actor stands once it is free, layers and all: the next move starts from it.
+    st.at = Moves.end(move)
   }
-  const { move, fell } = yield* moveFor(st, actor, next, room, at)
-  const asked = actor.align === undefined ? Option.none() : actor.align(entry.fact)
-  const found = pinOf(move, asked)
-  // A fallback blend has none of the moments the manner's move would have had: its end is pinned, said once.
-  if (!found.known && !fell) {
-    const name = Option.getOrElse(asked, () => "")
-    st.rows.problems.push(
-      Problem.make("script/unknown-moment", at, `The move has no moment "${name}"; its end is pinned.`)
-    )
-  }
-  const target = pinned ?? (deadline === undefined ? undefined : dueBy(st, move, found.index, free, deadline))
-  const due = pinned === undefined && target !== undefined
-  const pin: Pin = { index: found.index, target, due, fact: i, id: stringField(entry.fact, "id") }
-  const end = yield* placeMove(st, move, pin, free)
-  st.lastEnd = yield* placeLayers(st, move, pin, end)
-  // Where the actor stands once it is free, layers and all: the next move starts from it.
-  st.at = Moves.end(move)
-  st.state = next
-})
-
-/** Ends the hold running on the body track at `time`, the state held there until then (its idle and ride included). */
-const holdUntil = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, R>, time: number) {
-  const last = st.rows.body.at(-1)
-  if (last === undefined || !Tracks.isHold(last)) return
-  st.rows.body[st.rows.body.length - 1] = { ...last, end: time }
-  if (time > last.start && last.rest !== undefined && (st.idle !== undefined || st.ride !== undefined)) {
-    const idled = yield* Tracks.evaluate(last, time, st.idle, st.line)
-    st.at = st.ride === undefined ? idled : yield* st.ride(idled, time)
-    st.velocity = Mixes.still(st.mixer, st.at)
-  }
-})
-
-/** An actor's ride on its ground at a time in ms: none unless it has both a way to ride and a ground. */
-const ridden = <S, F, R>(actor: Actor<S, F, R>): State<S, R>["ride"] => {
-  const { ride, ground } = actor
-  return ride === undefined || ground === undefined
-    ? undefined
-    : (state, time) => ride(state, ground, Duration.millis(time))
-}
-
-/** The rows a plan fills, empty: the actor holding `first`, idle on it unless it is already moving (`moving`). */
-export const rows = <S, R>(first: S, moving = false): Rows<S, R> => ({
-  body: [{ _tag: "Hold", start: -Infinity, end: Infinity, state: first, rest: moving ? undefined : 0 }],
-  layers: new Map(),
-  raws: [],
-  spans: [],
-  keys: [],
-  problems: [],
-  states: []
-})
+)
 
 /** Where a plan starts when the actor is already moving: the state drawn then, and its velocity (a live replan). */
 export interface Start<S> {
@@ -527,29 +402,31 @@ export interface Start<S> {
 export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   actor: Actor<S, F, R>,
   first: S,
-  line: number,
+  seed: number,
   start?: Start<S>
 ) {
   const rate = yield* FrameRate
   const page = yield* Page
   const snapshot = yield* page.now
-  const fixed = Page.of({ now: Effect.succeed(snapshot), changes: Stream.make(snapshot) })
   const mixer = Mixes.fromSchema(actor.state)
   const at = start?.at ?? first
-  const st: State<S, R> = {
-    name: actor.name,
-    idle: actor.idle,
-    ride: ridden(actor),
-    rows: rows<S, R>(at, start !== undefined),
-    mixer,
-    same: Schema.toEquivalence(actor.state),
-    join: Mixes.join(mixer),
+  const plan: Plan<S, F, R> = {
+    actor,
     rate,
-    frame: frameLength(rate),
-    line,
-    hold: actor.hold === undefined ? 0 : Duration.toMillis(actor.hold),
-    seam: Effect.provideService(Page, fixed),
+    seed,
     snapshot,
+    seam: Effect.provideService(Page, Page.of({ now: Effect.succeed(snapshot), changes: Stream.make(snapshot) })),
+    mixer,
+    join: Mixes.join(mixer),
+    same: Schema.toEquivalence(actor.state),
+    isFact: Schema.is(actor.facts),
+    body: [{ start: -Infinity, end: Infinity, to: at, rest: start === undefined ? 0 : undefined }],
+    layers: new Map(),
+    marks: [],
+    spans: [],
+    keys: [],
+    problems: [],
+    states: [],
     state: first,
     at,
     velocity: start?.velocity ?? Mixes.still(mixer, first),
@@ -557,139 +434,9 @@ export const begin = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
     lastEnd: 0,
     lastPin: -Infinity
   }
-  return st
+  return plan
 })
 
-/** Plans entries onto a plan, in order: each fact numbered `offset` on from the ones planned before it. */
-export const foldEntries = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
-  st: State<S, R>,
-  actor: Actor<S, F, R>,
-  entries: ReadonlyArray<Planned<F>>,
-  offset: number,
-  options: PlanOptions | undefined
-) {
-  const isFact = Schema.is(actor.facts)
-  for (let k = 0; k < entries.length; k++) {
-    const entry = entries[k]
-    const i = k + offset
-    if (entry === undefined) continue
-    const raw: unknown = entry.fact
-    if (!isFact(raw)) {
-      const tag = Predicate.hasProperty(raw, "_tag") && Predicate.isString(raw._tag) ? raw._tag : "?"
-      st.rows.problems.push(Problem.make("script/unknown-fact", `/${i}`, `The actor doesn't understand "${tag}".`))
-      st.rows.states.push(st.state)
-      continue
-    }
-    yield* planFact(st, actor, entry, i, options)
-  }
-  return st
-})
-
-/** A plan's copy, its rows copied: what folding more onto it changes, the plan copied stays as it was. */
-export const copyOf = <S, R>(st: State<S, R>): State<S, R> => ({
-  ...st,
-  rows: {
-    body: [...st.rows.body],
-    layers: new Map(Array.map([...st.rows.layers], ([focus, segments]) => [focus, [...segments]] as const)),
-    raws: [...st.rows.raws],
-    spans: [...st.rows.spans],
-    keys: [...st.rows.keys],
-    problems: [...st.rows.problems],
-    states: [...st.rows.states]
-  }
-})
-
-/**
- * Entries planned onto a copy of a plan, numbered `offset` on: a live line appends told facts so, and the plan its
- * playing line was made from (held in a `Ref`) is never written.
- */
-export const appended = <S, F, R>(
-  st: State<S, R>,
-  actor: Actor<S, F, R>,
-  entries: ReadonlyArray<Planned<F>>,
-  offset: number
-) => foldEntries(copyOf(st), actor, entries, offset, undefined)
-
-/** Folds the script into rows: every fact planned in order against one reading of the page. */
-export const fold = <S, F, R>(
-  actor: Actor<S, F, R>,
-  entries: ReadonlyArray<Entry<F>>,
-  first: S,
-  line: number,
-  options: PlanOptions | undefined
-) => Effect.flatMap(begin(actor, first, line), (st) => foldEntries(st, actor, entries, 0, options))
-
-// ── fit ──────────────────────────────────────────────────────────────────────────────────────────────
-
-/**
- * Fitting a move to its pin, as DESIGN.md §2.6's planner does: slack goes to a hold before the move, a shortfall
- * comes out of the keys up to the pinned one that may shrink, shared as CSS flexbox shares it (by each key's natural
- * length, none below its `min`), and what still can't fit is how late the moment lands.
- */
-/** One key's join: its natural and least lengths and the hit-stop after it, in ms. */
-export interface Span {
-  readonly natural: number
-  readonly min: number
-  readonly freeze: number
-}
-
-/** Where a move starts, each key's fitted length, and how late its pinned moment lands (0 on time). */
-export interface Fitted {
-  readonly start: number
-  readonly lengths: ReadonlyArray<number>
-  readonly late: number
-}
-
-/** The keys' lengths with `need` ms taken out of those up to `upTo`, shared by natural length; what is left over. */
-const shrink = (spans: ReadonlyArray<Span>, upTo: number, need: number): { lengths: Array<number>; left: number } => {
-  const lengths = Array.map(spans, (s) => s.natural)
-  const open = new Set<number>()
-  for (let j = 0; j <= upTo && j < spans.length; j++) {
-    const s = spans[j]
-    if (s !== undefined && s.natural > s.min) open.add(j)
-  }
-  let left = need
-  while (left > 1e-9 && open.size > 0) {
-    let weight = 0
-    for (const j of open) weight += spans[j]?.natural ?? 0
-    let clamped = false
-    for (const j of open) {
-      const s = spans[j]
-      if (s === undefined) continue
-      if (left * (s.natural / weight) >= (lengths[j] ?? 0) - s.min) {
-        left -= (lengths[j] ?? 0) - s.min
-        lengths[j] = s.min
-        open.delete(j)
-        clamped = true
-        break
-      }
-    }
-    if (clamped) continue
-    for (const j of open) lengths[j] = (lengths[j] ?? 0) - left * ((spans[j]?.natural ?? 0) / weight)
-    left = 0
-  }
-  return { lengths, left: Math.max(0, left) }
-}
-
-/** How long a move takes, at its natural lengths, from its start to the moment at key `upTo` (0 for its start). */
-export const leadIn = (spans: ReadonlyArray<Span>, upTo: number): number => {
-  let before = 0
-  for (let j = 0; j <= upTo && j < spans.length; j++) {
-    before += (spans[j]?.natural ?? 0) + (j < upTo ? (spans[j]?.freeze ?? 0) : 0)
-  }
-  return before
-}
-
-/**
- * Fits a move whose free time is `free` so the moment at key `upTo` (−1 for its start) lands on `target`; with no
- * target it starts at `free`.
- */
-export const fit = (spans: ReadonlyArray<Span>, upTo: number, free: number, target: number | undefined): Fitted => {
-  const naturals = Array.map(spans, (s) => s.natural)
-  if (target === undefined) return { start: free, lengths: naturals, late: 0 }
-  if (upTo < 0) return { start: Math.max(free, target), lengths: naturals, late: Math.max(0, free - target) }
-  const before = leadIn(spans, upTo)
-  if (free + before <= target) return { start: target - before, lengths: naturals, late: 0 }
-  const { lengths, left } = shrink(spans, upTo, free + before - target)
-  return { start: free, lengths, late: left }
-}
+/** Plans entries onto a plan, in order, after the facts it has. */
+export const onto = <S, F, R>(st: Plan<S, F, R>, entries: ReadonlyArray<Planned<F>>, options?: PlanOptions) =>
+  Effect.forEach(entries, (entry) => planFact(st, entry, options), { concurrency: 1, discard: true })

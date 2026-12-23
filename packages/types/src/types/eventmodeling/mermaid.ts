@@ -115,9 +115,10 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   expects: "a frame such as tf 01 cmd AddItem (its type ui, pcr, cmd, rmo or evt), data 01 { … }, note 01 { … }, "
     + "gwt 01 given … then …, or an entity",
   lines: K.lines,
+  plain: true,
   statements: [
     { line: { re: "//.*" }, read: () => {}, done: settle },
-    K.meta("front"),
+    F.unwritten(K.meta("front")),
     {
       ...entity,
       write: ({ line, model: { entities } }) => {

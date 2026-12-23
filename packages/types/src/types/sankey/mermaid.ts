@@ -33,6 +33,11 @@ const flow: F.Statement = {
     }
     cx.add("links", { source, target, value })
   },
+  write: ({ model, report }) => {
+    if (F.partsOf(model, "links").length === 0 && F.partsOf(model, "nodes").length > 0) {
+      report(K.unread("sankey of nodes with no flow"))
+    }
+  },
   part: ({ source, target, value }, { line }) => {
     line(`${cell(source)},${cell(target)},${F.written(Number(value))}`)
     return true

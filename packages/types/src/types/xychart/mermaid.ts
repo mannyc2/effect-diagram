@@ -71,7 +71,7 @@ const title: F.Statement = {
   line: { re: "title\\s+(.*)" },
   read: ([said = ""], { model }) => void (model["title"] = K.unquote(said)),
   write: ({ line, model }) => {
-    if (model["title"] !== undefined) line(`title ${K.chartQuote(F.str(model["title"]))}`)
+    if (F.str(model["title"]) !== "") line(`title ${K.chartQuote(F.str(model["title"]))}`)
   }
 }
 

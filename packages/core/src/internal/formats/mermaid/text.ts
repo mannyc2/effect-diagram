@@ -46,8 +46,9 @@ export const cleanXml = (raw: string): string =>
       String.startsWith(e, "#") ? safeCodePoint(globalThis.Number(String.slice(e, 1)), all) : entity(all, e)
   )
 
-/** Quotes a label for Mermaid: markdown backticks on emphasis, quotes and `#` as entities. */
+/** Quotes a label for Mermaid: markdown backticks on emphasis, quotes and `#` as entities, and no text as a space, which Mermaid needs. */
 export const quote = (s: string): string => {
+  if (s === "") return "\" \""
   const t = String.replace(String.replace(s, /#(?=\w+;)/g, "#35;"), /"/g, "#quot;")
   return /\*\*|(^|\s)_\S/.test(s) ? `"\`${t}\`"` : `"${String.replace(t, /\n/g, "<br>")}"`
 }

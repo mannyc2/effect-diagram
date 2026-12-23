@@ -34,7 +34,13 @@ const ID = /*#__PURE__*/ quoted(WORD)
 const NAME: F.Names = /*#__PURE__*/ (() => ({ ...ID, read: (raw) => ({ id: ID.read(raw) }) }))()
 const label = /*#__PURE__*/ (() => {
   const said = F.text("label", { re: "\"[^\"]*\"|[^\\]\"]+", read: ID.read, write: (s) => `"${s}"` }, "")
-  return F.opt`[${{ ...said, write: (from, out) => from["label"] === undefined ? undefined : said.write(from, out) }}]`
+  const write: typeof said.write = (part, out) => {
+    if (String.includes(F.str(part["label"]), "\n")) {
+      out.report(K.unread(`line break in a label: ${F.str(part["label"])}`))
+    }
+    return said.write(part, out)
+  }
+  return F.opt`[${{ ...said, write }}]`
 })()
 const size = /*#__PURE__*/ (() => F.opt`:${F.num("size", "a size")}`)()
 
@@ -46,7 +52,9 @@ const text = /*#__PURE__*/ (() =>
     "texts",
     F.line`text ${F.opt`${F.list("in", ",", ID)} `}${
       F.text("id", quoted(WORD, `(?<=\\s)(?:${WORD}|${NUMBER})`))
-    }${label}`
+    }${label}`,
+    // Mermaid reads the sets a text names only at the start of a line.
+    { divides: true }
   ))()
 
 const sorted = (ids: unknown) => (Array.isArray(ids) ? Array.sort(Array.map(ids, F.str), Order.String) : [])
@@ -115,7 +123,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   expects: "a set such as set A[\"Label\"]:12, a union, a text or a style",
   lines: K.lines,
   statements: [
-    K.meta("only"),
+    K.meta("only", ID.read),
     region(set, "sets", (s) => [F.idOf(s)]),
     region(
       {

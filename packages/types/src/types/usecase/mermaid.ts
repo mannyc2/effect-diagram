@@ -69,7 +69,7 @@ const stereotype: F.Piece<unknown> = {
   read: (to, [said]) => {
     if (said) to["stereotype"] = said
   },
-  write: ({ stereotype: said }) => (said === undefined ? undefined : ` <<${F.str(said)}>>`)
+  write: ({ stereotype: said }) => (F.str(said) === "" ? undefined : ` <<${F.str(said)}>>`)
 }
 const declared = (coll: string, ...takes: ReadonlyArray<string>) =>
   F.line`${F.name(DECLARED)}${label(coll)}${meta(...takes)}${stereotype}${F.opt`${K.classes}`}${{

@@ -122,7 +122,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     classDef,
     lines.add(
       "points",
-      F.line`${F.text("label", NAME)}${F.opt`${K.className}`}: [${far("x")}, ${far("y")}] ${style}`
+      F.line`${F.text("label", NAME)}${F.opt`${K.className()}`}: [${far("x")}, ${far("y")}] ${style}`
     )
   ],
   config: { section: "quadrantChart", keys: { chartWidth: "width", chartHeight: "height" } }

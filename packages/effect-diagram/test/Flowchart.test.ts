@@ -351,4 +351,12 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         expect(Array.join(lines("B"), ""), `at ${width}`).toBe("OrderedCollectionPageAuthenticator")
       }
     }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it("writes an empty label as the space Mermaid needs, and no class that is no name", () => {
+    const { text } = write({
+      nodes: [{ id: "A", label: "", class: "x]y ok" }, { id: "B" }],
+      edges: [{ from: "A", to: "B", label: "" }]
+    })
+    expect(text).toBe("flowchart\n  A[\" \"]\n  B\n  A -->|\" \"| B\n  class A ok\n")
+  })
 })

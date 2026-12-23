@@ -52,7 +52,7 @@ const args = (
   write: (from) => {
     const [first, last] = Array.splitWhere(places, (name) => name === "sprite")
     const upTo = Option.getOrElse(Array.findLastIndex(first, (name) => from[name] !== undefined), () => 0)
-    const named = Array.filter([...last, ...keyed], (name) => from[name] !== undefined)
+    const named = Array.filter([...last, ...keyed], (name) => F.str(from[name]) !== "")
     return `(${
       Array.join([
         ...Array.map(Array.take(first, Math.max(2, upTo + 1)), (name) => argument(name, from[name])),
@@ -167,7 +167,7 @@ const style: F.Statement = {
     else cx.report(K.lossy(`the style for ${key}, not yet named, is not kept`))
   },
   write: ({ line, model }, group) => {
-    if (!group) Array.forEach(K.carry(K.lookOf(model), K.ruleLine(model, STYLED)).lines, line)
+    if (!group) Array.forEach(K.carry(K.lookOf(model), K.ruleLine(model, STYLED)).lines, (l) => line(l))
   }
 }
 
@@ -220,7 +220,16 @@ const split = (text: string): ReadonlyArray<F.Line> =>
     return out
   })
 
-const BLOCK = { open: "{", close: "}", always: true, asRead: true } as const
+/** Mermaid's boundary holds a line or more: an empty one has a style that sets nothing. */
+const filler: F.Body<unknown> = {
+  line: { re: "(?!)", read: () => {}, write: () => undefined },
+  read: () => {},
+  write: (b, { held }) =>
+    Array.some(["elements", "boundaries"], (c) => held(c, b).length > 0)
+      ? []
+      : [`UpdateElementStyle(${argument("id", b["id"])})`]
+}
+const BLOCK = { open: "{", close: "}", always: true, asRead: true, body: [filler] } as const
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "C4Context",
   aliases: ["C4Container", "C4Component", "C4Dynamic", "C4Deployment"],

@@ -69,12 +69,12 @@ export const classes: F.Piece<unknown> = {
   write: () => undefined
 }
 
-/** The one `:::class` after a name, for a type that takes no more. */
-export const className: F.Piece<unknown> = {
+/** The one `:::class` after a name, for a type that takes no more; `written`: those Mermaid reads. */
+export const className = (written = /^\w+$/): F.Piece<unknown> => ({
   re: ":::(\\w+)",
   read: (to, [name]) => void (to["class"] = name),
-  write: ({ class: name }) => (/^\w+$/.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
-}
+  write: ({ class: name }) => (written.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
+})
 
 /** Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. */
 export const lines = (text: string): ReadonlyArray<F.Line> =>
@@ -194,19 +194,30 @@ export interface Styled {
   readonly only?: boolean | undefined
 }
 
+/** A class's name that a line can say. */
+const CLASS = /^[\p{L}\p{N}_-]+$/u
+/** A part's name on a line that styles it: none when it needs quotes, which Mermaid takes no such line with. */
+const unquoted = (names: F.Names, id: string): string | undefined => {
+  const name = names.write(id)
+  return String.startsWith(name, "\"") ? undefined : name
+}
 /** A look rule as the line that says it: a class's or a collection's as `classDef`, one part's as `style`. */
-export const ruleLine = (m: F.Fields, { colls, more, only }: Styled) => (r: Look.Rule): string | undefined => {
+export const ruleLine = (m: F.Fields, styled: Styled) => (r: Look.Rule): string | undefined => {
+  const { colls, more, only } = styled
   const own = more?.(r, m)
   if (own !== undefined || only) return own
   const { when: { class: name, collection, ids = [] }, set } = r
   const css = cssOf(set)
   if (css === undefined || Struct.keys(r.when).length !== 1) return undefined
-  if (name && /^[\p{L}\p{N}_-]+$/u.test(name) && name !== "default") return `classDef ${name} ${css}`
+  if (name && CLASS.test(name) && name !== "default") return `classDef ${name} ${css}`
   if (collection !== undefined) return collection === colls[0] ? `classDef default ${css}` : undefined
   const [key = "", ...others] = ids
   const id = String.replace(key, /^[^/]*\//, "")
   const coll = Array.findFirst(colls, (c) => Array.some(F.partsOf(m, c), (p) => p["id"] === id))
-  return others.length === 0 && Option.exists(coll, (c) => `${c}/${id}` === key) ? `style ${id} ${css}` : undefined
+  const part = unquoted(styled.names, id)
+  return part !== undefined && others.length === 0 && Option.exists(coll, (c) => `${c}/${id}` === key)
+    ? `style ${part} ${css}`
+    : undefined
 }
 
 /** `classDef` and `style` lines as look rules, and `class` lines (`word`) as the classes of the parts they name. */
@@ -230,11 +241,13 @@ export const styles = (styled: Styled): F.Statement => {
     write: ({ line, model }, group) => {
       if (group !== undefined) return
       for (const { class: said, id } of only ? [] : Array.flatMap(colls, (c) => F.partsOf(model, c))) {
-        const all = Predicate.isString(said) && id !== undefined ? String.split(said, " ") : []
-        const name = quoted ? `"${globalThis.String(id)}"` : names.write(globalThis.String(id))
+        const name = quoted ? `"${F.str(id)}"` : unquoted(names, F.str(id))
+        const all = id === undefined || name === undefined
+          ? []
+          : Array.filter(String.split(F.str(said), " "), (c) => CLASS.test(c))
         for (const c of apart || all.length === 0 ? all : [Array.join(all, ",")]) line(`${word} ${name} ${c}`)
       }
-      Array.forEach(carry(lookOf(model), ruleLine(model, styled)).lines, line)
+      Array.forEach(carry(lookOf(model), ruleLine(model, styled)).lines, (l) => line(l))
     }
   })
 }
@@ -329,9 +342,9 @@ export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
   }
   const said = config && defined(Record.map(config.keys, valueOf))
   return {
-    ...(config?.top && Record.map(config.top, valueOf)),
     title: form.titled && isLine(m["title"]) ? undefined : m["title"],
     description: !form.plain && isLine(m["description"]) ? undefined : m["description"],
+    ...(config?.top && Record.map(config.top, valueOf)),
     layout: defined({
       ...layout,
       direction: directed === true || (Predicate.isIterable(directed) && Array.contains(directed, way))

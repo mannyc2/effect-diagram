@@ -190,4 +190,13 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
       expect(mark(scene, "curves/c1").paint?.opacity).toBeLessThanOrEqual(0.1)
       expect(mark(scene, "curves/c3.outline").paint?.stroke).toBe("categorical.5")
     }))
+
+  it("writes its header with no colon", () => {
+    const text = "radar-beta\n" +
+      "  axis a\n" +
+      "  axis b\n" +
+      "  axis c\n" +
+      "  curve x{1, 2, 3}\n"
+    expect(write(read(text).model).text).toBe(text)
+  })
 })

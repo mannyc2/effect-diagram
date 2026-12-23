@@ -210,14 +210,25 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
     expect(Array.map(problems, (p) => [p.code, p.message])).toEqual([
       ["lossy", "/blocks/#1 is not kept"],
       ["lossy", "/blocks/#1 is not kept"],
-      ["lossy", "the text adds {\"id\":\"group-2\",\"kind\":\"group\",\"label\":\"Work\"} at /blocks"],
-      ["lossy", "the text adds {\"id\":\"group-3\",\"kind\":\"group\"} at /blocks"]
+      ["lossy", "the text adds {\"id\":\"group_1\",\"kind\":\"group\",\"label\":\"Work\"} at /blocks"],
+      ["lossy", "the text adds {\"id\":\"group-2\",\"kind\":\"group\"} at /blocks"]
     ])
     expect(read(text).blocks).toEqual([
       { id: "group-1" },
-      { id: "group-2", kind: "group", label: "Work" },
-      { id: "group-3", kind: "group" }
+      { id: "group_1", kind: "group", label: "Work" },
+      { id: "group-2", kind: "group" }
     ])
+  })
+
+  it("writes a group the text does not name with no name, as Mermaid's ids hold no -", () => {
+    const text = "block\n  a\n  block\n    columns 1\n    b\n    block:in[\"In\"]\n      c\n    end\n  end\n"
+    expect(write(read(text)).text).toBe(text)
+  })
+
+  it("writes the description as front matter, as Mermaid's block has no line for it", () => {
+    expect(write(read("block\n  accDescr: what is here\n  a")).text).toBe(
+      "---\ndescription: what is here\n---\nblock\n  a\n"
+    )
   })
 
   it("writes what it reads", () => {

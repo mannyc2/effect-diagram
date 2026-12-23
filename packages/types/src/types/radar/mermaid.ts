@@ -87,7 +87,7 @@ const split = (text: string): ReadonlyArray<F.Line> =>
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "radar-beta",
-  header: F.line`radar-beta${F.opt`:`}`,
+  header: { ...F.line`radar-beta${F.opt`:`}`, write: () => undefined },
   titled: true,
   expects: "an axis, a curve such as curve a{1, 2, 3}, or an option (showLegend, ticks, min, max or graticule)",
   lines: split,

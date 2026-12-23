@@ -211,7 +211,7 @@ export interface As {
   readonly write: (s: string) => string
 }
 
-/** A text field. With `empty`, that stands for no text; the field `""` is the part itself, one text of a list. */
+/** A text field. With `empty`, that stands for no text, and `""` is not written; the field `""` is the part itself, one text of a list. */
 export const text = <const K extends string>(
   field: K,
   as: As,
@@ -222,7 +222,7 @@ export const text = <const K extends string>(
     const said = as.read(String.trim(raw))
     if (said !== "" || empty === undefined) to[field] = said
   },
-  write: (from) => (from[field] === undefined ? empty : as.write(globalThis.String(from[field])))
+  write: (from) => (from[field] === undefined ? empty || undefined : as.write(globalThis.String(from[field])))
 })
 
 /** A number written without scientific notation. */

@@ -55,7 +55,8 @@ const dress = (block: F.Fields, got: F.Got, cx: F.Reading): void => {
   const at = Array.findFirstIndex(texts, (t) => t !== undefined)
   if (Option.isSome(at)) {
     const label = K.cleanXml(texts[at.value] ?? "")
-    if (label !== "" && label !== block["id"]) block["label"] = label
+    // An arrow with no words has a space for them.
+    if (label !== "" && label !== block["id"] && (label !== " " || ways === undefined)) block["label"] = label
     const shape = K.BRACKETS[at.value]?.[2]
     if (shape === undefined || shape === "box") delete block["shape"]
     else block["shape"] = shape
@@ -120,20 +121,25 @@ const textOf = ({ id, label, points, shape = "box", span }: F.Fields): string =>
     : `${open}${quoted(label ?? id)}${close}`
   return `${F.str(id)}${said}${span === undefined ? "" : `:${F.str(span)}`}`
 }
-/** Writes the cells of a grid in order: the top one's, or a group's, which has them by its id. */
-const writeGrid = (out: F.Writing, grid: F.Fields, group?: unknown): void => {
+/** Writes the cells of a grid in order: the top one's, or a group's, which has them by its id; `opened`: the groups so far. */
+const writeGrid = (out: F.Writing, grid: F.Fields, opened: Array<F.Fields>, group?: unknown): void => {
   const { line, model } = out
   const blocks = F.partsOf(model, "blocks")
   const groups = Array.map(Array.filter(blocks, (b) => b["kind"] === "group"), (g) => g["id"])
   if (grid["columns"] !== undefined) line(`columns ${F.str(grid["columns"])}`)
-  for (const [i, b] of blocks.entries()) {
+  for (const b of blocks) {
     if ((groups.includes(b["parent"]) ? b["parent"] : undefined) !== group) continue
     if (b["kind"] === "space") line(b["span"] === undefined ? "space" : `space:${F.str(b["span"])}`)
     else if (b["kind"] !== "group") line(textOf(b))
     else {
-      // A group has an id in Mermaid; one with none here holds nothing, as no block can name it.
-      const id = b["id"] ?? F.unique(`group-${i + 1}`, (id) => Array.some(blocks, (o) => o["id"] === id), "-")
-      out.block(`block:${textOf({ ...b, id })}`, () => writeGrid(out, b, id), "end")
+      opened.push(b)
+      // A group the text does not name is read as this one; one with no id holds nothing, as no block can name it.
+      const nameless = `group-${opened.length}`
+      const taken = (id: string) => Array.some(blocks, (o) => o["id"] === id)
+      const { id = nameless } = b
+      const said = textOf({ ...b, id: b["id"] ?? F.unique(`group_${opened.length}`, taken, "_") })
+      const plain = id === nameless && textOf({ ...b, id }) === nameless
+      out.block(plain ? "block" : `block:${said}`, () => writeGrid(out, b, opened, id), "end")
     }
   }
 }
@@ -154,9 +160,10 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   aliases: ["block-beta"],
   expects: "blocks such as a[\"One\"] b:2 space, or an edge such as a --> b",
   lines: K.lines,
+  plain: true,
   styled: STYLED,
   statements: [
-    K.meta(),
+    F.unwritten(K.meta()),
     {
       line: { re: "columns\\s+(\\S.*)" },
       read: ([raw], cx) => {
@@ -183,7 +190,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       read: ([text = ""], cx) => readLine(text, cx),
       write: (out, group) => {
         if (group !== undefined) return
-        writeGrid(out, out.model)
+        writeGrid(out, out.model, [])
         Array.forEach(F.partsOf(out.model, "edges"), (e) => out.line(edgeText(e)))
       },
       done: (cx) => {

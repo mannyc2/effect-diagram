@@ -176,8 +176,9 @@ const write = (out: F.Writing): void => {
     const { details, id, kind, label } = s
     const held = within(id)
     if (held.length === 0) {
-      line(`state ${F.str(id)}${kind === undefined ? "" : ` <<${F.str(kind)}>>`}`)
-      const said = [...Array.fromNullishOr(label), ...(Array.isArray(details) ? details : [])]
+      const said = Array.filter([label, ...(Array.isArray(details) ? details : [])], (t) => F.str(t) !== "")
+      const bare = kind === undefined && said.length === 0 && id !== "note"
+      line(`${bare ? "" : "state "}${F.str(id)}${kind === undefined ? "" : ` <<${F.str(kind)}>>`}`)
       return Array.forEach(said, (t) => line(`${F.str(id)} : ${inline(t)}`))
     }
     const own = wayOf(id, way)
@@ -205,7 +206,10 @@ const SAID: F.As = /*#__PURE__*/ (() => ({ re: ".*", read: K.LABEL.read, write: 
 /** A note's text on its own line; one of several lines is a block. */
 const said: F.Piece<{ readonly text: string }> = /*#__PURE__*/ (() => ({
   ...F.text("text", SAID),
-  write: ({ text }) => (String.includes(F.str(text), "\n") ? undefined : F.str(text))
+  write: ({ for: id, text }, { report }) => {
+    if (text === "") report(K.unread(`note with no text, as ${F.str(id)}'s is`))
+    return String.includes(F.str(text), "\n") ? undefined : F.str(text)
+  }
 }))()
 const NOTE = { id: (_: F.Fields, n: number) => `note${n}` }
 

@@ -73,6 +73,23 @@ const path: F.Piece<{ readonly id: string; readonly label?: string | undefined }
   write: ({ id, parent }) => String.replace(globalThis.String(id), `${globalThis.String(parent)}.`, "")
 }
 
+/** A namespace's label, when its line does not say it as the last of its path. */
+const named: F.Piece<{ readonly label: string | undefined }> = /*#__PURE__*/ (() => {
+  const label = F.text("label", K.LABEL)
+  return {
+    ...label,
+    write: (n, out) => (n["parent"] && n["label"] === path.write(n, out) ? undefined : label.write(n, out))
+  }
+})()
+/** A member, which Mermaid ends at a brace. */
+const member: F.Piece<{ readonly "": string }> = /*#__PURE__*/ (() => ({
+  ...F.text("", ANY),
+  write: ({ "": said }, { report }) => {
+    if (/[{}]/.test(F.str(said))) report(K.unread(`brace in a member: ${F.str(said)}`))
+    return F.str(said)
+  }
+}))()
+
 const STYLED: K.Styled = { colls: ["classes"], names: NAME, word: "cssClass", quoted: true }
 
 /** A click's address; a tooltip or a window after it is dropped. */
@@ -98,10 +115,10 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       {
         open: "{",
         close: "}",
-        body: [F.each("annotations", F.line`<<${F.text("", ANY)}>>`), F.each("members", F.text("", ANY))]
+        body: [F.each("annotations", F.line`<<${F.text("", ANY)}>>`), F.each("members", member)]
       }
     ),
-    lines.group("namespaces", F.line`namespace ${path}${F.opt`[${F.text("label", K.LABEL)}]`}`, {
+    lines.group("namespaces", F.line`namespace ${path}${F.opt`[${named}]`}`, {
       open: "{",
       close: "}",
       fresh: true

@@ -58,7 +58,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   styled: STYLED,
   statements: [
     K.meta("front"),
-    lines.group("nodes", F.line`${K.words("name", WORDS)}${F.opt`${value}`}${F.opt`${K.className}`}`, {
+    lines.group("nodes", F.line`${K.words("name", WORDS)}${F.opt`${value}`}${F.opt`${K.className(/^[a-z_]\w*$/i)}`}`, {
       tree: true,
       leaf: (n) => n["value"] !== undefined
     }),

@@ -67,13 +67,16 @@ const stretch = (from: number, by: number, size: number): readonly [start: numbe
   return a < b ? [a, b] : [b, a]
 }
 
-/** Whether a polyline passes through a box: some side of it has a stretch inside. */
+/** Whether a polyline passes through a box: some side of it, none wholly to one side of the box, has a stretch inside. */
 const crosses = (p: ReadonlyArray<number>, { height, width, x, y }: Box): boolean => {
   for (let i = 0; i + 3 < p.length; i += 2) {
     const ax = (p[i] ?? 0) - x
     const ay = (p[i + 1] ?? 0) - y
-    const across = stretch(ax, (p[i + 2] ?? 0) - x - ax, width)
-    const down = stretch(ay, (p[i + 3] ?? 0) - y - ay, height)
+    const bx = (p[i + 2] ?? 0) - x
+    const by = (p[i + 3] ?? 0) - y
+    if ((ax < 0 && bx < 0) || (ay < 0 && by < 0) || (ax > width && bx > width) || (ay > height && by > height)) continue
+    const across = stretch(ax, bx - ax, width)
+    const down = stretch(ay, by - ay, height)
     if (Math.max(0, across[0], down[0]) <= Math.min(1, across[1], down[1])) return true
   }
   return false

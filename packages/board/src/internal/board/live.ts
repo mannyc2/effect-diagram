@@ -29,7 +29,6 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
-import { sceneAt } from "../stage/camera.ts"
 import * as Hand from "../stage/hand.ts"
 import { hoveredPart, isDragging, isHover, isInteraction, matchInteraction } from "../stage/stageTypes.ts"
 import type * as A11y from "./a11y.ts"
@@ -53,7 +52,7 @@ import type { Marks } from "./history.ts"
 import type { Tally } from "./observed.ts"
 import type { Outgoing } from "./persistence.ts"
 import { changed, invalidated, type Reactive } from "./reactive.ts"
-import { atHome, home } from "./space.ts"
+import { atHome, home, toScene } from "./space.ts"
 import { labelOf, selected, unpinned } from "./words.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
@@ -243,8 +242,6 @@ export interface Live<M, E> extends Acting<M> {
   readonly commit: Commit
   /** How a drag in hand meets changes landed under it (`Conflict.decide`, or a test's mutant). */
   readonly decide: Conflict.Rule
-  /** How a drag reads the board's camera (`space.ts`'s `dragCamera`, or a test's mutant). */
-  readonly dragCamera: (camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera
   /** How long a frame of a change lasts, ms: 16, or a film's own. */
   readonly frame: number
   /** Whether the reader asks for less motion (`Preferences`), as they ask now. */
@@ -517,13 +514,12 @@ const hovered = <M>(
  * none. The state's own interaction where the mouse has no point (none has moved, or it left the box) or a part is in
  * hand: pressed, dragged, or let go and not yet ended.
  */
-const underMouse = <M, E>(
-  live: Live<M, E>,
+const underMouse = <M>(
   { held, pointers: { mouse } }: Hand.Hand<M, Diagram.Choice>,
   s: State<M>
 ): Interaction => {
   if (mouse === undefined || held !== undefined || isDragging(s.interaction)) return s.interaction
-  const part = Option.getOrUndefined(Scene.hit(s.scene, sceneAt(live.dragCamera(s.camera, s.scene), mouse.at)))?.part
+  const part = Option.getOrUndefined(Scene.hit(s.scene, toScene(s, mouse.at)))?.part
   return part === undefined ? IDLE : { _tag: "Hover", part }
 }
 
@@ -560,7 +556,7 @@ const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
         const asked = next === undefined ? s : { ...s, ...next }
         const projected = project(base, yield* SubscriptionRef.get(live.camera), hand, asked)
         const now = ask.rehover === true
-          ? { ...projected, interaction: underMouse(live, hand, projected) }
+          ? { ...projected, interaction: underMouse(hand, projected) }
           : projected
         const keys = reactive === undefined ? [] : yield* changed(reactive, s, now, base.doc.history)
         return same(s, now)

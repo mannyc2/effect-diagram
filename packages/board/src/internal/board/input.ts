@@ -157,7 +157,7 @@ export const hostOf = <M, E>(live: Live<M, E>): Host<M> => ({
     scene,
     drawn: scene,
     version,
-    camera: live.dragCamera(camera, scene),
+    camera: dragCamera(camera, scene),
     interaction,
     on: selection[0]
   })),

@@ -29,7 +29,6 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import * as Boards from "../../../board/src/internal/board/board.ts"
 import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
 import { within } from "../board/kit.ts"
 import { sceneAt, type Slider } from "../drag/slider.ts"
@@ -49,9 +48,12 @@ type Maker<M> = Testing.InteractionLaws.BoardMaker<M, Text.TextMetrics>
 const boardFor = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) =>
   Board.makeRecorded(diagram)(model, options)
 
-/** Broken: a board that forks the fibers it runs for its life detached, outside its scope (its `fork` seam). */
+/** Broken: a board one of whose fibers, a follower of its camera, is forked detached, outside its scope. */
 const detached = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) =>
-  Boards.makeRecorded(diagram, model, options, { fork: (effect) => Effect.forkDetach(effect) })
+  Effect.tap(
+    Board.makeRecorded(diagram)(model, options),
+    ({ board }) => Effect.forkDetach(Stream.runDrain(SubscriptionRef.changes(board.camera)))
+  )
 
 /** The slider's stage (`../stage/kit.ts`): a 10 × 10 knob centred at (50, 50) on a 300 × 100 track. */
 const slider = stageOf()
@@ -164,8 +166,7 @@ describe("InteractionLaws, suite 6: a film handing off to a press, and a board's
 
   it.effect("boardScopeZeroLeakLaw fails on a board that forks its fibers detached from its scope", () =>
     Effect.gen(function*() {
-      // Detached, one of the board's own fibers never ends: the one that follows the camera's changes, which never end.
-      // The one that keeps each commit in the store ends with the outbox, which the close shuts.
+      // The camera's changes never end, so nor does the fiber detached to follow them.
       const leaked = yield* InteractionLaws.boardScopeZeroLeakLaw(Kanban, detached(Kanban))
       expect([leaked.ok, leaked.message]).toEqual([
         false,

@@ -18,6 +18,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import type { Commit } from "../../../board/src/internal/board/live.ts"
 import {
+  crowd,
   edits,
   gate,
   holding,
@@ -86,14 +87,13 @@ const inDraw = Effect.gen(function*() {
 })
 
 /**
- * Waiting at its commit: a reader of the events that never reads, its queue one event deep and filled by a re-form's
- * `Drawn`, holds the commit's transaction. Whether the change was held there, and what it left.
+ * Waiting at its commit: a reader of the events that never reads, its queue filled, holds the commit's transaction. Whether the change was held there, and what it left.
  */
 const atCommit = Effect.gen(function*() {
-  const m = yield* made({}, { capacity: 1 })
+  const m = yield* made()
   const reader = yield* Scope.make()
   yield* Effect.provideService(TxPubSub.subscribe(m.live.bus), Scope.Scope, reader)
-  yield* m.board.resize(800)
+  yield* crowd(m.live, m.live.bus.capacity)
   const change = yield* Effect.forkChild(m.board.edit(move("done")))
   const held = !(yield* within(Fiber.join(change)))
   yield* Fiber.interrupt(change)

@@ -25,11 +25,18 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { vi } from "vitest"
 import type * as Boards from "../../../board/src/internal/board/board.ts"
 import * as Commits from "../../../board/src/internal/board/commit.ts"
 import type { Commit } from "../../../board/src/internal/board/live.ts"
-import { dragCamera } from "../../../board/src/internal/board/space.ts"
+import { toScene } from "../../../board/src/internal/board/space.ts"
+import { breakRules, type Rules } from "../drag/rules.ts"
 import { carry, handPath, made, type Model, model, RANK_OF_C, RANK_OF_C_LABEL, target } from "./flow.ts"
+
+vi.mock(
+  "../../../board/src/internal/board/space.ts",
+  async (real) => (await import("../drag/rules.ts")).broken(await real<object>())
+)
 
 /** Whether an event tells an edit. */
 const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
@@ -160,9 +167,10 @@ const interactions = (on: Diagram.DragTarget<Model>) =>
   }))
 
 /** The edits b's drop lands at `zoom`, the camera centring the scene, the hand path's scene points sampled where the view shows them. */
-const droppedAt = (zoom: number, seams: Boards.Seams = {}) =>
+const droppedAt = (zoom: number, rules: Rules = {}) =>
   scoped(Effect.gen(function*() {
-    const m = yield* made({}, model, seams)
+    yield* Effect.acquireRelease(breakRules(rules), () => breakRules({}))
+    const m = yield* made()
     const drawn = (yield* m.state).scene
     yield* SubscriptionRef.set(m.board.camera, Camera.make({ x: drawn.width / 2, y: drawn.height / 2, zoom }))
     for (let n = 0; (yield* m.state).camera.zoom !== zoom; n++) {
@@ -178,8 +186,8 @@ const droppedAt = (zoom: number, seams: Boards.Seams = {}) =>
 
 /** Broken: a drag that reads the board's camera at its point but without its zoom. */
 const zoomless = (camera: Camera.Camera, scene: Scene.Scene): Camera.Camera => {
-  const read = dragCamera(camera, scene)
-  return Camera.make({ x: read.x, y: read.y, rotate: read.rotate })
+  const at = toScene({ camera, scene }, { x: 0, y: 0 })
+  return Camera.make({ x: at.x, y: at.y, rotate: camera.rotate })
 }
 
 describe("a node dragged on a board", () => {
@@ -219,7 +227,7 @@ describe("a node dragged on a board", () => {
       const ANSWER = [[1, RANK_OF_C, "user"]]
       expect(yield* droppedAt(1)).toEqual(ANSWER)
       expect(yield* droppedAt(2)).toEqual(ANSWER)
-      expect(yield* droppedAt(1, { camera: zoomless })).toEqual(ANSWER)
-      expect(yield* droppedAt(2, { camera: zoomless })).not.toEqual(ANSWER)
+      expect(yield* droppedAt(1, { dragCamera: zoomless })).toEqual(ANSWER)
+      expect(yield* droppedAt(2, { dragCamera: zoomless })).not.toEqual(ANSWER)
     }))
 })

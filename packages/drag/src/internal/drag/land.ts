@@ -13,7 +13,7 @@ import * as Option from "effect/Option"
 import type { Choice, Spec } from "./dragTypes.ts"
 import { adopt } from "./glide.ts"
 import { zoneGap } from "./hull.ts"
-import { activeLeaf, checked, decide } from "./match.ts"
+import { activeLeaf, checked, decide, matchedNow } from "./match.ts"
 import {
   type Active,
   type BlendMemory,
@@ -399,26 +399,15 @@ export const switched = <M, A>(
     }),
     onSome: (i) => ({ before: frames[i]?.before, beforeKeys: frames[i]?.beforeKeys ?? [], stack: frames.slice(0, i) })
   })
-  const memory = press({
+  const memory = matchedNow(press({
+    ...m,
     model,
     scene,
     part: leaf.part,
-    at: m.pointer,
-    t: m.t,
     root: resolve(nodeOf(spec), keys),
-    check: m.check,
-    keep: m.keep,
-    grab: m.grab,
-    offset: m.offset,
-    feel: m.feel,
-    solver: m.solver,
-    kernel: m.kernel,
     before: frame.before,
-    beforeKeys: frame.beforeKeys,
-    chain: m.chain,
-    heldAfter: m.heldAfter,
-    decide: true
-  })
+    beforeKeys: frame.beforeKeys
+  }))
   memory.anchor = m.anchor
   memory.trail = m.trail
   memory.switched = m.switched

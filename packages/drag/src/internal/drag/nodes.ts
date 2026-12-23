@@ -190,11 +190,20 @@ export const isState = <M, A, L>(s: Node<M, A, L>): s is StateNode<M, A, L> =>
 const isChoosing = <M, A, L>(s: Node<M, A, L>): s is Extract<Node<M, A, L>, { readonly nodes: unknown }> =>
   isClosest(s) || isBetween(s) || isCustom(s)
 
-/** A modifier over one node that only passes it on: `floating`, `during`, `chaining`, a transition. */
-const isPassing = <M, A, L>(
+/** A modifier over one node, whose states it keeps: `floating`, `onDrop`, `during`, `chaining`, a transition. */
+export const isModifier = <M, A, L>(
   s: Node<M, A, L>
-): s is Extract<Node<M, A, L>, { readonly _tag: "Floating" | "During" | "Chaining" | "Transition" }> =>
-  isFloating(s) || isDuring(s) || isChaining(s) || isTransition(s)
+): s is Extract<Node<M, A, L>, { readonly _tag: "Floating" | "OnDrop" | "During" | "Chaining" | "Transition" }> =>
+  isFloating(s) || isOnDrop(s) || isDuring(s) || isChaining(s) || isTransition(s)
+
+/** The nodes right under a node, in the spec's order; none under a state or a vary. */
+export const childrenOf = <M, A, L>(s: Node<M, A, L>): ReadonlyArray<Node<M, A, L>> => {
+  if (isState(s) || isVary(s)) return []
+  if (isChoosing(s)) return s.nodes
+  if (isWhenFar(s)) return [s.node, s.background]
+  if (isModifier(s)) return [s.node]
+  return s satisfies never
+}
 
 /** How a target keys and words an action: what `resolve` reads of a target. */
 export type Keys<A> = Pick<Target<unknown, A, unknown, unknown>, "keyOf" | "labelOf">
@@ -212,28 +221,24 @@ export const choiceOf = <A>(keys: Keys<A>, w: Written<A>, fallback: string): Cho
  */
 export const resolve = <S, A>(root: WrittenNode<S, A>, keys: Keys<A>): Keyed<S, A> => {
   const go = (n: WrittenNode<S, A>, path: string): Keyed<S, A> => {
+    const under = (child: WrittenNode<S, A>, i: number) => go(child, `${path}.${i}`)
     if (isFixed(n) || isDropTarget(n)) return { ...n, state: choiceOf(keys, n.state, `state:${path}`) }
     if (isSwitch(n)) return { ...n, state: choiceOf(keys, n.state, `switch:${path}`) }
     if (isVary(n)) {
       const id = `vary:${path}`
       return { ...n, id, state: (q) => choiceOf(keys, n.state(q), id) }
     }
-    if (isBetween(n)) {
-      return { ...n, id: `between:${path}`, nodes: Array.map(n.nodes, (c, i) => go(c, `${path}.${i}`)) }
-    }
-    if (isClosest(n) || isCustom(n)) return { ...n, nodes: Array.map(n.nodes, (c, i) => go(c, `${path}.${i}`)) }
-    if (isWhenFar(n)) return { ...n, node: go(n.node, `${path}.0`), background: go(n.background, `${path}.1`) }
+    if (isBetween(n)) return { ...n, id: `between:${path}`, nodes: Array.map(n.nodes, under) }
+    if (isChoosing(n)) return { ...n, nodes: Array.map(n.nodes, under) }
+    if (isWhenFar(n)) return { ...n, node: under(n.node, 0), background: under(n.background, 1) }
     if (isOnDrop(n)) {
-      return {
-        _tag: "OnDrop",
-        node: go(n.node, `${path}.0`),
-        f: (c, model) => {
-          const next = n.f({ action: c.action, key: c.key, label: c.label }, model)
-          return next.action === c.action ? c : choiceOf(keys, next, `${c.key}:dropped`)
-        }
+      const f = (c: Choice<A>, model: S) => {
+        const next = n.f({ action: c.action, key: c.key, label: c.label }, model)
+        return next.action === c.action ? c : choiceOf(keys, next, `${c.key}:dropped`)
       }
+      return { _tag: "OnDrop", node: under(n.node, 0), f }
     }
-    if (isPassing(n)) return { ...n, node: go(n.node, `${path}.0`) }
+    if (isModifier(n)) return { ...n, node: under(n.node, 0) }
     return n satisfies never
   }
   return go(root, "0")
@@ -273,14 +278,8 @@ export const reach = <M, A>(
   const walk = (s: Keyed<M, A>, drops: Drops<M, A>): void => {
     if (isState(s)) return add(s.state, drops)
     if (isVary(s)) return nudges(s, drops)
-    if (isChoosing(s)) return Array.forEach(s.nodes, (n) => walk(n, drops))
-    if (isWhenFar(s)) {
-      walk(s.node, drops)
-      return walk(s.background, drops)
-    }
-    if (isOnDrop(s)) return walk(s.node, [...drops, s.f])
-    if (isPassing(s)) return walk(s.node, drops)
-    return s satisfies never
+    const under = isOnDrop(s) ? [...drops, s.f] : drops
+    for (const child of childrenOf(s)) walk(child, under)
   }
   walk(root, [])
   return out
@@ -292,16 +291,8 @@ export const transitions = <M, A, L>(
 ): { drop?: Transition.TransitionOptions; branch?: Transition.TransitionOptions } => {
   const out: { drop?: Transition.TransitionOptions; branch?: Transition.TransitionOptions } = {}
   const walk = (s: Node<M, A, L>): void => {
-    if (out.drop !== undefined && out.branch !== undefined) return
-    if (isState(s) || isVary(s)) return
-    if (isChoosing(s)) return Array.forEach(s.nodes, walk)
-    if (isWhenFar(s)) {
-      walk(s.node)
-      return walk(s.background)
-    }
     if (isTransition(s)) out[s.which] ??= s.options
-    if (isPassing(s) || isOnDrop(s)) return walk(s.node)
-    return s satisfies never
+    Array.forEach(childrenOf(s), walk)
   }
   walk(root)
   return out

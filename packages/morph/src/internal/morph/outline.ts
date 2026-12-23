@@ -15,23 +15,19 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import type { Numbers } from "./mean.ts"
 
 /** How many segments a closed morph is cut to at least, when the two shapes have different counts. */
 export const SEGMENTS = 24
 
-const pt = (points: ReadonlyArray<number>, i: number) => points[i] ?? 0
+const pt = (points: Numbers, i: number) => points[i] ?? 0
 
 /** A closed chain started `k` segments on. */
-export const rotated = (points: ReadonlyArray<number>, k: number): ReadonlyArray<number> => {
-  const n = segmentsOf(points)
-  if (n === 0 || k % n === 0) return points
-  const out = [pt(points, 6 * k), pt(points, 6 * k + 1)]
-  for (let s = 0; s < n; s++) for (let c = 0; c < 6; c++) out.push(pt(points, 2 + 6 * ((s + k) % n) + c))
-  return out
-}
+export const rotated = (points: Numbers, k: number): Numbers =>
+  k === 0 ? points : [...points.slice(6 * k), ...points.slice(2, 6 * k + 2)]
 
 /** The mean of a closed chain's `n` corners (its closing point, the start again, left out). */
-const centroid = (p: ReadonlyArray<number>, n: number): readonly [number, number] => {
+const centroid = (p: Numbers, n: number): readonly [number, number] => {
   let x = 0
   let y = 0
   for (let s = 0; s < n; s++) {
@@ -42,84 +38,74 @@ const centroid = (p: ReadonlyArray<number>, n: number): readonly [number, number
 }
 
 /**
- * The squared distance of two closed chains of as many corners, each about its own centroid, `b` started `k`
- * segments on: where the shapes stand does not sway which corner meets which, and the closing point (the start again)
- * counts once.
+ * `b` run to fit `a`, of as many segments: whichever way round puts its on-curve points nearest `a`'s, forwards unless
+ * backwards is strictly nearer. A loop keeps the way that winds as `a` does, where both enclose something, and starts
+ * where it fits best, each loop read about its own centroid: where the shapes stand does not sway which corner meets
+ * which, and the closing point (the start again) counts once.
  */
-const distance = (
-  a: ReadonlyArray<number>,
-  b: ReadonlyArray<number>,
-  k: number,
-  most: number,
-  [ax, ay]: readonly [number, number],
-  [bx, by]: readonly [number, number]
-): number => {
-  const n = Math.max(1, segmentsOf(a))
-  let d = 0
-  for (let s = 0; s < n && d < most; s++) {
-    const i = 6 * s
-    const j = 6 * ((s + k) % n)
-    d += (pt(a, i) - ax - pt(b, j) + bx) ** 2 + (pt(a, i + 1) - ay - pt(b, j + 1) + by) ** 2
-  }
-  return d
-}
-
-/** The start of closed `b` that fits closed `a` best, and how far off it is. */
-const bestTurn = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): { readonly k: number; readonly d: number } => {
-  const n = Math.max(1, segmentsOf(a))
-  const ca = centroid(a, n)
-  const cb = centroid(b, n)
-  let best = 0
-  let bestD = Infinity
-  for (let k = 0; k < n; k++) {
-    const d = distance(a, b, k, bestD, ca, cb)
-    if (d < bestD) {
-      best = k
-      bestD = d
+const fit = (a: Numbers, b: Numbers, loops: boolean): Numbers => {
+  const n = segmentsOf(a)
+  const wind = loops ? Math.sign(signedArea(a)) * Math.sign(signedArea(b)) : 0
+  const ways = wind === 0 ? [b, reversed(b)] : [wind > 0 ? b : reversed(b)]
+  const [ax, ay] = loops ? centroid(a, n) : [0, 0]
+  let best = b
+  let least = Infinity
+  for (const way of ways) {
+    const [bx, by] = loops ? centroid(way, n) : [0, 0]
+    for (let k = 0; k < (loops ? n : 1); k++) {
+      let d = 0
+      for (let s = 0; s < (loops ? n : n + 1) && d < least; s++) {
+        const i = 6 * s
+        const j = loops ? 6 * ((s + k) % n) : i
+        d += (pt(a, i) - ax - pt(way, j) + bx) ** 2 + (pt(a, i + 1) - ay - pt(way, j + 1) + by) ** 2
+      }
+      if (d < least) {
+        best = rotated(way, k)
+        least = d
+      }
     }
   }
-  return { k: best, d: bestD }
+  return best
 }
 
 /** A segment's length, roughly: the mean of its chord and its control polygon. */
-const segmentLength = (p: ReadonlyArray<number>, s: number): number => {
+const segmentLength = (p: Numbers, s: number): number => {
   const i = 6 * s
   const h = (a: number, b: number) => Math.hypot(pt(p, b) - pt(p, a), pt(p, b + 1) - pt(p, a + 1))
   return (h(i, i + 6) + h(i, i + 2) + h(i + 2, i + 4) + h(i + 4, i + 6)) / 2
 }
 
-/** Remainders largest first, the earlier segment first of two alike. */
-const BY_REMAINDER: Order.Order<readonly [number, number]> = /*#__PURE__*/ Order.combine(
-  /*#__PURE__*/ Order.flip(/*#__PURE__*/ Order.mapInput(Order.Number, (e: readonly [number, number]) => e[0])),
-  /*#__PURE__*/ Order.mapInput(Order.Number, (e: readonly [number, number]) => e[1])
+/** Remainders largest first. */
+const BY_REMAINDER = /*#__PURE__*/ Order.flip(
+  /*#__PURE__*/ Order.mapInput(Order.Number, ([left]: readonly [number, number]) => left)
 )
 
+/** Each segment's length. */
+const lengthsOf = (p: Numbers): Numbers =>
+  globalThis.Array.from({ length: segmentsOf(p) }, (_, s) => segmentLength(p, s))
+
 /** How many pieces each segment is cut into, `total` in all, by length (largest remainder), each at least one. */
-const shares = (p: ReadonlyArray<number>, total: number): ReadonlyArray<number> => {
+const shares = (p: Numbers, total: number): Numbers => {
   const n = segmentsOf(p)
-  const lengths = globalThis.Array.from({ length: n }, (_, s) => segmentLength(p, s))
+  const lengths = lengthsOf(p)
   const sum = Number.sumAll(lengths)
   const extra = total - n
   const raw = Array.map(lengths, (l) => (sum > 0 ? (l / sum) * extra : extra / n))
   const out = Array.map(raw, (r) => 1 + Math.floor(r))
-  let left = total - Number.sumAll(out)
+  // Of two alike, the earlier: the sort is stable.
   const order = Array.sort(Array.map(raw, (r, s) => [r - Math.floor(r), s] as const), BY_REMAINDER)
-  for (const [, s] of order) {
-    if (left <= 0) break
-    out[s] = (out[s] ?? 1) + 1
-    left--
-  }
+  for (const [, s] of Array.take(order, total - Number.sumAll(out))) out[s] = (out[s] ?? 1) + 1
   return out
 }
 
 /** A chain cut into `total` segments, each segment split exactly into pieces by its length: no corner moves. */
-export const subdivide = (p: ReadonlyArray<number>, total: number): ReadonlyArray<number> => {
+export const subdivide = (p: Numbers, total: number): Numbers => {
   const n = segmentsOf(p)
   if (n === 0 || total <= n) return p
   const counts = shares(p, total)
   const out = [pt(p, 0), pt(p, 1)]
   for (let s = 0; s < n; s++) {
-    let rest: ReadonlyArray<number> = p.slice(6 * s, 6 * s + 8)
+    let rest: Numbers = p.slice(6 * s, 6 * s + 8)
     for (let k = counts[s] ?? 1; k > 1; k--) {
       const [first, second] = split(rest, 1 / k)
       out.push(...first.slice(2))
@@ -131,24 +117,7 @@ export const subdivide = (p: ReadonlyArray<number>, total: number): ReadonlyArra
 }
 
 /** The length of a chain, roughly. */
-const lengthOf = (p: ReadonlyArray<number>): number => {
-  let sum = 0
-  for (let s = 0; s < segmentsOf(p); s++) sum += segmentLength(p, s)
-  return sum
-}
-
-/** `b` closed and turned to fit closed `a` of as many segments: same winding, best start. */
-const fitClosed = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): ReadonlyArray<number> => {
-  const sa = signedArea(a)
-  const sb = signedArea(b)
-  if (sa !== 0 && sb !== 0) {
-    const turned = Math.sign(sa) === Math.sign(sb) ? b : reversed(b)
-    return rotated(turned, bestTurn(a, turned).k)
-  }
-  const fwd = bestTurn(a, b)
-  const back = bestTurn(a, reversed(b))
-  return back.d < fwd.d ? rotated(reversed(b), back.k) : rotated(b, fwd.k)
-}
+const lengthOf = (p: Numbers): number => Number.sumAll(lengthsOf(p))
 
 /**
  * Whether closed contours of as many points already fit as written: `cb` winds as `ca` does and fits it best from
@@ -161,29 +130,15 @@ export const fitsAsWritten = (ca: Scene.Contour, cb: Scene.Contour): boolean => 
   const pa = closeExplicitly(ca.points)
   const pb = closeExplicitly(cb.points)
   if (pa.length !== pb.length) return true
-  const fitted = fitClosed(pa, pb)
-  return fitted === pb
+  return fit(pa, pb, true) === pb
 }
-
-/** The squared distance of two open chains of as many points, on-curve points only, end to end. */
-const openDistance = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number => {
-  let d = 0
-  for (let s = 0; s <= segmentsOf(a); s++) {
-    d += (pt(a, 6 * s) - pt(b, 6 * s)) ** 2 + (pt(a, 6 * s + 1) - pt(b, 6 * s + 1)) ** 2
-  }
-  return d
-}
-
-/** `b` run whichever way round fits open `a` of as many segments: forwards unless backwards is strictly nearer. */
-const fitOpen = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): ReadonlyArray<number> =>
-  openDistance(a, reversed(b)) < openDistance(a, b) ? reversed(b) : b
 
 /** A point. */
 type Point = readonly [x: number, y: number]
 
 /** The on-curve point `s` of a chain (its start, then each segment's end), about `c`. */
 const about = (
-  p: ReadonlyArray<number>,
+  p: Numbers,
   s: number,
   [cx, cy]: Point
 ): Point => [pt(p, 6 * s) - cx, pt(p, 6 * s + 1) - cy]
@@ -192,7 +147,7 @@ const about = (
 const apart = ([ax, ay]: Point, [bx, by]: Point): number => (ax - bx) ** 2 + (ay - by) ** 2
 
 /** Whether a chain ends where it starts. */
-const comesBack = (p: ReadonlyArray<number>): boolean =>
+const comesBack = (p: Numbers): boolean =>
   p.length >= 2 && pt(p, 0) === pt(p, p.length - 2) && pt(p, 1) === pt(p, p.length - 1)
 
 /** A line: an open contour whose ends are apart. A closed contour, or an open one that comes back, is a loop. */
@@ -203,13 +158,13 @@ const linesMeetLoops = (cs: ReadonlyArray<Scene.Contour>): boolean =>
   Array.some(cs, (c) => c.closed) && Array.some(cs, isLine)
 
 /** A loop as a chain: closed explicitly, of two segments at least (a loop of one is cut at its middle). */
-const loopOf = (c: Scene.Contour): ReadonlyArray<number> => {
+const loopOf = (c: Scene.Contour): Numbers => {
   const p = c.closed ? closeExplicitly(c.points) : c.points
   return segmentsOf(p) === 1 ? subdivide(p, 2) : p
 }
 
 /** A line's ends, about the mean of its on-curve points. */
-const endsOf = (p: ReadonlyArray<number>): readonly [Point, Point] => {
+const endsOf = (p: Numbers): readonly [Point, Point] => {
   const n = segmentsOf(p)
   const c = centroid(p, n + 1)
   return [about(p, 0, c), about(p, n, c)]
@@ -222,7 +177,7 @@ const endsOf = (p: ReadonlyArray<number>): readonly [Point, Point] => {
  * loop to no more segments than it has.
  */
 const marksOf = (
-  p: ReadonlyArray<number>,
+  p: Numbers,
   [start, end]: readonly [Point, Point],
   least: number
 ): readonly [number, number] => {
@@ -246,16 +201,16 @@ const marksOf = (
 }
 
 /** A line run whichever way round puts its ends nearer `ends`: forwards unless backwards is strictly nearer. */
-const facing = (p: ReadonlyArray<number>, [start, end]: readonly [Point, Point]): ReadonlyArray<number> => {
+const facing = (p: Numbers, [start, end]: readonly [Point, Point]): Numbers => {
   const [a, b] = endsOf(p)
   return apart(b, start) + apart(a, end) < apart(a, start) + apart(b, end) ? reversed(p) : p
 }
 
 /** A chain's way out and way back: a line's out to its end and back the same way, a loop's from corner to corner. */
-type Runs = readonly [out: ReadonlyArray<number>, back: ReadonlyArray<number>]
+type Runs = readonly [out: Numbers, back: Numbers]
 
 /** Loop `p` from its corner `i` to its corner `j`, and on round to `i` again. */
-const loopRuns = (p: ReadonlyArray<number>, [i, j]: readonly [number, number]): Runs => {
+const loopRuns = (p: Numbers, [i, j]: readonly [number, number]): Runs => {
   const n = segmentsOf(p)
   const turned = rotated(p, i)
   const k = (j - i + n) % n
@@ -263,7 +218,7 @@ const loopRuns = (p: ReadonlyArray<number>, [i, j]: readonly [number, number]): 
 }
 
 /** The winding the loops among `chains` take: the lead's, or the first that encloses something; 0 when none does. */
-const windingOf = (chains: ReadonlyArray<ReadonlyArray<number>>, lines: ReadonlyArray<boolean>, lead: number) => {
+const windingOf = (chains: ReadonlyArray<Numbers>, lines: ReadonlyArray<boolean>, lead: number) => {
   const own = lines[lead] ? 0 : Math.sign(signedArea(chains[lead] ?? []))
   if (own !== 0) return own
   const first = Array.findFirst(chains, (p, i) => !lines[i] && signedArea(p) !== 0)
@@ -275,7 +230,7 @@ const windingOf = (chains: ReadonlyArray<ReadonlyArray<number>>, lines: Readonly
  * ends of the first line (`marksOf`, each way left `least` segments).
  */
 const endsFor = (
-  chains: ReadonlyArray<ReadonlyArray<number>>,
+  chains: ReadonlyArray<Numbers>,
   lines: ReadonlyArray<boolean>,
   lead: number,
   least: number
@@ -299,7 +254,7 @@ const retraced = (
   contours: ReadonlyArray<Scene.Contour>,
   lead: number,
   resample: number
-): ReadonlyArray<ReadonlyArray<number>> | undefined => {
+): ReadonlyArray<Numbers> | undefined => {
   const lines = Array.map(contours, isLine)
   const chains = Array.map(contours, (c, i) => (lines[i] ? c.points : loopOf(c)))
   if (Array.some(chains, (p) => segmentsOf(p) === 0)) return undefined
@@ -369,7 +324,7 @@ const fitted = (
   if (Array.some(cut, (p) => p.length !== from.length)) return undefined
   return Array.map(own, ({ closed }, i) => ({
     closed,
-    points: i === anchor ? from : (head.closed && closed ? fitClosed : fitOpen)(from, cut[i] ?? from)
+    points: i === anchor ? from : fit(from, cut[i] ?? from, head.closed && closed)
   }))
 }
 /**

@@ -20,7 +20,8 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Transition from "effect-diagram/Transition"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
-import { grammar, mermaid } from "effect-diagram/types/flowchart/mermaid"
+import { mermaid } from "effect-diagram/types/flowchart/mermaid"
+import { grammar } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -170,7 +171,7 @@ describe("dual", () => {
       const paint = (c: Svg.DefColour) => ` ${c.property}="${c.value}"`
       expect(pipe(filter!, Svg.writeNode(paint))).toBe(Svg.writeNode(filter!, paint))
       const renamed = pipe(grammar, Grammar.withKeyword("flow", ["flows"]))
-      const text = "flows TD\n  a --> b"
+      const text = "flows\n  bar [1, 2]"
       expect(Grammar.read(renamed)(text)).toStrictEqual(
         Grammar.read(Grammar.withKeyword(grammar, "flow", ["flows"]))(text)
       )

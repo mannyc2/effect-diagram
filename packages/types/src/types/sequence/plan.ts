@@ -13,8 +13,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
-import type { Block } from "./kinds.ts"
-import type { Sequence, Step } from "./model.ts"
+import type { Block, Sequence, Step } from "./model.ts"
 
 export type Kinded<T extends string> = Extract<Step, { readonly type: T }>
 export type Participant = Sequence["participants"][number]
@@ -27,7 +26,8 @@ export type Ref = { readonly item: string; readonly dy: number }
 export type At = { x: number; y: number; w: number; h: number }
 export type BoxAt = (id: string) => Track.Solved["boxes"] extends ReadonlyMap<string, infer B> ? B | undefined : never
 
-export { type Block, BLOCKS, isBlock, STEPS } from "./kinds.ts"
+export { BLOCKS, isBlock, STEPS } from "./kinds.ts"
+export type { Block } from "./model.ts"
 
 /** Walks steps with an open block stack, popping blocks whose id differs from `s.in` and closing the rest at end. */
 export const walkSteps = <F extends { readonly step: Block }>(

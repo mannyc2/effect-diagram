@@ -10,8 +10,8 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { type Block, isBlock } from "./kinds.ts"
-import type { Sequence as Model, Step } from "./model.ts"
+import { isBlock } from "./kinds.ts"
+import type { Block, Sequence as Model, Step } from "./model.ts"
 
 type Participant = Model["participants"][number]
 type Kinded<T extends string> = Extract<Step, { readonly type: T }>

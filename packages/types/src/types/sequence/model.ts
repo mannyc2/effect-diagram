@@ -107,6 +107,7 @@ export const Block = /*#__PURE__*/ (() =>
     over: M.bool,
     in: In
   }, ["Block", "Steps in a loop, a choice, an option, in parallel, critical, a break, or shaded"]))()
+export type Block = typeof Block.Type
 
 export const Branch = /*#__PURE__*/ (() =>
   M.struct({

@@ -8,135 +8,105 @@ import { K } from "../geom.ts"
 import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
-/** A graph read as a forest: each node's parent and the line from it, its children in order, and the roots. */
-interface Forest {
-  readonly n: number
-  readonly parent: Int32Array
-  readonly via: Int32Array
-  readonly kids: ReadonlyArray<Array<number>>
-  readonly roots: ReadonlyArray<number>
-}
+const { v } = P
 
-/** Each node's parent: the first line into it that closes no cycle; the children and roots in the graph's order. */
-const forestOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>): Forest => {
+/**
+ * A graph read as a forest: each node's parent, by the first line into it that closes no cycle (`via`), its children
+ * in the graph's order, the nodes depth first (`pre`), and each one's depth and the side of its parent it grows to:
+ * the side its line's `Port` names along the flow, else its parent's (a root's, after).
+ */
+const forestOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>, ports: ReturnType<typeof P.portsOf>) => {
   const n = graph.nodes.length
   const parent = new Int32Array(n).fill(-1)
   const via = new Int32Array(n).fill(-1)
-  const kids = P.lists<number>(n)
-  const roots: Array<number> = []
   Array.forEach(graph.edges, (e, k) => {
     const a = index.get(e.from) ?? -1
     const b = index.get(e.to) ?? -1
-    if (a < 0 || b < 0 || a === b || P.v(parent, b) !== -1) return
-    for (let q = a; q !== -1; q = P.v(parent, q)) if (q === b) return
+    if (a < 0 || b < 0 || a === b || v(parent, b) !== -1) return
+    for (let q = a; q !== -1; q = v(parent, q)) if (q === b) return
     parent[b] = a
     via[b] = k
   })
-  for (const i of P.ordered(graph, index)) (P.v(parent, i) < 0 ? roots : kids[P.v(parent, i)] ?? []).push(i)
-  return { n, parent, via, kids, roots }
-}
-
-/**
- * The forest walked depth first in order (`pre`), with each node's depth and the side of its parent it grows to: the
- * side its line's `Port` names along the flow, else its parent's (a root's, after).
- */
-const walk = (
-  graph: Layout.Graph,
-  f: Forest,
-  ports: ReturnType<typeof P.portsOf>,
-  flow: readonly [number, number]
-) => {
+  const kids = P.lists<number>(n)
+  const roots: Array<number> = []
+  for (const i of P.ordered(graph, index)) (kids[v(parent, i)] ?? roots).push(i)
+  const flow = P.sideVector("after", graph.direction)
   const pre: Array<number> = []
-  const side = new Int8Array(f.n).fill(1)
-  const depth = new Int32Array(f.n)
-  for (const stack = [...f.roots].reverse(); stack.length > 0;) {
+  const side = new Int8Array(n).fill(1)
+  const depth = new Int32Array(n)
+  for (const stack = Array.reverse(roots); stack.length > 0;) {
     const i = stack.pop() ?? 0
-    pre.push(i)
-    const p = P.v(f.parent, i)
-    const port = ports(graph.edges[P.v(f.via, i)]?.id ?? "", "from")
+    const p = v(parent, i)
+    const port = ports(graph.edges[v(via, i)]?.id ?? "", "from")
     const [px, py] = port === undefined ? [0, 0] : P.sideVector(port.side, graph.direction)
-    const along = px * flow[0] + py * flow[1]
-    side[i] = along !== 0 ? Number.sign(along) : p < 0 ? 1 : P.v(side, p)
-    depth[i] = p < 0 ? 0 : P.v(depth, p) + 1
-    stack.push(...[...(f.kids[i] ?? [])].reverse())
+    side[i] = Number.sign(px * flow[0] + py * flow[1]) || (side[p] ?? 1)
+    depth[i] = (depth[p] ?? -1) + 1
+    pre.push(i)
+    stack.push(...Array.reverse(kids[i] ?? []))
   }
-  return { pre, side, depth }
+  return { parent, via, kids, roots, pre, side, depth }
 }
-type Walk = ReturnType<typeof walk>
+type Forest = ReturnType<typeof forestOf>
+
+type Sizes = ReturnType<typeof P.sizes>
 
 /** An indented outline: one row a node in walk order, indented a rank a level, top-level rows a gap further apart. */
-const placeOutline = (
-  walked: Walk,
-  size: { readonly w: Float64Array; readonly h: Float64Array },
+const outline = (
+  { depth, pre }: Forest,
+  { h, w }: Sizes,
   gap: number,
   rank: number,
   x: Float64Array,
   y: Float64Array
-): void => {
+) => {
   let row = 0
-  for (const i of walked.pre) {
-    if (P.v(walked.depth, i) <= 1 && row > 0) row += gap
-    x[i] = P.v(walked.depth, i) * rank + P.v(size.w, i) / 2
-    y[i] = row + P.v(size.h, i) / 2
-    row = row + P.v(size.h, i) + gap
+  for (const i of pre) {
+    if (v(depth, i) <= 1 && row > 0) row += gap
+    x[i] = v(depth, i) * rank + v(w, i) / 2
+    y[i] = row + v(h, i) / 2
+    row += v(h, i) + gap
   }
 }
 
 /**
- * A tidy tree along the flow: each subtree's extent across it found leaves up, its children on each side centred on
- * it a gap apart (two between children with children of their own), roots stacked two gaps apart, then each child put
- * a rank past its parent (a rank and a half past a root) on its side.
+ * A tidy tree along the flow: each subtree's reach across it above and below its root found leaves up, its children on
+ * each side centred on it a gap apart (two between children with children of their own), roots stacked two gaps apart,
+ * then each child put a rank past its parent (a rank and a half past a root) on its side.
  */
-const placeTidy = (
-  f: Forest,
-  walked: Walk,
-  size: { readonly w: Float64Array; readonly h: Float64Array },
-  gap: number,
-  rank: number,
-  x: Float64Array,
-  y: Float64Array
-): void => {
-  const { kids, parent } = f
-  const { pre, side } = walked
-  const ext = new Float64Array(f.n)
-  const mid = new Float64Array(f.n)
-  const rel = new Float64Array(f.n)
-  for (let k = pre.length - 1; k >= 0; k--) {
-    const i = P.v(pre, k)
-    let top = -P.v(size.h, i) / 2
-    let bottom = P.v(size.h, i) / 2
+const tidy = (f: Forest, { h, w }: Sizes, gap: number, rank: number, x: Float64Array, y: Float64Array) => {
+  const { kids, parent, pre, roots, side } = f
+  const above = h.map((q) => q / 2)
+  const below = h.map((q) => q / 2)
+  /** Each node's middle past its parent's, then of a root, past zero. */
+  const past = new Float64Array(h.length)
+  for (const i of Array.reverse(pre)) {
     for (const s of [1, -1]) {
       const list = Array.filter(kids[i] ?? [], (c) => side[c] === s)
+      const first = list[0]
+      const last = list.at(-1)
+      if (first === undefined || last === undefined) continue
       let at = 0
-      let last = 0
       Array.forEach(list, (c, j) => {
+        past[c] = at + v(above, c)
         const next = list[j + 1]
-        rel[c] = at
-        last = next === undefined ? 0 : (kids[c]?.length ?? 0) + (kids[next]?.length ?? 0) > 0 ? 2 * gap : gap
-        at += P.v(ext, c) + last
+        const apart = next === undefined ? 0 : (kids[c]?.length ?? 0) + (kids[next]?.length ?? 0) > 0 ? 2 * gap : gap
+        at += v(above, c) + v(below, c) + apart
       })
-      const a = list[0] ?? -1
-      const b = list.at(-1) ?? -1
-      if (a < 0) continue
-      const centre = (P.v(rel, a) + P.v(mid, a) + P.v(rel, b) + P.v(mid, b)) / 2
-      for (const c of list) rel[c] = P.v(rel, c) - centre
-      top = Math.min(top, -centre)
-      bottom = Math.max(bottom, at - last - centre)
+      const centre = (v(past, first) + v(past, last)) / 2
+      for (const c of list) past[c] = v(past, c) - centre
+      above[i] = Math.max(v(above, i), centre)
+      below[i] = Math.max(v(below, i), at - centre)
     }
-    ext[i] = bottom - top
-    mid[i] = -top
   }
   let band = 0
-  for (const r of f.roots) {
-    y[r] = band + P.v(mid, r)
-    band = band + P.v(ext, r) + 2 * gap
+  for (const r of roots) {
+    past[r] = band + v(above, r)
+    band += v(above, r) + v(below, r) + 2 * gap
   }
   for (const i of pre) {
-    for (const c of kids[i] ?? []) {
-      y[c] = P.v(y, i) + P.v(rel, c) + P.v(mid, c)
-      const reach = P.v(size.w, i) / 2 + (P.v(parent, i) < 0 ? rank * 1.5 : rank) + P.v(size.w, c) / 2
-      x[c] = P.v(x, i) + P.v(side, c) * reach
-    }
+    const p = v(parent, i)
+    y[i] = v(past, i) + (y[p] ?? 0)
+    if (p >= 0) x[i] = v(x, p) + v(side, i) * (v(w, p) / 2 + (v(parent, p) < 0 ? rank * 1.5 : rank) + v(w, i) / 2)
   }
 }
 
@@ -164,45 +134,33 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const size = P.sizes(graph, index)
   const { h, w } = size
   const ports = P.portsOf(graph)
-  const flow = P.sideVector("after", graph.direction)
-  const fx = flow[0]
-  const fy = flow[1]
-  const outline = fy !== 0
-  const forest = forestOf(graph, index)
-  const { parent, via } = forest
-  const walked = walk(graph, forest, ports, flow)
+  const [fx, fy] = P.sideVector("after", graph.direction)
+  const forest = forestOf(graph, index, ports)
   const x = new Float64Array(n)
   const y = new Float64Array(n)
-  if (outline) placeOutline(walked, size, spacing.node, spacing.rank, x, y)
-  else placeTidy(forest, walked, size, spacing.node, spacing.rank, x, y)
-  for (let i = 0; i < n; i++) {
-    if (fx < 0) x[i] = -P.v(x, i)
-    if (fy < 0) y[i] = -P.v(y, i)
-  }
+  const arrange = fy !== 0 ? outline : tidy
+  arrange(forest, size, spacing.node, spacing.rank, x, y)
+  if (fx < 0) x.forEach((q, i) => (x[i] = -q))
+  if (fy < 0) y.forEach((q, i) => (y[i] = -q))
   const width = P.shiftToOrigin(x, w)
   const height = P.shiftToOrigin(y, h)
   // A child's line from its parent is the tree's own unless a `Port` places either end; the rest route plainly.
-  const own = (c: number, id = graph.edges[P.v(via, c)]?.id ?? "") =>
-    P.v(parent, c) >= 0 && ports(id, "from") === undefined && ports(id, "to") === undefined
-  const mine = new Set(Array.map(Array.filter(P.indices(n), (c) => own(c)), (c) => P.v(via, c)))
-  const routes = P.routeAll(graph, index, x, y, w, h, (k) => !mine.has(k))
-  const at = (i: number, vx: number, vy: number): P.End => [
-    P.v(x, i) + (vx * P.v(w, i)) / 2,
-    P.v(y, i) + (vy * P.v(h, i)) / 2,
-    vx,
-    vy
-  ]
-  for (let c = 0; c < n; c++) {
-    if (!own(c)) continue
-    const p = P.v(parent, c)
-    const k = P.v(via, c)
-    if (!outline) {
-      const s = P.v(walked.side, c) * fx
-      routes[k] = P.link(at(p, s, 0), at(c, -s, 0))
-      continue
+  const child = new Map<number, number>()
+  Array.forEach(forest.via, (k, c) => {
+    const id = graph.edges[k]?.id
+    if (id !== undefined && ports(id, "from") === undefined && ports(id, "to") === undefined) child.set(k, c)
+  })
+  const routes = P.routeAll(graph, index, x, y, w, h, (k) => !child.has(k))
+  for (const [k, c] of child) {
+    const p = v(forest.parent, c)
+    if (fy === 0) {
+      const s = v(forest.side, c) * fx
+      const end = (i: number, s: number): P.End => [v(x, i) + (s * v(w, i)) / 2, v(y, i), s, 0]
+      routes[k] = P.link(end(p, s), end(c, -s))
+    } else {
+      const sx = v(x, p) - v(w, p) / 2 + Math.min(spacing.rank / 2, v(w, p) / 2)
+      routes[k] = elbow(sx, v(y, p) + (fy * v(h, p)) / 2, v(x, c) - v(w, c) / 2, v(y, c), fy)
     }
-    const sx = P.v(x, p) - P.v(w, p) / 2 + Math.min(spacing.rank / 2, P.v(w, p) / 2)
-    routes[k] = elbow(sx, P.v(y, p) + (fy * P.v(h, p)) / 2, P.v(x, c) - P.v(w, c) / 2, P.v(y, c), fy)
   }
   return { width, height, x, y, routes, groups: P.NONE, unmet: [] }
 }

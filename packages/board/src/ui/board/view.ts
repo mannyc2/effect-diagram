@@ -1,8 +1,7 @@
 /**
  * The board's view: the scene on screen under the board's camera (or every form, switched by container queries, until
  * the box is measured), marked by the selection and the drag; the plugins' layers over the drawing and their toolbar
- * beside the board; the keys and focus on the board's box, and the one mount that takes the pointer, the wheels the
- * board's `wheelBehavior` makes its own, a pinch and the box's size, its gestures mapped to the view's messages.
+ * beside the board; focus on the board's box, and the one mount that gives the board its input (`gestures.ts`).
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Svg from "@effect-diagram/render/Svg"
@@ -10,56 +9,19 @@ import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import * as String from "effect/String"
-import { Mount } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import { PICKED } from "../../internal/board/words.ts"
 import { isDragging } from "../../internal/stage/stageTypes.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { ATTRIBUTE_SCHEME, type Marking, type Options, svgOf, titleOf, UNMARKED } from "../drawing/marks.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
-import { BoardViewDef, type Placed } from "./definition.ts"
-import { Gesture, TrackGestures } from "./gestures.ts"
-import { BoardViewMessage, Keys } from "./messages.ts"
+import { BoardViewDef, BoardViewMessage, type Placed } from "./definition.ts"
+import { TakeInput } from "./gestures.ts"
 import { transformOf } from "./plane.ts"
 import type { Seen, Viewed } from "./seen.ts"
-import { matchChord } from "./update.ts"
 import { tied } from "./words.ts"
 
 const FADED = 0.2
-
-/** A key on the board's box as the board's: the walk, the pick and the drop, and the camera's. Tab stays the page's. */
-const keyOf = (key: string, shift: boolean): BoardViewMessage | undefined => {
-  const k = key === " " ? "Space" : key
-  return Option.match(Array.findFirst(Keys, (x) => x === k), {
-    onNone: () => undefined,
-    onSome: (board) => BoardViewMessage.PressedKey({ key: board, shift })
-  })
-}
-
-const onFocusedLink = (): boolean =>
-  typeof document !== "undefined" && document.activeElement?.closest?.("a[href]") != null
-
-/** A pointer's point for its message, with its event's time where the mount gave one. */
-const pointOf = (
-  { x, y, pointer, t }: {
-    readonly x: number
-    readonly y: number
-    readonly pointer: number
-    readonly t?: number | undefined
-  }
-) => t === undefined ? { x, y, pointer } : { x, y, pointer, t }
-
-/** The message of a gesture on the board's box. */
-const messageOf = /*#__PURE__*/ Gesture.$match({
-  Down: (g) => BoardViewMessage.PressedPointer(pointOf(g)),
-  Move: (g) =>
-    BoardViewMessage.MovedPointer(g.coalesced === undefined ? pointOf(g) : { ...pointOf(g), coalesced: g.coalesced }),
-  Up: (g) => BoardViewMessage.ReleasedPointer(pointOf(g)),
-  Cancel: (g) => BoardViewMessage.CancelledPointer(pointOf(g)),
-  Wheel: ({ x, y, deltaX, deltaY, ctrl, meta }) => BoardViewMessage.Wheeled({ x, y, deltaX, deltaY, ctrl, meta }),
-  Pinch: ({ x, y, scale }) => BoardViewMessage.Pinched({ x, y, scale }),
-  Measured: ({ width, sizes }) => BoardViewMessage.MeasuredBoard({ width, sizes })
-})
 
 /**
  * The picture a film shows over the board, on its host's screen (`Board.host`): in the drawing's space and under its
@@ -177,7 +139,6 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
   }container-type:inline-size;color-scheme:${COLOR_SCHEME[scheme ?? "light"]}${drag ? ";user-select:none" : ""}`
   // Focus from the keyboard says how the keys walk only when at least one part of the scene drawn moves.
   const moves = () => Array.some([...Drag.mainMarks(s.scene).keys()], v.moves)
-  const chorded = (key: string) => matchChord(plugins, key, scheme, true)
   const box = h.div.attrs({
     class: "ed-board",
     style,
@@ -185,17 +146,12 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
     role: "application",
     "aria-roledescription": "diagram board",
     "aria-label": titleOf(seen.onScreen, label)
-  }).on("keydown", ({ key, shift, ctrl, alt, meta }) => {
-    // Control or Command with a key a plugin takes (Shift and Alt left to the browser), as the key's letter.
-    if (ctrl || meta) {
-      const chord = String.toLowerCase(key)
-      return !shift && !alt && chorded(chord) ? BoardViewMessage.PressedChord({ key: chord }) : undefined
-    }
-    if (key === "Enter" && onFocusedLink()) return undefined
-    return keyOf(key, shift)
-  }, { preventDefault: true })
-    .on("focus", ({ focusVisible }) => (focusVisible && moves() ? BoardViewMessage.FocusedBoard() : undefined))
-    .onMount(TrackGestures({ wheelBehavior: v.wheelBehavior }).pipe(Mount.map(messageOf)))
+  }).on(
+    "focus",
+    ({ focusVisible }) =>
+      focusVisible && moves() ? BoardViewMessage.Said({ words: `Arrow keys choose a part. ${PICKED}` }) : undefined
+  )
+    .onMount(TakeInput(h.props))
     .children(
       drawingOf(h, v, seen, o, plugins),
       attrThemeStyle(h, scheme),

@@ -90,8 +90,6 @@ dist/ui/board/gestures.d.ts
 dist/ui/board/gestures.js
 dist/ui/board/heard.d.ts
 dist/ui/board/heard.js
-dist/ui/board/messages.d.ts
-dist/ui/board/messages.js
 dist/ui/board/plane.d.ts
 dist/ui/board/plane.js
 dist/ui/board/plugins.d.ts
@@ -110,12 +108,8 @@ dist/ui/board/plugins/snapGuides.d.ts
 dist/ui/board/plugins/snapGuides.js
 dist/ui/board/plugins/zoomHud.d.ts
 dist/ui/board/plugins/zoomHud.js
-dist/ui/board/pressed.d.ts
-dist/ui/board/pressed.js
 dist/ui/board/seen.d.ts
 dist/ui/board/seen.js
-dist/ui/board/update.d.ts
-dist/ui/board/update.js
 dist/ui/board/view.d.ts
 dist/ui/board/view.js
 dist/ui/board/words.d.ts

@@ -1,12 +1,13 @@
 /**
- * The board's gestures, in one mount on its box, reported as they come: the pointer in the view's px (the drawing's
- * viewBox), captured for a press, each at its event's time, and a move with the points the browser merged into it
- * (`getCoalescedEvents`), each at its own; the box's width and the measured copies of the page's cards; the wheels the
- * board takes, and two fingers. An event's time is on the Effect `Clock`: the Clock's now as the mount hears it, less
- * the event's age on the page's clock (`performance.now() - timeStamp`), so a sample the view sends late keeps it.
- * Which wheels are the board's follows the page's `wheelBehavior` (`ViewAdapter.wheelBehavior`,
- * the mount's args): every wheel where it is "zoom" or "pan", none where it is "none", and where it is not given only
- * Control or Command with the wheel (a trackpad's pinch comes so), so an embedded board never takes the page's scroll.
+ * The board's input, in one mount on its box, given to the board as it comes: the keys, and Control or Command with a
+ * key for the plugin that takes it; the pointer in the view's px (the drawing's viewBox), captured for a press, each at
+ * its event's time, and a move with the points the browser merged into it (`getCoalescedEvents`), each at its own; the
+ * box's width and the measured copies of the page's cards; the wheels the board takes, and two fingers. An event's time
+ * is on the Effect `Clock`: the Clock's now as the mount hears it, less the event's age on the page's clock
+ * (`performance.now() - timeStamp`), so a sample the board is given late keeps it.
+ * Which wheels are the board's follows the page's `wheelBehavior` (`ViewAdapter.wheelBehavior`): every wheel where it
+ * is "zoom" or "pan", none where it is "none", and where it is not given only Control or Command with the wheel (a
+ * trackpad's pinch comes so), so an embedded board never takes the page's scroll.
  * A wheel the board takes has its default prevented; any other is the page's, and scrolls. A pointer on a plugin's
  * own part (`data-ed-own`, a minimap) is the plugin's. A touch's press waits till it is known (spec 04 §3.3): sent at
  * the touch's release, or at a move the page can't take (the touch landed under `touch-action: none`, as the view draws
@@ -15,103 +16,155 @@
  * once. A pinch is two fingers: a mouse or a pen is never a pinch's, and a finger that lands while a mouse or a pen
  * holds a press is ignored, nothing of it sent, so the press or its drag carries on (spec 04 §3.3). The page's scroll
  * under a still mouse, which fires no move, sends the mouse's last point on the screen again as its move, read against
- * where the box is now, so the board's hover follows the mouse (spec 04 §3.3). The view maps each to its message
- * (`Mount.map`).
+ * where the box is now, so the board's hover follows the mouse (spec 04 §3.3).
  */
+import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as FiberHandle from "effect/FiberHandle"
 import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
-import * as Schema from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as String from "effect/String"
 import { Mount } from "effect/ui"
 import type * as Board from "../../Board.ts"
+import { isInput } from "../../internal/stage/stageTypes.ts"
+import { BoardViewMessage, BoardViewProps } from "./definition.ts"
+import type { Viewed } from "./seen.ts"
 
-interface Point {
-  readonly x: number
-  readonly y: number
-  readonly pointer: number
-  /** When its event happened, on the Effect `Clock`, where the mount heard one: else the view stamps it as it sends. */
-  readonly t?: number | undefined
-}
+/** The keys the board takes on its box: the walk, the pick and the drop, and the camera's. Tab stays the page's. */
+const KEYS = [
+  "Space",
+  "Enter",
+  "Escape",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "+",
+  "=",
+  "-",
+  "0"
+] as const
 
-/** A point the browser merged into a move, at its own time on the Effect `Clock`. */
-interface Coalesced {
-  readonly x: number
-  readonly y: number
-  readonly t: number
-}
-
-/** A move's point, and the points the browser merged into it before its own, in order, where it merged any. */
-interface Moved extends Point {
-  readonly coalesced?: ReadonlyArray<Coalesced> | undefined
-}
+/** The phase of a pointer's sample. */
+type Phase = "Down" | "Move" | "Up" | "Cancel"
 
 /**
- * What the gesture mount reports: a pointer's press, move, release or cancel at a point of the view (the drawing's
- * viewBox), at its event's time, a move with the points the browser merged into it; a wheel the board takes, its deltas at a point, with Control held (`ctrl`, as a trackpad's pinch comes) or
- * not, and Command (`meta`) apart from it; two fingers spread by a scale about a point; and the box's width with the
- * sizes its cards' hidden copies measured at.
+ * What a board's view tells its board: an input (a pointer's sample numbered in the view's order as it is told), its
+ * box's size with the sizes its cards' hidden copies measured at, and Control or Command with a key, which says whether
+ * a plugin takes it and so runs.
  * @stability unstable
  */
-export type Gesture = Data.TaggedEnum<{
-  Down: Point
-  Move: Moved
-  Up: Point
-  Cancel: Point
-  Wheel: {
-    readonly x: number
-    readonly y: number
-    readonly deltaX: number
-    readonly deltaY: number
-    readonly ctrl: boolean
-    readonly meta: boolean
-  }
-  Pinch: { readonly x: number; readonly y: number; readonly scale: number }
-  Measured: { readonly width: number; readonly sizes: Readonly<Record<string, Board.Size>> }
-}>
-/**
- * The gestures' constructors, and `$match` over them.
- * @stability unstable
- */
-export const Gesture = /*#__PURE__*/ Data.taggedEnum<Gesture>()
+export interface Told {
+  readonly input: (input: Board.Input) => void
+  readonly measured: (width: number, sizes: Readonly<Record<string, Board.Size>>) => void
+  readonly chord: (key: string) => boolean
+}
 
-/** What a wheel does on the board as the page gave it (`ViewAdapter.wheelBehavior`), `undefined` where it gave none. */
-type WheelBehavior = Board.ViewAdapter<unknown>["wheelBehavior"]
-
-/** What a board's `wheelBehavior` may be, given: the mount's args carry it, or `undefined`. */
-const Behavior = /*#__PURE__*/ Schema.Literals(["zoom", "pan", "none"])
-
-/** The gesture mount's args: the board's `wheelBehavior`, which says which wheels are the board's. */
-const GESTURE_ARGS = { wheelBehavior: /*#__PURE__*/ Schema.UndefinedOr(Behavior) }
+/** An input or a chord that dies fails alone: the view goes on with the next. */
+const alone = /*#__PURE__*/ Effect.catchDefect((defect) =>
+  Effect.logError("What a board's view told its board died: the view goes on with the next", defect)
+)
 
 /**
- * The board's gestures: the pointer, the box's size and its cards' measured copies, the wheels the board takes by its
- * `wheelBehavior` (the args, followed as they change), and two fingers.
+ * A view's telling, for the scope's life, by the view's props as they are now: each input and size goes to the board's
+ * adapter in the order told; a chord runs the first plugin's that takes it, in place of the last one's run, and gives
+ * its words to `say`. As the scope ends, each pointer left pressed is cancelled through the adapter that took it, as the
+ * pointer's own cancel would, so a page that drops the view mid-drag leaves its board holding nothing (UNMOUNT_HELD).
  * @stability experimental
  */
-export const TrackGestures = /*#__PURE__*/ Mount.makeStream(
-  "TrackGestures",
-  { args: GESTURE_ARGS },
-  (node: unknown, args, changes) =>
-    Stream.callback<Gesture>((queue) => {
-      if (typeof HTMLElement === "undefined" || !(node instanceof HTMLElement)) return Effect.void
-      let behavior = args.wheelBehavior
-      return Effect.andThen(
-        Effect.forkScoped(Stream.runForEach(changes, (now) => Effect.sync(() => (behavior = now.wheelBehavior)))),
-        Clock.clockWith((clock) =>
-          Effect.acquireRelease(
-            Effect.sync(() => listen(node, () => behavior, (g) => Queue.offerUnsafe(queue, g), clock)),
-            (stop) => Effect.sync(stop)
-          )
+export const telling = (
+  props: () => typeof BoardViewProps.Type,
+  say: (words: string) => void
+): Effect.Effect<Told, never, Scope.Scope> =>
+  Effect.gen(function*() {
+    let seq = 0
+    // Each pointer pressed, by the adapter its press went to: held from before the board takes the press till it has
+    // taken the release, so none the board may hold is missed.
+    const pressed = new Map<number, Viewed>()
+    yield* Effect.addFinalizer(() =>
+      Effect.flatMap(Clock.currentTimeMillis, (t) =>
+        Effect.forEach(
+          pressed,
+          ([pointer, adapter]) =>
+            adapter.dispatch({ _tag: "Cancel", sample: Drag.sample({ x: 0, y: 0 }, ++seq, t), pointer }),
+          { concurrency: 1, discard: true }
+        ))
+    )
+    const work = yield* Queue.unbounded<Effect.Effect<void>>()
+    yield* Effect.forkScoped(Effect.forever(alone(Effect.flatten(Queue.take(work)))))
+    const runChord = yield* FiberHandle.makeRuntime<never>()
+    return {
+      input: (input) => {
+        const { adapter } = props()
+        const told = "sample" in input ? { ...input, sample: { ...input.sample, seq: ++seq } } : input
+        Queue.offerUnsafe(
+          work,
+          Effect.gen(function*() {
+            if (isInput("Down")(told)) pressed.set(told.pointer, adapter)
+            yield* adapter.dispatch(told)
+            if (isInput("Up")(told) || isInput("Cancel")(told)) pressed.delete(told.pointer)
+          })
         )
+      },
+      measured: (width, sizes) => {
+        Queue.offerUnsafe(work, props().adapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes))
+      },
+      chord: (key) => {
+        const { plugins, scheme } = props()
+        const taken = Array.findFirst(plugins, (p) => Option.fromUndefinedOr(p.chord?.(key, scheme)))
+        if (Option.isSome(taken)) runChord(alone(Effect.map(taken.value, say)))
+        return Option.isSome(taken)
+      }
+    }
+  })
+
+/**
+ * Whether the board takes a key pressed on its box, which is then told: one of its own, or Control or Command with one a
+ * plugin takes, as the key's letter (Shift and Alt left to the browser).
+ * @stability unstable
+ */
+export const takesKey = (
+  told: Told,
+  e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey">
+): boolean => {
+  if (e.ctrlKey || e.metaKey) return !e.shiftKey && !e.altKey && told.chord(String.toLowerCase(e.key))
+  const key = Array.findFirst(KEYS, (k) => k === (e.key === " " ? "Space" : e.key))
+  if (Option.isSome(key)) told.input({ _tag: "Key", key: key.value, shift: e.shiftKey })
+  return Option.isSome(key)
+}
+
+/**
+ * The board's input, on its box: what the box hears goes to the board's adapter (`telling`), by the view's props as they
+ * change, and it reports a chord's words, which the live region says.
+ * @stability experimental
+ */
+export const TakeInput = /*#__PURE__*/ Mount.makeStream(
+  "TakeInput",
+  { args: BoardViewProps },
+  (node: unknown, args, changes) =>
+    Stream.callback<BoardViewMessage>(Effect.fnUntraced(function*(queue) {
+      if (typeof HTMLElement === "undefined" || !(node instanceof HTMLElement)) return
+      let props = args
+      const told = yield* telling(() => props, (words) => Queue.offerUnsafe(queue, BoardViewMessage.Said({ words })))
+      yield* Effect.forkScoped(Stream.runForEach(changes, (now) => Effect.sync(() => (props = now))))
+      const clock = yield* Clock.Clock
+      yield* Effect.acquireRelease(
+        Effect.sync(() => listen(node, () => props.adapter.wheelBehavior, told, clock)),
+        (stop) => Effect.sync(stop)
       )
-    })
+    }))
 )
+
+/** What a wheel does on the board as the page gave it (`ViewAdapter.wheelBehavior`), `undefined` where it gave none. */
+type WheelBehavior = Viewed["wheelBehavior"]
 
 /**
  * Whether a wheel over the board is the board's, by its `wheelBehavior`: every wheel where it is "zoom" or "pan", none
@@ -136,7 +189,7 @@ const pageMayTake = (target: EventTarget | null): boolean => {
 
 /** A touch's press the mount holds till it is known: as it was heard, and whether the page may take the touch. */
 interface Held {
-  readonly down: Gesture
+  readonly down: Board.Input
   readonly pageMay: boolean
 }
 
@@ -182,7 +235,7 @@ const timesOf = (clock: Clock.Clock): (e: Event) => number => {
   }
 }
 
-const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gesture) => void, clock: Clock.Clock) => {
+const listen = (node: HTMLElement, behavior: () => WheelBehavior, told: Told, clock: Clock.Clock) => {
   // The shown form's viewBox (a hidden form is 0 wide); the drawing's is the first. A box with no form shown reads a
   // point from its own top left, where it is now.
   const at = (cx: number, cy: number) =>
@@ -208,25 +261,32 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
   const coalesced = (e: PointerEvent, timeOf: (e: Event) => number) => {
     const listed = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : []
     const before = Array.filter(listed, (c) => c.timeStamp < e.timeStamp)
-    return Array.map(before, (c) => ({ ...at(c.clientX, c.clientY), t: timeOf(c) }))
+    return Array.map(before, (c) => ({ at: at(c.clientX, c.clientY), t: timeOf(c) }))
   }
-  const gestureOf = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel"): Gesture => {
+  // A pointer's input at a point of the view, its sample's place in the order given as it is told.
+  const sampled = (_tag: Phase, pointer: number, at: Scene.Point, t: number): Board.Input => (
+    { _tag, pointer, sample: Drag.sample(at, 0, t) }
+  )
+  const inputOf = (e: PointerEvent, _tag: Phase): Board.Input => {
     const timeOf = timesOf(clock)
-    const p = { ...at(e.clientX, e.clientY), pointer: e.pointerId, t: timeOf(e) }
-    const merged = phase === "Move" ? coalesced(e, timeOf) : []
-    return merged.length > 0 ? Gesture.Move({ ...p, coalesced: merged }) : Gesture[phase](p)
+    const own = Drag.sample(at(e.clientX, e.clientY), 0, timeOf(e))
+    const merged = _tag === "Move" ? coalesced(e, timeOf) : []
+    return { _tag, pointer: e.pointerId, sample: merged.length > 0 ? { ...own, coalesced: merged } : own }
   }
-  const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") => send(gestureOf(e, phase))
+  const point = (e: PointerEvent, phase: Phase) => told.input(inputOf(e, phase))
+  // A pointer's end where it is on no point of the box, at the event's time.
+  const cancel = (pointer: number, e: Event) =>
+    told.input(sampled("Cancel", pointer, { x: 0, y: 0 }, timesOf(clock)(e)))
   // A touch's press, held till it is known. The pointers the board gets nothing more of (`spent`) till they leave the
   // box, as a finger does as it lifts, or press again: a touch whose press went unsent, and the pinch's fingers.
   const holds = new Map<number, Held>()
   const spent = new Set<number>()
   // A second finger lands: the first's press goes, unsent where it is held, else cancelled at the second's time.
   const joined = (first: number, e: PointerEvent) => {
-    if (!holds.delete(first)) send(Gesture.Cancel({ x: 0, y: 0, pointer: first, t: timesOf(clock)(e) }))
+    if (!holds.delete(first)) cancel(first, e)
     spent.add(first)
   }
-  const two = pinchOf(at, send, node, behavior, joined)
+  const two = pinchOf(at, told.input, node, behavior, joined)
   const active = new Set<number>()
   // The presses a mouse or a pen holds: a finger that lands meanwhile is spent, no pinch's.
   const steady = new Set<number>()
@@ -244,7 +304,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     spent.delete(e.pointerId)
     if (two.take(e)) return void spent.add(e.pointerId)
     if (e.pointerType !== "touch") return point(e, "Down")
-    holds.set(e.pointerId, { down: gestureOf(e, "Down"), pageMay: pageMayTake(e.target) })
+    holds.set(e.pointerId, { down: inputOf(e, "Down"), pageMay: pageMayTake(e.target) })
   }
   // A touch held where the page may take it moves for the page; where it can't, its first move sends its press.
   const move = (e: PointerEvent) => {
@@ -252,7 +312,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     if (owned(e) || two.take(e) || spent.has(e.pointerId)) return
     const held = holds.get(e.pointerId)
     if (held?.pageMay === true) return
-    if (held !== undefined) send(held.down)
+    if (held !== undefined) told.input(held.down)
     holds.delete(e.pointerId)
     point(e, "Move")
   }
@@ -269,14 +329,14 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     const up = e.type === "pointerup"
     holds.delete(e.pointerId)
     if (held !== undefined && !up) return void spent.add(e.pointerId)
-    if (held !== undefined) send(held.down)
+    if (held !== undefined) told.input(held.down)
     point(e, up ? "Up" : "Cancel")
   }
   // A pointer off the box: the mouse's point forgotten, and the hover let go where nothing is pressed.
   const gone = (pointer: number, e: Event) => {
     if (mouse?.pointer === pointer) mouse = undefined
     if (spent.delete(pointer)) return
-    if (active.size === 0) send(Gesture.Cancel({ x: 0, y: 0, pointer, t: timesOf(clock)(e) }))
+    if (active.size === 0) cancel(pointer, e)
   }
   const leave = (e: PointerEvent) => gone(e.pointerId, e)
   // An end the box never heard, the press's capture refused and the pointer let go off the box: the press ended as the
@@ -302,7 +362,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
       if (w > 0 && (w !== width || !sameSizes(sizes, lastSizes))) {
         width = w
         lastSizes = sizes
-        send(Gesture.Measured({ width: w, sizes }))
+        told.measured(w, sizes)
       }
     })
   observer?.observe(node)
@@ -319,6 +379,11 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     ["pointerover", track]
   ] as const
   for (const [name, f] of on) node.addEventListener(name, f, { signal })
+  // Enter on a link in the drawing is the link's.
+  node.addEventListener("keydown", (e) => {
+    const linked = e.key === "Enter" && !e.ctrlKey && !e.metaKey && document.activeElement?.closest("a[href]") != null
+    if (!linked && takesKey(told, e)) e.preventDefault()
+  }, { signal })
   // A press whose box the page takes out of the document loses its capture there: the browser fires the
   // lostpointercapture at the document, which the box no longer reaches (Chrome 151, REMOVED_HELD). One that comes up
   // from the box is ended already by then.
@@ -335,7 +400,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     const { cx, cy, pointer } = mouse
     const r = node.getBoundingClientRect()
     const on = cx >= r.left && cx < r.right && cy >= r.top && cy < r.bottom
-    if (on || active.has(pointer)) send(Gesture.Move({ ...at(cx, cy), pointer, t: timesOf(clock)(e) }))
+    if (on || active.has(pointer)) told.input(sampled("Move", pointer, at(cx, cy), timesOf(clock)(e)))
     else gone(pointer, e)
   }
   node.ownerDocument.addEventListener("scroll", scrolled, { capture: true, passive: true, signal })
@@ -349,7 +414,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
  */
 const pinchOf = (
   at: (cx: number, cy: number) => Scene.Point,
-  send: (g: Gesture) => void,
+  send: (input: Board.Input) => void,
   node: HTMLElement,
   behavior: () => WheelBehavior,
   joined: (first: number, e: PointerEvent) => void
@@ -385,7 +450,7 @@ const pinchOf = (
     const s = e.type === "pointermove" && pinch !== undefined ? spread() : undefined
     if (s === undefined || pinch === undefined) return was
     const scale = pinch > 0 && s.d > 0 ? s.d / pinch : 0
-    if (Number.isFinite(scale) && scale > 0) send(Gesture.Pinch({ scale, ...at(s.x, s.y) }))
+    if (Number.isFinite(scale) && scale > 0) send({ _tag: "Pinch", at: at(s.x, s.y), scale })
     pinch = s.d
     return true
   }
@@ -394,7 +459,9 @@ const pinchOf = (
     e.preventDefault()
     const { deltaX, deltaY } = pxOf(e, node)
     if (Number.isFinite(deltaX) && Number.isFinite(deltaY)) {
-      send(Gesture.Wheel({ deltaX, deltaY, ctrl: e.ctrlKey, meta: e.metaKey, ...at(e.clientX, e.clientY) }))
+      // Command apart from Control, as `meta`, given only where it is held.
+      const meta = e.metaKey ? { meta: true } : {}
+      send({ _tag: "Wheel", at: at(e.clientX, e.clientY), deltaX, deltaY, ctrl: e.ctrlKey, ...meta })
     }
   }
   return { take, wheel }

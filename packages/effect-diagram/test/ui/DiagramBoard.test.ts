@@ -21,20 +21,19 @@ import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { Component } from "effect/ui"
 import { HtmlLocator, HtmlScene, TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, Story, TestHost } from "effect/ui/testing"
 import { BoardView as View } from "../../../board/src/ui/board/component.ts"
-import { placedOf } from "../../../board/src/ui/board/definition.ts"
-import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+import { BoardViewMessage as Msg, placedOf } from "../../../board/src/ui/board/definition.ts"
+import { TakeInput, takesKey, telling } from "../../../board/src/ui/board/gestures.ts"
 import { Heard } from "../../../board/src/ui/board/heard.ts"
-import { BoardViewMessage as Msg } from "../../../board/src/ui/board/messages.ts"
 import { Build, BuildMessage } from "../../../board/src/ui/board/plugins/build.ts"
 import { Seen, type Seen as Read } from "../../../board/src/ui/board/seen.ts"
-import { chordOf, commandsOf } from "../../../board/src/ui/board/update.ts"
+import { inputsOf } from "./inputs.ts"
 
 const kanban = Kanban.guide.example as KanbanModel
 const run = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
@@ -43,18 +42,14 @@ type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope
 const play = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-/** A kanban board, 640 wide, its view adapter, the board as the view first reads it, and the view's Commands. */
+/** A kanban board, 640 wide, its view adapter, the board as the view first reads it, and the inputs a view gives it. */
 const kanbanBoard = (options?: Board.Options<KanbanModel>) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Kanban, kanban, { width: 640, ...options })
-    const adapter = board.viewAdapter
     const state = yield* SubscriptionRef.get(board.state)
     const seen: Read = { state, onScreen: state.scene, shown: Option.none() }
-    return { board, adapter, seen, ...commandsOf(adapter) }
+    return { board, seen, ...inputsOf(board) }
   })
-
-/** The gesture mount on the box of a board given no `wheelBehavior`. */
-const gestures = TrackGestures({ wheelBehavior: undefined })
 
 /** The board as read with its state changed by `fields`. */
 const at = (seen: Read, fields: Partial<Board.State<KanbanModel>>): Read => ({
@@ -96,27 +91,6 @@ const middleOf = (scene: Scene.Scene, part: string) => {
 }
 
 describe("BoardView's update, in Stories", () => {
-  // v1's two tests of a pan by the ground (features 21 and 59) leave with the view's own zoom: a press on the ground
-  // goes to the board as any press does, and the board's camera pans (wheelBehavior "pan", a minimap's press).
-  it.effect("sends every press and move to the board in the view's px, numbered in the view's order", () =>
-    run(Effect.gen(function*() {
-      const { adapter, SendPointer } = yield* kanbanBoard()
-      const s = yield* Story.make(View, { adapter, plugins: [] })
-      s.send(Msg.PressedPointer({ x: 10, y: 10, pointer: 1 }))
-      s.expectExact(SendPointer.make({ phase: "Down", x: 10, y: 10, pointer: 1, seq: 1 }))
-      s.resolve(SendPointer, Component.noop).send(Msg.MovedPointer({ x: 30, y: 20, pointer: 1 }))
-      s.expectExact(SendPointer.make({ phase: "Move", x: 30, y: 20, pointer: 1, seq: 2 }))
-      s.resolve(SendPointer, Component.noop).send(Msg.ReleasedPointer({ x: 30, y: 20, pointer: 1 }))
-      s.expectExact(SendPointer.make({ phase: "Up", x: 30, y: 20, pointer: 1, seq: 3 }))
-      s.resolve(SendPointer, Component.noop)
-      // A copy of the adapter numbers on from the Model, as the board reads samples in order (PAT-19: v1 counted in
-      // a closure kept per board, so a copy started again from 1 and the board dropped its samples as old).
-      const copy = yield* Story.make(View, { adapter: { ...adapter }, plugins: [] })
-      copy.given((m) => ({ ...m, seq: 3 })).send(Msg.PressedPointer({ x: 1, y: 2, pointer: 2 }))
-      copy.expectExact(commandsOf({ ...adapter }).SendPointer.make({ phase: "Down", x: 1, y: 2, pointer: 2, seq: 4 }))
-      copy.resolve(SendPointer, Component.noop)
-    })))
-
   // v1's view zoomed itself, from 1 to 8 times; the board's camera does now (its bounds are the camera's, tested with
   // it), and the board says each new percentage (`./BoardView.test.ts`). The view says what it hears, and nothing of a
   // change it reads.
@@ -154,7 +128,9 @@ describe("BoardView's update, in Stories", () => {
     run(Effect.gen(function*() {
       const { adapter, seen } = yield* kanbanBoard()
       const s = yield* Story.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).shared(Heard, undefined).send(Msg.FocusedBoard())
+      s.shared(Seen, seen).shared(Heard, undefined).send(
+        Msg.Said({ words: "Arrow keys choose a part. Space picks it up." })
+      )
       s.shared(Seen, at(seen, { selection: ["cards/docs"], width: 641 }))
       assert.strictEqual(s.model.said, "Arrow keys choose a part. Space picks it up.")
       s.shared(Heard, heard("Parse the grammar selected. Space picks it up.", "selection"))
@@ -189,107 +165,167 @@ describe("BoardView's update, in Stories", () => {
       u.shared(Seen, at(seen, { selection: ["cards/docs"] }))
       assert.isUndefined(u.model.at)
     })))
+})
 
-  it.effect("runs a chord only through a plugin that takes it, and says how it went", () =>
-    run(Effect.gen(function*() {
-      const { adapter } = yield* kanbanBoard()
-      const without = yield* Story.make(View, { adapter, plugins: [] })
-      without.send(Msg.PressedChord({ key: "c" })).expectNone()
-      const plugins = [placedOf(BoardView.plugins.copy<KanbanModel>(() => Effect.succeed(new Uint8Array())), adapter)]
-      const RunChord = chordOf(plugins)
-      const s = yield* Story.make(View, { adapter, plugins, scheme: "dark" })
-      s.send(Msg.PressedChord({ key: "x" })).expectNone()
-      s.send(Msg.PressedChord({ key: "c" })).expectExact(RunChord.make({ key: "c", scheme: "dark" }))
-      s.resolve(RunChord, Msg.Said({ words: "Picture copied." }))
-      assert.strictEqual(s.model.said, "Picture copied.")
-      s.send(Msg.PressedChord({ key: "c" }))
-      s.resolve(RunChord, Msg.Said({ words: "Couldn't copy the picture: no room." }))
-      assert.strictEqual(s.model.said, "Couldn't copy the picture: no room.")
+/** A key pressed with none held but those given. */
+const key = (key: string, held: Partial<Parameters<typeof takesKey>[1]> = {}) => (
+  { key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...held }
+)
+/** The inputs told have gone to the board. */
+const taken = TestHost.settle
+
+describe("what the view tells its board (`telling`)", () => {
+  // v1's two tests of a pan by the ground (features 21 and 59) leave with the view's own zoom: a press on the ground
+  // goes to the board as any press does, and the board's camera pans (wheelBehavior "pan", a minimap's press).
+  it.effect("sends every press and move to the board in the view's px, numbered in the view's order", () =>
+    play(Effect.gen(function*() {
+      const { board, given, props } = yield* kanbanBoard()
+      let now = props
+      const told = yield* telling(() => now, () => {})
+      const point = (_tag: "Down" | "Move" | "Up", x: number, y: number) =>
+        told.input({ _tag, pointer: 1, sample: Drag.sample({ x, y }, 0, 0) })
+      point("Down", 10, 10)
+      point("Move", 30, 20)
+      point("Up", 30, 20)
+      // A copy of the adapter numbers on, as the board reads samples in order (PAT-19: v1 counted in a closure kept
+      // per board, so a copy started again from 1 and the board dropped its samples as old).
+      const copy = inputsOf(board)
+      now = copy.props
+      point("Down", 1, 2)
+      yield* taken
+      const down = { _tag: "Down", pointer: 1 } as const
+      assert.deepStrictEqual(given, [
+        { ...down, sample: Drag.sample({ x: 10, y: 10 }, 1, 0) },
+        { ...down, _tag: "Move", sample: Drag.sample({ x: 30, y: 20 }, 2, 0) },
+        { ...down, _tag: "Up", sample: Drag.sample({ x: 30, y: 20 }, 3, 0) }
+      ])
+      assert.deepStrictEqual(copy.given, [{ ...down, sample: Drag.sample({ x: 1, y: 2 }, 4, 0) }])
+    })))
+
+  it.effect("goes on with the next input after one whose adapter died, and says so in the log", () =>
+    play(Effect.gen(function*() {
+      const { adapter, given, props } = yield* kanbanBoard()
+      const logs: Array<unknown> = []
+      const dying = {
+        ...adapter,
+        dispatch: (input: Board.Input) =>
+          "key" in input && input.key === "Home" ? Effect.die("no home") : adapter.dispatch(input)
+      }
+      const told = yield* telling(() => ({ ...props, adapter: dying }), () => {}).pipe(
+        Effect.provide(Logger.layer([Logger.make((o) => void logs.push(o.message))]))
+      )
+      takesKey(told, key("Home"))
+      takesKey(told, key("End"))
+      yield* taken
+      assert.deepStrictEqual(given, [{ _tag: "Key", key: "End", shift: false }])
+      assert.strictEqual(logs.length, 1)
+    })))
+
+  // The camera's keys are the board's now (v1 left `+` to the page on a board without its zoom).
+  it.effect("sends the board's keys to the board, and leaves Tab and keys it doesn't take to the browser", () =>
+    play(Effect.gen(function*() {
+      const { given, props } = yield* kanbanBoard()
+      const told = yield* telling(() => props, () => {})
+      assert.isTrue(takesKey(told, key("ArrowRight")))
+      assert.isTrue(takesKey(told, key(" ", { shiftKey: true })))
+      assert.isTrue(takesKey(told, key("+")))
+      assert.isFalse(takesKey(told, key("Tab")))
+      // Without the copy plugin, its chord stays the page's.
+      assert.isFalse(takesKey(told, key("c", { ctrlKey: true })))
+      yield* taken
+      assert.deepStrictEqual(given, [
+        { _tag: "Key", key: "ArrowRight", shift: false },
+        { _tag: "Key", key: "Space", shift: true },
+        { _tag: "Key", key: "+", shift: false }
+      ])
+    })))
+
+  it.effect("runs a chord only through a plugin that takes it, with the scheme it is drawn in, and says how it went", () =>
+    play(Effect.gen(function*() {
+      const { adapter, props } = yield* kanbanBoard()
+      const plugin: BoardView.BoardPlugin<KanbanModel> = {
+        id: "says",
+        chord: (key, _, scheme) => key === "c" ? Effect.succeed(`${key} in ${scheme}`) : undefined
+      }
+      const words: Array<string> = []
+      const told = yield* telling(
+        () => ({ ...props, scheme: "dark", plugins: [placedOf(plugin, adapter)] }),
+        (said) => words.push(said)
+      )
+      assert.isFalse(takesKey(told, key("x", { metaKey: true })))
+      assert.isFalse(takesKey(told, key("c", { ctrlKey: true, shiftKey: true })))
+      assert.isTrue(takesKey(told, key("C", { ctrlKey: true })))
+      yield* taken
+      assert.deepStrictEqual(words, ["c in dark"])
     })))
 })
 
 describe("BoardView's view, in Scenes", () => {
-  // The camera's keys are the board's now (v1 left `+` to the page on a board without its zoom).
-  it.effect("sends the board's keys to the board, and leaves Tab and keys it doesn't take to the browser", () =>
-    run(Effect.gen(function*() {
-      const { adapter, seen, SendKey } = yield* kanbanBoard()
-      const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).shared(Heard, undefined).expectMount(gestures).keydown(app, "ArrowRight")
-      s.expectDefaultPrevented()
-      s.expectExact(SendKey.make({ key: "ArrowRight", shift: false })).resolve(SendKey, Component.noop)
-      s.keydown(app, " ", { shift: true }).expectExact(SendKey.make({ key: "Space", shift: true }))
-      s.resolve(SendKey, Component.noop).keydown(app, "+").expectExact(SendKey.make({ key: "+", shift: false }))
-      s.resolve(SendKey, Component.noop).keydown(app, "Tab").expectIgnored()
-      // Without the copy plugin, its chord stays the page's.
-      s.keydown(app, "c", { ctrl: true }).expectIgnored()
-    })))
-
   // v1 named the part a press hit through its own zoom; the board reads the press through its camera now.
   it.effect("draws the scene under the board's camera, and sends a press where the view shows it", () =>
-    run(Effect.gen(function*() {
-      const { adapter, seen, SendPointer } = yield* kanbanBoard()
+    play(Effect.gen(function*() {
+      const { adapter, props, seen } = yield* kanbanBoard()
       const { width: w, height: h } = seen.state.scene
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).shared(Heard, undefined).expectMount(gestures)
+      s.shared(Seen, seen).shared(Heard, undefined).expectMount(TakeInput(props))
       s.expect(plane).toHaveAttribute("transform", false)
       // Twice the size about the scene's middle: a scene point p shows at 2p - middle.
       s.shared(Seen, at(seen, { camera: Camera.make({ x: w / 2, y: h / 2, zoom: 2 }) }))
       s.expect(plane).toHaveAttribute("transform", `matrix(2 0 0 2 ${-w / 2} ${-h / 2})`)
       const card = middleOf(seen.state.scene, "cards/docs")
       const shown = { x: 2 * card.x - w / 2, y: 2 * card.y - h / 2 }
-      s.mounted(TrackGestures, Gesture.Down({ ...shown, pointer: 1 }))
-      s.expectExact(SendPointer.make({ phase: "Down", ...shown, pointer: 1, seq: 1 })).resolve(
-        SendPointer,
-        Component.noop
-      )
+      // The board has the press through the same camera: the card shown there is the one it selects.
+      const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
+      yield* SubscriptionRef.set(t.board.camera, Camera.make({ x: w / 2, y: h / 2, zoom: 2 }))
+      yield* t.press(shown)
+      assert.deepStrictEqual((yield* SubscriptionRef.get(t.board.state)).selection, ["cards/docs"])
     })))
 
-  // The board's wheelBehavior goes to the gesture mount, which says which wheels are the board's (./wheel.test.ts);
-  // each wheel it reports goes to the board as it came, with Control or without, and Command apart from it.
-  it.effect("maps the box's measure, the wheels and a pinch to the board's inputs, its wheelBehavior to the mount", () =>
-    run(Effect.gen(function*() {
-      const { adapter, seen, ResizeBoard, SendWheel, SendPinch } = yield* kanbanBoard({
-        camera: { wheelBehavior: "pan" }
-      })
-      const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).shared(Heard, undefined).expectMount(TrackGestures({ wheelBehavior: "pan" }))
-      s.mounted(TrackGestures, Gesture.Measured({ width: 500, sizes: {} }))
-      s.expectExact(ResizeBoard.make({ width: 500, sizes: {} })).resolve(ResizeBoard, Component.noop)
-      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false, meta: false }))
-      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false, meta: false })).resolve(
-        SendWheel,
-        Component.noop
+  // Which wheels are the board's is the mount's to say (./wheel.test.ts); each it takes goes to the board as it came,
+  // with Control or without, and Command apart from it, and the box's measure before any of them.
+  it.effect("gives the board the box's measure, the wheels and a pinch, in the order they came", () =>
+    play(Effect.gen(function*() {
+      const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640, camera: { wheelBehavior: "pan" } })
+      const { adapter, given } = inputsOf(recorded.board)
+      const widths: Array<unknown> = []
+      const t = yield* TestBoard.mount(
+        recorded,
+        BoardView.make({
+          ...adapter,
+          resize: (width, sizes) =>
+            Effect.andThen(Effect.sync(() => widths.push([width, sizes])), adapter.resize(width, sizes))
+        })
       )
-      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true, meta: false }))
-      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true, meta: false })).resolve(
-        SendWheel,
-        Component.noop
-      )
-      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 0, deltaY: -5, ctrl: false, meta: true }))
-      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 0, deltaY: -5, ctrl: false, meta: true })).resolve(
-        SendWheel,
-        Component.noop
-      )
-      s.mounted(TrackGestures, Gesture.Pinch({ x: 3, y: 4, scale: 2 }))
-      s.expectExact(SendPinch.make({ x: 3, y: 4, scale: 2 })).resolve(SendPinch, Component.noop)
-      s.shared(Heard, heard("Zoomed to 200%.", "zoom")).expect(status).toHaveText("Zoomed to 200%.")
+      const at = { x: 3, y: 4 }
+      yield* t.resize(500)
+      assert.deepStrictEqual(widths, [[500, undefined]])
+      yield* t.scroll(at, { x: 30, y: 40 })
+      yield* t.wheel(at, -500)
+      yield* t.wheel(at, -5, "Command")
+      yield* t.pinch(at, 2)
+      assert.deepStrictEqual(given, [
+        { _tag: "Wheel", at, deltaX: 30, deltaY: 40, ctrl: false },
+        { _tag: "Wheel", at, deltaX: 0, deltaY: -500, ctrl: true },
+        { _tag: "Wheel", at, deltaX: 0, deltaY: -5, ctrl: false, meta: true },
+        { _tag: "Pinch", at, scale: 2 }
+      ])
     })))
 
   it.effect("says how the keys walk the board when Tab brings focus to it, only where a part moves", () =>
     run(Effect.gen(function*() {
-      const { adapter, seen } = yield* kanbanBoard()
+      const { adapter, props, seen } = yield* kanbanBoard()
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).shared(Heard, undefined).expectMount(gestures).focus(app)
+      s.shared(Seen, seen).shared(Heard, undefined).expectMount(TakeInput(props)).focus(app)
       s.expect(status).toHaveText("Arrow keys choose a part. Space picks it up.")
       const still = yield* kanbanBoard({ target: Draw.dragTarget(Kanban, { drag: (g) => g.stay }) })
       const t = yield* HtmlScene.make(View, { adapter: still.adapter, plugins: [] })
-      t.shared(Seen, still.seen).shared(Heard, undefined).expectMount(gestures).focus(app).expectIgnored()
+      t.shared(Seen, still.seen).shared(Heard, undefined).expectMount(TakeInput(still.props)).focus(app).expectIgnored()
       t.expect(status).toHaveText("")
     })))
 })
 
 describe("BoardView's update replays a Play's log", () => {
-  it.effect("reads nothing but its arguments: a log of presses, drags, keys and zooms replays with no divergence", () =>
+  it.effect("reads nothing but its arguments: the log of presses, drags, keys and zooms replays with no divergence", () =>
     play(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
       const scene = (yield* SubscriptionRef.get(t.board.state)).scene
@@ -307,7 +343,8 @@ describe("BoardView's update replays a Play's log", () => {
       const host = yield* TestHost.TestHost
       const replay = Story.fromLog(View, host.log.entries())
       assert.isUndefined(replay.divergence)
-      assert.isAbove(replay.replayed, 20)
+      // The words it said, the board's input being no message: how the keys walk, selected, held, dropped, put back, zoomed.
+      assert.strictEqual(replay.replayed, 6)
       assert.strictEqual(replay.model.said, t.said())
     })))
 })

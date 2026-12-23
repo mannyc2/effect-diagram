@@ -7,6 +7,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
+import { apply, similarity, translation } from "../geometry/affine.ts"
 import { union } from "../geometry/box.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
@@ -101,22 +102,17 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
   const tan = Math.tan(rad(skew))
   const sy = by.scale ** -by.keep
   if (!Number.isFinite(tan) || !Number.isFinite(sy)) return scene
-  const c = Math.cos(rad(by.angle))
-  const s = Math.sin(rad(by.angle))
-  const o = by.origin
+  // About its origin, along its angle: skewed and stretched there, then turned and moved back.
   const steps: ReadonlyArray<Matrix> = [
-    [1, 0, 0, 1, o.x, o.y],
-    [c, s, -s, c, 0, 0],
+    similarity(by.angle, 1, by.origin.x, by.origin.y),
     [1, 0, tan, 1, 0, 0],
     [by.scale, 0, 0, sy, 0, 0],
-    [c, -s, s, c, 0, 0],
-    [1, 0, 0, 1, -o.x, -o.y]
+    similarity(-by.angle, 1),
+    translation(-by.origin.x, -by.origin.y)
   ]
-  const m = Array.reduce(steps, ID, (p, q) => times(p, q))
+  const m = Array.reduce(steps, ID, times)
   const wanted = new Set(ids)
-  const hit = (k: Mark) =>
-    wanted.has(k.id) || (k.part !== undefined && wanted.has(k.part)) ||
-    (k.parts !== undefined && Array.some(k.parts, (p) => wanted.has(p)))
+  const hit = (k: Mark) => Array.some([k.id, k.part, ...(k.parts ?? [])], (p) => p !== undefined && wanted.has(p))
   return {
     ...scene,
     marks: Array.map(scene.marks, (k) => (hit(k) ? { ...k, transform: times(m, k.transform ?? ID) } : k))
@@ -141,44 +137,18 @@ const coloursOf = (defs: Scene.Defs): ReadonlyArray<string> => [
   ...Array.flatMap(Record.values(defs.effects ?? {}), effectColours)
 ]
 
-/** Of `names`, those `look` or `own` defines (the look first), by name; none when it defines none of them. */
+/** Of `names`, those `look` or `own` defines (the look first), in their order; none when it defines none of them. */
 const named = <D>(
   names: Iterable<string>,
-  own: Readonly<Record<string, D>> | undefined,
-  look: Readonly<Record<string, D>> | undefined
+  own: Readonly<Record<string, D>> = {},
+  look: Readonly<Record<string, D>> = {}
 ): Record<string, D> | undefined => {
-  let out: Record<string, D> | undefined
-  for (const n of names) {
-    const d = (look !== undefined && Record.has(look, n) ? look[n] : undefined) ??
-      (own !== undefined && Record.has(own, n) ? own[n] : undefined)
-    if (d !== undefined) (out ??= {})[n] = d
-  }
-  return out
-}
-
-/**
- * The defs a scene names, the look's over its own: the gradients and patterns its fills name, and the effects its
- * marks and groups name. None when it names none.
- */
-const defsFor = (
-  scene: Scene.Scene,
-  look: Look.Look,
-  fills: Iterable<string>,
-  effects: ReadonlyArray<string>
-): Scene.Defs | undefined => {
-  const own = scene.defs
-  const theirs = look.defs
-  if (own === undefined && theirs === undefined) return undefined
-  // Every built-in look defines effects, and most scenes name none: those look up nothing.
-  const f = own?.fills === undefined && theirs?.fills === undefined
-    ? undefined
-    : named(fills, own?.fills, theirs?.fills)
-  const groups = scene.groups ?? []
-  const all = Array.some(groups, (g) => g.effect !== undefined)
-    ? [...effects, ...Array.flatMap(groups, (g) => (g.effect === undefined ? [] : Array.ensure(g.effect)))]
-    : effects
-  const e = all.length === 0 ? undefined : named(all, own?.effects, theirs?.effects)
-  return f === undefined && e === undefined ? undefined : { ...(f && { fills: f }), ...(e && { effects: e }) }
+  const all = { ...own, ...look }
+  const out = Record.fromEntries(Array.flatMap(Array.fromIterable(names), (n) => {
+    const d = Record.has(all, n) ? all[n] : undefined
+    return d === undefined ? [] : [[n, d] as const]
+  }))
+  return Record.isEmptyRecord(out) ? undefined : out
 }
 
 export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
@@ -187,13 +157,18 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   const tokens = new Set(["canvas", "text", ...Record.keys(scene.palette)])
   const add = (c: string | undefined) => c !== undefined && tokens.add(c)
   const effects: Array<string> = []
+  const wears = (e: string | ReadonlyArray<string> | undefined) => e !== undefined && effects.push(...Array.ensure(e))
   Array.forEach(scene.marks, (m) => {
     add(m.paint?.fill)
     add(m.paint?.stroke)
-    if (m.paint?.effect !== undefined) effects.push(...Array.ensure(m.paint.effect))
+    wears(m.paint?.effect)
   })
-  const defs = defsFor(scene, look, tokens, effects)
-  if (defs !== undefined) Array.forEach(coloursOf(defs), add)
+  Array.forEach(scene.groups ?? [], (g) => wears(g.effect))
+  // The defs the scene names, the look's over its own: its fills' gradients and patterns, its marks' and groups' effects.
+  const fills = named(tokens, scene.defs?.fills, look.defs?.fills)
+  const worn = named(effects, scene.defs?.effects, look.defs?.effects)
+  const defs = (fills ?? worn) && { ...(fills && { fills }), ...(worn && { effects: worn }) }
+  Array.forEach(coloursOf(defs ?? {}), add)
   for (const token of tokens) {
     const swatch = Palettes.swatchOf(look, token)
     if (swatch !== undefined) palette[token] = swatch
@@ -208,20 +183,20 @@ export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.S
 })
 
 export const translate = (scene: Scene.Scene, by: Point): Scene.Scene => {
-  const groups = scene.groups ?? []
-  const points = Record.map(scene.points, (p) => ({ x: p.x + by.x, y: p.y + by.y }))
-  if (groups.length === 0) return { ...scene, marks: Array.map(scene.marks, (m) => move(m, by.x, by.y)), points }
+  const step = translation(by.x, by.y)
   // A group's marks move with it: each outermost group is moved, and only the marks in no group are.
-  const known = new Set(Array.map(groups, (g) => g.id))
-  const step: Matrix = [1, 0, 0, 1, by.x, by.y]
+  const known = new Set(Array.map(scene.groups ?? [], (g) => g.id))
+  const held = (group: string | undefined) => group !== undefined && known.has(group)
   return {
     ...scene,
-    points,
-    groups: Array.map(
-      groups,
-      (g) => g.parent !== undefined && known.has(g.parent) ? g : { ...g, transform: times(step, g.transform ?? ID) }
-    ),
-    marks: Array.map(scene.marks, (m) => (m.group !== undefined && known.has(m.group) ? m : move(m, by.x, by.y)))
+    points: Record.map(scene.points, (p) => apply(step, p)),
+    ...(scene.groups && {
+      groups: Array.map(
+        scene.groups,
+        (g) => held(g.parent) ? g : { ...g, transform: times(step, g.transform ?? ID) }
+      )
+    }),
+    marks: Array.map(scene.marks, (m) => (held(m.group) ? m : move(m, by.x, by.y)))
   }
 }
 

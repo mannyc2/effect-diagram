@@ -370,6 +370,8 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     room,
     /** What the title and the margins take of the drawing's width and height. */
     frame: [2 * margin, top(3 * g) + margin] as const,
+    /** The title's width. */
+    titled: title.width,
     /** A collection's elements, each with its part's key. */
     keyed: <A>(key: string, list: ReadonlyArray<A> = []): Array<[part: string, element: A]> => {
       const keying = Array.findFirst(own.collections, (c) => c.key === key)

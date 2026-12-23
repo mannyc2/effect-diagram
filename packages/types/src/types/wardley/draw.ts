@@ -307,7 +307,7 @@ const map = (model: Wardley, attempt: Diagram.DrawAttempt, less: number): Effect
     s.over.path(part, "", D.poly([...half, tail, y - 7.5]), paint, { role: "node", closed: true })
     s.over.text(part, "label", bold(f.name, 160), [x + 30, y + 19], { anchor: "middle", halo: true })
   }
-  return s.past() > 0 && less < 64 ? map(model, attempt, less + Math.ceil(s.past())) : s.done(describe(model))
+  return s.past() > 0 && w > 160 ? map(model, attempt, less + Math.ceil(s.past())) : s.done(describe(model))
 }
 
 export const drawing: Diagram.Drawing<Wardley> = (model, attempt) => map(model, attempt, 0)

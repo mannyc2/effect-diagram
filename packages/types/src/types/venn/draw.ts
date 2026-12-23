@@ -275,9 +275,11 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
       top += w.height
     }
   }
+  // The circles are in the middle under a wider title.
+  const beside = Math.max(0, s.titled - span * scale) / 2
   // A rule's opacity on a text or the title; a set's and an overlap's is in their paint.
   return Effect.map(
-    s.done(describe(model), { plot: [left * scale, top * scale, span * scale, (low - top) * scale] }),
+    s.done(describe(model), { plot: [left * scale - beside, top * scale, span * scale + 2 * beside, (low - top) * scale] }),
     (scene) => ({
       ...scene,
       marks: Array.map(scene.marks, (k) => {

@@ -216,6 +216,14 @@ effect-diagram -> Browser`)
         ])
     }))
 
+  it.effect("gives up plot until what reaches past it is inside the room", () =>
+    Effect.gen(function*() {
+      for (const text of docs) {
+        const { scene } = yield* draw(model(text), 900)
+        expect(scene.width).toBeLessThanOrEqual(900)
+      }
+    }))
+
   it("writes a link with no label with no ;", () => {
     const text = "wardley-beta\n" +
       "  component A [0.5, 0.5]\n" +

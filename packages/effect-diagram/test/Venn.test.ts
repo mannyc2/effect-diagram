@@ -34,6 +34,14 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
 
   it.effect("the corpus law holds on Mermaid's eight examples", () => laws.verifyCorpusEffect(docs, "venn", 8))
 
+  it.effect("stands in the middle under a title wider than its circles", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ ...two, title: String.repeat(3)("Who uses the public names ") })
+      const a = box(scene, "sets/A")
+      const b = box(scene, "sets/B")
+      expect((a.x + b.x + b.width) / 2).toBeCloseTo(scene.width / 2, 0)
+    }))
+
   it("reads sets, unions, texts in either form and styles as Mermaid's lexer does", () => {
     const { model, problems } = read(
       "venn-beta\n  title Skills\n  set A[\"Alpha\"]:20\n    text A1[\"React\"]\n  SET \"B two\"[Beta]\n  set A:30\n" +

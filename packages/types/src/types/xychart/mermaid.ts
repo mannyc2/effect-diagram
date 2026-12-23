@@ -10,6 +10,7 @@ import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { XyChart } from "./index.ts"
 
@@ -95,7 +96,15 @@ const axis: F.Statement = {
     const labels = Array.map(F.partsOf(model, "rows"), (r) => F.str(r["label"]))
     const named = Array.join(labels, "\n") === Array.join(numbered(labels.length), "\n")
       ? ""
-      : ` [${Array.join(Array.map(labels, (l) => (/^\w+$/.test(l) ? l : K.chartQuote(l))), ", ")}]`
+      : ` [${
+        Array.join(
+          Array.map(
+            labels,
+            (l) => (/^(?!(?:title|bar|line|horizontal|vertical|xychart)$)\w+$/i.test(l) ? l : K.chartQuote(l))
+          ),
+          ", "
+        )
+      }]`
     for (const name of ["x", "y"]) {
       const { max, min, title } = Predicate.isObject(model[name]) ? model[name] : {}
       const head = title === undefined ? "" : ` ${K.chartQuote(F.str(title))}`
@@ -154,6 +163,12 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   expects: "a title, an axis such as x-axis [jan, feb] or y-axis \"Sales\" 0 --> 100, or a series such as bar [5, 6]",
   titled: true,
   lines: K.lines,
+  takes: Record.fromEntries(
+    Array.map(
+      ["title", "x.title", "y.title", "series.title", "rows.label", "rows.notes"],
+      (at) => [at, /^(?!.*(?:"|%%))/s]
+    )
+  ),
   statements: [title, K.meta(), axis, series],
   config: {
     section: "xyChart",

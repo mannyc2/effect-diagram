@@ -15,6 +15,8 @@ import { ArchitectureDiagram } from "./index.ts"
 const lines = /*#__PURE__*/ F.of(ArchitectureDiagram)
 
 const ID = "[\\w][-\\w]*"
+/** The names Mermaid reads as services. */
+const NODE = /^(?!title|(?:LR|TB|TD|BT|RL|in|group|service|junction|align|L|R|T|B)$)\w(?:[\w-]*\w)?$/
 const NAME: F.Names = { re: ID, read: (id) => ({ id }), write: globalThis.String }
 const TITLE: F.As = {
   re: "\"[^\"]*\"|'[^']*'|[^[\\]]*",
@@ -67,6 +69,13 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   expects: "a group, a service, a junction, an align, or an edge such as db:R --> L:server",
   lines: K.lines,
   ruled: (r) => alignOf(r) !== undefined,
+  takes: {
+    "services.id": NODE,
+    "groups.id": NODE,
+    "junctions.id": NODE,
+    "services.icon": /^[\w:-]*$/,
+    "groups.icon": /^[\w:-]*$/
+  },
   statements: [
     K.meta("front"),
     lines.add(

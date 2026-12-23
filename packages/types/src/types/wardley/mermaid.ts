@@ -25,7 +25,11 @@ const strip = (s: string): string => K.unquote(String.trim(s), true)
 const NAME: F.As = {
   re: "\"[^\"]*\"|[^\"[\\]]+?",
   read: strip,
-  write: (s) => (/^[A-Za-z][\w&()]*(?:[ \t-][\w&()]+)*$/.test(s) && !/->/.test(s) ? s : `"${s}"`)
+  write: (s) =>
+    /^(?!(?:title|note|pipeline|evolve|size|anchor|component|build|evolution)\b)[A-Za-z][\w()]*(?:[ \t-][\w()]+)*$/
+        .test(s)
+      ? s
+      : `"${s}"`
 }
 const QUOTED: F.As = /*#__PURE__*/ (() => ({ ...NAME, write: (s) => `"${s}"` }))()
 /** The part a name stands for: by its id, its label, or the id its words make. */
@@ -135,7 +139,9 @@ const size: F.Piece<{ readonly size: unknown }> = {
 /** `Genesis@0.25 -> Custom / Emerging`: a stage's names, and where it ends. */
 const stages: F.Piece<{ readonly stages: unknown }> = {
   re: "(.+)",
-  read: (to, [raw = ""]) => {
+  read: (to, [raw = ""], { model }) => {
+    // A second line stands in place of the first.
+    delete model["stages"]
     to["stages"] = Array.map(String.split(raw, "->"), (said) => {
       const [, name = "", at, second] =
         /^\s*("[^"]*"|[^@/]+?)\s*(?:@\s*([\d.]+))?\s*(?:\/\s*([^@]+?))?\s*$/.exec(said) ?? []
@@ -147,7 +153,9 @@ const stages: F.Piece<{ readonly stages: unknown }> = {
     const all = Array.map(F.partsOf(m, "stages"), ({ boundary, name }) => {
       const [first, second] = String.split(F.str(name), " / ")
       const at = boundary === undefined ? "" : `@${dec(globalThis.Number(boundary))}`
-      return `${/->|@|\//.test(first) ? `"${first}"` : first}${at}${second === undefined ? "" : ` / ${second}`}`
+      return `${
+        /^[A-Za-z]\w*(?:[ -]+\w+)*$/.test(first) && !/^(?:title|note)$/.test(first) ? first : `"${first}"`
+      }${at}${second === undefined ? "" : ` / ${second}`}`
     })
     return all.length > 0 ? Array.join(all, " -> ") : undefined
   }
@@ -196,11 +204,9 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     "a component or an anchor such as Tea [0.79, 0.61], a link such as Tea -> Kettle, a pipeline, evolve, a note, "
     + "an annotation or an accelerator at its [visibility, evolution], the size or the evolution",
   titled: true,
-  lines: (text) =>
-    Array.map(
-      K.descrLines(text),
-      (l) => (/^\s*(?:accDescr\s*\{|%%)/.test(l.text) ? l : { ...l, text: String.replace(l.text, /\s+%%.*$/, "") })
-    ),
+  lines: K.descrLines,
+  comments: true,
+  whole: /^/,
   statements: [
     K.meta("line"),
     lines.own(F.line`size ${size}`),

@@ -23,11 +23,14 @@ const NAME: F.Names = {
     const quoted = String.startsWith(raw, "`")
     return { id: quoted ? id : text, generic, label: quoted && id !== text ? text : undefined }
   },
-  write: (id) => (PLAIN.test(id) ? id : `\`${id}\``)
+  write: (id) => (PLAIN.test(id) && !/^(?:class|style|classDef|call|namespace|o)$/.test(id) ? id : `\`${id}\``)
 }
 const ANY: F.As = { re: ".*?", read: globalThis.String, write: globalThis.String }
 const COUNT: F.As = /*#__PURE__*/ (() => ({ ...K.LABEL, re: "\"[^\"]*\"" }))()
 const SAID: F.As = /*#__PURE__*/ (() => ({ ...K.LABEL, write: (s) => String.replace(s, /\n/g, "<br>") }))()
+
+/** A relation's label. */
+const LABEL = /*#__PURE__*/ (() => F.opt` : ${F.text("label", SAID)}`)()
 
 // dprint-ignore: an end, its mark at `from` and its mark at `to`
 const ENDS = [
@@ -104,6 +107,10 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   lines: K.braced,
   directed: true,
   styled: STYLED,
+  takes: {
+    "classes.id": /^(?!(?:click|href|note|link|callback|cssClass)$)/,
+    "namespaces.id": /^(?!.*--)/
+  },
   statements: [
     K.meta(),
     K.direction(),
@@ -115,7 +122,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       {
         open: "{",
         close: "}",
-        body: [F.each("annotations", F.line`<<${F.text("", ANY)}>>`), F.each("members", member)]
+        body: [F.each("annotations", F.line`<<${F.text("", ANY)}>>`), { ...F.each("members", member), whole: true }]
       }
     ),
     lines.group("namespaces", F.line`namespace ${path}${F.opt`[${named}]`}`, {
@@ -123,13 +130,13 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       close: "}",
       fresh: true
     }),
-    lines.add("relations", F.line`${circle("from")} ()-- ${F.ref("to", NAME, "classes")}`),
-    lines.add("relations", F.line`${F.ref("from", NAME, "classes")} --() ${circle("to")}`),
+    lines.add("relations", F.line`${circle("from")} ()-- ${F.ref("to", NAME, "classes")}${LABEL}`),
+    lines.add("relations", F.line`${F.ref("from", NAME, "classes")} --() ${circle("to")}${LABEL}`),
     lines.add(
       "relations",
       F.line`${F.ref("from", NAME, "classes")}${F.opt` ${F.text("fromLabel", COUNT)}`} ${ARROW}${F.opt` ${
         F.text("toLabel", COUNT)
-      }`} ${F.ref("to", NAME, "classes")}${F.opt` : ${F.text("label", SAID)}`}`
+      }`} ${F.ref("to", NAME, "classes")}${LABEL}`
     ),
     lines.add("notes", F.line`note${F.opt` for ${F.ref("for", NAME, "classes")}`} ${F.text("text", K.LABEL)}`, {
       id: (_, n) => `note${n}`
@@ -147,7 +154,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     },
     lines.on("classes", F.line`<<${F.item("annotations", ANY)}>> ${F.name(NAME)}`),
     lines.on("classes", F.line`${F.name(NAME)} : <<${F.item("annotations", ANY)}>>`),
-    lines.on("classes", F.line`${F.name(NAME)} : ${F.item("members", ANY)}`)
+    { ...lines.on("classes", F.line`${F.name(NAME)} : ${F.item("members", ANY)}`), whole: true }
   ]
 }))()
 

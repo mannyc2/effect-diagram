@@ -22,11 +22,11 @@ const NAME: F.Names = {
   },
   write: (id) => (/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
 }
-/** An attribute's type or name: in backticks when it holds a space. */
+/** An attribute's type or name: in backticks when it is more than one plain word. */
 const WORD: F.As = {
   re: "`[^`]*`|[^\\s\"`]+",
   read: (raw) => K.clean(raw),
-  write: (w) => (/^[^\s"`{}]+$/.test(w) ? w : `\`${w}\``)
+  write: (w) => (/^[\p{L}_*][\p{L}\p{N}_.,()[\]*-]*$/u.test(w) ? w : `\`${w}\``)
 }
 const KEY: F.As = { re: "\\b(?:PK|FK|UK)\\b", read: String.toUpperCase, write: globalThis.String }
 const COMMENT: F.As = /*#__PURE__*/ (() => ({ ...K.LABEL, re: "\"[^\"]*\"" }))()

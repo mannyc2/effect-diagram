@@ -14,6 +14,8 @@ import * as String from "effect/String"
 import { Radar } from "./index.ts"
 
 const lines = /*#__PURE__*/ F.of(Radar)
+/** The names Mermaid reads as axes and curves. */
+const AXIS = /^(?!title|(?:axis|curve|max|min|ticks|graticule|showLegend|circle|polygon)$)[A-Za-z_]/
 const NAME: F.Names = { re: "\\w(?:[-\\w]*\\w)?", read: (id) => ({ id }), write: globalThis.String }
 /** The words shown for an axis or a curve, when they are not its id. */
 const label: F.Piece<{ readonly label: string | undefined }> = /*#__PURE__*/ (() => ({
@@ -91,6 +93,8 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   titled: true,
   expects: "an axis, a curve such as curve a{1, 2, 3}, or an option (showLegend, ticks, min, max or graticule)",
   lines: split,
+  whole: /^/,
+  takes: { "axes.id": AXIS, "curves.id": AXIS },
   statements: [
     K.meta("line"),
     lines.add("axes", F.line`axis ${F.name(NAME)}${F.opt`[${label}]`}`),

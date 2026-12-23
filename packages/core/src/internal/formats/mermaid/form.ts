@@ -131,6 +131,8 @@ const own = (re: string, rest: Omit<F.Statement, "line">): F.Statement => ({ lin
  */
 export const meta = (title?: "line" | "only" | "front", as: (s: string) => string = String.trim): F.Statement =>
   own(`(?:(${title ? "title(?:\\s*:|\\s|$)|" : ""}accTitle\\s*:)(.*)|accDescr\\s*(?::(.*)|\\{([^}]*)\\}))`, {
+    // Mermaid ends a title at a `;`, and no other text here.
+    whole: title === undefined,
     read: ([word, said = "", descr, block], { model, report }) => {
       if (word === "title" && said === "") return
       if (word === undefined) {
@@ -260,6 +262,23 @@ const shown = (v: unknown): string => {
   return said.length > 60 ? `${String.slice(said, 0, 59)}…` : said
 }
 
+/** A name that is none of `words`, nor starts with one and a `-`, and holds nothing that `not` finds. */
+export const except = (words: string, not = "--|=="): RegExp => new RegExp(`^(?!(?:${words})(?!\\w))(?!.*(?:${not}))`)
+
+const textsAt = (u: unknown, [key, ...rest]: ReadonlyArray<string>): ReadonlyArray<unknown> =>
+  Array.isArray(u)
+    ? Array.flatMap(u, (v) => textsAt(v, key === undefined ? [] : [key, ...rest]))
+    : key === undefined
+    ? [u]
+    : textsAt(fieldsIn(u)[key], rest)
+/** The texts of a model that Mermaid refuses where a line has them. */
+export const refused = ({ takes = {} }: Form, model: F.Fields): ReadonlyArray<Problem.Problem> =>
+  Array.flatMap(Record.toEntries(takes), ([path, re]) => {
+    const keys = String.split(path, ".")
+    const bad = Array.filter(textsAt(model, keys), (v) => Predicate.isString(v) && !re.test(v))
+    return Array.map(Array.dedupe(bad), (v) => unread(`${Array.lastNonEmpty(keys)} ${shown(v)} in ${keys[0]}`))
+  })
+
 /** What the text a model was written as does not hold: each change from the model to what the text reads back as. */
 export const losses = <M, E>(
   diagram: Part.Cataloged<M, E>,
@@ -334,6 +353,8 @@ const withValue = (m: F.Fields, [key, ...rest]: ReadonlyArray<string>, v: unknow
 
 /** What a Mermaid form says besides its lines: what front matter carries because no line does. */
 export interface Form extends F.Form {
+  /** What Mermaid takes for a text no quotes can help, by the path to it: a name that is a word of the grammar is refused. */
+  readonly takes?: Readonly<Record<string, RegExp>> | undefined
   /** The title is written as a line (`meta("line")`), so front matter has it only when it spans lines. */
   readonly titled?: boolean | undefined
   /** The type has no `meta` lines: front matter has the description too. */

@@ -206,7 +206,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
     const yaml = Record.isEmptyRecord(front) ? "" : Result.getOrElse(Yaml.stringify(front), () => "")
     const said: Array<Prob> = []
     const text = `${yaml === "" ? "" : `---\n${yaml}---\n`}${print(own, (p) => void said.push(p))}\n`
-    return { text, problems: [...said, ...K.losses(diagram, read(text), model)] }
+    return { text, problems: [...said, ...K.refused(form, own), ...K.losses(diagram, read(text), model)] }
   }
   const issue = (message: string, code: string, input: unknown) =>
     new SchemaIssue.InvalidValue({ message, "diagram/code": code }, input)

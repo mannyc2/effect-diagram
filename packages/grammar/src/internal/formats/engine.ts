@@ -94,6 +94,14 @@ const ordered = (
   return out.length === all.length ? out : all
 }
 
+/** A character's code that ends a line, `#35;`, and not a colour, `fill:#333;`. */
+const CODE = /(?:(?<!(?:fill|color|stroke|background)\s*:\s*)#|&)\w+;$/i
+/** What stands before a `%%` comment, outside quotes, that ends a line. */
+const NOTED = /^((?:"[^"]*"|[^"])*?)\s+%%[^\n]*$/
+/** A line without the `;` that ends it. */
+const unended = (t: string): string =>
+  String.endsWith(t, ";") && !CODE.test(t) ? String.trimEnd(String.slice(t, 0, -1)) : t
+
 type Open = { readonly part: Fields; readonly block: Block; readonly at: Span; readonly seen: Array<[string, Fields]> }
 
 /** Reads a text into the fields of a model, with each part's span; what no line reads is a `syntax` problem. */
@@ -103,7 +111,7 @@ export const read = (kind: Kind, form: Form) => {
   const compiled = new Map<Body | Statement | Form, globalThis.RegExp>()
   const regex = (of: Body | Statement | Form, re: string): globalThis.RegExp => {
     const many = "many" in of && of.many === true
-    const known = compiled.get(of) ?? new RegExp.RegExp(many ? re : `^${re}\\s*;?$`, many ? `${flags}g` : flags)
+    const known = compiled.get(of) ?? new RegExp.RegExp(many ? re : `^${re}$`, many ? `${flags}g` : flags)
     compiled.set(of, known)
     return known
   }
@@ -197,7 +205,8 @@ export const read = (kind: Kind, form: Form) => {
     }
     const step = (t: string): void => {
       const top = open.at(-1)
-      const said = String.endsWith(t, ";") ? String.trimEnd(String.slice(t, 0, -1)) : t
+      const said = unended(t)
+      const lineOf = (s: { readonly whole?: boolean | undefined }) => (s.whole || form.whole?.test(t) ? t : said)
       // A block's end ends the sections in it too.
       const closes = Array.findLastIndex(open, (o) => o.block.close !== undefined).pipe(Option.getOrElse(() => 0))
       if ((form.ignoreCase ? String.toLowerCase(said) : said) === open[closes]?.block.close) {
@@ -206,11 +215,11 @@ export const read = (kind: Kind, form: Form) => {
       }
       for (const b of top?.block.body ?? []) {
         const re = regex(b, b.line.re)
-        const got = b.many ? [...String.matchAll(t, re)] : Array.fromNullishOr(re.exec(t))
+        const got = b.many ? [...String.matchAll(lineOf(b), re)] : Array.fromNullishOr(re.exec(lineOf(b)))
         if (top && got.length > 0) return Array.forEach(got, (g) => b.read(top.part, g.slice(1), cx))
       }
       for (const s of top?.block.body && !top.block.holds ? [] : inTurn) {
-        const got = regex(s, s.line.re).exec(t)
+        const got = regex(s, s.line.re).exec(lineOf(s))
         if (got && s.read(got.slice(1), cx) !== false) return
       }
       cx.fail(
@@ -221,10 +230,10 @@ export const read = (kind: Kind, form: Form) => {
     }
     let headed = false
     for (const l of form.lines(text)) {
-      const t = String.trim(l.text)
+      const t = String.trim(form.comments ? String.replace(l.text, NOTED, "$1") : l.text)
       if (t === "" || String.startsWith(t, "%%")) continue
       span = spanOf(l)
-      const got = headed ? null : regex(form, header.re).exec(t)
+      const got = headed ? null : regex(form, header.re).exec(unended(t))
       headed = true
       if (got) header.read(model, got.slice(1), cx)
       else step(t)

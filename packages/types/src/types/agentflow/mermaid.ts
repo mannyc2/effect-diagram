@@ -89,6 +89,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   lines: K.lines,
   directed: true,
   styled: STYLED,
+  takes: { "steps.id": K.except("end|class|style|flow"), "flows.id": K.except("default|interpolate") },
   statements: [
     K.meta(),
     K.direction("flows", true),

@@ -10,7 +10,7 @@ import { Journey } from "./index.ts"
 
 const lines = /*#__PURE__*/ F.of(Journey)
 const NAME = /*#__PURE__*/ K.bare(/:/)
-const ACTOR = /*#__PURE__*/ K.bare(/[:,]/, "[^,]*")
+const ACTOR = /*#__PURE__*/ K.bare(/[:,]/, "[^,:]*")
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "journey",
@@ -21,7 +21,8 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     lines.group("sections", K.SECTION, K.SECTIONED),
     lines.add(
       "tasks",
-      F.line`${F.text("name", NAME)}: ${F.num("score", "a task's score")}${F.opt`: ${F.list("actors", ",", ACTOR)}`}`
+      F.line`${F.text("name", NAME)}: ${F.num("score", "a task's score")}${F.opt`: ${F.list("actors", ",", ACTOR)}`}${F
+        .opt`${K.dropped("what follows a task's actors is not kept")}`}`
     )
   ]
 }))()

@@ -44,6 +44,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   directed: ["LR", "TB"],
   expects: "a section, or a period such as 2004 : Facebook",
   lines: K.lines,
+  whole: /^/,
   statements: [
     K.meta("front"),
     lines.group("sections", K.SECTION, K.SECTIONED),

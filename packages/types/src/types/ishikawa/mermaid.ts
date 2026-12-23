@@ -31,6 +31,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   plain: true,
   expects: "the effect, then a cause a line",
   lines: split,
+  whole: /^/,
   statements: [
     { ...effect, read: (got, cx) => (cx.model["effect"] === undefined ? effect.read(got, cx) : false) },
     lines.group("causes", K.words("label", WORDS), { tree: true })

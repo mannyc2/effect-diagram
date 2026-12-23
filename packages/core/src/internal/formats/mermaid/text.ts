@@ -11,7 +11,6 @@ const ENTITIES: Readonly<Record<string, string>> = {
   uarr: "↑", darr: "↓", harr: "↔", laquo: "«", raquo: "»", mdash: "—", ndash: "–", hellip: "…", bull: "•", middot: "·",
   euro: "€", pound: "£", yen: "¥", cent: "¢", check: "✓", star: "☆"
 }
-const ENTITY = /#(\w+);/g
 const PLAIN = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
 /**
  * `s` with each match of `re` replaced by what `by` makes of it and its groups: `String.prototype.replace` with a
@@ -26,7 +25,7 @@ export const replaceWith = (s: string, re: RegExp, by: (match: string, ...groups
  * `s` with Mermaid's entities read: a name, or a character's number in tens or, after an `x`, in sixteens. One that names
  * no character stays as it is (S4).
  */
-export const entities = (s: string, re = ENTITY): string =>
+export const entities = (s: string, re = /#(\w+);/g): string =>
   replaceWith(s, re, (all, e = "") => {
     if (!/^(?:\d+|x[\da-f]+)$/i.test(e)) return Record.has(ENTITIES, e) ? (ENTITIES[e] ?? all) : all
     const n = globalThis.Number(/^x/i.test(e) ? `0${e}` : e)
@@ -36,7 +35,7 @@ export const entities = (s: string, re = ENTITY): string =>
   })
 
 /** Strips outer quotes and markdown backticks, turns `<br>` into `\n`, and decodes `#entity;` safely (S4). */
-export const clean = (raw: string, entity = ENTITY): string => {
+export const clean = (raw: string, entity = /#(\w+);/g): string => {
   let t = String.trim(raw)
   // The outer quotes and backticks by index: this runs on every label read.
   if (t.length > 1 && t[0] === "\"" && t[t.length - 1] === "\"") t = String.slice(t, 1, -1)

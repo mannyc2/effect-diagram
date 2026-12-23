@@ -137,11 +137,12 @@ describe("the soak's first failures, each at its cause", () => {
   describe("cameraText: text the camera crops away whole", () => {
     it.effect("xychart: a value's text past the frame's right edge is not read, by the audit or the law", () =>
       Effect.gen(function*() {
-        // One bar at 0 on an axis written down to -1e220, whose one label is 1770 px of digits, wider than the 816 px
-        // frame.
+        // One bar at 0 on an axis written down to -1e220, whose one label is 1770 px of digits. The chart is as wide as
+        // that; it is shown here in a frame of 816 px, which its right end is past.
         const y = { min: -1e220, max: 0 }
         const model = { y, series: [{ kind: "bar" as const }], rows: [{ label: "a", values: [0] }] }
-        const { scene } = yield* Diagram.drawTotal(XyChart, model)
+        const { scene: chart } = yield* Diagram.drawTotal(XyChart, model)
+        const scene = { ...chart, width: 816 }
         // The law's camera, at the zoom it holds a given model at: one half.
         const timeline = Motion.timeline([
           { _tag: "Show", scene },
@@ -149,8 +150,8 @@ describe("the soak's first failures, each at its cause", () => {
         ])
         const end = timeline.at(timeline.duration)
         const value = Array.filter(end.marks, (m) => m.id === "rows/a#0#value")
-        // The value is one glyph of the 14 px body text, 7 px wide, set against the right margin: 816 - 32 - 7.
-        expect(Array.map(value, (m) => Scene.bounds([m]).x)).toEqual([777])
+        // The value is one glyph of the 14 px body text, 7 px wide, set against the chart's right margin: 1770 + 16 - 32 - 7.
+        expect(Array.map(value, (m) => Scene.bounds([m]).x)).toEqual([1747])
         // At a zoom of one half it is drawn at 7 px, under the 12 px floor, and wholly past the frame's right edge.
         const [box] = drawnAt(end, "rows/a#0#value")
         expect(end.width).toBe(816)

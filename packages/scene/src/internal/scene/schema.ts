@@ -10,8 +10,11 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import type * as Scene from "./sceneTypes.ts"
 import { TypeId } from "./sceneTypes.ts"
 
@@ -24,6 +27,16 @@ const within = (min: number, max: number) =>
     expected: `from ${min} to ${max}`,
     toJsonSchema: () => ({ minimum: min, maximum: max }),
     arbitraryConstraint: { minimum: min, maximum: max, order: Order.Number }
+  }))
+
+/**
+ * A field that may be missing or `undefined`, as the types allow. Written, `undefined` is a missing key: JSON has no
+ * `undefined`, and a `null` in its place would grow every scene and the JSON Schema a model reads.
+ */
+const opt = <S extends Schema.Constraint>(schema: S) =>
+  Schema.optionalKey(schema).pipe(Schema.decodeTo(Schema.optional(Schema.toType(schema)), {
+    decode: SchemaGetter.passthrough(),
+    encode: SchemaGetter.transformOptional(Option.filter(Predicate.isNotUndefined))
   }))
 
 const share = /*#__PURE__*/ within(0, 1)
@@ -42,7 +55,6 @@ export const BlendMode: Schema.Codec<Scene.BlendMode> = /*#__PURE__*/ Schema.Lit
 // dprint-ignore: the fields of each def, a few per line
 export const FillDef: Schema.Codec<Scene.FillDef> = /*#__PURE__*/ (() => {
   const str = Schema.String
-  const opt = Schema.optionalKey
   const path = str.check(Schema.makeFilter((s: string) =>
     s.length <= 4096 && PATH.test(s) ? undefined : "expected SVG path data: commands and numbers"
   ))
@@ -62,7 +74,6 @@ export const FillDef: Schema.Codec<Scene.FillDef> = /*#__PURE__*/ (() => {
 // dprint-ignore: the fields of each def, a few per line
 export const EffectDef: Schema.Codec<Scene.EffectDef> = /*#__PURE__*/ (() => {
   const str = Schema.String
-  const opt = Schema.optionalKey
   const shadow = {
     dx: within(-256, 256), dy: within(-256, 256), blur: within(0, 128), spread: opt(within(0, 64)), color: str,
     opacity: opt(share)
@@ -82,8 +93,8 @@ export const EffectDef: Schema.Codec<Scene.EffectDef> = /*#__PURE__*/ (() => {
 /** Paints and effects by name. */
 export const Defs: Schema.Codec<Scene.Defs> = /*#__PURE__*/ (() =>
   Schema.Struct({
-    fills: Schema.optionalKey(Schema.Record(Schema.String, FillDef)),
-    effects: Schema.optionalKey(Schema.Record(Schema.String, EffectDef))
+    fills: opt(Schema.Record(Schema.String, FillDef)),
+    effects: opt(Schema.Record(Schema.String, EffectDef))
   }))()
 
 /** The effects a mark, a group or a look's rule names: one, or several in order. */
@@ -97,7 +108,6 @@ export const codec = (): Schema.Codec<Scene.Scene, unknown> => {
   /* oxlint-disable effecttsgo/schema-number */
   const num = Schema.Number
   const str = Schema.String
-  const opt = Schema.optionalKey
   const list = Schema.Array
   const matrix = Schema.Tuple([num, num, num, num, num, num])
   const origin = Schema.Union([

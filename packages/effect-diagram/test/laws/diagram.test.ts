@@ -5,22 +5,27 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
+import * as Look from "effect-diagram/Look"
+import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Types from "effect-diagram/Types"
+import { mermaid as c4 } from "effect-diagram/types/c4/mermaid"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import * as Exit from "effect/Exit"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import docs from "../corpus/c4-docs.json" with { type: "json" }
 import { example, Toy } from "../toy.ts"
 
 const { DiagramLaws } = Testing
 const types = Array.map(Types.all, (codec) => codec.diagram)
-const encodeScene = /*#__PURE__*/ Schema.encodeUnknownExit(Scene.Schema)
+const SceneJson = /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.toCodecJson(Scene.Schema))
+const encodeScene = /*#__PURE__*/ Schema.encodeEffect(SceneJson)
+const decodeScene = /*#__PURE__*/ Schema.decodeEffect(SceneJson)
 
 const holds = (r: Testing.LawResult, name: string) =>
   expect(r, `${name}: ${r.law}: ${r.message}`).toMatchObject({ ok: true })
@@ -50,12 +55,24 @@ describe("the diagram laws", () => {
       for (const d of types) holds(yield* DiagramLaws.drawSeparatesDefectLaw(d, d.guide.example), d.name)
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it.effect("every built-in type's drawing encodes through Scene.Schema (a cynefin region of no domain once failed)", () =>
+  it.effect("every built-in type's drawing round-trips through Scene.Schema, in a look with a dark palette and one without", () =>
     Effect.gen(function*() {
-      for (const d of types) {
-        const { scene } = yield* Diagram.drawTotal(d, d.guide.example)
-        expect(Exit.isSuccess(encodeScene(scene)), d.name).toBe(true)
+      for (const look of [Look.standard, Look.mermaid]) {
+        for (const d of types) {
+          const { scene } = yield* Diagram.drawTotal(d, d.guide.example, { look })
+          expect(yield* decodeScene(yield* encodeScene(scene)), `${d.name} in ${look.name}`).toEqual(scene)
+        }
       }
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("Scene.Schema leaves an undefined key out of the JSON (C4 draws marks whose part is undefined)", () =>
+    Effect.gen(function*() {
+      const { model } = yield* Effect.fromResult(Mermaid.read([c4])(docs[0]!))
+      const { scene } = yield* Diagram.drawUnknown(c4.diagram, model)
+      expect(Array.some(scene.marks, (m) => "part" in m && m.part === undefined)).toBe(true)
+      const json = yield* encodeScene(scene)
+      expect(json).not.toContain(`"part":null`)
+      expect(yield* decodeScene(json)).toEqual(scene)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("diagramUsesPublicVisualLaw fails on a visual that repeats the drawing as one leaf, which compiles to it", () =>

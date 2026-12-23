@@ -21,7 +21,7 @@ package cycle (`PAT-19`):
   - Polymorphic spatial state-space algebra `Drag.Spec<S, A = S>` over **any** application state `S`, importing
     strictly Layer 0 (`@effect-diagram/scene`) and Layer 2 (`@effect-diagram/morph`) — ZERO `Part`, `Patch`, `Layout`,
     `TextMetrics`, or `Motion` imports!
-  - Driven by a dedicated **single-owner Drag actor** (`Queue.sliding(1)` moves + `Queue.bounded(64)` commands + static
+  - Driven by a dedicated **single-owner Drag actor** (one fiber takes asks first, then landings, then the newest move + static
     `Scene.index.kNearest` + `PubSub.sliding({ capacity: 1, replay: 1 })` previews + `TxRef<Status>` via `Effect.txRetry`),
     screen-px `Drag.Feel` (`Context.Reference`), swappable `Drag.VarySolver` (`Context.Service`: dual 2×2 LM + COBYLA),
     and **18 black-box `DragTesting.feel` laws** evaluated purely over the `Preview` stream (zero `Started.memory`
@@ -274,7 +274,7 @@ export interface Rebased<A> {
   readonly epoch: number
 }
 
-/** Live single-owner Drag actor session (`Queue.sliding(1)` + `Queue.bounded(64)` + `PubSub.sliding` + `TxRef<Status>`). */
+/** Live single-owner Drag actor session (one fiber's turns + `PubSub.sliding` + `TxRef<Status>`). */
 export interface Session<S, A = S> {
   /** An Effect: a switch or a regenerating rebase replaces the spec. */
   readonly spec: Effect.Effect<Spec<S, A>>
@@ -1010,7 +1010,7 @@ _Written in M1 against the contracts, each `@ts-expect-error` pinned with its co
 ## 5. Four-Lens Adversarial Review Checklist
 
 - [x] **Effect Maintainer:** `@effect-diagram/drag` drops all 5 upper-layer couplings (`Layout`, `Motion`, `Part`,
-      `Patch`, `Text`); single-owner actor uses `Queue.sliding(1)`, `Queue.bounded(64)`, `PubSub.sliding`, `TxRef` +
+      `Patch`, `Text`); single-owner actor uses one fiber's turns over plain lists, `PubSub.sliding`, `TxRef` +
       `Effect.txRetry` (zero misused STM on 120 Hz memory); `Board` keeps STM strictly for optimistic-CAS document commits;
       `Board.batch` is `dual` on `board` (`S5`); `ViewAdapter` deletes `board.ts` `WeakMap`s (`PAT-19`).
 - [x] **First-Time Author:** `Drag.target<S>({ render, specAt })` builds a non-diagram widget in 12 lines (`S4`);

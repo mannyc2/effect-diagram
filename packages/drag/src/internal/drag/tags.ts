@@ -7,8 +7,8 @@
  * took 1.5 to 1.8 times as long (a press and 40 moves a run, four to six runs a tree, interleaved with the pinned base;
  * through these, 0.96 to 0.98). The match and the glide themselves (`match.ts`, `glide.ts`) compare their tags in
  * place: a guard shared by several unions sees all their shapes, and through these the line's step on the whole
- * library ran 1.12x. Off that path a union of the engine's is matched through `Data.taggedEnum` (`matchJob`, the
- * actor's commands and posts).
+ * library ran 1.12x. Off that path a union of the engine's is matched through `Data.taggedEnum`
+ * (`matchJob`).
  */
 
 /** A value of a tagged union. */

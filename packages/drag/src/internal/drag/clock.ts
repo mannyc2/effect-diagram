@@ -19,7 +19,7 @@ import { CENTER_GRAB, grabIn, grabOf, hyp, varyOf } from "./memory.ts"
 import * as Nodes from "./nodes.ts"
 import { levenbergMarquardt, VarySolver } from "./services.ts"
 import * as Solve from "./solve.ts"
-import { isChaining, isDuring, isFloating, isOnDrop, isTransition, isVary } from "./tags.ts"
+import { isVary } from "./tags.ts"
 
 type Point = Scene.Point
 
@@ -31,8 +31,7 @@ const ROUNDS = 64
 /** The vary a spec is, under the modifiers that keep its states: floating, a drop's map, what it shows, a transition. */
 const varyIn = <M, A, L>(node: Nodes.Node<M, A, L>): Option.Option<Nodes.VaryNode<L>> => {
   if (isVary(node)) return Option.some(node)
-  const keeps = isFloating(node) || isOnDrop(node) || isDuring(node) || isChaining(node) || isTransition(node)
-  return keeps ? varyIn(node.node) : Option.none()
+  return Nodes.isModifier(node) ? varyIn(node.node) : Option.none()
 }
 
 /**

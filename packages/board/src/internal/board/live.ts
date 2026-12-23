@@ -152,10 +152,10 @@ export interface Prepared<M> {
    */
   readonly pulled?: boolean | undefined
   /**
-   * What the change went through, while a sink takes its events (`observed.ts`): its commit's transaction counts each
-   * of its runs past the first there. None with no sink.
+   * What the change went through (`observed.ts`): its commit's transaction counts each of its runs past the first
+   * there.
    */
-  readonly tally?: Tally | undefined
+  readonly tally: Tally
 }
 
 /**
@@ -300,24 +300,28 @@ export const liveOf = (board: object): Live<unknown, unknown> =>
   )
 
 /**
- * A drawing, each card at least as big as the page measured it on the scene before (`last`). An edit (`near`)
- * starts from that scene, so it moves only what it must; a re-form draws as a fresh board does.
+ * A drawing for `width`, each card at least as big as the page measured it on the scene before (`last`). An edit
+ * (`near`) starts from that scene, so it moves only what it must; a re-form draws as a fresh board does.
  */
 export const draw = <M, E>(
   live: Live<M, E>,
   model: M,
   look: Look.Look,
-  width?: number,
-  last?: Scene.Scene,
+  width: number | undefined,
+  last: Scene.Scene,
   near = false
-) =>
+): Effect.Effect<Drawn> =>
   Effect.flatMap(Ref.get(live.actor), ({ sizes }) =>
     Diagram.drawTotal(live.diagram, model, {
       look,
       width,
       previous: near ? last : undefined,
-      layout: last && sized(last, sizes)
-    })).pipe(Effect.provideContext(live.services), Effect.tap(() => drew(live)))
+      layout: sized(last, sizes)
+    })).pipe(
+      Effect.provideContext(live.services),
+      Effect.tap(() => drew(live)),
+      Effect.map(({ problems, scene }) => ({ scene, problems, width }))
+    )
 
 /** Ends the drag in hand, if any, with no transition; the status forgets its preview, so who waits on it looks again. */
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
@@ -420,13 +424,32 @@ export const MAILBOX = 256
 const unpend = <M, E>(live: Live<M, E>) => restatus(live, (s) => ({ ...s, pending: s.pending - 1 }))
 
 /**
- * The boards whose message the fiber handles (`handling`): the mailbox's reader, and every fiber it starts. An input
- * sent from there (the page's `accept` of a drop, say) does not wait for room, which only that reader makes.
+ * What a fiber runs for a board, and every fiber it starts with it:
+ * - `message`: one of its mailbox's. An input sent from there (the page's `accept` of a drop, say) does not wait for
+ *   room, which only the mailbox's reader makes.
+ * - `accept`: the page's answer to a change. An edit made there fails at once, and a resize is skipped.
+ * - `drop`: its drag's drop, landed. A commit there that moves the document's version is the drop's own, and settles
+ *   the drag's end as landed (`Hand.ending`); another fiber's change landing while the drop waits in `accept` settles
+ *   nothing.
  */
-class Handling extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
-  "~effect-diagram/board/Handling",
+type Part = "message" | "accept" | "drop"
+
+class Within extends /*#__PURE__*/ Context.Reference<ReadonlyArray<readonly [live: object, part: Part]>>(
+  "~effect-diagram/board/Within",
   { defaultValue: () => [] }
 ) {}
+
+/** `effect` run as `part` of the board's. */
+export const within = <M, E, A, Err, R>(
+  live: Live<M, E>,
+  part: Part,
+  effect: Effect.Effect<A, Err, R>
+): Effect.Effect<A, Err, R> =>
+  Effect.flatMap(Within, (all) => Effect.provideService(effect, Within, [...all, [live, part]]))
+
+/** Whether the fiber runs `part` of the board's. */
+export const isWithin = <M, E>(live: Live<M, E>, part: Part): Effect.Effect<boolean> =>
+  Effect.map(Within, (all) => Array.some(all, ([of, p]) => of === live && p === part))
 
 /** A message put in the mailbox, waiting for room: pending from before it waits till it is handled, or is not put. */
 const queued = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
@@ -447,15 +470,13 @@ const queued = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =
 const post = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
   Effect.asVoid(Effect.forkIn(queued(live, message), live.scope, { startImmediately: true }))
 
-/** A message put in the mailbox: waits for room, but where the fiber handles one of the board's (`Handling`). */
+/** A message put in the mailbox: waits for room, but where the fiber handles one of the board's (`Part`). */
 export const offered = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
-  Effect.flatMap(Handling, (all) => (all.includes(live) ? post(live, message) : queued(live, message)))
+  Effect.flatMap(isWithin(live, "message"), (inside) => (inside ? post(live, message) : queued(live, message)))
 
 /** A message the mailbox's fiber handles (`handle`), no longer pending whatever its exit. */
 export const handling = <M, E>(live: Live<M, E>, handle: Effect.Effect<void>): Effect.Effect<void> =>
-  Effect.gen(function*() {
-    yield* Effect.provideService(handle, Handling, [...(yield* Handling), live])
-  }).pipe(Effect.ensuring(unpend(live)))
+  Effect.ensuring(within(live, "message", handle), unpend(live))
 
 /**
  * A drag in hand made against a version a change has since landed on goes to the mailbox to be rebased onto the
@@ -606,25 +627,6 @@ export const logged = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void
 export const tell = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> =>
   Effect.tx(Effect.andThen(TxPubSub.publish(live.bus, event), logged(live, event)))
 
-/**
- * The boards whose drag's drop the fiber lands (`input.ts`'s `decided`): a commit there that moves the document's
- * version is the drop's own, and settles the drag's end as landed (`Hand.ending`). The fiber's own, so another's
- * change landing while the drop waits in `accept` settles nothing.
- */
-export class Dropping extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
-  "~effect-diagram/board/Dropping",
-  { defaultValue: () => [] }
-) {}
-
-/** `effect` run as the fiber that lands `live`'s drop (`Dropping`). */
-export const dropping = <M, E, A, Err, R>(
-  live: Live<M, E>,
-  effect: Effect.Effect<A, Err, R>
-): Effect.Effect<A, Err, R> =>
-  Effect.gen(function*() {
-    return yield* Effect.provideService(effect, Dropping, [...(yield* Dropping), live])
-  })
-
 /** The transaction, and whether it moved the document's version: a change it landed. */
 const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) =>
   Effect.tx(Effect.gen(function*() {
@@ -637,7 +639,7 @@ const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) =>
  * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the
  * transaction or just after it leaves the state agreeing with the document. A board with no width draws its forms
  * first (`formed`), so a view that reads the state reads the forms of its document. A change the fiber lands for the
- * drag's drop settles the drag's end first (`Dropping`), so the state shows the drag ended in the drop's own commit.
+ * drag's drop settles the drag's end first (`Part`), so the state shows the drag ended in the drop's own commit.
  * Says, beside the transaction's answer, whether the part under the mouse went with the scene.
  */
 export const committing = <M, E, A>(
@@ -649,7 +651,7 @@ export const committing = <M, E, A>(
     return Effect.map(
       Effect.onExit(Effect.tap(moving(live, transaction), () => formed(live)), (exit) =>
         Effect.gen(function*() {
-          const drops = Exit.isSuccess(exit) && exit.value.moved && (yield* Dropping).includes(live)
+          const drops = Exit.isSuccess(exit) && exit.value.moved && (yield* isWithin(live, "drop"))
           if (drops) yield* Hand.amend(live, { ending: false })
           told.hoverGone = yield* publish(live)
         })),

@@ -84,14 +84,10 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       sets: [{ id: "A", label: "say \"hi\"" }, { id: "B\"" }],
       overlaps: [{ sets: ["A"] }]
     })
-    expect(
-      Array.map(
-        refused.problems,
-        (p) => [p.code, String.slice(String.replace(p.message, /^Mermaid's venn reads no /, ""), 0, 24)]
-      )
-    )
-      .toContainEqual(["unsupported", "the label \"say \\\"hi\\\"\""])
-    expect(Array.filter(codes(refused.problems), (c) => c === "unsupported").length).toBeGreaterThanOrEqual(3)
+    expect(Array.map(refused.problems, (p) => [p.code, String.slice(p.message, 0, 78)])).toEqual([
+      ["unsupported", "Mermaid would not read this back: line 2: does not read: set A[\"say \"hi\"\"]; ex"],
+      ["unsupported", "Mermaid would not read this back: line 3: does not read: set \"B\"\"; expected a "]
+    ])
   })
 
   it.effect("checks for nothing to draw, sizes, overlaps too big, styles on nothing and colours", () =>

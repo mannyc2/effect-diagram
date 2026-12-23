@@ -360,39 +360,13 @@ export const withRoutes = (graph: Graph, placed: Placed): Placed => {
   }
 }
 
-/** `Align` rules a placement misses: its parts' centres, or their starts or ends (`at`), apart. */
-export const misaligned = (
-  graph: Graph,
-  index: ReadonlyMap<string, number>,
-  x: Float64Array,
-  y: Float64Array,
-  size: { readonly w: Float64Array; readonly h: Float64Array }
-): Array<Rule> => {
-  const out: Array<Rule> = []
-  for (const r of graph.rules) {
-    if (!isAlign(r)) continue
-    const [at, ext] = r.axis === "x" ? [x, size.w] : [y, size.h]
-    const side = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
-    let lo = Infinity
-    let hi = -Infinity
-    for (const i of members(r.targets, index)) {
-      const p = v(at, i) + side * v(ext, i)
-      lo = Math.min(lo, p)
-      hi = Math.max(hi, p)
-    }
-    if (hi - lo > 0.5) out.push(r)
-  }
-  return out
-}
-
 /** A flat engine's placement from its centres: the extent, and routes between the boxes. */
 export const finishPlaced = (
   graph: Graph,
   index: ReadonlyMap<string, number>,
   x: Float64Array,
   y: Float64Array,
-  size: { readonly w: Float64Array; readonly h: Float64Array },
-  unmet: Array<Rule>
+  size: { readonly w: Float64Array; readonly h: Float64Array }
 ): Placed => {
   let width = 0
   let height = 0
@@ -400,7 +374,7 @@ export const finishPlaced = (
     width = Math.max(width, v(x, i) + v(size.w, i) / 2)
     height = Math.max(height, v(y, i) + v(size.h, i) / 2)
   }
-  return { width, height, x, y, routes: routeAll(graph, index, x, y, size.w, size.h), groups: NONE, unmet }
+  return { width, height, x, y, routes: routeAll(graph, index, x, y, size.w, size.h), groups: NONE, unmet: [] }
 }
 
 /** An engine's one round said to the sink (`done`, the nodes it placed) when it takes `SOLVER`. */

@@ -341,7 +341,6 @@ export const layoutTracks = (
   const row = Int32Array.from(graph.nodes, (_, i) => P.v(y, i) + (P.v(up, i) === G ? 0 : P.v(gr, P.v(up, i))))
   const cw = Number.ReducerMax.combineAll(size.w) + spacing.node || 1
   const ch = Number.ReducerMax.combineAll(size.h) + spacing.rank || 1
-  const unmet = Array.empty<Layout.Rule>()
   const applyPins = () => {
     const taken = new Map(Array.map(graph.nodes, (_, i) => [key(P.v(col, i), P.v(row, i)), i] as const))
     for (const [id, pin] of P.pinsOf(graph)) {
@@ -355,10 +354,7 @@ export const layoutTracks = (
       }
       const inside = (k: number) =>
         cx >= P.v(gc, k) && cx < P.v(gc, k) + P.v(w, N + k) && cy >= P.v(gr, k) && cy < P.v(gr, k) + P.v(h, N + k)
-      if ((taken.get(key(cx, cy)) ?? i) !== i || Array.some(graph.groups, (_, k) => inside(k) !== holds(k))) {
-        unmet.push(pin)
-        continue
-      }
+      if ((taken.get(key(cx, cy)) ?? i) !== i || Array.some(graph.groups, (_, k) => inside(k) !== holds(k))) continue
       taken.delete(key(P.v(col, i), P.v(row, i)))
       taken.set(key(cx, cy), i)
       col[i] = cx
@@ -450,7 +446,6 @@ export const layoutTracks = (
     return at
   }
   return {
-    unmet,
     turn: Math.max(cw, ch),
     cOf,
     rOf,

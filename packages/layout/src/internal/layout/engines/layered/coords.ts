@@ -1,6 +1,6 @@
 /**
  * The layered engine's positions: across the flow by weighted isotonic regression (pool adjacent violators), each
- * node pulled toward its neighbours and the last scene's place, pins and `Align` across honoured and checked; then
+ * node pulled toward its neighbours and the last scene's place, pins and `Align` across honoured; then
  * along the flow, rank by rank, a pinned node where its pin asks when the pins before it allow. Under a sink that takes
  * `SOLVER`, each positioning pass says how far it moved the nodes in all and how many (`position`), and the check
  * against the last scene how far the placement strays from it beyond one shift (`still`).
@@ -8,7 +8,6 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
 import { ENGINE, movedSince, type State, vf, vi } from "./state.ts"
@@ -134,7 +133,6 @@ export const pack = (st: State): void => {
 /** Whether the placement keeps to the last scene's, up to one shift; if not, anchors each node to where it was. */
 export const still = (st: State): boolean => {
   const pins = st.pinU.slice()
-  const unmet = st.unmet.length
   alignAcross(st)
   let lo = Infinity
   let hi = -Infinity
@@ -156,7 +154,6 @@ export const still = (st: State): boolean => {
   }
   if (hi - lo <= 1e-6) return true
   st.pinU.set(pins)
-  st.unmet.length = unmet
   for (let u = 0; u < st.n; u++) st.anchor[u] = (st.prevU[u] ?? NaN) + sum / count
   return false
 }
@@ -175,28 +172,7 @@ const sharedCoord = (st: State, t: ReadonlyArray<number>, s: number, owner: Int3
     : Number.sumAll(vals) / vals.length
 }
 
-const verifyAcross = (
-  st: State,
-  tb: boolean,
-  aligns: ReadonlyArray<{ readonly r: Extract<Rule, { readonly _tag: "Align" }>; readonly t: ReadonlyArray<number> }>
-) => {
-  const edge = (u: number, s: number) => v(st.x, u) + s * v(st.W, u)
-  for (const { r, t } of aligns) {
-    const s = alignSign(r.at)
-    if (t.length > 1 && Array.some(t, (u) => Math.abs(edge(u, s) - edge(v(t, 0), s)) > 0.5)) st.unmet.push(r)
-  }
-  for (const r of st.g.rules) {
-    if (!P.isPin(r)) continue
-    const u = st.index.get(r.part)
-    const p = tb ? r.x : r.y
-    if (u !== undefined && p !== undefined && Math.abs(v(st.x, u) - p) > 0.5) st.unmet.push(r)
-  }
-  for (const { rule, t } of st.orderAcross) {
-    if (Array.some(t, (u, i) => i > 0 && v(st.x, u) <= v(st.x, v(t, i - 1)))) st.unmet.push(rule)
-  }
-}
-
-/** `Align` across the flow, then verifies aligns, pins and `Order` across against final positions. */
+/** `Align` across the flow, each over the pins and aligns before it. */
 export const alignAcross = (st: State): void => {
   const { pinU, W, x } = st
   const { want, weight } = st.scratch
@@ -230,7 +206,6 @@ export const alignAcross = (st: State): void => {
       place(st, layer, want, weight)
     }
   }
-  verifyAcross(st, tb, aligns)
 }
 
 const shiftUnpinnedLeft = (st: State): void => {
@@ -243,30 +218,18 @@ const shiftUnpinnedLeft = (st: State): void => {
 }
 
 /**
- * Each `Align` along the flow with the side of its parts it lines up (as the flow runs: a reversed direction's start
- * is its rank's far side), and each node's side in its rank's band from them: the middle unless a rule of two parts
- * or more asks for its start or its end.
+ * Each node's side in its rank's band: the middle unless an `Align` along the flow of two parts or more asks for its
+ * start or its end (as the flow runs: a reversed direction's start is its rank's far side).
  */
-const alignsAlong = (st: State) => {
+const sidesAlong = (st: State): Float64Array => {
   const { sign, tb } = P.dirTransform(st.dir)
   const side = new Float64Array(st.N)
-  const aligns: Array<{ readonly r: Rule; readonly s: number; readonly t: ReadonlyArray<number> }> = []
   for (const r of st.g.rules) {
     if (!P.isAlign(r) || (r.axis === "y") !== tb) continue
-    const s = sign * alignSign(r.at)
     const t = P.members(r.targets, st.index)
-    if (t.length < 2) continue
-    aligns.push({ r, s, t })
-    for (const u of t) side[u] = s
+    if (t.length > 1) { for (const u of t) side[u] = sign * alignSign(r.at) }
   }
-  return { side, aligns }
-}
-
-const verifyAlong = (st: State, aligns: ReturnType<typeof alignsAlong>["aligns"]): void => {
-  for (const { r, s, t } of aligns) {
-    const edge = (u: number) => v(st.y, u) + s * v(st.H, u)
-    if (Array.some(t, (u) => Math.abs(edge(u) - edge(v(t, 0))) > 0.5)) st.unmet.push(r)
-  }
+  return side
 }
 
 /**
@@ -290,13 +253,12 @@ const startAlong = (st: State, rankGap: number): number => {
 
 /**
  * Positions along the flow, layer by layer: a pinned node where it is pinned when the pins before it allow, another
- * in the middle of its rank's band, or at the band's start or end when an `Align` along the flow asks. An `Align`
- * whose parts' sides still differ (a pin, another rule, another rank) is unmet.
+ * in the middle of its rank's band, or at the band's start or end when an `Align` along the flow asks.
  */
 export const along = (st: State) => {
   const { H, N, pinV, W, x, y } = st
   shiftUnpinnedLeft(st)
-  const { aligns, side } = alignsAlong(st)
+  const side = sidesAlong(st)
   const rankGap = st.half ? st.s.rank / 2 : st.s.rank
   const layerH = new Float64Array(st.layers.length)
   let top = startAlong(st, rankGap)
@@ -315,17 +277,10 @@ export const along = (st: State) => {
         bottom = Math.max(bottom, p + hu / 2)
         continue
       }
-      if (!globalThis.Number.isNaN(p)) {
-        const pin = Option.getOrUndefined(
-          Array.findFirst(st.g.rules, (r) => P.isPin(r) && r.part === st.g.nodes[u]?.id)
-        )
-        if (pin !== undefined) st.unmet.push(pin)
-      }
       y[u] = top + h / 2 + v(side, u) * (h - hu)
     }
     top = bottom + rankGap
   }
-  verifyAlong(st, aligns)
   let right = 0
   let low = 0
   for (let u = 0; u < N; u++) {

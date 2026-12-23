@@ -85,7 +85,7 @@ const barycentre = (st: State, downward: boolean): number => {
       work += b - a + 1
     }
     sortLayer(layer, bary)
-    for (const { t } of st.orderAcross) P.reorder(layer, t)
+    for (const t of st.orderAcross) P.reorder(layer, t)
     for (let i = 0; i < k; i++) pos[layer[i] ?? 0] = i
   }
   return work
@@ -162,7 +162,7 @@ export const restart = (st: State): void => {
       else at = cu
     }
     layer.sort((a, b) => v(c, a) - v(c, b) || 0)
-    for (const { t } of st.orderAcross) P.reorder(layer, t)
+    for (const t of st.orderAcross) P.reorder(layer, t)
     for (let i = 0; i < layer.length; i++) st.pos[v(layer, i)] = i
   }
   st.best = Array.map(st.layers, (l) => [...l])

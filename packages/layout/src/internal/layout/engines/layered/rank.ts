@@ -3,26 +3,21 @@
  * `Align` or `Order` along the flow), and each edge a chain of nodes one rank apart, dummies between, a label riding
  * the middle one.
  */
-import * as Array from "effect/Array"
 import * as G from "../../graphOps.ts"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
 
 const { v } = P
 
-type Rule = Layout.Rule
-/** A rule and the node indices it addresses. */
-export type Targeted = { readonly rule: Rule; readonly t: ReadonlyArray<number> }
-
 const rankGraph = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.Dag, unit: number, tb: boolean) => {
   const extra: Array<number> = []
-  const same: Array<Targeted> = []
+  const same: Array<ReadonlyArray<number>> = []
   for (const r of g.rules) {
     if (P.isOrder(r) && r.axis === "flow") {
       const t = P.members(r.targets, index)
       for (let i = 1; i < t.length; i++) extra.push(v(t, i - 1), v(t, i))
     } else if ((P.isRank(r) && r.rank === "same") || (P.isAlign(r) && (r.axis === "y") === tb)) {
-      same.push({ rule: r, t: P.members(r.targets, index) })
+      same.push(P.members(r.targets, index))
     }
   }
   const total = dag.es.length + (extra.length >> 1)
@@ -63,7 +58,6 @@ const clampRanks = (rank: Int32Array, n: number, unit: number): void => {
 /** Longest-path ranks tightened toward edges; honours Rank same/first/last and Align/Order along flow. */
 export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.Dag, unit: number, tb: boolean) => {
   const n = g.nodes.length
-  const unmet: Array<Rule> = []
   const { bwd, fwd, same } = rankGraph(g, index, dag, unit, tb)
   const indeg = Int32Array.from({ length: n }, (_, u) => v(bwd.start, u + 1) - v(bwd.start, u))
   const topo = G.topoSort(n, fwd, indeg)
@@ -94,7 +88,7 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
     slide(fwd, bwd, -1)
     slide(bwd, fwd, 1)
   }
-  for (const { t } of same) {
+  for (const t of same) {
     if (t.length === 0) continue
     let r = -Infinity
     for (const u of t) r = Math.max(r, v(rank, u))
@@ -106,13 +100,11 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
     const first = r.rank === "first"
     const starts = (first ? bwd : fwd).start
     for (const u of P.members(r.targets, index)) {
-      if (v(starts, u + 1) > v(starts, u)) unmet.push(r)
-      else rank[u] = first ? -1e6 : 1e6
+      if (v(starts, u + 1) === v(starts, u)) rank[u] = first ? -1e6 : 1e6
     }
   }
   clampRanks(rank, n, unit)
-  for (const { rule, t } of same) if (Array.some(t, (u) => rank[u] !== rank[v(t, 0)])) unmet.push(rule)
-  return { rank, unmet }
+  return rank
 }
 
 /** Every edge as a chain of nodes one rank apart (dummies between), a label riding the middle one. */

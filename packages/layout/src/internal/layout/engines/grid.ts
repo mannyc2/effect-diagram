@@ -153,7 +153,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const index = P.indexOf(graph)
   const t = treeOf(graph, index)
   const size = P.sizes(graph, index)
-  const { cOf, colW, ins, pad, rOf, rowH, span, turn, unmet, X, Y } = layoutTracks(
+  const { cOf, colW, ins, pad, rOf, rowH, span, turn, X, Y } = layoutTracks(
     graph,
     index,
     t,
@@ -222,13 +222,6 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     const way = byGaps(s, tEnd, [[cOf(a), rOf(a)], [cOf(b), rOf(b)]], { captions, gx, gy }, turn)
     if (way !== undefined) routes[k] = cornered(way)
   })
-  unmet.push(...P.misaligned(graph, index, px, py, size))
-  for (const [id, pin] of P.pinsOf(graph)) {
-    const i = index.get(id) ?? -1
-    const off = (at: number | undefined, p: Float64Array) =>
-      i >= 0 && at !== undefined && Math.abs(P.v(p, i) - at) > 0.5
-    if (!unmet.includes(pin) && (off(pin.x, px) || off(pin.y, py))) unmet.push(pin)
-  }
   const C = colW.length - 1
   const R = rowH.length - 1
   return {
@@ -238,7 +231,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     y: py,
     routes,
     groups,
-    unmet
+    unmet: []
   }
 }
 

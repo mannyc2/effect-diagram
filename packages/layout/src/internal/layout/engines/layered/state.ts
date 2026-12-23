@@ -8,7 +8,7 @@ import * as Array from "effect/Array"
 import * as G from "../../graphOps.ts"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
-import { chains, ranks, type Targeted } from "./rank.ts"
+import { chains, ranks } from "./rank.ts"
 
 const { v } = P
 /** An entry of an index array, 0 past its end. */
@@ -92,7 +92,7 @@ const newLast = (
 const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: number, tb: boolean, sign: 1 | -1) => {
   const pinU = new Float64Array(N).fill(NaN)
   const pinV = new Float64Array(N).fill(NaN)
-  const orderAcross: Array<Targeted> = []
+  const orderAcross: Array<ReadonlyArray<number>> = []
   for (const r of g.rules) {
     if (P.isPin(r)) {
       const u = index.get(r.part)
@@ -100,7 +100,7 @@ const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: 
       const [across, alongFlow] = tb ? [r.x, r.y] : [r.y, r.x]
       if (across !== undefined) pinU[u] = across
       if (alongFlow !== undefined) pinV[u] = sign * alongFlow
-    } else if (P.isOrder(r) && r.axis !== "flow") orderAcross.push({ rule: r, t: P.members(r.targets, index) })
+    } else if (P.isOrder(r) && r.axis !== "flow") orderAcross.push(P.members(r.targets, index))
   }
   const prevU = new Float64Array(g.nodes.length).fill(NaN)
   let old = 0
@@ -121,7 +121,7 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) =
   const index = P.indexOf(g)
   const dag = G.acyclic(n, g.edges, index)
   const half = Array.some(g.edges, (e) => (e.label?.width ?? 0) > 0)
-  const { rank, unmet } = ranks(g, index, dag, half ? 2 : 1, tb)
+  const rank = ranks(g, index, dag, half ? 2 : 1, tb)
   const c = chains(g, dag, rank, P.sizes(g, index), tb)
   const { N } = c
   const layers = initialOrder(n, c)
@@ -129,7 +129,7 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) =
   // has no sweep, so its first order is the one drawn.
   const rules = rulesAndRecall(g, index, N, tb, sign)
   if (rules.recall > 0) newLast(layers, c, rules.prevU, rules.pinU)
-  for (const layer of layers) for (const { t } of rules.orderAcross) P.reorder(layer, t)
+  for (const layer of layers) for (const t of rules.orderAcross) P.reorder(layer, t)
   const pos = new Int32Array(N)
   for (const layer of layers) for (let i = 0; i < layer.length; i++) pos[v(layer, i)] = i
   let most = 1
@@ -164,7 +164,6 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) =
     best: Array.map(layers, (l) => [...l]),
     x: f64(),
     y: f64(),
-    unmet,
     index,
     anchor: f64().fill(NaN),
     scratch,

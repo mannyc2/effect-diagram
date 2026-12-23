@@ -208,6 +208,5 @@ export const finish = (st: State, aligned: boolean): Layout.Placed => {
     px[u] = tb ? xu : dir === "LR" ? yu : far - yu
     py[u] = !tb ? xu : dir === "TB" ? yu : far - yu
   }
-  const unmet = st.unmet.length === 0 ? st.unmet : [...new Set(st.unmet)]
-  return { width, height, x: px, y: py, routes, groups: P.NONE, unmet, labels }
+  return { width, height, x: px, y: py, routes, groups: P.NONE, unmet: [], labels }
 }

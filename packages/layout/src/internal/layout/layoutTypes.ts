@@ -169,7 +169,7 @@ export interface Placed {
   readonly groups: Float64Array
   /** Per edge: the label centre (x, y) the engine chose, when it places labels (layered puts them on a half rank). */
   readonly labels?: Float64Array | undefined
-  /** Rules the engine honours but could not meet (a pin inside another node, a cycle of orders). */
+  /** Rules the engine honours but could not meet: what it says itself, and what the composer finds the placement misses. */
   readonly unmet: ReadonlyArray<Rule>
   /**
    * Where the content starts when it passes the top or left edge and stays there (an engine that honours `Pin` keeps a
@@ -205,10 +205,15 @@ export interface EngineMeta {
   /** Its straight lines are routed round the parts they cross (manual). */
   readonly obstacleDetour: boolean
   /**
-   * Its routes are its own, and its placement is kept as it comes, with no routing or rule check after it. (Not
-   * `Solver.Capabilities.deterministic`, which says equal requests give equal placements.)
+   * Its routes are its own, kept as they come, with no routing after it. (Not `Solver.Capabilities.deterministic`,
+   * which says equal requests give equal placements.)
    */
   readonly ownsRoutes: boolean
+  /**
+   * The rules it honours in its own sense only, so a placement is not checked for them: grid orders cells in reading
+   * order, rail and tree along their column or branch, and radial ranks in rings and orders around them.
+   */
+  readonly rough?: ReadonlyArray<Tag> | undefined
 }
 
 /** What every engine says of itself. */

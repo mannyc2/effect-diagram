@@ -155,9 +155,8 @@ const held = (s: State, seeds: Seeds): boolean =>
     return hi - lo <= 1e-6
   })
 
-/** Align, Distribute and Gap, projected: parts moved to meet them, pinned axes kept. What could not be met. */
-const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule> => {
-  const unmet: Array<Layout.Rule> = []
+/** Align, Distribute and Gap, projected: parts moved to meet them, pinned axes kept. */
+const project = (s: State, rules: ReadonlyArray<Layout.Rule>): void => {
   const axis = (a: "x" | "y") => (a === "x" ? [s.x, s.fx, s.size.w] as const : [s.y, s.fy, s.size.h] as const)
   for (const r of rules) {
     if (P.isAlign(r)) {
@@ -171,7 +170,6 @@ const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule
         onSome: (pin) => P.v(p, pin) + off(pin)
       })
       for (const i of t) if (fixed[i] === 0) p[i] = to - off(i)
-      if (Array.some(t, (i) => Math.abs(P.v(p, i) + off(i) - to) > 0.5)) unmet.push(r)
     } else if (P.isDistribute(r)) {
       const [p, fixed] = axis(r.axis)
       const t = P.members(r.targets, s.index).sort((a, b) => P.v(p, a) - P.v(p, b))
@@ -180,7 +178,6 @@ const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule
       const hi = P.v(p, P.v(t, t.length - 1))
       const k = Math.max(1, t.length - 1)
       Array.forEach(t, (i, at) => fixed[i] === 0 && (p[i] = lo + ((hi - lo) * at) / k))
-      if (Array.some(t, (i, at) => Math.abs(P.v(p, i) - lo - ((hi - lo) * at) / k) > 0.5)) unmet.push(r)
     } else if (P.isGap(r)) {
       const [p, fixed] = axis(r.axis)
       const a = s.index.get(r.from)
@@ -189,18 +186,14 @@ const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule
       const short = r.min - (P.v(p, b) - P.v(p, a))
       const ma = 1 - P.v(fixed, a)
       const mb = 1 - P.v(fixed, b)
-      if (short <= 0) continue
-      if (ma + mb === 0) unmet.push(r)
-      else {
-        // Both read before either moves: a Gap from a part to itself moves it once, by the later share.
-        const pa = P.v(p, a) - (short * ma) / (ma + mb)
-        const pb = P.v(p, b) + (short * mb) / (ma + mb)
-        p[a] = pa
-        p[b] = pb
-      }
+      if (short <= 0 || ma + mb === 0) continue
+      // Both read before either moves: a Gap from a part to itself moves it once, by the later share.
+      const pa = P.v(p, a) - (short * ma) / (ma + mb)
+      const pb = P.v(p, b) + (short * mb) / (ma + mb)
+      p[a] = pa
+      p[b] = pb
     }
   }
-  return unmet
 }
 
 /** One round: each part to the weighted average of where its pairs want it. The most any part moved, and the stress. */
@@ -299,10 +292,10 @@ const separate = (s: State, gap: number): void => {
 
 const finish = (graph: Layout.Graph, s: State, spacing: Layout.Spacing): Layout.Placed => {
   separate(s, spacing.node / 2)
-  const unmet = project(s, graph.rules)
+  project(s, graph.rules)
   if (!s.fx.includes(1)) P.shiftToOrigin(s.x, s.size.w)
   if (!s.fy.includes(1)) P.shiftToOrigin(s.y, s.size.h)
-  return P.finishPlaced(graph, s.index, s.x, s.y, s.size, unmet)
+  return P.finishPlaced(graph, s.index, s.x, s.y, s.size)
 }
 
 /** A run's state: its graph and spacing, the rounds' own state, and the seeds it starts again from when it must. */

@@ -76,7 +76,7 @@ export const leastExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
   const { tb } = P.dirTransform(g.direction)
   const index = P.indexOf(g)
   const half = Array.some(g.edges, (e) => (e.label?.width ?? 0) > 0)
-  const { rank } = ranks(g, index, G.acyclic(g.nodes.length, g.edges, index), half ? 2 : 1, tb)
+  const rank = ranks(g, index, G.acyclic(g.nodes.length, g.edges, index), half ? 2 : 1, tb)
   const zero = Array.some(g.nodes, (n) => n.width === 0 && n.height === 0)
   const rankGap = !tb ? (half ? s.rank / 2 : s.rank) : zero ? Math.min(s.node, s.edge) : s.node
   const by = new Map<number, number>()

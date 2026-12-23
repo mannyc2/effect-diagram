@@ -252,6 +252,30 @@ describe("layout freedom: groups", () => {
     }))
 })
 
+describe("layout freedom: rules that cannot all hold", () => {
+  it.effect("says the one a built-in engine drew broken, read off its placement", () =>
+    Effect.gen(function*() {
+      const three = (edges: Layout.Graph["edges"]): Layout.Graph => ({
+        direction: "TB",
+        nodes: Array.map(["a", "b", "c"], (id) => node(id)),
+        edges,
+        groups: [],
+        rules: []
+      })
+      // The line runs b to a, so a, asked before b, is drawn after it.
+      const order: Layout.Rule = { _tag: "Order", targets: ["a", "b"], axis: "flow" }
+      expect((yield* place(Layout.layered, three([edge("b", "a")]), [order])).unmet).toEqual([order])
+      // a is held at 160 and b stays at the top of their rank: their boxes, 30 px tall, share no band.
+      const same: Layout.Rule = { _tag: "Rank", targets: ["a", "b"], rank: "same" }
+      const pinned = yield* place(Layout.layered, three([]), [same, { _tag: "Pin", part: "a", y: 160 }])
+      expect(pinned.unmet).toEqual([same])
+      // a sits 188 px past c, as the later rule asks, so not on c's line.
+      const line: Layout.Rule = { _tag: "Align", targets: ["a", "c"], axis: "y" }
+      const gap: Layout.Rule = { _tag: "Gap", from: "c", to: "a", axis: "y", min: 188 }
+      expect((yield* place(Layout.stress, three([edge("a", "b")]), [line, gap])).unmet).toEqual([line])
+    }))
+})
+
 describe("layout freedom: a custom engine", () => {
   /** Nodes on a diagonal; it routes nothing and honours Pin without meeting it. */
   const diagonal = Layout.engine({

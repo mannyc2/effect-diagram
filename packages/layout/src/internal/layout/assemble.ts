@@ -18,32 +18,6 @@ import * as P from "./place.ts"
 type Rule = Layout.Rule
 type Graph = Layout.Graph
 type Placed = Layout.Placed
-type Tag = Layout.Tag
-
-/** The rules an engine says it honours that its placement does not meet: pins, aligns and gaps, checked. */
-export const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array<Rule> => {
-  const index = P.indexOf(graph)
-  const out: Array<Rule> = []
-  let off: ReadonlyArray<Rule> | undefined
-  for (const r of graph.rules) {
-    if (!honors.includes(r._tag) || placed.unmet.includes(r)) continue
-    if (P.isPin(r)) {
-      const i = index.get(r.part)
-      const dx = r.x === undefined ? 0 : Math.abs(P.v(placed.x, i ?? 0) - r.x)
-      const dy = r.y === undefined ? 0 : Math.abs(P.v(placed.y, i ?? 0) - r.y)
-      if (i !== undefined && (dx > 0.5 || dy > 0.5)) out.push(r)
-    } else if (P.isAlign(r)) {
-      if ((off ??= P.misaligned(graph, index, placed.x, placed.y, P.sizes(graph, index))).includes(r)) out.push(r)
-    } else if (P.isGap(r)) {
-      const a = index.get(r.from)
-      const b = index.get(r.to)
-      if (a === undefined || b === undefined) continue
-      const p = r.axis === "x" ? placed.x : placed.y
-      if (P.v(p, b) - P.v(p, a) < r.min - 0.5) out.push(r)
-    }
-  }
-  return out
-}
 
 const unmetAs = (k: K, l: Level, r: Rule): Problem.Problem | undefined => {
   const rules = k.graph.rules

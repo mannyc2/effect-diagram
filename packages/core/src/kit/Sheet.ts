@@ -66,9 +66,9 @@ interface ArrowOptions extends Options {
   readonly paint?: Scene.Paint
 }
 
-/** What a type says of itself: the rules it honours besides `Nudge` (or none), its parts, what else a rule may name. */
+/** What a type says of itself: the rules it honours besides `Nudge` (or why none), its parts, what else a rule may name. */
 interface Own {
-  readonly honors?: ReadonlyArray<Layout.Tag> | false
+  readonly honors?: ReadonlyArray<Layout.Tag> | string
   readonly collections: ReadonlyArray<Part.Keying>
   readonly names?: ReadonlyArray<string>
   /** The engines a model may name: its own forms. */
@@ -127,20 +127,28 @@ export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
       const long = m.arrowhead.lengthPerStroke * m.stroke.edge
       const half = m.arrowhead.halfWidthPerStroke / m.arrowhead.lengthPerStroke
       const unit = D.poly([0, 0.5 - half, 1, 0.5, 0, 0.5 + half])
-      /** The line cut short at its last point, for the head drawn there. */
-      const headed = (line: ReadonlyArray<At>, id: string): ReadonlyArray<At> => {
+      const heads: Array<Array<number>> = []
+      /** The line cut short at its last point, for the head there. */
+      const headed = (line: ReadonlyArray<At>): ReadonlyArray<At> => {
         const [x, y] = line.at(-1) ?? [0, 0]
         const [x0, y0] = line.at(-2) ?? [x, y]
         const far = Math.hypot(x - x0, y - y0) || 1
         const ux = (x - x0) / far
         const uy = (y - y0) / far
-        const head = Geometry.placeMarker(unit, x, y, ux, uy, long)
-        path(of, id, head, { fill: paint.stroke }, { ...o, closed: true })
+        heads.push(Geometry.placeMarker(unit, x, y, ux, uy, long))
         return [...line.slice(0, -1), [x - ux * long, y - uy * long]]
       }
-      const cut = headed(points, `${name}.head`)
-      const line = o.both === true ? headed(Array.reverse(cut), `${name}.head1`) : cut
-      path(of, name, rounded(line, o.radius ?? 2 * m.space.grid), paint, o)
+      const cut = headed(points)
+      path(
+        of,
+        name,
+        rounded(o.both === true ? headed(Array.reverse(cut)) : cut, o.radius ?? 2 * m.space.grid),
+        paint,
+        o
+      )
+      Array.forEach(heads, (head, i) => {
+        path(of, `${name}.head${i || ""}`, head, { fill: paint.stroke }, { ...o, closed: true })
+      })
     }
   }
 }
@@ -161,18 +169,23 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
     const message = `a ${type} has its own layout, not ${engine}`
     problems.push(Problem.removable("unknown-engine", "/layout/engine", message))
   }
-  const honored: ReadonlyArray<Layout.Tag> = honors === false ? [] : ["Nudge", ...honors]
+  const honored: ReadonlyArray<Layout.Tag> = Predicate.isString(honors) ? [] : ["Nudge", ...honors]
   const miss = (code: Code, i: number, { _tag }: Layout.Rule, why: string) => {
     const at = Layout.ruleAt(i)
     if (Array.some(problems, (p) => p.at === at)) return
     problems.push(Problem.removable(code, at, `the ${_tag} rule is not ${why}`))
   }
   const asked = Array.flatMap(rules, (rule, i) => {
-    const keys = "targets" in rule ? targets(rule.targets) : isGap(rule) ? [rule.from, rule.to] : []
+    const keys = "targets" in rule ? targets(rule.targets) : isGap(rule) ? targets([rule.from, rule.to]) : []
     const can = honored.includes(rule._tag)
     if (can && Array.some(keys, (k) => known.has(k))) return [{ rule, keys, i }]
     if (can) miss("unmet", i, rule, "met: it names no part")
-    else miss("unhonored", i, rule, `honoured: this form of a ${type} honours ${Array.join(honored, ", ") || "none"}`)
+    else if (!Predicate.isString(honors)) {
+      miss("unhonored", i, rule, `honoured: this form of a ${type} honours ${Array.join(honored, ", ")}`)
+    } else {
+      const message = `a ${type} places its parts itself and honours no ${rule._tag} rule: ${honors}`
+      problems.push(Problem.removable("unhonored", Layout.ruleAt(i), message))
+    }
     return []
   })
   /** The rules of a tag that name all of these. */
@@ -334,7 +347,7 @@ export const sheet = <M extends { readonly title?: string; readonly description?
       const wide = Math.max(24, w)
       const tall = Math.max(24, h)
       const pen = painter(m, layers.under)
-      pen.rect(of, "", [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall], { fill: "none" })
+      pen.rect(of, "", [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall], { fill: "none" }, { role: "group" })
     },
     /** Words one under another in a padded box: its size, and what draws it in a box of at least that. */
     card: (lines: ReadonlyArray<readonly [name: string, words: Words, of?: Of]>, [px, py]: At = [3 * g, 2 * g]) => {

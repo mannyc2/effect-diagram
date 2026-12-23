@@ -38,25 +38,36 @@ export interface Seen {
   readonly shown: Option.Option<Scene.Scene>
 }
 
-const seenOf = (adapter: Viewed): Seen => ({
+/**
+ * The board as it stands: what a view draws from, read once.
+ * @stability experimental
+ */
+export const seenOf = (adapter: Viewed): Seen => ({
   state: adapter.state.value,
   onScreen: adapter.onScreen(),
   shown: adapter.shown()
 })
 
-// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache and reads
-// the same board through its own member. `UiAtom.family` asks the same Atom for the same argument.
-const atoms = /*#__PURE__*/ new WeakMap<Viewed, Atom.Atom<Seen>>()
-
-/** The member for an adapter: read now, and again at every change while a reader reads it. */
-const atomOf = (adapter: Viewed): Atom.Atom<Seen> =>
-  memo(atoms, adapter, () =>
-    Atom.readable((get) => {
-      get.addFinalizer(
-        Effect.runCallback(Stream.runForEach(adapter.changes, () => Effect.sync(() => get.setSelf(seenOf(adapter)))))
-      )
-      return seenOf(adapter)
-    }))
+/**
+ * An Atom for each adapter: `first` as a reader begins to read it, then each value of `next` while one reads it.
+ * `UiAtom.family` asks the same Atom for the same argument, so each is kept by its adapter. Benign memo (PAT-19): a pure
+ * function of its key, so a copy or a proxy of the key only misses the cache and reads the same board through its own.
+ * @stability unstable
+ */
+export const followed = <A>(
+  first: (adapter: Viewed) => A,
+  next: (adapter: Viewed) => Stream.Stream<A>
+): (adapter: Viewed) => Atom.Atom<A> => {
+  const atoms = new WeakMap<Viewed, Atom.Atom<A>>()
+  return (adapter) =>
+    memo(atoms, adapter, () =>
+      Atom.readable((get) => {
+        get.addFinalizer(
+          Effect.runCallback(Stream.runForEach(next(adapter), (a) => Effect.sync(() => get.setSelf(a))))
+        )
+        return first(adapter)
+      }))
+}
 
 const isSeen = (u: unknown): u is Seen => Predicate.hasProperty(u, "state") && Predicate.hasProperty(u, "onScreen")
 
@@ -65,7 +76,10 @@ const isSeen = (u: unknown): u is Seen => Predicate.hasProperty(u, "state") && P
  * Its readers take an `AtomRegistry` from their services (`provided`).
  * @stability experimental
  */
-export const Seen = /*#__PURE__*/ UiAtom.family(atomOf, {
-  name: "effect-diagram/BoardView/board",
-  schema: /*#__PURE__*/ Schema.declare(isSeen, { expected: "the board as seen" })
-})
+export const Seen = /*#__PURE__*/ UiAtom.family(
+  /*#__PURE__*/ followed(seenOf, (adapter) => Stream.map(adapter.changes, () => seenOf(adapter))),
+  {
+    name: "effect-diagram/BoardView/board",
+    schema: /*#__PURE__*/ Schema.declare(isSeen, { expected: "the board as seen" })
+  }
+)

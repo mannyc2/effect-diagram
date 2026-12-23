@@ -7,14 +7,11 @@
 import * as Svg from "@effect-diagram/render/Svg"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import * as Schema from "effect/Schema"
-import { Component } from "effect/ui"
-import { Html } from "effect/ui/html"
+import type { Html } from "effect/ui/html"
 import { isDragging } from "../../../internal/stage/stageTypes.ts"
 import { boxesOf } from "../../drawing/parts.ts"
 import type { BoardPlugin } from "../definition.ts"
-import { Seen, type Viewed, ViewedSchema } from "../seen.ts"
+import { seenOf, type Viewed } from "../seen.ts"
 import { isBoxed, overScene } from "./layer.ts"
 
 /**
@@ -77,41 +74,25 @@ export const guidesOf = (scene: Scene.Scene, held: string, zoom: number): Readon
 
 const GUIDE = "stroke:var(--ed-accent,#3764cd);stroke-width:1;vector-effect:non-scaling-stroke"
 
-const SnapGuidesDef = /*#__PURE__*/ Html.component({
-  name: "BoardSnapGuides",
-  props: /*#__PURE__*/ Schema.Struct({ adapter: ViewedSchema }),
-  model: Schema.Null,
-  message: Schema.Never,
-  reads: { board: { provider: Seen, select: (_model, props) => props.adapter } }
-})
-
-const SnapGuides = /*#__PURE__*/ Component.provide(
-  /*#__PURE__*/ SnapGuidesDef.make({
-    init: () => null,
-    update: ($) => $.model,
-    view: (h) => {
-      const seen = h.reads.board
-      const drag = seen.state.interaction
-      const guides = isDragging(drag) ? guidesOf(drag.preview.scene, drag.part, seen.state.camera.zoom) : []
-      return overScene(
-        h,
-        seen,
-        "ed-guides",
-        Array.map(guides, (g) => {
-          const at = Svg.num(g.at)
-          const from = Svg.num(g.from)
-          const to = Svg.num(g.to)
-          const ends = g.axis === "x" ? { x1: at, y1: from, x2: at, y2: to } : { x1: from, y1: at, x2: to, y2: at }
-          return h.line.key(`${g.axis}:${at}`).attrs({ ...ends, "data-ed-guide": g.axis, style: GUIDE })
-        })
-      )
-    }
-  }),
-  AtomRegistry.layer
-)
-
-// One for every call, so `snapGuides()` again is the same plugin to `BoardView.make`'s memo.
-const overlay = <Msg>(h: Html.H<Msg>, adapter: Viewed) => SnapGuides(h, { props: { adapter } })
+// One for every call, so `snapGuides()` again is the same plugin to `BoardView.make`'s memo. The board's view draws it
+// again at each change of the board, so it reads the board as it stands.
+const overlay = <Msg>(h: Html.H<Msg>, adapter: Viewed) => {
+  const seen = seenOf(adapter)
+  const drag = seen.state.interaction
+  const guides = isDragging(drag) ? guidesOf(drag.preview.scene, drag.part, seen.state.camera.zoom) : []
+  return overScene(
+    h,
+    seen,
+    "ed-guides",
+    Array.map(guides, (g) => {
+      const at = Svg.num(g.at)
+      const from = Svg.num(g.from)
+      const to = Svg.num(g.to)
+      const ends = g.axis === "x" ? { x1: at, y1: from, x2: at, y2: to } : { x1: from, y1: at, x2: to, y2: at }
+      return h.line.key(`${g.axis}:${at}`).attrs({ ...ends, "data-ed-guide": g.axis, style: GUIDE })
+    })
+  )
+}
 
 /**
  * Guide lines over the board while a drag's preview lines the held part up with another part.

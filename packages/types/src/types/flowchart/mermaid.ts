@@ -271,6 +271,10 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   lines: K.lines,
   directed: true,
   styled: STYLED,
+  takes: {
+    "nodes.id": K.except("end|class|style|graph|subgraph|classDef|linkStyle|flowchart|href|call|interpolate"),
+    "groups.id": K.except("default|href|call|interpolate")
+  },
   statements: [
     K.meta(),
     K.direction("groups", true),

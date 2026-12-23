@@ -34,13 +34,15 @@ const slice =
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "pie",
-  header: F.line`pie${F.opt` ${F.words("showData", [[true, "showData"]])}`}${F.opt` title ${{
+  header: F.line`pie${F.opt` ${F.words("showData", [[true, "showData"]])}`}${F.opt` title${{
     ...F.text("title", TITLE),
+    re: "(?:\\s(.*))?",
     write: () => undefined
   }}`}`,
   titled: true,
   expects: "a slice, such as \"Dogs\" : 386, or a title",
   lines: K.lines,
+  whole: /^/,
   statements: [
     K.meta("line"),
     {

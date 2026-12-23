@@ -48,6 +48,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "cynefin-beta",
   expects: "a domain (complex, complicated, clear, chaotic or confusion), a quoted item, or a move between two domains",
   lines: split,
+  whole: /^/,
   statements: [
     K.meta("front"),
     {

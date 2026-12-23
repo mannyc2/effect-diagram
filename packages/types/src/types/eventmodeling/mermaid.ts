@@ -21,7 +21,7 @@ const SOURCE: F.As = /*#__PURE__*/ (() => ({ re: ID.re, read: globalThis.String,
 const WORD: F.As = {
   re: "[\\w.]+",
   read: globalThis.String,
-  write: (s) => String.replace(s, /[^\w.]+/g, "_") || "_"
+  write: (s) => String.replace(String.replace(s, /[^\w.]+/g, "_"), /^(?=\d|$)/, "_")
 }
 const KINDS = [
   ["ui", "ui"],
@@ -115,6 +115,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     + "gwt 01 given … then …, or an entity",
   lines: K.lines,
   plain: true,
+  takes: { "frames.id": /^\d+$/, "frames.entity": /^(?!title|(?:note|text|ui|rmo|pcr|evt|data)$)/ },
   statements: [
     { line: { re: "//.*" }, read: () => {}, done: settle },
     F.unwritten(K.meta("front")),

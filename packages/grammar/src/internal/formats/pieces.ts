@@ -105,6 +105,8 @@ export interface Body<in P = never> {
   readonly read: (part: Fields, got: Got, cx: Reading) => void
   readonly write: (part: Fields, out: Writing) => ReadonlyArray<string>
   readonly of?: ((p: P) => void) | undefined
+  /** A `;` at the line's end is one of its words. */
+  readonly whole?: boolean | undefined
 }
 
 /** A part's block: with no `close` it runs to the next line of its kind or, a tree's, to a line no deeper. */
@@ -129,6 +131,8 @@ export interface Statement {
   readonly read: (got: Got, cx: Reading) => void | false
   /** The line takes nearly any text, so it is read when no other statement reads it. */
   readonly last?: boolean | undefined
+  /** A `;` at the line's end is one of its words. */
+  readonly whole?: boolean | undefined
   /** The collection its parts are in: a part is written by the first of its collection's lines that can. */
   readonly coll?: string | undefined
   /** The line that ends its parts' blocks. */

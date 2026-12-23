@@ -56,6 +56,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   expects: "a quoted node, such as \"Rent\": 1200, a classDef or a title",
   lines: K.descrLines,
   styled: STYLED,
+  comments: true,
   statements: [
     K.meta("front"),
     lines.group("nodes", F.line`${K.words("name", WORDS)}${F.opt`${value}`}${F.opt`${K.className(/^[a-z_]\w*$/i)}`}`, {

@@ -143,6 +143,8 @@ const settle = (cx: F.Reading): void => {
   )
 }
 
+/** The names Mermaid reads as states. */
+const TAKEN = /*#__PURE__*/ K.except("classDef|href|note|as|scale|state", "-")
 /** Writes the states and moves of each scope, inside the state that holds it. */
 const write = (out: F.Writing): void => {
   const { line, model } = out
@@ -172,10 +174,12 @@ const write = (out: F.Writing): void => {
   }
   const state = (s: F.Fields, way: string): void => {
     const { details, id, kind, label } = s
+    if (!TAKEN.test(F.str(id))) out.report(K.unread(`id ${F.str(id)} in states`))
     const held = within(id)
     if (held.length === 0) {
       const said = Array.filter([label, ...(Array.isArray(details) ? details : [])], (t) => F.str(t) !== "")
-      const bare = kind === undefined && said.length === 0 && id !== "note"
+      const bare = kind === undefined && said.length === 0 &&
+        !/^(?:note|class|style|click|default|state)$/.test(F.str(id))
       line(`${bare ? "" : "state "}${F.str(id)}${kind === undefined ? "" : ` <<${F.str(kind)}>>`}`)
       return Array.forEach(said, (t) => line(`${F.str(id)} : ${inline(t)}`))
     }
@@ -211,7 +215,12 @@ const said: F.Piece<{ readonly text: string }> = /*#__PURE__*/ (() => ({
 }))()
 const NOTE = { id: (_: F.Fields, n: number) => `note${n}` }
 
-const STYLED: K.Styled = { colls: ["states"], names: NAME, apart: true }
+// A `class` or `style` line takes fewer names than the rest do.
+const STYLED: K.Styled = /*#__PURE__*/ (() => ({
+  colls: ["states"],
+  names: { ...NAME, write: (id: string) => (/^\w+$/.test(id) ? id : `"${id}"`) },
+  apart: true
+}))()
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "stateDiagram",
@@ -221,6 +230,8 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   lines: (text) => K.braced(text, true),
   directed: true,
   styled: STYLED,
+  // What follows a colon is text.
+  whole: /(?<!:):(?!:)/,
   statements: [
     K.meta(),
     {
@@ -241,6 +252,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       close: "end note",
       body: [{
         line: said,
+        whole: true,
         read: (note, [t = ""]) => void (note["text"] = note["text"] === undefined ? t : `${F.str(note["text"])}\n${t}`),
         write: ({ text }) => String.split(F.str(text), "\n")
       }]

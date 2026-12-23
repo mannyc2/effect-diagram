@@ -58,6 +58,9 @@ const said = <const K extends string>(
       : `${wrap === undefined ? "" : wrap ? "wrap:" : "nowrap:"}${escape(globalThis.String(text ?? id ?? ""))}`
 })
 
+/** The names Mermaid reads as participants. */
+const PARTY =
+  /^(?!(?:title|end|note|actor|participant|loop|alt|opt|par|rect|box|activate|create|destroy|and|else|option|break|critical|autonumber|over|accTitle)$)(?!.*--)/i
 const NAME: F.Names = {
   re: ".+?",
   read: (raw) => {
@@ -294,6 +297,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   ignoreCase: true,
   expects: "a participant, a message such as Ann->>Bob: Hi, a note or a block",
   lines: split,
+  takes: { "participants.id": PARTY },
   statements: [
     K.meta("front", (s) => words(s).text),
     // The message that makes one writes its line.

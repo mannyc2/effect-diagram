@@ -73,6 +73,8 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   plain: true,
   expects: "a file or a directory, as its name",
   lines,
+  whole: /^/,
+  takes: { "entries.icon": /^[\w:-]*$/ },
   statements: [
     // After the first entry, a line that starts with `title` is one more.
     F.unwritten({

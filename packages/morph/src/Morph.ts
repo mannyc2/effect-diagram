@@ -25,6 +25,7 @@ import * as Visual from "@effect-diagram/scene/Visual"
 import * as Arr from "effect/Array"
 import { blendScene } from "./internal/morph/blend.ts"
 import { blendMatrices } from "./internal/morph/matrix.ts"
+import { poseAt, posedOf } from "./internal/morph/pose.ts"
 
 /**
  * How marks correspond across states: by `id`, by `part`, by data `key` (a text by its words) or data `row`, or by
@@ -118,3 +119,13 @@ export const blendTransforms = (
   weights: ReadonlyArray<number>,
   options?: Pick<MorphOptions, "transform" | "rotation" | "anchor">
 ): Scene.Matrix => blendMatrices(transforms, weights, options)
+
+/**
+ * Poses read once, to be blended at any weights: each number some pose gives averaged, one that leaves it out standing
+ * for none, and the point they turn about. What no blend makes (between a point and a share of the box) is the last's.
+ */
+export const poses = (list: ReadonlyArray<Scene.Pose>): (weights: ReadonlyArray<number>) => Scene.Pose => {
+  const base = { pose: list.at(-1) }
+  const posed = posedOf(Arr.map(list, (pose) => ({ pose })), base)
+  return (weights) => (posed === undefined ? base.pose ?? {} : poseAt(posed, weights))
+}

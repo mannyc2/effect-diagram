@@ -244,12 +244,12 @@ export const list = <const K extends string>(
   sep: string,
   as: As
 ): Piece<{ readonly [k in K]: ReadonlyArray<string> | undefined }> => {
-  const one = new RegExp.RegExp(as.re, "gu")
+  const one = new RegExp.RegExp(`${RegExp.escape(sep)}|${as.re}`, "gu")
   return {
     re: `((?:${as.re})(?:\\s*${RegExp.escape(sep)}\\s*(?:${as.re}))*)`,
     read: (to, [raw = ""]) => {
       const all = Array.filter(
-        Array.map([...String.matchAll(raw, one)], ([t]) => as.read(String.trim(t))),
+        Array.map([...String.matchAll(raw, one)], ([t]) => (t === sep ? "" : as.read(String.trim(t)))),
         (t) => t !== ""
       )
       if (all.length > 0) to[field] = all

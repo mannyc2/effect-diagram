@@ -19,10 +19,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   lines: R.descrLines,
   statements: [
     K.meta("front"),
-    lines.group("sections", F.line`section ${F.text("name", NAME)}`, {
-      id: (s) => R.dashSlug(globalThis.String(s["name"]), "section"),
-      sep: "-"
-    }),
+    lines.group("sections", K.SECTION, K.SECTIONED),
     lines.add(
       "tasks",
       F.line`${F.text("name", NAME)}: ${F.num("score", "a task's score")}${F.opt`: ${F.list("actors", ",", ACTOR)}`}`

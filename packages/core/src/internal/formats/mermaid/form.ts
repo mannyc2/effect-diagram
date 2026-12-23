@@ -65,6 +65,13 @@ export const classes: F.Piece<unknown> = {
   write: () => undefined
 }
 
+/** The one `:::class` after a name, for a type that takes no more. */
+export const className: F.Piece<unknown> = {
+  re: ":::(\\w+)",
+  read: (to, [name]) => void (to["class"] = name),
+  write: ({ class: name }) => (/^\w+$/.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
+}
+
 /** Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. */
 export const lines = (text: string): ReadonlyArray<F.Line> =>
   joinLines(text, (t) => {
@@ -236,8 +243,11 @@ export const losses = <M, E>(
 ): ReadonlyArray<Problem.Problem> =>
   Result.match(back, {
     onFailure: ({ reason }) => {
-      const why = "problems" in reason ? reason.problems[0].message : "the text is too long"
-      return [Problem.make("unsupported", "", `Mermaid would not read this back: ${why}`, { severity: "error" })]
+      const why = "problems" in reason
+        ? Array.map(Array.filter(reason.problems, Problem.isError), (p) => p.message)
+        : ["the text is too long"]
+      return Array.map(why, (w) =>
+        Problem.make("unsupported", "", `Mermaid would not read this back: ${w}`, { severity: "error" }))
     },
     onSuccess: (read) =>
       Array.map(Patch.diff(diagram)(model, read.model), (p) => {

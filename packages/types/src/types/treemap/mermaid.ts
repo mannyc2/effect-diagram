@@ -50,11 +50,6 @@ const value: F.Piece<{ readonly value?: number | undefined }> = {
   write: (n, out) =>
     n["value"] === undefined || out.held("nodes", n).length > 0 ? undefined : `: ${F.written(Number(n["value"]))}`
 }
-const CLASS: F.Piece<unknown> = {
-  re: ":::([A-Za-z_]\\w*)",
-  read: (to, [name]) => void (to["class"] = name),
-  write: ({ class: name }) => (/^[A-Za-z_]\w*$/.test(F.str(name)) ? `:::${F.str(name)}` : undefined)
-}
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "treemap-beta",
@@ -64,7 +59,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   styled: STYLED,
   statements: [
     K.meta("front"),
-    lines.group("nodes", F.line`${K.words("name", WORDS)}${F.opt`${value}`}${F.opt`${CLASS}`}`, {
+    lines.group("nodes", F.line`${K.words("name", WORDS)}${F.opt`${value}`}${F.opt`${K.className}`}`, {
       tree: true,
       leaf: (n) => n["value"] !== undefined
     }),

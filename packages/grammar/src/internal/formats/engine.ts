@@ -163,7 +163,7 @@ export const read = (kind: Kind, form: Form) => {
       column: () => span.column,
       drop: (coll, is) => {
         const [gone, kept] = Array.partition(parts(coll), (p) => (is(p) ? Result.succeed(p) : Result.fail(p)))
-        for (const p of gone) ids.delete(`${coll}/${keyOf(coll, p)}`)
+        for (const p of gone) if (cx.find(coll, keyOf(coll, p)) === p) ids.delete(`${coll}/${keyOf(coll, p)}`)
         colls.set(coll, kept)
       },
       until: (block) => {

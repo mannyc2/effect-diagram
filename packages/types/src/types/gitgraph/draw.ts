@@ -1,291 +1,213 @@
 /**
- * GitGraph, the plain drawing and its forms. Type-only imports of the model: no Schema here.
- *
- * Lanes and times are tracks: one line per branch and one per commit (per distance from the root with
- * `parallelCommits`), solved by `Track.solve` with the author's rules as written (targets named by branch and
- * commit ids or selectors), so `Order` sorts lanes, `Gap` and `Size` widen them and `Nudge` moves them; the rest
- * come back `unhonored`. A commit is a dot on its lane with its label and tags beside it as items, so lanes and
- * times sit as far apart as their words need.
- * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
- * a text field, shape, line end or icon, comes back `unhonored`.
- *
- * Forms, widest first; each fills only what the author left unset:
- * - `wide` (`direction: LR`): lanes across and time to the right, branch names at the left, labels under the dots
- *   and tags over them, as Mermaid draws it.
- * - `narrow` (`direction: TB`, or `BT` newest first), gitGraph's rail: lanes down and a row per commit, each row's
- *   branch names (at each branch's tip), tags and label in a column at the right, as `git log --graph` prints it.
- *
- * A dot takes its lane's categorical colour: a merge is a ring, a reversal a ring crossed, a highlight a square.
- * Lines run behind in the edge colour; labels sit on halos, so lines stop short of their words.
- *
- * @since 1.0.0
+ * GitGraph. Branches are lanes and commits (their distance from the root with `parallelCommits`) are times, both
+ * tracks, so lanes and times sit as far apart as their words need. A commit is a dot in its lane's colour: a merge is
+ * a ring, a reversal a ring crossed, a highlight a square. Forms:
+ * - `wide` (`direction: LR`): lanes across and time to the right, branch names at the left, a commit's label under its
+ *   dot and its tags over it, as Mermaid draws it.
+ * - `narrow` (`direction: TB`, or `BT` newest first): lanes down and a row a commit, its branch names (at each
+ *   branch's tip), tags and label in a column at the right, as `git log --graph` prints it.
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import type * as Layout from "@effect-diagram/layout/Layout"
+import * as S from "@effect-diagram/core/kit/Sheet"
+import type * as Part from "@effect-diagram/doc/Part"
 import type * as Track from "@effect-diagram/layout/Track"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
+import * as String from "effect/String"
 import type { Commit, GitGraph } from "./model.ts"
 import { lint, plan } from "./plan.ts"
 
-type Chip = { readonly m: K.Measured; readonly part: string; readonly name: boolean }
+const collections: ReadonlyArray<Part.Keying> = [{ key: "branches", id: "id" }, { key: "commits", id: "id" }]
 
-const textOf = (c: Commit) =>
-  Array.join(Array.filter([c.label ?? c.id, c.message], (t): t is string => t !== undefined && t !== ""), " ")
-const tagsOf = (c: Commit) =>
-  c.tags ??
-    (c.pick === undefined ? [] : [`cherry-pick:${c.pick}${c.parent === undefined ? "" : `|parent:${c.parent}`}`])
+const labelOf = ({ id, label = id, message }: Commit) =>
+  Array.join(Array.filter([label ?? "", message ?? ""], String.isNonEmpty), " ")
+const tagsOf = ({ parent, pick, tags }: Commit) =>
+  tags ?? (pick === undefined ? [] : [`cherry-pick:${pick}${parent === undefined ? "" : `|parent:${parent}`}`])
 
-/** A line from parent to child: along the parent's lane into a merge, else across at the parent's time (a branch, a pick). */
-const link = ([px, py]: readonly [number, number], [cx, cy]: readonly [number, number], alongX: boolean, R: number) => {
-  const out = [px, py]
-  const r = Math.min(R, Math.abs(cx - px), Math.abs(cy - py))
-  if (r <= 0) return D.lines(out, cx, cy)
-  const sx = Number.sign(cx - px)
-  const sy = Number.sign(cy - py)
-  if (alongX) D.quarter(D.lines(out, cx - sx * r, py), cx, py + sy * r, true)
-  else D.quarter(D.lines(out, px, cy - sy * r), px + sx * r, cy, false)
-  return D.lines(out, cx, cy)
-}
-
-/**
- * Each commit's time, its place, or with `parallelCommits` the one after its latest parent's; and the times'
- * lines, in order (up the page for `BT`).
- */
-const timesOf = (
-  n: number,
-  parents: ReadonlyArray<ReadonlyArray<number>>,
-  [parallel, up]: readonly [boolean, boolean]
-): readonly [ReadonlyArray<number>, Array<string>] => {
-  const time: Array<number> = []
-  for (let i = 0; i < n; i++) {
-    time[i] = parallel
-      ? Math.max(-1, Number.ReducerMax.combineAll(Array.map(parents[i] ?? [], (q) => time[q] ?? -1))) + 1
-      : i
-  }
-  const times = globalThis.Array.from({
-    length: Math.max(1, Number.ReducerMax.combineAll(Array.map(time, Number.increment)))
-  }, (_, t) => `t${t}`)
-  if (up) times.reverse()
-  return [time, times]
-}
-
-export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
-  const m = context.look.metrics
-  const room = context.width
-  const dir = context.settings.direction
-  const p = plan(model)
-  const margin = D.marginOf(m, room, true)
-  const stacked = dir === "TB" || dir === "BT"
-  const grid = m.space.grid
-  const n = model.commits.length
-  const R = 2 * grid
-  const pad = grid
-  const board = D.board()
-  const fonts = { name: D.fontOf(m, "body", { weight: 600 }), label: D.fontOf(m, "caption") }
-  const measure = K.measurer(context.measure)
-  const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
-  const show = { names: model.showBranches !== false, labels: model.showCommitLabel !== false }
-  const nameOf = (id: string) =>
-    Option.match(Array.findFirst(model.branches, (b) => b.id === id), { onNone: () => id, onSome: (b) => b.name ?? id })
-  const lane = (id: string) => `branches/${id}`
-  const parallel = model.parallelCommits === true && !stacked
-  const [time, times] = timesOf(n, p.parents, [parallel, dir === "BT"])
-  const on = (l: string, t: string) => (stacked ? { x: { on: l }, y: { on: t } } : { x: { on: t }, y: { on: l } })
-  const items: Array<Track.Item> = []
-  // The rail wraps a label to what the room leaves right of the lanes (each a dot and a gap) and of its chips.
-  const left = room === undefined || !stacked ? undefined : room - 2 * margin - p.lanes.length * (2 * R + grid)
-  const rows: Array<{ readonly key: string; readonly lab?: K.Measured; readonly chips: ReadonlyArray<Chip> }> = []
-  // A commit's row: the names of the lanes it heads (stacked) and its tags, as chips, then its label, wrapped.
-  const rowOf = (i: number) => {
-    const c = model.commits[i]
-    const key = `commits/${p.keys[i]}`
-    const heads = !stacked || !show.names ? [] : Array.filter(p.lanes, (id) => Math.max(0, p.tips.get(id) ?? 0) === i)
-    const chips: Array<Chip> = [
-      ...Array.map(heads, (id) => ({ m: measure(nameOf(id), fonts.label), part: lane(id), name: true })),
-      ...Array.map(c === undefined ? [] : tagsOf(c), (s) => ({ m: measure(s, fonts.label), part: key, name: false }))
-    ]
-    const cw = Array.map(chips, (k) => k.m.box.width + 2 * pad)
-    const ch = Array.map(chips, (k) => k.m.box.height + pad)
-    const text = c === undefined || !show.labels ? "" : textOf(c)
-    const before = Array.reduce(cw, 0, (a, w) => a + w + grid)
-    const wrap = left === undefined ? undefined : Math.max(6 * fonts.label.size, left - before)
-    const lab = text === "" ? undefined : measure(text, fonts.label, wrap)
-    rows.push(lab === undefined ? { key, chips } : { key, lab, chips })
-    return { c, key, lab, cw, ch, before }
-  }
-  // Its items: the commit's dot on its lane at its time; its chips and label on the rail beside it (stacked), else
-  // the label under the dot and the chips over it.
-  const rowItems = (i: number, { c, key, lab, cw, ch, before }: ReturnType<typeof rowOf>) => {
-    const t = `t${time[i] ?? 0}`
-    if (c !== undefined) items.push({ id: key, ...on(lane(c.branch), t), width: 2 * R, height: 2 * R })
-    if (stacked && (cw.length > 0 || lab !== undefined)) {
-      const width = before + (lab?.box.width ?? 0)
-      const height = Math.max(lab?.box.height ?? 0, Number.ReducerMax.combineAll(ch))
-      items.push({ id: `text/${i}`, x: { on: "text", side: "after", gap: 0 }, y: { on: t }, width, height })
-    }
-    if (stacked || c === undefined) return
-    const y = { on: lane(c.branch), side: "after" as const, gap: R / 2 + grid }
-    const gap = R / 2 + grid
-    if (lab !== undefined) {
-      items.push({ id: `${key}/label`, x: { on: t }, y, width: lab.box.width, height: lab.box.height })
-    }
-    if (cw.length === 0) return
-    const height = Array.reduce(ch, 0, (a, h) => a + h + 2)
-    items.push({
-      id: `${key}/tags`,
-      x: { on: t },
-      y: { ...y, side: "before", gap },
-      width: Number.ReducerMax.combineAll(cw),
-      height
-    })
-  }
-  for (let i = 0; i < Math.max(1, n); i++) rowItems(i, rowOf(i))
-  const named = new Map(Array.map(p.lanes, (id) => [id, measure(nameOf(id), fonts.name)]))
-  if (!stacked && show.names) {
-    for (const [id, nm] of named) {
-      items.push({
-        id: `${lane(id)}/name`,
-        x: { on: "names" },
-        y: { on: lane(id) },
-        ...{ width: nm.box.width, height: nm.box.height }
-      })
-    }
-  }
-  const keyed: ReadonlyArray<D.Named> = [
-    ...Array.map(
-      p.lanes,
-      (id) =>
-        ["branches", id, Option.getOrUndefined(Array.findFirst(model.branches, (b) => b.id === id)), lane(id)] as const
-    ),
-    ...Array.map(model.commits, (c, i) => ["commits", p.keys[i] ?? "", c, `commits/${p.keys[i]}`] as const)
-  ]
-  const names = K.namer("gitGraph", keyed)
-  const tracks: Track.Tracks = stacked
-    ? { x: [...Array.map(p.lanes, lane), "text"], y: times, gap: { x: grid, y: grid } }
-    : { x: show.names ? ["names", ...times] : times, y: Array.map(p.lanes, lane), gap: { x: 2 * grid, y: 2 * grid } }
-  const rules = context.settings.rules ?? []
-  const { solved, problems } = K.solve(tracks, items, rules, { type: "gitGraph", names, em: fonts.label.size })
-  const X = (l: string) => margin + (solved.lines.x.get(l) ?? 0)
-  const Y = (l: string) => top + (solved.lines.y.get(l) ?? 0)
-  const box = K.boxOf(solved, margin, top)
-  const at = (i: number): readonly [number, number] => {
-    const l = lane(model.commits[i]?.branch ?? "")
-    const t = `t${time[i] ?? 0}`
-    return stacked ? [X(l), Y(t)] : [X(t), Y(l)]
-  }
-  const first = times[0] ?? "t0"
-  const last = times[times.length - 1] ?? "t0"
-  // Each lane's dashed line, from the first time to past the last, and across, its name before it.
-  const laneMarks = (id: string, nm: K.Measured) => {
-    const [x0, y0] = stacked ? [X(lane(id)), Y(first)] : [X(first), Y(lane(id))]
-    const [x1, y1] = stacked ? [x0, Y(last) + 2 * R] : [X(last) + 2 * R, y0]
-    const paint = { stroke: "border", strokeWidth: m.stroke.grid, dash: [2, 4] }
-    board.under.push(D.path(`${lane(id)}/lane`, "lane", lane(id), D.poly([x0, y0, x1, y1]), paint))
-    if (stacked || !show.names) return
-    const [bx, by] = box(`${lane(id)}/name`)
-    board.marks.push(K.text(`${lane(id)}/name`, lane(id), "label", nm, [bx, by]))
-  }
-  for (const [id, nm] of named) laneMarks(id, nm)
-  const chip = (k: Chip, id: string, [x, y]: readonly [number, number]) => {
-    const w = k.m.box.width + 2 * pad
-    const h = k.m.box.height + pad
-    const paint = k.name ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
-    board.marks.push(D.rect(`${id}/chip`, "label", k.part, [x, y, w, h], { ...paint, strokeWidth: m.stroke.border }, 2))
-    board.marks.push(K.text(id, k.part, "label", k.m, [x + pad, y + pad / 2], k.name ? "accentText" : "text"))
-    return w
-  }
-  const crossed = new Set<number>()
-  Array.forEach(model.commits, (c, i) => {
-    const [x, y] = at(i)
-    const part = `commits/${p.keys[i]}`
-    const fill = `categorical.${p.lanes.indexOf(c.branch) % 8}`
-    for (const [k, q] of (p.parents[i] ?? []).entries()) {
-      const along = k === 1 && c.merge !== undefined
-      const qy = at(q)[1]
-      const paint = {
-        stroke: "edge",
-        strokeWidth: m.stroke.edge
-      }
-      // A line down a column passes the label under the dot it leaves (a branch) or enters (a merge).
-      if (!stacked && (along ? qy > y : y > qy)) crossed.add(along ? i : q)
-      board.under.push(D.path(`${part}/from/${k}`, "edge", part, link(at(q), [x, y], along !== stacked, R), paint))
-    }
-    const ring = c.kind !== "highlight" && (c.kind !== undefined || c.merge !== undefined)
-    const r = ring ? R - pad / 2 : R
-    const paint = ring ? { fill: "canvas", stroke: fill, strokeWidth: pad } : { fill }
-    board.marks.push(
-      D.rect(`${part}/dot`, "node", part, [x - r, y - r, 2 * r, 2 * r], paint, c.kind === "highlight" ? 2 : r)
-    )
-    if (c.kind !== "reverse") return
-    for (const s of [1, -1]) {
-      const pts = D.poly([x - R / 2, y - (s * R) / 2, x + R / 2, y + (s * R) / 2])
-      board.marks.push(D.path(`${part}/cross/${s}`, "node", part, pts, { stroke: "text", strokeWidth: m.stroke.edge }))
-    }
-  })
-  Array.forEach(rows, ({ key, lab, chips }, i) => {
-    if (stacked) {
-      let [x, y] = box(`text/${i}`)
-      for (const [j, k] of chips.entries()) x += chip(k, `${key}/chip/${j}`, [x, y]) + grid
-      if (lab !== undefined) board.marks.push(K.text(`${key}/label`, key, "label", lab, [x, y + pad / 2], "text2"))
-      return
-    }
-    const [lx, ly] = box(`${key}/label`)
-    if (lab !== undefined && (parallel || crossed.has(i))) {
-      const opt = { fill: "text2", px: 2, py: 0, radius: 2, backId: `${key}/label/halo` }
-      board.marks.push(...D.halo(`${key}/label`, key, lab.box, lab.font, [lx, ly], opt))
-    } else if (lab !== undefined) board.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], "text2"))
-    const [tx, ty, tw] = box(`${key}/tags`)
-    let y = ty
-    for (const [j, k] of chips.entries()) {
-      chip(k, `${key}/chip/${j}`, [tx + (tw - k.m.box.width - 2 * pad) / 2, y])
-      y += k.m.box.height + pad + 2
-    }
-  })
-  const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
-  const desc = model.description ?? describe(model)
-  return K.finish("gitGraph", context, size, D.layered(board), model, desc, problems)
-}
-
-/** Alt text: the title, the counts, the branches, the merges. */
-export const describe = (model: GitGraph): string => {
-  const merges = Array.countBy(model.commits, (c) => c.merge !== undefined)
+export const describe = ({ branches, commits, title }: GitGraph): string => {
+  const merges = Array.countBy(commits, (c) => c.merge !== undefined)
   return D.says({
-    title: model.title,
+    title,
     kind: "git graph",
-    counts: [[model.commits.length, "commit", "commits"]],
-    within: [model.branches.length, "branch", "branches"],
+    counts: [[commits.length, "commit", "commits"]],
+    within: [branches.length, "branch", "branches"],
     detail: merges === 0 ? "" : `, ${D.counted(merges, "merge", "merges")} among them`,
-    items: Array.map(model.branches, (b) => b.name ?? b.id)
+    items: Array.map(branches, (b) => b.name ?? b.id)
   })
 }
 
-/** Wide, then the rail; neither has anything to tighten. */
-export const forms: ReadonlyArray<Fit.Form<GitGraph>> = /*#__PURE__*/ K.wideNarrow()
+export const drawing: Diagram.Drawing<GitGraph> = (model, attempt) => {
+  const s = S.sheet("gitGraph", model, attempt, { honors: ["Order", "Size", "Gap"], collections })
+  const { g, m } = s
+  const { direction } = attempt.settings
+  const stacked = direction === "TB" || direction === "BT"
+  const parallel = model.parallelCommits === true && !stacked
+  const { keys, lanes, parents, tips } = plan(model)
+  const R = 2 * g
+  const named = new Map(Array.map(model.branches, (b) => [b.id, b.name ?? b.id]))
+  const names = model.showBranches === false ? [] : lanes
+  const lane = (id: string) => `branches/${id}`
 
-/** None: gitGraph lays out on tracks. */
-export const engines: ReadonlyArray<Layout.Engine> = []
-
-const derive = (model: GitGraph): GitGraph => {
-  const seen = new Set(Array.map(model.branches, (b) => b.id))
-  const extra = Array.map(
-    Array.filter(Array.dedupe(Array.map(model.commits, (c) => c.branch)), (id) => !seen.has(id)),
-    (id) => ({ id })
+  /** A branch's name or a tag in a small box: its size, and what draws it. */
+  const chip = (part: string, text: string, tip = false) => {
+    const words = s.words(text, "caption", { fill: tip ? "accentText" : "text" })
+    const paint = tip ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
+    const width = words.width + 2 * g
+    const height = words.height + g
+    const draw = (id: string, name: string, [x, y]: S.At) => {
+      const box = { ...paint, strokeWidth: m.stroke.border }
+      s.rect({ part, id }, `${name}#box`, [x, y, width, height], box, { role: "label", radius: 2 })
+      s.text({ part, id }, name, words, [x + g, y + g / 2])
+    }
+    return { width, height, draw }
+  }
+  // Each commit's time, its place, or with `parallelCommits` the one after its latest parent's; a graph with no commit
+  // has one row, for its branches' names.
+  const time: Array<number> = []
+  Array.forEach(
+    parents,
+    (from, i) => time.push(parallel ? 1 + Math.max(-1, ...Array.map(from, (q) => time[q] ?? -1)) : i)
   )
-  return extra.length === 0 ? model : { ...model, branches: [...model.branches, ...extra] }
+  const times = Array.makeBy(Math.max(1, ...Array.map(time, Number.increment)), (t) => `t${t}`)
+  if (direction === "BT") times.reverse()
+  const commits: ReadonlyArray<Commit | undefined> = model.commits.length === 0 ? [undefined] : model.commits
+  const rows = Array.map(commits, (c, i) => {
+    const part = `commits/${keys[i]}`
+    const tipped = stacked ? Array.filter(names, (id) => Math.max(0, tips.get(id) ?? 0) === i) : []
+    const chips = [
+      ...Array.map(tipped, (id) => chip(lane(id), named.get(id) ?? id, true)),
+      ...Array.map(c === undefined ? [] : tagsOf(c), (tag) => chip(part, tag))
+    ]
+    const before = Number.sumAll(Array.map(chips, (k) => k.width + g))
+    // The rail wraps a label to what the room leaves right of the lanes and of its chips.
+    const left = Math.max(6 * m.type.caption.size, s.room - lanes.length * (2 * R + g) - before)
+    const text = c === undefined || model.showCommitLabel === false ? "" : labelOf(c)
+    const label = s.words(text || undefined, "caption", {
+      fill: "text2",
+      width: stacked ? left : undefined,
+      breaks: true
+    })
+    return { part, c, chips, before, label, on: { lane: lane(c?.branch ?? ""), time: `t${time[i] ?? 0}` } }
+  })
+  const on = (l: string, t: string) => (stacked ? { x: { on: l }, y: { on: t } } : { x: { on: t }, y: { on: l } })
+  const beside = R / 2 + g
+  const heads = Array.map(names, (id) => [lane(id), s.words(named.get(id) ?? id, "body", { weight: 600 })] as const)
+  const items: ReadonlyArray<Track.Item> = [
+    ...Array.flatMap(lanes, (id) => [
+      { id: `${lane(id)}/from`, ...on(lane(id), times[0] ?? ""), width: 0, height: 0 },
+      { id: `${lane(id)}/to`, ...on(lane(id), times.at(-1) ?? ""), width: 0, height: 0 }
+    ]),
+    ...Array.map(stacked ? [] : heads, ([id, { height, width }]) => ({
+      id: `${id}/name`,
+      x: { on: "names" },
+      y: { on: id },
+      width,
+      height
+    })),
+    ...Array.flatMap(rows, ({ before, c, chips, label, on: { lane, time }, part }): Array<Track.Item> => {
+      const dot = c === undefined ? [] : [{ id: part, ...on(lane, time), width: 2 * R, height: 2 * R }]
+      if (stacked) {
+        const height = Math.max(label.height, ...Array.map(chips, (k) => k.height))
+        const x = { on: "text", side: "after", gap: 0 } as const
+        const row = { id: `${part}/text`, x, y: { on: time }, width: before + label.width, height }
+        return height === 0 ? dot : [...dot, row]
+      }
+      const under = { x: { on: time }, y: { on: lane, side: "after", gap: beside } } as const
+      const over = { x: { on: time }, y: { on: lane, side: "before", gap: beside } } as const
+      const width = Math.max(0, ...Array.map(chips, (k) => k.width))
+      const height = Number.sumAll(Array.map(chips, (k) => k.height + 2))
+      return [
+        ...dot,
+        ...(label.given ? [{ id: `${part}/label`, ...under, width: label.width, height: label.height }] : []),
+        ...(chips.length > 0 ? [{ id: `${part}/tags`, ...over, width, height }] : [])
+      ]
+    })
+  ]
+  const tracks = stacked
+    ? { x: [...Array.map(lanes, lane), "text"], y: times, gap: { x: g, y: g } }
+    : { x: names.length > 0 ? ["names", ...times] : times, y: Array.map(lanes, lane), gap: { x: 2 * g, y: 2 * g } }
+  const at = s.solve(tracks, items)
+  const dotOf = (i: number): S.At => {
+    const [x, y] = at(rows[i]?.part ?? "")
+    return [x + R, y + R]
+  }
+
+  for (const id of Array.map(lanes, lane)) {
+    const [x0, y0] = at(`${id}/from`)
+    const [x1, y1] = at(`${id}/to`)
+    const run = stacked ? [x0, y0, x0, y1 + 2 * R] : [x0, y0, x1 + 2 * R, y0]
+    const dashed = { stroke: "border", strokeWidth: m.stroke.grid, dash: [2, 4] }
+    s.under.path(id, "lane", D.poly(run), dashed, { role: "lane" })
+  }
+  Array.forEach(stacked ? [] : heads, ([id, words]) => {
+    const [x, y] = at(`${id}/name`)
+    s.text(id, "name", words, [x, y])
+  })
+  /** The commits whose label a line down a column passes: under the dot it leaves (a branch) or enters (a merge). */
+  const crossed = new Set<number>()
+  Array.forEach(rows, ({ c, part }, i) => {
+    if (c === undefined) return
+    const [x, y] = dotOf(i)
+    // From a parent along its lane into a merge, else across at the parent's time (a branch, a pick).
+    Array.forEach(parents[i] ?? [], (q, k) => {
+      const [px, py] = dotOf(q)
+      const along = k === 1 && c.merge !== undefined
+      if (along ? py > y : y > py) crossed.add(along ? i : q)
+      const turn: ReadonlyArray<S.At> = px === x || py === y ? [] : along !== stacked ? [[x, py]] : [[px, y]]
+      const line = { stroke: "edge", strokeWidth: m.stroke.edge }
+      s.under.path(part, `from${k}`, S.rounded([[px, py], ...turn, [x, y]], R), line)
+    })
+    const colour = `categorical.${lanes.indexOf(c.branch) % 8}`
+    const ring = c.kind !== "highlight" && (c.kind !== undefined || c.merge !== undefined)
+    const r = ring ? R - g / 2 : R
+    const paint = ring ? { fill: "canvas", stroke: colour, strokeWidth: g } : { fill: colour }
+    s.rect(part, "dot", [x - r, y - r, 2 * r, 2 * r], paint, { radius: c.kind === "highlight" ? 2 : r })
+    if (c.kind !== "reverse") return
+    const [a, b] = [R / 2, -R / 2]
+    const strokes = [D.poly([x + b, y + b, x + a, y + a]), D.poly([x + b, y + a, x + a, y + b])]
+    s.paths(part, "cross", strokes, { stroke: "text", strokeWidth: m.stroke.edge }, { role: "node" })
+  })
+  Array.forEach(rows, ({ before, chips, label, part }, i) => {
+    const [x, y, wide] = at(`${part}/${stacked ? "text" : "tags"}`)
+    let next = stacked ? x : y
+    Array.forEach(chips, ({ draw, height, width }, j) => {
+      draw(part, `chip${j}`, stacked ? [next, y] : [x + (wide - width) / 2, next])
+      next += stacked ? width + g : height + 2
+    })
+    const [lx, ly] = at(`${part}/label`)
+    if (stacked) s.text(part, "label", label, [x + before, y + g / 2])
+    else s.text(part, "label", label, [lx, ly], { halo: parallel || crossed.has(i) })
+  })
+  // The lanes' ends reach into the margin.
+  const ends = Array.map(items, ({ id }) => at(id))
+  const plot = [
+    0,
+    0,
+    Math.max(0, ...Array.map(ends, ([x, , w]) => x + w)),
+    Math.max(0, ...Array.map(ends, ([, y, , h]) => y + h))
+  ] as const
+  return s.done(describe(model), { gap: 4 * g, plot })
 }
 
-/** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
+/** Names the branches that only commits name. */
+const derive = (model: GitGraph): GitGraph => {
+  const known = new Set(Array.map(model.branches, (b) => b.id))
+  const rest = Array.dedupe(Array.map(model.commits, (c) => c.branch))
+  const extra = Array.filter(rest, (id) => !known.has(id))
+  return extra.length === 0
+    ? model
+    : { ...model, branches: [...model.branches, ...Array.map(extra, (id) => ({ id }))] }
+}
+
 export const drawable: Diagram.Drawable<GitGraph> = {
   name: "gitGraph",
   describe,
   drawing,
-  forms,
-  engines,
+  forms: /*#__PURE__*/ K.wideNarrow(),
+  engines: [],
   lint: [lint],
+  collections,
   derive
 }

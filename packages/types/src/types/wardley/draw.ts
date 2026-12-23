@@ -95,7 +95,7 @@ const axes = (s: S.Sheet, model: Wardley, w: number, h: number): number => {
   Array.forEach(stages, ({ boundary = 0, name }, i) => {
     const to = even ? (i + 1) / stages.length : Number.clamp(boundary, { minimum: from, maximum: 1 })
     if (i > 0) rule(`stage-${i}`, [from * w, 0, from * w, h], [4, 4])
-    const words = s.words(name, "caption", { width: Math.max(48, (to - from) * w - 12), fill: "text2" })
+    const words = s.words(name, "caption", { keep: "words", width: Math.max(48, (to - from) * w - 12), fill: "text2" })
     axis(`stage-${i}#label`, words, [((from + to) / 2) * w, h + 8], "middle")
     foot = Math.max(foot, h + 8 + words.height)
     from = to
@@ -114,7 +114,7 @@ const axes = (s: S.Sheet, model: Wardley, w: number, h: number): number => {
 
 /** The map with its plot `less` narrower than the room, for what reaches past the plot's ends. */
 const map = (model: Wardley, attempt: Diagram.DrawAttempt, less: number): Effect.Effect<Scene.Scene> => {
-  const s = S.sheet("wardley", model, attempt, { collections })
+  const s = S.sheet("wardley", model, attempt, { collections, compact: true })
   const { height, width } = model.size ?? { width: WIDTH, height: HEIGHT }
   const w = D.clamp(s.room - less, 160, width - 96)
   const h = (height - 96) * Math.max(0.75, w / (width - 96))
@@ -122,7 +122,7 @@ const map = (model: Wardley, attempt: Diagram.DrawAttempt, less: number): Effect
   const wrap = tight ? Number.clamp(w / 2, { minimum: 64, maximum: 120 }) : undefined
   const within: D.Box = [2, -PRESS, tight ? w - 2 : w + 160, h + PRESS - 2]
   const edge = { stroke: "edge", strokeWidth: s.m.stroke.border }
-  const bold = (text: string, most?: number) => s.words(text, "caption", { weight: 600, width: most })
+  const bold = (text: string, most?: number) => s.words(text, "caption", { keep: "words", weight: 600, width: most })
   type Place = { readonly evolution: number; readonly visibility: number }
   const place = (part: string, p: Place) => s.put(part, [(p.evolution / 100) * w, h - (p.visibility / 100) * h])
   const foot = axes(s, model, w, h)
@@ -137,8 +137,8 @@ const map = (model: Wardley, attempt: Diagram.DrawAttempt, less: number): Effect
     const held = Array.filter(model.nodes, (q) => q.pipeline === n.id && q.id !== n.id)
     const anchor = n.kind === "anchor"
     const words = anchor
-      ? s.words(nameOf(n), "label", { weight: 600, width: wrap })
-      : s.words(nameOf(n), "body", { width: wrap })
+      ? s.words(nameOf(n), "label", { keep: "words", weight: 600, width: wrap })
+      : s.words(nameOf(n), "body", { keep: "words", width: wrap })
     const r = held.length > 0 ? 5 : n.sourcing === undefined ? R : 2 * R
     const own = {
       n,
@@ -187,7 +187,7 @@ const map = (model: Wardley, attempt: Diagram.DrawAttempt, less: number): Effect
       s.arrow(part, "", ends, { paint, both: l.flow === "bidirectional" })
     }
     lines.push(run)
-    const words = s.words(l.label, "caption", { width: 200, fill: "text2" })
+    const words = s.words(l.label, "caption", { keep: "words", width: 200, fill: "text2" })
     free.push({ of: part, words, spots: beside(run, words) })
   })
 
@@ -286,7 +286,7 @@ const map = (model: Wardley, attempt: Diagram.DrawAttempt, less: number): Effect
     const list = s.card(
       Array.map(
         Array.sortWith(told, (a) => a.number, Number.Order),
-        (a, i) => [`${i}`, s.words(`${a.number}. ${a.text}`, "caption", { width })]
+        (a, i) => [`${i}`, s.words(`${a.number}. ${a.text}`, "caption", { keep: "words", width })]
       ),
       [10, 7]
     )

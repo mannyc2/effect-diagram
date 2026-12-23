@@ -86,8 +86,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, attempt) => {
     const text = c === undefined || model.showCommitLabel === false ? "" : labelOf(c)
     const label = s.words(text || undefined, "caption", {
       fill: "text2",
-      width: stacked ? left : undefined,
-      breaks: true
+      width: stacked ? left : undefined
     })
     return { part, c, chips, before, label, on: { lane: lane(c?.branch ?? ""), time: `t${time[i] ?? 0}` } }
   })

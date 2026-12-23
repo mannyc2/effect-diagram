@@ -60,7 +60,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, attempt) => {
   const keys = Part.keysOf(tasks, collections[0])
   const items = Array.map(tasks, (t, i) => {
     const name = s.words(t.name, "body", { weight: 600, width })
-    const actors = s.words(who[i], "caption", { width, fill: "text2" })
+    const actors = s.words(who[i] || undefined, "caption", { width, fill: "text2" })
     const height = name.height + (actors.height === 0 ? 0 : g + actors.height) + 4 * g
     const past = stacked ? [band, 0] as const : [wide, band] as const
     return { part: `tasks/${keys[i]}`, section: t.section, name, actors, height, past }

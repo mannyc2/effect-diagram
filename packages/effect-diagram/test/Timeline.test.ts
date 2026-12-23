@@ -2,6 +2,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Timeline } from "effect-diagram/types/timeline"
 import type { Model_ as Model } from "effect-diagram/types/timeline"
 import { drawable } from "effect-diagram/types/timeline/draw"
@@ -28,6 +29,16 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())
 
   it.effect("the corpus law holds on Mermaid's 14 examples", () => laws.verifyCorpusEffect(docs, "timeline-docs", 14))
+
+  it.effect("a name with no space breaks inside its box", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ periods: [{ name: "com.example.orders.".repeat(4) }] })
+      const own = Array.filter(scene.marks, (m) => String.startsWith(m.part ?? "", "periods/"))
+      const words = Array.filter(own, (m) => m._tag === "Text")
+      const all = Scene.bounds(Array.filter(own, (m) => m._tag === "Rect"))
+      expect(words).toHaveLength(1)
+      expect(Scene.bounds(words).width).toBeLessThanOrEqual(all.width)
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it("reads periods, their events on later lines even past a section, line breaks, the title and TD", () => {
     const m = read(

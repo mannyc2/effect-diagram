@@ -211,7 +211,7 @@ interface Setting {
  * CSS's `text-overflow` cuts; none where that keeps fewer than three of its characters.
  */
 const held = (s: S.Sheet, name: string, step: D.Step, set: Setting, width: number, rows: number) => {
-  const whole = s.words(name, step, { ...set, width, breaks: true, rows })
+  const whole = s.words(name, step, { ...set, width, rows })
   const { lines, truncated } = whole.box
   if (whole.width <= width + 0.01 && (!truncated || lines.length > 1)) return { words: whole, short: truncated }
   for (let k = name.length - 1; k >= 3; k--) {
@@ -241,7 +241,7 @@ const fitted = (s: S.Sheet, name: string, set: Setting, [width, height]: S.At, u
     () => true
   ]
   const fits = Array.findFirst(Array.cartesian(broken, tries), ([well, [under, step]]) => {
-    const { box } = s.words(name, step, { ...set, width, breaks: true, rows: rows(step, under) })
+    const { box } = s.words(name, step, { ...set, width, rows: rows(step, under) })
     return !box.truncated && box.width <= width + 0.01 && well(box.lines)
   })
   const [, [room, step]] = Option.getOrElse(fits, () => [undefined, [0, "caption"]] as const)
@@ -252,6 +252,7 @@ const fitted = (s: S.Sheet, name: string, set: Setting, [width, height]: S.At, u
 const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
   const ordered = attempt.settings.engine === "ordered"
   const s = S.sheet("treemap", model, attempt, {
+    compact: true,
     honors: "its cells tile the room by value",
     engines: ordered ? ["ordered", "squarified"] : ["squarified", "ordered"],
     collections

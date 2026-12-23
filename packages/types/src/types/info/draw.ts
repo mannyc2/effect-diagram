@@ -11,8 +11,8 @@ export const describe = (model: Info): string =>
   D.says({ title: model.title, kind: "info diagram", detail: `, drawn by effect-diagram ${VERSION}` })
 
 export const drawing: Diagram.Drawing<Info> = (model, attempt) => {
-  const s = S.sheet("info", model, attempt, { honors: "it has no parts", collections: [] })
-  const words = s.words(`effect-diagram v${VERSION}`, "body", { fill: "text2", width: s.room, breaks: true })
+  const s = S.sheet("info", model, attempt, { compact: true, honors: "it has no parts", collections: [] })
+  const words = s.words(`effect-diagram v${VERSION}`, "body", { fill: "text2", width: s.room })
   s.text(undefined, "version", words, [0, 0])
   return s.done(describe(model), { gap: 8 })
 }

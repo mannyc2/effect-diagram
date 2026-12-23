@@ -204,7 +204,7 @@ const pen = (s: S.Sheet, { markers, light }: Look.Look, numbers: ReturnType<type
     /** A block's kind in a pill, or a branch's, its words right of it: its size, and what draws it. */
     tag: ({ key, q }: Node, width: number) => {
       const filled = isBlock(q)
-      const set = { fill: "accentText", breaks: true }
+      const set = { fill: "accentText" }
       const kind = s.words(q.type, "caption", { weight: 600, fill: filled ? "textOnAccent" : "accentText" })
       const words = s.words("label" in q ? q.label : "", "label", { ...set, width: width - kind.width })
       const pill = kind.width + 14
@@ -396,7 +396,7 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
   /** A step's words, wrapped as it asks, or to the room when narrow. */
   const wordsOf = ({ id, key, q }: Node<Message | Kinded<"note">>, weight: number) => {
     const width = wraps.get(key) ?? Math.min(q.wrap === true ? wrapEm : Infinity, full)
-    const words = s.words(q.text, "body", { weight, width, breaks: true })
+    const words = s.words(q.text, "body", { weight, width })
     if (q.wrap !== true) wrapped(words, q.text, `/${key}/text`, `the ${q.type} ${id}`)
     return words
   }
@@ -415,7 +415,7 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
     const name = names[i]
     const made = creates.get(q.id)
     const width = Math.min(narrow ? own[i] ?? 0 : Infinity, q.wrap === true ? wrapEm : Infinity)
-    const words = s.words(name, "label", { weight: 600, width, breaks: true })
+    const words = s.words(name, "label", { weight: 600, width })
     if (q.wrap !== true) wrapped(words, name, `/${key}/label`, `the head of ${q.id}`)
     const head = headed(s, key, q.kind, words, pad)
     const outer = narrow && made === undefined && people.length > 1 && head.size[0] > 2 * INSET
@@ -483,7 +483,7 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
     mirrored,
     /** Where the drawing ends: at its lines' feet, or at the heads repeated under them. */
     foot: () => bottom() + Math.max(0, ...Array.map(cols, (c) => (mirrored(c) ? c.box[3] : 0))),
-    /** Solves the tracks and places the heads; narrow, the room the tracks leave is spread between the lines. */
+    /** Solves the tracks and places the heads: how wide they are. Narrow, the room left is spread between the lines. */
     solve: () => {
       put("end", first, { on: "end" })
       const y = ["boxes", "heads", ...rows, "end"]
@@ -497,6 +497,7 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
         c.x = x
         c.box = [left + x - line, cy - h / 2, w, h]
       }
+      return taken
     }
   }
 }
@@ -511,7 +512,7 @@ const boxes = ({ cols, foot, later, model, narrow, put, s, top, wrapEm }: Stage)
     if (Option.isNone(found) || lo === undefined || hi === undefined) return
     const { color, label, wrap } = found.value
     const width = wrap === true ? wrapEm : narrow ? s.room - 24 : Infinity
-    const words = s.words(label, "label", { weight: 600, width, breaks: true })
+    const words = s.words(label, "label", { weight: 600, width })
     const l = reach(lo, "before") + BOX_PAD
     const r = reach(hi, "after") + BOX_PAD
     const span = { from: lo.key, to: hi.key, align: "center" as const }
@@ -741,7 +742,7 @@ const lanes = (
   const { stroke } = s.m
   boxes(t)
   Array.forEach(roots, (node) => visit(t, node, 0))
-  t.solve()
+  const taken = t.solve()
   Array.forEach([...later, ...Array.reverse(bands)], (draw) => draw())
 
   /** Where words cross something from `x0` to `x1`, down. */
@@ -770,7 +771,7 @@ const lanes = (
   })
   return again.size > 0
     ? lanes(model, attempt, again)
-    : s.done(describe(model), { gap: 16, least: t.narrow ? s.room : 0 })
+    : s.done(describe(model), { gap: 16, least: t.narrow ? Math.max(s.room, taken) : 0 })
 }
 
 /** One message per row: who sends to whom over its words, notes as cards, blocks as indented bands. */
@@ -782,8 +783,7 @@ const list = (model: Sequence, attempt: Diagram.DrawAttempt): Drawn => {
   const { numbers, roots } = stepsOf(s, model, people)
   const p = pen(s, attempt.look, numbers)
   const paper = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
-  const small = (text: string, width: number) =>
-    s.words(text, "caption", { width: Math.max(40, width), fill: "text2", breaks: true })
+  const small = (text: string, width: number) => s.words(text, "caption", { width: Math.max(40, width), fill: "text2" })
   const name = nameIn(people)
   const bands: Array<() => void> = []
 
@@ -794,9 +794,10 @@ const list = (model: Sequence, attempt: Diagram.DrawAttempt): Drawn => {
     if (b?.label && people[i - 1]?.box !== box) {
       const words = small(b.label, room)
       const [x, y] = flow.place(words.width, 28)
-      s.text(`boxes/${b.id}`, "label", words, [x, y + (28 - words.height) / 2])
+      const again = Array.some(Array.take(people, i), (p) => p.box === box)
+      s.text(`boxes/${b.id}`, again ? `run${i}#label` : "label", words, [x, y + (28 - words.height) / 2])
     }
-    const card = s.card([["label", s.words(label, "label", { weight: 600, width: room - 20, breaks: true })]], [10, 4])
+    const card = s.card([["label", s.words(label, "label", { weight: 600, width: room - 20 })]], [10, 4])
     const of = { part: `participants/${id}`, parts: b === undefined ? [] : [`boxes/${b.id}`] }
     card.draw(of, [...flow.place(card.width, card.height), card.width, card.height], paper, { radius: m.radius.node })
   })
@@ -835,14 +836,14 @@ const list = (model: Sequence, attempt: Diagram.DrawAttempt): Drawn => {
     p.line(node, self ? [[a, cy - 4], [z, cy - 4], [z, cy + 4], [a, cy + 4]] : [[a, cy], [z, cy]], 4)
     s.text(key, "receiver", to, [z + 6, y + 2])
     next(Math.max(PILL, to.height + 4), 2)
-    const words = s.words(q.text, "body", { weight: q.line === "dotted" ? 400 : 500, width: wide, breaks: true })
+    const words = s.words(q.text, "body", { weight: q.line === "dotted" ? 400 : 500, width: wide })
     s.text(key, "label", words, [left, next(words.height, 14)])
   }
   const note = ({ key, q }: Node<Kinded<"note">>, [left, wide]: Span) => {
     const over = `Note over ${name(q.at)}${q.and === undefined ? "" : `, ${name(q.and)}`}`
     const card = s.card([
       ["caption", small(q.side === "over" ? over : `Note ${q.side} of ${name(q.at)}`, wide - 24)],
-      ["label", s.words(q.text, "body", { width: wide - 24, breaks: true })]
+      ["label", s.words(q.text, "body", { width: wide - 24 })]
     ], [12, 8])
     const box = [left, next(card.height, 14), wide, card.height] as const
     card.draw(key, box, { ...paper, fill: "subtle" }, { role: "note", radius: 4 })

@@ -69,7 +69,7 @@ const describe = (model: Ishikawa): string => {
 
 /** A category's twigs: level ones, and between them ones along the slant, each a row further off the spine. */
 const grow = (s: S.Sheet, kids: Kids, category: Cause, up: boolean) => {
-  const label = s.words(nameOf(category), "body", { width: 180, breaks: true })
+  const label = s.words(nameOf(category), "body", { width: 180 })
   const width = label.width + 20
   const bones: Array<Bone> = []
   let rise = FIRST
@@ -79,7 +79,7 @@ const grow = (s: S.Sheet, kids: Kids, category: Cause, up: boolean) => {
     const flat = depth % 2 === 0
     Array.forEach(up ? Array.reverse(list) : list, (cause, slot) => {
       const fill = depth > 2 ? "text2" : "text"
-      const words = s.words(nameOf(cause), "label", { width: 200, breaks: true, fill })
+      const words = s.words(nameOf(cause), "label", { width: 200, fill })
       const under = kids.get(cause.id)?.length ?? 0
       const at = (from?.at ?? 0) - (flat ? 0 : (list.length - slot) * STEP)
       const end = at - (!flat ? 0 : under > 0 ? (under + 1) * STEP : STUB) - TEXT
@@ -101,10 +101,10 @@ const grow = (s: S.Sheet, kids: Kids, category: Cause, up: boolean) => {
 }
 
 const fish = (model: Ishikawa, attempt: Diagram.DrawAttempt, kids: Kids) => {
-  const s = S.sheet("ishikawa", model, attempt, { collections })
+  const s = S.sheet("ishikawa", model, attempt, { collections, compact: true })
   const { stroke } = s.m
   const line = { stroke: "edge", strokeWidth: stroke.edge }
-  const head = s.words(model.effect, "body", { weight: 600, width: 200, breaks: true })
+  const head = s.words(model.effect, "body", { weight: 600, width: 200 })
   const tall = Math.max(head.height + 24, 48)
   const wide = head.width + 24 + tall / 2
   const cats = Array.map(kids.get(undefined) ?? [], (c, i) => grow(s, kids, c, i % 2 === 0))

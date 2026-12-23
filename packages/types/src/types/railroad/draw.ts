@@ -109,7 +109,12 @@ const pieces = (s: S.Sheet, part: string) => {
 
   const leaf = (text: string, kind: keyof typeof LEAVES, avail: number): Box => {
     const { font, italic, paint } = LEAVES[kind]
-    const words = s.words(text, "body", { font, italic, width: /\s/.test(text) ? avail - 20 : undefined })
+    const words = s.words(text, "body", {
+      keep: "words",
+      font,
+      italic,
+      width: /\s/.test(text) ? avail - 20 : undefined
+    })
     const w = Math.max(H, words.width + 20)
     const h = Math.max(H, words.height + 8)
     const radius = kind === "terminal" ? h / 2 : s.m.radius.node
@@ -239,7 +244,7 @@ const pieces = (s: S.Sheet, part: string) => {
 }
 
 export const drawing: Diagram.Drawing<Railroad> = (model, attempt) => {
-  const s = S.sheet("railroad", model, attempt, { honors: "its track is the grammar", collections })
+  const s = S.sheet("railroad", model, attempt, { collections, compact: true, honors: "its track is the grammar" })
   let top = 0
   for (const [part, rule] of s.keyed("rules", model.rules)) {
     const { layout, track, tracks } = pieces(s, part)

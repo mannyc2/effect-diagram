@@ -167,8 +167,7 @@ const plan = (s: S.Sheet, model: Sankey, [width, height]: S.At, [lo, hi]: S.At) 
   const labels = Array.map(placed.nodes, ({ height: tall, value, x, y }, i) => {
     const name = model.nodes[i]?.name ?? ""
     const text = model.showValues ?? SHOW_VALUES ? `${name} ${valueOf(model, value)}` : name
-    const least = s.least(text, "caption")
-    const set = (room: number) => s.words(text, "caption", { width: Math.max(least, room), breaks: true })
+    const set = (room: number) => s.words(text, "caption", { keep: "pieces", width: room })
     const inner = set(width / 2)
     const edge = x <= left || x >= right
     const after = edge ? x > left : x >= width / 2

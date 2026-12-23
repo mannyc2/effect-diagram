@@ -162,7 +162,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, attempt) => {
   const avail = inner - (beside ? legendW + gap : 0)
   const names = Array.map(axes, (a, row) => {
     const turn = (TAU * row) / axes.length
-    const words = s.words(name(a), "caption", { fill: "text2", width: avail / 4 })
+    const words = s.words(name(a), "caption", { fill: "text2", keep: "pieces", width: avail / 4 })
     return { ux: Math.sin(turn), uy: -Math.cos(turn), words, of: { part: `axes/${a.id}`, key: a.id, row } }
   })
   // The largest share of its size at which the rim's margin and every name fit across: each side reaches

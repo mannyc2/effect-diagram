@@ -42,17 +42,17 @@ export const drawing: Diagram.Drawing<Kanban> = (model, attempt) => {
 
   const cardsOf = (column: string) =>
     Array.map(Array.getSomes(Array.map(placesIn(model.cards, column), (i) => Array.get(keyed, i))), ([part, c]) => {
-      const words = s.words(c.name, "body", { width, breaks: true })
+      const words = s.words(c.name, "body", { width })
       if (inked(Array.join(words.box.lines, "")) > inked(c.name)) {
         const message = `a word of ${c.name} is broken with a hyphen to fit ${Math.round(width)} px`
         s.say("wrapped", Part.pointer([...String.split(part, "/"), "name"]), message)
       }
       // The ticket, the assignee and the priority on one line, or each on its own: a name is not broken at a dot.
       const about = Array.filter([c.ticket ?? "", c.assigned ?? "", c.priority ?? ""], String.isNonEmpty)
-      const one = s.words(Array.join(about, " · "), "caption", { fill: "text2" })
+      const one = s.words(Array.join(about, " · ") || undefined, "caption", { fill: "text2" })
       const meta = one.width <= width
         ? one
-        : s.words(Array.join(about, " ·\n"), "caption", { width, fill: "text2", breaks: true })
+        : s.words(Array.join(about, " ·\n"), "caption", { width, fill: "text2" })
       const stripe = /high/i.test(c.priority ?? "")
         ? "danger"
         : /low/i.test(c.priority ?? "")
@@ -64,7 +64,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, attempt) => {
     const cards = cardsOf(id)
     return {
       key: `columns/${id}`,
-      name: s.words(name, "body", { weight: 600, width, breaks: true }),
+      name: s.words(name, "body", { weight: 600, width }),
       cards,
       height: Number.sumAll(Array.map(cards, (c) => c.height + 2 * g))
     }

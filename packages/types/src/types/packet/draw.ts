@@ -73,7 +73,7 @@ const grid = (s: S.Sheet, model: Packet) => {
   /** Words in `width` at the body's size, or the caption's; none where neither goes in two lines. */
   const inside = (label: string, width: number) =>
     Array.findFirst(
-      Array.map(["body", "caption"] as const, (step) => () => s.words(label, step, { width })),
+      Array.map(["body", "caption"] as const, (step) => () => s.words(label, step, { keep: "words", width })),
       (set) => Option.liftPredicate(set(), (w) => w.width <= width && w.box.lines.length <= 2)
     )
   const cells = Array.flatMap(fieldsOf(model), ({ id, label, part, pieces }) =>
@@ -84,6 +84,7 @@ const grid = (s: S.Sheet, model: Packet) => {
     }))
   const moved: Array<string> = []
   let y = 0
+  let right = 0
   for (const row of Record.values(Array.groupBy(cells, (c) => `${c.row}`))) {
     const above: Array<number> = []
     const numbers = Array.flatMap(showBits ? Array.sortWith(row, (c) => c.x, Order.Number) : [], (c) => {
@@ -108,6 +109,7 @@ const grid = (s: S.Sheet, model: Packet) => {
     for (const { id, label, name, nth, own, part, w, words, x } of row) {
       const paint = { fill: "surface", stroke: "border", strokeWidth: s.m.stroke.border }
       s.rect(part, name, [x, y, w, h], paint, { radius: 4 })
+      right = Math.max(right, x + w)
       if (nth === 1) s.put(part, [x + w / 2, y + h / 2])
       if (Option.isSome(words)) {
         s.text(part, own, words.value, [x + w / 2, y + (h - words.value.height) / 2], { anchor: "middle" })
@@ -115,6 +117,7 @@ const grid = (s: S.Sheet, model: Packet) => {
         const below = s.words(label, "caption")
         const left = Math.max(0, x + w / 2 - below.width / 2)
         const line = D.placeLane(under, left, left + below.width, 8)
+        right = Math.max(right, left + below.width)
         s.text(part, own, below, [left, y + h + 4 + line * (below.height + 2)])
         moved.push(id)
       }
@@ -122,6 +125,8 @@ const grid = (s: S.Sheet, model: Packet) => {
     y += h + (under.length === 0 ? 0 : 4 + under.length * 18) + GAP
   }
   if (moved.length > 0) s.say("moved-label", "/fields", `${Array.join(moved, ", ")}: labels under their rows`)
+  // A bit's number may stand in the margin.
+  return right
 }
 
 const list = (s: S.Sheet, model: Packet) => {
@@ -130,7 +135,7 @@ const list = (s: S.Sheet, model: Packet) => {
   let y = 0
   for (const { label, part, pieces, span } of fieldsOf(model)) {
     const top = y
-    const words = s.words(label, "body", { width: inner, breaks: true })
+    const words = s.words(label, "body", { width: inner })
     const bits = s.words(span, "caption", { fill: "text2" })
     const beside = words.width + 8 + bits.width <= inner
     const [x, down] = beside
@@ -149,16 +154,17 @@ const list = (s: S.Sheet, model: Packet) => {
     s.put(part, [inner / 2, (top + y) / 2])
     y += 10
   }
+  return inner
 }
 
 export const drawing: Diagram.Drawing<Packet> = (model, attempt) => {
   const s = S.sheet("packet", model, attempt, {
+    compact: true,
     honors: "its fields sit at their bits",
     collections: [{ key: "fields", id: "id" }]
   })
   const form = attempt.settings.direction === "TB" ? list : grid
-  form(s, model)
-  return s.done(describe(model))
+  return s.done(describe(model), { least: form(s, model) })
 }
 
 export const drawable: Diagram.Drawable<Packet> = {

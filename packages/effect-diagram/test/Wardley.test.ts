@@ -71,6 +71,15 @@ deaccelerator "Inertia" [0.2, 0.3]`)
     expect(model(text)).toEqual(m)
   })
 
+  it.effect("a look's fill for notes does not paint the halo a note's words stand on", () =>
+    Effect.gen(function*() {
+      const m = model("wardley-beta\nnote \"Standardising\" [0.3, 0.8]")
+      const look = { rules: [{ when: { role: "note" as const }, set: { fill: "danger" } }] }
+      const { scene: { marks } } = yield* draw({ ...m, look })
+      const fills = Array.flatMap(marks, (x) => String.startsWith(x.id, "notes/") ? [[x._tag, x.paint?.fill]] : [])
+      expect(fills).toEqual([["Rect", "canvas"], ["Text", "text"]])
+    }))
+
   it("refuses a place past 100 and drops a link to no node, saying so", () => {
     expect(Formatter.format(reading.fail("wardley-beta\ncomponent A [1.5, 120]"))).toContain("percentage")
     const r = read("wardley-beta\ncomponent A [0.5, 0.5]\nA -> Nowhere")

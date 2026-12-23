@@ -32,6 +32,29 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
 
   it.effect("the corpus law holds on Mermaid's 38 examples", () => laws.verifyCorpusEffect(docs, "sequence", 38))
 
+  it.effect("a head with an empty label is as high as one with a word", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ participants: [{ id: "a", label: "" }, { id: "b", label: "b" }], steps: [] })
+      expect(box(scene, "participants/a").height).toBe(box(scene, "participants/b").height)
+    }))
+
+  it.effect("the list form says a box twice where its participants stand apart, under two ids", () =>
+    Effect.gen(function*() {
+      const participants = [{ id: "a", box: "q" }, { id: "b" }, { id: "c", box: "q" }]
+      const model = { participants, boxes: [{ id: "q", label: "Queue" }], steps: [] }
+      const { scene } = yield* draw(model, undefined, { engine: "list" })
+      const named = Array.filter(scene.marks, (m) => isText(m) && m.part === "boxes/q")
+      expect(Array.map(named, (m) => m.id)).toEqual(["boxes/q#label", "boxes/q#run2#label"])
+    }))
+
+  it.effect("heads too wide for a phone give way to the list, not take the margin", () =>
+    Effect.gen(function*() {
+      const participants = Array.makeBy(4, (i) => ({ id: `Participant${i}` }))
+      const model = { participants, steps: [{ type: "message" as const, from: "Participant0", to: "Participant3" }] }
+      const { scene } = yield* draw(model, 390)
+      expect(scene.width - Scene.bounds(scene.marks).x - Scene.bounds(scene.marks).width).toBeGreaterThanOrEqual(15)
+    }))
+
   it.effect("gives each message's words room between its two lifelines: the columns' gaps are a longest path", () =>
     Effect.gen(function*() {
       // Wide, at its own width: every message from i to j is an item spanning lines i..j, so the gaps between them

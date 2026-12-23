@@ -197,7 +197,7 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
   const set = (lines: ReadonlyArray<Line>, width?: number) => {
     const words = Array.map(lines, ({ step, style, text }) => {
       const weight = ["bold", "600", "700"].includes(style["font-weight"] ?? "") ? 600 : undefined
-      return s.words(text, step, { weight, width, fill: css(style["color"]) ?? "text" })
+      return s.words(text, step, { keep: "pieces", weight, width, fill: css(style["color"]) ?? "text" })
     })
     const height = Number.sumAll(Array.map(words, (w) => w.height))
     return { words, width: Math.max(0, ...Array.map(words, (w) => w.width)), height }

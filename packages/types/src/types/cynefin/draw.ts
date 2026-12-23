@@ -107,7 +107,7 @@ const plan = (s: S.Sheet, model: Cynefin) => {
   const most = Math.max(100, s.room) / 2
   const wrap = Math.max(120, most - 2 * MARGIN)
   const card = (said: string, fill = "text") => {
-    const words = s.words(said, "body", { width: Math.min(200, wrap - 2 * PADX), fill })
+    const words = s.words(said, "body", { keep: "words", width: Math.min(200, wrap - 2 * PADX), fill })
     return { words, width: words.width + 2 * PADX, height: Math.max(words.height, words.font.size * 1.5) + 2 * PADY }
   }
   const block = (name: Name) => {
@@ -122,7 +122,7 @@ const plan = (s: S.Sheet, model: Cynefin) => {
       { id: `label.${name}`, words: s.words(title, "heading", { weight: 600 }) },
       ...Array.map(model.showDescriptions === false ? [] : notes, (note, i) => ({
         id: `note.${name}.${i}`,
-        words: s.words(note, "caption", { italic: true, width: wrap, fill: "text2" })
+        words: s.words(note, "caption", { keep: "words", italic: true, width: wrap, fill: "text2" })
       }))
     ]
     const cards = Array.map(shown, ([part, i]) => ({ part, ...card(i.text) }))
@@ -303,7 +303,7 @@ const moves = (s: S.Sheet, model: Cynefin, p: Plan, taken: ReadonlyArray<S.Box>)
       paint: { stroke: "text2" }
     })
     if (!v.label) return []
-    const words = s.words(v.label, "caption", { width: 200 })
+    const words = s.words(v.label, "caption", { keep: "words", width: 200 })
     const w = words.width + 16
     const h = words.height + 8
     const spots = Array.map(Array.cartesian([0, 16, 32, 48, 64], [0.5, 0.4, 0.6, 0.3, 0.7]), ([push, t]): S.Box => {
@@ -327,7 +327,7 @@ export const drawable: Diagram.Drawable<Cynefin> = {
   name: "cynefin",
   describe,
   drawing: (model, attempt) => {
-    const s = S.sheet("cynefin", model, attempt, { collections })
+    const s = S.sheet("cynefin", model, attempt, { collections, compact: true })
     const p = plan(s, model)
     ground(s, p, model.seed || 7919)
     const taken = Array.flatMap(NAMES, (name) => write(s, name, p))

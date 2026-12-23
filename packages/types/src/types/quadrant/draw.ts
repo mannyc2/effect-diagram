@@ -124,7 +124,8 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, attempt) => {
   const s = S.sheet("quadrantChart", model, attempt, { honors: ["Size"], collections })
   const { g, ink } = s
   // The axes' ends: up in a column left of the plot, across in a row under it, or over it when it has no points.
-  const end = (text: string | undefined, width: number) => s.words(text, "caption", { width, fill: "text2" })
+  const end = (text: string | undefined, width: number) =>
+    s.words(text, "caption", { keep: "pieces", width, fill: "text2" })
   const y1 = end(model.yAxis?.high, s.room / 4)
   const y0 = end(model.yAxis?.low, s.room / 4)
   const left = Math.max(y1.width, y0.width)
@@ -148,7 +149,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, attempt) => {
     const strokeWidth = ((own.strokeWidth ?? 0) * w) / natW
     const r = (Math.min(own.radius ?? 5, 200) * w) / natW
     const [cx, cy] = s.put(part, [x + p.x * w, (1 - p.y) * h])
-    const words = s.words(p.label, "caption", { width: w / 3 })
+    const words = s.words(p.label, "caption", { keep: "pieces", width: w / 3 })
     const paint = strokeWidth > 0 ? { fill, stroke, strokeWidth } : ink.outline(fill)
     const disc: D.Box = [cx - r, cy - r, 2 * r, 2 * r]
     return st.hidden === true
@@ -157,7 +158,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, attempt) => {
   })
   const tiles = Array.map(TILES, (t) => {
     const box: D.Box = [x + (t.across * (w + g)) / 2, (t.down * (h + g)) / 2, (w - g) / 2, (h - g) / 2]
-    const words = s.words(model.quadrants?.[t.q], "body", { width: box[2] - 4 * g, fill: "text2" })
+    const words = s.words(model.quadrants?.[t.q], "body", { keep: "pieces", width: box[2] - 4 * g, fill: "text2" })
     const spot = (y: number): D.Box => [box[0] + (box[2] - words.width) / 2, box[1] + y, words.width, words.height]
     const top = 2 * g
     const low = box[3] - 2 * g - words.height

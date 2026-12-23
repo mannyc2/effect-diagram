@@ -179,7 +179,7 @@ const chartOf = (model: XyChart, attempt: Diagram.DrawAttempt) => {
   const nice = !exact && Math.max(Math.abs(lo), Math.abs(hi)) < LARGEST / 10
   const inner = width - s.frame[0]
   const step: D.Step = vertical ? "caption" : "body"
-  const axis = { weight: 600, fill: "text2", breaks: true } as const
+  const axis = { weight: 600, fill: "text2" } as const
   const titled = Array.filter(series, (x) => Boolean(x.title) && model.legend !== false)
   return {
     s,
@@ -207,8 +207,7 @@ const chartOf = (model: XyChart, attempt: Diagram.DrawAttempt) => {
     /** A row's or a value's words, in its own step. */
     step,
     /** A category's label in a width, never broken inside a word. */
-    label: ({ label }: Row, room: number, fill = "text") =>
-      s.words(label, step, { fill, width: Math.max(room, s.least(label, step)), breaks: true }),
+    label: ({ label }: Row, room: number, fill = "text") => s.words(label, step, { fill, keep: "pieces", width: room }),
     scale: (range: S.At) => Scale.make({ kind: "linear", domain: [lo, hi], range, nice }),
     /** Bars start at 0, which a bar chart's axis holds; a line chart's axis line lies at 0 or the plot's low edge. */
     baseOf: ({ domain: [low = 0, high = 0] }: Scale.Scale) => {
@@ -378,7 +377,7 @@ const across = (c: Chart_): Laid => {
       width = Math.max(width, words.width + beside - 0.5 > inner ? words.width + beside : 0)
       // Grid lines run through the label rows.
       write(c, row, "label", words, [0, y], { halo: true })
-      put(inner - value.width, y + (value.words[0]?.words.height ?? 0) / 2)
+      put(Math.max(words.width + 4 * g, inner - value.width), y + (value.words[0]?.words.height ?? 0) / 2)
       y += words.height + g
       draw(y, [y - g, block + 2 * g])
       y += block + 4 * g
@@ -601,7 +600,7 @@ const drawing: Diagram.Drawing<XyChart> = (model, attempt) => {
     height += 3 * g
     for (const [row, l, note] of laid.listed) {
       const text = `${note}: ${Chart.formatNumber(c.valueOf(row, l) ?? 0)} (${row.label})`
-      const words = s.words(text, "caption", { fill: "text2", width: inner, breaks: true })
+      const words = s.words(text, "caption", { fill: "text2", width: inner })
       const [dx, dy] = c.moved(row)
       s.over.text(row.of, `${l.name}#note`, words, [dx, height + dy], { role: "note" })
       height += words.height + g

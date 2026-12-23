@@ -76,6 +76,8 @@ interface Own {
   readonly names?: ReadonlyArray<string>
   /** The engines a model may name, a type with more than one drawing, this one first. */
   readonly engines?: ReadonlyArray<string>
+  /** Half the margin at a wide size. */
+  readonly compact?: boolean
 }
 
 /** The name of a mark that goes with another of its part's: `label#back`. */
@@ -126,10 +128,7 @@ export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
       if (w.height > 0 && halo !== false && halo !== 0) {
         const shown = globalThis.Number(halo)
         const paint = shown < 1 ? { fill: "canvas", opacity: shown } : { fill: "canvas" }
-        rect(of, under(name, "back"), D.textBox(w.box, x, top, anchor), paint, {
-          role: o.role ?? "label",
-          radius: 3
-        })
+        rect(of, under(name, "back"), D.textBox(w.box, x, top, anchor), paint, { role: "label", radius: 3 })
       }
       const set = { x, y: top + ascent, lines, widths, font: w.font, anchor, paint: { fill: w.fill } }
       out.push({ _tag: "Text", ...base(of, name, "label", o), ...set })
@@ -315,7 +314,7 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const m = look.metrics
   const g = m.space.grid
   const width = Math.min(given ?? Infinity, m.maxWidth[type] ?? Infinity)
-  const margin = D.marginOf(m, width, true)
+  const margin = D.marginOf(m, width, own.compact !== true)
   const room = width - 2 * margin
   const layers = { under: Array.empty<Scene.Mark>(), marks: Array.empty<Scene.Mark>(), over: Array.empty<Scene.Mark>() }
   const { points, problems, ...answers } = answered(type, model, settings, own, m.font.size)
@@ -329,26 +328,29 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     o: D.FontStyle & {
       readonly width?: number | undefined
       readonly fill?: string
-      /** Whether a word wider than the width breaks, and into how many lines at most. */
-      readonly breaks?: boolean
+      /** What wider than the width stays whole and reaches past it: a word, or a piece of one, as at its hyphens. */
+      readonly keep?: "words" | "pieces"
+      /** How many lines there are at most. */
       readonly rows?: number
     } = {}
   ): Words => {
     const font = D.fontOf(m, step, o)
-    const wrap = o.width === undefined || o.width === Infinity ? {} : { maxWidth: o.width }
-    const box = o.breaks === true
-      ? measure({ text: text ?? "", font, ...wrap, maxLines: o.rows })
-      : D.wrapWhole(measure, text ?? "", font, o.width)
+    const said = text ?? ""
+    const { rows, width = Infinity } = o
+    const maxWidth = o.keep === "pieces" ? Math.max(width, widest(measure, font, said)) : width
+    const box = o.keep === "words"
+      ? D.wrapWhole(measure, said, font, width)
+      : measure({ text: said, font, maxWidth: maxWidth < Infinity ? maxWidth : undefined, maxLines: rows })
     return {
       given: text !== undefined,
       box,
       font,
       fill: o.fill ?? "text",
-      width: text ? box.width : 0,
-      height: text ? box.height : 0
+      width: text === undefined ? 0 : box.width,
+      height: text === undefined ? 0 : box.height
     }
   }
-  const title = words(model.title, "title", { width: room })
+  const title = words(model.title || undefined, "title", { width: room })
   const top = (gap: number) => margin + (title.height === 0 ? 0 : title.height + gap)
   const laid = () => [...layers.under, ...layers.marks, ...layers.over]
   /** The box what is drawn takes: a halo or an empty press target may reach past it, into the margin. */
@@ -371,8 +373,6 @@ export const sheet = <M extends { readonly title?: string; readonly description?
       return Array.zip(Array.map(ids, (id) => `${key}/${id}`), list)
     },
     words,
-    /** How wide words are at the least, none broken but where a hyphen or the like lets them. */
-    least: (text: string, step: D.Step): number => widest(measure, D.fontOf(m, step), text),
     say,
     ink,
     /** The colour of words on a fill: the look's, or a swatch of the ones that read on it in each scheme. */
@@ -421,7 +421,7 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     ) => {
       const flow = D.flowWrap(0, 0, width, 5 * g, g)
       const placed = Array.map(items, (item) => {
-        const set = words(item.text, "caption", { fill: "text2", width: Math.max(3 * g, width - 5 * g), breaks: true })
+        const set = words(item.text, "caption", { fill: "text2", width: Math.max(3 * g, width - 5 * g) })
         const [x, y] = flow.place(5 * g + set.width, set.height)
         return { ...item, set, x, y }
       })
@@ -518,8 +518,8 @@ export const round = ([x, y, w, h]: Box, l: Words, gap: number, ways = SIDES_FIR
     ]))
 
 /**
- * Where each label goes, in turn: the first of its spots, each moved to lie within `within`, that is over the fewest
- * words, then the fewest marks and lines, then the least of the marks; and what it is over there, a word counted as
+ * Where each label goes, in turn: the first of its spots, each moved to lie within the box (an only one stays where
+ * it was put), that is over the fewest words, then the fewest marks and lines, then the least of the marks; and what it is over there, a word counted as
  * 100, a mark or a line as 1.
  */
 export const dodge = (
@@ -530,7 +530,9 @@ export const dodge = (
   const words: Array<Box> = []
   return Array.map(labels, (spots) => {
     const [spot, cost] = D.cheapest(
-      Array.map(spots, ([x, y, w, h]): Box => [D.clamp(x, px, px + pw - w), D.clamp(y, py, py + ph - h), w, h]),
+      spots.length === 1
+        ? spots
+        : Array.map(spots, ([x, y, w, h]): Box => [D.clamp(x, px, px + pw - w), D.clamp(y, py, py + ph - h), w, h]),
       (s) => {
         const least = 1000 * s[2] * s[3]
         return Array.reduce(

@@ -70,7 +70,7 @@ const slotsOf = (s: S.Sheet, model: Pie, attempt: Diagram.DrawAttempt, natural: 
   const total = Number.sumAll(Array.map(shown, (x) => x.value))
   let turn = 0
   return Array.map(shown, ({ label, part, row, style, value }) => {
-    const share = total > 0 ? value / total : 0
+    const share = total > 0 ? Math.max(0, value) / total : 0
     const from = turn
     turn += share * TAU
     const percent = Chart.percent(share)
@@ -98,8 +98,14 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
     return [d, d * most + 2 * pull]
   }
 
+  /** The slices' names in one width: `free`, or what the widest piece of a word takes. */
+  const named = (free: number) => {
+    const kept = Array.map(slots, (x) => s.words(x.label, "body", { keep: "pieces", width: free }).width)
+    return Array.map(slots, (x) => s.words(x.label, "body", { width: Math.max(free, ...kept) }))
+  }
+
   /** Past eight slices: each labelled outside, its name over its figure, joined to its rim by a leader. */
-  const direct = (): readonly [...At: S.At, d: number] => {
+  const direct = (): readonly [...At: S.At, d: number, least: number] => {
     const space = 6 * g
     const elbow = 3 * g
     const line = m.type.body.line / 2
@@ -108,14 +114,12 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
       slots,
       (x) => s.words(showData ? `${x.written}  ${x.percent}` : x.percent, "caption", { fill: "text2" })
     )
-    // A name takes the width the widest word or figure does, when the room leaves less.
-    const names = Array.map(slots, (x) => s.words(x.label, "body", { width: free }))
-    const col = Number.ReducerMax.combineAll(Array.map([...names, ...figures], (w) => w.width))
-    const labels = Array.zipWith(slots, figures, (x, figure) => ({
-      x,
-      name: s.words(x.label, "body", { width: Math.max(free, col) }),
-      figure
-    }))
+    const names = named(Math.max(free, ...Array.map(figures, (w) => w.width)))
+    const col = Math.max(...Array.map([...names, ...figures], (w) => w.width))
+    const labels = Array.map(
+      Array.zip(slots, Array.zip(names, figures)),
+      ([x, [name, figure]]) => ({ x, name, figure })
+    )
     const [d, frame] = fit(room - 2 * (col + space))
     for (const [sign, anchor] of [[1, "start"], [-1, "end"]] as const) {
       const y = (l: (typeof labels)[number]) => at(0, 0, frame / 2 + elbow, l.x.mid)[1] - line
@@ -133,11 +137,11 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
         s.over.text(x.of, "figure", figure, [lx, top + name.height], { anchor })
       })
     }
-    return [0, 0, d]
+    return [0, 0, d, 0]
   }
 
   /** A table beside or below: names wrap only when the room is narrower than the table, never in a word. */
-  const table = (): readonly [...At: S.At, d: number] => {
+  const table = (): readonly [...At: S.At, d: number, least: number] => {
     const { direction } = attempt.settings
     const side = model.legend ?? (direction === "TB" || direction === "BT" ? "bottom" : "right")
     const beside = side === "left" || side === "right"
@@ -147,13 +151,15 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
     const shareW = Math.max(0, ...Array.map(shares, (w) => w.width))
     const columns = 9 * g + shareW + (showData ? Math.max(0, ...Array.map(values, (w) => w.width)) + 4 * g : 0)
     const free = (beside ? room - ((natural * 2) / 3) * most - 2 * pull - gap : room) - columns
-    const names = Array.map(slots, (x) => s.words(x.label, "body", { width: free }))
+    const names = named(free)
     const wide = Math.max(0, ...Array.map(names, (n) => n.width)) + columns
     const rows = Array.map(names, (n) => Math.max(n.height, m.type.body.line) + 2 * g)
     const tall = Math.max(0, Number.sumAll(rows) - 2 * g)
     const [d, frame] = fit(beside ? room - gap - wide : room)
     if (beside && model.legend !== undefined && frame + gap + wide > room + 0.5) {
-      s.say("too-narrow", "/legend", `the legend at the ${side} keeps the pie from fitting ${room + s.frame[0]} px`)
+      const fix = [{ op: "remove" as const, path: "/legend" }]
+      const message = `the legend at the ${side} keeps the pie from fitting ${room + s.frame[0]} px`
+      s.say("too-narrow", "/legend", message, { fix })
     }
     const hole = ring * d * Math.SQRT1_2
     const held = side === "center" && wide <= hole && tall <= hole
@@ -183,13 +189,13 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
       cell("legend-share", shares[i], lx + wide, "end")
       y += rows[i] ?? 0
     })
-    return [cx, cy, d]
+    return [cx, cy, d, beside ? frame + gap + wide : Math.max(frame, wide)]
   }
 
   if (slots.length > 8 && model.legend !== undefined) {
     s.say("moved-label", "/legend", "past eight slices each is labelled at its slice; no legend")
   }
-  const [cx, cy, d] = slots.length > 8 ? direct() : table()
+  const [cx, cy, d, least] = slots.length > 8 ? direct() : table()
   const off: Array<string> = []
   const drawn = Array.filter(slots, (x) => x.share > 0)
   if (drawn.length === 0) {
@@ -217,7 +223,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
     const where = `${off.length === 1 ? "its slice" : "their slices"}; it is in the legend`
     s.say("moved-label", "/slices", `the share of ${Array.join(off, ", ")} does not fit on ${where}`, { related: off })
   }
-  return s.done(describe(model), { gap: s.gap("pie", "title", 6 * g), points: { center: { x: cx, y: cy } } })
+  return s.done(describe(model), { gap: s.gap("pie", "title", 6 * g), least, points: { center: { x: cx, y: cy } } })
 }
 
 export const drawable: Diagram.Drawable<Pie> = {

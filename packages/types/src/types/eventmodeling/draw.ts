@@ -50,7 +50,7 @@ const lane = (f: Frame) => {
   const { ns } = split(f.entity)
   const [group] = KINDS[f.kind]
   const [own = "", prefix = ""] = LANES[group] ?? []
-  return ns === undefined ? { order: 2 * group, name: own } : { order: 2 * group + 1, name: prefix + ns }
+  return ns === undefined || ns === "" ? { order: 2 * group, name: own } : { order: 2 * group + 1, name: prefix + ns }
 }
 
 /** The lanes top down: a group's own, then one a namespace. */
@@ -88,7 +88,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
     const from = Array.map(f.sources ?? [], (id) => indexOf(frames, (q) => q.id === id))
     const last = Option.getOrElse(Array.findLastIndex(Array.take(laneOf, i), (l) => l !== laneOf[i]), () => -1)
     Array.forEach(from, (j, k) => {
-      if (j >= i) omit(["frames", f.id, "sources", k], `frame ${f.id} is fed by one not before it: no arrow`)
+      if (j >= i) omit(["frames", keys[i] ?? "", "sources", k], `frame ${f.id} is fed by one not before it: no arrow`)
     })
     const all = from.length > 0 ? Array.dedupe(from) : f.reset === true ? [] : [last]
     return Array.flatMap(all, (j) => (j >= 0 && j < i ? [[j, i] as const] : []))
@@ -96,25 +96,18 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
   const far = Array.filter(arrows, ([a, b]) => b - a > 1)
   const rails = D.packLanes1D(far, 1)
   const left = narrow && rails.count > 0 ? (rails.count + 1) * 2 * g : 0
-  // Narrow, a lane steps its cards in by three grid steps, or by what a third of the room holds.
-  const room = Math.min(s.room, 32 * em) - left - 6 * g
-  const step = narrow ? Math.min(3 * g, room / 3 / Math.max(1, lanes.length - 1)) : 0
-  const width = narrow ? room - step * (lanes.length - 1) : 12 * em
+  // Narrow, a lane steps its cards in by three grid steps, or by what a third of the room holds, none under a grid step.
+  const room = (s.room < Infinity ? s.room : 22 * em) - left - 6 * g
+  const third = room / 3 / Math.max(1, lanes.length - 1)
+  const step = !narrow || third < g ? 0 : Math.min(3 * g, third)
+  const most = Math.max(6 * em, narrow ? 2 * m.label.wrap * em : 12 * em)
+  const width = narrow ? D.clamp(room - step * (lanes.length - 1), 6 * em, most) : most
   const small = (text: string | undefined) => s.words(text, "caption", { width, fill: "text2" })
-  const under = Array.map([
-    ...Array.map(notes, (n) => ({ on: n.frame, text: n.text, fill: "muted" })),
-    ...Array.map(specifications, (n) => ({ on: n.frame, text: spec(n), fill: "subtle" }))
-  ], (n, i) => {
-    const part = i < notes.length ? `notes/#${i}` : `specifications/#${i - notes.length}`
-    const at = indexOf(frames, (f) => f.id === n.on)
-    if (at < 0) omit(String.split(part, "/"), `${part} is on ${n.on}, no frame`)
-    return { ...n, at, part, card: s.card([["", s.words(n.text, "caption", { width })]]) }
-  })
   Array.forEach(data, (d) => {
     const shown = Array.some(frames, (f) => f.ref === d.id)
     if (!shown || d.value === "") omit(["data", d.id], `data ${d.id} ${shown ? "is empty" : "is shown by no frame"}`)
   })
-  const cards = Array.map(frames, (f, i) => {
+  const plain = Array.map(frames, (f, i) => {
     const part = `frames/${keys[i]}`
     const { name, ns } = split(f.entity)
     const block = Option.getOrUndefined(Array.findFirst(data, (d) => d.id === f.ref))
@@ -123,10 +116,19 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
       ["", s.words(name, "label", { weight: 600, width })],
       ["data", small(block?.value ?? f.data), block && { part: `data/${block.id}`, id: part }]
     ])
-    const mine = Array.filter(under, (n) => n.at === i)
     const w = narrow ? width + 6 * g : Math.max(6 * em + 6 * g, card.width)
-    return { part, tint: KINDS[f.kind][2], card, w, notes: mine, h: card.height }
+    return { part, tint: KINDS[f.kind][2], card, w, h: card.height }
   })
+  const under = Array.map([
+    ...Array.map(notes, (n) => ({ on: n.frame, text: n.text, fill: "muted" })),
+    ...Array.map(specifications, (n) => ({ on: n.frame, text: spec(n), fill: "subtle" }))
+  ], (n, i) => {
+    const part = i < notes.length ? `notes/#${i}` : `specifications/#${i - notes.length}`
+    const at = indexOf(frames, (f) => f.id === n.on)
+    if (at < 0) omit(String.split(part, "/"), `${part} is on ${n.on}, no frame`)
+    return { ...n, at, part, card: s.card([["", s.words(n.text, "caption", { width: (plain[at]?.w ?? 0) - 6 * g })]]) }
+  })
+  const cards = Array.map(plain, (c, i) => ({ ...c, notes: Array.filter(under, (n) => n.at === i) }))
   const deep = (c: (typeof cards)[number]) => Number.sumAll(Array.map(c.notes, (n) => n.card.height + g))
   const names = Array.map(lanes, (l) => s.words(l, "caption", { weight: 600, width, fill: "text2" }))
   const lw = Array.reduce(names, 0, (most, n) => Math.max(most, n.width)) + 6 * g

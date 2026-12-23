@@ -86,8 +86,7 @@ const style: F.Statement = /*#__PURE__*/ (() => {
   return {
     line: { re: `style\\s+${on.re}\\s+(\\S.*)` },
     read: ([ids, raw = ""], cx) => {
-      const said: F.Fields = {}
-      on.read(said, [ids], cx)
+      const said = F.taken(on, [ids], cx)
       const pairs = [...String.matchAll(raw, PAIR)]
       const read = Array.join(Array.map(pairs, ([all]) => all), "")
       if (read !== raw) {
@@ -130,7 +129,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
         ...union,
         read: (got, cx) => {
           union.read(got, cx)
-          const made = [...cx.parts("overlaps")].at(-1) ?? {}
+          const made = cx.parts("overlaps").at(-1) ?? {}
           const sets = made["sets"] = sorted(made["sets"])
           const lost = Array.filter(sets, (s) => cx.find("sets", s) === undefined)
           if (sets.length < 2) cx.fail("a union names two or more sets")
@@ -144,7 +143,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       ...text,
       read: (got, cx) => {
         text.read(got, cx)
-        const made = [...cx.parts("texts")].at(-1) ?? {}
+        const made = cx.parts("texts").at(-1) ?? {}
         const under = cx.column() > 1 ? cx.model["region"] : undefined
         if ((made["in"] ?? under) === undefined) return cx.fail("a text names its sets, or is indented under them")
         made["in"] = sorted(made["in"] ?? under)

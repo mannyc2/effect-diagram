@@ -50,7 +50,7 @@ const node: F.Statement = {
     if (id === "" && words === undefined) return false
     const said = { name: words === undefined ? id : unquoted(words), ...fieldsOf(data, cx) }
     const { name } = said
-    const column = Array.fromIterable(cx.parts("columns")).at(-1)
+    const column = cx.parts("columns").at(-1)
     const level = globalThis.Number(cx.model["level"] ??= cx.column())
     if (cx.column() < level) return cx.fail(`${name} is indented less than its column`)
     if (cx.column() === level) return void cx.add("columns", { id: fresh(cx, "columns", id || name), name })

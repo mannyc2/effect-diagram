@@ -77,7 +77,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     // After the first entry, a line that starts with `title` is one more.
     F.unwritten({
       ...meta,
-      read: (got, cx) => Array.isReadonlyArrayEmpty([...cx.parts("entries")]) ? meta.read(got, cx) : false
+      read: (got, cx) => Array.isReadonlyArrayEmpty(cx.parts("entries")) ? meta.read(got, cx) : false
     }),
     forms.group("entries", entry, { tree: true })
   ]

@@ -10,6 +10,12 @@ describe("kit/Mermaid text", () => {
     expect(K.replaceWith("none", /\d/g, () => "x")).toBe("none")
   })
 
+  it("clean: an entity by its name or its number, in tens or sixteens; one that names nothing stays", () => {
+    expect(K.clean("#copy; #169; #xA9; #35;")).toBe("© © © #")
+    expect(K.clean("#nope; #xD800; #1114112;")).toBe("#nope; #xD800; #1114112;")
+    expect(K.cleanXml("&lt;b&gt; &#65; &65;")).toBe("<b> A &65;")
+  })
+
   it("unescape: \\x as x, or as the table maps it; a \\ before a line break only with breaks", () => {
     expect(K.unescape("a\\\"b\\\\c")).toBe("a\"b\\c")
     expect(K.unescape("a\\nb\\tc", { n: "\n" })).toBe("a\nb" + "tc")

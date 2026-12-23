@@ -74,7 +74,7 @@ const link: F.Piece<{ readonly id: string; readonly kind: string; readonly label
 const shared: F.Piece<{ readonly shared: boolean }> = {
   re: "global",
   read: (to, _, cx) => {
-    const [one = { id: "global" }] = Array.filter(Array.fromIterable(cx.parts("flows")), (f) => f["shared"] === true)
+    const [one = { id: "global" }] = Array.filter(cx.parts("flows"), (f) => f["shared"] === true)
     Object.assign(to, { id: one["id"], shared: true })
   },
   write: ({ shared }) => (shared === true ? "global" : undefined)

@@ -50,9 +50,8 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     {
       line: { re: "(:\\s.*)" },
       read: (got, cx) => {
-        const last = Array.fromIterable(cx.parts("periods")).at(-1)
-        const said: F.Fields = {}
-        events.read(said, got, cx)
+        const last = cx.parts("periods").at(-1)
+        const said = F.taken(events, got, cx)
         if (last === undefined) return cx.fail("events need a period before them, such as 2004 : Facebook")
         F.merge(last, said)
       }

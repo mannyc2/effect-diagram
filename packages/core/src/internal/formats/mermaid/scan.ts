@@ -18,59 +18,27 @@ export const joinLines = (text: string, more: (line: string) => boolean): Array<
   return out
 }
 
-const splitBracedLine = (t: string, line: number, stripComments: boolean, out: Array<F.Line>): void => {
-  let start = 0
-  let quoted = false
-  const push = (end: number) => {
-    const slice = String.slice(t, start, end)
-    if (String.trim(slice) !== "") out.push({ line, column: start + 1, endLine: line, text: slice })
-    start = end
-  }
-  // The regex first: most lines have no brace and no `%%`, and need no trimming.
-  if (
-    (/[{}]/.test(t) || (stripComments && String.includes(t, "%%"))) && !String.startsWith(String.trimStart(t), "%%")
-  ) {
-    for (let j = 0; j < t.length; j++) {
-      const c = t[j] ?? ""
-      if (quoted && c === "\\") j++
-      else if (c === "\"") quoted = !quoted
-      else if (quoted) continue
-      else if (c === "%" && t[j + 1] === "%") {
-        if (stripComments && t[j + 2] !== "{") {
-          push(j)
-          return
-        }
-        break
-      } else if (c === "{") push(j + 1)
-      else if (c === "}") {
-        push(j)
-        push(j + 1)
-      }
-    }
-  }
-  push(t.length)
-}
-
 /** Whether a line opens an `accDescr { … }` block it does not close: `joinLines` runs it on to its `}`. */
 export const opensDescr = (t: string): boolean => /^\s*accDescr\s*\{/.test(t) && !String.includes(t, "}")
 
 /** Logical lines that run an `accDescr { … }` block on to its `}`, every other line as it is. */
 export const descrLines = (text: string): Array<F.Line> => joinLines(text, opensDescr)
 
-/** Splits `{` and `}` outside double quotes (`\"`/`\\`-aware, ignoring `%%` outside quotes); optional `%%` strip. */
-export const braced = (text: string, stripComments = false): Array<F.Line> => {
-  const raw = String.split(text, /\r?\n/)
-  const out: Array<F.Line> = []
-  for (let i = 0; i < raw.length; i++) {
-    let t = raw[i] ?? ""
-    const line = i + 1
-    if (/^\s*accDescr\s*\{/.test(t)) {
-      while (!String.includes(t, "}") && i + 1 < raw.length) t += "\n" + raw[++i]
-      out.push({ line, endLine: i + 1, text: t })
-    } else splitBracedLine(t, line, stripComments, out)
-  }
-  return out
-}
+/** A `}`, or what stands before one, up to a `{` or a `%%` comment with it; quotes hold any of them. */
+const BRACED = /\}|((?:"(?:\\.?|[^"\\])*(?:"|$)|%(?!%)|[^{}"%])*)(\{|%%.*)?/g
+
+/** Lines cut after each `{` and round each `}` outside quotes; with `stripComments`, less what follows a `%%`. */
+export const braced = (text: string, stripComments = false): Array<F.Line> =>
+  Array.flatMap(
+    descrLines(text),
+    (l) =>
+      /^\s*accDescr\s*\{/.test(l.text) ?
+        [l] :
+        Array.flatMap([...String.matchAll(l.text, BRACED)], ({ 0: all, 1: before = "", 2: end = "", index = 0 }) => {
+          const text = stripComments && /^%%(?!\{)/.test(end) ? before : all
+          return String.trim(text) === "" ? [] : [{ ...l, column: index + 1, text }]
+        })
+  )
 
 const PAIRS = /(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*?)\s*(?:,|$)/g
 

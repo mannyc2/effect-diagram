@@ -18,6 +18,7 @@ import {
   merge,
   type Piece,
   type Statement,
+  taken,
   unique
 } from "./pieces.ts"
 
@@ -25,8 +26,7 @@ import {
 export const own = <P>(piece: Piece<P>, last = false): Body<P> => ({
   line: piece,
   read: (part, got, cx) => {
-    const said: Fields = {}
-    piece.read(said, got, cx)
+    const said = taken(piece, got, cx)
     Object.assign(part, last ? said : { ...said, ...part })
   },
   write: (part, out) => Array.fromNullishOr(piece.write(part, out))
@@ -41,8 +41,7 @@ export const each = <const K extends string, P>(
   line: piece,
   many,
   read: (part, got, cx) => {
-    const said: Fields = {}
-    piece.read(said, got, cx)
+    const said = taken(piece, got, cx)
     merge(part, { [field]: ["" in said ? said[""] : said] })
   },
   write: (part, out) => {
@@ -94,11 +93,11 @@ const statement = (coll: string, piece: Piece, o: Options, known: boolean, holds
       if (o.outside && !cx.inside()) return cx.fail(o.outside(got))
       const { id } = said
       if (o.id && id === undefined) {
-        const before = Array.fromIterable(cx.parts(coll))
+        const before = cx.parts(coll)
         said["id"] = unique(o.id(said, before.length, before), (x) => cx.find(coll, x) !== undefined, o.sep ?? "_")
       }
       const part = known && Predicate.isString(id)
-        ? merge(cx.named(coll, { id }, true), said)
+        ? merge(cx.named(coll, { id }), said)
         : cx.add(coll, merge({}, said))
       if (block && (o.open === undefined || got.at(-1) !== undefined) && !o.leaf?.(part)) cx.enter(part, block)
     },
@@ -150,8 +149,7 @@ const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): St
       const take = (what: string, re: globalThis.RegExp, piece: Piece, coll: string): Fields | undefined => {
         const got = eat(re)
         if (got === undefined) return cx.fail(`expected a ${what}, found "${brief(rest)}"`)
-        const said: Fields = {}
-        piece.read(said, got, cx.of(coll))
+        const said = taken(piece, got, cx.of(coll))
         return said
       }
       const some = (): ReadonlyArray<string> => {
@@ -226,8 +224,7 @@ export const of = <M, E>(_: Part.Cataloged<M, E>) => {
     on: <K extends Part.Collections<M>>(coll: K, piece: Piece<Of<K>>): Statement => ({
       line: piece,
       read: (got, cx) => {
-        const said: Fields = {}
-        piece.read(said, got, cx.of(coll))
+        const said = taken(piece, got, cx.of(coll))
         merge(cx.named(coll, { id: globalThis.String(said["id"]) }), said)
       },
       write: (out, group) => {
@@ -240,8 +237,7 @@ export const of = <M, E>(_: Part.Cataloged<M, E>) => {
     own: (piece: Piece<Full<M>>): Statement => ({
       line: piece,
       read: (got, cx) => {
-        const said: Fields = {}
-        piece.read(said, got, cx)
+        const said = taken(piece, got, cx)
         merge(cx.model, said)
       },
       write: (out, group) => {

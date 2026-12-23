@@ -64,9 +64,7 @@ const declared = (open: boolean): F.Statement => ({
 })
 
 const nextId = (cx: F.Reading) =>
-  `divider-id-${
-    Array.filter(Array.fromIterable(cx.parts("states")), (s) => isRegion(s) && s["id"] !== undefined).length + 1
-  }`
+  `divider-id-${Array.filter(cx.parts("states"), (s) => isRegion(s) && s["id"] !== undefined).length + 1}`
 /** `--` ends a region: the first of a state takes what the state held so far. */
 const divider: F.Statement = {
   line: { re: "--" },
@@ -76,7 +74,7 @@ const divider: F.Statement = {
     const state = isRegion(scope) && Predicate.isObject(scope["parent"]) ? scope["parent"] : scope
     const region = () => cx.add("states", { kind: "region", parent: state })
     if (state === scope) {
-      const held = Array.filter(Array.fromIterable(cx.parts("states")), (s) => s["parent"] === state)
+      const held = Array.filter(cx.parts("states"), (s) => s["parent"] === state)
       const id = nextId(cx)
       const first = Object.assign(region(), { id, way: state["way"] })
       state["way"] = "TB"

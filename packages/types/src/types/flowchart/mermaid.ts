@@ -175,7 +175,7 @@ const subgraph: F.Piece<{ readonly id: string; readonly label?: string | undefin
   read: (to, [quoted, id, said, words], cx) => {
     const title = quoted ?? said ?? words
     const plain = String.replace(K.clean(title ?? ""), /[*_`]/g, "")
-    to["id"] = id ?? K.dashSlug(plain, `group-${Array.fromIterable(cx.parts("groups")).length + 1}`)
+    to["id"] = id ?? K.dashSlug(plain, `group-${cx.parts("groups").length + 1}`)
     if (title !== undefined) to["label"] = K.clean(title)
   },
   write: ({ id, label }) => `${F.str(id)}${label === undefined ? "" : ` [${K.quote(globalThis.String(label))}]`}`
@@ -207,11 +207,11 @@ const linkStyle: F.Statement = {
       cx.model["layout"] = { ...K.layoutOf(cx.model), routes: CURVES[curve] ?? "curved" }
     } else if (curve !== undefined) cx.report(K.lossy(`the curve ${curve} of line ${names} is not kept`))
     for (const n of Struct.keys(set).length === 0 ? [] : String.split(names, ",")) {
-      if (n !== "default" && Array.fromIterable(cx.parts("edges"))[globalThis.Number(n)] === undefined) {
+      if (n !== "default" && cx.parts("edges")[globalThis.Number(n)] === undefined) {
         return cx.fail(`linkStyle ${n} names no line`)
       }
       cx.later(() => {
-        const keys = keysOf({ edges: Array.fromIterable(cx.parts("edges")) })
+        const keys = keysOf({ edges: cx.parts("edges") })
         const when = n === "default" ? { collection: "edges" } : { ids: [`edges/${keys[globalThis.Number(n)]}`] }
         K.push(cx.model, "look", "rules", { when, set })
       })

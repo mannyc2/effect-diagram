@@ -22,23 +22,9 @@ import { kinds } from "./model.ts"
 
 const lines = /*#__PURE__*/ F.of(Sequence)
 
-// dprint-ignore: a table
-const NAMED: Readonly<Record<string, string>> = {
-  quot: "\"", amp: "&", lt: "<", gt: ">", nbsp: " ", apos: "'", num: "#", semi: ";", colon: ":", infin: "∞",
-  hearts: "♥", copy: "©", reg: "®", trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", larr: "←", rarr: "→",
-  uarr: "↑", darr: "↓", harr: "↔", laquo: "«", raquo: "»", mdash: "—", ndash: "–", hellip: "…", bull: "•", middot: "·",
-  euro: "€", pound: "£", yen: "¥", cent: "¢", check: "✓", star: "☆"
-}
-const entities = (s: string): string =>
-  K.replaceWith(s, /#(x[0-9a-f]+|\d+|[a-z]+);/gi, (all, code = "") =>
-    /^x?\d/i.test(code) || /^x[0-9a-f]+$/i.test(code)
-      ? K.safeCodePoint(Number(String.startsWith(String.toLowerCase(code), "x") ? `0${code}` : code), all)
-      : Record.has(NAMED, code)
-      ? (NAMED[code] ?? all)
-      : all)
 const words = (raw: string): { readonly text: string; readonly wrap: boolean | undefined } => {
   const [all = "", no] = /^\s*(no)?wrap:/i.exec(raw) ?? []
-  const body = entities(String.replace(String.slice(raw, all.length), /<br\s*\/?>/gi, "\n"))
+  const body = K.entities(String.replace(String.slice(raw, all.length), /<br\s*\/?>/gi, "\n"))
   return { text: String.trim(String.replace(body, /[^\S\n]*\n[^\S\n]*/g, "\n")), wrap: all === "" ? undefined : !no }
 }
 const escape = (s: string): string =>
@@ -160,7 +146,7 @@ const box: F.Piece<{ readonly color: string | undefined }> = {
 /** A participant's addresses or properties, as an object. */
 const record = <const K extends string>(field: K): F.Piece<{ readonly [k in K]: F.Fields | undefined }> => ({
   re: "(\\{.*)",
-  read: (to, [raw = ""], cx) => void (to[field] = Record.map(object(entities(raw), cx), (v) => globalThis.String(v))),
+  read: (to, [raw = ""], cx) => void (to[field] = Record.map(object(K.entities(raw), cx), (v) => globalThis.String(v))),
   write: ({ [field]: r }) =>
     Predicate.isObject(r)
       ? escape(
@@ -172,7 +158,7 @@ const record = <const K extends string>(field: K): F.Piece<{ readonly [k in K]: 
 const link: F.Piece<unknown> = {
   re: "(.*)@(.*)",
   read: (to, [label = "", url = ""]) =>
-    void (to["links"] = { [entities(String.trim(label))]: entities(String.trim(url)) }),
+    void (to["links"] = { [K.entities(String.trim(label))]: K.entities(String.trim(url)) }),
   write: () => undefined
 }
 
@@ -230,7 +216,7 @@ const message: F.Statement = /*#__PURE__*/ (() => ({
   ...sent,
   read: (got, cx) => {
     sent.read(got, cx)
-    const step = Array.fromIterable(cx.parts("steps")).at(-1) ?? {}
+    const step = cx.parts("steps").at(-1) ?? {}
     const { create } = cx.model
     const ended = doomed(cx.model)
     const [from, to] = Array.map([step["from"], step["to"]], (id) => Array.some(ended, (d) => d === id))

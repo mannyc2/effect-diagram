@@ -29,7 +29,7 @@ const flow: F.Statement = {
     const value = Number.parseFloat(amount)
     if (!Number.isFinite(value) || value < 0) return cx.fail(`a flow's value is 0 or more, not ${amount || "nothing"}`)
     for (const name of [source, target]) {
-      if (!Array.some(Array.fromIterable(cx.parts("nodes")), (n) => n["name"] === name)) cx.add("nodes", { name })
+      if (!Array.some(cx.parts("nodes"), (n) => n["name"] === name)) cx.add("nodes", { name })
     }
     cx.add("links", { source, target, value })
   },

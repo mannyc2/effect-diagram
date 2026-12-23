@@ -4,17 +4,14 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 
-const ENTITIES: Readonly<Record<string, string>> = { quot: "\"", amp: "&", lt: "<", gt: ">", nbsp: " ", apos: "'" }
+// dprint-ignore: a table
+const ENTITIES: Readonly<Record<string, string>> = {
+  quot: "\"", amp: "&", lt: "<", gt: ">", nbsp: " ", apos: "'", num: "#", semi: ";", colon: ":", infin: "∞",
+  hearts: "♥", copy: "©", reg: "®", trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", larr: "←", rarr: "→",
+  uarr: "↑", darr: "↓", harr: "↔", laquo: "«", raquo: "»", mdash: "—", ndash: "–", hellip: "…", bull: "•", middot: "·",
+  euro: "€", pound: "£", yen: "¥", cent: "¢", check: "✓", star: "☆"
+}
 const PLAIN = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
-const entity = (all: string, e: string) => (Record.has(ENTITIES, e) ? (ENTITIES[e] ?? all) : all)
-
-/** Decodes a Unicode scalar code point, returning `fallback` for out-of-range or surrogate values (S4). */
-export const safeCodePoint = (cp: number, fallback: string): string =>
-  globalThis.Number.isInteger(cp) && cp >= 0 && cp <= 0x10FFFF &&
-    !(Number.between(cp, { minimum: 55296, maximum: 57343 }))
-    ? globalThis.String.fromCodePoint(cp)
-    : fallback
-
 /**
  * `s` with each match of `re` replaced by what `by` makes of it and its groups: `String.prototype.replace` with a
  * replacer, which effect/String's `replace` does not take. The kit's and the types' one place to call it.
@@ -24,27 +21,30 @@ export const replaceWith = (s: string, re: RegExp, by: (match: string, ...groups
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
   s.replace(re, by)
 
+/**
+ * `s` with Mermaid's entities read: a name, or a character's number in tens or, after an `x`, in sixteens. One that names
+ * no character stays as it is (S4).
+ */
+export const entities = (s: string, re = /#(\w+);/g): string =>
+  replaceWith(s, re, (all, e = "") => {
+    if (!/^(?:\d+|x[\da-f]+)$/i.test(e)) return Record.has(ENTITIES, e) ? (ENTITIES[e] ?? all) : all
+    const n = globalThis.Number(/^x/i.test(e) ? `0${e}` : e)
+    return n > 0x10FFFF || Number.between(n, { minimum: 0xD800, maximum: 0xDFFF })
+      ? all
+      : globalThis.String.fromCodePoint(n)
+  })
+
 /** Strips outer quotes and markdown backticks, turns `<br>` into `\n`, and decodes `#entity;` safely (S4). */
 export const clean = (raw: string): string => {
   let t = String.trim(raw)
   // The outer quotes and backticks by index: this runs on every label read.
   if (t.length > 1 && t[0] === "\"" && t[t.length - 1] === "\"") t = String.slice(t, 1, -1)
   if (t.length > 1 && t[0] === "`" && t[t.length - 1] === "`") t = String.slice(t, 1, -1)
-  return replaceWith(
-    String.replace(t, /<br\s*\/?>/gi, "\n"),
-    /#(\w+);/g,
-    (all, e = "") => /^\d+$/.test(e) ? safeCodePoint(globalThis.Number(e), all) : entity(all, e)
-  )
+  return entities(String.replace(t, /<br\s*\/?>/gi, "\n"))
 }
 
 /** `clean` plus HTML/XML `&nbsp;` / `&#123;` entities (used by `block`). */
-export const cleanXml = (raw: string): string =>
-  replaceWith(
-    clean(raw),
-    /&(#\d+|nbsp|amp|lt|gt|quot|apos);/g,
-    (all, e = "") =>
-      String.startsWith(e, "#") ? safeCodePoint(globalThis.Number(String.slice(e, 1)), all) : entity(all, e)
-  )
+export const cleanXml = (raw: string): string => entities(clean(raw), /&(?:#(?=[\dx])|(?![\dx]))(\w+);/g)
 
 /** Quotes a label for Mermaid: markdown backticks on emphasis, quotes and `#` as entities, and no text as a space, which Mermaid needs. */
 export const quote = (s: string): string => {

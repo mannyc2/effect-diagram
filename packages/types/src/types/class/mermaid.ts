@@ -44,7 +44,7 @@ const circle = <const K extends string>(field: K): F.Piece<{ readonly [k in K]: 
   re: `(${NAME.re})`,
   read: (to, [raw = ""], cx) => {
     const { id, label = id } = NAME.read(raw)
-    const n = Array.filter(Array.fromIterable(cx.parts("classes")), isCircle).length
+    const n = Array.filter(cx.parts("classes"), isCircle).length
     to[field] = cx.add("classes", { id: `interface${n}`, label, kind: "lollipop" })["id"]
   },
   write: (from, { model }) => {

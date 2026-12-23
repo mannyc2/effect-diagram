@@ -1,14 +1,13 @@
 /** Mermaid's CSS as look rules and back, and the brackets that say a shape. */
 import * as Problem from "@effect-diagram/doc/Problem"
-import type * as F from "@effect-diagram/grammar/Grammar"
+import * as F from "@effect-diagram/grammar/Grammar"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-
-type Style = { -readonly [K in keyof Look.Style]: Look.Style[K] }
 
 /**
  * A node's shape by its brackets, as flowchart and block write them: opening, closing and shape, the longest openings
@@ -21,57 +20,47 @@ export const BRACKETS: ReadonlyArray<readonly [string, string, string]> = [
   ["[\\", "\\]", "lean-l"], ["[\\", "/]", "trap-t"], ["[", "]", "box"], ["{{", "}}", "hexagon"],
   ["{", "}", "diamond"], [">", "]", "odd"]
 ]
-// dprint-ignore: a table
-const CSS: Readonly<Record<string, string>> = {
-  fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", color: "color",
-  dash: "stroke-dasharray", opacity: "opacity", weight: "font-weight"
+const text = (v: string): unknown => v
+const number = (v: string): unknown =>
+  Option.getOrUndefined(Option.filter(Option.some(Number.parseFloat(v)), Number.isFinite))
+/** Each field of a style as CSS: its name there, how its value reads (undefined: it does not), and its unit. */
+const CSS: Readonly<Record<string, readonly [string, (v: string) => unknown, string?]>> = {
+  fill: ["fill", text],
+  stroke: ["stroke", text],
+  strokeWidth: ["stroke-width", number, "px"],
+  color: ["color", text],
+  dash: ["stroke-dasharray", (v) => Array.filter(Array.map(String.split(v, /[\s,]+/), Number), Number.isFinite)],
+  opacity: ["opacity", number],
+  weight: ["font-weight", (v) => (v === "bold" || Number.parseFloat(v) >= 550 ? 700 : 400)]
 }
 
 /** Mermaid's CSS as a look style: entries missing `:` or unsupported properties are reported `lossy`. */
-export const styleOf = (css: string, cx?: Pick<F.Reading, "report">): Style => {
-  const out: Style = {}
+export const styleOf = (css: string, cx?: Pick<F.Reading, "report">): F.Fields => {
+  const out: F.Fields = {}
   const left: Array<string> = []
   for (const raw of String.split(css, /(?<!\\),(?![^(]*\))/)) {
     const part = String.trim(String.replace(raw, /\\,/g, ","))
-    if (part === "") continue
-    const at = String.indexOf(part, ":")
-    if (Option.isNone(at)) {
-      left.push(part)
-      continue
-    }
-    const k = String.trim(String.slice(part, 0, at.value))
-    const v = String.trim(String.slice(part, at.value + 1))
-    const n = Number.parseFloat(v)
-    if (k === "fill" || k === "stroke" || k === "color") out[k] = v
-    else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
-    else if (k === "stroke-dasharray") {
-      out.dash = Array.filter(Array.map(String.split(v, /[\s,]+/), Number), Number.isFinite)
-    } else if (k === "opacity" && Number.isFinite(n)) out.opacity = n
-    else if (k === "font-weight") out.weight = v === "bold" || n >= 550 ? 700 : 400
-    else left.push(part)
+    const [, name, said = ""] = /^([^:]*?)\s*:\s*(.*)$/s.exec(part) ?? []
+    const [field = "", [, read] = []] = Array.filter(Record.toEntries(CSS), ([, [css]]) => css === name)[0] ?? []
+    const v = read?.(said)
+    if (v !== undefined) out[field] = v
+    else if (part !== "") left.push(`"${part}"`)
   }
-  if (left.length > 0) {
-    const all = Array.join(Array.map(left, (p) => `"${p}"`), ", ")
-    cx?.report(Problem.make("lossy", "", `the style ${all} is not kept`))
-  }
+  if (left.length > 0) cx?.report(Problem.make("lossy", "", `the style ${Array.join(left, ", ")} is not kept`))
   return out
 }
 
 /** A look style as Mermaid's CSS, or `undefined` when Mermaid's lines cannot hold it. */
 export const cssOf = (set: Look.Style): string | undefined => {
-  if (typeof set.strokeWidth === "string") return undefined
-  const out: Array<string> = []
-  for (const k of Struct.keys(set)) {
-    const v = set[k]
-    if (v === undefined) continue
-    const name = CSS[k]
-    if (!name) return undefined
-    const value = typeof v === "object"
-      ? Array.join(Array.map(v, (x) => `${x}`), " ")
-      : `${v}${k === "strokeWidth" ? "px" : ""}`
-    out.push(`${name}:${value}`)
-  }
-  return out.length === 0 ? undefined : Array.join(out, ",")
+  const out = Array.flatMap(Record.toEntries<string, unknown>(set), ([k, v]) => {
+    const [name, , unit = ""] = CSS[k] ?? []
+    // A width that is a token has no number for Mermaid.
+    const said = name === undefined || (unit !== "" && typeof v === "string") ? undefined : `${name}:`
+    return v === undefined
+      ? []
+      : [said && said + (Array.isArray(v) ? Array.join(Array.map(v, F.str), " ") : `${F.str(v)}${unit}`)]
+  })
+  return out.length > 0 && Array.every(out, Predicate.isNotUndefined) ? Array.join(out, ",") : undefined
 }
 
 /**

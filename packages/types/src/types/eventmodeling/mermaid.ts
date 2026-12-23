@@ -61,8 +61,7 @@ const statements = <const K extends "given" | "when" | "then">(field: K): F.Piec
   re: "((?:\\w+\\s+[\\w.]+\\s*?)*?)",
   read: (to, [raw = ""], cx) => {
     to[field] = Array.map([...String.matchAll(raw, /(\w+)\s+([\w.]+)/g)], ([, kind, name]) => {
-      const said: F.Fields = {}
-      statement.read(said, [kind, name], cx)
+      const said = F.taken(statement, [kind, name], cx)
       return said
     })
   },

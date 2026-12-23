@@ -97,8 +97,7 @@ const named: F.Statement = {
 const classDef: F.Statement = {
   line: { re: "classDef\\s+(\\S+)\\s+(\\S.*)" },
   read: ([name = "", raw], cx) => {
-    const said: F.Fields = {}
-    style.read(said, [raw], cx)
+    const said = F.taken(style, [raw], cx)
     F.merge(cx.model, { classes: { [name]: said } })
   },
   write: (out) => {

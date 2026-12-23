@@ -161,10 +161,10 @@ export const read = (kind: Kind, form: Form) => {
         if (!ids.has(key)) ids.set(key, part)
         return see(coll, part)
       },
-      named: (coll, name, own = false) => {
+      named: (coll, name) => {
         const known = cx.find(coll, name.id)
         const { fresh = false } = open.at(-1)?.block ?? {}
-        if (known && (!fresh || (own && fresh === "or declared"))) see(coll, known)
+        if (known && !fresh) see(coll, known)
         return known ? merge(known, { ...name, label: undefined }) : cx.add(coll, merge({}, name))
       },
       inside: () => open.at(-1)?.part,

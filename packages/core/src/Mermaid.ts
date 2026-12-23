@@ -68,12 +68,14 @@ const tooLong = (text: string, budget: Budget) => {
   return text.length > max ? failWith(new Problem.TooLarge({ limit: "source", max, actual: text.length })) : undefined
 }
 
-/** A text's YAML: its front matter, or a directive's, called `name` in problems. */
+/** What a text's YAML says: its front matter, or a directive, whose keys are the front matter's `config`. */
 interface Block {
+  /** Its name in problems. */
   readonly name: string
-  readonly yaml: string
   readonly span: Span
+  readonly said: F.Fields
 }
+const FRONT = "the front matter"
 /** The lines of a text's two fences: a `---` deeper than the first is in a block of the YAML between them. */
 const fencesOf = (lines: ReadonlyArray<string>): readonly [number, number] | undefined => {
   const depthOf = (i: number) => /^(\s*)---\s*$/.exec(lines[i] ?? "")?.[1]?.length
@@ -83,24 +85,36 @@ const fencesOf = (lines: ReadonlyArray<string>): readonly [number, number] | und
   const to = Array.findFirstIndex(lines, (_, i) => i > from && (depthOf(i) ?? Infinity) <= depth)
   return Option.getOrUndefined(Option.map(to, (to) => [from, to] as const))
 }
-/** A text with its front matter and directives cut out: what they are, and the text's lines, theirs left blank. */
+/** Reads a block's YAML, which refuses a quoted text whose later lines are not indented, so those are joined. */
+const blockOf = (name: string, yaml: string, span: Span): Result.Result<Block, Prob> => {
+  const joined = Array.map(
+    String.split(yaml, /((?<=^|\s)#[^\n]*|"(?:[^"\\]|\\.)*")/s),
+    (t, i) => (i % 2 === 0 ? t : String.replace(t, /\s*\n\s*/g, " "))
+  )
+  const read = Result.orElse(Yaml.parse(yaml), (e) => Result.mapError(Yaml.parse(Array.join(joined, "")), () => e))
+  if (Result.isFailure(read)) return Result.fail(prob("syntax", `${name} does not read: ${read.failure.message}`, span))
+  const said = read.success === null && name === FRONT ? {} : read.success
+  if (!Predicate.isObject(said)) return Result.fail(prob("syntax", `${name} must be a YAML mapping`, span))
+  return Result.succeed({ name, span, said: name === FRONT || Record.isEmptyRecord(said) ? said : { config: said } })
+}
+/** A text cut into its front matter and directives, read, and its lines, theirs left blank. */
 const cut = (text: string) => {
   const lines = String.split(text, /\r?\n/)
   const problems: Array<Prob> = []
-  const directives: Array<Block> = []
+  const blocks: Array<Block> = []
   const take = (from: number, to: number): readonly [string, Span] => {
     const said = lines.slice(from, to + 1)
     lines.fill("", from, to + 1)
-    return [Array.join(said, "\n"), {
-      line: from + 1,
-      column: 1,
-      endLine: to + 1,
-      endColumn: (said.at(-1) ?? "").length + 1
-    }]
+    const endColumn = (said.at(-1) ?? "").length + 1
+    return [Array.join(said, "\n"), { line: from + 1, column: 1, endLine: to + 1, endColumn }]
   }
+  const add = (name: string, yaml: string, span: Span) =>
+    Result.match(blockOf(name, yaml, span), { onFailure: (p) => problems.push(p), onSuccess: (b) => blocks.push(b) })
   const fences = fencesOf(lines)
-  const [fenced = "", span] = fences ? take(...fences) : []
-  const front = span && { name: "the front matter", yaml: String.replace(fenced, /^.*\n?|\n?.*$/g, ""), span }
+  if (fences) {
+    const [said, span] = take(...fences)
+    add(FRONT, String.replace(said, /^.*\n?|\n?.*$/g, ""), span)
+  }
   for (let i = 0; i < lines.length; i++) {
     if (!/^\s*%%\{/.test(lines[i] ?? "")) continue
     const end = Array.findFirstIndex(lines, (l, j) => j >= i && String.includes(l, "}%%"))
@@ -109,26 +123,11 @@ const cut = (text: string) => {
     const name = `the ${String.toLowerCase(word)} directive`
     const why = Option.isNone(end) ? "is not closed" : "does not read"
     if (word === "") problems.push(prob("syntax", `the directive ${why}`, span))
-    else if (/^wrap$/i.test(word)) directives.push({ name, yaml: "wrap: true", span })
-    else if (/^init(ialize)?$/i.test(word)) directives.push({ name, yaml, span })
+    else if (/^wrap$/i.test(word)) add(name, "wrap: true", span)
+    else if (/^init(ialize)?$/i.test(word)) add(name, yaml, span)
     else problems.push(prob("lossy", `${name} is not kept`, span))
   }
-  const first = Option.getOrElse(Array.findFirstIndex(lines, (l) => /^\s*(?!%%)\S/.test(l)), () => -1)
-  return { front, directives, problems, lines, first }
-}
-
-/** The mapping a block says; YAML refuses a quoted text whose later lines are not indented, so those are joined. */
-const mapping = ({ name, span, yaml }: Block): Result.Result<F.Fields, Prob> => {
-  const joined = Array.map(
-    String.split(yaml, /((?<=^|\s)#[^\n]*|"(?:[^"\\]|\\.)*")/s),
-    (t, i) => (i % 2 === 0 ? t : String.replace(t, /\s*\n\s*/g, " "))
-  )
-  const read = Result.orElse(Yaml.parse(yaml), (e) => Result.mapError(Yaml.parse(Array.join(joined, "")), () => e))
-  if (Result.isFailure(read)) return Result.fail(prob("syntax", `${name} does not read: ${read.failure.message}`, span))
-  if (Predicate.isObject(read.success)) return Result.succeed(read.success)
-  return read.success === null && name === "the front matter"
-    ? Result.succeed({})
-    : Result.fail(prob("syntax", `${name} must be a YAML mapping`, span))
+  return { blocks, problems, lines }
 }
 
 const joined = (front: unknown, own: unknown): unknown => {
@@ -146,9 +145,9 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
   const core = (k: string) => CORE.includes(k) && Array.some(F.fieldsOf(diagram), (p) => p.name === k)
 
   /** Reads what a block says into the model: the core keys it keeps, what `setting` reads; the rest is lost. */
-  const settle = (model: F.Fields, { name, span }: Block, said: F.Fields, report: F.Reading["report"]): F.Fields => {
+  const settle = (model: F.Fields, { name, said, span }: Block, report: F.Reading["report"]): F.Fields => {
     let out = model
-    const front = name === "the front matter"
+    const front = name === FRONT
     const at = (p: Prob) => report(p.span ? p : { ...p, span })
     const lost = (path: string) => {
       const what = path === "config" || path === "config.wrap" ? name : `${name}'s ${String.slice(path, 7)}`
@@ -177,31 +176,11 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
   const read = (text: string, budget?: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
     const long = tooLong(text, budget)
     if (long) return long
-    const { directives, front, lines: rest, problems } = cut(text)
-    const blocks = Array.map(
-      [...Array.fromNullishOr(front), ...directives],
-      (block) => [block, mapping(block)] as const
-    )
-    const given = Array.flatMap(
-      blocks,
-      ([block, m]) => Result.isSuccess(m) ? [block === front ? m.success : { config: m.success }] : []
-    )
-    const configs = Array.filter(Array.map(given, (g) => g["config"]), Predicate.isObject)
-    const body = lines(Array.join(rest, "\n"), { ...given[0], config: Object.assign({}, ...configs) })
-    let doc = body.model
-    for (const [block, said] of blocks) {
-      Result.match(said, {
-        onFailure: (p) => void problems.push(p),
-        onSuccess: (said) => {
-          doc = settle(
-            doc,
-            block,
-            block === front || Record.isEmptyRecord(said) ? said : { config: said },
-            (p) => void problems.push(p)
-          )
-        }
-      })
-    }
+    const { blocks, lines: rest, problems } = cut(text)
+    const front = Array.filter(blocks, (b) => b.name === FRONT)[0]
+    const configs = Array.filter(Array.map(blocks, (b) => b.said["config"]), Predicate.isObject)
+    const body = lines(Array.join(rest, "\n"), { ...front?.said, config: Object.assign({}, ...configs) })
+    const doc = Array.reduce(blocks, body.model, (doc, block) => settle(doc, block, (p) => void problems.push(p)))
     problems.push(...body.problems)
     const unreadable = Array.some(problems, Problem.isError)
     return Result.flatMap(Data.inspect(diagram.schema, doc, { budget }), (checked) => {
@@ -275,23 +254,19 @@ export const read = (
   ): Result.Result<Read<unknown>, Problem.DiagramError> => {
     const long = tooLong(text, options?.budget)
     if (long) return long
-    const { directives, first, front, lines, problems } = cut(text)
+    const { lines, problems } = cut(text)
+    const first = Option.getOrElse(Array.findFirstIndex(lines, (l) => /^\s*(?!%%)\S/.test(l)), () => -1)
     const line = lines[first] ?? ""
     const word = /^[\w-]+/.exec(String.trim(line))?.[0] ?? ""
     const lower = String.toLowerCase(word)
     const picks = (c: Codec<unknown>) => (k: string) => k === word || (c.ignoreCase && String.toLowerCase(k) === lower)
     const reader = Array.findFirst(held, (c) => Array.some(c.keywords, picks(c)))
     if (Option.isSome(reader)) return reader.value.parseBody(text, options?.budget)
-    // No reader takes the text, so what its front matter and directives say is read here.
-    const [, failed] = Array.partition([...Array.fromNullishOr(front), ...directives], mapping)
     const at = Math.max(first, 0) + 1
-    const none = prob("syntax", word === "" ? "the text names no diagram type" : `no reader here takes ${word}`, {
-      line: at,
-      column: 1,
-      endLine: at,
-      endColumn: line.length + 1
-    })
-    const [said = none, ...more] = first < 0 ? [...failed, ...Array.filter(problems, Problem.isError)] : []
+    const span = { line: at, column: 1, endLine: at, endColumn: line.length + 1 }
+    const none = prob("syntax", word === "" ? "the text names no diagram type" : `no reader here takes ${word}`, span)
+    // Of a text with no lines, what is wrong with its front matter and directives says more.
+    const [said = none, ...more] = first < 0 ? Array.filter(problems, Problem.isError) : []
     return failWith(new Problem.Unreadable({ problems: [said, ...more] }))
   }
 }

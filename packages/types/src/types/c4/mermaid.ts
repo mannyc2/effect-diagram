@@ -176,8 +176,7 @@ const relate: F.Statement = /*#__PURE__*/ (() => ({
   coll: "relations",
   line: { re: `${way.re}${relation.re}` },
   read: ([kw = "", raw = ""], cx) => {
-    const said: F.Fields = {}
-    way.read(said, [kw], cx)
+    const said = F.taken(way, [kw], cx)
     args(RELATION, { call: `${kw}'s ` }).read(said, [kw === "RelIndex" ? String.replace(raw, /^[^,]*,/, "") : raw], cx)
     const { from, to } = said
     if (from === undefined || to === undefined || !/^(?:[^,]*,){2}/.test(raw)) {
@@ -197,8 +196,7 @@ const relate: F.Statement = /*#__PURE__*/ (() => ({
 const rows: F.Piece<{ readonly elementsInRow: number; readonly boundariesInRow: number }> = {
   re: "\\((.*)\\)",
   read: (to, [raw = ""], cx) => {
-    const said: F.Fields = {}
-    args(["elementsInRow", "boundariesInRow"]).read(said, [String.replace(raw, /\$\w+\s*=/g, "")], cx)
+    const said = F.taken(args(["elementsInRow", "boundariesInRow"]), [String.replace(raw, /\$\w+\s*=/g, "")], cx)
     for (const key of ["elementsInRow", "boundariesInRow"]) {
       const n = Math.min(Number.parseInt(globalThis.String(said[key]), 10) || 0, 1000)
       if (n > 0) to[key] = n

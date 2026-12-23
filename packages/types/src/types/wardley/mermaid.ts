@@ -155,8 +155,7 @@ const stages: F.Piece<{ readonly stages: unknown }> = {
 const listed: F.Piece<{ readonly annotationsAt: unknown }> = /*#__PURE__*/ (() => ({
   re: place.re,
   read: (to, got, cx) => {
-    const at: F.Fields = {}
-    place.read(at, got, cx)
+    const at = F.taken(place, got, cx)
     to["annotationsAt"] = at
   },
   write: ({ annotationsAt: at }, out) => (Predicate.isObject(at) ? place.write(at, out) : undefined)
@@ -240,7 +239,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       line: { re: `evolve\\s+(${NAME.re})\\s+${NUMBER}` },
       read: ([name = "", ...got], cx) =>
         cx.later(() => {
-          const part = byName(Array.fromIterable(cx.parts("nodes")), strip(name))
+          const part = byName(cx.parts("nodes"), strip(name))
           if (part) share("evolve").read(part, got, cx)
           else cx.report(Problem.make("omitted", "/nodes", `evolve ${name} names no node`))
         }),

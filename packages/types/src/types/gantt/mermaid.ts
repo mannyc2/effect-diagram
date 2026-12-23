@@ -69,7 +69,7 @@ const plan: F.Piece<
   },
   write: (t, out) => {
     const { after, duration = "0d", end = duration, id, start, until } = t
-    const before = Array.fromIterable(out.parts("tasks")).at(-1)?.["id"]
+    const before = out.parts("tasks").at(-1)?.["id"]
     // An id needs a start after it, so a task that follows the one before says so.
     const follows = id === undefined || before === undefined ? undefined : `after ${F.str(before)}`
     const from = after === undefined ? start ?? follows : `after ${refs(after)}`
@@ -145,7 +145,7 @@ const click: F.Statement = {
   line: { re: "click\\s+(\\S+)\\s*(?:href\\s+\"([^\"]*)\".*|call\\s+(.+)|.*)" },
   read: ([ids = "", href, call], cx) =>
     cx.later(() => {
-      const names = byName(Array.fromIterable(cx.parts("tasks")))
+      const names = byName(cx.parts("tasks"))
       for (const id of words(ids)) {
         const t = names.get(id)
         if (t === undefined) cx.report(Problem.make("unsupported", "", `click names no task ${id}`))

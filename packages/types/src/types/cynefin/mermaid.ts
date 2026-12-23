@@ -55,7 +55,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       read: (got, cx) => {
         block.read(got, cx)
         const [name = ""] = got
-        if (!Array.some([...cx.parts("items")], (i) => i["domain"] === name)) return
+        if (!Array.some(cx.parts("items"), (i) => i["domain"] === name)) return
         cx.report(
           K.lossy(`${name} is written twice: its earlier items are dropped, as Mermaid does`, `/domains/${name}`)
         )

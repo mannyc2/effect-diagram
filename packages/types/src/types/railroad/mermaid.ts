@@ -270,7 +270,7 @@ const meta: F.Statement = /*#__PURE__*/ (() => ({
   line: { re: "(?:title(?:\\s+(.*))?|accTitle\\s*:\\s*(.*)|accDescr\\s*(?::\\s*(.*)|\\{([^}]*)\\}))" },
   read: ([title, acc, said, block], cx) => {
     const { model } = cx
-    if (Array.fromIterable(cx.parts("rules")).length > 0) return false
+    if (cx.parts("rules").length > 0) return false
     const text = String.trim(said ?? block ?? title ?? acc ?? "")
     if ((said ?? block) !== undefined) model["description"] = text
     else if (!/^(["']).*\1$/s.test(text)) model["title"] = text

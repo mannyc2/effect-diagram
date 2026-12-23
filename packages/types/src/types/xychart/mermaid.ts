@@ -35,9 +35,9 @@ const numbered = (n: number) => Array.makeBy(n, (i) => F.str(i + 1))
 
 /** Makes the rows once every line is read: a category each, or a step of the axis's range, with each series' value. */
 const makeRows = (cx: F.Reading): void => {
-  if (Array.fromIterable(cx.parts("rows")).length > 0) return
+  if (cx.parts("rows").length > 0) return
   const { categories, x } = cx.model
-  const series = Array.fromIterable(cx.parts("series"))
+  const series = cx.parts("series")
   const most = Math.max(0, Number.ReducerMax.combineAll(Array.map(series, (s) => pointsOf(s).length)))
   const { max, min } = Predicate.isObject(x) ? x : {}
   const lo = globalThis.Number(min)
@@ -149,9 +149,8 @@ const series: F.Statement = {
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "xychart",
   aliases: ["xychart-beta"],
-  header: F.line`xychart${{ re: "(?:-beta)?", read: () => {}, write: () => "" }}${F.opt` ${
-    F.words("orientation", K.same("horizontal", "vertical"))
-  }`}`,
+  header: F.line`xychart${{ re: "(?:-beta)?", read: () => {}, write: () => "" }}${F
+    .opt` ${F.words("orientation", K.same("horizontal", "vertical"))}`}`,
   expects: "a title, an axis such as x-axis [jan, feb] or y-axis \"Sales\" 0 --> 100, or a series such as bar [5, 6]",
   titled: true,
   lines: K.lines,

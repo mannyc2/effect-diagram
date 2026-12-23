@@ -93,8 +93,7 @@ const declare = (own: "actors" | "useCases"): F.Statement => ({
     const { id } = DECLARED.read(got[0] ?? "")
     const known = Option.getOrElse(collOf(cx, id), () => own)
     const coll = own === "actors" ? own : known
-    const said: F.Fields = {}
-    DECLARE[coll].read(said, got, cx.of(coll))
+    const said = F.taken(DECLARE[coll], got, cx.of(coll))
     if (coll !== known && known === "useCases") {
       const { shape: _, ...was } = cx.find(known, id) ?? {}
       cx.drop(known, (p) => p["id"] === id)

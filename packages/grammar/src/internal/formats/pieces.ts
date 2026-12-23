@@ -41,12 +41,12 @@ export interface Reading {
   /** The same reading, of a part of `coll`. */
   readonly of: (coll: string) => Reading
   /** The parts of a collection read so far. */
-  readonly parts: (coll: string) => Iterable<Fields>
+  readonly parts: (coll: string) => ReadonlyArray<Fields>
   /** A part by its id, or an edge with none by its ends, `from->to`: the first there is. */
   readonly find: (coll: string, id: string) => Fields | undefined
   readonly add: (coll: string, part: Fields) => Fields
-  /** The part a name stands for, made when it is new; `own`: the line is that part's own. */
-  readonly named: (coll: string, name: Name, own?: boolean) => Fields
+  /** The part a name stands for, made when it is new. */
+  readonly named: (coll: string, name: Name) => Fields
   /** The part whose lines these are: the innermost open group or body. */
   readonly inside: () => Fields | undefined
   /** Where on its line the text being read starts. */
@@ -72,7 +72,7 @@ export interface Writing {
   /** Says what of a line only this reader takes. */
   readonly report: (problem: Problem.Problem) => void
   /** The parts of a collection written so far. */
-  readonly parts: (coll: string) => Iterable<Fields>
+  readonly parts: (coll: string) => ReadonlyArray<Fields>
   /** The parts of a collection that `group` holds. */
   readonly held: (coll: string, group: Fields) => ReadonlyArray<Fields>
   readonly line: (text: string, out?: number) => void
@@ -89,6 +89,13 @@ export interface Piece<in P = never> {
   /** The piece's text for a part; undefined when the part gives it none. */
   readonly write: (from: Fields, out: Writing) => string | undefined
   readonly of?: ((p: P) => void) | undefined
+}
+
+/** The fields a piece reads of what its groups captured. */
+export const taken = (piece: Piece, got: Got, cx: Reading): Fields => {
+  const said: Fields = {}
+  piece.read(said, got, cx)
+  return said
 }
 
 /** One kind of line inside a part's own block. */
@@ -108,8 +115,8 @@ export interface Block<in P = never> {
   readonly tree?: boolean | undefined
   /** The block holds parts of its own, besides the lines of `body`. */
   readonly holds?: boolean | undefined
-  /** The block holds the parts that are new in it, not those an earlier line named (or those too that a line declares). */
-  readonly fresh?: boolean | "or declared" | undefined
+  /** The block holds the parts that are new in it, not those an earlier line named. */
+  readonly fresh?: boolean | undefined
   /** The block is there even when it is empty. */
   readonly always?: boolean | undefined
   readonly body?: ReadonlyArray<Body<P>> | undefined

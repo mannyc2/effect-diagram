@@ -13,8 +13,8 @@ import { Packet } from "./index.ts"
 const lines = /*#__PURE__*/ F.of(Packet)
 
 /** The first bit after the fields so far. */
-const next = (cx: { readonly parts: (coll: string) => Iterable<F.Fields> }): number =>
-  Number.sumAll(Array.map(Array.fromIterable(cx.parts("fields")), (f) => globalThis.Number(f["bits"])))
+const next = (cx: { readonly parts: (coll: string) => ReadonlyArray<F.Fields> }): number =>
+  Number.sumAll(Array.map(cx.parts("fields"), (f) => globalThis.Number(f["bits"])))
 
 /** A field's bits: `0-15`, `16`, or `+8` for the next eight. */
 const BITS: F.Piece<{ readonly bits: number }> = {

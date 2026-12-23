@@ -58,7 +58,7 @@ const values: F.Piece<{ readonly values: ReadonlyArray<number> }> = {
     if (named.length === 0) return
     const { id } = to
     cx.later(() => {
-      const axes = Array.map([...cx.parts("axes")], F.idOf)
+      const axes = Array.map(cx.parts("axes"), F.idOf)
       const by = new Map(Array.map(Array.reverse(named), (e) => [e?.[1] ?? "", globalThis.Number(e?.[2])]))
       const missing = Array.filter(axes, (a) => !by.has(a))
       const unknown = Array.filter(Array.map(named, (e) => e?.[1] ?? ""), (a) => !axes.includes(a))

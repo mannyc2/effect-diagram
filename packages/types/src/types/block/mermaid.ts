@@ -176,7 +176,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       line: { re: `block(?::\\s*${NODE})?` },
       close: "end",
       read: (got, cx) => {
-        const groups = Array.filter(Array.fromIterable(cx.parts("blocks")), (b) => b["kind"] === "group").length
+        const groups = Array.filter(cx.parts("blocks"), (b) => b["kind"] === "group").length
         const id = got[0] ?? F.unique(`group-${groups + 1}`, (id) => cx.find("blocks", id) !== undefined, "-")
         cx.drop("blocks", (b) => b["id"] === id)
         const group = place(cx, { id, kind: "group" })

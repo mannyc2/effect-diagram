@@ -39,10 +39,8 @@ export interface AuditOptions {
   readonly safeArea?: Scene.Box | undefined
 }
 
-const SAMPLED: ReadonlyArray<string> = ["small-text", "outside-safe-area"]
-
 /** Earliest first. */
-const byStart: Order.Order<Motion.Finding> = /*#__PURE__*/ Order.mapInput(Order.Number, (f) => f.start)
+export const byStart: Order.Order<Motion.Finding> = /*#__PURE__*/ Order.mapInput(Order.Number, (f) => f.start)
 
 /** How often an audit looks, in frames a second: `fps` when it is a rate, else 10. */
 export const fpsOf = (fps: number | undefined): number =>
@@ -54,11 +52,10 @@ const SIZE = / is \S+ px, under \S+$/
 /** One problem as it shows over the frames: the same check of the same mark, by its whole id (spaces and all). */
 const keyOf = (p: Problem.Problem) => `${p.code}\u0000${p.at}\u0000${String.replace(p.message, SIZE, "")}`
 
-/** The times to look at: every frame at `fps`, and each step's start and end, in order, each once. */
-const timesOf = (duration: number, fps: number, spots: ReadonlyArray<Spot>): ReadonlyArray<number> => {
+/** The times to look at: every frame at `fps`, and the `edges` given, in order, each once. */
+export const timesOf = (duration: number, fps: number, edges: ReadonlyArray<number>): ReadonlyArray<number> => {
   const end = globalThis.Number.isFinite(duration) && duration > 0 ? duration : 0
   const frames = Array.makeBy(Math.floor((end * fps) / 1000) + 1, (i) => (i * 1000) / fps)
-  const edges = Array.flatMap(spots, (s) => [s.start, s.end])
   return Array.dedupe(
     Array.sort(
       Array.filter([...frames, ...edges, end], (t) => Number.between(t, { minimum: 0, maximum: end })),
@@ -67,16 +64,16 @@ const timesOf = (duration: number, fps: number, spots: ReadonlyArray<Spot>): Rea
   )
 }
 
-/** What a look at a timeline or a film found: where it looked (a time, a frame), and what `Scene.lint` said there. */
-export interface Sample<A> {
-  readonly at: A
+/** What a look at a timeline or a film found: the time it looked at, and what `Scene.lint` said there. */
+interface Sample {
+  readonly at: number
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
 /** A problem over the looks in a row that show it: from the first to the last. */
-export interface Run<A> {
-  readonly first: A
-  readonly last: A
+export interface Run {
+  readonly first: number
+  readonly last: number
   readonly problem: Problem.Problem
 }
 
@@ -84,13 +81,12 @@ export interface Run<A> {
  * The problems a moving picture can show for a while (text too small, text outside the safe area), each over every
  * run of looks in a row that show it, in the order the runs end.
  */
-export const runsOf = <A>(samples: ReadonlyArray<Sample<A>>): ReadonlyArray<Run<A>> => {
-  const open = new Map<string, { readonly first: A; last: A; readonly problem: Problem.Problem }>()
-  const out: Array<Run<A>> = []
+export const runsOf = (samples: ReadonlyArray<Sample>): ReadonlyArray<Run> => {
+  const open = new Map<string, { readonly first: number; last: number; readonly problem: Problem.Problem }>()
+  const out: Array<Run> = []
   for (const sample of samples) {
     const now = new Set<string>()
     for (const p of sample.problems) {
-      if (!SAMPLED.includes(p.code)) continue
       const key = keyOf(p)
       now.add(key)
       const o = open.get(key)
@@ -107,7 +103,7 @@ export const runsOf = <A>(samples: ReadonlyArray<Sample<A>>): ReadonlyArray<Run<
 }
 
 /** What a frame is checked for: text too small to read, and text outside the safe area; text off the frame is skipped. */
-const AUDIT_CHECKS = ["small-text", "outside-safe-area"] as const
+export const AUDIT_CHECKS = ["small-text", "outside-safe-area"] as const
 
 /** Whether a mark is the subject's: it answers to one of the names, or sits in a group of one, at any depth. */
 const ofSubject = (scene: Scene.Scene, m: Scene.Mark, names: ReadonlyArray<string>): boolean => {
@@ -285,6 +281,7 @@ export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): Re
     return clipId === undefined ? {} : { clipId }
   }
   const static_ = Array.flatMap(inside.spots, (s) => named(s, inside.settled(s.start).scene, inside.options, clipped))
-  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, inside.spots), lint, inside, clipped)
+  const edges = Array.flatMap(inside.spots, (s) => [s.start, s.end])
+  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, edges), lint, inside, clipped)
   return Array.sort([...fallback, ...static_, ...moving], byStart)
 }

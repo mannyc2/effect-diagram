@@ -3,6 +3,7 @@
  * injective identifier escaping, the one number format, and the link check. `Svg.ts` makes most of them public for a
  * renderer of one's own (the live board's views among them).
  */
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -158,6 +159,13 @@ export const fixed = (places: number) => (v: number): string => {
  * @stability unstable
  */
 export const num: (v: number) => string = /*#__PURE__*/ fixed(2)
+
+/** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
+const part = /*#__PURE__*/ fixed(6)
+
+/** A map: its turn and scale to a millionth, its move to a hundredth of a px. */
+export const matrix = (t: Scene.Matrix): string =>
+  `matrix(${part(t[0])} ${part(t[1])} ${part(t[2])} ${part(t[3])} ${num(t[4])} ${num(t[5])})`
 
 /**
  * A link's address as the writer writes it, if it is http, https, mailto, tel or relative; none otherwise, and the

@@ -10,15 +10,17 @@ import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { clipNode, groupFilter, markFilter, styledMark } from "./defs.ts"
-import type { DefNode } from "./defs.ts"
+import { clipNode, cutNode, effectsOf, groupFilter, markFilter, reach, strokeOf, styledMark } from "./defs.ts"
+import type { DefNode, GroupNode } from "./defs.ts"
 import { describeMark, loadAsIs } from "./describe.ts"
 import type { DescribedMark } from "./describe.ts"
-import { fixed, fontStack, ident, idOf, num, safeFontSrc, safeHref, xml, xmlAttr } from "./escape.ts"
+import { fontStack, ident, idOf, matrix, num, safeFontSrc, safeHref, xml, xmlAttr } from "./escape.ts"
+import { canvasOf, cutOf, drawnAt, isGiant, isLayer, layerIn, mapped } from "./near.ts"
+import type { Place } from "./near.ts"
 import { CLASS, define, defineFills, newFx, paintClass, paintValue, PREFIX, tilesOf, url } from "./paint.ts"
 import type { Writer } from "./paint.ts"
 import { css, face, facesOf, fontsOf } from "./style.ts"
-import { matchNode } from "./tags.ts"
+import { isCamera, isGroup, isLayer as isLayerNode, isPosed, matchNode } from "./tags.ts"
 
 export interface Options {
   readonly scheme?: Look.Scheme | undefined
@@ -107,13 +109,6 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, family?: string): string =
     attr("style", family === undefined ? undefined : `font-family:${String.replace(fontStack(family), /"/g, "'")}`)
 }
 
-/** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
-const part = /*#__PURE__*/ fixed(6)
-
-/** A map: its turn and scale to a millionth, its move to a hundredth of a px. */
-const matrix = (t: Scene.Matrix): string =>
-  `matrix(${part(t[0])} ${part(t[1])} ${part(t[2])} ${part(t[3])} ${num(t[4])} ${num(t[5])})`
-
 /** A picture, cut by a `<clipPath>` named for its mark when it is cropped or round-cornered; or its placeholder. */
 const picture = (w: Writer, m: Scene.Mark, d: Pictured): string => {
   if (d.tag === "placeholder") return `<rect${attrMap(d.attrs)}${attrs(w, { ...m, paint: d.paint }, d.fill)}/>`
@@ -159,18 +154,42 @@ const element = (w: Writer, m: Scene.Mark, fam: string): string => {
 }
 
 /**
+ * A mark's element where it is written (`at`, for a renderer that draws in layers): in a layer, or one of its own,
+ * nothing when none of it may show, and cut to what may when it could not be kept (`cutOf`), the cut taking its fade so
+ * that both are one layer.
+ */
+const elementAt = (w: Writer, m: Scene.Mark, fam: string, at: Place | undefined): string => {
+  if (at === undefined || (at.layers === "none" && !isLayer(m))) return element(w, m, fam)
+  const drawn = drawnAt(at, m, strokeOf(m))
+  if (drawn === undefined) return ""
+  const cut = at.layers === "one" ? undefined : cutOf(at, drawn)
+  if (cut === undefined) return element(w, m, fam)
+  const paint = { ...m.paint, opacity: undefined }
+  return `<g filter="${url(define(w, cutNode(cut)))}"${attr("opacity", m.paint?.opacity)}>${
+    element(w, { ...m, paint }, fam)
+  }</g>`
+}
+
+/**
  * A mark cut to its clip, with its effects and its blend: the clip inside its map (`<g transform clip-path>`), the
  * effects and the blend outside it (`<g filter style>`), so a shadow falls the same way however the mark turns.
  */
-const styledElement = (w: Writer, m: Scene.Mark, fam: string): string => {
+const styledElement = (w: Writer, m: Scene.Mark, fam: string, at: Place | undefined): string => {
   const p = m.paint
   const clip = m.clip
+  // One layer for its effects and blend, one for its clip, and its element's own.
+  const holds = isLayer(m) || (clip !== undefined && (p?.effect !== undefined || p?.blend !== undefined))
+  const inside = at && layerIn(at, reach(effectsOf(w.defs, p?.effect)), holds || at.layers !== "none")
+  const drawn = clip === undefined
+    ? elementAt(w, m, fam, inside)
+    : elementAt(w, { ...m, transform: undefined }, fam, inside && mapped(inside, m.transform))
+  if (drawn === "") return ""
   const inner = clip === undefined ?
-    element(w, m, fam) :
-    `<g${attr("transform", m.transform && matrix(m.transform))}${` clip-path="${url(define(w, clipNode(clip)))}"`}>${
-      element(w, { ...m, transform: undefined }, fam)
-    }</g>`
-  return wrapped(w, inner, markFilter(m, w.defs, w.noise), p?.blend)
+    drawn :
+    `<g${attr("transform", m.transform && matrix(m.transform))}${` clip-path="${
+      url(define(w, clipNode(clip)))
+    }"`}>${drawn}</g>`
+  return wrapped(w, inner, markFilter(m, w.defs, w.noise, inside), p?.blend)
 }
 
 /** What is drawn, inside its filter and its blend when it takes either. */
@@ -181,33 +200,63 @@ const wrapped = (w: Writer, inner: string, filter: DefNode | undefined, blend: S
       attr("style", blend === undefined || blend === "normal" ? undefined : `mix-blend-mode:${blend}`)
     }>${inner}</g>`
 
-const linked = (w: Writer, m: Scene.Mark, fam: string): string => {
+const linked = (w: Writer, m: Scene.Mark, fam: string, at: Place | undefined): string => {
   const href = m.link === undefined ? undefined : safeHref(m.link)
-  const drawn = styledMark(m) ? styledElement(w, m, fam) : element(w, m, fam)
-  return href === undefined ? drawn : `<a href="${xmlAttr(href)}" rel="noopener">${drawn}</a>`
+  const drawn = styledMark(m) ? styledElement(w, m, fam, at) : elementAt(w, m, fam, at)
+  return href === undefined || drawn === "" ? drawn : `<a href="${xmlAttr(href)}" rel="noopener">${drawn}</a>`
+}
+
+/** Whether a group is a layer: faded, cut to a clip, filtered or blended. */
+const isLayerGroup = (n: GroupNode): boolean =>
+  n.opacity !== undefined || n.clip !== undefined || n.effect !== undefined || n.blend !== undefined
+
+/** Whether nodes written at `at` hold a layer, or words that only a layer of their own keeps (`isGiant`). */
+const holdLayer = (all: ReadonlyArray<Scene.Nested>, at: Place): boolean =>
+  Array.some(all, (n) => {
+    if (isGroup(n)) return isLayerGroup(n) || holdLayer(n.children, at)
+    if (isCamera(n) || isLayerNode(n)) return holdLayer(n.children, at)
+    const m = isPosed(n) ? n.mark : n
+    return styledMark(m) || isLayer(m) || isGiant(at, m)
+  })
+
+/** The place of what a group's effects read: a layer's, when it is one. */
+const placeIn = (w: Writer, n: GroupNode, at: Place | undefined): Place | undefined => {
+  if (at === undefined || !isLayerGroup(n)) return at
+  // A group with effects or a blend that is faded or cut too is a layer in a layer. What a layer holds is asked once,
+  // of the outermost.
+  const two = (n.effect !== undefined || n.blend !== undefined) && (n.opacity !== undefined || n.clip !== undefined)
+  const holds = at.layers !== "none" || two || holdLayer(n.children, at)
+  return layerIn(at, reach(effectsOf(w.defs, n.effect)), holds)
 }
 
 /**
  * The scene's nodes as SVG: the camera, each group's run and each layer's a `<g>`; a posed mark with its own map. One
- * matcher a run, its cases holding the writer, so a node is one call and a mark takes no guard.
+ * matcher a run, its cases holding the writer, so a node is one call and a mark takes no guard. `at` is where they are
+ * written, for a renderer that draws in layers.
  */
-const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string): string => {
-  const mark = (m: Scene.Mark) => linked(w, m, fam)
+const nodes = (w: Writer, all: ReadonlyArray<Scene.Nested>, fam: string, at: Place | undefined): string => {
+  const mark = (m: Scene.Mark) => linked(w, m, fam, at)
   return Array.join(
     Array.map(
       all,
       matchNode({
-        Camera: (n) => `<g data-camera=""${attr("transform", matrix(n.transform))}>${nodes(w, n.children, fam)}</g>`,
+        Camera: (n) =>
+          `<g data-camera=""${attr("transform", matrix(n.transform))}>${
+            nodes(w, n.children, fam, at && mapped(at, n.transform))
+          }</g>`,
         Group: (n) => {
+          const inside = placeIn(w, n, at)
           const clip = n.clip === undefined ? "" : ` clip-path="${url(define(w, clipNode(n.clip)))}"`
+          const drawn = nodes(w, n.children, fam, inside && mapped(inside, n.transform))
+          if (drawn === "") return ""
           const inner = `<g data-group="${xmlAttr(n.id)}"${attr("transform", n.transform && matrix(n.transform))}${
             attr("opacity", n.opacity)
-          }${clip}>${nodes(w, n.children, fam)}</g>`
+          }${clip}>${drawn}</g>`
           if (n.effect === undefined && n.blend === undefined) return inner
-          return wrapped(w, inner, groupFilter(n, w.defs, w.noise), n.blend)
+          return wrapped(w, inner, groupFilter(n, w.defs, w.noise, inside), n.blend)
         },
-        Layer: (n) => `<g data-layer="${xmlAttr(n.id)}">${nodes(w, n.children, fam)}</g>`,
-        Posed: (n) => linked(w, { ...n.mark, transform: n.transform }, fam),
+        Layer: (n) => `<g data-layer="${xmlAttr(n.id)}">${nodes(w, n.children, fam, at)}</g>`,
+        Posed: (n) => linked(w, { ...n.mark, transform: n.transform }, fam, at),
         Rect: mark,
         Ellipse: mark,
         Path: mark,
@@ -264,7 +313,7 @@ const styleOf = (
   return { style, palette }
 }
 
-export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
+const write = (scene: Scene.Scene, options: Options, suffix: string, at: Place | undefined): string => {
   const w: Writer = {
     palette: scene.palette,
     rules: new Map(),
@@ -282,7 +331,7 @@ export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): 
   defineFills(w)
   const fonts = fontsOf(scene)
   const faceOf = fonts[0]?.family ?? ""
-  const body = nodes(w, Scene.nested(scene), faceOf)
+  const body = nodes(w, Scene.nested(scene), faceOf, at)
   const backing = backingOf(w, options.background)
   const { palette, style } = styleOf(w, options, fonts, faceOf)
   const desc = scene.description === "" ? "" : `<desc id="${PREFIX}:desc">${xml(scene.description)}</desc>`
@@ -303,3 +352,14 @@ export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): 
   const out = String.replaceAll(svg, PREFIX, idOf(prefix))
   return w.fx === undefined ? out : String.replaceAll(out, CLASS, ident(prefix))
 }
+
+/** The scene as SVG, `suffix` after its default id prefix. */
+export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string =>
+  write(scene, options, suffix, undefined)
+
+/**
+ * The scene as SVG for a rasterizer that draws it at `scale`: the same picture, each of its layers kept near the canvas
+ * (`Place`).
+ */
+export const writeNear = (scene: Scene.Scene, options: Options, scale: number): string =>
+  write(scene, options, "", canvasOf(scene, scale))

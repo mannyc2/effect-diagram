@@ -67,7 +67,7 @@ import { reserved } from "./internal/render/resvg.ts"
 import { layer as webWorkers } from "./internal/render/webWorkers.ts"
 import { layer as workerLayer } from "./internal/render/worker.ts"
 import { safeCssValue } from "./internal/svg/escape.ts"
-import * as Svg from "./Svg.ts"
+import { writeNear } from "./internal/svg/writer.ts"
 
 export { PngError, Rasterizer } from "./internal/render/rasterizer.ts"
 export type { Format, Raster, RasterizeOptions, Session, SessionOptions } from "./internal/render/rasterizer.ts"
@@ -86,6 +86,9 @@ export interface WriteOptions {
    */
   readonly background?: "canvas" | "transparent" | (string & {}) | undefined
 }
+
+/** The scale a scene is drawn at: 2 unless given. */
+const scaleOf = (options: WriteOptions | undefined): number => options?.scale ?? 2
 
 /** The colour behind the marks: the look's canvas, else the scene's, else white; any other background as it is. */
 const backgroundOf = (scene: Scene.Scene, options: WriteOptions | undefined, scheme: "light" | "dark"): string => {
@@ -109,13 +112,13 @@ export const literalSvg = (
   named: (href: string) => string | undefined
 ): string => {
   const scheme = options?.scheme === "dark" ? "dark" : "light"
-  return Svg.write(forResvg(scene), {
+  return writeNear(forResvg(scene), {
     scheme,
     colorMode: "literal",
     font: "none",
     background: backgroundOf(scene, options, scheme),
     images: named
-  })
+  }, scaleOf(options))
 }
 
 /**
@@ -139,7 +142,7 @@ interface Drawing {
 /** The scene drawn as `write` draws it; `drawing`, when given, is told what it handed the rasterizer. */
 const drawPng = /*#__PURE__*/ Effect.fnUntraced(
   function*(scene: Scene.Scene, options: WriteOptions | undefined, drawing: Drawing | undefined) {
-    const scale = options?.scale ?? 2
+    const scale = scaleOf(options)
     const invalid = badScale(scale)
     if (invalid !== undefined) return yield* invalid
     const rasterizer = yield* Effect.serviceOption(Rasterizer).pipe(
@@ -181,7 +184,7 @@ const observedPng = (sink: Observe.Sink, scene: Scene.Scene, options: WriteOptio
           ms: Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000,
           ok: png !== undefined,
           fields: {
-            scale: options?.scale ?? 2,
+            scale: scaleOf(options),
             sceneWidth: scene.width,
             sceneHeight: scene.height,
             marks: scene.marks.length,

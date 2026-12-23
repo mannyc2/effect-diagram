@@ -5,13 +5,16 @@
  * which the writer fills in once the drawing's hash is known.
  */
 import * as Digest from "@effect-diagram/doc/Digest"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { fillNode, fillOf, TILE, writeNode } from "./defs.ts"
 import type { DefColour, DefNode, Noise } from "./defs.ts"
 import { loadAsIs } from "./describe.ts"
-import { cssVariable, ident, safeCssValue, xmlAttr } from "./escape.ts"
+import { cssVariable, ident, matrix, safeCssValue, xmlAttr } from "./escape.ts"
+import { tiled } from "./tiled.ts"
 
 export type Palette = Scene.Scene["palette"]
 /**
@@ -149,28 +152,45 @@ export const defineFills = (w: Writer): void => {
   }
 }
 
+/** Where the tile of the `TILE` grid that holds a place starts. */
+const onGrid = (at: number): number => Math.floor(at / TILE) * TILE
+
 /**
  * Grain's tiles, each defined once in the drawing's `<defs>` as the image a filter repeats (`#id`), from the
- * addresses `tile` gives; none, and the noise computed, where it gives none or a refused one.
+ * addresses `tile` gives; none, and the noise computed, where it gives none or a refused one. A tile is laid on the
+ * `TILE` grid at or before the region's corner, so the noise stays where it is as the region moves. For a renderer that
+ * draws in layers it is laid as resvg repeats one (`tiled`), and what is drawn there defined too when that is not the
+ * tile as it is.
  */
 export const tilesOf = (
   tile: (size: number, seed: number) => string | undefined,
   add: (def: string) => void
 ): Noise => {
-  const made = new Map<string, string>()
-  return (size, seed) => {
-    const key = `${size} ${seed}`
-    let ref = made.get(key)
-    if (ref === undefined) {
+  const made = new Map<string, string | undefined>()
+  const once = (key: string, write: (id: string) => string | undefined): string | undefined => {
+    if (made.has(key)) return made.get(key)
+    const id = `${PREFIX}:noise-${made.size}`
+    const def = write(id)
+    if (def !== undefined) add(def)
+    const ref = def === undefined ? undefined : `#${id}`
+    made.set(key, ref)
+    return ref
+  }
+  return (size, seed, { inside, region, whole }) => {
+    const image = once(`${size} ${seed}`, (id) => {
       const given = tile(size, seed)
-      const n = made.size
       const href = given === undefined ? undefined : loadAsIs(given)
-      ref = href === undefined ? "" : `#${PREFIX}:noise-${n}`
-      if (href !== undefined) {
-        add(`<image id="${PREFIX}:noise-${n}" href="${xmlAttr(href)}" width="${TILE}" height="${TILE}"/>`)
-      }
-      made.set(key, ref)
+      return href && `<image id="${id}" href="${xmlAttr(href)}" width="${TILE}" height="${TILE}"/>`
+    })
+    if (image === undefined) return undefined
+    if (inside === undefined) {
+      return { href: image, x: onGrid(region.x), y: onGrid(region.y), width: TILE, height: TILE }
     }
-    return ref === "" ? undefined : ref
+    const { laid, maps } = tiled(inside, whole, region, TILE)
+    const drawn = Array.map(maps, matrix)
+    if (drawn.length === 1 && drawn[0] === matrix(Geometry.ID)) return { href: image, ...laid }
+    const parts = Array.join(Array.map(drawn, (map) => `<use href="${image}" transform="${map}"/>`), "")
+    const href = once(parts, (id) => `<g id="${id}">${parts}</g>`)
+    return href === undefined ? undefined : { href, ...laid }
   }
 }

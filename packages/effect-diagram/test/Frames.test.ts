@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Frames from "effect-diagram/Frames"
+import * as Geometry from "effect-diagram/Geometry"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
@@ -87,7 +88,7 @@ const write = (s: Scene.Scene) =>
 
 /** Each frame's plan, as `Frames` plans them: each read in order, then planned with the frames beside it. */
 const planned = (frames: ReadonlyArray<Scene.Scene>, reuse: Layers.Reuse = "moving") => {
-  const p = Layers.planner({ scale: 1, reuse, write })
+  const p = Layers.planner({ scale: 1, reuse, write, key: write })
   const read = Array.map(frames, (s) => p.read(s))
   return Array.map(frames, (s, i) => p.plan(s, read[i] ?? [], read[i - 1], read[i + 1]))
 }
@@ -97,7 +98,7 @@ const hrefOf = (m: Scene.Mark | undefined) => (isImage(m) ? m.href : undefined)
 
 describe("Frames' layers", () => {
   it("reads a top-level group drawn in one run that holds effects or pictures as a layer", () => {
-    const p = Layers.planner({ scale: 1, reuse: "moving", write })
+    const p = Layers.planner({ scale: 1, reuse: "moving", write, key: write })
     const [one, ...more] = p.read(card())
     expect(more).toEqual([])
     expect([one?.id, one?.first, one?.count, one?.opacity]).toEqual(["card", 1, 2, 1])
@@ -114,12 +115,12 @@ describe("Frames' layers", () => {
 
   it("forgets a layer no frame has read for a while, so a stream whose group ids come and go keeps none (L5)", () => {
     let measured = 0
-    // A layer's key is its content written at 1 by 1: one such write is one measure.
-    const counting = (s: Scene.Scene) => {
-      if (s.width === 1 && s.height === 1) measured++
+    // A layer's key is its content, written once each time it is measured.
+    const key = (s: Scene.Scene) => {
+      measured++
       return write(s)
     }
-    const p = Layers.planner({ scale: 1, reuse: "moving", write: counting })
+    const p = Layers.planner({ scale: 1, reuse: "moving", write, key })
     /** One frame, as `Frames` takes it: read, then planned. */
     const frame = (s: Scene.Scene) => p.plan(s, p.read(s), undefined, undefined)
     const shown = card()
@@ -133,7 +134,7 @@ describe("Frames' layers", () => {
   })
 
   it("leaves out a group drawn in two runs, and one whose blends fall outside its effects", () => {
-    const p = Layers.planner({ scale: 1, reuse: "moving", write })
+    const p = Layers.planner({ scale: 1, reuse: "moving", write, key: write })
     expect(p.read(card({ split: true }))).toEqual([])
     // The group's shadow takes what it holds first: a blend inside it mixes there.
     expect(p.read(card({ blend: "multiply" }))).toHaveLength(1)
@@ -142,7 +143,7 @@ describe("Frames' layers", () => {
   })
 
   it("leaves out a group whose effects cover little of it", () => {
-    const p = Layers.planner({ scale: 1, reuse: "moving", write })
+    const p = Layers.planner({ scale: 1, reuse: "moving", write, key: write })
     const sparse = card({ loose: true })
     const sheet: Scene.Mark = {
       _tag: "Rect",
@@ -390,5 +391,97 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
       expect(rasterized[0]).toContain(`stitchTiles="stitch"`)
       expect(Array.every(seen, (svg) => String.includes(svg, "<feTile") && !String.includes(svg, "<feTurbulence")))
         .toBe(true)
+    }))
+
+  /** A sheet of paper with grain and a shadow, in a faded group, 450 by 350 around the canvas's origin. */
+  const grainy = (size: Scene.Size, camera: Scene.Matrix): Scene.Scene => ({
+    ...Scene.empty(size.width, size.height),
+    camera,
+    defs: { effects: { shadow: SHADOW, grain: { _tag: "Grain", amount: 0.9, seed: 7, color: "#000" } } },
+    groups: [{ id: "all", opacity: 0.8 }, { id: "card", parent: "all", effect: ["shadow", "grain"] }],
+    marks: [
+      {
+        _tag: "Rect",
+        id: "paper",
+        role: "node",
+        group: "card",
+        x: -150,
+        y: -100,
+        width: 450,
+        height: 350,
+        paint: { fill: "#fafaf5" }
+      }
+    ]
+  })
+
+  /** The red of a box of pixels in a scene's one frame, row by row. */
+  const redsOf = (scene: Scene.Scene, scale: number, box: Scene.Box) =>
+    Effect.map(
+      collect(over(0, () => scene), { reuse: "none", scale }),
+      ([frame]) =>
+        Array.flatMap(Array.range(0, box.height - 1), (y) =>
+          Array.map(
+            Array.range(0, box.width - 1),
+            (x) => frame?.data[4 * ((box.y + y) * frame.width + box.x + x)] ?? 0
+          ))
+    )
+
+  it.effect.each([
+    { name: "zoomed", turned: Geometry.similarity(0, 2), at: { x: 53, y: 33 }, scale: 1.5 },
+    { name: "zoomed out, where two tiles meet", turned: Geometry.similarity(0, 0.85), at: { x: 84, y: 40 }, scale: 1 },
+    // Its region is cut at a pixel's edge, which its numbers as written fall short of.
+    { name: "cut at a pixel's edge", turned: Geometry.similarity(0, 3.1), at: { x: 84, y: 33 }, scale: 1 },
+    {
+      name: "turned and flipped",
+      turned: Geometry.times(Geometry.similarity(33, 1.61), [-1, 0, 0, 1, 0, 0]),
+      at: { x: 53, y: 33 },
+      scale: 1
+    }
+  ])(
+    "lays the same grain on what shows of a card as on all of it: $name",
+    ({ at, scale, turned }) =>
+      Effect.gen(function*() {
+        const width = 80
+        const height = 60
+        const from = Geometry.apply(turned, at)
+        /** What shows with that place in the middle, on a canvas with `more` canvases on each side. */
+        const seen = (more: number) =>
+          redsOf(
+            grainy(
+              { width: width * (2 * more + 1), height: height * (2 * more + 1) },
+              Geometry.times(
+                Geometry.translation(width * (more + 0.5) - from.x, height * (more + 0.5) - from.y),
+                turned
+              )
+            ),
+            scale,
+            { x: width * more * scale, y: height * more * scale, width: width * scale, height: height * scale }
+          )
+        const part = yield* seen(0)
+        const all = yield* seen(4)
+        expect(new Set(part).size).toBeGreaterThan(20)
+        // Fading rounds a level or two.
+        expect(Array.filter(Array.zip(part, all), ([a, b]) => Math.abs(a - b) > 3)).toEqual([])
+      })
+  )
+
+  it.effect("covers a card with as much grain however it is turned", () =>
+    Effect.gen(function*() {
+      const darkened = (degrees: number) =>
+        Effect.map(
+          redsOf(
+            grainy(
+              { width: 240, height: 240 },
+              Geometry.times(Geometry.translation(120, 120), Geometry.similarity(degrees, 1))
+            ),
+            1,
+            { x: 40, y: 40, width: 160, height: 160 }
+          ),
+          (reds) => 250 - Number.sumAll(reds) / reds.length
+        )
+      // Any turn at all smooths the tile a little, so what it is compared with is turned a little.
+      const least = 0.9 * (yield* darkened(1))
+      expect(least).toBeGreaterThan(10)
+      for (const degrees of [20, 45, 90]) expect(yield* darkened(degrees)).toBeGreaterThan(least)
     }))
 })

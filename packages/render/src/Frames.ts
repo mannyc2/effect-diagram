@@ -20,11 +20,12 @@
  * asked for at most once. One without is read once through before the first frame, its scenes kept for the drawing
  * (up to 1,024 of them; a longer video reads the rest again).
  *
- * Then each frame's scene is written with literal colours (`Svg.write` with `colorMode: "literal"` and no faces), its
- * lines that keep their width (`strokeScaling: "fixed"`) drawn so that resvg keeps them, on its `background` (the
- * timeline's viewport's backdrop, else the canvas; `"transparent"` gives an alpha channel), and drawn. A frame whose
- * scene, or whose SVG, is the one before's is not drawn again: it carries that frame's bytes, marked `repeat`. The
- * pictures a frame names are read off its marks. With no session, frames are drawn one by one as PNG.
+ * Then each frame's scene is written with literal colours (as `Svg.write` does with `colorMode: "literal"` and no
+ * faces), on its `background` (the timeline's viewport's backdrop, else the canvas; `"transparent"` gives an alpha
+ * channel), and drawn. Its lines that keep their width (`strokeScaling: "fixed"`), and what is faded, clipped, filtered
+ * or blended far past the canvas's end, are written so that resvg keeps them. A frame whose scene, or whose SVG, is the
+ * one before's is not drawn again: it carries that frame's bytes, marked `repeat`. The pictures a frame names are read
+ * off its marks. With no session, frames are drawn one by one as PNG.
  *
  * Each frame's `release` gives its buffer back once its bytes are written out (an encoder's pipe, a file): raw frames
  * are then drawn into the buffers released frames gave back, up to two per frame the session draws at once, which a
@@ -66,6 +67,7 @@ import * as Layers from "./internal/render/layers.ts"
 import { leases } from "./internal/render/lease.ts"
 import type { Lease } from "./internal/render/lease.ts"
 import { badScale } from "./internal/render/rasterizer.ts"
+import { writeNear } from "./internal/svg/writer.ts"
 import * as Png from "./Png.ts"
 import * as Svg from "./Svg.ts"
 
@@ -394,10 +396,12 @@ const framesOf = /*#__PURE__*/ Effect.fnUntraced(function*(
     tiles
   )
   const reuse = options?.reuse ?? "moving"
+  const layerOptions = { ...svgOptions, background: "transparent" }
   const planner = reuse === "none" ? undefined : Layers.planner({
     scale,
     reuse,
-    write: (scene) => Svg.write(scene, { ...svgOptions, background: "transparent" })
+    write: (scene) => writeNear(scene, layerOptions, scale),
+    key: (scene) => Svg.write(scene, layerOptions)
   })
   // A layer drawn once, to paste: planned once each, as a frame first needs it.
   const sprite = (fresh: Layers.Fresh): Effect.Effect<Uint8Array, Png.PngError> => {
@@ -432,7 +436,7 @@ const framesOf = /*#__PURE__*/ Effect.fnUntraced(function*(
       for (const f of plan?.fresh ?? []) sprites.set(f.address, yield* Effect.cached(sprite(f)))
       for (const a of plan?.dropped ?? []) sprites.delete(a)
       const drawnScene = plan?.scene ?? now.scene
-      const text = Svg.write(drawnScene, svgOptions)
+      const text = writeNear(drawnScene, svgOptions, scale)
       if (text === svg) return repeat
       svg = text
       const pasted: Array<readonly [string, Effect.Effect<Uint8Array, Png.PngError>]> = []

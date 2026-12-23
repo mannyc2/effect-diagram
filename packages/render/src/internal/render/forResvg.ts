@@ -1,17 +1,7 @@
 /**
- * A scene made ready for resvg before it is written for a rasterizer (`forResvg`): the marks no frame shows taken out,
- * then the lines that keep their width drawn so that resvg keeps them. `Png` and `Frames` write each scene through it.
- *
- * Marks no frame shows: resvg 2.6 (WASM and native alike) panics on a layer that lies wholly off its canvas above or
- * to the left (a mark or group drawn at an opacity under 1: its box cut to the canvas is none, and it unwraps that):
- * WASM throws `unreachable`, and the native module aborts the process. A camera that zooms in leaves fading marks
- * there (a morph's entering marks, beside the one it frames), so:
- *
- * - a mark drawn at no opacity is dropped wherever it is;
- * - a mark at an opacity under 1, with no effect of its own, is dropped when its box, as drawn, misses the canvas;
- * - a group at an opacity under 1, with no effect, loses its marks when every one of them misses the canvas.
- *
- * Each such mark draws nothing, so the frame is the same without it.
+ * A scene made ready for resvg before it is written for a rasterizer (`forResvg`): the marks drawn at no opacity taken
+ * out, as no frame shows them, then the lines that keep their width drawn so that resvg keeps them. `Png` and `Frames`
+ * write each scene through it, with the layers it draws kept near the canvas (`writeNear`).
  *
  * Strokes that keep their width (`Paint.strokeScaling: "fixed"`), which resvg would draw through every map they sit
  * in (it reads no `vector-effect`; the SVG writer marks them `non-scaling-stroke` for browsers), are drawn so that
@@ -28,104 +18,12 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import { isShape } from "../svg/tags.ts"
 
-// Marks no frame shows -----------------------------------------------------------------------------------------------
-
-type Corners = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
-
-/** The box of a mark as drawn (its outline through its whole map), grown by its line and a pixel. */
-const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Corners => {
-  const w = Scene.worldTransform(scene, m)
-  const xs: Array<number> = []
-  const ys: Array<number> = []
-  for (const c of Scene.outline(m).contours) {
-    for (let i = 0; i + 1 < c.points.length; i += 2) {
-      const x = c.points[i] ?? 0
-      const y = c.points[i + 1] ?? 0
-      xs.push(w[0] * x + w[2] * y + w[4])
-      ys.push(w[1] * x + w[3] * y + w[5])
-    }
-  }
-  const grow = ((m.paint?.strokeWidth ?? 0) / 2) * Math.max(Math.hypot(w[0], w[1]), Math.hypot(w[2], w[3])) + 1
-  const lo = (v: Array<number>) => Array.reduce(v, Infinity, (a, b) => Math.min(a, b))
-  const hi = (v: Array<number>) => Array.reduce(v, -Infinity, (a, b) => Math.max(a, b))
-  return { x0: lo(xs) - grow, y0: lo(ys) - grow, x1: hi(xs) + grow, y1: hi(ys) + grow }
-}
-
-/** Whether a mark, as drawn, misses the scene's canvas; a mark with no outline points, or none finite, does not. */
-const misses = (scene: Scene.Scene, m: Scene.Mark): boolean => {
-  const b = drawnBox(scene, m)
-  if (!Array.every([b.x0, b.y0, b.x1, b.y1], Number.isFinite)) return false
-  return b.x1 < 0 || b.y1 < 0 || b.x0 > scene.width || b.y0 > scene.height
-}
-
-const faded = (opacity: number | undefined): boolean => opacity !== undefined && opacity < 1
-
-/** A scene's groups: by id, and the one each mark and group sits in. */
-const groupsIn = (scene: Scene.Scene) => {
-  const all = scene.groups ?? []
-  const byId = new Map(Array.map(all, (g) => [g.id, g] as const))
-  const named = (id: string | undefined): Scene.Group | undefined => (id === undefined ? undefined : byId.get(id))
-  return { all, around: (m: Scene.Mark) => named(m.group), parent: (g: Scene.Group) => named(g.parent) }
-}
-
-/**
- * The groups that pass `test`, or sit in one that does, however deep. Each group is asked once: a walk out from a
- * group stops at one already known, or where its groups come back on themselves (each group of such a ring sits in
- * all of it).
- */
-const groupsWithin = (
-  { all, parent }: ReturnType<typeof groupsIn>,
-  test: (g: Scene.Group) => boolean
-): ReadonlySet<Scene.Group> => {
-  const known = new Map<Scene.Group, boolean>()
-  for (const start of all) {
-    const chain = new Set<Scene.Group>()
-    let g: Scene.Group | undefined = start
-    while (g !== undefined && !known.has(g) && !chain.has(g)) {
-      chain.add(g)
-      g = parent(g)
-    }
-    const walked = [...chain]
-    let passes = g !== undefined && (known.get(g) ?? Array.some(walked.slice(walked.indexOf(g)), test))
-    for (const inner of Array.reverse(walked)) {
-      passes = passes || test(inner)
-      known.set(inner, passes)
-    }
-  }
-  return new Set(Array.filter(all, (g) => known.get(g) === true))
-}
-
-/**
- * The scene without the marks no frame shows; the same scene when every mark shows. What its groups say is read once a
- * group, so the work grows with the marks and the groups, not with one times the other.
- */
+/** The scene without its marks drawn at no opacity; the same scene when it has none. */
 const dropUnseen = (scene: Scene.Scene): Scene.Scene => {
-  const groups = groupsIn(scene)
-  if (
-    !Array.some(scene.marks, (m) => faded(m.paint?.opacity)) && !Array.some(groups.all, (g) => faded(g.opacity))
-  ) return scene
-  const inside = (some: ReadonlySet<Scene.Group>, m: Scene.Mark): boolean => {
-    const g = groups.around(m)
-    return g !== undefined && some.has(g)
-  }
-  const fading = groupsWithin(groups, (g) => faded(g.opacity))
-  const missing = new Set(
-    Array.filter(scene.marks, (m) => (faded(m.paint?.opacity) || inside(fading, m)) && misses(scene, m))
-  )
-  // The groups that hold a mark that shows on the canvas, however deep: a walk out stops at one already found.
-  const showing = new Set<Scene.Group>()
-  for (const m of scene.marks) {
-    if (missing.has(m)) continue
-    for (let g = groups.around(m); g !== undefined && !showing.has(g); g = groups.parent(g)) showing.add(g)
-  }
-  // A faded group with no effect of its own (a shadow may reach in) none of whose marks shows on the canvas.
-  const gone = groupsWithin(groups, (g) => faded(g.opacity) && g.effect === undefined && !showing.has(g))
-  const unseen = (m: Scene.Mark): boolean =>
-    m.paint?.opacity === 0 ||
-    (faded(m.paint?.opacity) && m.paint?.effect === undefined && missing.has(m)) ||
-    inside(gone, m)
-  const marks = Array.filter(scene.marks, (m) => !unseen(m))
-  return marks.length === scene.marks.length ? scene : { ...scene, marks }
+  const unseen = (m: Scene.Mark): boolean => m.paint?.opacity === 0
+  return Array.some(scene.marks, unseen)
+    ? { ...scene, marks: Array.filter(scene.marks, (m) => !unseen(m)) }
+    : scene
 }
 
 // Lines that keep their width -----------------------------------------------------------------------------------------
@@ -205,5 +103,5 @@ const bakeFixedStrokes = (scene: Scene.Scene): Scene.Scene => {
   return { ...scene, marks: Array.map(scene.marks, (m) => bakeMark(scene, alone, m)) }
 }
 
-/** The scene as a rasterizer is handed it: what no frame shows dropped, then its fixed lines drawn for resvg. */
+/** The scene as a rasterizer is handed it: what is drawn at no opacity dropped, then its fixed lines drawn for resvg. */
 export const forResvg = (scene: Scene.Scene): Scene.Scene => bakeFixedStrokes(dropUnseen(scene))

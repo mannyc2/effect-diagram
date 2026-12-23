@@ -307,6 +307,37 @@ describe("effects drawn by resvg", () => {
       expect(at(32, 32)).toEqual([17, 20, 24, 255])
     }).pipe(Effect.provide(layers)))
 
+  it.effect("outlines all of a picture that is much flatter than its frame", () =>
+    Effect.gen(function*() {
+      const strip = yield* drawn(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="10"><rect width="60" height="10" fill="#f00"/></svg>`
+      )
+      // Contained in its frame, the strip lies across the middle: y 45 to 55.
+      const picture: Scene.Image = {
+        _tag: "Image",
+        id: "strip",
+        role: "node",
+        x: 20,
+        y: 20,
+        width: 60,
+        height: 60,
+        natural: { width: 60, height: 10 },
+        fit: "contain",
+        href: `data:image/png;base64,${Base64.encode(strip)}`,
+        paint: { effect: "line" }
+      }
+      const scene = sceneOf([picture], { defs: { effects: { line: { _tag: "Sticker", width: 6, color: "#0000ff" } } } })
+      // As a rasterizer is handed it, and as a browser is.
+      const pngs = [
+        yield* Png.write(scene, { scale: 1 }),
+        yield* drawn(Svg.write(scene, { colorMode: "literal", font: "none" }))
+      ]
+      for (const png of pngs) {
+        const at = yield* pixels(png)
+        expect(Array.map([41, 50, 59], (y) => at(50, y))).toEqual(["0,0,255,255", "255,0,0,255", "0,0,255,255"])
+      }
+    }).pipe(Effect.provide(layers)))
+
   it.effect("fills with a gradient and a pattern, cuts to a clip, blurs, and lays paper grain", () =>
     Effect.gen(function*() {
       const stripes: Scene.FillDef = { _tag: "Pattern", kind: "stripes", size: 10, color: "#ff0000", angle: 0 }

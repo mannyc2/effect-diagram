@@ -20,6 +20,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { drawnBy, effectsOf, reach, strokeOf } from "../svg/defs.ts"
+import { through } from "../svg/near.ts"
 import { isCamera, isGroup, isImage, isLayer, isPosed, isText } from "../svg/tags.ts"
 import { layerAt } from "./resvg.ts"
 
@@ -112,23 +113,6 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9
 const sameMap = (p: Matrix, q: Matrix): boolean =>
   near(p[0], q[0]) && near(p[1], q[1]) && near(p[2], q[2]) && near(p[3], q[3]) && near(p[4], q[4]) &&
   near(p[5], q[5])
-
-/** A box through a map: the box around its four corners. */
-const through = (b: Box, m: Matrix): Box => {
-  let x0 = Infinity
-  let y0 = Infinity
-  let x1 = -Infinity
-  let y1 = -Infinity
-  for (const [x, y] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) {
-    const px = m[0] * (x ?? 0) + m[2] * (y ?? 0) + m[4]
-    const py = m[1] * (x ?? 0) + m[3] * (y ?? 0) + m[5]
-    x0 = Math.min(x0, px)
-    y0 = Math.min(y0, py)
-    x1 = Math.max(x1, px)
-    y1 = Math.max(y1, py)
-  }
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
-}
 
 const grow = (b: Box, by: number): Box => ({
   x: b.x - by,
@@ -383,12 +367,14 @@ interface Planning {
 /**
  * A planner over one video: `read` finds a frame's layers (in order: it keeps each layer's key and box while what it
  * holds stays the same objects), and `plan` decides, frame by frame, what each frame pastes and which sprites it draws
- * first. `scale` is the device pixels a scene unit takes; `write` writes a scene as the frames are written.
+ * first. `scale` is the device pixels a scene unit takes; `write` writes a scene as the frames are written, and `key`
+ * all of it, whatever its canvas shows.
  */
 export const planner = (options: {
   readonly scale: number
   readonly reuse: Reuse
   readonly write: (scene: Scene.Scene) => string
+  readonly key: (scene: Scene.Scene) => string
 }) => {
   const known = new Map<string, Known>()
   const sprites = new Map<string, Array<Sprite>>()
@@ -400,7 +386,7 @@ export const planner = (options: {
     const extent: Extent = { boxes: [], costly: 0 }
     extentOf(content.defs, Scene.nested(content), Geometry.ID, extent)
     const box = union(extent.boxes)
-    const key = extent.costly >= DENSE * area(box) ? options.write({ ...content, width: 1, height: 1 }) : undefined
+    const key = extent.costly >= DENSE * area(box) ? options.key({ ...content, width: 1, height: 1 }) : undefined
     const out: Known = { parts, key, box, last: clock }
     known.set(id, out)
     return out

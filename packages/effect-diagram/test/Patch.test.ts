@@ -209,7 +209,9 @@ describe("Patch.diff and Patch.invert", () => {
   })
 
   it("treats a valid string root document as success, not an error", () => {
-    expect(PlainPatch.apply([], "before", [{ op: "replace", path: "", value: "hello" }])).toEqual({ doc: "hello" })
+    expect(PlainPatch.apply([], "before", [{ op: "replace", path: "", value: "hello" }])).toMatchObject({
+      success: { doc: "hello" }
+    })
     const Str = Diagram.make(Schema.String, {
       name: "str",
       drawing: blankDraw,

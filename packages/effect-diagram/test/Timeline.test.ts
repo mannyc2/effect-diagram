@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/timeline-docs.json" with { type: "json" }
+import { isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Timeline, mermaid)
@@ -34,8 +35,8 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
     Effect.gen(function*() {
       const { scene } = yield* draw({ periods: [{ name: String.repeat("com.example.orders.", 4) }] })
       const own = Array.filter(scene.marks, (m) => String.startsWith(m.part ?? "", "periods/"))
-      const words = Array.filter(own, (m) => m._tag === "Text")
-      const all = Scene.bounds(Array.filter(own, (m) => m._tag === "Rect"))
+      const words = Array.filter(own, isText)
+      const all = Scene.bounds(Array.filter(own, isRect))
       expect(words).toHaveLength(1)
       expect(Scene.bounds(words).width).toBeLessThanOrEqual(all.width)
     }).pipe(Effect.provide(Text.layerBuiltin)))

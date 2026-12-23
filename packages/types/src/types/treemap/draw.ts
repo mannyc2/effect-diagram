@@ -309,24 +309,11 @@ const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
     const label = held(s, name, "caption", { ...set, weight: own.weight ?? 600 }, valued ? left : across, 1)
     return label && { ...label, valued, amount }
   }
-  for (const cell of cells) {
-    const { box: [x, y, w, h], head, kids, n } = cell
-    if (w < 1 || h < 1) {
-      say("omitted", n, " has no room to be drawn")
-      continue
-    }
+  /** A section's words along its header, its value at the end; a leaf's in its middle, its value under its name. */
+  const written = ({ box: [x, y, w, h], head, kids, n }: Cell, label: NonNullable<ReturnType<typeof worded>>) => {
+    const { amount, valued, words } = label
     const part = `nodes/${n.id}`
-    const section = kids.length > 0
-    const own = attempt.style(part, section ? "group" : "node")
-    boxed(cell, own)
-    const bare = section ? head === 0 : h - 4 < m.type.caption.line
-    const label = bare ? undefined : worded(cell, own)
-    if (label === undefined) {
-      say("omitted", n, "'s name is not drawn: its box is too small")
-      continue
-    }
-    const { amount, short, valued, words } = label
-    if (section) {
+    if (kids.length > 0) {
       const middle = y + head / 2
       s.text(part, "label", words, [x + side + 2, middle - words.height / 2])
       if (valued) s.text(part, "value", amount, [x + w - side - 2, middle - amount.height / 2], { anchor: "end" })
@@ -335,6 +322,24 @@ const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
       s.text(part, "label", words, [x + w / 2, top], { anchor: "middle" })
       if (valued) s.text(part, "value", amount, [x + w / 2, top + words.height], { anchor: "middle" })
     }
+  }
+  for (const cell of cells) {
+    const { box: [, , w, h], head, kids, n } = cell
+    if (w < 1 || h < 1) {
+      say("omitted", n, " has no room to be drawn")
+      continue
+    }
+    const section = kids.length > 0
+    const own = attempt.style(`nodes/${n.id}`, section ? "group" : "node")
+    boxed(cell, own)
+    const bare = section ? head === 0 : h - 4 < m.type.caption.line
+    const label = bare ? undefined : worded(cell, own)
+    if (label === undefined) {
+      say("omitted", n, "'s name is not drawn: its box is too small")
+      continue
+    }
+    const { amount, short, valued } = label
+    written(cell, label)
     if (amount.given && !valued) say("omitted", n, "'s value is not drawn: its box is too small")
     if (short) say("overflow", n, "'s name is cut short")
   }

@@ -391,7 +391,7 @@ const across = (c: Chart_): Laid => {
     y += band
   })
   const bottom = y - (rail ? 3 * g : 0)
-  const [start = 0, end = 0] = scale.range
+  const [start, end] = scale.range
   const ticks = Scale.ticks(scale, { room: end - start, width: (l) => s.words(l, "caption").width, format: tick })
   const margin = s.frame[0] / 2
   const marks = Array.map(c.ticks("/y", ticks), ({ value, words }) => {

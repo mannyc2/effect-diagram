@@ -8,13 +8,17 @@
 import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Option from "effect/Option"
+import { AT_ORIGIN, sceneAt, screenAt } from "../stage/camera.ts"
 
 /** How far a press moves before it drags, in the view's px: the board's input, its cast and its pointer chart's. */
 export const SLOP = 3
 
+/** A press target's least size in CSS px (WCAG 2.5.8): a press beside a small mark or a line goes to it. */
+export const PLATE = 24
+
 /** Whether the pointer has left the press point by more than the slop, in the view's px. */
-export const past = (at: Scene.Point, from: Scene.Point): boolean =>
-  Math.sqrt((at.x - from.x) ** 2 + (at.y - from.y) ** 2) > SLOP
+export const past = (at: Scene.Point, from: Scene.Point, slop = SLOP): boolean =>
+  Math.sqrt((at.x - from.x) ** 2 + (at.y - from.y) ** 2) > slop
 
 /** The viewport the board's camera centres: the box of the scene on screen. */
 export const viewportOf = (scene: Scene.Scene): Scene.Size => ({ width: scene.width, height: scene.height })
@@ -25,9 +29,6 @@ export const home = (scene: Scene.Scene): Camera.Camera => Camera.make({ x: scen
 /** Whether a camera frames the scene as drawn (`home`). */
 export const atHome = (camera: Camera.Camera, scene: Scene.Scene): boolean =>
   camera.x === scene.width / 2 && camera.y === scene.height / 2 && camera.zoom === 1 && camera.rotate === 0
-
-/** A viewport of no size: a camera read over it has its point at the view's `(0, 0)`. */
-const ORIGIN: Scene.Size = { width: 0, height: 0 }
 
 /**
  * The board's camera as a drag reads it: its point the scene point at the viewport's `(0, 0)`, its zoom and turn kept.
@@ -44,17 +45,10 @@ export const dragCamera = (camera: Camera.Camera, scene: Scene.Scene): Camera.Ca
  * turn kept. A camera with no zoom to read through is read as `home`.
  */
 export const centred = (drag: Camera.Camera, scene: Scene.Scene): Camera.Camera =>
-  Option.match(Camera.unproject(drag, ORIGIN, { x: scene.width / 2, y: scene.height / 2 }), {
+  Option.match(Camera.unproject(drag, AT_ORIGIN, { x: scene.width / 2, y: scene.height / 2 }), {
     onNone: () => home(scene),
     onSome: (at) => Camera.make({ x: at.x, y: at.y, zoom: drag.zoom, rotate: drag.rotate })
   })
-
-/** The scene point a view px shows through a drag's camera (`dragCamera`). */
-export const sceneAt = (drag: Camera.Camera, at: Scene.Point): Scene.Point =>
-  Option.getOrElse(Camera.unproject(drag, ORIGIN, at), () => at)
-
-/** Where a scene point shows in the view's px through a drag's camera (`dragCamera`). */
-export const screenAt = (drag: Camera.Camera, point: Scene.Point): Scene.Point => Camera.project(drag, ORIGIN, point)
 
 /** The scene point a view px shows on a board: its camera centring the scene on screen. */
 export const toScene = (

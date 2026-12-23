@@ -24,9 +24,10 @@ import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { middle } from "../stage/hand.ts"
 import { handled } from "./actor.ts"
 import type { Board, PageOptions } from "./boardTypes.ts"
-import { docOf, liveOf, middle, show } from "./live.ts"
+import { docOf, liveOf, show } from "./live.ts"
 import { toScreen } from "./space.ts"
 
 /** The film's hand on a board: one pointer. */

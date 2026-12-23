@@ -30,8 +30,9 @@ import * as Schema from "effect/Schema"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import { heldOf } from "../stage/hand.ts"
 import type { ByTag } from "../stage/stageTypes.ts"
-import { dragOf, heldOf, statusOf } from "./actor.ts"
+import { statusOf } from "./actor.ts"
 import {
   type Author,
   type BatchOptions,
@@ -496,7 +497,7 @@ const after = <M, E>(
 ) =>
   Effect.gen(function*() {
     const { motion, prepared } = ready
-    if (dragOf(yield* heldOf(live)) === undefined) {
+    if ((yield* heldOf(live))?.drag === undefined) {
       yield* Predicate.isFunction(motion)
         ? motion(prepared.drawn.scene, prepared.model)
         : play(live, drawnScene(live), motion)
@@ -545,9 +546,9 @@ const showingCommitted = <M, E, A, Err>(live: Live<M, E>, step: Effect.Effect<A,
   Effect.onInterrupt(step, () =>
     Effect.gen(function*() {
       const scene = yield* drawnScene(live)
-      const { held, onScreen } = yield* Ref.get(live.actor)
+      const { onScreen } = yield* Ref.get(live.actor)
       const { play } = yield* statusOf(live)
-      if (held === undefined && play === undefined && onScreen !== scene) yield* emit(live, scene)
+      if ((yield* heldOf(live)) === undefined && play === undefined && onScreen !== scene) yield* emit(live, scene)
     }))
 
 /**

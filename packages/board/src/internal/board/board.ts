@@ -31,13 +31,12 @@ import * as Queue from "effect/Queue"
 import * as Random from "effect/Random"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
-import * as ScopedRef from "effect/ScopedRef"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
-import * as Pointers from "../stage/pointers.ts"
+import * as Hand from "../stage/hand.ts"
 import * as A11y from "./a11y.ts"
 import { type ActorState, IDLING, settled } from "./actor.ts"
 import {
@@ -59,7 +58,7 @@ import * as Commits from "./commit.ts"
 import * as Conflict from "./conflict.ts"
 import * as Histories from "./history.ts"
 import * as Hlc from "./hlc.ts"
-import { stepped } from "./input.ts"
+import { hostOf, stepped } from "./input.ts"
 import { reform, retheme } from "./land.ts"
 import {
   abortDrag,
@@ -85,8 +84,6 @@ import { Origin, type Outgoing, Persistence } from "./persistence.ts"
 import { reactiveOf } from "./reactive.ts"
 import { dragCamera, home } from "./space.ts"
 import { percentOf, zoomed } from "./words.ts"
-
-export { pressedAt } from "./input.ts"
 
 /** The events a slow reader of `events`, or the entries a slow store, may fall behind by before commits wait for it. */
 const CAPACITY = 256
@@ -204,9 +201,11 @@ const liveFor = <M, E, R>(
       width: options.width
     }
     const live: Live<M, E> = {
+      ...(yield* Hand.make<M, Diagram.Choice>(options.tools)),
       diagram,
       options,
       target: options.target ?? Diagram.dragTarget(diagram),
+      counts: (choice) => choice.patch.length > 0,
       accept: accept === undefined ? undefined : closed(accept, yield* Effect.context<R>()),
       bindings: options.bindings ?? [],
       rounds: seams.rounds ?? Commits.ROUNDS,
@@ -214,7 +213,6 @@ const liveFor = <M, E, R>(
       services: Context.pick(...DRAWS_WITH)(yield* Effect.context<Text.TextMetrics>()),
       mailbox: yield* Queue.bounded<Message>(MAILBOX),
       camera: yield* SubscriptionRef.make(camera),
-      drag: yield* ScopedRef.make((): Option.Option<Drag.Session<M, Diagram.Choice>> => Option.none()),
       committed: yield* TxRef.make<Base<M>>({ doc, drawn, landed: [] }),
       bus: yield* TxPubSub.bounded<Event>(seams.capacity ?? CAPACITY),
       outbox: Option.isSome(yield* Effect.serviceOption(Persistence))
@@ -242,11 +240,8 @@ const liveFor = <M, E, R>(
       own: new WeakSet(),
       moves: new WeakMap(),
       actor: yield* Ref.make<ActorState<M>>({
-        tools: Array.map(options.tools ?? [], (t) => t.start()),
-        held: undefined,
+        rebasing: false,
         press: undefined,
-        ending: false,
-        pointers: Pointers.make(),
         onScreen: first.scene,
         shown: undefined,
         drawnAs: undefined,
@@ -433,6 +428,7 @@ export const make = <M, E, R>(
     yield* formed(live)
     const fork = seams.fork ?? forkScoped
     const mailbox = live.mailbox
+    const host = hostOf(live)
     yield* Effect.addFinalizer(() =>
       Effect.all(
         [
@@ -447,7 +443,7 @@ export const make = <M, E, R>(
     )
     yield* keep(live, fork)
     yield* fork(
-      Effect.forever(Effect.flatMap(Queue.take(mailbox), (message) => handling(live, stepped(live, message))))
+      Effect.forever(Effect.flatMap(Queue.take(mailbox), (message) => handling(live, stepped(live, host, message))))
     )
     const input = (event: Input) => offered(live, event)
     // A newer size interrupts the stale layout: one re-form at a time, the latest wins. Inside the page's `accept`,

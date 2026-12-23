@@ -34,16 +34,16 @@ import * as Option from "effect/Option"
 import type * as Rational from "effect/Rational"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { middle, pressed, pressedAt } from "../stage/hand.ts"
 import type { ByTag } from "../stage/stageTypes.ts"
 import type { Mover } from "./actor.ts"
 import { type Board, isRejected, type PageOptions, type State } from "./boardTypes.ts"
 import { boardKey } from "./host.ts"
-import { pressedAt } from "./input.ts"
-import { drawOf, type Live, liveOf, middle, pressed } from "./live.ts"
+import { drawOf, type Live, liveOf } from "./live.ts"
 import { lasts, moverOf } from "./move.ts"
 import { changeOf, keep } from "./play.ts"
 import { apply } from "./rebase.ts"
-import { past } from "./space.ts"
+import { past, PLATE } from "./space.ts"
 
 /**
  * What a board among a film's cast is told besides how it names its parts: the rate its frames are worked out at,
@@ -190,9 +190,9 @@ interface Replaying<M> {
 /** A press: the part under it held, when the board drags it from there; none where it presses nothing that drags. */
 const pressOf = <M, E>(live: Live<M, E>, s: State<M>, p: Pointer): Held<M> | undefined => {
   const at = p.at ?? middle(s.scene, p.key)
-  const part = at === undefined ? undefined : pressedAt(s.scene, at)
+  const part = at === undefined ? undefined : pressedAt(s.scene, at, PLATE)
   if (at === undefined || part === undefined) return undefined
-  const found = pressed(live, s, part, at)
+  const found = pressed(live, { state: s.model, scene: s.scene }, part, at)
   return found === undefined ? undefined : { part, from: at, spec: found.spec, dragged: undefined }
 }
 

@@ -13,6 +13,7 @@ import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { Html } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
@@ -50,11 +51,16 @@ it.effect("the board's keys are its own, their default prevented; Tab, other cho
       prevented: true,
       given: [{ _tag: "Key", key: "Space", shift: true }]
     })
+    // The pick-up is said once its drag has begun, which a key's own turn does not wait for.
+    const status = Effect.sync(() => container.querySelector("[role=status]")?.textContent ?? "")
+    yield* Effect.repeat(Effect.andThen(TestHost.settle, status), {
+      until: (words: string) => String.startsWith(words, "Holding ")
+    })
     expect(yield* press("Tab")).toEqual(page)
     expect(yield* press("x", { ctrlKey: true })).toEqual(page)
     expect(yield* press("c", { ctrlKey: true, altKey: true })).toEqual(page)
     expect(yield* press("c", { metaKey: true })).toEqual({ prevented: true, given: [] })
-    expect(container.querySelector("[role=status]")?.textContent).toBe("Said.")
+    expect(yield* status).toBe("Said.")
     const link = box.appendChild(document.createElement("a"))
     link.href = "#there"
     document.body.append(container)

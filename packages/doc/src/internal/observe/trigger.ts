@@ -4,9 +4,7 @@
  * a predicate of the host's), and gives the reason it froze for. `triggerOf` makes one check of those asked for, or
  * none: a recorder asked for none pays one comparison an event, and makes nothing.
  */
-import * as Context from "effect/Context"
 import * as Match from "effect/Match"
-import * as Metric from "effect/Metric"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import { subsystemOf } from "./subsystem.ts"
@@ -37,8 +35,8 @@ export interface TailTriggers {
   readonly freezeOnLatencyMs?: number | undefined
   /**
    * Freezes when a wide event, or a span of the renderer's, takes longer than its unit's 99th percentile so far: that
-   * of the unit's last 1024, once it has timed 100. A unit's times settle to about one in a hundred past it, so this
-   * finds the first spike of a steady run; `freezeOnLatencyMs` holds to a fixed limit.
+   * of the unit's last 1024, once it has timed 100, worked out anew every 32. A unit's times settle to about one in a
+   * hundred past it, so this finds the first spike of a steady run; `freezeOnLatencyMs` holds to a fixed limit.
    */
   readonly freezeOnP99?: boolean | undefined
   /** Freezes when this holds of an entry kept. Called for each one; what it throws is dropped, and freezes nothing. */
@@ -86,21 +84,31 @@ const skewReason = (e: Case<"EventLogSync">, limit: number | undefined): string 
 /** The times a unit's window holds, and how many it must have before it says which is past the 99th percentile. */
 const WINDOW = 1024
 const WARMUP = 100
+/** How many times join a window before its percentile is worked out anew: sorting it for each would cost 100 µs. */
+const EVERY = 32
 /** The units told apart: each past these shares one window, so any names a host makes keep memory bounded. */
 const UNITS = 64
 
+/** A unit's last `WINDOW` times, how many it ever had, and their 99th percentile when last worked out. */
+interface Times {
+  readonly last: Array<number>
+  count: number
+  p99: number | undefined
+}
+
 /** The 99th percentile of the times a unit had before this one, which it then joins: none before it has `WARMUP`. */
 const percentiles = (): (unit: string, took: number) => number | undefined => {
-  const registry = Context.make(Metric.MetricRegistry, new Map())
-  const units = new Set<string>()
-  const times = Metric.summary("ms", { maxAge: Infinity, maxSize: WINDOW, quantiles: [0.99] })
+  const units = new Map<string, Times>()
   return (name, took) => {
     const unit = units.has(name) || units.size < UNITS ? name : ""
-    units.add(unit)
-    const own = Metric.withAttributes(times, { unit })
-    const { count, quantiles } = own.valueUnsafe(registry)
-    own.updateUnsafe(took, registry)
-    return count < WARMUP ? undefined : quantiles[0]?.[1]
+    const times = units.get(unit) ?? { last: [], count: 0, p99: undefined }
+    units.set(unit, times)
+    const { count, last } = times
+    if (count >= WARMUP && (count - WARMUP) % EVERY === 0) {
+      times.p99 = Float64Array.from(last).sort()[Math.ceil(last.length * 0.99) - 1]
+    }
+    last[times.count++ % WINDOW] = took
+    return times.p99
   }
 }
 

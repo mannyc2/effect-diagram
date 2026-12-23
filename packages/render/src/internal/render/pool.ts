@@ -29,30 +29,20 @@ import * as Effect from "effect/Effect"
 import * as Pool from "effect/Pool"
 import * as RpcClient from "effect/rpc/RpcClient"
 import type { RpcClientError } from "effect/rpc/RpcClientError"
+import type * as RpcGroup from "effect/rpc/RpcGroup"
 import * as RpcWorker from "effect/rpc/RpcWorker"
 import type * as Scope from "effect/Scope"
 import * as Worker from "effect/workers/Worker"
-import { badScale, failed, PngError } from "./rasterizer.ts"
-import type { Session, SessionOptions } from "./rasterizer.ts"
-import { RenderRpc, Setup } from "./renderRpc.ts"
-import type { Frame } from "./resvg.ts"
-
-/** A session's workers, lent one frame at a time. */
-type Workers = Pool.Pool<Lane, PngError>
+import { failed, PngError } from "./rasterizer.ts"
+import type { Session } from "./rasterizer.ts"
+import { RenderRpc, Setup, wholeBuffer } from "./renderRpc.ts"
 
 /** The pool's name on its spans. */
 const POOL = "render/workers"
 
-/** A frame's request, as `RenderRpc` takes it. */
-interface Request {
-  readonly svg: string
-  readonly images: ReadonlyArray<readonly [string, Uint8Array]> | undefined
-  readonly target: Uint8Array | undefined
-}
-
 /** A worker as the pool lends it: one frame at a time, and whether it failed as a thread. */
 interface Lane {
-  readonly render: (request: Request) => Effect.Effect<Frame, PngError | RpcClientError>
+  readonly render: RpcClient.RpcClient<RpcGroup.Rpcs<typeof RenderRpc>, RpcClientError>["Render"]
   /** Whether the worker is not to be lent on: it failed as a thread, while it drew or between frames. */
   readonly lost: () => boolean
 }
@@ -105,22 +95,16 @@ const initialOf = (setup: Setup): RpcWorker.InitialMessage["Service"] =>
     }))
   ))
 
-/** What a session's workers are started with: the host's platform and spawner, the setup, and the workers' count. */
-interface Start {
-  readonly platform: Worker.WorkerPlatform["Service"]
-  readonly spawner: Worker.SpawnerFn
-  readonly initial: RpcWorker.InitialMessage["Service"]
-  readonly ids: { next: number }
-}
-
-/** A worker started, sent its setup and answering, as a client of its own; it ends when the pool lets it go. */
-const laneOf = (start: Start): Effect.Effect<Lane, PngError, Scope.Scope> =>
-  Effect.gen(function*() {
+/**
+ * A worker started, sent its setup and answering, as a client of its own; it ends when the pool lets it go. `ids`
+ * numbers the session's workers.
+ */
+const laneOf = /*#__PURE__*/ Effect.fn("effect-diagram/Png/setup")(
+  function*(initial: RpcWorker.InitialMessage["Service"], ids: { next: number }) {
     const watch: Watch = { ready: Deferred.makeUnsafe<void, PngError>(), lost: false }
     const protocol = yield* RpcClient.makeProtocolWorker({ size: 1 }).pipe(
-      Effect.provideService(Worker.WorkerPlatform, watched(start.platform, start.ids, watch)),
-      Effect.provideService(Worker.Spawner, start.spawner),
-      Effect.provideService(RpcWorker.InitialMessage, start.initial),
+      Effect.updateService(Worker.WorkerPlatform, (platform) => watched(platform, ids, watch)),
+      Effect.provideService(RpcWorker.InitialMessage, initial),
       Effect.mapError((e) => new PngError({ reason: e.message, cause: e }))
     )
     const client = yield* Effect.provideService(
@@ -129,105 +113,49 @@ const laneOf = (start: Start): Effect.Effect<Lane, PngError, Scope.Scope> =>
       protocol
     )
     yield* Deferred.await(watch.ready)
-    return { render: client.Render, lost: () => watch.lost }
-  })
+    return { render: client.Render, lost: () => watch.lost } satisfies Lane
+  }
+)
 
 /** A worker lent while the scope is open; one that failed while it lay idle is dropped for the next. */
-const lend = (pool: Workers): Effect.Effect<Lane, PngError, Scope.Scope> =>
+const lend = (pool: Pool.Pool<Lane, PngError>): Effect.Effect<Lane, PngError, Scope.Scope> =>
   Effect.filterOrElse(
     Pool.get(pool),
     (w) => !w.lost(),
     (w) => Effect.andThen(Pool.invalidate(pool, w), lend(pool))
   )
 
-/** A frame's request: its SVG, the pictures it alone draws and the buffer it hands over to be filled. */
-const requestOf = (
-  svg: string,
-  images: ReadonlyMap<string, Uint8Array> | undefined,
-  target: Uint8Array | undefined
-): Request => ({ svg, images: images === undefined ? undefined : [...images], target })
-
 /**
- * The bytes a frame's request copies (a message is cloned, but for what it hands over): its SVG's characters, which an
- * engine keeps a byte each, and the bytes of the pictures it alone draws.
- */
-const clonedBytes = (request: Request): number =>
-  Array.reduce(request.images ?? [], request.svg.length, (n, [, b]) => n + b.byteLength)
-
-/**
- * A frame drawn by whichever worker is free, its part in a span of its own that says how long it waited for the
- * worker, what the pool held then, and the bytes copied and handed over. A worker that fails as a thread is dropped.
- */
-const drawn = (pool: Workers, request: Request): Effect.Effect<Frame, PngError> =>
-  Effect.scoped(Effect.gen(function*() {
-    const [waited, w] = yield* Effect.timed(lend(pool))
-    const { idle, pending, used } = yield* Pool.stats(pool)
-    const waitMs = Duration.toMillis(waited)
-    const cloned = clonedBytes(request)
-    return yield* w.render(request).pipe(
-      Effect.catchTag(
-        "RpcClientError",
-        (e) => Effect.andThen(Pool.invalidate(pool, w), Effect.fail(new PngError({ reason: e.message, cause: e })))
-      ),
-      Effect.withSpan("effect-diagram/Png/worker", {
-        attributes: { pool: POOL, waitMs, idle, used, pending, cloned, handed: request.target?.byteLength ?? 0 }
-      }, { captureStackTrace: false })
-    )
-  }))
-
-/**
- * A frame's buffer, when it may be handed over: the whole of an `ArrayBuffer`. A view into a larger one is left with
- * its caller, and the worker answers in a buffer of its own.
- */
-const handable = (target: Uint8Array | undefined): Uint8Array | undefined =>
-  target !== undefined && target.buffer instanceof ArrayBuffer && target.byteLength === target.buffer.byteLength
-    ? target
-    : undefined
-
-/** A session's frames drawn on its workers. */
-export interface PoolSession {
-  readonly render: (
-    svg: string,
-    images?: ReadonlyMap<string, Uint8Array>,
-    target?: Uint8Array
-  ) => Effect.Effect<Frame, PngError>
-}
-
-/**
- * `size` workers through the host's platform and spawner, each sent `setup` once in a span of its own; a frame drawn
- * by whichever is free, its worker dropped if it fails as a thread.
+ * `size` workers through the host's platform and spawner, each sent `setup` once in a span of its own. A frame is
+ * drawn by whichever is free, its part in a span that says how long it waited for the worker, what the pool held then,
+ * and the bytes copied and handed over; a worker that fails as a thread is dropped.
  */
 export const poolSession = (
   size: number,
   setup: Setup
-): Effect.Effect<PoolSession, never, Scope.Scope | Worker.WorkerPlatform | Worker.Spawner> =>
+): Effect.Effect<Session, never, Scope.Scope | Worker.WorkerPlatform | Worker.Spawner> =>
   Effect.gen(function*() {
-    const start: Start = {
-      platform: yield* Worker.WorkerPlatform,
-      spawner: yield* Worker.Spawner,
-      initial: initialOf(setup),
-      ids: { next: 0 }
-    }
-    const pool = yield* Pool.make({ acquire: Effect.withSpan(laneOf(start), "effect-diagram/Png/setup"), size })
-    return { render: (svg, images, target) => drawn(pool, requestOf(svg, images, handable(target))) }
-  })
-
-/** A session over `size` workers, through the host's platform and spawner, each set up with resvg's WASM and fonts. */
-export const pooled = (
-  wasm: WebAssembly.Module,
-  fonts: ReadonlyArray<Uint8Array>,
-  size: number,
-  options: SessionOptions
-): Effect.Effect<Session, PngError, Scope.Scope | Worker.WorkerPlatform | Worker.Spawner> =>
-  Effect.gen(function*() {
-    const invalid = badScale(options.scale)
-    if (invalid !== undefined) return yield* invalid
-    const session = yield* poolSession(size, {
-      wasm,
-      fonts,
-      images: [...(options.images ?? [])],
-      scale: options.scale,
-      format: options.format
-    })
-    return { concurrency: size, render: session.render }
+    const pool = yield* Pool.make({ acquire: laneOf(initialOf(setup), { next: 0 }), size })
+    const render: Session["render"] = (svg, images, into) =>
+      Effect.scoped(Effect.gen(function*() {
+        const [waited, w] = yield* Effect.timed(lend(pool))
+        const { idle, pending, used } = yield* Pool.stats(pool)
+        const own = images === undefined ? undefined : [...images]
+        // A view into a larger buffer is left with its caller: the worker answers in a buffer of its own.
+        const target = into !== undefined && wholeBuffer(into).length > 0 ? into : undefined
+        // A message is cloned, but for what it hands over: the SVG's characters, which an engine keeps a byte each,
+        // and the pictures this frame alone draws.
+        const cloned = Array.reduce(own ?? [], svg.length, (n, [, bytes]) => n + bytes.byteLength)
+        const waitMs = Duration.toMillis(waited)
+        return yield* w.render({ svg, images: own, target }).pipe(
+          Effect.catchTag(
+            "RpcClientError",
+            (e) => Effect.andThen(Pool.invalidate(pool, w), Effect.fail(new PngError({ reason: e.message, cause: e })))
+          ),
+          Effect.withSpan("effect-diagram/Png/worker", {
+            attributes: { pool: POOL, waitMs, idle, used, pending, cloned, handed: target?.byteLength ?? 0 }
+          }, { captureStackTrace: false })
+        )
+      }))
+    return { concurrency: size, render }
   })

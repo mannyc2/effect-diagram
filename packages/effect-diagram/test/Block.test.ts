@@ -207,7 +207,12 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       edges: []
     }
     const { problems, text } = write(nameless)
-    expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["lossy", "/blocks/1"], ["lossy", "/blocks/2"]])
+    expect(Array.map(problems, (p) => [p.code, p.message])).toEqual([
+      ["lossy", "/blocks/#1 is not kept"],
+      ["lossy", "/blocks/#1 is not kept"],
+      ["lossy", "the text adds {\"id\":\"group-2\",\"kind\":\"group\",\"label\":\"Work\"} at /blocks"],
+      ["lossy", "the text adds {\"id\":\"group-3\",\"kind\":\"group\"} at /blocks"]
+    ])
     expect(read(text).blocks).toEqual([
       { id: "group-1" },
       { id: "group-2", kind: "group", label: "Work" },

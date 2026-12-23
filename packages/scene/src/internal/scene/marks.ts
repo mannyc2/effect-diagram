@@ -10,9 +10,9 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import { inflate, overlaps, union } from "../geometry/box.ts"
+import { isPath } from "./guards.ts"
 import { boxed, distance, finite, flatDistance, isOpen } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { isPath } from "./sceneTypes.ts"
 import { cutsOf, groupsOf, placed } from "./space.ts"
 
 type Box = Scene.Box

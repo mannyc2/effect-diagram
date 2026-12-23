@@ -13,11 +13,11 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Color from "../../Color.ts"
 import { center, inflate, overlaps, spot, union } from "../geometry/box.ts"
+import { isBoxed, isEllipse, isImage, isPath, isText } from "./guards.ts"
 import { safeImageHref } from "./image.ts"
 import { boxesOf, lookupOf, search } from "./marks.ts"
 import { finite, flat, ID, inside, isOpen, loose, meet } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { isBoxed, isEllipse, isImage, isPath, isText } from "./sceneTypes.ts"
 import { cameraFor, groupsOf } from "./space.ts"
 
 type Mark = Scene.Mark

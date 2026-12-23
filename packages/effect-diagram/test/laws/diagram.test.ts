@@ -75,6 +75,23 @@ describe("the diagram laws", () => {
       expect(yield* decodeScene(json)).toEqual(scene)
     }).pipe(Effect.provide(Testing.fixedText())))
 
+  it.effect("Scene.Schema takes a font whose weight is undefined, as Text.Font's type does", () =>
+    Effect.gen(function*() {
+      const words: Scene.Text = {
+        _tag: "Text",
+        id: "words",
+        role: "label",
+        x: 0,
+        y: 0,
+        lines: ["words"],
+        widths: [40],
+        font: { family: "Geist", size: 14, weight: undefined },
+        anchor: "start"
+      }
+      const scene = Scene.overlay(Scene.empty(100, 100), [words])
+      expect(yield* decodeScene(yield* encodeScene(scene))).toEqual(scene)
+    }))
+
   it.effect("diagramUsesPublicVisualLaw fails on a visual that repeats the drawing as one leaf, which compiles to it", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Flowchart, Flowchart.guide.example)

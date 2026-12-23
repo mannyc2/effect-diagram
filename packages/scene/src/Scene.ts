@@ -28,8 +28,8 @@ import * as Combiner from "effect/Combiner"
 import { constTrue, dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
+import { isBoxed, isEllipse, isGlyph, isPath } from "./internal/scene/guards.ts"
 import * as Images from "./internal/scene/image.ts"
 import * as Legibles from "./internal/scene/legible.ts"
 import * as Lints from "./internal/scene/lint.ts"
@@ -54,8 +54,7 @@ import type {
   Role,
   Scene
 } from "./internal/scene/sceneTypes.ts"
-import { isBoxed, isEllipse, isGlyph, isPath, TypeId } from "./internal/scene/sceneTypes.ts"
-import { codec } from "./internal/scene/schema.ts"
+import { SceneSchema, TypeId } from "./internal/scene/sceneTypes.ts"
 import * as Space from "./internal/scene/space.ts"
 import * as Traces from "./internal/scene/trace.ts"
 
@@ -114,12 +113,6 @@ export interface SpatialIndex {
    */
   readonly kNearest: (point: Point, k: number, keep?: (id: string) => boolean) => ReadonlyArray<string>
 }
-
-/**
- * The scene's Schema: scenes cross RPC, hydration and the board's props through it. Decoding brands the scene
- * (`TypeId`); encoding leaves the brand out, so the JSON is as it was.
- */
-const SceneSchema: Schema.Codec<Scene, unknown> = /*#__PURE__*/ codec()
 
 export {
   /**

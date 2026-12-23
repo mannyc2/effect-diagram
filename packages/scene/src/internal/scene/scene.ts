@@ -10,10 +10,11 @@ import * as Record from "effect/Record"
 import { union } from "../geometry/box.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
+import { isPattern, isText, matchEffect } from "./guards.ts"
 import { boxesOf, lookupOf } from "./marks.ts"
 import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { isPattern, isText, matchEffect, TypeId } from "./sceneTypes.ts"
+import { TypeId } from "./sceneTypes.ts"
 import { placed } from "./space.ts"
 
 type Mark = Scene.Mark

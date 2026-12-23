@@ -15,11 +15,11 @@ import { center } from "../geometry/box.ts"
 import { evalAt, segmentsOf } from "../geometry/cubic.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
+import { isIcon, isImage, isText } from "./guards.ts"
 import { covers, filled, groundOn, pictured, type Scheme, schemesOf, shade, told } from "./lint.ts"
 import { boxesOf, search } from "./marks.ts"
 import { apply, loose, outlineOf } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { isIcon, isImage, isText } from "./sceneTypes.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point

@@ -7,26 +7,17 @@
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Text from "@effect-diagram/text/Text"
-import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import type * as Scene from "../scene/sceneTypes.ts"
-import * as Defs from "../scene/schema.ts"
+import { blendMode, defs, effectNames, within } from "../scene/sceneTypes.ts"
 import * as Motions from "./motion.ts"
 
 /** The decoded type of a Schema, for `export interface X extends Of<typeof _X> {}`. */
 type Of<S extends Schema.Top> = S["Type"]
 
 const opt = Schema.optionalKey
-
-/** A number a real look keeps, `min` to `max`; `Testing.arbitrary` draws only from `lo` to `hi` within it. */
-const within = (min: number, max: number, lo = min, hi = max) =>
-  Schema.Finite.check(Schema.makeFilter((n: number) => Number.between(n, { minimum: min, maximum: max }), {
-    expected: `from ${min} to ${max}`,
-    toJsonSchema: () => ({ minimum: min, maximum: max }),
-    arbitraryConstraint: { minimum: lo, maximum: hi, order: Order.Number }
-  }))
 
 /** Any finite number, as Mermaid's CSS writes one; `Testing.arbitrary` draws only from `minimum` to `maximum`. */
 const drawn = (minimum: number, maximum: number) =>
@@ -282,9 +273,9 @@ const _Style = /*#__PURE__*/ (() =>
     /** Text colour (Mermaid's `color:`). */
     color: opt(Schema.String),
     /** Effects by name in the look's `defs.effects`, on a part's shapes and lines: a shadow, a sticker, a glow. */
-    effect: opt(Defs.EffectNames),
+    effect: opt(effectNames),
     /** How a part's shapes and lines mix with what is under them. */
-    blend: opt(Defs.BlendMode),
+    blend: opt(blendMode),
     /** The text's step of the type scale; applied before measuring. */
     size: opt(Schema.Literals(["caption", "body", "label", "heading", "title"])),
     /** The text's weight; applied before measuring. */
@@ -421,7 +412,7 @@ const _TypeOverride = /*#__PURE__*/ (() => {
     markers: opt(Schema.Record(Schema.String, MarkerDefSchema)),
     motion: part(_Motion),
     rules: opt(Schema.Array(RuleSchema)),
-    defs: opt(Defs.Defs.annotate({ identifier: "LookDefs" }))
+    defs: opt(defs.annotate({ identifier: "LookDefs" }))
   }).annotate({ identifier: "LookTypeOverride" })
 })()
 
@@ -459,7 +450,7 @@ const _Look = /*#__PURE__*/ (() =>
     /** Per-type refinements, by type name. */
     types: Schema.optional(Schema.Record(Schema.String, TypeOverrideSchema)),
     /** Gradients, patterns and effects by name. */
-    defs: Schema.optional(Defs.Defs)
+    defs: Schema.optional(defs)
   }).annotate({ identifier: "Look" }))()
 
 /**

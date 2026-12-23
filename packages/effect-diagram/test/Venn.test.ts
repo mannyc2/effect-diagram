@@ -153,7 +153,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
           expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target" && p.code !== "low-contrast"))
             .toEqual([])
           for (const s of model.sets) {
-            expect([mark(scene, `sets/${s.id}`)._tag, mark(scene, `sets/${s.id}.label`)._tag]).toEqual([
+            expect([mark(scene, `sets/${s.id}`)._tag, mark(scene, `sets/${s.id}#label`)._tag]).toEqual([
               "Ellipse",
               "Text"
             ])
@@ -175,7 +175,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
           { on: ["t"], style: { color: "#aaa", "font-weight": "bold" } }
         ]
       })
-      expect([mark(scene, "sets/A").paint, mark(scene, "sets/A.outline").paint]).toEqual([
+      expect([mark(scene, "sets/A").paint, mark(scene, "sets/A#outline").paint]).toEqual([
         { fill: "#ff6b6b", opacity: 0.2 },
         { fill: "none", stroke: "#333", strokeWidth: 3 }
       ])
@@ -187,14 +187,14 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
         "low-contrast",
         "/sets/A"
       ]])
-      expect(problems[1]?.message).toBe("sets/A.outline (#333) on #111418 in dark is 1.46:1, under 3:1")
+      expect(problems[1]?.message).toBe("sets/A#outline (#333) on #111418 in dark is 1.46:1, under 3:1")
     }))
 
   it.effect("nudges a set's circle and words with a layout rule", () =>
     Effect.gen(function*() {
       const plain = (yield* draw(two)).scene
       const nudged = (yield* draw({ ...two, layout: { rules: [{ _tag: "Nudge", targets: ["sets/A"], dx: 1 }] } })).scene
-      for (const id of ["sets/A", "sets/A.outline", "sets/A.label"]) {
+      for (const id of ["sets/A", "sets/A#outline", "sets/A#label"]) {
         expect(box(nudged, id).x - box(plain, id).x).toBeCloseTo(14, 6)
       }
       expect(box(nudged, "sets/B").x).toBeCloseTo(box(plain, "sets/B").x, 6)
@@ -235,10 +235,10 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
         const { problems, scene } = yield* draw(model)
         const paint = (id: string) => mark(scene, id).paint
         expect(paint("sets/A")).toMatchObject({ fill: "danger", opacity: 0.5 })
-        expect(paint("sets/A.outline")).toMatchObject({ fill: "none", stroke: "accentLine", dash: [3, 2] })
+        expect(paint("sets/A#outline")).toMatchObject({ fill: "none", stroke: "accentLine", dash: [3, 2] })
         // A style is the drawing's own paint, as a type's own colours are: the look's rules paint over it.
         expect(paint("sets/B")?.fill).toBe("danger")
-        expect(paint("sets/A.label")?.fill).toBe("accent")
+        expect(paint("sets/A#label")?.fill).toBe("accent")
         expect(paint("overlaps/#0")?.fill).toBe("warning")
         expect(Array.some(scene.marks, (k) => k.part === "texts/t")).toBe(false)
         expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([

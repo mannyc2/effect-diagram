@@ -445,9 +445,9 @@ const RETRY: Outcome<never> = { _tag: "Retry" }
 export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<Outcome<M>> =>
   Effect.gen(function*() {
     if (p.tally !== undefined) yield* Observed.ran(p.tally)
-    const doc = yield* TxRef.get(live.doc)
+    const { doc, drawn, landed } = yield* baseOf(live)
     if (doc.version !== p.base.doc.version) return { _tag: "Moved", version: doc.version } as const
-    if (doc.look !== p.base.doc.look || (yield* TxRef.get(live.drawn)) !== p.base.drawn) return RETRY
+    if (doc.look !== p.base.doc.look || drawn !== p.base.drawn) return RETRY
     const history = p.history(doc.history)
     if (Option.isNone(history)) return RETRY
     const next: BoardDoc<M> = {
@@ -457,12 +457,11 @@ export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<O
       hlc: Hlc.tick(doc.hlc, yield* Clock.currentTimeMillis),
       history: history.value
     }
-    yield* TxRef.set(live.doc, next)
-    yield* TxRef.set(live.drawn, p.drawn)
-    if (live.cap > 0) {
-      const landed = { version: next.version, target: p.target, ops: p.ops }
-      yield* TxRef.update(live.landed, (all) => Array.takeRight([...all, landed], live.cap))
-    }
+    yield* TxRef.set(live.committed, {
+      doc: next,
+      drawn: p.drawn,
+      landed: Array.takeRight([...landed, { version: next.version, target: p.target, ops: p.ops }], live.cap)
+    })
     if (live.outbox !== undefined && p.pulled !== true) {
       const entry = { hlc: next.hlc, patch: p.patch, target: p.target, by: p.by }
       yield* TxQueue.offer(live.outbox, { entry, origin: yield* spanNow })
@@ -574,6 +573,10 @@ export const change = <M, E>(live: Live<M, E>, request: Request<M>): Effect.Effe
     )
   })
 
+/** Some fields of the document replaced, with no version: its model and its look are as they were. */
+const redocumented = <M, E>(live: Live<M, E>, f: (doc: BoardDoc<M>) => Partial<BoardDoc<M>>): Effect.Effect<void> =>
+  TxRef.update(live.committed, (b) => ({ ...b, doc: { ...b.doc, ...f(b.doc) } }))
+
 /**
  * The board's clock once it hears of `heard`, another replica's time (`Hlc.receive`): later than both, so every commit
  * after it sorts after what was heard. The clock alone: no version, no event.
@@ -581,7 +584,7 @@ export const change = <M, E>(live: Live<M, E>, request: Request<M>): Effect.Effe
 export const hear = <M, E>(live: Live<M, E>, heard: Hlc.Hlc): Effect.Effect<void> =>
   Effect.flatMap(
     Clock.currentTimeMillis,
-    (now) => Effect.tx(TxRef.update(live.doc, (doc) => ({ ...doc, hlc: Hlc.receive(doc.hlc, heard, now) })))
+    (now) => Effect.tx(redocumented(live, (doc) => ({ hlc: Hlc.receive(doc.hlc, heard, now) })))
   )
 
 /** Whether the fiber runs this board's `accept`: a resize there is skipped, as an edit there fails. */
@@ -600,7 +603,7 @@ export const land = <M, E>(
 
 /** A change to the history alone, in one transaction, with no version: the model and the look are as they were. */
 const rewritten = <M, E>(live: Live<M, E>, f: (h: History) => History): Effect.Effect<void> =>
-  Effect.asVoid(committing(live, TxRef.update(live.doc, (doc) => ({ ...doc, history: f(doc.history) }))))
+  Effect.asVoid(committing(live, redocumented(live, (doc) => ({ history: f(doc.history) }))))
 
 /** Names the history as it stands (`Board.mark`). */
 export const mark = <M, E>(live: Live<M, E>, name: string) => rewritten(live, (h) => live.marks.mark(h, name))

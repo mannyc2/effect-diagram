@@ -48,9 +48,9 @@ const meanwhile = (batch: Batching) =>
     yield* board.edit(rename("Doing"))
     yield* Deferred.succeed(rest, undefined)
     yield* Fiber.join(batched)
-    const steps = Array.map(live.doc.value.history.done, (e) => Array.map(e.patch, (op) => op.path))
+    const steps = Array.map(live.committed.value.doc.history.done, (e) => Array.map(e.patch, (op) => op.path))
     yield* board.undo
-    return { steps, afterUndo: named(live.doc.value.model) }
+    return { steps, afterUndo: named(live.committed.value.doc.model) }
   }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
 describe("a batch is its fiber's", () => {

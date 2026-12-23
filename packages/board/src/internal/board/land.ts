@@ -43,11 +43,10 @@ const redraw = <M, E>(
     const committed = yield* committing(
       live,
       Effect.gen(function*() {
-        const doc = yield* TxRef.get(live.doc)
-        const was = yield* TxRef.get(live.drawn)
-        if (doc.version !== base.doc.version || doc.look !== base.doc.look || was !== base.drawn) return false
-        if (look !== doc.look) yield* TxRef.set(live.doc, { ...doc, look })
-        yield* TxRef.set(live.drawn, drawn)
+        const now = yield* baseOf(live)
+        const { look: was, version } = now.doc
+        if (version !== base.doc.version || was !== base.doc.look || now.drawn !== base.drawn) return false
+        yield* TxRef.set(live.committed, { ...now, doc: { ...now.doc, look }, drawn })
         return true
       })
     )

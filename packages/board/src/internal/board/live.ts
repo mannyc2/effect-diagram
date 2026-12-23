@@ -1,6 +1,6 @@
 /**
  * The live board's context, which every step of the session shares (`Live`): its type and options; its document and
- * the drawing of it, in `TxRef`s only a commit writes and only a transaction reads; what its actor keeps beside them
+ * the drawing of it, in one `TxRef` only a commit writes; what its actor keeps beside them
  * (`actor.ts`); the state a view reads, published from them; its streams. With it, the small steps every other part
  * takes: draw, publish the state, show a frame, tell an event, put a message in the mailbox, run a commit's transaction.
  */
@@ -110,29 +110,24 @@ export interface Landed {
   readonly ops: Patch.Patch
 }
 
-/** What a change read before it was made: the document, its drawing and the changes landed lately, as committed. */
+/** What the board has committed, replaced whole by one commit, and what a change read before it was made. */
 export interface Base<M> {
   readonly doc: BoardDoc<M>
+  /** The document's drawing. */
   readonly drawn: Drawn
+  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
   readonly landed: ReadonlyArray<Landed>
 }
 
+/** The document, its drawing and the changes landed lately, as committed now. */
+export const baseOf = <M, E>(live: Live<M, E>): Effect.Effect<Base<M>> => Effect.tx(TxRef.get(live.committed))
+
 /** The document as committed now. */
-export const docOf = <M, E>(live: Live<M, E>): Effect.Effect<BoardDoc<M>> => Effect.tx(TxRef.get(live.doc))
+export const docOf = <M, E>(live: Live<M, E>): Effect.Effect<BoardDoc<M>> => Effect.map(baseOf(live), (b) => b.doc)
 
 /** The committed drawing's scene now: what a change plays to, read again as it plays (`play.ts`). */
 export const drawnScene = <M, E>(live: Live<M, E>): Effect.Effect<Scene.Scene> =>
-  Effect.tx(Effect.map(TxRef.get(live.drawn), (drawn) => drawn.scene))
-
-/** The document, its drawing and the changes landed lately, as committed now, read in one transaction. */
-export const baseOf = <M, E>(live: Live<M, E>): Effect.Effect<Base<M>> =>
-  Effect.tx(Effect.gen(function*() {
-    return {
-      doc: yield* TxRef.get(live.doc),
-      drawn: yield* TxRef.get(live.drawn),
-      landed: yield* TxRef.get(live.landed)
-    }
-  }))
+  Effect.map(baseOf(live), (b) => b.drawn.scene)
 
 /**
  * A change made ready outside any transaction (`commit.ts`): what it lands, and how; the drawing of what it lands; and
@@ -214,12 +209,8 @@ export interface Live<M, E> extends Acting<M> {
   readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
   /** The scope of the drag in hand, its session in it: a new drag's replaces it, a drag's end closes it. */
   readonly drag: ScopedRef.ScopedRef<Option.Option<Drag.Session<M, Diagram.Choice>>>
-  /** The document: one commit writes it whole (`commit.ts`). */
-  readonly doc: TxRef.TxRef<BoardDoc<M>>
-  /** The document's drawing, written with it. */
-  readonly drawn: TxRef.TxRef<Drawn>
-  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
-  readonly landed: TxRef.TxRef<ReadonlyArray<Landed>>
+  /** The document and its drawing: one commit writes them whole (`commit.ts`). */
+  readonly committed: TxRef.TxRef<Base<M>>
   /** Every event, told in the transaction a commit lands in: what `Board.events` reads. */
   readonly bus: TxPubSub.TxPubSub<Event>
   /** Each commit's entry for the host's `Persistence`, offered in its transaction; none without one. */
@@ -296,7 +287,7 @@ export const formed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
 export const LIVE: unique symbol = /*#__PURE__*/ Symbol("effect-diagram/board/Live")
 
 const isLive = (u: unknown): u is Live<unknown, unknown> =>
-  Predicate.hasProperty(u, "doc") && Predicate.hasProperty(u, "diagram") && Predicate.hasProperty(u, "ref")
+  Predicate.hasProperty(u, "committed") && Predicate.hasProperty(u, "diagram") && Predicate.hasProperty(u, "ref")
 
 /** The live context behind a board, or a defect: only `Board.make` makes a board. */
 export const liveOf = (board: object): Live<unknown, unknown> =>
@@ -668,14 +659,12 @@ export const dropping = <M, E, A, Err, R>(
   })
 
 /** The transaction, and whether it moved the document's version: a change it landed. */
-const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) => {
-  const version = Effect.map(TxRef.get(live.doc), (doc) => doc.version)
-  return Effect.tx(Effect.gen(function*() {
-    const was = yield* version
+const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) =>
+  Effect.tx(Effect.gen(function*() {
+    const was = yield* docOf(live)
     const value = yield* transaction
-    return { value, moved: (yield* version) !== was }
+    return { value, moved: (yield* docOf(live)).version !== was.version }
   }))
-}
 
 /**
  * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the

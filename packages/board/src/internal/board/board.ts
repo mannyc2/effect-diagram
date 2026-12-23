@@ -63,13 +63,13 @@ import { stepped } from "./input.ts"
 import { reform, retheme } from "./land.ts"
 import {
   abortDrag,
+  type Base,
   baseOf,
   type Commit,
   type Drawn,
   formed,
   handling,
   IDLE,
-  type Landed,
   LIVE,
   type Live,
   type Log,
@@ -215,9 +215,7 @@ const liveFor = <M, E, R>(
       mailbox: yield* Queue.bounded<Message>(MAILBOX),
       camera: yield* SubscriptionRef.make(camera),
       drag: yield* ScopedRef.make((): Option.Option<Drag.Session<M, Diagram.Choice>> => Option.none()),
-      doc: yield* TxRef.make(doc),
-      drawn: yield* TxRef.make(drawn),
-      landed: yield* TxRef.make<ReadonlyArray<Landed>>([]),
+      committed: yield* TxRef.make<Base<M>>({ doc, drawn, landed: [] }),
       bus: yield* TxPubSub.bounded<Event>(seams.capacity ?? CAPACITY),
       outbox: Option.isSome(yield* Effect.serviceOption(Persistence))
         ? yield* TxQueue.bounded<Outgoing>(CAPACITY)

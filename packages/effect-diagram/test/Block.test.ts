@@ -201,6 +201,20 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       expect(found).toEqual([["manual", 6, []], ["layered", 6, []], ["grid", 6, []]])
     }))
 
+  it("writes a group with no id under one of its own, and says so", () => {
+    const nameless: Model = {
+      blocks: [{ id: "group-1" }, { kind: "group", label: "Work" }, { kind: "group" }],
+      edges: []
+    }
+    const { problems, text } = write(nameless)
+    expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["lossy", "/blocks/1"], ["lossy", "/blocks/2"]])
+    expect(read(text).blocks).toEqual([
+      { id: "group-1" },
+      { id: "group-2", kind: "group", label: "Work" },
+      { id: "group-3", kind: "group" }
+    ])
+  })
+
   it("writes what it reads", () => {
     const m = read(SAMPLE)
     const written = write(m)

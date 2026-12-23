@@ -230,8 +230,22 @@ const textOf = (b: Model["blocks"][number]): string => {
   return `${b.id ?? ""}${words}${b.span === undefined ? "" : `:${b.span}`}`
 }
 
-const write = (m: Model, w: Grammar.Writer): void =>
+/** The blocks with an id for each group that has none: Mermaid's groups have one, and it is what holds their blocks. */
+const identified = (m: Model, report: Grammar.Report): Model["blocks"] => {
+  const taken = new Set(Array.map(m.blocks, (b) => b.id))
+  let n = 0
+  return Array.map(m.blocks, (b, i) => {
+    if (b.kind !== "group" || b.id !== undefined) return b
+    do n++
+    while (taken.has(`group-${n}`))
+    R.lossy({ report }, `the group is written with an id of its own, group-${n}`, `/blocks/${i}`)
+    return { ...b, id: `group-${n}` }
+  })
+}
+
+const write = (model: Model, w: Grammar.Writer, report: Grammar.Report): void =>
   w.block("block", () => {
+    const m = { ...model, blocks: identified(model, report) }
     const ids = new Set(Array.flatMap(m.blocks, (b) => (b.kind === "group" && b.id !== undefined ? [b.id] : [])))
     const inside = (p: string | undefined): void => {
       const n = p === undefined

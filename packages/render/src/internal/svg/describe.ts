@@ -7,7 +7,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { fixed, fontStack, num } from "./escape.ts"
+import { fixed, fontStack, num, safeCssValue } from "./escape.ts"
 import { isImage, isText, matchDrawn } from "./tags.ts"
 
 /**
@@ -168,11 +168,15 @@ export const painted = (
   return { colours, refs: named }
 }
 
-/** A mark's own element: its shape, its colours and lines, its map. */
+/** Whether a colour is written at all: one the drawing defines, a palette token, or a safe CSS value. */
+const isInk = (d: Drawing, value: string): boolean =>
+  d.fills.has(value) || Record.has(d.palette, value) || safeCssValue(value)
+
+/** A mark's own element: its shape, its colours and lines, its map. A stroke whose colour is refused has no width. */
 export const markOf = (d: Drawing, m: Scene.Mark): Element => {
   const { attrs, children, fill, paint: p = {}, refs, tag } = isImage(m) ? pictureOf(d, m) : shapeOf(m)
   const own = p.fill ?? (fill === "none" || (fill !== undefined && Record.has(d.palette, fill)) ? fill : undefined)
-  const stroke = p.stroke === "none" ? undefined : p.stroke
+  const stroke = p.stroke === undefined || p.stroke === "none" || !isInk(d, p.stroke) ? undefined : p.stroke
   return {
     ...painted(d, own, stroke, refs),
     tag,

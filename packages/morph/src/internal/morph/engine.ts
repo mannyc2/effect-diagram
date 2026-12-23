@@ -398,9 +398,12 @@ export const placedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Fram
 
 /** A key's mark at a frame's weights: geometry, transform, pose and paint blended across the states that hold it. */
 export const markAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Frame): Mark => {
-  const m = placedAt(slot, weights, frame)
+  const m = slot.geometry(weights)
   const paint = slot.paint.at(weights, frame)
-  return paint === undefined || paint === m.paint ? m : { ...m, paint }
+  const held = slot.held?.(weights, frame.options)
+  // Told apart, not spread as nothing: a spread of none costs a frame a third of its time (bench/measure.ts, `motion`).
+  if (paint === undefined || paint === m.paint) return held === undefined ? m : { ...m, ...held }
+  return held === undefined ? { ...m, paint } : { ...m, paint, ...held }
 }
 
 /** One of a cross-faded key's texts at a frame: the text as drawn, and how much of it its states' weights draw. */

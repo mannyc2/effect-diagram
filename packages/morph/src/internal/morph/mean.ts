@@ -13,7 +13,7 @@ export const sameList = <A>(a: ReadonlyArray<A> | undefined, b: ReadonlyArray<A>
 /** Lists of as many numbers read to be averaged at any weights. */
 export interface Means {
   readonly rows: ReadonlyArray<Numbers>
-  /** Where among the weights each list's is; its own place unless given. */
+  /** Where among the weights each list's is; none where each is at its own place. */
   readonly places: Numbers | undefined
   /** The list that stands where the weights sum to nothing, or where every list is it (`still`). */
   readonly own: Numbers
@@ -23,7 +23,7 @@ export interface Means {
 /** Lists read for `meanAt`: `own`, the base's, is the first unless given. */
 export const meansOf = (rows: ReadonlyArray<Numbers>, own: Numbers = rows[0] ?? [], places?: Numbers): Means => ({
   rows,
-  places,
+  places: places !== undefined && Array.every(places, (at, k) => at === k) ? undefined : places,
   own,
   still: Array.every(rows, (r) => sameList(r, own))
 })
@@ -31,15 +31,15 @@ export const meansOf = (rows: ReadonlyArray<Numbers>, own: Numbers = rows[0] ?? 
 /** The lists averaged by weight, number by number. */
 export const meanAt = ({ own, places, rows, still }: Means, weights: Numbers): Numbers => {
   if (still) return own
-  // Plain loops: per number of every mark of every frame (bench/micro `stage2`, "a frame").
-  const at = (k: number) => weights[places === undefined ? k : places[k] ?? -1] ?? 0
+  // Plain loops: per number of every mark of every frame (bench/measure.ts, `motion`).
+  const ws = places === undefined ? weights : Array.map(places, (j) => weights[j] ?? 0)
   let total = 0
-  for (let k = 0; k < rows.length; k++) total += at(k)
+  for (let k = 0; k < rows.length; k++) total += ws[k] ?? 0
   if (total === 0) return own
   const out: Array<number> = []
   for (let i = 0; i < own.length; i++) {
     let sum = 0
-    for (let k = 0; k < rows.length; k++) sum += (rows[k]?.[i] ?? 0) * at(k)
+    for (let k = 0; k < rows.length; k++) sum += (rows[k]?.[i] ?? 0) * (ws[k] ?? 0)
     // Weights that sum to one divide by nothing, so either end lands on its own numbers exactly.
     out.push(total === 1 ? sum : sum / total)
   }

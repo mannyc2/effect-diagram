@@ -117,14 +117,14 @@ const boxGeometry = (base: Scene.Rect | Scene.Image, marks: ReadonlyArray<Mark>)
     marks,
     isPeer,
     (o) => [o.x, o.y, o.width, o.height, o.radius ?? 0, ...((isImage(o) ? o.focus : undefined) ?? [0.5, 0.5])],
-    ([x = 0, y = 0, width, height, radius, u = 0.5, v = 0.5]) => ({
+    (v) => ({
       ...base,
-      x,
-      y,
-      width: size(width),
-      height: size(height),
-      ...(rounded && { radius: size(radius) }),
-      ...(aimed && { focus: [u, v] as const })
+      x: v[0] ?? 0,
+      y: v[1] ?? 0,
+      width: size(v[2]),
+      height: size(v[3]),
+      ...(rounded && { radius: size(v[4]) }),
+      ...(aimed && { focus: [v[5] ?? 0.5, v[6] ?? 0.5] as const })
     })
   )
 }
@@ -158,7 +158,7 @@ const textGeometry = (base: Scene.Text, marks: ReadonlyArray<Mark>): Geometry =>
   const isPeer = (m: Mark): m is Scene.Text => isText(m) && sameText(m, base)
   const peers = Array.filter(marks, isPeer)
   if (Array.every(peers, (o) => sameBox(o, base))) {
-    return laid(base, marks, isPeer, (o) => [o.x, o.y], ([x = 0, y = 0]) => ({ ...base, x, y }))
+    return laid(base, marks, isPeer, (o) => [o.x, o.y], (v) => ({ ...base, x: v[0] ?? 0, y: v[1] ?? 0 }))
   }
   const spaced = Array.some(peers, (o) => o.font.lineHeight !== undefined)
   return laid(
@@ -192,13 +192,19 @@ export const geometryOf = (base: Mark, marks: ReadonlyArray<Mark>): Geometry => 
   if (isPath(base)) return pathGeometry(base, marks)
   if (isText(base)) return textGeometry(base, marks)
   return isIcon(base)
-    ? laid(base, marks, isIcon, (o) => [o.x, o.y, o.size], ([x = 0, y = 0, em]) => ({ ...base, x, y, size: size(em) }))
+    ? laid(
+      base,
+      marks,
+      isIcon,
+      (o) => [o.x, o.y, o.size],
+      (v) => ({ ...base, x: v[0] ?? 0, y: v[1] ?? 0, size: size(v[2]) })
+    )
     : laid(
       base satisfies Scene.Ellipse,
       marks,
       isEllipse,
       (o) => [o.cx, o.cy, o.rx, o.ry],
-      ([cx = 0, cy = 0, rx, ry]) => ({ ...base, cx, cy, rx: size(rx), ry: size(ry) })
+      (v) => ({ ...base, cx: v[0] ?? 0, cy: v[1] ?? 0, rx: size(v[2]), ry: size(v[3]) })
     )
 }
 

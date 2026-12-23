@@ -5,7 +5,6 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as K from "@effect-diagram/core/kit/Order"
 import { sectioned, widthOf } from "@effect-diagram/core/kit/Sectioned"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Part from "@effect-diagram/doc/Part"
@@ -33,7 +32,7 @@ export const describe = ({ sections = [], tasks, title }: Journey): string => {
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */
 const lint = ({ sections, tasks }: Journey): ReadonlyArray<Problem.Problem> => [
   // keys
-  ...K.unused(sections, tasks),
+  ...S.unused(sections, tasks),
   ...Array.flatMap(tasks, ({ name, score }, i) => {
     if (Number.between(score, { minimum: 1, maximum: 5 })) return []
     const at = Part.pointer(["tasks", Part.keysOf(tasks, collections[0])[i] ?? "", "score"])
@@ -95,7 +94,7 @@ export const drawable: Diagram.Drawable<Journey> = {
   name: "journey",
   describe,
   drawing,
-  forms: /*#__PURE__*/ K.wideNarrow(),
+  forms: /*#__PURE__*/ S.wideNarrow(),
   engines: [],
   collections,
   lint: [lint]

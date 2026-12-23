@@ -7,7 +7,6 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as K from "@effect-diagram/core/kit/Order"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import type * as Track from "@effect-diagram/layout/Track"
 import * as Scale from "@effect-diagram/scale/Scale"
@@ -301,7 +300,7 @@ export const drawable: Diagram.Drawable<Gantt> = {
   name: "gantt",
   describe,
   drawing,
-  forms: /*#__PURE__*/ K.wideNarrow(),
+  forms: /*#__PURE__*/ S.wideNarrow(),
   engines: [],
   lint: [lint],
   collections

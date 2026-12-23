@@ -9,7 +9,7 @@ import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { lines, type SubPath } from "./draw.ts"
+import { lines } from "./draw.ts"
 
 export type Pt = readonly [x: number, y: number]
 
@@ -33,7 +33,9 @@ export const own = <T>(r: Readonly<Record<string, T>>, k: string) => (Record.has
 export const parse = Geometry.parsePath
 
 /** An outline as a polyline, kept with what `parse` gives, which is one object a path. */
-export const polyline = /*#__PURE__*/ memoize((subs: ReadonlyArray<SubPath>) => Geometry.flatten(subs[0]?.points ?? []))
+export const polyline = /*#__PURE__*/ memoize((subs: ReadonlyArray<Geometry.SubPath>) =>
+  Geometry.flatten(subs[0]?.points ?? [])
+)
 
 /** Where a closed polyline crosses the horizontal line at `at`. */
 const crossings = (poly: ReadonlyArray<number>, at: number): Array<number> => {
@@ -54,7 +56,7 @@ const crossings = (poly: ReadonlyArray<number>, at: number): Array<number> => {
  * shape's edges. The text sits mid-way between the details; an outline that narrows to a point (a triangle) puts it
  * at the centroid's height instead, low in a triangle and high in a flipped one.
  */
-export const sizeOf = /*#__PURE__*/ memoize((subs: ReadonlyArray<SubPath>) => {
+export const sizeOf = /*#__PURE__*/ memoize((subs: ReadonlyArray<Geometry.SubPath>) => {
   const outline = Geometry.flatten(subs[0]?.points ?? [0, 0, 1, 0, 1, 1, 0, 1, 0, 0])
   const closed = subs[0]?.closed === true
   let l = 0

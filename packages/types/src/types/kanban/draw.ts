@@ -6,7 +6,6 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as K from "@effect-diagram/core/kit/Order"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Track from "@effect-diagram/layout/Track"
@@ -108,7 +107,7 @@ export const drawable: Diagram.Drawable<Kanban> = {
   name: "kanban",
   describe,
   drawing,
-  forms: /*#__PURE__*/ K.wideNarrow(),
+  forms: /*#__PURE__*/ S.wideNarrow(),
   engines: [],
   collections
 }

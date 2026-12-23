@@ -310,7 +310,7 @@ _(Library code and production apps continue importing by deep subpath, e.g. `imp
 `Color`, `Curve`, `Data`, `Diagram`, `Digest`, `Drag`, `Fit`, `Grammar`, `Kernel`, `Layout`, `Look`, `Mermaid`, `Morph`,
 `Motion`, `Part`, `Patch`, `Problem`, `Scale`, `Scene`, `Solver`, `Spring`, `Story`, `Svg`, `Text`, `Time`, `Track`,
 `Transition`, `Viewport` and `Visual`. `Signal`, `Stage`, `Png`, `Frames`, `Video` and `Layers` are not in it, and there
-is no `Order` module (a type's ordering kit is `effect-diagram/kit/Order`): import each by its path
+is no `Order` module: import each by its path
 (`effect-diagram/Stage`), as the guides and the README's table of entries do for every module.
 
 ### Tier B: Deep-Subpath-Only Modules (NOT Re-Exported from Root `index.ts`)

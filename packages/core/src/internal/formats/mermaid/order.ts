@@ -1,5 +1,5 @@
 /**
- * Shared order-family Mermaid helpers extracted from `kit/Order.ts` (no `Track`/`Look`/`Scene` imports).
+ * Shared order-family Mermaid helpers (no `Track`/`Look`/`Scene` imports).
  */
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"

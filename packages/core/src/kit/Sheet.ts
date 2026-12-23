@@ -1,7 +1,9 @@
 /**
  * One drawing's sheet: its words measured once, its marks drawn by part in three layers, the author's layout rules
  * answered in one place, and the scene they make, the title over them and the margin round them. A drawing places
- * its parts from (0, 0); `done` moves them under the title. And `dodge`, the one way a label finds a free spot.
+ * its parts from (0, 0); `done` moves them under the title. And `dodge`, the one way a label finds a free spot; items in
+ * sections (`runs`, `unused`), the two forms of a type that runs across or down (`wideNarrow`), and a line cut round
+ * what crosses it (`pieces`).
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -20,6 +22,7 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import type * as Diagram from "../Diagram.ts"
+import type * as Fit from "../Fit.ts"
 import { widest } from "../internal/kits/chart.ts"
 import { paints } from "../internal/kits/chartPaints.ts"
 import * as D from "./Draw.ts"
@@ -546,4 +549,53 @@ export const dodge = (
     words.push(spot)
     return [spot, Math.floor(cost)] as const
   })
+}
+
+/** The pair of forms of a type that runs across, or down: `wide`, then `narrow`; neither has anything to tighten. */
+export const wideNarrow = <M>(): ReadonlyArray<Fit.Form<M>> => [
+  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
+  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
+]
+
+/** Runs of neighbouring items in one section, each with its line (`sections/<id>`, numbered after the first run). */
+export const runs = (
+  of: ReadonlyArray<string | undefined>
+): Array<{ section: string; line: string; at: Array<number> }> => {
+  const out: Array<{ section: string; line: string; at: Array<number> }> = []
+  for (const [i, section] of of.entries()) {
+    const last = out.at(-1)
+    const again = Array.some(out, (r) => r.section === section)
+    if (section === undefined) continue
+    if (last?.section === section && last.at.at(-1) === i - 1) last.at.push(i)
+    else out.push({ section, line: `sections/${section}${again ? `/${i}` : ""}`, at: [i] })
+  }
+  return out
+}
+
+/** Each section no item is in: `omitted`, since nothing of it is drawn. */
+export const unused = (
+  sections: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined,
+  items: ReadonlyArray<{ readonly section?: string | undefined }>
+): Array<Problem.Problem> =>
+  Array.flatMap(sections ?? [], (s) =>
+    Array.some(items, (i) => i.section === s.id)
+      ? []
+      : [Problem.make("omitted", `/sections/${s.id}`, `section ${s.name} holds nothing, so it is not drawn`)])
+
+/** Pieces of the run `a` to `b` left after cutting out `cuts` (each `[from, to]`), the tiny ones dropped. */
+export const pieces = (
+  a: number,
+  b: number,
+  cuts: ReadonlyArray<readonly [number, number]>
+): Array<readonly [number, number]> => {
+  const out: Array<readonly [number, number]> = []
+  let at = a
+  for (const [u, v] of [...cuts].sort((p, q) => p[0] - q[0])) {
+    if (v <= at) continue
+    if (u > at) out.push([at, Math.min(u, b)])
+    at = Math.max(at, v)
+    if (at >= b) break
+  }
+  if (at < b) out.push([at, b])
+  return Array.filter(out, ([u, v]) => v - u > 0.5)
 }

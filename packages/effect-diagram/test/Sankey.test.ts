@@ -249,9 +249,10 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         )
       expect(yield* lines({ ...flow, prefix: "$", suffix: " k" })).toEqual(["b $3 k"])
       expect(yield* lines({ ...flow, showValues: false })).toEqual(["b"])
-      expect(Array.some((yield* draw({ ...flow, outlined: true })).scene.marks, (k) => k.id === "nodes/b#label#back")).toBe(
-        true
-      )
+      expect(Array.some((yield* draw({ ...flow, outlined: true })).scene.marks, (k) => k.id === "nodes/b#label#back"))
+        .toBe(
+          true
+        )
       expect((yield* draw(flow)).scene.description).toBe("A Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
     }))
 

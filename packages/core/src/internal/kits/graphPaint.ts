@@ -253,10 +253,14 @@ const paintPicture = (
 ): Pictured => {
   const pic = placePicture(n, picture, m, bx, by, border)
   const { href, fit, alt } = picture.image
-  const link = n.link === undefined ? {} : { link: n.link }
+  const [x, y, width, height] = pic.box
   marks.push({
-    ...D.image(`${n.key}#image`, "decoration", n.key, pic.box, { href, fit, radius: pic.radius, alt }),
-    ...link
+    _tag: "Image",
+    id: `${n.key}#image`,
+    role: "decoration",
+    part: n.key,
+    ...{ x, y, width, height, href, fit, radius: pic.radius, alt },
+    ...(n.link === undefined ? {} : { link: n.link })
   })
   if (picture.at === "badge") blocked.push(pic.box)
   return pic
@@ -344,7 +348,7 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     })
     if (card !== undefined) {
       c.groups.push({ id: n.key })
-      c.marks.push(...D.group(n.key, card))
+      c.marks.push(...Array.map(card, (mark) => ({ ...mark, group: n.key })))
     }
   })
 }

@@ -15,10 +15,6 @@ export type Seg = readonly [x0: number, y0: number, x1: number, y1: number]
 export const meets = (a: Box, b: Box, gap = 0): boolean =>
   a[0] < b[0] + b[2] + gap && b[0] < a[0] + a[2] + gap && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 
-/** Axis-aligned object-rect overlap test (open intervals, optional horizontal `gap`). */
-export const hits = (a: Rect, b: Rect, gap = 0): boolean =>
-  a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height && b.y < a.y + a.height
-
 /** Intersection area of two tuple boxes (0 when disjoint). */
 export const overlapArea = (a: Box, b: Box): number =>
   Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) *

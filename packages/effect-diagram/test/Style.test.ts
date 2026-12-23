@@ -42,7 +42,6 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { listsOf } from "../../core/src/internal/run/pipeline.ts"
-import * as Chart from "../src/kit/Chart.ts"
 import { isText } from "./tags.ts"
 
 /** A module under src/types, by its folder and file. */
@@ -416,10 +415,15 @@ describe("Style", () => {
   it.effect("attaches remove fixes to unmet layout rules, resolves multi-run sections, and reports when.state", () =>
     Effect.gen(function*() {
       const dupRule = { _tag: "Nudge" as const, targets: ["missing"], dx: 1 }
-      const cr = Chart.rules({ rules: [dupRule, dupRule] }, [], "pie", ["Nudge"])
-      expect(Array.map(cr.problems, (p) => [p.at, p.fix])).toEqual([
-        ["/layout/rules/0", [{ op: "remove", path: "/layout/rules/0" }]],
-        ["/layout/rules/1", [{ op: "remove", path: "/layout/rules/1" }]]
+      const pie = yield* Diagram.draw(Pie, {
+        slices: [{ label: "a", value: 1 }],
+        layout: { rules: [dupRule, dupRule, { _tag: "Pin", part: "a", x: 0 }] }
+      })
+      const own = Array.filter(pie.problems, (p) => String.startsWith(p.at, "/layout/rules/"))
+      expect(Array.map(own, (p) => [p.code, p.at, p.fix])).toEqual([
+        ["unmet", "/layout/rules/0", [{ op: "remove", path: "/layout/rules/0" }]],
+        ["unmet", "/layout/rules/1", [{ op: "remove", path: "/layout/rules/1" }]],
+        ["unhonored", "/layout/rules/2", [{ op: "remove", path: "/layout/rules/2" }]]
       ])
 
       const xyPlot = yield* Diagram.draw(XyChart, {

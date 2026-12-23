@@ -4,7 +4,6 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as K from "@effect-diagram/core/kit/Order"
 import { sectioned, widthOf } from "@effect-diagram/core/kit/Sectioned"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Part from "@effect-diagram/doc/Part"
@@ -92,8 +91,8 @@ export const drawable: Diagram.Drawable<Timeline> = {
   name: "timeline",
   describe,
   drawing,
-  forms: /*#__PURE__*/ K.wideNarrow(),
+  forms: /*#__PURE__*/ S.wideNarrow(),
   engines: [],
   collections,
-  lint: [(model) => K.unused(model.sections, model.periods)]
+  lint: [(model) => S.unused(model.sections, model.periods)]
 }

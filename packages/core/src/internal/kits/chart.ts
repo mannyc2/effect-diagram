@@ -1,33 +1,16 @@
 /**
- * The rest of the chart kit: a chart's room, a label's unbreakable pieces and its widest, numbers as people write
- * them, lint warnings, marks that carry their part, key and row, legends that wrap rather than drop, and the scene a
- * chart returns. Plain: no Effect, no Schema.
+ * The rest of the chart kit: the widest piece of a label, numbers as people write them, lint warnings, arcs, boxes
+ * spread along an axis, and siblings on one scale. Plain: no Effect, no Schema.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
-import type * as Look from "@effect-diagram/scene/Look"
-import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
-import type * as Diagram from "../../Diagram.ts"
-import { flowWrap, type Rect } from "./dodge.ts"
-import * as D from "./draw.ts"
-
-/**
- * The drawing's width (the room, else `natural`, never past the look's max width for the type) and its margin:
- * phones and narrow columns (under 600 px) take the narrow margin (r11).
- */
-export const room = (context: Diagram.DrawAttempt, type: string, natural: number) => {
-  const m = context.look.metrics
-  const width = Math.min(context.width ?? natural, m.maxWidth[type] ?? Infinity)
-  return { width, margin: D.marginOf(m, width, true) }
-}
 
 /** The pieces a label never breaks inside: words, split after punctuation as wrapping does. */
-export const pieces = (text: string): Array<string> => {
+const pieces = (text: string): Array<string> => {
   const words = Array.filter(String.split(text, /\s+/), (w) => w !== "")
   return Array.flatMap(words, (w) => String.split(w, /(?<=[-/–—_.:,;|])(?=\S)/))
 }
@@ -64,51 +47,6 @@ export const fitted = <A>(list: ReadonlyArray<A>, n: number, fill: A): Array<A> 
   ...globalThis.Array<A>(Math.max(0, n - list.length)).fill(fill)
 ]
 
-/** The model part, morph key and data row a mark draws, and other parts it draws too (a bar's series). */
-export interface Tags {
-  /** The model part it draws (`slices/a`). */
-  readonly part?: string | undefined
-  /** A stable key for morphs across types (a bar and a slice of the same row). */
-  readonly key?: string | undefined
-  /** The data row it draws. */
-  readonly row?: number | undefined
-  /** Other parts it draws too (a bar's series). */
-  readonly parts?: ReadonlyArray<string> | undefined
-}
-
-/** The tags a mark carries, the unset left out; most marks carry all three. */
-const tags = (t: Tags | undefined): Tags =>
-  t === undefined
-    ? {}
-    : t.part !== undefined && t.key !== undefined && t.row !== undefined && t.parts === undefined
-    ? { part: t.part, key: t.key, row: t.row }
-    : {
-      ...(t.part === undefined ? {} : { part: t.part }),
-      ...(t.key === undefined ? {} : { key: t.key }),
-      ...(t.row === undefined ? {} : { row: t.row }),
-      ...(t.parts === undefined ? {} : { parts: t.parts })
-    }
-
-/** Where a label goes and how it reads: its box's top, `x` at its start (the default), middle or end. */
-export interface At {
-  /** Where the label is anchored across: its start, middle or end, as `anchor` says. */
-  readonly x: number
-  /** Its box's top. */
-  readonly top: number
-  /** `start` (the default), `middle` or `end`. */
-  readonly anchor?: Scene.Text["anchor"] | undefined
-  /** Its role, `label` by default. */
-  readonly role?: Scene.Role | undefined
-  /** Its colour, `text` by default. */
-  readonly fill?: string | undefined
-}
-
-/** A measured label: a `label` in `text` colour unless `at` says otherwise. */
-export const text = (id: string, box: Text.Box, font: Text.Font, at: At, t?: Tags): Scene.Text => ({
-  ...D.text(id, undefined, at.role ?? "label", box, font, [at.x, at.top], at.fill, at.anchor),
-  ...tags(t)
-})
-
 /**
  * An arc as cubics of at most a quarter turn, appended to `out` (which ends at the arc's start). Angles in radians
  * from twelve o'clock, clockwise.
@@ -127,41 +65,6 @@ export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: n
   }
   return out
 }
-
-/** An outline as a mark. */
-export const path = (id: string, role: Scene.Role, o: Scene.Outline, paint: Scene.Paint, t?: Tags): Scene.Path => ({
-  ...D.path(id, role, undefined, [], paint),
-  outline: o,
-  ...tags(t)
-})
-
-/** A rectangle mark over a box; `radius` 0 is square. */
-export const rect = (id: string, role: Scene.Role, b: Rect, paint: Scene.Paint, t?: Tags, radius = 0): Scene.Rect => ({
-  ...D.rect(id, role, undefined, [b.x, b.y, b.width, b.height], paint, radius),
-  ...tags(t)
-})
-
-/** A polyline as an open outline of straight cubics. */
-export const line = (id: string, role: Scene.Role, xy: ReadonlyArray<number>, paint: Scene.Paint, t?: Tags) =>
-  path(id, role, Scene.cubicOutline([{ points: D.poly(xy), closed: false }]), paint, t)
-
-/** A circle mark, with optional tags and accessible `label`. */
-export const circle = (
-  id: string,
-  role: Scene.Role,
-  [cx, cy, r]: readonly [number, number, number],
-  paint: Scene.Paint,
-  t?: Tags,
-  label?: string
-): Scene.Ellipse => ({
-  ...D.circle(id, role, undefined, cx, cy, r, paint),
-  ...tags(t),
-  ...(label === undefined ? {} : { label })
-})
-
-/** A canvas-coloured box under a label that crosses grid lines (r11). */
-export const halo = (id: string, b: Rect, pad: number, t?: Tags): Scene.Rect =>
-  rect(id, "label", { ...b, x: b.x - pad, width: b.width + 2 * pad }, { fill: "canvas" }, t, pad)
 
 /**
  * Places boxes along one axis, in order and `gap` apart, as near their wished starts as that allows (least squares,
@@ -189,98 +92,6 @@ export const spread = (wish: ReadonlyArray<number>, size: ReadonlyArray<number>,
     (v, i) => v + (offset[i] ?? 0)
   )
 }
-
-/** One series or slice in a legend: its swatch and its name, and the tags their marks carry. */
-export interface LegendItem extends Tags {
-  /** What its marks' ids start with (`<id>.swatch`, `<id>.text`). */
-  readonly id: string
-  /** The name it shows. */
-  readonly text: string
-  /** A box, or a line for a line series. */
-  readonly swatch: "box" | "line"
-  /** The series' paint; a dashed box is drawn as its dashed outline. */
-  readonly paint: Scene.Paint
-}
-
-/** Where legend items go in rows from `x`, wrapping at `maxWidth`, and the height they take. Nothing is left out. */
-export const legendFlow = (
-  texts: ReadonlyArray<string>,
-  at: { readonly x: number; readonly top: number; readonly maxWidth: number },
-  m: Look.Metrics,
-  measure: Text.Measure
-) => {
-  const font = D.fontOf(m, "caption")
-  const g = m.space.grid
-  const flow = flowWrap(at.x, at.top, at.maxWidth, 5 * g, g)
-  const out = Array.map(texts, (t) => {
-    const box = measure({ text: t, font, maxWidth: Math.max(3 * g, at.maxWidth - 5 * g) })
-    const [x, top] = flow.place(5 * g + box.width, box.height)
-    return { x, top, box }
-  })
-  return { at: out, height: flow.bottom() - at.top }
-}
-
-/**
- * Legend marks: a swatch (a box, or a line for a line series) and the series' name for each item. A box whose series
- * is dashed is drawn as its dashed outline, so two series in one colour read apart.
- */
-export const legend = (
-  items: ReadonlyArray<LegendItem>,
-  at: { readonly x: number; readonly top: number; readonly maxWidth: number },
-  m: Look.Metrics,
-  measure: Text.Measure
-) => {
-  const font = D.fontOf(m, "caption")
-  const g = m.space.grid
-  const flow = legendFlow(Array.map(items, (i) => i.text), at, m, measure)
-  const marks: Array<Scene.Mark> = []
-  Array.forEach(items, (it, i) => {
-    const { x, top, box } = flow.at[i] ?? { x: 0, top: 0, box: measure({ text: "", font }) }
-    const mid = top + m.type.caption.line / 2
-    if (it.swatch === "box") {
-      const { fill, dash } = it.paint
-      const paint = dash === undefined ? it.paint : { fill: "none", stroke: fill, strokeWidth: m.stroke.emphasis, dash }
-      marks.push(rect(`${it.id}.swatch`, "legend", { x, y: mid - g, width: 3 * g, height: 2 * g }, paint, it, 2))
-    } else {
-      const stroke = it.paint.stroke ?? it.paint.fill
-      const paint = { stroke, strokeWidth: m.stroke.emphasis, ...(it.paint.dash ? { dash: it.paint.dash } : {}) }
-      marks.push(line(`${it.id}.swatch`, "legend", [x, mid, x + 3 * g, mid], paint, it))
-    }
-    marks.push(text(`${it.id}.text`, box, font, { x: x + 5 * g, top, role: "legend", fill: "text2" }, it))
-  })
-  return { marks, height: flow.height }
-}
-
-/**
- * The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest.
- */
-export const finish = (o: {
-  readonly type: string
-  readonly width: number
-  readonly height: number
-  readonly marks: ReadonlyArray<Scene.Mark>
-  readonly title: string | undefined
-  readonly description: string
-  readonly layout: ReadonlyArray<Problem.Problem>
-  readonly problems: ReadonlyArray<Problem.Problem>
-  readonly points?: Readonly<Record<string, Scene.Point>> | undefined
-  readonly palette?: Readonly<Record<string, Scene.Swatch>> | undefined
-}): Effect.Effect<Scene.Scene> =>
-  Effect.sync(() => {
-    const base = Scene.empty(Math.ceil(o.width), Math.ceil(o.height))
-    return {
-      ...base,
-      type: o.type,
-      marks: o.marks,
-      title: o.title ?? "",
-      description: o.description,
-      engine: o.type,
-      layout: o.layout,
-      points: o.points ?? {},
-      palette: o.palette ?? base.palette,
-      fit: { ...base.fit, problems: o.problems }
-    }
-  })
 
 /** The least and the most a scale shows. */
 export type Domain = readonly [number, number]
@@ -327,40 +138,4 @@ export const resolveDomains = (
     x: s.x === undefined ? undefined : shared("x") ? x : s.x,
     y: s.y === undefined ? undefined : shared("y") ? y : s.y
   }))
-}
-
-/** An axis and its plot settled together: what `settleAxis` gives. */
-export interface Settled<T> {
-  /** The plot's room along the axis, as the last ticks leave it. */
-  readonly room: number
-  /** The last ticks made. */
-  readonly ticks: T
-  /** How many times the ticks were made: 1 when the first room held. */
-  readonly passes: number
-}
-
-/**
- * An axis and its plot settled together, a bounded fixpoint: ticks for a first room, the axis as wide as their
- * widest label, the plot's room what that axis leaves (`roomFor`), then ticks again for that room, at most `passes`
- * times (default 2), stopping as soon as the room holds. Ticks depend on the room and the room on the ticks' labels,
- * so a single pass can leave ticks made for a plot the axis then narrowed or stretched.
- */
-export const settleAxis = <T>(o: {
-  readonly room: number
-  readonly ticks: (room: number) => T
-  readonly roomFor: (ticks: T) => number
-  readonly passes?: number | undefined
-}): Settled<T> => {
-  const most = Math.max(1, o.passes ?? 2)
-  let room = o.room
-  let ticks = o.ticks(o.room)
-  let passes = 1
-  let next = o.roomFor(ticks)
-  while (Math.abs(next - room) >= 0.01 && passes < most) {
-    room = next
-    ticks = o.ticks(next)
-    passes = passes + 1
-    next = o.roomFor(ticks)
-  }
-  return { room: next, ticks, passes }
 }

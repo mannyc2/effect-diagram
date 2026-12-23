@@ -9,7 +9,6 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as K from "@effect-diagram/core/kit/Order"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Layout from "@effect-diagram/layout/Layout"
@@ -185,7 +184,7 @@ const pen = (s: S.Sheet, { markers, light }: Look.Look, numbers: ReturnType<type
         const way = x < from ? -1 : 1
         const long = head[2] * stroke.edge
         if (head[1]) run[i] = [x - way * 0.9 * long, y]
-        Array.forEach(D.unitPath(head[0]), (sub, n) => {
+        Array.forEach(Geometry.parsePath(head[0]), (sub, n) => {
           const at = Geometry.placeMarker(sub.points, x, y, way, 0, long)
           s.over.path(key, `${name}${n || ""}`, at, head[1] ? { fill: "edge" } : edge, { closed: sub.closed })
         })
@@ -505,7 +504,7 @@ type Stage = ReturnType<typeof stage>
 
 /** The boxes round participants who stand side by side: room for each on the tracks, and its frame. */
 const boxes = ({ cols, foot, later, model, narrow, put, s, top, wrapEm }: Stage) =>
-  Array.forEach(K.runs(Array.map(cols, (c) => c.q.box)), ({ at, line, section }) => {
+  Array.forEach(S.runs(Array.map(cols, (c) => c.q.box)), ({ at, line, section }) => {
     const found = Array.findFirst(model.boxes ?? [], (b) => b.id === section)
     const lo = cols[at[0] ?? 0]
     const hi = cols[at.at(-1) ?? 0]
@@ -751,7 +750,7 @@ const lanes = (
   Array.forEach(cols, (c) => {
     const { box: [left, y, w, h], dies, head, key, x } = c
     const last = Math.min(bottom(), dies?.() ?? Infinity)
-    const runs = Array.map(K.pieces(y + h, last, across(x, x)), ([a, b]) => D.poly([x, a, x, b]))
+    const runs = Array.map(S.pieces(y + h, last, across(x, x)), ([a, b]) => D.poly([x, a, x, b]))
     s.paths(key, "line", runs, { stroke: "border", strokeWidth: stroke.edge }, { role: "lane" })
     const cross = [D.poly([x - 6, last - 6, x + 6, last + 6]), D.poly([x + 6, last - 6, x - 6, last + 6])]
     if (dies) s.over.paths(key, "end", cross, { stroke: "strong", strokeWidth: stroke.emphasis }, { role: "lane" })
@@ -760,7 +759,7 @@ const lanes = (
     const rects = Array.flatMap(c.bars, ({ by, from, level, parts, to }) => {
       const left = x - BAR / 2 + level * BAR_STEP
       const y = from()
-      const cut = K.pieces(y, Math.max(y + 14, to?.() ?? last), across(left, left + BAR))
+      const cut = S.pieces(y, Math.max(y + 14, to?.() ?? last), across(left, left + BAR))
       return Array.map(cut, ([a, b]) => ({ of: { part: by, id: key, parts }, at: [left, a, BAR, b - a] as const }))
     })
     const paint = { fill: "muted", stroke: "border", strokeWidth: stroke.border }

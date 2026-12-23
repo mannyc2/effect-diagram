@@ -8,8 +8,7 @@ import type * as Track from "@effect-diagram/layout/Track"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as K from "./Order.ts"
-import type { Sheet } from "./Sheet.ts"
+import { runs as runsOf, type Sheet } from "./Sheet.ts"
 
 type Size = readonly [width: number, height: number]
 interface Item {
@@ -44,7 +43,7 @@ export const sectioned = (
   const { g, m } = s
   const past = Math.max(0, ...Array.map(items, (i) => i.past[0]))
   const tall = Math.max(0, ...Array.map(items, (i) => i.height))
-  const runs = Array.map(K.runs(Array.map(items, (i) => i.section)), (r) => {
+  const runs = Array.map(runsOf(Array.map(items, (i) => i.section)), (r) => {
     const span = stacked ? width + gap.x + past : r.at.length * (width + gap.x) - gap.x
     const name = Option.getOrUndefined(Array.findFirst(sections, (x) => x.id === r.section))?.name ?? r.section
     return { ...r, name: s.words(name, "body", { weight: 600, width: span - 6 * g }) }

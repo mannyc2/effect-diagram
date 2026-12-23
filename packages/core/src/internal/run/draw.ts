@@ -26,6 +26,13 @@ import * as Pipeline from "./pipeline.ts"
 /** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
 
+/** What each reason a draw failed for says, after its type's name. */
+const WHY: Readonly<Record<DrawError["reason"], string>> = {
+  LayoutFailed: "its layout failed",
+  BudgetExceeded: "its layout ran past the units of work it was allowed",
+  InvalidModel: "the model is not one it draws"
+}
+
 /**
  * Why a draw failed where it could: its layout ran past `Kernel.Budget`'s `maxUnits` (`BudgetExceeded`, its `detail`
  * the units it was allowed, its `cause` the `Problem.DiagramError` that says `TooLarge`), an engine could not place it
@@ -42,7 +49,11 @@ export class DrawError
       cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
     }
   )
-{}
+{
+  override get message(): string {
+    return `${this.diagram}: ${WHY[this.reason]}${this.detail === undefined ? "" : `: ${this.detail}`}`
+  }
+}
 
 /** A draw's failures, told apart by tag; the guard is taken from the proxy once, here. */
 const { $is: isFailure } = /*#__PURE__*/ Data.taggedEnum<DrawError | Solver.LayoutError>()

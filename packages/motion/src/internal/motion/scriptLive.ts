@@ -53,7 +53,11 @@ export class LiveError
       reason: Schema.String
     }
   )
-{}
+{
+  override get message(): string {
+    return this.reason
+  }
+}
 
 /**
  * A line that grows while it plays: `Script.live` makes one.

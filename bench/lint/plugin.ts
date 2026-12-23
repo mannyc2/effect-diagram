@@ -18,6 +18,7 @@ import { noThrowingUrlGlobals } from "./rules/noThrowingUrlGlobals.ts"
 import { noTuplePackDeclaration } from "./rules/noTuplePackDeclaration.ts"
 import { noUnboundedModuleCollection } from "./rules/noUnboundedModuleCollection.ts"
 import { scopedInnermost } from "./rules/scopedInnermost.ts"
+import { taggedErrorMessage } from "./rules/taggedErrorMessage.ts"
 
 /** The rules by name, each switched on, and scoped, in `.oxlintrc.json`. */
 export const plugin = {
@@ -34,7 +35,8 @@ export const plugin = {
     "no-throwing-url-globals": noThrowingUrlGlobals,
     "no-tuple-pack-declaration": noTuplePackDeclaration,
     "no-unbounded-module-collection": noUnboundedModuleCollection,
-    "scoped-innermost": scopedInnermost
+    "scoped-innermost": scopedInnermost,
+    "tagged-error-message": taggedErrorMessage
   }
 } satisfies Plugin
 

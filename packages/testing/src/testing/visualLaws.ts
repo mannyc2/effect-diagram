@@ -82,7 +82,7 @@ const prepared = (
   previous?: Visual.PreparedVisual
 ) =>
   Visual.prepare(v, { ...optionsOf(options), ...(previous === undefined ? {} : { previous }) }).pipe(
-    Effect.mapError((e) => ({ at, message: `${e.reason} at ${e.node}: ${e.detail ?? Array.join(e.owners, ", ")}` }))
+    Effect.mapError((e) => ({ at, message: e.message }))
   )
 
 /** The `LayoutError` preparing the visual fails with; preparing it is a broken law at `at`. */

@@ -48,7 +48,11 @@ export class VideoError extends /*#__PURE__*/ Schema.TaggedError<
 >()("VideoError", {
   reason: Schema.String,
   cause: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Defect())
-}) {}
+}) {
+  override get message(): string {
+    return this.reason
+  }
+}
 
 /** The containers an encoder may write: MP4 (no alpha), WebM and MOV (alpha kept), GIF. */
 export type Format = "mp4" | "webm" | "mov" | "gif"

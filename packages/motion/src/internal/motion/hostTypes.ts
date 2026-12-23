@@ -29,7 +29,11 @@ export class HostError
       reason: Schema.String
     }
   )
-{}
+{
+  override get message(): string {
+    return `the host's ${this.operation} failed: ${this.reason}`
+  }
+}
 
 /** Shows a frame: the picture over the page, the page's scroll, and the poses of its elements. */
 export class Screen extends /*#__PURE__*/ Context.Service<Screen, {

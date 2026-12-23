@@ -209,6 +209,22 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       expect(err.cause).toBeInstanceOf(Error)
       expect(err.reason).toBe((err.cause as Error).message)
     }))
+
+  it.effect("says that resvg crashed when it did, by itself and in a session, and draws the next picture", () =>
+    Effect.gen(function*() {
+      const r = yield* Png.Rasterizer
+      // resvg 2.6 panics on a layer that lies wholly past what it keeps around its canvas, and what it was drawing then
+      // can't be freed: that it can't is not why the picture failed.
+      const crash = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><g opacity="0.5">` +
+        `<rect x="-500" width="20" height="10"/></g></svg>`
+      const alone = yield* Effect.flip(r.rasterize(crash, { scale: 1 }))
+      const inSession = yield* Effect.flip(framed(crash, { scale: 1, format: "rgba" }))
+      for (const err of [alone, inSession]) {
+        expect(err.reason).toMatch(/^resvg crashed on this drawing \(.*unreachable/i)
+        expect(err.cause).toBeInstanceOf(WebAssembly.RuntimeError)
+      }
+      expect(isPng(yield* r.rasterize(busy, { scale: 1 }))).toBe(true)
+    }))
 })
 
 layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {

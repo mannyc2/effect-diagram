@@ -17,6 +17,9 @@ is in [docs/MIGRATING.md](docs/MIGRATING.md).
   almost none; and it no longer repeats early, with a seam, on a card partly off the canvas.
 - **An effect on a picture shown whole in its frame (`fit: "contain"`)** is no longer cut off, in an SVG or on a board
   either: its filter's region was worked out from the frame, where a browser takes it from the picture.
+- **Every error says what went wrong in its `message`.** 19 of them had an empty one (`PngError`, `LayoutError`,
+  `DiagramError`, ...), so an uncaught one printed its name and nothing else. When resvg crashes, `PngError` says so,
+  and no longer `recursive use of an object detected`, which was only its clean-up failing after it.
 
 ## 3.0.0 — 2026-12-19
 

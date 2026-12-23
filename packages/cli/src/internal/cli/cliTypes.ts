@@ -106,7 +106,7 @@ export interface Config {
     | undefined
 }
 
-/** A thrown value or a failure as text: its message, else its reason (`PngError`, `FontError`), else itself. */
+/** A thrown value or a failure as text: its message, else its reason (a host's own error may say no more), else itself. */
 export const messageOf = (u: unknown): string =>
   Predicate.isString(u)
     ? u

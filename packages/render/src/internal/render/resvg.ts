@@ -37,6 +37,31 @@ export const resolved = (
   return tree
 }
 
+/** What resvg hands out: WASM's is freed by hand, the native module's by the garbage collector. */
+interface Held {
+  readonly free?: (() => void) | undefined
+}
+
+/**
+ * What `use` makes of something resvg holds, which is freed after. When `use` throws, that is what is thrown: what WASM
+ * was at work on as it crashed can't be freed, and says so ("recursive use of an object") in place of why.
+ */
+const using = <T extends Held, A>(held: T, use: (held: T) => A): A => {
+  let made: A
+  try {
+    made = use(held)
+  } catch (why) {
+    try {
+      held.free?.()
+    } catch {
+      // `why` says more.
+    }
+    throw why
+  }
+  held.free?.()
+  return made
+}
+
 /** SVG text to PNG, fitted so its longer side stays within `LONGEST`: one parse, or two when it must shrink. */
 export const pngOf = (
   parse: Parse,
@@ -44,21 +69,11 @@ export const pngOf = (
   scale: number,
   images: ReadonlyMap<string, Uint8Array>
 ): Uint8Array => {
-  const first = resolved(parse(svg, scale), images)
-  let fitted: Tree | undefined
-  try {
+  const png = (tree: Tree): Uint8Array => using(resolved(tree, images).render(), (image) => image.asPng())
+  return using(parse(svg, scale), (first) => {
     const longest = Math.max(first.width, first.height) * scale
-    fitted = longest <= LONGEST ? first : resolved(parse(svg, (scale * LONGEST) / longest), images)
-    const image = fitted.render()
-    try {
-      return image.asPng()
-    } finally {
-      image.free?.()
-    }
-  } finally {
-    if (fitted !== undefined && fitted !== first) fitted.free?.()
-    first.free?.()
-  }
+    return longest <= LONGEST ? png(first) : using(parse(svg, (scale * LONGEST) / longest), png)
+  })
 }
 
 /**
@@ -79,23 +94,21 @@ export const reserved = (pictures: Iterable<readonly [string, Uint8Array]>): {
   return { named, images }
 }
 
-/** A parsed SVG as both resvgs give it: WASM's is freed by hand, the native one by the garbage collector. */
-export interface Tree {
+/** A parsed SVG as both resvgs give it. */
+export interface Tree extends Held {
   readonly width: number
   readonly height: number
   readonly imagesToResolve: () => ReadonlyArray<unknown>
   readonly resolveImage: (href: string, bytes: Uint8Array) => void
   readonly render: () => Drawn
-  readonly free?: (() => void) | undefined
 }
 
 /** What resvg drew: premultiplied RGBA pixels, or PNG bytes. */
-interface Drawn {
+interface Drawn extends Held {
   readonly width: number
   readonly height: number
   readonly pixels: Uint8Array
   readonly asPng: () => Uint8Array
-  readonly free?: (() => void) | undefined
 }
 
 /** How a session draws each frame: the pictures it hands over and what it returns. */
@@ -141,21 +154,12 @@ export const drawFrame = (
   svg: string,
   extra?: ReadonlyMap<string, Uint8Array>,
   target?: Uint8Array
-): Frame => {
-  const tree = parse(svg)
-  try {
-    resolved(tree, setup.images, extra)
-    const drawn = tree.render()
-    try {
+): Frame =>
+  using(parse(svg), (tree) =>
+    using(resolved(tree, setup.images, extra).render(), (drawn) => {
       if (setup.format === "png") return { data: drawn.asPng(), width: drawn.width, height: drawn.height }
       const pixels = drawn.pixels
       const into = target !== undefined && target.length === pixels.length ? target : undefined
       if (into !== undefined) into.set(pixels)
       return { data: straight(into ?? pixels), width: drawn.width, height: drawn.height, filled: into !== undefined }
-    } finally {
-      drawn.free?.()
-    }
-  } finally {
-    tree.free?.()
-  }
-}
+    }))

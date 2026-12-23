@@ -62,7 +62,7 @@ export const said = (e: unknown, at: string | undefined): string => {
   const where = at === undefined ? "" : `${at}: `
   if (isDiagramError(e)) {
     const r = e.reason
-    if (isTooLarge(r)) return `${where}${r.actual} ${r.limit}, past the budget of ${r.max}`
+    if (isTooLarge(r)) return where + r.message
     const first = r.problems[0]
     const n = r.problems.length
     return `${where}${n} ${n === 1 ? "error" : "errors"}, the first ${Problem.oneLine(first)}`

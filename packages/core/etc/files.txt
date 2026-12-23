@@ -48,10 +48,14 @@ dist/internal/kits/graphArrange.d.ts
 dist/internal/kits/graphArrange.js
 dist/internal/kits/graphGeometry.d.ts
 dist/internal/kits/graphGeometry.js
+dist/internal/kits/graphNode.d.ts
+dist/internal/kits/graphNode.js
 dist/internal/kits/graphPaint.d.ts
 dist/internal/kits/graphPaint.js
 dist/internal/kits/graphPrepare.d.ts
 dist/internal/kits/graphPrepare.js
+dist/internal/kits/graphSpec.d.ts
+dist/internal/kits/graphSpec.js
 dist/internal/kits/rules.d.ts
 dist/internal/kits/rules.js
 dist/internal/kits/tags.d.ts

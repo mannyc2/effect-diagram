@@ -260,10 +260,6 @@ const counterOf: (e: Event) => Counter | undefined = /*#__PURE__*/ Match.type<Ev
     "KernelSlice",
     (e): Counter => ({ name: `kernel ${e.run}`, args: { units: e.units, ms: e.ms, per: e.per } })
   ),
-  /*#__PURE__*/ Match.tag("PoolSample", (e): Counter => ({
-    name: `pool ${e.pool}`,
-    args: { idle: e.idle, used: e.used, pending: e.pending, acquiring: e.acquiring }
-  })),
   /*#__PURE__*/ Match.tag("MotionFrame", (e): Counter => ({
     name: `motion ${e.source}`,
     args: { dtMs: e.dtMs, dropped: e.dropped, driftMs: e.driftMs }
@@ -338,6 +334,14 @@ const spanEvents = (spans: ReadonlyArray<SpanData>, tracks: Tracks, origin: numb
       ...track,
       args: spanArgs(span)
     })
+    // A span that waited for a pool's lease says what the pool held then: a sample of the pool's counters.
+    const { idle, pending, pool, used } = span.attrs
+    if (
+      Predicate.isString(pool) && Predicate.isNumber(idle) && Predicate.isNumber(used) && Predicate.isNumber(pending)
+    ) {
+      const args = { idle, used, pending }
+      out.push({ name: `pool ${pool}`, cat: "counter", ph: "C", ts: micros(span.start, origin), ...track, args })
+    }
     for (const told of span.events ?? []) {
       const ts = micros(span.start + told.ms, origin)
       out.push({ name: told.name, cat: "span.event", ph: "i", s: "t", ts, ...track, args: { ...told.attrs } })

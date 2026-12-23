@@ -35,13 +35,11 @@
  * @stability unstable
  * @since 1.0.0
  */
-import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import type * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -128,18 +126,23 @@ export const faces = (scene: Scene.Scene): Effect.Effect<ReadonlyArray<Uint8Arra
   return facesOf(used.values())
 }
 
-/** What a PNG's drawing knew, for the wide event it tells (`Observe`): filled in as it goes. */
-interface Drawing {
-  engine: string
-  pictures: number
-  fonts: number
-  svgChars: number
-}
-
-/** The scene drawn as `write` draws it; `drawing`, when given, is told what it handed the rasterizer. */
-const drawPng = /*#__PURE__*/ Effect.fnUntraced(
-  function*(scene: Scene.Scene, options: WriteOptions | undefined, drawing: Drawing | undefined) {
+/**
+ * The scene as a PNG at `scale` (2), on its `background` (`WriteOptions`): written with literal colours and no faces,
+ * its faces read through `Text.Fonts` and handed to the rasterizer as bytes, its pictures read through `Assets` when
+ * the program has one and handed over the same way. A rasterizer is optional (PAT-03): a program without one fails
+ * with a `PngError` that names the layers to provide. Its span says what it handed the rasterizer and what came back.
+ */
+export const write: {
+  (
+    options?: WriteOptions
+  ): (scene: Scene.Scene) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
+  (scene: Scene.Scene, options?: WriteOptions): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
+} = /*#__PURE__*/ dual(
+  (args) => Scene.isScene(args[0]),
+  /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene: Scene.Scene, options?: WriteOptions) {
     const scale = options?.scale ?? 2
+    const { height: sceneHeight, width: sceneWidth } = scene
+    yield* Effect.annotateCurrentSpan({ scale, sceneWidth, sceneHeight, marks: scene.marks.length })
     const invalid = badScale(scale)
     if (invalid !== undefined) return yield* invalid
     const rasterizer = yield* Effect.serviceOption(Rasterizer).pipe(
@@ -152,64 +155,11 @@ const drawPng = /*#__PURE__*/ Effect.fnUntraced(
     const { images, named } = reserved(Array.map([...pictures], ([href, r]) => [href, r.bytes] as const))
     const fonts = yield* faces(scene)
     const svg = literalSvg(scene, options, (href) => named.get(href))
-    if (drawing !== undefined) {
-      drawing.engine = rasterizer.engine ?? "custom"
-      drawing.pictures = images.size
-      drawing.fonts = fonts.length
-      drawing.svgChars = svg.length
-    }
-    return yield* rasterizer.rasterize(svg, { scale, fonts, ...(images.size > 0 && { images }) })
-  }
-)
-
-/**
- * `drawPng`, told to `sink` as one wide event (`png`) once it ends: its ms by the fiber's clock (its monotonic time,
- * which no wall clock set back moves), whether it drew, the engine, the pictures and faces handed over, the SVG's
- * length, the scale, and the PNG's size in pixels and bytes.
- */
-const observedPng = (sink: Observe.Sink, scene: Scene.Scene, options: WriteOptions | undefined) =>
-  Effect.clockWith((clock) => {
-    const start = clock.monotonicTimeNanosUnsafe()
-    const drawing: Drawing = { engine: "", pictures: 0, fonts: 0, svgChars: 0 }
-    return Effect.onExit(drawPng(scene, options, drawing), (exit) =>
-      Effect.sync(() => {
-        const png = Exit.isSuccess(exit) ? exit.value : undefined
-        const size = png === undefined ? undefined : pixelsOf(png)
-        sink.emit({
-          _tag: "WideEvent",
-          unit: "png",
-          ms: Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000,
-          ok: png !== undefined,
-          fields: {
-            scale: options?.scale ?? 2,
-            sceneWidth: scene.width,
-            sceneHeight: scene.height,
-            marks: scene.marks.length,
-            ...(drawing.engine !== "" && drawing),
-            ...(png !== undefined && { bytes: png.byteLength }),
-            ...(size !== undefined && { width: size.width, height: size.height })
-          }
-        })
-      }))
-  })
-
-/**
- * The scene as a PNG at `scale` (2), on its `background` (`WriteOptions`): written with literal colours and no faces,
- * its faces read through `Text.Fonts` and handed to the rasterizer as bytes, its pictures read through `Assets` when
- * the program has one and handed over the same way, and its lines that keep their width drawn so that resvg keeps
- * them. A rasterizer is optional (PAT-03): a program without one fails with a `PngError` that names the layers to
- * provide. Under a sink that takes `WIDE` (`Observe.Current`), each PNG is one wide event, `png`.
- */
-export const write: {
-  (
-    options?: WriteOptions
-  ): (scene: Scene.Scene) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
-  (scene: Scene.Scene, options?: WriteOptions): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
-} = /*#__PURE__*/ dual(
-  (args) => Scene.isScene(args[0]),
-  /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene: Scene.Scene, options?: WriteOptions) {
-    const sink = yield* Observe.bound(Observe.WIDE)
-    return yield* sink === undefined ? drawPng(scene, options, undefined) : observedPng(sink, scene, options)
+    const engine = rasterizer.engine ?? "custom"
+    yield* Effect.annotateCurrentSpan({ engine, pictures: images.size, fonts: fonts.length, svgChars: svg.length })
+    const png = yield* rasterizer.rasterize(svg, { scale, fonts, ...(images.size > 0 && { images }) })
+    yield* Effect.annotateCurrentSpan({ bytes: png.byteLength, ...pixelsOf(png) })
+    return png
   })
 )
 

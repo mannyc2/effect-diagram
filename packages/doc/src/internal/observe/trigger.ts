@@ -9,7 +9,8 @@ import * as Match from "effect/Match"
 import * as Metric from "effect/Metric"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
-import type { Entry, Event, Tag } from "./types.ts"
+import { subsystemOf } from "./subsystem.ts"
+import type { Entry, Event, SpanData, Tag } from "./types.ts"
 
 /**
  * What freezes a recorder once it has kept the event: any one of these does, and the first in this order gives the
@@ -30,14 +31,14 @@ export interface TailTriggers {
   readonly freezeOnSkewMs?: number | undefined
   /**
    * Freezes when one thing timed takes longer than this, in ms: a wide event, a board commit or an event log sync
-   * (`ms`), or the wait for a pool's lease (`PoolSample.waitMs`). A wide event of a whole session (`drag/session`,
-   * `motion/player`) counts too.
+   * (`ms`), a span of the renderer's (a PNG, a stream of frames, a video), or its wait for a worker (`waitMs`). A wide
+   * event of a whole session (`drag/session`, `motion/player`) counts too.
    */
   readonly freezeOnLatencyMs?: number | undefined
   /**
-   * Freezes when a wide event takes longer than its unit's 99th percentile so far: that of the unit's last 1024, once
-   * it has timed 100. A unit's times settle to about one in a hundred past it, so this finds
-   * the first spike of a steady run; `freezeOnLatencyMs` holds to a fixed limit.
+   * Freezes when a wide event, or a span of the renderer's, takes longer than its unit's 99th percentile so far: that
+   * of the unit's last 1024, once it has timed 100. A unit's times settle to about one in a hundred past it, so this
+   * finds the first spike of a steady run; `freezeOnLatencyMs` holds to a fixed limit.
    */
   readonly freezeOnP99?: boolean | undefined
   /** Freezes when this holds of an entry kept. Called for each one; what it throws is dropped, and freezes nothing. */
@@ -47,6 +48,8 @@ export interface TailTriggers {
 /** A recorder's triggers as one check: the reason an event it kept freezes it, or none. */
 export interface Trigger {
   readonly reasonOf: (event: Event) => string | undefined
+  /** The reason a span that ended freezes it: only the renderer's, which tells its work on its spans and in no event. */
+  readonly reasonOfSpan: (span: SpanData) => string | undefined
   /** The host's predicate, for an entry no other trigger froze it for: the one check that copies an entry out. */
   readonly when: ((entry: Entry) => boolean) | undefined
   /** Forgets the times it has seen (`freezeOnP99`). */
@@ -114,20 +117,22 @@ export const triggerOf = (asked: TailTriggers | undefined): Trigger | undefined 
   const when = asked?.freezeWhen
   const measured = lint || p99 !== undefined || jank !== undefined || skew !== undefined || latency !== undefined
   if (tags.size === 0 && !measured && when === undefined) return undefined
+  const slowReason = (unit: string, took: number): string | undefined => {
+    const usual = p99?.(unit, took)
+    return past(`latency: ${unit}`, took, latency) ?? past(`p99: ${unit}`, took, usual)
+  }
   // The measured triggers' reason for each case, in their order (lint, jank, skew, latency, then the 99th percentile).
   const reasonByCase = Match.type<Event>().pipe(
     Match.tag("WideEvent", (e) => {
       // Read first, as it also counts the event's time: no other trigger may keep it from the window.
-      const usual = e.ms === undefined ? undefined : p99?.(e.unit, e.ms)
-      return (lint ? lintReason(e) : undefined) ?? past(`latency: ${e.unit}`, e.ms, latency) ??
-        past(`p99: ${e.unit}`, e.ms, usual)
+      const slow = e.ms === undefined ? undefined : slowReason(e.unit, e.ms)
+      return (lint ? lintReason(e) : undefined) ?? slow
     }),
     Match.tag("KernelSlice", (e) => past(`jank: kernel ${e.run} slice`, e.ms, jank)),
     Match.tag("MotionFrame", (e) => past(`jank: motion ${e.source} frame`, e.dtMs, jank)),
     Match.tag("DragFrame", (e) => past(`jank: drag ${e.session} renders`, e.ewmaMs, jank)),
     Match.tag("EventLogSync", (e) => skewReason(e, skew) ?? past("latency: EventLogSync", e.ms, latency)),
     Match.tag("BoardCommit", (e) => past("latency: BoardCommit", e.ms, latency)),
-    Match.tag("PoolSample", (e) => past("latency: PoolSample", e.waitMs, latency)),
     Match.orElse(() => undefined)
   )
   return {
@@ -135,6 +140,9 @@ export const triggerOf = (asked: TailTriggers | undefined): Trigger | undefined 
       const reason = measured ? reasonByCase(event) : undefined
       return tags.has(event._tag) ? event._tag : reason
     },
+    reasonOfSpan: ({ attrs: { waitMs }, ms, name }) =>
+      subsystemOf(name) !== "render" ? undefined : slowReason(name, ms) ??
+        (Predicate.isNumber(waitMs) ? past(`latency: ${name} waited`, waitMs, latency) : undefined),
     when,
     reset: () => {
       if (p99 !== undefined) p99 = percentiles()

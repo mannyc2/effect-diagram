@@ -28,7 +28,7 @@ export const KERNEL = 8
 export const SOLVER = 16
 /** Interactive work: drag frames, motion frames, board commits, event log syncs. */
 export const INTERACTIVE = 32
-/** Concurrency: fibers, pools and their waits, scopes and their finalizers. */
+/** Concurrency: fibers, scopes and their finalizers. */
 export const FIBER = 64
 /** One wide event per unit of work: a draw, a commit, a session, a sync, a law's model. */
 export const WIDE = 128
@@ -239,18 +239,6 @@ export const Event = /*#__PURE__*/ Schema.TaggedUnion({
     conflicts: /*#__PURE__*/ Schema.optionalKey(Schema.Int),
     ms: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
   },
-  /** A pool's counts at a moment, and what happened then: a lease and its wait, a worker set up or let go. */
-  PoolSample: {
-    pool: Schema.String,
-    op: /*#__PURE__*/ Schema.Literals(["sample", "acquire", "release", "invalidate", "setup", "transfer", "clone"]),
-    idle: Schema.Int,
-    used: Schema.Int,
-    acquiring: Schema.Int,
-    pending: Schema.Int,
-    max: Schema.Int,
-    waitMs: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
-    bytes: /*#__PURE__*/ Schema.optionalKey(Schema.Int)
-  },
   /** A fiber began, ended, waited on something (`on`), went on, died, spun or deadlocked. */
   FiberEvent: {
     fiber: Schema.String,
@@ -312,7 +300,6 @@ export const CATEGORY_OF: { readonly [K in Tag]: number } = {
   MotionFrame: INTERACTIVE,
   BoardCommit: INTERACTIVE,
   EventLogSync: INTERACTIVE,
-  PoolSample: FIBER,
   FiberEvent: FIBER,
   ScopeEvent: FIBER,
   LogLine: LOG,

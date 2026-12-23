@@ -10,7 +10,7 @@ import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import { categoryOf } from "./cases.ts"
 import { type TailTriggers, type Trigger, triggerOf } from "./trigger.ts"
-import { type Entry, type Event, FLIGHT, type Link, type Sink } from "./types.ts"
+import { type Entry, type Event, FLIGHT, type Link, type Sink, type SpanData } from "./types.ts"
 
 /** A limit as given, when it is a number: at least one, whole; else `fallback`. */
 export const limitOf = (asked: number | undefined, fallback: number): number =>
@@ -64,8 +64,11 @@ export interface RingOptions extends TailTriggers {
   readonly mask?: number | undefined
   /** Now, in ms since the epoch: the live clock's unless given (`Observe.make` gives the fiber's). */
   readonly now?: (() => number) | undefined
-  /** Told when a trigger freezes it, with the entry that did and the reason (`RecorderStats.triggerReason`). */
-  readonly onFreeze?: ((recorder: FlightRecorder, entry: Entry, reason: string) => void) | undefined
+  /**
+   * Told when a trigger freezes it, with the entry that did, or none when the end of a span did, and the reason
+   * (`RecorderStats.triggerReason`).
+   */
+  readonly onFreeze?: ((recorder: FlightRecorder, entry: Entry | undefined, reason: string) => void) | undefined
 }
 
 /** The events a flight recorder keeps unless told. */
@@ -191,13 +194,23 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     if (this.trigger !== undefined) this.check(this.trigger, entry)
   }
 
-  /** Freezes it when a trigger holds of the entry just kept, and tells `onFreeze`. */
+  /** Freezes it when a trigger holds of the entry just kept. */
   private check(trigger: Trigger, entry: Entry): void {
     const reason = trigger.reasonOf(entry.event) ??
       (quietly(() => trigger.when?.(entry)) === true ? "freezeWhen" : undefined)
-    if (reason === undefined) return
+    if (reason !== undefined) this.trip(reason, entry)
+  }
+
+  /** Freezes it for a trigger's `reason`, and tells `onFreeze`. */
+  private trip(reason: string, entry?: Entry): void {
     this.freeze(reason)
     quietly(() => this.onFreeze?.(this, entry, reason))
+  }
+
+  /** Freezes it when a trigger holds of a span that ended, which it does not keep (`Capture` does). */
+  spanEnded(span: SpanData): void {
+    const reason = this.stopped ? undefined : this.trigger?.reasonOfSpan(span)
+    if (reason !== undefined) this.trip(reason)
   }
 
   /** The most events it keeps. */

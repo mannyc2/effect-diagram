@@ -179,6 +179,7 @@ export class Capture {
     const full = this.ended.size === this.ended.capacity
     if (frozen && full && span.start > (last?.at ?? -Infinity)) this.refused++
     else this.ended.push(span)
+    this.recorder.spanEnded(span)
   }
 
   /** The spans it lost: overwritten once full, and begun after its recorder froze with no room left for them. */

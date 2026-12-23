@@ -185,9 +185,12 @@ export const finish = (st: State, aligned: boolean): Layout.Placed => {
   const { height, layerH, width } = along(st)
   const p = ports(st)
   const { tb } = P.dirTransform(dir)
+  // A reversed flow turns about its far end; about zero when a part is pinned along it, a pin being in px from there.
+  const pinned = !st.pinV.every(Number.isNaN)
+  const far = pinned ? 0 : tb ? height : width
   const put: Put = (out, at, u, vv) => {
-    out[at] = tb ? u : dir === "LR" ? vv : width - vv
-    out[at + 1] = !tb ? u : dir === "TB" ? vv : height - vv
+    out[at] = tb ? u : dir === "LR" ? vv : far - vv
+    out[at + 1] = !tb ? u : dir === "TB" ? vv : far - vv
     return at + 2
   }
   const routes = new Array<Float64Array>(m)
@@ -202,8 +205,8 @@ export const finish = (st: State, aligned: boolean): Layout.Placed => {
   for (let u = 0; u < n; u++) {
     const xu = v(x, u)
     const yu = v(y, u)
-    px[u] = tb ? xu : dir === "LR" ? yu : width - yu
-    py[u] = !tb ? xu : dir === "TB" ? yu : height - yu
+    px[u] = tb ? xu : dir === "LR" ? yu : far - yu
+    py[u] = !tb ? xu : dir === "TB" ? yu : far - yu
   }
   const unmet = st.unmet.length === 0 ? st.unmet : [...new Set(st.unmet)]
   return { width, height, x: px, y: py, routes, groups: P.NONE, unmet, labels }

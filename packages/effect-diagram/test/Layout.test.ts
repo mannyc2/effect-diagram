@@ -41,12 +41,60 @@ describe("layout freedom: pins", () => {
       expect(at(fan, manual, "b")[1]).toBe(200)
     }))
 
-  it.effect("reports a pin against the flow as pin-against-flow instead of breaking the ranks", () =>
+  it.effect("meets a pin with its neighbours before zero: the drawing keeps its frame and says where it starts", () =>
     Effect.gen(function*() {
-      const rule: Layout.Rule = { _tag: "Pin", part: "c", y: 0 }
-      const placed = yield* place(Layout.layered, fan, [rule])
+      // By hand: boxes 60 by 30, ranks 48 apart, nodes 24. c in the third rank at y 0, so b is 78 above it and a 156, its
+      // top at -171. d at x 0 in b's rank, so b is 84 to its left at the least, its left edge at -114 or before.
+      const along = yield* place(Layout.layered, fan, [{ _tag: "Pin", part: "c", y: 0 }])
+      expect(Array.map(["a", "b", "c", "d"], (id) => at(fan, along, id)[1])).toEqual([-156, -78, 0, -78])
+      expect(along.origin).toEqual({ x: 0, y: -171 })
+      const across = yield* place(Layout.layered, fan, [{ _tag: "Pin", part: "d", x: 0 }])
+      expect(at(fan, across, "d")[0]).toBe(0)
+      expect(at(fan, across, "b")[0]).toBeLessThanOrEqual(-84)
+      expect(across.origin?.x).toBeLessThanOrEqual(-114)
+      for (const placed of [along, across]) expect([placed.unmet, placed.problems]).toEqual([[], undefined])
+    }))
+
+  it.effect("puts one pinned part where it was asked to be, on either axis, in every direction, or says it did not", () =>
+    Effect.gen(function*() {
+      const graphs = Array.flatMap(["TB", "BT", "LR", "RL"] as const, (direction) => [
+        { ...fan, direction },
+        {
+          ...fan,
+          direction,
+          nodes: Array.map(fan.nodes, (n, i) => ({ ...n, width: 30 + 25 * i, height: 60 - 12 * i }))
+        },
+        { ...fan, direction, edges: [...fan.edges, edge("d", "c"), edge("c", "a")] }
+      ])
+      const cases = Array.flatMap(
+        [Layout.layered, Layout.manual],
+        (engine) =>
+          Array.flatMap(
+            graphs,
+            (graph) =>
+              Array.flatMap(graph.nodes, ({ id }) =>
+                Array.flatMap(["x", "y"] as const, (axis) =>
+                  Array.map([-90, 0, 35, 400], (to) => ({ engine, graph, id, axis, to }))))
+          )
+      )
+      const missed: Array<string> = []
+      for (const { axis, engine, graph, id, to } of cases) {
+        const placed = yield* place(engine, graph, [{ _tag: "Pin", part: id, [axis]: to }])
+        const off = Math.abs(at(graph, placed, id)[axis === "x" ? 0 : 1] - to)
+        if (off > 0.5) missed.push(`${engine.name} ${graph.direction} ${id} ${axis}=${to}: ${off} px off`)
+      }
+      expect({ missed, tried: cases.length }).toEqual({ missed: [], tried: 768 })
+    }))
+
+  it.effect("reports a pin another pin leaves no room for as pin-against-flow instead of breaking the ranks", () =>
+    Effect.gen(function*() {
+      const placed = yield* place(Layout.layered, fan, [
+        { _tag: "Pin", part: "a", y: 0 },
+        { _tag: "Pin", part: "c", y: 0 }
+      ])
       expect(placed.unmet).toEqual([])
-      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["pin-against-flow", "/layout/rules/0"]])
+      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["pin-against-flow", "/layout/rules/1"]])
+      expect(at(fan, placed, "a")[1]).toBe(0)
       expect(at(fan, placed, "c")[1]).toBeGreaterThan(at(fan, placed, "b")[1])
     }))
 

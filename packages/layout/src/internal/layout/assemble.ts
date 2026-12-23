@@ -1,7 +1,7 @@
 /**
  * The composer's levels put back together: each level's placement moved into its group's box in its parent, rules
  * it did not meet said (or explained, when a later rule overrode them), lines routed round groups and their ends
- * fixed, and the whole moved to start at zero, but where its engine honours `Pin`. Plain.
+ * fixed, and the whole moved to start at zero, but where a pin keeps its engine's frame. Plain.
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
@@ -88,17 +88,20 @@ const makeOut = (graph: Graph) => ({
 })
 type Out = ReturnType<typeof makeOut>
 
-const assemble = (k: K): Out => {
+/**
+ * Whether the drawing keeps the frame its engine placed it in: always for an engine that meets `Pin` exactly (the
+ * manual engine), and for another that honours it when a rule pins one of the parts.
+ */
+const keepsFrame = (k: K): boolean =>
+  k.engine.capabilities?.honours.has("Pin") === true ||
+  (k.engine.honors.includes("Pin") && Array.some(k.graph.rules, (r) => P.isPin(r) && k.known(r.part)))
+
+const assemble = (k: K, kept: boolean): Out => {
   const { graph } = k
   const out = makeOut(graph)
   const place = (l: Level, ox: number, oy: number) => {
     const p = l.placed
-    const pinned = l.id === "" && l.engine.honors.includes("Pin") &&
-      Array.some(
-        graph.rules,
-        (r) => P.isPin(r) && (k.nodeIx.has(r.part) || Array.some(l.graph.nodes, (n) => n.id === r.part))
-      )
-    const [dx, dy] = pinned ? [0, 0] : [ox - l.minX, oy - l.minY]
+    const [dx, dy] = l.id === "" && kept ? [0, 0] : [ox - l.minX, oy - l.minY]
     for (const r of p.unmet) {
       const orig = k.origOf.get(r) ??
         (graph.rules.includes(r)
@@ -153,12 +156,12 @@ const assemble = (k: K): Out => {
 }
 
 /**
- * The whole moved to start at zero, unless its engine honours `Pin` (the manual engine): a pin is in px from that
- * engine's origin, so nothing past the top or left edge (a box pinned there, a line's loop, a label) moves what it
- * placed, and pinning one node moves no other; the placement says where it starts (`origin`). The drawing's frame takes
- * what passes the edge (`points.origin`), and a visual's graph its own (`Solver.Placed.frame`).
+ * The whole moved to start at zero, unless it keeps its engine's frame (`keepsFrame`): a pin is in px from that
+ * engine's origin, so nothing past the top or left edge (a box pinned there, a neighbour of one, a line's loop, a label)
+ * moves what it placed; the placement says where it starts (`origin`). The drawing's frame takes what passes the edge
+ * (`points.origin`), and a visual's graph its own (`Solver.Placed.frame`).
  */
-const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } => {
+const normalise = (k: K, out: Out, kept: boolean): Placed & { readonly labels: Float64Array } => {
   const { G, X, Y, labels, routes } = out
   const ext: Extent = [0, 0, 0, 0]
   growGraph(ext, k.graph.nodes, X, Y, routes)
@@ -173,7 +176,6 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
     }
   })
   const past = ext[0] < 0 || ext[1] < 0
-  const kept = k.engine.capabilities?.honours.has("Pin") === true
   if (past && !kept) {
     const sx = -ext[0]
     const sy = -ext[1]
@@ -199,7 +201,8 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
  * line routed round the parts in its way says so to `sink` (`DetourStep`).
  */
 export const finish = (k: K, sink?: Observe.Sink) => {
-  const out = assemble(k)
+  const kept = keepsFrame(k)
+  const out = assemble(k, kept)
   for (const r of k.recursive ? k.graph.rules : []) {
     const ids = P.isGap(r)
       ? [r.from, r.to]
@@ -221,5 +224,5 @@ export const finish = (k: K, sink?: Observe.Sink) => {
     })
   }
   if (!k.recursive && metaOf(k.engine).obstacleDetour) around(k, out, sink)
-  return { placed: normalise(k, out), problems: k.problems }
+  return { placed: normalise(k, out, kept), problems: k.problems }
 }

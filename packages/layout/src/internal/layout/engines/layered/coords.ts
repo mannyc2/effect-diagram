@@ -1,7 +1,7 @@
 /**
  * The layered engine's positions: across the flow by weighted isotonic regression (pool adjacent violators), each
  * node pulled toward its neighbours and the last scene's place, pins and `Align` across honoured and checked; then
- * along the flow, rank by rank, a pinned node where its pin asks when the rank before allows. Under a sink that takes
+ * along the flow, rank by rank, a pinned node where its pin asks when the pins before it allow. Under a sink that takes
  * `SOLVER`, each positioning pass says how far it moved the nodes in all and how many (`position`), and the check
  * against the last scene how far the placement strays from it beyond one shift (`still`).
  */
@@ -270,7 +270,26 @@ const verifyAlong = (st: State, aligns: ReturnType<typeof alignsAlong>["aligns"]
 }
 
 /**
- * Positions along the flow, layer by layer: a pinned node where it is pinned when the layer before allows, another
+ * Where the first rank starts along the flow: at zero, or as far before it as a pinned node needs for the ranks ahead
+ * of its own to fit before it.
+ */
+const startAlong = (st: State, rankGap: number): number => {
+  let start = 0
+  let ahead = 0
+  for (const layer of st.layers) {
+    let h = 0
+    for (const u of layer) {
+      h = Math.max(h, v(st.H, u))
+      const pin = st.pinV[u] ?? NaN
+      if (!globalThis.Number.isNaN(pin)) start = Math.min(start, pin - v(st.H, u) / 2 - ahead)
+    }
+    if (layer.length > 0) ahead += h + rankGap
+  }
+  return start
+}
+
+/**
+ * Positions along the flow, layer by layer: a pinned node where it is pinned when the pins before it allow, another
  * in the middle of its rank's band, or at the band's start or end when an `Align` along the flow asks. An `Align`
  * whose parts' sides still differ (a pin, another rule, another rank) is unmet.
  */
@@ -280,18 +299,13 @@ export const along = (st: State) => {
   const { aligns, side } = alignsAlong(st)
   const rankGap = st.half ? st.s.rank / 2 : st.s.rank
   const layerH = new Float64Array(st.layers.length)
-  let top = 0
-  let first = true
+  let top = startAlong(st, rankGap)
   for (let l = 0; l < st.layers.length; l++) {
     const layer = st.layers[l] ?? []
     let h = 0
     for (const u of layer) h = Math.max(h, v(H, u))
     layerH[l] = h
     if (layer.length === 0) continue
-    if (first) {
-      for (const u of layer) if (!globalThis.Number.isNaN(pinV[u] ?? NaN)) top = Math.min(top, v(pinV, u) - v(H, u) / 2)
-      first = false
-    }
     let bottom = top + h
     for (const u of layer) {
       const p = pinV[u] ?? NaN

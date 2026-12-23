@@ -193,11 +193,12 @@ describe("Layout helpers", () => {
       // #7: narrowed rule pointers refer to the original rule index, not narrowed slice index.
       const pinClash = yield* place(Layout.layered, grouped, [
         { _tag: "Pin", part: "s", x: 10 },
+        { _tag: "Pin", part: "x", y: 0 },
         { _tag: "Pin", part: "z", y: 0 }
       ])
       expect(
         Option.getOrUndefined(Array.findFirst(pinClash.problems ?? [], (p) => p.code === "pin-against-flow"))?.at
-      ).toBe("/layout/rules/1")
+      ).toBe("/layout/rules/2")
       // #8: Place.withRoutes respects Size rules when routing fallback edges.
       const sizedGraph: Layout.Graph = { ...fan, rules: [{ _tag: "Size", targets: ["a"], width: 120, height: 60 }] }
       const routed = Place.withRoutes(sizedGraph, {

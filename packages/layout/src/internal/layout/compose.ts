@@ -176,9 +176,9 @@ interface Said {
 
 /**
  * A built-in's level engine with what it says of itself: each places its own routes and keeps them. Its capabilities
- * are its `honors` less the rules it keeps only in its own sense, not the contract's (`Solver.LayoutRule`): layered
- * and grid read `Pin` as a rank and an order or a cell, and stress pins before it moves the drawing to the origin, not
- * at an exact place; grid orders cells in reading order, rail and tree along the flow, and radial ranks in rings and
+ * are its `honors` less the rules it keeps only in its own sense, not the contract's (`Solver.LayoutRule`): grid reads
+ * `Pin` as a cell, and layered and stress keep the frame a pin is in only for a graph that has one (`keepsFrame`), not
+ * always; grid orders cells in reading order, rail and tree along the flow, and radial ranks in rings and
  * orders around them, not along a rank. `capabilitiesHonestLaw` holds each to every tag it lists.
  */
 const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}, said: Said = {}): Engine => ({

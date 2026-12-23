@@ -125,6 +125,7 @@ export const cases: ReadonlyArray<Case> = [
         nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
         edges: [{ from: "a", to: "b" }, { from: "a", to: "c" }],
         layout: {
+          direction: "TB",
           rules: [{ _tag: "Pin", part: "b", x: 100 }, { _tag: "Pin", part: "c", x: 300 }, {
             _tag: "Align",
             targets: ["b", "c"],
@@ -135,12 +136,12 @@ export const cases: ReadonlyArray<Case> = [
   },
   {
     code: "pin-against-flow",
-    model: "b pinned before a, its source",
+    model: "a and b, its target, pinned at one x",
     raise: () =>
       layOut({
         nodes: [{ id: "a" }, { id: "b" }],
         edges: [{ from: "a", to: "b" }],
-        layout: { direction: "LR", rules: [{ _tag: "Pin", part: "b", x: 0 }] }
+        layout: { direction: "LR", rules: [{ _tag: "Pin", part: "a", x: 0 }, { _tag: "Pin", part: "b", x: 0 }] }
       })
   },
   {

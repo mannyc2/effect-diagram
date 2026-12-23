@@ -80,11 +80,11 @@ const unsized: Middles = (graph) => {
   return real({ ...graph, nodes: Array.map(graph.nodes, (n) => (pins.has(n.id) ? { ...n, width: 0, height: 0 } : n)) })
 }
 
-const CLAIMED = Layout.capabilitiesOf(Layout.manual)
 /** Broken: the manual engine as one that honours no `Pin`, whose drawing the composer moves to start at zero. */
 const shifted = middlesOf(Layout.engine({
   ...(Layout.manual.level ?? Layout.manual),
-  capabilities: { ...CLAIMED, honours: new Set(Array.filter([...CLAIMED.honours], (tag) => tag !== "Pin")) }
+  honors: Array.filter(Layout.manual.honors, (tag) => tag !== "Pin"),
+  capabilities: undefined
 }))
 
 /** The fan with b 100 px wide. */

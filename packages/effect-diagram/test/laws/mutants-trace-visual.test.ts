@@ -53,7 +53,7 @@ vi.mock(import("@effect-diagram/scene/Scene"), async (importOriginal) => {
   return {
     ...real,
     trace,
-    // The R-tree packed over each mark's box in its own space, its group's map not applied.
+    // An index over each mark's box in its own space, its group's map not applied.
     index: (self) =>
       mutant.on === "local-index"
         ? real.index({ ...self, groups: Array.map(self.groups ?? [], ({ transform: _transform, ...g }) => g) })
@@ -185,7 +185,7 @@ describe("each geometry law fails on a mutant of Scene", () => {
   it.effect("traceTotal: a trace that undoes a flattening map by dividing by its scale", () =>
     rejects("divides-by-flat", SceneLaws.traceTotal(few), "traced at"))
 
-  it.effect("indexAgrees: an R-tree packed over the marks' own boxes, their group's map left out", () =>
+  it.effect("indexAgrees: an index over the marks' own boxes, their group's map left out", () =>
     rejects("local-index", SceneLaws.indexAgrees(few), "a brute force"))
 })
 

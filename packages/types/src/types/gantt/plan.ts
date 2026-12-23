@@ -25,7 +25,7 @@ export type Plan = { readonly keys: ReadonlyArray<string>; readonly tasks: Reado
 }
 
 /** Work units (a date read, a day stepped) before the plan stops with `gantt/too-much-work`. */
-const WORK_LIMIT = 4_000_000
+const WORK_LIMIT = 2_000_000
 /** Days an end may be pushed before every later day counts as excluded. */
 const PUSH_LIMIT = 10_000
 
@@ -63,7 +63,7 @@ const compute = (model: Gantt): Plan => {
   const start: Array<number | undefined> = []
   const end: Array<number | undefined> = []
   const shown: Array<number | undefined> = []
-  const excluded = Dates.exclusions(model, template)
+  const excluded = Dates.excluder(model, template)
   const report = new Map<string, Problem.Problem>()
   const note = (p: Problem.Problem) => report.set(`${p.at} ${p.code}`, p)
   /** The latest end (after) or earliest start (until) of the tasks named: undefined while one is unknown. */
@@ -112,34 +112,24 @@ const compute = (model: Gantt): Plan => {
     let e = end[i]
     const dateEnd = t.end !== undefined && Dates.parse(String.trim(t.end), template, today) !== undefined
     if (excluded === undefined || s === undefined || e === undefined || dateEnd) return
-    const emitAlways = () =>
-      note(
-        Problem.make(
-          "gantt/excluded-always",
-          at(i),
-          `every day after task ${keys[i]} starts is excluded, so it never ends`,
-          { fix: [{ op: "remove" as const, path: "/excludes" }] }
-        )
-      )
-    const fast = excluded.tryPushEnd(s, e, PUSH_LIMIT)
-    if (fast !== undefined) {
-      if (++work > WORK_LIMIT) return
-      if (fast.hitLimit) return void emitAlways()
-      if (fast.result !== undefined) {
-        end[i] = fast.result.end
-        shown[i] = fast.result.shownEnd
-      }
-      return
-    }
     let last: number | undefined
     let invalid = false
     let pushed = 0
     for (let day = s + DAY; day <= e; day += DAY) {
       if (++work > WORK_LIMIT) return
       if (!invalid) last = e
-      invalid = excluded.isExcluded(day)
+      invalid = excluded(day)
       if (invalid) e += DAY
-      if (invalid && ++pushed > PUSH_LIMIT) return void emitAlways()
+      if (invalid && ++pushed > PUSH_LIMIT) {
+        return void note(
+          Problem.make(
+            "gantt/excluded-always",
+            at(i),
+            `every day after task ${keys[i]} starts is excluded, so it never ends`,
+            { fix: [{ op: "remove" as const, path: "/excludes" }] }
+          )
+        )
+      }
     }
     end[i] = e
     shown[i] = last

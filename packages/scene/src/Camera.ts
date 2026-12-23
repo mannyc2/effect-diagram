@@ -21,8 +21,9 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema_ from "effect/Schema"
+import { apply, similarity, times, translation } from "./internal/geometry/affine.ts"
 import * as Outlines from "./internal/scene/outline.ts"
-import type { Box, Matrix, Outline, Placement, Point } from "./internal/scene/sceneTypes.ts"
+import type { Box, Matrix, Of, Outline, Placement, Point } from "./internal/scene/sceneTypes.ts"
 import type { Size } from "./Scene.ts"
 
 export type {
@@ -36,19 +37,22 @@ export const TypeId = "~effect-diagram/scene/Camera" as const
 /** The type of a camera's brand. */
 export type TypeId = typeof TypeId
 
+const _camera = /*#__PURE__*/ (() =>
+  Schema_.Struct({
+    /** The camera's brand. */
+    [TypeId]: Schema_.tagDefaultOmit(TypeId),
+    /** The world x at the middle of the viewport. */
+    x: Schema_.Finite,
+    /** The world y at the middle of the viewport. */
+    y: Schema_.Finite,
+    /** Screen px per world px, above 0. */
+    zoom: Schema_.Finite.check(Schema_.isGreaterThan(0)),
+    /** Its clockwise turn, in degrees. */
+    rotate: Schema_.Finite
+  }).annotate({ identifier: "Camera" }))()
+
 /** A camera: the world point at the middle of the viewport, its zoom, and its clockwise turn in degrees. */
-export interface Camera {
-  /** The camera's brand. */
-  readonly [TypeId]: TypeId
-  /** The world x at the middle of the viewport. */
-  readonly x: number
-  /** The world y at the middle of the viewport. */
-  readonly y: number
-  /** Screen px per world px, above 0. */
-  readonly zoom: number
-  /** Its clockwise turn, in degrees. */
-  readonly rotate: number
-}
+export interface Camera extends Of<typeof _camera> {}
 
 /** How `fitBox` frames a box: the room it leaves, the zoom it keeps within, and whether the box fits whole. */
 export interface FitCameraOptions {
@@ -76,14 +80,7 @@ export interface InterpolateOptions {
 export const isCamera = (u: unknown): u is Camera => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 /** A camera as data: decoding checks finite numbers and a zoom above 0 and brands it; encoding leaves the brand out. */
-export const Schema: Schema_.Codec<Camera, unknown> = /*#__PURE__*/ (() =>
-  Schema_.Struct({
-    [TypeId]: Schema_.tagDefaultOmit(TypeId),
-    x: Schema_.Finite,
-    y: Schema_.Finite,
-    zoom: Schema_.Finite.check(Schema_.isGreaterThan(0)),
-    rotate: Schema_.Finite
-  }).annotate({ identifier: "Camera" }))()
+export const Schema: Schema_.Codec<Camera, unknown> = _camera
 
 /** A camera at the given point, zoom and turn: the origin, 1 and 0 when not given. */
 export const make = (options?: {
@@ -102,14 +99,8 @@ export const make = (options?: {
 /** The camera that changes nothing: the origin at the middle, zoom 1, no turn. */
 export const identity: Camera = /*#__PURE__*/ make()
 
-const rad = (deg: number): number => (deg * Math.PI) / 180
-
 /** `v` turned by `deg` degrees clockwise (on a screen whose y points down). */
-const turn = (v: Point, deg: number): Point => {
-  const c = Math.cos(rad(deg))
-  const s = Math.sin(rad(deg))
-  return { x: c * v.x - s * v.y, y: s * v.x + c * v.y }
-}
+const turn = (v: Point, deg: number): Point => apply(similarity(deg, 1), v)
 
 /** A finite number, else `fallback`. */
 const finite = (v: number | undefined, fallback: number): number =>
@@ -219,18 +210,11 @@ export const fromSpace: {
 } = /*#__PURE__*/ dual(2, Outlines.fromSpace)
 
 /** The SVG map (`x' = a x + c y + e`, `y' = b x + d y + f`) a camera makes in a viewport of the given size. */
-export const toMatrix = (camera: Camera, viewport: Size): Matrix => {
-  const c = Math.cos(rad(camera.rotate)) * camera.zoom
-  const s = Math.sin(rad(camera.rotate)) * camera.zoom
-  return [
-    c,
-    s,
-    -s,
-    c,
-    viewport.width / 2 - (c * camera.x - s * camera.y),
-    viewport.height / 2 - (s * camera.x + c * camera.y)
-  ]
-}
+export const toMatrix = (camera: Camera, viewport: Size): Matrix =>
+  times(
+    similarity(camera.rotate, camera.zoom, viewport.width / 2, viewport.height / 2),
+    translation(-camera.x, -camera.y)
+  )
 
 const SMALL = 1e-12
 

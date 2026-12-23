@@ -1,48 +1,41 @@
 /**
  * A live line (DESIGN-3 §15, §16): a line that grows while it plays, for facts learned as they come (an agent's
- * actions, a docs tour, a reader). A told fact is appended, planned with the facts told in the same frame
- * (`Stream.groupedWithin`). Appended before the frame its move leaves on is drawn, it is planned as a film plans it,
- * so a live line told a script's facts in time draws the film's frames. Told later, taken back (its `tell` interrupted
- * before its moment is drawn), or met by a new reading of the page, what is still to come is planned again from the
- * state on the next frame, its velocity kept, as a `Motion.player`'s interrupt keeps what is on screen moving. A `tell`
- * completes when its fact's own moment is drawn. Frames are paced on the `Clock` on one grid from the start, at the
- * film's `FrameRate` (a player's `FrameClock` ticks at its own rate, so a line keeps its own grid); the contacts due on
- * a frame go to `Host.Input` after it, when the host takes input. Where a sink in effect as the line is made takes
- * `WIDE`, each plan a batch of messages makes is one `motion/replan` wide event: appended or planned again, why, and
- * how many moves it planned; a replan that fails, dies (an actor's defect) or is interrupted is one that is not ok.
+ * actions, a docs tour, a reader). One fiber plans it and draws it: before each frame it takes what was told since the
+ * last. A fact told before the frame its move leaves on is planned as a film plans it, so a live line told a script's
+ * facts in time draws the film's frames. Told later, taken back (its `tell` interrupted before its moment is drawn), or
+ * met by a new reading of the page, what is still to come is planned again from the state on the next frame, its
+ * velocity kept. A `tell` completes when its fact's own moment is drawn. Frames are paced on the `Clock` on one grid
+ * from the start, at the film's `FrameRate`; the contacts due on a frame go to `Host.Input` after it, when the host
+ * takes input. Where a sink in effect as the line is made takes `WIDE`, each plan is one `motion/replan` wide event:
+ * appended or planned again, why, and how many moves it planned; one that fails, dies (an actor's defect) or is
+ * interrupted is not ok.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
-import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import * as FiberHandle from "effect/FiberHandle"
+import * as Exit from "effect/Exit"
 import * as Hash from "effect/Hash"
 import * as Metric from "effect/Metric"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import type * as Rational from "effect/Rational"
-import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import * as SynchronizedRef from "effect/SynchronizedRef"
 import { frameAtOrAfter, frameLength, frameMillis } from "./frames.ts"
-import { Input } from "./hostTypes.ts"
+import { type HostError, Input } from "./hostTypes.ts"
 import * as Lines from "./line.ts"
-import type { State as Plan } from "./line.ts"
 import * as Meter from "./meter.ts"
 import * as Mixes from "./mix.ts"
-import type { Mixer } from "./mix.ts"
 import { Page, Snapshot } from "./pageTypes.ts"
-import { appended, begin, foldEntries, type Planned } from "./plan.ts"
+import { begin, nextAt, onto } from "./plan.ts"
 import { type Actor, type Contact, FrameRate, isFact, type Line, type Moment } from "./scriptTypes.ts"
 
 /** A told fact that won't be drawn: the line closed, its page failed, or the fact can't happen. */
@@ -99,80 +92,37 @@ export const tellTime = /*#__PURE__*/ Metric.timer("effect-diagram/Script/tell",
   description: "Time from telling a live line a fact to drawing its moment"
 })
 
-/**
- * How many messages may wait for the planner: a batch takes up to 64 a frame, and a `tell` past that waits its turn
- * rather than be lost.
- */
-const MESSAGES = 256
+/** How many tells may wait to be planned: one past that waits its turn rather than be lost. */
+const WAITING = 256
 /** How many frames a reader may fall behind by before it loses the oldest. */
 const FRAMES = 64
 /** How many moments, or Problems, a reader may fall behind by before it loses the oldest. */
 const NEWS = 1024
 
+/** A fact as told: when its moment is due by, in ms on the live line's time, and what waits for that moment. */
 interface Told<F> {
-  readonly id: number
   readonly fact: F
-  readonly done: Deferred.Deferred<Moment, LiveError>
-  /** When its moment is due by, in ms on the live line's time; none when it may come as soon as it can. */
   readonly due: number | undefined
+  readonly done: Deferred.Deferred<Moment, LiveError>
 }
 
-type Message<F> =
-  | { readonly _tag: "Tell"; readonly told: Told<F>; readonly at: number }
-  | { readonly _tag: "Withdraw"; readonly id: number }
-  | { readonly _tag: "Reread"; readonly snapshot: Snapshot }
-
-/** `Message` over any fact, for its guards. */
-interface MessageOf extends Data.TaggedEnum.WithGenerics<1> {
-  readonly taggedEnum: Message<this["A"]>
-}
-
-const { $is: isMessage } = /*#__PURE__*/ Data.taggedEnum<MessageOf>()
-const isTell = /*#__PURE__*/ isMessage("Tell")
-const isWithdraw = /*#__PURE__*/ isMessage("Withdraw")
-const isReread = /*#__PURE__*/ isMessage("Reread")
-const isHeld = /*#__PURE__*/ isFact("Held")
-const isDropped = /*#__PURE__*/ isFact("Dropped")
-
-/** What plays: a plan and its line, its time 0 on live frame `base`, and what of it has been drawn and done. */
+/** What plays: a plan of the facts told from `first`, and its line, live frame `base` (its time 0) to `last`. */
 interface Playing<S, F, R> {
-  readonly plan: Plan<S, R>
+  readonly plan: Lines.Plan<S, F, R>
   readonly line: Line<S, R>
   readonly first: S
   readonly told: ReadonlyArray<Told<F>>
   readonly base: number
-  /** The last live frame drawn: −1 before the first. */
-  readonly drawn: number
-  /** Each told fact's own moment, by its id: an index into the line's moments. */
-  readonly owns: ReadonlyMap<number, number>
-  readonly announced: ReadonlySet<number>
-  readonly performed: ReadonlySet<number>
-  /** The contact holding a part, between its `Held` and its `Dropped`. */
-  readonly held: Option.Option<Contact>
-  /** The told facts done with, by id: drawn, taken back or failed. */
-  readonly settled: ReadonlySet<number>
-  /** How many of the plan's Problems are out. */
-  readonly problems: number
+  readonly last: number
 }
 
-/** A told fact as a plan whose time 0 is on live frame `base` takes it: its deadline on the plan's time. */
-const entryOf = (rate: Rational.Rational, base: number) => <F>(told: Told<F>): Planned<F> => ({
-  fact: told.fact,
-  deadline: told.due === undefined ? undefined : told.due - frameMillis(rate, base)
-})
+const isHeld = /*#__PURE__*/ isFact("Held")
+const isDropped = /*#__PURE__*/ isFact("Dropped")
+const same = /*#__PURE__*/ Schema.toEquivalence(Snapshot)
 
-/** Each told fact's own moment: the one its actor's `align` names, else its move's last. */
-const ownsOf = <S, F, R>(actor: Actor<S, F, R>, line: Line<S, R>, told: ReadonlyArray<Told<F>>) => {
-  const owns = new Map<number, number>()
-  Array.forEach(told, (k, i) => {
-    const mine = Array.filter(Array.map(line.moments, (m, j) => ({ m, j })), ({ m }) => m.fact === i)
-    const asked = actor.align === undefined ? Option.none<string>() : actor.align(k.fact)
-    const named = Option.flatMap(asked, (n) => Array.findFirst(mine, ({ m }) => m.name === n))
-    const own = Option.orElse(named, () => Array.last(mine))
-    if (Option.isSome(own)) owns.set(k.id, own.value.j)
-  })
-  return owns
-}
+/** The moment told fact `k` of a plan waits for, the one its time would pin: none when the fact can't happen. */
+const ownOf = <S, F, R>(plan: Lines.Plan<S, F, R>, k: number) =>
+  Array.findFirst(plan.marks, (m) => m.fact === k && m.own !== undefined)
 
 /** A moment or a contact of a plan, on the live line's frames and times. */
 const shifted = <A extends { readonly time: Duration.Duration; readonly frame: number }>(
@@ -181,280 +131,9 @@ const shifted = <A extends { readonly time: Duration.Duration; readonly frame: n
   base: number
 ): A => ({ ...a, time: Duration.sum(a.time, Duration.millis(frameMillis(rate, base))), frame: a.frame + base })
 
-/** What a live line's planner and player share. */
-interface Live0<S, F, R> {
-  readonly actor: Actor<S, F, R>
-  readonly rate: Rational.Rational
-  readonly input: Option.Option<Input["Service"]>
-  readonly page: Page["Service"]
-  readonly mixer: Mixer<S>
-  readonly hash: number
-  /** The clock's time at the live line's frame 0. */
-  readonly start: number
-  readonly ref: SynchronizedRef.SynchronizedRef<Playing<S, F, R>>
-  readonly current: SubscriptionRef.SubscriptionRef<S>
-  readonly frames: PubSub.PubSub<S>
-  readonly moments: PubSub.PubSub<Moment>
-  readonly problems: PubSub.PubSub<Problem.Problem>
-  readonly player: FiberHandle.FiberHandle<void, never>
-  /** The sink in effect as the line was made, where it takes `WIDE`: told of each replan. */
-  readonly sink: Observe.Sink | undefined
-}
-
-const same = /*#__PURE__*/ Schema.toEquivalence(Snapshot)
-
-/** Fails each told fact not yet done with. */
-const failAll = <S, F, R>(lv: Live0<S, F, R>, reason: string) =>
-  SynchronizedRef.updateEffect(lv.ref, (p) => {
-    const left = Array.filter(p.told, (k) => !p.settled.has(k.id))
-    return Effect.as(
-      Effect.forEach(left, (k) => Deferred.fail(k.done, new LiveError({ reason })), { concurrency: 1, discard: true }),
-      { ...p, settled: new Set([...p.settled, ...Array.map(left, (k) => k.id)]) }
-    )
-  })
-
-/** After a plan: its new Problems out, and each told fact with no moment (it can't happen) failed. */
-const settle = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>) =>
-  Effect.gen(function*() {
-    const found = p.plan.rows.problems.slice(p.problems)
-    if (found.length > 0) yield* PubSub.publishAll(lv.problems, found)
-    const failed = Array.filter(p.told, (k) => !p.settled.has(k.id) && !p.owns.has(k.id))
-    const reason = Option.match(Array.last(found), {
-      onNone: () => "the fact can't happen",
-      onSome: (problem) => problem.message
-    })
-    yield* Effect.forEach(failed, (k) => Deferred.fail(k.done, new LiveError({ reason })), {
-      concurrency: 1,
-      discard: true
-    })
-    return {
-      ...p,
-      problems: p.plan.rows.problems.length,
-      settled: new Set([...p.settled, ...Array.map(failed, (k) => k.id)])
-    }
-  })
-
-/** A host's input that failed, as a Problem at the fact it was for (by its place in the plan): the line plays on. */
-const reported = <S, F, R>(
-  lv: Live0<S, F, R>,
-  fact: number,
-  effect: Effect.Effect<void, { readonly reason: string }>
-) =>
-  Effect.catch(
-    effect,
-    (e) =>
-      PubSub.publish(lv.problems, Problem.make("script/input", `/${fact}`, `The host's input failed: ${e.reason}.`))
-  )
-
-/** The input of a frame: the held part carried to the holder's point first (a drag's move), then each contact due. */
-const sendInput = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>, i: number, t: number) =>
-  Effect.gen(function*() {
-    const performed = new Set(p.performed)
-    const input = lv.input
-    let held = p.held
-    if (Option.isNone(input)) return { performed, held }
-    if (Option.isSome(held) && held.value.frame < i) {
-      const grip = held.value
-      const point = grip.with === undefined
-        ? grip.point
-        : Option.getOrElse(yield* p.line.point(t, grip.with), () => grip.point)
-      if (point !== undefined) yield* reported(lv, grip.index, input.value.move(point))
-    }
-    for (const [j, c] of p.line.contacts.entries()) {
-      if (c.frame > i - p.base || performed.has(j)) continue
-      performed.add(j)
-      const contact = shifted(c, lv.rate, p.base)
-      yield* reported(lv, contact.index, input.value.perform(contact))
-      if (isHeld(c.fact)) held = Option.some(contact)
-      if (isDropped(c.fact)) held = Option.none()
-    }
-    return { performed, held }
-  })
-
-/** Draws live frame `i`: the state out, the frame's input sent, each moment due out and the tells it lands done. */
-const drawFrame = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>, i: number) =>
-  Effect.gen(function*() {
-    const t = frameMillis(lv.rate, i - p.base)
-    const state = yield* p.line.at(t)
-    // Told only when it changed: a hold draws one state frame after frame.
-    if (!Equal.equals(SubscriptionRef.getUnsafe(lv.current), state)) yield* SubscriptionRef.set(lv.current, state)
-    yield* PubSub.publish(lv.frames, state)
-    const { held, performed } = yield* sendInput(lv, p, i, t)
-    const announced = new Set(p.announced)
-    const settled = new Set(p.settled)
-    const owners = new Map(Array.map(p.told, (k) => [p.owns.get(k.id) ?? -1, k] as const))
-    for (const [j, m] of p.line.moments.entries()) {
-      if (m.frame > i - p.base || announced.has(j)) continue
-      announced.add(j)
-      const moment = shifted(m, lv.rate, p.base)
-      yield* PubSub.publish(lv.moments, moment)
-      const owner = owners.get(j)
-      if (owner === undefined || settled.has(owner.id)) continue
-      settled.add(owner.id)
-      yield* Deferred.succeed(owner.done, moment)
-    }
-    return { ...p, drawn: i, performed, announced, settled, held }
-  })
-
-/** Draws each frame when it is due, until the line's last: a replan starts it again. */
-const play = <S, F, R>(lv: Live0<S, F, R>): Effect.Effect<void, never, R> =>
-  Effect.gen(function*() {
-    for (;;) {
-      const p = yield* SynchronizedRef.get(lv.ref)
-      const i = p.drawn + 1
-      if (i - p.base > frameAtOrAfter(lv.rate, Duration.toMillis(p.line.duration))) return
-      const now = yield* Clock.currentTimeMillis
-      const due = lv.start + Math.round(frameMillis(lv.rate, i))
-      if (due > now) yield* Effect.sleep(Duration.millis(due - now))
-      yield* SynchronizedRef.updateEffect(
-        lv.ref,
-        (q) => (q.drawn + 1 === i && q.base === p.base ? drawFrame(lv, q, i) : Effect.succeed(q))
-      ).pipe(Effect.uninterruptible)
-    }
-  }).pipe(
-    Effect.tapCause((cause) =>
-      Cause.hasInterruptsOnly(cause) ? Effect.void : failAll(lv, `the player failed: ${Cause.pretty(cause)}`)
-    )
-  )
-
-/** The velocity a line has at `t`, a second, in the state's shape: from the 4 ms (at most) before. */
-const velocityAt = <S, F, R>(lv: Live0<S, F, R>, line: Line<S, R>, t: number, b: S) => {
-  const h = Math.min(4, frameLength(lv.rate) / 4)
-  return Effect.map(line.at(t - h), (a) => Mixes.velocity(lv.mixer, a, b, h))
-}
-
-/** The facts still to come planned again from live frame `next`: its state the start, its velocity kept. */
-const again = <S, F, R>(
-  lv: Live0<S, F, R>,
-  p: Playing<S, F, R>,
-  next: number,
-  told: ReadonlyArray<Told<F>>,
-  back: ReadonlyArray<number>
-) =>
-  Effect.gen(function*() {
-    const t = frameMillis(lv.rate, next - p.base)
-    const at = yield* p.line.at(t)
-    const velocity = yield* velocityAt(lv, p.line, t, at)
-    const from = Option.match(Array.findFirstIndex(p.told, (k) => !p.settled.has(k.id)), {
-      onNone: () => p.plan.state,
-      onSome: (i) => (i === 0 ? p.first : p.plan.rows.states[i - 1] ?? p.first)
-    })
-    const plan = yield* begin(lv.actor, from, lv.hash, { at, velocity })
-    const entries = Array.map(told, entryOf(lv.rate, next))
-    yield* foldEntries(plan, lv.actor, entries, 0, undefined)
-    const line = yield* Lines.make(plan, lv.actor, entries, from)
-    const fresh: Playing<S, F, R> = {
-      plan,
-      line,
-      first: from,
-      told,
-      base: next,
-      drawn: next - 1,
-      owns: ownsOf(lv.actor, line, told),
-      announced: new Set(),
-      performed: new Set(),
-      held: p.held,
-      settled: new Set([...p.settled, ...back]),
-      problems: 0
-    }
-    return fresh
-  })
-
-/**
- * Plans a batch of messages: appended as a film plans it when in time, else again from the next frame. Under a sink
- * that takes `WIDE`, a replan that fails, dies or is interrupted is told too, as a `motion/replan` that is not ok.
- */
-const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =>
-  Effect.suspend(() => {
-    const sink = lv.sink
-    if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return planned(lv, batch, 0)
-    const began = Observe.clockOf(sink)()
-    return Effect.onError(planned(lv, batch, began), (cause) =>
-      Effect.sync(() =>
-        Meter.unplanned(sink, Observe.clockOf(sink)() - began, {
-          told: Array.reduce(batch, 0, (n, m) => (isTell(m) ? n + 1 : n)),
-          withdrawn: Array.reduce(batch, 0, (n, m) => (isWithdraw(m) ? n + 1 : n)),
-          outcome: Cause.hasInterruptsOnly(cause) ? "interrupted" : Cause.hasDies(cause) ? "died" : "failed"
-        })
-      ))
-  })
-
-/** `replan`'s planning, `began` when it began by the sink's clock (0 under none). */
-const planned = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>, began: number) =>
-  Effect.gen(function*() {
-    const sink = lv.sink
-    const told0 = Array.flatMap(batch, (m) => (isTell(m) ? [m.at] : []))
-    const now = Math.min((yield* Clock.currentTimeMillis) - lv.start, ...told0)
-    const restart = yield* SynchronizedRef.modifyEffect(lv.ref, (p) =>
-      Effect.gen(function*() {
-        const tells = Array.flatMap(batch, (m) => (isTell(m) ? [m.told] : []))
-        const taken = new Set(Array.flatMap(batch, (m) => (isWithdraw(m) ? [m.id] : [])))
-        // A fact told after a new reading of the page is planned on it, though the reading's change may come later.
-        const read = tells.length === 0 ? Option.none() : Option.some(yield* lv.page.now)
-        const reread = Array.some(batch, (m) => isReread(m) && !same(m.snapshot, p.plan.snapshot)) ||
-          Option.exists(read, (snapshot) => !same(snapshot, p.plan.snapshot))
-        const pending = Array.filter(p.told, (k) => !p.settled.has(k.id))
-        const back = Array.filter(pending, (k) => taken.has(k.id))
-        if (tells.length === 0 && back.length === 0 && !reread) return [false, p] as const
-        const next = Math.max(p.drawn + 1, frameAtOrAfter(lv.rate, now))
-        if (!reread && back.length === 0 && p.plan.lastEnd + p.plan.hold >= frameMillis(lv.rate, next - p.base)) {
-          const plan = yield* appended(p.plan, lv.actor, Array.map(tells, entryOf(lv.rate, p.base)), p.told.length)
-          const all = [...p.told, ...tells]
-          const line = yield* Lines.make(plan, lv.actor, Array.map(all, entryOf(lv.rate, p.base)), p.first)
-          const done = yield* settle(lv, { ...p, plan, line, told: all, owns: ownsOf(lv.actor, line, all) })
-          if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) {
-            Meter.replanned(sink, Observe.clockOf(sink)() - began, {
-              mode: "append",
-              reason: "told",
-              told: tells.length,
-              withdrawn: 0,
-              moves: tells.length,
-              frame: next,
-              problems: done.problems - p.problems
-            })
-          }
-          return [true, done] as const
-        }
-        const kept = [...Array.filter(pending, (k) => !taken.has(k.id)), ...tells]
-        const fresh = yield* again(lv, p, next, kept, Array.map(back, (k) => k.id))
-        const done = yield* settle(lv, fresh)
-        if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) {
-          Meter.replanned(sink, Observe.clockOf(sink)() - began, {
-            mode: "again",
-            reason: reread ? "reread" : back.length > 0 ? "withdrawn" : "late",
-            told: tells.length,
-            withdrawn: back.length,
-            moves: kept.length,
-            frame: next,
-            problems: done.problems
-          })
-        }
-        return [true, done] as const
-      }))
-    if (restart) yield* FiberHandle.run(lv.player, play(lv))
-  })
-
-/** Tells a live line a fact: queued for the planner, done when its moment is drawn, taken back if interrupted. */
-const tellOf = <F>(start: number, queue: Queue.Queue<Message<F>>, ids: Ref.Ref<number>) =>
-(
-  fact: F,
-  options?: TellOptions
-) =>
-  Effect.gen(function*() {
-    const done = yield* Deferred.make<Moment, LiveError>()
-    const id = yield* Ref.getAndUpdate(ids, Number.increment)
-    const at = (yield* Clock.currentTimeMillis) - start
-    const due = options?.within === undefined
-      ? undefined
-      : at + Duration.toMillis(Duration.fromInputUnsafe(options.within))
-    const offered = yield* Queue.offer(queue, { _tag: "Tell", told: { id, fact, done, due }, at })
-    if (!offered) return yield* new LiveError({ reason: "the line closed" })
-    return yield* Deferred.await(done).pipe(Effect.onInterrupt(() => Queue.offer(queue, { _tag: "Withdraw", id })))
-  }).pipe(Effect.trackDuration(tellTime))
-
 /**
  * A live line for an actor from its first state: facts told to it are planned as they come and drawn on the `Clock`.
- * Its player and planner run in the scope; closing it fails every fact not yet drawn with a `LiveError`.
+ * Its fiber runs in the scope; closing it fails every fact not yet drawn with a `LiveError`.
  * @stability unstable
  */
 export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(function*<S, F, R>(
@@ -464,58 +143,222 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
   const rate = yield* FrameRate
   const page = yield* Page
   const input = yield* Effect.serviceOption(Input)
-  const hash = Hash.string(`${actor.name}\u0000`)
-  const start = yield* Clock.currentTimeMillis
-  const queue = yield* Queue.bounded<Message<F>>(MESSAGES)
-  const ids = yield* Ref.make(0)
-  const plan = yield* begin(actor, first, hash)
   const sink = yield* Observe.bound(Observe.WIDE)
-  const lv: Live0<S, F, R> = {
-    actor,
-    rate,
-    input,
-    page,
-    mixer: Mixes.fromSchema(actor.state),
-    hash,
-    start,
-    ref: yield* SynchronizedRef.make<Playing<S, F, R>>({
-      plan,
-      line: yield* Lines.make(plan, actor, [], first),
-      first,
-      told: [],
-      base: 0,
-      drawn: -1,
-      owns: new Map(),
-      announced: new Set(),
-      performed: new Set(),
-      held: Option.none(),
-      settled: new Set(),
-      problems: 0
-    }),
-    current: yield* SubscriptionRef.make(first),
-    frames: yield* PubSub.sliding<S>(FRAMES),
-    moments: yield* PubSub.sliding<Moment>(NEWS),
-    problems: yield* PubSub.sliding<Problem.Problem>(NEWS),
-    player: yield* FiberHandle.make<void, never>(),
-    sink
+  const start = yield* Clock.currentTimeMillis
+  const now = Effect.map(Clock.currentTimeMillis, (ms) => ms - start)
+  // A fact told, or taken back (told again, once done with); none, when the page may have changed.
+  const news = yield* Queue.bounded<Option.Option<Told<F>>>(WAITING)
+  const current = yield* SubscriptionRef.make(first)
+  const frames = yield* PubSub.sliding<S>(FRAMES)
+  const moments = yield* PubSub.sliding<Moment>(NEWS)
+  const problems = yield* PubSub.sliding<Problem.Problem>(NEWS)
+  const seed = Hash.string(`${actor.name}\u0000`)
+  const opening = yield* begin(actor, first, seed)
+  let p: Playing<S, F, R> = { plan: opening, line: yield* Lines.make(opening), first, told: [], base: 0, last: -1 }
+  /** The last live frame drawn. */
+  let drawn = -1
+  /** The contact holding a part, between its `Held` and its `Dropped`. */
+  let held = Option.none<Contact>()
+
+  /** Each tell not answered yet, wherever its fact is: waiting for room, to be planned, or to be drawn. */
+  const open = new Set<Told<F>>()
+  /** Why the line takes no more facts, once it doesn't. */
+  let closed: string | undefined
+
+  /** Fails every fact not drawn yet. */
+  const failAll = (reason: string) =>
+    Effect.forEach(open, ({ done }) => Deferred.fail(done, new LiveError({ reason })), {
+      concurrency: 1,
+      discard: true
+    })
+
+  /** Closes the line to facts: those not drawn yet fail, and so does any told later, for the first reason given. */
+  const close = (reason: string) =>
+    Effect.suspend(() => {
+      closed ??= reason
+      return Effect.andThen(failAll(closed), Queue.shutdown(news))
+    })
+
+  /** The state before a told fact's: after every fact, for none. */
+  const stateBefore = (k: Told<F> | undefined): S =>
+    [p.first, ...p.plan.states][k === undefined ? p.told.length : p.told.indexOf(k)] ?? p.first
+
+  /** The plan of what is still to come, from frame `next`: the state there its start, its velocity kept. */
+  const again = (from: S, next: number) => {
+    const t = frameMillis(rate, next - p.base)
+    const dt = Math.min(4, frameLength(rate) / 4)
+    return Effect.flatMap(
+      Effect.zip(p.line.at(t - dt), p.line.at(t)),
+      ([a, at]) => begin(actor, from, seed, { at, velocity: Mixes.velocity(p.plan.mixer, a, at, dt) })
+    )
   }
-  yield* Effect.addFinalizer(() => Effect.andThen(Queue.shutdown(queue), failAll(lv, "the line closed")))
-  yield* Stream.fromQueue(queue).pipe(
-    Stream.groupedWithin(64, Duration.millis(frameLength(rate))),
-    Stream.runForEach((batch) => replan(lv, batch)),
+
+  /**
+   * Plans a batch, to show from frame `next`: onto the plan that plays while there is time, else again from there. Says
+   * what it did, or nothing when the batch changes nothing.
+   */
+  const planned = (batch: ReadonlyArray<Told<F>>, next: number) =>
+    Effect.gen(function*() {
+      const comes = (k: number) => Option.exists(ownOf(p.plan, k), (m) => p.base + frameAtOrAfter(rate, m.time) > drawn)
+      const coming = Array.filter(p.told, (_, k) => comes(k))
+      const back = Array.filter(coming, (k) => batch.includes(k))
+      const tells = Array.filter(batch, (k) => !p.told.includes(k) && !Deferred.isDoneUnsafe(k.done))
+      // What the page reads now, though the reading's change may come later.
+      const reread = !same(yield* page.now, p.plan.snapshot)
+      if (tells.length === 0 && back.length === 0 && !reread) return undefined
+      const onward = !reread && back.length === 0 && nextAt(p.plan) >= frameMillis(rate, next - p.base)
+      const told = [...(onward ? p.told : Array.filter(coming, (k) => !back.includes(k))), ...tells]
+      const base = onward ? p.base : next
+      const first = onward ? p.first : stateBefore(coming[0])
+      const plan = onward ? p.plan : yield* again(first, next)
+      const entries = Array.map(onward ? tells : told, ({ due, fact }) => ({
+        fact,
+        deadline: due === undefined ? undefined : due - frameMillis(rate, base)
+      }))
+      yield* onto(plan, entries)
+      const line = yield* Lines.make(plan)
+      p = { plan, line, first, told, base, last: base + frameAtOrAfter(rate, Duration.toMillis(line.duration)) }
+      if (!onward) drawn = next - 1
+      const found = plan.problems.splice(0)
+      yield* PubSub.publishAll(problems, found)
+      const reason = found.at(-1)?.message ?? "the fact can't happen"
+      for (const [k, { done }] of told.entries()) {
+        if (Option.isNone(ownOf(plan, k))) yield* Deferred.fail(done, new LiveError({ reason }))
+      }
+      const did: Meter.Replan = {
+        mode: onward ? "append" : "again",
+        reason: onward ? "told" : reread ? "reread" : back.length > 0 ? "withdrawn" : "late",
+        told: tells.length,
+        withdrawn: back.length,
+        moves: entries.length,
+        frame: next,
+        problems: found.length
+      }
+      return did
+    })
+
+  /** `planned`, told to a sink that takes it: what it did, or how it ended without. */
+  const replan = (batch: ReadonlyArray<Told<F>>, next: number) =>
+    Effect.suspend(() => {
+      if (sink === undefined) return planned(batch, next)
+      const clock = Observe.clockOf(sink)
+      const began = clock()
+      const withdrawn = Array.filter(batch, (k) => p.told.includes(k)).length
+      return Effect.onExit(planned(batch, next), (exit) =>
+        Effect.sync(() => {
+          const ms = clock() - began
+          if (Exit.isSuccess(exit)) return exit.value === undefined ? undefined : Meter.replanned(sink, ms, exit.value)
+          Meter.unplanned(sink, ms, {
+            told: batch.length - withdrawn,
+            withdrawn,
+            outcome: Cause.hasInterruptsOnly(exit.cause) ? "interrupted" : Cause.hasDies(exit.cause) ? "died" : "failed"
+          })
+        }))
+    })
+
+  /** A host's input that failed, as a Problem at the fact it was for (by its place in the plan): the line plays on. */
+  const reported = (fact: number, effect: Effect.Effect<void, HostError>) =>
+    Effect.catch(
+      effect,
+      ({ reason }) =>
+        PubSub.publish(problems, Problem.make("script/input", `/${fact}`, `The host's input failed: ${reason}.`))
+    )
+
+  /** The input of a frame: the held part carried to the holder's point first (a drag's move), then each contact due. */
+  const send = (host: Input["Service"], frame: number) =>
+    Effect.gen(function*() {
+      if (Option.isSome(held)) {
+        const grip = held.value
+        const by = grip.with === undefined
+          ? Option.none()
+          : yield* p.line.point(frameMillis(rate, frame), grip.with)
+        const point = Option.getOrElse(by, () => grip.point)
+        if (point !== undefined) yield* reported(grip.index, host.move(point))
+      }
+      for (const c of Array.filter(p.line.contacts, (c) => c.frame === frame)) {
+        const contact = shifted(c, rate, p.base)
+        yield* reported(contact.index, host.perform(contact))
+        if (isHeld(c.fact)) held = Option.some(contact)
+        if (isDropped(c.fact)) held = Option.none()
+      }
+    })
+
+  /** Draws live frame `i`: the state out, the frame's input sent, each moment due out and the tells it lands done. */
+  const draw = (i: number) =>
+    Effect.gen(function*() {
+      const frame = i - p.base
+      const state = yield* p.line.at(frameMillis(rate, frame))
+      // Told only when it changed: a hold draws one state frame after frame.
+      if (!Equal.equals(SubscriptionRef.getUnsafe(current), state)) yield* SubscriptionRef.set(current, state)
+      yield* PubSub.publish(frames, state)
+      if (Option.isSome(input)) yield* send(input.value, frame)
+      for (const [j, m] of p.line.moments.entries()) {
+        if (m.frame !== frame) continue
+        const moment = shifted(m, rate, p.base)
+        yield* PubSub.publish(moments, moment)
+        const told = p.plan.marks[j]?.own === undefined ? undefined : p.told[m.fact]
+        if (told !== undefined) yield* Deferred.succeed(told.done, moment)
+      }
+      drawn = i
+    }).pipe(Effect.uninterruptible)
+
+  /** Draws each frame when it is due, what was told since the last planned first; at rest, waits to be told more. */
+  const play = Effect.gen(function*() {
+    for (;;) {
+      if (drawn >= p.last) {
+        yield* Queue.peek(news)
+        const next = Math.max(drawn + 1, frameAtOrAfter(rate, yield* now))
+        // What is told within a frame of it is planned with it.
+        yield* Effect.sleep(Duration.millis(frameLength(rate)))
+        yield* replan(Array.getSomes(yield* Queue.clear(news)), next)
+        continue
+      }
+      const next = drawn + 1
+      const wait = Math.round(frameMillis(rate, next)) - (yield* now)
+      if (wait > 0) yield* Effect.sleep(Duration.millis(wait))
+      const batch = yield* Queue.clear(news)
+      if (batch.length > 0) yield* replan(Array.getSomes(batch), next)
+      yield* draw(next)
+    }
+  })
+
+  /** Tells the line a fact: done when its moment is drawn, taken back if interrupted before. */
+  const tell = (fact: F, options?: TellOptions) =>
+    Effect.gen(function*() {
+      const within = options?.within === undefined ? undefined : Duration.fromInputUnsafe(options.within)
+      const due = within === undefined ? undefined : (yield* now) + Duration.toMillis(within)
+      const told: Told<F> = { fact, due, done: yield* Deferred.make<Moment, LiveError>() }
+      if (closed !== undefined) return yield* new LiveError({ reason: closed })
+      open.add(told)
+      return yield* Queue.offer(news, Option.some(told)).pipe(
+        Effect.andThen(Effect.onInterrupt(Deferred.await(told.done), () =>
+          Effect.andThen(
+            Deferred.fail(told.done, new LiveError({ reason: "the fact was taken back" })),
+            Queue.offer(news, Option.some(told))
+          ))),
+        Effect.ensuring(Effect.sync(() => open.delete(told)))
+      )
+    }).pipe(Effect.trackDuration(tellTime))
+
+  yield* Effect.addFinalizer(() => close("the line closed"))
+  yield* play.pipe(
+    Effect.tapCause((cause) =>
+      close(Cause.hasInterruptsOnly(cause) ? "the line closed" : `the player failed: ${Cause.pretty(cause)}`)
+    ),
     Effect.forkScoped
   )
   yield* page.changes.pipe(
-    Stream.runForEach((snapshot) => Queue.offer(queue, { _tag: "Reread", snapshot })),
-    Effect.catch((e) => failAll(lv, `the page failed: ${e.reason}`)),
+    Stream.filter((snapshot) => !same(snapshot, p.plan.snapshot)),
+    Stream.runForEach(() => Queue.offer(news, Option.none())),
+    Effect.catch((e) => failAll(`the page failed: ${e.reason}`)),
     Effect.forkScoped
   )
   const made: Live<S, F> = {
-    tell: tellOf(start, queue, ids),
-    frames: Stream.fromPubSub(lv.frames),
-    current: lv.current,
-    moments: Stream.fromPubSub(lv.moments),
-    problems: Stream.fromPubSub(lv.problems)
+    tell,
+    frames: Stream.fromPubSub(frames),
+    current,
+    moments: Stream.fromPubSub(moments),
+    problems: Stream.fromPubSub(problems)
   }
   return made
 })

@@ -12,7 +12,7 @@
 import * as Films from "./internal/motion/film.ts"
 
 export type { CastOptions, FilmOptions, Inputs } from "./internal/motion/film.ts"
-export type { Captured, Cast, Cue, ElementPose, Film, Frame } from "./internal/motion/filmTypes.ts"
+export type { Captured, Cast, Cue, Film, Frame } from "./internal/motion/filmTypes.ts"
 export { TypeId } from "./internal/motion/filmTypes.ts"
 
 /**

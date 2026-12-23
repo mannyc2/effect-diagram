@@ -349,11 +349,11 @@ describe("the line", () => {
         const landed = yield* Effect.forkChild(live.tell(elsewhere))
         yield* TestClock.adjust(4000)
         expect((yield* Fiber.join(landed)).id).toBe("elsewhere")
-        // The cut is planned from the next frame: up to it, every mark is drawn within 4 px of where the line it cut
+        // The cut is planned from the next frame, `k`: up to it, every mark is drawn within 4 px of where the line it cut
         // would draw it (no jump), and from it the body keeps the speed it had (its step changes by under 4 px).
         const k = before.length
         const all = yield* Ref.get(drawn)
-        for (const i of [k, k + 1]) {
+        for (const i of [k - 1, k]) {
           const cut = Shapes.marksOf(all[i]!)
           const kept = Shapes.marksOf(yield* film.at((i * 1000) / 60))
           expect(Array.map(cut, (m) => m.id)).toEqual(Array.map(kept, (m) => m.id))
@@ -363,12 +363,12 @@ describe("the line", () => {
             expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeLessThan(4)
           }
         }
-        const p = centre(all[k]!)
-        const q = centre(all[k + 1]!)
-        const r = centre(all[k + 2]!)
+        const p = centre(all[k - 1]!)
+        const q = centre(all[k]!)
+        const r = centre(all[k + 1]!)
         expect(Math.hypot(r.x - q.x - (q.x - p.x), r.y - q.y - (q.y - p.y))).toBeLessThan(4)
         const moments = yield* Ref.get(seen)
-        expect(leaveOf(moments, "elsewhere").frame).toBeLessThanOrEqual(k + 1)
+        expect(leaveOf(moments, "elsewhere").frame).toBeLessThanOrEqual(k)
         expect(Array.some(moments, (m) => m.id === "there" && m.name === "arrive")).toBe(false)
       })))
 

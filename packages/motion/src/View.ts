@@ -10,7 +10,7 @@
  */
 import * as Views from "./internal/motion/view.ts"
 
-export type { Size } from "./internal/motion/view.ts"
+export type { Size } from "@effect-diagram/scene/Scene"
 export { Fact, Followed, LookedAt, Shot, View } from "./internal/motion/viewTypes.ts"
 export type { CameraOptions, Framing, Pace, ScrollerOptions, Shake } from "./internal/motion/viewTypes.ts"
 

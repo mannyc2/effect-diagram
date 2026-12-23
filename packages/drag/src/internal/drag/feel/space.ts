@@ -7,11 +7,10 @@ import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import type * as Drag from "../../../Drag.ts"
-import type { Driver } from "./driver.ts"
 
 /** A point, in a scene's space or on the screen. */
 export type Point = Scene.Point
@@ -87,22 +86,22 @@ export interface Drawn {
   readonly part: string | undefined
 }
 
-const drawnCache = /*#__PURE__*/ new WeakMap<Scene.Scene, ReadonlyMap<string, Drawn>>()
+/** Every mark of a scene as drawn, by its id (once a scene: scenes are immutable). */
+export const drawnOf = /*#__PURE__*/ memoize((scene: Scene.Scene): ReadonlyMap<string, Drawn> =>
+  new Map(Array.map(scene.marks, (mark) => [
+    mark.id,
+    { box: boxOf(scene, mark), opacity: Scene.effectiveOpacity(scene, mark), part: mark.part }
+  ]))
+)
 
-/** Every mark of a scene as drawn, by its id (cached per immutable scene). */
-export const drawnOf = (scene: Scene.Scene): ReadonlyMap<string, Drawn> => {
-  const cached = drawnCache.get(scene)
-  if (cached !== undefined) return cached
-  const out = new Map<string, Drawn>()
-  for (const mark of scene.marks) {
-    out.set(mark.id, { box: boxOf(scene, mark), opacity: Scene.effectiveOpacity(scene, mark), part: mark.part })
-  }
-  drawnCache.set(scene, out)
-  return out
+/** What a change is measured in: the zoom, and the scene's diagonal on the screen, which a whole fade counts as. */
+export interface Scale {
+  readonly zoom: number
+  readonly diag: number
 }
 
 /** How far a box moved, in its space: the largest move of any of its edges. */
-export const boxMove = (a: Box, b: Box): number =>
+const boxMove = (a: Box, b: Box): number =>
   Math.max(
     Math.abs(a.x - b.x),
     Math.abs(a.y - b.y),
@@ -111,33 +110,39 @@ export const boxMove = (a: Box, b: Box): number =>
   )
 
 /**
- * How much a mark changed between two drawings, in screen px: its box's move at the zoom, or its opacity's change with
- * a whole fade counted as `fade` px (the scene's diagonal: a fade as slow as crossing the scene). A mark one drawing
- * lacks counts as faded out there.
+ * How a mark changed between two drawings, in screen px: its box's move at the zoom, and its opacity's change, a whole
+ * fade counted as the scene's diagonal (a fade as slow as crossing the scene). A mark one drawing lacks is faded out
+ * there, and has not moved.
  */
-export const markChange = (a: Drawn | undefined, b: Drawn | undefined, zoom: number, fade: number): number => {
-  if (a === undefined) return b === undefined ? 0 : b.opacity * fade
-  if (b === undefined) return a.opacity * fade
-  return Math.max(boxMove(a.box, b.box) * zoom, Math.abs(a.opacity - b.opacity) * fade)
+export const changeOf = (scale: Scale, a: Drawn | undefined, b: Drawn | undefined) => ({
+  move: a === undefined || b === undefined ? 0 : boxMove(a.box, b.box) * scale.zoom,
+  fade: Math.abs((a?.opacity ?? 0) - (b?.opacity ?? 0)) * scale.diag
+})
+
+/** How much a mark changed between two drawings, in screen px: its move or its fade, the more (`changeOf`). */
+export const markChange = (scale: Scale, a: Drawn | undefined, b: Drawn | undefined): number => {
+  const { fade, move } = changeOf(scale, a, b)
+  return Math.max(move, fade)
 }
 
-/** The mark that changed most between two drawings, leaving out the marks `skip` passes: its id and change. */
-export const mostChanged = (
-  a: ReadonlyMap<string, Drawn>,
-  b: ReadonlyMap<string, Drawn>,
-  zoom: number,
-  fade: number,
-  skip: (id: string) => boolean = () => false
-): { readonly id: string; readonly change: number } => {
-  if (a === b) return { id: "", change: 0 }
+/** Every mark two scenes draw, by id, either drawing it. */
+export const idsOf = (a: Scene.Scene, b: Scene.Scene): ReadonlyArray<string> => [
+  ...new Set([...drawnOf(a).keys(), ...drawnOf(b).keys()])
+]
+
+/** A mark that changed, and by how much, in screen px. */
+export interface Changed {
+  readonly id: string
+  readonly change: number
+}
+
+/** The mark that changed most between two scenes, leaving out the marks `skip` holds: its id and change. */
+export const mostChanged = (scale: Scale, a: Scene.Scene, b: Scene.Scene, skip?: ReadonlySet<string>): Changed => {
   let best = { id: "", change: 0 }
-  const visit = (id: string) => {
-    if (skip(id)) return
-    const change = markChange(a.get(id), b.get(id), zoom, fade)
+  for (const id of a === b ? [] : idsOf(a, b)) {
+    const change = skip?.has(id) === true ? 0 : markChange(scale, drawnOf(a).get(id), drawnOf(b).get(id))
     if (change > best.change) best = { id, change }
   }
-  for (const id of a.keys()) visit(id)
-  for (const id of b.keys()) if (!a.has(id)) visit(id)
   return best
 }
 
@@ -162,8 +167,8 @@ const lightness = (L: number): number => {
   return (x + Math.sqrt(x * x + 4 * k2 * k3 * L)) / 2
 }
 
-/** Each mark's fill and stroke as drawn (`Tint`), and how much of the mark shows (its opacity), by its id. */
-export type Colours = ReadonlyMap<string, readonly [fill: Tint, stroke: Tint, shows: number]>
+/** A mark's fill and stroke as drawn, and how much of the mark shows (its opacity). */
+type Colour = readonly [fill: Tint, stroke: Tint, shows: number]
 
 /**
  * A paint value as each palette names it, light then dark: none where it draws nothing (none named, or `none`), and
@@ -235,29 +240,18 @@ const fillOf = (scene: Scene.Scene, mark: Scene.Mark): string | undefined => {
   return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
 }
 
-const coloursCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Colours>()
-
-/** Every mark's colours as drawn (`Colours`), a token read through each of the scene's palettes (cached per scene). */
-export const coloursOf = (scene: Scene.Scene): Colours => {
-  const cached = coloursCache.get(scene)
-  if (cached !== undefined) return cached
-  const tints = new Map<string, Tint>()
+/** Every mark's colours as drawn, by its id, a token read through each of the scene's palettes (once a scene). */
+export const coloursOf = /*#__PURE__*/ memoize((scene: Scene.Scene): ReadonlyMap<string, Colour> => {
+  const tints = new Map<string | undefined, Tint>()
   const read = (v: string | undefined): Tint => {
-    if (v === undefined) return undefined
-    const had = tints.get(v)
-    if (had !== undefined || tints.has(v)) return had
-    const next = tintOf(scene, v)
-    tints.set(v, next)
-    return next
+    if (!tints.has(v)) tints.set(v, tintOf(scene, v))
+    return tints.get(v)
   }
-  const out = new Map<string, readonly [Tint, Tint, number]>()
-  for (const mark of scene.marks) {
-    const shows = Scene.effectiveOpacity(scene, mark)
-    out.set(mark.id, [read(fillOf(scene, mark)), read(mark.paint?.stroke), shows])
-  }
-  coloursCache.set(scene, out)
-  return out
-}
+  return new Map(Array.map(scene.marks, (mark) => [
+    mark.id,
+    [read(fillOf(scene, mark)), read(mark.paint?.stroke), Scene.effectiveOpacity(scene, mark)]
+  ]))
+})
 
 /** No paint, as `between` mixes a paint that draws nothing: clear, in each palette. */
 const CLEAR: Exclude<Tint, undefined | "unread"> = [[0, 0, 0, 0], [0, 0, 0, 0]]
@@ -279,30 +273,8 @@ const tintMove = (p: Tint, q: Tint): number => {
 }
 
 /** How far a mark's fill or stroke moved (`tintMove`), by as much of the mark as shows, a whole change 1. */
-const repaint = (a: readonly [Tint, Tint, number], b: readonly [Tint, Tint, number]): number =>
+export const repaint = (a: Colour, b: Colour): number =>
   Math.max(tintMove(a[0], b[0]), tintMove(a[1], b[1])) * Math.max(a[2], b[2])
-
-/**
- * The mark whose fill or stroke changed most between two drawings, in screen px: its move as `tintMove` reads it, by
- * as much of the mark as shows (the more of its two opacities; a change of opacity is `mostChanged`'s, as `between`
- * mixes it apart from the colours), a whole change counted as `fade` px, as a whole fade is. A mark one drawing lacks
- * is `mostChanged`'s.
- */
-export const mostRepainted = (
-  a: Colours,
-  b: Colours,
-  fade: number
-): { readonly id: string; readonly change: number } => {
-  if (a === b) return { id: "", change: 0 }
-  let best = { id: "", change: 0 }
-  for (const [id, before] of a) {
-    const now = b.get(id)
-    if (now === undefined) continue
-    const change = repaint(before, now) * fade
-    if (change > best.change) best = { id, change }
-  }
-  return best
-}
 
 /**
  * How far a mark's fill and stroke may each be off between two drawings by their rounding as written (`roundingOf`):
@@ -318,40 +290,37 @@ const roundings = (a: Scene.Scene, b: Scene.Scene, id: string, shows: number): n
 }
 
 /**
- * The mark whose fill or stroke changed furthest past what it is allowed between two drawings, in screen px, read as
- * `mostRepainted` reads a change: `paced` px, and half a px or, where more, what both drawings' rounding as written
- * may move it (`roundings`), a whole change counted as `fade` px. Where none passes, the one that changed most.
+ * The mark whose fill or stroke changed furthest past what it is allowed between two scenes, in screen px: its move as
+ * `tintMove` reads it, by as much of the mark as shows (a change of opacity is `mostChanged`'s, as `between` mixes it
+ * apart from the colours, and so is a mark one scene lacks), a whole change counted as the scene's diagonal; against
+ * `paced` px, and half a px or, where more, what both drawings' rounding as written may move it (`roundings`). Where
+ * none passes, the one that came nearest to.
  */
 export const repaintedPast = (
+  { diag }: Scale,
   a: Scene.Scene,
   b: Scene.Scene,
-  fade: number,
   paced: number
-): { readonly id: string; readonly change: number; readonly allowed: number } => {
-  if (a === b) return { id: "", change: 0, allowed: paced + 0.5 }
-  const before = coloursOf(a)
-  const after = coloursOf(b)
+): Changed & { readonly allowed: number } => {
   let worst = { id: "", change: 0, allowed: paced + 0.5 }
-  for (const [id, p] of before) {
-    const q = after.get(id)
+  for (const [id, p] of a === b ? [] : coloursOf(a)) {
+    const q = coloursOf(b).get(id)
     if (q === undefined) continue
-    const change = repaint(p, q) * fade
+    const change = repaint(p, q) * diag
     const allowed = change <= paced + 0.5
       ? paced + 0.5
-      : paced + Math.max(0.5, roundings(a, b, id, Math.max(p[2], q[2])) * fade)
+      : paced + Math.max(0.5, roundings(a, b, id, Math.max(p[2], q[2])) * diag)
     if (change - allowed > worst.change - worst.allowed) worst = { id, change, allowed }
   }
   return worst
 }
 
 /** The marks that draw a part (its own and those that show it), by id. */
-export const partMarks = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
-  const out = new Set<string>()
-  for (const mark of scene.marks) {
-    if (mark.part === part || (mark.parts !== undefined && Array.contains(mark.parts, part))) out.add(mark.id)
-  }
-  return out
-}
+export const partMarks = (scene: Scene.Scene, part: string): ReadonlySet<string> =>
+  new Set(Array.flatMap(
+    scene.marks,
+    (mark) => mark.part === part || (mark.parts !== undefined && Array.contains(mark.parts, part)) ? [mark.id] : []
+  ))
 
 /** Where a press falls on its part's main mark: `(u, v)` across and down its box. */
 export interface Grip {
@@ -364,26 +333,3 @@ export const atGrip = (box: Box, grip: Grip): Point => ({
   x: box.x + grip.u * box.width,
   y: box.y + grip.v * box.height
 })
-
-/**
- * Where a grab sits on the part keyed `part` in a scene, by the engine's own rule (`Drag.grabPoint`: a line's end, or
- * that point of its main mark's box); none when the scene does not draw the part.
- */
-export const gripIn = (driver: Driver, scene: Scene.Scene, part: string, grab: Drag.Grab): Option.Option<Point> =>
-  Option.fromUndefinedOr(driver.grabPoint(scene, part, grab))
-
-/**
- * The key the held part goes by once `action` is shown from `state`, the state it applies to: the target's word for
- * it, by the grab (a line's moved end).
- */
-export const heldKey = <S, A, R, E>(
-  target: Drag.Target<S, A, R, E>,
-  part: string,
-  grab: Drag.Grab,
-  shown: Option.Option<A>,
-  state: S
-): string =>
-  Option.match(shown, {
-    onNone: () => part,
-    onSome: (a) => target.heldAfter?.(part, a, grab, state) ?? part
-  })

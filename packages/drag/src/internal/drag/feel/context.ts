@@ -4,12 +4,12 @@
  * per case and part, the zoom and the seed added per run. Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../Drag.ts"
 import type { Driver, Feel } from "./driver.ts"
-import { atGrip, boxOf, type Grip, gripIn, heldKey, type Point } from "./space.ts"
+import { atGrip, boxOf, type Grip, type Point } from "./space.ts"
 
 /** A state the spec reaches, as the law drew it: the action, the state it makes, its render, and its anchor. */
 export interface Listed<S, A> {
@@ -68,8 +68,26 @@ export interface Ctx<S, A, R, E> extends Pressed<S, A, R, E> {
   readonly tally: { checked: number }
 }
 
-/** `p` moved by `offset`: a grabbed point, where the pointer holds it. */
-export const heldFrom = (p: Point, offset: Point): Point => ({ x: p.x + offset.x, y: p.y + offset.y })
+/** How a part is held: by whose rule, where the press grabbed it, and how far from that the pointer is. */
+export type Hold<S, A, R, E> = Pick<Pressed<S, A, R, E>, "driver" | "target" | "grab" | "offset">
+
+/**
+ * Where the pointer holds the part keyed `part` in a scene, in the scene's space: where the grab sits on it, by the
+ * engine's own rule (`Drag.grabPoint`), and the press's offset from that. None when the scene does not draw the part.
+ */
+export const heldAt = <S, A, R, E>(hold: Hold<S, A, R, E>, scene: Scene.Scene, part: string): Option.Option<Point> =>
+  Option.map(
+    Option.fromUndefinedOr(hold.driver.grabPoint(scene, part, hold.grab)),
+    (p) => ({ x: p.x + hold.offset.x, y: p.y + hold.offset.y })
+  )
+
+/** The key the held part goes by once `shown` is, from `state`: the target's word for it (a line's moved end). */
+export const heldKey = <S, A, R, E>(
+  hold: Pick<Hold<S, A, R, E>, "target" | "grab">,
+  part: string,
+  shown: A,
+  state: S
+): string => hold.target.heldAfter?.(part, shown, hold.grab, state) ?? part
 
 /** Draws a state the law's way: the target's `render`, ungated; none where it refuses. */
 export const drawn = <S, A, R, E>(
@@ -77,24 +95,34 @@ export const drawn = <S, A, R, E>(
   state: S,
   from: Scene.Scene
 ): Effect.Effect<Option.Option<Scene.Scene>, never, R> =>
-  Effect.map(
-    Effect.exit(target.render(state, from)),
-    (exit) => Exit.isSuccess(exit) ? Option.some(exit.value) : Option.none()
-  )
+  Effect.catchCause(Effect.asSome(target.render(state, from)), () => Effect.succeedNone)
+
+/** The states `spec` reaches from one a scene draws, its held part keyed `part`: each applied and drawn by the law. */
+export const listedFrom = <S, A, R, E>(
+  hold: Hold<S, A, R, E>,
+  spec: Drag.Spec<S, A>,
+  from: { readonly state: S; readonly scene: Scene.Scene; readonly part: string }
+): Effect.Effect<ReadonlyArray<Listed<S, A>>, never, R> =>
+  Effect.gen(function*() {
+    const listed: Array<Listed<S, A>> = []
+    for (const action of hold.driver.reach(spec, hold.target)) {
+      const next = hold.target.apply(from.state, action)
+      if (Option.isNone(next)) continue
+      const scene = yield* drawn(hold.target, next.value, from.scene)
+      if (Option.isNone(scene)) continue
+      const held = heldKey(hold, from.part, action, from.state)
+      const anchor = heldAt(hold, scene.value, held)
+      listed.push({ action, state: next.value, scene: scene.value, anchor, held })
+    }
+    return listed
+  })
 
 /**
  * A part pressed at a grip (a point of its main mark's box), when its spec reaches anything: the states listed, each
  * applied and drawn by the law. None for a part a press does not drag.
  */
 export const press = <S, A, R, E>(
-  base: {
-    readonly driver: Driver
-    readonly feel: Feel
-    readonly target: Drag.Target<S, A, R, E>
-    readonly state: S
-    readonly scene: Scene.Scene
-    readonly caseIndex: number
-  },
+  base: Pick<Pressed<S, A, R, E>, "driver" | "feel" | "target" | "state" | "scene" | "caseIndex">,
   part: string,
   mark: Scene.Mark,
   grip: Grip
@@ -108,34 +136,15 @@ export const press = <S, A, R, E>(
       base.target.hasEnds?.(part, base.state) ?? false,
       base.target.hasBody?.(part, base.state) ?? false
     )
-    const offset = Option.match(gripIn(base.driver, base.scene, part, grab), {
-      onNone: () => ({ x: 0, y: 0 }),
-      onSome: (g) => ({ x: at.x - g.x, y: at.y - g.y })
-    })
+    const g = base.driver.grabPoint(base.scene, part, grab)
+    const offset = g === undefined ? { x: 0, y: 0 } : { x: at.x - g.x, y: at.y - g.y }
     const spec = base.target.specAt(base.state, base.scene, part, at)
-    const actions = base.driver.reach(spec, base.target)
-    if (actions.length === 0) return Option.none()
-    const listed: Array<Listed<S, A>> = []
-    for (const action of actions) {
-      const next = base.target.apply(base.state, action)
-      if (Option.isNone(next)) continue
-      const scene = yield* drawn(base.target, next.value, base.scene)
-      if (Option.isNone(scene)) continue
-      const held = heldKey(base.target, part, grab, Option.some(action), base.state)
-      listed.push({
-        action,
-        state: next.value,
-        scene: scene.value,
-        anchor: Option.map(gripIn(base.driver, scene.value, held, grab), (g) => heldFrom(g, offset)),
-        held
-      })
-    }
-    return Option.some({ ...base, part, grab, press: at, offset, spec, listed, edits: [] })
+    if (base.driver.reach(spec, base.target).length === 0) return Option.none()
+    const hold = { ...base, grab, offset }
+    const listed = yield* listedFrom(hold, spec, { state: base.state, scene: base.scene, part })
+    return Option.some({ ...hold, part, press: at, spec, listed, edits: [] })
   })
 
 /** Where the pointer finds each listed state, in the scene's space. */
-export const anchors = <S, A>(listed: ReadonlyArray<Listed<S, A>>): ReadonlyArray<Point> => {
-  const out: Array<Point> = []
-  for (const l of listed) if (Option.isSome(l.anchor)) out.push(l.anchor.value)
-  return out
-}
+export const anchors = <S, A>(listed: ReadonlyArray<Listed<S, A>>): ReadonlyArray<Point> =>
+  Array.getSomes(Array.map(listed, (l) => l.anchor))

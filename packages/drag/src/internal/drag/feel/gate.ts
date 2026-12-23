@@ -31,8 +31,6 @@ export interface Gate<S, A, R, E> {
   readonly jobs: ReadonlyArray<Job<S>>
   /** Lets every waiting render through, and every later one at once. */
   readonly open: () => void
-  /** Holds every later render at the gate. */
-  readonly hold: () => void
   /** Lets one waiting render through, the one at `pick(n)` of the `n` waiting; none when none waits. */
   readonly release: (pick: (waiting: number) => number) => Job<S> | undefined
   /** The renders held at the gate, oldest first. */
@@ -73,9 +71,6 @@ export const make = <S, A, R, E>(target: Drag.Target<S, A, R, E>, opened: boolea
     open: () => {
       isOpen = true
       for (const job of jobs) let_(job)
-    },
-    hold: () => {
-      isOpen = false
     },
     release: (pick) => {
       const held = waiting()

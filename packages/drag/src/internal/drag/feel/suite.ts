@@ -3,12 +3,12 @@
  * a `Driver`, each run seeded (seed 1 unless given: T1). A law that fails stops at its first counterexample; a law that
  * checked nothing is not ok. `DragTesting.feel` is this suite over the real engine.
  */
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import type * as Drag from "../../../Drag.ts"
 import { type Ctx, press, type Pressed } from "./context.ts"
 import type { Failure } from "./drive.ts"
@@ -78,25 +78,23 @@ const pressAll = <S, A, R, E>(
   Effect.gen(function*() {
     const feel = feelOf(yield* driver.feel)
     const out: Array<Pressed<S, A, R, E>> = []
-    for (let i = 0; i < cases.length; i++) {
-      const c = cases[i]
-      if (c === undefined) continue
-      const marks: Array<readonly [string, Scene.Mark]> = [...driver.mainMarks(c.scene)]
-      marks.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    for (const [caseIndex, { scene, state }] of cases.entries()) {
       // Each part pressed where the scene draws its main mark: the scene's own, which a driver may give placed already.
-      const own = new Map(Array.map(c.scene.marks, (m) => [m.id, m] as const))
-      const pressed: Array<Pressed<S, A, R, E>> = []
-      for (let j = 0; j < marks.length; j++) {
-        const [part, mark] = marks[j] ?? ["", undefined]
-        if (mark === undefined) continue
-        const base = { driver, feel, target, state: c.state, scene: c.scene, caseIndex: i }
-        const p = yield* press(base, part, own.get(mark.id) ?? mark, gripFor(rng(mixSeed(seed, i, j))))
-        if (Option.isSome(p)) pressed.push(p.value)
-      }
+      const own = new Map(Array.map(scene.marks, (m) => [m.id, m] as const))
+      const marks = Array.sortWith(driver.mainMarks(scene), ([part]) => part, Order.String)
+      const pressed = Array.getSomes(
+        yield* Effect.forEach(marks, ([part, mark], j) =>
+          press(
+            { driver, feel, target, state, scene, caseIndex },
+            part,
+            own.get(mark.id) ?? mark,
+            gripFor(rng(mixSeed(seed, caseIndex, j)))
+          ), { concurrency: 1 })
+      )
       for (const p of pressed) {
-        const actions = (q: Pressed<S, A, R, E>) => Array.map(q.listed, (l) => l.action)
-        const others = Array.flatMap(pressed, (q) => (q.part === p.part ? [] : actions(q)))
-        out.push({ ...p, edits: others.length > 0 ? others : actions(p) })
+        const others = Array.filter(pressed, (q) => q.part !== p.part)
+        const edits = Array.flatMap(others, (q) => Array.map(q.listed, (l) => l.action))
+        out.push({ ...p, edits: edits.length > 0 ? edits : Array.map(p.listed, (l) => l.action) })
       }
     }
     return out
@@ -123,11 +121,8 @@ const judge = <S, A, R, E>(
 ) =>
   Effect.gen(function*() {
     let checked = 0
-    for (let i = 0; i < pressed.length; i++) {
-      const p = pressed[i]
-      if (p === undefined) continue
-      for (let z = 0; z < zooms.length; z++) {
-        const zoom = zooms[z] ?? 1
+    for (const [i, p] of pressed.entries()) {
+      for (const [z, zoom] of zooms.entries()) {
         const runSeed = mixSeed(seed, laws.indexOf(law), p.caseIndex, i, z)
         const ctx: Ctx<S, A, R, E> = {
           ...p,
@@ -167,7 +162,7 @@ export const feelWith = (driver: Driver, seed = 1) =>
   Effect.gen(function*() {
     const pressed = yield* pressAll(driver, target, cases, seed)
     const zooms = options?.zoomLevels ?? zoomLevels
-    const out: Array<Result> = []
-    for (const law of options?.laws ?? laws) out.push(yield* judge(law, table[law], pressed, zooms, seed))
-    return out
+    return yield* Effect.forEach(options?.laws ?? laws, (law) => judge(law, table[law], pressed, zooms, seed), {
+      concurrency: 1
+    })
   })

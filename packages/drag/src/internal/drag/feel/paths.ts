@@ -2,15 +2,14 @@
  * The laws' pointer paths, in screen px: slow walks, flicks with sharp reversals, tremor, sweeps. Seeded by the law
  * run's generator, so a seed names every path (T1). Plain.
  */
+import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { hyp, lerp, type Point, toward } from "./space.ts"
 
 /** Points from `a` to `b` (not `a`, ending on `b`), `step` px apart or less. */
 export const line = (a: Point, b: Point, step: number): ReadonlyArray<Point> => {
   const n = Math.max(1, Math.ceil(hyp(a, b) / step))
-  const out: Array<Point> = []
-  for (let i = 1; i <= n; i++) out.push(lerp(a, b, i / n))
-  return out
+  return Array.makeBy(n, (i) => lerp(a, b, (i + 1) / n))
 }
 
 /** How far `p` lies from the segment from `a` to `b`, a step of a path. */
@@ -23,15 +22,8 @@ export const toSegment = (p: Point, a: Point, b: Point): number => {
 }
 
 /** A walk from `from` through each stop in turn, `step` px a sample. */
-export const through = (from: Point, stops: ReadonlyArray<Point>, step: number): ReadonlyArray<Point> => {
-  const out: Array<Point> = []
-  let at = from
-  for (const stop of stops) {
-    out.push(...line(at, stop, step))
-    at = stop
-  }
-  return out
-}
+export const through = (from: Point, stops: ReadonlyArray<Point>, step: number): ReadonlyArray<Point> =>
+  Array.flatMap(stops, (stop, i) => line(stops[i - 1] ?? from, stop, step))
 
 /** The points in a seeded order. */
 export const shuffle = <A>(random: () => number, xs: ReadonlyArray<A>): ReadonlyArray<A> => {
@@ -58,17 +50,14 @@ export interface Area {
 
 /** The box around some points, `pad` px wider each way. */
 export const around = (points: ReadonlyArray<Point>, pad: number): Area => {
-  let x0 = Infinity
-  let y0 = Infinity
-  let x1 = -Infinity
-  let y1 = -Infinity
-  for (const p of points) {
-    x0 = Math.min(x0, p.x)
-    y0 = Math.min(y0, p.y)
-    x1 = Math.max(x1, p.x)
-    y1 = Math.max(y1, p.y)
+  const xs = Array.map(points, (p) => p.x)
+  const ys = Array.map(points, (p) => p.y)
+  return {
+    x0: Number.ReducerMin.combineAll(xs) - pad,
+    y0: Number.ReducerMin.combineAll(ys) - pad,
+    x1: Number.ReducerMax.combineAll(xs) + pad,
+    y1: Number.ReducerMax.combineAll(ys) + pad
   }
-  return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad }
 }
 
 const inside = (a: Area, p: Point): boolean =>
@@ -115,19 +104,11 @@ export const movedTo = (from: Point, at: Point, jitter: number): ReadonlyArray<P
 }
 
 /** `n` points uniform in the disk of radius `r` around `c` (each strictly less than `r` from it). */
-export const tremor = (random: () => number, c: Point, r: number, n: number): ReadonlyArray<Point> => {
-  const out: Array<Point> = []
-  for (let i = 0; i < n; i++) out.push(toward(c, random() * 2 * Math.PI, r * Math.sqrt(random())))
-  return out
-}
+export const tremor = (random: () => number, c: Point, r: number, n: number): ReadonlyArray<Point> =>
+  Array.makeBy(n, () => toward(c, random() * 2 * Math.PI, r * Math.sqrt(random())))
 
 /** The middle of a set of points. */
 export const middleOf = (points: ReadonlyArray<Point>): Point => {
-  let x = 0
-  let y = 0
-  for (const p of points) {
-    x = x + p.x
-    y = y + p.y
-  }
-  return points.length === 0 ? { x: 0, y: 0 } : { x: x / points.length, y: y / points.length }
+  const n = Math.max(1, points.length)
+  return { x: Number.sumAll(Array.map(points, (p) => p.x)) / n, y: Number.sumAll(Array.map(points, (p) => p.y)) / n }
 }

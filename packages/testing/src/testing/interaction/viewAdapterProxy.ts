@@ -15,8 +15,8 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { failed, passed } from "../../internal/testing/run.ts"
-import type { LawResult } from "../models.ts"
+import { failed } from "../../internal/testing/run.ts"
+import type { LawError } from "../models.ts"
 
 const LAW = "viewAdapterProxy"
 
@@ -129,28 +129,40 @@ const partingOf = (itself: Run, held: Run): Option.Option<Parting> =>
  */
 export const viewAdapterProxyLaw = <E, R>(
   run: (over: Over) => Effect.Effect<Run, E, R>
-): Effect.Effect<LawResult, E, R> =>
+): Effect.Effect<void, E | LawError, R> =>
   Effect.gen(function*() {
     const itself = yield* run(asItIs)
     const again = partingOf(itself, yield* run(asItIs))
     if (Option.isSome(again)) {
-      return failed(LAW, again.value, `two runs over the adapter itself part at ${again.value.at}: no run compares`)
+      return yield* failed(
+        LAW,
+        again.value,
+        `two runs over the adapter itself part at ${again.value.at}: no run compares`
+      )
     }
     if (itself.content.length === 0 || itself.given.length === 0) {
-      return failed(LAW, itself, "the run showed no content or gave the board nothing: the law checked nothing")
+      return yield* failed(LAW, itself, "the run showed no content or gave the board nothing: the law checked nothing")
     }
     const proxy = forwarding()
     const proxied = yield* run(proxy.over)
     if (proxy.read() === 0) {
-      return failed(LAW, proxied, "the view read nothing through the proxy: a run gives its view `over(adapter)`")
+      return yield* failed(
+        LAW,
+        proxied,
+        "the view read nothing through the proxy: a run gives its view `over(adapter)`"
+      )
     }
     const strays = proxy.strays()
     if (strays.length > 0) {
-      return failed(LAW, strays, `the view read ${Array.join(strays, ", ")}, which Board.ViewAdapter does not declare`)
+      return yield* failed(
+        LAW,
+        strays,
+        `the view read ${Array.join(strays, ", ")}, which Board.ViewAdapter does not declare`
+      )
     }
     const byProxy = partingOf(itself, proxied)
     if (Option.isSome(byProxy)) {
-      return failed(
+      return yield* failed(
         LAW,
         byProxy.value,
         `over a forwarding proxy, the view parts from its run over the adapter at ${byProxy.value.at}`
@@ -158,11 +170,11 @@ export const viewAdapterProxyLaw = <E, R>(
     }
     const byCopy = partingOf(itself, yield* run(spread))
     if (Option.isSome(byCopy)) {
-      return failed(
+      return yield* failed(
         LAW,
         byCopy.value,
         `over a spread copy, the view parts from its run over the adapter at ${byCopy.value.at}`
       )
     }
-    return passed(LAW)
+    return
   })

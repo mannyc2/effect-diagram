@@ -22,24 +22,7 @@ const laws = td.laws()
 const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 
 layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(TreeView)
-      expect(Array.map(results, (r) => r.law)).toEqual([
-        "roundTrip",
-        "drawTotal",
-        "fitSound",
-        "patchInverse",
-        "contrast",
-        "layoutHonest",
-        "nearStill",
-        "groupsCompose",
-        "paintOnly",
-        "cameraText",
-        "reducedCuts"
-      ])
-      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
-    }))
+  it.effect("passes every law", () => Testing.laws(TreeView))
 
   it.effect("the corpus law holds on Mermaid's 13 examples", () => laws.verifyCorpusEffect(docs, "treeView", 13))
 

@@ -34,24 +34,8 @@ const marks = (scene: Scene.Scene, part: string) => Array.filter(scene.marks, (m
 
 layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: the type says it has no mark.
-      const results = yield* Testing.laws(Flowchart)
-      expect(Array.map(results, (r) => r.law)).toEqual([
-        "roundTrip",
-        "drawTotal",
-        "fitSound",
-        "patchInverse",
-        "contrast",
-        "layoutHonest",
-        "nearStill",
-        "groupsCompose",
-        "paintOnly",
-        "cameraText",
-        "reducedCuts"
-      ])
-      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
-    }))
+    // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: the type says it has no mark.
+    Testing.laws(Flowchart))
 
   it.effect(
     "the corpus law holds on Mermaid's 114 examples and the two real flowcharts",
@@ -335,8 +319,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         .toEqual([
           ["pin-against-flow", "/layout/rules/1"]
         ])
-      const result = yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
-      expect([result.ok, result.message]).toEqual([true, undefined])
+      yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
     }))
 
   it.effect("breaks a word wider than its box at a case change, never leaving a line one or two characters", () =>

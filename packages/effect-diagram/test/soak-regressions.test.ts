@@ -60,14 +60,14 @@ describe("the soak's first failures, each at its cause", () => {
     it.effect("block: a space is empty cells, so the type says it has no mark", () =>
       Effect.gen(function*() {
         const space = { blocks: [{ kind: "space" }], edges: [] }
-        expect(yield* Testing.fitSound(BlockDiagram, { models: [space] })).toEqual({ law: "fitSound", ok: true })
+        yield* Testing.fitSound(BlockDiagram, { models: [space] })
       }).pipe(Effect.provide(Testing.fixedText())))
 
     for (const type of [Flowchart, Swimlane]) {
       it.effect(`${type.name}: an invisible line only spaces its ends, so the type says the same`, () =>
         Effect.gen(function*() {
           const loop = { nodes: [{ id: "." }], edges: [{ from: ".", to: ".", line: "invisible" }] }
-          expect(yield* Testing.fitSound(type, { models: [loop] })).toEqual({ law: "fitSound", ok: true })
+          yield* Testing.fitSound(type, { models: [loop] })
         }).pipe(Effect.provide(Testing.fixedText())))
     }
   })
@@ -104,10 +104,7 @@ describe("the soak's first failures, each at its cause", () => {
         expect(drawnAt(frame, "points/b")).toEqual([MIDDLE])
         expect(drawnAt(from, "points/b")).toEqual([])
         expect(drawnAt(from, "points/a")).toEqual([MIDDLE])
-        expect(yield* Testing.reducedCuts(QuadrantChart, { models: [{ points: a }, { points: b }] })).toEqual({
-          law: "reducedCuts",
-          ok: true
-        })
+        yield* Testing.reducedCuts(QuadrantChart, { models: [{ points: a }, { points: b }] })
       }).pipe(Effect.provide(Testing.fixedText())))
 
     it.effect("a dot that takes another's place: its earlier look is not where its own id stood", () =>
@@ -125,10 +122,7 @@ describe("the soak's first failures, each at its cause", () => {
         // Two marks go by b~from: the old b leaving from the top right, and the new b's earlier look, which is a's
         // dot, where a stood.
         expect(drawnAt(midFade(from, to), "points/b~from")).toEqual([high, low])
-        expect(yield* Testing.reducedCuts(QuadrantChart, { models: [{ points: a }, { points: b }] })).toEqual({
-          law: "reducedCuts",
-          ok: true
-        })
+        yield* Testing.reducedCuts(QuadrantChart, { models: [{ points: a }, { points: b }] })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 })
@@ -165,7 +159,7 @@ describe("the soak's first failures, each at its cause", () => {
         expect(Array.map(Array.filter(small, String.startsWith("rows/a#")), String.replace(/ is .*$/, ""))).toEqual([
           "rows/a#label"
         ])
-        expect(yield* Testing.cameraText(XyChart, { models: [model] })).toEqual({ law: "cameraText", ok: true })
+        yield* Testing.cameraText(XyChart, { models: [model] })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 
@@ -194,7 +188,7 @@ describe("the soak's first failures, each at its cause", () => {
         expect(bx).toBeCloseTo(0, 6)
         expect(by).toBeCloseTo(pull * Math.cos(Math.PI / 201), 6)
         expect(by).toBeCloseTo(31.301, 3)
-        expect(yield* Testing.layoutHonest(Pie, { models: [model] })).toEqual({ law: "layoutHonest", ok: true })
+        yield* Testing.layoutHonest(Pie, { models: [model] })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 
@@ -206,7 +200,7 @@ describe("the soak's first failures, each at its cause", () => {
         const model = { sets: [{ id: "~0" }] }
         const { scene } = yield* Diagram.drawTotal(Venn, model)
         expect(Array.map(scene.marks, (m) => m.id)).toEqual(["sets/~0", "sets/~0#outline", "sets/~0#label"])
-        expect(yield* Testing.reducedCuts(Venn, { models: [model] })).toEqual({ law: "reducedCuts", ok: true })
+        yield* Testing.reducedCuts(Venn, { models: [model] })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 
@@ -228,10 +222,7 @@ describe("the soak's first failures, each at its cause", () => {
             }
             const { problems, scene } = yield* Diagram.drawTotal(RequirementDiagram, model)
             expect(problems).toEqual([])
-            expect(yield* Testing.layoutHonest(RequirementDiagram, { models: [model] })).toEqual({
-              law: "layoutHonest",
-              ok: true
-            })
+            yield* Testing.layoutHonest(RequirementDiagram, { models: [model] })
             return Array.map(["requirements/.", "requirements/.-2"], (id) => {
               const [box] = drawnAt(scene, id)
               return [box?.x, box?.width]
@@ -266,10 +257,7 @@ describe("the soak's first failures, each at its cause", () => {
         // The lint threw here ("undefined is not an object (evaluating 'self.trim')"). A colour that does not read
         // has no contrast to report, and the one 14 px label is over the 11 px floor: nothing is said.
         expect(Scene.lint(scene)).toEqual([])
-        expect(yield* Testing.cameraText(ArchitectureDiagram, { models: [model] })).toEqual({
-          law: "cameraText",
-          ok: true
-        })
+        yield* Testing.cameraText(ArchitectureDiagram, { models: [model] })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 
@@ -288,10 +276,7 @@ describe("the soak's first failures, each at its cause", () => {
             { from: ".", to: ".-2", line: "solid" as const, label: "nPz^1", toLabel: "" }
           ]
         }
-        expect(yield* Testing.layoutHonest(ClassDiagram, { models: [model] })).toEqual({
-          law: "layoutHonest",
-          ok: true
-        })
+        yield* Testing.layoutHonest(ClassDiagram, { models: [model] })
         // A mutant that silently drops Nudge rules must still fail layoutHonest on the exact same model.
         const IgnoresNudge = Diagram.make(ClassDiagram.schema, {
           name: "class-ignores-nudge",
@@ -304,8 +289,7 @@ describe("the soak's first failures, each at its cause", () => {
           engines: ClassDiagram.engines,
           guide: ClassDiagram.guide
         })
-        const mutant = yield* Testing.layoutHonest(IgnoresNudge, { models: [model] })
-        expect(mutant.ok).toBe(false)
+        yield* Effect.flip(Testing.layoutHonest(IgnoresNudge, { models: [model] }))
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 
@@ -323,10 +307,7 @@ describe("the soak's first failures, each at its cause", () => {
           ],
           links: []
         }
-        expect(yield* Testing.layoutHonest(Wardley, { models: [model] })).toEqual({
-          law: "layoutHonest",
-          ok: true
-        })
+        yield* Testing.layoutHonest(Wardley, { models: [model] })
         const IgnoresNudge = Diagram.make(Wardley.schema, {
           name: "wardley-ignores-nudge",
           drawing: (m, ctx) =>
@@ -338,8 +319,7 @@ describe("the soak's first failures, each at its cause", () => {
           engines: Wardley.engines,
           guide: Wardley.guide
         })
-        const mutant = yield* Testing.layoutHonest(IgnoresNudge, { models: [model] })
-        expect(mutant.ok).toBe(false)
+        yield* Effect.flip(Testing.layoutHonest(IgnoresNudge, { models: [model] }))
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 
@@ -356,14 +336,8 @@ describe("the soak's first failures, each at its cause", () => {
           items: [],
           moves: []
         }
-        expect(
-          yield* Testing.paintOnly(Journey, { models: [journeyModel], seed: 593849, runs: 5 })
-        )
-          .toEqual({ law: "paintOnly", ok: true })
-        expect(
-          yield* Testing.paintOnly(Cynefin, { models: [cynefinModel], seed: 320499, runs: 5 })
-        )
-          .toEqual({ law: "paintOnly", ok: true })
+        yield* Testing.paintOnly(Journey, { models: [journeyModel], seed: 593849, runs: 5 })
+        yield* Testing.paintOnly(Cynefin, { models: [cynefinModel], seed: 320499, runs: 5 })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 })
@@ -394,10 +368,7 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
       expect([width("steps/A"), width("steps/."), width("flows/MVFWh")]).toEqual(
         Array.replicate(Option.some(65_536), 3)
       )
-      expect(yield* Testing.drawTotal(AgentFlow, { models: [model] })).toEqual({
-        law: "drawTotal",
-        ok: true
-      })
+      yield* Testing.drawTotal(AgentFlow, { models: [model] })
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("c4 710017: one line round boxes Number.MAX_VALUE px wide, and two whose lanes would run side by side", () =>
@@ -414,28 +385,16 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
         elements: [{ id: "iJ1tDw" }, { id: "y_h" }, { id: "f-CjyN" }, { id: "IZYd" }],
         relations: [{ from: "iJ1tDw", to: "f-CjyN" }, { from: "y_h", to: "IZYd" }]
       }
-      expect(yield* Testing.paintOnly(C4Diagram, { models: [one, two] })).toEqual({
-        law: "paintOnly",
-        ok: true
-      })
+      yield* Testing.paintOnly(C4Diagram, { models: [one, two] })
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect(
     "the seeds themselves: agentflow's drawTotal at 710020 and c4's paintOnly at 710017, 50 runs each",
     () =>
       Effect.gen(function*() {
-        expect(yield* Testing.drawTotal(AgentFlow, { seed: 710020, runs: 50 })).toEqual({
-          law: "drawTotal",
-          ok: true
-        })
-        expect(yield* Testing.paintOnly(C4Diagram, { seed: 710017, runs: 50 })).toEqual({
-          law: "paintOnly",
-          ok: true
-        })
-        expect(yield* Testing.drawTotal(C4Diagram, { seed: 910003, runs: 50 })).toEqual({
-          law: "drawTotal",
-          ok: true
-        })
+        yield* Testing.drawTotal(AgentFlow, { seed: 710020, runs: 50 })
+        yield* Testing.paintOnly(C4Diagram, { seed: 710017, runs: 50 })
+        yield* Testing.drawTotal(C4Diagram, { seed: 910003, runs: 50 })
       }).pipe(Effect.provide(Testing.fixedText())),
     60_000
   )

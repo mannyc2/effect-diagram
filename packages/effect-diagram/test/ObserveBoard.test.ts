@@ -46,7 +46,7 @@ import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as Commits from "../../board/src/internal/board/commit.ts"
 import * as Conflict from "../../board/src/internal/board/conflict.ts"
-import { gate, holding, made, type Model, MOVE, move, named, RENAME, rename, retitle } from "./board/kit.ts"
+import { crowd, gate, holding, made, type Model, MOVE, move, named, RENAME, rename, retitle } from "./board/kit.ts"
 import { model as flow } from "./catalog/flow.ts"
 import { accept, expected, initial, scenario } from "./laws/kanbanSync.ts"
 
@@ -218,24 +218,25 @@ describe("a board's changes, observed", () => {
     Effect.gen(function*() {
       const { entries, value } = yield* recorded(
         Effect.gen(function*() {
-          // A bus of one: a reader that has not taken the last event holds the next commit's transaction. Each commit
-          // says as it begins, so the test takes from the reader only once the second's transaction ran and waits.
+          // A reader that has no room left holds the next commit's transaction. Each commit says as it begins, so the
+          // test takes from the reader only once the second's transaction ran and waits.
           const committing = yield* Queue.unbounded<void>()
           const { board, live } = yield* made({ replica: "r1" }, {
-            capacity: 1,
             commit: (l, p) => Effect.andThen(Queue.offer(committing, undefined), Commits.commit(l, p))
           })
           const reader = yield* TxPubSub.subscribe(live.bus)
-          const first = yield* Effect.forkChild(board.edit(rename("Doing")), { startImmediately: true })
-          const heard = [yield* TxQueue.take(reader)]
-          yield* Fiber.join(first)
+          yield* board.edit(rename("Doing"))
           yield* Queue.take(committing)
+          // The first's Edited and Drawn, and as many more as fill the reader.
+          yield* crowd(live, live.bus.capacity - 2)
           const second = yield* Effect.forkChild(board.edit(move("done")), { startImmediately: true })
-          // The second's transaction finds the reader full (the first's Drawn) and waits: it has not ended.
+          // The second's transaction finds the reader full and waits: it has not ended.
           yield* Queue.take(committing)
           const ended = second.pollUnsafe() !== undefined
-          heard.push(yield* TxQueue.take(reader), yield* TxQueue.take(reader))
-          return { ended, version: yield* Fiber.join(second), heard: Array.map(heard, (e) => e._tag) }
+          const heard: Array<Board.Event> = []
+          for (let n = 0; n <= live.bus.capacity; n++) heard.push(yield* TxQueue.take(reader))
+          const own = Array.filter(heard, (e) => !("version" in e && e.version === -1))
+          return { ended, version: yield* Fiber.join(second), heard: Array.map(own, (e) => e._tag) }
         }).pipe(
           Effect.scoped,
           Effect.provide(Testing.fixedText()),
@@ -310,11 +311,12 @@ describe("a board's changes at their edges, observed", () => {
     Effect.gen(function*() {
       const { entries, value } = yield* recorded(
         Effect.gen(function*() {
-          // A bus of one and two readers: the edit's Edited fills both, so its Drawn, told once it has landed, waits on
-          // the second, which nobody reads. Once the first reader has the Edited, the edit waits there: interrupted.
-          const { board, live } = yield* made({ replica: "r1" }, { capacity: 1 })
-          const first = yield* TxPubSub.subscribe(live.bus)
+          // Two readers, one nobody reads, with room for one more: the edit's Edited fills it, so its Drawn, told once it
+          // has landed, waits there. Once the other reader has the Edited, the edit waits: interrupted.
+          const { board, live } = yield* made({ replica: "r1" })
           yield* TxPubSub.subscribe(live.bus)
+          yield* crowd(live, live.bus.capacity - 1)
+          const first = yield* TxPubSub.subscribe(live.bus)
           const edit = yield* Effect.forkChild(board.edit(rename("Doing")), { startImmediately: true })
           const heard = yield* TxQueue.take(first)
           yield* Fiber.interrupt(edit)

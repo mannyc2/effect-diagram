@@ -1,8 +1,7 @@
 /**
  * What a board and a stage say aloud (`A11y.Announcer`, spec 04 §3.3): a part's name, and the words for a part
  * selected, pinned or let go, picked up (a line by an end, D7), the place its drag shows (its move's own label), its
- * drop landed or put back, and a zoom. The board's view made these from the state it read till M2
- * (`ui/board/words.ts`), so a page with no view heard none of them.
+ * drop landed or put back, and a zoom.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -11,7 +10,8 @@ import * as String from "effect/String"
 
 const idOf = (key: string) =>
   Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (i) => String.slice(key, i + 1) })
-const baseId = (key: string) => String.replace(idOf(key), /#\d+$/, "")
+/** A part's id with no kind before it and no `#N` after it. */
+export const baseId = (key: string) => String.replace(idOf(key), /#\d+$/, "")
 
 /** How Space takes a part the keys reached. */
 export const PICKED = "Space picks it up."

@@ -40,7 +40,15 @@ const diagram = Option.map(Array.findFirst(Types.all, (codec) => codec.diagram.n
 const check = (seed: number) =>
   Option.match(diagram, {
     onNone: () => Effect.succeed([`${type} seed ${seed}: no built-in type is named so`]),
-    onSome: (d) => Effect.map(Testing.laws(d, { seed, runs }), (results) => failures(type, seed, results))
+    onSome: (d) =>
+      Effect.matchCauseEffect(Testing.laws(d, { seed, runs }), {
+        onSuccess: () => Effect.succeed([]),
+        // A defect is the check's own, and ends its process.
+        onFailure: (cause) =>
+          Array.every(cause.reasons, Cause.isFailReason)
+            ? Effect.succeed(failures(type, seed, cause))
+            : Effect.die(Cause.squash(cause))
+      })
   })
 
 /** What a fiber a seed left is doing: running, waiting on what (a fiber by its id), or waiting outside the program. */

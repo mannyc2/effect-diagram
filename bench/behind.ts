@@ -27,7 +27,6 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Engine from "../packages/drag/src/internal/drag/engine.ts"
-import * as Kernel from "../packages/drag/src/internal/drag/kernel.ts"
 import * as Land from "../packages/drag/src/internal/drag/land.ts"
 import * as Memory from "../packages/drag/src/internal/drag/memory.ts"
 import * as Nodes from "../packages/drag/src/internal/drag/nodes.ts"
@@ -84,7 +83,6 @@ const fresh = () =>
     grab: Memory.grabOf(scene, key, at, target.hasEnds?.(key, model) ?? false),
     feel: Memory.feelOf(Services.Feel.defaultValue(), 1, scene),
     solver: Services.levenbergMarquardt,
-    kernel: Kernel.defaultKernel,
     before: undefined,
     beforeKeys: [],
     chain: target.chain,

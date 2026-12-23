@@ -64,10 +64,7 @@ describe("Data", () => {
         expect(Result.isSuccess(text)).toBe(true)
         if (Result.isSuccess(text)) expect(read("lines", text.success)).toEqual(Result.succeed(model))
       }
-      expect(yield* Testing.roundTrip(Data.codec(Toy, "lines"), Testing.arbitrary(Toy), { runs: 200 })).toEqual({
-        law: "roundTrip",
-        ok: true
-      })
+      yield* Testing.roundTrip(Data.codec(Toy, "lines"), Testing.arbitrary(Toy), { runs: 200 })
     }))
 
   it("prints the line form from the catalog: bare parts, edges with arrows, other collections by key", () => {
@@ -136,10 +133,7 @@ describe("Data", () => {
           expect(Result.isSuccess(text), format).toBe(true)
           if (Result.isSuccess(text)) expect(read(format, text.success), format).toEqual(Result.succeed(model))
         }
-        expect(yield* Testing.roundTrip(Data.codec(Toy, format), Testing.arbitrary(Toy)), format).toEqual({
-          law: "roundTrip",
-          ok: true
-        })
+        yield* Testing.roundTrip(Data.codec(Toy, format), Testing.arbitrary(Toy))
       }
       expect(write("toml", example)).toEqual(Result.succeed(
         "title = \"Review\"\n\n[[nodes]]\nid = \"draft\"\nlabel = \"Draft\"\ngroup = \"work\"\n\n[[nodes]]\nid = \"review\"\nlabel = \"Review\"\ngroup = \"work\"\nafter = [\"draft\"]\n\n[[nodes]]\nid = \"done\"\n\n[[edges]]\nfrom = \"draft\"\nto = \"review\"\nlabel = \"submit\"\n\n[[edges]]\nid = \"ship\"\nfrom = \"work\"\nto = \"done\"\n\n[[groups]]\nid = \"work\"\nlabel = \"Work\"\n\n[[notes]]\ntype = \"text\"\nid = \"n1\"\ntext = \"two steps\"\non = \"draft\"\n"

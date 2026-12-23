@@ -24,8 +24,8 @@ import type * as Fiber from "effect/Fiber"
 import * as References from "effect/References"
 import * as Tracer from "effect/Tracer"
 import type { RebaseDecision } from "./dragTypes.ts"
-import { PROGRESS_MS } from "./kernel.ts"
 import { isFinitePoint, type Memory } from "./memory.ts"
+import { PROGRESS_MS } from "./pace.ts"
 
 /** The spans the drag makes. */
 const SESSION = "effect-diagram/drag/session"

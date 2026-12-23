@@ -45,7 +45,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { checklist, failed } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import type { LawError } from "./models.ts"
 import { fold, type Registered, type Registry, unfold } from "./visualFold.ts"
 
 const Json = /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown)
@@ -90,42 +90,43 @@ const envOf = /*#__PURE__*/ Effect.gen(function*() {
  * leaves the type as it was, a write to a member is refused, and the Schema holds none of the diagram's members.
  * Plain.
  */
-export const diagramBuilderImmutableLaw = <M, E>(diagram: Diagram.Diagram<M, E>): LawResult => {
-  const law = "diagramBuilderImmutable"
-  const schema = diagram.schema
-  const ast = schema.ast
-  const before = Array.map(Reflect.ownKeys(diagram), (k) => [k, Reflect.get(diagram, k)] as const)
-  const options = { name: diagram.name, drawing: diagram.drawing, guide: diagram.guide }
-  const remade = Diagram.make(schema, options)
-  const piped = schema.pipe(Diagram.make(options))
-  const moved = Diagram.moving(diagram, { facts: Script.Fact })
-  const written = Reflect.set(diagram, "name", `${diagram.name}-changed`)
-  const example = diagram.guide.example
-  return checklist(law, [
-    ["the diagram is frozen", Object.isFrozen(diagram)],
-    ["a write to a member is refused", !written && diagram.name === options.name],
-    ["the diagram is no Schema (it holds one at .schema)", !Predicate.hasProperty(diagram, "ast")],
-    ["make keeps the Schema it was given", remade.schema === schema && piped.schema === schema],
-    ["make gives a new diagram", remade !== diagram && piped !== diagram && Diagram.isDiagram(remade)],
-    ["moving gives a new diagram over the same Schema", moved !== diagram && moved.schema === schema],
-    ["moving leaves the type without a motion", !Predicate.hasProperty(diagram, "motion")],
-    ["the Schema is unchanged", schema.ast === ast && diagram.schema === schema],
-    [
-      "the Schema holds none of the diagram's members",
-      !Predicate.hasProperty(schema, "catalog") && !Predicate.hasProperty(schema, "drawing")
-    ],
-    [
-      "every member is as it was",
-      Array.every(before, ([k, v]) => Object.is(Reflect.get(diagram, k), v)) &&
-      Reflect.ownKeys(diagram).length === before.length
-    ],
-    ["the Schema still checks the guide example", Schema.is(schema)(example)],
-    [
-      "differ applies its own diff",
-      Equal.equals(diagram.differ.patch(example, diagram.differ.diff(example, example)), example)
-    ]
-  ])
-}
+export const diagramBuilderImmutableLaw = <M, E>(diagram: Diagram.Diagram<M, E>): Effect.Effect<void, LawError> =>
+  Effect.suspend(() => {
+    const law = "diagramBuilderImmutable"
+    const schema = diagram.schema
+    const ast = schema.ast
+    const before = Array.map(Reflect.ownKeys(diagram), (k) => [k, Reflect.get(diagram, k)] as const)
+    const options = { name: diagram.name, drawing: diagram.drawing, guide: diagram.guide }
+    const remade = Diagram.make(schema, options)
+    const piped = schema.pipe(Diagram.make(options))
+    const moved = Diagram.moving(diagram, { facts: Script.Fact })
+    const written = Reflect.set(diagram, "name", `${diagram.name}-changed`)
+    const example = diagram.guide.example
+    return checklist(law, [
+      ["the diagram is frozen", Object.isFrozen(diagram)],
+      ["a write to a member is refused", !written && diagram.name === options.name],
+      ["the diagram is no Schema (it holds one at .schema)", !Predicate.hasProperty(diagram, "ast")],
+      ["make keeps the Schema it was given", remade.schema === schema && piped.schema === schema],
+      ["make gives a new diagram", remade !== diagram && piped !== diagram && Diagram.isDiagram(remade)],
+      ["moving gives a new diagram over the same Schema", moved !== diagram && moved.schema === schema],
+      ["moving leaves the type without a motion", !Predicate.hasProperty(diagram, "motion")],
+      ["the Schema is unchanged", schema.ast === ast && diagram.schema === schema],
+      [
+        "the Schema holds none of the diagram's members",
+        !Predicate.hasProperty(schema, "catalog") && !Predicate.hasProperty(schema, "drawing")
+      ],
+      [
+        "every member is as it was",
+        Array.every(before, ([k, v]) => Object.is(Reflect.get(diagram, k), v)) &&
+        Reflect.ownKeys(diagram).length === before.length
+      ],
+      ["the Schema still checks the guide example", Schema.is(schema)(example)],
+      [
+        "differ applies its own diff",
+        Equal.equals(diagram.differ.patch(example, diagram.differ.diff(example, example)), example)
+      ]
+    ])
+  })
 
 // ── 2. Public Visual ────────────────────────────────────────────────────────
 
@@ -181,21 +182,21 @@ export const diagramUsesPublicVisualLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
   options?: { readonly toVisual?: ToVisual | undefined }
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "diagramUsesPublicVisual"
     const drawn = yield* Effect.exit(Diagram.draw(diagram, model))
-    if (Exit.isFailure(drawn)) return failed(law, undefined, `the draw failed: ${Cause.pretty(drawn.cause)}`)
+    if (Exit.isFailure(drawn)) return yield* failed(law, undefined, `the draw failed: ${Cause.pretty(drawn.cause)}`)
     const { form, prepared, scene } = drawn.value
     const env = yield* envOf
     const compiled = yield* Effect.exit(
       Effect.flatMap((options?.toVisual ?? byDiagram)(diagram, model, env), (visual) => Visual.prepare(visual))
     )
     if (Exit.isFailure(compiled)) {
-      return failed(law, undefined, `the visual did not compile: ${Cause.pretty(compiled.cause)}`)
+      return yield* failed(law, undefined, `the visual did not compile: ${Cause.pretty(compiled.cause)}`)
     }
     const missed = unreached(scene, compiled.value)
-    return checklist(law, [
+    return yield* checklist(law, [
       [
         "Visual.compile(Diagram.toVisual(d, m)) equals Diagram.draw(d, m).scene",
         Equal.equals(Visual.evaluate(compiled.value), scene)
@@ -254,12 +255,14 @@ export const visualFoldRoundTripLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
   options?: { readonly write?: ((visual: Visual.Visual) => string) | undefined }
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "visualFoldRoundTrip"
     const write = options?.write ?? fold
     const made = yield* Effect.exit(Diagram.toVisual(diagram, model, yield* envOf))
-    if (Exit.isFailure(made)) return failed(law, undefined, `the model did not draw: ${Cause.pretty(made.cause)}`)
+    if (Exit.isFailure(made)) {
+      return yield* failed(law, undefined, `the model did not draw: ${Cause.pretty(made.cause)}`)
+    }
     const visual = made.value
     const framed = Visual.customLayout({
       key: FRAME,
@@ -273,9 +276,9 @@ export const visualFoldRoundTripLaw = <M, E>(
     const registry: Registry = new Map([[FRAME, frame]])
     const back = unfold(write(visual), registry)
     const backFramed = unfold(write(framed), registry)
-    if (Result.isFailure(back)) return failed(law, undefined, `the visual did not read back: ${back.failure}`)
+    if (Result.isFailure(back)) return yield* failed(law, undefined, `the visual did not read back: ${back.failure}`)
     if (Result.isFailure(backFramed)) {
-      return failed(law, undefined, `the framed visual did not read back: ${backFramed.failure}`)
+      return yield* failed(law, undefined, `the framed visual did not read back: ${backFramed.failure}`)
     }
     const prepared = yield* Effect.exit(
       Effect.all([
@@ -286,13 +289,13 @@ export const visualFoldRoundTripLaw = <M, E>(
       ], { concurrency: 1 })
     )
     if (Exit.isFailure(prepared)) {
-      return failed(law, undefined, `a visual did not compile: ${Cause.pretty(prepared.cause)}`)
+      return yield* failed(law, undefined, `a visual did not compile: ${Cause.pretty(prepared.cause)}`)
     }
     const [direct, read, framedScene, readFramed] = prepared.value
     const scene = Visual.evaluate(direct)
     const unregistered = unfold(write(framed), new Map())
     const otherVersion = unfold(write(framed), new Map([[FRAME, { ...frame, version: 2 }]]))
-    return checklist(law, [
+    return yield* checklist(law, [
       ["a visual read back compiles to the same scene", sameScene(scene, Visual.evaluate(read))],
       [
         "a visual read back reaches every part by its key at the same box",
@@ -344,7 +347,7 @@ export const drawSeparatesDefectLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
   options?: { readonly draw?: Draw | undefined }
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+): Effect.Effect<void, LawError, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "drawSeparatesDefect"
     const draw = options?.draw ?? drawByDiagram
@@ -370,7 +373,7 @@ export const drawSeparatesDefectLaw = <M, E>(
     const tight = Kernel.limits({ maxUnits: 1 })
     const over = yield* Effect.exit(Effect.provideService(draw(diagram, model), Kernel.Budget, tight))
     const overTotal = yield* Effect.provideService(Diagram.drawTotal(diagram, model), Kernel.Budget, tight)
-    return checklist(law, [
+    return yield* checklist(law, [
       ["a drawing that throws dies", diedOnly(died)],
       ["a drawing whose run throws in a step dies", diedOnly(diedLater)],
       [

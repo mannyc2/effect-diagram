@@ -29,7 +29,6 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import * as Boards from "../../../board/src/internal/board/board.ts"
 import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
 import { within } from "../board/kit.ts"
 import { sceneAt, type Slider } from "../drag/slider.ts"
@@ -49,9 +48,12 @@ type Maker<M> = Testing.InteractionLaws.BoardMaker<M, Text.TextMetrics>
 const boardFor = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) =>
   Board.makeRecorded(diagram)(model, options)
 
-/** Broken: a board that forks the fibers it runs for its life detached, outside its scope (its `fork` seam). */
+/** Broken: a board one of whose fibers, a follower of its camera, is forked detached, outside its scope. */
 const detached = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) =>
-  Boards.makeRecorded(diagram, model, options, { fork: (effect) => Effect.forkDetach(effect) })
+  Effect.tap(
+    Board.makeRecorded(diagram)(model, options),
+    ({ board }) => Effect.forkDetach(Stream.runDrain(SubscriptionRef.changes(board.camera)))
+  )
 
 /** The slider's stage (`../stage/kit.ts`): a 10 × 10 knob centred at (50, 50) on a 300 × 100 track. */
 const slider = stageOf()
@@ -117,60 +119,41 @@ const firstFrame = playingWithDrag((stage, clip) =>
     : Effect.void
 )
 
-const OK = (law: string) => ({ law, ok: true })
-
 describe("InteractionLaws, suite 6: a film handing off to a press, and a board's scope closing", () => {
   it.effect("stagePlayToInteractHandoffLaw holds on the slider's stage", () =>
-    Effect.gen(function*() {
-      expect(yield* InteractionLaws.stagePlayToInteractHandoffLaw(slider)).toEqual(OK("stagePlayToInteractHandoffLaw"))
-    }))
+    InteractionLaws.stagePlayToInteractHandoffLaw(slider))
 
   it.effect("stagePlayToInteractHandoffLaw fails on a drag started from the film's last frame, and a film played on", () =>
     Effect.gen(function*() {
       // The first case: 75 ms into the 300 ms film, it holds the knob 4 px right and 3 px down (40% and 30% of its
       // 10 px); its last frame is the stage's drawing, so a drag started there moves the knob hypot(4, 3) = 5 px.
-      const last = yield* InteractionLaws.stagePlayToInteractHandoffLaw(fromLastFrame)
-      expect([last.ok, last.message]).toEqual([
-        false,
+      const last = yield* Effect.flip(InteractionLaws.stagePlayToInteractHandoffLaw(fromLastFrame))
+      expect(last.message).toBe(
         "a press 75 ms into the film moved knob 5 px: the drag did not start from the scene on screen"
-      ])
-      const on = yield* InteractionLaws.stagePlayToInteractHandoffLaw(playingOn)
-      expect([on.ok, on.message]).toEqual([
-        false,
-        "a press 75 ms into the film left the film playing: its play did not end"
-      ])
+      )
+      const on = yield* Effect.flip(InteractionLaws.stagePlayToInteractHandoffLaw(playingOn))
+      expect(on.message).toBe("a press 75 ms into the film left the film playing: its play did not end")
     }))
 
   it.effect("stagePlayToInteractHandoffLaw fails on a film played over the drag in hand, and on one showing a frame", () =>
     Effect.gen(function*() {
-      const over = yield* InteractionLaws.stagePlayToInteractHandoffLaw(overDrag)
-      expect([over.ok, over.message]).toEqual([
-        false,
-        "a film played with knob in hand played on: its play did not complete at once"
-      ])
-      const first = yield* InteractionLaws.stagePlayToInteractHandoffLaw(firstFrame)
-      expect([first.ok, first.message]).toEqual([false, "a film played with knob in hand showed over the drag"])
+      const over = yield* Effect.flip(InteractionLaws.stagePlayToInteractHandoffLaw(overDrag))
+      expect(over.message).toBe("a film played with knob in hand played on: its play did not complete at once")
+      const first = yield* Effect.flip(InteractionLaws.stagePlayToInteractHandoffLaw(firstFrame))
+      expect(first.message).toBe("a film played with knob in hand showed over the drag")
     }))
 
   it.effect("boardScopeZeroLeakLaw holds on the board for a kanban and a flowchart", () =>
     Effect.gen(function*() {
-      expect(yield* InteractionLaws.boardScopeZeroLeakLaw(Kanban, boardFor(Kanban))).toEqual(
-        OK("boardScopeZeroLeakLaw")
-      )
-      expect(yield* InteractionLaws.boardScopeZeroLeakLaw(Flowchart, boardFor(Flowchart))).toEqual(
-        OK("boardScopeZeroLeakLaw")
-      )
+      yield* InteractionLaws.boardScopeZeroLeakLaw(Kanban, boardFor(Kanban))
+      yield* InteractionLaws.boardScopeZeroLeakLaw(Flowchart, boardFor(Flowchart))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("boardScopeZeroLeakLaw fails on a board that forks its fibers detached from its scope", () =>
     Effect.gen(function*() {
-      // Detached, one of the board's own fibers never ends: the one that follows the camera's changes, which never end.
-      // The one that keeps each commit in the store ends with the outbox, which the close shuts.
-      const leaked = yield* InteractionLaws.boardScopeZeroLeakLaw(Kanban, detached(Kanban))
-      expect([leaked.ok, leaked.message]).toEqual([
-        false,
-        expect.stringMatching(/^1 of \d+ fibers were left running once the board's scope closed$/)
-      ])
+      // The camera's changes never end, so nor does the fiber detached to follow them.
+      const leaked = yield* Effect.flip(InteractionLaws.boardScopeZeroLeakLaw(Kanban, detached(Kanban)))
+      expect(leaked.message).toMatch(/^1 of \d+ fibers were left running once the board's scope closed$/)
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 

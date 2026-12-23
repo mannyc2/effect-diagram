@@ -1,6 +1,6 @@
 /**
  * A kanban board for the commit core's tests, made by the board's own `make` so a test can plant a mutant at its
- * seams (`Seams`): how a change commits, how a mark names the history, how far a reader of `events` may fall behind.
+ * seams (`Seams`): how a change commits, how a mark names the history, how a drag meets a change.
  * Its changes are named by what they touch: A renames the column Todo, B moves the card docs, and a retitle names the
  * card docs, so the model says which changes stand.
  */
@@ -15,6 +15,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as Boards from "../../../board/src/internal/board/board.ts"
 import * as Commits from "../../../board/src/internal/board/commit.ts"
@@ -127,6 +128,12 @@ export const split = (between: (patch: Patch.Patch) => Effect.Effect<void>): Com
     const hoverGone = yield* publish(live)
     return isLanded(outcome) ? { ...outcome, hoverGone } : outcome
   })
+
+/** `n` events no change made, told on a board's bus: a reader that does not read them has room for that many fewer. */
+export const crowd = (live: Live<Model, unknown>, n: number): Effect.Effect<void> =>
+  Effect.asVoid(
+    Effect.repeat(TxPubSub.publish(live.bus, { _tag: "Drawn", version: -1, provisional: false }), { times: n - 1 })
+  )
 
 /** Waits, never to go on, the first time it runs, `reached` then; later it passes at once. */
 export const once = (reached: Deferred.Deferred<void>): Effect.Effect<void> => {

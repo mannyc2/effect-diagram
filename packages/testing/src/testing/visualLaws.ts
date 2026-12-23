@@ -51,7 +51,7 @@ import {
 import { CardSchema, GUIDE_NAMED, LayoutSchema, namedVisual, twice } from "../internal/testing/named.ts"
 import { broken, brokenIf, check } from "../internal/testing/run.ts"
 import { int } from "../internal/testing/schemas.ts"
-import type { LawOptions, LawResult } from "./models.ts"
+import type { LawError, LawOptions } from "./models.ts"
 
 /** How a Visual law runs: how many visuals it draws, from which seed, a replay token, and the look. */
 export type VisualLawOptions = Pick<LawOptions, "runs" | "seed" | "replay" | "look">
@@ -103,7 +103,7 @@ const sameSet = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
  * at different gaps) get the same made-up id, and still fail with `Overconstrained` naming two owners apart, each the
  * id of one of them.
  */
-export const ownership = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const ownership = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check("ownership", boxes(2), [GUIDE], (bs) =>
     Effect.gen(function*() {
       const refs = refsOf(bs)
@@ -144,7 +144,7 @@ export const ownership = (options?: VisualLawOptions): Effect.Effect<LawResult, 
     }), options)
 
 /** Relations reading what each other write: `Cycle`, listing the cycle's members and no other relation. */
-export const cycle = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const cycle = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check("cycle", boxes(2), [GUIDE], (bs) =>
     Effect.gen(function*() {
       const refs = refsOf(bs)
@@ -234,7 +234,7 @@ const byKey: Order.Order<readonly [number, number]> = /*#__PURE__*/ Order.mapInp
  * Independent relations, declared in any order: an `Equal` scene, in which each relation holds. Over boxes free in a
  * canvas and boxes each in a canvas of its own in centred columns, which the relations reach across.
  */
-export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check(
     "prepareDeterminism",
     Arbitrary.schema(OrderSchema),
@@ -274,7 +274,7 @@ export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<La
  * `localize(qualify(v, p))`: no name inside resolves outside, short or qualified, for a relation or `boxOf`; and the
  * sealed visual prepared on its own, as the root, shows `boxOf` none of them either.
  */
-export const localizeSeals = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const localizeSeals = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check("localizeSeals", boxes(1), [GUIDE], (bs) =>
     Effect.gen(function*() {
       const refs = refsOf(bs)
@@ -333,7 +333,7 @@ const edited = (bs: ReadonlyArray<Box>, e: Edit): ReadonlyArray<Box> =>
  * finds a subtree by its hash and checks it with `Equal`, so a visual built with its modifiers in another order (an id
  * and an opacity, either first) is `Equal` to it and hashes alike; the steps are built in either order in turn.
  */
-export const cacheSound = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const cacheSound = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check<readonly [Array<Box>, Array<Edit>], Text.TextMetrics>(
     "cacheSound",
     Arbitrary.all([boxes(1), Arbitrary.array(Arbitrary.schema(EditSchema), { maxLength: 6 })]),
@@ -373,7 +373,7 @@ export const cacheSound = (options?: VisualLawOptions): Effect.Effect<LawResult,
  * (a slot in its right half) or a ring (its hole the first contour): a connector ends on its outer side, which for each
  * of these is its box's, not on a slot's wall or the hole's edge inside it.
  */
-export const connectAttached = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const connectAttached = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check(
     "connectAttached",
     Arbitrary.schema(AttachSchema),
@@ -478,7 +478,7 @@ const allFinite = (u: unknown): boolean =>
  * Every mark of a stacked, gridded, padded or framed visual lies within the scene's size, its numbers finite: boxes
  * placed either side of a canvas's origin (in a canvas of its own too) and a surround of some, all or none of them.
  */
-export const bounds = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const bounds = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check<readonly [Array<Box>, Shape], Text.TextMetrics>(
     "bounds",
     Arbitrary.all([boxes(1), Arbitrary.schema(ShapeSchema)]),
@@ -532,7 +532,7 @@ const apart = (scene: Scene.Scene): Option.Option<string> => {
  * is listed once: in the scene drawn, in that scene drawn again with a visual behind it (`withBackdrop(fromScene(s),
  * v)`), and in it taken apart, its marks in front of it emptied of them (as a diagram's drawing compiles back).
  */
-export const contiguousGroups = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const contiguousGroups = (options?: VisualLawOptions): Effect.Effect<void, LawError, Text.TextMetrics> =>
   check("contiguousGroups", boxes(2), [GUIDE], (bs) =>
     Effect.gen(function*() {
       const refs = refsOf(bs)
@@ -587,7 +587,7 @@ export interface IdsOptions extends VisualLawOptions {
  * surround, maybe drawn twice as localized copies (whose ids, unlike their names, are not sealed). With `scenes`, over
  * those drawings instead.
  */
-export const idsOnce = (options?: IdsOptions): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+export const idsOnce = (options?: IdsOptions): Effect.Effect<void, LawError, Text.TextMetrics> => {
   const onceIn = (scene: Scene.Scene, at: unknown) => brokenIf(at, twice(scene))
   if (options?.scenes !== undefined) {
     return check("idsOnce", undefined, options.scenes, ([name, scene]) => onceIn(scene, name), options)

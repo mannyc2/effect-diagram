@@ -19,17 +19,11 @@ import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
-import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
-import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { cases } from "../feel/stops.ts"
-import type { Starter } from "./p4.ts"
+import { planted } from "./plant.ts"
 import { continuous, knobAt, moveTo, pressAt, sample, type Slider, slider, STOPS, stops } from "./slider.ts"
-
-/** The real engine, as every caller gets it. */
-const real: Starter = (target, options) => Drag.start(target, options)
 
 /** `next` sent, once a preview answers it. */
 const answered = <S, A>(s: Drag.Session<S, A>, next: Drag.PointerSample) =>
@@ -37,13 +31,13 @@ const answered = <S, A>(s: Drag.Session<S, A>, next: Drag.PointerSample) =>
 
 describe("closest({ lockPast }): the stop shown holds outright while the pointer is within lockPast of it", () => {
   // Pressed at 100, between the stops 110 and 130 with no stickiness, then moved to 106, 121 and 126.
-  const matchIds = (start: Starter, lockPast: number | undefined) =>
+  const matchIds = (lockPast: number | undefined) =>
     Effect.scoped(Effect.gen(function*() {
       const spec = Drag.closest(
         Array.map([110, 130], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) })),
         { stickiness: 0, lockPast }
       )
-      const s = yield* start(slider({ spec: () => spec }), pressAt(100))
+      const s = yield* Drag.start(slider({ spec: () => spec }), pressAt(100))
       return yield* Effect.forEach([[106, 1], [121, 2], [126, 3]] as const, ([x, seq]) =>
         Effect.map(moveTo(s, x, 50, seq), (p) => p.matchId), { concurrency: 1 })
     }))
@@ -52,22 +46,20 @@ describe("closest({ lockPast }): the stop shown holds outright while the pointer
     Effect.gen(function*() {
       // At 106, 110 is nearer (4 px against 24). At 121, 130 is nearer (9 against 11) and would win with no
       // stickiness, but 110 is within 15 px, so it holds. At 126, 110 is 16 px off, past lockPast: 130 (4 px) wins.
-      expect(yield* matchIds(real, 15)).toEqual(["value=110", "value=110", "value=130"])
-      // Without lockPast each pick is the nearer, and so with the match's hold dropped (the kernel's `hysteresis`).
-      expect(yield* matchIds(real, undefined)).toEqual(["value=110", "value=130", "value=130"])
-      const holdless = makeEngine({ ...defaultKernel, hysteresis: false })
-      expect(yield* matchIds(holdless, 15)).toEqual(["value=110", "value=130", "value=130"])
+      expect(yield* matchIds(15)).toEqual(["value=110", "value=110", "value=130"])
+      // Without lockPast nothing holds: each pick is the nearer.
+      expect(yield* matchIds(undefined)).toEqual(["value=110", "value=130", "value=130"])
     }))
 })
 
 describe("whenFar({ gapIn, gapOut }): the background comes on past gapOut and goes off again only inside gapIn", () => {
-  // Pressed at 100: the stop 150, with the start as the background past 40 px from it and till back within 20.
-  const matchIds = (start: Starter) =>
+  // Pressed at 100: the stop 150, with the start as the background past 40 px from it and till back within `gapIn`.
+  const matchIds = (gapIn: number) =>
     Effect.scoped(Effect.gen(function*() {
       const spec = Drag.state<Slider>({ value: 150 }, { guess: knobAt(150) }).pipe(
-        Drag.whenFar(Drag.state<Slider>({ value: 100 }, { guess: knobAt(100) }), { gapIn: 20, gapOut: 40 })
+        Drag.whenFar(Drag.state<Slider>({ value: 100 }, { guess: knobAt(100) }), { gapIn, gapOut: 40 })
       )
-      const s = yield* start(slider({ spec: () => spec }), pressAt(100))
+      const s = yield* Drag.start(slider({ spec: () => spec }), pressAt(100))
       return yield* Effect.forEach([[130, 1], [195, 2], [175, 3], [165, 4], [185, 5]] as const, ([x, seq]) =>
         Effect.map(moveTo(s, x, 50, seq), (p) => p.matchId), { concurrency: 1 })
     }))
@@ -77,10 +69,9 @@ describe("whenFar({ gapIn, gapOut }): the background comes on past gapOut and go
       // 150 is 20 px off at 130 (within gapOut: the stop), 45 at 195 (past it: the start, matched as ""), 25 at
       // 175 (outside gapIn: still the start), 15 at 165 (inside it: the stop) and 35 at 185 (within gapOut: still
       // the stop).
-      expect(yield* matchIds(real)).toEqual(["value=150", "", "", "value=150", "value=150"])
-      // With the match's hold dropped, the background turns at gapOut both ways: back at 175 already.
-      const holdless = makeEngine({ ...defaultKernel, hysteresis: false })
-      expect(yield* matchIds(holdless)).toEqual(["value=150", "", "value=150", "value=150", "value=150"])
+      expect(yield* matchIds(20)).toEqual(["value=150", "", "", "value=150", "value=150"])
+      // With no band between the gaps, the background turns at gapOut both ways: back at 175 already.
+      expect(yield* matchIds(40)).toEqual(["value=150", "", "value=150", "value=150", "value=150"])
     }))
 })
 
@@ -255,16 +246,6 @@ const nearest = (hold: boolean) =>
 /** The laws that read only a continuous preview (a vary's, a between's), which a drag between stops never shows. */
 const CONTINUOUS: ReadonlyArray<DragTesting.Law> = ["follow", "blend", "betweenExactAtVertices", "betweenFarField"]
 
-/** The suite's driver over the engine with the match's hold dropped (the kernel's `hysteresis`), as a law's mutant. */
-const holdless: Driver = {
-  start: makeEngine({ ...defaultKernel, hysteresis: false }),
-  reach: Drag.reach,
-  mainMarks: Drag.mainMarks,
-  grabOf: Drag.grabOf,
-  grabPoint: Drag.grabPoint,
-  feel: Drag.Feel
-}
-
 describe("custom: an operator of one's own is held to the feel laws as the built-in ones are", () => {
   it.effect("the nearest stop, holding the one shown, keeps every law a drag between stops reaches; small rejects it unheld on an engine that holds nothing", () =>
     Effect.gen(function*() {
@@ -277,7 +258,9 @@ describe("custom: an operator of one's own is held to the feel laws as the built
       )
       // With no hold in the operator nor in the engine, swaying across the switch between two stops turns the match
       // back within less than the stickiness.
-      const [small] = yield* feelWith(holdless)(slider({ spec: () => nearest(false) }), cases, { laws: ["small"] })
+      const [small] = yield* feelWith(planted({ holdless: true }))(slider({ spec: () => nearest(false) }), cases, {
+        laws: ["small"]
+      })
       expect(small?.ok).toBe(false)
       expect(small?.message).toContain("the match went ")
     }))

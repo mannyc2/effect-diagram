@@ -23,7 +23,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { guarded, outcome } from "../internal/testing/run.ts"
-import type { LawResult } from "./models.ts"
+import type { LawError } from "./models.ts"
 
 const JsonText = /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown)
 const writeArgs = /*#__PURE__*/ Schema.encodeUnknownEffect(JsonText)
@@ -99,7 +99,7 @@ const runOnce = (diagram: Diagram.Any, errs: boolean) =>
  */
 export const agUiStreamProtocolLaw = (
   diagram: Diagram.Any
-): Effect.Effect<LawResult, never, Text.TextMetrics | Text.Fonts> =>
+): Effect.Effect<void, LawError, Text.TextMetrics | Text.Fonts> =>
   guarded(
     "agUiStreamProtocolLaw",
     Effect.gen(function*() {
@@ -135,6 +135,6 @@ export const agUiStreamProtocolLaw = (
         : failed[0]?.type !== "RUN_STARTED" || failed.at(-1)?.type !== "RUN_ERROR"
         ? `a model that erred gave ${Array.join(Array.map(failed, (e) => e.type), ", ")}`
         : undefined
-      return outcome("agUiStreamProtocolLaw", broke, { types, provisional: drawn.length })
+      return yield* outcome("agUiStreamProtocolLaw", broke, { types, provisional: drawn.length })
     })
   )

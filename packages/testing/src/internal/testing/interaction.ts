@@ -22,8 +22,7 @@ import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { arbitrary, type LawOptions, type LawResult } from "../../testing/models.ts"
-import type { Key } from "../../testing/session.ts"
+import { arbitrary, type LawError, type LawOptions } from "../../testing/models.ts"
 import { centreOf, dist } from "./measure.ts"
 import { check, given, type Holds } from "./run.ts"
 import { isEdited } from "./tags.ts"
@@ -56,7 +55,10 @@ export interface Hands<M> {
    * pointer `id` (1 unless given).
    */
   readonly pointer: (tag: "Down" | "Move" | "Up" | "Cancel", at: Scene.Point, id?: number) => Effect.Effect<Board.Input>
-  readonly key: (key: Key, shift?: boolean) => Effect.Effect<Board.Input>
+  readonly key: (
+    key: Extract<Board.Input, { readonly _tag: "Key" }>["key"],
+    shift?: boolean
+  ) => Effect.Effect<Board.Input>
 }
 
 /** Hands on a board a law made. */
@@ -179,7 +181,7 @@ export const overModelsDrawn = <M, E, A, R>(
   extra: (model: M) => Arbitrary.Arbitrary<A>,
   holds: Holds<readonly [M, A], R>,
   options: LawOptions | undefined
-): Effect.Effect<LawResult, never, R> =>
+): Effect.Effect<void, LawError, R> =>
   Effect.gen(function*() {
     const seed = options?.seed ?? 1
     const draw = (model: M, i: number) =>

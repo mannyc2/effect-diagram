@@ -83,32 +83,23 @@ import {
 } from "./live.ts"
 import { Origin, type Outgoing, Persistence } from "./persistence.ts"
 import { reactiveOf } from "./reactive.ts"
-import { dragCamera, home } from "./space.ts"
+import { home } from "./space.ts"
 import { percentOf, zoomed } from "./words.ts"
 
 /** The events a slow reader of `events`, or the entries a slow store, may fall behind by before commits wait for it. */
 const CAPACITY = 256
 
-/** How the board forks a fiber it runs for its life: in its scope, so the scope's close ends it. */
-export type Fork = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<Fiber.Fiber<A, E>, never, Scope.Scope | R>
-
-const forkScoped: Fork = (effect) => Effect.forkScoped(effect)
-
 /**
  * Seams for planted mutants (`test/board/`, `test/interaction/`), each the board's own when absent: how a change
- * commits, how a mark names the history, how far a reader of `events` may fall behind, how a drag in hand meets a
- * change landed under it, how a drag reads the board's camera, how many rounds the bindings react in, and how the
- * board forks the fibers it runs for its life. A film's board (`cast.ts`) is made by three more: the drawing it stands
- * at, in place of a fresh one, how long its frames are, and whether its reader asks for less motion.
+ * commits, how a mark names the history, how a drag in hand meets a change landed under it, and how many rounds the
+ * bindings react in. A film's board (`cast.ts`) is made by three more: the drawing it stands at, in place of a fresh
+ * one, how long its frames are, and whether its reader asks for less motion.
  */
 export interface Seams {
   readonly commit?: Commit | undefined
   readonly marks?: Histories.Marks | undefined
-  readonly capacity?: number | undefined
   readonly decide?: Conflict.Rule | undefined
-  readonly camera?: ((camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera) | undefined
   readonly rounds?: number | undefined
-  readonly fork?: Fork | undefined
   readonly first?: Pick<Drawn, "scene" | "problems"> | undefined
   readonly frame?: number | undefined
   readonly reduced?: (() => boolean) | undefined
@@ -219,7 +210,7 @@ const liveFor = <M, E, R>(
       mailbox: yield* Queue.bounded<Message>(MAILBOX),
       camera: yield* SubscriptionRef.make(camera),
       committed: yield* TxRef.make<Base<M>>({ doc, drawn, landed: [] }),
-      bus: yield* TxPubSub.bounded<Event>(seams.capacity ?? CAPACITY),
+      bus: yield* TxPubSub.bounded<Event>(CAPACITY),
       outbox: Option.isSome(yield* Effect.serviceOption(Persistence))
         ? yield* TxQueue.bounded<Outgoing>(CAPACITY)
         : undefined,
@@ -236,7 +227,6 @@ const liveFor = <M, E, R>(
       marks: seams.marks ?? Histories.byId,
       commit: seams.commit ?? Commits.commit,
       decide: seams.decide ?? Conflict.decide,
-      dragCamera: seams.camera ?? dragCamera,
       frame: seams.frame ?? 16,
       reduced: seams.reduced ?? (() =>
         Option.match(preferences, {
@@ -267,7 +257,7 @@ const liveFor = <M, E, R>(
  * commit that finds the outbox full waits for the store. The close shuts the outbox once it finds it empty, so a commit
  * that waited then has its entry kept too, and one made after the close waits for no store.
  */
-const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
+const keep = <M, E>(live: Live<M, E>) =>
   Effect.gen(function*() {
     const store = yield* Effect.serviceOption(Persistence)
     const outbox = live.outbox
@@ -284,7 +274,7 @@ const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
         ? Effect.void
         : Effect.andThen(Effect.forEach(rest, append, { concurrency: 1, discard: true }), emptied))
     yield* Effect.addFinalizer(() => emptied)
-    yield* fork(
+    yield* Effect.forkScoped(
       Effect.forever(Effect.uninterruptibleMask((restore) =>
         Effect.andThen(Effect.flatMap(restore(TxQueue.peek(outbox)), append), TxQueue.take(outbox))
       ))
@@ -431,7 +421,6 @@ export const make = <M, E, R>(
   Effect.gen(function*() {
     const { live, theme } = yield* liveFor(diagram, model, options, log, seams)
     yield* formed(live)
-    const fork = seams.fork ?? forkScoped
     const mailbox = live.mailbox
     const host = hostOf(live)
     yield* Effect.addFinalizer(() =>
@@ -446,8 +435,8 @@ export const make = <M, E, R>(
         { concurrency: 1, discard: true }
       )
     )
-    yield* keep(live, fork)
-    yield* fork(
+    yield* keep(live)
+    yield* Effect.forkScoped(
       Effect.forever(Effect.flatMap(Queue.take(mailbox), (message) => handling(live, stepped(live, host, message))))
     )
     const input = (event: Input) => offered(live, event)
@@ -460,9 +449,11 @@ export const make = <M, E, R>(
           ? Effect.void
           : FiberHandle.run(resizing, reform(live, width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid))
     const camera = live.camera
-    yield* fork(followed(live))
+    yield* Effect.forkScoped(followed(live))
     if (Option.isSome(theme)) {
-      yield* fork(Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next)))
+      yield* Effect.forkScoped(
+        Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next))
+      )
     }
     return { board: boardOf(live, input, resize, camera), live }
   })

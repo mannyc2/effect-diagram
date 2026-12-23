@@ -12,6 +12,7 @@ import * as Array from "effect/Array"
 import { zoneToward } from "./hull.ts"
 import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
 import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown, type VaryMemory } from "./memory.ts"
+import { admission } from "./pace.ts"
 import { paceTo, sameNumbers, showNumbers } from "./solve.ts"
 
 type Point = Scene.Point
@@ -118,7 +119,7 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
   if (!(elapsed > 0)) return
   const { admit, admitMs } = m.feel
   m.t = t
-  const paid = m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
+  const paid = admission(admit * Math.min(1, elapsed / admitMs), admit)
   glide(m, paid)
   restVary(m, paid)
   glideHeld(m, paid)
@@ -217,8 +218,8 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   // Tremor pays by time, but on a walk of steps under the jitter, which reads as tremor every other sample.
   const rests = tremor && !walks(m.trail, p, jitter)
   const paid = rests
-    ? m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
-    : m.kernel.admission(hyp(p, m.pointer), admit)
+    ? admission(admit * Math.min(1, elapsed / admitMs), admit)
+    : admission(hyp(p, m.pointer), admit)
   // What the rest pays the numbers a vary shows, beyond what the move explains.
   for (const v of m.varies.values()) v.rest = rests ? paid : 0
   if (!tremor) {
@@ -233,7 +234,7 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   const held = heldAt(m, p)
   const was = matchIdOf(m)
   const last = m.switched
-  const back = !tremor && m.kernel.hysteresis && last !== undefined && hyp(held, last.at) < last.within &&
+  const back = !tremor && last !== undefined && hyp(held, last.at) < last.within &&
     matchIdOf(m, decide(m, p, { commit: false, hold: false }).active) === last.from
   m.shown = decide(m, p, { commit: true, hold: tremor || back })
   if (matchIdOf(m) !== was) m.switched = { at: held, from: was, within: m.shown.within ?? m.feel.stickiness }

@@ -6,20 +6,33 @@
  * same, and a continuous state's scene within half a screen px).
  */
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import { check, fail, HZ120, land, move, moveAt, type Run, type Seen, settle, settledPreview, walk } from "../drive.ts"
+import {
+  check,
+  fail,
+  goTo,
+  holds,
+  HZ120,
+  land,
+  move,
+  moveAt,
+  type Run,
+  type Seen,
+  settle,
+  settledPreview,
+  walk
+} from "../drive.ts"
 import { startsOf, walkKeeping } from "../epochs.ts"
-import { anchorPoints, atZoom, idsOf, pairsOf, pressAt, ready, session } from "../look.ts"
+import { anchorPoints, atZoom, pairsOf, pressAt, readySession, session, settleFrames } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
 import { ratesNear } from "../rate.ts"
-import { drawnOf, hyp, lerp, mostChanged, type Point, rng, toScreen, toward } from "../space.ts"
-import { glides, settleFrames } from "./continuous.ts"
+import { hyp, lerp, mostChanged, type Point, rng, toScreen, toward } from "../space.ts"
+import { glides } from "./continuous.ts"
 
 // ── small ─────────────────────────────────────────────────────────────────────
 
@@ -30,35 +43,27 @@ interface Switch {
   readonly to: string
 }
 
-const switchesOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<Switch> => {
-  const out: Array<Switch> = []
-  for (let i = 1; i < seen.length; i++) {
-    const a = seen[i - 1]
-    const b = seen[i]
-    if (a === undefined || b === undefined || a.preview.matchId === b.preview.matchId) continue
-    out.push({ at: b.sample.at, from: a.preview.matchId, to: b.preview.matchId })
-  }
-  return out
-}
+const switchesOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<Switch> =>
+  Array.flatMap(
+    Array.window(seen, 2),
+    ([a, b]) =>
+      a.preview.matchId === b.preview.matchId
+        ? []
+        : [{ at: b.sample.at, from: a.preview.matchId, to: b.preview.matchId }]
+  )
 
 /** No chatter: the match goes back to what it showed before a switch only after `stickinessPx` of the pointer's travel. */
 const noChatter = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
-    const switches = switchesOf(run.seen)
-    for (let k = 1; k < switches.length; k++) {
-      const a = switches[k - 1]
-      const b = switches[k]
-      if (a === undefined || b === undefined || b.to !== a.from) continue
+    for (const [a, b] of Array.window(switchesOf(run.seen), 2)) {
+      if (b.to !== a.from) continue
       const d = hyp(a.at, b.at)
-      yield* check(
+      yield* holds(
+        ctx,
         d >= ctx.feel.stickinessPx - 1e-6,
         `the match went ${a.from} → ${a.to} → ${b.to} in ${d.toFixed(2)} px`,
-        () => ({
-          there: a.at,
-          back: b.at
-        })
+        () => ({ there: a.at, back: b.at })
       )
-      ctx.tally.checked += 1
     }
   })
 
@@ -77,36 +82,26 @@ const sway = (at: Point, dir: Point, sticky: number): ReadonlyArray<Point> =>
  */
 export const small = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(pairsOf(ctx), ([a, b]) =>
-    session(ctx, { opened: true }, (run) =>
-      Effect.gen(function*() {
-        yield* ready(ctx, run)
-        const from = toScreen(ctx.zoom, a)
-        const to = toScreen(ctx.zoom, b)
-        const step = ctx.feel.jitterPx + 0.5
-        yield* walk(run, line(run.sample.at, from, 6), HZ120)
-        const start = run.seen.length - 1
-        const specs = yield* walkKeeping(run, line(from, to, step), HZ120)
-        const d = hyp(from, to)
-        const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d }
-        for (const s of switchesOf(run.seen.slice(start)).slice(0, 4)) {
-          yield* walk(run, through(run.sample.at, sway(s.at, dir, ctx.feel.stickinessPx), step), HZ120)
-        }
-        yield* noChatter(ctx, run)
-        yield* glides(ctx, run, ratesNear(ctx, startsOf(ctx, run.seen, specs)))
-      })), { concurrency: 1, discard: true })
+    readySession(ctx, function*(run) {
+      const from = toScreen(ctx.zoom, a)
+      const to = toScreen(ctx.zoom, b)
+      const step = ctx.feel.jitterPx + 0.5
+      yield* goTo(run, from)
+      const start = run.seen.length - 1
+      const specs = yield* walkKeeping(run, line(from, to, step))
+      const d = hyp(from, to)
+      const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d }
+      for (const s of switchesOf(run.seen.slice(start)).slice(0, 4)) {
+        yield* walk(run, through(run.sample.at, sway(s.at, dir, ctx.feel.stickinessPx), step))
+      }
+      yield* noChatter(ctx, run)
+      yield* glides(ctx, run, ratesNear(ctx, yield* startsOf(ctx, run.seen, specs)))
+    }), { concurrency: 1, discard: true })
 
 // ── zoomInvariance ────────────────────────────────────────────────────────────
 
 /** The resolution a switch point is found to, in screen px. */
 const FINE = 0.25
-
-/** Leads the pointer from the press along `lead` once every render has landed and been admitted; what shows there. */
-const led = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, lead: ReadonlyArray<Point>) =>
-  Effect.gen(function*() {
-    yield* ready(ctx, run)
-    yield* walk(run, lead, HZ120)
-    return run.last
-  })
 
 /** Whether the match changed from one preview to the next: a continuous state's own id moving on is not a switch. */
 const switched = <A>(from: Drag.Preview<A>, to: Drag.Preview<A>): boolean =>
@@ -129,28 +124,28 @@ const firstChange = <S, A, R, E>(ctx: Ctx<S, A, R, E>, lead: ReadonlyArray<Point
     const len = hyp(from, to)
     const coarse = ctx.feel.jitterPx + 0.5
     const at = (d: number) => lerp(from, to, Number.clamp(d, { minimum: 0, maximum: len }) / len)
-    const found = yield* session(ctx, { opened: true }, (run) =>
-      Effect.gen(function*() {
-        const shown = yield* led(ctx, run, lead)
-        for (let d = coarse; d < len + coarse; d += coarse) {
-          const p = yield* move(run, at(d), HZ120)
-          if (switched(shown, p)) return Option.some({ d: Math.min(d, len), from: shown.matchId, to: p.matchId })
-        }
-        return Option.none<Change>()
-      }))
+    const found = yield* readySession(ctx, function*(run) {
+      yield* walk(run, lead)
+      const shown = run.last
+      for (let d = coarse; d < len + coarse; d += coarse) {
+        const p = yield* move(run, at(d))
+        if (switched(shown, p)) return Option.some<Change>({ d: Math.min(d, len), from: shown.matchId, to: p.matchId })
+      }
+      return Option.none<Change>()
+    })
     if (Option.isNone(found)) return found
-    const end = found.value
-    return yield* session(ctx, { opened: true }, (run) =>
-      Effect.gen(function*() {
-        const shown = yield* led(ctx, run, lead)
-        for (let d = coarse; d <= end.d - coarse + 1e-9; d += coarse) yield* move(run, at(d), HZ120)
-        for (let d = end.d - coarse + FINE; d < end.d + 1e-9; d += FINE) {
-          yield* move(run, at(d - coarse), HZ120)
-          const p = yield* move(run, at(d), HZ120)
-          if (switched(shown, p)) return Option.some({ d, from: shown.matchId, to: p.matchId })
-        }
-        return Option.some(end)
-      }))
+    const end = found.value.d
+    return yield* readySession(ctx, function*(run) {
+      yield* walk(run, lead)
+      const shown = run.last
+      for (let d = coarse; d <= end - coarse + 1e-9; d += coarse) yield* move(run, at(d))
+      for (let d = end - coarse + FINE; d < end + 1e-9; d += FINE) {
+        yield* move(run, at(d - coarse))
+        const p = yield* move(run, at(d))
+        if (switched(shown, p)) return Option.some({ d, from: shown.matchId, to: p.matchId })
+      }
+      return found
+    })
   })
 
 /**
@@ -158,7 +153,7 @@ const firstChange = <S, A, R, E>(ctx: Ctx<S, A, R, E>, lead: ReadonlyArray<Point
  * the start (its own place and a `whenFar` home, say), each shown as the start.
  */
 const namesOne = <S, A, R, E>(ctx: Ctx<S, A, R, E>, id: string): boolean =>
-  id !== "" || Array.filter(ctx.listed, (l) => Equal.equals(l.state, ctx.state)).length < 2
+  id !== "" || Array.countBy(ctx.listed, (l) => Equal.equals(l.state, ctx.state)) < 2
 
 /**
  * The hysteresis band between two anchors, in screen px: where the match changes going there, less where it changes
@@ -183,9 +178,6 @@ const band = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Point, b: Point) =>
         : Option.none())
   })
 
-const sameIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
-  a.length === b.length && Array.every(a, (x, i) => x === b[i])
-
 /**
  * `zoomInvariance`: every feel distance is screen px (drag-semantics §7), so at every zoom but 1, each hysteresis band
  * between an anchor and its neighbour, where the matches show their states hand over directly (`band`), is as wide on
@@ -201,12 +193,12 @@ export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const wide = yield* band(ctx, a, b)
       const wide1 = yield* band(one, a, b)
       if (Option.isNone(wide) || Option.isNone(wide1)) continue
-      yield* check(
+      yield* holds(
+        ctx,
         Math.abs(wide.value - wide1.value) <= 3 * FINE,
         `a band is ${wide.value.toFixed(2)} screen px wide at zoom ${ctx.zoom}, ${wide1.value.toFixed(2)} at zoom 1`,
         () => ({ between: [a, b] })
       )
-      ctx.tally.checked += 1
     }
   })
 
@@ -221,45 +213,31 @@ export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
   const press = pressAt(ctx)
   const stops = shuffle(ctx.random, anchorPoints(ctx)).slice(0, 4)
-  const out: Array<Point> = []
-  let from = press
-  for (const stop of stops) {
-    out.push(...line(from, stop, 3), stop)
-    from = stop
-  }
-  const before = out.length > 2 ? out[out.length - 3] ?? press : press
-  let at = from
-  let step = 1.5
+  const walked = Array.flatMap(stops, (stop, i) => [...line(stops[i - 1] ?? press, stop, 3), stop])
+  const from = Option.getOrElse(Array.last(stops), () => press)
+  const before = walked[walked.length - 3] ?? press
   const angle = hyp(before, from) < 1e-6 ? ctx.random() * 2 * Math.PI : Math.atan2(from.y - before.y, from.x - before.x)
-  for (let i = 0; i < 9; i++) {
-    at = toward(at, angle, step)
-    out.push(at)
-    step *= 1.5
-  }
+  const past = Array.scan(Array.range(1, 9), from, (at, i) => toward(at, angle, 1.5 ** i))
+  const out = [...walked, ...Array.drop(past, 1)]
   return out.length % 2 === 0 ? out : [press, ...out]
 }
 
 /**
- * The path at 120 Hz, or at 60 Hz with every other point coalesced into the sample after it: matches and velocity, and
- * the match each preview showed, the first at the press.
+ * The path at 120 Hz, or at 60 Hz with every other point coalesced into the sample after it: the velocity it ends with,
+ * and the match each preview showed, the first at the press.
  */
 const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, sixty: boolean) =>
-  session(ctx, { opened: true }, (run) =>
-    Effect.gen(function*() {
-      yield* ready(ctx, run)
-      const from = run.seen.length - 1
-      if (!sixty) yield* walk(run, path, HZ120)
-      for (let i = 1; sixty && i < path.length; i += 2) {
-        const merged = path[i - 1]
-        const p = path[i]
-        if (merged === undefined || p === undefined) continue
-        // The times the 120 Hz run sends, to the bit: a fit's window edge falls on a sample's time.
-        const t = run.sample.t + HZ120
-        yield* moveAt(run, p, t + HZ120, [{ at: merged, t }])
-      }
-      const seen = run.seen.slice(from)
-      return { ids: idsOf(seen), matches: Array.map(seen, (s) => s.preview.matchId), velocity: run.last.velocity }
-    }))
+  readySession(ctx, function*(run) {
+    const from = run.seen.length - 1
+    if (!sixty) yield* walk(run, path)
+    for (const [merged, p] of sixty ? Array.chunksOf(path, 2) : []) {
+      if (p === undefined) continue
+      // The times the 120 Hz run sends, to the bit: a fit's window edge falls on a sample's time.
+      const t = run.sample.t + HZ120
+      yield* moveAt(run, p, t + HZ120, [{ at: merged, t }])
+    }
+    return { matches: Array.map(run.seen.slice(from), (s) => s.preview.matchId), velocity: run.last.velocity }
+  })
 
 /**
  * The path cut where its 120 Hz samples first change the match at a step under `stickinessPx`, `matches` theirs from
@@ -270,94 +248,71 @@ const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, si
  */
 const backOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, matches: ReadonlyArray<string>) => {
   const points = [pressAt(ctx), ...path]
-  for (let k = 0; k < path.length; k++) {
-    const back = points[k]
-    const at = points[k + 1]
+  for (const [k, [back, at]] of Array.window(points, 2).entries()) {
     const to = matches[k + 1]
-    if (back === undefined || at === undefined || to === undefined || to === matches[k]) continue
-    if (hyp(back, at) >= ctx.feel.stickinessPx) continue
+    if (to === undefined || to === matches[k] || hyp(back, at) >= ctx.feel.stickinessPx) continue
     return Option.some({ to, path: [...path.slice(0, k), ...(k % 2 === 0 ? [] : [back]), at, back] })
   }
   return Option.none()
 }
 
-const speed = (v: Point): number => Math.hypot(v.x, v.y)
-
 /**
- * The matches a 120 Hz run showed where a 60 Hz frame of its path ends, each run of one match once: `matches` are its
- * own from the press on, so the press and every second point after it. A frame shows one preview, its end's. A state
- * the pointer enters at the point a frame coalesces and leaves by that frame's end is matched in turn (drag-semantics
- * §8) and never shown at 60 Hz, whatever the engine: stops 15 px apart on the screen, in a frame that travels 28 px.
+ * A path at both rates, each run of one match once: they match alike, or the law fails, saying `what` does not. Of the
+ * 120 Hz run, those where a 60 Hz frame ends, the press and every second point after it: a frame shows one preview, its
+ * end's, and a state the pointer enters at the point a frame coalesces and leaves by that frame's end is matched in turn
+ * (drag-semantics §8) and never shown at 60 Hz, whatever the engine: stops 15 px apart on the screen, in a frame that
+ * travels 28 px.
  */
-const atFrameEnds = (matches: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Array.dedupeAdjacent(Array.filter(matches, (_, i) => i % 2 === 0))
+const atBothRates = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, what: string) =>
+  Effect.gen(function*() {
+    const fast = yield* atRate(ctx, path, false)
+    const slow = yield* atRate(ctx, path, true)
+    const at120 = Array.dedupeAdjacent(Array.filter(fast.matches, (_, i) => i % 2 === 0))
+    const at60 = Array.dedupeAdjacent(slow.matches)
+    yield* check(
+      Equal.equals(at120, at60),
+      `${what} matches differently at 120 Hz and at 60 Hz`,
+      () => ({ at120, at60 })
+    )
+    return { fast, slow }
+  })
 
 /**
  * `rateInvariance`: one path sent at 120 Hz and at 60 Hz with every other point coalesced shows the same deduplicated
- * matches at the points both sample (`atFrameEnds`) and gives a release velocity within 5%; and sent back a step where
+ * matches at the points both sample (`atBothRates`) and gives a release velocity within 5%; and sent back a step where
  * its match first changes (`backOf`), so a coalesced point alone crosses into a state, the same deduplicated matches
  * there too.
  */
 export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
     const path = ratePath(ctx)
-    const fast = yield* atRate(ctx, path, false)
-    const slow = yield* atRate(ctx, path, true)
-    const ends = atFrameEnds(fast.matches)
-    yield* check(sameIds(ends, slow.ids), "one path matches differently at 120 Hz and at 60 Hz", () => ({
-      at120: ends,
-      at60: slow.ids
-    }))
-    const gap = speed({ x: fast.velocity.x - slow.velocity.x, y: fast.velocity.y - slow.velocity.y })
-    const allowed = 0.05 * Math.max(speed(fast.velocity), speed(slow.velocity)) + 1e-3
-    yield* check(
-      gap <= allowed,
+    const { fast, slow } = yield* atBothRates(ctx, path, "one path")
+    const gap = hyp(fast.velocity, slow.velocity)
+    const speed = (v: Point) => Math.hypot(v.x, v.y)
+    yield* holds(
+      ctx,
+      gap <= 0.05 * Math.max(speed(fast.velocity), speed(slow.velocity)) + 1e-3,
       `the release velocity differs by ${gap.toFixed(4)} px/ms between 120 Hz and 60 Hz`,
-      () => ({
-        at120: fast.velocity,
-        at60: slow.velocity
-      })
+      () => ({ at120: fast.velocity, at60: slow.velocity })
     )
-    ctx.tally.checked += 1
     const back = backOf(ctx, path, fast.matches)
     if (Option.isNone(back)) return
-    const there = yield* atRate(ctx, back.value.path, false)
-    const coalesced = yield* atRate(ctx, back.value.path, true)
     const to = back.value.to === "" ? "the start" : back.value.to
-    const held = atFrameEnds(there.matches)
-    yield* check(
-      sameIds(held, coalesced.ids),
-      `a path crossing into ${to} at a coalesced point alone, and back, matches differently at 120 Hz and at 60 Hz`,
-      () => ({ at120: held, at60: coalesced.ids })
-    )
+    yield* atBothRates(ctx, back.value.path, `a path crossing into ${to} at a coalesced point alone, and back,`)
     ctx.tally.checked += 1
   })
 
 // ── order ─────────────────────────────────────────────────────────────────────
 
 /**
- * When the renders land: each as soon as it is asked, or every one held from the press till the pointer is at the
- * stop, let through there one at a time as `pick` says (`name`d for a counterexample), and held again through the
- * tour till the drag settles.
+ * When the renders land: each as soon as it is asked, or, with a `pick`, every one held from the press till the pointer
+ * is at the stop, let through there one at a time as `pick` says, and held again through the tour till the drag
+ * settles; and how, for a counterexample.
  */
-type Landing =
-  | { readonly _tag: "AsAsked" }
-  | { readonly _tag: "AtStop"; readonly name: string; readonly pick: (waiting: number) => number }
-
-/** How a landing lets the renders through, told apart by tag. */
-const { $is: isLanding, $match: matchLanding } = /*#__PURE__*/ Data.taggedEnum<Landing>()
-
-/** Renders landing as the drag asks for them. */
-const isAsAsked = /*#__PURE__*/ isLanding("AsAsked")
-
-/** Renders held till the stop, let through there one at a time. */
-const isAtStop = /*#__PURE__*/ isLanding("AtStop")
-
-/** How a landing lets the renders through, for a counterexample. */
-const howOf = /*#__PURE__*/ matchLanding({
-  AsAsked: () => "landing as asked",
-  AtStop: (landing) => `held till the stop and let through ${landing.name}`
-})
+interface Landing {
+  readonly how: string
+  readonly pick?: (waiting: number) => number
+}
 
 /**
  * Lets the renders held till the stop `at` through there one at a time, as `pick` says, a sample at the stop after
@@ -374,7 +329,7 @@ const landAtStop = <S, A, R, E>(
     let asked = run.gate.jobs.length
     let inRow = 0
     while (yield* land(run, pick)) {
-      yield* move(run, at, HZ120)
+      yield* move(run, at)
       inRow = run.gate.jobs.length > asked ? inRow + 1 : 0
       asked = run.gate.jobs.length
       if (inRow < settleFrames(ctx)) continue
@@ -387,21 +342,19 @@ const landAtStop = <S, A, R, E>(
  * One arrival: the drag led to `at`, a tour and back, and `2 · admitMs` at rest, its renders landing as `landing`
  * says. The settled preview, and the most renders that waited at once when one was let through at the stop.
  */
-const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, landing: Landing) =>
-  session(ctx, { opened: isAsAsked(landing) }, (run) =>
-    Effect.gen(function*() {
-      let most = 0
-      const pick = (waiting: number) => {
-        most = Math.max(most, waiting)
-        return isAtStop(landing) ? landing.pick(waiting) : 0
-      }
-      yield* walk(run, line(pressAt(ctx), at, 6), HZ120)
-      yield* landAtStop(ctx, run, at, pick)
-      yield* walk(run, through(at, [tour, at], 6), HZ120)
-      yield* settle(run)
-      for (let i = 0; i < settleFrames(ctx); i++) yield* move(run, at, HZ120)
-      return { end: yield* settledPreview(run), most }
-    }))
+const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, { pick }: Landing) =>
+  session(ctx, { opened: pick === undefined }, function*(run) {
+    let most = 0
+    yield* goTo(run, at)
+    yield* landAtStop(ctx, run, at, (waiting) => {
+      most = Math.max(most, waiting)
+      return pick?.(waiting) ?? 0
+    })
+    yield* walk(run, through(at, [tour, at], 6))
+    yield* settle(run)
+    yield* walk(run, Array.replicate(at, settleFrames(ctx)))
+    return { end: yield* settledPreview(run), most }
+  })
 
 /** An arrival's settled preview, with how its renders landed, for a counterexample. */
 type Arrived<A> = readonly [how: string, end: Drag.Preview<A>]
@@ -414,15 +367,14 @@ const agree = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, [how, end]: Arrived<
       `the renders ${how} settled the match on ${end.matchId}, not on ${first.matchId} as the renders ${other} do`,
       () => ({ at })
     )
-    if (end.continuous && first.continuous) {
-      const most = mostChanged(drawnOf(first.scene), drawnOf(end.scene), ctx.zoom, ctx.diag)
-      yield* check(
-        most.change <= 0.5,
-        `the renders ${how} moved mark ${most.id} ${most.change.toFixed(2)} px from where the renders ${other} put it`,
-        () => ({ at })
-      )
-    }
-    ctx.tally.checked += 1
+    const both = end.continuous && first.continuous
+    const most = both ? mostChanged(ctx, first.scene, end.scene) : { id: "", change: 0 }
+    yield* holds(
+      ctx,
+      most.change <= 0.5,
+      `the renders ${how} moved mark ${most.id} ${most.change.toFixed(2)} px from where the renders ${other} put it`,
+      () => ({ at })
+    )
   })
 
 /**
@@ -440,20 +392,24 @@ export const order = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     Effect.gen(function*() {
       const tour = toward(at, ctx.random() * 2 * Math.PI, 1.2 * ctx.feel.admitPx)
       const seeds = Array.makeBy(3, () => Math.floor(ctx.random() * 2 ** 32))
+      const held = (name: string, pick: (n: number) => number): Landing => ({
+        how: `held till the stop and let through ${name}`,
+        pick
+      })
       const landings: ReadonlyArray<Landing> = [
-        { _tag: "AsAsked" },
-        { _tag: "AtStop", name: "first-asked first", pick: () => 0 },
-        { _tag: "AtStop", name: "last-asked first", pick: (n) => n - 1 },
-        ...Array.map(seeds, (seed): Landing => {
+        { how: "landing as asked" },
+        held("first-asked first", () => 0),
+        held("last-asked first", (n) => n - 1),
+        ...Array.map(seeds, (seed) => {
           const random = rng(seed)
-          return { _tag: "AtStop", name: `in the order seed ${seed} picks`, pick: (n) => Math.floor(random() * n) }
+          return held(`in the order seed ${seed} picks`, (n) => Math.floor(random() * n))
         })
       ]
       const ends: Array<Arrived<A>> = []
       for (const landing of landings) {
         const { end, most } = yield* arrival(ctx, at, tour, landing)
-        for (const before of ends) yield* agree(ctx, at, [howOf(landing), end], before)
-        ends.push([howOf(landing), end])
-        if (isAtStop(landing) && most <= 1) break
+        for (const before of ends) yield* agree(ctx, at, [landing.how, end], before)
+        ends.push([landing.how, end])
+        if (landing.pick !== undefined && most <= 1) break
       }
     }), { concurrency: 1, discard: true })

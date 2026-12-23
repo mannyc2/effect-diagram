@@ -55,10 +55,10 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
-import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { vi } from "vitest"
 import { isPath } from "../tags.ts"
 import type { Starter } from "./p4.ts"
+import { start } from "./plant.ts"
 import {
   boxOf,
   continuous,
@@ -72,6 +72,11 @@ import {
   slider,
   stops
 } from "./slider.ts"
+
+vi.mock(
+  "../../../drag/src/internal/drag/view.ts",
+  async (real) => (await import("./rules.ts")).broken(await real<object>())
+)
 
 /** A mark's centre as drawn (every group's map applied), x. */
 const centreX = (p: Drag.Preview<Slider>, id: string): number => {
@@ -170,7 +175,7 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab,
    * the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at u = 0.1: 104 was guessed at
    * (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own state, drawn as the new
    * scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99, every frame, as tremor
-   * holds what shows. Now it asks as a respec does, and 100 is matched; a kernel asking at the pointer (`regrab: false`)
+   * holds what shows. Now it asks as a respec does, and 100 is matched; a target asked at the pointer
    * shows the start, 104, again, the knob kept where the edit found it on screen, at 95 (EDIT_MOVES_HELD's fix, below;
    * before it, at 99). With the feel's stickiness the first match after the edit holds 104, the new start, 4 px off: that is
    * EDIT_MOVES_HELD's, below.
@@ -180,8 +185,13 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab,
     () =>
       Effect.gen(function*() {
         expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(["value=100", 95], 17))
-        const atPointer = makeEngine({ ...defaultKernel, regrab: false })
-        expect(yield* regeneratedKnobs(atPointer, byGrab(0))).toEqual(Array.replicate(["", 95], 17))
+        // The pointer never leaves (100, 50): asked there, whatever point the drag asks at.
+        const target = byGrab(0)
+        const atPointer = Drag.target<Slider>({
+          ...target,
+          specAt: (state, scene, part) => target.specAt(state, scene, part, { x: 100, y: 50 })
+        })
+        expect(yield* regeneratedKnobs(Drag.start, atPointer)).toEqual(Array.replicate(["", 95], 17))
       })
   )
 })
@@ -257,13 +267,13 @@ describe("COALESCED: a 60 Hz move matches at each point coalesced into it, then 
    * is 9 px nearer than 100, past the 8 px stickiness, and takes it; 108 and 105 hold it (100 is 3 px nearer at most);
    * at 102, 100 is 9 px nearer and takes it back: "", value=113, "". Law 12 sends the same path at 60 Hz, every other
    * point coalesced into the next sample (103 into 106, 111 into 108, 105 into 102), and asks for the same deduplicated
-   * matches. The engine matched a move at its `at` alone (kernel.ts `defaultKernel.matched`; engine.ts runs `step` on
-   * each point it gives), the coalesced points feeding the velocity only, so 111 was never matched and the start held
+   * matches. The engine matched a move at its `at` alone (engine.ts now runs `step` on
+   * each), the coalesced points feeding the velocity only, so 111 was never matched and the start held
    * at 106, 108 and 102: "". Now it matches each coalesced point in turn, then the move's own: the 120 Hz matches, and
-   * the docs body's `rateInvariance` holds. A kernel matching a move at its `at` alone gives "" at 60 Hz again.
+   * the docs body's `rateInvariance` holds. A drag matching a move at its `at` alone gives "" at 60 Hz again.
    */
   it.effect(
-    "a path out and back, sent at 60 Hz with every other point coalesced, matches the stop it crossed at a coalesced point, as at 120 Hz (kernel.ts defaultKernel.matched)",
+    "a path out and back, sent at 60 Hz with every other point coalesced, matches the stop it crossed at a coalesced point, as at 120 Hz",
     () =>
       Effect.gen(function*() {
         const path = [103, 106, 111, 108, 105, 102]
@@ -288,7 +298,7 @@ describe("COALESCED: a 60 Hz move matches at each point coalesced into it, then 
             return { at120: Array.dedupeAdjacent(at120), at60: Array.dedupeAdjacent(at60) }
           }))
         expect(yield* matches(Drag.start)).toEqual({ at120: ["", "value=113", ""], at60: ["", "value=113", ""] })
-        const atItsOwn = makeEngine({ ...defaultKernel, matched: (s) => [{ at: s.at, t: s.t }] })
+        const atItsOwn = start({ uncoalesced: true })
         expect(yield* matches(atItsOwn)).toEqual({ at120: ["", "value=113", ""], at60: [""] })
       })
   )
@@ -697,7 +707,7 @@ describe("FACE_FOLLOW: a step past two stops the pointer cannot tell apart is sh
    * 189.74 px over 0.51 would be 372.03): they are twins, which the pointer cannot tell apart, and glides lets a step
    * that passes both change each mark as much more as they change it (`Twins`): the lamp 189.74 px, the knob 0.51. The
    * step on from 100 to 100.51 passes both, so glides allows the lamp 2 × 19.99 × 0.51 + 0.5 + 189.74 = 210.63 px:
-   * 100.51's render, landing, dims it by 189.74, the knob 0.51 px on. Shown at once, as with the kernel's `fadeIn`
+   * 100.51's render, landing, dims it by 189.74, the knob 0.51 px on. Shown at once, as with `landingFade`
    * off, the settled preview draws the knob under the pointer and the lamp at 0.4: [100.51, 0.4]. The engine reads the
    * twins the pointer passed since the render drawn last changed, at 100, as glides does (view.ts `twinsPassed`).
    * Counting nothing for them, it faded in the lamp's 189.74 px, past the 20.89 that the step's 0.51 px of travel
@@ -708,7 +718,7 @@ describe("FACE_FOLLOW: a step past two stops the pointer cannot tell apart is sh
   it.effect("the step to 100.51, past the twins 100 and 100.51, is shown at once: the knob at 100.51 and the lamp at 0.4, as with fadeIn off", () =>
     Effect.gen(function*() {
       expect(yield* atNear(Drag.start)).toEqual([100.51, 0.4])
-      expect(yield* atNear(makeEngine({ ...defaultKernel, fadeIn: false }))).toEqual([100.51, 0.4])
+      expect(yield* atNear(start({ landingFade: () => undefined }))).toEqual([100.51, 0.4])
     }))
 
   it.effect(

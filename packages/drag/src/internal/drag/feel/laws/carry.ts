@@ -9,6 +9,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import type * as Drag from "../../../../Drag.ts"
@@ -16,45 +17,36 @@ import { type Ctx, drawn } from "../context.ts"
 import {
   check,
   command,
+  holds,
   HZ120,
-  land,
-  move,
+  rest,
   type Run,
-  sameOption,
   type Seen,
   settle,
   settledPreview,
   summary,
   turns
 } from "../drive.ts"
-import { anchorPoints, heldGrip, heldIn, pressAt, screenAnchors, session } from "../look.ts"
+import { anchorPoints, heldIn, missOf, pressAt, screenAnchors, session, settleFrames } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
-import { type Drawn, drawnOf, hyp, lerp, markChange, mostChanged, partMarks, type Point } from "../space.ts"
-import { settleFrames } from "./continuous.ts"
-import { anyOf, walkLanding } from "./stamps.ts"
+import { drawnOf, hyp, lerp, markChange, mostChanged, partMarks, type Point } from "../space.ts"
+import { walkLanding } from "./stamps.ts"
 
 // ── handoff ───────────────────────────────────────────────────────────────────
 
 /** How fast `handoff` walks: 3 px a frame at 120 Hz. */
 const PACE = 3
 
-/** How far the grab is from the pointer in a preview, on the screen; infinite where the preview does not draw it. */
-const missOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, s: Seen<A>): number =>
-  Option.match(heldGrip(ctx, s.preview), { onNone: () => Infinity, onSome: (g) => hyp(g, s.sample.at) })
-
 /**
- * Whether the grab had been following the pointer before preview `i`: under it (within half a px) at the last two
- * places the pointer was, a px or more apart.
+ * Whether the grab had been following the pointer before a preview at `here`: under it (within half a px) at the last
+ * two places the pointer was, a px or more apart, in `before`.
  */
-const following = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>, i: number): boolean => {
+const following = <S, A, R, E>(ctx: Ctx<S, A, R, E>, before: ReadonlyArray<Seen<A>>, here: Point): boolean => {
   const places: Array<Seen<A>> = []
-  const here = seen[i]?.sample.at
-  for (let j = i - 1; j >= 0 && places.length < 2 && here !== undefined; j--) {
-    const s = seen[j]
-    const last = places[places.length - 1]?.sample.at ?? here
-    if (s !== undefined && hyp(s.sample.at, last) >= 1) places.push(s)
+  for (const s of Array.reverse(before)) {
+    if (places.length < 2 && hyp(s.sample.at, places.at(-1)?.sample.at ?? here) >= 1) places.push(s)
   }
-  return places.length === 2 && Array.every(places, (s) => missOf(ctx, s) <= 0.5)
+  return places.length === 2 && Array.every(places, (s) => missOf(ctx, s.preview, s.sample.at) <= 0.5)
 }
 
 /**
@@ -63,29 +55,25 @@ const following = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>
  */
 const carried = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>, velocity: Point) =>
   Effect.gen(function*() {
-    for (let i = 0; i < seen.length; i++) {
-      const s = seen[i]
-      if (s === undefined) continue
-      const p = s.preview
+    for (const [i, { preview: p, sample, why }] of seen.entries()) {
       yield* check(
         partMarks(p.scene, heldIn(ctx, p)).size > 0,
         "a preview does not draw the held part",
         () => summary(p)
       )
-      if (seen[i - 1] !== undefined && seen[i - 1]?.preview.matchId !== p.matchId && following(ctx, seen, i)) {
-        const miss = missOf(ctx, s)
+      const before = seen.slice(0, i)
+      if (i > 0 && seen[i - 1]?.preview.matchId !== p.matchId && following(ctx, before, sample.at)) {
+        const miss = missOf(ctx, p, sample.at)
         yield* check(miss <= 0.5, `the grab left the pointer by ${miss.toFixed(2)} px`, () => summary(p))
       }
-      if (s.why === "start") continue
-      const gap = Math.hypot(p.velocity.x - velocity.x, p.velocity.y - velocity.y)
-      yield* check(
-        gap <= 0.1 * Math.hypot(velocity.x, velocity.y) + 0.01,
-        `the velocity is (${p.velocity.x.toFixed(3)}, ${p.velocity.y.toFixed(3)}), the pointer's (${
-          velocity.x.toFixed(3)
-        }, ${velocity.y.toFixed(3)}) px/ms`,
-        () => ({ preview: summary(p), after: s.why })
+      if (why === "start") continue
+      const said = (v: Point) => `(${v.x.toFixed(3)}, ${v.y.toFixed(3)})`
+      yield* holds(
+        ctx,
+        hyp(p.velocity, velocity) <= 0.1 * Math.hypot(velocity.x, velocity.y) + 0.01,
+        `the velocity is ${said(p.velocity)}, the pointer's ${said(velocity)} px/ms`,
+        () => ({ preview: summary(p), after: why })
       )
-      ctx.tally.checked += 1
     }
   })
 
@@ -95,31 +83,23 @@ const carried = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>,
  * pointer's (within 10%) at every preview, a switch's too.
  */
 export const handoff = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  Effect.forEach(
-    shuffle(ctx.random, screenAnchors(ctx)).slice(0, 4),
-    (a) =>
-      session(ctx, {}, (run) =>
-        Effect.gen(function*() {
-          const press = pressAt(ctx)
-          const d = hyp(press, a.at)
-          if (d < 1) return
-          const path = line(press, lerp(press, a.at, (d + 30) / d), PACE)
-          const first = path[0] ?? press
-          yield* walkLanding(ctx, run, path, 3)
-          yield* carried(ctx, run.seen, { x: (first.x - press.x) / HZ120, y: (first.y - press.y) / HZ120 })
-        })),
-    { concurrency: 1, discard: true }
-  )
+  Effect.forEach(shuffle(ctx.random, screenAnchors(ctx)).slice(0, 4), (a) =>
+    session(ctx, {}, function*(run) {
+      const press = pressAt(ctx)
+      const d = hyp(press, a.at)
+      if (d < 1) return
+      const path = line(press, lerp(press, a.at, (d + 30) / d), PACE)
+      const first = path[0] ?? press
+      yield* walkLanding(ctx, run, path, 3)
+      yield* carried(ctx, run.seen, { x: (first.x - press.x) / HZ120, y: (first.y - press.y) / HZ120 })
+    }), { concurrency: 1, discard: true })
 
 // ── chainRoundTrip ────────────────────────────────────────────────────────────
 
 /** Whether a drop lands on the start: nothing, or an action that makes a state equal to it. */
 const landsOnStart = <S, A, R, E>(ctx: Ctx<S, A, R, E>, dropped: Option.Option<A>): boolean =>
-  Option.match(dropped, {
-    onNone: () => true,
-    onSome: (a) =>
-      Option.match(ctx.target.apply(ctx.state, a), { onNone: () => false, onSome: (s) => Equal.equals(s, ctx.state) })
-  })
+  Option.isNone(dropped) ||
+  Option.exists(ctx.target.apply(ctx.state, dropped.value), (s) => Equal.equals(s, ctx.state))
 
 /**
  * `chainRoundTrip`: out through one or two anchors and back along the same points to the press, settled, the scene is
@@ -128,45 +108,33 @@ const landsOnStart = <S, A, R, E>(ctx: Ctx<S, A, R, E>, dropped: Option.Option<A
  * its solver comes, and a scene back within half a screen px of the start's is the start, not an edit.
  */
 export const chainRoundTrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
-  Effect.forEach(
-    shuffle(ctx.random, anchorPoints(ctx)).slice(0, 3),
-    (at, i) =>
-      session(ctx, {}, (run) =>
-        Effect.gen(function*() {
-          const press = pressAt(ctx)
-          const others = anchorPoints(ctx)
-          const stops = i % 2 === 0 ? [at] : [at, others[Math.floor(ctx.random() * others.length)] ?? at]
-          const there = through(press, stops, 6)
-          const back = [...there.slice(0, -1).reverse(), press]
-          yield* walkLanding(ctx, run, there, 3)
-          yield* walkLanding(ctx, run, back, 3)
-          yield* settle(run)
-          for (let k = 0; k < settleFrames(ctx); k++) yield* move(run, press, HZ120)
-          const end = yield* settledPreview(run)
-          const most = mostChanged(drawnOf(ctx.scene), drawnOf(end.scene), ctx.zoom, ctx.diag)
-          yield* check(
-            most.change <= 0.5,
-            `back at the press, mark ${most.id} is ${most.change.toFixed(2)} px from the start`,
-            () => ({
-              stops,
-              preview: summary(end)
-            })
-          )
-          const dropped = yield* command(run, "drop", run.session.drop)
-          yield* check(
-            end.continuous ? Option.isNone(dropped) : landsOnStart(ctx, dropped),
-            end.continuous
-              ? "out and back along one path, the drag ends continuous and its drop lands something"
-              : "out and back along one path, the drop does not land on the start",
-            () => ({
-              stops,
-              dropped
-            })
-          )
-          ctx.tally.checked += 1
-        })),
-    { concurrency: 1, discard: true }
-  )
+  Effect.forEach(shuffle(ctx.random, anchorPoints(ctx)).slice(0, 3), (at, i) =>
+    session(ctx, {}, function*(run) {
+      const press = pressAt(ctx)
+      const others = anchorPoints(ctx)
+      const stops = i % 2 === 0 ? [at] : [at, others[Math.floor(ctx.random() * others.length)] ?? at]
+      const there = through(press, stops, 6)
+      yield* walkLanding(ctx, run, there, 3)
+      yield* walkLanding(ctx, run, [...there.slice(0, -1).reverse(), press], 3)
+      yield* settle(run)
+      yield* rest(run, settleFrames(ctx))
+      const end = yield* settledPreview(run)
+      const most = mostChanged(ctx, ctx.scene, end.scene)
+      yield* check(
+        most.change <= 0.5,
+        `back at the press, mark ${most.id} is ${most.change.toFixed(2)} px from the start`,
+        () => ({ stops, preview: summary(end) })
+      )
+      const dropped = yield* command(run, "drop", run.session.drop)
+      yield* holds(
+        ctx,
+        end.continuous ? Option.isNone(dropped) : landsOnStart(ctx, dropped),
+        `out and back along one path, the ${
+          end.continuous ? "drag ends continuous and its drop lands something" : "drop does not land on the start"
+        }`,
+        () => ({ stops, dropped })
+      )
+    }), { concurrency: 1, discard: true })
 
 // ── rebase ────────────────────────────────────────────────────────────────────
 
@@ -190,15 +158,11 @@ const editsOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       if (Option.isNone(state) || Equal.equals(state.value, ctx.state)) continue
       const scene = yield* drawn(ctx.target, state.value, ctx.scene)
       if (Option.isNone(scene) || partMarks(scene.value, ctx.part).size === 0) continue
-      if (mostChanged(drawnOf(ctx.scene), drawnOf(scene.value), ctx.zoom, ctx.diag).change < 5) continue
+      if (mostChanged(ctx, ctx.scene, scene.value).change < 5) continue
       out.push({ state: state.value, scene: scene.value })
     }
     return out
   })
-
-/** Where the grab sits from the pointer in a preview, on the screen. */
-const offsetOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, p: Drag.Preview<A>, at: Point): Option.Option<Point> =>
-  Option.map(heldGrip(ctx, p), (g) => ({ x: g.x - at.x, y: g.y - at.y }))
 
 /** The renders asked from the rebase on are drawn from its scene. */
 const drawnFromEdit = <S, A, R, E>(run: Run<S, A, R, E>, asked: number, edit: Edit<S>) =>
@@ -208,35 +172,26 @@ const drawnFromEdit = <S, A, R, E>(run: Run<S, A, R, E>, asked: number, edit: Ed
       yield* check(
         Equal.equals(job.from, edit.scene),
         "a render asked after the rebase is drawn from another scene",
-        () => ({
-          job: job.id
-        })
+        () => ({ job: job.id })
       )
     }
   })
 
-/** A grab under the pointer before the rebase stays within half a px of it after. */
-const keptUnder = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>, under: Option.Option<Point>) =>
-  Effect.gen(function*() {
-    if (Option.isNone(under) || Math.hypot(under.value.x, under.value.y) > 0.5) return
-    for (const s of seen) {
-      const off = offsetOf(ctx, s.preview, s.sample.at)
-      const miss = Option.match(off, { onNone: () => Infinity, onSome: (o) => Math.hypot(o.x, o.y) })
-      yield* check(
-        miss <= 0.5,
-        `after the rebase the grab is ${miss.toFixed(2)} px from the pointer`,
-        () => summary(s.preview)
-      )
-    }
-  })
+/** The grab stays within half a px of the pointer. */
+const keptUnder = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>) =>
+  Effect.forEach(seen, ({ preview, sample }) => {
+    const miss = missOf(ctx, preview, sample.at)
+    return check(
+      miss <= 0.5,
+      `after the rebase the grab is ${miss.toFixed(2)} px from the pointer`,
+      () => summary(preview)
+    )
+  }, { concurrency: 1, discard: true })
 
 /** How many marks draw each part: a card's box and its words are two. */
-const perPart = (marks: ReadonlyMap<string, Drawn>): ReadonlyMap<string, number> => {
+const perPart = (scene: Scene.Scene): ReadonlyMap<string, number> => {
   const out = new Map<string, number>()
-  for (const { part } of marks.values()) {
-    if (part === undefined) continue
-    out.set(part, (out.get(part) ?? 0) + 1)
-  }
+  for (const { part } of scene.marks) if (part !== undefined) out.set(part, (out.get(part) ?? 0) + 1)
   return out
 }
 
@@ -251,13 +206,10 @@ const pairsByPart = <S, A, R, E>(
   before: Drag.Preview<A>
 ) =>
   Effect.gen(function*() {
-    const last = seen[seen.length - 1]
-    if (last === undefined) return
-    const was = perPart(drawnOf(before.scene))
-    const now = perPart(drawnOf(last.preview.scene))
+    const ends = Array.map([before, seen.at(-1)?.preview ?? before], (p) => perPart(p.scene))
     for (const s of seen) {
-      for (const [part, n] of perPart(drawnOf(s.preview.scene))) {
-        const most = Math.max(was.get(part) ?? 0, now.get(part) ?? 0)
+      for (const [part, n] of perPart(s.preview.scene)) {
+        const most = Number.ReducerMax.combineAll(Array.map(ends, (end) => end.get(part) ?? 0))
         yield* check(
           n <= most,
           `${part} is drawn by ${n} marks in a reflow, ${most} at most either side of it`,
@@ -274,38 +226,29 @@ const pairsByPart = <S, A, R, E>(
  */
 const reflows = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>, before: Drag.Preview<A>, t0: number) =>
   Effect.gen(function*() {
-    const last = seen[seen.length - 1]
-    if (last === undefined) return
-    const final = drawnOf(last.preview.scene)
-    const held = partMarks(last.preview.scene, heldIn(ctx, last.preview))
-    const start = drawnOf(before.scene)
+    const last = seen.at(-1)?.preview ?? before
+    const held = partMarks(last.scene, heldIn(ctx, last))
     const frames = [
-      { t: t0, marks: start },
-      ...Array.map(seen, (s) => ({ t: s.sample.t, marks: drawnOf(s.preview.scene) }))
+      { t: t0, scene: before.scene },
+      ...Array.map(seen, (s) => ({ t: s.sample.t, scene: s.preview.scene }))
     ]
-    for (const [id, end] of final) {
-      if (held.has(id)) continue
-      const way = (m: ReadonlyMap<string, Drawn>) => markChange(m.get(id), end, ctx.zoom, ctx.diag)
-      const total = way(start)
-      if (total < 2) continue
-      const span = Array.reduce(frames, total, (most, f) => Math.max(most, way(f.marks)))
-      for (let k = 1; k < frames.length; k++) {
-        const a = frames[k - 1]
-        const b = frames[k]
-        if (a === undefined || b === undefined) continue
-        const step = markChange(a.marks.get(id), b.marks.get(id), ctx.zoom, ctx.diag)
+    for (const [id, end] of drawnOf(last.scene)) {
+      const way = (scene: Scene.Scene) => markChange(ctx, drawnOf(scene).get(id), end)
+      const total = way(before.scene)
+      if (held.has(id) || total < 2) continue
+      const span = Number.ReducerMax.combineAll(Array.map(frames, (f) => way(f.scene)))
+      for (const [a, b] of Array.window(frames, 2)) {
+        const step = markChange(ctx, drawnOf(a.scene).get(id), drawnOf(b.scene).get(id))
         yield* check(
           step <= span / 4 + 0.5,
           `mark ${id} jumped ${step.toFixed(2)} of its ${total.toFixed(2)} px in one frame after a rebase`,
           () => ({ t: b.t - t0 })
         )
-        if (b.t <= t0 + 100) {
-          yield* check(
-            way(b.marks) > 0.01 * total,
-            `mark ${id} reflowed in ${(b.t - t0).toFixed(1)} ms, under 150`,
-            () => ({ total })
-          )
-        }
+        yield* check(
+          b.t > t0 + 100 || way(b.scene) > 0.01 * total,
+          `mark ${id} reflowed in ${(b.t - t0).toFixed(1)} ms, under 150`,
+          () => ({ total })
+        )
       }
       ctx.tally.checked += 1
     }
@@ -313,55 +256,46 @@ const reflows = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>,
 
 /** One rebase mid-drag, renders pending: decided as asked, then held still for 300 ms with renders landing. */
 const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: boolean) =>
-  session(ctx, {}, (run) =>
-    Effect.gen(function*() {
-      const target = shuffle(ctx.random, anchorPoints(ctx))[0] ?? pressAt(ctx)
-      const path = line(pressAt(ctx), target, 6)
-      yield* walkLanding(ctx, run, path.slice(0, Math.max(1, Math.ceil(path.length * 0.6))), 3)
-      const before = run.last
-      const asked = run.gate.jobs.length
-      const t0 = run.sample.t
-      const at = run.sample.at
-      const under = offsetOf(ctx, before, at)
-      const decide = keepAll
-        ? (held: Drag.Held<A>): Drag.RebaseDecision => ({ _tag: "Rebase", keep: Array.map(held.choices, (_, i) => i) })
-        : undefined
-      const rebased = yield* command(run, "rebase", run.session.rebase(edit.state, edit.scene, { decide }))
-      yield* check(
-        Predicate.isTagged(rebased.decision, keepAll ? "Rebase" : "Regenerate"),
-        `an edit by another part was decided ${rebased.decision._tag}`
-      )
-      yield* check(
-        sameOption(rebased.held.shown, before.choice),
-        "the rebase held a choice other than the latest preview's"
-      )
-      yield* check(
-        rebased.epoch === before.epoch + 1 && run.last.epoch === rebased.epoch,
-        "the rebase did not start the next epoch",
-        () => ({
-          before: before.epoch,
-          rebased: rebased.epoch,
-          preview: run.last.epoch
-        })
-      )
-      yield* drawnFromEdit(run, asked, edit)
-      const from = run.seen.length - 1
-      for (let i = 0; i < 36; i++) {
-        yield* move(run, at, HZ120)
-        if (i % 2 === 1) yield* land(run, anyOf(ctx))
-      }
-      yield* settle(run)
-      for (let i = 0; i < settleFrames(ctx); i++) yield* move(run, at, HZ120)
-      // The reflow ends where the drag settles: a settled preview's scene stands for what it shows.
-      yield* settledPreview(run)
-      const after = run.seen.slice(from)
-      // From the rebase on, a preview's action applies to the edit's state: the held part's key is read from there.
-      const edited = { ...ctx, state: edit.state }
-      yield* keptUnder(edited, after, under)
-      yield* pairsByPart(edited, after, before)
-      yield* reflows(edited, after, before, t0)
-      ctx.tally.checked += 1
-    }))
+  session(ctx, {}, function*(run) {
+    const target = shuffle(ctx.random, anchorPoints(ctx))[0] ?? pressAt(ctx)
+    const path = line(pressAt(ctx), target, 6)
+    yield* walkLanding(ctx, run, path.slice(0, Math.max(1, Math.ceil(path.length * 0.6))), 3)
+    const before = run.last
+    const asked = run.gate.jobs.length
+    const { at, t: t0 } = run.sample
+    const under = missOf(ctx, before, at) <= 0.5
+    const decide = keepAll
+      ? (held: Drag.Held<A>): Drag.RebaseDecision => ({ _tag: "Rebase", keep: Array.map(held.choices, (_, i) => i) })
+      : undefined
+    const rebased = yield* command(run, "rebase", run.session.rebase(edit.state, edit.scene, { decide }))
+    yield* check(
+      Predicate.isTagged(rebased.decision, keepAll ? "Rebase" : "Regenerate"),
+      `an edit by another part was decided ${rebased.decision._tag}`
+    )
+    yield* check(
+      Equal.equals(rebased.held.shown, before.choice),
+      "the rebase held a choice other than the latest preview's"
+    )
+    yield* check(
+      rebased.epoch === before.epoch + 1 && run.last.epoch === rebased.epoch,
+      "the rebase did not start the next epoch",
+      () => ({ before: before.epoch, rebased: rebased.epoch, preview: run.last.epoch })
+    )
+    yield* drawnFromEdit(run, asked, edit)
+    const from = run.seen.length - 1
+    yield* walkLanding(ctx, run, Array.replicate(at, 36), 2)
+    yield* settle(run)
+    yield* rest(run, settleFrames(ctx))
+    // The reflow ends where the drag settles: a settled preview's scene stands for what it shows.
+    yield* settledPreview(run)
+    const after = run.seen.slice(from)
+    // From the rebase on, a preview's action applies to the edit's state: the held part's key is read from there.
+    const edited = { ...ctx, state: edit.state }
+    if (under) yield* keptUnder(edited, after)
+    yield* pairsByPart(edited, after, before)
+    yield* reflows(edited, after, before, t0)
+    ctx.tally.checked += 1
+  })
 
 /**
  * `rebase`: an edit by another part mid-drag, renders pending, is decided as asked (`Regenerate`, or a `Rebase` keeping

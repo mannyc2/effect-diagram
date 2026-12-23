@@ -13,15 +13,13 @@
  */
 import * as Board from "@effect-diagram/board/Board"
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import * as Drag from "@effect-diagram/drag/Drag"
-import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
-import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
-import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import { centreOf } from "../internal/testing/measure.ts"
+import { hands, middleOf } from "../internal/testing/interaction.ts"
 
 /** A key a hand presses on a board. */
 export type Key = Extract<Board.Input, { readonly _tag: "Key" }>["key"]
@@ -64,16 +62,14 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   options?: Board.Options<M>
 ): Effect.Effect<TestSession<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
-    const { board, settle, events, frames } = yield* Board.makeRecorded(diagram)(model, options)
+    const made = yield* Board.makeRecorded(diagram)(model, options)
+    const { board, events, frames, settle } = made
+    const hand = hands(made)
     let last: Scene.Point = { x: 0, y: 0 }
-    let seq = 0
-    const send = (input: Board.Input) => Effect.andThen(board.input(input), settle)
     const pointer = (tag: "Down" | "Move" | "Up" | "Cancel") => (at: Scene.Point) =>
-      Effect.gen(function*() {
+      Effect.suspend(() => {
         last = at
-        const s = yield* SubscriptionRef.get(board.state)
-        const sample = Drag.sample(Board.toScreen(s, at), ++seq, yield* Clock.currentTimeMillis)
-        yield* send({ _tag: tag, sample, pointer: 1 })
+        return Effect.asVoid(hand.pointer(tag, at))
       })
     const drag: TestSession<M>["drag"] = (from, to, o) =>
       Effect.gen(function*() {
@@ -92,17 +88,17 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       move: pointer("Move"),
       release: pointer("Up"),
       cancel: Effect.suspend(() => pointer("Cancel")(last)),
-      key: (key, shift) => send({ _tag: "Key", key, shift }),
+      key: (key, shift) => Effect.asVoid(hand.key(key, shift)),
       resize: (width, sizes) => Effect.andThen(board.resize(width, sizes), settle),
       frame: (ms = 16) => Effect.andThen(TestClock.adjust(ms), settle),
       settle,
-      state: SubscriptionRef.get(board.state),
+      state: hand.state,
       at: (part) =>
-        Effect.flatMap(SubscriptionRef.get(board.state), (s) => {
-          const m = Drag.mainMarks(s.scene).get(part)
-          if (m === undefined) return Effect.die(new Error(`${part} has no mark`))
-          return Effect.succeed(centreOf(Scene.bounds([m])))
-        }),
+        Effect.flatMap(hand.state, (s) =>
+          Option.match(middleOf(s.scene, part), {
+            onNone: () => Effect.die(new Error(`${part} has no mark`)),
+            onSome: Effect.succeed
+          })),
       events,
       frames
     }

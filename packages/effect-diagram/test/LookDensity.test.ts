@@ -81,10 +81,10 @@ describe("Look.metrics.density", () => {
           const look = inDensity(density)
           const { errors, scene } = yield* natural(type, type.guide.example, look)
           expect(errors, `${type.name} ${density}`).toEqual([])
-          const law = yield* Testing.fitSound(type, { look, models: [type.guide.example] }).pipe(
-            Effect.provide(Testing.fixedText())
+          yield* Testing.fitSound(type, { look, models: [type.guide.example] }).pipe(
+            Effect.provide(Testing.fixedText()),
+            Effect.mapError((e) => `${type.name} ${density}: ${e.message}`)
           )
-          expect(law, `${type.name} ${density}`).toEqual({ law: "fitSound", ok: true })
           drawn.push(scene)
         }
         const [compact, regular, airy] = drawn

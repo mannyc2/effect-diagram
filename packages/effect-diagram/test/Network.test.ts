@@ -166,8 +166,7 @@ describe("Diagram.network", () => {
       const words = ["Platform", "Ana Lima", "Bo Chen", "Cy Okafor", "Di Novak", "Core", "Web", "reports to"]
       expect(Array.filter(words, (w) => !drawn.includes(w))).toEqual([])
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
-      expect(yield* Testing.drawTotal(Org)).toEqual({ law: "drawTotal", ok: true })
-      const results = yield* Testing.laws(Org)
-      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message}`)).toEqual([])
+      yield* Testing.drawTotal(Org)
+      yield* Testing.laws(Org)
     }).pipe(Effect.provide(Testing.fixedText())))
 })

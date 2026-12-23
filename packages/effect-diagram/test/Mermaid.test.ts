@@ -19,6 +19,7 @@ import { mermaid as xychart } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -57,18 +58,17 @@ const encodeMermaid = Schema.encodeUnknownResult(mermaid.codec)
 
 describe("Mermaid", () => {
   it.effect("the corpus law holds on every toy example, through Mermaid.read dispatch", () =>
-    Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, examples)
-      expect(result).toEqual({ law: "corpus", ok: true, held: examples.length, total: examples.length })
-    }))
+    Testing.corpus(mermaid, examples))
 
-  it.effect("the corpus law counts what does not hold, and fails a codec whose keyword is not the text's", () =>
+  it.effect("the corpus law names each example that does not hold, and fails a codec whose keyword is not the text's", () =>
     Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, [...examples, { name: "dangling", text: "toy\n  a --> b" }])
-      expect([result.ok, result.held, result.total]).toEqual([false, examples.length, examples.length + 1])
-      expect(result.message).toMatch(/^does not read: dangling-ref at \/edges\/a->b\/from/)
+      const dangling = [...examples, { name: "dangling", text: "toy\n  a --> b" }]
+      const failure = yield* Effect.flip(Testing.corpus(mermaid, dangling))
+      expect(failure.counterexample).toEqual({ name: "dangling", text: "toy\n  a --> b" })
+      expect(failure.message).toMatch(/^does not read: dangling-ref at \/edges\/a->b\/from/)
       const renamed = Mermaid.make(Toy, { ...grammar, keyword: "toys", aliases: [] })
-      expect((yield* Testing.corpus(renamed, examples)).held).toBe(0)
+      const none = yield* Effect.exit(Testing.corpus(renamed, examples))
+      expect(Exit.isFailure(none) && none.cause.reasons.length).toBe(examples.length)
     }))
 
   it("dispatches by keyword or alias among several codecs, and refuses a text none takes", () => {

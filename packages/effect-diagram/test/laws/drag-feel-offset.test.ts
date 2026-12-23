@@ -13,16 +13,14 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import type { Law } from "../../../drag/src/internal/drag/feel/types.ts"
-import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { keyOf, type Slider } from "../drag/slider.ts"
 
 /** The real engine, as the suite drives it. */
 const real: Driver = {
-  start: makeEngine(defaultKernel),
+  start: (target, options) => Drag.start(target, options),
   reach: Drag.reach,
   mainMarks: Drag.mainMarks,
   grabOf: Drag.grabOf,

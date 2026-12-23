@@ -22,7 +22,7 @@ import * as String from "effect/String"
 import { dist } from "../internal/testing/measure.ts"
 import { broken, check } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
-import type { LawOptions, LawResult } from "./models.ts"
+import type { LawError, LawOptions } from "./models.ts"
 
 const Box = /*#__PURE__*/ Schema.TaggedStruct("Box", {
   x: /*#__PURE__*/ finite(-500, 500),
@@ -327,7 +327,7 @@ const across: Mapped = {
  * ends). Over boxes with round corners, ellipses, stars with holes and spurs traced along their last side, each through
  * a map drawn from a Schema.
  */
-export const traceOnBoundary = (options?: LawOptions): Effect.Effect<LawResult> =>
+export const traceOnBoundary = (options?: LawOptions): Effect.Effect<void, LawError> =>
   check("traceOnBoundary", Arbitrary.schema(Case), shapes, (c) =>
     Effect.gen(function*() {
       const [local, inside] = markOf(c.shape)
@@ -357,7 +357,7 @@ export const traceOnBoundary = (options?: LawOptions): Effect.Effect<LawResult> 
  * sheared and moved) along the map of a direction gives the map of the point the mark traces along the direction,
  * within a millionth of its size; a mark with no area (a point, a level or upright line) too.
  */
-export const traceAffine = (options?: LawOptions): Effect.Effect<LawResult> =>
+export const traceAffine = (options?: LawOptions): Effect.Effect<void, LawError> =>
   check("traceAffine", Arbitrary.schema(Mapped), [...shapes, across], (c) =>
     Effect.gen(function*() {
       const [mark] = markOf(c.shape)
@@ -433,7 +433,7 @@ const totals: ReadonlyArray<Total> = [
  * the mark is drawn as the one point the map moves to, and the trace is that point, no farther from it than the
  * setback and a mitre's reach of the stroke (4 half-widths of 2 px, where the stroke is fixed and its outer edge asked).
  */
-export const traceTotal = (options?: LawOptions): Effect.Effect<LawResult> =>
+export const traceTotal = (options?: LawOptions): Effect.Effect<void, LawError> =>
   check("traceTotal", Arbitrary.schema(Total), totals, (c) =>
     Effect.gen(function*() {
       const [local] = markOf(c.shape)
@@ -539,7 +539,7 @@ const same = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
  * of the marks whose boxes where drawn (`Scene.boundsOf`) meet each box asked about, and `kNearest` exactly the `k`
  * ids nearest each point by those boxes, those its filter keeps, nearest first and then in the scene's order.
  */
-export const indexAgrees = (options?: LawOptions): Effect.Effect<LawResult> =>
+export const indexAgrees = (options?: LawOptions): Effect.Effect<void, LawError> =>
   check(
     "indexAgrees",
     Arbitrary.schema(Spread),

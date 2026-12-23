@@ -164,39 +164,28 @@ const commandUnheard: Hosts = (camera) =>
           : [input])))
   )
 
-const OK = (law: string) => ({ law, ok: true })
-
 describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
   it.effect("acceptEffectServicesLaw holds on the board for a kanban and a flowchart", () =>
     Effect.gen(function*() {
-      expect(yield* InteractionLaws.acceptEffectServicesLaw(Kanban, boardFor(Kanban))).toEqual(
-        OK("acceptEffectServicesLaw")
-      )
-      expect(yield* InteractionLaws.acceptEffectServicesLaw(Flowchart, boardFor(Flowchart))).toEqual(
-        OK("acceptEffectServicesLaw")
-      )
+      yield* InteractionLaws.acceptEffectServicesLaw(Kanban, boardFor(Kanban))
+      yield* InteractionLaws.acceptEffectServicesLaw(Flowchart, boardFor(Flowchart))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("acceptEffectServicesLaw fails on a board that asks accept under a lock, one deaf to a refusal, and one that shows a drop ended at any change", () =>
     Effect.gen(function*() {
-      const locked = yield* InteractionLaws.acceptEffectServicesLaw(Kanban, lockedAccept(Kanban))
-      expect([locked.ok, locked.message]).toEqual([
-        false,
+      const locked = yield* Effect.flip(InteractionLaws.acceptEffectServicesLaw(Kanban, lockedAccept(Kanban)))
+      expect(locked.message).toBe(
         "while a change waited in the page's accept, a second change did not commit: a lock is held across accept"
-      ])
-      const landed = yield* InteractionLaws.acceptEffectServicesLaw(Kanban, deaf(Kanban))
-      expect([landed.ok, landed.message]).toEqual([false, "a change the page refused landed"])
-      const early = yield* InteractionLaws.acceptEffectServicesLaw(Kanban, endedByAnyChange(Kanban))
-      expect([early.ok, early.message]).toEqual([
-        false,
+      )
+      const landed = yield* Effect.flip(InteractionLaws.acceptEffectServicesLaw(Kanban, deaf(Kanban)))
+      expect(landed.message).toBe("a change the page refused landed")
+      const early = yield* Effect.flip(InteractionLaws.acceptEffectServicesLaw(Kanban, endedByAnyChange(Kanban)))
+      expect(early.message).toBe(
         "while a drop waited in the page's accept, a second change landed and the board showed the part let go"
-      ])
+      )
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it.effect("unifiedCameraLaw holds on a stage", () =>
-    Effect.gen(function*() {
-      expect(yield* InteractionLaws.unifiedCameraLaw(stage)).toEqual(OK("unifiedCameraLaw"))
-    }))
+  it.effect("unifiedCameraLaw holds on a stage", () => InteractionLaws.unifiedCameraLaw(stage))
 
   /**
    * Deaf to its options, a stage pans no wheel where the page asks one to pan: the law's case of Command's wheels, under
@@ -206,26 +195,20 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
    */
   it.effect("unifiedCameraLaw fails on a zoom about the origin, deaf options, pinned marks moved, and hosts apart", () =>
     Effect.gen(function*() {
-      const origin = yield* InteractionLaws.unifiedCameraLaw(aboutOrigin)
-      expect([origin.ok, origin.message]).toEqual([
-        false,
-        "the stage's wheel of (0, -500) at (99, 50) moved the scene point under it 110.91 px"
-      ])
-      const deafToOptions = yield* InteractionLaws.unifiedCameraLaw(optionless)
-      expect([deafToOptions.ok, deafToOptions.message]).toEqual([
-        false,
+      const origin = yield* Effect.flip(InteractionLaws.unifiedCameraLaw(aboutOrigin))
+      expect(origin.message).toBe("the stage's wheel of (0, -500) at (99, 50) moved the scene point under it 110.91 px")
+      const deafToOptions = yield* Effect.flip(InteractionLaws.unifiedCameraLaw(optionless))
+      expect(deafToOptions.message).toBe(
         "the stage's wheel of (30, 40) at (150, 50) moved what showed at (0, 0) to (8.09, 2.7), not (-30, -40)"
-      ])
-      const moved = yield* InteractionLaws.unifiedCameraLaw(unpinned)
-      expect([moved.ok, moved.message]).toEqual([
-        false,
+      )
+      const moved = yield* Effect.flip(InteractionLaws.unifiedCameraLaw(unpinned))
+      expect(moved.message).toBe(
         "the stage's wheel of (0, -500) at (99, 50) moved key, pinned to the viewport, 100.22 px on screen"
-      ])
-      const apart = yield* InteractionLaws.unifiedCameraLaw(disagreeing)
-      expect([apart.ok, apart.message]).toEqual([
-        false,
+      )
+      const apart = yield* Effect.flip(InteractionLaws.unifiedCameraLaw(disagreeing))
+      expect(apart.message).toBe(
         "before any input, the second stage shows the scene point (300, 0) at (600, 0), the stage at (300, 0)"
-      ])
+      )
     }))
 
   /**
@@ -238,20 +221,14 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
    */
   it.effect("unifiedCameraLaw fails on a camera that gives Command the pinch's rate, and one that pans a Command wheel under \"pan\"", () =>
     Effect.gen(function*() {
-      const pinchRate = yield* InteractionLaws.unifiedCameraLaw(commandAsControl)
-      expect([pinchRate.ok, pinchRate.message]).toEqual([
-        false,
-        "the stage's meta wheel of (0, -4.78) at (99, 50) zoomed from 1 to 1.05, not 1.01"
-      ])
-      const panned = yield* InteractionLaws.unifiedCameraLaw(commandUnheard)
-      expect([panned.ok, panned.message]).toEqual([
-        false,
+      const pinchRate = yield* Effect.flip(InteractionLaws.unifiedCameraLaw(commandAsControl))
+      expect(pinchRate.message).toBe("the stage's meta wheel of (0, -4.78) at (99, 50) zoomed from 1 to 1.05, not 1.01")
+      const panned = yield* Effect.flip(InteractionLaws.unifiedCameraLaw(commandUnheard))
+      expect(panned.message).toBe(
         "the stage's meta wheel of (0, -4.78) at (99, 50) moved the scene point under it 4.78 px"
-      ])
+      )
     }))
 
   it.effect("unifiedCameraLaw holds on a board given the stage's camera options, their cameras agreeing", () =>
-    Effect.gen(function*() {
-      expect(yield* InteractionLaws.unifiedCameraLaw(stageAndBoard)).toEqual(OK("unifiedCameraLaw"))
-    }).pipe(Effect.provide(Testing.fixedText())))
+    InteractionLaws.unifiedCameraLaw(stageAndBoard).pipe(Effect.provide(Testing.fixedText())))
 })

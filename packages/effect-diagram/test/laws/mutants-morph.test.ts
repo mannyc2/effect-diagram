@@ -184,19 +184,17 @@ const planted = <A, E, R>(name: Mutant, law: Effect.Effect<A, E, R>): Effect.Eff
 
 /** The law holds on the module as it is, and fails on `name` for a reason that says `said`. */
 const rejects = (
-  law: (options?: Testing.SceneLaws.CheckOptions) => Effect.Effect<Testing.LawResult>,
+  law: (options?: Testing.SceneLaws.CheckOptions) => Effect.Effect<void, Testing.LawError>,
   name: Mutant,
   said: string
 ) =>
   Effect.gen(function*() {
     const options = { runs: 5 }
-    const clean = yield* law(options)
-    expect(clean, clean.message).toEqual({ law: clean.law, ok: true })
-    const result = yield* planted(name, law(options))
+    yield* law(options)
+    const result = yield* Effect.flip(planted(name, law(options)))
     // it.effect silences Effect's logger; whoever reruns `bun run laws` reads the counterexample here.
     // @effect-diagnostics-next-line globalConsoleInEffect:off
     console.log(`${result.law} fails on its mutant (${name}): ${result.message}`)
-    expect(result.ok).toBe(false)
     expect(result.message).toContain(said)
   })
 

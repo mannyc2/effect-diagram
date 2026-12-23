@@ -1,7 +1,8 @@
 /**
  * The board's view: the scene on screen under the board's camera (or every form, switched by container queries, until
  * the box is measured), marked by the selection and the drag; the plugins' layers over the drawing and their toolbar
- * beside the board; focus on the board's box, and the one mount that gives the board its input (`gestures.ts`).
+ * beside the board; focus on the board's box, and the one mount that gives the board its input (`gestures.ts`). Finished
+ * here as a component, with the atom registry its reads of the board need, so a page provides nothing.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Svg from "@effect-diagram/render/Svg"
@@ -9,19 +10,55 @@ import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as String from "effect/String"
+import { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { PICKED } from "../../internal/board/words.ts"
+import { baseId, PICKED } from "../../internal/board/words.ts"
 import { isDragging } from "../../internal/stage/stageTypes.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { ATTRIBUTE_SCHEME, type Marking, type Options, svgOf, titleOf, UNMARKED } from "../drawing/marks.ts"
+import { boxesOf } from "../drawing/parts.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
+import { memo } from "../memo.ts"
 import { BoardViewDef, BoardViewMessage, type Placed } from "./definition.ts"
 import { TakeInput } from "./gestures.ts"
 import { transformOf } from "./plane.ts"
 import type { Seen, Viewed } from "./seen.ts"
-import { tied } from "./words.ts"
 
 const FADED = 0.2
+
+const contains = (outer: Scene.Box, inner: Scene.Box) =>
+  outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.width >= inner.x + inner.width &&
+  outer.y + outer.height >= inner.y + inner.height
+
+/** The parts a pin keeps lit: the part, the lines that touch it (stripping `#N` duplicate suffix, #18), its holders. */
+const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
+  const keep = new Set([part])
+  const all = boxesOf(scene)
+  const partBase = baseId(part)
+  const partEnds = String.split(partBase, "->")
+  const box = all.get(part)?.box
+  for (const [key, { role, box: b }] of all) {
+    const id = baseId(key)
+    const [from, to] = String.split(id, "->")
+    const touches = to !== undefined ? from === partBase || to === partBase : partEnds.includes(id)
+    if (touches || ((role === "group" || role === "lane") && box !== undefined && contains(b, box))) keep.add(key)
+  }
+  for (const key of [...keep]) {
+    const [from, to] = String.split(baseId(key), "->")
+    if (to !== undefined && key !== part) {
+      for (const k of all.keys()) if (baseId(k) === from || baseId(k) === to) keep.add(k)
+    }
+  }
+  for (const m of scene.marks) if (m.part !== undefined && m.parts?.includes(part)) keep.add(m.part)
+  return keep
+}
+
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
+const ties = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, ReadonlySet<string>>>()
+const tied = (scene: Scene.Scene, part: string) =>
+  memo(memo(ties, scene, () => new Map()), part, () => tiesOf(scene, part))
 
 /**
  * The picture a film shows over the board, on its host's screen (`Board.host`): in the drawing's space and under its
@@ -125,7 +162,7 @@ const drawingOf = <Msg>(h: Html.H<Msg>, v: Viewed, seen: Seen, o: Options, plugi
  * plugins' toolbar beside it.
  * @stability experimental
  */
-export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
+const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
   const { adapter: v, label, scheme, plugins } = h.props
   const seen = h.reads.board
   const s = seen.state
@@ -161,3 +198,16 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
   const toolbar = toolbarOf(h, plugins)
   return toolbar === undefined ? box : h.div.attrs({ class: "ed-board-frame" }).children(box, toolbar)
 })
+
+/**
+ * The board's view, which `BoardView.make` writes: it starts saying nothing, and says what the board says from then on.
+ * @stability experimental
+ */
+export const BoardView = /*#__PURE__*/ Component.provide(
+  /*#__PURE__*/ BoardViewDef.make({
+    init: () => ({ said: "" }),
+    update: /*#__PURE__*/ BoardViewDef.update({ Said: ($, { words }) => $.evolve({ said: words }) }),
+    view
+  }),
+  AtomRegistry.layer
+)

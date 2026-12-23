@@ -80,8 +80,10 @@ const load = async (ctx: Context) => {
   // plan phase 5c until M2 deleted it) is measured by this probe at that tree's own commit.
   if (Drag.VarySolver === undefined) throw new Error("the drag-algebra probe measures contract C2's engine (M2 on)")
   const internal = (name: string): Promise<Any> => import(ctx.file(`src/internal/drag/${name}.ts`))
-  const [Engine, Glide, Kernel, Land, Memory, Nodes, Press, Services, View] = await Promise.all(
-    ["engine", "glide", "kernel", "land", "memory", "nodes", "press", "services", "view"].map(internal)
+  // A tree before `pace.ts` keeps its rules in a record the press is given.
+  const Kernel = await internal("kernel").catch((): Any => ({}))
+  const [Engine, Glide, Land, Memory, Nodes, Press, Services, View] = await Promise.all(
+    ["engine", "glide", "land", "memory", "nodes", "press", "services", "view"].map(internal)
   )
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
@@ -99,6 +101,7 @@ const load = async (ctx: Context) => {
       scene,
       part: key,
       at,
+      pointer: at,
       t: 0,
       root: Nodes.resolve(Nodes.nodeOf(target.specAt(model, scene, key, at)), target),
       check,
@@ -107,6 +110,8 @@ const load = async (ctx: Context) => {
       feel: Memory.feelOf(Services.Feel.defaultValue(), 1, scene),
       solver: Services.levenbergMarquardt,
       kernel: Kernel.defaultKernel,
+      before: undefined,
+      beforeKeys: [],
       chain: target.chain,
       heldAfter: target.heldAfter,
       decide: false

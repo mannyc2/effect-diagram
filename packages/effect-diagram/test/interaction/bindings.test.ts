@@ -71,21 +71,15 @@ const sameAtEnd = (before: Option.Option<Order.OrderKey>, after: Option.Option<O
 describe("InteractionLaws, suite 3: bindings and order keys", () => {
   it.effect("bindingHoldsLaw holds on the board, and fails on one whose bindings react one round", () =>
     Effect.gen(function*() {
-      expect(yield* InteractionLaws.bindingHoldsLaw(Flowchart, bindings, board)).toEqual({
-        law: "bindingHoldsLaw",
-        ok: true
-      })
-      const once = yield* InteractionLaws.bindingHoldsLaw(Flowchart, bindings, onceOnly)
-      expect([once.ok, once.message]).toEqual([false, expect.stringContaining("titled still reacts")])
+      yield* InteractionLaws.bindingHoldsLaw(Flowchart, bindings, board)
+      const once = yield* Effect.flip(InteractionLaws.bindingHoldsLaw(Flowchart, bindings, onceOnly))
+      expect(once.message).toContain("titled still reacts")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("keyBetweenOrderedLaw holds on Order.keyBetween, and fails on one that answers the key below at the end", () =>
     Effect.gen(function*() {
-      expect(yield* InteractionLaws.keyBetweenOrderedLaw(Order.keyBetween)).toEqual({
-        law: "keyBetweenOrderedLaw",
-        ok: true
-      })
-      const same = yield* InteractionLaws.keyBetweenOrderedLaw(sameAtEnd)
-      expect([same.ok, same.message]).toEqual([false, expect.stringContaining("not between them")])
+      yield* InteractionLaws.keyBetweenOrderedLaw(Order.keyBetween)
+      const same = yield* Effect.flip(InteractionLaws.keyBetweenOrderedLaw(sameAtEnd))
+      expect(same.message).toContain("not between them")
     }))
 })

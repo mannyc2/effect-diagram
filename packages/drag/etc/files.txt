@@ -50,8 +50,6 @@ dist/internal/drag/glide.d.ts
 dist/internal/drag/glide.js
 dist/internal/drag/hull.d.ts
 dist/internal/drag/hull.js
-dist/internal/drag/kernel.d.ts
-dist/internal/drag/kernel.js
 dist/internal/drag/land.d.ts
 dist/internal/drag/land.js
 dist/internal/drag/match.d.ts
@@ -60,6 +58,8 @@ dist/internal/drag/memory.d.ts
 dist/internal/drag/memory.js
 dist/internal/drag/nodes.d.ts
 dist/internal/drag/nodes.js
+dist/internal/drag/pace.d.ts
+dist/internal/drag/pace.js
 dist/internal/drag/press.d.ts
 dist/internal/drag/press.js
 dist/internal/drag/rebase.d.ts

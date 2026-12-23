@@ -27,33 +27,40 @@ const SceneJson = /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.toCod
 const encodeScene = /*#__PURE__*/ Schema.encodeEffect(SceneJson)
 const decodeScene = /*#__PURE__*/ Schema.decodeEffect(SceneJson)
 
-const holds = (r: Testing.LawResult, name: string) =>
-  expect(r, `${name}: ${r.law}: ${r.message}`).toMatchObject({ ok: true })
+/** `law` holds on each type; its failure names the type. */
+const onEach = <R>(
+  law: (d: Diagram.Any) => Effect.Effect<void, Testing.LawError, R>,
+  over: ReadonlyArray<Diagram.Any> = types
+) =>
+  Effect.forEach(
+    over,
+    (d) =>
+      Effect.mapError(law(d), ({ law, message }) => new Testing.LawError({ law, message: `${d.name}: ${message}` })),
+    {
+      concurrency: 1,
+      discard: true
+    }
+  )
 
 describe("the diagram laws", () => {
   it("covers every built-in type", () => {
     expect(types.length).toBe(33)
   })
 
-  it("diagramBuilderImmutableLaw: building from a diagram changes neither it nor its Schema", () => {
-    for (const d of [...types, Toy]) holds(DiagramLaws.diagramBuilderImmutableLaw(d), d.name)
-  })
+  it.effect("diagramBuilderImmutableLaw: building from a diagram changes neither it nor its Schema", () =>
+    onEach(DiagramLaws.diagramBuilderImmutableLaw, [...types, Toy]))
 
   it.effect("diagramUsesPublicVisualLaw: Visual.compile(Diagram.toVisual(d, m)) is Diagram.draw(d, m).scene", () =>
     Effect.gen(function*() {
-      holds(yield* DiagramLaws.diagramUsesPublicVisualLaw(Toy, example), Toy.name)
-      for (const d of types) holds(yield* DiagramLaws.diagramUsesPublicVisualLaw(d, d.guide.example), d.name)
+      yield* DiagramLaws.diagramUsesPublicVisualLaw(Toy, example)
+      yield* onEach((d) => DiagramLaws.diagramUsesPublicVisualLaw(d, d.guide.example))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualFoldRoundTripLaw: a diagram's visual read back from JSON compiles to an equal scene", () =>
-    Effect.gen(function*() {
-      for (const d of types) holds(yield* DiagramLaws.visualFoldRoundTripLaw(d, d.guide.example), d.name)
-    }).pipe(Effect.provide(Testing.fixedText())))
+    onEach((d) => DiagramLaws.visualFoldRoundTripLaw(d, d.guide.example)).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("drawSeparatesDefectLaw: a throw dies, a draw past its units fails typed", () =>
-    Effect.gen(function*() {
-      for (const d of types) holds(yield* DiagramLaws.drawSeparatesDefectLaw(d, d.guide.example), d.name)
-    }).pipe(Effect.provide(Testing.fixedText())))
+    onEach((d) => DiagramLaws.drawSeparatesDefectLaw(d, d.guide.example)).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("every built-in type's drawing round-trips through Scene.Schema, in a look with a dark palette and one without", () =>
     Effect.gen(function*() {
@@ -101,8 +108,9 @@ describe("the diagram laws", () => {
       const { scene } = yield* Diagram.draw(Flowchart, Flowchart.guide.example)
       const opaque: Testing.DiagramLaws.ToVisual = () => Effect.succeed(Visual.fromScene(scene))
       expect(Equal.equals(yield* Visual.compile(Visual.fromScene(scene)), scene)).toBe(true)
-      const r = yield* DiagramLaws.diagramUsesPublicVisualLaw(Flowchart, Flowchart.guide.example, { toVisual: opaque })
-      expect(r.ok).toBe(false)
+      const r = yield* Effect.flip(
+        DiagramLaws.diagramUsesPublicVisualLaw(Flowchart, Flowchart.guide.example, { toVisual: opaque })
+      )
       expect(r.message).toContain("reaches every part by its key")
     }).pipe(Effect.provide(Testing.fixedText())))
 
@@ -110,12 +118,15 @@ describe("the diagram laws", () => {
     Effect.gen(function*() {
       const nameless = (visual: Visual.Visual) =>
         String.replaceAll(/"names":\["[^\]]*\]/g, `"names":[]`)(DiagramLaws.fold(visual))
-      const r = yield* DiagramLaws.visualFoldRoundTripLaw(Flowchart, Flowchart.guide.example, { write: nameless })
-      expect(r.ok).toBe(false)
+      const r = yield* Effect.flip(
+        DiagramLaws.visualFoldRoundTripLaw(Flowchart, Flowchart.guide.example, { write: nameless })
+      )
       expect(r.message).toContain("by its key")
       const solverless = (visual: Visual.Visual) =>
         String.replaceAll(/,?"solver":"[^"]*"/g, "")(DiagramLaws.fold(visual))
-      const s = yield* DiagramLaws.visualFoldRoundTripLaw(Flowchart, Flowchart.guide.example, { write: solverless })
+      const s = yield* Effect.flip(
+        DiagramLaws.visualFoldRoundTripLaw(Flowchart, Flowchart.guide.example, { write: solverless })
+      )
       expect(s.message).toContain("audits the same")
     }).pipe(Effect.provide(Testing.fixedText())))
 
@@ -123,14 +134,18 @@ describe("the diagram laws", () => {
     Effect.gen(function*() {
       const deaf: Testing.DiagramLaws.Draw = (d, m) =>
         Effect.provideService(Diagram.draw(d, m), Kernel.Budget, Kernel.limits())
-      const r = yield* DiagramLaws.drawSeparatesDefectLaw(Flowchart, Flowchart.guide.example, { draw: deaf })
+      const r = yield* Effect.flip(
+        DiagramLaws.drawSeparatesDefectLaw(Flowchart, Flowchart.guide.example, { draw: deaf })
+      )
       expect(r.message).toContain("needs more than one unit")
       const typing: Testing.DiagramLaws.Draw = (d, m) =>
         Effect.catchDefect(
           Diagram.draw(d, m),
           (cause) => Effect.fail(new Diagram.DrawError({ reason: "LayoutFailed", diagram: d.name, cause }))
         )
-      const t = yield* DiagramLaws.drawSeparatesDefectLaw(Flowchart, Flowchart.guide.example, { draw: typing })
+      const t = yield* Effect.flip(
+        DiagramLaws.drawSeparatesDefectLaw(Flowchart, Flowchart.guide.example, { draw: typing })
+      )
       expect(t.message).toContain("throws dies")
     }).pipe(Effect.provide(Testing.fixedText())))
 })

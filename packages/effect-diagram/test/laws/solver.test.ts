@@ -11,7 +11,7 @@ const suite = Effect.all([
   SolverLaws.effectEngineSinglePassLaw({ runs: 20 }),
   SolverLaws.capabilitiesHonestLaw({ runs: 20 }),
   SolverLaws.routeTotalLaw({ runs: 20 })
-], { concurrency: 1 })
+], { concurrency: 1, discard: true })
 
 const providers = [
   ...Array.map(Layout.builtins, (engine) => ({ name: engine.name, layer: Layout.layerEngine(engine) })),
@@ -20,21 +20,20 @@ const providers = [
 ]
 
 describe("the solver laws", () => {
-  it.effect("hold under every solver provider", () =>
-    Effect.gen(function*() {
-      const results = yield* LayerTransparencyLaws.providerSubstitutionLaw(suite, providers)
-      expect(results).toHaveLength(providers.length * 3)
-      expect(Array.map(Array.filter(results, (r) => !r.ok), (r) => `${r.law}: ${r.message ?? ""}`)).toEqual([])
-    }), 120_000)
+  it.effect(
+    "hold under every solver provider",
+    () => LayerTransparencyLaws.providerSubstitutionLaw(suite, providers),
+    120_000
+  )
 
   it.effect("catch a solver that claims a rule it keeps only in its own sense", () =>
     Effect.gen(function*() {
       const claimed = Layout.capabilitiesOf(Layout.grid)
       const boastful = { ...Layout.grid, capabilities: { ...claimed, honours: new Set([...claimed.honours, "Pin"]) } }
       const result = yield* SolverLaws.capabilitiesHonestLaw({ runs: 5 }).pipe(
+        Effect.flip,
         Effect.provide(Layout.layerEngine(boastful))
       )
-      expect(result).toMatchObject({ ok: false })
       expect(result.message).toContain("Pin is honoured but")
     }))
 })

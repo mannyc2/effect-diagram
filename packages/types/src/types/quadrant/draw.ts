@@ -112,14 +112,9 @@ const placed = (
   )
   let best = { over: Infinity, boxes: Array.empty<D.Box>() }
   for (const { at } of Array.sortWith(choices, (c) => c.moved, Order.Number)) {
-    const boxes = S.dodge([...at, ...labels], plot, { marks: discs })
-    const over = Number.sumAll(Array.map(boxes, (b, i) =>
-      i < names.length
-        ? (Array.some(discs, (d) => D.meets(b, d)) ? 1 : 0)
-        : Array.some(boxes.slice(0, i), (w) => D.meets(b, w))
-        ? 2
-        : 0))
-    if (over < best.over) best = { over, boxes }
+    const spots = S.dodge([...at, ...labels], plot, { marks: discs })
+    const over = Number.sumAll(Array.map(spots, ([, n], i) => (i < names.length ? (n > 0 ? 1 : 0) : n >= 100 ? 2 : 0)))
+    if (over < best.over) best = { over, boxes: Array.map(spots, ([box]) => box) }
     if (over === 0) break
   }
   return best.boxes

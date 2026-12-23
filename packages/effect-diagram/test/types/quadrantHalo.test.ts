@@ -12,7 +12,7 @@ import * as Option from "effect/Option"
 
 /** The plot's width and height in px: 500 less a 32 px margin either side. */
 const PLOT = 436
-const HALO = "points/still#label.back"
+const HALO = "points/still#label#back"
 
 /** A dot `dx` px right of the still one and `dy` px below it. */
 const dot = (label: string, dx: number, dy: number, radius: number) => ({

@@ -142,7 +142,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       ])
       const arrows = (text: string) =>
         draw(read(text), 1440).pipe(
-          Effect.map((d) => Array.flatMap(d.scene.marks, (k) => (/#from\/[^/.]+$/.test(k.id) ? [k.id] : [])))
+          Effect.map((d) => Array.flatMap(d.scene.marks, (k) => (/#from\/[^/#]+$/.test(k.id) ? [k.id] : [])))
         )
       expect(yield* arrows("eventmodeling\ntf 01 cmd A\ntf 02 evt B\ntf 03 evt C")).toEqual([
         "frames/02#from/01",
@@ -179,11 +179,11 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       expect(box(wide.scene, "notes/#0#box").y).toBeGreaterThan(box(wide.scene, "frames/04#box").y)
       expect(Array.map(Array.filter(wide.scene.marks, (k) => String.includes(k.id, "#from/")), (k) => k.id)).toEqual([
         "frames/02#from/01",
-        "frames/02#from/01.head",
+        "frames/02#from/01#head",
         "frames/03#from/02",
-        "frames/03#from/02.head",
+        "frames/03#from/02#head",
         "frames/05#from/03",
-        "frames/05#from/03.head"
+        "frames/05#from/03#head"
       ])
       expect(Array.map(wide.problems, (p) => [p.code, p.severity, p.at])).toEqual([[
         "omitted",

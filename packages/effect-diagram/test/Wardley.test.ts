@@ -187,7 +187,7 @@ effect-diagram -> Browser`)
         const k = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
         return isPath(k) ? (k.outline.contours[0]?.points ?? []) : isText(k) ? [k.x, k.y] : []
       }
-      const shift = (id: string) => Array.map(at(scene, id), (v, i) => Math.round(v - (at(plain, id)[i] ?? 0)))
+      const shift = (id: string) => Array.map(at(scene, id), (v, i) => Math.round(v - (at(plain, id)[i] ?? 0)) + 0)
       const em = 14
       expect(shift("nodes/B#label")).toEqual([em, em])
       expect(shift("nodes/A#label")).toEqual([0, 0])

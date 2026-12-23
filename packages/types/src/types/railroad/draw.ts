@@ -179,7 +179,7 @@ const pieces = (s: S.Sheet, part: string) => {
     return { w: W + 4 * R, up: alts[0]?.up ?? 0, down: (at.at(-1) ?? 0) + (alts.at(-1)?.down ?? 0), draw }
   }
   /** A line in and out, a bypass over it (`over`), a loop back under it (`under`) with its count. */
-  const around = (el: Box, over: boolean, under: boolean, count = ""): Box => {
+  const around = (el: Box, over: boolean, under: boolean, count?: string): Box => {
     const words = s.words(count, "caption", { fill: "text2" })
     const w = el.w + 4 * R
     const out = el.out ?? 0
@@ -228,7 +228,7 @@ const pieces = (s: S.Sheet, part: string) => {
       case "repetition": {
         const { max, min } = node
         if (min === 1 && max === 1) return layout(node.element, avail)
-        const few = min <= 1 ? "" : `${min} or more`
+        const few = min <= 1 ? undefined : `${min} or more`
         const count = max === undefined ? few : min === max ? `${min} times` : `${min} to ${max} times`
         const loop = around(layout(node.element, avail - (min === 0 ? 8 : 4) * R), false, max !== 1, count)
         return min === 0 ? around(loop, true, false) : loop
@@ -258,7 +258,7 @@ export const drawing: Diagram.Drawing<Railroad> = (model, attempt) => {
     s.under.paths(part, "track", tracks, { stroke: "edge", strokeWidth: s.m.stroke.edge })
     s.circle(part, "start", [x0 + 4, y, 4], { fill: "edge" }, { role: "edge" })
     s.circle(part, "end", [end, foot, 4], { fill: "edge" }, { role: "edge" })
-    s.press(part, [x0, y0, x + b.w + 16 - x0, y + b.down - y0])
+    s.press(part, [x0, y0, x + b.w + 16 - x0, y + b.down - y0], "group")
     top += name.height + 6 + b.up + b.down + 20
   }
   return s.done(describe(model), { gap: 16 })

@@ -143,7 +143,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
     const beside = side === "left" || side === "right"
     const gap = s.gap("pie", "legend", 8 * g)
     const shares = Array.map(slots, (x) => s.words(x.percent, "body", { fill: "text2" }))
-    const values = Array.map(slots, (x) => s.words(showData ? x.written : "", "body"))
+    const values = Array.map(slots, (x) => s.words(showData ? x.written : undefined, "body"))
     const shareW = Math.max(0, ...Array.map(shares, (w) => w.width))
     const columns = 9 * g + shareW + (showData ? Math.max(0, ...Array.map(values, (w) => w.width)) + 4 * g : 0)
     const free = (beside ? room - ((natural * 2) / 3) * most - 2 * pull - gap : room) - columns

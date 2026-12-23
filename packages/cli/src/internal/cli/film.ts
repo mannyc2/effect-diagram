@@ -49,7 +49,7 @@ import {
   MODULE,
   noRasterizer,
   notAnimation,
-  type Picture,
+  NOTHING,
   positive,
   say,
   type Shape
@@ -115,12 +115,15 @@ const UTF8 = /*#__PURE__*/ new TextEncoder()
 const pulled = <R>(film: Film.Film<R>) => Motion.frames(film, { paced: false })
 
 /** Each frame's SVG, at the film's size. */
-const svgs = <R>(film: Film.Film<R>) =>
-  Stream.map(pulled(film), (scene, index): Picture => ({
+const svgs = <R>(film: Film.Film<R>, fps: number) =>
+  Stream.map(pulled(film), (scene, index): Frames.Frame => ({
     index,
+    timeMs: (index * 1000) / fps,
     width: film.width,
     height: film.height,
-    data: UTF8.encode(Svg.write(scene))
+    data: UTF8.encode(Svg.write(scene)),
+    repeat: false,
+    release: Effect.void
   }))
 
 /** The film's frames as a timeline to film: frame `i` at `i / fps`, the last held to the end. */
@@ -201,18 +204,18 @@ export const command = () =>
       const answer = (shape: Shape, wrote: string | undefined) =>
         pretty({ problems, to, ...shape, rate, duration: Duration.toMillis(film.duration), wrote })
       if (!cast) {
-        yield* say(to, yield* answer({ frames: 0, width: 0, height: 0 }, undefined))
+        yield* say(to, yield* answer(NOTHING, undefined))
         yield* refuse(problems).pipe(sayAt(input))
         return yield* invalid([wrongValue("nothing to film: no line of the cast was planned")])
       }
       const fps = Rational.toNumberUnsafe(film.rate)
       const format = to === "png" ? "png" : "rgba"
       const frames: Stream.Stream<
-        Picture,
+        Frames.Frame,
         Png.PngError | Text.FontError,
         Text.TextMetrics | Text.Fonts
       > = Option.match(Option.filter(rasterizer, () => to !== "svg"), {
-        onNone: () => svgs(film),
+        onNone: () => svgs(film, fps),
         onSome: (r) => rasterized(film, r, { fps, scale, format, background: behind(to, background) })
       })
       const { shape, wrote } = yield* deliver(frames, {

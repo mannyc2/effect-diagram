@@ -6,7 +6,7 @@
  * - a video through the host's `Video.Encoder`, else ffmpeg on PATH (`Video.makeFfmpeg`).
  */
 import type * as Frames from "@effect-diagram/render/Frames"
-import * as VideoModule from "@effect-diagram/render/Video"
+import * as Video from "@effect-diagram/render/Video"
 import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
@@ -24,19 +24,8 @@ import * as String from "effect/String"
 import { type CliFailure, failure, importFile } from "./cliTypes.ts"
 import { beside, writeAtomic } from "./files.ts"
 
-/** The videos the command writes. */
-export type Video = "mp4" | "webm" | "mov"
-
 /** Where frames go: files in a folder (`png`, `svg`), raw RGBA on stdout (`rgba`), or a video. */
-export type To = "png" | "svg" | "rgba" | Video
-
-/** A frame as it goes out: its place, its size in device pixels, and its bytes. */
-export interface Picture {
-  readonly index: number
-  readonly width: number
-  readonly height: number
-  readonly data: Uint8Array
-}
+export type To = "png" | "svg" | "rgba" | "mp4" | "webm" | "mov"
 
 /** What the frames came to: how many, and their size in device pixels. */
 export interface Shape {
@@ -44,13 +33,11 @@ export interface Shape {
   readonly width: number
   readonly height: number
 }
-const counted = (shape: Ref.Ref<Shape>) => (picture: Picture) =>
-  Ref.update(shape, (s) => ({ frames: s.frames + 1, width: picture.width, height: picture.height }))
+/** No frames filmed. */
+export const NOTHING: Shape = { frames: 0, width: 0, height: 0 }
 
 /** A frame's file: `frame-000001.png` for the first. */
 const FRAME = /^frame-\d{6}\.(?:png|svg)$/
-const frameName = (index: number, ext: "png" | "svg"): string =>
-  `frame-${String.padStart(globalThis.String(index + 1), 6, "0")}.${ext}`
 
 /** A module: its default export is filmed, not read as a diagram or a film's JSON. */
 export const MODULE = /\.[cm]?[jt]s$/i
@@ -84,7 +71,7 @@ const vacant = /*#__PURE__*/ Effect.fnUntraced(function*(target: string, ext: "p
 
 /** Frames as files in a folder, written whole or not at all. */
 const toFolder = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
-  frames: Stream.Stream<Picture, E, R>,
+  frames: Stream.Stream<Frames.Frame, E, R>,
   target: string,
   ext: "png" | "svg",
   command: string
@@ -92,22 +79,17 @@ const toFolder = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   yield* vacant(target, ext, command)
-  const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
+  const name = (index: number) => `frame-${String.padStart(globalThis.String(index + 1), 6, "0")}.${ext}`
   const write = (folder: string) =>
     Effect.andThen(
       fs.makeDirectory(folder),
-      Stream.runForEach(frames, (picture) =>
-        Effect.andThen(
-          fs.writeFile(path.join(folder, frameName(picture.index, ext)), picture.data),
-          counted(shape)(picture)
-        ))
+      Stream.runForEach(frames, (frame) => fs.writeFile(path.join(folder, name(frame.index)), frame.data))
     )
   yield* writeAtomic(target, write, true)
-  return yield* Ref.get(shape)
 })
 
 /** Raw RGBA on stdout, for the user's own pipe: never to a terminal. */
-const toStdout = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(frames: Stream.Stream<Picture, E, R>) {
+const toStdout = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(frames: Stream.Stream<Frames.Frame, E, R>) {
   const stdio = yield* Stdio.Stdio
   if (yield* stdio.stdoutIsTerminal) {
     return yield* failure(
@@ -115,80 +97,47 @@ const toStdout = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(frames: Stream.
       "--to rgba writes raw frames for a pipe, and stdout is a terminal: pipe it into a program, or use --to png"
     )
   }
-  const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
-  yield* Stream.run(Stream.map(Stream.tap(frames, counted(shape)), (s) => s.data), stdio.stdout())
-  return yield* Ref.get(shape)
+  yield* Stream.run(Stream.map(frames, (frame) => frame.data), stdio.stdout())
 })
 
-/** Whether the system found nothing at a path: a program not on PATH. */
-const isNotFound = /*#__PURE__*/ Predicate.isTagged("NotFound")
-
 /** Why the host's encoder wrote no video: ffmpeg not there is said as such. */
-const videoFailed = (e: VideoModule.VideoError): CliFailure =>
-  PlatformError.isPlatformError(e.cause) && isNotFound(e.cause.reason)
+const videoFailed = (e: Video.VideoError): CliFailure =>
+  PlatformError.isPlatformError(e.cause) && Predicate.isTagged(e.cause.reason, "NotFound")
     ? failure("no-encoder", "ffmpeg is not on PATH: install ffmpeg, or write PNG frames with --to png", e)
     : failure("video-failed", `the video was not written: ${e.reason}`, e)
 
 /**
- * The frames through the host's `Video.Encoder`, written to `staged`: each picture a `Frames.Frame` at its time, given
- * back once written (it holds a buffer of its own, so giving it back is nothing).
- */
-const throughEncoder = <E, R>(
-  pictures: Stream.Stream<Picture, E, R>,
-  staged: string,
-  o: { readonly width: number; readonly height: number; readonly fps: Units.Fps; readonly to: Video }
-) => {
-  const { fps } = o
-  const frames = Stream.map(pictures, (p): Frames.Frame => ({
-    index: p.index,
-    timeMs: VideoModule.durationOf(p.index, fps),
-    width: p.width,
-    height: p.height,
-    data: p.data,
-    repeat: false,
-    release: Effect.void
-  }))
-  return VideoModule.encode(frames, { format: o.to, fps, width: o.width, height: o.height, out: staged }).pipe(
-    Effect.catchIf(
-      (e): e is VideoModule.VideoError => Predicate.isTagged(e, "VideoError"),
-      (e) => Effect.fail(videoFailed(e))
-    ),
-    Effect.asVoid
-  )
-}
-
-/**
  * A video: the first frame gives its size, then every frame goes to the host's `Video.Encoder` (the bin's is ffmpeg),
- * else to ffmpeg on PATH (`Video.makeFfmpeg`), at `fps`. The first frame is drawn once: the
- * encoder's first run of the frames goes on from it. An encoder may run them again from the first (an
- * `ExecutionPlan` falling back), which draws them all again, and each run of them counts afresh.
+ * else to ffmpeg on PATH (`Video.makeFfmpeg`), at `fps`. The first frame is drawn once: the encoder's first run of
+ * the frames goes on from it. An encoder may run them again from the first (an `ExecutionPlan` falling back), which
+ * draws them all again.
  */
 const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
-  frames: Stream.Stream<Picture, E, R>,
+  frames: Stream.Stream<Frames.Frame, E, R>,
   target: string,
-  to: Video,
+  format: "mp4" | "webm" | "mov",
   fps: Units.Fps
 ) {
   const [first, rest] = yield* Stream.peel(frames, Sink.head())
   if (Option.isNone(first)) return yield* failure("no-frames", "the animation has no frames")
+  const { height, width } = first.value
   const fresh = yield* Ref.make(true)
   const again = Stream.unwrap(
     Effect.map(Ref.getAndSet(fresh, false), (isFirst) => (isFirst ? Stream.prepend(rest, [first.value]) : frames))
   )
-  const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
-  const all = again.pipe(
-    Stream.onStart(Ref.set(shape, { frames: 0, width: 0, height: 0 })),
-    Stream.tap(counted(shape))
-  )
-  const size = { width: first.value.width, height: first.value.height, fps, to }
-  const encoder = yield* Option.match(yield* Effect.serviceOption(VideoModule.Encoder), {
-    onNone: () => VideoModule.makeFfmpeg(),
+  const encoder = yield* Option.match(yield* Effect.serviceOption(Video.Encoder), {
+    onNone: () => Video.makeFfmpeg(),
     onSome: Effect.succeed
   })
-  const write = (staged: string) =>
-    Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, encoder)
-  yield* writeAtomic(target, write)
-  return yield* Ref.get(shape)
+  yield* writeAtomic(target, (out) =>
+    Video.encode(again, { format, fps, width, height, out }).pipe(
+      Effect.catchIf(
+        (e): e is Video.VideoError => Predicate.isTagged(e, "VideoError"),
+        (e) => Effect.fail(videoFailed(e))
+      ),
+      Effect.asVoid,
+      Effect.provideService(Video.Encoder, encoder)
+    ))
 }, Effect.scoped)
 
 /** No rasterizer is provided, and the frames asked for need one. */
@@ -222,18 +171,30 @@ export interface Delivery {
  * input: `a.mmd` to `a-frames`), or a video (`a.mp4`); `wrote` names the folder or the video.
  */
 export const deliver = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
-  frames: Stream.Stream<Picture, E, R>,
+  all: Stream.Stream<Frames.Frame, E, R>,
   o: Delivery
 ) {
-  if (o.to === "rgba") return { shape: yield* toStdout(frames), wrote: undefined }
-  const path = yield* Path.Path
-  if (o.to === "png" || o.to === "svg") {
-    const { dir, name } = path.parse(o.input)
-    const folder = Option.getOrElse(o.out, () => path.join(dir, `${name}-frames`))
-    return { shape: yield* toFolder(frames, folder, o.to, o.command), wrote: folder }
+  const { fps, input, to } = o
+  const shape = yield* Ref.make(NOTHING)
+  // Counted afresh each time the frames are run: an encoder may run them again.
+  const frames = all.pipe(
+    Stream.onStart(Ref.set(shape, NOTHING)),
+    Stream.tap(({ height, width }) => Ref.update(shape, (s) => ({ frames: s.frames + 1, width, height })))
+  )
+  if (to === "rgba") {
+    yield* toStdout(frames)
+    return { shape: yield* Ref.get(shape), wrote: undefined }
   }
-  const video = Option.getOrElse(o.out, () => beside(path, o.input, `.${o.to}`))
-  return { shape: yield* toVideo(frames, video, o.to, o.fps), wrote: video }
+  const path = yield* Path.Path
+  if (to === "png" || to === "svg") {
+    const { dir, name } = path.parse(input)
+    const wrote = Option.getOrElse(o.out, () => path.join(dir, `${name}-frames`))
+    yield* toFolder(frames, wrote, to, o.command)
+    return { shape: yield* Ref.get(shape), wrote }
+  }
+  const wrote = Option.getOrElse(o.out, () => beside(path, input, `.${to}`))
+  yield* toVideo(frames, wrote, to, fps)
+  return { shape: yield* Ref.get(shape), wrote }
 })
 
 /** The answer, on stdout; on stderr when stdout carried the frames. */

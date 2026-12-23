@@ -181,19 +181,19 @@ describe("the soak's first failures, each at its cause", () => {
         const at = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
         const moved = (id: string) => [at(nudged, id).x - at(plain, id).x, at(nudged, id).y - at(plain, id).y] as const
         // A nudge of (2, 1) em of the 14 px body text pulls the slice out by 14 × √5 = 31.305 px along its bisector,
-        // and the pie's frame grows as much on every side, so its centre goes 31.305 px down.
+        // and the drawing starts at its highest mark, the slice's own tip.
         const pull = 14 * Math.sqrt(5)
         // Slice a is 1 part in 201, so its bisector is π / 201 from straight up: it goes pull × sin across (0.489 px)
-        // and pull × cos up, as its centre goes pull down (0.004 px in all). Under a px either way.
+        // and its tip stays where the drawing starts, as the centre goes pull × cos down.
         const [ax, ay] = moved("slices/a")
         expect(ax).toBeCloseTo(pull * Math.sin(Math.PI / 201), 6)
         expect(ax).toBeCloseTo(0.489, 3)
-        expect(ay).toBeCloseTo(pull * (1 - Math.cos(Math.PI / 201)), 6)
-        expect(ay).toBeCloseTo(0.004, 3)
+        expect(ay).toBeCloseTo(0, 6)
         // The rest of the pie, slice b, went down with the centre.
         const [bx, by] = moved("slices/b")
         expect(bx).toBeCloseTo(0, 6)
-        expect(by).toBeCloseTo(31.305, 3)
+        expect(by).toBeCloseTo(pull * Math.cos(Math.PI / 201), 6)
+        expect(by).toBeCloseTo(31.301, 3)
         expect(yield* Testing.layoutHonest(Pie, { models: [model] })).toEqual({ law: "layoutHonest", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
   })

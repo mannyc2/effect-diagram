@@ -138,7 +138,7 @@ describe("press plates (feature 20, today's BoardElements:161)", () => {
   it.effect("press a mark smaller than 24 px anywhere in a 24 px plate about its middle, and a line in a 24 px band", () =>
     run(Effect.gen(function*() {
       const p = yield* TestBoard.make(Pie)(pie, { width: 640, pin: true })
-      const swatch = markBox((yield* state(p)).scene, "slices/Dogs.swatch")
+      const swatch = markBox((yield* state(p)).scene, "slices/Dogs#swatch")
       expect(swatch.height).toBeLessThan(24)
       // Off the swatch, 5 px over its top edge: inside the plate.
       yield* p.press({ x: swatch.x + swatch.width / 2, y: swatch.y - 5 })
@@ -186,12 +186,12 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
       const t = yield* TestBoard.make(Pie)(pie, { width: 640, pin: true })
       yield* t.press(pointOn((yield* state(t)).scene, "slices/Cats"))
       expect((yield* state(t)).selection).toEqual(["slices/Cats"])
-      expect([opacity(t, "slices/Cats"), opacity(t, "slices/Cats.share"), opacity(t, "slices/Cats.name")]).toEqual([
+      expect([opacity(t, "slices/Cats"), opacity(t, "slices/Cats#share"), opacity(t, "slices/Cats#name")]).toEqual([
         1,
         1,
         1
       ])
-      expect([opacity(t, "slices/Dogs"), opacity(t, "slices/Rats.name")]).toEqual([0.2, 0.2])
+      expect([opacity(t, "slices/Dogs"), opacity(t, "slices/Rats#name")]).toEqual([0.2, 0.2])
     })))
 
   it.effect("pins a kanban's card, and the column it's in stays, since the card is a part inside it", () =>

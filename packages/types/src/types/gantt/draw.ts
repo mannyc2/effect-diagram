@@ -301,7 +301,7 @@ export const drawable: Diagram.Drawable<Gantt> = {
   name: "gantt",
   describe,
   drawing,
-  forms: K.wideNarrow(),
+  forms: /*#__PURE__*/ K.wideNarrow(),
   engines: [],
   lint: [lint],
   collections

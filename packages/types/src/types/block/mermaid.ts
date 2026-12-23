@@ -55,8 +55,7 @@ const dress = (block: F.Fields, got: F.Got, cx: F.Reading): void => {
   const at = Array.findFirstIndex(texts, (t) => t !== undefined)
   if (Option.isSome(at)) {
     const label = K.cleanXml(texts[at.value] ?? "")
-    // An arrow with no words has a space for them.
-    if (label !== "" && label !== block["id"] && (label !== " " || ways === undefined)) block["label"] = label
+    if (label !== "" && label !== block["id"]) block["label"] = label
     const shape = K.BRACKETS[at.value]?.[2]
     if (shape === undefined || shape === "box") delete block["shape"]
     else block["shape"] = shape
@@ -115,7 +114,7 @@ const quoted = (t: unknown) => String.replace(K.quote(F.str(t)), /&/g, "&amp;")
 const textOf = ({ id, label, points, shape = "box", span }: F.Fields): string => {
   const [open = "[", close = "]"] = Array.filter(K.BRACKETS, ([, , name]) => name === shape)[0] ?? []
   const said = Array.isArray(points)
-    ? `<[${quoted(label)}]>(${Array.join(Array.map(points, F.str), ", ")})`
+    ? `<[${quoted(label ?? id)}]>(${Array.join(Array.map(points, F.str), ", ")})`
     : label === undefined && shape === "box"
     ? ""
     : `${open}${quoted(label ?? id)}${close}`

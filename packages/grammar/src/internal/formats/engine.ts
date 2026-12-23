@@ -197,7 +197,7 @@ export const read = (kind: Kind, form: Form) => {
     }
     const step = (t: string): void => {
       const top = open.at(-1)
-      const said = String.replace(t, /\s*;$/, "")
+      const said = String.endsWith(t, ";") ? String.trimEnd(String.slice(t, 0, -1)) : t
       // A block's end ends the sections in it too.
       const closes = Array.findLastIndex(open, (o) => o.block.close !== undefined).pipe(Option.getOrElse(() => 0))
       if ((form.ignoreCase ? String.toLowerCase(said) : said) === open[closes]?.block.close) {

@@ -231,6 +231,14 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
     )
   })
 
+  it("keeps an arrow's one space, which is no words, and names an arrow with no label by its id, as it is drawn", () => {
+    const model = read("block\n  down<[\" \"]>(down)")
+    expect(model.blocks).toEqual([{ id: "down", label: " ", points: ["down"] }])
+    const plain: Model = { blocks: [{ id: "down", points: ["down"] }], edges: [] }
+    expect(write(plain).text).toBe("block\n  down<[\"down\"]>(down)\n")
+    expect(read(write(plain).text)).toEqual(plain)
+  })
+
   it("writes what it reads", () => {
     const m = read(SAMPLE)
     const written = write(m)

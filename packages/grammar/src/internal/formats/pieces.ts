@@ -387,7 +387,8 @@ export const idOf = (part: Fields): string => globalThis.String(part["id"])
 
 /** The fields a line read, into the part they are of: a list's items after those it has. */
 export const merge = (part: Fields, said: Fields): Fields => {
-  for (const [k, v] of Record.toEntries(said)) {
+  for (const k of Record.keys(said)) {
+    const v = said[k]
     const was = part[k]
     if (k === "class") classify(part, v)
     else if (Predicate.isObject(was) && Predicate.isObject(v)) part[k] = { ...was, ...v }

@@ -79,6 +79,7 @@ export const className = (written = /^\w+$/): F.Piece<unknown> => ({
 /** Logical lines: one runs on while a quote or a brace is open, at most 50 lines more. */
 export const lines = (text: string): ReadonlyArray<F.Line> =>
   joinLines(text, (t) => {
+    if (!/["{]/.test(t)) return false
     const bare = String.replace(t, /"(?:[^"\\]|\\.)*"|%%[^\n]*/gs, "")
     const open = String.includes(bare, "\"") || String.split(bare, "{").length > String.split(bare, "}").length
     return open && String.split(t, "\n").length <= 50

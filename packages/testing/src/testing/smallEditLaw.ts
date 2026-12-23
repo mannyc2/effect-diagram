@@ -16,13 +16,13 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
+import { isRec } from "../internal/testing/doc.ts"
 import { centreOf, dist } from "../internal/testing/measure.ts"
 import { checklist } from "../internal/testing/run.ts"
 import type { LawError } from "./models.ts"
-
-const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
 /**
  * A model with one part added or removed, the part's key named: input to draw as an author's edit is, salvaged
@@ -65,13 +65,13 @@ const editable = (
  * (when its key is not its label) marked with a `+`. None when the model has no such collection.
  */
 export const addPart = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, key: string): Option.Option<SmallEdit> => {
-  if (!isRecord(model)) return Option.none()
+  if (!isRec(model)) return Option.none()
   return Option.flatMap(editable(diagram.catalog.collections, model), (c) => {
     const field = c.id ?? "id"
     const at = model[c.key]
     const list: ReadonlyArray<unknown> = Array.isArray(at) ? at : []
     const last = list[list.length - 1]
-    if (!isRecord(last)) return Option.none()
+    if (!isRec(last)) return Option.none()
     const label = field !== "label" && Predicate.isString(last["label"]) ? { label: `${last["label"]}+` } : {}
     return Option.some({
       name: "added",
@@ -89,7 +89,7 @@ export const addPart = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, key: str
  * model has no such collection (a tree written nested, a page of one title).
  */
 export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): ReadonlyArray<SmallEdit> => {
-  if (!isRecord(model)) return []
+  if (!isRec(model)) return []
   const picked = editable(diagram.catalog.collections, model)
   if (Option.isNone(picked)) return []
   const { key } = picked.value
@@ -105,7 +105,7 @@ export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): Reado
     const edges = model[k.key]
     const [from, to] = k.ends ?? ["", ""]
     if (Array.isArray(edges)) {
-      without[k.key] = Array.filter(edges, (e) => !isRecord(e) || (e[from] !== gone && e[to] !== gone))
+      without[k.key] = Array.filter(edges, (e) => !isRec(e) || (e[from] !== gone && e[to] !== gone))
     }
   }
   return [{ name: "removed", part: `${key}/${gone}`, collection: key, model: without }, added.value]
@@ -115,20 +115,12 @@ export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): Reado
  * Each measured part's centre in a scene, by key: the middle of the box round its marks. A part is measured when it
  * draws a node mark or belongs to the edited collection (a pie's slices, a chart's rows), whatever its marks' roles.
  */
-const centres = (scene: Scene.Scene, collection: string): ReadonlyMap<string, Scene.Point> => {
-  const byPart = new Map<string, Array<Scene.Mark>>()
-  for (const m of scene.marks) {
-    if (m.part === undefined || (m.role !== "node" && !String.startsWith(`${collection}/`)(m.part))) continue
-    const marks = byPart.get(m.part) ?? []
-    marks.push(m)
-    byPart.set(m.part, marks)
-  }
-  const out = new Map<string, Scene.Point>()
-  for (const [part, marks] of byPart) {
-    const b = Scene.bounds(marks)
-    out.set(part, centreOf(b))
-  }
-  return out
+const centres = (scene: Scene.Scene, collection: string): Readonly<Record<string, Scene.Point>> => {
+  const measured = Array.filter(
+    scene.marks,
+    (m) => m.part !== undefined && (m.role === "node" || String.startsWith(`${collection}/`)(m.part))
+  )
+  return Record.map(Array.groupBy(measured, (m) => m.part ?? ""), (marks) => centreOf(Scene.bounds(marks)))
 }
 
 /** How far one edit moves the parts it leaves alone (`mean`), over how many parts (`count`). */
@@ -144,8 +136,8 @@ const moves = <M, E>(
     const after = (yield* Diagram.drawUnknown(diagram, edit.model, { layout, previous: before })).scene
     const was = centres(before, edit.collection)
     const now = centres(after, edit.collection)
-    const moved = Array.filterMap(Array.fromIterable(was), ([part, p]) => {
-      const q = now.get(part)
+    const moved = Array.filterMap(Record.toEntries(was), ([part, p]) => {
+      const q = now[part]
       return part === edit.part || q === undefined ? Result.failVoid : Result.succeed(dist(q, p))
     })
     const diagonal = Math.hypot(before.width, before.height)

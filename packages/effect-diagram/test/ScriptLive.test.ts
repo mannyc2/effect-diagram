@@ -173,6 +173,23 @@ layer(Page.layerOf(page))("Script.live", (it) => {
       yield* Fiber.interrupt(told)
       expect(answer).toEqual(Exit.succeed(new Script.LiveError({ reason: "the line closed" })))
     }))
+
+  it.effect("a line whose actor died says why to every fact, waiting, waiting for room, or told later", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live({ ...dot, manner: () => Effect.die("no such hop") }, rest)
+      const tell = Effect.exit(Effect.flip(live.tell(Script.Arrived.make({ on: "play" }))))
+      const told = yield* Effect.forEach(Array.range(1, 300), () => Effect.forkChild(tell), { concurrency: 1 })
+      yield* TestClock.adjust(1000)
+      const later = yield* Effect.forkChild(tell)
+      yield* TestClock.adjust(1000)
+      const answers = Array.map([...told, later], (fiber) => fiber.pollUnsafe())
+      yield* Effect.forEach([...told, later], (fiber) => Effect.forkDetach(Fiber.interrupt(fiber)), { concurrency: 1 })
+      const why = Array.map(
+        answers,
+        (a) => a !== undefined && Exit.isSuccess(a) && Exit.isSuccess(a.value) ? a.value.value.reason : "not answered"
+      )
+      expect(Array.filter(why, (reason) => !/no such hop/.test(reason))).toEqual([])
+    })))
 })
 
 layer(Page.layerOf(page))("Script.live, told against time, its host and its page", (it) => {

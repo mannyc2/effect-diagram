@@ -160,14 +160,24 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
   /** The contact holding a part, between its `Held` and its `Dropped`. */
   let held = Option.none<Contact>()
 
-  /** Fails every fact not drawn yet, those still waiting to be planned with them. */
+  /** Each tell not answered yet, wherever its fact is: waiting for room, to be planned, or to be drawn. */
+  const open = new Set<Told<F>>()
+  /** Why the line takes no more facts, once it doesn't. */
+  let closed: string | undefined
+
+  /** Fails every fact not drawn yet. */
   const failAll = (reason: string) =>
-    Effect.flatMap(Queue.clear(news), (waiting) =>
-      Effect.forEach(
-        [...p.told, ...Array.getSomes(waiting)],
-        ({ done }) => Deferred.fail(done, new LiveError({ reason })),
-        { concurrency: 1, discard: true }
-      ))
+    Effect.forEach(open, ({ done }) => Deferred.fail(done, new LiveError({ reason })), {
+      concurrency: 1,
+      discard: true
+    })
+
+  /** Closes the line to facts: those not drawn yet fail, and so does any told later, for the first reason given. */
+  const close = (reason: string) =>
+    Effect.suspend(() => {
+      closed ??= reason
+      return Effect.andThen(failAll(closed), Queue.shutdown(news))
+    })
 
   /** The state before a told fact's: after every fact, for none. */
   const stateBefore = (k: Told<F> | undefined): S =>
@@ -318,22 +328,22 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
       const within = options?.within === undefined ? undefined : Duration.fromInputUnsafe(options.within)
       const due = within === undefined ? undefined : (yield* now) + Duration.toMillis(within)
       const told: Told<F> = { fact, due, done: yield* Deferred.make<Moment, LiveError>() }
-      const offered = yield* Queue.offer(news, Option.some(told))
-      if (!offered) return yield* new LiveError({ reason: "the line closed" })
-      return yield* Deferred.await(told.done).pipe(
-        Effect.onInterrupt(() =>
+      if (closed !== undefined) return yield* new LiveError({ reason: closed })
+      open.add(told)
+      return yield* Queue.offer(news, Option.some(told)).pipe(
+        Effect.andThen(Effect.onInterrupt(Deferred.await(told.done), () =>
           Effect.andThen(
             Deferred.fail(told.done, new LiveError({ reason: "the fact was taken back" })),
             Queue.offer(news, Option.some(told))
-          )
-        )
+          ))),
+        Effect.ensuring(Effect.sync(() => open.delete(told)))
       )
     }).pipe(Effect.trackDuration(tellTime))
 
-  yield* Effect.addFinalizer(() => Effect.andThen(failAll("the line closed"), Queue.shutdown(news)))
+  yield* Effect.addFinalizer(() => close("the line closed"))
   yield* play.pipe(
     Effect.tapCause((cause) =>
-      Cause.hasInterruptsOnly(cause) ? Effect.void : failAll(`the player failed: ${Cause.pretty(cause)}`)
+      close(Cause.hasInterruptsOnly(cause) ? "the line closed" : `the player failed: ${Cause.pretty(cause)}`)
     ),
     Effect.forkScoped
   )

@@ -165,11 +165,12 @@ export type K = ReturnType<typeof structure>
 /** A level's engine: the one its group names, else the one around it. */
 const engineOf = (k: K, g: string): Engine => {
   if (g === "") return k.engine
-  const parent = engineOf(k, k.parentOf.get(g) ?? "")
+  const around = () => engineOf(k, k.parentOf.get(g) ?? "")
   const rule = k.groupRules.get(g)
   const name = rule?.engine
-  if (rule === undefined || name === undefined) return parent
+  if (rule === undefined || name === undefined) return around()
   return Option.getOrElse(Array.findFirst([k.engine, ...k.pool], (e) => e.name === name), () => {
+    const parent = around()
     const at = k.pointer(rule)
     const msg = `no engine named ${name} is available for group ${g}`
     k.problems.push(unknownEngine(at, msg, Array.map(k.pool, (e) => e.name), parent.name, `${at}/engine`))
@@ -253,9 +254,9 @@ export const build = (k: K, id: string): Level => {
   }
 }
 
-/** Whether a rule its engine honours names parts of more than one level: no level can keep it. */
+/** Whether a rule its engine honours names parts of more than one level: no level can keep it. A `Port` names lines. */
 export const crosses = (k: K, r: Rule): boolean =>
-  k.recursive && flat(k.engine).honors.includes(r._tag) && !isAlways(r) &&
+  k.recursive && flat(k.engine).honors.includes(r._tag) && !isAlways(r) && !P.isPort(r) &&
   new Set(Array.map(Array.filter(ruleIds(r), k.known), k.containerOf)).size > 1
 
 type Group = Graph["groups"][number]

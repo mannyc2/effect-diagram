@@ -475,6 +475,47 @@ describe("layered: Align and Rank", () => {
       }
     }))
 
+  it.effect("lays a group out with grid when a part inside it has its name", () =>
+    Effect.gen(function*() {
+      const placed = yield* Layout.grid.run({
+        direction: "TB",
+        nodes: [{ id: "g", width: 40, height: 20, group: "g" }],
+        edges: [],
+        groups: [{ id: "g", padding: 10 }],
+        rules: []
+      }, SPACING)
+      expect([...placed.groups].slice(2)).toEqual([60, 40])
+    }))
+
+  it.effect("says a group's unknown engine once when a group inside it names its own", () =>
+    Effect.gen(function*() {
+      const placed = yield* Layout.layered.run({
+        direction: "TB",
+        nodes: [{ id: "a", width: 40, height: 20, group: "in" }],
+        edges: [],
+        groups: [{ id: "out", padding: 10 }, { id: "in", padding: 10, parent: "out" }],
+        rules: [{ _tag: "Group", group: "out", engine: "nosuch" }, { _tag: "Group", group: "in", engine: "grid" }]
+      }, SPACING)
+      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["unknown-engine", "/layout/rules/0"]])
+    }))
+
+  it.effect("keeps a Port rule on a line that has the name of a part in another group", () =>
+    Effect.gen(function*() {
+      const placed = yield* Layout.layered.run({
+        direction: "TB",
+        nodes: [{ id: "a", width: 40, height: 20 }, { id: "b", width: 40, height: 20 }, {
+          id: "ab",
+          width: 40,
+          height: 20,
+          group: "g"
+        }],
+        edges: [{ id: "ab", from: "a", to: "b" }, { id: "a", from: "b", to: "a" }],
+        groups: [{ id: "g", padding: 10 }],
+        rules: [{ _tag: "Port", lines: ["ab", "a"], side: "after", end: "from" }]
+      }, SPACING)
+      expect(placed.unmet).toEqual([])
+    }))
+
   it.effect("keeps parts in order across a rank", () =>
     Effect.gen(function*() {
       const placed = yield* place(Layout.layered, tree, [{ _tag: "Order", targets: ["c", "b"], axis: "across" }])

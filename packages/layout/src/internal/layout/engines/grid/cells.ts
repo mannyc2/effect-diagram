@@ -35,11 +35,14 @@ export const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) 
   const N = graph.nodes.length
   const G = graph.groups.length
   const gt = P.groupTree(graph, index)
-  const up = Int32Array.from(
-    [...graph.nodes, ...graph.groups],
-    (part) => gt.groupIx.get(gt.containerOf(part.id)) ?? G
-  )
-  const depth = [...Array.map(graph.groups, (g) => gt.chainOf(g.id).length), 0]
+  // A group's container by `parentOf`, not `containerOf`, which answers for a part when one has the group's name.
+  const around = [
+    ...Array.map(graph.nodes, (n) => gt.containerOf(n.id)),
+    ...Array.map(graph.groups, (g) => gt.parentOf.get(g.id) ?? "")
+  ]
+  const up = Int32Array.from(around, (id) => gt.groupIx.get(id) ?? G)
+  const depthOf = (c: number): number => c === G ? 0 : 1 + depthOf(v(up, N + c))
+  const depth = [...Array.map(graph.groups, (_, g) => depthOf(g)), 0]
   const kids = P.lists<number>(G + 1)
   for (const i of [...P.ordered(graph, index), ...Array.map(graph.groups, (_, g) => N + g)]) kids[v(up, i)]?.push(i)
   const directionOf = (c: number): Layout.Direction =>

@@ -8,13 +8,15 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as K from "@effect-diagram/core/kit/MermaidForm"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
-import * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as F from "@effect-diagram/grammar/Form"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { Railroad } from "./index.ts"
-import { type Node, NOTATION, type Railroad as Model } from "./model.ts"
+import { Node, NOTATION, type Railroad as Model } from "./model.ts"
 
 type Notation = NonNullable<Model["notation"]>
 interface Tok {
@@ -27,7 +29,6 @@ interface Tok {
 const KEYWORDS: Record<Notation, string> = {
   railroad: "railroad-beta", ebnf: "railroad-ebnf-beta", abnf: "railroad-abnf-beta", peg: "railroad-peg-beta"
 }
-const META = /^(?:title(?:\s+(.*))?|accTitle\s*:\s*(.*)|accDescr\s*(?::\s*(.*)|\{([^}]*)\}))$/s
 type Specs = ReadonlyArray<readonly [string, RegExp]>
 const ws = (): Specs => [["", /\s+/y], ["", /%%[^\n]*/y]]
 const str = () => /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y
@@ -82,7 +83,7 @@ const times = (element: Node, min: number, max?: number): Node =>
   max === undefined ? { type: "repetition", element, min } : { type: "repetition", element, min, max }
 const suffixed = (n: Node, op: string): Node => (op === "?" ? optional(n) : times(n, op === "+" ? 1 : 0))
 
-const cursor = (toks: ReadonlyArray<Tok>, cx: Grammar.Context<Model>) => {
+const cursor = (toks: ReadonlyArray<Tok>, cx: F.Reading) => {
   let i = 0
   let bad = false
   const fail = (message: string): undefined => {
@@ -238,37 +239,9 @@ const notationOf = (keyword: string): Notation => {
   return Option.getOrElse(Array.findFirst(NOTATIONS, (n) => KEYWORDS[n] === word), (): Notation => NOTATION)
 }
 
-const header: Grammar.Pattern<Model> = {
-  pattern: "{kw}",
-  slots: { kw: { _tag: "Word", of: /*#__PURE__*/ Array.map(NOTATIONS, (n) => KEYWORDS[n]) } },
-  read: (m, v) => ({ ...m, notation: notationOf(globalThis.String(v["kw"])) })
-}
-
-const statement = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
-  const t = String.trim(raw)
-  const meta = META.exec(t)
-  if (meta !== null && m.rules.length === 0) {
-    const [, title, acc, said, block] = meta
-    if (said !== undefined || block !== undefined) return { ...m, description: String.trim(said ?? block ?? "") }
-    const q = String.trim(title ?? acc ?? "")
-    const quoted = /^(["']).*\1$/s.test(q) && q.length > 1
-    return { ...m, title: quoted ? (m.notation === "abnf" ? String.slice(q, 1, -1) : unescape(q)) : q }
-  }
-  const notation = m.notation ?? NOTATION
-  const c = cursor(scan(t, notation), cx)
-  const name = c.take("id")
-  if (name === undefined) return
-  if (c.take(...(notation === "peg" ? ["<-"] : notation === "ebnf" ? ["=", "::="] : ["="])) === undefined) return
-  const definition = PARSE[notation](c)
-  if (definition === undefined || c.take(";") === undefined) return
-  if (!c.done()) return cx.fail(`expected the end of the rule ${name}`)
-  const id = R.uniqueId(new Set(Array.map(m.rules, (r) => r.id)), name)
-  return { ...m, rules: [...m.rules, { id, name, definition }] }
-})
-
-const lines = (text: string): Array<Grammar.Line> => {
+const lines = (text: string): Array<F.Line> => {
   const raw = String.split(text, /\r?\n/)
-  const out: Array<Grammar.Line> = []
+  const out: Array<F.Line> = []
   let i = 0
   for (; i < raw.length; i++) {
     const start = i
@@ -280,9 +253,7 @@ const lines = (text: string): Array<Grammar.Line> => {
     out.push({ line: start + 1, endLine: i + 1, text: s })
   }
   const rest = Array.join(raw.slice(i), "\n")
-  // pattern-exception: PAT-04 — a statement's line, counted twice a statement (bench: parse of 5e.3's types 1.027 with this and three more regex calls through effect/String, 1.013 native)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const lineAt = (at: number) => i + 1 + (String.slice(rest, 0, at).match(/\n/g)?.length ?? 0)
+  const lineAt = (at: number) => i + String.split(String.slice(rest, 0, at), "\n").length
   let from: number | undefined
   for (const tok of scan(rest, notationOf(String.trim(out[0]?.text ?? "")))) {
     from ??= tok.at
@@ -299,7 +270,7 @@ const NUMVAL = /^%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?$/
 const count = (min: number, max: number | undefined) =>
   max === undefined ? `${min === 0 ? "" : min}*` : min === max ? `${min}` : `${min === 0 ? "" : min}*${max}`
 
-const formatDef = (notation: Notation, lossy: (what: string) => void) => {
+const formatDef = (notation: Notation) => {
   const bar = notation === "ebnf" ? " | " : " / "
   const group = (s: string, level: number, at: number) => (level >= at ? `( ${s} )` : s)
   const writeTerminal = (value: string) => {
@@ -308,14 +279,12 @@ const formatDef = (notation: Notation, lossy: (what: string) => void) => {
         ? `terminal(${R.escapeQuote(value)})`
         : R.escapeQuote(value)
     }
-    if (String.includes(value, "\"") || String.includes(value, "\n")) lossy(`the terminal ${value} has no ABNF string`)
     return NUMVAL.test(value) ? value : `"${String.replace(value, /["\n]/g, "")}"`
   }
   const writeSpecial = (text: string, level: number) => {
     if (notation === "railroad") return `special(${R.escapeQuote(text)})`
     if (notation === "ebnf") return `? ${text} ?`
     if (notation === "peg" && (text === "." || PREDICATE.test(text))) return level === 3 ? `(${text})` : text
-    lossy(`the special ${text} is written as a terminal`)
     return notation === "abnf" ? `"<${String.replace(text, /["\n]/g, "")}>"` : R.escapeQuote(text)
   }
   const writeList = (items: ReadonlyArray<Node>, level: number, at: number, name: string, sep: string) =>
@@ -327,7 +296,6 @@ const formatDef = (notation: Notation, lossy: (what: string) => void) => {
   const writeRep = (element: Node, min: number, max: number | undefined, level: number) => {
     if (notation === "abnf") return `${count(min, max)}${write(element, 3)}`
     if (min === 1 && max === 1) return write(element, level)
-    if (max !== undefined || min > 1) lossy(`a count of ${min} to ${max ?? "any"} is written as one or more`)
     if (notation === "railroad") return `${min === 0 ? "zeroOrMore" : "oneOrMore"}(${write(element, 0)})`
     if (notation === "ebnf" && min === 0) return `{ ${write(element, 0)} }`
     return `${write(element, 3)}${min === 0 ? "*" : "+"}`
@@ -348,33 +316,60 @@ const formatDef = (notation: Notation, lossy: (what: string) => void) => {
   return (n: Node) => write(n, 0)
 }
 
-/** The railroad grammar: the header, the title lines, then a rule a statement. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
+const notationIn = (model: F.Fields) =>
+  Option.getOrElse(Array.findFirst(NOTATIONS, (n) => n === model["notation"]), (): Notation => NOTATION)
+const header: F.Piece = {
+  re: "(railroad-(?:(?:ebnf|abnf|peg)-)?beta)",
+  read: (model, [word = ""]) => void (model["notation"] = notationOf(word)),
+  write: (model) => KEYWORDS[notationIn(model)]
+}
+
+/** `title`, `accTitle` and `accDescr` lines, before the first rule: after it, those are names of rules. */
+const meta: F.Statement = /*#__PURE__*/ (() => ({
+  ...K.meta("line"),
+  line: { re: "(?:title(?:\\s+(.*))?|accTitle\\s*:\\s*(.*)|accDescr\\s*(?::\\s*(.*)|\\{([^}]*)\\}))" },
+  read: ([title, acc, said, block], cx) => {
+    const { model } = cx
+    if (Array.fromIterable(cx.parts("rules")).length > 0) return false
+    const text = String.trim(said ?? block ?? title ?? acc ?? "")
+    if ((said ?? block) !== undefined) model["description"] = text
+    else if (!/^(["']).*\1$/s.test(text)) model["title"] = text
+    else model["title"] = notationIn(model) === "abnf" ? String.slice(text, 1, -1) : unescape(text)
+  }
+}))()
+
+const isNode = /*#__PURE__*/ Schema.is(Node)
+const rule: F.Statement = {
+  line: { re: "(.+)" },
+  read: ([text = ""], cx) => {
+    const notation = notationIn(cx.model)
+    const c = cursor(scan(text, notation), cx)
+    const name = c.take("id")
+    if (name === undefined) return
+    if (c.take(...(notation === "peg" ? ["<-"] : notation === "ebnf" ? ["=", "::="] : ["="])) === undefined) return
+    const definition = PARSE[notation](c)
+    if (definition === undefined || c.take(";") === undefined) return
+    if (!c.done()) return cx.fail(`expected the end of the rule ${name}`)
+    cx.add("rules", { id: F.unique(name, (id) => cx.find("rules", id) !== undefined, "_"), name, definition })
+  },
+  write: ({ line, model }) => {
+    const notation = notationIn(model)
+    const format = formatDef(notation)
+    for (const { definition, name } of F.partsOf(model, "rules")) {
+      if (isNode(definition)) line(`${F.str(name)} ${notation === "peg" ? "<-" : "="} ${format(definition)} ;`)
+    }
+  }
+}
+
+export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "railroad-ebnf-beta",
   aliases: ["railroad-beta", "railroad-abnf-beta", "railroad-peg-beta"],
   ignoreCase: true,
-  empty: () => ({ rules: [] }),
   header,
-  patterns: [statement],
+  expects: "a rule such as digit = \"0\" | \"1\" ;",
   lines,
-  write: (m, w, report) => {
-    const notation = m.notation ?? NOTATION
-    const given = new Set<string>()
-    const arrow = notation === "peg" ? "<-" : "="
-    w.block(KEYWORDS[notation], () => {
-      if (m.title !== undefined && !String.includes(m.title, "\n")) w.line(`title ${m.title}`)
-      if (m.description !== undefined) w.line(`accDescr {\n${String.replace(m.description, /\}/g, ")")}\n}`)
-      for (const r of m.rules) {
-        const lossy = (what: string) => R.lossy({ report }, `${r.name}: ${what}`, `/rules/${r.id}`)
-        const id = R.uniqueId(given, r.name)
-        if (id !== r.id) lossy(`reads back as ${id}`)
-        if (!(notation === "abnf" ? /^[A-Za-z][A-Za-z0-9-]*$/ : /^[A-Za-z_][\w-]*$/).test(r.name)) {
-          lossy("is not a name")
-        }
-        w.line(`${r.name} ${arrow} ${formatDef(notation, lossy)(r.definition)} ;`)
-      }
-    })
-  }
-})
+  titled: true,
+  statements: [meta, rule]
+}))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Railroad, grammar)

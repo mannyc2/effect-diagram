@@ -105,26 +105,12 @@ const specAtWith = <M, E>(
   Option.match(Part.fromKey(key), {
     onNone: () => Drag.closest<M, Choice>([]),
     onSome: (part) => {
+      const ends = Catalog.endsIn(self.catalog, part, model)
       const press: Drag.Press = {
         at,
-        grab: Drag.grabOf(
-          scene,
-          key,
-          at,
-          Catalog.endsIn(self.catalog, part, model),
-          Catalog.bodyIn(self.catalog, part, model)
-        )
+        grab: Drag.grabOf(scene, key, at, ends, Catalog.bodyIn(self.catalog, part, model))
       }
-      const generated = Catalog.generate(
-        self.catalog,
-        self.engines,
-        join,
-        model,
-        scene,
-        part,
-        press.grab,
-        self.placeless
-      )
+      const generated = Catalog.generate(self, join, model, scene, part, press.grab)
       const own = Option.match(self.drag, {
         onNone: () => generated.all,
         onSome: (drag) => drag(generated, model, part, press)
@@ -173,17 +159,7 @@ const generateWith = <M, E>(
   scene: Scene.Scene,
   part: Part.Ref,
   press?: Drag.Press
-): Generated<M> =>
-  Catalog.generate(
-    self.catalog,
-    self.engines,
-    joinOf(self),
-    model,
-    scene,
-    part,
-    press?.grab ?? Catalog.CENTER,
-    self.placeless
-  )
+): Generated<M> => Catalog.generate(self, joinOf(self), model, scene, part, press?.grab ?? Catalog.CENTER)
 
 /**
  * A part's generated drags on the scene on screen, for a press (at its middle unless given): `stay`, one spec per

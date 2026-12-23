@@ -2,17 +2,17 @@
  * The catalog's drags as specs (s1's generator, on the new drag's algebra): every state is a `fixed` with a guess read
  * from the scene on screen in one pass, or a `vary`. A part gets one spec per gesture it has, and `all`, the default.
  * Also what the target reads off the catalog for a drag's ends: whether a part is grabbed by its ends, and which part
- * is held once an end has moved. Moved from v1's drag (B7). Plain.
+ * is held once an end has moved. Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Drag from "@effect-diagram/drag/Drag"
-import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type { Choice, Generated, Join, Placeless } from "./catalogTypes.ts"
-import { contextOf, fixed } from "./context.ts"
+import type { Members } from "../run/diagramTypes.ts"
+import type { Choice, Generated, Join } from "./catalogTypes.ts"
+import { contextOf, fixed, recOf } from "./context.ts"
 import { endSpecs, intoSpecs, orderSpecs } from "./gestures.ts"
 import { moveSpecs } from "./moves.ts"
 import { valueOf } from "./values.ts"
@@ -27,43 +27,28 @@ export const STAY: Choice = { key: "stay", gesture: "custom", label: "Put it bac
  * The catalog's drags for a press on `part`, grabbed at `grab`: one spec per gesture it has, `all` the default. `stay`
  * is guessed where the press grabbed the part on the scene pressed, its exact target, so the start's own state is known
  * from the press: a board's first move, matched before any render lands, finds it as it finds every other state. A
- * move into a parent or of a line's end that the type's drawing gives the part no place in (`placeless`) is left out.
+ * move into a parent or of a line's end that the type's drawing gives the part no place in (`Options.placeless`) is
+ * never offered.
  */
 export const generate = <M>(
-  catalog: Part.Catalog,
-  engines: ReadonlyArray<Layout.Engine>,
+  { catalog, engines, placeless }: Pick<Members<M>, "catalog" | "engines" | "placeless">,
   join: Join<M> | undefined,
   model: M,
   scene: Scene.Scene,
   part: Part.Ref,
-  grab: Drag.Grab,
-  placeless?: Placeless<M>
+  grab: Drag.Grab
 ): Generated<M> => {
+  type Specs = ReadonlyArray<Drag.Spec<M, Choice>>
   const stay = fixed<M>(STAY, Drag.grabPoint(scene, Part.key(part), grab))
   const cx = contextOf(catalog, model, scene, part, grab)
-  if (cx === undefined) {
-    return {
-      stay,
-      into: undefined,
-      order: undefined,
-      move: undefined,
-      value: undefined,
-      end: undefined,
-      all: stay,
-      join
-    }
-  }
-  // A move the type's drawing gives the part no place in is never offered (`Diagram.Options.placeless`).
-  const placed = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) =>
-    placeless === undefined
-      ? specs
-      : Array.filter(specs, (s) => !Array.some(Drag.reach(s), (c) => placeless(model, part, c)))
-  const { free, places } = moveSpecs<M>(cx, engines)
-  const into = placed(intoSpecs<M>(cx))
-  const order = orderSpecs<M>(cx)
-  const end = placed(endSpecs<M>(cx))
-  const value = valueOf<M>(cx)
-  const some = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) => (specs.length === 0 ? undefined : Drag.closest(specs))
+  const placed = (specs: Specs) =>
+    placeless ? Array.filter(specs, (s) => !Array.some(Drag.reach(s), (c) => placeless(model, part, c))) : specs
+  const into = cx ? placed(intoSpecs<M>(cx)) : []
+  const order = cx ? orderSpecs<M>(cx) : []
+  const { free, places } = cx ? moveSpecs<M>(cx, engines) : { places: [] }
+  const end = cx ? placed(endSpecs<M>(cx)) : []
+  const value = cx && valueOf<M>(cx)
+  const some = (specs: Specs) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from
   // all of them the part floats where it was, or moves freely (a pin, a value). Far is the feel's: past its `farPx`,
   // back inside that less its stickiness, read from the feel in effect at the press, as `whenFar` reads a gap left out
@@ -71,34 +56,24 @@ export const generate = <M>(
   const discrete = [...into, ...order, ...places, ...end]
   const roaming = free ?? value
   const near = Drag.withFloating(Drag.closest([stay, ...discrete]))
-  const all = discrete.length === 0 && roaming !== undefined
+  const all = cx === undefined
+    ? stay
+    : discrete.length === 0 && roaming !== undefined
     ? roaming
     : Drag.whenFar(near, roaming ?? Drag.withFloating(stay), {})
   return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
 }
 
-/** A part known by its place: a list's element with no id and no ends, keyed by its index (`#3`). */
-const PLACED = /^#(0|[1-9]\d*)$/
-
 /**
- * Whether a part has ends a drag can move (a line's `from` and `to`): its collection's parts may, and it is not known
- * by its place. A part keyed by its place has no id and not both ends (`Part.keysOf`): in a collection that holds
- * lines and other steps, as a sequence's does, an else or a note is a step, pressed by its body.
- */
-export const hasEnds = (catalog: Part.Catalog, part: Part.Ref): boolean =>
-  Array.some(Part.refsFrom(catalog, part.collection), (r) => r.end !== undefined) && !PLACED.test(part.id)
-
-/**
- * Whether the part has ends in `model`, what a press on it is read by: its collection's parts may (`hasEnds`), and its
- * element holds its collection's end fields. A key says nothing of ends where a collection holds lines and other parts
- * with ids alike: in a sequence's steps a message with an id is a line, an else or a note with one is not.
+ * Whether the part has ends in `model`, what a press on it is read by: its element holds both of its collection's end
+ * fields. A key says nothing of ends where a collection holds lines and other parts with ids alike: in a sequence's
+ * steps a message with an id is a line, an else or a note with one is not.
  */
 export const endsIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): boolean => {
   const keyings = Part.keyings(catalog)
   const ends = Option.getOrUndefined(Array.findFirst(keyings, (k) => k.key === part.collection))?.ends ?? []
   const element = Part.elementsOf(model, part.collection)[Part.indexOf(keyings, model, part.collection, part.id)]
-  return hasEnds(catalog, part) && ends.length > 0 && Predicate.isObject(element) &&
-    Array.every(ends, (field) => element[field] !== undefined)
+  return ends.length > 0 && Array.every(ends, (field) => recOf(element)[field] !== undefined)
 }
 
 /**
@@ -121,37 +96,40 @@ const placeOf = (keys: ReadonlyArray<string>, token: string): Option.Option<numb
 
 /**
  * The held part's key once `choice` is drawn from `state`, the model it applies to: its element followed through the
- * whole patch as each operation lands, then keyed as the drawing keys it there. An element added or removed before it
- * moves it, and the next one added while it is out is it, put back. Where the patch writes the whole list, takes the
- * part out for good or names an element the list does not hold, the part keeps its key.
+ * whole patch as each operation lands, then keyed as the drawing keys it there. The next element added while it is out
+ * is it, put back. Where the patch writes the whole list, takes the part out for good or names an element the list does
+ * not hold, the part keeps its key.
  */
 export const heldAfter = (catalog: Part.Catalog, part: string, choice: Choice, state: unknown): string =>
   Option.getOrElse(
     Option.gen(function*() {
       const { collection, id } = yield* Part.fromKey(part)
       const keying = yield* Array.findFirst(Part.keyings(catalog), (k) => k.key === collection)
-      let list = Part.elementsOf(state, collection)
-      let at: number | undefined = yield* Array.findFirstIndex(Part.keysOf(list, keying), (k) => k === id)
+      const keysOf = (list: ReadonlyArray<{ readonly element: unknown }>) =>
+        Part.keysOf(Array.map(list, (e) => e.element), keying)
+      const elements = Part.elementsOf(state, collection)
+      const at = Part.keysOf(elements, keying).indexOf(id)
+      let list = Array.map(elements, (element, i) => ({ element, held: i === at }))
       for (const op of choice.patch) {
         const [head, token, field, ...deeper] = yield* Part.tokens(op.path)
         if (head !== undefined && (head !== collection || deeper.length > 0)) continue
-        const j = yield* placeOf(Part.keysOf(list, keying), yield* Option.fromUndefinedOr(token))
+        const j = yield* placeOf(keysOf(list), yield* Option.fromUndefinedOr(token))
         const value = "value" in op ? op.value : undefined
-        if (field !== undefined || op.op === "replace") {
-          const element = yield* Array.get(list, j)
-          if (field !== undefined && !Predicate.isObject(element)) return part
-          list = yield* Array.replace(list, j, field === undefined ? value : { ...Object(element), [field]: value })
-        } else if (op.op === "add") {
-          list = yield* Array.insertAt(list, j, value)
-          at = at === undefined ? j : j <= at ? at + 1 : at
-        } else {
-          if (j >= list.length) return part
-          list = Array.remove(list, j)
-          at = at === undefined || j === at ? undefined : j < at ? at - 1 : at
+        if (field === undefined && op.op === "add") {
+          list = yield* Array.insertAt(list, j, { element: value, held: !Array.some(list, (e) => e.held) })
+          continue
+        }
+        const { element, held } = yield* Array.get(list, j)
+        if (field === undefined && op.op === "remove") list = Array.remove(list, j)
+        else {
+          const next = field === undefined
+            ? value
+            : { ...yield* Option.liftPredicate(Predicate.isObject)(element), [field]: value }
+          list = yield* Array.replace(list, j, { element: next, held })
         }
       }
-      const last = yield* Array.get(Part.keysOf(list, keying), yield* Option.fromUndefinedOr(at))
-      return Part.key({ collection, id: last })
+      const last = yield* Array.findFirstIndex(list, (e) => e.held)
+      return Part.key({ collection, id: yield* Array.get(keysOf(list), last) })
     }),
     () => part
   )

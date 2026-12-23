@@ -1,7 +1,7 @@
 /**
  * The catalog's gestures that edit the model's own fields: into a parent (each part a parent reference may name, or
  * out of it), a place in an ordered collection, a line's end moved to another part. Each state is a `fixed` with its
- * guess, but a move into a container, a drop zone over it (`intoOne`, M2). Moved from v1's drag (B7). Plain.
+ * guess, but a move into a container, a drop zone over it (`intoOne`). Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
@@ -10,46 +10,127 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
+import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import type { Choice } from "./catalogTypes.ts"
-import { at, boxMid, center, type Context, fixed, isEnd, nameOf, type Rec, slotPos, slotWhere } from "./context.ts"
+import {
+  at,
+  type Axis,
+  boxMid,
+  center,
+  type Context,
+  fixed,
+  isEnd,
+  named,
+  type Placed,
+  type Rec,
+  recOf,
+  slots
+} from "./context.ts"
 
 type Spec<M> = Drag.Spec<M, Choice>
 
-/** The part and every part it holds, by a parent reference within its own collection. */
-const heldBy = (cx: Context, field: string, inOwn: boolean): ReadonlySet<string> => {
-  const held = new Set<string>([cx.part.id])
-  for (let grew = inOwn; grew;) {
-    grew = false
-    Array.forEach(cx.own.elements, (e, j) => {
-      const v = Predicate.isObject(e) ? e[field] : undefined
-      const k = cx.own.keys[j]
-      if (typeof v !== "string" || k === undefined || !held.has(v) || held.has(k)) return
-      held.add(k)
-      grew = true
-    })
+/** The part of its own collection an element names by `field`, if any. */
+const parentIn = (element: unknown, field: string): string | undefined => {
+  const v = recOf(element)[field]
+  return typeof v === "string" ? v : undefined
+}
+
+/** Whether part `id` of the grabbed part's collection is that part, or held by it by the parent reference `field`. */
+const holds = (cx: Context, field: string, id: string): boolean => {
+  const seen = new Set<string>()
+  for (let at: string | undefined = id; at !== undefined && !seen.has(at);) {
+    if (at === cx.part.id) return true
+    seen.add(at)
+    at = parentIn(cx.own.elements[cx.own.index.get(at) ?? -1], field)
   }
-  return held
+  return false
 }
 
 /**
- * Out of the parent a part sits in: its parent field removed, guessed just under the parent's box; where its collection
- * keeps runs (`runs`) and the parent is one of its own parts, carried to where no part holds it (`putIn`).
+ * How many parts from index `j` on the part there holds as a run: itself and every part right after it that it
+ * holds, however deep (a sequence's block and the steps that name it). One in a collection not kept in runs.
  */
-const outOf = <M>(cx: Context, field: string, to: ReadonlyArray<string>, current: string, runs: boolean): Spec<M> => {
-  const parent = Array.flatMap(to, (t) => {
-    const c = cx.coll(t)
-    const j = c?.index.get(current)
-    return c === undefined || j === undefined ? [] : [{ t, c, j }]
-  })[0]
-  const box = parent === undefined ? undefined : cx.boxes.get(Part.key({ collection: parent.t, id: current }))
-  const label = `Move ${cx.label} out of ${parent === undefined ? current : nameOf(parent.c, parent.j)}`
-  const guess = box === undefined || cx.home === undefined
-    ? undefined
-    : { x: center(cx.home).x, y: box.y + box.height + cx.home.height / 2 + 16 }
-  const patch = putIn(cx, field, undefined, runs && parent?.t === cx.part.collection)
-  return fixed({ key: `into:${field}:-`, gesture: "into", label, patch, layout: [] }, guess)
+const runAt = ({ own, runs }: Context, j: number): number => {
+  if (runs === undefined) return 1
+  const held = new Set([own.keys[j]])
+  let end = j + 1
+  for (; end < own.keys.length; end++) {
+    const parent = parentIn(own.elements[end], runs)
+    if (parent === undefined || !held.has(parent)) break
+    held.add(own.keys[end])
+  }
+  return end - j
+}
+
+/**
+ * Where a run may be put to sit in `to` (in none, where `to` is undefined), in a list kept in runs by `field`: before
+ * each part `to` holds itself and after the last it holds, so it closes no part whose run goes on after it. Nowhere
+ * where a part names one not open there: the list is not kept in runs.
+ */
+const placesIn = (
+  keys: ReadonlyArray<string>,
+  elements: ReadonlyArray<unknown>,
+  field: string,
+  to: string | undefined
+): ReadonlyArray<number> => {
+  const places: Array<number> = []
+  // The parts open before each place, outermost first: a part closes those opened after the one it names.
+  let open: ReadonlyArray<string> = []
+  for (let q = 0; q <= elements.length; q++) {
+    const parent = parentIn(elements[q], field)
+    const under = parent === undefined ? -1 : open.indexOf(parent)
+    if (parent !== undefined && under < 0) return []
+    const within = to === undefined ? -1 : open.indexOf(to)
+    if ((to === undefined || within >= 0) && under <= within) places.push(q)
+    open = [...open.slice(0, under + 1), keys[q] ?? ""]
+  }
+  return places
+}
+
+/**
+ * An index as a token no key takes: the index, `#`-prefixed while a part's key is that text (the fallback a pointer
+ * resolves as the index). `keys` are the list's keys before the move: a removal takes none away that the add's token
+ * must step round, and a part keyed by its place (`#3`) names that place, so stepping round it is safe too.
+ */
+const indexToken = (keys: ReadonlyArray<string>, index: number): string | number => {
+  let token: string | number = index
+  while (keys.includes(`${token}`)) token = `#${token}`
+  return token
+}
+
+/**
+ * The part and its run taken out of its collection and put back from `to` (the index once they are out; the length, at
+ * the end), all by index tokens, so the patch says where the part goes: what `heldAfter` reads for a part known by its
+ * place. `element` is the part as it goes back: with another parent, for a move into one.
+ */
+const reorder = (cx: Context, to: number, element: unknown = cx.own.elements[cx.i]): Patch.Patch => {
+  const path = (index: number) => Part.pointer([cx.part.collection, indexToken(cx.own.keys, index)])
+  const run = [element, ...cx.own.elements.slice(cx.i + 1, cx.i + runAt(cx, cx.i))]
+  return [
+    ...Array.map(run, (): Patch.Operation => ({ op: "remove", path: path(cx.i) })),
+    ...Array.map(run, (e, k): Patch.Operation => ({ op: "add", path: path(to + k), value: Patch.toJson(e) }))
+  ]
+}
+
+/**
+ * The part put in `to` by its parent reference `field` (out of any, where `to` is undefined): the field written where
+ * the part stands, if `to` holds it there; else, in a collection kept in runs by it (`runs`), the part and its run put
+ * where `to` holds them nearest (the later of two as near), so a block keeps the steps right after it.
+ */
+const putIn = (cx: Context, field: string, to: string | undefined, runs: boolean): Patch.Patch => {
+  const written: Patch.Patch = [
+    to === undefined
+      ? { op: "remove", path: at(cx, field) }
+      : { op: cx.element[field] === undefined ? "add" : "replace", path: at(cx, field), value: to }
+  ]
+  if (!runs) return written
+  const past = cx.i + runAt(cx, cx.i)
+  const rest = <A>(xs: ReadonlyArray<A>) => [...xs.slice(0, cx.i), ...xs.slice(past)]
+  const places = Array.reverse(placesIn(rest(cx.own.keys), rest(cx.own.elements), field, to))
+  const near = Array.sortWith(places, (q) => Math.abs(q - cx.i), Order.Number)[0]
+  if (near === undefined || near === cx.i) return written
+  return reorder(cx, near, to === undefined ? Record.remove(cx.element, field) : { ...cx.element, [field]: to })
 }
 
 /** Whether a point is inside a box, its edges too. */
@@ -74,170 +155,36 @@ const intoOne = <M>(cx: Context, zone: string, choice: Choice, pressed: Scene.Po
 }
 
 /**
- * Into: a parent reference takes each part of its collections (never the part itself or what it holds), or none, each
- * a drop zone (`intoOne`). In a collection that keeps runs (a sequence's steps, each block's right after it), a move
- * into one of its own parts, or out, carries the part and its run to where the parent holds them (`putIn`).
+ * Into: a parent reference takes each part it may name (never the part itself or what it holds), each a drop zone
+ * (`intoOne`), or none, guessed just under the parent's box. In a collection kept in runs (a sequence's steps, each
+ * block's right after it), a move into one of its own parts, or out of one, carries the part and its run (`putIn`).
  */
-export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
-  const out: Array<Spec<M>> = []
+export const intoSpecs = <M>(cx: Context): ReadonlyArray<Spec<M>> => {
+  if (isEnd(cx.grab)) return []
+  const own = cx.part.collection
   const pressed = Drag.grabPoint(cx.scene, Part.key(cx.part), cx.grab)
-  if (isEnd(cx.grab)) return out
-  for (const r of Part.parentRefs(cx.catalog, cx.part.collection)) {
-    const field = r.field
+  return Array.flatMap(Part.parentRefs(cx.catalog, own), ({ field, optional, to }) => {
+    const parents = named(cx, to)
     const current = cx.element[field]
-    const held = heldBy(cx, field, r.to.includes(cx.part.collection))
-    const runs = keepsRuns(cx, field)
-    for (const t of r.to) {
-      const target = cx.coll(t)
-      if (target === undefined) continue
-      Array.forEach(target.keys, (k, j) => {
-        if (k === current || (t === cx.part.collection && held.has(k))) return
-        const patch = putIn(cx, field, k, runs && t === cx.part.collection)
-        const label = `Move ${cx.label} into ${nameOf(target, j)}`
-        const into = Part.key({ collection: t, id: k })
-        const choice: Choice = { key: `into:${field}:${into}`, gesture: "into", label, patch, layout: [] }
-        out.push(intoOne<M>(cx, into, choice, pressed))
-      })
-    }
-    if (r.optional && typeof current === "string") out.push(outOf(cx, field, r.to, current, runs))
-  }
-  return out
-}
-
-/**
- * An index as a token no key takes: the index, `#`-prefixed while a part's key is that text (the fallback a pointer
- * resolves as the index). `keys` are the list's keys before the move: a removal takes none away that the add's token
- * must step round, and a part keyed by its place (`#3`) names that place, so stepping round it is safe too.
- */
-const indexToken = (keys: ReadonlyArray<string>, index: number): string | number => {
-  let token: string | number = index
-  while (keys.includes(`${token}`)) token = `#${token}`
-  return token
-}
-
-/**
- * The part and the `n - 1` after it that it holds taken out of its collection and put back from `to` (the index once
- * they are out; the length, at the end), all by index tokens, so the patch says where the part goes: what `heldAfter`
- * reads for a part known by its place. `first` rewrites the part on the way (its parent, for a move into another).
- */
-const reorder = (cx: Context, to: number, n: number, first: (element: unknown) => unknown = (e) => e): Patch.Patch => [
-  ...Array.makeBy(n, (): Patch.Operation => ({
-    op: "remove",
-    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, cx.i)])
-  })),
-  ...Array.makeBy(n, (k): Patch.Operation => ({
-    op: "add",
-    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, to + k)]),
-    value: Patch.toJson(k === 0 ? first(cx.own.elements[cx.i]) : cx.own.elements[cx.i + k])
-  }))
-]
-
-/** The field of the part's parent reference within its own collection (a sequence's step's `in`), if it has one. */
-const ownParent = (cx: Context): string | undefined =>
-  Option.getOrUndefined(Option.map(Part.parentRef(cx.catalog, cx.part.collection, cx.part.collection), (r) => r.field))
-
-/**
- * How many parts from index `j` on the part there holds as a run: itself and every part right after it that it
- * holds by the parent reference `field`, however deep (a sequence's block and the steps that name it, which follow
- * it). One where there is no such reference.
- */
-const runAt = (cx: Context, field: string | undefined, j: number): number => {
-  const held = new Set<string | undefined>([cx.own.keys[j]])
-  let k = j + 1
-  for (; field !== undefined && k < cx.own.elements.length; k++) {
-    const e = cx.own.elements[k]
-    const v = Predicate.isObject(e) ? e[field] : undefined
-    if (typeof v !== "string" || !held.has(v)) break
-    held.add(cx.own.keys[k])
-  }
-  return k - j
-}
-
-/**
- * Whether the part's collection keeps runs by `field`: it is ordered, and `field` names a part of its own (a sequence's
- * step's `in`), so a part's place says what holds it (`runAt`).
- */
-const keepsRuns = (cx: Context, field: string): boolean => cx.own.info.order && ownParent(cx) === field
-
-/** The part an element names by `field`, if any. */
-const parentIn = (element: unknown, field: string): string | undefined => {
-  const v = Predicate.isObject(element) ? element[field] : undefined
-  return typeof v === "string" ? v : undefined
-}
-
-/**
- * What is open before each place of a list kept in runs: each part closes the parts opened after the one it names by
- * `field` (every one where it names none) and opens itself, so a run is open from just after its part to its end. One
- * more place than parts; none where a part names one not open there (the list is not kept in runs).
- */
-const openings = (
-  keys: ReadonlyArray<string>,
-  elements: ReadonlyArray<unknown>,
-  field: string
-): Option.Option<ReadonlyArray<ReadonlyArray<string>>> => {
-  const out: Array<ReadonlyArray<string>> = [[]]
-  let open: ReadonlyArray<string> = []
-  for (const [j, e] of elements.entries()) {
-    const named = parentIn(e, field)
-    const at = named === undefined ? -1 : open.indexOf(named)
-    if (named !== undefined && at < 0) return Option.none()
-    open = [...open.slice(0, at + 1), keys[j] ?? ""]
-    out.push(open)
-  }
-  return Option.some(out)
-}
-
-/**
- * Whether a run put where `open` is open, before a part that names `next`, sits in `to` (in none, where `to` is
- * undefined): `to` is open there, and `next` is `to`, a part open around it, or none, so the run closes no part whose
- * run goes on after it.
- */
-const fitsAt = (open: ReadonlyArray<string>, next: string | undefined, to: string | undefined): boolean => {
-  if (to === undefined) return next === undefined
-  const t = open.indexOf(to)
-  return t >= 0 && (next === undefined || Array.contains(Array.take(open, t + 1), next))
-}
-
-/**
- * The place nearest the part's own where its run (`n` parts from it) sits in `to` (`fitsAt`), the later of two as
- * near, as an index once the run is out; none where the list is not kept in runs, or where the run fits nowhere.
- */
-const placeFor = (cx: Context, field: string, n: number, to: string | undefined): Option.Option<number> => {
-  const cut = <A>(xs: ReadonlyArray<A>): ReadonlyArray<A> => [...xs.slice(0, cx.i), ...xs.slice(cx.i + n)]
-  const rest = cut(cx.own.elements)
-  return Option.flatMap(openings(cut(cx.own.keys), rest, field), (open) =>
-    Array.reduce(
-      Array.range(0, rest.length),
-      Option.none<number>(),
-      (best, q) =>
-        fitsAt(open[q] ?? [], parentIn(rest[q], field), to) &&
-          !Option.exists(best, (b) => Math.abs(b - cx.i) < Math.abs(q - cx.i))
-          ? Option.some(q)
-          : best
-    ))
-}
-
-/**
- * The part put in `to` by its parent reference `field` (out of any, where `to` is undefined): the field written where
- * the part stands, if `to` holds it there; else, in a collection that keeps runs (`runs`), the part and its run taken
- * out and put back where `to` holds them nearest (`placeFor`), the field written on the way, so a block keeps the steps
- * right after it.
- */
-const putIn = (cx: Context, field: string, to: string | undefined, runs: boolean): Patch.Patch => {
-  const written: Patch.Patch = [
-    to === undefined
-      ? { op: "remove", path: at(cx, field) }
-      : { op: cx.element[field] === undefined ? "add" : "replace", path: at(cx, field), value: to }
-  ]
-  if (!runs) return written
-  const n = runAt(cx, field, cx.i)
-  return Option.match(placeFor(cx, field, n, to), {
-    onNone: () => written,
-    onSome: (q) =>
-      q === cx.i ?
-        written :
-        reorder(cx, q, n, (e) =>
-          !Predicate.isObject(e) ? e : to === undefined ? Record.remove(e, field) : { ...e, [field]: to })
+    const choice = (key: string, where: string, collection?: string, id?: string): Choice => ({
+      key: `into:${field}:${key}`,
+      gesture: "into",
+      label: `Move ${cx.label} ${where}`,
+      patch: putIn(cx, field, id, cx.runs === field && collection === own),
+      layout: []
+    })
+    const into = Array.flatMap(
+      parents,
+      ({ collection, id, key, name }) =>
+        id === current || (collection === own && holds(cx, field, id))
+          ? []
+          : [intoOne<M>(cx, key, choice(key, `into ${name}`, collection, id), pressed)]
+    )
+    if (!optional || typeof current !== "string") return into
+    const parent = Option.getOrUndefined(Array.findFirst(parents, (p) => p.id === current))
+    const box = cx.boxes.get(parent?.key ?? "")
+    const under = box && cx.home && { x: center(cx.home).x, y: box.y + box.height + cx.home.height / 2 + 16 }
+    return [...into, fixed<M>(choice("-", `out of ${parent?.name ?? current}`, parent?.collection), under)]
   })
 }
 
@@ -254,38 +201,32 @@ const isLine = (cx: Context): boolean =>
  * stands, after the last is past the parts that one holds. A slot is guessed across from the sibling it goes by,
  * but a line's across from itself: its ends keep it there (a sequence's message, between its lifelines; D7).
  */
-export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
-  const siblings = cx.placed
-  if (!cx.own.info.order || siblings.length < 2 || isEnd(cx.grab)) return []
-  const field = ownParent(cx)
-  const n = runAt(cx, field, cx.i)
-  const spread = (axis: "x" | "y") => {
-    const v = Array.map(siblings, (s) => boxMid(s.box, axis))
+export const orderSpecs = <M>(cx: Context): ReadonlyArray<Spec<M>> => {
+  if (!cx.own.info.order || isEnd(cx.grab)) return []
+  const spread = (axis: Axis) => {
+    const v = Array.map(cx.placed, (s) => boxMid(s.box, axis))
     return Number.ReducerMax.combineAll(v) - Number.ReducerMin.combineAll(v)
   }
-  const along: "x" | "y" = spread("x") >= spread("y") ? "x" : "y"
-  const others = Array.filter(siblings, (s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])
+  const along: Axis = spread("x") >= spread("y") ? "x" : "y"
+  const others = Array.sortWith(
+    Array.filter(cx.placed, (s) => s.j !== cx.i),
+    ({ box }: Placed) => box[along],
+    Order.Number
+  )
   const across = cx.home !== undefined && isLine(cx) ? center(cx.home) : undefined
-  const out: Array<Spec<M>> = []
-  for (let s = 0; s <= others.length; s++) {
-    const after = others[s - 1]
-    const before = others[s]
-    const ref = before ?? after
-    if (ref === undefined) continue
-    const at = before !== undefined ? before.j : ref.j + runAt(cx, field, ref.j)
-    const to = at > cx.i ? at - n : at
-    if (to === cx.i) continue
-    const pos = slotPos(after, before, along, 8, 0)
-    const c = across ?? center(ref.box)
-    const label = `Put ${cx.label} ${slotWhere(cx, after, before)}`
-    out.push(
-      fixed(
-        { key: `order:${s}`, gesture: "order", label, patch: reorder(cx, to, n), layout: [] },
-        along === "x" ? { x: pos, y: c.y } : { x: c.x, y: pos }
-      )
-    )
-  }
-  return out
+  return Array.flatMap(slots(cx, others), ({ at, by, next, s, where }) => {
+    const before = next?.j ?? by.j + runAt(cx, by.j)
+    const to = before > cx.i ? before - runAt(cx, cx.i) : before
+    if (to === cx.i) return []
+    const choice: Choice = {
+      key: `order:${s}`,
+      gesture: "order",
+      label: `Put ${cx.label} ${where}`,
+      patch: reorder(cx, to),
+      layout: []
+    }
+    return [fixed<M>(choice, { ...(across ?? center(by.box)), [along]: at(along, 8) })]
+  })
 }
 
 /**
@@ -293,40 +234,28 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
  * repeat one already drawn (the same ends, words and look). A repeat is legal, as Mermaid's `A --> B` twice is, and
  * drawn bowed apart; a drag that makes one adds nothing a reader sees but a second copy.
  */
-export const endSpecs = <M>(cx: Context): Array<Spec<M>> => {
-  if (!isEnd(cx.grab)) return []
-  const out: Array<Spec<M>> = []
-  const id = cx.own.info.id
-  const el = cx.element
-  for (const r of Part.fieldRefs(cx.catalog, cx.part.collection)) {
-    const field = r.field
-    if (r.end !== cx.grab.end) continue
+export const endSpecs = <M>(cx: Context): ReadonlyArray<Spec<M>> => {
+  const { grab } = cx
+  if (!isEnd(grab)) return []
+  return Array.flatMap(Part.fieldRefs(cx.catalog, cx.part.collection), ({ end, field, to }) => {
     // Only an end the element has: a step among lines (a sequence's else) has none to move.
-    if (el[field] === undefined) continue
-    const q = Array.findFirst(Part.refsFrom(cx.catalog, r.from), (q) => q.end !== undefined && q.end !== r.end)
-    // The line's other end: a part is taken only by a line that shares it (decided once, not per line).
-    const sharesOther = Option.match(Option.flatMap(q, (q) => Array.head(q.at)), {
-      onNone: () => (_: Rec) => true,
-      onSome: (o) => (x: Rec) => x[o] === el[o]
+    if (end !== grab.end || cx.element[field] === undefined) return []
+    // The parts taken: its own, and those a line alike but for this end goes to.
+    const bare = (e: Rec) => ({ ...e, [cx.own.info.id]: undefined, [field]: undefined })
+    const mine = bare(cx.element)
+    const alike = Array.filter(cx.own.elements, (e, j) => j === cx.i || Patch.same(bare(recOf(e)), mine))
+    const taken = new Set(Array.map(alike, (e) => recOf(e)[field]))
+    return Array.flatMap(named(cx, to), ({ id, key, name }) => {
+      if (taken.has(id)) return []
+      const box = cx.boxes.get(key)
+      const choice: Choice = {
+        key: `end:${field}:${key}`,
+        gesture: "end",
+        label: `Connect ${cx.label} ${end} ${name}`,
+        patch: [{ op: "replace", path: at(cx, field), value: id }],
+        layout: []
+      }
+      return [fixed<M>(choice, box && center(box))]
     })
-    const strip = (x: Rec) => ({ ...x, [id]: undefined, [field]: undefined })
-    const base = strip(el)
-    const taken = new Set<unknown>([el[field]])
-    Array.forEach(cx.own.elements, (x, j) => {
-      if (j !== cx.i && Predicate.isObject(x) && sharesOther(x) && Patch.same(strip(x), base)) taken.add(x[field])
-    })
-    for (const t of r.to) {
-      const target = cx.coll(t)
-      if (target === undefined) continue
-      Array.forEach(target.keys, (k, j) => {
-        const to = Part.key({ collection: t, id: k })
-        if (taken.has(k)) return
-        const box = cx.boxes.get(to)
-        const label = `Connect ${cx.label} ${r.end} ${nameOf(target, j)}`
-        const patch: Patch.Patch = [{ op: "replace", path: at(cx, field), value: k }]
-        out.push(fixed({ key: `end:${field}:${to}`, gesture: "end", label, patch, layout: [] }, box && center(box)))
-      })
-    }
-  }
-  return out
+  })
 }

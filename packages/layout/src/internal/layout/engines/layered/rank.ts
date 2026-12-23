@@ -105,10 +105,9 @@ export const chains = (
 ) => {
   const first = new Int32Array(g.edges.length + 1).fill(g.nodes.length)
   for (let k = 0; k < g.edges.length; k++) {
-    const between = (from[k] ?? 0) < 0 ? 0 : (ranked[to[k] ?? 0] ?? 0) - (ranked[from[k] ?? 0] ?? 0) - 1
-    first[k + 1] = (first[k] ?? 0) + Math.max(0, between)
+    first[k + 1] = v(first, k) + Math.max(0, v(ranked, v(to, k)) - v(ranked, v(from, k)) - 1)
   }
-  const N = first[g.edges.length] ?? 0
+  const N = v(first, g.edges.length)
   const W = new Float64Array(N)
   const H = new Float64Array(N)
   const rank = new Int32Array(N)
@@ -121,13 +120,15 @@ export const chains = (
   for (const k of es) {
     const lo = first[k] ?? 0
     const hi = first[k + 1] ?? 0
-    src.push(from[k] ?? 0)
+    const a = v(from, k)
+    const above = v(ranked, a) + 1
+    src.push(a)
     for (let d = lo; d < hi; d++) {
-      rank[d] = (ranked[from[k] ?? 0] ?? 0) + 1 + d - lo
+      rank[d] = above + d - lo
       dst.push(d)
       src.push(d)
     }
-    dst.push(to[k] ?? 0)
+    dst.push(v(to, k))
     const label = g.edges[k]?.label
     if (label === undefined || !(label.width > 0) || hi === lo) continue
     const mid = labelAt[k] = lo + Math.max(1, (hi - lo + 1) >> 1) - 1

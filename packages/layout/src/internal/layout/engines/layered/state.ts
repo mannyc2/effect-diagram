@@ -4,13 +4,10 @@
  * to, scratch arrays, and `say`, which tells the run's sink of a round (`RunOptions.sink`).
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
-import * as Array from "effect/Array"
 import * as G from "../../graphOps.ts"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
 import { chains, ranks } from "./rank.ts"
-
-const { v } = P
 
 /** How far a node moves, in px, before a positioning pass counts it as moved: the composer's tolerance. */
 const MOVED = 0.5

@@ -17,18 +17,23 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { vi } from "vitest"
 import { Character } from "../../../../apps/docs/src/character/Character.ts"
 import { BODY, start, type State, withMood } from "../../../../apps/docs/src/character/State.ts"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
-import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { start as broken } from "../drag/plant.ts"
 import { continuous, KNOB, knobAt, sceneAt, type Slider, slider } from "../drag/slider.ts"
 import { isPath, isRect } from "../tags.ts"
 
+vi.mock(
+  "../../../drag/src/internal/drag/view.ts",
+  async (real) => (await import("../drag/rules.ts")).broken(await real<object>())
+)
+
 /** The real engine, as the suite drives it. */
 const real: Driver = {
-  start: makeEngine(defaultKernel),
+  start: (target, options) => Drag.start(target, options),
   reach: Drag.reach,
   mainMarks: Drag.mainMarks,
   grabOf: Drag.grabOf,
@@ -168,8 +173,8 @@ describe("glides counts a text whose words the listed renders change", () => {
 
 // ── Points ────────────────────────────────────────────────────────────────────
 
-/** The real engine with every landing shown whole (the kernel's `fadeIn` off), as the docs' face was measured. */
-const whole: Driver = { ...real, start: makeEngine({ ...defaultKernel, fadeIn: false }) }
+/** The real engine with every landing shown whole (`landingFade` planted out), as the docs' face was measured. */
+const whole: Driver = { ...real, start: broken({ landingFade: () => undefined }) }
 
 /**
  * A mouth below the knob, three points: corners at (120, y) and (180, y) and its middle at (150, y'), the corners 3 px

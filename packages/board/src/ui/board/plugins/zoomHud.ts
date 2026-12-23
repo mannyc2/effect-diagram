@@ -3,7 +3,7 @@
  * do and set it back to 1 as `0` does. The buttons send those keys to the board (`ViewAdapter.dispatch`), which zooms
  * its own camera through `Board.Options.camera`'s steps and bounds, about the middle, and says the new zoom
  * ("Zoomed to 150%."): through the page's announcer where the page gives one, else through its own, which the view's
- * live region shows (`heard.ts`).
+ * live region shows (`seen.ts`).
  */
 import * as Effect from "effect/Effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"

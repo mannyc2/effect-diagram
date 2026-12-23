@@ -4,7 +4,7 @@
  * lid flickers, each planted as m2-v1-out planted it, in the patch its vary saves (Parcel's `varied`), which the drag
  * renders and a drop lands. `blend` rejects each on the left lid from standing, which the correct engine and lid pass,
  * the right lid's too since m2-drag's seventh round paces a vary's numbers shown (`LID_JUMPS`, `FOLD_JUMPS`).
- * m2-v1-out's fourth plant, the kernel's fade turned off, so a render that lands shows whole at once (drag-semantics
+ * m2-v1-out's fourth plant, the drag's fade turned off, so a render that lands shows whole at once (drag-semantics
  * §5), is `still`'s to reject: a continuous landing within `glides`' bound is explained by the pointer and may show at
  * once (JOIN_FADES), so on `blend`'s walk the fade turned off can look as the correct engine does, where a landing at
  * rest cannot. Parcel's starts and drags are those its own feel laws run from (`examples/parcel/test/feel-laws.ts`), at
@@ -18,13 +18,18 @@ import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import { vi } from "vitest"
 import { Moving } from "../../../../examples/parcel/src/Motion.ts"
 import * as Poses from "../../../../examples/parcel/src/Poses.ts"
 import { offstage, posedAs, type State } from "../../../../examples/parcel/src/State.ts"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
-import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { planted } from "../drag/plant.ts"
+
+vi.mock(
+  "../../../drag/src/internal/drag/view.ts",
+  async (real) => (await import("../drag/rules.ts")).broken(await real<object>())
+)
 
 /** Parcel standing on the page, at ease. */
 const standing: State = {
@@ -58,16 +63,6 @@ const cases = Effect.forEach(
   (state) => Effect.map(Diagram.drawTotal(Moving, state), ({ scene }) => ({ state, scene })),
   { concurrency: 1 }
 )
-
-/** The engine with `change` planted in its kernel, as the suite drives it. */
-const planted = (change: Partial<Kernel>): Driver => ({
-  start: makeEngine({ ...defaultKernel, ...change }),
-  reach: Drag.reach,
-  mainMarks: Drag.mainMarks,
-  grabOf: Drag.grabOf,
-  grabPoint: Drag.grabPoint,
-  feel: Drag.Feel
-})
 
 /** Where a vary's patch saves a lid's opening, and which lid. */
 const OPEN = /^\/numbers\/flaps\/(left|right)\/open$/
@@ -155,7 +150,7 @@ describe("blend on Parcel's flaps", () => {
   }
 })
 
-describe("still on Parcel's flaps, against the kernel's fade turned off", () => {
+describe("still on Parcel's flaps, against the drag's fade turned off", () => {
   it.effect("holds on the correct engine, having checked something", () =>
     Effect.map(lawOn("still", planted({}), flaps), ([result]) => {
       expect(result?.message).toBeUndefined()
@@ -163,8 +158,8 @@ describe("still on Parcel's flaps, against the kernel's fade turned off", () => 
     }))
 
   it.effect("rejects it: a render that lands at rest shows whole at once", () =>
-    Effect.map(lawOn("still", planted({ fadeIn: false }), flaps), ([result]) => {
-      expect(result?.ok, "still passed the kernel's fade turned off").toBe(false)
+    Effect.map(lawOn("still", planted({ landingFade: () => undefined }), flaps), ([result]) => {
+      expect(result?.ok, "still passed the drag's fade turned off").toBe(false)
       expect(result?.message).toMatch(
         /^still fails on case \d, part flaps\/(left|right), zoom 1, seed 1: mark \S+ jumped /
       )

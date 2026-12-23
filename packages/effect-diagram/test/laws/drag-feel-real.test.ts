@@ -7,8 +7,8 @@
  * 2). A law holds, having checked something, on every target it reaches, and says it checked nothing on any other. A
  * law that finds a bug in the engine is `it.fails` on the targets showing it, naming the bug and its milestone; when
  * the fix lands its entry goes, and the law runs on every target. Then a drop that lands on nothing, planted at the
- * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md's
- * table) and its `matched` seam's, each rejected by the laws aimed at it, which the real kernel passes; a solver
+ * session, which `reach` rejects; the four faults of drag-semantics.md's table and a move
+ * matched at its own point alone, each planted in the drag (`../drag/plant.ts`) and rejected by the laws aimed at it, which the real drag passes; a solver
  * planted through `VarySolver` that moves a vary's first number alone, which the arm shows and the slider, with one
  * number, cannot; one that answers a vary's numbers in a new array (FRESH_NUMBERS), on which `order` holds since the
  * engine reads a solve's numbers by value; and `follow` on m2-diagnose's PAST_REACH slider, pressed at 250, at rest
@@ -23,15 +23,20 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
+import { vi } from "vitest"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
-import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { levenbergMarquardt } from "../../../drag/src/internal/drag/services.ts"
+import { type Faults, planted } from "../drag/plant.ts"
 import { continuous, moveTo, pressAt, sceneAt, slider, stops } from "../drag/slider.ts"
 import { arm, armCases } from "../feel/arm.ts"
 import { blended, cases, swingCases, swinging, unguessed } from "../feel/stops.ts"
+
+vi.mock(
+  "../../../drag/src/internal/drag/pace.ts",
+  async (real) => (await import("../drag/rules.ts")).broken(await real<object>())
+)
 
 /** The laws over an engine: the real one's (`DragTesting.feel`), or a planted one's (`feelWith`). */
 type Suite = <S, A>(
@@ -129,20 +134,10 @@ describe.each(SOLVERS)("the feel laws on the real drag, by %s", (_, solver) => {
   }
 })
 
-/** The engine with `change` planted in its kernel, as the suite drives it. */
-const planted = (change: Partial<Kernel>): Driver => ({
-  start: makeEngine({ ...defaultKernel, ...change }),
-  reach: Drag.reach,
-  mainMarks: Drag.mainMarks,
-  grabOf: Drag.grabOf,
-  grabPoint: Drag.grabPoint,
-  feel: Drag.Feel
-})
-
-/** A kernel mutant: its plant, and each law aimed at it with the target it shows on and the symptom the law reports. */
+/** A planted fault, and each law aimed at it with the target it shows on and the symptom the law reports. */
 interface Mutant {
   readonly name: string
-  readonly change: Partial<Kernel>
+  readonly change: Faults
   readonly rejects: ReadonlyArray<readonly [DragTesting.Law, Name, string]>
 }
 
@@ -154,12 +149,12 @@ const MUTANTS: ReadonlyArray<Mutant> = [
   },
   {
     name: "no hysteresis",
-    change: { hysteresis: false },
+    change: { holdless: true },
     rejects: [["small", "stops", "the match went "]]
   },
   {
     name: "a stale pointerSeq",
-    change: { pointerSeq: (_, before) => before },
+    change: { stale: true },
     rejects: [["fresh", "stops", "no preview answered sample "], ["flick", "stops", "no preview answered sample "]]
   },
   /**
@@ -168,7 +163,7 @@ const MUTANTS: ReadonlyArray<Mutant> = [
    */
   {
     name: "float matchIds",
-    change: { varyId: (id, params) => `${id}:${Array.join(Array.map(params, (n) => `${n}`), ",")}` },
+    change: { numbered: true },
     rejects: [
       ["still", "continuous", "the match changed with the pointer at rest"],
       ["jitter", "continuous", "tremor changed the match"]
@@ -186,7 +181,7 @@ const MUTANTS: ReadonlyArray<Mutant> = [
    */
   {
     name: "a move matched at its own point alone",
-    change: { matched: (s) => [{ at: s.at, t: s.t }] },
+    change: { uncoalesced: true },
     rejects: [[
       "rateInvariance",
       "stops",
@@ -215,17 +210,17 @@ describe("a drop that lands on nothing, whatever is shown", () => {
 })
 
 describe("blend on a blend without a join whose members are drawn far apart", () => {
-  it.effect("holds by the real kernel: the needle moves with the weights, as glides bounds it, not with a fade", () =>
+  it.effect("holds by the real drag: the needle moves with the weights, as glides bounds it, not with a fade", () =>
     Effect.map(feelWith(planted({}))(swinging, swingCases, { laws: ["blend"] }), ([result]) => {
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))
 })
 
-describe("the kernel mutants, each rejected by the laws aimed at it", () => {
+describe("the planted faults, each rejected by the laws aimed at it", () => {
   for (const mutant of MUTANTS) {
     for (const [law, name, symptom] of mutant.rejects) {
-      it.effect(`${law} on ${name} rejects ${mutant.name}, as it passes the real kernel`, () =>
+      it.effect(`${law} on ${name} rejects ${mutant.name}, as it passes the real drag`, () =>
         Effect.gen(function*() {
           const [real] = yield* TARGETS[name](feelWith(planted({})), [law])
           expect(real?.message).toBeUndefined()

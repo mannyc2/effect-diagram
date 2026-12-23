@@ -18,7 +18,7 @@
  * as the stop nearest the pointer (at 30), is 36 ms in when the pointer reaches 60, at 96: past half done with 24 ms
  * to run, so it lands, at 120.
  *
- * Each check runs on the actor and on engines broken through the kernel's `interrupts` seam: one that always gives way
+ * Each check runs on the actor and on engines broken in `interrupts`: one that always gives way
  * starves (once the pointer moves, nothing lands); one that gives way under half done however little is left cuts the
  * render of 40 off 8 ms in, and one that gives way with a frame left however far along cuts it off 36 ms in.
  */
@@ -30,17 +30,23 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
-import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { vi } from "vitest"
 import type { Starter } from "./p4.ts"
+import { start } from "./plant.ts"
+import type { Rules } from "./rules.ts"
 import { pressAt, sample, sceneAt, slider, stampOf, stops } from "./slider.ts"
+
+vi.mock(
+  "../../../drag/src/internal/drag/pace.ts",
+  async (real) => (await import("./rules.ts")).broken(await real<object>())
+)
 
 /** A frame (ms), and the longest a drag goes without a render landing. */
 const FRAME = 1000 / 60
 const PROGRESS = 100
 
 const real: Starter = (target, options) => Drag.start(target, options)
-const mutant = (seam: Partial<Kernel>): Starter => makeEngine({ ...defaultKernel, ...seam })
+const mutant = (rules: Rules): Starter => start(rules)
 
 /** A render as it went: the state it drew, when it started, and when it ended, landed or cut off (never, while it runs). */
 interface Run {

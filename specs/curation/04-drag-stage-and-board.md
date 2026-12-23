@@ -969,8 +969,8 @@ export declare namespace Layers {
   /**
    * `headless`'s measure, fonts and solvers (the measure server and browser share, so their first scenes agree;
    * `Text.layerCanvas` stays a page's own choice) with the page's own services, platform code kept with the views
-   * (`packages/board/src/ui/`): `FrameClock.layerUi` (`ui/frameClock.ts`: the window's animation frames, each tick
-   * stamped with the `Clock`'s time), `Preferences.layerUi` in place of the static preferences (`ui/preferences.ts`:
+   * (`packages/board/src/ui/`): the frame clock (`ui/browser.ts`: the window's animation frames, each tick
+   * stamped with the `Clock`'s time), the motion preferences in place of the static ones (`ui/browser.ts`:
    * `prefers-reduced-motion`, followed as it changes) and `A11y.layerUi` with its `Announcer` (`ui/announcer.ts`: live
    * regions, throttled per key; public as `effect-diagram/A11y`'s `layerUi`). The window is read as it is built; a build
    * with none dies saying so.

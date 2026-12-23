@@ -1,9 +1,8 @@
 /**
- * The drag engine (`Drag.start`), built over a kernel (`./kernel.ts`; spec 04 §3.1): a press builds the drag's memory,
- * and one fiber in the session's scope owns it, a turn at a time. Each turn takes an ask before anything else (a drop, a
- * cancel, a rebase, a wait to settle), in the order they were made; then what the drag's own fibers posted, a landed
- * render or a tick; then the newest move, one it overtook never matched. A session's calls only put work beside the
- * rest and wake the fiber.
+ * The drag engine (`Drag.start`; spec 04 §3.1): a press builds the drag's memory, and one fiber in the session's scope owns
+ * it, a turn at a time. Each turn takes an ask before anything else (a drop, a cancel, a rebase, a wait to settle), in
+ * the order they were made; then what the drag's own fibers posted, a landed render or a tick; then the newest move, one
+ * it overtook never matched. A session's calls only put work beside the rest and wake the fiber.
  *
  * A render runs on a fiber of its own and posts its result, stamped with the epoch it started in: a result of an older
  * epoch is discarded, as a render let go is interrupted without waiting for its end (`FiberHandle`), which may come
@@ -20,9 +19,7 @@
  * tracer that keeps spans is, the session, each pointer batch and each render are spans (`trace.ts`); with neither,
  * each such site is one comparison.
  *
- * `makeEngine(kernel)` is how a test plants a mutant (one seam swapped) and drives it as it drives the real engine;
- * `start` is the engine over `defaultKernel`. What draws and checks a state is the target's, so the engine knows
- * nothing of a diagram, nor of what its states are.
+ * What draws and checks a state is the target's, so the engine knows nothing of a diagram, nor of what its states are.
  */
 import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -44,11 +41,11 @@ import * as Stream from "effect/Stream"
 import * as TxRef from "effect/TxRef"
 import type { Held, PointerSample, Preview, RebaseDecision, Session, Spec, StartOptions, Target } from "./dragTypes.ts"
 import { heldGlides, restTill, step } from "./glide.ts"
-import { defaultKernel, FRAME_MS, type Kernel, type Status } from "./kernel.ts"
 import { type Frame, type Job, land, landBlend, landVary, matchJob, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
 import { type Check, feelOf, grabIn, grabOf, huddled, hyp, mainMark, type Memory, type OnScreen } from "./memory.ts"
 import { nodeOf, resolve } from "./nodes.ts"
+import { admission, FRAME_MS, interrupts } from "./pace.ts"
 import { press } from "./press.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
 import { holdOf, keptGrabOf, movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
@@ -71,6 +68,9 @@ import {
 
 type Point = Scene.Point
 
+/** A session's status, as `awaitSettled` waits on it: renders running or waiting, none, or the drag over. */
+type Status = "busy" | "settled" | "ended"
+
 /** What a session asked of its drag: the turn that answers it, and its answer where the drag ends first. */
 interface Asked<R> {
   readonly turn: Effect.Effect<void, never, R>
@@ -85,7 +85,7 @@ interface Running<S, A> {
 }
 
 /**
- * A drag in hand: what waits on it, what it publishes, the kernel's memory, and what its previews are stamped with. Its
+ * A drag in hand: what waits on it, what it publishes, its memory, and what its previews are stamped with. Its
  * turns' alone, but for what waits (`asked`, `posted`, `pending`), which anyone adds to, and what a session reads.
  */
 interface Drag<S, A, R, E> {
@@ -112,10 +112,7 @@ interface Drag<S, A, R, E> {
   keyboard: Keyboard
   spec: Spec<S, A>
   readonly target: Target<S, A, R, E>
-  readonly kernel: Kernel
   readonly camera: Camera.Camera
-  /** The scene the drag was pressed on. */
-  readonly pressScene: Scene.Scene
   /** The spec the target gives a chained state. */
   readonly respec: (model: S, scene: Scene.Scene, part: string) => Spec<S, A>
   memory: Memory<S, A>
@@ -231,7 +228,7 @@ const mayInterrupt = <S, A, R, E>(d: Drag<S, A, R, E>, job: Job<S, A>, now: numb
   const r = d.running
   if (r === undefined) return true
   if (!wanted(d.memory, job) || wanted(d.memory, r.job) || d.ewma === undefined) return false
-  return d.kernel.interrupts(now - r.startedAt, d.ewma, now - d.landedAt)
+  return interrupts(now - r.startedAt, d.ewma, now - d.landedAt)
 }
 
 /** The model a job draws, checked; undefined where the target refuses it. */
@@ -260,7 +257,7 @@ const launch = <S, A, R, E>(d: Drag<S, A, R, E>, job: Job<S, A>, state: S) =>
   Effect.gen(function*() {
     const id = d.nextId++
     const epoch = d.epoch
-    const from = d.kernel.drawFrom(d.pressScene, d.memory.scene)
+    const from = d.memory.scene
     const startedAt = yield* Clock.currentTimeMillis
     // A render that throws when asked, before it is an effect, dies in its own fiber: refused, never the drag's end.
     const drawn = Effect.suspend(() => d.target.render(state, from))
@@ -295,7 +292,7 @@ const schedule = <S, A, R, E>(d: Drag<S, A, R, E>): Effect.Effect<void, never, R
 
 const writeStatus = <S, A, R, E>(d: Drag<S, A, R, E>, status: Status) =>
   Effect.suspend(() => {
-    if (!d.kernel.writeStatus(d.status, status)) return Effect.void
+    if (d.status === status) return Effect.void
     d.status = status
     return TxRef.set(d.settling, status)
   })
@@ -332,7 +329,7 @@ const rested = <S, A, R, E>(d: Drag<S, A, R, E>) =>
 const fadeIn = <S, A, R, E>(d: Drag<S, A, R, E>, before: Scene.Scene | undefined, still: boolean): void => {
   const m = d.memory
   const after = drawnRender(m)
-  if (!d.kernel.fadeIn || d.kept !== undefined || after === undefined || after === before) return
+  if (d.kept !== undefined || after === undefined || after === before) return
   const diag = m.feel.fade / m.feel.scale
   const travel = d.travel / m.feel.scale
   const from = d.travelFrom
@@ -436,13 +433,13 @@ const take = <S, A, R, E>(d: Drag<S, A, R, E>, sample: PointerSample) =>
     const from = d.memory.pointer
     const trace = d.trace
     if (trace !== undefined) Trace.before(trace, d.memory)
-    const passed = d.kernel.matched(sample)
+    const passed = [...(sample.coalesced ?? []), sample]
     for (const p of passed) step(d.memory, toScene(d.camera, p.at), p.t)
     d.recent = [...d.recent.slice(-2), d.memory.pointer]
-    d.travel += d.kernel.admission(hyp(d.memory.pointer, from), d.memory.feel.admit)
+    d.travel += admission(hyp(d.memory.pointer, from), d.memory.feel.admit)
     d.sampleT = d.memory.t
     d.sampleClock = yield* Clock.currentTimeMillis
-    d.pointerSeq = d.kernel.pointerSeq(sample, d.pointerSeq)
+    d.pointerSeq = sample.seq
     if (trace !== undefined) Trace.moved(trace, d.memory, passed.length, d.ewma)
     yield* switchIfShown(d)
     yield* settle(d, true)
@@ -544,20 +541,16 @@ const rebase = <S, A, R, E>(
     } else {
       // Where the held part's grabbed point is on screen, under the pointer: the drag keeps it there (law 14(a)).
       d.keptGrab = keptGrabOf(m, d.framed, framedOf(m, d.kept).part)
-      // A regenerated spec is asked at the drag's grab in the edit's scene, as a chained state's is.
-      const respec = () =>
-        d.kernel.regrab
-          ? d.respec(state, scene, m.part)
-          : d.target.specAt(state, scene, m.part, m.pointer)
       d.memory = isRegenerate(decision)
-        ? regenerated(m, state, scene, respec(), d.target)
+        // Asked at the drag's grab in the edit's scene, as a chained state's spec is.
+        ? regenerated(m, state, scene, d.respec(state, scene, m.part), d.target)
         : rebased(m, state, scene, decision.keep)
       if (isRegenerate(decision)) d.stack = []
       d.origin = { state, scene }
       d.epoch++
       if (d.trace !== undefined) Trace.rebased(d.trace, decision._tag, d.epoch, held.choices.length)
       // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
-      if (d.kernel.reflow) d.kept = d.framed
+      d.kept = d.framed
       if (d.trace !== undefined && d.reflow !== undefined) {
         Trace.reflowed(d.trace, "cut", d.epoch - 1, progressOf(d.reflow, yield* dragNow(d)))
       }
@@ -717,12 +710,6 @@ const session = <S, A, R, E>(d: Drag<S, A, R, E>): Session<S, A> => {
 
 // ── A press ─────────────────────────────────────────────────────────────────────
 
-/** A drag engine: what `Drag.start` is, over some kernel. */
-export type Engine = <S, A, R, E>(
-  target: Target<S, A, R, E>,
-  options: StartOptions<S, A>
-) => Effect.Effect<Session<S, A>, never, Scope.Scope | R>
-
 /**
  * The check a state passes before it is shown: the target's own `apply`. An `apply` that throws refuses the state,
  * its defect kept in `thrown` for the drag to log: a page's defect is never swallowed.
@@ -736,102 +723,98 @@ export const checkOf =
 
 const ZERO: Scene.Point = { x: 0, y: 0 }
 
-/** The engine over a kernel: `start` is `makeEngine(defaultKernel)`. */
-export const makeEngine =
-  (kernel: Kernel): Engine => <S, A, R, E>(target: Target<S, A, R, E>, options: StartOptions<S, A>) =>
-    Effect.gen(function*() {
-      const camera = options.camera ?? Camera.identity
-      const { part, scene, state } = options
-      const feel = feelOf(yield* Feel, camera.zoom, scene)
-      const solver = Option.getOrElse(yield* Effect.serviceOption(VarySolver), () => levenbergMarquardt)
-      const at = toScene(camera, options.pointer.at)
-      const grab = grabOf(
-        scene,
-        part,
-        at,
-        target.hasEnds?.(part, state) ?? false,
-        target.hasBody?.(part, state) ?? false
-      )
-      const spec = options.spec ?? target.specAt(state, scene, part, at)
-      const thrown: Array<unknown> = []
-      const memory = press({
-        model: state,
-        scene,
-        part,
-        pointer: at,
-        t: options.pointer.t,
-        root: resolve(nodeOf(spec), target),
-        check: checkOf(target, thrown),
-        keep: options.keep ?? 8,
-        grab,
-        feel,
-        solver,
-        kernel,
-        before: undefined,
-        beforeKeys: [],
-        chain: target.chain,
-        heldAfter: target.heldAfter
-      })
-      const framed = framedOf(memory)
-      // The press is a sample the pointer passed: the velocity's first, its coalesced points before it.
-      const ring: Array<Sample> = []
-      for (const c of options.pointer.coalesced ?? []) track(ring, c)
-      track(ring, options.pointer)
-      const stamp = { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false }
-      const first = previewOf(memory, stamp, framed.scene)
-      const d: Drag<S, A, R, E> = {
-        asked: [],
-        posted: [],
-        pending: undefined,
-        bell: yield* Latch.make(),
-        previews: yield* PubSub.sliding<Preview<A>>({ capacity: 1, replay: 1 }),
-        settling: yield* TxRef.make<Status>("busy"),
-        render: yield* FiberHandle.make<void>(),
-        timer: yield* FiberHandle.make<void>(),
-        over: undefined,
-        slice: 0n,
-        keyboard: keyboardOf(memory, camera),
-        spec,
-        target,
-        kernel,
-        camera,
-        pressScene: scene,
-        respec: (model, sc, key) => target.specAt(model, sc, key, grabIn(sc, key, grab) ?? at),
-        memory,
-        stack: [],
-        epoch: 0,
-        origin: { state, scene },
-        pointerSeq: options.pointer.seq,
-        lastSeq: options.pointer.seq,
-        sampleT: memory.t,
-        sampleClock: yield* Clock.currentTimeMillis,
-        ring,
-        thrown,
-        velocity: ZERO,
-        recent: [],
-        travel: 0,
-        travelFrom: memory.pointer,
-        running: undefined,
-        nextId: 0,
-        ewma: undefined,
-        landedAt: Number.NEGATIVE_INFINITY,
-        status: "busy",
-        latest: first,
-        framed: framed.scene,
-        onScreen: onScreenOf(memory, framed),
-        kept: undefined,
-        keptGrab: undefined,
-        reflow: undefined,
-        ticker: undefined,
-        done: false,
-        trace: undefined
-      }
-      yield* PubSub.publish(d.previews, first)
-      // A fiber interrupted before its first turn ends nothing itself: the scope does, once it is stopped.
-      yield* Effect.addFinalizer(() => finish(d, Exit.void))
-      yield* Effect.forkIn(life(d), yield* Effect.scope)
-      return session(d)
+/** A drag, pressed: what `Drag.start` is. */
+export const start = <S, A, R, E>(
+  target: Target<S, A, R, E>,
+  options: StartOptions<S, A>
+): Effect.Effect<Session<S, A>, never, Scope.Scope | R> =>
+  Effect.gen(function*() {
+    const camera = options.camera ?? Camera.identity
+    const { part, scene, state } = options
+    const feel = feelOf(yield* Feel, camera.zoom, scene)
+    const solver = Option.getOrElse(yield* Effect.serviceOption(VarySolver), () => levenbergMarquardt)
+    const at = toScene(camera, options.pointer.at)
+    const grab = grabOf(
+      scene,
+      part,
+      at,
+      target.hasEnds?.(part, state) ?? false,
+      target.hasBody?.(part, state) ?? false
+    )
+    const spec = options.spec ?? target.specAt(state, scene, part, at)
+    const thrown: Array<unknown> = []
+    const memory = press({
+      model: state,
+      scene,
+      part,
+      pointer: at,
+      t: options.pointer.t,
+      root: resolve(nodeOf(spec), target),
+      check: checkOf(target, thrown),
+      keep: options.keep ?? 8,
+      grab,
+      feel,
+      solver,
+      before: undefined,
+      beforeKeys: [],
+      chain: target.chain,
+      heldAfter: target.heldAfter
     })
-
-/** The drag engine every caller gets. */
-export const start: Engine = /*#__PURE__*/ makeEngine(defaultKernel)
+    const framed = framedOf(memory)
+    // The press is a sample the pointer passed: the velocity's first, its coalesced points before it.
+    const ring: Array<Sample> = []
+    for (const c of options.pointer.coalesced ?? []) track(ring, c)
+    track(ring, options.pointer)
+    const stamp = { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false }
+    const first = previewOf(memory, stamp, framed.scene)
+    const d: Drag<S, A, R, E> = {
+      asked: [],
+      posted: [],
+      pending: undefined,
+      bell: yield* Latch.make(),
+      previews: yield* PubSub.sliding<Preview<A>>({ capacity: 1, replay: 1 }),
+      settling: yield* TxRef.make<Status>("busy"),
+      render: yield* FiberHandle.make<void>(),
+      timer: yield* FiberHandle.make<void>(),
+      over: undefined,
+      slice: 0n,
+      keyboard: keyboardOf(memory, camera),
+      spec,
+      target,
+      camera,
+      respec: (model, sc, key) => target.specAt(model, sc, key, grabIn(sc, key, grab) ?? at),
+      memory,
+      stack: [],
+      epoch: 0,
+      origin: { state, scene },
+      pointerSeq: options.pointer.seq,
+      lastSeq: options.pointer.seq,
+      sampleT: memory.t,
+      sampleClock: yield* Clock.currentTimeMillis,
+      ring,
+      thrown,
+      velocity: ZERO,
+      recent: [],
+      travel: 0,
+      travelFrom: memory.pointer,
+      running: undefined,
+      nextId: 0,
+      ewma: undefined,
+      landedAt: Number.NEGATIVE_INFINITY,
+      status: "busy",
+      latest: first,
+      framed: framed.scene,
+      onScreen: onScreenOf(memory, framed),
+      kept: undefined,
+      keptGrab: undefined,
+      reflow: undefined,
+      ticker: undefined,
+      done: false,
+      trace: undefined
+    }
+    yield* PubSub.publish(d.previews, first)
+    // A fiber interrupted before its first turn ends nothing itself: the scope does, once it is stopped.
+    yield* Effect.addFinalizer(() => finish(d, Exit.void))
+    yield* Effect.forkIn(life(d), yield* Effect.scope)
+    return session(d)
+  })

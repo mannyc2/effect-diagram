@@ -29,8 +29,8 @@ import type * as Look from "@effect-diagram/scene/Look"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type * as Board from "./Board.ts"
-import { BoardView } from "./ui/board/component.ts"
 import { type BoardPlugin, placedAll } from "./ui/board/definition.ts"
+import { BoardView } from "./ui/board/view.ts"
 
 export type { BoardPlugin } from "./ui/board/definition.ts"
 

@@ -1,7 +1,7 @@
 /**
  * What a drag reads from its context: the feel, in screen px (`Feel`, a reference with Dragology's defaults), and how a
  * `vary` is solved (`VarySolver`, read optionally: Levenberg-Marquardt where no layer gives one, so `start` never asks
- * for it). Both solvers are plain: a solve runs inside the actor's kernel step, many residuals a move.
+ * for it). Both solvers are plain: a solve runs inside a drag's turn, many residuals a move.
  */
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"

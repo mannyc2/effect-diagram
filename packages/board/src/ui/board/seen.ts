@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { UiAtom } from "effect/ui"
 import type * as Board from "../../Board.ts"
+import type * as A11y from "../../internal/board/a11y.ts"
 import { memo } from "../memo.ts"
 
 /**
@@ -54,7 +55,7 @@ export const seenOf = (adapter: Viewed): Seen => ({
  * function of its key, so a copy or a proxy of the key only misses the cache and reads the same board through its own.
  * @stability unstable
  */
-export const followed = <A>(
+const followed = <A>(
   first: (adapter: Viewed) => A,
   next: (adapter: Viewed) => Stream.Stream<A>
 ): (adapter: Viewed) => Atom.Atom<A> => {
@@ -81,5 +82,37 @@ export const Seen = /*#__PURE__*/ UiAtom.family(
   {
     name: "effect-diagram/BoardView/board",
     schema: /*#__PURE__*/ Schema.declare(isSeen, { expected: "the board as seen" })
+  }
+)
+
+/** An announcement among the board's changes: its words, level, key and time. */
+const isAnnouncement = (u: unknown): u is A11y.Announcement =>
+  Predicate.hasProperty(u, "message") && Predicate.hasProperty(u, "level") && Predicate.hasProperty(u, "key") &&
+  Predicate.hasProperty(u, "at")
+
+/** An announcement, as the view's log writes it. */
+const Announcement = /*#__PURE__*/ Schema.Struct({
+  message: Schema.String,
+  level: /*#__PURE__*/ Schema.Literals(["polite", "assertive"]),
+  key: Schema.String,
+  at: Schema.Finite
+})
+
+/**
+ * What the board says aloud, as its view hears it (spec 04 §3.3, `A11y`): where the page gives the board no announcer,
+ * the board speaks through its own (`A11y.layerRef` over a ref of the board's), and each new announcement comes on its
+ * adapter's `changes`. A member's value is the latest heard since a reader began to read it, none before, so a view
+ * mounted again says nothing stale. Where the page's announcer speaks, the view hears nothing. `reads: { heard: { provider: Heard, select: (_, props) => props.adapter,
+ * onChange } }`. Its readers take an `AtomRegistry` from their services, as `Seen`'s do.
+ * @stability experimental
+ */
+export const Heard = /*#__PURE__*/ UiAtom.family(
+  /*#__PURE__*/ followed<A11y.Announcement | undefined>(
+    () => undefined,
+    (adapter) => Stream.filter(adapter.changes, isAnnouncement)
+  ),
+  {
+    name: "effect-diagram/BoardView/heard",
+    schema: /*#__PURE__*/ Schema.UndefinedOr(Announcement)
   }
 )

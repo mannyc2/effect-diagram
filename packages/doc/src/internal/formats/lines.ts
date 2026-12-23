@@ -7,7 +7,6 @@
  * model's encoded side exactly, so it round-trips every model. Plain.
  */
 import * as Array from "effect/Array"
-import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -44,30 +43,20 @@ const escaped = (c: string): string => {
 export const quote = (s: string): string =>
   `"${Array.join(Array.map(String.split(s, CTRL), (part, i) => (i % 2 === 0 ? part : escaped(part))), "")}"`
 
+/** What a line is made of: a string, closed or not, spaces, a bracket, or other text. */
+const BITS = /"(?:[^"\\]|\\.?)*"?|\s+|[[\]{}]|[^\s"[\]{}]+/gs
+
 /** Splits one line on whitespace outside double-quoted strings and arbitrary-depth `[]`/`{}` brackets. */
 export const tokenize = (s: string): Array<string> => {
   const out: Array<string> = []
-  let i = 0
-  while (i < s.length) {
-    while (i < s.length && /\s/.test(s[i] ?? "")) i++
-    if (i >= s.length) break
-    const start = i
-    let quoted = false
-    let escaped = false
-    let depth = 0
-    while (i < s.length) {
-      const c = s[i] ?? ""
-      if (quoted) {
-        if (escaped) escaped = false
-        else if (c === "\\") escaped = true
-        else if (c === "\"") quoted = false
-      } else if (c === "\"") quoted = true
-      else if (c === "[" || c === "{") depth++
-      else if ((c === "]" || c === "}") && depth > 0) depth--
-      else if (depth === 0 && /\s/.test(c)) break
-      i++
-    }
-    out.push(String.slice(s, start, i))
+  let depth = 0
+  let apart = true
+  for (const [bit] of String.matchAll(s, BITS)) {
+    if (/^[[{]/.test(bit)) depth++
+    else if (/^[\]}]/.test(bit)) depth = Math.max(0, depth - 1)
+    const gap = depth === 0 && /^\s/.test(bit)
+    if (!gap) out.push(apart ? bit : `${out.pop() ?? ""}${bit}`)
+    apart = gap
   }
   return out
 }
@@ -80,8 +69,8 @@ export const firstLine = (text: string): Option.Option<string> =>
   })
 
 /** First non-blank, non-`#` line's type name when it matches a line-form header (name, optional title or `k=v`). */
-export const headerName = (text: string): string | undefined =>
-  pipe(firstLine(text), Option.flatMap((line) => Option.fromNullishOr(HEADER.exec(line)?.[1])), Option.getOrUndefined)
+export const headerName = (text: string): Option.Option<string> =>
+  Option.flatMap(firstLine(text), (line) => Option.fromNullishOr(HEADER.exec(line)?.[1]))
 
 const bare = (v: unknown): v is string =>
   typeof v === "string" && BARE.test(v) && !/^(?:true|false|null|NaN|Infinity)$/.test(v)
@@ -109,44 +98,35 @@ const value = (t: string): Result.Result<unknown, { readonly message: string }> 
       NUMBER.test(t) ? globalThis.Number(t) : t === "true" ? true : t === "false" ? false : t === "null" ? null : t
     )
 
+/** The collections, and the two whose lines need no key: the first with no ends and the first with some. */
 const shape = (catalog: Part.Catalog) => {
   const colls = Keys.collsOf(catalog)
-  const labels = new Map(Array.map(catalog.collections, (c): readonly [string, string | undefined] => [c.key, c.label]))
-  return {
-    colls,
-    labels,
-    main: Array.findFirst(colls, (c) => c.ends === undefined),
-    edge: Array.findFirst(colls, (c) => c.ends !== undefined)
-  }
+  const labelOf = (c: Keys.Coll) => Array.filter(catalog.collections, (o) => o.key === c.key)[0]?.label
+  const first = (ends: boolean) => Array.findFirst(colls, (c) => (c.ends !== undefined) === ends)
+  return { colls, labelOf, main: first(false), edge: first(true) }
 }
+/** The fields a line says by their places, at its start: the ends, `from -> to`, or the id. */
+const placed = (c: Keys.Coll): ReadonlyArray<string> => c.ends ?? [c.id]
 
 /** One part's line: its ends or its id, its label quoted, its other fields as `key=value`. */
 const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): string => {
-  const [from, to] = c.ends ?? ["", ""]
-  const a = own(e, from)
-  const b = own(e, to)
-  const ends = Boolean(c.ends && bare(a) && bare(b))
-  const id = own(e, c.id)
-  const named = !c.ends && bare(id) && !Array.some(s.colls, (k) => k.key === id)
-  const [out, used] = ends
-    ? [[globalThis.String(a), "->", globalThis.String(b)], [from, to]]
-    : named
-    ? [[globalThis.String(id)], [c.id]]
-    : [[], []]
-  const label = s.labels.get(c.key)
-  const labelVal = label ? own(e, label) : undefined
-  if (label && typeof labelVal === "string") {
-    // A part labelled by its id (a slice by its label) is written once, as its id, when that is bare.
-    if (!named || label !== c.id) out.push(quote(labelVal))
-    used.push(label)
+  const at = Array.map(placed(c), (k) => own(e, k))
+  const led = Array.every(at, bare) && (c.ends !== undefined || !Array.some(s.colls, (k) => k.key === at[0]))
+  const label = s.labelOf(c)
+  const said = led ? [...placed(c)] : []
+  const out = led ? [Array.join(Array.map(at, globalThis.String), " -> ")] : []
+  // A part labelled by its id (a slice by its label) is written once, as its id, when that is bare.
+  if (label !== undefined && !said.includes(label) && typeof own(e, label) === "string") {
+    out.push(json(own(e, label)))
+    said.push(label)
   }
-  for (const [k, v] of Record.toEntries(e)) if (!used.includes(k) && v !== undefined) out.push(`${k}=${token(v)}`)
-  const bareLine = Option.contains(s.main, c) || (ends && Option.contains(s.edge, c))
-  return Array.join(out.length > 0 && bareLine ? out : [c.key, ...out], " ")
+  for (const [k, v] of Record.toEntries(e)) if (!said.includes(k) && v !== undefined) out.push(`${k}=${token(v)}`)
+  const keyless = out.length > 0 && (Option.contains(s.main, c) || (led && Option.contains(s.edge, c)))
+  return Array.join(keyless ? out : [c.key, ...out], " ")
 }
 
 /** Prints a model's encoded form. */
-export const print = (catalog: Part.Catalog, name: string) => (doc: unknown): Result.Result<string, never> => {
+export const print = (catalog: Part.Catalog, name: string) => (doc: unknown): string => {
   const s = shape(catalog)
   const rec = Keys.isRec(doc) ? doc : {}
   const title = own(rec, "title")
@@ -157,67 +137,54 @@ export const print = (catalog: Part.Catalog, name: string) => (doc: unknown): Re
   }
   const out = [Array.join(head, " ")]
   for (const c of s.colls) for (const e of Keys.elementsOf(rec, c.key)) out.push(partLine(s, c, Keys.isRec(e) ? e : {}))
-  return Result.succeed(`${Array.join(out, "\n")}\n`)
+  return `${Array.join(out, "\n")}\n`
 }
 
 /** Reads the line form into a model's encoded form, or the lines it cannot read. */
 export const read =
-  (catalog: Part.Catalog, name: string, options?: { readonly maxSource?: number | undefined }) =>
+  (catalog: Part.Catalog, name: string) =>
   (text: string): Result.Result<Record<string, unknown>, { readonly message: string }> => {
-    const cap = options?.maxSource
-    if (cap !== undefined && globalThis.Number.isFinite(cap)) {
-      const max = Math.round(Math.max(0, cap))
-      if (text.length > max) return Result.fail({ message: `${text.length} source, past the budget of ${max}` })
-    }
     const s = shape(catalog)
     const doc: Record<string, unknown> = {}
     const problems: Array<string> = []
-    let header = true
-    const fields = (toks: Array<string>, label: string | undefined, line: number, e: Record<string, unknown>) => {
-      for (const tok of toks) {
-        const field = FIELD.exec(tok)
-        const key = field?.[1] ?? (String.startsWith(tok, "\"") && label !== undefined && !Record.has(e, label)
-          ? label
-          : undefined)
-        const v = value(field?.[2] ?? tok)
-        if (!key) problems.push(`line ${line}: ${tok} is not a quoted label or a key=value`)
-        else if (Result.isFailure(v)) problems.push(`line ${line}: ${key} does not read: ${v.failure.message}`)
-        else set(e, key, v.success)
-      }
-    }
+    let headed = false
     Array.forEach(String.split(text, /\r\n?|\n/), (raw, i) => {
-      const t = tokenize(String.trim(raw))
-      const first = t[0]
-      if (first === undefined || String.startsWith(first, "#")) return
-      if (header) {
-        header = false
-        if (first !== name) problems.push(`line ${i + 1}: the first line names the type, ${name}`)
-        return fields(t.slice(1), "title", i + 1, doc)
+      const fail = (message: string) => void problems.push(`line ${i + 1}: ${message}`)
+      const fields = (e: Record<string, unknown>, label: string | undefined, said: ReadonlyArray<string>) => {
+        for (const t of said) {
+          const [, named, given = t] = FIELD.exec(t) ?? []
+          const key = named ?? (String.startsWith(t, "\"") && label !== undefined && !Record.has(e, label) ? label : "")
+          const v = value(given)
+          if (key === "") fail(`${t} is not a quoted label or a key=value`)
+          else if (Result.isFailure(v)) fail(`${key} does not read: ${v.failure.message}`)
+          else set(e, key, v.success)
+        }
       }
-      const keyed = t[1] !== "->" ? Array.findFirst(s.colls, (c) => c.key === first) : Option.none()
-      const found = t[1] === "->" ? s.edge : Option.orElse(keyed, () => s.main)
-      if (Option.isNone(found)) return void problems.push(`line ${i + 1}: no collection takes ${String.trim(raw)}`)
+      const t = tokenize(String.trim(raw))
+      const [first, second] = t
+      if (first === undefined || String.startsWith(first, "#")) return
+      if (!headed) {
+        headed = true
+        if (first !== name) fail(`the first line names the type, ${name}`)
+        return fields(doc, "title", t.slice(1))
+      }
+      const keyed = second === "->" ? Option.none() : Array.findFirst(s.colls, (c) => c.key === first)
+      const found = Option.orElse(keyed, () => second === "->" ? s.edge : s.main)
+      if (Option.isNone(found)) return fail(`no collection takes ${String.trim(raw)}`)
       const c = found.value
       const rest = Option.isSome(keyed) ? t.slice(1) : t
-      const e: Record<string, unknown> = {}
-      let k = 0
-      if (c.ends && rest[1] === "->") {
-        const target = rest[2]
-        if (target === undefined || String.startsWith(target, "\"") || FIELD.test(target)) {
-          return void problems.push(`line ${i + 1}: missing edge target after ->`)
-        }
-        set(e, c.ends[0], rest[0])
-        set(e, c.ends[1], target)
-        k = 3
-      } else if (!c.ends && BARE.test(rest[0] ?? "")) {
-        set(e, c.id, rest[0])
-        k = 1
+      const joined = c.ends !== undefined && rest[1] === "->"
+      if (joined && (rest[2] === undefined || String.startsWith(rest[2], "\"") || FIELD.test(rest[2]))) {
+        return fail("missing edge target after ->")
       }
-      fields(rest.slice(k), s.labels.get(c.key), i + 1, e)
+      const led = joined || (c.ends === undefined && BARE.test(rest[0] ?? ""))
+      const e: Record<string, unknown> = {}
+      if (led) Array.forEach(placed(c), (k, n) => set(e, k, rest[2 * n]))
+      fields(e, s.labelOf(c), rest.slice(joined ? 3 : led ? 1 : 0))
       const list = own(doc, c.key)
       if (Array.isArray(list)) list.push(e)
       else set(doc, c.key, [e])
     })
-    if (header) problems.push(`line 1: expected header naming the type, ${name}`)
+    if (!headed) problems.push(`line 1: expected header naming the type, ${name}`)
     return problems.length === 0 ? Result.succeed(doc) : Result.fail({ message: Array.join(problems, "; ") })
   }

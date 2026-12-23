@@ -102,7 +102,8 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
     const { problems, text } = write(m)
     expect(text).toContain("treemap-beta\n  \"Ops\"\n    \"Pay\": 0.0000001:::hot\n  classDef hot fill:red;\n")
     expect(text).toContain("nodeHeight: 30")
-    expect(Array.map(problems, (p) => p.at)).toEqual(["/nodes/ops", "/nodes/pay"])
+    // An id comes from the name, so each node is one gone and one more.
+    expect(Array.map(problems, (p) => p.at)).toEqual(["/nodes/ops", "/nodes/pay", "/nodes", "/nodes"])
     const back = model(text)
     expect(back.look).toEqual(m.look)
     expect(Array.map(back.nodes, (n) => [n.id, n.parent, n.value, n.class])).toEqual([
@@ -111,8 +112,8 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
     ])
     const lost = write({ nodes: [{ id: "a", value: 2, class: "x y" }, { id: "b", parent: "a" }] })
     expect(Array.map(lost.problems, (p) => p.message)).toEqual([
-      "a's value is not kept",
-      "a's class x y is not kept: Mermaid takes one class name"
+      "/nodes/a/value is not kept",
+      "/nodes/a/class is not kept"
     ])
   })
 

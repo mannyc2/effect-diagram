@@ -155,13 +155,13 @@ it.effect("the face has every character a type writes of its own: its catalog wo
       Record.fromEntries([
         // Said, never drawn: xychart's range problem and its code's summary (`±10³⁰⁰`); ± is a sequence entity too.
         ...Array.map(["³", "⁰"], said("types/xychart/index.ts, types/xychart/prep.ts")),
-        said("types/sequence/mermaid.ts, types/xychart/index.ts, types/xychart/prep.ts")("±"),
+        said("internal/formats/mermaid/text.ts, types/xychart/index.ts, types/xychart/prep.ts")("±"),
         // Read, never drawn: treeView's Mermaid takes a tree drawn with box lines.
         ...Array.map(["└", "┗", "├", "┣", "─", "━", "│", "┃"], said("types/treeview/mermaid.ts")),
         // Read: an author's entity (`#hearts;`, `#check;`) becomes its character, the author's to draw, not the type's.
         ...Array.map(
           ["♥", "©", "®", "™", "°", "÷", "←", "↑", "↓", "↔", "•", "€", "£", "¥", "¢", "✓", "☆"],
-          said("types/sequence/mermaid.ts")
+          said("internal/formats/mermaid/text.ts")
         ),
         // Read: the ER reader's placeholders for quoted text, never drawn.
         ...Array.map(["", ""], said("types/er/mermaid.ts")),

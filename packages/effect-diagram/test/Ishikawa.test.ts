@@ -59,7 +59,10 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
     }
     const { problems, text } = write(m)
     expect(text).toContain("ishikawa-beta\n  Late deliveries\n  People\n    Too few drivers\n  Process\n")
-    expect(Array.map(problems, (p) => [p.code, p.severity, p.at])).toEqual([["lossy", "info", "/causes/drivers"]])
+    expect(Array.map(problems, (p) => p.message)).toEqual([
+      "/causes/drivers is not kept",
+      "the text adds {\"id\":\"Too_few_drivers\",\"label\":\"Too few drivers\",\"parent\":… at /causes/Process"
+    ])
     expect(model(text)).toEqual({
       ...m,
       causes: [m.causes[0], { ...m.causes[1], id: "Too_few_drivers" }, m.causes[2]]

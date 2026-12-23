@@ -102,18 +102,14 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
     expect(
       Array.map(
         refused.problems,
-        (p) => String.slice(String.replace(p.message, /^Mermaid's quadrant chart reads no /, ""), 0, 22)
+        (p) => String.slice(String.replace(p.message, /^Mermaid would not read this back: /, ""), 0, 40)
       )
     )
       .toEqual([
-        "y-axis with a high end",
-        "class name a-b; a poin",
-        "class a-b with no styl",
-        "radius 2.5; it takes w",
-        "colour red; it takes #",
-        "\"say \\\"hi\\\"\"",
-        "Mermaid would not read",
-        "Mermaid would not read"
+        "Mermaid reads no y-axis with a high end ",
+        "Mermaid reads no name \"say \\\"hi\\\"\"",
+        "line 3: does not read: classDef a-b; exp",
+        "line 4: not a style: radius: 2.5"
       ])
   })
 

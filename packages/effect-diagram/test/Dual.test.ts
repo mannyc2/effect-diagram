@@ -1,6 +1,6 @@
 /**
  * Every public function whose first argument is the value it works on (a scene, a mark, an outline, a placement, a
- * look, a run, a timeline, a scale, a grammar, a diagram) is dual: the same call data-first, or data-last in a pipe.
+ * look, a run, a timeline, a scale, a diagram) is dual: the same call data-first, or data-last in a pipe.
  * The two forms give the same result, with and without the optional arguments.
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -8,7 +8,6 @@ import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Frames from "effect-diagram/Frames"
-import * as Grammar from "effect-diagram/Grammar"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
@@ -20,7 +19,7 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Transition from "effect-diagram/Transition"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
-import { grammar, mermaid } from "effect-diagram/types/flowchart/mermaid"
+import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -150,7 +149,7 @@ describe("dual", () => {
       expect(Frames.stream({ fps: 12 })).toBeTypeOf("function")
     }))
 
-  it.effect("Svg, Grammar, Diagram: data-first and data-last agree", () =>
+  it.effect("Svg, Diagram: data-first and data-last agree", () =>
     Effect.gen(function*() {
       const { mark, scene } = yield* drawn
       expect(pipe(scene, Svg.write())).toBe(Svg.write(scene))
@@ -169,11 +168,6 @@ describe("dual", () => {
       expect(pipe(group, Svg.groupFilter(defs))).toStrictEqual(Svg.groupFilter(group, defs))
       const paint = (c: Svg.DefColour) => ` ${c.property}="${c.value}"`
       expect(pipe(filter!, Svg.writeNode(paint))).toBe(Svg.writeNode(filter!, paint))
-      const renamed = pipe(grammar, Grammar.withKeyword("flow", ["flows"]))
-      const text = "flows TD\n  a --> b"
-      expect(Grammar.read(renamed)(text)).toStrictEqual(
-        Grammar.read(Grammar.withKeyword(grammar, "flow", ["flows"]))(text)
-      )
       // A diagram as a drag's target draws a state the same either way, at its options' width over the scene's.
       const drawnBy = (target: Diagram.DragTarget<typeof model>) =>
         target.render(model, scene).pipe(Effect.provide(Testing.fixedText()))

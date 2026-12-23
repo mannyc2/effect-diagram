@@ -318,11 +318,11 @@ describe("Data", () => {
     expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("toy\na ->\n"))).toBe(true)
     expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("toy\na -> \"label\"\n"))).toBe(true)
     // headerName skips blank lines and # comments, and ignores Mermaid headers like `flowchart LR`.
-    expect(Lines.headerName("\n# comment\n  flowchart \"Title\"\na\n")).toBe("flowchart")
-    expect(Lines.headerName("# comment\nflowchart LR\n  A --> B\n")).toBeUndefined()
-    expect(Lines.headerName("# only comment\n")).toBeUndefined()
+    expect(Lines.headerName("\n# comment\n  flowchart \"Title\"\na\n")).toEqual(Option.some("flowchart"))
+    expect(Lines.headerName("# comment\nflowchart LR\n  A --> B\n")).toEqual(Option.none())
+    expect(Lines.headerName("# only comment\n")).toEqual(Option.none())
     // S10: optional maxSource cap.
-    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name, { maxSource: 5 })("toy\na\nb\n"))).toBe(true)
+    expect(Result.isFailure(Data.parse(Toy, "lines", { maxSource: 5 })("toy\na\nb\n"))).toBe(true)
   })
 
   it.effect("hardens CSV, detect, parse and streaming JSON reader (S4, S10, BOM, EOF comma, European decimals, mismatched brackets)", () =>

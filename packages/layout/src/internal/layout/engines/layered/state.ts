@@ -1,9 +1,9 @@
 /**
- * The state a layered run starts from and works in: ranks and chains, a first order (depth first from the nodes in
+ * The state a layered run starts from and works in: ranks and dummies, a first order (depth first from the nodes in
  * rank, each rank in the rules' orders across), the rules' pins and orders across, the last scene's positions to keep
- * to, scratch arrays, and the sink the run says its rounds to (`RunOptions.sink`, read where it starts).
+ * to, scratch arrays, and `say`, which tells the run's sink of a round (`RunOptions.sink`).
  */
-import * as Observe from "@effect-diagram/doc/Observe"
+import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as G from "../../graphOps.ts"
 import type * as Layout from "../../layoutTypes.ts"
@@ -12,161 +12,123 @@ import { chains, ranks } from "./rank.ts"
 
 const { v } = P
 
-/** The engine's name in what it says of its rounds (`EngineRound.engine`). */
-export const ENGINE = "layout/layered"
-
 /** How far a node moves, in px, before a positioning pass counts it as moved: the composer's tolerance. */
 const MOVED = 0.5
 
-/**
- * How the first `n` nodes moved from `seen` to `now`: in all (the sum of each one's distance), and how many moved
- * past `least`.
- */
-export const movedSince = (
-  seen: Float64Array,
-  now: ArrayLike<number>,
-  n: number,
-  least = MOVED
-): { readonly total: number; readonly moved: number } => {
-  let total = 0
-  let moved = 0
-  for (let u = 0; u < n; u++) {
-    const d = Math.abs(v(now, u) - v(seen, u))
-    total += d
-    if (d > least) moved++
-  }
-  return { total, moved }
-}
-
-/** The first order: depth first from the nodes in rank, then input, order. */
-const initialOrder = (n: number, c: ReturnType<typeof chains>): Array<Array<number>> => {
-  const { down, downStart, N, rank } = c
-  let layerCount = 0
-  for (let u = 0; u < N; u++) layerCount = Math.max(layerCount, v(rank, u) + 1)
-  const layers = P.lists<number>(layerCount)
+/** Each rank's nodes, depth first from `roots`. */
+const depthFirst = (roots: ReadonlyArray<number>, { down, N, rank }: ReturnType<typeof chains>) => {
+  let count = 0
+  for (const u of roots) count = Math.max(count, v(rank, u) + 1)
+  const layers = P.lists<number>(count)
   const seen = new Uint8Array(N)
-  const { to: roots } = G.csr(layerCount, rank, undefined, n)
-  const dfs = Array.empty<number>()
-  for (let ri = 0; ri < n; ri++) {
-    const root = v(roots, ri)
-    if (seen[root]) continue
-    dfs.push(root)
-    for (let u = dfs.pop(); u !== undefined; u = dfs.pop()) {
+  const stack = Array.empty<number>()
+  for (const root of roots) {
+    stack.push(root)
+    for (let u = stack.pop(); u !== undefined; u = stack.pop()) {
       if (seen[u]) continue
       seen[u] = 1
       layers[v(rank, u)]?.push(u)
-      for (let i = v(downStart, u + 1) - 1, s0 = v(downStart, u); i >= s0; i--) {
-        if (!seen[v(down, i)]) dfs.push(v(down, i))
-      }
+      for (let i = v(down.start, u + 1) - 1; i >= v(down.start, u); i--) stack.push(v(down.to, i))
     }
   }
-  for (let u = 0; u < N; u++) if (!seen[u]) layers[v(rank, u)]?.push(u)
   return layers
-}
-
-/**
- * Drawn from a last scene, a node new to it with no line and no pin goes last in its rank, after the nodes it had: a
- * part added alone takes the free end of its rank, not the place of the ones the reader knows.
- */
-const newLast = (
-  layers: Array<Array<number>>,
-  c: ReturnType<typeof chains>,
-  prevU: Float64Array,
-  pinU: Float64Array
-) => {
-  const { downStart, upStart } = c
-  const alone = (u: number) =>
-    u < prevU.length && globalThis.Number.isNaN(v(prevU, u)) && globalThis.Number.isNaN(v(pinU, u)) &&
-    v(downStart, u + 1) === v(downStart, u) && v(upStart, u + 1) === v(upStart, u)
-  for (let l = 0; l < layers.length; l++) {
-    const layer = layers[l] ?? []
-    const added = Array.filter(layer, alone)
-    if (added.length > 0) layers[l] = [...Array.filter(layer, (u) => !alone(u)), ...added]
-  }
-}
-
-const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: number, tb: boolean, sign: 1 | -1) => {
-  const pinU = new Float64Array(N).fill(NaN)
-  const pinV = new Float64Array(N).fill(NaN)
-  const orderAcross: Array<ReadonlyArray<number>> = []
-  for (const r of g.rules) {
-    if (P.isPin(r)) {
-      const u = index.get(r.part)
-      if (u === undefined) continue
-      const [across, alongFlow] = tb ? [r.x, r.y] : [r.y, r.x]
-      if (across !== undefined) pinU[u] = across
-      if (alongFlow !== undefined) pinV[u] = sign * alongFlow
-    } else if (P.isOrder(r) && r.axis !== "flow") orderAcross.push(P.members(r.targets, index))
-  }
-  const prevU = new Float64Array(g.nodes.length).fill(NaN)
-  let old = 0
-  g.previous?.forEach((q, id) => {
-    const u = index.get(id)
-    if (u !== undefined) {
-      prevU[u] = tb ? q.x : q.y
-      old = old + 1
-    }
-  })
-  return { pinU, pinV, orderAcross, prevU, recall: old > 1 ? 1 : 0 }
 }
 
 export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) => {
   const n = g.nodes.length
-  const dir = g.direction
-  const { sign, tb } = P.dirTransform(dir)
+  const { sign, tb } = P.dirTransform(g.direction)
   const index = P.indexOf(g)
   const dag = G.acyclic(n, g.edges, index)
-  const half = Array.some(g.edges, (e) => (e.label?.width ?? 0) > 0)
-  const rank = ranks(g, index, dag, half ? 2 : 1, tb)
-  const c = chains(g, dag, rank, P.sizes(g, index), tb)
-  const { N } = c
-  const layers = initialOrder(n, c)
-  // The rules' orders across from the start: a downward sweep never re-sorts the first rank, and a chart of one rank
-  // has no sweep, so its first order is the one drawn.
-  const rules = rulesAndRecall(g, index, N, tb, sign)
-  if (rules.recall > 0) newLast(layers, c, rules.prevU, rules.pinU)
-  for (const layer of layers) for (const t of rules.orderAcross) P.reorder(layer, t)
-  const pos = new Int32Array(N)
-  for (const layer of layers) for (let i = 0; i < layer.length; i++) pos[v(layer, i)] = i
-  let most = 1
-  for (let u = 0; u < N; u++) most = Math.max(most, v(c.downStart, u + 1) - v(c.downStart, u))
-  const f64 = () => new Float64Array(N)
-  const scratch = {
-    bary: f64(),
-    want: f64(),
-    weight: f64(),
-    bw: f64(),
-    bs: f64(),
-    bn: new Int32Array(N),
-    tree: new Int32Array(N + 2),
-    ends: new Int32Array(most)
+  const c = chains(g, dag, ranks(g, index, dag, tb), P.sizes(g, index), tb)
+  const { down, N, rank, up } = c
+  const numbers = (fill = 0) => new Float64Array(N).fill(fill)
+  const pinU = numbers(NaN)
+  const pinV = numbers(NaN)
+  const prevU = numbers(NaN)
+  const orders: Array<ReadonlyArray<number>> = []
+  for (const r of g.rules) {
+    if (P.isPin(r)) {
+      const u = index.get(r.part)
+      if (u === undefined) continue
+      const [across, along] = tb ? [r.x, r.y] : [r.y, r.x]
+      if (across !== undefined) pinU[u] = across
+      if (along !== undefined) pinV[u] = sign * along
+    } else if (P.isOrder(r) && r.axis !== "flow") orders.push(P.members(r.targets, index))
   }
-  return {
+  let old = 0
+  g.previous?.forEach((q, id) => {
+    const u = index.get(id)
+    if (u === undefined) return
+    prevU[u] = tb ? q.x : q.y
+    old += 1
+  })
+  const recall = old > 1
+  // Drawn from a last scene, a node new to it with no line and no pin goes last in its rank, after the nodes it had: a
+  // part added alone takes the free end of its rank, not the place of the ones the reader knows.
+  const last = (u: number): boolean =>
+    recall && Number.isNaN(v(prevU, u)) && Number.isNaN(v(pinU, u)) &&
+    v(down.start, u + 1) === v(down.start, u) && v(up.start, u + 1) === v(up.start, u)
+  const roots = P.indices(n).sort((a, b) => +last(a) - +last(b) || v(rank, a) - v(rank, b))
+  const st = {
     ...c,
-    ...rules,
-    phase: -1,
-    sweep: 0,
-    bestCross: Infinity,
-    stale: 0,
-    pass: 0,
     g,
     s,
-    dir,
-    half,
     n,
-    rev: dag.rev,
-    layers,
-    pos,
-    best: Array.map(layers, (l) => [...l]),
-    x: f64(),
-    y: f64(),
     index,
-    anchor: f64().fill(NaN),
-    scratch,
-    sink,
-    /** Each node's place before a round, to measure the round by: made only when the sink takes `SOLVER`. */
-    seen: sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 ? f64() : undefined
+    rev: dag.rev,
+    pinU,
+    pinV,
+    prevU,
+    recall,
+    orders,
+    layers: depthFirst(roots, c),
+    /** Each node's place in its rank. */
+    pos: new Int32Array(N),
+    x: numbers(),
+    y: numbers(),
+    anchor: numbers(NaN),
+    want: numbers(),
+    weight: numbers(),
+    // Scratch: a rank's barycentres or offsets, its blocks (weight, sum, count), and a Fenwick tree.
+    off: numbers(),
+    bw: numbers(),
+    bs: numbers(),
+    bn: new Int32Array(N),
+    tree: new Int32Array(N + 1),
+    /** Tells the sink of a round, when there is one. */
+    say: (phase: string, round: number, value: number, moved?: number): void =>
+      sink?.emit({
+        _tag: "EngineRound",
+        engine: "layout/layered",
+        phase,
+        round,
+        value,
+        ...(moved !== undefined && { moved })
+      }),
+    /** `now`'s first `n` values as they are, for a round to say how far it moved them (`since`); none with no sink. */
+    before: (now: Float64Array | Int32Array) => sink === undefined ? undefined : now.slice(0, n),
+    /** How the nodes moved to `now`: in all, and how many past half a pixel. */
+    since: (before: ArrayLike<number>, now: ArrayLike<number>) => {
+      let total = 0
+      let moved = 0
+      for (let u = 0; u < n; u++) {
+        const d = Math.abs(v(now, u) - v(before, u))
+        total += d
+        if (d > MOVED) moved++
+      }
+      return { total, moved }
+    }
   }
+  // The rules' orders across from the start: a downward sweep never re-sorts the first rank, and a chart of one rank
+  // has no sweep, so its first order is the one drawn.
+  for (const layer of st.layers) arrange(st, layer)
+  return st
 }
 /** A layered run's state. */
 export type State = ReturnType<typeof setup>
+
+/** A rank's order as the rules ask it, and each node's place in it noted. */
+export const arrange = (st: Pick<State, "orders" | "pos">, layer: Array<number>): void => {
+  for (const t of st.orders) P.reorder(layer, t)
+  for (let i = 0; i < layer.length; i++) st.pos[v(layer, i)] = i
+}

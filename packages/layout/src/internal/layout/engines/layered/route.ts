@@ -2,186 +2,126 @@
  * The layered engine's lines: each end on a node side (by `Port` side and order, else toward where the line goes,
  * spread along the side), each line a run of cubics through its dummies, and the whole turned for the direction.
  */
-import * as G from "../../graphOps.ts"
+import * as Array from "effect/Array"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
-import { alignAcross, along } from "./coords.ts"
+import { along } from "./coords.ts"
 import type { State } from "./state.ts"
 
 const { v } = P
 
-// Side indices: 0 = u-, 1 = u+, 2 = v-, 3 = v+
-const NX = [-1, 1, 0, 0]
-const NY = [0, 0, -1, 1]
-
-/** A port's side as a side index: its way out of the box, turned with the flow. */
-const sideIndex = (side: Layout.Side, dir: Layout.Direction): number => {
-  const { sign, tb } = P.dirTransform(dir)
-  const [vx, vy] = P.sideVector(side, dir)
-  const [across, along] = tb ? [vx, vy * sign] : [vy, vx * sign]
-  return along === 0 ? (across < 0 ? 0 : 1) : along < 0 ? 2 : 3
+/** A line's end: its point, and its way out of the box, both across and along the flow. */
+interface End {
+  x: number
+  y: number
+  readonly dx: number
+  readonly dy: number
+  readonly order: number
+  readonly toward: number
 }
 
-const sortEnds = (ends: Int32Array, lo: number, count: number, order: Float64Array, toward: Float64Array): void => {
-  for (let i = lo + 1; i < lo + count; i++) {
-    const e = v(ends, i)
-    const oe = order[e] ?? Infinity
-    const te = v(toward, e)
-    let j = i - 1
-    for (; j >= lo; j--) {
-      const q = v(ends, j)
-      const oq = order[q] ?? Infinity
-      if (oe > oq || (oe === oq && te >= v(toward, q))) break
-      ends[j + 1] = q
-    }
-    ends[j + 1] = e
-  }
-}
-
-/** Spreads edge ends along each node side by asked `Port` order, then toward where each line goes. */
-const ports = (st: State) => {
-  const { g, x, y } = st
-  const m = g.edges.length
+/** Each line's two ends, spread along each node side by asked `Port` order, then toward where each line goes. */
+const ends = (st: State): ReadonlyArray<readonly [End, End] | undefined> => {
+  const { first, from, g, H, to, W, x, y } = st
+  const { sign, tb } = P.dirTransform(g.direction)
   const asked = P.portsOf(g)
-  const endSide = new Uint8Array(m * 2)
-  const key = new Int32Array(m * 2).fill(-1)
-  const toward = new Float64Array(m * 2)
-  const order = new Float64Array(m * 2)
-  const add = (e: number, node: number, other: number, defSide: number, id: string, end: "from" | "to") => {
-    const port = asked(id, end)
-    const side = port === undefined ? defSide : sideIndex(port.side, st.dir)
-    order[e] = port?.order ?? Infinity
-    endSide[e] = side
-    key[e] = node * 4 + side
-    toward[e] = v(side >= 2 ? x : y, other)
+  const sides = new Map<number, Array<End>>()
+  const end = (k: number, node: number, other: number, flow: 1 | -1, which: "from" | "to"): End => {
+    const port = asked(g.edges[k]?.id ?? "", which)
+    const [vx, vy] = port === undefined ? [0, 0] : P.sideVector(port.side, g.direction)
+    const [dx, dy] = port === undefined ? [0, flow] : tb ? [vx, vy * sign] : [vy, vx * sign]
+    const toward = (dy !== 0 ? x : y)[other] ?? 0
+    const out = { x: x[node] ?? 0, y: y[node] ?? 0, dx, dy, order: port?.order ?? Infinity, toward }
+    P.pushMap(sides, node * 9 + dx * 3 + dy, out)
+    return out
   }
-  for (let k = 0; k < m; k++) {
-    const a = v(st.chainStart, k)
-    const b = v(st.chainStart, k + 1)
-    if (b - a < 2) continue
-    const id = g.edges[k]?.id ?? ""
-    const rev = st.rev[k] === 1
-    add(k * 2, v(st.chain, a), v(st.chain, a + 1), 3, id, rev ? "to" : "from")
-    add(k * 2 + 1, v(st.chain, b - 1), v(st.chain, b - 2), 2, id, rev ? "from" : "to")
+  const out = Array.map(g.edges, (_, k) => {
+    const a = from[k] ?? -1
+    if (a < 0) return undefined
+    const b = to[k] ?? 0
+    const lo = first[k] ?? 0
+    const hi = first[k + 1] ?? 0
+    const [start, stop] = st.rev[k] === 1 ? ["to", "from"] as const : ["from", "to"] as const
+    return [end(k, a, hi > lo ? lo : b, 1, start), end(k, b, hi > lo ? hi - 1 : a, -1, stop)] as const
+  })
+  for (const [key, side] of sides) {
+    const u = Math.round(key / 9)
+    side.sort((p, q) => p.order - q.order || p.toward - q.toward)
+    Array.forEach(side, (e, i) => {
+      const span = Math.min((e.dy !== 0 ? (W[u] ?? 0) : (H[u] ?? 0)) * 0.6, (side.length - 1) * 16)
+      const t = side.length === 1 ? 0 : (i / (side.length - 1) - 0.5) * span
+      e.x += e.dx !== 0 ? (e.dx * (W[u] ?? 0)) / 2 : t
+      e.y += e.dy !== 0 ? (e.dy * (H[u] ?? 0)) / 2 : t
+    })
   }
-  const keys = st.N * 4
-  const { start, to: ends } = G.csr(keys, key, undefined, m * 2)
-  const portAt = new Float64Array(m * 4).fill(NaN)
-  for (let kk = 0; kk < keys; kk++) {
-    const lo = v(start, kk)
-    const count = v(start, kk + 1) - lo
-    if (count === 0) continue
-    sortEnds(ends, lo, count, order, toward)
-    const u = kk >> 2
-    const sx = v(NX, kk & 3)
-    const sy = v(NY, kk & 3)
-    const xu = v(x, u)
-    const yu = v(y, u)
-    const wu = v(st.W, u)
-    const hu = v(st.H, u)
-    const span = sy !== 0 ? wu : hu
-    for (let i = 0; i < count; i++) {
-      const e = v(ends, lo + i)
-      const t = count === 1 ? 0 : (i / (count - 1) - 0.5) * Math.min(span * 0.6, (count - 1) * 16)
-      portAt[e * 2] = sx !== 0 ? xu + (sx * wu) / 2 : xu + t
-      portAt[e * 2 + 1] = sy !== 0 ? yu + (sy * hu) / 2 : yu + t
-    }
-  }
-  return { portAt, endSide }
-}
-
-type Put = (out: Float64Array, at: number, u: number, vv: number) => number
-
-type Ports = ReturnType<typeof ports>
-
-/** A line from a node to itself (`P.loop`), turned with the flow. None for a line with no chain. */
-const selfLoop = (st: State, put: Put, k: number): Float64Array => {
-  const e = st.g.edges[k]
-  const u = e === undefined || e.from !== e.to ? undefined : st.index.get(e.from)
-  if (u === undefined) return P.NONE
-  const r = P.loop([v(st.x, u), v(st.y, u), v(st.W, u), v(st.H, u)])
-  for (let i = 0; i < r.length;) i = put(r, i, v(r, i), v(r, i + 1))
-  return r
+  return out
 }
 
 /**
- * A line's route through its chain: from its first end's port, a cubic to each dummy on the way (crossing the dummy's
- * rank band straight down where the rank has a label band), into its last end's port; each cubic's handles leave and
- * enter along the sides' directions, half the gap long (at least 12 px). A reversed line's route runs back.
+ * A line's route through its dummies: from its first end's port, a cubic to each dummy on the way (crossing the dummy's
+ * rank band straight down where the rank has one), into its last end's port; each cubic's handles leave and enter along
+ * the sides' directions, half the gap long (at least 12 px).
  */
-const buildRoute = (st: State, p: Ports, layerH: Float64Array, put: Put, k: number): Float64Array => {
-  const a = v(st.chainStart, k)
-  const count = v(st.chainStart, k + 1) - a
-  if (count < 2) return selfLoop(st, put, k)
-  let length = 2 + 6 * (count - 1)
-  for (let i = 1; i < count - 1; i++) if (v(layerH, v(st.rank, v(st.chain, a + i))) > 0) length += 6
-  const r = new Float64Array(length)
-  const s0 = p.endSide[k * 2] ?? 3
-  const s1 = p.endSide[k * 2 + 1] ?? 2
-  let ax = v(p.portAt, k * 4)
-  let ay = v(p.portAt, k * 4 + 1)
-  let adx = NX[s0] ?? 0
-  let ady = NY[s0] ?? 0
-  let at = put(r, 0, ax, ay)
-  const seg = (bx: number, by: number, bdx: number, bdy: number, band = 0): void => {
-    const r0 = Math.max(12, Math.abs(ady !== 0 ? by - ay : bx - ax) / 2)
-    const r1 = Math.max(12, Math.abs(bdy !== 0 ? by - ay : bx - ax) / 2)
-    at = put(r, put(r, put(r, at, ax + adx * r0, ay + ady * r0), bx - bdx * r1, by - bdy * r1), bx, by)
-    if (band > 0) at = put(r, put(r, put(r, at, bx, by + (2 * band) / 3), bx, by + (4 * band) / 3), bx, by + 2 * band)
-    ax = bx
-    ay = by + 2 * band
-    adx = bdx
-    ady = bdy
+const through = (st: State, deep: Float64Array, k: number, [start, stop]: readonly [End, End]): Array<number> => {
+  const out = [start.x, start.y]
+  let at: Pick<End, "x" | "y" | "dx" | "dy"> = start
+  const to = (x: number, y: number, dx: number, dy: number) => {
+    const reach = (d: number) => Math.max(12, Math.abs(d !== 0 ? y - at.y : x - at.x) / 2)
+    const r0 = reach(at.dy)
+    const r1 = reach(dy)
+    out.push(at.x + at.dx * r0, at.y + at.dy * r0, x - dx * r1, y - dy * r1, x, y)
+    at = { x, y, dx, dy }
   }
-  for (let i = 1; i < count - 1; i++) {
-    const c = v(st.chain, a + i)
-    const band = v(layerH, v(st.rank, c)) / 2
-    seg(v(st.x, c), v(st.y, c) - band, 0, 1, band)
+  for (let d = st.first[k] ?? 0; d < (st.first[k + 1] ?? 0); d++) {
+    const x = st.x[d] ?? 0
+    const band = (deep[st.rank[d] ?? 0] ?? 0) / 2
+    const y = (st.y[d] ?? 0) - band
+    to(x, y, 0, 1)
+    if (band > 0) out.push(x, y + (2 * band) / 3, x, y + (4 * band) / 3, x, y + 2 * band)
+    at = { x, y: y + 2 * band, dx: 0, dy: 1 }
   }
-  seg(v(p.portAt, k * 4 + 2), v(p.portAt, k * 4 + 3), -(NX[s1] ?? 0), -(NY[s1] ?? 0))
-  if (st.rev[k]) {
-    for (let i = 0, j = r.length - 2; i < j; i += 2, j -= 2) {
-      const tx = v(r, i)
-      const ty = v(r, i + 1)
-      r[i] = v(r, j)
-      r[i + 1] = v(r, j + 1)
-      r[j] = tx
-      r[j + 1] = ty
-    }
-  }
-  return r
+  to(stop.x, stop.y, -stop.dx, -stop.dy)
+  return out
 }
 
-/** The placement: aligned across if not yet, positioned along, lines routed, turned for the direction. */
-export const finish = (st: State, aligned: boolean): Layout.Placed => {
-  const { dir, n, x, y } = st
-  const m = st.g.edges.length
-  if (!aligned) alignAcross(st)
-  const { height, layerH, width } = along(st)
-  const p = ports(st)
-  const { tb } = P.dirTransform(dir)
+/** The placement: positioned along the flow, lines routed, all turned for the direction. */
+export const finish = (st: State): Layout.Placed => {
+  const { es, g, index, n, x, y } = st
+  const { deep, low, right } = along(st)
+  const { flip, tb } = P.dirTransform(g.direction)
   // A reversed flow turns about its far end; about zero when a part is pinned along it, a pin being in px from there.
-  const pinned = !st.pinV.every(Number.isNaN)
-  const far = pinned ? 0 : tb ? height : width
-  const put: Put = (out, at, u, vv) => {
-    out[at] = tb ? u : dir === "LR" ? vv : far - vv
-    out[at + 1] = !tb ? u : dir === "TB" ? vv : far - vv
-    return at + 2
+  const far = st.pinV.every(Number.isNaN) ? low : 0
+  const turn = (q: number): number => flip ? far - q : q
+  /** Points across and along the flow as points in x and y, last to first for a line drawn against the flow. */
+  const turned = (points: ArrayLike<number>, back = false): Float64Array => {
+    const out = new Float64Array(points.length)
+    for (let i = 0; i < out.length; i += 2) {
+      const at = back ? out.length - 2 - i : i
+      out[tb ? at : at + 1] = points[i] ?? 0
+      out[tb ? at + 1 : at] = turn(points[i + 1] ?? 0)
+    }
+    return out
   }
-  const routes = new Array<Float64Array>(m)
-  const labels = new Float64Array(m * 2).fill(NaN)
-  for (let k = 0; k < m; k++) {
-    routes[k] = buildRoute(st, p, layerH, put, k)
-    const d = st.labelAt[k] ?? -1
-    if (d >= 0) put(labels, k * 2, v(x, d), v(y, d))
+  const at = ends(st)
+  const routes = Array.map(g.edges, (e, k) => {
+    const pair = at[k]
+    if (pair !== undefined) return turned(through(st, deep, k, pair), st.rev[k] === 1)
+    // A line from a node to itself; none for a line that lacks an end.
+    const u = e.from === e.to ? index.get(e.from) : undefined
+    return u === undefined ? P.NONE : turned(P.loop([v(x, u), v(y, u), v(st.W, u), v(st.H, u)]))
+  })
+  const labels = new Float64Array(g.edges.length * 2).fill(NaN)
+  for (const k of es) if (v(st.labelAt, k) >= 0) labels.set([v(x, v(st.labelAt, k)), v(y, v(st.labelAt, k))], k * 2)
+  const across = x.slice(0, n)
+  const down = y.slice(0, n).map(turn)
+  return {
+    width: tb ? right : low,
+    height: tb ? low : right,
+    x: tb ? across : down,
+    y: tb ? down : across,
+    routes,
+    groups: P.NONE,
+    unmet: [],
+    labels: turned(labels)
   }
-  const px = new Float64Array(n)
-  const py = new Float64Array(n)
-  for (let u = 0; u < n; u++) {
-    const xu = v(x, u)
-    const yu = v(y, u)
-    px[u] = tb ? xu : dir === "LR" ? yu : far - yu
-    py[u] = !tb ? xu : dir === "TB" ? yu : far - yu
-  }
-  return { width, height, x: px, y: py, routes, groups: P.NONE, unmet: [], labels }
 }

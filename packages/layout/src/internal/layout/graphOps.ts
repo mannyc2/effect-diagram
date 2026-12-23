@@ -6,6 +6,7 @@ export interface Csr {
   readonly to: Int32Array
   readonly len: Int32Array
 }
+/** Each edge's ends as it runs once cycles are broken (-1 for one with no two ends), those it has, and which run back. */
 export interface Dag {
   readonly from: Int32Array
   readonly to: Int32Array
@@ -13,38 +14,34 @@ export interface Dag {
   readonly rev: Uint8Array
 }
 
-/** Counting-sort CSR over `0..count-1` keyed by non-negative `keys[i]`; omits `vals` to store item indices. */
+/** Counting-sort CSR over `0..buckets-1`: `vals[i]` under `keys[i]`, in input order; a negative key is left out. */
 export const csr = (
   buckets: number,
-  keys: Int32Array,
-  vals: Int32Array | undefined,
-  count: number,
-  len?: Int32Array
+  keys: ArrayLike<number>,
+  vals: ArrayLike<number>,
+  lens?: ArrayLike<number>
 ): Csr => {
   const start = new Int32Array(buckets + 1)
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < keys.length; i++) {
     const k = keys[i] ?? -1
     if (k >= 0) start[k + 1] = (start[k + 1] ?? 0) + 1
   }
   for (let i = 1; i <= buckets; i++) start[i] = (start[i] ?? 0) + (start[i - 1] ?? 0)
   const fill = start.slice(0, buckets)
   const to = new Int32Array(start[buckets] ?? 0)
-  const outLen = len === undefined ? to : new Int32Array(to.length)
-  for (let i = 0; i < count; i++) {
+  const len = lens === undefined ? to : new Int32Array(to.length)
+  for (let i = 0; i < keys.length; i++) {
     const k = keys[i] ?? -1
     if (k < 0) continue
     const at = fill[k] ?? 0
-    to[at] = vals === undefined ? i : vals[i] ?? 0
-    if (len !== undefined) outLen[at] = len[i] ?? 0
+    to[at] = vals[i] ?? 0
+    if (lens !== undefined) len[at] = lens[i] ?? 0
     fill[k] = at + 1
   }
-  return { start, to, len: outLen }
+  return { start, to, len }
 }
 
-/** Source (`dst = false`) or target (`dst = true`) of edge `k` in the acyclic orientation. */
-export const endAt = (d: Dag, k: number, dst: boolean): number => ((d.rev[k] === 1) !== dst ? d.to : d.from)[k] ?? 0
-
-/** Edge ends and back-edges (`rev[k] === 1`) closing cycles, found by iterative DFS in input order. */
+/** The edges with cycles broken: `rev[k] === 1` for one that closes a cycle, found by iterative DFS in input order. */
 export const acyclic = (
   n: number,
   edges: ReadonlyArray<{ readonly from: string; readonly to: string }>,
@@ -64,7 +61,7 @@ export const acyclic = (
     to[k] = b
     es.push(k)
   }
-  const { start, to: out } = csr(n, from, undefined, m)
+  const { start, to: out } = csr(n, from, Array.map(edges, (_, k) => k))
   const rev = new Uint8Array(m)
   const mark = new Uint8Array(n)
   const stack = new Int32Array(n)
@@ -86,8 +83,11 @@ export const acyclic = (
       cur[u] = c + 1
       const k = out[c] ?? 0
       const t = to[k] ?? 0
-      if (mark[t] === 1) rev[k] = 1
-      else if (mark[t] === 0) {
+      if (mark[t] === 1) {
+        rev[k] = 1
+        from[k] = t
+        to[k] = u
+      } else if (mark[t] === 0) {
         mark[t] = 1
         cur[t] = start[t] ?? 0
         stack[sp++] = t
@@ -163,14 +163,6 @@ export const flowOrder = (
   nodes: ReadonlyArray<{ readonly id: string }>,
   edges: ReadonlyArray<{ readonly from: string; readonly to: string }>
 ): Array<string> => {
-  const n = nodes.length
-  const index = new Map(Array.map(nodes, (x, i) => [x.id, i]))
-  const dag = acyclic(n, edges, index)
-  const src = new Int32Array(dag.es.length)
-  const dst = new Int32Array(dag.es.length)
-  Array.forEach(dag.es, (k, i) => {
-    src[i] = endAt(dag, k, false)
-    dst[i] = endAt(dag, k, true)
-  })
-  return Array.map(topoSort(n, csr(n, src, dst, dag.es.length)), (u) => nodes[u]?.id ?? "")
+  const { from, to } = acyclic(nodes.length, edges, new Map(Array.map(nodes, (x, i) => [x.id, i])))
+  return Array.map(topoSort(nodes.length, csr(nodes.length, from, to)), (u) => nodes[u]?.id ?? "")
 }

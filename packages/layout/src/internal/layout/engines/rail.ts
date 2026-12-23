@@ -21,19 +21,10 @@ const LANE = 14
 const walk = (graph: Graph, index: Index): { readonly seq: Array<number>; readonly depth: Int32Array } => {
   const n = graph.nodes.length
   const d = acyclic(n, graph.edges, index)
-  const kept = Array.filter(d.es, (k) => d.rev[k] === 0)
-  const src = new Int32Array(kept.length)
-  const dst = new Int32Array(kept.length)
   const indeg = new Int32Array(n)
   const longest = new Int32Array(n)
-  Array.forEach(kept, (k, i) => {
-    const a = P.v(d.from, k)
-    const b = P.v(d.to, k)
-    src[i] = a
-    dst[i] = b
-    indeg[b] = P.v(indeg, b) + 1
-  })
-  const fwd = csr(n, src, dst, kept.length)
+  const fwd = csr(n, d.from.map((a, k) => d.rev[k] === 1 ? -1 : a), d.to)
+  for (const b of fwd.to) indeg[b] = P.v(indeg, b) + 1
   const topo = topoSort(n, fwd)
   for (let i = topo.length - 1; i >= 0; i--) {
     const u = P.v(topo, i)

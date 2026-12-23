@@ -4,7 +4,6 @@
  */
 import * as Springs from "@effect-diagram/morph/Spring"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
@@ -80,8 +79,8 @@ export interface Timed<S, R = never> extends Join<S, R> {
 export type Blend = "lerp" | "angle" | "step"
 
 /**
- * A state's numbers, read off its Schema once: each number's path, how it blends, and the state's own blend, every
- * number along the way and everything else a step at the middle, so a blended state always decodes.
+ * A state's numbers, read off its Schema once: each number's path, and the state's own blend, every number along the way
+ * and everything else a step at the middle, so a blended state always decodes.
  */
 export interface Mixer<S> {
   /** Each blended number of the state, by its path. */
@@ -111,219 +110,85 @@ export interface Mixer<S> {
 /** The annotation that says how a number blends: `angle` (degrees, the short way round) or `step`. */
 export const BLEND = "effect-diagram/Mix/blend"
 
-type Node =
-  | { readonly _tag: "Number"; readonly blend: "lerp" | "angle" }
-  | { readonly _tag: "Step" }
-  | { readonly _tag: "Struct"; readonly fields: ReadonlyArray<readonly [PropertyKey, Node]> }
-
-const STEP: Node = { _tag: "Step" }
-
-/** How a value blends, told apart by tag, once, as its Schema is read: a frame calls the blends made from it. */
-const { $is: isNode, $match: matchNode } = /*#__PURE__*/ Data.taggedEnum<Node>()
-/** Whether a node blends a number. */
-export const isNumberNode = /*#__PURE__*/ isNode("Number")
-const isStructNode = /*#__PURE__*/ isNode("Struct")
-
-type Check = NonNullable<SchemaAST.AST["checks"]>[number]
-
-/** A Schema's check, alone or a group of them, told apart by tag. */
-const { $is: isCheck } = /*#__PURE__*/ Data.taggedEnum<Check>()
-const isFilter = /*#__PURE__*/ isCheck("Filter")
+/** What of a state blends: a number, by how, or the fields of a struct that hold one. The rest steps at the middle. */
+type Tree = "lerp" | "angle" | ReadonlyArray<readonly [PropertyKey, Tree]>
 
 /** Whether a check keeps a number whole: `isInt` and the checks made from it. */
-const isWhole = (check: Check): boolean => {
-  if (!isFilter(check)) return Array.some(check.checks, isWhole)
-  const representation: unknown = check.annotations?.["representation"]
-  return typeof representation === "object" && representation !== null && "id" in representation &&
-    representation.id === "effect/schema/isInt"
+const isWhole = (check: NonNullable<SchemaAST.AST["checks"]>[number]): boolean => {
+  if (Predicate.isTagged(check, "FilterGroup")) return Array.some(check.checks, isWhole)
+  const says = check.annotations?.["representation"]
+  return Predicate.hasProperty(says, "id") && says.id === "effect/schema/isInt"
 }
 
-/** How what a Schema describes blends, read once. */
-export const nodeOf = (ast: SchemaAST.AST): Node => {
+/** What of a Schema's values blends, read once. */
+export const treeOf = (ast: SchemaAST.AST): Tree => {
   const asked = SchemaAST.resolveAt<Blend>(BLEND)(ast)
-  if (asked === "step") return STEP
-  if (SchemaAST.isNumber(ast)) {
-    return ast.checks !== undefined && Array.some(ast.checks, isWhole)
-      ? STEP
-      : { _tag: "Number", blend: asked === "angle" ? "angle" : "lerp" }
-  }
-  if (SchemaAST.isObjects(ast) && ast.indexSignatures.length === 0) {
-    return {
-      _tag: "Struct",
-      fields: Array.map(ast.propertySignatures, (p) => [p.name, SchemaAST.isOptional(p.type) ? STEP : nodeOf(p.type)])
-    }
-  }
-  return STEP
+  if (asked === "step") return []
+  if (SchemaAST.isNumber(ast)) return Array.some(ast.checks ?? [], isWhole) ? [] : asked ?? "lerp"
+  if (!SchemaAST.isObjects(ast) || ast.indexSignatures.length > 0) return []
+  return Array.flatMap(ast.propertySignatures, ({ name, type }) => {
+    const inner = SchemaAST.isOptional(type) ? [] : treeOf(type)
+    return inner.length === 0 ? [] : [[name, inner] as const]
+  })
+}
+
+/** Each blended number's path, and how it blends. */
+const numbersOf = (tree: Tree): ReadonlyArray<readonly [path: ReadonlyArray<PropertyKey>, how: Blend]> =>
+  Predicate.isString(tree)
+    ? [[[], tree]]
+    : Array.flatMap(tree, ([key, inner]) => Array.map(numbersOf(inner), ([path, how]) => [[key, ...path], how]))
+
+/** `value` with each of its blended numbers as `f` gives it, in the order of `numbersOf`, each struct copied once. */
+const mapped = (tree: Tree, value: unknown, f: (own: number, how: Tree) => number): unknown => {
+  if (Predicate.isString(tree)) return Predicate.isNumber(value) ? f(value, tree) : value
+  if (!Predicate.isObject(value)) return value
+  const out = { ...value }
+  for (const [key, inner] of tree) out[key] = mapped(inner, out[key], f)
+  return out
 }
 
 /** The short way round from `a` to `b`, in degrees. */
 const turn = (a: number, b: number, t: number): number => a + ((((b - a) % 360) + 540) % 360 - 180) * t
 
-const field = (value: unknown, key: PropertyKey): unknown =>
-  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined
-
-/** A node's blend of `a` and `b` at `t`, strictly between 0 and 1. */
-type Blender = (a: unknown, b: unknown, t: number) => unknown
-
-/** A step's blend, and that of a value that isn't its node's: at the middle. */
-const stepped: Blender = (a, b, t) => (t < 0.5 ? a : b)
-const lerped: Blender = (a, b, t) => (typeof a === "number" && typeof b === "number" ? lerp(a, b, t) : t < 0.5 ? a : b)
-const turned: Blender = (a, b, t) => (typeof a === "number" && typeof b === "number" ? turn(a, b, t) : t < 0.5 ? a : b)
-
-/** A node's blend, made once: the fields of a struct each blended by their own. */
-const blenderOf: (node: Node) => Blender = /*#__PURE__*/ matchNode({
-  Number: (node) => (node.blend === "angle" ? turned : lerped),
-  Step: () => stepped,
-  Struct: (node): Blender => {
-    const fields = Array.map(node.fields, ([key, inner]) => [key, blenderOf(inner)] as const)
-    return (a, b, t) => {
-      if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return t < 0.5 ? a : b
-      // The keys of the side it is nearer: an optional key that side lacks stays absent, never written `undefined`.
-      const near = t < 0.5 ? a : b
-      const out: { [key: PropertyKey]: unknown } = { ...near }
-      for (const [key, blend] of fields) {
-        if (key in near) out[key] = blend(field(a, key), field(b, key), t)
-      }
-      return out
-    }
-  }
-})
-
-const pathsOf = (
-  node: Node,
-  at: ReadonlyArray<PropertyKey>,
-  out: Array<readonly [ReadonlyArray<PropertyKey>, Blend]>
-): Array<readonly [ReadonlyArray<PropertyKey>, Blend]> => {
-  if (isNumberNode(node)) out.push([at, node.blend])
-  if (isStructNode(node)) { for (const [key, inner] of node.fields) pathsOf(inner, [...at, key], out) }
-  return out
-}
-
-const readAt = (state: unknown, path: ReadonlyArray<PropertyKey>): number => {
-  let value = state
-  for (const key of path) value = field(value, key)
-  return typeof value === "number" ? value : 0
-}
-
-/** Where a state's numbers go: a number's place among the paths, or the fields of a struct that hold one. */
-type Plan =
-  | { readonly _tag: "Number"; readonly at: number }
-  | { readonly _tag: "Struct"; readonly fields: ReadonlyArray<readonly [PropertyKey, Plan]> }
-
-/** Where a state's numbers go, told apart by tag, once, as its Schema is read: a frame calls the writes made from it. */
-const { $match: matchPlan } = /*#__PURE__*/ Data.taggedEnum<Plan>()
-
-/** The plan of a node, its numbers counted from `next.at` in `pathsOf`'s order: none for a node that holds none. */
-const planOf = (node: Node, next: { at: number }): Plan | undefined => {
-  if (isNumberNode(node)) return { _tag: "Number", at: next.at++ }
-  if (!isStructNode(node)) return undefined
-  const fields = Array.flatMap(node.fields, ([key, inner]) => {
-    const plan = planOf(inner, next)
-    return plan === undefined ? [] : [[key, plan] as const]
-  })
-  return fields.length === 0 ? undefined : { _tag: "Struct", fields }
-}
-
-/** A plan's numbers written into `state`: a number that isn't given is `fallback`'s. */
-type Writer = (state: unknown, numbers: ReadonlyArray<number>, fallback: (at: number) => number) => unknown
-
 /**
- * A plan's write, made once: every number of the plan written, each struct copied once, and a part of the state that
- * isn't an object left as it is.
- */
-const writerOf: (plan: Plan) => Writer = /*#__PURE__*/ matchPlan({
-  Number: ({ at }): Writer => (_state, numbers, fallback) => numbers[at] ?? fallback(at),
-  Struct: (plan): Writer => {
-    const fields = Array.map(plan.fields, ([key, inner]) => [key, writerOf(inner)] as const)
-    return (state, numbers, fallback) => {
-      if (typeof state !== "object" || state === null) return state
-      const out: { [key: PropertyKey]: unknown } = { ...state }
-      for (const [key, write] of fields) out[key] = write(field(state, key), numbers, fallback)
-      return out
-    }
-  }
-})
-
-/** What a check is asked with when nothing is said of how to parse, as `Schema.is` asks it. */
-const PLAINLY: SchemaAST.ParseOptions = {}
-
-type Guard = (u: unknown) => boolean
-
-/** A check and those of a group, one after another. */
-const filtersOf = (check: Check): ReadonlyArray<SchemaAST.Filter<unknown>> =>
-  isFilter(check) ? [check] : Array.flatMap(check.checks, filtersOf)
-
-/** A guard for what `kind` says, and the checks its Schema adds. */
-const kindOf = (ast: SchemaAST.AST, kind: Guard): Guard => {
-  const filters = Array.flatMap(ast.checks ?? [], filtersOf)
-  if (filters.length === 0) return kind
-  return (u) => {
-    if (!kind(u)) return false
-    for (const filter of filters) if (filter.run(u, ast, PLAINLY) !== undefined) return false
-    return true
-  }
-}
-
-/**
- * `Schema.is` of a type's Schema, read once into plain functions, for what a state is made of: numbers, strings,
- * booleans, literals, and structs and unions of them. A join asks it every frame, and `Schema.is` builds what it
- * parses. Anything else is asked of `Schema.is` itself: a struct or a union with checks of its own (they are given only
- * the fields it names), and a struct with a field named as one every object inherits.
- */
-const guardOf = (ast: SchemaAST.AST): Guard => {
-  if (SchemaAST.isNumber(ast)) return kindOf(ast, Predicate.isNumber)
-  if (SchemaAST.isString(ast)) return kindOf(ast, Predicate.isString)
-  if (SchemaAST.isBoolean(ast)) return kindOf(ast, Predicate.isBoolean)
-  if (SchemaAST.isLiteral(ast)) return kindOf(ast, (u) => u === ast.literal)
-  if (SchemaAST.isUnion(ast) && ast.options?.mode !== "oneOf" && ast.checks === undefined) {
-    const members = Array.map(ast.types, guardOf)
-    return (u) => {
-      for (const holds of members) if (holds(u)) return true
-      return false
-    }
-  }
-  if (
-    !SchemaAST.isObjects(ast) || ast.checks !== undefined || ast.indexSignatures.length > 0 ||
-    ast.propertySignatures.length === 0 || Array.some(ast.propertySignatures, (p) => p.name in Object.prototype)
-  ) return Schema.is(Schema.make(ast))
-  const fields = Array.map(
-    ast.propertySignatures,
-    (p) => ({ name: p.name, optional: SchemaAST.isOptional(p.type), holds: guardOf(p.type) })
-  )
-  return (u) => {
-    if (typeof u !== "object" || u === null || Array.isArray(u)) return false
-    for (const f of fields) if (f.name in u ? !f.holds(Reflect.get(u, f.name)) : !f.optional) return false
-    return true
-  }
-}
-
-/**
- * A state's numbers and its blend, read off its Schema's type once. A blend is checked by the Schema's guard, and a
- * step at the middle stands in for one that isn't a state, so `mix` only gives states.
+ * A state's numbers and its blend, read off its Schema's type once. A blend its Schema's checks refuse gives way to the
+ * end it is nearer, so `mix` only gives states.
  */
 export const fromSchema = <S>(schema: Schema.Codec<S, unknown>): Mixer<S> => {
-  const type = SchemaAST.toType(schema.ast)
-  const node = nodeOf(type)
-  const found = pathsOf(node, [], [])
-  const paths = Array.map(found, ([path]) => path)
-  const plan = planOf(node, { at: 0 })
-  const writer = plan === undefined ? undefined : writerOf(plan)
-  const blender = blenderOf(node)
-  const guard = guardOf(type)
-  const is = (u: unknown): u is S => guard(u)
+  const tree = treeOf(SchemaAST.toType(schema.ast))
+  const is = Schema.is(schema)
+  const read = (state: S): ReadonlyArray<number> => {
+    const out: Array<number> = []
+    mapped(tree, state, (own) => {
+      out.push(own)
+      return own
+    })
+    return out
+  }
+  const [paths, blends] = Array.unzip(numbersOf(tree))
   return {
     paths,
-    blends: Array.map(found, ([, blend]) => blend),
+    blends,
     is,
-    read: (state) => Array.map(paths, (path) => readAt(state, path)),
+    read,
     write: (state, numbers) => {
-      const out = writer === undefined ? state : writer(state, numbers, (at) => readAt(state, paths[at] ?? []))
+      let i = 0
       // oxlint-disable-next-line typescript/consistent-type-assertions -- the state's own tree with its numbers replaced: the shape a velocity has, which needn't pass the state's checks
-      return out as S
+      return mapped(tree, state, (own) => numbers[i++] ?? own) as S
     },
     mix: (from, to, share) => {
-      const out = share <= 0 ? from : share >= 1 ? to : blender(from, to, share)
-      return is(out) ? out : share < 0.5 ? from : to
+      if (share <= 0) return from
+      if (share >= 1) return to
+      const near = share < 0.5 ? from : to
+      const a = read(from)
+      const b = read(to)
+      let i = 0
+      const out = mapped(tree, near, (own, how) => {
+        const x = a[i] ?? own
+        const y = b[i++] ?? own
+        return how === "angle" ? turn(x, y, share) : lerp(x, y, share)
+      })
+      return is(out) ? out : near
     }
   }
 }
@@ -621,27 +486,8 @@ export const focus = <S, A, R, R2>(base: Join<S, R>, lens: Optic.Lens<S, A>, inn
 export const struct = <S extends object, R>(
   base: Join<S, R>,
   fields: { readonly [K in keyof S]?: Join<S[K], R> }
-): Join<S, R> => {
-  // Each field's lens is made here, once: a join is asked every frame.
-  const one = <K extends keyof S>(key: K) => {
-    const j = fields[key]
-    if (j === undefined) return []
-    const lens = Optic.id<S>().key(key)
-    return [{
-      carries: j.carries,
-      timing: timingOf(j, lens.get),
-      over: (whole: S, from: S, to: S, p: Progress<S>) =>
-        Effect.map(j.at(lens.get(from), lens.get(to), part(p, lens.get)), (value) => lens.replace(value, whole))
-    }]
-  }
-  const parts = Array.flatMap(Struct.keys(fields), one)
-  return {
-    carries: base.carries || Array.some(parts, (f) => f.carries),
-    at: (from, to, p) =>
-      Effect.flatMap(
-        base.at(from, to, p),
-        (whole) => Effect.reduce(parts, () => whole, (acc, f) => f.over(acc, from, to, p))
-      ),
-    ...combined([base, ...Array.map(parts, (f) => f.timing)])
-  }
-}
+): Join<S, R> =>
+  Array.reduce(Struct.keys(fields), base, <K extends keyof S>(whole: Join<S, R>, key: K): Join<S, R> => {
+    const inner = fields[key]
+    return inner === undefined ? whole : focus(whole, Optic.id<S>().key(key), inner)
+  })

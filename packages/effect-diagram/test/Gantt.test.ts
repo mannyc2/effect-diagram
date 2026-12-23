@@ -205,7 +205,7 @@ describe("Gantt schedule", () => {
       read("gantt\n  excludes monday tuesday wednesday thursday friday saturday sunday\n  a :a, 2024-01-01, 2d")
     )
     expect(codes(always.problems)).toEqual(["gantt/excluded-always"])
-    // Closed-form exclusion push handles multi-millennium durations in sub-millisecond time.
+    // Millennia are stepped a day at a time, each day told by its number and not by its written date.
     const t0 = performance.now()
     const longOneHoliday = plan({
       excludes: ["2024-01-03"],

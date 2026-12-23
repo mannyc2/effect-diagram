@@ -4,15 +4,13 @@
  * added as dayjs adds them, and excluded days. UTC, epoch ms, nothing read from the clock. Plain.
  */
 import {
-  calendar,
   DAY,
-  dayIndex,
   fields,
   format as d3,
   HOUR,
   MINUTE,
   MONTHS,
-  type PushedEnd,
+  offset,
   SECOND,
   utc,
   WEEKDAYS
@@ -50,9 +48,9 @@ const D3: Record.ReadonlyRecord<string, (t: number) => string> = /*#__PURE__*/ R
 const isoYear = /*#__PURE__*/ d3("%G")
 // dprint-ignore: the tokens d3 has no directive for
 const OWN: Readonly<Record<string, (f: Fields) => string>> = {
-  Do: (f) => `${f.d}${SUFFIX[((f.d % 100) - 20) % 10] ?? SUFFIX[f.d % 100] ?? "th"}`,
-  dd: (f) => String.slice(WEEKDAYS[f.wd] ?? "", 0, 2), kk: (f) => p2(f.h || 24), k: (f) => globalThis.String(f.h || 24),
-  a: (f) => (f.h < 12 ? "am" : "pm"), SS: (f) => p2(Math.floor(f.ms / 10)), S: (f) => globalThis.String(Math.floor(f.ms / 100))
+  Do: (f) => `${f.day}${SUFFIX[((f.day % 100) - 20) % 10] ?? SUFFIX[f.day % 100] ?? "th"}`,
+  dd: (f) => String.slice(WEEKDAYS[f.weekDay] ?? "", 0, 2), kk: (f) => p2(f.hour || 24), k: (f) => globalThis.String(f.hour || 24),
+  a: (f) => (f.hour < 12 ? "am" : "pm"), SS: (f) => p2(Math.floor(f.millisecond / 10)), S: (f) => globalThis.String(Math.floor(f.millisecond / 100))
 }
 
 /** Writes `t` in a dayjs format; an empty format is dayjs's default. */
@@ -129,7 +127,7 @@ const READ: Readonly<Record<string, readonly [string, (r: Read, v: string) => un
 
 const isoDate = (year: number, week: number, wd?: number) => {
   const jan4 = utc(year, 0, 4)
-  return jan4 - ((fields(jan4).wd + 6) % 7) * DAY + ((week - 1) * 7 + (wd === undefined ? 0 : (wd + 6) % 7)) * DAY
+  return jan4 - ((fields(jan4).weekDay + 6) % 7) * DAY + ((week - 1) * 7 + (wd === undefined ? 0 : (wd + 6) % 7)) * DAY
 }
 
 /**
@@ -163,13 +161,13 @@ const localOf = (r: Read, ref: number): number => {
     return day + r.h * HOUR + r.mi * MINUTE + r.s * SECOND + r.ms
   }
   const now = fields(ref)
-  const mo = r.mo !== undefined ? r.mo - 1 : r.q !== undefined ? (r.q - 1) * 3 : r.y !== undefined ? 0 : now.mo
+  const mo = r.mo !== undefined ? r.mo - 1 : r.q !== undefined ? (r.q - 1) * 3 : r.y !== undefined ? 0 : now.month - 1
   const d = r.d !== undefined
     ? r.d
     : noCal && r.q === undefined
-    ? now.d + (r.wd === undefined ? 0 : r.wd - now.wd)
+    ? now.day + (r.wd === undefined ? 0 : r.wd - now.weekDay)
     : 1
-  return utc(r.y ?? now.y, mo, d, r.h, r.mi, r.s, r.ms)
+  return utc(r.y ?? now.year, mo, d, r.h, r.mi, r.s, r.ms)
 }
 
 /**
@@ -227,7 +225,7 @@ export const loose = (text: string): number | undefined => {
   const ms = globalThis.Number(String.padEnd(m[8] ?? "0", 3, "0"))
   const badH = h > 24 || (h === 24 && (mi !== 0 || s !== 0 || ms !== 0))
   if (
-    !Number.between(mo, { minimum: 1, maximum: 12 }) || d < 1 || d > fields(utc(y, mo, 0)).d || badH || mi > 59 ||
+    !Number.between(mo, { minimum: 1, maximum: 12 }) || d < 1 || d > fields(utc(y, mo, 0)).day || badH || mi > 59 ||
     s > 59
   ) return undefined
   const t = utc(y, mo - 1, d, h, mi, s, ms) - z * MINUTE
@@ -242,157 +240,44 @@ export const add = (t: number, value: number, unit: string): number | undefined 
   const fixed = FIXED[unit]
   if (fixed !== undefined) out = t + Math.round(value * fixed)
   else if (unit === "d" || unit === "w") out = t + Math.round(value * (unit === "w" ? 7 : 1)) * DAY
-  else if (unit === "M" || unit === "y") {
-    const f = fields(t)
-    const first = fields(
-      utc(f.y + (unit === "y" ? Math.round(value) : 0), f.mo + (unit === "M" ? Math.round(value) : 0), 1)
-    )
-    const days = fields(utc(first.y, first.mo + 1, 0)).d
-    out = utc(first.y, first.mo, Math.min(f.d, days), f.h, f.mi, f.s, f.ms)
-  } else return undefined
+  else if (unit === "M" || unit === "y") out = offset(t, unit === "M" ? "month" : "year", Math.round(value))
+  else return undefined
   return valid(out) ? out : undefined
 }
 
-const WEEKDAY_INDEX: ReadonlyMap<string, number> = /*#__PURE__*/ new Map(
-  /*#__PURE__*/ Array.map(WEEKDAYS, (w, i) => [String.toLowerCase(w), i] as const)
-)
-const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
-const DATE_MONTH_TOKENS: ReadonlySet<string> = /*#__PURE__*/ new Set(["MM", "M"])
-const DATE_DAY_TOKENS: ReadonlySet<string> = /*#__PURE__*/ new Set(["DD", "D", "Do"])
-const DATE_ONLY_TOKENS: ReadonlySet<string> = /*#__PURE__*/ new Set(["YYYY", "MM", "M", "DD", "D", "Do"])
-const MIN_ISO_DAY = /*#__PURE__*/ dayIndex(/*#__PURE__*/ utc(0, 0, 1))
-const MAX_ISO_DAY = /*#__PURE__*/ dayIndex(/*#__PURE__*/ utc(9999, 11, 31))
+/** A format that writes a whole date in numbers and nothing else, so a day it names is known by its number. */
+const WHOLE_DATE = /^(?!.*(?:MMM|DDD))(?=.*YYYY)(?=.*M)(?=.*D)(?:YYYY|MM?|DD?|[^\w[\]])+$/
 
-const parseIsoDay = (entry: string): number | undefined => {
-  const m = ISO_DAY.exec(entry)
-  if (m === null) return undefined
-  const y = globalThis.Number(m[1])
-  const mo = globalThis.Number(m[2])
-  const d = globalThis.Number(m[3])
-  if (!Number.between(mo, { minimum: 1, maximum: 12 }) || !Number.between(d, { minimum: 1, maximum: 31 })) {
-    return undefined
-  }
-  const t = utc(y, mo - 1, d)
-  const f = fields(t)
-  return f.y === y && f.mo === mo - 1 && f.d === d ? dayIndex(t) : undefined
-}
-
-/** Compiled Gantt day exclusions: `O(1)`/`O(log K)` closed-form membership and end pushing, with exact fallback. */
-export interface Exclusions {
-  readonly isExcluded: (t: number) => boolean
-  readonly tryPushEnd: (
-    start: number,
-    end: number,
-    limit: number
-  ) => { readonly hitLimit: boolean; readonly result?: PushedEnd | undefined } | undefined
-}
-
-const templatePlan = (
-  tpl: string,
-  excludes: ReadonlySet<string>,
-  includes: ReadonlySet<string>,
-  exDays: Array<number>,
-  inDays: Array<number>
-): { readonly allIncluded: boolean; readonly allExcluded: boolean; readonly hasFallback: boolean } => {
-  if (tpl === "YYYY-MM-DD") return { allIncluded: false, allExcluded: false, hasFallback: false }
-  const active = Array.filter(Array.fromIterable(String.matchAll(tpl, tokens())), (m) => m[1] === undefined)
-  if (active.length === 0) {
-    const literal = String.toLowerCase(format(0, tpl))
-    return { allIncluded: includes.has(literal), allExcluded: excludes.has(literal), hasFallback: false }
-  }
-  const compiled = compile(tpl)
-  if (compiled === undefined) return { allIncluded: false, allExcluded: false, hasFallback: true }
-  const re = new RegExp.RegExp(`^${compiled[0]}$`, "i")
-  const numericDate = Array.some(active, (m) => m[0] === "YYYY") &&
-    Array.some(active, (m) => DATE_MONTH_TOKENS.has(m[0])) &&
-    Array.some(active, (m) => DATE_DAY_TOKENS.has(m[0])) &&
-    Array.every(active, (m) => DATE_ONLY_TOKENS.has(m[0]))
-  const inspect = (set: ReadonlySet<string>, out: Array<number>): boolean => {
-    for (const entry of set) {
-      if (!re.test(entry)) continue
-      if (!numericDate) return true
-      const t = parse(entry, tpl, 0)
-      if (t !== undefined) out.push(dayIndex(t))
-    }
-    return false
-  }
-  const hasFallback = inspect(includes, inDays) || inspect(excludes, exDays)
-  return { allIncluded: false, allExcluded: false, hasFallback }
-}
-
-/** Compiles Mermaid's `isInvalidDate` rules into a closed-form `Time.Calendar` with exact per-day fallback when needed. */
-export const exclusions = (model: Gantt, template: string): Exclusions | undefined => {
+/**
+ * Whether a day is left out of the work, as Mermaid's `isInvalidDate` decides: includes first, then excludes, each by
+ * the day's name, its ISO date and its date in the chart's format. Undefined when the chart leaves no day out. A long
+ * task asks it for every day it spans, so what the lists name is read once, into weekdays and day numbers.
+ */
+export const excluder = (model: Gantt, template: string): ((t: number) => boolean) | undefined => {
   if ((model.excludes ?? []).length === 0) return undefined
-  const lower = (list: ReadonlyArray<string> | undefined): ReadonlySet<string> =>
-    new Set(Array.map(list ?? [], (e) => String.toLowerCase(String.trim(e))))
-  const excludes = lower(model.excludes)
-  const includes = lower(model.includes)
-  const weekend = model.weekend === "friday" ? 5 : 6
-  const weekendMask = (1 << weekend) | (1 << ((weekend + 1) % 7))
-  let exWdMask = excludes.has("weekends") ? weekendMask : 0
-  let inWdMask = 0
-  const exDays: Array<number> = []
-  const inDays: Array<number> = []
-  for (const e of includes) {
-    const wd = WEEKDAY_INDEX.get(e)
-    if (wd !== undefined) inWdMask |= 1 << wd
-    else {
-      const d = parseIsoDay(e)
-      if (d !== undefined) inDays.push(d)
+  const names = Array.map(WEEKDAYS, String.toLowerCase)
+  const weekend = model.weekend === "friday" ? ["friday", "saturday"] : ["saturday", "sunday"]
+  const whole = WHOLE_DATE.test(template)
+  /** Whether a list names a day (days since 1970, a Thursday); an entry known by no number is compared as written. */
+  const naming = (list: ReadonlyArray<string> | undefined, more: ReadonlyArray<string>) => {
+    const entries = Array.map(list ?? [], (e) => String.toLowerCase(String.trim(e)))
+    const named = entries.includes("weekends") ? [...entries, ...more] : entries
+    const weekdays = Array.map(names, (name) => named.includes(name))
+    const dates = new Set<number>()
+    const written = new Set<string>()
+    for (const e of entries) {
+      const t = parse(e, "YYYY-MM-DD", 0) ?? (whole ? parse(e, template, 0) : undefined)
+      if (t !== undefined) dates.add(t / DAY)
+      else if (!whole && e !== "weekends" && !names.includes(e)) written.add(e)
     }
+    return (day: number, t: number) =>
+      weekdays[((day % 7) + 11) % 7] === true || dates.has(day) ||
+      (written.size > 0 && written.has(String.toLowerCase(format(t, template))))
   }
-  for (const e of excludes) {
-    const wd = WEEKDAY_INDEX.get(e)
-    if (wd !== undefined) exWdMask |= 1 << wd
-    else if (e !== "weekends") {
-      const d = parseIsoDay(e)
-      if (d !== undefined) exDays.push(d)
-    }
-  }
-  const tpl = template || DEFAULT
-  const tp = templatePlan(tpl, excludes, includes, exDays, inDays)
-  if (tp.allIncluded) {
-    const empty = calendar()
-    return {
-      isExcluded: () => false,
-      tryPushEnd: (start, end, limit) => {
-        if (!valid(start) || !valid(end)) return undefined
-        const res = empty.pushEnd(start, end, limit)
-        return res === undefined ? { hitLimit: true } : { hitLimit: false, result: res }
-      }
-    }
-  }
-  if (tp.allExcluded) exWdMask = 0x7f
-  // Includes first, as `legacy`: a date excluded by name on a weekday that is included stays a working day.
-  const named = Array.filter(exDays, (d) => (inWdMask & (1 << fields(d * DAY).wd)) === 0)
-  const cal = calendar({ weekdays: exWdMask & ~inWdMask, excluded: named, included: inDays })
-  const hasSpecific = cal.excluded.length > 0 || cal.included.length > 0
-  const legacy = (t: number): boolean => {
-    const own = String.toLowerCase(format(t, template))
-    const iso = format(t, "YYYY-MM-DD")
-    const wd = fields(t).wd
-    const day = String.toLowerCase(WEEKDAYS[wd] ?? "")
-    if (includes.has(own) || includes.has(iso) || includes.has(day)) return false
-    const off = excludes.has("weekends") && ((wd || 7) === weekend || (wd || 7) === weekend + 1)
-    return off || excludes.has(day) || excludes.has(own) || excludes.has(iso)
-  }
-  const fastDay = (d: number): boolean =>
-    !tp.hasFallback && (!hasSpecific || Number.between(d, { minimum: MIN_ISO_DAY, maximum: MAX_ISO_DAY }))
-  return {
-    isExcluded: (t) => (valid(t) && fastDay(dayIndex(t)) ? cal.isExcluded(t) : legacy(t)),
-    tryPushEnd: (start, end, limit) => {
-      if (tp.hasFallback || !valid(start) || !valid(end)) return undefined
-      const n = Math.floor((end - start) / DAY)
-      if (n <= 0) return { hitLimit: false, result: { end, shownEnd: undefined, pushed: 0 } }
-      const d0 = dayIndex(start)
-      if (hasSpecific && (d0 + 1 < MIN_ISO_DAY || d0 + n + limit > MAX_ISO_DAY)) return undefined
-      const res = cal.pushEnd(start, end, limit)
-      if (res === undefined) return valid(end + (limit + 1) * DAY) ? { hitLimit: true } : undefined
-      return valid(res.end) ? { hitLimit: false, result: res } : undefined
-    }
+  const excluded = naming(model.excludes, weekend)
+  const included = naming(model.includes, [])
+  return (t) => {
+    const day = Math.floor(t / DAY)
+    return excluded(day, t) && !included(day, t)
   }
 }
-
-/** Whether a day is left out of the work, as Mermaid's `isInvalidDate` decides: includes first, then excludes. */
-export const excluder = (model: Gantt, template: string): ((t: number) => boolean) | undefined =>
-  exclusions(model, template)?.isExcluded

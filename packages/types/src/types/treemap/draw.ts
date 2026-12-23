@@ -22,7 +22,6 @@ import type * as Part from "@effect-diagram/doc/Part"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { HEIGHT, SHOW_VALUES, type Treemap, VALUE_FORMAT, WIDTH } from "./model.ts"
@@ -234,18 +233,18 @@ const fitted = (s: S.Sheet, name: string, set: Setting, [width, height]: S.At, u
   const words = String.trim(name).replace(/\s+/g, " ")
   const bare = (text: string) => text.replace(/\s/g, "")
   /* oxlint-enable effecttsgo/prefer-effect-string */
-  const steps: ReadonlyArray<D.Step> = ["body", "caption"]
-  const tries = Array.cartesian([under, 0], steps)
-  const broken = [
-    (lines: ReadonlyArray<string>) => Array.join(lines, " ") === words,
-    (lines: ReadonlyArray<string>) => bare(Array.join(lines, "")) === bare(words),
-    () => true
-  ]
-  const fits = Array.findFirst(Array.cartesian(broken, tries), ([well, [under, step]]) => {
-    const { box } = s.words(name, step, { ...set, width, rows: rows(step, under) })
-    return !box.truncated && box.width <= width + 0.01 && well(box.lines)
-  })
-  const [, [room, step]] = Option.getOrElse(fits, () => [undefined, [0, "caption"]] as const)
+  /** How a fit breaks the name: not at all but between words (0), within one at a boundary (1), by characters (2). */
+  const broken = (lines: ReadonlyArray<string>) =>
+    Array.join(lines, " ") === words ? 0 : bare(Array.join(lines, "")) === bare(words) ? 1 : 2
+  let best: { readonly room: number; readonly step: D.Step; readonly breaks: number } | undefined
+  for (const [room, step] of [[under, "body"], [under, "caption"], [0, "body"], [0, "caption"]] as const) {
+    const { box } = s.words(name, step, { ...set, width, rows: rows(step, room) })
+    if (box.truncated || box.width > width + 0.01) continue
+    const breaks = broken(box.lines)
+    if (best === undefined || breaks < best.breaks) best = { room, step, breaks }
+    if (breaks === 0) break
+  }
+  const { room, step } = best ?? { room: 0, step: "caption" }
   const label = held(s, name, step, set, width, rows(step, room))
   return label && { ...label, valued: room > 0 }
 }

@@ -40,7 +40,7 @@ const redrawn = () => {
     ...options,
     name: "redrawToy",
     forms: [],
-    drawing: (_, context) => Kit.draw(spec, context, undefined, kept ??= Kit.prepare(spec, context))
+    drawing: (_, context) => Kit.drawPrepared(kept ??= Kit.prepare(spec, context))
   })
 }
 

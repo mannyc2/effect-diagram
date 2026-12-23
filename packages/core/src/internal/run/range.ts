@@ -33,7 +33,7 @@ const own: (m: Scene.Mark) => string = /*#__PURE__*/ matchMark({
   Rect: box,
   Image: box,
   Ellipse: (m) => out("cx", m.cx) || out("cy", m.cy) || out("rx", m.rx) || out("ry", m.ry),
-  Path: (m) => outs("outline", Array.flatMap(m.outline.contours, (c) => c.points)),
+  Path: (m) => (Array.some(m.outline.contours, (c) => outs("outline", c.points) !== "") ? "outline" : ""),
   Text: (m) =>
     place(m) || outs("text width", m.widths) || out("font size", m.font.size) || out("font weight", m.font.weight) ||
     out("line height", m.font.lineHeight),

@@ -44,11 +44,12 @@ export type Rgba = readonly [r: number, g: number, b: number, a: number]
 const WHITE: Rgba = [255, 255, 255, 1]
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/
 const ANGLE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)?$/
-const HEX_COLOR = /^#([0-9a-f]{3,8})$/
-const FUNCTION = /^(rgba?|hsla?)\(([^)]*)\)$/
+const HEX_COLOR = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/
+const FUNCTION = /^(rgba?|hsla?|oklab|oklch|color)\(([^)]*)\)$/
 /** A separator first, last or twice over: `rgb(,1,2)`, `rgb(1 2 3/)`, `rgb(1,,2)`. */
 const STRAY = /^[,/]|[,/]$|[,/]\s*[,/]/
 const SEPARATOR = /[\s,/]+/
+const finite = (...values: ReadonlyArray<number>): boolean => Array.every(values, (v) => globalThis.Number.isFinite(v))
 const strict = (s: string): number => (NUMBER.test(s) ? globalThis.Number(s) : NaN)
 
 /** A channel: a number, or a percentage of `full`; NaN when it does not read. */
@@ -71,9 +72,7 @@ const hue = (s: string | undefined): number => {
 
 /** HSL (hue in degrees, saturation and lightness 0 to 1) as red, green and blue; NaN when one does not read. */
 const fromHsl = (h: number, s: number, l: number): readonly [number, number, number] => {
-  if (!globalThis.Number.isFinite(h) || !globalThis.Number.isFinite(s) || !globalThis.Number.isFinite(l)) {
-    return [NaN, NaN, NaN]
-  }
+  if (!finite(h, s, l)) return [NaN, NaN, NaN]
   const sat = Number.clamp(s, { minimum: 0, maximum: 1 })
   const light = Number.clamp(l, { minimum: 0, maximum: 1 })
   const f = (n: number) => {
@@ -84,110 +83,79 @@ const fromHsl = (h: number, s: number, l: number): readonly [number, number, num
 }
 
 /**
- * #hex digits (`HEX_COLOR` lets only hex digits through): 3 or 4 of one digit a channel (`f` is `ff`, 17 times its
- * value), 6 or 8 of two. Read as one number and cut by shifts: a channel sliced and read apiece cost a parse half its
- * time.
+ * #hex digits: 3 or 4 of one digit a channel (`f` is `ff`, 17 times its value), 6 or 8 of two. Read as one number and
+ * cut by shifts: a channel sliced and read apiece cost a parse half its time.
  */
-const fromHex = (digits: string): Option.Option<Rgba> => {
+const fromHex = (digits: string): Rgba => {
   const v = parseInt(digits, 16)
-  const nibble = (shift: number) => ((v >>> shift) & 15) * 17
-  const octet = (shift: number) => (v >>> shift) & 255
-  switch (digits.length) {
-    case 3:
-      return Option.some([nibble(8), nibble(4), nibble(0), 1])
-    case 4:
-      return Option.some([nibble(12), nibble(8), nibble(4), nibble(0) / 255])
-    case 6:
-      return Option.some([octet(16), octet(8), octet(0), 1])
-    case 8:
-      return Option.some([octet(24), octet(16), octet(8), octet(0) / 255])
+  const at = digits.length < 5
+    ? (last: number) => ((v >>> (4 * last)) & 15) * 17
+    : (last: number) => (v >>> (8 * last)) & 255
+  return digits.length % 4 === 0 ? [at(3), at(2), at(1), at(0) / 255] : [at(2), at(1), at(0), 1]
+}
+
+/** An sRGB colour, or one of a wider space as OKLab with its alpha, nothing clipped. */
+type Read = { readonly rgba: Rgba } | { readonly lab: Oklab }
+
+/** Three channels and an alpha, split by spaces, commas or a slash, and after `color(` the space they are in. */
+const fromFunction = (name: string, body: string): Option.Option<Read> => {
+  if (String.isEmpty(body) || STRAY.test(body)) return Option.none()
+  const all = String.split(body, SEPARATOR)
+  const [space, p] = name === "color" ? [`color ${all[0]}`, Array.drop(all, 1)] : [name, all]
+  if (!Number.between(p.length, { minimum: 3, maximum: 4 })) return Option.none()
+  const opacity = p[3] === undefined ? 1 : channel(p[3], 1)
+  if (!finite(opacity)) return Option.none()
+  const alpha = Number.clamp(opacity, { minimum: 0, maximum: 1 })
+  const each = (x: number, y: number, z: number) => [channel(p[0], x), channel(p[1], y), channel(p[2], z)] as const
+  const inRgb = ([r, g, b]: Perceptual.Rgb): Option.Option<Read> =>
+    finite(r, g, b) ? Option.some({ rgba: [toByte(r), toByte(g), toByte(b), alpha] }) : Option.none()
+  const inLab = ([L, a, b]: Perceptual.Lab): Option.Option<Read> =>
+    finite(L, a, b) ? Option.some({ lab: [L, a, b, alpha] }) : Option.none()
+  switch (space) {
+    case "rgb":
+    case "rgba":
+      return inRgb(each(255, 255, 255))
+    case "hsl":
+    case "hsla":
+      return inRgb(fromHsl(hue(p[0]), fraction(p[1]), fraction(p[2])))
+    case "oklab":
+      return inLab(each(1, 0.4, 0.4))
+    case "oklch":
+      return inLab(Perceptual.labOfLch(channel(p[0], 1), channel(p[1], 0.4), hue(p[2])))
+    case "color srgb":
+      return inLab(Perceptual.labOfEncoded(each(1, 1, 1), "srgb"))
+    case "color display-p3":
+      return inLab(Perceptual.labOfEncoded(each(1, 1, 1), "p3"))
     default:
       return Option.none()
   }
 }
 
-/** `rgb[a]()` or `hsl[a]()`: three channels and an alpha, split by spaces, commas or a slash. */
-const fromFunction = (name: string, body: string): Option.Option<Rgba> => {
-  if (String.isEmpty(body) || STRAY.test(body)) return Option.none()
-  const p = String.split(body, SEPARATOR)
-  if (!Number.between(p.length, { minimum: 3, maximum: 4 })) return Option.none()
-  const alpha = p[3] === undefined ? 1 : channel(p[3], 1)
-  const [r, g, b]: readonly [number, number, number] = String.startsWith(name, "rgb")
-    ? [channel(p[0], 255), channel(p[1], 255), channel(p[2], 255)]
-    : fromHsl(hue(p[0]), fraction(p[1]), fraction(p[2]))
-  return globalThis.Number.isFinite(alpha) && globalThis.Number.isFinite(r) && globalThis.Number.isFinite(g) &&
-      globalThis.Number.isFinite(b)
-    ? Option.some([
-      Number.clamp(r, { minimum: 0, maximum: 255 }),
-      Number.clamp(g, { minimum: 0, maximum: 255 }),
-      Number.clamp(b, { minimum: 0, maximum: 255 }),
-      Number.clamp(alpha, { minimum: 0, maximum: 1 })
-    ])
-    : Option.none()
+const read = (css: string): Option.Option<Read> => {
+  const c = String.toLowerCase(String.trim(css))
+  if (c === "transparent") return Option.some({ rgba: [0, 0, 0, 0] })
+  const digits = HEX_COLOR.exec(NAMED.get(c) ?? c)?.[1]
+  if (digits !== undefined) return Option.some({ rgba: fromHex(digits) })
+  const fn = FUNCTION.exec(c)
+  return fn === null ? Option.none() : fromFunction(fn[1] ?? "", String.trim(fn[2] ?? ""))
 }
 
-const PERCEPTUAL = /^(oklab|oklch|color)\(([^)]*)\)$/
-
-/**
- * `oklab()`, `oklch()` or `color(srgb | display-p3 …)` as OKLab and alpha, unclipped (a colour outside sRGB keeps
- * its chroma until a gamut map takes it); none when it does not read.
- */
-const perceptual = (name: string, body: string): Option.Option<Perceptual.Weighted> => {
-  if (String.isEmpty(body) || STRAY.test(body)) return Option.none()
-  const all = String.split(body, SEPARATOR)
-  const [space, p] = name === "color" ? [all[0], Array.drop(all, 1)] : [name, all]
-  if (!Number.between(p.length, { minimum: 3, maximum: 4 })) return Option.none()
-  const alpha = p[3] === undefined ? 1 : channel(p[3], 1)
-  const lab: Perceptual.Lab | undefined = space === "oklab"
-    ? [channel(p[0], 1), channel(p[1], 0.4), channel(p[2], 0.4)]
-    : space === "oklch"
-    ? Perceptual.labOfLch(channel(p[0], 1), channel(p[1], 0.4), hue(p[2]))
-    : space === "srgb" || space === "display-p3"
-    ? Perceptual.labOfEncoded([channel(p[0], 1), channel(p[1], 1), channel(p[2], 1)], space === "srgb" ? "srgb" : "p3")
-    : undefined
-  return lab !== undefined && Array.every([lab[0], lab[1], lab[2], alpha], (v) => globalThis.Number.isFinite(v))
-    ? Option.some({ lab, alpha: Number.clamp(alpha, { minimum: 0, maximum: 1 }) })
-    : Option.none()
-}
-
-/** An sRGB colour as OKLab and alpha. */
-const weighted = (c: Rgba): Perceptual.Weighted => ({ lab: labOfRgba(c), alpha: c[3] })
-
-/** A colour's encoded channel, 0 to 1, as 0 to 255. */
-const toByte = (v: number): number => Number.clamp(v * 255, { minimum: 0, maximum: 255 })
+/** A channel into 0 to 255. */
+const toByte = (v: number): number => Number.clamp(v, { minimum: 0, maximum: 255 })
 
 /**
  * A CSS colour as red, green, blue and alpha; none when it does not read. Besides names, hex, `rgb[a]()` and
  * `hsl[a]()`, it reads `oklab()`, `oklch()` and `color(srgb …)` / `color(display-p3 …)`, clipped into sRGB.
  */
-export const rgba = (css: string): Option.Option<Rgba> => {
-  const c = String.toLowerCase(String.trim(css))
-  if (c === "transparent") return Option.some([0, 0, 0, 0])
-  const digits = HEX_COLOR.exec(NAMED.get(c) ?? c)?.[1]
-  if (digits !== undefined) return fromHex(digits)
-  const wide = PERCEPTUAL.exec(c)
-  if (wide !== null) {
-    return Option.map(perceptual(wide[1] ?? "", String.trim(wide[2] ?? "")), ({ alpha, lab }): Rgba => {
-      const [r, g, b] = Perceptual.encodedOfLab(lab, "srgb")
-      return [toByte(r), toByte(g), toByte(b), alpha]
-    })
-  }
-  const fn = FUNCTION.exec(c)
-  return fn === null ? Option.none() : fromFunction(fn[1] ?? "", String.trim(fn[2] ?? ""))
-}
-
-/** Any colour this module reads, as OKLab and alpha, with nothing clipped; none when it does not read. */
-const labOf = (css: string): Option.Option<Perceptual.Weighted> => {
-  const wide = PERCEPTUAL.exec(String.toLowerCase(String.trim(css)))
-  return wide === null ? Option.map(rgba(css), weighted) : perceptual(wide[1] ?? "", String.trim(wide[2] ?? ""))
-}
+export const rgba = (css: string): Option.Option<Rgba> =>
+  Option.map(read(css), (c): Rgba => {
+    if ("rgba" in c) return c.rgba
+    const [r, g, b] = Perceptual.encodedOfLab(c.lab, "srgb")
+    return [toByte(r * 255), toByte(g * 255), toByte(b * 255), c.lab[3]]
+  })
 
 const byte = (v: number): string =>
-  String.padStart(
-    Math.round(globalThis.Number.isNaN(v) ? 0 : Number.clamp(v, { minimum: 0, maximum: 255 })).toString(16),
-    2,
-    "0"
-  )
+  String.padStart(Math.round(globalThis.Number.isNaN(v) ? 0 : toByte(v)).toString(16), 2, "0")
 
 /** An opaque colour as #rrggbb, each channel rounded into 0 to 255 (NaN as 0). */
 export const hex = (r: number, g: number, b: number): string => `#${byte(r)}${byte(g)}${byte(b)}`
@@ -198,9 +166,6 @@ const laid = (f: Rgba, b: Rgba, a: number): string =>
 
 /** A channel (0 to 255) in linear light. */
 const linear = (v: number): number => Perceptual.toLinear(v / 255)
-
-/** A colour (channels 0 to 255) in OKLab. */
-const labOfRgba = (c: Rgba): Perceptual.Lab => Perceptual.labOfEncoded([c[0] / 255, c[1] / 255, c[2] / 255], "srgb")
 
 /**
  * `fg` at `alpha` (clamped to 0 to 1, times its own alpha) over `bg`, as #rrggbb; `fg` as given when that is opaque or
@@ -230,27 +195,27 @@ export const ratio = (a: string, b: string): Option.Option<number> => Option.zip
 
 /** A colour in OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
 export const oklch = (c: Rgba): readonly [lightness: number, chroma: number, hue: number] =>
-  Perceptual.lchOfLab(labOfRgba(c))
+  Perceptual.lchOfLab(oklab(c))
 
 /**
  * An OKLCH colour (lightness clamped to 0 to 1, chroma to 0 to 0.5) as #rrggbb, mapped into sRGB as CSS Color 4 maps
  * colours (as `toGamut` and `mix` map theirs); #000000 when an input is not finite.
  */
 export const fromOklch = (L: number, C: number, H: number): string =>
-  globalThis.Number.isFinite(L) && globalThis.Number.isFinite(C) && globalThis.Number.isFinite(H)
-    ? written({
-      lab: Perceptual.labOfLch(
+  finite(L, C, H)
+    ? written([
+      ...Perceptual.labOfLch(
         Number.clamp(L, { minimum: 0, maximum: 1 }),
         Number.clamp(C, { minimum: 0, maximum: 0.5 }),
         H
       ),
-      alpha: 1
-    }, "srgb")
+      1
+    ], "srgb")
     : "#000000"
 
 /** How far apart two colours look: their OKLab distance, 0 to about 0.5; none when one does not read. */
 export const distance = (a: string, b: string): Option.Option<number> =>
-  Option.zipWith(rgba(a), rgba(b), (x, y) => Perceptual.deltaE(labOfRgba(x), labOfRgba(y)))
+  Option.zipWith(rgba(a), rgba(b), (x, y) => Perceptual.deltaE(oklab(x), oklab(y)))
 
 /**
  * The strongest wash of `color` over `canvas`, as #rrggbb, on which every colour of `lines` keeps 3:1 and every colour
@@ -276,7 +241,7 @@ export const wash = (
 }
 
 /** A colour in OKLab: lightness 0 to 1, the green–red and blue–yellow axes, and alpha 0 to 1. */
-export type Oklab = readonly [L: number, a: number, b: number, alpha: number]
+export type Oklab = Perceptual.Oklab
 
 /**
  * How two colours blend (`mix`): in premultiplied OKLab (the default, the space `mixMany` blends any number in), or
@@ -304,21 +269,22 @@ const ALPHA_PLACES = 4
 /** The least alpha written as opaque: one that rounds to 1 at `ALPHA_PLACES`. */
 const OPAQUE = 1 - 0.5 * 10 ** -ALPHA_PLACES
 
-/** A blended colour written in a gamut: mapped into it as CSS Color 4 maps colours, then as CSS. */
-const written = (c: Perceptual.Weighted, gamut: Perceptual.Gamut): string => {
-  const [r, g, b] = Perceptual.mapToGamut(c.lab, gamut)
-  const alpha = fixed(c.alpha, ALPHA_PLACES)
+/** A colour written in a gamut: mapped into it as CSS Color 4 maps colours, then as CSS. */
+const written = (c: Oklab, gamut: Perceptual.Gamut): string => {
+  const [r, g, b] = Perceptual.mapToGamut(c, gamut)
+  const alpha = c[3] >= OPAQUE ? undefined : fixed(c[3], ALPHA_PLACES)
   if (gamut === "p3") {
     const body = `${fixed(r, 4)} ${fixed(g, 4)} ${fixed(b, 4)}`
-    return c.alpha >= OPAQUE ? `color(display-p3 ${body})` : `color(display-p3 ${body} / ${alpha})`
+    return alpha === undefined ? `color(display-p3 ${body})` : `color(display-p3 ${body} / ${alpha})`
   }
-  if (c.alpha >= OPAQUE) return hex(r * 255, g * 255, b * 255)
-  return `rgba(${Math.round(toByte(r))}, ${Math.round(toByte(g))}, ${Math.round(toByte(b))}, ${alpha})`
+  return alpha === undefined
+    ? hex(r * 255, g * 255, b * 255)
+    : `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`
 }
 
 /** A colour as OKLab with its alpha (each channel read from 0 to 255, alpha from 0 to 1). */
 export const oklab = (c: Rgba): Oklab => {
-  const [L, a, b] = labOfRgba(c)
+  const [L, a, b] = Perceptual.labOfEncoded([c[0] / 255, c[1] / 255, c[2] / 255], "srgb")
   return [L, a, b, c[3]]
 }
 
@@ -327,10 +293,7 @@ export const oklab = (c: Rgba): Oklab => {
  * when opaque (alpha 1 unless given), `rgba()` otherwise; `#000000` when an input is not finite.
  */
 export const fromOklab = (L: number, a: number, b: number, alpha = 1): string =>
-  written({
-    lab: [L, a, b],
-    alpha: Number.clamp(globalThis.Number.isFinite(alpha) ? alpha : 1, { minimum: 0, maximum: 1 })
-  }, "srgb")
+  written([L, a, b, Number.clamp(finite(alpha) ? alpha : 1, { minimum: 0, maximum: 1 })], "srgb")
 
 /**
  * The blend of any number of colours, each by its weight (scaled to sum to one), in premultiplied OKLab, mapped into
@@ -343,10 +306,12 @@ export const mixMany = (
   weights: ReadonlyArray<number>,
   options?: { readonly gamut?: "srgb" | "p3" | undefined }
 ): Option.Option<string> =>
-  Option.flatMap(
-    Option.all(Array.map(colors, labOf)),
-    (read) =>
-      Option.map(Option.fromNullishOr(Perceptual.blend(read, weights)), (c) => written(c, options?.gamut ?? "srgb"))
+  Option.map(
+    Option.flatMap(
+      Option.all(Array.map(colors, toOklab)),
+      (labs) => Option.fromUndefinedOr(Perceptual.blend(labs, weights))
+    ),
+    (c) => written(c, options?.gamut ?? "srgb")
   )
 
 /**
@@ -361,8 +326,8 @@ export const mix: {
   (from: string, to: string, t: number, options?: MixOptions): Option.Option<string> =>
     options?.space === "oklch"
       ? Option.zipWith(
-        labOf(from),
-        labOf(to),
+        toOklab(from),
+        toOklab(to),
         (p, q) => written(Perceptual.blendLch(p, q, t, options.hue ?? "shorter"), options.gamut ?? "srgb")
       )
       : mixMany([from, to], [1 - t, t], { gamut: options?.gamut })
@@ -374,8 +339,8 @@ export const mix: {
  * None when it does not read.
  */
 export const toGamut = (color: string, gamut: "srgb" | "p3" = "srgb"): Option.Option<string> =>
-  Option.map(labOf(color), (c) => written(c, gamut))
+  Option.map(toOklab(color), (c) => written(c, gamut))
 
 /** A colour this module reads as OKLab with its alpha, nothing clipped (unlike `oklab` of `rgba`); none when not. */
 export const toOklab = (color: string): Option.Option<Oklab> =>
-  Option.map(labOf(color), ({ alpha, lab }): Oklab => [lab[0], lab[1], lab[2], alpha])
+  Option.map(read(color), (c) => "lab" in c ? c.lab : oklab(c.rgba))

@@ -4,7 +4,6 @@
  * crossings, routes restyled, and ends drawn back.
  */
 import * as Geometry from "@effect-diagram/scene/Geometry"
-import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
@@ -13,17 +12,10 @@ import { lines } from "./draw.ts"
 
 export type Pt = readonly [x: number, y: number]
 
-/** Small round marks with their label underneath. */
-export const DOTS: ReadonlyArray<string> = ["sm-circ", "f-circ", "fr-circ", "cross-circ", "hourglass", "bolt"]
-
 /** The room a group's icon takes before its caption: a line of the caption, and 4 px. */
-export const icon = (g: { readonly icon?: string | undefined; readonly text?: Text.Box | undefined }): number =>
-  g.icon === undefined || g.text === undefined ? 0 : g.text.height + 4
-
-/** Shapes whose lines end at their box, not at an outline. */
-export const SQUARE: ReadonlyArray<string> = ["box", "rail", "text", "round", "stadium"]
-
-export const CIRCLE = "M0.5 0C0.78 0 1 0.22 1 0.5C1 0.78 0.78 1 0.5 1C0.22 1 0 0.78 0 0.5C0 0.22 0.22 0 0.5 0Z"
+export const icon = (
+  g: { readonly icon?: string | undefined; readonly text?: { readonly height: number } | undefined }
+): number => g.icon === undefined || g.text === undefined ? 0 : g.text.height + 4
 
 export const v = (a: ArrayLike<number> | undefined, i: number): number => a?.[i] ?? 0
 

@@ -12,6 +12,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 
@@ -98,7 +99,7 @@ export interface Table<M> {
 }
 
 /** A model's spec for the kit, and its parts' own paint. */
-export const specOf = <M extends Titled>(t: Table<M>, model: M) => {
+const read = <M extends Titled>(t: Table<M>, model: M) => {
   const problems: Array<Problem.Problem> = []
   const at = new Map<string | undefined, string>()
   const groups = new Map<string | undefined, string>()
@@ -175,10 +176,12 @@ export const graph = <M extends Titled>(base: Table<M>, own: Partial<Table<M>> =
     })
   }
   const { arrange, engines = Kit.engines, markers, name, narrow, shapes } = t
+  /** Asked for by each form that says what it needs, and by the drawing and its styles. */
+  const specOf = memoize((model: M) => read(t, model))
   const specIn = (model: M, attempt: Diagram.DrawAttempt): Kit.Spec => {
     const said = { type: name, title: model.title, description: model.description ?? describe(model) }
     const words = attempt.settings.edgeLabels === "notes" ? narrow?.(model, attempt) : undefined
-    return { ...specOf(t, model).spec, ...said, shapes, markers, narrow: words }
+    return { ...specOf(model).spec, ...said, shapes, markers, narrow: words }
   }
   const factsOf = (
     model: M,
@@ -200,8 +203,8 @@ export const graph = <M extends Titled>(base: Table<M>, own: Partial<Table<M>> =
       const { prepared } = attempt
       const facts = factsOf(model, attempt)
       const kept = prepared instanceof Measured && Array.every(prepared.from, (f, i) => f === facts[i])
-      const spec = specIn(model, attempt)
-      const scene = Kit.draw(spec, attempt, arrange && ((p) => arrange(model, p)), kept ? prepared.p : undefined)
+      const p = kept ? prepared.p : Kit.prepare(specIn(model, attempt), attempt)
+      const scene = Kit.drawPrepared(p, arrange && ((p) => arrange(model, p)))
       return t.visual === true ? pictured(scene, attempt, Kit.DRAWS) : scene
     },
     forms: arrange === undefined && engines[0] === Layout.layered
@@ -209,6 +212,6 @@ export const graph = <M extends Titled>(base: Table<M>, own: Partial<Table<M>> =
       : forms,
     engines,
     draws: Kit.DRAWS,
-    styles: (model) => specOf(t, model).styles
+    styles: (model) => specOf(model).styles
   }
 }

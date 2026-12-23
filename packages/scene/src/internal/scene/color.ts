@@ -4,13 +4,17 @@
  * any number of colours in premultiplied OKLab. Channels here are linear-light or OKLab numbers; Color.ts reads and
  * writes CSS. No Schema and no Effect.
  */
+import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 
 /** Red, green and blue, 0 to 1, in a space's own (gamma-encoded) numbers. */
 export type Rgb = readonly [r: number, g: number, b: number]
 
 /** OKLab: lightness 0 to 1, then the green–red and blue–yellow axes. */
-export type Lab = readonly [L: number, a: number, b: number]
+export type Lab = readonly [L: number, a: number, b: number, alpha?: number]
+
+/** OKLab and an alpha, 0 to 1. */
+export type Oklab = readonly [L: number, a: number, b: number, alpha: number]
 
 /** The spaces a colour can be mapped into. */
 export type Gamut = "srgb" | "p3"
@@ -23,34 +27,10 @@ export const toLinear = (v: number): number => {
 }
 
 /** Linear light back to the sRGB transfer's 0 to 1. */
-export const toEncoded = (v: number): number => {
+const toEncoded = (v: number): number => {
   const s = Math.sign(v)
   const x = Math.abs(v)
   return s * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
-}
-
-/** Linear sRGB as OKLab (Ottosson's matrices). */
-export const labOfLinear = (r: number, g: number, b: number): Lab => {
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-  ]
-}
-
-/** OKLab as linear sRGB, unclipped. */
-export const linearOfLab = (L: number, a: number, b: number): Rgb => {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-  return [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
-  ]
 }
 
 // dprint-ignore: the two 3 by 3 maps between linear sRGB and linear Display P3 (both D65)
@@ -64,18 +44,32 @@ const apply = (m: ReadonlyArray<number>, [r, g, b]: Rgb): Rgb => [
   (m[6] ?? 0) * r + (m[7] ?? 0) * g + (m[8] ?? 0) * b
 ]
 
-/** OKLab as a gamut's encoded channels, 0 to 1 when inside it, unclipped. */
-export const encodedOfLab = (lab: Lab, gamut: Gamut): Rgb => {
-  const linear = linearOfLab(lab[0], lab[1], lab[2])
-  const [r, g, b] = gamut === "p3" ? apply(P3_OF_SRGB, linear) : linear
-  return [toEncoded(r), toEncoded(g), toEncoded(b)]
+/** OKLab as a gamut's encoded channels, 0 to 1 when inside it, unclipped (Ottosson's matrices). */
+export const encodedOfLab = ([L, a, b]: Lab, gamut: Gamut): Rgb => {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const srgb: Rgb = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+  ]
+  const [red, green, blue] = gamut === "p3" ? apply(P3_OF_SRGB, srgb) : srgb
+  return [toEncoded(red), toEncoded(green), toEncoded(blue)]
 }
 
-/** A gamut's encoded channels as OKLab. */
-export const labOfEncoded = (rgb: Rgb, gamut: Gamut): Lab => {
-  const lin: Rgb = [toLinear(rgb[0]), toLinear(rgb[1]), toLinear(rgb[2])]
-  const [r, g, b] = gamut === "p3" ? apply(SRGB_OF_P3, lin) : lin
-  return labOfLinear(r, g, b)
+/** A gamut's encoded channels as OKLab (the same matrices, turned round). */
+export const labOfEncoded = (rgb: Rgb, gamut: Gamut): readonly [L: number, a: number, b: number] => {
+  const linear: Rgb = [toLinear(rgb[0]), toLinear(rgb[1]), toLinear(rgb[2])]
+  const [r, g, b] = gamut === "p3" ? apply(SRGB_OF_P3, linear) : linear
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  ]
 }
 
 /** OKLab as OKLCH: lightness, chroma and hue in degrees, 0 to 360. */
@@ -86,7 +80,7 @@ export const lchOfLab = ([L, a, b]: Lab): readonly [number, number, number] => [
 ]
 
 /** OKLCH as OKLab. */
-export const labOfLch = (L: number, C: number, H: number): Lab => {
+export const labOfLch = (L: number, C: number, H: number): readonly [L: number, a: number, b: number] => {
   const rad = (H * Math.PI) / 180
   return [L, C * Math.cos(rad), C * Math.sin(rad)]
 }
@@ -148,45 +142,21 @@ export const mapToGamut = (lab: Lab, gamut: Gamut): Rgb => {
   return clipped
 }
 
-/** One colour of a blend: its OKLab and its alpha. */
-export interface Weighted {
-  readonly lab: Lab
-  readonly alpha: number
-}
-
 /**
  * The barycentric blend of colours in premultiplied OKLab: weights scaled to sum to one, each colour's lightness and
  * axes taken at its alpha, the sums divided by the blended alpha. Undefined when the weights do not sum above zero, a
  * weight is not finite, or the counts differ.
  */
-export const blend = (
-  colours: ReadonlyArray<Weighted>,
-  weights: ReadonlyArray<number>
-): Weighted | undefined => {
-  if (colours.length === 0 || colours.length !== weights.length) return undefined
-  let total = 0
-  for (const w of weights) {
-    if (!globalThis.Number.isFinite(w)) return undefined
-    total += w
+export const blend = (colours: ReadonlyArray<Oklab>, weights: ReadonlyArray<number>): Oklab | undefined => {
+  const total = Number.sumAll(weights)
+  if (colours.length !== weights.length || !(total > 0) || !Array.every(weights, globalThis.Number.isFinite)) {
+    return undefined
   }
-  if (!(total > 0)) return undefined
-  let L = 0
-  let a = 0
-  let b = 0
-  let alpha = 0
-  for (let i = 0; i < colours.length; i++) {
-    const c = colours[i]
-    const w = (weights[i] ?? 0) / total
-    if (c === undefined) return undefined
-    const k = w * c.alpha
-    L += k * c.lab[0]
-    a += k * c.lab[1]
-    b += k * c.lab[2]
-    alpha += k
-  }
-  const kept = Number.clamp(alpha, { minimum: 0, maximum: 1 })
-  if (alpha <= 0) return { lab: [0, 0, 0], alpha: 0 }
-  return { lab: [L / alpha, a / alpha, b / alpha], alpha: kept }
+  const shares = Array.zipWith(colours, weights, (c, w) => (w / total) * c[3])
+  const alpha = Number.sumAll(shares)
+  if (alpha <= 0) return [0, 0, 0, 0]
+  const at = (axis: 0 | 1 | 2) => Number.sumAll(Array.zipWith(colours, shares, (c, k) => k * c[axis])) / alpha
+  return [at(0), at(1), at(2), Math.min(1, alpha)]
 }
 
 /**
@@ -194,13 +164,13 @@ export const blend = (
  * shorter or longer arc (a colour without chroma takes the other's hue).
  */
 export const blendLch = (
-  from: Weighted,
-  to: Weighted,
+  from: Oklab,
+  to: Oklab,
   t: number,
   arc: "shorter" | "longer"
-): Weighted => {
-  const p = lchOfLab(from.lab)
-  const q = lchOfLab(to.lab)
+): Oklab => {
+  const p = lchOfLab(from)
+  const q = lchOfLab(to)
   const grey = 1e-4
   const [h0, h1] = p[1] < grey ? [q[2], q[2]] : q[1] < grey ? [p[2], p[2]] : [p[2], q[2]]
   let d = h1 - h0
@@ -209,11 +179,9 @@ export const blendLch = (
     else if (d < -180) d += 360
   } else if (d > 0 && d < 180) d -= 360
   else if (d > -180 && d <= 0) d += 360
-  const alpha = from.alpha + (to.alpha - from.alpha) * t
-  const pre = (v0: number, v1: number) => v0 * from.alpha + (v1 * to.alpha - v0 * from.alpha) * t
+  const alpha = from[3] + (to[3] - from[3]) * t
+  const pre = (v0: number, v1: number) => v0 * from[3] + (v1 * to[3] - v0 * from[3]) * t
   const [L, C] = alpha > 0 ? [pre(p[0], q[0]) / alpha, pre(p[1], q[1]) / alpha] : [0, 0]
-  return {
-    lab: labOfLch(L, Number.max(C, 0), (((h0 + d * t) % 360) + 360) % 360),
-    alpha: Number.clamp(alpha, { minimum: 0, maximum: 1 })
-  }
+  const hue = (((h0 + d * t) % 360) + 360) % 360
+  return [...labOfLch(L, Number.max(C, 0), hue), Number.clamp(alpha, { minimum: 0, maximum: 1 })]
 }

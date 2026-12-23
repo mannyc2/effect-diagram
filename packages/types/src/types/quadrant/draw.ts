@@ -69,18 +69,12 @@ export const lint: ReadonlyArray<Diagram.Lint<QuadrantChart>> = [
       ...Array.map(model.points, (p) => ["points", p.label, p] as const),
       ...Array.map(Record.toEntries(model.classes ?? {}), ([name, c]) => ["classes", name, c] as const)
     ]
-    return Array.flatMap(
-      styled,
-      ([of, name, s]) =>
-        Array.flatMap(
-          ["color", "strokeColor"] as const,
-          (f) =>
-            s[f] === undefined || Chart.cssColor(s[f]) !== undefined ? [] : Chart.warn(
-              "quadrantChart/color",
-              Part.pointer([of, name, f]),
-              `${s[f]} is not a CSS colour; the look's colour is drawn`
-            )
-        )
+    return Chart.colours(
+      "quadrantChart/color",
+      Array.flatMap(
+        styled,
+        ([of, name, s]) => Array.map(["color", "strokeColor"] as const, (f) => [Part.pointer([of, name, f]), s[f]])
+      )
     )
   }
 ]

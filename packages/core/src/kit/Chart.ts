@@ -3,7 +3,7 @@
  *
  * - Words and numbers: a label's widest unbreakable piece (`widest`), and numbers as people write them
  *   (`formatNumber`, `percent`).
- * - Colours by contrast job: a series' colour (`colourOf`, `cssColor`), slices' colours in order (`SLICES`), and per
+ * - Colours by contrast job: a series' colour (`colourOf`, `cssColor`), one that is none (`colours`), slices' colours in order (`SLICES`), and per
  *   look (`paints`, `Paints`) series colours that read as lines, light fills outlined, and label colours that read on
  *   their fill in both schemes.
  * - Arcs as cubics (`arc`), and boxes spread along one axis as near where they want to be as their order and gap

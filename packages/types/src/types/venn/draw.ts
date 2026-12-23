@@ -107,10 +107,7 @@ const lint: ReadonlyArray<Diagram.Lint<Venn>> = [
           `/styles/${i}/on`,
           `the style on ${Array.join(r.on, ", ")} names no set, overlap or text`
         )),
-      ...Array.flatMap(COLOURS, (key) =>
-        r.style[key] === undefined || css(r.style[key]) !== undefined
-          ? []
-          : Chart.warn("venn/color", `/styles/${i}/style/${key}`, `${r.style[key]} is not a CSS colour`))
+      ...Chart.colours("venn/color", Array.map(COLOURS, (key) => [`/styles/${i}/style/${key}`, r.style[key]]))
     ])
   }
 ]
@@ -213,13 +210,9 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
       return margin <= 0 ? 1 : Math.min(GROWTH, (Math.hypot(width, height) / 2 + 4) / (margin * base))
     })
   )
-  const [left, top, right, low] = circles.length === 0 ? [0, 0, 1, 1] : [
-    Number.ReducerMin.combineAll(Array.map(circles, (c) => c.x - c.r)),
-    Number.ReducerMin.combineAll(Array.map(circles, (c) => c.y - c.r)),
-    Number.ReducerMax.combineAll(Array.map(circles, (c) => c.x + c.r)),
-    Number.ReducerMax.combineAll(Array.map(circles, (c) => c.y + c.r))
-  ]
-  const span = right - left
+  const [left, top, span, tall] = circles.length === 0
+    ? [0, 0, 1, 1] as const
+    : S.hull(Array.map(circles, ({ r, x, y }) => [x - r, y - r, 2 * r, 2 * r]))
   const scale = Math.min(base * growth, Math.max(LEAST, s.room) / span)
 
   const tones = s.ink.series(Array.map(circles, () => "bar"))
@@ -280,7 +273,7 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
   // A rule's opacity on a text or the title; a set's and an overlap's is in their paint.
   return Effect.map(
     s.done(describe(model), {
-      plot: [left * scale - beside, top * scale, span * scale + 2 * beside, (low - top) * scale]
+      plot: [left * scale - beside, top * scale, span * scale + 2 * beside, tall * scale]
     }),
     (scene) => ({
       ...scene,

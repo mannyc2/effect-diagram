@@ -142,7 +142,8 @@ const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: ReturnType<typeof 
   for (const [k, value] of Record.toEntries(now)) {
     const path = [...base, k]
     const old = was[k]
-    if (old === undefined) w.push({ op: "add", path, value: Keys.toJson(value) })
+    // Asked of the record itself: every object answers to `toString`.
+    if (!Record.has(was, k)) w.push({ op: "add", path, value: Keys.toJson(value) })
     else if (Keys.isRec(old) && Keys.isRec(value)) fields(path, old, value, w)
     else if (!Keys.same(old, value)) w.push({ op: "replace", path, value: Keys.toJson(value) })
   }

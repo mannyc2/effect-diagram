@@ -8,20 +8,21 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
-import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { presetOf } from "./presets.ts"
 import type * as Motion from "./step.ts"
-import { answers, isStart, isStep, picksIn, type Spot } from "./step.ts"
-import { clipsOf, type Inside, insideOf } from "./timeline.ts"
+import { isStart, isStep, picksIn, type Spot } from "./step.ts"
+import { picker } from "./targets.ts"
+import { clipsOf, insideOf } from "./timeline.ts"
 
 const isText = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Text")
 const isShow = /*#__PURE__*/ isStep("Show")
 const isReveal = /*#__PURE__*/ isStep("Reveal")
 const isHide = /*#__PURE__*/ isStep("Hide")
+const isAlong = /*#__PURE__*/ isStep("Along")
 const isCamera = /*#__PURE__*/ isStep("Camera")
 const isOverlay = /*#__PURE__*/ isStep("Overlay")
 const isCue = /*#__PURE__*/ isStart("Cue")
@@ -105,20 +106,6 @@ export const runsOf = (samples: ReadonlyArray<Sample>): ReadonlyArray<Run> => {
 /** What a frame is checked for: text too small to read, and text outside the safe area; text off the frame is skipped. */
 export const AUDIT_CHECKS = ["small-text", "outside-safe-area"] as const
 
-/** Whether a mark is the subject's: it answers to one of the names, or sits in a group of one, at any depth. */
-const ofSubject = (scene: Scene.Scene, m: Scene.Mark, names: ReadonlyArray<string>): boolean => {
-  if (Array.some(names, (n) => answers(m, n))) return true
-  const seen = new Set<string>()
-  let group = m.group
-  while (group !== undefined && !seen.has(group)) {
-    if (names.includes(group)) return true
-    seen.add(group)
-    const id = group
-    group = Option.getOrUndefined(Array.findFirst(scene.groups ?? [], (g) => g.id === id))?.parent
-  }
-  return false
-}
-
 /**
  * What `Scene.lint` finds in a frame: every text the frame shows checked for its size; and for the safe area, every
  * one, or while the camera zooms in on a subject (`focus`), the subject's alone. A zoom onto a subject crops what is
@@ -131,7 +118,8 @@ const lintAt = (
 ): ReadonlyArray<Problem.Problem> => {
   const opts: Scene.LintOptions = { ...lint, checks: AUDIT_CHECKS, inFrame: true }
   if (subject === undefined || lint.safeArea === undefined) return Scene.lint(scene, opts)
-  const own = Array.filter(scene.marks, (m) => !isText(m) || ofSubject(scene, m, subject))
+  const picks = Array.map(subject, (name) => picker(scene, name))
+  const own = Array.filter(scene.marks, (m) => !isText(m) || Array.some(picks, (picked) => picked(m)))
   return [
     ...Scene.lint(scene, { ...opts, safeArea: undefined }),
     ...Scene.lint({ ...scene, marks: own }, { ...opts, checks: ["outside-safe-area"] })
@@ -146,13 +134,6 @@ const atWork = ({ end, start, step }: Spot, time: number): boolean =>
   time <= end &&
   (time > start || (time === start && (end === start || isReveal(step) || isOverlay(step))))
 
-/** The last to start of the steps `holds` picks, the later given of two at one time; none when it picks none. */
-const latest = (spots: ReadonlyArray<Spot>, holds: (s: Spot) => boolean): Spot | undefined => {
-  let last: Spot | undefined
-  for (const s of spots) if (holds(s) && (last === undefined || s.start >= last.start)) last = s
-  return last
-}
-
 /** The text a problem is at: the one whose id its message opens with, the longest of those that fit. */
 const textOf = (scene: Scene.Scene, { message }: Problem.Problem): Scene.Mark | undefined => {
   let found: Scene.Mark | undefined
@@ -163,96 +144,58 @@ const textOf = (scene: Scene.Scene, { message }: Problem.Problem): Scene.Mark | 
 }
 
 /**
- * The step behind a problem as it first shows at `time`: of those at work then, one that acts
- * on the mark or draws it, the last to start; else the camera, which moves every mark; else the show whose scene
- * shows. None when nothing has been shown.
+ * The step behind a problem as it first shows at `time`, of `spots` in the order they start: of those at work then,
+ * the last that acts on the mark or draws it; else the camera, which moves every mark; else the show whose scene shows.
+ * None when nothing has been shown.
  */
 const behind = (
-  timeline: Motion.Timeline,
+  scene: Scene.Scene,
   spots: ReadonlyArray<Spot>,
   time: number,
   problem: Problem.Problem
-): Spot | undefined => {
-  const scene = timeline.at(time)
+): Option.Option<Spot> => {
   const mark = textOf(scene, problem)
   const acts = ({ start, step }: Spot): boolean => {
     if (mark === undefined || isCamera(step)) return false
-    if (!isOverlay(step)) return ofSubject(scene, mark, Array.map(namesOf(step), ([name]) => name))
+    if (!isOverlay(step)) return Array.some(namesOf(step), ([name]) => picker(scene, name)(mark))
     const drawn = (step.scene ?? step.at)(time - start)
     return Array.some(Scene.isScene(drawn) ? drawn.marks : drawn, (m) => m.id === mark.id)
   }
-  return latest(spots, (s) => atWork(s, time) && acts(s)) ??
-    latest(spots, (s) => isCamera(s.step) && atWork(s, time)) ??
-    latest(spots, (s) => isShow(s.step) && s.start <= time)
+  const working = Array.filter(spots, (s) => atWork(s, time))
+  return Array.findLast(working, acts).pipe(
+    Option.orElse(() => Array.findLast(working, (s) => isCamera(s.step))),
+    Option.orElse(() => Array.findLast(spots, (s) => isShow(s.step) && s.start <= time))
+  )
 }
 
-/** The clip a step is in, as a finding names it: no key when there is none. */
-type Clipped = (spot: Spot | undefined) => Pick<Motion.Finding, "clipId">
-
-/**
- * Problems the frames show, each over the times it shows, from the first frame it shows in to the last, at the clip
- * behind it as it first shows.
- */
-const sampled = (
-  timeline: Motion.Timeline,
-  times: ReadonlyArray<number>,
-  lint: Scene.LintOptions,
-  inside: Inside,
-  clipped: Clipped
-): ReadonlyArray<Motion.Finding> =>
-  Array.map(
-    runsOf(Array.map(times, (t) => ({ at: t, problems: lintAt(timeline.at(t), lint, inside.focus(t)) }))),
-    (run): Motion.Finding => ({
-      start: run.first,
-      end: run.last,
-      problem: run.problem,
-      ...clipped(behind(timeline, inside.spots, run.first, run.problem))
-    })
-  )
-
-/** Names a step gives, each with where it is in the step. */
-type Names = ReadonlyArray<readonly [name: string, at: string]>
-
 /** The names a step gives, each with where it is in the step. */
-const namesOf: (step: Spot["step"]) => Names = /*#__PURE__*/ Match.type<Spot["step"]>().pipe(
-  /*#__PURE__*/ Match.tag(
-    "Reveal",
-    "Hide",
-    "Animate",
-    "Emphasis",
-    (step): Names => Array.map(step.targets, (t, j) => [t, `/targets/${j}`] as const)
-  ),
-  /*#__PURE__*/ Match.tag("Camera", (step): Names =>
-    typeof step.frame === "string" || "width" in step.frame
-      ? []
-      : Array.map(step.frame, (t, j) => [t, `/frame/${j}`] as const)),
-  /*#__PURE__*/ Match.tag("Along", (step): Names => [[step.mark, "/mark"]]),
-  /*#__PURE__*/ Match.orElse((): Names => [])
-)
+const namesOf = (step: Spot["step"]): ReadonlyArray<readonly [name: string, at: string]> => {
+  const all = (names: ReadonlyArray<string>, at: string) => Array.map(names, (name, j) => [name, `${at}/${j}`] as const)
+  if ("targets" in step) return all(step.targets, "/targets")
+  if (isAlong(step)) return [[step.mark, "/mark"]]
+  return isCamera(step) && typeof step.frame !== "string" && !("width" in step.frame) ? all(step.frame, "/frame") : []
+}
 
 /** What a step names that nothing has: a preset no timeline knows, a target or a cue word that is not there. */
-const named = (
-  spot: Spot,
+const missing = (
+  { path, step }: Spot,
   scene: Scene.Scene,
-  options: Motion.TimelineOptions,
-  clipped: Clipped
-): ReadonlyArray<Motion.Finding> => {
-  const { path, step } = spot
-  const found = (problem: Problem.Problem) => ({ start: spot.start, end: spot.end, problem, ...clipped(spot) })
-  const out: Array<Motion.Finding> = []
-  if ((isReveal(step) || isHide(step)) && typeof step.preset === "string") {
-    if (presetOf(step.preset, options.presets) === undefined) {
-      out.push(found(Problem.make("unknown-preset", `${path}/preset`, `no preset is named ${step.preset}`)))
-    }
-  }
-  for (const [name, at] of namesOf(step)) {
-    if (!picksIn(scene, name)) out.push(found(Problem.make("dangling-ref", `${path}${at}`, `nothing is named ${name}`)))
-  }
-  const cue = step.start
-  if (cue !== undefined && isCue(cue) && !Array.some(options.narration ?? [], (w) => w.word === cue.word)) {
-    out.push(found(Problem.make("dangling-ref", `${path}/start/word`, `the narration never says ${cue.word}`)))
-  }
-  return out
+  { narration = [], presets }: Motion.TimelineOptions
+): ReadonlyArray<Problem.Problem> => {
+  const preset = isReveal(step) || isHide(step) ? step.preset : undefined
+  const cue = step.start !== undefined && isCue(step.start) ? step.start.word : undefined
+  return [
+    ...(typeof preset === "string" && presetOf(preset, presets) === undefined
+      ? [Problem.make("unknown-preset", `${path}/preset`, `no preset is named ${preset}`)]
+      : []),
+    ...Array.map(
+      Array.filter(namesOf(step), ([name]) => !picksIn(scene, name)),
+      ([name, at]) => Problem.make("dangling-ref", `${path}${at}`, `nothing is named ${name}`)
+    ),
+    ...(cue !== undefined && !Array.some(narration, (w) => w.word === cue)
+      ? [Problem.make("dangling-ref", `${path}/start/word`, `the narration never says ${cue}`)]
+      : [])
+  ]
 }
 
 /**
@@ -262,26 +205,33 @@ const named = (
  * no clip's); in order of when they start.
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
-  const inside = insideOf(timeline)
-  const fps = fpsOf(options.fps)
-  const frame = timeline.viewport ?? inside.options.viewport
+  const { focus, options: own, settled, spots } = insideOf(timeline)
+  const frame = timeline.viewport ?? own.viewport
   const safeArea = options.safeArea ?? (frame === undefined ? undefined : Viewport.safeBox(frame))
   const lint: Scene.LintOptions = { minText: options.minText, safeArea }
-  const reveal = inside.options.reveal
-  const fallback = typeof reveal === "string" && presetOf(reveal, inside.options.presets) === undefined
-    ? [{
-      start: 0,
-      end: timeline.durationMs,
-      problem: Problem.make("unknown-preset", "/reveal", `no preset is named ${reveal}`)
-    }]
-    : []
   const clips = clipsOf(timeline)
-  const clipped: Clipped = (spot) => {
+  const finding = (start: number, end: number, problem: Problem.Problem, spot?: Spot): Motion.Finding => {
     const clipId = spot === undefined ? undefined : clips[spot.top]?.id
-    return clipId === undefined ? {} : { clipId }
+    return { start, end, problem, ...(clipId !== undefined && { clipId }) }
   }
-  const static_ = Array.flatMap(inside.spots, (s) => named(s, inside.settled(s.start).scene, inside.options, clipped))
-  const edges = Array.flatMap(inside.spots, (s) => [s.start, s.end])
-  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, edges), lint, inside, clipped)
-  return Array.sort([...fallback, ...static_, ...moving], byStart)
+  const { reveal } = own
+  const fallback = typeof reveal === "string" && presetOf(reveal, own.presets) === undefined
+    ? [finding(0, timeline.durationMs, Problem.make("unknown-preset", "/reveal", `no preset is named ${reveal}`))]
+    : []
+  const unnamed = Array.flatMap(
+    spots,
+    (s) => Array.map(missing(s, settled(s.start).scene, own), (problem) => finding(s.start, s.end, problem, s))
+  )
+  const edges = Array.flatMap(spots, (s) => [s.start, s.end])
+  const looks = Array.map(
+    timesOf(timeline.durationMs, fpsOf(options.fps), edges),
+    (t) => ({ at: t, problems: lintAt(timeline.at(t), lint, focus(t)) })
+  )
+  const inOrder = Array.sort(spots, Order.mapInput(Order.Number, (s: Spot) => s.start))
+  const shown = Array.map(
+    runsOf(looks),
+    ({ first, last, problem }) =>
+      finding(first, last, problem, Option.getOrUndefined(behind(timeline.at(first), inOrder, first, problem)))
+  )
+  return Array.sort([...fallback, ...unnamed, ...shown], byStart)
 }

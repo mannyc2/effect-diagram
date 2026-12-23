@@ -73,12 +73,9 @@ export const presetOf = (
   return Option.getOrUndefined(Option.orElse(mine, () => Record.get(known, name)))
 }
 
-const still = (pose: Scene.Pose | undefined): boolean =>
-  pose === undefined ||
-  ((pose.x ?? 0) === 0 && (pose.y ?? 0) === 0 && (pose.rotate ?? 0) === 0 &&
-    (pose.scale === undefined || pose.scale === 1 ||
-      (typeof pose.scale !== "number" && Array.every(pose.scale, (s) => s === 1))) &&
-    (pose.skew === undefined || Array.every(pose.skew, (k) => k === 0)))
+/** Whether a pose holds a target as it is drawn. */
+const still = ({ rotate, scale = 1, skew = [0, 0], x, y }: Scene.Pose): boolean =>
+  Array.every([x, y, rotate, ...skew], (v) => (v ?? 0) === 0) && Array.every(Array.ensure(scale), (s) => s === 1)
 
 /** Every other target turned and moved the other way. */
 const mirrored = (pose: Scene.Pose): Scene.Pose => ({
@@ -111,7 +108,7 @@ export const entrance = (
     draw: p.draw === true,
     fade: clamp01(p.fade ?? 1),
     ease: curveOf(easing ?? p.easing, duration),
-    kinetic: !still(from) || blur > 0 || p.wipe !== undefined
+    kinetic: !still(from ?? {}) || blur > 0 || p.wipe !== undefined
   }
 }
 
@@ -249,20 +246,10 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
   if (s === undefined || n <= 1 || each === 0) return Array.makeBy(n, () => 0)
   const mid = (n - 1) / 2
   const from = s.from ?? "first"
-  const order = from === "random" ? shuffled(n, Math.floor(nonNeg(s.seed, 0))) : undefined
+  const order = from === "random" ? shuffled(n, Math.floor(nonNeg(s.seed, 0))) : []
   const raw = Array.makeBy(n, (i) => {
-    switch (from) {
-      case "last":
-        return n - 1 - i
-      case "center":
-        return Math.abs(i - mid)
-      case "edges":
-        return mid - Math.abs(i - mid)
-      case "random":
-        return order?.[i] ?? i
-      default:
-        return i
-    }
+    const away = Math.abs(i - mid)
+    return { first: i, last: n - 1 - i, center: away, edges: mid - away, random: order[i] ?? i }[from]
   })
   const least = Number.ReducerMin.combineAll(raw)
   const ranks = Array.map(raw, (r) => r - least)
@@ -273,7 +260,6 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
 
 // ── registry ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** The presets a host offers by name (`Motion.Presets`): read by a player and by timelines built with them. */
 /** Presets a host offers by name: what `Motion.register` adds, for players and the timelines built with them. */
 export interface Registry {
   readonly presets: Readonly<Record<string, Look.PosePreset>>

@@ -27,11 +27,16 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
-import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { vi } from "vitest"
 import { isRect } from "../tags.ts"
 import type { Starter } from "./p4.ts"
+import { start } from "./plant.ts"
 import { KNOB, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
+
+vi.mock(
+  "../../../drag/src/internal/drag/view.ts",
+  async (real) => (await import("./rules.ts")).broken(await real<object>())
+)
 
 /** The slider between 50, 150 and 250 whose render of 150 waits on `gate`. */
 const heldBack = (gate: Deferred.Deferred<void>) =>
@@ -73,7 +78,7 @@ describe("Drag session: a render landing at rest fades in", () => {
     Effect.gen(function*() {
       expect(yield* slidOn((target, options) => Drag.start(target, options))).toEqual(SLIDE)
       // Broken: the render shown whole the moment it lands (the engine as first built), the box jumping 100 px at rest.
-      const whole = makeEngine({ ...defaultKernel, fadeIn: false })
+      const whole = start({ landingFade: () => undefined })
       expect(yield* slidOn(whole)).toEqual(Array.replicate(145, SLIDE.length))
     }))
 

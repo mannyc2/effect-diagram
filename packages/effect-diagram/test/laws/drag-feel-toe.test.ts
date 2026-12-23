@@ -41,10 +41,8 @@ import type * as Scene from "effect-diagram/Scene"
 import * as Units from "effect-diagram/Units"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
-import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { sceneAt, slider, stops } from "../drag/slider.ts"
 
 /** The slider at `value`, drawn `scale` times as large, with its lamp: black at 50, white at every other value. */
@@ -84,7 +82,7 @@ const stillAt = (scale: number) =>
  */
 const hurried: Driver = {
   start: (target, options) =>
-    Effect.provide(makeEngine(defaultKernel)(target, options), Drag.layerFeel({ admitMs: Units.Ms.set(109.11) })),
+    Effect.provide(Drag.start(target, options), Drag.layerFeel({ admitMs: Units.Ms.set(109.11) })),
   reach: Drag.reach,
   mainMarks: Drag.mainMarks,
   grabOf: Drag.grabOf,

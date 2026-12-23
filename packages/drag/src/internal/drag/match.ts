@@ -82,10 +82,10 @@ export const activeLeaf = <M, A>(a: Active<M, A>): Leaf<M, A> | undefined => {
 }
 
 /** The match's own id: the shown leaf's key, a vary's or a between's own id, never their numbers or weights. */
-const ownId = <M, A>(m: Memory<M, A>, a: Active<M, A>): string | undefined => {
+const ownId = <M, A>(a: Active<M, A>): string | undefined => {
   switch (a._tag) {
     case "Vary":
-      return m.kernel.varyId(a.vary.id, a.vary.params)
+      return a.vary.id
     case "Blended":
       return a.id
     case "Leaf":
@@ -99,7 +99,7 @@ const ownId = <M, A>(m: Memory<M, A>, a: Active<M, A>): string | undefined => {
 
 /** A match's id (the one shown unless given), after the keys of the starts a switch went through: `""` at the start. */
 export const matchIdOf = <M, A>(m: Memory<M, A>, active: Active<M, A> = m.shown.active): string => {
-  const own = ownId(m, active)
+  const own = ownId(active)
   return Array.join(own === undefined ? m.beforeKeys : [...m.beforeKeys, own], ">")
 }
 
@@ -107,14 +107,14 @@ export const matchIdOf = <M, A>(m: Memory<M, A>, active: Active<M, A> = m.shown.
 const isShown = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => activeLeaf(m.shown.active) === leaf
 
 /**
- * Whether a zone holds the pointer: over the ground its part covers (its hull), and, with hysteresis, while it is shown,
+ * Whether a zone holds the pointer: over the ground its part covers (its hull), and, while it is shown,
  * over that ground as shown and as it started, within the stickiness, so a zone that reflows away from the pointer when
  * its state is drawn never hands back and forth.
  */
 const holds = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): boolean => {
   const g = leaf.geom
   if (g._tag !== "Zone" || g.eff === undefined) return false
-  if (!m.kernel.hysteresis || !isShown(m, leaf)) return zoneGap(g.eff, p, 0) === 0
+  if (!isShown(m, leaf)) return zoneGap(g.eff, p, 0) === 0
   if (g.over?.eff !== g.eff) g.over = { eff: g.eff, zone: zoneOver(g.eff, g.start) }
   return zoneGap(g.over.zone, p, m.feel.stickiness) < Infinity
 }
@@ -299,7 +299,7 @@ const yields = <M, A>(
   holding(c, w) && placeGap(c, w) >= within && (place || (b !== undefined && b.area < w.area && holding(c, b)))
 
 /**
- * The nearest result (`nearestOf`). With hysteresis the one shown keeps winning within `stickiness`, outright while it
+ * The nearest result (`nearestOf`). The one shown keeps winning within `stickiness`, outright while it
  * is within `lockPast` of the pointer, and under tremor while it is a pick at all; at the first match the start's own
  * state is the one shown (drag-semantics 1). Off tremor, never against a state drawn at its place, at its gap: two
  * states the pointer cannot tell apart have no boundary between them for a hold to keep, and are the first listed's
@@ -314,7 +314,6 @@ const pick = <M, A>(
   lockPast: number
 ): number => {
   const { best, place } = nearestOf(c, results, stickiness)
-  if (!c.m.kernel.hysteresis) return best
   const b = results[best]
   const gap = b?.gap ?? Infinity
   const was = c.m.winners.get(path) ??
@@ -534,7 +533,7 @@ const evalCustom = <M, A>(
   const results = childResults(c, s.nodes, path)
   const near = nearOf(results)
   const was = c.m.winners.get(path)
-  const held = c.hold && c.m.kernel.hysteresis && was !== undefined && (results[was]?.gap ?? Infinity) < Infinity
+  const held = c.hold && was !== undefined && (results[was]?.gap ?? Infinity) < Infinity
   const chosen = held ? Option.fromUndefinedOr(was) : s.choose({
     pointer: c.pointer,
     distancesPx: Array.map(results, (r) => r.gap / c.m.feel.scale),
@@ -575,17 +574,14 @@ const letGo = <M, A>(c: Ctx<M, A>, side: string): void => {
 
 /**
  * The background past `gapOut` from the nearest target below, handed back inside `gapIn` (hysteresis, so a pointer on
- * the boundary never chatters); under tremor, whichever is on stays on. Without hysteresis it turns at `gapOut`. The
+ * the boundary never chatters); under tremor, whichever is on stays on. The
  * side not shown lets go of its picks.
  */
 const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>, path: string): Result<M, A> => {
   const r = evaluate(c, s.node, `${path}.s`)
   const wasFar = c.m.shown.far.has(path)
-  const hysteresis = c.m.kernel.hysteresis
   const [inside, outside] = gapsOf(c, s)
-  const near = hysteresis && c.hold
-    ? !wasFar
-    : r.near <= (hysteresis && wasFar ? inside : outside)
+  const near = c.hold ? !wasFar : r.near <= (wasFar ? inside : outside)
   letGo(c, near ? `${path}.b` : `${path}.s`)
   if (near) return r
   c.mods.far.add(path)

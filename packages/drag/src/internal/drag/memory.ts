@@ -11,7 +11,6 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type { Choice, FeelConfig, Grab, Preview } from "./dragTypes.ts"
 import { type Zone, zoneRound } from "./hull.ts"
-import type { Kernel } from "./kernel.ts"
 import { fitsConstraint, type Join, type Keyed, nudged, type Params, type VaryNode, type WrittenNode } from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
 import { isChecked, isDrawnStatus, isEndGrab, isLeaf, isPathMark, isRefused } from "./tags.ts"
@@ -308,7 +307,6 @@ export interface Memory<M, A> {
   readonly heldAfter: ((part: string, action: A, grab: Grab, state: M) => string) | undefined
   readonly feel: FeelPx
   readonly solver: VarySolverShape
-  readonly kernel: Kernel
   /** Where the undrawn leaves' targets are known at the press, for picking the next render (`Scene.index`). */
   readonly targets: Scene.Scene
   /** The pointer the match last ran at, in the scene's space. */

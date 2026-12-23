@@ -78,8 +78,8 @@ export interface PointerSample {
 
 /**
  * A `vary`'s solve: its numbers, `scale` screen px per unit each, the grabbed point's miss in px at some numbers, and
- * constraints, each met where it is at most `tolerance`. Plain, not Effects: the solve runs inside the actor's kernel
- * step, many residuals a move.
+ * constraints, each met where it is at most `tolerance`. Plain, not Effects: the solve runs inside a drag's turn, many
+ * residuals a move.
  */
 export interface VaryProblem {
   readonly params: ReadonlyArray<number>

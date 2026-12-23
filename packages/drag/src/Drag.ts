@@ -18,7 +18,7 @@
  * to a state, how a state draws, and which spec a press drags (`target` makes one where a drag's actions are its
  * states).
  *
- * A session (`start`) is a single-owner actor: one fiber owns the kernel's memory and takes a turn at a time, an ask
+ * A session (`start`) is a single-owner actor: one fiber owns the drag's memory and takes a turn at a time, an ask
  * (`drop`, `cancel`, `rebase`) before a landed render, and that before the newest move (one it overtook is let go). The
  * renders run behind the pointer, nearest first, each on a fiber of its own that posts its result to the actor, and
  * the pointer pays for every change: a target read from a render glides from its guess at most a third of `admitPx` a

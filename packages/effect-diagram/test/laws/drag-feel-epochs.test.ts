@@ -15,10 +15,8 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
-import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { continuous, knobAt, sceneAt, type Slider, slider } from "../drag/slider.ts"
 
 /** From 50, the nearest of 50 and the switch to 150, which follows the value from there. */
@@ -39,7 +37,7 @@ const cases = [{ state: { value: 50 }, scene: sceneAt(50) }]
 
 /** The real engine, as the suite drives it. */
 const real: Driver = {
-  start: makeEngine(defaultKernel),
+  start: (target, options) => Drag.start(target, options),
   reach: Drag.reach,
   mainMarks: Drag.mainMarks,
   grabOf: Drag.grabOf,

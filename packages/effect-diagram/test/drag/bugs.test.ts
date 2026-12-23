@@ -1,8 +1,7 @@
 /**
  * The five engine bugs the audit found in p4's session (`v2/p4-drag`), each a check the actor passes and an engine
- * broken just so fails, in one test: the broken engine is the real one with one kernel seam swapped
- * (`internal/drag/kernel.ts`, planted through `makeEngine`) or, where the bug was p4's concurrency rather than a rule,
- * a small stand-in with p4's shape (`p4.ts`). On the slider (`slider.ts`), every answer worked by hand.
+ * broken just so fails, in one test: the broken engine is the real one with the fault planted from outside
+ * (`plant.ts`) or, where the bug was p4's concurrency rather than a rule, a small stand-in with p4's shape (`p4.ts`). On the slider (`slider.ts`), every answer worked by hand.
  *
  * 1. Memory shared across fibers: a drop or a rebase read the memory, waited, and acted while moves on other fibers
  *    went on changing it. Swept over interleavings, the actor's drop answers the last preview's choice and a rebase
@@ -28,15 +27,27 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Stream from "effect/Stream"
-import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
-import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
+import * as TxRef from "effect/TxRef"
 import { latched, shared, type Starter } from "./p4.ts"
+import { start as planted } from "./plant.ts"
 import { pressAt, sample, sceneAt, type Slider, slider, stampOf, STOPS, stops } from "./slider.ts"
 
 /** The real engine, as every caller gets it. */
 const real: Starter = (target, options) => Drag.start(target, options)
-/** The real engine with one seam of its kernel swapped. */
-const mutant = (seam: Partial<Kernel>): Starter => makeEngine({ ...defaultKernel, ...seam })
+/** The real engine, whoever waits for it to settle woken by each move too, as a status written every turn would. */
+const wakeful: Starter = (target, options) =>
+  Effect.gen(function*() {
+    const moves = yield* TxRef.make(0)
+    const session = yield* Drag.start(target, options)
+    return {
+      ...session,
+      move: (sample) => Effect.andThen(session.move(sample), TxRef.update(moves, Number.increment)),
+      awaitSettled: Effect.tx(Effect.andThen(TxRef.get(moves), session.awaitSettled))
+    }
+  })
+/** The real engine, each render drawn from the press's scene, whatever scene the drag says to draw from. */
+const fromPress: Starter = (target, options) =>
+  Drag.start({ ...target, render: (state) => target.render(state, options.scene) }, options)
 
 const turns = (n: number) => Effect.forEach(Array.range(1, n), () => Effect.yieldNow, { concurrency: 1, discard: true })
 
@@ -151,7 +162,7 @@ describe("p4's session bugs, held off by the actor", () => {
         }))
       // Its first run found the drag busy; the render landing woke it once, and nothing else did.
       expect(yield* runs(real)).toBe(2)
-      expect(yield* runs(mutant({ writeStatus: () => true }))).toBeGreaterThan(2)
+      expect(yield* runs(wakeful)).toBeGreaterThan(2)
     }))
 
   it.effect("4. a match per coalesced point: a move is matched at each point a host merged into it, then at its own, as the samples would be; they feed the velocity too", () =>
@@ -180,8 +191,13 @@ describe("p4's session bugs, held off by the actor", () => {
         velocity: { x: -7.65625, y: 0 }
       })
       // Matched at 97 alone, the move never sees the stop it passed: there the start's stop is 47 px off and 150's 53.
-      const atItsOwn = mutant({ matched: (s) => [{ at: s.at, t: s.t }] })
-      expect(yield* moved(atItsOwn)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "", velocity: { x: -7.65625, y: 0 } })
+      // Its velocity is the line's through the press and 97: 47 px in 32 ms.
+      expect(yield* moved(planted({ uncoalesced: true }))).toEqual({
+        pointerSeq: 1,
+        epoch: 0,
+        matchId: "",
+        velocity: { x: 1.46875, y: 0 }
+      })
     }))
 
   it.effect("5. a stale pre-rebase scene: every render after a rebase draws from the rebase's scene", () =>
@@ -211,12 +227,12 @@ describe("p4's session bugs, held off by the actor", () => {
         }))
       // From 60 the only stop to draw is 160 (60 is the start, drawn already).
       expect(yield* drawn(real)).toEqual({ values: [160], fromEdited: true })
-      expect(yield* drawn(mutant({ drawFrom: (press) => press }))).toEqual({ values: [160], fromEdited: false })
+      expect(yield* drawn(fromPress)).toEqual({ values: [160], fromEdited: false })
     }))
 
-  it.effect("the checks' mutants are the real engine but for their seam", () =>
+  it.effect("a drag with no fault planted is the real one", () =>
     Effect.gen(function*() {
-      const s = yield* mutant({})(slider({ spec: () => stops() }), pressAt(50))
+      const s = yield* planted({})(slider({ spec: () => stops() }), pressAt(50))
       yield* s.move(sample(140, 1))
       yield* s.awaitSettled
       expect(Option.map(Option.some(yield* s.latest), stampOf)).toEqual(

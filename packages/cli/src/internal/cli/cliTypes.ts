@@ -1,21 +1,20 @@
 /**
  * What `Cli` shares with its implementation: what the command needs from its host, the import the host hands in, the
- * config file's slots and their error, the error of render and film, the capabilities it lists, and the shapes the
- * subcommands pass between them. `Cli` re-exports the public ones.
+ * config file's slots, the command's one failure, the capabilities it lists, and the shapes the subcommands pass
+ * between them. `Cli` re-exports the public ones.
  */
 import type * as Agent from "@effect-diagram/agent/Agent"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Text from "@effect-diagram/text/Text"
-import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
 import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import type * as HttpClient from "effect/http/HttpClient"
-import type * as Layer from "effect/Layer"
-import * as Match from "effect/Match"
+import * as Layer from "effect/Layer"
 import type * as Option from "effect/Option"
-import type * as Path from "effect/Path"
+import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Predicate from "effect/Predicate"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -33,7 +32,7 @@ export class ConfigImport extends /*#__PURE__*/ Context.Service<ConfigImport, (u
 
 /**
  * What the subcommands need: the verbs', files, paths, stdio, a process spawner for ffmpeg, and the import. A
- * rasterizer is optional (PAT-03): draw and diff find one, and render and film fail without one (`NoRasterizer`),
+ * rasterizer is optional (PAT-03): draw and diff find one, and render and film fail without one (`no-rasterizer`),
  * unless film writes SVG.
  */
 export type CliRequirements =
@@ -80,31 +79,41 @@ export type Registry = "types" | "engines"
  */
 export type SlotLayer = Layer.Layer<never, unknown, CliRequirements | HttpClient.HttpClient>
 
+const Slotted = /*#__PURE__*/ Schema.optional(
+  /*#__PURE__*/ Schema.declare((u: unknown): u is SlotLayer => Layer.isLayer(u), { expected: "a Layer" })
+)
+const Names = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.Literal(true),
+  /*#__PURE__*/ Schema.Array(Schema.String)
+])
+
 /**
  * The default export of `effect-diagram.config.ts`: a record of slots, each one layer, so the loader can check each
  * against what it promises (PAT-02). `override` names what a registry slot may replace: names the host already serves
  * (a built-in type, or an engine a served type ships), per registry, or `true` for all of them.
  */
-export interface Config {
+export const ConfigSchema = /*#__PURE__*/ Schema.Struct({
   /** The faces text is measured with and embedded in: holds `Text.Fonts` (its `Text.TextMetrics` read from them). */
-  readonly fonts?: SlotLayer | undefined
+  fonts: Slotted,
   /** Where images come from: holds `Assets.Assets`. */
-  readonly assets?: SlotLayer | undefined
+  assets: Slotted,
   /** What makes PNGs: holds `Png.Rasterizer`. */
-  readonly rasterizer?: SlotLayer | undefined
+  rasterizer: Slotted,
   /** Layout engines offered by name: registers in `Layout.Engines` (`Layout.register`). */
-  readonly engines?: SlotLayer | undefined
+  engines: Slotted,
   /** The types served: registers in `Diagram.Types` (`Diagram.register`). */
-  readonly types?: SlotLayer | undefined
+  types: Slotted,
   /** What a registry slot may replace of what the host serves: names, per registry, or `true` for all. */
-  readonly override?:
-    | true
-    | {
-      readonly types?: true | ReadonlyArray<string> | undefined
-      readonly engines?: true | ReadonlyArray<string> | undefined
-    }
-    | undefined
-}
+  override: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Union([
+    /*#__PURE__*/ Schema.Literal(true),
+    /*#__PURE__*/ Schema.Struct({
+      types: /*#__PURE__*/ Schema.optional(Names),
+      engines: /*#__PURE__*/ Schema.optional(Names)
+    })
+  ]))
+})
+/** A config file's default export, as `ConfigSchema` reads it. */
+export type Config = typeof ConfigSchema.Type
 
 /** A thrown value or a failure as text: its message, else its reason (`PngError`, `FontError`), else itself. */
 export const messageOf = (u: unknown): string =>
@@ -119,195 +128,51 @@ export const messageOf = (u: unknown): string =>
 /** A message as the one line the command says: its line breaks, and the space around them, as "; ". */
 export const oneLine = (text: string): string => String.replace(String.trim(text), /\s*\n\s*/g, "; ")
 
-const SlotName = /*#__PURE__*/ Schema.Literals(slots)
-
-/** The module did not import: it is missing, or it threw. */
-export class NotLoaded
-  extends /*#__PURE__*/ Schema.TaggedClass<NotLoaded, { readonly "~effect-diagram/cli/NotLoaded": unique symbol }>()(
-    "NotLoaded",
-    {
-      cause: /*#__PURE__*/ Schema.Defect()
-    }
-  )
-{}
-
-/** The module's default export is not a record of slots. */
-export class NotAConfig
-  extends /*#__PURE__*/ Schema.TaggedClass<NotAConfig, { readonly "~effect-diagram/cli/NotAConfig": unique symbol }>()(
-    "NotAConfig",
-    {
-      message: Schema.String
-    }
-  )
-{}
-
-/** A slot's layer failed as it was built. */
-export class BuildFailed extends /*#__PURE__*/ Schema.TaggedClass<
-  BuildFailed,
-  { readonly "~effect-diagram/cli/BuildFailed": unique symbol }
->()("BuildFailed", {
-  slot: SlotName,
-  cause: /*#__PURE__*/ Schema.Defect()
-}) {}
-
-/** A slot's layer built, but holds no `service`, what the slot promises. */
-export class Missing
-  extends /*#__PURE__*/ Schema.TaggedClass<Missing, { readonly "~effect-diagram/cli/Missing": unique symbol }>()(
-    "Missing",
-    {
-      slot: SlotName,
-      service: Schema.String
-    }
-  )
-{}
-
-/** A registry slot registers names the host already serves, which the config's `override` does not name. */
-export class Clash
-  extends /*#__PURE__*/ Schema.TaggedClass<Clash, { readonly "~effect-diagram/cli/Clash": unique symbol }>()("Clash", {
-    slot: /*#__PURE__*/ Schema.Literals(["types", "engines"]),
-    names: /*#__PURE__*/ Schema.Array(Schema.String)
-  })
-{}
-
-const quoted = (names: ReadonlyArray<string>): string => Array.join(Array.map(names, (n) => `"${n}"`), ", ")
-
-/** Why a config file failed, after its name. */
-const configWhy = /*#__PURE__*/ Match.typeTags<NotLoaded | NotAConfig | BuildFailed | Missing | Clash, string>()({
-  NotLoaded: (r) => `cannot import it: ${messageOf(r.cause)}`,
-  NotAConfig: (r) => `not a config: ${r.message}`,
-  BuildFailed: (r) => `the ${r.slot} slot failed: ${messageOf(r.cause)}`,
-  Missing: (r) => `the ${r.slot} slot provides no ${r.service}`,
-  Clash: (r) =>
-    `the ${r.slot} slot registers ${Array.join(r.names, ", ")}, which the host already serves; ` +
-    `to replace ${r.names.length === 1 ? "it" : "them"}, add override: { ${r.slot}: [${quoted(r.names)}] }`
-})
-
-const configSaid = (file: string, r: NotLoaded | NotAConfig | BuildFailed | Missing | Clash): string =>
-  `${file}: ${configWhy(r)}`
-
-/**
- * The config file failed: it did not import, is not a record of slots, or a slot failed to build, broke its promise
- * or took a name the host serves. Its message names the file and the slot, and is the one line the command says.
- */
-export class ConfigFileError extends /*#__PURE__*/ Schema.TaggedError<
-  ConfigFileError,
-  { readonly "~effect-diagram/cli/ConfigFileError": unique symbol }
->()("ConfigFileError", {
-  file: Schema.String,
-  reason: /*#__PURE__*/ Schema.Union([NotLoaded, NotAConfig, BuildFailed, Missing, Clash])
+/** Why the command stopped: `code` tells the reasons apart, and `message` is the one line the command says. */
+export class CliFailure extends /*#__PURE__*/ Schema.TaggedError<
+  CliFailure,
+  { readonly "~effect-diagram/cli/CliFailure": unique symbol }
+>()("CliFailure", {
+  code: /*#__PURE__*/ Schema.Literals([
+    // The config file: it did not import, is no record of slots, or a slot failed, held nothing or took a name.
+    "not-loaded",
+    "not-a-config",
+    "build-failed",
+    "missing",
+    "clash",
+    // Filming: nothing to rasterize, encode or film with, nothing to film, or nowhere to write.
+    "no-rasterizer",
+    "no-encoder",
+    "video-failed",
+    "no-frames",
+    "not-animation",
+    "to-terminal",
+    "out-taken"
+  ]),
+  message: Schema.String,
+  cause: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Defect())
 }) {
-  override get message(): string {
-    return oneLine(configSaid(this.file, this.reason))
-  }
   override get [CliError.userMessage](): string {
     return this.message
   }
 }
 
-/** The encoder is not on PATH. */
-export class NoEncoder
-  extends /*#__PURE__*/ Schema.TaggedClass<NoEncoder, { readonly "~effect-diagram/cli/NoEncoder": unique symbol }>()(
-    "NoEncoder",
-    {
-      program: Schema.String
-    }
-  )
-{}
+/** A failure of the command, its message on one line. */
+export const failure = (code: CliFailure["code"], message: string, cause?: unknown): CliFailure =>
+  new CliFailure({ code, message: oneLine(message), cause })
 
-/** The host's `Video.Encoder` could not write the video, and said why. */
-export class VideoFailed extends /*#__PURE__*/ Schema.TaggedClass<
-  VideoFailed,
-  { readonly "~effect-diagram/cli/VideoFailed": unique symbol }
->()("VideoFailed", {
-  reason: Schema.String
-}) {}
+/** Why a module was not imported, said of its file. */
+export const notImported = (file: string, code: CliFailure["code"]) => (cause: unknown): CliFailure =>
+  failure(code, `${file}: cannot import it: ${messageOf(cause)}`, cause)
 
-/** The animation gave no frame. */
-export class NoFrames
-  extends /*#__PURE__*/ Schema.TaggedClass<NoFrames, { readonly "~effect-diagram/cli/NoFrames": unique symbol }>()(
-    "NoFrames",
-    {}
-  )
-{}
-
-/**
- * A module's default export is not what the command films (render's `Frames.Seekable`, film's film), or the module did
- * not import.
- */
-export class NotAnimation extends /*#__PURE__*/ Schema.TaggedClass<
-  NotAnimation,
-  { readonly "~effect-diagram/cli/NotAnimation": unique symbol }
->()("NotAnimation", {
-  file: Schema.String,
-  why: Schema.String
-}) {}
-
-/** Raw frames asked for on a stdout that is a terminal. */
-export class ToTerminal
-  extends /*#__PURE__*/ Schema.TaggedClass<ToTerminal, { readonly "~effect-diagram/cli/ToTerminal": unique symbol }>()(
-    "ToTerminal",
-    {}
-  )
-{}
-
-/** Where frames were to go is a file, or a folder holding more than the command's frames: it replaces neither. */
-export class OutTaken
-  extends /*#__PURE__*/ Schema.TaggedClass<OutTaken, { readonly "~effect-diagram/cli/OutTaken": unique symbol }>()(
-    "OutTaken",
-    {
-      path: Schema.String,
-      why: Schema.String
-    }
-  )
-{}
-
-/** No rasterizer is provided, and the frames asked for need one: the message names the layers that provide one. */
-export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<
-  NoRasterizer,
-  { readonly "~effect-diagram/cli/NoRasterizer": unique symbol }
->()("NoRasterizer", {}) {}
-
-const renderSaid = /*#__PURE__*/ Match.typeTags<
-  NoEncoder | VideoFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer,
-  string
->()({
-  NoEncoder: (r) => `${r.program} is not on PATH: install ${r.program}, or write PNG frames with --to png`,
-  VideoFailed: (r) => `the video was not written: ${r.reason}`,
-  NoFrames: () => "the animation has no frames",
-  NotAnimation: (r) => `${r.file}: ${r.why}`,
-  ToTerminal: () =>
-    "--to rgba writes raw frames for a pipe, and stdout is a terminal: pipe it into a program, or use --to png",
-  OutTaken: (r) => `${r.path} ${r.why}`,
-  NoRasterizer: () =>
-    "no rasterizer to film frames with: provide Png.layerWasm, Png.layerWasmPool or Png.layerNative " +
-    "(a config's rasterizer slot holds one)"
+/** A module's exports, imported by its file's URL through the host's `ConfigImport`. */
+export const importFile = /*#__PURE__*/ Effect.fnUntraced(function*(file: string, code: CliFailure["code"]) {
+  const path = yield* Path.Path
+  const importer = yield* ConfigImport
+  const failed = notImported(file, code)
+  const url = yield* Effect.mapError(path.toFileUrl(path.resolve(file)), failed)
+  return yield* Effect.tryPromise({ try: () => importer(url.href), catch: failed })
 })
-
-/**
- * Rendering or filming failed: no rasterizer, no encoder, the encoder failed, no frames, nothing to film in a module,
- * or nowhere to write.
- */
-export class RenderError extends /*#__PURE__*/ Schema.TaggedError<
-  RenderError,
-  { readonly "~effect-diagram/cli/RenderError": unique symbol }
->()("RenderError", {
-  reason: /*#__PURE__*/ Schema.Union([
-    NoEncoder,
-    VideoFailed,
-    NoFrames,
-    NotAnimation,
-    ToTerminal,
-    OutTaken,
-    NoRasterizer
-  ])
-}) {
-  override get message(): string {
-    return oneLine(renderSaid(this.reason))
-  }
-  override get [CliError.userMessage](): string {
-    return this.message
-  }
-}
 
 /** A diagram file: what the verb reads, and the form it is written back in. */
 export interface Read {

@@ -402,9 +402,9 @@ describe("the seed, a slice's first cause", () => {
   })
 
   it("is a hung draw's too: its passes' own, read from the spans still open", () => {
-    const breadcrumbs: ReadonlyArray<Observe.BreadcrumbRecord> = [
-      { traceId: "t", spanId: "root", name: "soak", startMs: 0, attributes: { seed: 710020 } },
-      { traceId: "t", spanId: "d", parentSpanId: "root", name: "draw", startMs: 0, attributes: {} }
+    const breadcrumbs: ReadonlyArray<Observe.SpanData> = [
+      { trace: "t", id: "root", name: "soak", start: 0, ms: 0, ok: true, attrs: { seed: 710020 } },
+      { trace: "t", id: "d", parent: "root", name: "draw", start: 0, ms: 0, ok: true, attrs: {} }
     ]
     expect(seeds(Observe.slice(bundleOf([pass(0, "d")], { breadcrumbs }), "m0"))).toEqual([
       ["seed 710020", { seed: 710020 }, ["pass"]]

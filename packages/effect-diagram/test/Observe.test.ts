@@ -63,7 +63,6 @@ const examples: ReadonlyArray<Observe.Event> = [
   { _tag: "MotionFrame", source: "player", frame: 1, dtMs: 16.5, budgetMs: 16.5, dropped: 0, driftMs: 0.25 },
   { _tag: "BoardCommit", attempt: 1, retries: 0, outcome: "committed", conflicts: 0, rounds: 1, ms: 2 },
   { _tag: "EventLogSync", op: "push", entries: 3, lagMs: 1 },
-  { _tag: "PoolSample", pool: "png", op: "acquire", idle: 1, used: 1, acquiring: 0, pending: 0, max: 2, waitMs: 0.5 },
   { _tag: "FiberEvent", fiber: "#2", op: "start", parent: "#1" },
   { _tag: "ScopeEvent", scope: "render", op: "close", ms: 4, finalizers: 2, exit: "Success" },
   { _tag: "LogLine", level: "Info", message: "hi", fiber: "#1", annotations: { k: 1, ok: true } },
@@ -137,15 +136,15 @@ describe("FlightRecorder", () => {
     }))
 
   it("freezes on a trigger: keeps what led up to it, refuses and counts what follows, until thawed", () => {
-    const froze: Array<number> = []
+    const froze: Array<number | undefined> = []
     const r = Observe.ringBuffer({
       capacity: 4,
       mask: Observe.ALL,
       now: () => 0,
       freezeOn: ["Failure"],
-      onFreeze: (_, entry) => froze.push(entry.seq)
+      onFreeze: (_, entry) => froze.push(entry?.seq)
     })
-    const failure = examples[16] ?? pass0
+    const failure = examples[15] ?? pass0
     r.emit(cacheHit)
     r.emit(pass0)
     r.emit(failure)
@@ -527,7 +526,7 @@ describe("logs, failures and scopes", () => {
       })
       expect(logfmt[0]).toMatch(
         new RegExp(
-          `^timestamp=1970-01-01T00:00:00.000Z level=INFO fiber_id=#\\d+ trace_id=${span.traceId} span_id=${span.spanId} trace_flags=01 message=hello k=1$`
+          `^timestamp=1970-01-01T00:00:00.000Z level=INFO fiber=#\\d+ message=hello k=1 trace_id=${span.traceId} span_id=${span.spanId} trace_flags=01$`
         )
       )
     }))

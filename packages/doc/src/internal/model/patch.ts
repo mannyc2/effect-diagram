@@ -45,20 +45,33 @@ type Indexed =
     | { readonly op: "remove" }
   )
 
-/** Applies one operation whose path is already an RFC 6901 index pointer (boundary adapter around throwing `JsonPatch.apply`). */
-export const stepAt = (doc: Schema.Json, op: Operation, path: string): Result.Result<Schema.Json, string> => {
-  try {
-    return Result.succeed(JsonPatch.apply([{ ...op, path }], doc))
-  } catch (e) {
-    return Result.fail(`${op.op} at ${op.path}: ${Keys.errorMessage(e)}`)
+/** The document a patch leaves and its operations on index paths, or the operation that does not apply and why. */
+type Landed = Result.Result<
+  { readonly doc: Schema.Json; readonly ops: Patch },
+  { readonly op: Operation | undefined; readonly message: string }
+>
+
+/** Applies each operation in turn, its id-pointer resolved first; `Result` keeps a string root apart from an error. */
+const land = (colls: ReadonlyArray<Keys.Coll>, doc: Schema.Json, patch: Patch): Landed => {
+  let at = doc
+  const ops: Array<Operation> = []
+  for (const op of patch) {
+    const path = Keys.resolvePath(colls, at, op.path)
+    if (path === undefined) return Result.fail({ op, message: `${op.path} names no part` })
+    const next = { ...op, path }
+    try {
+      at = JsonPatch.apply([next], at)
+    } catch (e) {
+      return Result.fail({ op, message: `${op.op} at ${op.path}: ${Keys.errorMessage(e)}` })
+    }
+    ops.push(next)
   }
+  return Result.succeed({ doc: at, ops })
 }
 
-/** One operation on a JSON document, its id-pointer resolved first; `Result` keeps valid string roots distinct from errors. */
-const step = (colls: ReadonlyArray<Keys.Coll>, doc: Schema.Json, op: Operation): Result.Result<Schema.Json, string> => {
-  const path = Keys.resolvePath(colls, doc, op.path)
-  return path === undefined ? Result.fail(`${op.path} names no part`) : stepAt(doc, op, path)
-}
+/** Applies a patch with no check, resolving id-pointers against the document as it changes. */
+export const apply = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: Patch): Landed =>
+  Keys.isJson(doc) ? land(colls, doc, patch) : Result.fail({ op: patch[0], message: "the document is not JSON" })
 
 /**
  * Writes a patch over a working copy of `doc`: each operation's path is turned into tokens against the copy as it is
@@ -73,26 +86,14 @@ export const writer = (colls: ReadonlyArray<Keys.Coll>, doc: unknown) => {
     doc: (): unknown => at ?? doc,
     /** An index path becomes tokens here; a pointer (a fix found against the copy as it stands) is kept. */
     push: (op: Indexed | Operation): boolean => {
-      const path = typeof op.path === "string" ? op.path : Keys.tokenPath(colls, at ?? doc, op.path, op.op === "add")
-      const next = { ...op, path }
       if (at === undefined) return false
-      const r = step(colls, at, next)
-      if (Result.isFailure(r)) return false
-      at = r.success
+      const path = typeof op.path === "string" ? op.path : Keys.tokenPath(colls, at, op.path, op.op === "add")
+      const next = { ...op, path }
+      const landed = land(colls, at, [next])
+      if (Result.isFailure(landed)) return false
+      at = landed.success.doc
       out.push(next)
       return true
     }
   }
-}
-
-/** Applies a patch with no check, resolving id-pointers against the document as it changes. */
-export const apply = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: Patch) => {
-  if (!Keys.isJson(doc)) return { at: 0, message: "the document is not JSON" }
-  let at: Schema.Json = doc
-  for (const [i, op] of patch.entries()) {
-    const r = step(colls, at, op)
-    if (Result.isFailure(r)) return { at: i, message: r.failure }
-    at = r.success
-  }
-  return { doc: at }
 }

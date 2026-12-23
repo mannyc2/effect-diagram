@@ -8,6 +8,7 @@ import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
+import { Mindmap } from "effect-diagram/types/mindmap"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -31,6 +32,8 @@ const problemsOf = (r: Result.Result<unknown, Problem.DiagramError>): ReadonlyAr
   Result.isFailure(r) && "problems" in r.failure.reason ? r.failure.reason.problems : []
 
 const lines = (patch: Patch.Patch): ReadonlyArray<string> => Array.map(patch, (op) => `${op.op} ${op.path}`)
+
+const readMindmap = Schema.decodeResult(Schema.fromJsonString(Mindmap.schema))
 
 describe("Patch.apply", () => {
   // Well formed, so only applying it fails, at its own path: what a second, malformed operation must preempt.
@@ -203,13 +206,29 @@ describe("Patch.diff and Patch.invert", () => {
     expect(Patch.diff(Toy)(example, example)).toEqual([])
   })
 
+  it("tells a key every object inherits from one the model holds", () => {
+    // As a file gives it: `__proto__` is a key of its own there.
+    const named = (...keys: ReadonlyArray<string>): typeof Mindmap.schema.Type =>
+      Result.getOrThrow(readMindmap(
+        `{"nodes":[],"look":{"types":{${Array.join(Array.map(keys, (k) => `"${k}":{}`), ",")}}}}`
+      ))
+    for (const key of ["toString", "constructor", "__proto__"]) {
+      const patch = Patch.diff(Mindmap)(named("a"), named("a", key))
+      expect(patch).toEqual([{ op: "add", path: `/look/types/${key}`, value: {} }])
+      const back = Patch.invert(Mindmap)(named("a", key), [{ op: "remove", path: `/look/types/${key}` }])
+      expect(back).toEqual(Result.succeed(patch))
+    }
+  })
+
   it("fails instead of returning [] silently when inverting an invalid patch", () => {
     const failed = Patch.invert(Toy)(example, [{ op: "remove", path: "/nodes/nobody" }])
     expect(Array.map(problemsOf(failed), (p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
   })
 
   it("treats a valid string root document as success, not an error", () => {
-    expect(PlainPatch.apply([], "before", [{ op: "replace", path: "", value: "hello" }])).toEqual({ doc: "hello" })
+    expect(PlainPatch.apply([], "before", [{ op: "replace", path: "", value: "hello" }])).toMatchObject({
+      success: { doc: "hello" }
+    })
     const Str = Diagram.make(Schema.String, {
       name: "str",
       drawing: blankDraw,

@@ -14,7 +14,7 @@ import * as Transferable from "effect/workers/Transferable"
 import { PngError } from "./rasterizer.ts"
 
 /** The buffer behind some bytes, when they are the whole of it. */
-const wholeBuffer = (bytes: Uint8Array): ReadonlyArray<ArrayBuffer> =>
+export const wholeBuffer = (bytes: Uint8Array): ReadonlyArray<ArrayBuffer> =>
   bytes.buffer instanceof ArrayBuffer && bytes.byteLength === bytes.buffer.byteLength ? [bytes.buffer] : []
 
 /** Bytes handed over without a copy when they are the whole of their buffer, else copied. */

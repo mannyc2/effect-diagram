@@ -17,7 +17,7 @@
  *    refused;
  * 6. each refusal and each network failure an `AssetError` naming the address and why.
  *
- * What reads is kept (`RequestResolver.asCache`, `cacheCapacity` addresses), so the frames of a video fetch a picture
+ * What reads is kept (`Cache`, `cacheCapacity` addresses), so the frames of a video fetch a picture
  * once and lookups asked at once are one fetch; what fails is tried again next time.
  *
  * Under a sink that takes `WIDE` (`Observe.Current`, read once a fetch), each try of a request again and each redirect

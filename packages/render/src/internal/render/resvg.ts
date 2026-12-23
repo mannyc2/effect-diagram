@@ -4,8 +4,11 @@
  * it by, drawn, and returned as straight-alpha RGBA or as PNG. Plain: a worker runs it with no Effect runtime.
  */
 
-/** The family the default face's files carry, and what every generic family resolves to. */
-export const FACE = "Geist ED"
+/** The family the default face's files carry. */
+const FACE = "Geist ED"
+
+/** What every generic family resolves to, as resvg is set up: the default face. */
+export const FAMILIES = { defaultFontFamily: FACE, sansSerifFamily: FACE, monospaceFamily: FACE }
 
 /**
  * The reserved address of the `n`th picture a rasterizer is handed beside the SVG: a domain that never resolves (RFC

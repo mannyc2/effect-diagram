@@ -480,7 +480,8 @@ describe("anomalies", () => {
       ...frames,
       span("job", "job", 0, 50, { ok: false }),
       span("step", "step", 5, 20, { ok: false, parent: "job" }),
-      span("sub", "sub", 6, 5, { parent: "step" })
+      span("sub", "sub", 6, 5, { parent: "step" }),
+      span("effect-diagram/Png/worker", "leased", 40, 1, { attrs: { pool: "render/workers", waitMs: 250 } })
     ]
     const cache = (op: "hit" | "miss"): Observe.Event => ({ _tag: "CacheOp", cache: "visual", op })
     const slice = (n: number, ms: number, overrun: boolean): Observe.Event => ({
@@ -514,17 +515,6 @@ describe("anomalies", () => {
       [21, slice(1, 30, true)],
       [22, slice(2, 5, false)],
       ...Array.map([0, 1, 0, 0], (dropped, i) => [30 + i, motion(i, dropped)] as const),
-      [40, {
-        _tag: "PoolSample",
-        pool: "png",
-        op: "acquire",
-        idle: 0,
-        used: 4,
-        acquiring: 1,
-        pending: 3,
-        max: 4,
-        waitMs: 250
-      }],
       ...Array.makeBy(20, (i) => [50 + i, cache(i < 10 ? "hit" : "miss")] as const),
       [80, { _tag: "ScopeEvent", scope: "renderer", op: "open" }],
       [90, { _tag: "DetourStep", edge: "a->b", tries: 64, exhausted: true, obstacles: 12 }],
@@ -554,9 +544,9 @@ describe("anomalies", () => {
     expect(Array.map(kinds("kernel-overrun"), (a) => [a.seq, a.score])).toEqual([[7, 166.667], [undefined, 100]])
     // One frame dropped of four drawn: a fifth of the frames, odds of 1/4: 100 + 100·0.25/1.25 = 120.
     expect(Array.map(kinds("dropped-frames"), (a) => a.score)).toEqual([120])
-    expect(kinds("pool-wait")).toMatchObject([{ severity: "warning", score: 160 }])
+    expect(kinds("pool-wait")).toMatchObject([{ severity: "warning", score: 160, span: "leased" }])
     // Every hit in the first half, every miss in the second: a fall of 1, five times the least, so 100 + 100·4/5.
-    expect(kinds("cache-collapse")).toMatchObject([{ severity: "warning", score: 180, seq: 24 }])
+    expect(kinds("cache-collapse")).toMatchObject([{ severity: "warning", score: 180, seq: 23 }])
     // Opened at 80, the recording ended at 3080: 3 s open.
     expect(kinds("open-scope")).toMatchObject([{ severity: "warning", score: 175 }])
     expect(kinds("change-point")).toMatchObject([{ severity: "warning", span: "f20", score: 150 }])

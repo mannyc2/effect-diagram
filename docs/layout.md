@@ -138,8 +138,7 @@ Agent, cli and testing reach doc and board through such seams: `Patch.applyUnche
 need not decode, `Data.printLines`, `Data.linesType` and `Data.lineTokens` give the line form without a decode,
 `Diagram.typeOf` and `Diagram.isCodec` say what a served entry is, and `Board.makeRecorded` makes a board that keeps
 its log and says when it is idle. The board patches its look with Effect's `JsonPatch` and finds parts with `Part`'s
-pointers. Its views draw with `Svg`'s writer pieces (`describeMark`, `markFilter`, `groupFilter`, `writeNode` and the
-formats beside them), public for any renderer of one's own, and it plays a transition's reduced form with
+pointers. Its views draw from `Svg.elements`, the tree the SVG writer writes, public for any renderer of one's own, and it plays a transition's reduced form with
 `Transition.reduced`, which brings no timeline's builder.
 
 The built-in types (layer 4) MUST NOT import `internal/*`: they are written with the public type kit (`kit/*`).

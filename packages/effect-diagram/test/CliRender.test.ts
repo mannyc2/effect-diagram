@@ -404,7 +404,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
 })
 
 layer(Layer.merge(noPng, environment(imports.importer)))("Cli render without a rasterizer", (it) => {
-  it.effect("fails with NoRasterizer, one line naming the layers to provide, before it reads or writes anything", () =>
+  it.effect("fails with no-rasterizer, one line naming the layers to provide, before it reads or writes anything", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
       const { at, put, staged } = yield* folder("cli-render-")
@@ -415,7 +415,7 @@ layer(Layer.merge(noPng, environment(imports.importer)))("Cli render without a r
           "effect-diagram: no rasterizer to film frames with: provide Png.layerWasm, Png.layerWasmPool or Png.layerNative (a config's rasterizer slot holds one)"
         ]])
         const error = Exit.isFailure(failed.exit) ? Cause.squash(failed.exit.cause) : undefined
-        expect(error).toMatchObject({ cause: { _tag: "RenderError", reason: { _tag: "NoRasterizer" } } })
+        expect(error).toMatchObject({ cause: { _tag: "CliFailure", code: "no-rasterizer" } })
       }
       // Not even a missing input is read first.
       const missing = yield* run("render", at("nowhere.mmd"), ...SMALL)

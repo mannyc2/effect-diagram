@@ -20,18 +20,9 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { isCacheOp, isMatchStat, isRuleEval, isScopeEvent, isWideEvent } from "./cases.ts"
 import { entriesOf, type Recording, type Seeded, seedsOf } from "./seeds.ts"
-import {
-  type Attrs,
-  type Entry,
-  type Event,
-  isCacheOp,
-  isMatchStat,
-  isRuleEval,
-  isScopeEvent,
-  isWideEvent,
-  type Tag
-} from "./types.ts"
+import { type Attrs, type Entry, type Event, type Tag } from "./types.ts"
 
 // ── The causal slice ──────────────────────────────────────────────────────────────────────────────────────────────────
 

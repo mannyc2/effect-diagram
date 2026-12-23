@@ -815,19 +815,25 @@ const droppedFrames = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<Ano
 const POOL_WAIT = 1
 const POOL_WAIT_WARNING = 100
 
+/** The ms a span waited for a pool's lease (its `pool` and `waitMs`): 0 for one that asked none. */
+const waitOf = ({ attrs: { pool, waitMs } }: Observe.SpanData): number =>
+  pool !== undefined && Predicate.isNumber(waitMs) ? waitMs : 0
+
 /** Pools whose leases waited, one anomaly a pool at its longest wait: a warning from 100 ms, an info from 1 ms. */
-const poolWaits = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<Anomaly> =>
-  Array.flatMap([...groupBy(casesOf(entries, "PoolSample"), (c) => c.event.pool)], ([pool, samples]) => {
-    const waited = Array.filter(samples, (c) => (c.event.waitMs ?? 0) > 0)
-    const worst = worstOf(waited, (c) => c.event.waitMs ?? 0)
-    const longest = worst?.event.waitMs ?? 0
-    if (worst === undefined || longest < POOL_WAIT) return []
-    const severity = longest >= POOL_WAIT_WARNING ? "warning" : "info"
-    const total = Number.sumAll(Array.map(waited, (c) => c.event.waitMs ?? 0))
-    const message = `pool ${pool}: ${waited.length} lease(s) waited ${ms(total)} in all, the longest ${ms(longest)}`
-    const threshold = severity === "warning" ? POOL_WAIT_WARNING : POOL_WAIT
-    return [anomaly("pool-wait", severity, longest / threshold - 1, message, { seq: worst.entry.seq })]
-  })
+const poolWaits = (spans: ReadonlyArray<Observe.SpanData>): ReadonlyArray<Anomaly> =>
+  Array.flatMap(
+    [...groupBy(Array.filter(spans, (s) => waitOf(s) > 0), (s) => `${s.attrs["pool"]}`)],
+    ([pool, waited]) => {
+      const worst = worstOf(waited, waitOf)
+      const longest = worst === undefined ? 0 : waitOf(worst)
+      if (worst === undefined || longest < POOL_WAIT) return []
+      const severity = longest >= POOL_WAIT_WARNING ? "warning" : "info"
+      const total = Number.sumAll(Array.map(waited, waitOf))
+      const message = `pool ${pool}: ${waited.length} lease(s) waited ${ms(total)} in all, the longest ${ms(longest)}`
+      const threshold = severity === "warning" ? POOL_WAIT_WARNING : POOL_WAIT
+      return [anomaly("pool-wait", severity, longest / threshold - 1, message, { span: worst.id })]
+    }
+  )
 
 /** The fewest lookups in each half a cache's hit rate is judged by, the least fall, and the z it must pass (p < .005). */
 const CACHE_HALF = 10
@@ -991,7 +997,7 @@ export const anomalies = (bundle: Observe.TraceBundle): ReadonlyArray<Anomaly> =
       ...kernelOverruns(bundle.entries),
       ...starvingFibers(report),
       ...droppedFrames(bundle.entries),
-      ...poolWaits(bundle.entries),
+      ...poolWaits(bundle.spans),
       ...cacheCollapses(bundle.entries),
       ...openScopes(bundle.entries),
       ...fiberTrouble(bundle.entries, report),

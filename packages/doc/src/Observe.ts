@@ -30,139 +30,18 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import { categoryOf } from "./internal/observe/cases.ts"
 import { Current, linkIn } from "./internal/observe/current.ts"
 import * as Ring from "./internal/observe/ring.ts"
 import * as Types from "./internal/observe/types.ts"
 
-export {
-  ALL,
-  Attrs,
-  Box,
-  BreadcrumbRecord,
-  BundleLine,
-  BundleLineJson,
-  bundleOfLines,
-  CACHE,
-  CATEGORIES,
-  CATEGORY_OF,
-  type CategoryName,
-  Entry,
-  EntryJson,
-  Event,
-  FIBER,
-  FLIGHT,
-  fromSpanEvent,
-  INTERACTIVE,
-  KERNEL,
-  linesOf,
-  type Link,
-  LOG,
-  MATCH,
-  MetricRecord,
-  NONE,
-  PASS,
-  PatchOp,
-  Route,
-  type Sink,
-  SOLVER,
-  SPAN_EVENT_PREFIX,
-  SpanData,
-  SpanEvent,
-  type SpanEventForm,
-  type Tag,
-  toSpanEvent,
-  TraceBundle,
-  TraceBundleJson,
-  WIDE
-} from "./internal/observe/types.ts"
-
-export {
-  BREADCRUMBS,
-  Capture,
-  captureClock,
-  type CaptureOptions,
-  Captures,
-  ENTRIES,
-  layerCapture,
-  makeCapture,
-  METRICS,
-  spanDataOf,
-  SPANS
-} from "./internal/observe/capture.ts"
-
+export * from "./internal/observe/capture.ts"
 export { Current, isNativeTracer, isTraced } from "./internal/observe/current.ts"
-
-export {
-  correlatedJson,
-  type CorrelatedLine,
-  correlatedLogFmt,
-  correlatedLogger,
-  correlatedPretty,
-  flightRecorderErrorReporter,
-  recordLogs,
-  trackScope
-} from "./internal/observe/logger.ts"
-
-export {
-  bucketOf,
-  CARDINALITY,
-  type CardinalityGuard,
-  cardinalityGuard,
-  type Exemplar,
-  type ExemplarHistogram,
-  exemplarHistogram,
-  type ExemplarRow,
-  labelKey,
-  type Labels,
-  metricName,
-  openMetrics,
-  OTHER,
-  type OtlpAttribute,
-  otlpJson,
-  type RecordOptions
-} from "./internal/observe/metrics.ts"
-
-export {
-  GeometryDiff,
-  geometryDiff,
-  type GeometrySource,
-  Moved,
-  MovedBox,
-  PassFrame,
-  passFrames
-} from "./internal/observe/geometry.ts"
-
-export {
-  type ExportOptions,
-  lanesOf,
-  PerfettoEvent,
-  PerfettoTrace,
-  SpeedscopeFile,
-  toPerfetto,
-  toSpeedscope
-} from "./internal/observe/perfetto.ts"
-
-export {
-  assertTrace,
-  CacheRow,
-  type CausalIndex,
-  causalIndex,
-  CausalSlice,
-  count,
-  MatchStats,
-  matchStats,
-  OpenScope,
-  openScopes,
-  RuleRow,
-  select,
-  slice,
-  SLICE_STEPS,
-  SliceEdge,
-  Step,
-  StepKind,
-  type TraceRule
-} from "./internal/observe/provenance.ts"
-
+export * from "./internal/observe/geometry.ts"
+export * from "./internal/observe/logger.ts"
+export * from "./internal/observe/metrics.ts"
+export * from "./internal/observe/perfetto.ts"
+export * from "./internal/observe/provenance.ts"
 export {
   bind,
   CAPACITY,
@@ -175,12 +54,10 @@ export {
   type RingOptions,
   tee
 } from "./internal/observe/ring.ts"
-
 export type { Recording } from "./internal/observe/seeds.ts"
-
 export { subsystemOf } from "./internal/observe/subsystem.ts"
-
 export type { TailTriggers } from "./internal/observe/trigger.ts"
+export * from "./internal/observe/types.ts"
 
 /** The flight recorder a host made (`layerRecorder`), for reading what it kept. */
 export class Recorder extends /*#__PURE__*/ Context.Service<Recorder, Ring.FlightRecorder>()(
@@ -205,20 +82,11 @@ const isCategory = (name: string): name is Types.CategoryName =>
   Array.some(Record.keys(Types.CATEGORIES), (key) => key === name)
 
 /** The category names a mask holds, each single category's once (`flight`, `all` and `none` are not named). */
-export const namesOf = (mask: number): ReadonlyArray<Types.CategoryName> => {
-  const single: ReadonlyArray<Types.CategoryName> = [
-    "pass",
-    "match",
-    "cache",
-    "kernel",
-    "solver",
-    "interactive",
-    "fiber",
-    "wide",
-    "log"
-  ]
-  return Array.filter(single, (name) => (mask & Types.CATEGORIES[name]) !== 0)
-}
+export const namesOf = (mask: number): ReadonlyArray<Types.CategoryName> =>
+  Array.filter(Record.keys(Types.CATEGORIES), (name) => {
+    const category = Types.CATEGORIES[name]
+    return Number.isInteger(Math.log2(category)) && (mask & category) !== 0
+  })
 
 /** `self` with `sink` in effect. */
 export const withSink: {
@@ -282,7 +150,7 @@ export const boundIn = (fiber: Fiber.Fiber<unknown, unknown>, category: number =
 export const emit = (event: Types.Event): Effect.Effect<void> =>
   Effect.withFiberSucceed((fiber) => {
     const sink = fiber.getRef(Current)
-    if (sink === undefined || (sink.mask & Types.categoryOf(event)) === 0) return
+    if (sink === undefined || (sink.mask & categoryOf(event)) === 0) return
     sink.emit(event, linkIn(fiber.context))
   })
 
@@ -298,11 +166,11 @@ export const wide = (
   Effect.withFiberSucceed((fiber) => {
     const sink = fiber.getRef(Current)
     if (sink === undefined || (sink.mask & Types.WIDE) === 0) return
-    const ok = options?.ok ?? true
-    const event: Types.Event = options?.ms === undefined
-      ? { _tag: "WideEvent", unit, ok, fields: fields() }
-      : { _tag: "WideEvent", unit, ms: options.ms, ok, fields: fields() }
-    sink.emit(event, linkIn(fiber.context))
+    const { ms, ok = true } = options ?? {}
+    sink.emit(
+      { _tag: "WideEvent", unit, ...(ms === undefined ? {} : { ms }), ok, fields: fields() },
+      linkIn(fiber.context)
+    )
   })
 
 /** A flight recorder stamped by the fiber's clock (a `TestClock` too), so what it keeps is deterministic in tests. */

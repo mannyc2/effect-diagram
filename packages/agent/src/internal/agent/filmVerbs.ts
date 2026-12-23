@@ -9,33 +9,32 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Film from "@effect-diagram/motion/Film"
 import type * as Page from "@effect-diagram/motion/Page"
 import * as Script from "@effect-diagram/motion/Script"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
-import { film, type FilmLine, type PlannedFilm } from "./film.ts"
+import { film } from "./film.ts"
 import type {
   CastParams,
   CastResult,
   Character,
   FilmPlanParams,
   FilmPlanResult,
-  FilmShape,
   FilmSheetParams,
   FilmSheetResult,
   Still
 } from "./filmTypes.ts"
 import { encoded } from "./read.ts"
-import { isPng, isSvg, write } from "./verbs.ts"
+import { isRefused, write } from "./verbs.ts"
 
 /**
  * The loop an agent is told to follow to film: `cast`'s advice, and the motion skill's.
@@ -55,52 +54,37 @@ A fact says what is true from then on, never how to move: the actor's manner mov
 pins one moment of its move (a press's contact, a hop's landing) to the first frame at or after it; a fact with no
 time follows the one before, once its move is done.`
 
-/** The members of a union of Schemas that are objects. */
-const objectsOf = (ast: SchemaAST.AST): ReadonlyArray<SchemaAST.Objects> =>
-  SchemaAST.isUnion(ast) ? Array.flatMap(ast.types, objectsOf) : SchemaAST.isObjects(ast) ? [ast] : []
+/** The members of a union of Schemas, a member that is a union opened too. */
+const membersOf = (ast: SchemaAST.AST): ReadonlyArray<SchemaAST.AST> =>
+  SchemaAST.isUnion(ast) ? Array.flatMap(ast.types, membersOf) : [ast]
 
-/** The strings a Schema is one of: a literal, or a union of them. */
-const literals = (ast: SchemaAST.AST): ReadonlyArray<string> =>
-  SchemaAST.isLiteral(ast) && typeof ast.literal === "string"
-    ? [ast.literal]
-    : SchemaAST.isUnion(ast)
-    ? Array.flatMap(ast.types, literals)
-    : []
-
-/** The strings an object's field is one of. */
-const fieldOf = (o: SchemaAST.Objects, key: string): ReadonlyArray<string> =>
-  Option.match(Array.findFirst(o.propertySignatures, (p) => p.name === key), {
-    onNone: () => [],
-    onSome: (p) => literals(p.type)
-  })
-
-/** The facts a Schema names, by tag. */
-const tagsOf = (facts: Schema.Top): ReadonlyArray<string> =>
-  Array.dedupe(Array.flatMap(objectsOf(facts.ast), (o) => fieldOf(o, "_tag")))
-
-/** The pose names a Schema of facts gives its `Posed` fact: none where any name is taken. */
-const posesOf = (facts: Schema.Top): ReadonlyArray<string> =>
-  Array.dedupe(
-    Array.flatMap(
-      objectsOf(facts.ast),
-      (o: SchemaAST.Objects) => (Array.contains(fieldOf(o, "_tag"), "Posed") ? fieldOf(o, "name") : [])
-    )
+/** The strings a field of a fact's Schema is one of; none where it takes any. */
+const namesIn = (fact: SchemaAST.AST, field: string): ReadonlyArray<string> =>
+  Array.flatMap(
+    SchemaAST.isObjects(fact) ? fact.propertySignatures : [],
+    ({ name, type }) =>
+      Array.flatMap(name === field ? membersOf(type) : [], (t) =>
+        SchemaAST.isLiteral(t) && Predicate.isString(t.literal) ? [t.literal] : [])
   )
 
 /** Whether a type moves by a motion of its own (`Diagram.moving`), rather than by patches to its model. */
 const isMoving = (d: Diagram.Any): boolean => Predicate.hasProperty(d, "motion") && d.motion !== undefined
 
 /** The facts a type takes, as a script's: its motion's, or a plain type's one fact, a patch to its model. */
-const factsOf = (d: Diagram.Any): Schema.Top => (isMoving(d) ? Diagram.actor(d).facts : Script.Patched)
-
-/** A type's script as JSON Schema: the entries the planner reads, their facts the ones the type takes. */
-const scriptOf = (d: Diagram.Any) =>
-  Schema.toJsonSchemaDocument(isMoving(d) ? Script.schema(Diagram.actor(d).facts) : Script.schema(Script.Patched))
+const factsOf = (d: Diagram.Any): Schema.Codec<unknown, unknown> =>
+  isMoving(d) ? Diagram.actor(d).facts : Script.Patched
 
 /** A type as a character, as `cast` lists it: its use, whether it moves by its own manner, its facts and poses. */
 export const characterOf = (d: Diagram.Any): Character => {
-  const facts = factsOf(d)
-  return { type: d.name, use: d.guide.use, moving: isMoving(d), facts: tagsOf(facts), poses: posesOf(facts) }
+  const facts = membersOf(factsOf(d).ast)
+  const posed = Array.filter(facts, (f) => namesIn(f, "_tag").includes("Posed"))
+  return {
+    type: d.name,
+    use: d.guide.use,
+    moving: isMoving(d),
+    facts: Array.dedupe(Array.flatMap(facts, (f) => namesIn(f, "_tag"))),
+    poses: Array.dedupe(Array.flatMap(posed, (f) => namesIn(f, "name")))
+  }
 }
 
 /** A character in full, as `cast` with its type gives it: its state's and script's JSON Schemas, a first state. */
@@ -108,7 +92,7 @@ export const characterInFull = (d: Diagram.Any): Extract<CastResult, { readonly 
   _tag: "Character",
   ...characterOf(d),
   state: Diagram.toJsonSchema(d),
-  script: scriptOf(d),
+  script: Schema.toJsonSchemaDocument(Script.schema(factsOf(d))),
   first: encoded(d, d.guide.example),
   advice: motionInstructions
 })
@@ -134,33 +118,22 @@ export const cast: (params: CastParams) => Effect.Effect<CastResult> = /*#__PURE
 const rateText = (rate: Rational.Rational): string =>
   rate.denominator === 1n ? `${rate.numerator}` : Rational.format(rate)
 
-/** A film's size, rate, length and frames. */
-const shapeOf = (film: Film.Film<unknown>): FilmShape => ({
-  width: film.width,
-  height: film.height,
-  rate: rateText(film.rate),
-  duration: film.duration,
-  frames: Film.length(film)
-})
-
-/** The film in one line: its lines, its length and frames, and its problems. */
-const summaryOf = (planned: PlannedFilm, shape: FilmShape): string =>
-  `${planned.lines.length} lines, ${Duration.toMillis(shape.duration) / 1000} s at ${shape.rate} fps (${shape.frames}` +
-  ` frames): ${Problem.summary(planned.problems)}`
-
 /**
  * `film_plan`: a film planned; each line's moments, contacts and spans, and every Problem at its place.
  * @stability unstable
  */
 export const filmPlan: (params: FilmPlanParams) => Effect.Effect<FilmPlanResult, never, Text.TextMetrics> =
   /*#__PURE__*/ Effect.fn("effect-diagram/Agent/film_plan")(function*(params) {
-    const planned = yield* film(params.film)
-    const shape = shapeOf(planned.film)
+    const { film: made, lines, problems } = yield* film(params.film)
+    const { duration, height, width } = made
+    const shape = { width, height, rate: rateText(made.rate), duration, frames: Film.length(made) }
     return {
-      problems: planned.problems,
-      summary: summaryOf(planned, shape),
+      problems,
+      summary:
+        `${lines.length} lines, ${Duration.toSeconds(duration)} s at ${shape.rate} fps (${shape.frames} frames): ` +
+        Problem.summary(problems),
       film: shape,
-      lines: Array.map(planned.lines, ({ keys: _, ...line }) => line)
+      lines: Array.map(lines, ({ keys: _, ...line }) => line)
     }
   })
 
@@ -170,42 +143,19 @@ const MOST = 32
 const MARGIN = 16
 const GAP = 24
 
-/** The frame that first shows a time: the first at or after it. */
-const frameOf = (rate: Rational.Rational, ms: number): Script.Frame =>
-  Script.Frame.make(
-    Math.max(
-      0,
-      Math.ceil((ms * globalThis.Number(rate.numerator)) / (1000 * globalThis.Number(rate.denominator)) - 1e-6)
-    )
-  )
-
-/** The box round boxes; none (all zero) for none. */
-const union = (boxes: ReadonlyArray<Page.Box>): Page.Box => {
-  const drawn = Array.filter(boxes, (b) => b.width > 0 || b.height > 0)
-  if (!Array.isReadonlyArrayNonEmpty(drawn)) return { x: 0, y: 0, width: 0, height: 0 }
-  const x = Array.min(Array.map(drawn, (b) => b.x), Number.Order)
-  const y = Array.min(Array.map(drawn, (b) => b.y), Number.Order)
-  const right = Array.max(Array.map(drawn, (b) => b.x + b.width), Number.Order)
-  const bottom = Array.max(Array.map(drawn, (b) => b.y + b.height), Number.Order)
-  return { x, y, width: right - x, height: bottom - y }
-}
-
-const within = (box: Page.Box, crop: Page.Box): boolean =>
-  box.x >= crop.x && box.y >= crop.y && box.x + box.width <= crop.x + crop.width &&
-  box.y + box.height <= crop.y + crop.height
-
 /** The page's parts inside the crop, outlined faintly: where the stills stand. */
 const outlines = (page: Page.Snapshot, crop: Page.Box): ReadonlyArray<Scene.Mark> =>
   Array.flatMap(
-    Array.fromIterable(HashMap.toEntries(page.parts)),
-    ([part, shape]): ReadonlyArray<Scene.Mark> =>
-      within(shape.box, crop)
+    HashMap.toEntries(page.parts),
+    ([part, { box }]): ReadonlyArray<Scene.Mark> =>
+      box.x >= crop.x && box.y >= crop.y && box.x + box.width <= crop.x + crop.width &&
+        box.y + box.height <= crop.y + crop.height
         ? [{
           _tag: "Rect",
           id: `page/${part}`,
           role: "decoration",
           label: part,
-          ...shape.box,
+          ...box,
           paint: { fill: "none", stroke: "#94a3b8", strokeWidth: 1, dash: [4, 3] }
         }]
         : []
@@ -219,11 +169,13 @@ const sheetOf = (
   scenes: Array.NonEmptyReadonlyArray<Scene.Scene>,
   options: { readonly columns: number; readonly page: Page.Snapshot; readonly named: ReadonlyArray<Page.Box> }
 ): Scene.Scene => {
-  const shown = union([...Array.map(scenes, Scene.extent), ...options.named])
   const first = Array.headNonEmpty(scenes)
-  const crop = shown.width > 0 || shown.height > 0
-    ? { x: shown.x - MARGIN, y: shown.y - MARGIN, width: shown.width + 2 * MARGIN, height: shown.height + 2 * MARGIN }
-    : { x: 0, y: 0, width: first.width, height: first.height }
+  const shown = Array.filter([...Array.map(scenes, Scene.extent), ...options.named], (b) => b.width > 0 || b.height > 0)
+  const crop = Geometry.inflate(
+    Geometry.union(shown) ??
+      { x: MARGIN, y: MARGIN, width: first.width - 2 * MARGIN, height: first.height - 2 * MARGIN },
+    MARGIN
+  )
   const under = outlines(options.page, crop)
   const columns = Math.min(options.columns, scenes.length)
   const rows = Math.ceil(scenes.length / columns)
@@ -240,25 +192,6 @@ const sheetOf = (
   })
 }
 
-/** The line a sheet draws: the one named, else the cast's first. */
-const lineOf = (planned: PlannedFilm, name: string | undefined): Option.Option<FilmLine> =>
-  Array.findFirst(planned.lines, (l) => (name === undefined ? String.startsWith("/cast/")(l.at) : l.name === name))
-
-/** A line's stills: where it starts, then each key of its moves, at most `MOST`. */
-const stillsOf = (line: FilmLine, rate: Rational.Rational): ReadonlyArray<Still> =>
-  Array.take(
-    [
-      { time: Duration.zero, frame: frameOf(rate, 0) },
-      ...Array.map(line.keys, (k): Still => ({
-        time: k.time,
-        frame: frameOf(rate, Duration.toMillis(k.time)),
-        ...Option.match(k.name, { onNone: () => ({}), onSome: (name) => ({ name }) }),
-        fact: k.fact
-      }))
-    ],
-    MOST
-  )
-
 /**
  * `film_sheet`: a line's key states as stills on a contact sheet, PNG where the host draws PNGs, else SVG.
  * @stability unstable
@@ -269,36 +202,53 @@ export const filmSheet: (
   "effect-diagram/Agent/film_sheet"
 )(function*(params) {
   const planned = yield* film(params.film)
-  const found = lineOf(planned, params.line)
-  const drawn = Option.flatMap(found, (l) => Array.findFirst(planned.film.cast, (c) => c.name === l.name))
-  if (Option.isNone(found) || Option.isNone(drawn)) {
-    const missing = Problem.make(
-      "dangling-ref",
-      params.line === undefined ? "/film/cast" : "/line",
-      params.line === undefined ? "the film has no line to draw" : `no line of the cast is named ${params.line}`
-    )
-    const problems = [...planned.problems, missing]
+  const refused = (more: ReadonlyArray<Problem.Problem>): FilmSheetResult => {
+    const problems = [...planned.problems, ...more]
     return { _tag: "Refused", problems, words: Problem.summary(problems) }
   }
-  const line = found.value
-  const stills = stillsOf(line, planned.film.rate)
-  const more = line.keys.length + 1 - stills.length
+  // The line named, else the cast's first.
+  const line = Option.getOrUndefined(
+    Array.findFirst(
+      planned.lines,
+      (l) => params.line === undefined ? String.startsWith("/cast/")(l.at) : l.name === params.line
+    )
+  )
+  const drawn = Array.findFirst(planned.film.cast, (c) => c.name === line?.name)
+  if (line === undefined || Option.isNone(drawn)) {
+    return refused([
+      params.line === undefined
+        ? Problem.make("dangling-ref", "/film/cast", "the film has no line to draw")
+        : Problem.make("dangling-ref", "/line", `no line of the cast is named ${params.line}`)
+    ])
+  }
+  const { rate } = planned.film
+  // Where the line starts, then each key of its moves.
+  const all: ReadonlyArray<Still> = [
+    { time: Duration.zero, frame: Film.indexOf(rate, 0) },
+    ...Array.map(line.keys, ({ fact, name, time }): Still => ({
+      time,
+      frame: Film.indexOf(rate, time),
+      ...Option.match(name, { onNone: () => ({}), onSome: (name) => ({ name }) }),
+      fact
+    }))
+  ]
+  const stills = Array.take(all, MOST)
   const scenes = yield* Effect.forEach(stills, (s) => drawn.value.scene(Duration.toMillis(s.time)), { concurrency: 1 })
-  const named = Array.flatMap(line.spans, (s) =>
-    s.part === undefined
-      ? []
-      : Option.match(HashMap.get(planned.page.parts, s.part), { onNone: () => [], onSome: (shape) => [shape.box] }))
+  const named = Array.flatMap(
+    line.spans,
+    ({ part }) =>
+      Option.match(HashMap.get(planned.page.parts, part ?? ""), { onNone: () => [], onSome: (shape) => [shape.box] })
+  )
   const sheet = Array.isReadonlyArrayNonEmpty(scenes)
     ? sheetOf(scenes, { columns: params.columns ?? Math.ceil(Math.sqrt(scenes.length)), page: planned.page, named })
     : Scene.empty(0, 0)
   const written = yield* write(sheet, params.as ?? "png", { scheme: params.scheme })
-  const cut = more > 0
-    ? [Problem.make("omitted", "/line", `the sheet shows the first ${stills.length} of ${stills.length + more} stills`)]
+  const cut = all.length > stills.length
+    ? [Problem.make("omitted", "/line", `the sheet shows the first ${stills.length} of ${all.length} stills`)]
     : []
-  const base = { problems: [...planned.problems, ...cut, ...written.problems], line: line.name, stills }
-  return isPng(written)
-    ? { _tag: "Png", ...base, png: written.png }
-    : isSvg(written)
-    ? { _tag: "Svg", ...base, svg: written.svg }
-    : { _tag: "Refused", problems: base.problems, words: Problem.summary(base.problems) }
+  const found = [...cut, ...written.problems]
+  if (isRefused(written)) return refused(found)
+  // The picture last: an agent reads the answer's words before its bytes.
+  const said = { problems: [...planned.problems, ...found], line: line.name, stills }
+  return { ...said, ...written, problems: said.problems }
 })

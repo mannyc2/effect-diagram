@@ -52,6 +52,8 @@ dist/internal/svg/defs.d.ts
 dist/internal/svg/defs.js
 dist/internal/svg/describe.d.ts
 dist/internal/svg/describe.js
+dist/internal/svg/elements.d.ts
+dist/internal/svg/elements.js
 dist/internal/svg/escape.d.ts
 dist/internal/svg/escape.js
 dist/internal/svg/paint.d.ts

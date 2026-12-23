@@ -40,13 +40,13 @@ import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { NoRasterizer, RenderError } from "./cliTypes.ts"
 import { pretty } from "./files.ts"
 import {
   behind,
   defaultExport,
   deliver,
   MODULE,
+  noRasterizer,
   notAnimation,
   type Picture,
   positive,
@@ -188,7 +188,7 @@ export const command = () =>
     Effect.fn("effect-diagram/Cli/film")(function*({ input, to, out, scale, background }) {
       if (!positive(scale)) return yield* invalid([wrongValue("--scale must be a positive number")])
       const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
-      if (to !== "svg" && Option.isNone(rasterizer)) return yield* new RenderError({ reason: new NoRasterizer() })
+      if (to !== "svg" && Option.isNone(rasterizer)) return yield* noRasterizer()
       const { film, problems, cast } = MODULE.test(input)
         ? yield* sayAt(input)(fromModule(input))
         : yield* sayAt(input)(fromFile(input))

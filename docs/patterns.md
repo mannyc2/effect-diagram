@@ -71,9 +71,9 @@ and `scoped-innermost` puts `Effect.scoped` inside such a provide, not after it.
 The command loads the file `--config` names, else `./effect-diagram.config.ts` when there is one. Its default export is
 a record of slots, each one layer (`Cli.Config`): `fonts`, `assets`, `rasterizer`, `engines` and `types`, built in that
 order, each with the host's services and the slots before it. The loader MUST check that what a slot built holds what
-the slot promises, and fail with a typed `ConfigFileError` that names the file and the slot: it did not import
-(`NotLoaded`), is no record of slots (`NotAConfig`), a slot failed to build (`BuildFailed`), holds nothing of what it
-promised (`Missing`), or takes a name the host serves (`Clash`, PAT-14). `Layer.isLayer` alone proves nothing about what
+the slot promises, and fail with a typed `Cli.CliFailure` that names the file and the slot: it did not import
+(`not-loaded`), is no record of slots (`not-a-config`), a slot failed to build (`build-failed`), holds nothing of what
+it promised (`missing`), or takes a name the host serves (`clash`, PAT-14). `Layer.isLayer` alone proves nothing about what
 a layer provides. A service slot is checked with `Context.getOption`; a registry slot with `Context.getOrUndefined`,
 since a `Context.Reference` reads as its default when nothing stored it. There is no slot for looks yet, as there is no
 Look registry: a look is a value a verb takes (`--look`). Only the command imports a file by a computed path, through
@@ -100,7 +100,7 @@ The agent's list is `Agent.capabilities`, which its MCP instructions put in word
 the agent's two, faces beyond the default face, and ffmpeg, a program looked for on PATH and never required.
 `effect-diagram types` says it on stderr after its list, and `doctor` with the types served and the config read, after
 trying a rasterizer on one pixel. Render needs a rasterizer for every frame: it looks one up the same way and fails
-with `NoRasterizer` without one, so the command asks its host for none. The bin's host test holds it to its rasterizer.
+with `no-rasterizer` without one, so the command asks its host for none. The bin's host test holds it to its rasterizer.
 
 ```ts
 const rasterizer = yield * Effect.serviceOption(Png.Rasterizer)
@@ -439,7 +439,7 @@ export const register = (engines: ReadonlyArray<Engine>): Layer.Layer<never> =>
 ```
 
 `Diagram.register` follows it (`Diagram.types` is its first name, kept as an alias): an outer type of the same name
-gives way to the inner one. A config file (PAT-02) asks first: its `types` or `engines` slot fails (`Clash`) where it
+gives way to the inner one. A config file (PAT-02) asks first: its `types` or `engines` slot fails (`clash`) where it
 would replace a type or an engine the host serves, unless the config's `override` names it, as in
 `override: { types: ["flowchart"] }`, or `true` for every name. A name served as the very same thing is no clash.
 

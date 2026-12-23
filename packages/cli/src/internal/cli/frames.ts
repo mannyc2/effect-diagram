@@ -21,17 +21,7 @@ import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import {
-  ConfigImport,
-  messageOf,
-  NoEncoder,
-  NoFrames,
-  NotAnimation,
-  OutTaken,
-  RenderError,
-  ToTerminal,
-  VideoFailed
-} from "./cliTypes.ts"
+import { type CliFailure, failure, importFile } from "./cliTypes.ts"
 import { beside, writeAtomic } from "./files.ts"
 
 /** The videos the command writes. */
@@ -65,21 +55,14 @@ const frameName = (index: number, ext: "png" | "svg"): string =>
 /** A module: its default export is filmed, not read as a diagram or a film's JSON. */
 export const MODULE = /\.[cm]?[jt]s$/i
 
-/** A module's default export, imported through the host's `ConfigImport`: `NotAnimation` when it does not import. */
+/** A module's default export, imported through the host's `ConfigImport`. */
 export const defaultExport = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
-  const path = yield* Path.Path
-  const importer = yield* ConfigImport
-  const url = yield* Effect.mapError(path.toFileUrl(path.resolve(file)), (e) => notAnimation(file, e.message))
-  const mod = yield* Effect.tryPromise({
-    try: () => importer(url.href),
-    catch: (e) => notAnimation(file, `cannot import it: ${messageOf(e)}`)
-  })
+  const mod = yield* importFile(file, "not-animation")
   return Predicate.hasProperty(mod, "default") ? mod.default : undefined
 })
 
 /** A module that holds nothing the command films, and why. */
-export const notAnimation = (file: string, why: string): RenderError =>
-  new RenderError({ reason: new NotAnimation({ file, why }) })
+export const notAnimation = (file: string, why: string): CliFailure => failure("not-animation", `${file}: ${why}`)
 
 /** The folder frames may go into: none there yet, or one of the command's own frames, which it replaces. */
 const vacant = /*#__PURE__*/ Effect.fnUntraced(function*(target: string, ext: "png" | "svg", command: string) {
@@ -89,7 +72,7 @@ const vacant = /*#__PURE__*/ Effect.fnUntraced(function*(target: string, ext: "p
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
   )
   if (Option.isNone(info)) return
-  const taken = (why: string) => new RenderError({ reason: new OutTaken({ path: target, why }) })
+  const taken = (why: string) => failure("out-taken", `${target} ${why}`)
   if (info.value.type !== "Directory") {
     return yield* taken(`is a file, and ${String.toUpperCase(ext)} frames go into a folder`)
   }
@@ -126,7 +109,12 @@ const toFolder = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
 /** Raw RGBA on stdout, for the user's own pipe: never to a terminal. */
 const toStdout = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(frames: Stream.Stream<Picture, E, R>) {
   const stdio = yield* Stdio.Stdio
-  if (yield* stdio.stdoutIsTerminal) return yield* new RenderError({ reason: new ToTerminal() })
+  if (yield* stdio.stdoutIsTerminal) {
+    return yield* failure(
+      "to-terminal",
+      "--to rgba writes raw frames for a pipe, and stdout is a terminal: pipe it into a program, or use --to png"
+    )
+  }
   const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
   yield* Stream.run(Stream.map(Stream.tap(frames, counted(shape)), (s) => s.data), stdio.stdout())
   return yield* Ref.get(shape)
@@ -141,13 +129,11 @@ const fpsOf = (rate: string): Units.Fps => {
 /** Whether the system found nothing at a path: a program not on PATH. */
 const isNotFound = /*#__PURE__*/ Predicate.isTagged("NotFound")
 
-/** Why the host's encoder wrote no video: ffmpeg not there is `NoEncoder`, as the command's own run says it. */
-const videoFailed = (e: VideoModule.VideoError): RenderError =>
-  new RenderError({
-    reason: PlatformError.isPlatformError(e.cause) && isNotFound(e.cause.reason)
-      ? new NoEncoder({ program: "ffmpeg" })
-      : new VideoFailed({ reason: e.reason })
-  })
+/** Why the host's encoder wrote no video: ffmpeg not there is said as such. */
+const videoFailed = (e: VideoModule.VideoError): CliFailure =>
+  PlatformError.isPlatformError(e.cause) && isNotFound(e.cause.reason)
+    ? failure("no-encoder", "ffmpeg is not on PATH: install ffmpeg, or write PNG frames with --to png", e)
+    : failure("video-failed", `the video was not written: ${e.reason}`, e)
 
 /**
  * The frames through the host's `Video.Encoder`, written to `staged`: each picture a `Frames.Frame` at its time, given
@@ -190,7 +176,7 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   rate: string
 ) {
   const [first, rest] = yield* Stream.peel(frames, Sink.head())
-  if (Option.isNone(first)) return yield* new RenderError({ reason: new NoFrames() })
+  if (Option.isNone(first)) return yield* failure("no-frames", "the animation has no frames")
   const fresh = yield* Ref.make(true)
   const again = Stream.unwrap(
     Effect.map(Ref.getAndSet(fresh, false), (isFirst) => (isFirst ? Stream.prepend(rest, [first.value]) : frames))
@@ -210,6 +196,14 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   yield* writeAtomic(target, write)
   return yield* Ref.get(shape)
 }, Effect.scoped)
+
+/** No rasterizer is provided, and the frames asked for need one. */
+export const noRasterizer = (): CliFailure =>
+  failure(
+    "no-rasterizer",
+    "no rasterizer to film frames with: provide Png.layerWasm, Png.layerWasmPool or Png.layerNative " +
+      "(a config's rasterizer slot holds one)"
+  )
 
 /** Whether a flag's number can be a rate or a scale: finite, and above 0. */
 export const positive = (n: number): boolean => Number.isFinite(n) && n > 0

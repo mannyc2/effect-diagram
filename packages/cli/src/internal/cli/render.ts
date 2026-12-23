@@ -9,7 +9,7 @@
  * - `--to mp4|webm|mov`: through ffmpeg, found on PATH and never a dependency, with the codec arguments probing chose.
  *
  * Every frame goes through a rasterizer, which render finds with `Effect.serviceOption` (PAT-03) and hands to the
- * frames: without one, it fails at once (`NoRasterizer`), so the command asks its host for none.
+ * frames: without one, it fails at once (`no-rasterizer`), so the command asks its host for none.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"
@@ -32,9 +32,8 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { NoRasterizer, RenderError } from "./cliTypes.ts"
 import { isJsonText, parse, pretty, readDiagram } from "./files.ts"
-import { behind, defaultExport, deliver, MODULE, notAnimation, positive, say } from "./frames.ts"
+import { behind, defaultExport, deliver, MODULE, noRasterizer, notAnimation, positive, say } from "./frames.ts"
 import { invalid, refuse, sayAt, wrongValue } from "./said.ts"
 
 const TO = ["png", "rgba", "mp4", "webm", "mov"] as const
@@ -153,7 +152,7 @@ export const command = () =>
       if (!positive(fps)) return yield* invalid([wrongValue("--fps must be a positive number")])
       if (!positive(scale)) return yield* invalid([wrongValue("--scale must be a positive number")])
       const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
-      if (Option.isNone(rasterizer)) return yield* new RenderError({ reason: new NoRasterizer() })
+      if (Option.isNone(rasterizer)) return yield* noRasterizer()
       const { timeline, problems } = MODULE.test(input)
         ? yield* sayAt(input)(fromModule(input))
         : yield* sayAt(input)(fromFile(input, Option.getOrUndefined(type)))

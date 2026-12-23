@@ -63,6 +63,13 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
     })
   })
 
+  it.effect("a slice under 0, drawn as none, takes nothing from the whole", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ slices: [{ label: "a", value: -1 }, { label: "b", value: 5 }] })
+      const shares = Array.filter(scene.marks, (m) => isText(m) && String.endsWith(m.id, "#legend-share"))
+      expect(Array.map(shares, (m) => (isText(m) ? m.lines : []))).toEqual([["0%"], ["100%"]])
+    }))
+
   it("holds a hole over 0.9 at 0.9 and says so; a negative hole is a whole pie, said too", () => {
     const over = read("---\nconfig:\n  pie:\n    donutHole: 0.95\n---\npie\n  \"a\" : 1\n  \"b\" : 2")
     expect(over.model.ring).toBe(0.9)

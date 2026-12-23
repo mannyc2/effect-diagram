@@ -67,7 +67,7 @@ const slotsOf = (s: S.Sheet, model: Pie, attempt: Diagram.DrawAttempt, natural: 
     return { part, label, value, row, style: attempt.style(part, "series") }
   })
   const shown = Array.filter(s.order(all), (x) => x.style.hidden !== true)
-  const total = Number.sumAll(Array.map(shown, (x) => x.value))
+  const total = Number.sumAll(Array.map(shown, (x) => Math.max(0, x.value)))
   let turn = 0
   return Array.map(shown, ({ label, part, row, style, value }) => {
     const share = total > 0 ? Math.max(0, value) / total : 0

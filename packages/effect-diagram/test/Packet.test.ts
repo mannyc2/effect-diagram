@@ -133,6 +133,17 @@ title UDP
       expect(paint(list, "fields/Source")?.fill).toBe("none")
     }))
 
+  it.effect("a grid past its room by less than half a pixel stays a grid, as wide as its room", () =>
+    Effect.gen(function*() {
+      // The one-bit field's label is under its row, and reaches past the grid's right edge.
+      const fields = [{ id: "a", label: "Data", bits: 31 }, { id: "b", label: "Window", bits: 1 }]
+      const m: Model = { bitWidth: 14, fields }
+      const wide = (yield* draw(m, 1440)).scene.width
+      const { scene } = yield* draw(m, wide - 0.3)
+      expect([scene.fit.form, scene.width]).toEqual(["grid", wide - 0.3])
+      expect((yield* draw(m, wide - 1)).scene.fit.form).toBe("list")
+    }))
+
   it.effect("keeps each field at its bits, saying why it honours no Nudge", () =>
     Effect.gen(function*() {
       // It said every rule unhonored with no reason, and the declarations said every type honours `Nudge`.

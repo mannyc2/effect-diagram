@@ -483,7 +483,10 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         answers.idle()
         const inner = Math.max(right - x, title.width)
         const whole = (v: number) => Math.ceil(v - 1e-6)
-        const base = Scene.empty(whole(inner + 2 * margin), whole(top(gap) + low - y + margin))
+        // Rounding up takes no drawing past the half pixel over its room that the ladder of forms allows (`Fit`).
+        const wide = inner + 2 * margin
+        const taken = wide > width && wide <= width + 0.5 ? width : whole(wide)
+        const base = Scene.empty(taken, whole(top(gap) + low - y + margin))
         const named = { ...base, marks: laid(), points: { ...points, ...o.points } }
         const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
         const description = model.description ?? describe

@@ -12,21 +12,25 @@ export const isFiniteBox = (b: Box): boolean =>
   Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.width) && Number.isFinite(b.height)
 
 /**
- * The box round a flat list of points (`x0, y0, x1, y1, …`), NaN when there are none or one is not a number: so a shape
+ * The box round runs of flat points (`x0, y0, x1, y1, …`), NaN when there are none or one is not a number: so a shape
  * that cannot be drawn is told by its box (`isFiniteBox`), where `boxOfFlat` passes over what is not a number.
  */
-export const boxOfAll = (p: ArrayLike<number>): Box => {
+export const boxOfAll = (runs: Iterable<{ readonly points: ArrayLike<number> }>): Box => {
   let x0 = Infinity
   let y0 = Infinity
   let x1 = -Infinity
   let y1 = -Infinity
-  for (let i = 0; i + 1 < p.length; i += 2) {
-    x0 = Math.min(x0, p[i] ?? 0)
-    x1 = Math.max(x1, p[i] ?? 0)
-    y0 = Math.min(y0, p[i + 1] ?? 0)
-    y1 = Math.max(y1, p[i + 1] ?? 0)
+  for (const { points: p } of runs) {
+    for (let i = 0; i + 1 < p.length; i += 2) {
+      x0 = Math.min(x0, p[i] ?? 0)
+      x1 = Math.max(x1, p[i] ?? 0)
+      y0 = Math.min(y0, p[i + 1] ?? 0)
+      y1 = Math.max(y1, p[i + 1] ?? 0)
+    }
   }
-  return p.length < 2 ? { x: NaN, y: NaN, width: NaN, height: NaN } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+  return x0 === Infinity && x1 === -Infinity
+    ? { x: NaN, y: NaN, width: NaN, height: NaN }
+    : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 
 /** The box round a flat list of points (`x0, y0, x1, y1, …`), what is not a number passed over; none for no points. */

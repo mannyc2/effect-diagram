@@ -8,7 +8,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import type * as Look from "../look/lookTypes.ts"
-import { boxOf, flatten, polyline, ringPoints } from "../scene/outline.ts"
+import { boxOf, flatten, polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { fit, type Laid, laid, type Leaf, leafIs } from "./laid.ts"
 import type * as N from "./node.ts"
@@ -154,7 +154,7 @@ export const ellipse = (node: N.CircleNode | N.EllipseNode, c: BoxConstraints, w
 /** An outline moved so that its box starts at the origin, and that box. */
 const normalized = (outline: Scene.Outline): { readonly outline: Scene.Outline; readonly box: Scene.Box } => {
   const rings = flatten(outline)
-  const box = boxOf(ringPoints(rings))
+  const box = boxOf(rings)
   const dx = globalThis.Number.isFinite(box.x) ? -box.x : 0
   const dy = globalThis.Number.isFinite(box.y) ? -box.y : 0
   const shift = (v: number, i: number) => v + (i % 2 === 0 ? dx : dy)

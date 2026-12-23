@@ -6,8 +6,10 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
+import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { pressAt, sample, sceneAt, slider, stampOf, stops } from "./slider.ts"
@@ -74,5 +76,20 @@ describe("Drag session: the order of its turns", () => {
         { _tag: "Abort" },
         0
       ])
+    }))
+
+  it.effect("answers what waits as its scope closes, and what is asked after", () =>
+    Effect.gen(function*() {
+      const target = slider({ spec: () => stops([50, 150]), render: () => Effect.never })
+      const s = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* Drag.start(target, pressAt(50))
+        yield* answered(s, 0)
+        return [s, yield* Effect.forkDetach(s.awaitSettled, { startImmediately: true })] as const
+      }))
+      yield* Fiber.join(s[1])
+      yield* s[0].move(sample(150, 1))
+      yield* s[0].awaitSettled
+      expect(yield* s[0].drop).toEqual(Option.none())
+      expect(Array.map(yield* Stream.runCollect(s[0].previews), (p) => p.pointerSeq)).toEqual([0])
     }))
 })

@@ -826,6 +826,8 @@ export const makeEngine =
         trace: undefined
       }
       yield* PubSub.publish(d.previews, first)
+      // A fiber interrupted before its first turn ends nothing itself: the scope does, once it is stopped.
+      yield* Effect.addFinalizer(() => finish(d, Exit.void))
       yield* Effect.forkIn(life(d), yield* Effect.scope)
       return session(d)
     })

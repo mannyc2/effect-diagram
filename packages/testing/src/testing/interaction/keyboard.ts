@@ -22,7 +22,6 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
-import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -41,10 +40,10 @@ import {
   toldSince
 } from "../../internal/testing/interaction.ts"
 import { dist } from "../../internal/testing/measure.ts"
-import { broken, check, counted, explain, given } from "../../internal/testing/run.ts"
+import { broken, check, counted, explain, overModels } from "../../internal/testing/run.ts"
 import { int, Pick255 } from "../../internal/testing/schemas.ts"
 import { isDragging, isIdle } from "../../internal/testing/tags.ts"
-import { arbitrary, type LawError, type LawOptions } from "../models.ts"
+import type { LawError, LawOptions } from "../models.ts"
 
 /** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
 export type AnnouncerMaker = (
@@ -89,54 +88,31 @@ const BURSTS: ReadonlyArray<ReadonlyArray<Said>> = [
   ]
 ]
 
-/** A key's window as the hand-worked throttle keeps it: when it ends, what waits for its end, and when it was armed. */
-interface Window {
-  readonly end: number
-  readonly pending: A11y.Announcement | undefined
-  readonly armed: number
-}
-
-/** Windows in the order they end: the sooner first, and of those ending at once, the one armed first. */
-const ENDING: Order.Order<readonly [string, Window]> = /*#__PURE__*/ Order.combine(
-  /*#__PURE__*/ Order.mapInput(Order.Number, ([, w]: readonly [string, Window]) => w.end),
-  /*#__PURE__*/ Order.mapInput(Order.Number, ([, w]: readonly [string, Window]) => w.armed)
-)
-
 /**
- * What a burst begun at `t0` says, worked by hand: a key's first is said at once and opens its window; one that comes
- * while the window is open waits, replacing what waited; a window ends `WINDOW_MS` after it opened, saying what
- * waits (at its end, and opening the next window) or freeing the key. A window that ends when an announcement comes
- * ends first (its sleep is woken as the clock moves, before the announcement is made); windows that end at once end
- * in the order they were armed.
+ * What one key's announcements come to, worked by hand: the first is said at once and opens a window; one that comes
+ * while a window is open waits, replacing what waited; a window ends `WINDOW_MS` after it opened, saying what waits
+ * (at its end, and opening the next window) or freeing the key. A window that ends when an announcement comes ends
+ * first (its sleep is woken as the clock moves, before the announcement is made).
  */
-const throttled = (t0: number, burst: ReadonlyArray<Said>): ReadonlyArray<A11y.Announcement> => {
+const throttled = (made: ReadonlyArray<A11y.Announcement>): ReadonlyArray<A11y.Announcement> => {
   const out: Array<A11y.Announcement> = []
-  const windows = new Map<string, Window>()
-  let armed = 0
-  const endUntil = (t: number) => {
-    for (;;) {
-      const next = Array.head(Array.sort(Array.filter([...windows], ([, w]) => w.end <= t), ENDING))
-      if (Option.isNone(next)) return
-      const [key, w] = next.value
-      if (w.pending === undefined) windows.delete(key)
-      else {
-        out.push({ ...w.pending, at: w.end })
-        windows.set(key, { end: w.end + A11y.WINDOW_MS, pending: undefined, armed: armed++ })
-      }
+  let end = -Infinity
+  let pending: A11y.Announcement | undefined
+  const endBy = (t: number) => {
+    if (pending === undefined || end > t) return
+    out.push({ ...pending, at: end })
+    pending = undefined
+    end += A11y.WINDOW_MS
+  }
+  for (const said of made) {
+    endBy(said.at)
+    if (said.at < end) pending = said
+    else {
+      out.push(said)
+      end = said.at + A11y.WINDOW_MS
     }
   }
-  let t = t0
-  for (const [i, step] of burst.entries()) {
-    t += step.gap
-    endUntil(t)
-    const said: A11y.Announcement = { message: `m${i}`, level: step.level, key: step.key, at: t }
-    const open = windows.get(step.key)
-    if (open === undefined) {
-      out.push(said)
-      windows.set(step.key, { end: t + A11y.WINDOW_MS, pending: undefined, armed: armed++ })
-    } else windows.set(step.key, { ...open, pending: said })
-  }
-  endUntil(Infinity)
+  endBy(Infinity)
   return out
 }
 
@@ -158,16 +134,16 @@ export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Eff
       Effect.scoped(Effect.gen(function*() {
         const said: Array<A11y.Announcement> = []
         const announcer = yield* make((a) => Effect.sync(() => void said.push(a)))
-        const t0 = yield* Clock.currentTimeMillis
+        const made: Array<A11y.Announcement> = []
         for (const [i, step] of burst.entries()) {
           yield* TestClock.adjust(step.gap)
+          made.push({ message: `m${i}`, level: step.level, key: step.key, at: yield* Clock.currentTimeMillis })
           yield* announcer.announce(`m${i}`, { key: step.key, level: step.level })
         }
         yield* TestClock.adjust(2 * A11y.WINDOW_MS)
-        const expected = throttled(t0, burst)
         for (const key of ["a", "b", "c"]) {
           const got = Array.filter(said, (a) => a.key === key)
-          const want = Array.filter(expected, (a) => a.key === key)
+          const want = throttled(Array.filter(made, (a) => a.key === key))
           const close = Array.findFirst(Array.drop(got, 1), (a, i) => a.at - (got[i]?.at ?? -Infinity) < A11y.WINDOW_MS)
           if (Option.isSome(close)) {
             return yield* broken({ burst, said: words(got) }, `key ${key} said two things within a window`)
@@ -518,11 +494,5 @@ export const offeredMovesApplyLaw = <M, E>(
           }
         }
       })
-    return check(
-      "offeredMovesApplyLaw",
-      options?.models === undefined ? arbitrary(diagram) : undefined,
-      given(diagram, options),
-      holds,
-      options
-    )
+    return overModels("offeredMovesApplyLaw", diagram, holds, options)
   })

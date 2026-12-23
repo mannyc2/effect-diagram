@@ -13,7 +13,6 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Graph from "effect/Graph"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -81,82 +80,12 @@ const refValues = (value: unknown, path: ReadonlyArray<string>): ReadonlyArray<s
   return isRec(value) && step !== undefined ? refValues(value[step], rest) : []
 }
 
-const splitKey = (k: string): Option.Option<Part.Ref> =>
-  Option.map(String.indexOf(k, "/"), (i) => ({ collection: String.slice(k, 0, i), id: String.slice(k, i + 1) }))
-
-type KeyedByColl = ReadonlyMap<string, ReadonlyArray<readonly [string, unknown]>>
-
-/** Part keys as the vertices of an `effect/Graph`: each made the first time an edge names it. */
-interface KeyGraph {
-  readonly graph: Graph.DirectedGraph<string, undefined>
-  readonly at: ReadonlyMap<string, Graph.NodeIndex>
-}
-
-const keyGraph = (build: (edge: (from: string, to: string) => void) => void): KeyGraph => {
-  const at = new Map<string, Graph.NodeIndex>()
-  const graph = Graph.directed<string, undefined>((g) => {
-    const node = (key: string) => {
-      const known = at.get(key)
-      if (known !== undefined) return known
-      const made = Graph.addNode(g, key)
-      at.set(key, made)
-      return made
-    }
-    build((from, to) => {
-      Graph.addEdge(g, node(from), node(to), undefined)
-    })
-  })
-  return { graph, at }
-}
-
-/** The parts `k` reaches along the graph's edges (`incoming`: against them), `k` among them. */
-const reached = (g: KeyGraph, k: string, direction: "outgoing" | "incoming"): ReadonlyArray<string> => {
-  const start = g.at.get(k)
-  return start === undefined ? [k] : Array.fromIterable(Graph.values(Graph.dfs(g.graph, { start: [start], direction })))
-}
-
-/** The parts with an edge into `k`. */
-const naming = (g: KeyGraph, k: string): ReadonlyArray<string> => {
-  const at = g.at.get(k)
-  return at === undefined
-    ? []
-    : Array.flatMap(Graph.neighborsDirected(g.graph, at, "incoming"), (i) => Option.toArray(Graph.getNode(g.graph, i)))
-}
-
-/**
- * A model's part structure as three graphs over part keys: `within` (each part to every part its parent refs name),
- * `group` (each part to the group it sits in: a parent ref's first group collection holding the id, read from the
- * first element of the part's key) and `names` (each part to every part its other refs name).
- */
-const structure = <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => {
-  const { refs } = diagram.catalog
-  const roles = new Map(Array.map(diagram.catalog.collections, (c) => [c.key, c.role] as const))
-  const byColl: KeyedByColl = new Map(Array.map(diagram.collections, (c) => [c.key, Part.keyed(model, c)] as const))
-  const ids = new Map(Array.map(Array.fromIterable(byColl), ([c, els]) => [c, new Set(Array.map(els, ([id]) => id))]))
-  const along = (parent: boolean) =>
-    keyGraph((edge) => {
-      for (const r of refs) {
-        if (r.parent !== parent) continue
-        for (const [id, el] of byColl.get(r.from) ?? []) {
-          for (const v of refValues(el, r.at)) for (const to of r.to) edge(`${r.from}/${id}`, `${to}/${v}`)
-        }
-      }
-    })
-  const group = keyGraph((edge) => {
-    for (const r of refs) {
-      if (!r.parent) continue
-      const seen = new Set<string>()
-      for (const [id, el] of byColl.get(r.from) ?? []) {
-        if (seen.has(id)) continue
-        seen.add(id)
-        for (const v of refValues(el, r.at)) {
-          const hit = Array.findFirst(r.to, (to) => roles.get(to) === "group" && ids.get(to)?.has(v) === true)
-          if (Option.isSome(hit)) edge(`${r.from}/${id}`, `${hit.value}/${v}`)
-        }
-      }
-    }
-  })
-  return { roles, within: along(true), group, names: along(false) }
+/** What `next` leads to from `start`, a step at a time, `start` among it. */
+const reached = (start: string, next: (key: string) => ReadonlyArray<string>): ReadonlySet<string> => {
+  const found = new Set([start])
+  // A Set's walk takes in what is added on the way.
+  for (const key of found) for (const to of next(key)) found.add(to)
+  return found
 }
 
 /**
@@ -165,15 +94,32 @@ const structure = <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => {
  * `k` or stretch between `k` and the rest of the diagram.
  */
 const coupledParts = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, k: string): ReadonlySet<string> => {
-  const start = splitKey(k)
-  if (Option.isNone(start)) return new Set([k])
-  const { roles, within, group, names } = structure(diagram, model)
-  const moved = roles.get(start.value.collection) === "group" ? reached(within, k, "incoming") : [k]
-  return new Set([
-    ...moved,
-    ...reached(group, k, "outgoing"),
-    ...Array.flatMap(moved, (m) => naming(names, m))
-  ])
+  const keyed = new Map(Array.map(diagram.collections, (c) => [c.key, Part.keyed(model, c)] as const))
+  const partsOf = (collection: string) => keyed.get(collection) ?? []
+  const isGroup = (collection: string) =>
+    Array.some(diagram.catalog.collections, (c) => c.key === collection && c.role === "group")
+  const parents = Array.filter(diagram.catalog.refs, (r) => r.parent)
+  const others = Array.filter(diagram.catalog.refs, (r) => !r.parent)
+  /** The parts whose refs among `refs` name `key`. */
+  const naming = (refs: Part.Catalog["refs"]) => (key: string) =>
+    Array.flatMap(refs, (r) => {
+      const names = ([, element]: readonly [string, unknown]) =>
+        Array.some(refValues(element, r.at), (v) => Array.some(r.to, (to) => `${to}/${v}` === key))
+      return Array.map(Array.filter(partsOf(r.from), names), ([id]) => `${r.from}/${id}`)
+    })
+  /** The groups a part sits in: a parent ref's first group collection that holds the id it names. */
+  const groupsOf = (key: string) =>
+    Array.flatMap(parents, (r) => {
+      const element = Array.findFirst(partsOf(r.from), ([id]) => `${r.from}/${id}` === key)
+      const named = Option.match(element, { onNone: () => [], onSome: ([, e]) => refValues(e, r.at) })
+      return Array.getSomes(Array.map(named, (v) =>
+        Option.map(
+          Array.findFirst(r.to, (to) => isGroup(to) && Array.some(partsOf(to), ([id]) => id === v)),
+          (to) => `${to}/${v}`
+        )))
+    })
+  const moved = isGroup(String.split(k, "/")[0]) ? [...reached(k, naming(parents))] : [k]
+  return new Set([...moved, ...reached(k, groupsOf), ...Array.flatMap(moved, naming(others))])
 }
 
 /**
@@ -198,6 +144,14 @@ const restMoved = (prev: Scene.Scene, scene: Scene.Scene, coupled: ReadonlySet<s
     return b === undefined ? [] : [{ dx: a.x - b.x, dy: a.y - b.y, sized: sameBox({ ...a, x: b.x, y: b.y }, b) }]
   })
   return moves.length > 0 && Array.every(moves, (m) => m.sized && Math.hypot(m.dx, m.dy) >= 1)
+}
+
+/** A pin as drawn: its rule, its frame, and how far its part stands from where it asks, on each axis it pins. */
+interface Pinned {
+  readonly i: number
+  readonly frame: unknown
+  readonly x: number | undefined
+  readonly y: number | undefined
 }
 
 /**
@@ -261,10 +215,7 @@ const dishonest = <M, E>(
       const i = yield* Array.findFirstIndex(Part.keysOf(elements, coll), (k) => k === at.id)
       return Part.valueAt(elements[i], up.at)
     })
-  const pins = new Map<
-    unknown,
-    Array<{ readonly i: number; readonly x: number | undefined; readonly y: number | undefined }>
-  >()
+  const pins: Array<Pinned> = []
   const pmarks = (s: Scene.Scene, k: string) =>
     Array.map(
       Array.filter(s.marks, (m) =>
@@ -292,13 +243,9 @@ const dishonest = <M, E>(
     if (isPin(r) && (r.form === undefined || r.form === scene.fit.form)) {
       const b = placed(r.part)
       if (!b) return undefined
-      // Keyed by the frame's own value: the drawing, and a part whose parent is unset, are one frame.
-      const p = Option.getOrUndefined(parent(r.part))
-      const delta = (a: "x" | "y") => (r[a] === undefined ? undefined : centre(r.part, b, a) - r[a])
-      const pin = { i, x: delta("x"), y: delta("y") }
-      const held = pins.get(p)
-      if (held === undefined) pins.set(p, [pin])
-      else held.push(pin)
+      const off = (a: "x" | "y") => (r[a] === undefined ? undefined : centre(r.part, b, a) - r[a])
+      // A part whose parent is unset sits in the drawing, as one with none.
+      pins.push({ i, frame: Option.getOrUndefined(parent(r.part)), x: off("x"), y: off("y") })
     } else if (isAlign(r)) {
       const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
       const at = Array.flatMap(named(r.targets), (t) => {
@@ -319,14 +266,11 @@ const dishonest = <M, E>(
     const why = said(i) ? undefined : checkRule(i, r)
     if (why) return why
   }
-  for (const frame of pins.values()) {
-    for (const axis of ["x", "y"] as const) {
-      const set = Array.flatMap(frame, (f) => (f[axis] === undefined ? [] : [{ i: f.i, d: f[axis] }]))
-      const first = set[0]
-      const off = first === undefined ? Option.none() : Array.findFirst(set, (f) => Math.abs(f.d - first.d) > 1)
-      if (first !== undefined && Option.isSome(off)) {
-        return `rule ${off.value.i}, Pin, is ${(off.value.d - first.d).toFixed(1)} px off on ${axis}, not reported`
-      }
+  for (const axis of ["x", "y"] as const) {
+    for (const pin of pins) {
+      const first = Array.findFirst(pins, (p) => p.frame === pin.frame && p[axis] !== undefined)
+      const apart = (pin[axis] ?? NaN) - (Option.getOrUndefined(first)?.[axis] ?? NaN)
+      if (Math.abs(apart) > 1) return `rule ${pin.i}, Pin, is ${apart.toFixed(1)} px off on ${axis}, not reported`
     }
   }
   return undefined

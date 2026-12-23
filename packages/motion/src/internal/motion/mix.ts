@@ -3,6 +3,7 @@
  * (`Mixer`), and a join, the Effect that gives the state a share of the way between two keys. `Mix` re-exports them.
  */
 import * as Springs from "@effect-diagram/morph/Spring"
+import { lerp } from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -12,7 +13,7 @@ import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Struct from "effect/Struct"
-import { curveOf, lerp } from "./curve.ts"
+import { curveOf } from "./curve.ts"
 import type * as Motion from "./step.ts"
 import { ms } from "./step.ts"
 

@@ -5,12 +5,12 @@
 import * as Data from "@effect-diagram/doc/Data"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
+import * as EffectData from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as Metric from "effect/Metric"
-import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -19,17 +19,11 @@ import type { Point } from "./pageTypes.ts"
 import { begin, onto, type PlanOptions } from "./plan.ts"
 import type { Actor, Entry, Ground, Line, Script } from "./scriptTypes.ts"
 
-class ScriptImpl<F> extends Pipeable.Class implements Script<F> {
-  readonly entries: ReadonlyArray<Entry<F>>
-  constructor(entries: ReadonlyArray<Entry<F>>) {
-    super()
-    this.entries = entries
-  }
-}
+class ScriptImpl<F> extends EffectData.Class<{ readonly entries: ReadonlyArray<Entry<F>> }> implements Script<F> {}
 
 /** A script of these entries, in order: its facts are any of theirs. */
 export const make = <E extends Entry<unknown>>(entries: Iterable<E>): Script<E["fact"]> =>
-  new ScriptImpl<E["fact"]>(Array.fromIterable(entries))
+  new ScriptImpl<E["fact"]>({ entries: Array.fromIterable(entries) })
 
 /** A fact on a time: a number is milliseconds. */
 export const at = <F>(time: Duration.Input, fact: F): Entry<F> => ({ at: Duration.fromInputUnsafe(time), fact })

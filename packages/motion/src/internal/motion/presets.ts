@@ -4,6 +4,7 @@
  * The built-in presets are data, as a user's are. Pure.
  */
 import * as Morph from "@effect-diagram/morph/Morph"
+import { lerp } from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -11,7 +12,7 @@ import * as Context from "effect/Context"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { clamp01, curveOf, lerp, nonNeg } from "./curve.ts"
+import { clamp01, curveOf, nonNeg } from "./curve.ts"
 import type * as Motion from "./step.ts"
 
 /** A target as it is at a moment, against how it is drawn: posed, at a share of its opacity, blurred, cut, drawn. */

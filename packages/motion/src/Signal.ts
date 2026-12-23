@@ -17,6 +17,7 @@
 import * as Curve from "@effect-diagram/morph/Curve"
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Color from "@effect-diagram/scene/Color"
+import { lerp } from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Units from "@effect-diagram/scene/Units"
@@ -50,8 +51,6 @@ const ease = (curve: CurveInput | undefined, d: number): (x: number) => number =
 
 /** The share of `d` that `ms` has reached; 1 for a signal with no length (0 before it). */
 const shareOf = (ms: number, d: number): number => (d > 0 ? ms / d : ms < 0 ? 0 : 1)
-
-const lerp = (a: number, b: number, t: number): number => a * (1 - t) + b * t
 
 /** Whether a value is a signal. Total: any value may be asked. */
 export const isSignal: (u: unknown) => u is Signal<unknown> = S.isSignal

@@ -12,6 +12,7 @@
  * transition is cast beside the lines, its camera folded into its groups so the film draws it as it draws itself.
  */
 import * as Morph from "@effect-diagram/morph/Morph"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
@@ -33,8 +34,6 @@ import { Frame as FrameNumber, isFact, type Line } from "./scriptTypes.ts"
 import { copyId, type Finding, type Timeline, type Transition } from "./step.ts"
 import { matrix } from "./view.ts"
 import type { View } from "./viewTypes.ts"
-
-const IDENTITY: Scene.Matrix = [1, 0, 0, 1, 0, 0]
 
 class FilmImpl<R> extends Data.Class<Omit<Film<R>, "pipe" | TypeId>> implements Film<R> {
   readonly [TypeId]: TypeId = TypeId
@@ -66,7 +65,7 @@ const unframed = (scene: Scene.Scene): Scene.Scene => {
     groups: [
       ...Array.map(
         weights,
-        (w): Scene.Group => ({ id: lensOf(w), transform: Morph.blendTransforms([IDENTITY, camera], [1 - w, w]) })
+        (w): Scene.Group => ({ id: lensOf(w), transform: Morph.blendTransforms([Geometry.ID, camera], [1 - w, w]) })
       ),
       ...Array.map(groups, (g) => (taking(g) ? { ...g, parent: lensOf(weightOf(g)) } : g))
     ],
@@ -175,12 +174,12 @@ export const frame = /*#__PURE__*/ Effect.fn("effect-diagram/Film/frame")(
 const drawn = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, t: number) {
   const scroll = yield* Option.match(film.scroll, { onNone: () => Effect.succeed(0), onSome: (at) => at(t) })
   const camera = yield* Option.match(film.camera, {
-    onNone: () => Effect.succeed(IDENTITY),
+    onNone: () => Effect.succeed(Geometry.ID),
     onSome: (at) => at(t, scroll)
   })
   let scene = Scene.empty(film.width, film.height)
   for (const member of film.cast) {
-    const transform: Scene.Matrix = member.fixed === true ? IDENTITY : [1, 0, 0, 1, 0, -scroll]
+    const transform: Scene.Matrix = member.fixed === true ? Geometry.ID : [1, 0, 0, 1, 0, -scroll]
     scene = Scene.place(scene, yield* member.scene(t), { id: member.name, transform })
   }
   const picture: Scene.Scene = { ...scene, camera }

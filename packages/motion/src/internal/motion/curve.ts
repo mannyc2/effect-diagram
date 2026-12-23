@@ -6,8 +6,6 @@
 import * as Curve from "@effect-diagram/morph/Curve"
 import type * as Look from "@effect-diagram/scene/Look"
 
-/** Exact at both ends: `lerp(a, b, 1) === b` for every finite pair (today's `a + (b − a)·t` misses on 16.43%). */
-export const lerp = (a: number, b: number, t: number): number => a * (1 - t) + b * t
 export const clamp01 = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x)
 /** A time or rate an option gave: at least 0 when finite, else `fallback`. */
 export const nonNeg = (x: number | undefined, fallback: number): number =>

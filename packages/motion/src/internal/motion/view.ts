@@ -7,6 +7,7 @@
  * page's own line: a part shown, scrolled to by a move of its own.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
+import { lerp } from "@effect-diagram/scene/Geometry"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type { Size } from "@effect-diagram/scene/Scene"
@@ -18,7 +19,7 @@ import * as HashMap from "effect/HashMap"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import { curveOf, lerp } from "./curve.ts"
+import { curveOf } from "./curve.ts"
 import type { Cast } from "./filmTypes.ts"
 import { frameAtOrAfter, frameMillis } from "./frames.ts"
 import * as Lines from "./line.ts"

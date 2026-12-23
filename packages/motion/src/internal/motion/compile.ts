@@ -120,25 +120,17 @@ const pathMark = (id: string, outline: Scene.Outline, color: string, width: numb
   paint: { fill: "none", stroke: color, strokeWidth: width }
 })
 
-const ellipseOutline = (b: Scene.Box): Scene.Outline =>
-  Scene.polyline(
-    Array.makeBy(48, (i) => {
-      const a = (2 * Math.PI * i) / 48
-      return {
-        x: b.x + b.width / 2 + (b.width / 2) * Math.cos(a),
-        y: b.y + b.height / 2 + (b.height / 2) * Math.sin(a)
-      }
-    }),
-    { closed: true }
+/** The outline drawn round a box: its own, or an ellipse's in it. */
+const roundOf = (shape: "ellipse" | "rect" | undefined, b: Scene.Box): Scene.Outline => {
+  const own = { id: "", role: "decoration" } as const
+  const rx = b.width / 2
+  const ry = b.height / 2
+  return Scene.outline(
+    shape === "ellipse"
+      ? { ...own, _tag: "Ellipse", cx: b.x + rx, cy: b.y + ry, rx, ry }
+      : { ...own, _tag: "Rect", ...b }
   )
-
-const rectOutline = (b: Scene.Box): Scene.Outline =>
-  Scene.polyline([
-    { x: b.x, y: b.y },
-    { x: b.x + b.width, y: b.y },
-    { x: b.x + b.width, y: b.y + b.height },
-    { x: b.x, y: b.y + b.height }
-  ], { closed: true })
+}
 
 type Leaf = Exclude<Node, { readonly _tag: "Label" | "All" | "Seq" | "Stagger" | "At" | "Steps" }>
 
@@ -244,7 +236,7 @@ const circleStep = (node: Of<"Circumscribe">, names: ReadonlyArray<string>, scen
   const pad = node.padding ?? 8
   const o = box === undefined
     ? undefined
-    : (node.shape === "ellipse" ? ellipseOutline : rectOutline)({
+    : roundOf(node.shape, {
       x: box.x - pad,
       y: box.y - pad,
       width: box.width + 2 * pad,

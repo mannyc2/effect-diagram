@@ -1,12 +1,10 @@
 /**
- * The draw pipeline's seams: `Fit.runWith` carries what each attempt drew its scene from beside the scene (a visual
- * type's preparation, which `finish` prepares the drawing over); a drawing still asking an engine that waits for
+ * The draw pipeline's seams: a drawing still asking an engine that waits for
  * graphs after every pass fails with `LayoutFailed` rather than painting them placed at nothing (B11); and a stream's
  * provisional scenes are painted in the look its drawing is, the type's own refinements too (B12).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Fit from "effect-diagram/Fit"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Look from "effect-diagram/Look"
@@ -18,40 +16,6 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { Model as ToyModel, options } from "./toy.ts"
-
-describe("Fit.runWith", () => {
-  /** A scene `width` wide with a line of 14 px text: scaled below 12/14, it moves on to the next form. */
-  const sized = (width: number): Scene.Scene =>
-    Scene.overlay(Scene.empty(width, 100), [{
-      _tag: "Text",
-      id: "t",
-      role: "label",
-      x: 0,
-      y: 20,
-      lines: ["a"],
-      widths: [8],
-      font: { family: "Geist", size: 14 },
-      anchor: "start"
-    }])
-  const forms: ReadonlyArray<Fit.Form<unknown>> = [
-    { name: "wide", settings: () => ({ direction: "LR" }) },
-    { name: "tall", settings: () => ({ direction: "TB" }) }
-  ]
-  const draw = (_: unknown, s: { readonly direction?: string | undefined }) =>
-    Effect.succeed({ scene: sized(s.direction === "TB" ? 300 : 900), from: s.direction })
-
-  it.effect("gives the fitted scene with what its attempt drew it from, as run gives the scene", () =>
-    Effect.gen(function*() {
-      const at = (width: number) => Fit.runWith(draw, forms, {}, {}, { width })
-      const wide = yield* at(1000)
-      expect([wide.scene.fit.form, wide.from]).toEqual(["wide", "LR"])
-      const shot = yield* at(400)
-      expect([shot.scene.fit.form, shot.from]).toEqual(["tall", "TB"])
-      const scenes = (_: unknown, s: { readonly direction?: string | undefined }) =>
-        Effect.map(draw(_, s), (d) => d.scene)
-      expect(yield* Fit.run(scenes, forms, {}, {}, { width: 400 })).toEqual(shot.scene)
-    }))
-})
 
 describe("Diagram.draw: an engine that waits", () => {
   /** A drawing that asks the engine `waits` for a graph of a new id each time it is drawn. */

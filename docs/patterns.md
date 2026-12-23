@@ -274,7 +274,7 @@ callback must return an array): map, or lift the item with `Option.toArray`, and
 `Number.clamp` and `Number.between` build the comparisons they run on every call (`Order.clamp` makes `Order.min` and
 `Order.max` afresh, each a `dual`; `Order.isBetween` its two tests), about 165 and 74 ns a call against 10 and 8 native
 (on a loaded machine). Once per drawing that is nothing. Per number or per element it cost corpus draw 1.110 (13 pairs,
-the A/A 1.009), 811 of its 1,269 ms in SVG's range check alone (`holds` in `internal/run/pipeline.ts`, every number of
+the A/A 1.009), 811 of its 1,269 ms in SVG's range check alone (`holds` in `internal/run/range.ts`, every number of
 every mark). On those paths they stay native, each with an exception: that range check, sankey's band middles, the
 line ends clipped to shapes, flattened curves, node sizes, crossing segments, colours laid over colours, the chroma
 search, narrow labels, quadrant's label spots, the kits' `clamp`, each slice's budget, line ends' sizes and points

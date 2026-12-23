@@ -1,5 +1,5 @@
 /**
- * The drawing contract `Diagram` and `Fit` share with their implementation (`./pipeline.ts`, `./streams.ts`,
+ * The drawing contract `Diagram` and `Fit` share with their implementation (`./draw.ts`, `./streams.ts`,
  * `./served.ts`, `../kits/*`) and with `Mermaid`: what a type's drawing gets and returns, its forms, and the members
  * `Diagram.make` attaches. `Diagram` and `Fit` re-export them.
  */

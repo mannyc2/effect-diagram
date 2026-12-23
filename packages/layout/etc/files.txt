@@ -48,6 +48,8 @@ dist/internal/layout/graphOps.d.ts
 dist/internal/layout/graphOps.js
 dist/internal/layout/groups.d.ts
 dist/internal/layout/groups.js
+dist/internal/layout/kept.d.ts
+dist/internal/layout/kept.js
 dist/internal/layout/layoutTypes.d.ts
 dist/internal/layout/layoutTypes.js
 dist/internal/layout/pick.d.ts

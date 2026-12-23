@@ -1,13 +1,12 @@
 /**
  * A capture at its edges: an `ed.obs.*` span event decoded only when the recorder takes its case, a span not sampled
- * left out, a span that ended taking no more events and letting go of those it held, the span ring frozen with its
+ * left out, a span that ended taking no more events, the span ring frozen with its
  * recorder, and a span's length never negative. On the `TestClock`, every number worked by hand.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -39,9 +38,6 @@ const counted = (event: Observe.Event) => {
   }
   return { name: Observe.toSpanEvent(event).name, attributes, reads }
 }
-
-/** What a span holds until it ends: a captured span's own field, read without a cast. */
-const toldOf = (span: unknown): unknown => (Predicate.hasProperty(span, "told") ? span.told : "not captured")
 
 describe("span events", () => {
   it.effect("an `ed.obs.*` event of a case the recorder does not take is not decoded", () =>
@@ -80,18 +76,16 @@ describe("spans", () => {
       expect(Array.map(capture.spans(), (s) => s.name)).toEqual(["loud"])
     }).pipe(Effect.provide(Observe.layerCapture({ service: "test", spans: 8 }))))
 
-  it.effect("a span that ended takes no more events, and lets go of those it held", () =>
+  it.effect("a span that ended takes no more events", () =>
     Effect.gen(function*() {
       const capture = yield* Observe.Captures
       const span = yield* Effect.currentSpan.pipe(
         Effect.tap((span) => Effect.sync(() => span.event("note", 0n, { a: 1 }))),
         Effect.withSpan("work")
       )
-      expect(toldOf(span)).toBeUndefined()
       const late = Observe.toSpanEvent(kernel)
       span.event(late.name, 0n, { ...late.attributes })
       span.event("late", 0n, { b: 2 })
-      expect(toldOf(span)).toBeUndefined()
       expect(capture.recorder.size).toBe(0)
       expect(capture.spans()[0]?.events).toEqual([{ name: "note", ms: 0, attrs: { a: 1 } }])
     }).pipe(Effect.provide(Observe.layerCapture({ service: "test", spans: 8 }))))

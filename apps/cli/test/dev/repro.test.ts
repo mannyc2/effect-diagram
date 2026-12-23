@@ -86,11 +86,13 @@ describe("how to run a run again (Repro.recipeIn)", () => {
   it.effect("by a soak's seed, even one that hung: its root span is still open", () =>
     Effect.gen(function*() {
       const open = {
-        traceId: "t",
-        spanId: "s",
+        trace: "t",
+        id: "s",
         name: "effect-diagram/soak/seed",
-        startMs: T0,
-        attributes: { seed: 3, types: "packet" }
+        start: T0,
+        ms: 0,
+        ok: true,
+        attrs: { seed: 3, types: "packet" }
       }
       expect(yield* Repro.recipeIn(recorded({ breadcrumbs: [open] }))).toEqual(
         Option.some({ _tag: "Laws", type: "packet", seed: 3, runs: 50 })

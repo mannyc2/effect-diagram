@@ -90,14 +90,15 @@ const BUNDLE: Observe.TraceBundle = {
 const STOPPED: Observe.TraceBundle = {
   ...BUNDLE,
   breadcrumbs: [{
-    traceId: "t1",
-    spanId: "s9",
-    parentSpanId: "s1",
+    trace: "t1",
+    id: "s9",
+    parent: "s1",
     name: "effect-diagram/engine",
-    startMs: T0 + 3,
-    fiberId: "#4",
-    subsystem: "engine",
-    attributes: { round: 2 }
+    start: T0 + 3,
+    ms: 0,
+    ok: true,
+    fiber: "#4",
+    attrs: { round: 2 }
   }],
   metrics: [{
     name: "effect_diagram_draws_total",
@@ -219,11 +220,11 @@ describe("bundles as one (Bundle.merge)", () => {
     const later: Observe.TraceBundle = {
       ...STOPPED,
       meta: { pid: 2 },
-      breadcrumbs: Array.map(STOPPED.breadcrumbs ?? [], (c) => ({ ...c, spanId: "s8", startMs: c.startMs - 1 })),
+      breadcrumbs: Array.map(STOPPED.breadcrumbs ?? [], (s) => ({ ...s, id: "s8", start: s.start - 1 })),
       metrics: Array.map(STOPPED.metrics ?? [], (m) => ({ ...m, value: 1, timestampMs: m.timestampMs - 1 }))
     }
     const merged = Bundle.merge([STOPPED, later], "both")
-    expect(Array.map(merged.breadcrumbs ?? [], (c) => [c.spanId, c.fiberId])).toEqual([["s8", "2:#4"], ["s9", "1:#4"]])
+    expect(Array.map(merged.breadcrumbs ?? [], (s) => [s.id, s.fiber])).toEqual([["s8", "2:#4"], ["s9", "1:#4"]])
     expect(Array.map(merged.metrics ?? [], (m) => m.value)).toEqual([1, 3])
     // A run with neither has neither: its bundle reads as one written before there were any.
     const plain = Bundle.merge([BUNDLE, BUNDLE], "both")

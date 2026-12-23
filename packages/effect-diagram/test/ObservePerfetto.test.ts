@@ -235,14 +235,16 @@ describe("processes and threads", () => {
 
   it.effect("a span still open is an instant on its fiber's thread, with what was told in it; a reading is a counter", () =>
     Effect.gen(function*() {
-      const crumb: Observe.BreadcrumbRecord = {
-        traceId: "t",
-        spanId: "hung",
-        parentSpanId: "d",
+      const open: Observe.SpanData = {
+        trace: "t",
+        id: "hung",
+        parent: "d",
         name: "effect-diagram/Elk/layout",
-        startMs: 1002,
-        fiberId: "#4",
-        attributes: { nodes: 9 }
+        start: 1002,
+        ms: 0,
+        ok: true,
+        fiber: "#4",
+        attrs: { nodes: 9 }
       }
       const rung: Observe.Entry = {
         seq: 0,
@@ -258,7 +260,7 @@ describe("processes and threads", () => {
         tags: { type: "flow", host: "cli" },
         timestampMs: 999
       }
-      const bundle = bundleOf(1000, [], { entries: [rung], breadcrumbs: [crumb], metrics: [reading] })
+      const bundle = bundleOf(1000, [], { entries: [rung], breadcrumbs: [open], metrics: [reading] })
       const trace = yield* decodePerfetto(Observe.toPerfetto(bundle))
       expect(threads(trace)).toEqual(["1 test / 0 lane 0 (events)", "5 layout / 1 fiber #4"])
       // The reading is the earliest thing the bundle holds, so times are from it.

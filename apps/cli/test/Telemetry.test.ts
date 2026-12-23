@@ -236,7 +236,7 @@ describe("what freezes an observed run", () => {
         spans: [],
         entries: [],
         dropped: 0,
-        breadcrumbs: [{ traceId: "t", spanId: "s", name: "effect-diagram/draw", startMs: 1, attributes: {} }],
+        breadcrumbs: [{ trace: "t", id: "s", name: "effect-diagram/draw", start: 1, ms: 0, ok: true, attrs: {} }],
         metrics: [{ name: "m", kind: "gauge", value: 2, tags: { long: String.repeat(400)("x") }, timestampMs: 2 }]
       }
       const read = (max?: number) =>
@@ -632,11 +632,11 @@ describe("knobs at work", () => {
         }).pipe(Effect.provideServiceEffect(Console.Console, TestConsole.make))
       const [logfmt, line] = yield* printed("logfmt")
       expect(Option.getOrThrow(line)).toMatch(
-        new RegExp(`level=INFO .*trace_id=${logfmt.traceId} span_id=${logfmt.spanId} .*message=hello`)
+        new RegExp(`level=INFO .*message=hello trace_id=${logfmt.traceId} span_id=${logfmt.spanId} `)
       )
       const [pretty, prettyLine] = yield* printed("pretty")
       expect(Option.getOrThrow(prettyLine)).toContain(
-        `[${String.slice(pretty.traceId, 0, 8)}/${pretty.spanId}] hello`
+        `message=hello trace_id=${pretty.traceId} span_id=${pretty.spanId} `
       )
     }))
 

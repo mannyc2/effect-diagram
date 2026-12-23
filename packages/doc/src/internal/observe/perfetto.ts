@@ -24,16 +24,9 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { isCacheOp } from "./cases.ts"
 import { partOf } from "./subsystem.ts"
-import {
-  type BreadcrumbRecord,
-  type Entry,
-  type Event,
-  isCacheOp,
-  type MetricRecord,
-  type SpanData,
-  type TraceBundle
-} from "./types.ts"
+import { type Entry, type Event, type MetricRecord, type SpanData, type TraceBundle } from "./types.ts"
 
 /** One Chrome trace event: microseconds from the trace's start. */
 export const PerfettoEvent = /*#__PURE__*/ Schema.Struct({
@@ -85,7 +78,7 @@ const byStart = /*#__PURE__*/ Order.combine(
 )
 
 /** Each span's lane, and how many lanes. */
-export interface Lanes {
+interface Lanes {
   /** Each span's lane by its id alone: where two traces hold a span of one id, the later's. */
   readonly lane: Map<string, number>
   readonly lanes: number
@@ -177,26 +170,25 @@ const threadName = (part: string, fiber: string, lane: number): string => {
   return part === "" && lane === 0 ? "lane 0 (events)" : `lane ${lane}`
 }
 
-/** What one thread group holds: the spans a fiber ran in a part, and the ids of those it still has open. */
+/** What one thread group holds: the spans a fiber ran in a part, and those it still has open. */
 interface Group {
   readonly spans: Array<SpanData>
-  readonly open: Array<BreadcrumbRecord>
+  readonly open: Array<SpanData>
 }
 
 /** A bundle's spans, ended and open, by the part of the library they are of (`""`, the host's) and then by fiber. */
 const grouped = (bundle: TraceBundle): Map<string, Map<string, Group>> => {
   const parts = new Map<string, Map<string, Group>>([["", new Map([["", { spans: [], open: [] }]])]])
-  const groupOf = (part: string, fiber: string): Group => {
+  const groupOf = ({ attrs, fiber = "", name }: SpanData): Group => {
+    const part = partOf(name, attrs) ?? ""
     const fibers = parts.get(part) ?? new Map<string, Group>()
     parts.set(part, fibers)
     const group = fibers.get(fiber) ?? { spans: [], open: [] }
     fibers.set(fiber, group)
     return group
   }
-  for (const span of bundle.spans) groupOf(partOf(span.name, span.attrs) ?? "", span.fiber ?? "").spans.push(span)
-  for (const crumb of bundle.breadcrumbs ?? []) {
-    groupOf(crumb.subsystem ?? partOf(crumb.name, crumb.attributes) ?? "", crumb.fiberId ?? "").open.push(crumb)
-  }
+  for (const span of bundle.spans) groupOf(span).spans.push(span)
+  for (const span of bundle.breadcrumbs ?? []) groupOf(span).open.push(span)
   return parts
 }
 
@@ -244,7 +236,7 @@ const tracksOf = (bundle: TraceBundle): Tracks => {
       for (const span of group.spans) {
         put(span.trace, span.id, { pid, tid: first + (laneOf(span.trace, span.id) ?? 0) })
       }
-      for (const crumb of group.open) put(crumb.traceId, crumb.spanId, { pid, tid: first })
+      for (const span of group.open) put(span.trace, span.id, { pid, tid: first })
     }
   }
   return {
@@ -324,6 +316,14 @@ const nameOf: (e: Event) => string = /*#__PURE__*/ Match.type<Event>().pipe(
   /*#__PURE__*/ Match.orElse((e) => e._tag)
 )
 
+/** What a span's event is given: its ids and its attributes. */
+const spanArgs = ({ attrs, id, parent, trace }: SpanData): Record<string, Schema.Json> => ({
+  trace,
+  id,
+  ...(parent === undefined ? {} : { parent }),
+  ...attrs
+})
+
 /** Each span as a complete event on its track, and each of its own events as an instant there, so many ms in. */
 const spanEvents = (spans: ReadonlyArray<SpanData>, tracks: Tracks, origin: number): ReadonlyArray<PerfettoEvent> => {
   const out: Array<PerfettoEvent> = []
@@ -336,12 +336,7 @@ const spanEvents = (spans: ReadonlyArray<SpanData>, tracks: Tracks, origin: numb
       ts: micros(span.start, origin),
       dur: Math.max(0, Number.round(span.ms * 1000, 3)),
       ...track,
-      args: {
-        trace: span.trace,
-        id: span.id,
-        ...(span.parent === undefined ? {} : { parent: span.parent }),
-        ...span.attrs
-      }
+      args: spanArgs(span)
     })
     for (const told of span.events ?? []) {
       const ts = micros(span.start + told.ms, origin)
@@ -420,19 +415,14 @@ const entryEvents = (
 }
 
 /** A span still open as an instant where it began, on its fiber's track. */
-const openEvent = (crumb: BreadcrumbRecord, tracks: Tracks, origin: number): PerfettoEvent => ({
-  name: crumb.name,
+const openEvent = (span: SpanData, tracks: Tracks, origin: number): PerfettoEvent => ({
+  name: span.name,
   cat: "breadcrumb",
   ph: "i",
   s: "t",
-  ts: micros(crumb.startMs, origin),
-  ...tracks.of(crumb.traceId, crumb.spanId),
-  args: {
-    trace: crumb.traceId,
-    id: crumb.spanId,
-    ...(crumb.parentSpanId === undefined ? {} : { parent: crumb.parentSpanId }),
-    ...crumb.attributes
-  }
+  ts: micros(span.start, origin),
+  ...tracks.of(span.trace, span.id),
+  args: spanArgs(span)
 })
 
 /** A metric's reading as a counter's value: a track for each of its tag sets, its tags in order. */
@@ -454,9 +444,8 @@ const metricEvent = (metric: MetricRecord, origin: number): PerfettoEvent => {
 /** The bundle's earliest time: its start, or that of anything it holds. */
 const originOf = (bundle: TraceBundle): number => {
   let origin = bundle.started
-  for (const span of bundle.spans) origin = Math.min(origin, span.start)
+  for (const span of [...bundle.spans, ...bundle.breadcrumbs ?? []]) origin = Math.min(origin, span.start)
   for (const entry of bundle.entries) origin = Math.min(origin, entry.at)
-  for (const crumb of bundle.breadcrumbs ?? []) origin = Math.min(origin, crumb.startMs)
   for (const metric of bundle.metrics ?? []) origin = Math.min(origin, metric.timestampMs)
   return origin
 }
@@ -479,7 +468,7 @@ export const toPerfetto = (bundle: TraceBundle, options?: ExportOptions): Perfet
     ...spanEvents(bundle.spans, tracks, origin),
     ...flowEvents(bundle.spans, tracks, origin),
     ...entryEvents(bundle.entries, tracks, origin, skip),
-    ...Array.map(breadcrumbs, (crumb) => openEvent(crumb, tracks, origin)),
+    ...Array.map(breadcrumbs, (span) => openEvent(span, tracks, origin)),
     ...Array.map(metrics, (metric) => metricEvent(metric, origin))
   ]
   return {

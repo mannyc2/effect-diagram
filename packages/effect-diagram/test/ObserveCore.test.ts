@@ -466,7 +466,7 @@ describe("logs", () => {
           lines.push(line)
         })]))
       )
-      expect(lines[0]).toMatch(/ message=hi a_b=1 k_v="x\\ry" load_all=0ms$/)
+      expect(lines[0]).toMatch(/ message=hi load_all=0ms a_b=1 k_v="x\\ry"$/)
     }))
 
   it.effect("recordLogs keeps the cause a line was logged with", () =>

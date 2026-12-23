@@ -527,7 +527,7 @@ describe("logs, failures and scopes", () => {
       })
       expect(logfmt[0]).toMatch(
         new RegExp(
-          `^timestamp=1970-01-01T00:00:00.000Z level=INFO fiber_id=#\\d+ trace_id=${span.traceId} span_id=${span.spanId} trace_flags=01 message=hello k=1$`
+          `^timestamp=1970-01-01T00:00:00.000Z level=INFO fiber=#\\d+ message=hello k=1 trace_id=${span.traceId} span_id=${span.spanId} trace_flags=01$`
         )
       )
     }))

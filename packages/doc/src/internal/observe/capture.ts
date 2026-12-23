@@ -20,17 +20,14 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import * as Result from "effect/Result"
 import * as String from "effect/String"
 import * as Tracer from "effect/Tracer"
 import { Current, fiberIdOf, isEnded } from "./current.ts"
-import { FlightRecorder, liveNow, nowOf } from "./ring.ts"
-import { partOf } from "./subsystem.ts"
+import { FlightRecorder, limitOf, nowOf, Ring } from "./ring.ts"
 import type { TailTriggers } from "./trigger.ts"
 import {
   ALL,
   type Attrs,
-  type BreadcrumbRecord,
   CATEGORY_OF,
   fromSpanEvent,
   type MetricRecord,
@@ -92,20 +89,22 @@ const interruptedOnly = (span: Tracer.Span): boolean =>
   isEnded(span.status) && Exit.isFailure(span.status.exit) && Cause.hasInterruptsOnly(span.status.exit.cause)
 
 /**
- * A span that ended, as a bundle holds it. A span that ended in an interruption alone is not a failure, as Effect's
- * OTLP exporter sets it: it is `ok`, with the attribute `effect.fiber.interrupted`. Its length is never negative: an
- * end before its start (a clock set back) is a span of none. Its events keep their times as told, before it or not. Its
- * fiber is its `fiber` attribute, when it has one, else `ranOn`: the fiber that began it (`#12`), when the caller knows.
+ * A span as a bundle holds it: ended at `endTime`, or still open without one (of no length, and `ok`), its attributes as
+ * they are now. A span that ended in an interruption alone is not a failure, as Effect's OTLP exporter sets it: it is
+ * `ok`, with the attribute `effect.fiber.interrupted`. Its length is never negative: an end before its start (a clock
+ * set back) is a span of none. Its events keep their times as told, before it or not. Its fiber is its `fiber`
+ * attribute, when it has one, else `ranOn`: the fiber that began it (`#12`), when the caller knows.
  */
 export const spanDataOf = (
   span: Tracer.Span,
-  endTime: bigint,
+  endTime: bigint | undefined,
   told: ReadonlyArray<Told>,
   ranOn?: string
 ): SpanData => {
   const start = span.status.startTime
   const parent = Option.getOrUndefined(span.parent)
-  const fiber = fiberOf(span, ranOn)
+  const said = span.attributes.get("fiber")
+  const fiber = Predicate.isString(said) ? said : ranOn
   const interrupted = interruptedOnly(span)
   const attrs = attrsOf(span.attributes)
   return {
@@ -114,7 +113,7 @@ export const spanDataOf = (
     id: span.spanId,
     ...(parent === undefined ? {} : { parent: parent.spanId }),
     start: msOf(start),
-    ms: Math.max(0, Number(endTime - start) / 1_000_000),
+    ms: endTime === undefined ? 0 : Math.max(0, Number(endTime - start) / 1_000_000),
     ok: !isEnded(span.status) || Exit.isSuccess(span.status.exit) || interrupted,
     attrs: interrupted ? { ...attrs, "effect.fiber.interrupted": true } : attrs,
     ...(told.length === 0 ? {} : {
@@ -136,35 +135,7 @@ const linkDataOf = ({ attributes, span }: Tracer.SpanLink): NonNullable<SpanData
   return entries.length === 0 ? to : { ...to, attrs: attrsOf(entries) }
 }
 
-/** The fiber a span is of: what its `fiber` attribute says, else the fiber that began it. */
-const fiberOf = (span: Tracer.Span, ranOn: string | undefined): string | undefined => {
-  const said = span.attributes.get("fiber")
-  return Predicate.isString(said) ? said : ranOn
-}
-
-/** A span still open, as a bundle holds it: its attributes as they are now. */
-const breadcrumbOf = ({ fiber: ranOn, inner: span }: Captured): BreadcrumbRecord => {
-  const parent = Option.getOrUndefined(span.parent)
-  const fiber = fiberOf(span, ranOn)
-  const attributes = attrsOf(span.attributes)
-  const subsystem = partOf(span.name, attributes)
-  return {
-    traceId: span.traceId,
-    spanId: span.spanId,
-    ...(parent === undefined ? {} : { parentSpanId: parent.spanId }),
-    name: span.name,
-    startMs: msOf(span.status.startTime),
-    ...(fiber === undefined ? {} : { fiberId: fiber }),
-    ...(subsystem === undefined ? {} : { subsystem }),
-    attributes
-  }
-}
-
-/** A limit as given, when it is a number: at least one, whole; else `fallback`. */
-const limitOf = (asked: number | undefined, fallback: number): number =>
-  asked !== undefined && Number.isFinite(asked) ? Math.max(1, Math.floor(asked)) : fallback
-
-/** A run's spans, events, breadcrumbs and metric readings, kept bounded as they happen. */
+/** A run's spans, events and metric readings, kept bounded as they happen. */
 export class Capture {
   readonly service: string
   readonly run: string
@@ -173,21 +144,14 @@ export class Capture {
   readonly meta: Attrs | undefined
   /** The sink: what the run's events are kept in. */
   readonly recorder: FlightRecorder
-  /** The spans it keeps. */
-  readonly capacity: number
-  private readonly kept: Array<SpanData | undefined>
-  private head = 0
-  private ended = 0
-  private refused = 0
-  /** The sampled spans begun and not ended, the first begun first. */
-  private readonly open = new Set<Captured>()
+  private readonly ended: Ring<SpanData>
+  private readonly readings: Ring<MetricRecord>
+  /** The sampled spans begun and not ended, the first begun first, each with what reads it as it is now. */
+  private readonly open = new Map<Tracer.Span, () => SpanData>()
   private readonly openMost: number
-  private readonly readings: Array<MetricRecord> = []
-  private readonly readingsMost: number
+  private refused = 0
   /** The tracers `tracer` made, so one of them is never wrapped again. */
   private readonly wrapped = new WeakSet<Tracer.Tracer>()
-  /** While its recorder is frozen, when the last event it kept was: what a span open at the freeze began by. */
-  private frozenAt: number | undefined = undefined
 
   constructor(options: CaptureOptions, recorder: FlightRecorder, started: number) {
     this.service = options.service
@@ -195,10 +159,14 @@ export class Capture {
     this.run = options.run ?? `${Math.round(started)}`
     this.meta = options.meta
     this.recorder = recorder
-    this.capacity = limitOf(options.spans, SPANS)
+    this.ended = new Ring(options.spans, SPANS)
+    this.readings = new Ring(options.metrics, METRICS)
     this.openMost = limitOf(options.breadcrumbs, BREADCRUMBS)
-    this.readingsMost = limitOf(options.metrics, METRICS)
-    this.kept = Array.allocate<SpanData>(this.capacity)
+  }
+
+  /** The most spans it keeps. */
+  get capacity(): number {
+    return this.ended.capacity
   }
 
   /**
@@ -207,59 +175,25 @@ export class Capture {
    * (the one that failed, and those holding it) is kept as ever.
    */
   keep(span: SpanData): void {
-    if (this.recorder.frozen) {
-      this.frozenAt ??= this.recorder.tail(1)[0]?.at ?? -Infinity
-      if (this.ended >= this.capacity && span.start > this.frozenAt) {
-        this.refused++
-        return
-      }
-    } else {
-      this.frozenAt = undefined
-    }
-    this.kept[this.head] = span
-    this.head = this.head + 1 === this.capacity ? 0 : this.head + 1
-    this.ended++
+    const { frozen, last } = this.recorder
+    const full = this.ended.size === this.ended.capacity
+    if (frozen && full && span.start > (last?.at ?? -Infinity)) this.refused++
+    else this.ended.push(span)
   }
 
   /** The spans it lost: overwritten once full, and begun after its recorder froze with no room left for them. */
   get spansDropped(): number {
-    return Math.max(0, this.ended - this.capacity) + this.refused
+    return this.ended.lost + this.refused
   }
 
-  /** The spans it keeps, the oldest first. */
+  /** The spans that ended, the oldest first. */
   spans(): ReadonlyArray<SpanData> {
-    const size = Math.min(this.ended, this.capacity)
-    if (size === 0) return []
-    const first = this.ended > this.capacity ? this.head : 0
-    return Array.filterMap(
-      Array.makeBy(size, (k) => this.kept[(first + k) % this.capacity]),
-      (s) => (s === undefined ? Result.failVoid : Result.succeed(s))
-    )
-  }
-
-  /**
-   * Notes a span that began, until it ends (`ends`): past the most it keeps, the one begun first is let go, or, while its
-   * recorder is frozen, this one, so what was open at the freeze stays.
-   */
-  begins(span: Captured): void {
-    if (this.open.size >= this.openMost) {
-      if (this.recorder.frozen) return
-      for (const first of this.open) {
-        this.open.delete(first)
-        break
-      }
-    }
-    this.open.add(span)
-  }
-
-  /** Lets go of a span that ended: `keep` holds it from now on. */
-  ends(span: Captured): void {
-    this.open.delete(span)
+    return this.ended.all()
   }
 
   /** The sampled spans begun and not ended, the first begun first: where a run is now, or where it hung. */
-  breadcrumbs(): ReadonlyArray<BreadcrumbRecord> {
-    return Array.map(Array.fromIterable(this.open), breadcrumbOf)
+  breadcrumbs(): ReadonlyArray<SpanData> {
+    return Array.map(Array.fromIterable(this.open.values()), (read) => read())
   }
 
   /**
@@ -268,28 +202,72 @@ export class Capture {
    */
   recordMetric(record: MetricRecord): void {
     this.readings.push(record)
-    if (this.readings.length >= 2 * this.readingsMost) this.readings.splice(0, this.readings.length - this.readingsMost)
   }
 
   /** The metric readings it keeps, the oldest first. */
   metrics(): ReadonlyArray<MetricRecord> {
-    return Array.takeRight(this.readings, this.readingsMost)
+    return this.readings.all()
   }
 
   /**
-   * `inner`, with each span it makes kept here when it ends, and its `ed.obs.*` events kept as the recorder's. `inner`
-   * may be Effect's own (`isNativeTracer`), whose spans are then kept here alone; one this capture has wrapped already
-   * is given back as it is, so no span is kept twice.
+   * `inner`, with each sampled span it makes kept here, open until it ends and ended then, and its `ed.obs.*` events
+   * kept as the recorder's. `inner` may be Effect's own (`isNativeTracer`), whose spans are then kept here alone; one
+   * this capture has wrapped already is given back as it is, so no span is kept twice.
    */
   tracer(inner: Tracer.Tracer): Tracer.Tracer {
     if (this.wrapped.has(inner)) return inner
-    const span = inner.span.bind(inner)
     const made = Tracer.make({
-      span: (options) => new Captured(span(options), this),
+      span: (options) => this.watch(inner.span(options)),
       ...(inner.context === undefined ? {} : { context: inner.context })
     })
     this.wrapped.add(made)
     return made
+  }
+
+  /** `span`, its end and its events told here too; a span not sampled is not kept, as an exporter drops it. */
+  private watch(span: Tracer.Span): Tracer.Span {
+    const { sampled } = span
+    const end = span.end.bind(span)
+    const event = span.event.bind(span)
+    const fiber = Fiber.getCurrent()
+    const ranOn = fiber === undefined ? undefined : fiberIdOf(fiber.id)
+    const told: Array<Told> = []
+    span.end = (endTime, exit) => {
+      const was = isEnded(span.status)
+      end(endTime, exit)
+      if (was || !sampled) return
+      this.open.delete(span)
+      this.keep(spanDataOf(span, endTime, told, ranOn))
+      told.length = 0
+    }
+    span.event = (name, at, attributes) => {
+      event(name, at, attributes)
+      if (isEnded(span.status)) return
+      if (String.startsWith(name, SPAN_EVENT_PREFIX)) this.takes(span, name, attributes)
+      else if (sampled) told.push([name, at, attributes])
+    }
+    if (sampled) this.begins(span, () => spanDataOf(span, undefined, told, ranOn))
+    return span
+  }
+
+  /** Keeps an `ed.obs.*` event of a span as the recorder's, decoded only when the recorder takes its case. */
+  private takes(span: Tracer.Span, name: string, attributes: Record<string, unknown> | undefined): void {
+    if (!this.recorder.takes(categoryOfName(name))) return
+    const event = fromSpanEvent(name, attributes ?? {})
+    if (event !== undefined) this.recorder.emit(event, { trace: span.traceId, span: span.spanId })
+  }
+
+  /**
+   * Notes a span that began, until it ends: past the most it keeps, the one begun first is let go, or, while its
+   * recorder is frozen, this one, so what was open at the freeze stays.
+   */
+  private begins(span: Tracer.Span, read: () => SpanData): void {
+    if (this.open.size >= this.openMost) {
+      if (this.recorder.frozen) return
+      const first = this.open.keys().next()
+      if (first.done !== true) this.open.delete(first.value)
+    }
+    this.open.set(span, read)
   }
 
   /**
@@ -317,12 +295,9 @@ export class Capture {
   /** Keeps nothing more of what it held: a span open now is kept when it ends, and is no breadcrumb until then. */
   clear(): void {
     this.open.clear()
-    this.readings.length = 0
-    this.kept.fill(undefined)
-    this.head = 0
-    this.ended = 0
+    this.readings.clear()
+    this.ended.clear()
     this.refused = 0
-    this.frozenAt = undefined
     this.recorder.clear()
   }
 }
@@ -332,87 +307,6 @@ const categoryOfName = (name: string): number => {
   const categories: Readonly<Record<string, number>> = CATEGORY_OF
   const tag = String.slice(name, SPAN_EVENT_PREFIX.length)
   return Record.has(categories, tag) ? categories[tag] ?? 0 : 0
-}
-
-/**
- * A span of the tracer underneath, a breadcrumb of its capture until it ends and kept by it then, its events with it; a
- * span not sampled is neither, as an exporter drops it. It ran on the fiber that began it. Once it ends it takes no more events and lets go of those it held.
- */
-class Captured implements Tracer.Span {
-  readonly _tag = "Span"
-  readonly inner: Tracer.Span
-  readonly capture: Capture
-  readonly fiber: string | undefined
-  told: Array<Told> | undefined = undefined
-  constructor(inner: Tracer.Span, capture: Capture) {
-    this.inner = inner
-    this.capture = capture
-    const fiber = inner.sampled ? Fiber.getCurrent() : undefined
-    this.fiber = fiber === undefined ? undefined : fiberIdOf(fiber.id)
-    if (inner.sampled) capture.begins(this)
-  }
-  get name() {
-    return this.inner.name
-  }
-  get spanId() {
-    return this.inner.spanId
-  }
-  get traceId() {
-    return this.inner.traceId
-  }
-  get parent() {
-    return this.inner.parent
-  }
-  get annotations() {
-    return this.inner.annotations
-  }
-  get status() {
-    return this.inner.status
-  }
-  get attributes() {
-    return this.inner.attributes
-  }
-  get links() {
-    return this.inner.links
-  }
-  get sampled() {
-    return this.inner.sampled
-  }
-  get kind() {
-    return this.inner.kind
-  }
-  end(endTime: bigint, exit: Exit.Exit<unknown, unknown>): void {
-    const was = isEnded(this.inner.status)
-    this.inner.end(endTime, exit)
-    if (was) return
-    const told = this.told ?? []
-    this.told = undefined
-    if (!this.inner.sampled) return
-    this.capture.ends(this)
-    this.capture.keep(spanDataOf(this.inner, endTime, told, this.fiber))
-  }
-  attribute(key: string, value: unknown): void {
-    this.inner.attribute(key, value)
-  }
-  /**
-   * An event on the span: an `ed.obs.*` one decoded and kept as the recorder's, only when the recorder takes its case;
-   * any other held for the span's data, when it is sampled. None once the span has ended.
-   */
-  event(name: string, startTime: bigint, attributes?: Record<string, unknown>): void {
-    this.inner.event(name, startTime, attributes)
-    if (isEnded(this.inner.status)) return
-    if (String.startsWith(name, SPAN_EVENT_PREFIX)) {
-      const recorder = this.capture.recorder
-      if ((recorder.mask & categoryOfName(name)) === 0) return
-      const event = fromSpanEvent(name, attributes ?? {})
-      if (event !== undefined) recorder.emit(event, { trace: this.inner.traceId, span: this.inner.spanId })
-      return
-    }
-    if (this.inner.sampled) (this.told ??= []).push([name, startTime, attributes])
-  }
-  addLinks(links: ReadonlyArray<Tracer.SpanLink>): void {
-    this.inner.addLinks(links)
-  }
 }
 
 /** A capture stamped by the fiber's clock (a `TestClock` too). */
@@ -446,4 +340,4 @@ export const layerCapture = (options: CaptureOptions): Layer.Layer<Captures> =>
     )))
 
 /** The clock a capture's spans would keep, for a caller timing plain code beside them. */
-export const captureClock = (capture: Capture): () => number => capture.recorder.now ?? liveNow
+export const captureClock = (capture: Capture): () => number => capture.recorder.now

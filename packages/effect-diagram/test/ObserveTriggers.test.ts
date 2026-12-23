@@ -116,16 +116,15 @@ describe("tail triggers", () => {
 
   describe("freezeOnP99", () => {
     const options = { freezeOnP99: true }
-    // 10 ms is in the bucket from 2^(106/8) to 2^(107/8) of 1/1024 ms: its ceiling, the percentile, is 10.375 ms.
     const steady = (n: number, unit = "draw") => Array.makeBy(n, () => wide(unit, 10))
 
     it("a spike freezes it once its unit has timed 100, and not before", () => {
       expect(froze(options, [...steady(99), wide("draw", 500)])).toEqual([undefined, 100])
-      expect(froze(options, [...steady(100), wide("draw", 500)])).toEqual(["p99: draw 500 ms > 10.375 ms", 101])
+      expect(froze(options, [...steady(100), wide("draw", 500)])).toEqual(["p99: draw 500 ms > 10 ms", 101])
     })
 
-    it("a time in the percentile's own bucket does not", () => {
-      expect(froze(options, [...steady(100), wide("draw", 10.37)])).toEqual([undefined, 101])
+    it("a time no longer than the percentile does not", () => {
+      expect(froze(options, [...steady(100), wide("draw", 10)])).toEqual([undefined, 101])
     })
 
     it("each unit is held to its own times: one slow by nature is no spike", () => {
@@ -137,7 +136,7 @@ describe("tail triggers", () => {
     it("only the last 1024 count: times since forgotten no longer hide a spike", () => {
       const early = Array.makeBy(100, () => wide("draw", 500))
       expect(froze(options, [...early, ...steady(900), wide("draw", 400)])[0]).toBeUndefined()
-      expect(froze(options, [...early, ...steady(1024), wide("draw", 400)])[0]).toBe("p99: draw 400 ms > 10.375 ms")
+      expect(froze(options, [...early, ...steady(1024), wide("draw", 400)])[0]).toBe("p99: draw 400 ms > 10 ms")
     })
 
     it("clear forgets the times too", () => {

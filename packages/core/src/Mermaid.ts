@@ -121,7 +121,7 @@ const cut = (text: string) => {
 /** The mapping a block says; YAML refuses a quoted text whose later lines are not indented, so those are joined. */
 const mapping = ({ name, span, yaml }: Block): Result.Result<F.Fields, Prob> => {
   const joined = Array.map(
-    String.split(yaml, /("(?:[^"\\]|\\.)*")/s),
+    String.split(yaml, /((?<=^|\s)#[^\n]*|"(?:[^"\\]|\\.)*")/s),
     (t, i) => (i % 2 === 0 ? t : String.replace(t, /\s*\n\s*/g, " "))
   )
   const read = Result.orElse(Yaml.parse(yaml), (e) => Result.mapError(Yaml.parse(Array.join(joined, "")), () => e))

@@ -86,7 +86,10 @@ const statement = (coll: string, piece: Piece, o: Options, known: boolean, holds
     },
     read: (got, cx) => {
       const said: Fields = {}
-      piece.read(said, got, { ...cx, coll })
+      const before = cx.failed()
+      piece.read(said, got, cx.of(coll))
+      // What is wrong with the line is said; a part made of the rest of it would only add what it lacks.
+      if (cx.failed() > before && !block) return
       if (block) cx.until(block)
       if (o.outside && !cx.inside()) return cx.fail(o.outside(got))
       const { id } = said
@@ -148,7 +151,7 @@ const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): St
         const got = eat(re)
         if (got === undefined) return cx.fail(`expected a ${what}, found "${brief(rest)}"`)
         const said: Fields = {}
-        piece.read(said, got, { ...cx, coll })
+        piece.read(said, got, cx.of(coll))
         return said
       }
       const some = (): ReadonlyArray<string> => {
@@ -188,6 +191,9 @@ const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): St
 /** A line that is read, and that another line writes. */
 export const unwritten = ({ line, read }: Statement): Statement => ({ line, read })
 
+/** A line that is written, and that another line reads. */
+export const unread = (s: Statement): Statement => ({ ...s, line: { re: "(?!)" } })
+
 /** Every field of a part there, so a piece of a field it has not is an error. */
 type Full<T> = T extends ReadonlyArray<infer A> ? ReadonlyArray<Full<A>>
   : T extends object ? { readonly [k in keyof T]-?: Full<T[k]> }
@@ -221,7 +227,7 @@ export const of = <M, E>(_: Part.Cataloged<M, E>) => {
       line: piece,
       read: (got, cx) => {
         const said: Fields = {}
-        piece.read(said, got, { ...cx, coll })
+        piece.read(said, got, cx.of(coll))
         merge(cx.named(coll, { id: globalThis.String(said["id"]) }), said)
       },
       write: (out, group) => {

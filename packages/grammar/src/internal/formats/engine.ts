@@ -124,6 +124,8 @@ export const read = (kind: Kind, form: Form) => {
     const open: Array<Open> = []
     const later: Array<() => void> = []
     const model: Fields = {}
+    const readings = new Map<string, Reading>()
+    let failed = 0
     let span: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
     const parts = (coll: string): Array<Fields> => {
       const known = colls.get(coll) ?? []
@@ -144,6 +146,11 @@ export const read = (kind: Kind, form: Form) => {
     const cx: Reading = {
       model,
       coll: "",
+      of: (coll) => {
+        const known = readings.get(coll) ?? { ...cx, coll }
+        readings.set(coll, known)
+        return known
+      },
       parts,
       find: (coll, id) => ids.get(`${coll}/${id}`),
       add: (coll, part) => {
@@ -153,14 +160,15 @@ export const read = (kind: Kind, form: Form) => {
         if (!ids.has(key)) ids.set(key, part)
         return see(coll, part)
       },
-      named: (coll, { label, ...said }, own = false) => {
-        const known = cx.find(coll, said.id)
+      named: (coll, name, own = false) => {
+        const known = cx.find(coll, name.id)
         const { fresh = false } = open.at(-1)?.block ?? {}
         if (known && (!fresh || (own && fresh === "or declared"))) see(coll, known)
-        return known ? merge(known, said) : cx.add(coll, merge({}, { ...said, label }))
+        return known ? merge(known, { ...name, label: undefined }) : cx.add(coll, merge({}, name))
       },
       inside: () => open.at(-1)?.part,
       column: () => span.column,
+      spanOf: (part) => spans.get(part),
       drop: (coll, is) => {
         const [gone, kept] = Array.partition(parts(coll), (p) => (is(p) ? Result.succeed(p) : Result.fail(p)))
         for (const p of gone) if (cx.find(coll, keyOf(coll, p)) === p) ids.delete(`${coll}/${keyOf(coll, p)}`)
@@ -181,15 +189,20 @@ export const read = (kind: Kind, form: Form) => {
       },
       report: (p) => void problems.push(p.span ? p : { ...p, span }),
       fail: (message) => {
+        failed++
         cx.report(Problem.make("syntax", "", `line ${span.line}: ${message}`, { severity: "error" }))
         return undefined
-      }
+      },
+      failed: () => failed
     }
     const step = (t: string): void => {
       const top = open.at(-1)
       const said = String.replace(t, /\s*;$/, "")
-      if (top?.block.close !== undefined && (form.ignoreCase ? String.toLowerCase(said) : said) === top.block.close) {
-        return leave()
+      // A block's end ends the sections in it too.
+      const closes = Array.findLastIndex(open, (o) => o.block.close !== undefined).pipe(Option.getOrElse(() => 0))
+      if ((form.ignoreCase ? String.toLowerCase(said) : said) === open[closes]?.block.close) {
+        while (open.length > closes) leave()
+        return
       }
       for (const b of top?.block.body ?? []) {
         const re = regex(b, b.line.re)

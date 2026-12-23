@@ -36,6 +36,8 @@ export interface Reading {
   readonly model: Fields
   /** The collection of the part being read. */
   readonly coll: string
+  /** The same reading, of a part of `coll`. */
+  readonly of: (coll: string) => Reading
   /** The parts of a collection read so far. */
   readonly parts: (coll: string) => Iterable<Fields>
   /** A part by its id, or an edge with none by its ends, `from->to`: the first there is. */
@@ -47,6 +49,8 @@ export interface Reading {
   readonly inside: () => Fields | undefined
   /** Where on its line the text being read starts. */
   readonly column: () => number
+  /** Where the line that made a part is. */
+  readonly spanOf: (part: Fields) => Problem.Span | undefined
   /** Takes the parts of a collection that `is` holds for out of it. */
   readonly drop: (coll: string, is: (part: Fields) => boolean) => void
   /** Closes the open parts that a line of `block` ends: a section's the one before it, a tree's those as deep. */
@@ -57,6 +61,8 @@ export interface Reading {
   readonly later: (run: () => void) => void
   readonly report: (problem: Problem.Problem) => void
   readonly fail: (message: string) => undefined
+  /** How many lines have failed so far. */
+  readonly failed: () => number
 }
 
 /** What a line is written from. */
@@ -372,11 +378,11 @@ export const classify = (part: Fields, names: unknown): void => {
 export const idOf = (part: Fields): string => globalThis.String(part["id"])
 
 /** The fields a line read, into the part they are of: a list's items after those it has. */
-export const merge = (part: Fields, { class: names, ...said }: Fields): Fields => {
-  classify(part, names)
+export const merge = (part: Fields, said: Fields): Fields => {
   for (const [k, v] of Record.toEntries(said)) {
     const was = part[k]
-    if (Predicate.isObject(was) && Predicate.isObject(v)) part[k] = { ...was, ...v }
+    if (k === "class") classify(part, v)
+    else if (Predicate.isObject(was) && Predicate.isObject(v)) part[k] = { ...was, ...v }
     else if (v !== undefined) part[k] = Array.isArray(was) && Array.isArray(v) ? [...was, ...v] : v
   }
   return part

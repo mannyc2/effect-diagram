@@ -182,6 +182,8 @@ export interface Styled {
   /** The first word of the lines that give classes, `class` when left out; `quoted`: the names after it are quoted. */
   readonly word?: string | undefined
   readonly quoted?: boolean | undefined
+  /** A `class` line gives one class; `quoted`, each does. */
+  readonly apart?: boolean | undefined
   /** The line for a look rule that `classDef` and `style` have none for. */
   readonly more?: ((r: Look.Rule, model: F.Fields) => string | undefined) | undefined
   /** The type has no `style` lines, and its parts' own lines have their classes: `more` has every line there is. */
@@ -200,16 +202,16 @@ export const ruleLine = (m: F.Fields, { colls, more, only }: Styled) => (r: Look
 
 /** `classDef` and `style` lines as look rules, and `class` lines (`word`) as the classes of the parts they name. */
 export const styles = (styled: Styled): F.Statement => {
-  const { colls, names, only, quoted = false, word = "class" } = styled
-  return own(`(${only ? "classDef" : `classDef|style|${word}`})\\s+(\\S+)(?:\\s+(.*?))?`, {
+  const { colls, names, only, quoted = false, apart = quoted, word = "class" } = styled
+  return own(`(${only ? "classDef" : `classDef|style|${word}`})\\s+([^\\s,]+(?:\\s*,\\s*[^\\s,]+)*)(?:\\s+(.*?))?`, {
     read: ([kind, ids = "", rest = ""], cx) => {
       const set = kind === word ? undefined : styleOf(rest, cx)
       for (const raw of String.split(clean(ids), ",")) {
-        const { id } = names.read(raw)
+        const { id } = names.read(String.trim(raw))
         const rule = (when: unknown) => push(cx.model, "look", "rules", { when, set })
         cx.later(() => {
           const coll = Array.findFirst(colls, (c) => cx.find(c, id) !== undefined)
-          if (kind === "classDef") rule(raw === "default" ? { collection: colls[0] } : { class: raw })
+          if (kind === "classDef") rule(id === "default" ? { collection: colls[0] } : { class: String.trim(raw) })
           else if (Option.isNone(coll)) cx.report(lossy(`the ${kind} of ${id} names no part`))
           else if (kind === "style") rule({ ids: [`${coll.value}/${id}`] })
           else F.classify(cx.find(coll.value, id) ?? {}, rest)
@@ -221,7 +223,7 @@ export const styles = (styled: Styled): F.Statement => {
       for (const { class: said, id } of only ? [] : Array.flatMap(colls, (c) => F.partsOf(model, c))) {
         const all = Predicate.isString(said) && id !== undefined ? String.split(said, " ") : []
         const name = quoted ? `"${globalThis.String(id)}"` : names.write(globalThis.String(id))
-        for (const c of quoted || all.length === 0 ? all : [Array.join(all, ",")]) line(`${word} ${name} ${c}`)
+        for (const c of apart || all.length === 0 ? all : [Array.join(all, ",")]) line(`${word} ${name} ${c}`)
       }
       Array.forEach(carry(lookOf(model), ruleLine(model, styled)).lines, line)
     }
@@ -298,6 +300,8 @@ export interface Form extends F.Form {
   /** The keys of `config.<section>`, and those beside it (`top`). */
   readonly config?: {
     readonly section: string
+    /** Another name the section is read by. */
+    readonly also?: string | undefined
     readonly keys: Readonly<Record<string, Setting>>
     readonly top?: Readonly<Record<string, Setting>> | undefined
   } | undefined
@@ -316,6 +320,7 @@ export const front = (form: Form) => (m: F.Fields): Record<string, unknown> => {
   }
   const said = config && defined(Record.map(config.keys, valueOf))
   return {
+    ...(config?.top && Record.map(config.top, valueOf)),
     title: form.titled && isLine(m["title"]) ? undefined : m["title"],
     description: !form.plain && isLine(m["description"]) ? undefined : m["description"],
     layout: defined({
@@ -339,14 +344,17 @@ export const setting = (kind: F.Kind, form: Form) => {
     )
   return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
     const [, section, key = "", ...rest] = String.split(path, ".")
-    const as = section === form.config?.section ? form.config?.keys[key] : form.config?.top?.[section ?? ""]
+    const { also, section: own } = form.config ?? {}
+    const as = section !== undefined && (section === own || section === also)
+      ? form.config?.keys[key]
+      : form.config?.top?.[section ?? path]
     if (as === undefined) return undefined
     if (!Predicate.isString(as) && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
     const { field, scale, unless } = Predicate.isString(as) ? { field: as } : as
     if (v === unless) return m
-    const own = scale !== undefined && Predicate.isNumber(v) ? Math.round(v * scale) : v
-    const read = Option.map(decode(field), (f) => f(own))
-    if (Option.exists(read, Result.isSuccess)) return { ...m, [field]: own }
+    const said = scale !== undefined && Predicate.isNumber(v) ? Math.round(v * scale) : v
+    const read = Option.map(decode(field), (f) => f(said))
+    if (Option.exists(read, Result.isSuccess)) return { ...m, [field]: said }
     const takes = Option.match(read, {
       onNone: () => "nothing",
       onSome: (r) =>

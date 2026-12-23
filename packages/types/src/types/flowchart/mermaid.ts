@@ -276,7 +276,8 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
     K.meta(),
     K.direction("groups", true),
     props,
-    lines.part("nodes", node, { mention: ({ id }) => globalThis.String(id) }),
+    // A node's own line is read as a chain of one.
+    F.unread(lines.part("nodes", node, { mention: F.idOf })),
     lines.group("groups", F.line`subgraph ${subgraph}`, { close: "end" }),
     lines.chain("edges", { nodes: "nodes", node, link, ends: ["from", "to"] }),
     click,

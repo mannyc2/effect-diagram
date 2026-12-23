@@ -61,9 +61,10 @@ interface Options {
   /** Set on a box of the canvas's colour, so it reads over a line or a mark; a number shows that much of the box. */
   readonly halo?: boolean | number
 }
-/** An arrow's line, when not the look's, and whether it has a head at its first point too. */
+/** An arrow's line, when not the look's, and whether it has a head at its first point too, or its points are a cubic's. */
 interface ArrowOptions extends Options {
   readonly both?: boolean
+  readonly curve?: boolean
   readonly paint?: Scene.Paint
 }
 
@@ -107,8 +108,15 @@ export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
     rect,
     path,
     paths,
-    circle: (of: Of, name: string, [cx, cy, r]: readonly [...At, number], paint: Scene.Paint, o: Options = {}) => {
-      out.push({ _tag: "Ellipse", ...base(of, name, "node", o), cx, cy, rx: r, ry: r, paint })
+    /** A circle, or an ellipse with an `ry` of its own. */
+    circle: (
+      of: Of,
+      name: string,
+      [cx, cy, rx, ry = rx]: readonly [...At, rx: number, ry?: number],
+      paint: Scene.Paint,
+      o: Options = {}
+    ) => {
+      out.push({ _tag: "Ellipse", ...base(of, name, "node", o), cx, cy, rx, ry, paint })
     },
     text: (of: Of, name: string, w: Words, [x, top]: At, o: Options = {}) => {
       if (!w.given) return
@@ -142,14 +150,8 @@ export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
         heads.push(Geometry.placeMarker(unit, x, y, ux, uy, long))
         return [...line.slice(0, -1), [x - ux * long, y - uy * long]]
       }
-      const cut = headed(points)
-      path(
-        of,
-        name,
-        rounded(o.both === true ? headed(Array.reverse(cut)) : cut, o.radius ?? 2 * m.space.grid),
-        paint,
-        o
-      )
+      const cut = o.both === true ? headed(Array.reverse(headed(points))) : headed(points)
+      path(of, name, o.curve ? Array.flatten(cut) : rounded(cut, o.radius ?? 2 * m.space.grid), paint, o)
       Array.forEach(heads, (head, i) => {
         path(of, under(name, i === 0 ? "head" : "tail"), head, { fill: paint.stroke }, { ...o, closed: true })
       })
@@ -493,23 +495,29 @@ export const round = ([x, y, w, h]: Box, l: Words, gap: number, ways = SIDES_FIR
 
 /**
  * Where each label goes, in turn: the first of its spots, each moved to lie within `within`, that is over the fewest
- * words, then the fewest marks and lines; and what it is over there, a word counted as 100, a mark or a line as 1.
+ * words, then the fewest marks and lines, then the least of the marks; and what it is over there, a word counted as
+ * 100, a mark or a line as 1.
  */
 export const dodge = (
   labels: ReadonlyArray<ReadonlyArray<Box>>,
   [px, py, pw, ph]: Box,
-  over: { readonly marks?: ReadonlyArray<Box>; readonly lines?: ReadonlyArray<D.Seg> }
+  { lines = [], marks = [] }: { readonly marks?: ReadonlyArray<Box>; readonly lines?: ReadonlyArray<D.Seg> }
 ): Array<readonly [spot: Box, over: number]> => {
   const words: Array<Box> = []
   return Array.map(labels, (spots) => {
-    const best = D.cheapest(
+    const [spot, cost] = D.cheapest(
       Array.map(spots, ([x, y, w, h]): Box => [D.clamp(x, px, px + pw - w), D.clamp(y, py, py + ph - h), w, h]),
-      (s) =>
-        100 * Array.countBy(words, (w) => D.meets(s, w)) + Array.countBy(over.marks ?? [], (b) => D.meets(s, b)) +
-        Array.countBy(over.lines ?? [], (l) => D.crosses(l, s)),
+      (s) => {
+        const least = 1000 * s[2] * s[3]
+        return Array.reduce(
+          marks,
+          100 * Array.countBy(words, (w) => D.meets(s, w)) + Array.countBy(lines, (l) => D.crosses(l, s)),
+          (sum, b) => (D.meets(s, b) ? sum + 1 + D.overlapArea(s, b) / least : sum)
+        )
+      },
       [0, 0, 0, 0]
     )
-    words.push(best[0])
-    return best
+    words.push(spot)
+    return [spot, Math.floor(cost)] as const
   })
 }

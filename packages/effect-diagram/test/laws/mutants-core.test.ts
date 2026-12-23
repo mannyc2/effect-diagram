@@ -127,7 +127,7 @@ vi.mock(import("../../../scene/src/internal/scene/color.ts"), async (importOrigi
       if (mutant.on === "straight") {
         const sum = (f: (c: (typeof colours)[number]) => number) =>
           Number.sumAll(Array.zipWith(colours, weights, (c, w) => (f(c) * w) / total))
-        return { lab: [sum((c) => c.lab[0]), sum((c) => c.lab[1]), sum((c) => c.lab[2])], alpha: sum((c) => c.alpha) }
+        return [sum((c) => c[0]), sum((c) => c[1]), sum((c) => c[2]), sum((c) => c[3])]
       }
       return real.blend(colours, weights)
     },

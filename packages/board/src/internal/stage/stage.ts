@@ -94,10 +94,10 @@ const hostOf = <S, A, E>(live: Live<S, A, E>): Hand.Host<S, A> => {
     plate: 0,
     counts,
     strict: false,
-    now: Effect.gen(function*() {
-      const { scene: drawn, state, version } = yield* Ref.get(live.drawn)
-      const [scene, camera] = [yield* SubscriptionRef.get(live.scene), yield* SubscriptionRef.get(live.camera)]
-      const interaction = yield* SubscriptionRef.get(live.interaction)
+    now: Effect.sync(() => {
+      const { scene: drawn, state, version } = Ref.getUnsafe(live.drawn)
+      const [scene, camera] = [SubscriptionRef.getUnsafe(live.scene), SubscriptionRef.getUnsafe(live.camera)]
+      const interaction = SubscriptionRef.getUnsafe(live.interaction)
       return { state, scene, drawn, version, camera, interaction, on: hoveredPart(interaction) }
     }),
     movable: (drawn, part) => Hand.moves({ target: live.target, counts }, drawn, part),

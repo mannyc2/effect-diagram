@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
+import { cssColor } from "./chartPaints.ts"
 
 /** The pieces a label never breaks inside: words, split after punctuation as wrapping does. */
 const pieces = (text: string): Array<string> => {
@@ -40,6 +41,16 @@ export const warn = (
 ) => [
   Problem.make(code, at, message, value === undefined ? {} : { fix: [{ op: "replace" as const, path: at, value }] })
 ]
+
+/** Each of a model's colours that is no CSS colour, said: where it is, and what is written there. */
+export const colours = (
+  code: Problem.Problem["code"],
+  written: ReadonlyArray<readonly [at: string, css: string | undefined]>
+) =>
+  Array.flatMap(written, ([at, css]) =>
+    css === undefined || cssColor(css) !== undefined
+      ? []
+      : warn(code, at, `${css} is not a CSS colour; the look's colour is drawn`))
 
 /** A list cut or padded to `n`. */
 export const fitted = <A>(list: ReadonlyArray<A>, n: number, fill: A): Array<A> => [

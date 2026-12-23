@@ -179,13 +179,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, attempt) => {
     else s.text(part, "label", label, [lx, ly], { halo: parallel || crossed.has(i) })
   })
   // The lanes' ends reach into the margin.
-  const ends = Array.map(items, ({ id }) => at(id))
-  const plot = [
-    0,
-    0,
-    Math.max(0, ...Array.map(ends, ([x, , w]) => x + w)),
-    Math.max(0, ...Array.map(ends, ([, y, , h]) => y + h))
-  ] as const
+  const plot = S.hull([[0, 0, 0, 0], ...Array.map(items, ({ id }) => at(id))])
   return s.done(describe(model), { gap: 4 * g, plot })
 }
 

@@ -444,20 +444,18 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
   const bottom = () => box("end")[1] - 6
   const mirrored = (c: Column) => model.options?.mirror === true && c.dies === undefined
   return {
-    ...{
-      s,
-      p: pen(s, attempt.look, numbers),
-      model,
-      wraps,
-      numbers,
-      roots,
-      cols,
-      narrow,
-      full,
-      wrapEm,
-      wrapped,
-      wordsOf
-    },
+    s,
+    p: pen(s, attempt.look, numbers),
+    model,
+    wraps,
+    numbers,
+    roots,
+    cols,
+    narrow,
+    full,
+    wrapEm,
+    wrapped,
+    wordsOf,
     /** What draws the steps once the tracks are solved, blocks after what they hold. */
     later: Array.empty<() => void>(),
     bands: Array.empty<() => void>(),

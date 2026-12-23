@@ -560,6 +560,15 @@ export const dodge = (
   })
 }
 
+/** The least box round all of these. */
+export const hull = (boxes: ReadonlyArray<Box>): Box => {
+  const x = Number.ReducerMin.combineAll(Array.map(boxes, ([left]) => left))
+  const y = Number.ReducerMin.combineAll(Array.map(boxes, ([, top]) => top))
+  const right = Number.ReducerMax.combineAll(Array.map(boxes, ([left, , w]) => left + w))
+  const low = Number.ReducerMax.combineAll(Array.map(boxes, ([, top, , h]) => top + h))
+  return [x, y, right - x, low - y]
+}
+
 /** The pair of forms of a type that runs across, or down: `wide`, then `narrow`; neither has anything to tighten. */
 export const wideNarrow = <M>(): ReadonlyArray<Fit.Form<M>> => [
   { name: "wide", settings: () => ({ direction: "LR" }), tight: false },

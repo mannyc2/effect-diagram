@@ -187,10 +187,9 @@ export const drawing: Diagram.Drawing<Radar> = (model, attempt) => {
     width,
     height
   ])
-  const x0 = Math.min(-r - pad, ...Array.map(boxes, ([x]) => x))
-  const y0 = Math.min(-r - pad, ...Array.map(boxes, ([, y]) => y))
-  const x1 = Math.max(r + pad, ...Array.map(boxes, ([x, , w]) => x + w))
-  const y1 = Math.max(r + pad, ...Array.map(boxes, ([, y, , h]) => y + h))
+  const [x0, y0, wide, tall] = S.hull([[-r - pad, -r - pad, 2 * (r + pad), 2 * (r + pad)], ...boxes])
+  const x1 = x0 + wide
+  const y1 = y0 + tall
   const corner = (i: number, share: number): S.At => [(names[i]?.ux ?? 0) * r * share, (names[i]?.uy ?? 0) * r * share]
 
   const grid = { stroke: "grid", strokeWidth: m.stroke.grid }

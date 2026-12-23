@@ -112,14 +112,10 @@ const lint: ReadonlyArray<Diagram.Lint<Sankey>> = [
       : Chart.warn("sankey/cycle", "/links", `${loop} is on a loop of flows; the bands into the loop are drawn thin`)
   },
   (model) => [
-    ...Array.flatMap(model.nodes, (n) =>
-      n.color === undefined || Chart.cssColor(n.color) !== undefined
-        ? []
-        : Chart.warn(
-          "sankey/color",
-          `/nodes/${JsonPointer.escapeToken(n.name)}/color`,
-          `${n.color} is not a CSS colour; the look's is drawn`
-        )),
+    ...Chart.colours(
+      "sankey/color",
+      Array.map(model.nodes, (n) => [`/nodes/${JsonPointer.escapeToken(n.name)}/color`, n.color])
+    ),
     ...(model.linkColor === undefined || LINKS.includes(model.linkColor) ||
         Chart.cssColor(model.linkColor) !== undefined
       ? []
@@ -204,16 +200,7 @@ const plan = (s: S.Sheet, model: Sankey, [width, height]: S.At, [lo, hi]: S.At) 
     taken.push(best.box)
     return { ...best, value, covered: low % 1e4 > 0 }
   })
-  const all = [...bars, ...taken, [0, 0, width, height] as const]
-  const x = Number.ReducerMin.combineAll(Array.map(all, ([x]) => x))
-  const y = Number.ReducerMin.combineAll(Array.map(all, ([, y]) => y))
-  const box: S.Box = [
-    x,
-    y,
-    Number.ReducerMax.combineAll(Array.map(all, ([x, , w]) => x + w)) - x,
-    Number.ReducerMax.combineAll(Array.map(all, ([, y, , h]) => y + h)) - y
-  ]
-  return { bars, bands, labels, box }
+  return { bars, bands, labels, box: S.hull([...bars, ...taken, [0, 0, width, height]]) }
 }
 
 const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {

@@ -161,6 +161,9 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   lines: K.lines,
   plain: true,
   styled: STYLED,
+  comments: true,
+  // A group the text does not name is `group-1`, which no line has.
+  takes: { "blocks.id": /^(?:group-\d+$|(?!(?:end|linkStyle|space|block|default)(?!\w))[^-]*$)/ },
   statements: [
     F.unwritten(K.meta()),
     {

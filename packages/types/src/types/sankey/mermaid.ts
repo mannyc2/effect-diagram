@@ -39,7 +39,8 @@ const flow: F.Statement = {
     }
   },
   part: ({ source, target, value }, { line }) => {
-    line(`${cell(source)},${cell(target)},${F.written(Number(value))}`)
+    // A quote opens a cell only where the line starts.
+    line(`${cell(source)},${cell(target)},${F.written(Number(value))}`, 1)
     return true
   }
 }
@@ -57,6 +58,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   expects: "a flow, source,target,value",
   lines: K.lines,
   plain: true,
+  takes: { "nodes.name": /^[\s\x20-\x7e]*$/ },
   statements: [flow],
   config: {
     section: "sankey",

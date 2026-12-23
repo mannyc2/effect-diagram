@@ -237,7 +237,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   titled: true,
   styled: STYLED,
   statements: [
-    K.meta("line"),
+    K.meta("line", K.clean),
     lines.own(F.line`UpdateLayoutConfig${rows}`),
     lines.part("elements", F.line`${element("Person", "System")}${args(PERSON, { keyed: ["technology"] })}`, {
       asRead: true

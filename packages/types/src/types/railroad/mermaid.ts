@@ -309,6 +309,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   expects: "a rule such as digit = \"0\" | \"1\" ;",
   lines,
   titled: true,
+  whole: /^/,
   statements: [meta, rule]
 }))()
 

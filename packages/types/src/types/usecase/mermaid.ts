@@ -20,7 +20,7 @@ const KEYWORD = /^(actor|systemBoundary|end|json|note|for|class|classDef|style|d
 const NAME: F.Names = {
   re: "\"[^\"]*\"|[\\w.]+",
   read: (raw) => K.idOf(String.trim(raw), "usecase"),
-  write: (id) => (/^[\w.]+$/.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
+  write: (id) => (/^\w+$/.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
 }
 const DECLARED: F.Names = /*#__PURE__*/ (() => ({ ...NAME, re: "\"[^\"]*\"|(?!end$)[^\\s\"([@:<]+" }))()
 const COLLS = ["useCases", "actors", "boundaries", "data", "relationships"] as const
@@ -35,9 +35,12 @@ const label = (coll: string): F.Piece<unknown> => ({
     if (said !== to["id"]) to["label"] = said
     if (square !== undefined && coll === "useCases") to["shape"] = "rect"
   },
-  write: ({ id, label, shape }) => {
+  write: ({ id, label, shape }, { report }) => {
     const said = label ?? (shape === "rect" ? id : undefined)
     if (said === undefined) return undefined
+    if (String.startsWith(NAME.write(F.str(id)), "\"")) {
+      report(K.unread(`label of ${F.str(id)}, a name that needs quotes`))
+    }
     return shape === "rect" || coll === "boundaries" ? `[${K.quote(F.str(said))}]` : `(${K.quote(F.str(said))})`
   }
 })

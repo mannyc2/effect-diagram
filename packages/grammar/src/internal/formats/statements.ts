@@ -256,4 +256,8 @@ export interface Form {
   readonly expects: string
   readonly lines: (text: string) => ReadonlyArray<Line>
   readonly ignoreCase?: boolean | undefined
+  /** The lines, but for the header, that a `;` ends as one of their words. */
+  readonly whole?: globalThis.RegExp | undefined
+  /** A `%%` comment may end a line. */
+  readonly comments?: boolean | undefined
 }

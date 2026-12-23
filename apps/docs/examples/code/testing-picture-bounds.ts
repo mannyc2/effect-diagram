@@ -35,6 +35,6 @@ export const pushed = (scene: Diagram.Drawn["scene"]) =>
     ...scene,
     marks: Array.map(
       scene.marks,
-      (m) => (m.id === "participants/c.label" && isText(m) ? { ...m, x: scene.width - 20 } : m)
+      (m) => (m.id === "participants/c#label" && isText(m) ? { ...m, x: scene.width - 20 } : m)
     )
   })

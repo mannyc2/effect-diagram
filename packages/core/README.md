@@ -20,7 +20,7 @@ bun add @effect-diagram/core@beta effect
 - `@effect-diagram/core/Fit`
 - `@effect-diagram/core/Mermaid`
 - `@effect-diagram/core/Story`
-- `@effect-diagram/core/kit/*` (10: `kit/Chart`, `kit/Draw`, `kit/Graph`, `kit/Grid`, `kit/Mermaid`, `kit/Model`, `kit/Order`, `kit/Sectioned`, `kit/Sheet`, `kit/Tree`)
+- `@effect-diagram/core/kit/*` (11: `kit/Chart`, `kit/Draw`, `kit/Graph`, `kit/Grid`, `kit/Mermaid`, `kit/Model`, `kit/Order`, `kit/Sectioned`, `kit/Sheet`, `kit/Table`, `kit/Tree`)
 
 Every module is free of side effects (`sideEffects: false`); `internal/` is not exported.
 

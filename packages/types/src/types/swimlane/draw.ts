@@ -14,8 +14,7 @@
  * @since 1.0.0
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Fit from "@effect-diagram/core/Fit"
-import { namesOf, says } from "@effect-diagram/core/kit/Draw"
+import { graph } from "@effect-diagram/core/kit/Table"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -23,7 +22,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { drawingOf, DRAWS } from "../flowchart/drawing.ts"
+import { flow, forms } from "../flowchart/draw.ts"
 import type { Swimlane } from "./model.ts"
 
 const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
@@ -280,47 +279,22 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
   })
 })
 
-/** Alt text: the title, the counts, and the lanes. */
-export const describe = (model: Swimlane): string => {
-  const lanes = namesOf(Array.filter(model.groups ?? [], (g) => g.parent === undefined))
-  return says({
-    title: model.title,
-    kind: "swimlane diagram",
-    counts: [[model.nodes.length, "step", "steps"], [model.edges.length, "line", "lines"]],
-    within: [lanes.length, "lane", "lanes"],
-    items: lanes
-  })
-}
+const lanesOf = (m: Swimlane) => Array.filter(m.groups ?? [], (g) => g.parent === undefined)
 
-// The narrow form (top to bottom, notes): each lane's words wrap at its share of the room (16 px margins, lanes 4 px
-// apart and in, a step's words 6 px in), never inside a word, so four lanes fit a phone.
-const flowchart = /*#__PURE__*/ drawingOf("swimlane", (spec, context) => {
-  const { direction, edgeLabels } = context.settings
-  if (edgeLabels !== "notes" || (direction !== "TB" && direction !== "BT")) return spec
-  const lanes = Math.max(1, Array.countBy(spec.groups, (g) => g.parent === undefined))
-  return { ...spec, narrow: Math.max(1, ((context.width ?? 800) - 32 - (lanes - 1) * 4) / lanes - 20) }
-})
-
-export const drawing: Diagram.Drawing<Swimlane> = (model, context) =>
-  flowchart({ ...model, description: model.description ?? describe(model) }, context)
-
-/** Flowchart's first three forms: wide, tall and narrow. */
-export const forms: ReadonlyArray<Fit.Form<Swimlane>> = [
-  { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
-  { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
-  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
-]
-
-const ALL = [Layout.layered, Layout.grid, Layout.manual]
-/** Flowchart's layered (the default), grid and manual, each with lanes. */
-export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ Array.map(ALL, laned)
-
-/** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Swimlane> = {
+/** Flowchart's table with its first three forms, and its layered (the default), grid and manual engines with lanes. */
+export const drawable: Diagram.Drawable<Swimlane> = /*#__PURE__*/ graph<Swimlane>(flow, {
   name: "swimlane",
-  describe,
-  drawing,
+  kind: "swimlane diagram",
+  within: (m) => [lanesOf(m).length, "lane", "lanes"],
+  names: lanesOf,
+  // Top to bottom, each lane's words wrap at its share of the room (16 px margins, lanes 4 px apart and in, a step's
+  // words 6 px in), never inside a word, so four lanes fit a phone.
+  narrow: (m, { settings: { direction }, width = 800 }) => {
+    const lanes = Math.max(1, lanesOf(m).length)
+    const share = (width - 32 - (lanes - 1) * 4) / lanes - 20
+    return direction === "TB" || direction === "BT" ? Math.max(1, share) : undefined
+  },
   forms,
-  engines,
-  draws: DRAWS
-}
+  engines: /*#__PURE__*/ Array.map([Layout.layered, Layout.grid, Layout.manual], laned),
+  visual: false
+})

@@ -225,14 +225,14 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         const m = inputs[9] ?? { branches: [], commits: [] }
         const { scene, problems } = yield* draw(m, 390)
         expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-        const dots = Array.map(m.commits, (_, i) => box(scene, `commits/${plan(m).keys[i]}/dot`))
+        const dots = Array.map(m.commits, (_, i) => box(scene, `commits/${plan(m).keys[i]}#dot`))
         expect(Array.every(dots, (d, i) => i === 0 || d.y > (dots[i - 1]?.y ?? 0))).toBe(true)
         const lanes = Number.ReducerMax.combineAll(Array.map(dots, (d) => d.x + d.width))
-        expect(box(scene, "commits/ZERO/label").x).toBeGreaterThan(lanes)
-        expect(box(scene, "commits/TWO/chip/0").x).toBeGreaterThan(lanes)
-        expect(mark(scene, "commits/TWO/chip/0")).toMatchObject({ part: "branches/main", lines: ["main"] })
+        expect(box(scene, "commits/ZERO#label").x).toBeGreaterThan(lanes)
+        expect(box(scene, "commits/TWO#chip0").x).toBeGreaterThan(lanes)
+        expect(mark(scene, "commits/TWO#chip0")).toMatchObject({ part: "branches/main", lines: ["main"] })
         const bt = (yield* draw({ ...m, layout: { direction: "BT" } }, 390)).scene
-        expect(box(bt, "commits/ZERO/dot").y).toBeGreaterThan(box(bt, "commits/C/dot").y)
+        expect(box(bt, "commits/ZERO#dot").y).toBeGreaterThan(box(bt, "commits/C#dot").y)
       })
   )
 
@@ -270,7 +270,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         const { scene, problems } = yield* draw(flow, width)
         expect([scene.fit.form, Array.filter(problems, (p) => p.code === "scrolls")]).toEqual(["narrow", []])
         expect(scene.width).toBeLessThanOrEqual(width)
-        const label = mark(scene, "commits/abbe5d6/label")
+        const label = mark(scene, "commits/abbe5d6#label")
         const lines = isText(label) ? label.lines : []
         expect([lines.length > 1, Array.join(lines, " ")]).toEqual([true, "abbe5d6 Fixed severe production problem"])
       }
@@ -279,21 +279,21 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it.effect("shares columns for parallelCommits in the wide form only, and hides names and labels when told", () =>
     Effect.gen(function*() {
       const m = inputs[13] ?? { branches: [], commits: [] }
-      const x = (s: Scene.Scene, i: number) => box(s, `commits/${plan(m).keys[i]}/dot`).x
+      const x = (s: Scene.Scene, i: number) => box(s, `commits/${plan(m).keys[i]}#dot`).x
       const together = (yield* draw({ ...m, parallelCommits: true }, 1440)).scene
       expect(x(together, 2)).toBe(x(together, 4))
       const apart = (yield* draw(m, 1440)).scene
       expect(x(apart, 2)).toBeLessThan(x(apart, 4))
       expect(Array.filter(together.marks, isText)).toEqual([])
       const shown = (yield* draw({ ...m, showBranches: true, showCommitLabel: true }, 1440)).scene
-      expect(mark(shown, "branches/hotfix/name")).toBeDefined()
-      expect(mark(shown, "commits/ash/label")).toBeDefined()
+      expect(mark(shown, "branches/hotfix#name")).toBeDefined()
+      expect(mark(shown, "commits/ash#label")).toBeDefined()
     }))
 
   it.effect("sorts lanes by an Order rule, sets them apart by a Gap rule, and reports a rule it does not honour", () =>
     Effect.gen(function*() {
       const m = inputs[9] ?? { branches: [], commits: [] }
-      const y = (s: Scene.Scene, id: string) => box(s, `branches/${id}/name`).y
+      const y = (s: Scene.Scene, id: string) => box(s, `branches/${id}#name`).y
       const plain = (yield* draw(m, 1440)).scene
       expect(y(plain, "main")).toBeLessThan(y(plain, "release"))
       const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["release", "main"] }] })).scene
@@ -311,13 +311,13 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it.effect("draws a merge as a ring, a reversal crossed, a highlight square, and a pick's line from what it copies", () =>
     Effect.gen(function*() {
       const metro = (yield* draw(inputs[14] ?? { branches: [], commits: [] }, 1440)).scene
-      expect(mark(metro, "commits/Denver/dot")?._tag).toBe("Rect")
-      expect(mark(metro, "commits/SanFrancisco/cross/1")).toBeDefined()
-      expect(mark(metro, "commits/#12/dot")).toMatchObject({ _tag: "Rect", radius: 6, paint: { fill: "canvas" } })
-      expect(mark(metro, "commits/#12/chip/0")).toMatchObject({ lines: ["MY JUNCTION"] })
+      expect(mark(metro, "commits/Denver#dot")?._tag).toBe("Rect")
+      expect(mark(metro, "commits/SanFrancisco#cross")).toBeDefined()
+      expect(mark(metro, "commits/#12#dot")).toMatchObject({ _tag: "Rect", radius: 6, paint: { fill: "canvas" } })
+      expect(mark(metro, "commits/#12#chip0")).toMatchObject({ lines: ["MY JUNCTION"] })
       const nine = (yield* draw(inputs[9] ?? { branches: [], commits: [] }, 1440)).scene
-      expect(mark(nine, "commits/#6/from/1")).toBeDefined()
-      expect(mark(nine, "commits/#6/chip/0")).toMatchObject({ lines: ["cherry-pick:MERGE|parent:B"] })
+      expect(mark(nine, "commits/#6#from1")).toBeDefined()
+      expect(mark(nine, "commits/#6#chip0")).toMatchObject({ lines: ["cherry-pick:MERGE|parent:B"] })
     }))
 
   it.effect(
@@ -338,7 +338,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
           }
         }, 1440)
         const paint = (id: string) => mark(scene, id)?.paint
-        expect([paint("commits/b/dot")?.fill, paint("commits/b/label")?.fill, paint("branches/dev/lane")]).toEqual([
+        expect([paint("commits/b#dot")?.fill, paint("commits/b#label")?.fill, paint("branches/dev#lane")]).toEqual([
           "danger",
           "danger",
           expect.objectContaining({ stroke: "danger", dash: [2, 2] })

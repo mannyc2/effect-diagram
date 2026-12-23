@@ -51,7 +51,7 @@ const middle = (b: { x: number; y: number; width: number; height: number }) => (
 const doneAt = (s: Testing.TestSession.TestSession<KanbanModel>) =>
   Effect.gen(function*() {
     const st = yield* s.state
-    return { x: middle(box(st.scene, "columns/done/lane")).x, y: (yield* s.at("cards/docs")).y }
+    return { x: middle(box(st.scene, "columns/done#lane")).x, y: (yield* s.at("cards/docs")).y }
   })
 const tags = (events: ReadonlyArray<Board.Event>) => Array.map(events, (e) => e._tag)
 const columnOf = (m: KanbanModel, id: string) =>
@@ -233,7 +233,7 @@ describe("a board, driven by TestSession", () => {
       for (let i = 0; i < 6; i++) {
         const st = yield* s.state
         const to = i % 2 === 0 ? yield* doneAt(s) : {
-          x: middle(box(st.scene, "columns/todo/lane")).x,
+          x: middle(box(st.scene, "columns/todo#lane")).x,
           y: (yield* s.at("cards/docs")).y
         }
         yield* s.drag(yield* s.at("cards/docs"), to)
@@ -280,14 +280,14 @@ describe("a board, driven by TestSession", () => {
       yield* s.frame(208)
       expect(yield* s.frames).toEqual([...globalThis.Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
       // The card is only ever where it was (fading out) or where it lands (fading in).
-      const at = new Set(Array.map([from, to], (scene) => Formatter.format(box(scene, "cards/docs/box"))))
+      const at = new Set(Array.map([from, to], (scene) => Formatter.format(box(scene, "cards/docs#box"))))
       const seen = Array.flatMap(
         yield* s.frames,
         (f) =>
           Array.flatMap(
             f.marks,
             (m) =>
-              (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && isRect(m)
+              (m.id === "cards/docs#box" || m.id === "cards/docs#box~from") && isRect(m)
                 ? [Formatter.format({ x: m.x, y: m.y, width: m.width, height: m.height })]
                 : []
           )
@@ -520,7 +520,7 @@ describe("Board.makeRecorded", () => {
       const state = yield* SubscriptionRef.get(recorded.board.state)
       expect(yield* recorded.frames).toEqual([state.scene])
       // An input waits in the mailbox: its event is in the log once the board settles.
-      yield* recorded.board.input(sampled(state, "Move", middle(box(state.scene, "cards/docs/box")), 1))
+      yield* recorded.board.input(sampled(state, "Move", middle(box(state.scene, "cards/docs#box")), 1))
       yield* recorded.settle
       expect((yield* recorded.events).at(-1)).toEqual({ _tag: "Hovered", part: Option.some("cards/docs") })
     })))

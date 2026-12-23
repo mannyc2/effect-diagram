@@ -204,10 +204,6 @@ export interface Ring {
 export const flatten = (o: Outline, t?: Matrix): Array<Ring> =>
   Array.map(o.contours, (c) => ({ points: flattenContour(c, t), closed: c.closed }))
 
-/** Every ring's points, one after the other: for the box around them. */
-export const ringPoints = (rings: ReadonlyArray<Ring>): ReadonlyArray<number> =>
-  rings.length === 1 ? (rings[0]?.points ?? []) : Array.flatMap(rings, (r) => r.points)
-
 /** An outline flattened where it is drawn: its rings, its fill rule, whether any ring closes, and its box. */
 export interface Flat {
   readonly rings: ReadonlyArray<Ring>
@@ -222,7 +218,7 @@ export const flatOf = (o: Outline, t: Matrix | undefined): Flat => {
     rings,
     fillRule: o.fillRule,
     closed: Array.some(rings, (r) => r.closed),
-    box: boxOfAll(ringPoints(rings))
+    box: boxOfAll(rings)
   }
 }
 
@@ -250,7 +246,7 @@ export const meet = (a: Box, b: Box): Box => {
 export const transformBox = (b: Box, t: Matrix): Box => {
   const right = b.x + b.width
   const bottom = b.y + b.height
-  return boxOfAll(mapFlat(t, [b.x, b.y, right, b.y, right, bottom, b.x, bottom]))
+  return boxOfAll([{ points: mapFlat(t, [b.x, b.y, right, b.y, right, bottom, b.x, bottom]) }])
 }
 
 /**
@@ -279,7 +275,7 @@ export const boxed = (m: Mark): Box => {
  */
 export const loose = (m: Mark): Box => {
   if (m.transform !== undefined) return boxed(m)
-  if (isPath(m)) return boxOfAll(ringPoints(m.outline.contours))
+  if (isPath(m)) return boxOfAll(m.outline.contours)
   return isEllipse(m) ? { x: m.cx - m.rx, y: m.cy - m.ry, width: 2 * m.rx, height: 2 * m.ry } : boxed(m)
 }
 

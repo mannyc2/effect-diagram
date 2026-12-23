@@ -154,8 +154,8 @@ it.effect("the face has every character a type writes of its own: its catalog wo
     expect(Record.fromEntries(Array.map([...outside], ([c, where]) => [c, Array.join([...where], ", ")]))).toEqual(
       Record.fromEntries([
         // Said, never drawn: xychart's range problem and its code's summary (`±10³⁰⁰`); ± is a sequence entity too.
-        ...Array.map(["³", "⁰"], said("types/xychart/index.ts, types/xychart/prep.ts")),
-        said("internal/formats/mermaid/text.ts, types/xychart/index.ts, types/xychart/prep.ts")("±"),
+        ...Array.map(["³", "⁰"], said("types/xychart/draw.ts, types/xychart/index.ts")),
+        said("internal/formats/mermaid/text.ts, types/xychart/draw.ts, types/xychart/index.ts")("±"),
         // Read, never drawn: treeView's Mermaid takes a tree drawn with box lines.
         ...Array.map(["└", "┗", "├", "┣", "─", "━", "│", "┃"], said("types/treeview/mermaid.ts")),
         // Read: an author's entity (`#hearts;`, `#check;`) becomes its character, the author's to draw, not the type's.

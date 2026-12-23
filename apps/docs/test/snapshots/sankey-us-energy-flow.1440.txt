@@ -60,20 +60,20 @@ nodes/Petroleum Rect 194 325.9 10 106.1 r2 fill=#006000
 nodes/Net Electricity Imports Rect 194 102.9 10 1 r0.5 fill=#e69a37
 nodes/Rejected Energy Rect 784 137.9 10 185.7 r2 fill=#b9b9b9
 nodes/Energy Services Rect 784 335.6 10 96.4 r2 fill=#616161
-nodes/Solar.label Text 138.1 123.2 start "Solar 1.11" widths=49.9 font=12/500 "Geist ED" fill=text
-nodes/Electricity Generation.label Text 390.7 91.1 start "Electricity Generation 32.79" widths=158.7 font=12/500 "Geist ED" fill=text
-nodes/Residential.label Text 603.4 155.4 start "Residential 11.23" widths=94.4 font=12/500 "Geist ED" fill=text
-nodes/Commercial.label Text 603.4 214.3 start "Commercial 9.49" widths=96.1 font=12/500 "Geist ED" fill=text
-nodes/Industrial.label Text 603.4 327.8 start "Industrial 26.39" widths=89.2 font=12/500 "Geist ED" fill=text
-nodes/Nuclear.label Text 119.3 48.4 start "Nuclear 8.17" widths=68.8 font=12/500 "Geist ED" fill=text
-nodes/Hydro.label Text 125.2 74.6 start "Hydro 0.83" widths=62.9 font=12/500 "Geist ED" fill=text
-nodes/Wind.label Text 133.4 90.9 start "Wind 1.54" widths=54.7 font=12/500 "Geist ED" fill=text
-nodes/Geothermal.label Text 97.8 139.2 start "Geothermal 0.11" widths=90.3 font=12/500 "Geist ED" fill=text
-nodes/Natural Gas.label Text 86.3 239.8 start "Natural Gas 34.27" widths=101.8 font=12/500 "Geist ED" fill=text
-nodes/Transportation.label Text 532.3 443.5 start "Transportation 28.29" widths=120.2 font=12/500 "Geist ED" fill=text
-nodes/Coal.label Text 136.5 165 start "Coal 7.87" widths=51.5 font=12/500 "Geist ED" fill=text
-nodes/Biomass.label Text 116.4 310.5 start "Biomass 5.11" widths=71.6 font=12/500 "Geist ED" fill=text
-nodes/Petroleum.label Text 93 383.2 start "Petroleum 35.59" widths=95.1 font=12/500 "Geist ED" fill=text
-nodes/Net Electricity Imports.label Text 32 107.2 start "Net Electricity Imports 0.01" widths=156 font=12/500 "Geist ED" fill=text
-nodes/Rejected Energy.label Text 800 235 start "Rejected Energy 62.27" widths=128.4 font=12/500 "Geist ED" fill=text
-nodes/Energy Services.label Text 800 388 start "Energy Services 32.34" widths=127.9 font=12/500 "Geist ED" fill=text
+nodes/Solar#label Text 138.1 123.2 start "Solar 1.11" widths=49.9 font=12/500 "Geist ED" fill=text
+nodes/Electricity Generation#label Text 390.7 91.1 start "Electricity Generation 32.79" widths=158.7 font=12/500 "Geist ED" fill=text
+nodes/Residential#label Text 603.4 155.4 start "Residential 11.23" widths=94.4 font=12/500 "Geist ED" fill=text
+nodes/Commercial#label Text 603.4 214.3 start "Commercial 9.49" widths=96.1 font=12/500 "Geist ED" fill=text
+nodes/Industrial#label Text 603.4 327.8 start "Industrial 26.39" widths=89.2 font=12/500 "Geist ED" fill=text
+nodes/Nuclear#label Text 119.3 48.4 start "Nuclear 8.17" widths=68.8 font=12/500 "Geist ED" fill=text
+nodes/Hydro#label Text 125.2 74.6 start "Hydro 0.83" widths=62.9 font=12/500 "Geist ED" fill=text
+nodes/Wind#label Text 133.4 90.9 start "Wind 1.54" widths=54.7 font=12/500 "Geist ED" fill=text
+nodes/Geothermal#label Text 97.8 139.2 start "Geothermal 0.11" widths=90.3 font=12/500 "Geist ED" fill=text
+nodes/Natural Gas#label Text 86.3 239.8 start "Natural Gas 34.27" widths=101.8 font=12/500 "Geist ED" fill=text
+nodes/Transportation#label Text 532.3 443.5 start "Transportation 28.29" widths=120.2 font=12/500 "Geist ED" fill=text
+nodes/Coal#label Text 136.5 165 start "Coal 7.87" widths=51.5 font=12/500 "Geist ED" fill=text
+nodes/Biomass#label Text 116.4 310.5 start "Biomass 5.11" widths=71.6 font=12/500 "Geist ED" fill=text
+nodes/Petroleum#label Text 93 383.2 start "Petroleum 35.59" widths=95.1 font=12/500 "Geist ED" fill=text
+nodes/Net Electricity Imports#label Text 32 107.2 start "Net Electricity Imports 0.01" widths=156 font=12/500 "Geist ED" fill=text
+nodes/Rejected Energy#label Text 800 235 start "Rejected Energy 62.27" widths=128.4 font=12/500 "Geist ED" fill=text
+nodes/Energy Services#label Text 800 388 start "Energy Services 32.34" widths=127.9 font=12/500 "Geist ED" fill=text

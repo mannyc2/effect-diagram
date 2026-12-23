@@ -12,7 +12,7 @@ import * as Option from "effect/Option"
 
 /** The plot's width and height in px: 500 less a 32 px margin either side. */
 const PLOT = 436
-const HALO = "points/still.halo"
+const HALO = "points/still#label#back"
 
 /** A dot `dx` px right of the still one and `dy` px below it. */
 const dot = (label: string, dx: number, dy: number, radius: number) => ({
@@ -41,7 +41,7 @@ const haloAt = (px: number) =>
     const { scene } = yield* Diagram.draw(QuadrantChart, {
       points: [dot("still", 0, 0, 5), dot("b", px - 30, 16, 5), ...around]
     })
-    const label = Array.findFirst(scene.marks, (m) => m.id === "points/still.label")
+    const label = Array.findFirst(scene.marks, (m) => m.id === "points/still#label")
     const halo = Array.findFirst(scene.marks, (m) => m.id === HALO)
     return { label, shown: Option.match(halo, { onNone: () => 0, onSome: (m) => m.paint?.opacity ?? 1 }) }
   })

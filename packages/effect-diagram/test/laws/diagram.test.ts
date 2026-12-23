@@ -65,10 +65,14 @@ describe("the diagram laws", () => {
       }
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it.effect("Scene.Schema leaves an undefined key out of the JSON (C4 draws marks whose part is undefined)", () =>
+  it.effect("Scene.Schema leaves an undefined key out of the JSON, as a title's part when it is written so", () =>
     Effect.gen(function*() {
       const { model } = yield* Effect.fromResult(Mermaid.read([c4])(docs[0]!))
-      const { scene } = yield* Diagram.drawUnknown(c4.diagram, model)
+      const drawn = yield* Diagram.drawUnknown(c4.diagram, model)
+      const scene = {
+        ...drawn.scene,
+        marks: Array.map(drawn.scene.marks, (m) => (m.role === "title" ? { ...m, part: undefined } : m))
+      }
       expect(Array.some(scene.marks, (m) => "part" in m && m.part === undefined)).toBe(true)
       const json = yield* encodeScene(scene)
       expect(json).not.toContain(`"part":null`)

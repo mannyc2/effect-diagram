@@ -32,6 +32,29 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
 
   it.effect("the corpus law holds on Mermaid's 38 examples", () => laws.verifyCorpusEffect(docs, "sequence", 38))
 
+  it.effect("a head with an empty label is as high as one with a word", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ participants: [{ id: "a", label: "" }, { id: "b", label: "b" }], steps: [] })
+      expect(box(scene, "participants/a").height).toBe(box(scene, "participants/b").height)
+    }))
+
+  it.effect("the list form says a box twice where its participants stand apart, under two ids", () =>
+    Effect.gen(function*() {
+      const participants = [{ id: "a", box: "q" }, { id: "b" }, { id: "c", box: "q" }]
+      const model = { participants, boxes: [{ id: "q", label: "Queue" }], steps: [] }
+      const { scene } = yield* draw(model, undefined, { engine: "list" })
+      const named = Array.filter(scene.marks, (m) => isText(m) && m.part === "boxes/q")
+      expect(Array.map(named, (m) => m.id)).toEqual(["boxes/q#label", "boxes/q#run2#label"])
+    }))
+
+  it.effect("heads too wide for a phone give way to the list, not take the margin", () =>
+    Effect.gen(function*() {
+      const participants = Array.makeBy(4, (i) => ({ id: `Participant${i}` }))
+      const model = { participants, steps: [{ type: "message" as const, from: "Participant0", to: "Participant3" }] }
+      const { scene } = yield* draw(model, 390)
+      expect(scene.width - Scene.bounds(scene.marks).x - Scene.bounds(scene.marks).width).toBeGreaterThanOrEqual(15)
+    }))
+
   it.effect("gives each message's words room between its two lifelines: the columns' gaps are a longest path", () =>
     Effect.gen(function*() {
       // Wide, at its own width: every message from i to j is an item spanning lines i..j, so the gaps between them
@@ -42,7 +65,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
         const lines = Array.flatMap(
           scene.marks,
           (m) =>
-            isPath(m) && m.role === "lane" && m.part !== undefined && String.endsWith(m.id, ".line")
+            isPath(m) && m.role === "lane" && m.part !== undefined && String.endsWith(m.id, "#line")
               ? [m.outline.contours[0]?.points[0] ?? 0]
               : []
         )
@@ -278,7 +301,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
         "queue"
       ] as const
       const all = (yield* draw({ participants: Array.map(kinds, (kind) => ({ id: kind, kind })), steps: [] })).scene
-      for (const k of kinds) expect(mark(all, `participants/${k}.label`), k).toBeDefined()
+      for (const k of kinds) expect(mark(all, `participants/${k}#label`), k).toBeDefined()
       const bottoms = Array.map(
         kinds,
         (k) => Math.round(box(all, `participants/${k}`).y + box(all, `participants/${k}`).height)
@@ -287,8 +310,8 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
       const bars = (yield* draw(
         read("sequenceDiagram\n  A->>+B: one\n  A->>+B: two\n  B-->>-A: back\n  B-->>-A: done")
       )).scene
-      const one = box(bars, "participants/B.bar")
-      const two = box(bars, "participants/B.bar2")
+      const one = box(bars, "participants/B#bar")
+      const two = box(bars, "participants/B#bar2")
       expect(two.x).toBeGreaterThan(one.x)
       expect(one.y + one.height).toBeGreaterThan(two.y + two.height)
       const numbered = yield* draw(
@@ -296,18 +319,17 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
       )
       const labels = Array.flatMap(numbered.scene.marks, (
         m
-      ) => (isText(m) && String.endsWith(m.id, ".number.label") ? m.lines : []))
+      ) => (isText(m) && String.endsWith(m.id, "#number#label") ? m.lines : []))
       expect(labels).toEqual(["10", "15"])
       const crossing = yield* draw(
         read("sequenceDiagram\n  participant A\n  participant B\n  participant C\n  A->>C: from A to C over B")
       )
-      const [above, below, words] = Array.map(
-        ["participants/B.line", "participants/B.line2", "steps/A->C.label"],
-        (id) => box(crossing.scene, id)
-      )
-      // Within a line's half width: bounds take in the stroke.
-      expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual((words?.y ?? 0) + 1)
-      expect(below?.y ?? 0).toBeGreaterThanOrEqual((words?.y ?? 0) + (words?.height ?? 0) - 1)
+      const line = mark(crossing.scene, "participants/B#line")
+      const words = box(crossing.scene, "steps/A->C#label")
+      const runs = line !== undefined && isPath(line) ? Array.map(line.outline.contours, (run) => run.points) : []
+      expect(runs).toHaveLength(2)
+      expect(runs[0]?.at(-1)).toBeLessThanOrEqual(words.y + 1)
+      expect(runs[1]?.[1]).toBeGreaterThanOrEqual(words.y + words.height - 1)
     }))
 
   it.effect("honours Order, Gap, Size and Nudge (in em) on tracks, and reports the rules it cannot", () =>
@@ -315,7 +337,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
       const four = read(
         "sequenceDiagram\n  participant A\n  participant B\n  participant C\n  participant D\n  A->>B: one\n  C->>D: two"
       )
-      const x = (scene: Scene.Scene, id: string) => box(scene, `participants/${id}.line`).x
+      const x = (scene: Scene.Scene, id: string) => box(scene, `participants/${id}#line`).x
       const ruled = yield* draw({
         ...four,
         layout: {
@@ -336,7 +358,7 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
         layout: { rules: [{ _tag: "Nudge", targets: ["D"], dx: 1 }, { _tag: "Nudge", targets: ["A->B"], dy: -1 }] }
       })
       expect(x(after.scene, "D") - x(before, "D")).toBeCloseTo(14, 5)
-      expect(box(after.scene, "steps/A->B.label").y - box(before, "steps/A->B.label").y).toBeCloseTo(-14, 5)
+      expect(box(after.scene, "steps/A->B#label").y - box(before, "steps/A->B#label").y).toBeCloseTo(-14, 5)
       const refused = yield* draw({
         ...four,
         layout: { rules: [{ _tag: "Pin", part: "A", x: 0 }, { _tag: "Order", targets: ["nobody", "x"] }] }
@@ -363,9 +385,9 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
       Effect.gen(function*() {
         const at260 = (yield* draw(read(docs[32] ?? ""), 260)).scene
         const words = Array.filter(at260.marks, (m) =>
-          isText(m) && String.startsWith(m.id, "steps/") && String.endsWith(m.id, ".label"))
+          isText(m) && String.startsWith(m.id, "steps/") && String.endsWith(m.id, "#label"))
         const bars = Array.filter(at260.marks, (m) =>
-          isRect(m) && /\.bar\d*(\.\d+)?$/.test(m.id))
+          isRect(m) && /#bar\d*(\.\d+)?$/.test(m.id))
         for (const w of words) {
           for (const b of bars) {
             const p = Scene.bounds([w])
@@ -378,8 +400,8 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
         }
         const at390 = (yield* draw(read(docs[16] ?? ""), 390)).scene
         expect(at390.fit.form).toBe("narrow")
-        const toC = box(at390, "steps/B->C.label")
-        expect(toC.x).toBeGreaterThanOrEqual(box(at390, "participants/B.line").x)
+        const toC = box(at390, "steps/B->C#label")
+        expect(toC.x).toBeGreaterThanOrEqual(box(at390, "participants/B#line").x)
       })
   )
 
@@ -442,12 +464,12 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
           }
         }, 1440)
         const paint = (id: string) => mark(scene, id)?.paint
-        expect([paint("participants/a.face")?.fill, paint("participants/b")?.stroke, paint("steps/m1")?.dash]).toEqual([
+        expect([paint("participants/a#face")?.fill, paint("participants/b")?.stroke, paint("steps/m1")?.dash]).toEqual([
           "dangerTint",
           "danger",
           [3, 3]
         ])
-        expect(paint("steps/m1.head")?.fill).toBe("danger")
+        expect(paint("steps/m1#head")?.fill).toBe("danger")
         expect(Array.filter(scene.marks, (k) => k.part === "steps/#1")).toEqual([])
         expect(Array.map(Array.filter(problems, (p) => p.code === "unhonored"), (p) => p.at)).toEqual([
           "/look/rules/1/set/head"

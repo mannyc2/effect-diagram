@@ -11,8 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { drawable } from "./draw.ts"
-import { unmarked } from "./drawing.ts"
+import { drawable, unmarked } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"

@@ -81,14 +81,14 @@ describe("TestBoard", () => {
       // The pointer goes straight to the board, with no message of the view's; what the board says of the card it
       // selected comes back, heard as the region's words.
       expect(logged(t.page, pressed)).toEqual(["BoardView: Said"])
-      expect(t.marks().get("cards/docs/box")?.["data-state"]).toBe("selected")
+      expect(t.marks().get("cards/docs#box")?.["data-state"]).toBe("selected")
       expect(t.said()).toBe("Write the docs selected. Space picks it up.")
       const done = yield* middleOf(t, "columns/done")
       yield* t.drag(card, { x: done.x, y: card.y })
       yield* frames(t, 30)
       const s = yield* state(t)
       expect(Option.getOrUndefined(Array.findFirst(s.model.cards, (c) => c.id === "docs"))?.column).toBe("done")
-      expect(globalThis.Number(t.marks().get("cards/docs/box")?.["x"])).toBe(markBox(s.scene, "cards/docs/box").x)
+      expect(globalThis.Number(t.marks().get("cards/docs#box")?.["x"])).toBe(markBox(s.scene, "cards/docs#box").x)
       // The keys reach the board through the board's box.
       const escaped = mark(t.page)
       yield* t.key("Escape")
@@ -101,14 +101,14 @@ describe("TestBoard", () => {
   it.effect("plays a page's change from the scene on screen to the new one, frame by frame", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
-      const from = globalThis.Number(t.marks().get("cards/docs/box")?.["x"])
+      const from = globalThis.Number(t.marks().get("cards/docs#box")?.["x"])
       yield* t.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
       yield* t.frame()
-      const to = markBox((yield* state(t)).scene, "cards/docs/box").x
+      const to = markBox((yield* state(t)).scene, "cards/docs#box").x
       const xs: Array<number> = []
       for (let i = 0; i < 20; i++) {
         yield* t.frame()
-        xs.push(globalThis.Number(t.marks().get("cards/docs/box")?.["x"]))
+        xs.push(globalThis.Number(t.marks().get("cards/docs#box")?.["x"]))
       }
       expect(Array.some(xs, (x) => x > from && x < to)).toBe(true)
       expect(xs.at(-1)).toBe(to)
@@ -129,7 +129,7 @@ describe("press plates (feature 20, today's BoardElements:161)", () => {
   it.effect("press a mark smaller than 24 px anywhere in a 24 px plate about its middle, and a line in a 24 px band", () =>
     run(Effect.gen(function*() {
       const p = yield* TestBoard.make(Pie)(pie, { width: 640, pin: true })
-      const swatch = markBox((yield* state(p)).scene, "slices/Dogs.swatch")
+      const swatch = markBox((yield* state(p)).scene, "slices/Dogs#swatch")
       expect(swatch.height).toBeLessThan(24)
       // Off the swatch, 5 px over its top edge: inside the plate.
       yield* p.press({ x: swatch.x + swatch.width / 2, y: swatch.y - 5 })
@@ -177,20 +177,20 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
       const t = yield* TestBoard.make(Pie)(pie, { width: 640, pin: true })
       yield* t.press(pointOn((yield* state(t)).scene, "slices/Cats"))
       expect((yield* state(t)).selection).toEqual(["slices/Cats"])
-      expect([opacity(t, "slices/Cats"), opacity(t, "slices/Cats.share"), opacity(t, "slices/Cats.name")]).toEqual([
+      expect([opacity(t, "slices/Cats"), opacity(t, "slices/Cats#share"), opacity(t, "slices/Cats#name")]).toEqual([
         1,
         1,
         1
       ])
-      expect([opacity(t, "slices/Dogs"), opacity(t, "slices/Rats.name")]).toEqual([0.2, 0.2])
+      expect([opacity(t, "slices/Dogs"), opacity(t, "slices/Rats#name")]).toEqual([0.2, 0.2])
     })))
 
   it.effect("pins a kanban's card, and the column it's in stays, since the card is a part inside it", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640, pin: true })
       yield* t.press(yield* middleOf(t, "cards/docs"))
-      expect([opacity(t, "cards/docs/box"), opacity(t, "columns/todo/lane")]).toEqual([1, 1])
-      expect([opacity(t, "columns/done/lane"), opacity(t, "cards/#1/box")]).toEqual([0.2, 0.2])
+      expect([opacity(t, "cards/docs#box"), opacity(t, "columns/todo#lane")]).toEqual([1, 1])
+      expect([opacity(t, "columns/done#lane"), opacity(t, "cards/#1#box")]).toEqual([0.2, 0.2])
     })))
 })
 
@@ -391,7 +391,7 @@ describe("draggable markup (feature 62, today's BoardElements:361)", () => {
       expect(Array.filter([...still.marks().values()], (m) => String.includes(m["style"] ?? "", "touch-action")))
         .toEqual([])
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
-      const card = t.marks().get("cards/docs/box")
+      const card = t.marks().get("cards/docs#box")
       expect(card?.["style"]).toContain("cursor:grab;touch-action:none")
       expect(card?.["data-drag"]).toBe("")
       expect(t.svg()["style"]).not.toContain("touch-action")
@@ -402,8 +402,8 @@ describe("draggable markup (feature 62, today's BoardElements:361)", () => {
       yield* t.board.input({ _tag: "Down", sample: sample(at, 1), pointer: 1 })
       yield* t.board.input({ _tag: "Move", sample: sample({ x: at.x + 40, y: at.y }, 2), pointer: 1 })
       yield* t.frame(0)
-      expect(t.marks().get("cards/docs/box")?.["style"]).toContain("cursor:grabbing")
-      expect(t.marks().get("cards/docs/box")?.["data-state"]).toBe("dragging")
+      expect(t.marks().get("cards/docs#box")?.["style"]).toContain("cursor:grabbing")
+      expect(t.marks().get("cards/docs#box")?.["data-state"]).toBe("dragging")
     })))
 })
 

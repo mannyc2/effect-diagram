@@ -10,5 +10,10 @@ export const blockKinds = ["loop", "alt", "opt", "par", "critical", "break", "re
 /** The kinds of block, to ask of any step's `type`. */
 export const BLOCKS: ReadonlySet<unknown> = /*#__PURE__*/ new Set<unknown>(blockKinds)
 
+/** Whether a step is a block: narrowing on `type` cannot tell, as a branch's and an activation's are unions too. */
+export const isBlock = <S extends { readonly type: unknown }>(
+  s: S
+): s is Extract<S, { readonly type: (typeof blockKinds)[number] }> => BLOCKS.has(s.type)
+
 /** How steps are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
 export const STEPS: Part.Keying = { key: "steps", ends: ["from", "to"] }

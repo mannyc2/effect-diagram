@@ -1,35 +1,29 @@
 /**
- * Venn diagram, part 2 of 4: the drawing and its form. Type-only imports of the model: no Schema here.
- *
- * Each set a faint circle with an area in proportion to its size, outlined in its colour; the circles placed so
+ * Venn. Each set a faint circle with an area in proportion to its size, outlined in its colour; the circles placed so
  * each overlap shares about the area it states (layout.ts). Each region's words (a set's label or id, an overlap's
- * label, then its texts, smaller) at the region's roomiest point, or across the circles when others all but cover
- * it; what is wider than its region wraps between words. The largest circle is 100 px across its radius, grown (to
- * 1.6 times) until every region holds its words, and drawn no wider than the room, down to 220 px across.
+ * label, then its texts, smaller) at the region's roomiest point, or across the circles when others all but cover it;
+ * what is wider than its region wraps between words. The largest circle is 100 px across its radius, grown (to 1.6
+ * times) until every region holds its words, and drawn no wider than the room, down to 220 px across.
  *
- * Styles, as Mermaid's: `fill`, `fill-opacity`, `stroke` and `stroke-width` on a set or an overlap (an overlap with
- * a fill is drawn over the circles), `color` and `font-weight` on its words or a text's. Rules: `Nudge` moves a
- * set's circle and words, an overlap's, or a text. One form.
- *
- * @since 1.0.0
+ * Styles, as Mermaid's: `fill`, `fill-opacity`, `stroke` and `stroke-width` on a set or an overlap (an overlap with a
+ * fill is drawn over the circles), `color` and `font-weight` on its words or a text's. `Nudge` moves a set's circle and
+ * words, an overlap's, or a text.
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Problem from "@effect-diagram/doc/Problem"
-import type * as Look from "@effect-diagram/scene/Look"
-import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
+import * as S from "@effect-diagram/core/kit/Sheet"
+import type * as Part from "@effect-diagram/doc/Part"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as Layout from "./layout.ts"
 import type { Overlap, Venn, VennSet } from "./model.ts"
 
+const collections: ReadonlyArray<Part.Keying> = [{ key: "sets" }, { key: "overlaps" }, { key: "texts" }]
 const RADIUS = 100
 const GROWTH = 1.6
 const LEAST = 220
@@ -43,18 +37,8 @@ const num = (v: string | undefined, hi: number) => {
   return globalThis.Number.isFinite(n) && n >= 0 ? Math.min(n, hi) : undefined
 }
 const css = Chart.cssColor
-/** Each text's mark key: its id, `#2` for a repeat (the core says a repeat is an error; the drawing still draws it). */
-const textKeys = (model: Venn) => {
-  const seen = new Map<string, number>()
-  return Array.map(model.texts ?? [], (t) => {
-    const n = (seen.get(t.id) ?? 0) + 1
-    seen.set(t.id, n)
-    return n === 1 ? t.id : `${t.id}#${n}`
-  })
-}
-
 /** Alt text: the title, the kind, each set and overlap with its size, and where each text is written. */
-export const describe = (model: Venn): string => {
+const describe = (model: Venn): string => {
   const overlaps = model.overlaps ?? []
   return D.says({
     title: model.title,
@@ -76,7 +60,7 @@ export const describe = (model: Venn): string => {
   })
 }
 
-export const lint: ReadonlyArray<Diagram.Lint<Venn>> = [
+const lint: ReadonlyArray<Diagram.Lint<Venn>> = [
   (model) => (model.sets.length === 0 ? Chart.warn("venn/empty", "/sets", "the diagram has no sets to draw") : []),
   (model) => {
     const sizes = new Map(Array.map(model.sets, (s) => [s.id, size(s)]))
@@ -131,366 +115,193 @@ export const lint: ReadonlyArray<Diagram.Lint<Venn>> = [
   }
 ]
 
-type Line = {
-  readonly text: string
-  readonly font: Text.Font
-  readonly id: string
+type Style = Readonly<Record<string, string>>
+interface Region {
   readonly part: string
-  fill?: string
-}
-type Region = {
-  readonly key: string
-  readonly part: string
-  readonly inside: ReadonlyArray<number>
-  readonly style: Readonly<Record<string, string>>
+  readonly sets: ReadonlyArray<string>
+  readonly size: number
   readonly row: number
-  spot: Layout.Spot
-  lines: Array<Line & { box: Text.Box }>
+  readonly style: Style
+  readonly lines: Array<Line>
+}
+/** One of a region's words: its own label, or a text's. */
+interface Line {
+  readonly part: string
+  readonly name: string
+  readonly text: string
+  readonly step: D.Step
+  readonly style: Style
 }
 
-/**
- * The regions the diagram states (each set, then each overlap of two or more sets that are there), their circles,
- * and each region's words at its roomiest point; what cannot be placed is said `omitted`.
- */
-const place = (
-  model: Venn,
-  measure: Text.Measure,
-  m: Look.Metrics,
-  keys: ReadonlyArray<string>,
-  omit: (at: string, why: string) => void
-) => {
+/** The regions a diagram states: each set, then each overlap of two or more sets that are there, with its texts. */
+const regionsOf = (s: S.Sheet, model: Venn) => {
   // Styles for one target add up, later declarations winning.
-  const declared = new Map<string, Record<string, string>>()
-  for (const r of model.styles ?? []) {
-    declared.set(Layout.keyOf(r.on), { ...declared.get(Layout.keyOf(r.on)), ...r.style })
+  const declared = new Map<string, Style>()
+  for (const { on, style } of model.styles ?? []) {
+    declared.set(Layout.keyOf(on), { ...declared.get(Layout.keyOf(on)), ...style })
   }
   const styleOf = (ids: ReadonlyArray<string>) => declared.get(Layout.keyOf(ids)) ?? {}
-  const fontOf = (step: D.Step, st: Readonly<Record<string, string>>) =>
-    D.fontOf(m, step, ["bold", "600", "700"].includes(st["font-weight"] ?? "") ? { weight: 600 } : {})
-  // The regions the diagram states: each set, then each overlap of two or more sets that are there.
-  const unique = new Map(Array.map(model.sets, (s, i) => [s.id, { s, i }]))
-  const stated = new Map<
-    string,
-    { sets: ReadonlyArray<string>; size: number; part: string; row: number; text?: string }
-  >()
-  for (const { s, i } of unique.values()) {
-    stated.set(Layout.keyOf([s.id]), {
-      sets: [s.id],
-      size: size(s),
-      part: `sets/${s.id}`,
-      row: i,
-      text: s.label || s.id
-    })
+  const omit = (part: string, why: string) => s.say("omitted", `/${part}`, why)
+  const regions = new Map<string, Region>()
+  const state = (part: string, row: number, sets: ReadonlyArray<string>, size: number, text: string | undefined) => {
+    const style = styleOf(sets)
+    const label: Line = { part, name: "label", text: text ?? "", step: sets.length === 1 ? "label" : "body", style }
+    regions.set(Layout.keyOf(sets), { part, sets, size, row, style, lines: text ? [label] : [] })
   }
-  Array.forEach(model.overlaps ?? [], (o, i) => {
+  const known = new Map(Array.map(model.sets, (set, row) => [set.id, { set, row }]))
+  for (const [id, { row, set }] of known) state(`sets/${id}`, row, [id], size(set), set.label || id)
+  Array.forEach(s.keyed("overlaps", model.overlaps), ([part, o], row) => {
     const ids = Array.dedupe(o.sets).sort()
-    const part = `overlaps/#${i}`
-    if (ids.length < 2) return omit(`/${part}`, "an overlap is where two or more sets meet; it names fewer")
-    const lost = Array.filter(ids, (id) => !unique.has(id))
-    if (lost.length > 0) return omit(`/${part}`, `the overlap names ${Array.join(lost, ", ")}, which no set is`)
-    const before = stated.get(Layout.keyOf(ids))
-    if (before !== undefined) {
-      omit(`/${before.part}`, `the overlap of ${Array.join(ids, ", ")} is stated again; the later is drawn`)
-    }
-    stated.set(Layout.keyOf(ids), { sets: ids, size: area(o), part, row: i, ...(o.label ? { text: o.label } : {}) })
+    const lost = Array.filter(ids, (id) => !known.has(id))
+    if (ids.length < 2) return omit(part, "an overlap is where two or more sets meet; it names fewer")
+    if (lost.length > 0) return omit(part, `the overlap names ${Array.join(lost, ", ")}, which no set is`)
+    const before = regions.get(Layout.keyOf(ids))
+    if (before) omit(before.part, `the overlap of ${Array.join(ids, ", ")} is stated again; the later is drawn`)
+    state(part, row, ids, area(o), o.label)
   })
-  const circles = Layout.circles([...stated.values()])
+  for (const [part, t] of s.keyed("texts", model.texts)) {
+    const region = regions.get(Layout.keyOf(t.in))
+    if (region === undefined) {
+      const why = t.in.length === 0 ? "in no set" : "where the diagram states no region"
+      omit(`texts/${JsonPointer.escapeToken(String.slice(part, 6))}`, `${t.id} is written ${why}`)
+    } else region.lines.push({ part, name: "", text: t.label ?? t.id, step: "caption", style: styleOf([t.id]) })
+  }
+  return [...regions.values()]
+}
+
+/** Each region's circles, and its roomiest point; one that other circles all but cover is written across them. */
+const spotted = (regions: ReadonlyArray<Region>, circles: ReadonlyArray<Layout.Circle>) => {
   const index = new Map(Array.map(circles, (c, i) => [c.id, i]))
   // Circles that touch each circle: only those can cut into a region of it.
   const neighbours = Array.map(
     circles,
     (a, i) => Array.flatMap(circles, (b, j) => (j !== i && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r ? [j] : []))
   )
-  const regions = new Map<string, Region>()
-  for (const [key, r] of stated) {
-    const inside = Array.map(r.sets, (id) => index.get(id) ?? 0)
-    const smallest = Array.reduce(
-      inside,
-      inside[0] ?? 0,
-      (s, i) => ((circles[i]?.r ?? 0) < (circles[s]?.r ?? 0) ? i : s)
-    )
+  return Array.map(regions, (region) => {
+    const inside = Array.map(region.sets, (id) => index.get(id) ?? 0)
+    const radius = (i: number) => circles[i]?.r ?? 0
+    const smallest = Array.reduce(inside, inside[0] ?? 0, (s, i) => (radius(i) < radius(s) ? i : s))
     const others = Array.filter(neighbours[smallest] ?? [], (i) => !inside.includes(i))
-    let spot = Layout.spot(circles, inside, others)
-    // A region that other circles cover, or all but cover, is written across them instead.
-    if (others.length > 0 && spot.margin < (circles[smallest]?.r ?? 0) * 0.2) spot = Layout.spot(circles, inside, [])
-    const style = styleOf(r.sets)
-    const lines: Array<Line> = r.text === undefined || r.text === ""
-      ? []
-      : [{
-        text: r.text,
-        font: fontOf(r.sets.length === 1 ? "label" : "body", style),
-        id: `${r.part}.label`,
-        part: r.part
-      }]
-    regions.set(key, {
-      key,
-      part: r.part,
-      inside,
-      style,
-      row: r.row,
-      spot,
-      lines: Array.map(lines, (l) => ({ ...l, box: measure(l) }))
+    const own = Layout.spot(circles, inside, others)
+    const covered = others.length > 0 && own.margin < radius(smallest) * 0.2
+    return { ...region, inside, spot: covered ? Layout.spot(circles, inside, []) : own }
+  })
+}
+
+const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
+  const s = S.sheet("venn", model, attempt, { collections })
+  const stated = regionsOf(s, model)
+  const circles = Layout.circles(stated)
+  const placed = spotted(stated, circles)
+  /** A region's words, set in `width`: the lines, the widest and the height of all. */
+  const set = (lines: ReadonlyArray<Line>, width?: number) => {
+    const words = Array.map(lines, ({ step, style, text }) => {
+      const weight = ["bold", "600", "700"].includes(style["font-weight"] ?? "") ? 600 : undefined
+      return s.words(text, step, { keep: "pieces", weight, width, fill: css(style["color"]) ?? "text" })
     })
+    const height = Number.sumAll(Array.map(words, (w) => w.height))
+    return { words, width: Math.max(0, ...Array.map(words, (w) => w.width)), height }
   }
-  Array.forEach(model.texts ?? [], (t, i) => {
-    const part = `texts/${keys[i] ?? ""}`
-    if (t.in.length === 0) {
-      return omit(`/texts/${JsonPointer.escapeToken(keys[i] ?? "")}`, `${t.id} is written in no set`)
-    }
-    const region = regions.get(Layout.keyOf(t.in))
-    if (region === undefined) {
-      return omit(
-        `/texts/${JsonPointer.escapeToken(keys[i] ?? "")}`,
-        `${t.id} is written where the diagram states no region`
-      )
-    }
-    const line = { text: t.label ?? t.id, font: fontOf("caption", styleOf([t.id])), id: part, part }
-    region.lines.push({ ...line, box: measure(line) })
-  })
-  return { unique, circles, regions, styleOf }
-}
-
-/** A region's words as one block: the widest line across, the lines' heights added. */
-const block = (r: Region) => ({
-  width: Math.max(0, Number.ReducerMax.combineAll(Array.map(r.lines, (l) => l.box.width))),
-  height: Number.sumAll(Array.map(r.lines, (l) => l.box.height))
-})
-
-/**
- * Lengths so far are in the layout's units. The largest circle gets the set radius, grown (within limits) until
- * every region holds its words; in a room, the circles are drawn across it and no wider, down to the least.
- */
-const scaleOf = (
-  circles: ReadonlyArray<Layout.Circle>,
-  regions: ReadonlyMap<string, Region>,
-  [room, margin]: readonly [room: number, margin: number]
-): number => {
-  const largest = Math.max(0, Number.ReducerMax.combineAll(Array.map(circles, (c) => c.r)))
+  // Lengths so far are in the layout's units. The largest circle gets the set radius, grown (within limits) until every
+  // region holds its words; in a room, the circles are drawn across it and no wider, down to the least.
+  const largest = Math.max(0, ...Array.map(circles, (c) => c.r))
   const base = largest > 0 ? RADIUS / largest : 1
-  const growth = Array.reduce([...regions.values()], 1, (most, r) => {
-    const b = block(r)
-    return r.spot.margin <= 0
-      ? most
-      : Number.clamp((Math.hypot(b.width, b.height) / 2 + 4) / (r.spot.margin * base), {
-        minimum: most,
-        maximum: Math.max(most, GROWTH)
-      })
-  })
-  const span = circles.length === 0
-    ? 1
-    : Number.ReducerMax.combineAll(Array.map(circles, (c) => c.x + c.r)) -
-      Number.ReducerMin.combineAll(Array.map(circles, (c) => c.x - c.r))
-  return globalThis.Number.isFinite(room)
-    ? Math.min(base * growth, Math.max(LEAST, room - 2 * margin) / span)
-    : base * growth
-}
+  const growth = Math.max(
+    1,
+    ...Array.map(placed, ({ lines, spot: { margin } }) => {
+      const { height, width } = set(lines)
+      return margin <= 0 ? 1 : Math.min(GROWTH, (Math.hypot(width, height) / 2 + 4) / (margin * base))
+    })
+  )
+  const [left, top, right, low] = circles.length === 0 ? [0, 0, 1, 1] : [
+    Number.ReducerMin.combineAll(Array.map(circles, (c) => c.x - c.r)),
+    Number.ReducerMin.combineAll(Array.map(circles, (c) => c.y - c.r)),
+    Number.ReducerMax.combineAll(Array.map(circles, (c) => c.x + c.r)),
+    Number.ReducerMax.combineAll(Array.map(circles, (c) => c.y + c.r))
+  ]
+  const span = right - left
+  const scale = Math.min(base * growth, Math.max(LEAST, s.room) / span)
 
-/** What is still too wide for its region wraps to it, between words. */
-const wrapWords = (regions: ReadonlyMap<string, Region>, scale: number, measure: Text.Measure): void => {
-  for (const r of regions.values()) {
-    const wrap = Math.max(r.spot.margin * scale * 1.8, 72)
-    r.lines = Array.map(r.lines, (l) =>
-      l.box.width > wrap
-        ? { ...l, box: measure({ ...l, maxWidth: Math.max(wrap, Chart.widest(measure, l.font, l.text)) }) }
-        : l)
-  }
-}
-
-/** How far the drawing reaches at a scale, as [left, top, right, bottom]: its circles and each region's words. */
-const boundsOf = (
-  circles: ReadonlyArray<Layout.Circle>,
-  regions: ReadonlyMap<string, Region>,
-  scale: number
-): readonly [number, number, number, number] => {
-  let [minX, minY, maxX, maxY] = circles.length === 0 ? [0, 0, 0, 0] : [Infinity, Infinity, -Infinity, -Infinity]
-  for (const c of circles) {
-    minX = Math.min(minX, (c.x - c.r) * scale)
-    minY = Math.min(minY, (c.y - c.r) * scale)
-    maxX = Math.max(maxX, (c.x + c.r) * scale)
-    maxY = Math.max(maxY, (c.y + c.r) * scale)
-  }
-  for (const r of regions.values()) {
-    const b = block(r)
-    minX = Math.min(minX, r.spot.x * scale - b.width / 2)
-    maxX = Math.max(maxX, r.spot.x * scale + b.width / 2)
-    minY = Math.min(minY, r.spot.y * scale - b.height / 2)
-    maxY = Math.max(maxY, r.spot.y * scale + b.height / 2)
-  }
-  return [minX, minY, maxX, maxY]
-}
-
-/** What the marks share: the placement, the scale and the offset it is drawn at, the context and its paints. */
-interface Frame {
-  readonly placed: ReturnType<typeof place>
-  readonly to: readonly [scale: number, ox: number, oy: number]
-  readonly context: Diagram.DrawAttempt
-  readonly ink: ReturnType<typeof Chart.paints>
-}
-
-/** Each set's circle: a faint fill in its tone, then its outline. */
-const circleMarks = ({ placed: { unique, circles, regions }, to: [scale, ox, oy], context, ink }: Frame) => {
-  const marks: Array<Scene.Mark> = []
-  const tones = ink.series(Array.map(circles, () => "bar"))
-  Array.forEach(circles, (c, i) => {
-    const r = regions.get(Layout.keyOf([c.id]))
-    const set = unique.get(c.id)
-    if (r === undefined || set === undefined) return
+  const tones = s.ink.series(Array.map(circles, () => "bar"))
+  const known = new Map(Array.map(model.sets, (set) => [set.id, set]))
+  const round = Array.map(circles, (c) => ({ ...c, x: c.x * scale, y: c.y * scale, r: c.r * scale }))
+  Array.forEach(Array.zip(round, placed), ([{ id, r, x, y }, { part, row, style }], i) => {
+    const own = known.get(id)
     const tone = tones[i]?.colour ?? "accent"
-    const st = r.style
-    const s = context.style(r.part, "node")
-    const tags = { part: r.part, key: c.id, row: set.i }
-    const cx = c.x * scale + ox
-    const cy = c.y * scale + oy
-    const cr = c.r * scale
-    const label = `${named(set.s)}: ${Chart.formatNumber(size(set.s))}`
-    const fill = { fill: css(st["fill"]) ?? tone, opacity: s.opacity ?? num(st["fill-opacity"], 1) ?? 0.2 }
-    marks.push(Chart.circle(r.part, "node", [cx, cy, cr], fill, tags, label))
-    const stroke = { fill: "none", stroke: css(st["stroke"]) ?? tone, strokeWidth: num(st["stroke-width"], 20) ?? 1 }
-    marks.push(Chart.circle(`${r.part}.outline`, "node", [cx, cy, cr], stroke, tags))
+    const of = { part, key: id, row }
+    const [dx, dy] = s.nudge(part)
+    const at = [x + dx, y + dy, r] as const
+    const opacity = attempt.style(part, "node").opacity ?? num(style["fill-opacity"], 1) ?? 0.2
+    const label = own && `${named(own)}: ${Chart.formatNumber(size(own))}`
+    s.circle(of, "", at, { fill: css(style["fill"]) ?? tone, opacity }, label === undefined ? {} : { label })
+    const outline = {
+      fill: "none",
+      stroke: css(style["stroke"]) ?? tone,
+      strokeWidth: num(style["stroke-width"], 20) ?? 1
+    }
+    s.circle(of, "outline", at, outline)
   })
-  return marks
-}
-
-/** An overlap is drawn as its own region, filled only when a style gives it a fill; the circles show the rest. */
-const overlapMarks = (
-  { placed: { circles, regions }, to: [scale, ox, oy], context }: Frame,
-  omit: (at: string, why: string) => void
-) => {
-  const marks: Array<Scene.Mark> = []
-  for (const r of regions.values()) {
-    if (r.inside.length < 2) continue
-    const outline = Layout.region(
-      Array.map(Array.filter(Array.map(r.inside, (i) => circles[i]), Predicate.isNotUndefined), (c) => ({
-        ...c,
-        x: c.x * scale + ox,
-        y: c.y * scale + oy,
-        r: c.r * scale
-      }))
-    )
+  // An overlap is drawn as its own region, filled only when a style or a rule gives it a fill: the circles show the rest.
+  for (const { inside, part, row, style } of placed) {
+    if (inside.length < 2) continue
+    const outline = Layout.region(Array.flatMap(inside, (i) => Option.toArray(Array.get(round, i))))
     if (outline === undefined) {
-      omit(`/${r.part}`, "the circles as placed do not meet, so the overlap has no region")
+      s.say("omitted", `/${part}`, "the circles as placed do not meet, so the overlap has no region")
       continue
     }
-    // An overlap no style or rule fills or outlines is not drawn: the circles show it.
-    const st = r.style
-    const s = context.style(r.part, "group")
-    const line = css(st["stroke"]) ?? s.stroke
-    const opacity = s.opacity ?? num(st["fill-opacity"], 1)
+    const look = attempt.style(part, "group")
+    const [dx, dy] = s.nudge(part)
+    const stroke = css(style["stroke"]) ?? look.stroke
+    const opacity = look.opacity ?? num(style["fill-opacity"], 1)
     const paint = {
-      fill: css(st["fill"]) ?? s.fill ?? "none",
-      ...(line === undefined ? {} : { stroke: line, strokeWidth: num(st["stroke-width"], 20) ?? 1 }),
+      fill: css(style["fill"]) ?? look.fill ?? "none",
+      ...(stroke === undefined ? {} : { stroke, strokeWidth: num(style["stroke-width"], 20) ?? 1 }),
       ...(opacity === undefined ? {} : { opacity })
     }
-    marks.push(Chart.path(r.part, "group", outline, paint, { part: r.part, key: String.slice(r.part, 9), row: r.row }))
+    const points = Array.map(outline, (v, i) => v + (i % 2 === 0 ? dx : dy))
+    s.path({ part, key: String.slice(part, 9), row }, "", points, paint, { role: "group", closed: true })
   }
-  return marks
-}
-
-/** Each region's words, a line under the last, centred on its spot; a colour under 4.5:1 on the canvas is said. */
-const textMarks = (
-  { placed: { regions, styleOf }, to: [scale, ox, oy], context, ink }: Frame,
-  problems: Array<Problem.Problem>
-) => {
-  const marks: Array<Scene.Mark> = []
-  for (const r of regions.values()) {
-    let top = r.spot.y * scale + oy - block(r).height / 2
-    for (const l of r.lines) {
-      const own = l.part === r.part ? r.style : styleOf([String.slice(l.part, 6)])
-      const fill = css(own["color"])
-      const key = Option.match(String.indexOf(l.part, "/"), {
-        onNone: () => l.part,
-        onSome: (k) => String.slice(l.part, k + 1)
-      })
-      const tags = { part: l.part, key, row: r.row }
-      const op = String.startsWith(l.part, "texts/") ? context.style(l.part, "label").opacity : undefined
-      const tm = Chart.text(l.id, l.box, l.font, {
-        x: r.spot.x * scale + ox,
-        top,
-        anchor: "middle",
-        ...(fill === undefined ? {} : { fill })
-      }, tags)
-      marks.push(op === undefined ? tm : { ...tm, paint: { ...tm.paint, opacity: op } })
-      if (fill !== undefined && ink.ratio(fill, "canvas") < 4.5) {
-        problems.push(Problem.make("low-contrast", `/${l.part}`, `${l.text} in ${fill} is under 4.5:1 on the canvas`))
+  for (const { lines, row, spot } of placed) {
+    // What is still too wide for its region wraps to it, between words.
+    const { height, words } = set(lines, Math.max(spot.margin * scale * 1.8, 72))
+    let top = spot.y * scale - height / 2
+    for (const [{ name, part, text }, w] of Array.zip(lines, words)) {
+      const [dx, dy] = s.nudge(part)
+      const of = { part, key: String.replace(part, /^[^/]*\//, ""), row }
+      s.text(of, name, w, [spot.x * scale + dx, top + dy], { anchor: "middle" })
+      if (w.fill !== "text" && s.ink.ratio(w.fill, "canvas") < 4.5) {
+        s.say("low-contrast", `/${part}`, `${text} in ${w.fill} is under 4.5:1 on the canvas`)
       }
-      top += l.box.height
+      top += w.height
     }
   }
-  return marks
-}
-
-export const drawing: Diagram.Drawing<Venn> = (model, context) => {
-  const { look, measure, settings } = context
-  const m = look.metrics
-  const ink = Chart.paints(look)
-  const g = m.space.grid
-  const em = m.type.body.size
-  const keys = textKeys(model)
-  const parts = [
-    ...Array.map(model.sets, (s) => ({ collection: "sets", key: s.id, element: s })),
-    ...Array.map(model.overlaps ?? [], (o, i) => ({ collection: "overlaps", key: `#${i}`, element: o })),
-    ...Array.map(model.texts ?? [], (t, i) => ({ collection: "texts", key: keys[i] ?? "", element: t }))
-  ]
-  const rules = Chart.rules(settings, parts, "venn", ["Nudge"])
-  const moved = Chart.nudges(rules, em)
-  // The styles are the drawing's own paint; the draw paints the look's rules over them.
-  const problems: Array<Problem.Problem> = []
-  const omit = (at: string, why: string) => void problems.push(Problem.make("omitted", at, why))
-  const placed = place(model, measure, m, keys, omit)
-  const { width: room, margin } = Chart.room(context, "venn", Infinity)
-  const scale = scaleOf(placed.circles, placed.regions, [room, margin])
-  wrapWords(placed.regions, scale, measure)
-  const [minX, minY, maxX, maxY] = boundsOf(placed.circles, placed.regions, scale)
-  const title = D.heading(
-    measure,
-    m,
-    model.title,
-    margin,
-    (globalThis.Number.isFinite(room) ? room : 2000) - 2 * margin,
-    0
+  // The circles are in the middle under a wider title.
+  const beside = Math.max(0, s.titled - span * scale) / 2
+  // A rule's opacity on a text or the title; a set's and an overlap's is in their paint.
+  return Effect.map(
+    s.done(describe(model), {
+      plot: [left * scale - beside, top * scale, span * scale + 2 * beside, (low - top) * scale]
+    }),
+    (scene) => ({
+      ...scene,
+      marks: Array.map(scene.marks, (k) => {
+        const { opacity } = k.part === undefined || String.startsWith(k.part, "texts/")
+          ? attempt.style(k.part, k.role)
+          : {}
+        return opacity === undefined ? k : { ...k, paint: { ...k.paint, opacity } }
+      })
+    })
   )
-  const head = title === undefined ? 0 : title.box.height + 3 * g
-  const inner = Math.max(maxX - minX, title?.box.width ?? 0)
-  const ox = margin + (inner - (maxX - minX)) / 2 - minX
-  const oy = margin + head - minY
-  const frame: Frame = { placed, to: [scale, ox, oy], context, ink }
-  const titleOp = title === undefined ? undefined : context.style(undefined, "title").opacity
-  const marks: Array<Scene.Mark> = [
-    ...(title === undefined
-      ? []
-      : [titleOp === undefined ? title.mark : { ...title.mark, paint: { ...title.mark.paint, opacity: titleOp } }]),
-    ...circleMarks(frame),
-    ...overlapMarks(frame, omit),
-    ...textMarks(frame, problems)
-  ]
-  const all = Array.flatMap(marks, (k) => {
-    const by = k.part === undefined ? undefined : moved.get(k.part)
-    return by === undefined ? [k] : [Scene.move(k, { x: by[0], y: by[1] })]
-  })
-  return Chart.finish({
-    env: context,
-    type: "venn",
-    width: inner + 2 * margin,
-    height: maxY - minY + head + 2 * margin,
-    marks: all,
-    title: model.title,
-    description: model.description ?? describe(model),
-    layout: rules.problems,
-    problems
-  })
 }
 
-/** One form: the circles give up width to their room. */
-export const forms: ReadonlyArray<Fit.Form<Venn>> = [{ name: "circles", settings: () => ({}), tight: false }]
-
-/** The Schema-free members: `Diagram.draw(drawable)` draws a Venn diagram; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Venn> = {
   name: "venn",
   describe,
   drawing,
-  forms,
+  // One form: the circles give up width to their room.
+  forms: [{ name: "circles", settings: () => ({}), tight: false }],
   engines: [],
   lint,
-  collections: [{ key: "sets" }, { key: "overlaps" }, { key: "texts" }],
+  collections,
   draws: ["opacity"]
 }

@@ -10,12 +10,11 @@
  *   (`needs`), and an arrangement settles sizes and rules once the parts are measured (`Arranged`; kit/Grid's cells).
  * - What a graph type offers: its forms (`forms`), its engines (`engines`), the fields of a look rule it draws
  *   (`DRAWS`), and how its edges are keyed (`EDGES`).
- * - Cards: notes linked to what they are for (`addNotes`), warnings for parts left out (`omit`, `missingEnd`), and the
- *   hollow triangle of a generalisation (`TRIANGLE`).
+ * - A warning for a part left out (`omit`), and the hollow triangle of a generalisation (`TRIANGLE`).
  *
  * @since 1.0.0
  */
-export { addNotes, draw, DRAWS, EDGES, engines, forms, missingEnd, omit, TRIANGLE } from "../internal/kits/graph.ts"
+export { draw, DRAWS, EDGES, engines, forms, omit, TRIANGLE } from "../internal/kits/graph.ts"
 export type { Arranged } from "../internal/kits/graphArrange.ts"
 export {
   type EdgeSpec,

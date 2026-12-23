@@ -1,4 +1,4 @@
-sankey 916x505
+sankey 916x504
 accent #3764cd #94b7fe
 canvas #ffffff #111418
 categorical.0 #e69f00 #e69f00
@@ -26,12 +26,12 @@ nodes/internal Rect 160.5 391.6 10 80.4 r2 fill=categorical.0
 nodes/testing Rect 160.5 143.9 10 11.3 r2 fill=categorical.1
 nodes/types Rect 160.5 167.1 10 162 r2 fill=categorical.3
 nodes/ui Rect 160.5 341.1 10 8.9 r2 fill=accent
-nodes/public modules.label Text 32 98.2 start "public modules 6,085" widths=122.5 font=12/500 "Geist ED" fill=text
-nodes/Exported.label Text 766.5 221.3 start "Exported 31,370" widths=92.6 font=12/500 "Geist ED" fill=text
-nodes/engines.label Text 73.4 375.1 start "engines 2,440" widths=81 font=12/500 "Geist ED" fill=text
-nodes/Not exported.label Text 766.5 425.1 start "Not exported 13,586" widths=116.5 font=12/500 "Geist ED" fill=text
-nodes/fonts.label Text 105.5 134.1 start "fonts 20" widths=49 font=12/500 "Geist ED" fill=text
-nodes/internal.label Text 75.6 436.1 start "internal 11,146" widths=78.9 font=12/500 "Geist ED" fill=text
-nodes/testing.label Text 83.7 153.8 start "testing 1,561" widths=70.8 font=12/500 "Geist ED" fill=text
-nodes/types.label Text 80.5 252.4 start "types 22,467" widths=74 font=12/500 "Geist ED" fill=text
-nodes/ui.label Text 112.6 349.8 start "ui 1,237" widths=41.9 font=12/500 "Geist ED" fill=text
+nodes/public modules#label Text 32 98.2 start "public modules 6,085" widths=122.5 font=12/500 "Geist ED" fill=text
+nodes/Exported#label Text 766.5 221.3 start "Exported 31,370" widths=92.6 font=12/500 "Geist ED" fill=text
+nodes/engines#label Text 73.4 375.1 start "engines 2,440" widths=81 font=12/500 "Geist ED" fill=text
+nodes/Not exported#label Text 766.5 425.1 start "Not exported 13,586" widths=116.5 font=12/500 "Geist ED" fill=text
+nodes/fonts#label Text 105.5 134.1 start "fonts 20" widths=49 font=12/500 "Geist ED" fill=text
+nodes/internal#label Text 75.6 436.1 start "internal 11,146" widths=78.9 font=12/500 "Geist ED" fill=text
+nodes/testing#label Text 83.7 153.8 start "testing 1,561" widths=70.8 font=12/500 "Geist ED" fill=text
+nodes/types#label Text 80.5 252.4 start "types 22,467" widths=74 font=12/500 "Geist ED" fill=text
+nodes/ui#label Text 112.6 349.8 start "ui 1,237" widths=41.9 font=12/500 "Geist ED" fill=text

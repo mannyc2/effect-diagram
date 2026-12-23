@@ -1,7 +1,6 @@
 /**
- * Shared plain scene-building, typography, path/marker, tinting, and framing primitives across all family kits
- * (`graph`, `order`, `chart`) and standalone diagram types, and the words every type's `describe` says (`says`).
- * Schema-free, Track-free, and side-effect-free.
+ * Fonts, margins, outlines and an author's colours, for the graph kit and the sheet, and the words every type's
+ * `describe` says (`says`). Plain: no Schema, no Track.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Color from "@effect-diagram/scene/Color"
@@ -10,7 +9,6 @@ import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
@@ -22,24 +20,6 @@ export type { Box }
  * set at.
  */
 export type Step = keyof Look.Metrics["type"]
-/** One subpath of `unitPath`: its flat cubic points, and whether it closes. */
-export type SubPath = Geometry.SubPath
-type Part = string | undefined
-type At = readonly [number, number]
-type Role = Scene.Role
-type Paint = Scene.Paint
-type HaloOpt = {
-  readonly role?: Role
-  readonly fill?: string
-  readonly anchor?: Scene.Text["anchor"]
-  readonly px?: number
-  readonly py?: number
-  readonly radius?: number
-  readonly backId?: string
-}
-
-const tag = (part: Part) => (part === undefined ? {} : { part })
-
 /** Clamps `v` into `[lo, max(lo, hi)]`. */
 // pattern-exception: PAT-04 — the kits' clamp, per element in the drawers that call it (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
 // oxlint-disable-next-line effecttsgo/prefer-effect-number
@@ -113,188 +93,20 @@ export const quarter = (out: Array<number>, x: number, y: number, alongX: boolea
   return out
 }
 
-/** Polyline as straight cubic segments; closes back to the start point when `closed` is true. */
-export const outline = (pts: ReadonlyArray<number>, closed = false): Scene.Outline => {
-  const out = poly(pts)
-  if (closed && pts.length >= 2) lineTo(out, pts[0] ?? 0, pts[1] ?? 0)
-  return Scene.cubicOutline([{ points: out, closed }])
-}
-
-/** A text mark from a measured box and font, its first line's top at `top`. */
-export const text = (
-  id: string,
-  part: Part,
-  role: Role,
-  b: Text.Box,
-  font: Text.Font,
-  [x, top]: At,
-  fill = "text",
-  anchor: Scene.Text["anchor"] = "start"
-): Scene.Text => ({
-  _tag: "Text",
-  id,
-  role,
-  ...tag(part),
-  x,
-  y: top + b.ascent,
-  lines: b.lines,
-  widths: b.widths,
-  font,
-  anchor,
-  paint: { fill }
-})
-
-/** A rectangle; `radius` 0 is square. */
-export const rect = (id: string, role: Role, part: Part, [x, y, width, height]: Box, paint?: Paint, radius = 0) =>
-  ({
-    _tag: "Rect",
-    id,
-    role,
-    ...tag(part),
-    x,
-    y,
-    width,
-    height,
-    ...(paint === undefined ? {} : { paint }),
-    ...(radius > 0 ? { radius } : {})
-  }) satisfies Scene.Rect
-
-/** A path through flat cubic outline points. */
-export const path = (id: string, role: Role, part: Part, points: ReadonlyArray<number>, paint: Paint, closed = false) =>
-  ({
-    _tag: "Path",
-    id,
-    role,
-    ...tag(part),
-    outline: Scene.cubicOutline([{ points, closed }]),
-    paint
-  }) satisfies Scene.Path
-
-/** A circle (equal-radius ellipse). */
-export const circle = (id: string, role: Role, part: Part, cx: number, cy: number, r: number, paint: Paint) =>
-  ({ _tag: "Ellipse", id, role, ...tag(part), cx, cy, rx: r, ry: r, paint }) satisfies Scene.Ellipse
-
-/** A picture in a box: where it comes from, how it fills the box, where it is cropped to, its corners, and its words. */
-export const image = (
-  id: string,
-  role: Role,
-  part: Part,
-  [x, y, width, height]: Box,
-  picture: Pick<Scene.Image, "href" | "fit" | "focus" | "radius" | "alt">
-): Scene.Image => ({ _tag: "Image", id, role, ...tag(part), x, y, width, height, ...picture })
-
-/**
- * The marks as one group's (`Scene.Group`): each takes the group's id, and they stay one run in the order given, which
- * a writer draws as one element and which moves, turns, scales and fades as one. The scene takes the group itself in
- * its `groups`; `Scene.group` does both for a scene.
- */
-export const group = (id: string, marks: ReadonlyArray<Scene.Mark>): ReadonlyArray<Scene.Mark> =>
-  Array.map(marks, (m) => ({ ...m, group: id }))
-
-/** A filled triangular arrowhead pointing along unit vector `(ux, uy)` with tip at `(x, y)`. */
-export const arrowHead = (
-  id: string,
-  part: Part,
-  role: Role,
-  x: number,
-  y: number,
-  ux: number,
-  uy: number,
-  size: number,
-  fill: string,
-  half = size / 2
-): Scene.Path => {
-  const bx = x - ux * size
-  const by = y - uy * size
-  const nx = -uy * half
-  const ny = ux * half
-  return path(id, role, part, outline([x, y, bx + nx, by + ny, bx - nx, by - ny], true).contours[0]?.points ?? [], {
-    fill
-  }, true)
-}
-
 /** Text halo bounds around a measured box positioned at `(x, top)` with `anchor`. */
 export const textBox = (b: Text.Box, x: number, top: number, anchor: Scene.Text["anchor"], px = 3, py = 1): Box => {
   const left = anchor === "middle" ? x - b.width / 2 : anchor === "end" ? x - b.width : x
   return [left - px, top - py, b.width + 2 * px, b.height + 2 * py]
 }
 
-/** Canvas-coloured backing rect and text mark (`[back, label]`). */
-export const halo = (id: string, part: Part, box: Text.Box, font: Text.Font, at: At, opt?: HaloOpt) => {
-  const anchor = opt?.anchor ?? "start"
-  const hb = textBox(box, at[0], at[1], anchor, opt?.px ?? 3, opt?.py ?? 1)
-  return [
-    rect(opt?.backId ?? `${id}#back`, "label", part, hb, { fill: "canvas" }, opt?.radius ?? 3),
-    text(id, part, opt?.role ?? "label", box, font, at, opt?.fill ?? "text", anchor)
-  ] as const
-}
-
-/** Measured optional title mark at `(margin, margin)` and the `y` below it. */
-export const heading = (
-  measure: Text.Measure,
-  m: Look.Metrics,
-  title: Part,
-  margin: number,
-  maxWidth: number | undefined,
-  gap = 12
-) => {
-  if (title === undefined || title === "") return undefined
-  const font = fontOf(m, "title")
-  const box = measure(maxWidth === undefined ? { text: title, font } : { text: title, font, maxWidth })
-  return {
-    box,
-    font,
-    mark: text("title", undefined, "title", box, font, [margin, margin]),
-    top: margin + box.height + gap
-  }
-}
-
-type FrameMeta = {
-  readonly title?: Part
-  readonly description: string
-  readonly titleGap?: number | undefined
-  readonly titleMaxWidth?: number | undefined
-  readonly points?: Readonly<Record<string, Scene.Point>> | undefined
-  readonly palette?: Readonly<Record<string, Scene.Swatch>> | undefined
-  readonly layout?: ReadonlyArray<Problem.Problem> | undefined
-  readonly fitProblems?: ReadonlyArray<Problem.Problem> | undefined
-}
-
-/** Frames translated marks inside `margin` with an optional wrapped title above. */
-export const frameScene = (
-  type: string,
-  m: Look.Metrics,
-  measure: Text.Measure,
-  room: number | undefined,
-  margin: number,
-  bounds: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
-  marks: ReadonlyArray<Scene.Mark>,
-  meta: FrameMeta
-): Effect.Effect<Scene.Scene> =>
-  Effect.sync(() => {
-    const max = meta.titleMaxWidth ?? (room === undefined ? undefined : room - 2 * margin)
-    const head = heading(measure, m, meta.title, margin, max, meta.titleGap ?? 12)
-    const top = head?.top ?? margin
-    const empty = Scene.empty(Math.max(bounds.width, head?.box.width ?? 0) + 2 * margin, top + bounds.height + margin)
-    const pts = meta.points === undefined ? {} : { points: meta.points }
-    const base = Scene.translate({ ...empty, marks, ...pts }, { x: margin - bounds.x, y: top - bounds.y })
-    return {
-      ...base,
-      type,
-      title: meta.title ?? "",
-      description: meta.description,
-      marks: head === undefined ? base.marks : [head.mark, ...base.marks],
-      ...(meta.palette === undefined ? {} : { palette: meta.palette }),
-      layout: meta.layout ?? [],
-      fit: { ...base.fit, problems: meta.fitProblems ?? [] }
-    }
-  })
-
 /** Author CSS colours turned into look tints (4.5:1 text / 3:1 line contrast), cached by short hash in `palette`. */
 export const tinter = (look: Look.Look) => {
   const palette: Record<string, Scene.Swatch> = {}
   const problems: Array<Problem.Problem> = []
-  const of = (css: Part, none: string, at: string): string => {
+  const named = new Map<string, string>()
+  const of = (css: string | undefined, none: string, at: string): string => {
+    const known = named.get(css ?? "")
+    if (known !== undefined) return known
     if (css === undefined || !String.hasNonWhitespace(css)) return none
     const t = Look.tint(look, css)
     if (t.problems.length > 0) {
@@ -308,41 +120,10 @@ export const tinter = (look: Look.Look) => {
     for (const c of css) h = (h * 31 + Option.getOrElse(String.codePointAt(c, 0), () => 0)) >>> 0
     const name = `tint-${h.toString(36)}`
     palette[name] = t.swatch
+    named.set(css, name)
     return name
   }
   return { palette, problems, of }
-}
-
-/**
- * SVG path data in a unit box (`M`, `L`, `H`, `V`, `C`, `Z`, absolute or relative) as subpaths of flat cubics; a
- * leading `!` strokes only. Read once and kept, a bounded number of paths (`Geometry.parsePath`).
- */
-export const unitPath: (d: string) => ReadonlyArray<SubPath> = Geometry.parsePath
-
-/**
- * One draw's marks as it paints them, in three layers drawn in order (`under`, `marks`, then `over`: lines under the
- * boxes, a label and its backing over every line), with the boxes labels keep clear of (`blocked`), the groups of
- * marks that move as one, and what painting found (`problems`). Made for one draw (`board`), never shared, so a draw
- * run again starts empty.
- */
-export interface Board {
-  readonly under: Array<Scene.Mark>
-  readonly marks: Array<Scene.Mark>
-  readonly over: Array<Scene.Mark>
-  readonly blocked: Array<Box>
-  readonly groups: Array<Scene.Group>
-  readonly problems: Array<Problem.Problem>
-}
-
-/** An empty board, for one draw. */
-export const board = (): Board => ({ under: [], marks: [], over: [], blocked: [], groups: [], problems: [] })
-
-/** A board's marks in the order they are drawn: `under`, `marks`, then `over`. */
-export const layered = (b: Board): Array<Scene.Mark> => [...b.under, ...b.marks, ...b.over]
-
-/** Says a problem painting found at a part, by its key (`/<key>`), on the board. */
-export const sayOn = (b: Board, code: Problem.Code, at: string, message: string): void => {
-  b.problems.push(Problem.make(code, `/${at}`, message))
 }
 
 // The words a type's `describe` says with, as the catalog's own do: every built-in type says its alt text with `says`.

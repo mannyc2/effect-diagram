@@ -194,7 +194,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
           // run across another column's bar (nine at 390, one at 768), said since the lint finds words over shapes.
           expect(found.length).toBeLessThanOrEqual(i === 0 && width < 1440 ? (width === 390 ? 10 : 2) : 0)
           for (const n of model.nodes) {
-            expect([mark(scene, `nodes/${n.name}`)._tag, mark(scene, `nodes/${n.name}.label`)._tag])
+            expect([mark(scene, `nodes/${n.name}`)._tag, mark(scene, `nodes/${n.name}#label`)._tag])
               .toEqual(["Rect", "Text"])
           }
         }
@@ -222,7 +222,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
           const { problems, scene } = yield* draw(model, width)
           const said = Array.map(Array.filter(problems, (p) => p.code === "overlap"), (p) => p.at)
           for (const n of model.nodes) {
-            const covered = covers(scene, mark(scene, `nodes/${n.name}.label`), `nodes/${n.name}`)
+            const covered = covers(scene, mark(scene, `nodes/${n.name}#label`), `nodes/${n.name}`)
             if (covered) {
               expect(said, `${width}: ${n.name}`).toContain(
                 `/nodes/${String.replace(String.replace(n.name, /~/g, "~0"), /\//g, "~1")}`
@@ -235,10 +235,10 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       // a's label left of its bar, c's right of its bar, b's clear beside, above or below its own.
       const { problems, scene } = yield* draw(flow)
       expect(codes(problems)).toEqual([])
-      expect(box(scene, "nodes/a.label").x + box(scene, "nodes/a.label").width).toBeLessThan(box(scene, "nodes/a").x)
-      expect(box(scene, "nodes/c.label").x).toBeGreaterThan(box(scene, "nodes/c").x + box(scene, "nodes/c").width)
+      expect(box(scene, "nodes/a#label").x + box(scene, "nodes/a#label").width).toBeLessThan(box(scene, "nodes/a").x)
+      expect(box(scene, "nodes/c#label").x).toBeGreaterThan(box(scene, "nodes/c").x + box(scene, "nodes/c").width)
       for (const n of ["a", "b", "c"]) {
-        expect(covers(scene, mark(scene, `nodes/${n}.label`), `nodes/${n}`), n).toBe(false)
+        expect(covers(scene, mark(scene, `nodes/${n}#label`), `nodes/${n}`), n).toBe(false)
       }
     }))
 
@@ -247,15 +247,16 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       const lines = (m: Model) =>
         draw(m).pipe(
           Effect.map((d) => {
-            const k = mark(d.scene, "nodes/b.label")
+            const k = mark(d.scene, "nodes/b#label")
             return isText(k) ? k.lines : []
           })
         )
       expect(yield* lines({ ...flow, prefix: "$", suffix: " k" })).toEqual(["b $3 k"])
       expect(yield* lines({ ...flow, showValues: false })).toEqual(["b"])
-      expect(Array.some((yield* draw({ ...flow, outlined: true })).scene.marks, (k) => k.id === "nodes/b.halo")).toBe(
-        true
-      )
+      expect(Array.some((yield* draw({ ...flow, outlined: true })).scene.marks, (k) => k.id === "nodes/b#label#back"))
+        .toBe(
+          true
+        )
       expect((yield* draw(flow)).scene.description).toBe("A Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
     }))
 
@@ -280,7 +281,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       expect([plain.width - sized.width, plain.height - sized.height]).toEqual([300, 200])
       const nudged = (yield* rules({ _tag: "Nudge", targets: ["nodes/a"], dx: 1 })).scene
       expect(box(nudged, "nodes/a").x - box(plain, "nodes/a").x).toBeCloseTo(14, 6)
-      expect(box(nudged, "nodes/a.label").x - box(plain, "nodes/a.label").x).toBeCloseTo(14, 6)
+      expect(box(nudged, "nodes/a#label").x - box(plain, "nodes/a#label").x).toBeCloseTo(14, 6)
       const band = (yield* rules({ _tag: "Nudge", targets: ["links/a->b"], dy: 1 })).scene
       expect(box(band, "links/a->b").y - box(plain, "links/a->b").y).toBeCloseTo(14, 6)
       expect(codes((yield* rules({ _tag: "Size", targets: ["a"], width: 300 })).problems)).toContain("unmet")

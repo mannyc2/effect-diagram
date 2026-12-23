@@ -34,10 +34,6 @@ dist/internal/kits/chart.d.ts
 dist/internal/kits/chart.js
 dist/internal/kits/chartPaints.d.ts
 dist/internal/kits/chartPaints.js
-dist/internal/kits/chartRules.d.ts
-dist/internal/kits/chartRules.js
-dist/internal/kits/compose.d.ts
-dist/internal/kits/compose.js
 dist/internal/kits/density.d.ts
 dist/internal/kits/density.js
 dist/internal/kits/dodge.d.ts
@@ -106,8 +102,12 @@ dist/kit/Mermaid.d.ts
 dist/kit/Mermaid.js
 dist/kit/Model.d.ts
 dist/kit/Model.js
-dist/kit/Order.d.ts
-dist/kit/Order.js
+dist/kit/Sectioned.d.ts
+dist/kit/Sectioned.js
+dist/kit/Sheet.d.ts
+dist/kit/Sheet.js
+dist/kit/Table.d.ts
+dist/kit/Table.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
 package.json

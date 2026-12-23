@@ -6,6 +6,7 @@
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
+import type * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -16,8 +17,8 @@ import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
 import { dense } from "./density.ts"
-import { fontOf, marginOf, type SubPath } from "./draw.ts"
-import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
+import { fontOf, marginOf } from "./draw.ts"
+import { DOTS, icon, own, parse, sizeOf } from "./graphGeometry.ts"
 import { named, targetsOf } from "./rules.ts"
 import { isAlign, isGap, isGroup, isNudge, isOrder, isPin, isPort, isRect, isSize } from "./tags.ts"
 
@@ -360,7 +361,7 @@ export const prepare = (spec: Spec, context: DrawAttempt): Prepared => {
   const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
   const say = (code: Problem.Code, at: string, message: string) => problems.push(Problem.make(code, `/${at}`, message))
 
-  const fitOf = (shape: string) => once(FITS, pathOf(shape), () => sizeOf(unit(shape)))
+  const fitOf = (shape: string) => sizeOf(unit(shape))
   // A look rule's shape over the type's.
   const shapeOf = (n: NodeSpec, s: Look.Style) => {
     const asked = s.shape ?? n.shape
@@ -608,7 +609,7 @@ export interface Prepared {
   readonly wrap: number
   readonly measure: (text: string, font: Text.Font, maxWidth?: number) => Text.Box
   /** A shape's outline in a unit box, as the look (or the type) draws it. */
-  readonly unit: (shape: string) => ReadonlyArray<SubPath>
+  readonly unit: (shape: string) => ReadonlyArray<Geometry.SubPath>
   readonly pathOf: (shape: string) => string
   /** What preparing found, after the spec's own; `say` adds to it. */
   readonly problems: ReadonlyArray<Problem.Problem>

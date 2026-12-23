@@ -71,6 +71,15 @@ deaccelerator "Inertia" [0.2, 0.3]`)
     expect(model(text)).toEqual(m)
   })
 
+  it.effect("a look's fill for notes does not paint the halo a note's words stand on", () =>
+    Effect.gen(function*() {
+      const m = model("wardley-beta\nnote \"Standardising\" [0.3, 0.8]")
+      const look = { rules: [{ when: { role: "note" as const }, set: { fill: "danger" } }] }
+      const { scene: { marks } } = yield* draw({ ...m, look })
+      const fills = Array.flatMap(marks, (x) => String.startsWith(x.id, "notes/") ? [[x._tag, x.paint?.fill]] : [])
+      expect(fills).toEqual([["Rect", "canvas"], ["Text", "text"]])
+    }))
+
   it("refuses a place past 100 and drops a link to no node, saying so", () => {
     expect(Formatter.format(reading.fail("wardley-beta\ncomponent A [1.5, 120]"))).toContain("percentage")
     const r = read("wardley-beta\ncomponent A [0.5, 0.5]\nA -> Nowhere")
@@ -187,7 +196,7 @@ effect-diagram -> Browser`)
         const k = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
         return isPath(k) ? (k.outline.contours[0]?.points ?? []) : isText(k) ? [k.x, k.y] : []
       }
-      const shift = (id: string) => Array.map(at(scene, id), (v, i) => Math.round(v - (at(plain, id)[i] ?? 0)))
+      const shift = (id: string) => Array.map(at(scene, id), (v, i) => Math.round(v - (at(plain, id)[i] ?? 0)) + 0)
       const em = 14
       expect(shift("nodes/B#label")).toEqual([em, em])
       expect(shift("nodes/A#label")).toEqual([0, 0])
@@ -205,6 +214,14 @@ effect-diagram -> Browser`)
           ["unhonored", "/layout/rules/1"],
           ["unmet", "/layout/rules/2"]
         ])
+    }))
+
+  it.effect("gives up plot until what reaches past it is inside the room", () =>
+    Effect.gen(function*() {
+      for (const text of docs) {
+        const { scene } = yield* draw(model(text), 900)
+        expect(scene.width).toBeLessThanOrEqual(900)
+      }
     }))
 
   it("writes a link with no label with no ;", () => {

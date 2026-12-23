@@ -142,7 +142,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
           expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
           expect(codes(problems)).not.toContain("scrolls")
-          if (model.x?.min === undefined) { for (const row of model.rows) mark(scene, `rows/${row.label}.label`) }
+          if (model.x?.min === undefined) { for (const row of model.rows) mark(scene, `rows/${row.label}#label`) }
         }
       }
     }))
@@ -157,7 +157,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       const long = { series: [{ kind: "bar" as const }], rows: months(6, true) }
       const rows = yield* draw(long, 320)
       expect(rows.scene.fit.form).toBe("rows")
-      for (const row of long.rows) expect(mark(rows.scene, `rows/${row.label}.label`)._tag).toBe("Text")
+      for (const row of long.rows) expect(mark(rows.scene, `rows/${row.label}#label`)._tag).toBe("Text")
     }))
 
   it.effect("lists a point label with no room by its point under the chart, and says so", () =>
@@ -179,7 +179,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       const base = { series: [{ kind: "bar" as const }], rows: months(3) }
       const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) =>
         draw({ ...base, layout: { rules: r } })
-      const bar = (s: Scene.Scene, row: string) => box(s, `rows/${row}.#0`)
+      const bar = (s: Scene.Scene, row: string) => box(s, `rows/${row}#0`)
       expect(bar((yield* rules({ _tag: "Size", targets: ["m2"], width: 10 })).scene, "m2").width).toBeCloseTo(10, 6)
       const ordered = (yield* rules({ _tag: "Order", targets: ["rows/m3", "rows/m1", "rows/m2"] })).scene
       expect(bar(ordered, "m3").x).toBeLessThan(bar(ordered, "m1").x)
@@ -245,7 +245,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       const ends = (ticks: ReadonlyArray<string>) => [ticks[0], ticks[ticks.length - 1], new Set(ticks).size]
       expect(ends(words(turned.scene, "axis."))).toEqual(["0", "100", words(turned.scene, "axis.").length])
       // Bars from 0 to 10, 50 and 90: b's five times a's, c's nine times.
-      const h = (r: string) => box(turned.scene, `rows/${r}.#0`).height
+      const h = (r: string) => box(turned.scene, `rows/${r}#0`).height
       expect([h("b") / h("a"), h("c") / h("a")]).toEqual([expect.closeTo(5, 6), expect.closeTo(9, 6)])
       // A range of one value runs from 0 to it, at 0 from 0 to 1 as with no values: no label written twice.
       const one = [
@@ -306,7 +306,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
         const { scene, problems } = yield* draw(model, width)
         expect(codes(problems), `${width}`).not.toContain("overlap")
         const boxes = Array.map(
-          Array.filter(scene.marks, (k) => k.role === "series" || String.endsWith(k.id, ".value")),
+          Array.filter(scene.marks, (k) => k.role === "series" || String.endsWith(k.id, "#value")),
           (k) => ({
             id: k.id,
             b: Scene.bounds([k])
@@ -317,7 +317,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
           (a) =>
             Array.map(
               Array.filter(boxes, (c) =>
-                a.id < c.id && String.endsWith(a.id, ".value") && a.b.x < c.b.x + c.b.width - 0.5 &&
+                a.id < c.id && String.endsWith(a.id, "#value") && a.b.x < c.b.x + c.b.width - 0.5 &&
                 c.b.x < a.b.x + a.b.width - 0.5 &&
                 a.b.y < c.b.y + c.b.height - 0.5 && c.b.y < a.b.y + a.b.height - 0.5 &&
                 !String.startsWith(c.id, String.slice(a.id, 0, -6))),
@@ -366,7 +366,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       const dragRow = (model: Model, row: string, dx: number, dy: number) =>
         Effect.scoped(Effect.gen(function*() {
           const { scene } = yield* draw(model, 768)
-          const b = box(scene, `rows/${row}.#0`)
+          const b = box(scene, `rows/${row}#0`)
           const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
           const session = yield* Drag.start(Diagram.dragTarget(XyChart), {
             state: model,

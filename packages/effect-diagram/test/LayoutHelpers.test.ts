@@ -5,7 +5,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Layout from "effect-diagram/Layout"
-import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
@@ -13,7 +12,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import * as Rules from "../../core/src/internal/kits/rules.ts"
 import * as Place from "../../layout/src/internal/layout/place.ts"
 import { at, edge, end, fan, grouped, place, SPACING, W } from "./layout-graphs.ts"
 import { Toy } from "./toy.ts"
@@ -232,53 +230,5 @@ describe("Layout helpers", () => {
       const effOut = yield* eff.run({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, sp)
       expect(gotSpacing).toEqual(sp)
       expect(Array.some(effOut.problems ?? [], (p) => p.code === "unhonored")).toBe(false)
-      // unhonored.nudge: fixed node does NOT detach connected edge or move points; non-Nudge rules carry remove fix.
-      const rect: Scene.Rect = {
-        _tag: "Rect",
-        id: "n/a",
-        part: "nodes/a",
-        role: "node",
-        x: 0,
-        y: 0,
-        width: 20,
-        height: 20
-      }
-      const edgeMark: Scene.Path = {
-        _tag: "Path",
-        id: "e/ab",
-        role: "edge",
-        outline: Scene.cubicOutline([{ points: [10, 10, 100, 10], closed: false }])
-      }
-      const ctx = {
-        look: Look.standard,
-        settings: {
-          rules: [
-            { _tag: "Nudge", targets: ["a"], dx: 5 },
-            { _tag: "Pin", part: "a", x: 0 }
-          ]
-        }
-      } as unknown as Diagram.DrawAttempt
-      const nudged = Rules.nudge(
-        "test",
-        ctx,
-        { marks: [rect, edgeMark], points: { "nodes/a": { x: 10, y: 10 } } },
-        {
-          parts: [["nodes", "a", {}, "nodes/a"]],
-          fixed: (m) => m.id === "n/a",
-          ends: (m) => (m.id === "e/ab" ? ["nodes/a", "nodes/b"] : undefined)
-        }
-      )
-      expect((nudged.marks[1] as Scene.Path).outline.contours[0]?.points ?? []).toEqual([10, 10, 100, 10])
-      expect(nudged.points["nodes/a"]).toEqual({ x: 10, y: 10 })
-      expect(Option.getOrUndefined(Array.findFirst(nudged.problems, (p) => p.code === "unmet"))?.at).toBe(
-        "/layout/rules/0"
-      )
-      expect(Option.getOrUndefined(Array.findFirst(nudged.problems, (p) => p.code === "unhonored"))?.fix).toEqual([{
-        op: "remove",
-        path: "/layout/rules/1"
-      }])
-      expect(Rules.honorsNone("test", [{ _tag: "Pin", part: "a", x: 0 }])[0]?.fix).toEqual([
-        { op: "remove", path: "/layout/rules/0" }
-      ])
     }))
 })

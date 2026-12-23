@@ -137,22 +137,22 @@ describe("the soak's first failures, each at its cause", () => {
   describe("cameraText: text the camera crops away whole", () => {
     it.effect("xychart: a value's text past the frame's right edge is not read, by the audit or the law", () =>
       Effect.gen(function*() {
-        // One bar at 0 on an axis written down to -1e220, whose one label is 1770 px of digits, wider than the 816 px
-        // frame.
+        // One bar at 0 on an axis written down to -1e220, whose one label is 1770 px of digits. The chart is as wide as
+        // that; it is shown here in a frame of 816 px, which its right end is past.
         const y = { min: -1e220, max: 0 }
         const model = { y, series: [{ kind: "bar" as const }], rows: [{ label: "a", values: [0] }] }
         const { scene } = yield* Diagram.drawTotal(XyChart, model)
         // The law's camera, at the zoom it holds a given model at: one half.
         const timeline = Motion.timeline([
-          { _tag: "Show", scene },
+          { _tag: "Show", scene: { ...scene, width: 816 } },
           { _tag: "Camera", frame: "all", duration: 300, minZoom: 0.5, maxZoom: 0.5 }
         ])
         const end = timeline.at(timeline.duration)
-        const value = Array.filter(end.marks, (m) => m.id === "rows/a.#0.value")
-        // The value is one glyph of the 14 px body text, 7 px wide, set against the right margin: 816 - 32 - 7.
-        expect(Array.map(value, (m) => Scene.bounds([m]).x)).toEqual([777])
+        const value = Array.filter(end.marks, (m) => m.id === "rows/a#0#value")
+        // The value is one glyph of the 14 px body text, 7 px wide, set against the chart's right margin: 1770 + 16 - 32 - 7.
+        expect(Array.map(value, (m) => Scene.bounds([m]).x)).toEqual([1747])
         // At a zoom of one half it is drawn at 7 px, under the 12 px floor, and wholly past the frame's right edge.
-        const [box] = drawnAt(end, "rows/a.#0.value")
+        const [box] = drawnAt(end, "rows/a#0#value")
         expect(end.width).toBe(816)
         expect(box?.width).toBe(3.5)
         expect(box?.x).toBeGreaterThanOrEqual(816)
@@ -162,8 +162,8 @@ describe("the soak's first failures, each at its cause", () => {
           Motion.audit(timeline, { minText: 12 }),
           (f) => f.problem.code === "small-text" && f.end >= timeline.durationMs ? [f.problem.message] : []
         )
-        expect(Array.map(Array.filter(small, String.startsWith("rows/a.")), String.replace(/ is .*$/, ""))).toEqual([
-          "rows/a.label"
+        expect(Array.map(Array.filter(small, String.startsWith("rows/a#")), String.replace(/ is .*$/, ""))).toEqual([
+          "rows/a#label"
         ])
         expect(yield* Testing.cameraText(XyChart, { models: [model] })).toEqual({ law: "cameraText", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
@@ -181,19 +181,19 @@ describe("the soak's first failures, each at its cause", () => {
         const at = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
         const moved = (id: string) => [at(nudged, id).x - at(plain, id).x, at(nudged, id).y - at(plain, id).y] as const
         // A nudge of (2, 1) em of the 14 px body text pulls the slice out by 14 × √5 = 31.305 px along its bisector,
-        // and the pie's frame grows as much on every side, so its centre goes 31.305 px down.
+        // and the drawing starts at its highest mark, the slice's own tip.
         const pull = 14 * Math.sqrt(5)
         // Slice a is 1 part in 201, so its bisector is π / 201 from straight up: it goes pull × sin across (0.489 px)
-        // and pull × cos up, as its centre goes pull down (0.004 px in all). Under a px either way.
+        // and its tip stays where the drawing starts, as the centre goes pull × cos down.
         const [ax, ay] = moved("slices/a")
         expect(ax).toBeCloseTo(pull * Math.sin(Math.PI / 201), 6)
         expect(ax).toBeCloseTo(0.489, 3)
-        expect(ay).toBeCloseTo(pull * (1 - Math.cos(Math.PI / 201)), 6)
-        expect(ay).toBeCloseTo(0.004, 3)
+        expect(ay).toBeCloseTo(0, 6)
         // The rest of the pie, slice b, went down with the centre.
         const [bx, by] = moved("slices/b")
         expect(bx).toBeCloseTo(0, 6)
-        expect(by).toBeCloseTo(31.305, 3)
+        expect(by).toBeCloseTo(pull * Math.cos(Math.PI / 201), 6)
+        expect(by).toBeCloseTo(31.301, 3)
         expect(yield* Testing.layoutHonest(Pie, { models: [model] })).toEqual({ law: "layoutHonest", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
@@ -205,7 +205,7 @@ describe("the soak's first failures, each at its cause", () => {
         // law reads an id by what the scenes draw before it reads its ending.
         const model = { sets: [{ id: "~0" }] }
         const { scene } = yield* Diagram.drawTotal(Venn, model)
-        expect(Array.map(scene.marks, (m) => m.id)).toEqual(["sets/~0", "sets/~0.outline", "sets/~0.label"])
+        expect(Array.map(scene.marks, (m) => m.id)).toEqual(["sets/~0", "sets/~0#outline", "sets/~0#label"])
         expect(yield* Testing.reducedCuts(Venn, { models: [model] })).toEqual({ law: "reducedCuts", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
   })

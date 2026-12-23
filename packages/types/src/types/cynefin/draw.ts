@@ -1,41 +1,37 @@
 /**
- * Cynefin, part 2 of 4: the drawing, Schema-free. Complex, complicated, chaotic and clear are the quarters of the
- * picture, tinted and split by wavy boundaries (seeded, so a model draws the same each time) and the cliff, a steep S
- * between clear and chaotic; confusion is the oval at the middle. A domain writes its name, its way of deciding and
- * its kind of practice (unless `showDescriptions` is false), then its items as boxes; confusion shows three items and
- * counts the rest (`omitted`) on a "+N more", each counted one drawn there as a box of no paint: its place, so an item
- * moved into a full confusion has one, the keys reach it and a pointer lands it there (M2). A move is an arrow bowing
- * away from the middle, its words on a pill. One form, `quarters`: in a room a quarter is at most half of it, and grows
- * taller, not wider, to keep its words off the oval.
- * Rules: `Nudge` moves an item, or a domain's or a move's words; the regions and the moves' lines, the framework's
- * geometry, stay, and every other rule is `unhonored`. The look's rules paint a region, an item, a move's line and
- * words.
+ * Cynefin. Complex, complicated, chaotic and clear are the quarters of the picture, tinted and split by wavy
+ * boundaries (seeded, so a model draws the same each time) and the cliff, a steep S between clear and chaotic;
+ * confusion is the oval at the middle. A domain writes its name, its way of deciding and its kind of practice (unless
+ * `showDescriptions` is false), then its items as boxes. Confusion shows three items and counts the rest on a "+N
+ * more", which is said; each counted one is drawn there as a box of no paint, its place for the keys and a drop. A move
+ * is an arrow bowing away from the middle, its words on a pill. In a room a quarter is at most half of it, and grows
+ * taller, not wider, to keep its words off the oval. `Nudge` moves an item, or a domain's or a move's words; the
+ * regions and the moves' lines stay.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/cynefin/render.ts, boundaries.ts), Copyright (c) 2026 kepano, MIT
  * License; the licence's text is in test/corpus/LICENSE-pele.
- *
- * @since 1.0.0
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Problem from "@effect-diagram/doc/Problem"
-import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
+import * as S from "@effect-diagram/core/kit/Sheet"
+import type * as Part from "@effect-diagram/doc/Part"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 import type { Cynefin } from "./model.ts"
 
 type Name = Cynefin["domains"][number]["name"]
+type Points = ReadonlyArray<number>
 
-/** A domain's name by its id: confusion, the middle, when no domain has the id. */
-const nameOf = (model: Cynefin, id: string): Name =>
-  Option.match(Array.findFirst(model.domains, (d) => d.id === id), {
-    onNone: (): Name => "confusion",
-    onSome: (d) => d.name
-  })
-type Pt = readonly [number, number]
-
+const collections: ReadonlyArray<Part.Keying> = [
+  { key: "domains", id: "id" },
+  { key: "items", id: "id" },
+  { key: "moves", id: "id" }
+]
+/** A domain's title, then what is written under it. */
 const META: Readonly<Record<Name, readonly [string, ...Array<string>]>> = {
   complex: ["Complex", "Probe → Sense → Respond", "Emergent practices"],
   complicated: ["Complicated", "Sense → Analyse → Respond", "Good practices"],
@@ -44,7 +40,6 @@ const META: Readonly<Record<Name, readonly [string, ...Array<string>]>> = {
   confusion: ["Confusion", "Disorder"]
 }
 const NAMES: ReadonlyArray<Name> = ["complex", "complicated", "chaotic", "clear", "confusion"]
-const QUARTERS = [["complex", 0, 0], ["complicated", 1, 0], ["chaotic", 0, 1], ["clear", 1, 1]] as const
 const TONE: Readonly<Record<Name, number>> = { complex: 0, complicated: 1, clear: 2, chaotic: 3, confusion: 4 }
 const CLIFF = [[0, 0], [1, 0.2], [-1.5, 0.55], [0.5, 0.75], [-1, 0.85], [0.3, 0.95], [0, 1]] as const
 const MOST = 3
@@ -53,11 +48,14 @@ const PADY = 4
 const GAP = 6
 const MARGIN = 20
 const CLEAR = 10
-const ARROW = 8
 const AMP = 8
 
+/** A domain's name by its id: confusion, the middle, when no domain has the id. */
+const nameOf = ({ domains }: Cynefin, id: string): Name =>
+  Option.match(Array.findFirst(domains, (d) => d.id === id), { onNone: () => "confusion", onSome: (d) => d.name })
+
 /** Alt text: each domain named with its items, then the moves. */
-export const describe = (model: Cynefin): string => {
+const describe = (model: Cynefin): string => {
   const said = (id: string) => META[nameOf(model, id)][0]
   const items = (id: string) => Array.join(Array.flatMap(model.items, (i) => (i.domain === id ? [i.text] : [])), "; ")
   return D.says({
@@ -83,7 +81,7 @@ const rnd = (seed: number): number => {
 }
 
 /** A wavy line from `a` to `b` along one axis, about `c` across it, in four cubic pieces; point `pin` stays on `c`. */
-const wave = (seed: number, [a, b, c, pin]: D.Box, vertical: boolean, [ps, cs, sh]: D.Box): Array<number> => {
+const wave = (seed: number, [a, b, c, pin]: S.Box, vertical: boolean, [ps, cs, sh]: readonly [...S.At, number]) => {
   const step = (b - a) / 4
   const across = Array.map([0, 1, 2, 3, 4], (i) => (i === pin ? c : c + rnd(seed + i * ps) * AMP * 2 - AMP))
   const at = (u: number, v: number) => (vertical ? [v, u] : [u, v])
@@ -98,306 +96,252 @@ const wave = (seed: number, [a, b, c, pin]: D.Box, vertical: boolean, [ps, cs, s
   return out
 }
 
-/** The cliff: a steep S from `top` down to `bottom` at `cx`, `a` its swing. */
-const cliff = (cx: number, top: number, bottom: number, a: number): Array<number> =>
-  Array.flatMap(CLIFF, ([d, k]) => [cx + d * a, top + (bottom - top) * k])
-
-/** A curve run backwards: its points in the other order. */
-const back = (c: ReadonlyArray<number>): Array<number> =>
-  Array.flatMap(c, (_, i) => (i % 2 === 0 ? [c[c.length - 2 - i] ?? 0, c[c.length - 1 - i] ?? 0] : []))
-
 /** Pieces joined into one outline, a straight line from each one's end to the next one's start. */
-const shape = (closed: boolean, ...pieces: ReadonlyArray<ReadonlyArray<number>>): Scene.Outline => {
-  const out: Array<number> = []
-  for (const p of pieces) {
-    if (out.length > 0) D.lines(out, p[0] ?? 0, p[1] ?? 0)
-    out.push(...p.slice(out.length > 0 ? 2 : 0))
-  }
-  return Scene.cubicOutline([{ points: out, closed }])
-}
-const kit = (model: Cynefin, context: Diagram.DrawAttempt, wrap: number) => {
-  const m = context.look.metrics
-  const f = {
-    head: D.fontOf(m, "heading", { weight: 600 }),
-    note: D.fontOf(m, "caption", { italic: true }),
-    item: D.fontOf(m, "body"),
-    cap: D.fontOf(m, "caption")
-  }
-  const box = (text: string, font: Text.Font, most: number) => D.wrapWhole(context.measure, text, font, most)
-  const problems: Array<Problem.Problem> = []
-  const taken: Array<D.Box> = []
-  const text = (id: string, part: string | undefined, b: Text.Box, font: Text.Font, [x, top]: Pt, fill = "text") => {
-    taken.push([x - b.width / 2, top, b.width, b.height])
-    return D.text(id, part, "label", b, font, [x, top], fill, "middle")
-  }
-  // `counts`: the items a "+N more" counts, each drawn there as a box of no paint, its place.
-  const words = (id: string, part: string | undefined, said: string, counts: ReadonlyArray<string> = []) => {
-    const b = box(said, f.item, Math.min(200, wrap - 2 * PADX))
-    const h = Math.max(b.height, f.item.size * 1.5) + 2 * PADY
-    return { id, part, box: b, w: b.width + 2 * PADX, h, more: counts.length > 0, counts }
+const joined = ([first = [], ...rest]: ReadonlyArray<Points>): Points =>
+  Array.reduce(rest, [...first], (out, p) => {
+    Geometry.lineTo(out, p[0] ?? 0, p[1] ?? 0)
+    out.push(...p.slice(2))
+    return out
+  })
+
+/** Each domain's words and items measured, and where they go: the quarters' size and the oval's. */
+const plan = (s: S.Sheet, model: Cynefin) => {
+  const most = Math.max(100, s.room) / 2
+  const wrap = Math.max(120, most - 2 * MARGIN)
+  const card = (said: string, fill = "text") => {
+    const words = s.words(said, "body", { keep: "words", width: Math.min(200, wrap - 2 * PADX), fill })
+    return { words, width: words.width + 2 * PADX, height: Math.max(words.height, words.font.size * 1.5) + 2 * PADY }
   }
   const block = (name: Name) => {
-    const of = Array.filter(model.domains, (d) => d.name === name)
-    const items = Array.filter(model.items, (i) => Array.some(of, (d) => d.id === i.domain))
-    const shown = items.slice(0, name === "confusion" ? MOST : undefined)
-    const list = Array.map(shown, (i) => words(`items/${i.id}`, `items/${i.id}`, i.text))
-    const counted = items.slice(list.length)
-    for (const i of counted) {
-      const message = `Confusion shows ${MOST} of its ${items.length} items: ${i.id} is counted, not written`
-      problems.push(Problem.make("omitted", `/items/${i.id}`, message))
+    const [part, ...parts] = Array.flatMap(model.domains, (d) => (d.name === name ? [`domains/${d.id}`] : []))
+    const items = Array.filter(
+      s.keyed("items", model.items),
+      ([, i]) => Array.some(model.domains, (d) => d.id === i.domain && d.name === name)
+    )
+    const [shown, counted] = Array.splitAt(items, name === "confusion" ? MOST : items.length)
+    const [title, ...notes] = META[name]
+    const head = [
+      { id: `label.${name}`, words: s.words(title, "heading", { weight: 600 }) },
+      ...Array.map(model.showDescriptions === false ? [] : notes, (note, i) => ({
+        id: `note.${name}.${i}`,
+        words: s.words(note, "caption", { keep: "words", italic: true, width: wrap, fill: "text2" })
+      }))
+    ]
+    const cards = Array.map(shown, ([part, i]) => ({ part, ...card(i.text) }))
+    const more = counted.length > 0 ? card(`+${counted.length} more`, "text2") : undefined
+    const list = more === undefined ? cards : [...cards, more]
+    return {
+      own: part === undefined ? {} : { part },
+      parts,
+      head,
+      cards,
+      more,
+      counted: Array.map(counted, ([part]) => part),
+      width: Math.max(...Array.map(head, (h) => h.words.width), ...Array.map(list, (i) => i.width)),
+      height: Number.sumAll(Array.map(head, (h) => h.words.height)) +
+        Number.sumAll(Array.map(list, (i) => GAP + i.height)) + (list.length > 0 ? 10 - GAP : 0)
     }
-    if (counted.length > 0) {
-      list.push(words(`more.${name}`, undefined, `+${counted.length} more`, Array.map(counted, (i) => `items/${i.id}`)))
-    }
-    const title = context.measure({ text: META[name][0], font: f.head })
-    const notes = model.showDescriptions === false ? [] : Array.map(META[name].slice(1), (t) => box(t, f.note, wrap))
-    const w = Math.max(title.width, ...Array.map(notes, (n) => n.width), ...Array.map(list, (i) => i.w))
-    const h = Array.reduce([title, ...notes], Array.reduce(list, 0, (s, i) => s + GAP + i.h), (s, n) => s + n.height)
-    const parts = Array.map(of, (d) => `domains/${d.id}`)
-    const head = list.length > 0 ? 10 - GAP : 0
-    return { name, part: parts[0], parts: parts.slice(1), title, notes, items: list, w, h: h + head, cx: 0, cy: 0 }
   }
-  return { m, f, box, text, problems, taken, block }
-}
-type Kit = ReturnType<typeof kit>
-type Block = ReturnType<Kit["block"]>
-
-/** Each domain's words and place, and the quarters' and the oval's size. */
-const layout = (model: Cynefin, context: Diagram.DrawAttempt, most: number) => {
-  const k = kit(model, context, Math.max(120, most - 2 * MARGIN))
-  const blocks = new Map(Array.map(NAMES, (n) => [n, k.block(n)] as const))
-  const at = (n: Name): Block => blocks.get(n) ?? k.block(n)
-  const conf = at("confusion")
-  const rx = Math.max(88, conf.w * 0.71 + 8)
-  const ry = Math.max(64, conf.h * 0.71 + 6)
-  let qw = Math.min(320, most)
-  let qh = 220
-  for (const [n] of QUARTERS) {
-    qw = Math.max(qw, at(n).w + 2 * MARGIN)
-    qh = Math.max(qh, at(n).h + 2 * MARGIN)
+  const blocks = {
+    complex: block("complex"),
+    complicated: block("complicated"),
+    chaotic: block("chaotic"),
+    clear: block("clear"),
+    confusion: block("confusion")
   }
+  const { confusion, ...quarters } = blocks
+  const rx = Math.max(88, confusion.width * 0.71 + 8)
+  const ry = Math.max(64, confusion.height * 0.71 + 6)
+  const four = Record.values(quarters)
+  let cx = Math.max(Math.min(320, most), ...Array.map(four, (b) => b.width + 2 * MARGIN))
+  let cy = Math.max(220, ...Array.map(four, (b) => b.height + 2 * MARGIN))
   // A block sits in the middle of its quarter, so its inner corner has to stay clear of the oval.
-  for (const [n] of QUARTERS) {
-    const b = at(n)
-    if (((qw - b.w) / 2 / (rx + CLEAR)) ** 2 + ((qh - b.h) / 2 / (ry + CLEAR)) ** 2 >= 1) continue
-    const wider = b.w + 2 * (rx + CLEAR)
-    const taller = b.h + 2 * (ry + CLEAR)
-    if (wider <= most && wider * qh <= qw * taller) qw = Math.max(qw, wider)
-    else qh = Math.max(qh, taller)
+  for (const { height, width } of four) {
+    if (((cx - width) / 2 / (rx + CLEAR)) ** 2 + ((cy - height) / 2 / (ry + CLEAR)) ** 2 >= 1) continue
+    const wider = width + 2 * (rx + CLEAR)
+    const taller = height + 2 * (ry + CLEAR)
+    if (wider <= most && wider * cy <= cx * taller) cx = Math.max(cx, wider)
+    else cy = Math.max(cy, taller)
   }
-  for (const [n, col, row] of QUARTERS) Object.assign(at(n), { cx: qw * (col + 0.5), cy: qh * (row + 0.5) })
-  Object.assign(conf, { cx: qw, cy: qh })
-  return { k, model, blocks, at, conf, w: 2 * qw, h: 2 * qh, cx: qw, cy: qh, rx, ry }
+  const middles: Readonly<Record<Name, S.At>> = {
+    complex: [cx / 2, cy / 2],
+    complicated: [1.5 * cx, cy / 2],
+    chaotic: [cx / 2, 1.5 * cy],
+    clear: [1.5 * cx, 1.5 * cy],
+    confusion: [cx, cy]
+  }
+  return { blocks, middles, cx, cy, rx, ry }
 }
-type Layout = ReturnType<typeof layout>
+type Plan = ReturnType<typeof plan>
 
 /** The quarters, their boundaries and the cliff, then the oval: each tinted, of its domain where one is named. */
-const ground = (g: Layout, seed: number): Array<Scene.Mark> => {
-  const { w, h, cx, cy, rx, ry, k } = g
-  const fold = wave(seed, [0, cy, cx, 4], true, [17, 31, 7, 0])
-  const west = wave(seed + 100, [0, cx, cy, 4], false, [23, 37, 11, 0])
-  const east = wave(seed + 200, [cx, w, cy, 0], false, [23, 37, 11, 0])
-  const drop = cliff(cx, cy, h, w * 0.03)
-  const regions: Record<Name, ReadonlyArray<ReadonlyArray<number>>> = {
-    complex: [[0, 0], fold, back(west)],
-    complicated: [fold.slice(0, 2), [w, 0], back(east), back(fold)],
-    chaotic: [west, drop, [0, h]],
-    clear: [east, [w, h], back(drop)],
-    confusion: []
+const ground = (s: S.Sheet, { blocks, cx, cy, rx, ry }: Plan, seed: number) => {
+  const { stroke } = s.m
+  const w = 2 * cx
+  const h = 2 * cy
+  const fold = wave(seed, [0, cy, cx, 4], true, [17, 31, 7])
+  const west = wave(seed + 100, [0, cx, cy, 4], false, [23, 37, 11])
+  const east = wave(seed + 200, [cx, w, cy, 0], false, [23, 37, 11])
+  const cliff = Array.flatMap(CLIFF, ([d, k]) => [cx + d * w * 0.03, cy + cy * k])
+  const look = (name: Name) => {
+    const paint = { fill: `categorical.${TONE[name]}`, opacity: name === "confusion" ? 0.18 : 0.14 }
+    return [paint, { role: "group", closed: true, label: META[name][0] }] as const
   }
-  const tag = (n: Name) => {
-    const paint = { fill: `categorical.${TONE[n]}`, opacity: n === "confusion" ? 0.18 : 0.14 }
-    const { part, parts } = g.at(n)
-    // A domain the model doesn't name draws a region of no part: the keys are left out, never set to undefined, so
-    // the scene encodes through `Scene.Schema`.
-    return {
-      id: `region.${n}`,
-      role: "group",
-      ...(part === undefined ? {} : { part }),
-      ...(parts === undefined ? {} : { parts }),
-      label: META[n][0],
-      paint
-    } as const
-  }
-  const line = { fill: "none", stroke: "edge", strokeWidth: k.m.stroke.border, dash: [6, 4] }
-  const open = (id: string, p: Array<number>, paint: Scene.Paint = line): Scene.Mark => ({
-    _tag: "Path",
-    id: `boundary.${id}`,
-    role: "decoration",
-    outline: shape(false, p),
-    paint
-  })
-  return [
-    ...Array.map(QUARTERS, ([n]): Scene.Mark => ({ _tag: "Path", ...tag(n), outline: shape(true, ...regions[n]) })),
-    open("fold", fold),
-    open("west", west),
-    open("east", east),
-    open("cliff", drop, { fill: "none", stroke: "text2", strokeWidth: k.m.stroke.emphasis }),
-    { _tag: "Ellipse", id: "ground.confusion", role: "decoration", cx, cy, rx, ry, paint: { ...line, fill: "canvas" } },
-    { _tag: "Ellipse", ...tag("confusion"), cx, cy, rx, ry }
-  ]
+  const tag = (name: Name) => ({ ...blocks[name].own, parts: blocks[name].parts, id: `region.${name}` })
+  const region = (name: Name, ...pieces: ReadonlyArray<Points>) => s.path(tag(name), "", joined(pieces), ...look(name))
+  region("complex", [0, 0], fold, Geometry.reversed(west))
+  region("complicated", fold.slice(0, 2), [w, 0], Geometry.reversed(east), Geometry.reversed(fold))
+  region("chaotic", west, cliff, [0, h])
+  region("clear", east, [w, h], Geometry.reversed(cliff))
+  const dashed = { stroke: "edge", strokeWidth: stroke.border, dash: [6, 4] }
+  const role = { role: "decoration" } as const
+  s.path(undefined, "boundary.fold", fold, dashed, role)
+  s.path(undefined, "boundary.west", west, dashed, role)
+  s.path(undefined, "boundary.east", east, dashed, role)
+  s.path(undefined, "boundary.cliff", cliff, { stroke: "text2", strokeWidth: stroke.emphasis }, role)
+  const paint = { ...dashed, fill: "canvas" }
+  s.circle(undefined, "ground.confusion", [cx, cy, rx, ry], paint, role)
+  s.circle(tag("confusion"), "", [cx, cy, rx, ry], ...look("confusion"))
 }
 
-/** A domain's name, notes and items, centred on its place. */
-const place = (k: Kit, b: Block): Array<Scene.Mark> => {
-  let y = b.cy - b.h / 2
-  const out: Array<Scene.Mark> = []
-  const put = (id: string, n: Text.Box, font: Text.Font, fill: string) => {
-    out.push(k.text(id, b.part, n, font, [b.cx, y], fill))
-    y += n.height
+/** A domain's name, notes and items, centred on its place. Returns the boxes they take. */
+const write = (s: S.Sheet, name: Name, { blocks, middles }: Plan): Array<S.Box> => {
+  const { cards, counted, head, height, more, own } = blocks[name]
+  const [cx, cy] = middles[name]
+  const edge = { fill: "canvas", stroke: "edge", strokeWidth: s.m.stroke.border }
+  const taken: Array<S.Box> = []
+  const [dx, dy] = own.part === undefined ? [0, 0] : s.nudge(own.part)
+  let y = cy - height / 2
+  for (const { id, words } of head) {
+    s.text({ ...own, id }, "", words, [cx + dx, y + dy], { anchor: "middle" })
+    taken.push([cx - words.width / 2, y, words.width, words.height])
+    y += words.height
   }
-  put(`label.${b.name}`, b.title, k.f.head, "text")
-  Array.forEach(b.notes, (n, i) => put(`note.${b.name}.${i}`, n, k.f.note, "text2"))
-  y += 10 - GAP
-  for (const it of b.items) {
-    const x = b.cx - it.w / 2
-    const role = it.more ? "note" : "node"
-    const dash = it.more ? [4, 3] : undefined
-    const paint = { fill: "canvas", stroke: "edge", strokeWidth: k.m.stroke.border, ...(dash ? { dash } : {}) }
-    out.push(D.rect(it.id, role, it.part, [x, y + GAP, it.w, it.h], paint, 6))
-    k.taken.push([x, y + GAP, it.w, it.h])
-    const top = y + GAP + (it.h - it.box.height) / 2
-    out.push(k.text(`${it.id}#text`, it.part, it.box, k.f.item, [b.cx, top], it.more ? "text2" : "text"))
-    for (const part of it.counts) out.push(D.rect(part, "note", part, [x, y + GAP, it.w, it.h], { fill: "none" }, 6))
-    y += GAP + it.h
+  y += 10
+  const box = ({ height, width }: { readonly width: number; readonly height: number }): S.Box => {
+    const at = [cx - width / 2, y, width, height] as const
+    taken.push(at)
+    y += height + GAP
+    return at
   }
-  return out
+  const middle = ([, top, , tall]: S.Box, words: S.Words) => top + (tall - words.height) / 2
+  for (const card of cards) {
+    const at = box(card)
+    const [dx, dy] = s.nudge(card.part)
+    s.rect(card.part, "", [at[0] + dx, at[1] + dy, at[2], at[3]], edge, { radius: 6 })
+    s.text(card.part, "text", card.words, [cx + dx, middle(at, card.words) + dy], { anchor: "middle" })
+  }
+  if (more !== undefined) {
+    const at = box(more)
+    const note = { role: "note", radius: 6 } as const
+    s.rect(undefined, `more.${name}`, at, { ...edge, dash: [4, 3] }, note)
+    s.text(undefined, `more.${name}#text`, more.words, [cx, middle(at, more.words)], { anchor: "middle" })
+    for (const part of counted) s.rect(part, "", at, { fill: "none" }, note)
+  }
+  return taken
 }
 
-/** Moves: curves bowing away from the middle, cut where they leave and reach their domains; words late, on pills. */
-const moves = (g: Layout): Array<Scene.Mark> => {
-  const { k, model, conf, cx, cy, rx, ry, w, h } = g
-  const marks: Array<Scene.Mark> = []
-  const late: Array<Scene.Mark> = []
-  const seen: Map<string, number> = new Map()
-  const inside = (b: Block, [x, y]: Pt) =>
-    b === conf
+/**
+ * A move's curve, bowing away from the middle, cut where it leaves and reaches its domains' words; a diagonal, through
+ * the middle, bows far enough to pass the oval, and each more between the same two further. None in one domain.
+ */
+const route = ({ blocks, cx, cy, middles, rx, ry }: Plan, from: Name, to: Name, repeat: number) => {
+  const inside = (name: Name, { x, y }: { readonly x: number; readonly y: number }) =>
+    name === "confusion"
       ? ((x - cx) / (rx + 4)) ** 2 + ((y - cy) / (ry + 4)) ** 2 <= 1
-      : Math.abs(x - b.cx) <= b.w / 2 + 8 && Math.abs(y - b.cy) <= b.h / 2 + 8
-  const of = (id: string) => g.at(nameOf(model, id))
-  for (const v of model.moves) {
-    const from = of(v.from)
-    const to = of(v.to)
-    const part = `moves/${v.id}`
-    const key = Array.join([from.name, to.name].sort(), " ")
-    const repeat = seen.get(key) ?? 0
-    seen.set(key, repeat + 1)
-    const dx = to.cx - from.cx
-    const dy = to.cy - from.cy
-    const mx = (from.cx + to.cx) / 2
-    const my = (from.cy + to.cy) / 2
-    const len = Math.hypot(dx, dy) || 1
-    // Curves bow away from the middle; a diagonal, through the middle, bows far enough to pass the oval.
-    const away = -dy * (mx - cx) + dx * (my - cy) >= 0 ? 1 : -1
-    const nx = (-dy / len) * away
-    const ny = (dx / len) * away
-    const diagonal = from !== conf && to !== conf && Math.abs(dx) > 1 && Math.abs(dy) > 1
-    const bow = (diagonal ? 2 * (Math.hypot(rx * nx, ry * ny) + 16) : len * 0.15) + repeat * 56
-    const px = mx + nx * bow
-    const py = my + ny * bow
-    const point = (t: number): Pt => {
-      const u = 1 - t
-      return [u * u * from.cx + 2 * u * t * px + t * t * to.cx, u * u * from.cy + 2 * u * t * py + t * t * to.cy]
+      : Math.abs(x - middles[name][0]) <= blocks[name].width / 2 + 8 &&
+        Math.abs(y - middles[name][1]) <= blocks[name].height / 2 + 8
+  const [ax, ay] = middles[from]
+  const [bx, by] = middles[to]
+  const len = Math.hypot(bx - ax, by - ay) || 1
+  const mx = (ax + bx) / 2
+  const my = (ay + by) / 2
+  const away = (ay - by) * (mx - cx) + (bx - ax) * (my - cy) >= 0 ? 1 : -1
+  const nx = ((ay - by) / len) * away
+  const ny = ((bx - ax) / len) * away
+  const diagonal = from !== "confusion" && to !== "confusion" && ax !== bx && ay !== by
+  const bow = (diagonal ? 2 * (Math.hypot(rx * nx, ry * ny) + 16) : len * 0.15) + repeat * 56
+  const handle = (x: number, y: number): S.At => [x + (2 / 3) * (mx + nx * bow - x), y + (2 / 3) * (my + ny * bow - y)]
+  const curve = [ax, ay, ...handle(ax, ay), ...handle(bx, by), bx, by]
+  /** The first place past `start` where the curve is in a domain's words, or out of them: by 48 steps, then halving. */
+  const cross = (start: number, name: Name, within: boolean) => {
+    const met = (t: number) => inside(name, Geometry.evalAt(curve, 0, t)) === within
+    let step = Math.ceil(start * 48)
+    while (step <= 48 && !met(step / 48)) step++
+    if (step > 48) return undefined
+    let lo = (step - 1) / 48
+    let hi = step / 48
+    for (let n = 0; n < 16; n++) {
+      const mid = (lo + hi) / 2
+      if (met(mid)) hi = mid
+      else lo = mid
     }
-    // Where the curve leaves `from` and reaches `to`: the first of 48 steps past it, then halving that step.
-    const cross = (b: Block, i: number, leaving: boolean): number => {
-      let lo = (i - 1) / 48
-      let hi = i / 48
-      for (let n = 0; n < 16; n++) {
-        ;[lo, hi] = inside(b, point((lo + hi) / 2)) === leaving
-          ? [(lo + hi) / 2, hi]
-          : [lo, (lo + hi) / 2]
-      }
-      return (lo + hi) / 2
-    }
-    let i = 1
-    while (i <= 48 && inside(from, point(i / 48))) i++
-    if (from === to || i > 48) {
-      const message = `The move ${v.id} has no line: it starts and ends in one domain`
-      k.problems.push(Problem.make("omitted", `/${part}`, message))
-      continue
-    }
-    const t0 = cross(from, i, true)
-    while (i <= 48 && !inside(to, point(i / 48))) i++
-    const t1 = i > 48 ? 1 : cross(to, i, false)
-    const [sx, sy] = point(t0)
-    const [tx, ty] = point(t1)
-    const mix = (a: number, b: number, c: number) =>
-      (1 - t0) * (1 - t1) * a + ((1 - t0) * t1 + t0 * (1 - t1)) * b + t0 * t1 * c
-    const qx = mix(from.cx, px, to.cx)
-    const qy = mix(from.cy, py, to.cy)
-    const el = Math.hypot(tx - qx, ty - qy) || 1
-    const ux = (tx - qx) / el
-    const uy = (ty - qy) / el
-    const ex = tx - ux * (ARROW - 1)
-    const ey = ty - uy * (ARROW - 1)
-    const c = [sx + (2 / 3) * (qx - sx), sy + (2 / 3) * (qy - sy), ex + (2 / 3) * (qx - ex), ey + (2 / 3) * (qy - ey)]
-    const paint = { fill: "none", stroke: "text2", strokeWidth: k.m.stroke.edge }
-    marks.push(
-      D.path(part, "edge", part, [sx, sy, ...c, ex, ey], paint),
-      D.arrowHead(`${part}#head`, part, "edge", tx, ty, ux, uy, ARROW, "text2", 3.4)
-    )
-    if (!v.label) continue
-    const b = k.box(v.label, k.f.cap, 200)
-    const bw = b.width + 16
-    const bh = b.height + 8
-    const spots = Array.flatMap([0, 16, 32, 48, 64], (push) =>
-      Array.map([0.5, 0.4, 0.6, 0.3, 0.7], (t): Pt => {
-        const [lx, ly] = point(t0 + (t1 - t0) * t)
-        const off = (Math.abs(nx) * bw) / 2 + (Math.abs(ny) * bh) / 2 + 2 + push
-        return [D.clamp(lx + nx * off, bw / 2, w - bw / 2), D.clamp(ly + ny * off, bh / 2, h - bh / 2)]
-      }))
-    const over = ([x, y]: Pt) =>
-      Array.reduce(k.taken, 0, (sum, box) => sum + D.overlapArea([x - bw / 2, y - bh / 2, bw, bh], box))
-    const [[x, y], least] = D.cheapest(spots, over, [0, 0] as const)
-    if (least > 0) {
-      const message = `The words of the move ${v.id} lie over other words`
-      k.problems.push(Problem.make("overlap", `/${part}/label`, message))
-    }
-    const pill: D.Box = [x - bw / 2, y - bh / 2, bw, bh]
-    const edge = { fill: "canvas", stroke: "edge", strokeWidth: k.m.stroke.border }
-    late.push(
-      D.rect(`${part}#back`, "label", part, pill, edge, bh / 2),
-      k.text(`${part}#label`, part, b, k.f.cap, [x, y - b.height / 2])
-    )
-    k.taken.push(pill)
+    return hi
   }
-  return [...marks, ...late]
+  const leaves = from === to ? undefined : cross(1 / 48, from, false)
+  if (leaves === undefined) return undefined
+  const reaches = cross(leaves, to, true) ?? 1
+  const [, cut] = Geometry.split(Geometry.split(curve, reaches)[0], leaves / reaches)
+  return { cut, nx, ny }
 }
 
-export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
-  const m = context.look.metrics
-  const room = context.width
-  const margin = D.marginOf(m, room)
-  const g = layout(model, context, room === undefined ? Infinity : Math.max(100, room - 2 * margin) / 2)
-  const marks = [
-    ...ground(g, model.seed || 7919),
-    ...Array.flatMap([...g.blocks.values()], (b) => place(g.k, b)),
-    ...moves(g)
-  ]
-  const keyed = Array.flatMap(
-    ["domains", "items", "moves"] as const,
-    (c) => Array.map(model[c], (e) => [c, e.id, e, `${c}/${e.id}`] as const)
-  )
-  const moved = D.nudge("cynefin", context, { marks, points: {} }, {
-    parts: keyed,
-    fixed: (k) => k.role === "group" || k.role === "edge"
+/** The moves' curves, then their words late, on pills, each where it is over no other words. */
+const moves = (s: S.Sheet, model: Cynefin, p: Plan, taken: ReadonlyArray<S.Box>) => {
+  const seen = new Map<string, number>()
+  const labels = Array.flatMap(s.keyed("moves", model.moves), ([part, v]) => {
+    const from = nameOf(model, v.from)
+    const to = nameOf(model, v.to)
+    const pair = from < to ? `${from} ${to}` : `${to} ${from}`
+    const repeat = seen.get(pair) ?? 0
+    seen.set(pair, repeat + 1)
+    const way = route(p, from, to, repeat)
+    if (way === undefined) {
+      s.say("omitted", `/${part}`, `The move ${v.id} has no line: it starts and ends in one domain`)
+      return []
+    }
+    const { cut, nx, ny } = way
+    s.arrow(part, "", Array.map(Array.chunksOf(cut, 2), ([x, y = 0]): S.At => [x, y]), {
+      curve: true,
+      paint: { stroke: "text2" }
+    })
+    if (!v.label) return []
+    const words = s.words(v.label, "caption", { keep: "words", width: 200 })
+    const w = words.width + 16
+    const h = words.height + 8
+    const spots = Array.map(Array.cartesian([0, 16, 32, 48, 64], [0.5, 0.4, 0.6, 0.3, 0.7]), ([push, t]): S.Box => {
+      const { x, y } = Geometry.evalAt(cut, 0, t)
+      const off = (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 2 + push
+      return [x + nx * off - w / 2, y + ny * off - h / 2, w, h]
+    })
+    return [{ id: v.id, part, words, spots }]
   })
-  const b = moved.marks === marks ? { x: 0, y: 0, width: g.w, height: g.h } : Scene.bounds(moved.marks)
-  const x0 = Math.min(0, b.x)
-  const y0 = Math.min(0, b.y)
-  const box = { x: x0, y: y0, width: Math.max(g.w, b.x + b.width) - x0, height: Math.max(g.h, b.y + b.height) - y0 }
-  return D.frameScene("cynefin", m, context.measure, room, margin, box, moved.marks, {
-    title: model.title,
-    description: model.description ?? describe(model),
-    titleGap: 16,
-    layout: moved.problems,
-    fitProblems: g.k.problems
+  const placed = S.dodge(Array.map(labels, (l) => l.spots), [0, 0, 2 * p.cx, 2 * p.cy], { marks: taken })
+  Array.forEach(Array.zip(labels, placed), ([{ id, part, words }, [[x, y, w, h], over]]) => {
+    if (over > 0) s.say("overlap", `/${part}/label`, `The words of the move ${id} lie over other words`)
+    const [dx, dy] = s.nudge(part)
+    const edge = { fill: "canvas", stroke: "edge", strokeWidth: s.m.stroke.border }
+    s.rect(part, "back", [x + dx, y + dy, w, h], edge, { role: "label", radius: h / 2 })
+    s.text(part, "label", words, [x + w / 2 + dx, y + 4 + dy], { anchor: "middle" })
   })
 }
 
-/** One form: a quarter takes at most half the room and grows taller instead, so the ladder lays it out once. */
-export const forms: ReadonlyArray<Fit.Form<Cynefin>> = [{ name: "quarters", settings: () => ({}), tight: false }]
-
-/** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Cynefin> = { name: "cynefin", describe, drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Cynefin> = {
+  name: "cynefin",
+  describe,
+  drawing: (model, attempt) => {
+    const s = S.sheet("cynefin", model, attempt, { collections, compact: true })
+    const p = plan(s, model)
+    ground(s, p, model.seed || 7919)
+    const taken = Array.flatMap(NAMES, (name) => write(s, name, p))
+    const { counted, cards } = p.blocks.confusion
+    for (const part of counted) {
+      const said = `Confusion shows ${MOST} of its ${cards.length + counted.length} items`
+      s.say("omitted", `/${part}`, `${said}: ${String.slice(part, 6)} is counted, not written`)
+    }
+    moves(s, model, p, taken)
+    return s.done(describe(model), { gap: 4 * s.g, plot: [0, 0, 2 * p.cx, 2 * p.cy] })
+  },
+  // A quarter takes at most half the room and grows taller instead, so it is laid out once.
+  forms: [{ name: "quarters", settings: () => ({}), tight: false }],
+  engines: []
+}

@@ -97,21 +97,21 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
   it.effect("puts a better score higher across, further right down, and re-forms at 390 px, saying so", () =>
     Effect.gen(function*() {
       const wide = (yield* draw(day, 1440)).scene
-      const tea = box(wide, "tasks/#0/score/box")
-      const work = box(wide, "tasks/#2/score/box")
-      expect([tea.y < work.y, box(wide, "tasks/#1/box").x > box(wide, "tasks/#0/box").x]).toEqual([true, true])
+      const tea = box(wide, "tasks/#0#score#box")
+      const work = box(wide, "tasks/#2#score#box")
+      expect([tea.y < work.y, box(wide, "tasks/#1#box").x > box(wide, "tasks/#0#box").x]).toEqual([true, true])
       const { scene, problems } = yield* draw(many, 390)
       expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-      const a = box(scene, "tasks/#0/score/box")
-      const b = box(scene, "tasks/#4/score/box")
-      expect([b.x > a.x, box(scene, "tasks/#1/box").y > box(scene, "tasks/#0/box").y]).toEqual([true, true])
+      const a = box(scene, "tasks/#0#score#box")
+      const b = box(scene, "tasks/#4#score#box")
+      expect([b.x > a.x, box(scene, "tasks/#1#box").y > box(scene, "tasks/#0#box").y]).toEqual([true, true])
     }))
 
   it.effect("sorts tasks by an Order rule and reports a rule it does not honour", () =>
     Effect.gen(function*() {
       const m: Model = { tasks: [{ id: "a", name: "A", score: 3 }, { id: "b", name: "B", score: 4 }] }
       const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["b", "a"] }] })).scene
-      expect(box(ordered, "tasks/b/box").x).toBeLessThan(box(ordered, "tasks/a/box").x)
+      expect(box(ordered, "tasks/b#box").x).toBeLessThan(box(ordered, "tasks/a#box").x)
       expect(codes((yield* draw(m, 1440, { rules: [{ _tag: "Pin", part: "a", x: 0 }] })).problems)).toContain(
         "unhonored"
       )
@@ -154,7 +154,7 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
         }
       })
       const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
-      expect([paint("tasks/t2/box")?.fill, paint("tasks/t2")?.fill, paint("sections/s/box")?.fill]).toEqual([
+      expect([paint("tasks/t2#box")?.fill, paint("tasks/t2")?.fill, paint("sections/s#box")?.fill]).toEqual([
         "dangerTint",
         "danger",
         "accentTint"

@@ -133,7 +133,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
         "Stream: Cart",
         "Stream: External"
       ])
-      const y = (id: string) => box(wide, `frames/${id}/box`).y
+      const y = (id: string) => box(wide, `frames/${id}#box`).y
       expect([y("01") < y("02"), y("05") === y("02"), y("02") < y("03"), y("03") < y("04")]).toEqual([
         true,
         true,
@@ -142,15 +142,15 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       ])
       const arrows = (text: string) =>
         draw(read(text), 1440).pipe(
-          Effect.map((d) => Array.flatMap(d.scene.marks, (k) => (/\/from\/[^/]+$/.test(k.id) ? [k.id] : [])))
+          Effect.map((d) => Array.flatMap(d.scene.marks, (k) => (/#from\/[^/#]+$/.test(k.id) ? [k.id] : [])))
         )
       expect(yield* arrows("eventmodeling\ntf 01 cmd A\ntf 02 evt B\ntf 03 evt C")).toEqual([
-        "frames/02/from/01",
-        "frames/03/from/01"
+        "frames/02#from/01",
+        "frames/03#from/01"
       ])
       // 02 names 03, which comes after it: no arrow runs back in time, and 03 is fed by 02 as the last in another lane.
       expect(yield* arrows("eventmodeling\ntf 01 evt A\ntf 02 rmo B ->> 03\ntf 03 evt C")).toEqual([
-        "frames/03/from/02"
+        "frames/03#from/02"
       ])
     }))
 
@@ -174,16 +174,16 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       const m = read(FULL)
       const wide = yield* draw(m, 1440)
       expect(wide.scene.fit.form).toBe("wide")
-      expect(box(wide.scene, "frames/02/box").x).toBeGreaterThan(box(wide.scene, "frames/01/box").x)
-      expect(box(wide.scene, "frames/02/box").y).toBeGreaterThan(box(wide.scene, "frames/01/box").y)
-      expect(box(wide.scene, "notes/#0/box").y).toBeGreaterThan(box(wide.scene, "frames/04/box").y)
-      expect(Array.map(Array.filter(wide.scene.marks, (k) => String.includes(k.id, "/from/")), (k) => k.id)).toEqual([
-        "frames/02/from/01",
-        "frames/02/from/01/head",
-        "frames/03/from/02",
-        "frames/03/from/02/head",
-        "frames/05/from/03",
-        "frames/05/from/03/head"
+      expect(box(wide.scene, "frames/02#box").x).toBeGreaterThan(box(wide.scene, "frames/01#box").x)
+      expect(box(wide.scene, "frames/02#box").y).toBeGreaterThan(box(wide.scene, "frames/01#box").y)
+      expect(box(wide.scene, "notes/#0#box").y).toBeGreaterThan(box(wide.scene, "frames/04#box").y)
+      expect(Array.map(Array.filter(wide.scene.marks, (k) => String.includes(k.id, "#from/")), (k) => k.id)).toEqual([
+        "frames/02#from/01",
+        "frames/02#from/01#head",
+        "frames/03#from/02",
+        "frames/03#from/02#head",
+        "frames/05#from/03",
+        "frames/05#from/03#head"
       ])
       expect(Array.map(wide.problems, (p) => [p.code, p.severity, p.at])).toEqual([[
         "omitted",
@@ -192,8 +192,8 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       ]])
       const { scene, problems } = yield* draw(m, 390)
       expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["omitted", "form-changed"]])
-      expect(box(scene, "frames/02/box").y).toBeGreaterThan(box(scene, "frames/01/box").y)
-      expect(box(scene, "frames/02/box").x).toBeGreaterThan(box(scene, "frames/01/box").x)
+      expect(box(scene, "frames/02#box").y).toBeGreaterThan(box(scene, "frames/01#box").y)
+      expect(box(scene, "frames/02#box").x).toBeGreaterThan(box(scene, "frames/01#box").x)
       const later = (yield* draw(read("eventmodeling\ntf 01 evt A\ntf 02 rmo B ->> 03\ntf 03 evt C"), 1440)).problems
       expect(Array.map(later, (p) => [p.code, p.at])).toEqual([["omitted", "/frames/02/sources/0"]])
     }))
@@ -236,7 +236,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
     Effect.gen(function*() {
       const m = inputs[0] ?? { frames: [] }
       const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["03", "02"] }] })).scene
-      expect(box(ordered, "frames/03/box").x).toBeLessThan(box(ordered, "frames/02/box").x)
+      expect(box(ordered, "frames/03#box").x).toBeLessThan(box(ordered, "frames/02#box").x)
       expect(codes((yield* draw(m, 1440, { rules: [{ _tag: "Pin", part: "01", x: 0 }] })).problems)).toContain(
         "unhonored"
       )
@@ -257,7 +257,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
         }
       }, 1440)
       const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
-      expect([paint("frames/02/box")?.fill, paint("frames/02")?.fill, paint("notes/#0/box")?.fill]).toEqual([
+      expect([paint("frames/02#box")?.fill, paint("frames/02")?.fill, paint("notes/#0#box")?.fill]).toEqual([
         "dangerTint",
         "danger",
         "accentTint"

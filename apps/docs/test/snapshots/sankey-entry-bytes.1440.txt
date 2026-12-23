@@ -62,23 +62,23 @@ nodes/./Mermaid Rect 755.6 243.6 10 16.6 r2 fill=accent
 nodes/./Svg Rect 755.6 272.2 10 6.1 r2 fill=strong
 nodes/./Board Rect 755.6 290.3 10 75.1 r2 fill=categorical.5
 nodes/./ui Rect 755.6 377.4 10 48.5 r2 fill=categorical.2
-nodes/internal/graph.ts.label Text 42.4 84.3 start "internal/graph.ts 8.6" widths=117.3 font=12/500 "Geist ED" fill=text
-nodes/internal/compose.ts.label Text 33.2 110.7 start "internal/compose.ts 8" widths=126.4 font=12/500 "Geist ED" fill=text
-nodes/engines/layered.ts.label Text 32 135.3 start "engines/layered.ts 6.4" widths=127.6 font=12/500 "Geist ED" fill=text
-nodes/Mermaid.ts.label Text 75 180.5 start "Mermaid.ts 2.4" widths=84.6 font=12/500 "Geist ED" fill=text
-nodes/internal/check.ts.label Text 41.6 159.7 start "internal/check.ts 7.8" widths=118 font=12/500 "Geist ED" fill=text
-nodes/internal/grammar.ts.label Text 33.7 215.8 start "internal/grammar.ts 2" widths=125.9 font=12/500 "Geist ED" fill=text
-nodes/internal/keys.ts.label Text 50.6 198.2 start "internal/keys.ts 4.1" widths=109.1 font=12/500 "Geist ED" fill=text
-nodes/Svg.ts.label Text 103.3 234 start "Svg.ts 4.8" widths=56.3 font=12/500 "Geist ED" fill=text
-nodes/internal/drag.ts.label Text 49.2 402.3 start "internal/drag.ts 5.9" widths=110.4 font=12/500 "Geist ED" fill=text
-nodes/internal/board.ts.label Text 44.6 423.9 start "internal/board.ts 5.1" widths=115.1 font=12/500 "Geist ED" fill=text
-nodes/internal/look.ts.label Text 48 342.4 start "internal/look.ts 11.5" widths=111.6 font=12/500 "Geist ED" fill=text
-nodes/ui/BoardView.ts.label Text 48 470 start "ui/BoardView.ts 7.8" widths=111.6 font=12/500 "Geist ED" fill=text
-nodes/internal/scene.ts.label Text 39.2 374.8 start "internal/scene.ts 11.9" widths=120.5 font=12/500 "Geist ED" fill=text
-nodes/internal/motion.ts.label Text 35.6 445.8 start "internal/motion.ts 6.2" widths=124 font=12/500 "Geist ED" fill=text
-nodes/smaller modules.label Text 37.1 285.3 start "smaller modules 40.3" widths=122.5 font=12/500 "Geist ED" fill=text
-nodes/./Diagram.label Text 771.6 193.2 start "./Diagram 48.9" widths=84 font=12/500 "Geist ED" fill=text
-nodes/./Mermaid.label Text 771.6 256.1 start "./Mermaid 9.5" widths=79 font=12/500 "Geist ED" fill=text
-nodes/./Svg.label Text 771.6 279.5 start "./Svg 3.5" widths=51 font=12/500 "Geist ED" fill=text
-nodes/./Board.label Text 771.6 332.1 start "./Board 43.1" widths=68 font=12/500 "Geist ED" fill=text
-nodes/./ui.label Text 771.6 405.9 start "./ui 27.8" widths=45.5 font=12/500 "Geist ED" fill=text
+nodes/internal/graph.ts#label Text 42.4 84.3 start "internal/graph.ts 8.6" widths=117.3 font=12/500 "Geist ED" fill=text
+nodes/internal/compose.ts#label Text 33.2 110.7 start "internal/compose.ts 8" widths=126.4 font=12/500 "Geist ED" fill=text
+nodes/engines/layered.ts#label Text 32 135.3 start "engines/layered.ts 6.4" widths=127.6 font=12/500 "Geist ED" fill=text
+nodes/Mermaid.ts#label Text 75 180.5 start "Mermaid.ts 2.4" widths=84.6 font=12/500 "Geist ED" fill=text
+nodes/internal/check.ts#label Text 41.6 159.7 start "internal/check.ts 7.8" widths=118 font=12/500 "Geist ED" fill=text
+nodes/internal/grammar.ts#label Text 33.7 215.8 start "internal/grammar.ts 2" widths=125.9 font=12/500 "Geist ED" fill=text
+nodes/internal/keys.ts#label Text 50.6 198.2 start "internal/keys.ts 4.1" widths=109.1 font=12/500 "Geist ED" fill=text
+nodes/Svg.ts#label Text 103.3 234 start "Svg.ts 4.8" widths=56.3 font=12/500 "Geist ED" fill=text
+nodes/internal/drag.ts#label Text 49.2 402.3 start "internal/drag.ts 5.9" widths=110.4 font=12/500 "Geist ED" fill=text
+nodes/internal/board.ts#label Text 44.6 423.9 start "internal/board.ts 5.1" widths=115.1 font=12/500 "Geist ED" fill=text
+nodes/internal/look.ts#label Text 48 342.4 start "internal/look.ts 11.5" widths=111.6 font=12/500 "Geist ED" fill=text
+nodes/ui/BoardView.ts#label Text 48 470 start "ui/BoardView.ts 7.8" widths=111.6 font=12/500 "Geist ED" fill=text
+nodes/internal/scene.ts#label Text 39.2 374.8 start "internal/scene.ts 11.9" widths=120.5 font=12/500 "Geist ED" fill=text
+nodes/internal/motion.ts#label Text 35.6 445.8 start "internal/motion.ts 6.2" widths=124 font=12/500 "Geist ED" fill=text
+nodes/smaller modules#label Text 37.1 285.3 start "smaller modules 40.3" widths=122.5 font=12/500 "Geist ED" fill=text
+nodes/./Diagram#label Text 771.6 193.2 start "./Diagram 48.9" widths=84 font=12/500 "Geist ED" fill=text
+nodes/./Mermaid#label Text 771.6 256.1 start "./Mermaid 9.5" widths=79 font=12/500 "Geist ED" fill=text
+nodes/./Svg#label Text 771.6 279.5 start "./Svg 3.5" widths=51 font=12/500 "Geist ED" fill=text
+nodes/./Board#label Text 771.6 332.1 start "./Board 43.1" widths=68 font=12/500 "Geist ED" fill=text
+nodes/./ui#label Text 771.6 405.9 start "./ui 27.8" widths=45.5 font=12/500 "Geist ED" fill=text

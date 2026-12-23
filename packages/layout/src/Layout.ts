@@ -34,8 +34,10 @@ import type { Engine, Settings } from "./internal/layout/layoutTypes.ts"
 import * as SolverImpl from "./internal/layout/solver.ts"
 import type * as Visuals from "./internal/layout/visual.ts"
 
+/** A line through points as cubics, its corners rounded by up to `radius`: what lines and arrows are drawn as. */
 export { builtins, grid, layered, leastWidth, manual, radial, rail, stress, tree } from "./internal/layout/compose.ts"
 export { honoursOf, placementOf, requestOf } from "./internal/layout/contract.ts"
+export { rounded } from "./internal/layout/geom.ts"
 export { flowOrder } from "./internal/layout/graphOps.ts"
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
 export type {

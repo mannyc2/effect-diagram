@@ -1,32 +1,26 @@
 /**
- * Mind map, part 2 of 4: the drawing and its forms. Type-only imports of the model: no Schema here.
- *
- * The graph kit draws it with the tree engine: each root in the accent tint at the heading size, branches as pills,
- * leaves as their words, Mermaid's six shapes as their outlines, and a plain line from each idea to its parent.
- * `<br/>` breaks a label. Icons stay in the model and are reported `omitted`: Mermaid draws them from a font the
- * page loads. The line into node `b` belongs to `nodes/b`; a `Port` rule names it `lines/b`. Look rules see each
- * node's `depth`, 0 at a root (`where: { depth: { is: 1 } }` styles the first branches).
+ * Mind map. The graph kit draws it with the tree engine: each root in the accent tint at the heading size, branches as
+ * pills, leaves as their words, Mermaid's six shapes as their outlines, and a plain line from each idea to its parent.
+ * `<br/>` breaks a label. Icons are said `omitted`: Mermaid draws them from a font the page loads. The line into node
+ * `b` belongs to `nodes/b`; a `Port` rule names it `lines/b`. Look rules see each node's `depth`, 0 at a root.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `two-sided`: LR, each root's branches split between its two sides by their leaves, the later half growing on
  *   the `before` side (`Port` rules on their lines, which an author's own rule on a line overrides). Its spacing
  *   is already tight, so the ladder lays it out once.
  * - `down`: TB, an indented outline, one idea a row.
- *
- * @since 1.0.0
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
-import { kidsOf } from "@effect-diagram/core/kit/Tree"
+import * as Tree from "@effect-diagram/core/kit/Tree"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Layout from "@effect-diagram/layout/Layout"
+import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 import type { Mindmap } from "./model.ts"
 
 type Node = Mindmap["nodes"][number]
@@ -44,7 +38,7 @@ const SHAPES: Record<NonNullable<Node["shape"]>, string> = {
 const ROOT: Look.Style = { fill: "accentTint", stroke: "accentLine", color: "text", size: "heading" }
 
 /** Each node's depth, 0 at a root. */
-const depths = (nodes: ReadonlyArray<Node>, kids = kidsOf(nodes)) => {
+const depths = (nodes: ReadonlyArray<Node>, kids = Tree.kidsOf(nodes)) => {
   const depth = new Map<string, number>()
   const down = (n: Node, d: number): void => {
     if (depth.has(n.id)) return
@@ -62,20 +56,14 @@ const derive = (model: Mindmap): Mindmap => {
 }
 
 /** Alt text: the title, the count, the root and its first branches. */
-export const describe = (model: Mindmap): string => {
-  const ids = new Set(Array.map(model.nodes, (n) => n.id))
-  const root = Array.findFirst(model.nodes, (n) => n.parent === n.id || !ids.has(n.parent ?? ""))
+const describe = (model: Mindmap): string => {
+  const kids = Tree.kidsOf(model.nodes)
+  const root = kids.get(undefined)?.[0]
   return says({
     title: model.title,
     kind: "mind map",
     counts: [[model.nodes.length, "idea", "ideas"]],
-    ...Option.match(root, {
-      onNone: () => ({}),
-      onSome: (r) => ({
-        detail: `, around ${r.label ?? r.id}`,
-        items: namesOf(Array.filter(model.nodes, (n) => n !== r && n.parent === r.id))
-      })
-    })
+    ...(root && { detail: `, around ${root.label ?? root.id}`, items: namesOf(kids.get(root.id) ?? []) })
   })
 }
 
@@ -83,10 +71,8 @@ const NONE: Fit.Need = { width: 0, smallestText: 0 }
 
 /** The kit's spec and context for a model, with each idea's children, the roots and the branches grown before. */
 const kit = (model: Mindmap, context: Diagram.DrawAttempt) => {
-  const kids = kidsOf(model.nodes)
+  const kids = Tree.kidsOf(model.nodes)
   const roots = kids.get(undefined) ?? []
-  const isRoot = new Set(roots)
-  const depth = depths(model.nodes, kids)
   const count = new Map<string, number>()
   const leaves = (n: Node): number => {
     const known = count.get(n.id)
@@ -123,23 +109,12 @@ const kit = (model: Mindmap, context: Diagram.DrawAttempt) => {
     type: "mindmap",
     title: model.title,
     description: model.description ?? describe(model),
-    nodes: Array.map(model.nodes, (n) => ({
-      key: `nodes/${n.id}`,
-      id: n.id,
-      element: { ...n, depth: depth.get(n.id) },
+    ...Tree.spec("nodes", derive(model).nodes, (n, under, root) => ({
       // pattern-exception: PAT-04 — a node's line breaks, for every node drawn (bench: mindmap draw 1.014 with this regex replace through effect/String, 1.005 native)
       // oxlint-disable-next-line effecttsgo/prefer-effect-string
       label: (n.label ?? n.id).replace(/<br\s*\/?>/gi, "\n"),
-      shape: n.shape !== undefined ? SHAPES[n.shape] : isRoot.has(n) || kids.has(n.id) ? "stadium" : "text"
+      shape: n.shape !== undefined ? SHAPES[n.shape] : root || under > 0 ? "stadium" : "text"
     })),
-    edges: Array.flatMap(model.nodes, (n): Array<Kit.EdgeSpec> => {
-      if (isRoot.has(n) || n.parent === undefined) return []
-      const from = `nodes/${n.parent}`
-      const to = `nodes/${n.id}`
-      const id = n.id
-      const element = n
-      return [{ key: `lines/${id}`, part: to, id, element, from, to, line: "solid", head: "none", tail: "none" }]
-    }),
     groups: []
   }
   const m = context.look.metrics
@@ -157,7 +132,7 @@ const kit = (model: Mindmap, context: Diagram.DrawAttempt) => {
   return { spec, context: { ...context, look }, rules, icons, kids, roots, before }
 }
 
-export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
+const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
   // The type's ports go ahead of the author's rules, which win, and whose problems keep their pointers.
   const { spec, context: ruled, rules, icons } = kit(model, context)
   return Effect.map(
@@ -194,26 +169,20 @@ const twoSided = (model: Mindmap, context: Diagram.DrawAttempt): Fit.Need => {
   return { width, smallestText: texts.length === 0 ? 0 : Number.ReducerMin.combineAll(texts) }
 }
 
-export const forms: ReadonlyArray<Fit.Form<Mindmap>> = [
-  {
-    name: "two-sided",
-    settings: () => ({ direction: "LR", spacing: { node: 10, rank: 28 } }),
-    tight: false,
-    needs: twoSided
-  },
-  { name: "down", settings: () => ({ direction: "TB", spacing: { node: 8, rank: 24 } }) }
-]
-
-/** The tree engine first (the default), then layered and manual, for a model that names one. */
-export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layered, Layout.manual]
-
-/** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Mindmap> = {
   name: "mindmap",
   describe,
   drawing,
-  forms,
-  engines,
+  forms: [
+    {
+      name: "two-sided",
+      settings: () => ({ direction: "LR", spacing: { node: 10, rank: 28 } }),
+      tight: false,
+      needs: twoSided
+    },
+    { name: "down", settings: () => ({ direction: "TB", spacing: { node: 8, rank: 24 } }) }
+  ],
+  engines: Tree.engines,
   draws: Kit.DRAWS,
   derive,
   // A root in the accent's tint, a heading, under the look's rules.

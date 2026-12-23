@@ -22,17 +22,17 @@ axis.5 Text 74.4 161.6 end "20,000" widths=42.4 font=12/500 "Geist ED" fill=text
 grid.6 Path 82.4 104 364.3 104 646.1 104 928 104 fill=none stroke=grid strokeWidth=1
 axis.6 Text 74.4 108.3 end "24,000" widths=41.9 font=12/500 "Geist ED" fill=text2
 axis.base Path 82.4 424 364.3 424 646.1 424 928 424 fill=none stroke=border strokeWidth=1
-rows/types.#0 Rect 117.2 124.4 81.1 299.6 r3 fill=accent
-rows/internal.#0 Rect 233 275.4 81.1 148.6 r3 fill=accent
-rows/public modules.#0 Rect 348.8 342.9 81.1 81.1 r3 fill=accent
-rows/engines.#0 Rect 464.7 391.5 81.1 32.5 r3 fill=accent
-rows/testing.#0 Rect 580.5 403.2 81.1 20.8 r3 fill=accent
-rows/ui.#0 Rect 696.3 407.5 81.1 16.5 r3 fill=accent
-rows/fonts.#0 Rect 812.2 423.7 81.1 0.3 r0.1 fill=accent
-rows/types.label Text 157.7 444.3 middle "types" widths=32.2 font=12/500 "Geist ED" fill=text2
-rows/internal.label Text 273.6 444.3 middle "internal" widths=44 font=12/500 "Geist ED" fill=text2
-rows/public modules.label Text 389.4 444.3 middle "public modules" widths=86.5 font=12/500 "Geist ED" fill=text2
-rows/engines.label Text 505.2 444.3 middle "engines" widths=44.8 font=12/500 "Geist ED" fill=text2
-rows/testing.label Text 621 444.3 middle "testing" widths=40.7 font=12/500 "Geist ED" fill=text2
-rows/ui.label Text 736.9 444.3 middle "ui" widths=10.1 font=12/500 "Geist ED" fill=text2
-rows/fonts.label Text 852.7 444.3 middle "fonts" widths=30.5 font=12/500 "Geist ED" fill=text2
+rows/types#0 Rect 117.2 124.4 81.1 299.6 r3 fill=accent
+rows/internal#0 Rect 233 275.4 81.1 148.6 r3 fill=accent
+rows/public modules#0 Rect 348.8 342.9 81.1 81.1 r3 fill=accent
+rows/engines#0 Rect 464.7 391.5 81.1 32.5 r3 fill=accent
+rows/testing#0 Rect 580.5 403.2 81.1 20.8 r3 fill=accent
+rows/ui#0 Rect 696.3 407.5 81.1 16.5 r3 fill=accent
+rows/fonts#0 Rect 812.2 423.7 81.1 0.3 r0.1 fill=accent
+rows/types#label Text 157.7 444.3 middle "types" widths=32.2 font=12/500 "Geist ED" fill=text2
+rows/internal#label Text 273.6 444.3 middle "internal" widths=44 font=12/500 "Geist ED" fill=text2
+rows/public modules#label Text 389.4 444.3 middle "public modules" widths=86.5 font=12/500 "Geist ED" fill=text2
+rows/engines#label Text 505.2 444.3 middle "engines" widths=44.8 font=12/500 "Geist ED" fill=text2
+rows/testing#label Text 621 444.3 middle "testing" widths=40.7 font=12/500 "Geist ED" fill=text2
+rows/ui#label Text 736.9 444.3 middle "ui" widths=10.1 font=12/500 "Geist ED" fill=text2
+rows/fonts#label Text 852.7 444.3 middle "fonts" widths=30.5 font=12/500 "Geist ED" fill=text2

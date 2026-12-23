@@ -1,4 +1,4 @@
-cynefin 747.7x722
+cynefin 748x722
 canvas #ffffff #111418
 categorical.0 #e69f00 #e69f00
 categorical.1 #56b4e9 #56b4e9

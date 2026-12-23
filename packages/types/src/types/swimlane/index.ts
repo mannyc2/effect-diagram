@@ -14,7 +14,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { unmarked } from "../flowchart/drawing.ts"
+import { unmarked } from "../flowchart/draw.ts"
 import { placeless } from "./drag.ts"
 import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"

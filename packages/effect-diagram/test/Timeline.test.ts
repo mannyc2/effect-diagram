@@ -2,6 +2,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Timeline } from "effect-diagram/types/timeline"
 import type { Model_ as Model } from "effect-diagram/types/timeline"
 import { drawable } from "effect-diagram/types/timeline/draw"
@@ -11,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/timeline-docs.json" with { type: "json" }
+import { isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Timeline, mermaid)
@@ -28,6 +30,16 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())
 
   it.effect("the corpus law holds on Mermaid's 14 examples", () => laws.verifyCorpusEffect(docs, "timeline-docs", 14))
+
+  it.effect("a name with no space breaks inside its box", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ periods: [{ name: String.repeat("com.example.orders.", 4) }] })
+      const own = Array.filter(scene.marks, (m) => String.startsWith(m.part ?? "", "periods/"))
+      const words = Array.filter(own, isText)
+      const all = Scene.bounds(Array.filter(own, isRect))
+      expect(words).toHaveLength(1)
+      expect(Scene.bounds(words).width).toBeLessThanOrEqual(all.width)
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it("reads periods, their events on later lines even past a section, line breaks, the title and TD", () => {
     const m = read(
@@ -110,24 +122,24 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
     Effect.gen(function*() {
       const m = Option.getOrUndefined(Array.findFirst(inputs, (x) => (x.sections?.length ?? 0) > 1)) ?? { periods: [] }
       const wide = (yield* draw(m, 1440)).scene
-      const p0 = box(wide, `periods/#0/box`)
-      const p1 = box(wide, `periods/#1/box`)
+      const p0 = box(wide, `periods/#0#box`)
+      const p1 = box(wide, `periods/#1#box`)
       expect([p1.x > p0.x, p1.y]).toEqual([true, p0.y])
-      expect(box(wide, `periods/#0/events/0/box`).y).toBeGreaterThan(p0.y + p0.height)
-      const s = box(wide, `sections/${m.sections?.[0]?.id}/box`)
+      expect(box(wide, `periods/#0#events/0#box`).y).toBeGreaterThan(p0.y + p0.height)
+      const s = box(wide, `sections/${m.sections?.[0]?.id}#box`)
       expect(s.y + s.height).toBeLessThanOrEqual(p0.y)
       const { scene, problems } = yield* draw(m, 390)
       expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-      const n0 = box(scene, `periods/#0/box`)
-      const n1 = box(scene, `periods/#1/box`)
+      const n0 = box(scene, `periods/#0#box`)
+      const n1 = box(scene, `periods/#1#box`)
       expect(n1.y).toBeGreaterThan(n0.y)
-      expect(box(scene, `periods/#0/events/0/box`).x).toBeGreaterThan(n0.x + n0.width)
+      expect(box(scene, `periods/#0#events/0#box`).x).toBeGreaterThan(n0.x + n0.width)
     }))
 
   it.effect("sorts periods by an Order rule, sets them apart by a Gap rule, and reports a rule it does not honour", () =>
     Effect.gen(function*() {
       const m: Model = { periods: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }] }
-      const x = (s: Scene.Scene, id: string) => box(s, `periods/${id}/box`).x
+      const x = (s: Scene.Scene, id: string) => box(s, `periods/${id}#box`).x
       const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["c", "b", "a"] }] })).scene
       expect(x(ordered, "c")).toBeLessThan(x(ordered, "b"))
       const plain = (yield* draw(m, 1440)).scene
@@ -163,7 +175,7 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
           }
         })
         const paint = (id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === id))?.paint
-        expect([paint("periods/p1/box"), paint("periods/p1")?.fill]).toEqual([
+        expect([paint("periods/p1#box"), paint("periods/p1")?.fill]).toEqual([
           expect.objectContaining({ fill: "dangerTint", stroke: "danger" }),
           "danger"
         ])

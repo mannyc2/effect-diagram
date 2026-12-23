@@ -42,7 +42,6 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { listsOf } from "../../core/src/internal/run/draw.ts"
-import * as Chart from "../src/kit/Chart.ts"
 import { isText } from "./tags.ts"
 
 /** A module under src/types, by its folder and file. */
@@ -300,12 +299,12 @@ describe("Style", () => {
         }
       })
       expect(xy.problems).toEqual([])
-      expect(paint(xy.scene, "rows/Q2.rev")?.fill).toBe("danger")
-      expect(paint(xy.scene, "rows/Q1.rev")?.fill).toBe("warning")
+      expect(paint(xy.scene, "rows/Q2#rev")?.fill).toBe("danger")
+      expect(paint(xy.scene, "rows/Q1#rev")?.fill).toBe("warning")
       // Knockout canvas strokes on line casing and dots remain `"canvas"`.
-      expect(paint(xy.scene, "series/trend.casing")?.stroke).toBe("canvas")
+      expect(paint(xy.scene, "series/trend#casing")?.stroke).toBe("canvas")
       expect(paint(xy.scene, "series/trend")?.stroke).toBe("success")
-      expect(paint(xy.scene, "rows/Q1.trend")?.stroke).toBe("canvas")
+      expect(paint(xy.scene, "rows/Q1#trend")?.stroke).toBe("canvas")
 
       const rail = yield* Diagram.draw(Flowchart, {
         nodes: [{ id: "a" }, { id: "b" }],
@@ -372,8 +371,8 @@ describe("Style", () => {
         look: { rules: [{ when: { ids: ["c1"] }, set: { opacity: 0.5 } }] }
       })
       expect(mark(radar.scene, "curves/c1")?.paint?.opacity).toBeCloseTo(0.05)
-      expect(mark(radar.scene, "curves/c1.outline")?.paint?.opacity).toBe(0.5)
-      expect(mark(radar.scene, "curves/c1.swatch")?.paint?.opacity).toBe(0.5)
+      expect(mark(radar.scene, "curves/c1#outline")?.paint?.opacity).toBe(0.5)
+      expect(mark(radar.scene, "curves/c1#swatch")?.paint?.opacity).toBe(0.5)
 
       const venn = yield* Diagram.draw(Venn, {
         sets: [{ id: "A", size: 10 }, { id: "B", size: 10 }],
@@ -389,8 +388,8 @@ describe("Style", () => {
         }
       })
       expect(mark(venn.scene, "sets/A")?.paint).toMatchObject({ fill: "danger", opacity: 0.5 })
-      expect(mark(venn.scene, "sets/A.outline")?.paint?.opacity).toBeUndefined()
-      expect(mark(venn.scene, "sets/A.label")?.paint?.opacity).toBeUndefined()
+      expect(mark(venn.scene, "sets/A#outline")?.paint?.opacity).toBeUndefined()
+      expect(mark(venn.scene, "sets/A#label")?.paint?.opacity).toBeUndefined()
       expect(mark(venn.scene, "overlaps/#0")?.paint).toMatchObject({ fill: "warning", opacity: 0.4 })
       expect(mark(venn.scene, "texts/t")?.paint?.opacity).toBe(0.6)
     }).pipe(Effect.provide(Text.layerBuiltin)))
@@ -416,10 +415,15 @@ describe("Style", () => {
   it.effect("attaches remove fixes to unmet layout rules, resolves multi-run sections, and reports when.state", () =>
     Effect.gen(function*() {
       const dupRule = { _tag: "Nudge" as const, targets: ["missing"], dx: 1 }
-      const cr = Chart.rules({ rules: [dupRule, dupRule] }, [], "pie", ["Nudge"])
-      expect(Array.map(cr.problems, (p) => [p.at, p.fix])).toEqual([
-        ["/layout/rules/0", [{ op: "remove", path: "/layout/rules/0" }]],
-        ["/layout/rules/1", [{ op: "remove", path: "/layout/rules/1" }]]
+      const pie = yield* Diagram.draw(Pie, {
+        slices: [{ label: "a", value: 1 }],
+        layout: { rules: [dupRule, dupRule, { _tag: "Pin", part: "a", x: 0 }] }
+      })
+      const own = Array.filter(pie.problems, (p) => String.startsWith(p.at, "/layout/rules/"))
+      expect(Array.map(own, (p) => [p.code, p.at, p.fix])).toEqual([
+        ["unmet", "/layout/rules/0", [{ op: "remove", path: "/layout/rules/0" }]],
+        ["unmet", "/layout/rules/1", [{ op: "remove", path: "/layout/rules/1" }]],
+        ["unhonored", "/layout/rules/2", [{ op: "remove", path: "/layout/rules/2" }]]
       ])
 
       const xyPlot = yield* Diagram.draw(XyChart, {
@@ -427,7 +431,7 @@ describe("Style", () => {
         rows: [{ label: "A", values: [5] }],
         layout: { rules: [{ _tag: "Nudge", targets: ["plot"], dx: 1 }] }
       })
-      expect(xyPlot.problems).toEqual([])
+      expect(Array.map(xyPlot.problems, (p) => [p.code, p.at])).toEqual([["unmet", "/layout/rules/0"]])
 
       const tl = yield* Diagram.draw(Timeline, {
         sections: [{ id: "s1", name: "S1" }, { id: "s2", name: "S2" }],

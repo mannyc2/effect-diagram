@@ -1,63 +1,51 @@
 /**
- * Flowchart, part 2 of 4: the drawing and its forms. Type-only imports of the model: no Schema here. `drawable` is
- * what `Diagram.draw` takes, so a page that draws typed models imports this module and the model's type, and never
- * loads Schema.
- *
- * The drawing measures every label once, builds a `Layout.Graph` (groups as nested boxes, their own direction or
- * engine from `Group` rules, ports from `Port` rules), runs the chosen engine, then paints
- * with the look's tokens: tinted cards, two line weights, one type scale. Rules the engine does not honour land on
- * `scene.layout` as `unhonored`.
- *
- * Forms, widest first; each fills only what the author left unset:
- * - `wide`: direction LR, labels inline.
- * - `tall`: direction TB, labels inline, wrap narrower.
- * - `narrow`: direction TB, edge labels as numbered notes under the drawing (reported `moved-label`).
- * - `rail`: the `rail` engine, one column of stops, branches as indented runs (reported `form-changed`).
- *
- * Engines: layered (the default), then stress, grid, tree, manual and rail, asked for by name in `layout.engine`; a
- * name not among them is drawn with layered and reported `unknown-engine`.
- *
- * @since 1.0.0
+ * Flowchart. A step is its shape round its label, a group a box round its steps, a line its style and ends. Forms,
+ * widest first: `wide` (left to right), `tall` (top to bottom), `narrow` (top to bottom, line labels as numbered notes),
+ * `rail` (one column of stops, branches as indented runs).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { pictured } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
+import { graph, lines, parts, type Table } from "@effect-diagram/core/kit/Table"
+import * as Part from "@effect-diagram/doc/Part"
 import * as Layout from "@effect-diagram/layout/Layout"
-import { describe, drawingOf, DRAWS, needsOf } from "./drawing.ts"
+import * as Array from "effect/Array"
 import type { Flowchart } from "./model.ts"
 
-const scene = /*#__PURE__*/ drawingOf("flowchart")
+/** An invisible line (`~~~`) only spaces its ends, as Mermaid's does: the layout places it and nothing is drawn. */
+export const unmarked: Diagram.Unmarked<Flowchart> = (model, part) =>
+  part.collection === "edges" &&
+  Array.some(
+    Array.zip(Part.keysOf(model.edges, Kit.EDGES), model.edges),
+    ([key, e]) => key === part.id && e.line === "invisible"
+  )
 
-/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`pictured`). */
-export const drawing: Diagram.Drawing<Flowchart> = (model, context) => pictured(scene(model, context), context, DRAWS)
-
-/** Each form but the last says what it needs from its measured parts before layout, so one that cannot fit is not laid out. */
-const needs = /*#__PURE__*/ needsOf("flowchart", Kit.needs)
-
+/** The forms flowchart and swimlane share. */
 export const forms: ReadonlyArray<Fit.Form<Flowchart>> = [
-  { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }), needs },
-  { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }), needs },
-  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }), needs },
-  { name: "rail", settings: () => ({ engine: "rail", edgeLabels: "inline" }) }
+  { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
+  { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
+  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
 ]
 
-/** Layered first (the default), then stress, grid, tree, manual and rail. */
-export const engines: ReadonlyArray<Layout.Engine> = [
-  Layout.layered,
-  Layout.stress,
-  Layout.grid,
-  Layout.tree,
-  Layout.manual,
-  Layout.rail
-]
-
-/** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Flowchart> = {
+/** Flowchart's table, which swimlane draws with lanes. */
+export const flow: Table<Flowchart> = {
   name: "flowchart",
-  describe,
-  drawing,
-  forms,
-  engines,
-  draws: DRAWS
+  kind: "flowchart",
+  counts: (m) => [[m.nodes.length, "step", "steps"], [m.edges.length, "line", "lines"]],
+  within: (m) => [m.groups?.length ?? 0, "group", "groups"],
+  names: (m) => m.nodes,
+  parts: (m) => [
+    ...parts("nodes", m.nodes, ({ group, shape = "box" }) => ({ in: group, shape })),
+    ...parts("groups", m.groups, () => ({ holds: true }))
+  ],
+  lines: (m) =>
+    lines("edges", "line", m.edges, ({ head = "arrow", line = "solid", tail = "none" }) => ({ head, line, tail })),
+  forms: /*#__PURE__*/ Array.append(forms, {
+    name: "rail",
+    settings: () => ({ engine: "rail", edgeLabels: "inline" })
+  }),
+  engines: [Layout.layered, Layout.stress, Layout.grid, Layout.tree, Layout.manual, Layout.rail],
+  visual: true
 }
+
+export const drawable: Diagram.Drawable<Flowchart> = /*#__PURE__*/ graph(flow)

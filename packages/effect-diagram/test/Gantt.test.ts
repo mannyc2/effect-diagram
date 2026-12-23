@@ -108,7 +108,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt reading and writing", (it) => {
         expect([m.tasks[2]?.after, m.tasks[3]?.until]).toEqual([["c"], undefined])
         expect(read(text).tasks[4]?.after).toBeUndefined()
         expect(dates(m)[2]).toEqual(["2024-01-06T00:00", "2024-01-07T00:00"])
-        expect(mark((yield* draw(m)).scene, "tasks/b/bar")).toBeDefined()
+        expect(mark((yield* draw(m)).scene, "tasks/b#bar")).toBeDefined()
       })
   )
 
@@ -273,8 +273,8 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       const { scene, problems } = yield* draw(inputs[1] ?? { tasks: [] }, 390)
       expect(scene.fit.form).toBe("narrow")
       expect(codes(problems)).toContain("form-changed")
-      expect(box(scene, "tasks/des1/label").y + box(scene, "tasks/des1/label").height).toBeLessThanOrEqual(
-        box(scene, "tasks/des1/bar").y
+      expect(box(scene, "tasks/des1#label").y + box(scene, "tasks/des1#label").height).toBeLessThanOrEqual(
+        box(scene, "tasks/des1#bar").y
       )
       expect(Array.some(scene.marks, (m) => String.startsWith(m.id, "axis/foot/"))).toBe(true)
     }))
@@ -283,11 +283,11 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
     Effect.gen(function*() {
       const m = inputs[7] ?? { tasks: [] }
       const wide = (yield* draw(m, 1440)).scene
-      const a1 = box(wide, "tasks/a1/bar")
-      const a3 = box(wide, "tasks/a3/bar")
+      const a1 = box(wide, "tasks/a1#bar")
+      const a3 = box(wide, "tasks/a3#bar")
       expect(a1.y).toBe(a3.y)
       const narrow = (yield* draw(m, 320)).scene
-      expect(box(narrow, "tasks/a3/bar").y).toBeGreaterThan(box(narrow, "tasks/a1/bar").y)
+      expect(box(narrow, "tasks/a3#bar").y).toBeGreaterThan(box(narrow, "tasks/a1#bar").y)
     }))
 
   it.effect(
@@ -308,8 +308,8 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         for (const width of [390, 1440]) {
           const { scene, problems } = yield* draw(m, width)
           expect(Array.filter(problems, (p) => p.code === "overlap")).toEqual([])
-          expect(box(scene, "tasks/n2/bar").y).toBe(box(scene, "tasks/n0/bar").y)
-          expect(box(scene, "tasks/n1/bar").y).toBeGreaterThan(box(scene, "tasks/n0/bar").y)
+          expect(box(scene, "tasks/n2#bar").y).toBe(box(scene, "tasks/n0#bar").y)
+          expect(box(scene, "tasks/n1#bar").y).toBeGreaterThan(box(scene, "tasks/n0#bar").y)
         }
       })
   )
@@ -321,14 +321,14 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       const plain = (yield* draw(base, 1440)).scene
       const gapped = (yield* draw(base, 1440, { rules: [{ _tag: "Gap", from: "a1", to: "#1", axis: "y", min: 80 }] }))
         .scene
-      expect(y(gapped, "tasks/#1/bar") - y(gapped, "tasks/a1/bar")).toBeCloseTo(80, 0)
-      expect(y(plain, "tasks/#1/bar") - y(plain, "tasks/a1/bar")).toBeLessThan(80)
+      expect(y(gapped, "tasks/#1#bar") - y(gapped, "tasks/a1#bar")).toBeCloseTo(80, 0)
+      expect(y(plain, "tasks/#1#bar") - y(plain, "tasks/a1#bar")).toBeLessThan(80)
       const sized =
         (yield* draw(base, 1440, { rules: [{ _tag: "Size", targets: { collection: "tasks" }, height: 32 }] }))
           .scene
-      expect(box(sized, "tasks/a1/bar").height).toBeCloseTo(32, 0)
+      expect(box(sized, "tasks/a1#bar").height).toBeCloseTo(32, 0)
       const nudged = (yield* draw(base, 1440, { rules: [{ _tag: "Nudge", targets: ["a1"], dy: 1 }] })).scene
-      expect(y(nudged, "tasks/a1/bar") - y(plain, "tasks/a1/bar")).toBeCloseTo(14, 0)
+      expect(y(nudged, "tasks/a1#bar") - y(plain, "tasks/a1#bar")).toBeCloseTo(14, 0)
     }))
 
   it.effect("reports a rule it does not honour, a coarser tick step and the authored ticks it drops, losing no word", () =>
@@ -356,10 +356,10 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         "gantt\n  excludes weekends\n  a :a, 2024-01-01, 10d\n  v :vert, 2024-01-04, 1d\n  click a href \"https://x.test\""
       )
       const s = (yield* draw({ ...m, today: "2024-01-03" }, 1440)).scene
-      expect(mark(s, "tasks/a/bar")?.key).toBe("https://x.test")
+      expect(mark(s, "tasks/a#bar")?.key).toBe("https://x.test")
       expect(mark(s, "today")).toBeDefined()
       expect(Array.filter(s.marks, (k) => String.startsWith(k.id, "excluded/")).length).toBe(2)
-      expect(mark(s, "tasks/#1/bar")?._tag).toBe("Path")
+      expect(mark(s, "tasks/#1#bar")?._tag).toBe("Path")
       const styled = yield* draw({ ...m, today: "2024-01-03", todayMarker: "stroke:red" }, 1440)
       expect(Array.map(Array.filter(styled.problems, (p) => p.at === "/todayMarker"), (p) => [p.code, p.severity]))
         .toEqual([
@@ -392,7 +392,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
           }
         })
         const paint = (id: string) => mark(scene, id)?.paint
-        expect([paint("tasks/a/bar")?.fill, paint("tasks/a/label")?.fill]).toEqual(["danger", "accentText"])
+        expect([paint("tasks/a#bar")?.fill, paint("tasks/a#label")?.fill]).toEqual(["danger", "accentText"])
         expect(Array.filter(scene.marks, (k) => k.part === "tasks/b")).toEqual([])
         const path = "/look/rules/0/set/shape"
         expect(Array.filter(problems, (p) => p.code === "unhonored")).toEqual([
@@ -492,7 +492,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       // The bar from the 5th to the 10th: at the 5th's tick, five days long, a day half the ticks' step.
       const at3 = mark(scene, "axis/top/1")
       const at5 = mark(scene, "axis/top/2")
-      const bar = mark(scene, "tasks/t/bar")
+      const bar = mark(scene, "tasks/t#bar")
       const day = ((isText(at5) ? at5.x : 0) - (isText(at3) ? at3.x : 0)) / 2
       expect(isRect(bar) ? [bar.x, bar.width] : []).toEqual([
         expect.closeTo(isText(at5) ? at5.x : NaN, 6),

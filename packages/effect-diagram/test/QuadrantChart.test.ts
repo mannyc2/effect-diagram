@@ -155,7 +155,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
           expect(Array.filter(Scene.lint(scene), (p) => p.code !== "small-target")).toEqual([])
           expect(codes(problems)).not.toContain("scrolls")
           for (const p of model.points) {
-            expect([mark(scene, `points/${p.label}`)._tag, mark(scene, `points/${p.label}.label`)._tag])
+            expect([mark(scene, `points/${p.label}`)._tag, mark(scene, `points/${p.label}#label`)._tag])
               .toEqual(["Ellipse", "Text"])
           }
         }
@@ -231,8 +231,8 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const builtin = (model: Model, width: number) =>
         draw(model, width).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
       const cases = [
-        [docs, draw, ["top", "bottom", "bottom", "top"], [".label", ""]],
-        [countries, builtin, ["top", "top", "middle", "bottom"], [".label"]]
+        [docs, draw, ["top", "bottom", "bottom", "top"], ["#label", ""]],
+        [countries, builtin, ["top", "top", "middle", "bottom"], ["#label"]]
       ] as const
       for (const [model, drawn, at390, parts] of cases) {
         for (const width of [390, 1440]) {
@@ -275,7 +275,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const plain = (yield* draw(two)).scene
       const nudged = (yield* rules({ _tag: "Nudge", targets: ["points/a"], dx: 1 })).scene
       expect(box(nudged, "points/a").x - box(plain, "points/a").x).toBeCloseTo(14, 6)
-      expect(box(nudged, "points/a.label").x - box(plain, "points/a.label").x).toBeCloseTo(14, 6)
+      expect(box(nudged, "points/a#label").x - box(plain, "points/a#label").x).toBeCloseTo(14, 6)
       const { problems } = yield* rules({ _tag: "Size", targets: ["a"], width: 300 })
       expect(codes(problems)).toContain("unmet")
     }))

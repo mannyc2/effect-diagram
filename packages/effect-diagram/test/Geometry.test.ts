@@ -156,7 +156,7 @@ describe("Geometry boxes, rays and markers", () => {
     expect(Geometry.boxOfFlat([])).toBeUndefined()
     // A mark's own box is not a number where its outline is not, so it is told from one that can be drawn.
     expect(Geometry.boxOfFlat([0, 0, NaN, 1, 2, 2])).toEqual({ x: 0, y: 0, width: 2, height: 2 })
-    expect(boxOfAll([0, 0, NaN, 1, 2, 2])).toEqual({ x: NaN, y: 0, width: NaN, height: 2 })
+    expect(boxOfAll([{ points: [0, 0, NaN, 1] }, { points: [2, 2] }])).toEqual({ x: NaN, y: 0, width: NaN, height: 2 })
     expect(boxOfAll([])).toEqual({ x: NaN, y: NaN, width: NaN, height: NaN })
   })
 

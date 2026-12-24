@@ -175,6 +175,33 @@ types not named kept theirs.
 - A swimlane without lanes no longer says "in 0 lanes" in its alt text. An event model's lane with an empty name counts.
 - A `Rect` always says its `radius`, 0 when it has none.
 
+### Text and pens
+
+A label was one string in one font, and a family had one table for all its weights. A label can now be set in spans, a
+font names what stands in for it, and a family can have a file for each weight and slant. What was written for 3.0 works
+as before, but for a `Text.Measure` of your own and code that reads a `Text.Table`'s `kern`.
+
+| 3.0                                                                                                | 4.0                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FontFiles.layer({ Inter: "Inter.ttf" })`, which measured bold and italic words with that file too | The same, or `{ Inter: ["Inter.ttf", "Inter-Bold.ttf", "Inter-Italic.ttf"] }`: a label is measured and drawn with the file CSS would pick                           |
+| A label of one font and one colour                                                                 | `text` is a string, or a list of `Text.Span`s: `{ text, font?, fill?, pad? }`, each with what it changes of the label's font, its colour, and room at both its ends |
+| A pen of your own, for a drawing that is no type                                                   | `effect-diagram/Pen`: `Scene.modify(Scene.empty(width, height), pen.drawn)` is its scene                                                                            |
+| A `Text.Measure` written by hand                                                                   | Is also told `wrap`, `keep` and `ellipsis`, and `text` may be a list: `Predicate.isString(text) ? text : Array.join(Array.map(text, (span) => span.text), "")`      |
+| `table.kern(left, right)` of a `Text.Table`                                                        | `table.kern?.(left, right) ?? 0`                                                                                                                                    |
+| Code that reads a text mark's `lines` for its look                                                 | A text mark set in spans has `pieces` beside them: each line's stretches, with their width, font and colour                                                         |
+
+The library's own types draw as they did, but for these four things:
+
+- **Spaces.** An SVG shows several spaces as one, and none at a line's ends, though all were measured, so the letters
+  were stretched to fill the line. They are written as no-break spaces now, which a text copied from the page keeps. A
+  label that wraps keeps them as typed, where it made them one.
+- **A label cut to its number of lines** fills its last line before the ellipsis: `portrait of a fox in the snow at…`
+  where it was `portrait of a fox in the…`.
+- **Characters that show nothing** (a variation selector, a joiner, a soft hyphen) take no room. With a font given as a
+  file they had that of a missing glyph.
+- **Chinese and Japanese names** in a pie, a quadrant, radar, Sankey, Venn or XY chart break between characters, as in
+  every other type. The chart made room for the whole name on one line.
+
 ### Drawing a type of your own
 
 `kit/Sheet` holds what `kit/Order` and most of `kit/Chart` and `kit/Draw` did, once: `sheet(type, model, attempt, own)`

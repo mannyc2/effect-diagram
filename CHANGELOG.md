@@ -20,6 +20,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.
 - **A mark's id is its part, `#`, and what it is of the part**, in every type: `tasks/1#bar`, `slices/a#rim`.
+- **A text is drawn as wide as it was measured, spaces and all.** An SVG writes several spaces in a row, or one at a
+  line's end, as no-break spaces, which a text copied from it keeps. A label that wraps keeps them as typed, and one cut
+  to its number of lines fills its last line first. A `Text.Measure` written by hand is also told how lines fill, and is
+  given a list where a label has spans; a `Text.Table` may leave `kern` out
+  ([docs/MIGRATING.md, "Text and pens"](docs/MIGRATING.md#text-and-pens)).
 - **A pin is held by every engine,** a line between a part and its own group is drawn, and a rule that is not kept is
   always said.
 - **A law that does not hold fails** with a `LawError`: `yield* Testing.laws(Type)` is the whole test. In 3.0 it gave
@@ -70,6 +75,14 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   requirement, state, swimlane, use case and xy chart.
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
+- **The words of a label can each be set their own way.** `Text.Run`'s `text` takes a list of spans, each with what it
+  changes of the label's font, its colour and room beside it, and a blend mixes each one's colour. A font's `fallback`
+  names the families that draw what it has no glyph for, and `FontFiles.layer` takes a file for each weight and slant of
+  a family. `wrap: "fill"` breaks a paragraph as a browser does, `wrap: "none"` cuts one line, and `keep` says what is
+  never cut.
+- **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
+  each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together. Beside it
+  are `Geometry.arc`, `Geometry.boxOutline` and `Scene.fontsOf`.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
@@ -171,6 +184,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   far from it, and where several left one side, a little past the side's end.
 - Of two `Gap` rules between the same two things, the larger holds on a pie as on a kanban.
 - The `grid` engine never ended when a part had its group's name.
+- Several spaces in a row were measured and then drawn as one, the letters stretched to fill the line: `a          b`
+  came out 2.6 times as wide.
+- With a font given as a file, characters that show nothing (a variation selector, a joiner, a soft hyphen) took the
+  room of a missing glyph.
+- A Chinese or Japanese name in a pie, a quadrant, radar, Sankey, Venn or XY chart was kept on one line, and the chart
+  was laid out round it.
 - An xychart's longest axis label was cut at the drawing's edge.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.

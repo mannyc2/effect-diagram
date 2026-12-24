@@ -109,8 +109,72 @@ const pictureOf = (d: Drawing, m: Scene.Image): Shape => {
   }
 }
 
-/** Each mark but a picture: a matcher, as every mark drawn goes through it. */
-const shapeOf: (m: Exclude<Scene.Mark, Scene.Image>) => Shape = /*#__PURE__*/ matchDrawn({
+/** A family as a style, which outranks the drawing's own rule where an attribute does not. */
+const familyOf = (family: string): string => `font-family:${String.replaceAll(fontStack(family), "\"", "'")}`
+
+/** A text's characters: SVG shows a run of spaces as one, and none at a line's ends; a tab is measured as four. */
+const spaced = (text: string): string =>
+  String.includes(text, "  ") || String.includes(text, "\t") || String.trim(text) !== text
+    ? String.replace(String.replaceAll(text, "\t", "    "), /^ | (?= )|(?<= ) | $/g, "\u00a0")
+    : text
+
+const NONE = [0, 0] as const
+
+/** Each line of a text as a `tspan` a piece, one for a line all set one way, at the widths they were measured to take. */
+const linesOf = (d: Drawing, { anchor, font, lines, pieces, widths, x, y }: Scene.Text): Array<Element> =>
+  Array.flatMap(lines, (line, i) => {
+    const whole = widths[i] ?? 0
+    const tspan = (text: string, across: number, width: number, set?: Element["attrs"]): Element => ({
+      tag: "tspan",
+      attrs: {
+        x: across,
+        y: y + i * Scene.leading({ ...font, size: Math.max(0, font.size) }),
+        ...set,
+        ...(width > 0 && { textLength: width, lengthAdjust: "spacingAndGlyphs" })
+      },
+      children: [spaced(text)]
+    })
+    const own = pieces?.[i]
+    // Words changed since they were measured are set one way.
+    if (own === undefined || Array.join(Array.map(own, (p) => p.text), "") !== line) return [tspan(line, x, whole)]
+    const measured = Array.reduce(own, 0, (sum, { pad: [a, b] = NONE, width }) => sum + a + width + b)
+    const scale = measured > 0 ? whole / measured : 1
+    // Each piece is anchored as its text is, so in its own middle where that is anchored in the middle.
+    const [start, middle] = anchor === "start" ? [0, 0] : anchor === "end" ? [-whole, 1] : [-whole / 2, 0.5]
+    let at = x + start
+    return Array.map(
+      own,
+      ({ fill, font: { family, size, style, weight } = {}, pad: [before, after] = NONE, text, width }) => {
+        const w = width * scale
+        const left = at + before * scale
+        at = left + w + after * scale
+        const face = family === undefined ? undefined : familyOf(family)
+        // A frame between two sizes writes the text's size and widths, and leaves the pieces as they were measured.
+        const set = { "font-size": size && size * scale, "font-weight": weight, "font-style": style, style: face }
+        return { ...tspan(text, left + w * middle, w, set), ...painted(d, fill) }
+      }
+    )
+  })
+
+/** Words in their font, their lines anchored where the mark is. */
+const wordsOf = (d: Drawing, m: Scene.Text): Shape => {
+  const { size, style, weight } = m.font
+  return {
+    tag: "text",
+    attrs: {
+      "font-size": Math.max(0, size),
+      "font-weight": weight && weight !== 400 ? weight : undefined,
+      "font-style": style === "italic" ? style : undefined,
+      "text-anchor": m.anchor === "start" ? undefined : m.anchor
+    },
+    paint: m.paint,
+    fill: "text",
+    children: linesOf(d, m)
+  }
+}
+
+/** Each other mark: a matcher, as every one drawn goes through it. */
+const shapeOf: (m: Exclude<Scene.Mark, Scene.Image | Scene.Text>) => Shape = /*#__PURE__*/ matchDrawn({
   Rect: (m): Shape => ({ tag: "rect", attrs: rectOf(m, m.radius), paint: m.paint, fill: "none" }),
   Ellipse: (m): Shape => ({ tag: "ellipse", attrs: ellipseOf(m), paint: m.paint, fill: "none" }),
   Path: (m): Shape => ({
@@ -123,26 +187,6 @@ const shapeOf: (m: Exclude<Scene.Mark, Scene.Image>) => Shape = /*#__PURE__*/ ma
     const size = Math.max(0, m.size)
     const attrs = { x: m.x, y: m.y + size * 0.8, "font-size": size }
     return { tag: "text", attrs, paint: m.paint, fill: "text2", children: [m.name] }
-  },
-  Text: (m): Shape => {
-    const f = m.font
-    const size = Math.max(0, f.size)
-    return {
-      tag: "text",
-      attrs: {
-        "font-size": size,
-        "font-weight": f.weight && f.weight !== 400 ? f.weight : undefined,
-        "font-style": f.style === "italic" ? f.style : undefined,
-        "text-anchor": m.anchor === "start" ? undefined : m.anchor
-      },
-      paint: m.paint,
-      fill: "text",
-      children: Array.map(m.lines, (text, i): Element => {
-        const w = m.widths[i] ?? 0
-        const fit = w > 0 ? { textLength: w, lengthAdjust: "spacingAndGlyphs" } : {}
-        return { tag: "tspan", attrs: { x: m.x, y: m.y + i * Scene.leading({ ...f, size }), ...fit }, children: [text] }
-      })
-    }
   }
 })
 
@@ -150,7 +194,7 @@ const shapeOf: (m: Exclude<Scene.Mark, Scene.Image>) => Shape = /*#__PURE__*/ ma
 const faceOf = (d: Drawing, m: Scene.Mark): string | undefined =>
   !Scene.isText(m) || m.font.family === d.face || m.font.family === ""
     ? undefined
-    : `font-family:${String.replaceAll(fontStack(m.font.family), "\"", "'")}`
+    : familyOf(m.font.family)
 
 /** What an element is painted with: each colour as it is, or the gradient or pattern it names. */
 export const painted = (
@@ -198,7 +242,11 @@ const strokeDef = (def: Element, m: Scene.Mark, width: number): Element => {
 
 /** A mark's own element: its shape, its colours and lines, its map. A stroke whose colour is refused has no width. */
 export const markOf = (d: Drawing, m: Scene.Mark): Element => {
-  const { attrs, children, fill, paint: p = {}, refs, tag } = Scene.isImage(m) ? pictureOf(d, m) : shapeOf(m)
+  const { attrs, children, fill, paint: p = {}, refs, tag } = Scene.isImage(m)
+    ? pictureOf(d, m)
+    : Scene.isText(m)
+    ? wordsOf(d, m)
+    : shapeOf(m)
   const own = p.fill ?? (fill === "none" || (fill !== undefined && Record.has(d.palette, fill)) ? fill : undefined)
   const stroke = p.stroke === undefined || p.stroke === "none" || !isInk(d, p.stroke) ? undefined : p.stroke
   const width = stroke === undefined ? undefined : p.strokeWidth ?? 1

@@ -7,10 +7,10 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
-import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Tree from "@effect-diagram/core/kit/Tree"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
+import * as Pen from "@effect-diagram/scene/Pen"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -86,14 +86,12 @@ const drawing: Diagram.Drawing<TreeView> = (model, attempt) => {
   return Effect.map(Kit.draw(spec, { ...attempt, look: tight }, arrange), (scene) => {
     const rows = Array.filter(scene.marks, (k): k is Scene.Rect => Scene.isRect(k) && k.role === "node")
     const x = Math.max(0, ...Array.map(rows, (r) => r.x + r.width)) + 16
-    const marks = [...scene.marks]
-    const pen = S.painter(m, marks)
+    const pen = Pen.make()
     let width = scene.width
     for (const { height: tall, part, y } of rows) {
       const box = notes.get(part ?? "")
       if (box === undefined) continue
-      const words = { given: true, box, font, fill: "text2", width: box.width, height: box.height }
-      pen.text(part, "note", words, [x, y + (tall - box.height) / 2], { role: "note" })
+      pen.text(part, "note", { box, font, fill: "text2" }, [x, y + (tall - box.height) / 2], { role: "note" })
       width = Math.max(width, x + box.width + margin)
     }
     const icons = Array.flatMap(
@@ -101,6 +99,7 @@ const drawing: Diagram.Drawing<TreeView> = (model, attempt) => {
       ({ icon, id }) =>
         icon === undefined ? [] : [Problem.make("omitted", `/entries/${id}/icon`, `${id}'s icon is kept, not drawn`)]
     )
+    const marks = [...scene.marks, ...pen.drawn().marks]
     return { ...scene, width, marks, fit: { ...scene.fit, problems: [...icons, ...scene.fit.problems] } }
   })
 }

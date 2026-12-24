@@ -48,7 +48,7 @@ import type * as Worker from "effect/workers/Worker"
 import type { WorkerError } from "effect/workers/WorkerError"
 import type * as WorkerRunner from "effect/workers/WorkerRunner"
 import * as Assets from "./Assets.ts"
-import { facesOf, fontsInto } from "./internal/render/faces.ts"
+import { facesOf } from "./internal/render/faces.ts"
 import { forResvg } from "./internal/render/forResvg.ts"
 import { sizeOf as pixelsOf } from "./internal/render/imageHeader.ts"
 import {
@@ -123,11 +123,8 @@ export const literalSvg = (
  * The faces `write` hands the rasterizer for a scene: each face its text names, inlined once through `Text.Fonts`,
  * those resvg reads (TrueType, OpenType) as bytes.
  */
-export const faces = (scene: Scene.Scene): Effect.Effect<ReadonlyArray<Uint8Array>, Text.FontError, Text.Fonts> => {
-  const used = new Map<string, Text.Font>()
-  fontsInto(used, scene)
-  return facesOf(used.values())
-}
+export const faces = (scene: Scene.Scene): Effect.Effect<ReadonlyArray<Uint8Array>, Text.FontError, Text.Fonts> =>
+  facesOf(Scene.fontsOf(scene))
 
 /**
  * The scene as a PNG at `scale` (2), on its `background` (`WriteOptions`): written with literal colours and no faces,

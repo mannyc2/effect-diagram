@@ -7,6 +7,7 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
+import * as Pen from "@effect-diagram/scene/Pen"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -87,8 +88,7 @@ export const paintGroupsAndLines = (p: Prepared, at: Placed, c: Canvas) => {
     const w = strokeOf(m, e.s, e.line === "thick" ? m.stroke.emphasis * 1.5 : m.stroke.edge)
     const color = e.s.stroke ?? "edge"
     const of = { part: e.part, id: e.key }
-    const ends: Array<Scene.Mark> = []
-    const tip = S.painter(m, ends)
+    const ends: Array<Parameters<typeof c.pen.path>> = []
     const addEnd = (end: boolean, name: string) => {
       const def = name === "none" ? undefined : own(look.markers, name) ?? look.markers["arrow"]
       if (def === undefined) return
@@ -103,7 +103,7 @@ export const paintGroupsAndLines = (p: Prepared, at: Placed, c: Canvas) => {
         // An unfilled closed end (a hollow triangle or diamond) is backed by the canvas, so the line stops at it.
         const filled = def.filled !== false && sub.closed
         const ink = filled ? { fill: color } : { fill: sub.closed ? "canvas" : "none", stroke: color, strokeWidth: w }
-        tip.path(of, `${end ? "head" : "tail"}${j}`, points, ink, { closed: sub.closed })
+        ends.push([of, `${end ? "head" : "tail"}${j}`, points, ink, { closed: sub.closed }])
       }
       if (def.filled !== false) shorten(r, end, len * 0.8)
     }
@@ -112,7 +112,7 @@ export const paintGroupsAndLines = (p: Prepared, at: Placed, c: Canvas) => {
     const dash = e.s.dash ?? (e.line === "dotted" ? [3 * w, 2.5 * w] : undefined)
     const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }) }
     c.pen.path(of, "", r, ink)
-    c.marks.push(...ends)
+    for (const end of ends) c.pen.path(...end)
   })
 }
 
@@ -183,7 +183,8 @@ const ROUNDING = 2
 export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
   const { margin, room, spec, title, top, wrap } = p
   const placed = at.placed
-  const all = [...c.marks, ...c.over]
+  const { groups, marks: under } = c.pen.drawn()
+  const all = [...under, ...c.words.drawn().marks]
   // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
   const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Scene.bounds(all)
   const dx = Math.max(0, margin - bounds.x)
@@ -194,26 +195,25 @@ export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
     const by = { x, y }
     return x === 0 && y === 0 ? [...ms] : Array.map(ms, (m) => Scene.move(m, by))
   }
-  const out: Array<Scene.Mark> = []
-  const pen = S.painter(p.m, out)
+  const head = Pen.make()
+  const foot = Pen.make()
   if (title !== undefined) {
     width = Math.max(width, title.width + 2 * margin)
-    pen.text(undefined, "title", title, [margin, margin], { role: "title" })
+    head.text(undefined, "title", title, [margin, margin], { role: "title" })
   }
-  out.push(...shift(all, dx, dy))
   const noted = p.settings.edgeLabels === "notes" ? p.edges : []
   for (const e of noted) {
     if (e.text === undefined) continue
     const { box: { lines: [number = ""] }, font } = e.text
     const note = p.words(`${number}  ${e.label ?? ""}`, font, Math.max(wrap, (room ?? 800) - 2 * margin))
-    pen.text({ part: e.part, id: e.key }, "note", note, [margin, bottom + 8], { role: "note" })
+    foot.text({ part: e.part, id: e.key }, "note", note, [margin, bottom + 8], { role: "note" })
     bottom += note.height + 8
     width = Math.max(width, note.width + 2 * margin)
   }
   // A drawing past its room by no more than ROUNDING (its parts' sizes rounded up to whole pixels) takes the excess
   // from its margins: rounding never passes the room, so it never scales a drawing. Past that, the ladder tightens.
   const give = room !== undefined && width > room && width - room <= ROUNDING ? (width - room) / 2 : 0
-  const marks = shift(out, -give, 0)
+  const marks = shift([...head.drawn().marks, ...shift(all, dx, dy), ...foot.drawn().marks], -give, 0)
   width -= 2 * give
   // `origin`: where the engine's 0, 0 is drawn, the frame a `Pin` rule reads (a drag's pin is written in it).
   const points: Record<string, Scene.Point> = {
@@ -242,7 +242,7 @@ export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
     title: spec.title ?? "",
     description: spec.description,
     marks,
-    ...(c.groups.length === 0 ? {} : { groups: c.groups }),
+    ...(groups.length === 0 ? {} : { groups }),
     engine: p.picked.engine.name,
     layout,
     points,

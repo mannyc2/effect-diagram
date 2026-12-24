@@ -8,7 +8,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import { isGrain, isImage, isText } from "./guards.ts"
-import type { Defs, EffectDef, Matrix, Scene } from "./sceneTypes.ts"
+import type { Defs, EffectDef, Matrix, Scene, Text as Words } from "./sceneTypes.ts"
 import { worldMatrix } from "./space.ts"
 
 /**
@@ -69,10 +69,27 @@ const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<stri
   }
 }
 
+/** Each font a text is set in: its own, and what its pieces change of it. */
+const readFonts = (fonts: Map<string, Text.Font>, m: Words): void => {
+  fonts.set(fontKey(m.font), m.font)
+  for (const line of m.pieces ?? []) {
+    for (const { font } of line) {
+      if (font !== undefined) fonts.set(fontKey({ ...m.font, ...font }), { ...m.font, ...font })
+    }
+  }
+}
+
+/** The fonts a scene's words are set in, each family, weight and style once. */
+export const fontsOf = (scene: Scene): ReadonlyArray<Text.Font> => {
+  const fonts = new Map<string, Text.Font>()
+  for (const m of scene.marks) if (isText(m)) readFonts(fonts, m)
+  return [...fonts.values()]
+}
+
 /** What a scene needs: its faces, its pictures at the CSS px they are drawn at, and its grain. */
 const read = (needs: Needs, scene: Scene): void => {
   for (const m of scene.marks) {
-    if (isText(m)) needs.fonts.set(fontKey(m.font), m.font)
+    if (isText(m)) readFonts(needs.fonts, m)
     if (m.paint?.effect !== undefined) grainsOf(needs, scene, m.paint.effect)
     if (!isImage(m)) continue
     const s = stretch(worldMatrix(scene, m) ?? [1, 0, 0, 1, 0, 0]) * scene.fit.scale

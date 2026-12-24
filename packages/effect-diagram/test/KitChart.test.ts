@@ -4,8 +4,10 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Geometry from "effect-diagram/Geometry"
 import * as Chart from "effect-diagram/kit/Chart"
 import * as Testing from "effect-diagram/testing/text"
+import * as Text from "effect-diagram/Text"
 import { Gantt, resolve as resolveGantt, timeSpan } from "effect-diagram/types/gantt"
 import type { Model_ as GanttModel } from "effect-diagram/types/gantt"
 import { resolve as resolveTimeline } from "effect-diagram/types/timeline"
@@ -29,6 +31,25 @@ describe("kit/Chart", () => {
       { x: undefined, y: [-2, 3] },
       { x: [0, 20], y: undefined }
     ])
+  })
+
+  it("holds a label's widest piece: the width no word breaks at, a hyphen being a place to break", () => {
+    const font: Text.Font = { family: "Geist ED", size: 14 }
+    const measure = Text.fromTables(
+      new Map([["Geist ED", { unitsPerEm: 14, ascent: 12, descent: -2, advance: () => 10 }]])
+    )
+    expect(Chart.widest(measure, font, "a well-known b")).toBe(50)
+    // A name is cut at its full stops, before one of them: `www.` and `example.` are pieces of it.
+    expect(Chart.widest(measure, font, "a www.example.com b")).toBe(80)
+    expect(Chart.widest(measure, font, "")).toBe(0)
+    // Any measure will do, one that knows nothing of words among them.
+    const plain: Text.Measure = ({ text }) => {
+      const width = 10 * text.length
+      const said = typeof text === "string" ? text : ""
+      return { width, height: 14, ascent: 12, lines: [said], widths: [width], truncated: false }
+    }
+    expect(Chart.widest(plain, font, "a well-known b")).toBe(50)
+    expect(Chart.arc).toBe(Geometry.arc)
   })
 
   it("puts sibling XY charts on one value axis, on round numbers, unless the axis is independent", () => {

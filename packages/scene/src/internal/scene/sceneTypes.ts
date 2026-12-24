@@ -545,14 +545,30 @@ const path = /*#__PURE__*/ (() =>
 export interface Path extends Of<typeof path> {}
 
 /** `Text.Font`, whose fields may be `undefined` too, as the type `Text.Font` allows. */
-const font: Schema.Codec<TextModule.Font> = /*#__PURE__*/ (() =>
+const _font = /*#__PURE__*/ (() =>
   TextModule.Font.mapFields((f) => ({
     ...f,
     weight: opt(f.weight.schema),
     style: opt(f.style.schema),
     lineHeight: opt(f.lineHeight.schema),
-    src: opt(f.src.schema)
+    src: opt(f.src.schema),
+    fallback: opt(f.fallback.schema)
   })))()
+const font: Schema.Codec<TextModule.Font> = _font
+
+const piece: Schema.Codec<TextModule.Piece> = /*#__PURE__*/ (() =>
+  Schema.Struct({
+    text: str,
+    width: num,
+    font: opt(_font.mapFields((f) => ({
+      ...f,
+      family: Schema.optionalKey(f.family),
+      size: Schema.optionalKey(f.size)
+    }))),
+    fill: opt(str),
+    pad: opt(pair),
+    span: num
+  }))()
 
 const text = /*#__PURE__*/ (() =>
   Schema.TaggedStruct("Text", {
@@ -565,6 +581,8 @@ const text = /*#__PURE__*/ (() =>
     lines: list(str),
     /** Each line's measured width in px, in the order of `lines`. */
     widths: list(num),
+    /** Each line's stretches, for words that are not all set one way (`Text.Span`). */
+    pieces: opt(list(list(piece))),
     /** The font the lines were measured in and are drawn in. */
     font,
     /** Which part of each line sits at `x`. */

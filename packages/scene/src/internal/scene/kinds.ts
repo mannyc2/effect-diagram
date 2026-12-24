@@ -85,12 +85,28 @@ export const fillOf = (m: Mark, palette: Scene.Scene["palette"]): string | undef
   return m.paint?.fill ?? (ink === undefined || Record.has(palette, ink) ? ink : "#000000")
 }
 
-/** Two texts of the same lines in the same face; of more than one line, set from the same side. */
+/** A piece's size as a share of its text's, which a mix of two sizes leaves as it is. */
+const shareOf = (t: Scene.Text, { font }: Text.Piece): number => (font?.size ?? t.font.size) / t.font.size
+
+/** Two texts whose lines are cut into the same pieces, each in the same face and colour; or that have none. */
+const samePieces = (a: Scene.Text, b: Scene.Text): boolean => {
+  if (a.pieces === b.pieces) return true
+  const own = Array.flatten(a.pieces ?? [])
+  const other = Array.flatten(b.pieces ?? [])
+  return own.length === other.length && Array.every(own, (p, i) => {
+    const q = other[i]
+    return q !== undefined && p.text === q.text && p.fill === q.fill && p.font?.family === q.font?.family &&
+      p.font?.weight === q.font?.weight && p.font?.style === q.font?.style && p.font?.src === q.font?.src &&
+      Math.abs(shareOf(a, p) - shareOf(b, q)) < 1e-9
+  })
+}
+
+/** Two texts of the same lines in the same face and pieces; of more than one line, set from the same side. */
 const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
   a.font.family === b.font.family && (a.font.weight ?? 400) === (b.font.weight ?? 400) &&
   (a.font.style ?? "normal") === (b.font.style ?? "normal") && a.font.src === b.font.src &&
   (a.anchor === b.anchor || a.lines.length <= 1) && a.lines.length === b.lines.length &&
-  a.widths.length === b.widths.length && Array.every(a.lines, (line, i) => line === b.lines[i])
+  a.widths.length === b.widths.length && Array.every(a.lines, (line, i) => line === b.lines[i]) && samePieces(a, b)
 
 const sameContours = (a: Scene.Outline, b: Scene.Outline): boolean =>
   a.fillRule === b.fillRule && a.contours.length === b.contours.length &&

@@ -161,6 +161,7 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   Array.forEach(scene.marks, (m) => {
     add(m.paint?.fill)
     add(m.paint?.stroke)
+    if (isText(m)) Array.forEach(Array.flatten(m.pieces ?? []), ({ fill }) => add(fill))
     wears(m.paint?.effect)
   })
   Array.forEach(scene.groups ?? [], (g) => wears(g.effect))

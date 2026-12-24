@@ -17,7 +17,8 @@ const reference = (advance: number): Text.Measure => (run) => {
   const { lineHeight = 1.2, size } = run.font
   const width = (line: string) => (Array.fromIterable(line).length * advance * size) / 16
   const lines: Array<string> = []
-  for (const p of String.split(run.text, "\n")) {
+  const text = typeof run.text === "string" ? run.text : Array.join(Array.map(run.text, (span) => span.text), "")
+  for (const p of String.split(text, "\n")) {
     let line = ""
     for (const w of String.split(p, " ")) {
       const next = line ? `${line} ${w}` : w
@@ -109,6 +110,24 @@ describe("TestTextMetrics", () => {
         const run: Text.Run = { text, font: { family: "Inter", size: 12 + (next() % 8) }, maxWidth, maxLines }
         expect(fast(run), Formatter.format(run)).toStrictEqual(slow(run))
       }
+    }))
+
+  it.effect("gives a text the room of its widest word or piece where it is to keep them whole", () =>
+    Effect.gen(function*() {
+      // 8 px a character: 10 characters go on a line of 80, 14 on one of 112.
+      const measure = yield* measureOf(8)
+      const run = { text: "to and fro transformation at a time", font: { family: "Inter", size: 16 }, maxWidth: 80 }
+      expect(measure(run).lines).toEqual(["to and fro", "transformation", "at a time"])
+      // The longest word, 14 characters, makes room for the words beside it too.
+      const words = measure({ ...run, text: "to and fro here transformation at a time", keep: "words" })
+      expect(words.lines).toEqual(["to and fro", "here", "transformation", "at a time"])
+      expect(measure({ ...run, text: "a b c d e f g transformation", keep: "words" }).lines)
+        .toEqual(["a b c d e f g", "transformation"])
+      // A piece ends after a hyphen: `trans-` is the widest of these, and 80 px have room for it.
+      expect(measure({ ...run, text: "a b c d e f g trans-form-ation", keep: "pieces" }).lines)
+        .toEqual(["a b c d e", "f g", "trans-form-ation"])
+      expect(measure({ ...run, text: "a b c d e f g trans-form-ation", maxWidth: 1, keep: "pieces" }).lines)
+        .toEqual(["a b c", "d e f", "g", "trans-form-ation"])
     }))
 
   it.effect("prepares one measure, made once", () =>

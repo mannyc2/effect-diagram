@@ -217,7 +217,7 @@ export const text = (
   const limit = o.maxWidth ?? (globalThis.Number.isFinite(c.maxW) ? c.maxW : undefined)
   const box = env.measure({ text: node.content, font, maxWidth: limit, maxLines: o.maxLines })
   const [w, h] = fit(c, box.width, box.height)
-  const { ascent, lines, widths } = box
+  const { ascent, lines, pieces, widths } = box
   const anchor = o.align ?? "start"
   const at = { x: setAt(anchor, w), y: ascent }
   const paint = paintFor(node, env.look) ?? {}
@@ -228,6 +228,7 @@ export const text = (
     ...at,
     lines,
     widths,
+    ...(pieces !== undefined && { pieces }),
     font,
     anchor,
     paint

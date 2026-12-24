@@ -310,6 +310,9 @@ const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
  */
 const readBack = (s: string): string => String.replace(s, NOT_XML, "")
 
+/** A line's spaces as they are drawn: a run of them as no-break ones, a tab as four. */
+const spaced = (line: string): string => String.replace(String.replaceAll(line, "\t", "    "), /\u00a0/g, " ")
+
 /** What a decoded text says: its title, its description, each line of text, and each mark's `data-mark`. */
 const said = (events: Events) => {
   const out = {
@@ -327,7 +330,7 @@ const said = (events: Events) => {
     } else if (isEnd(e)) open.pop()
     else if (isWords(e) && open.at(-1) === "title") out.title += e.text
     else if (isWords(e) && open.at(-1) === "desc") out.description += e.text
-    else if (isWords(e) && open.at(-1) === "tspan") out.lines.push(e.text)
+    else if (isWords(e) && open.at(-1) === "tspan") out.lines.push(spaced(e.text))
   }
   return out
 }
@@ -343,7 +346,7 @@ const misread = (w: Words) =>
     const want = {
       title: readBack(w.title || w.token),
       description: readBack(w.description),
-      lines: Array.filter(Array.map([w.text, w.label], (line) => readBack(line)), (line) => line !== ""),
+      lines: Array.filter(Array.map([w.text, w.label], (line) => spaced(readBack(line))), (line) => line !== ""),
       marks: Array.map(ids, (id) => readBack(id)).sort()
     }
     const got = said(events.success)

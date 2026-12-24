@@ -1,20 +1,23 @@
 /**
  * Font files read with `FileSystem`, which no page can: a host's own faces for measuring and for embedding in the SVG
  * and PNG files the bins write. Each family's file is read once, when the layer is built; its tables come from the
- * file itself (TrueType or OpenType: `head`, `hhea`, `hmtx` and a Unicode `cmap`; no kerning). A family the files do
+ * file itself (TrueType or OpenType: `head`, `hhea`, `hmtx`, `OS/2` and a Unicode `cmap`; no kerning). A family the files do
  * not name measures as the bundled default face and embeds Geist only when its family matches Geist. Paths come from
  * flags or options, never the environment.
  *
  * @stability unstable
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import { asciiOf, familyOf } from "./internal/scene/text.ts"
 import * as Text from "./Text.ts"
 
 const MAX_CP = 0x10ffff
@@ -168,11 +171,19 @@ const directory = (v: DataView): Parse<ReadonlyMap<string, Span>> =>
     return dir
   })
 
+/** A file's face: its tables, the weight and the slant it says it has, and the file as a data URL. */
+interface Face {
+  readonly table: Text.Table
+  readonly weight: number
+  readonly style: "normal" | "italic"
+  readonly src: string
+}
+
 /**
- * A face's tables copied out of its file, so its bytes can be released: every read bounded by its own table's span,
- * so a short or lying file is a reason, never an exception.
+ * A face read out of its file, so its bytes can be released: every read bounded by its own table's span, so a short or
+ * lying file is a reason, never an exception.
  */
-const parse = (bytes: Uint8Array): Parse<Text.Table> =>
+const parse = (bytes: Uint8Array): Parse<Omit<Face, "src">> =>
   Result.gen(function*() {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     const dir = yield* directory(v)
@@ -195,24 +206,24 @@ const parse = (bytes: Uint8Array): Parse<Text.Table> =>
     for (let i = 0; i < metrics; i++) advances[i] = v.getUint16(hmtx.at + i * 4)
     const notdef = advances[0] ?? 0
     const last = metrics - 1
+    const advance = (cp: number) => {
+      const g = lookup(cp)
+      return g === undefined ? notdef : advances[g < last ? g : last] ?? notdef
+    }
+    const os2 = dir.get("OS/2")
     return {
-      unitsPerEm,
-      ascent: v.getInt16(hhea.at + 4),
-      descent: v.getInt16(hhea.at + 6),
-      advance: (cp: number) => {
-        const g = lookup(cp)
-        return g === undefined ? notdef : advances[g < last ? g : last] ?? notdef
+      table: {
+        unitsPerEm,
+        ascent: v.getInt16(hhea.at + 4),
+        descent: v.getInt16(hhea.at + 6),
+        advance,
+        has: (cp: number) => lookup(cp) !== undefined,
+        ascii: asciiOf(advance)
       },
-      kern: () => 0
+      weight: os2 === undefined || os2.at + 6 > os2.end ? 400 : v.getUint16(os2.at + 4),
+      style: head.at + 46 <= head.end && (v.getUint16(head.at + 44) & 2) !== 0 ? "italic" as const : "normal" as const
     }
   })
-
-/** A face's tables, or a `FontError` that names the file and the table that does not read. */
-const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect<Text.Table, Text.FontError> =>
-  Effect.mapError(
-    Effect.fromResult(parse(bytes)),
-    (reason) => new Text.FontError({ family, reason: `${file}: ${reason}` })
-  )
 
 /** Font MIME type from container magic bytes rather than filename extension. */
 const mimeOf = (bytes: Uint8Array): string => {
@@ -231,16 +242,36 @@ const loadFace =
   /*#__PURE__*/ (() =>
     Effect.fn("effect-diagram/FontFiles/loadFace")(function*(fs: FileSystem.FileSystem, family: string, file: string) {
       const bytes = yield* Effect.mapError(fs.readFile(file), (e) => new Text.FontError({ family, reason: e.message }))
-      const table = yield* tableOf(family, file, bytes)
-      return { table, src: `data:${mimeOf(bytes)};base64,${Base64.encode(bytes)}` }
+      const face = yield* Effect.mapError(
+        Effect.fromResult(parse(bytes)),
+        (reason) => new Text.FontError({ family, reason: `${file}: ${reason}` })
+      )
+      return { ...face, src: `data:${mimeOf(bytes)};base64,${Base64.encode(bytes)}` }
     }))()
 
+type Cut = Pick<Text.Font, "style" | "weight">
+
+/** How far a weight is from the one asked for, as CSS counts: first that way in which it is to be looked for. */
+const away = (weight: number, asked: number): number => {
+  const over = weight - asked
+  const near = asked > 500 || (asked >= 400 && weight <= 500) ? over >= 0 : over <= 0
+  return Math.abs(over) + (near ? 0 : asked <= 500 && weight > 500 ? 2000 : 1000)
+}
+
+/** A family's face for a font: of its slant where there is one, then of the nearest weight. */
+const faceOf = (faces: Array.NonEmptyReadonlyArray<Face>, { style = "normal", weight = 400 }: Cut): Face =>
+  Array.min(
+    faces,
+    Order.mapInput(Order.Number, (face: Face) => (face.style === style ? 0 : 1e4) + away(face.weight, weight))
+  )
+
 /**
- * The `Fonts` service from font files by family; other families measure as the bundled default face.
+ * The `Fonts` service from font files by family: one file, or one for each weight and slant, which the files themselves
+ * say; other families measure as the bundled default face.
  * @stability unstable
  */
 export const layer = (
-  files: Readonly<Record<string, string>>
+  files: Readonly<Record<string, string | Array.NonEmptyReadonlyArray<string>>>
 ): Layer.Layer<Text.Fonts, Text.FontError, FileSystem.FileSystem> =>
   Layer.effect(
     Text.Fonts,
@@ -248,20 +279,26 @@ export const layer = (
       const fs = yield* FileSystem.FileSystem
       const loaded = yield* Effect.forEach(
         Record.toEntries(files),
-        ([family, file]) => Effect.map(loadFace(fs, family, file), (face) => [family, face] as const),
+        ([family, own]) =>
+          Effect.map(
+            Effect.forEach(typeof own === "string" ? Array.of(own) : own, (file) => loadFace(fs, family, file), {
+              concurrency: 8
+            }),
+            (faces) => [family, faces] as const
+          ),
         { concurrency: 8 }
       )
-      const faces = Record.fromEntries(loaded)
+      const families = Record.fromEntries(loaded)
       return Text.Fonts.of({
         table: (font) =>
-          Option.match(Record.get(faces, font.family), {
+          Option.match(Record.get(families, font.family), {
             onNone: () => Text.fontsBuiltin.table(font),
-            onSome: (face) => Effect.succeed(face.table)
+            onSome: (faces) => Effect.succeed(familyOf((weight, style) => faceOf(faces, { weight, style }).table))
           }),
         inline: (font) =>
-          Option.match(Record.get(faces, font.family), {
+          Option.match(Record.get(families, font.family), {
             onNone: () => Text.fontsBuiltin.inline(font),
-            onSome: (face) => Effect.succeed({ ...font, src: face.src })
+            onSome: (faces) => Effect.succeed({ ...font, src: faceOf(faces, font).src })
           })
       })
     })

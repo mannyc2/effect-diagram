@@ -8,6 +8,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Geometry from "effect-diagram/Geometry"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { boxOfAll } from "../../scene/src/internal/geometry/box.ts"
 import * as Anchors from "../../scene/src/internal/visual/anchors.ts"
@@ -139,6 +141,17 @@ describe("Geometry paths", () => {
     Geometry.lineTo(line, 3, 0)
     expect(line).toEqual([0, 0, 1, 0, 2, 0, 3, 0])
     close(Geometry.flatten(line, 3), [0, 0, 1, 0, 2, 0, 3, 0])
+  })
+})
+
+describe("Geometry arcs", () => {
+  it("draws a quarter turn from twelve o'clock as one cubic, from the arc's own start or a chain's end", () => {
+    // A circle of 10 round 20, 20: its handles are 10 × 0.5523 long.
+    const quarter = Geometry.arc([], 20, 20, 10, 0, Math.PI / 2)
+    expect(Array.map(quarter, (n) => Number.round(n, 3))).toEqual([20, 10, 25.523, 10, 30, 14.477, 30, 20])
+    expect(Geometry.arc([20, 10], 20, 20, 10, 0, Math.PI / 2)).toEqual(quarter)
+    // Three quarters of a turn are three cubics.
+    expect(Geometry.arc([], 20, 20, 10, 0, 1.5 * Math.PI)).toHaveLength(2 + 3 * 6)
   })
 })
 

@@ -9,7 +9,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { applyXY, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
 import { boxOfAll, center, spot, union } from "../geometry/box.ts"
-import { bernstein, closeExplicitly, evalAt, KAPPA, lineTo, segmentsOf, split } from "../geometry/cubic.ts"
+import { bernstein, boxOutline, closeExplicitly, evalAt, KAPPA, lineTo, segmentsOf, split } from "../geometry/cubic.ts"
 import { rayRings } from "../geometry/ray.ts"
 import { deg, type Vec } from "../geometry/vec.ts"
 import { isBoxed, isEllipse, isPath, isText, matchClip } from "./guards.ts"
@@ -70,23 +70,6 @@ export const closedAll = (o: Outline): Outline => ({
   contours: Array.map(o.contours, (c) => (c.closed ? c : { ...c, closed: true }))
 })
 
-/** A box's outline, clockwise from the top left, its corners rounded as quarter ellipses. */
-const rectOutline = (x: number, y: number, w: number, h: number, radius: number): Array<number> => {
-  const r = Math.max(0, Math.min(radius, w / 2, h / 2))
-  const k = r * KAPPA
-  const o = [x + r, y]
-  const corner = (...c: Array<number>) => r > 0 && o.push(...c)
-  lineTo(o, x + w - r, y)
-  corner(x + w - r + k, y, x + w, y + r - k, x + w, y + r)
-  lineTo(o, x + w, y + h - r)
-  corner(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h)
-  lineTo(o, x + r, y + h)
-  corner(x + r - k, y + h, x, y + h - r + k, x, y + h - r)
-  lineTo(o, x, y + r)
-  corner(x, y + r - k, x + r - k, y, x + r, y)
-  return o
-}
-
 /** A text mark's box: from above the first baseline to below the last. */
 export const textBox = (m: Scene.Text): Box => {
   // pattern-exception: PAT-04 — every text mark's box, in every bounds and lint (bench: widest line of 200k marks, 1.4 ms native reduce, 2.9 ms Array.reduce)
@@ -116,7 +99,7 @@ const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<n
 /** A clip as an outline, in the space of what it cuts. */
 export const clipOutline: (c: Scene.ClipShape) => Outline = /*#__PURE__*/ matchClip({
   Outline: (c) => c.outline,
-  Rect: (c) => one(rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true),
+  Rect: (c) => one(boxOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true),
   Ellipse: (c) => one(ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), true)
 })
 
@@ -160,7 +143,7 @@ export const outline = (mark: Mark, segments?: number): Outline => {
   if (isEllipse(mark)) return one(finer(ellipseOutline(mark.cx, mark.cy, mark.rx, mark.ry), segments), true)
   const b = square(mark)
   const r = isBoxed(mark) ? mark.radius ?? 0 : 0
-  return one(finer(rectOutline(b.x, b.y, b.width, b.height, r), segments), true)
+  return one(finer(boxOutline(b.x, b.y, b.width, b.height, r), segments), true)
 }
 
 /** A mark's outline as it is drawn: a path's own, uncopied; any other mark's made from its shape. */

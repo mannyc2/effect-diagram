@@ -10,6 +10,7 @@ import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Problem from "@effect-diagram/doc/Problem"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type { Pie } from "./model.ts"
@@ -23,11 +24,11 @@ const at = (cx: number, cy: number, r: number, a: number): S.At => [cx + Math.si
 /** A wedge, or a ring's segment, as a closed outline. */
 const wedge = (cx: number, cy: number, r: number, hole: number, from: number, to: number) => {
   const start = at(cx, cy, r, from)
-  const rim = Chart.arc([...start], cx, cy, r, from, to)
+  const rim = Geometry.arc([], cx, cy, r, from, to)
   if (hole <= 0) {
     return D.lines([cx, cy], ...start).concat(rim.slice(2)).concat(D.lines([...at(cx, cy, r, to)], cx, cy).slice(2))
   }
-  return D.lines(Chart.arc(D.lines(rim, ...at(cx, cy, hole, to)), cx, cy, hole, to, from), ...start)
+  return D.lines(Geometry.arc(D.lines(rim, ...at(cx, cy, hole, to)), cx, cy, hole, to, from), ...start)
 }
 
 /** Whether a box centred at (x, y) from the centre lies inside the ring's wedge from `from` to `to`. */
@@ -211,7 +212,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
     s.path(of, "", wedge(x, y, r, hole, from, end), { fill, stroke: "canvas", strokeWidth: m.stroke.edge }, said)
     // Every slice has its rim, drawn where the slice is under 3:1 on the canvas: a palette changes paint, not marks.
     const stroke = ink.ratio(fill, "canvas") < 3 ? "edge" : "none"
-    const rim = Chart.arc([...at(x, y, r, from)], x, y, r, from, end)
+    const rim = Geometry.arc([], x, y, r, from, end)
     s.path(of, "rim", rim, { fill: "none", stroke, strokeWidth: m.stroke.border }, { role: "decoration" })
     if (slots.length > 8) continue
     const share = s.words(percent, "caption", { weight: 600, fill: style.color ?? s.onFill(fill) })

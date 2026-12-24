@@ -53,9 +53,8 @@ import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Assets from "./internal/render/assets.ts"
 import { toDataUrl } from "./internal/render/dataUrl.ts"
-import { fontKey } from "./internal/render/faces.ts"
 import { safeHref as safeHrefOf } from "./internal/svg/escape.ts"
-import { containerRules, css, facesOf, fontsOf } from "./internal/svg/style.ts"
+import { containerRules, css, facesOf } from "./internal/svg/style.ts"
 import { writeSvg } from "./internal/svg/writer.ts"
 import type { Options } from "./internal/svg/writer.ts"
 
@@ -94,14 +93,9 @@ export const writeWithFonts: {
   isScene,
   /*#__PURE__*/ Effect.fn("effect-diagram/Svg/writeWithFonts")(
     function*(scene: Scene.Scene, options: Omit<Options, "font"> = {}) {
-      const fonts = yield* Text.Fonts
-      const used = fontsOf(scene)
-      const src = new Map<string, string | undefined>()
-      for (const f of used) {
-        const k = fontKey(f)
-        if (!src.has(k)) src.set(k, (yield* fonts.inline(f)).src)
-      }
-      return write(scene, { ...options, font: facesOf(Array.map(used, (f) => ({ ...f, src: src.get(fontKey(f)) }))) })
+      const { inline } = yield* Text.Fonts
+      const fonts = yield* Effect.forEach(Scene.fontsOf(scene), (f) => inline(f), { concurrency: 8 })
+      return write(scene, { ...options, font: facesOf(fonts) })
     }
   )
 )

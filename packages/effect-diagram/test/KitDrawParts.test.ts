@@ -52,3 +52,26 @@ describe("kit/Draw partsOf", () => {
     expect(Fs.existsSync(Path.join(types, "flowchart/visual.ts"))).toBe(false)
   })
 })
+
+describe("kit/Draw's words", () => {
+  const font: Text.Font = { family: "Geist ED", size: 14 }
+  /** Every character 10 px wide, words told apart by spaces and hyphens. */
+  const measure = Text.fromTables(
+    new Map([["Geist ED", { unitsPerEm: 14, ascent: 12, descent: -2, advance: () => 10 }]])
+  )
+
+  it("wraps at the width, or at the longest word where that is wider", () => {
+    const long = D.wrapWhole(measure, "a incomprehensible b", font, 30)
+    expect(long).toMatchObject({ lines: ["a", "incomprehensible", "b"], width: 160 })
+    expect(D.wrapWhole(measure, "aa bb cc", font, 50).lines).toEqual(["aa bb", "cc"])
+    expect(D.wrapWhole(measure, "aa bb cc", font, Infinity).lines).toEqual(["aa bb cc"])
+    expect(D.wrapWhole(measure, "aa bb cc", font).lines).toEqual(["aa bb cc"])
+  })
+
+  it("puts a halo round a label where its anchor puts it, 3 px wider each side and 1 px taller unless told", () => {
+    const box = measure({ text: "abcd", font })
+    expect(D.textBox(box, 100, 20, "start")).toEqual([97, 19, 46, box.height + 2])
+    expect(D.textBox(box, 100, 20, "middle")).toEqual([77, 19, 46, box.height + 2])
+    expect(D.textBox(box, 100, 20, "end", 5, 2)).toEqual([55, 18, 50, box.height + 4])
+  })
+})

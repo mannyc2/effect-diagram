@@ -13,7 +13,7 @@ import { type ElementOptions, elementsAt, faceOf } from "./elements.ts"
 import { fontStack, idOf, num, safeFontSrc, xml } from "./escape.ts"
 import { canvasOf, type Place } from "./near.ts"
 import { PREFIX, write, type Writer, writerOf } from "./paint.ts"
-import { css, face, facesOf, fontsOf } from "./style.ts"
+import { css, face, facesOf } from "./style.ts"
 
 export interface Options extends ElementOptions {
   readonly scheme?: Look.Scheme | undefined
@@ -68,7 +68,7 @@ export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string, a
   const w = writerOf(scene.palette, options.colorMode === "literal", options.scheme === "dark")
   const { backing, nodes } = elementsAt(scene, options, at)
   const body = Array.join(Array.map(backing === undefined ? nodes : [backing, ...nodes], (n) => write(w, n)), "")
-  const { palette, style } = styleOf(w, options, fontsOf(scene), faceOf(scene))
+  const { palette, style } = styleOf(w, options, Scene.fontsOf(scene), faceOf(scene))
   const desc = scene.description === "" ? "" : `<desc id="${PREFIX}:desc">${xml(scene.description)}</desc>`
   const size = options.size === "none" ? "" : options.size === "fill" ?
     ` width="100%"`

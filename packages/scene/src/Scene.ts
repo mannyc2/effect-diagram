@@ -23,6 +23,7 @@
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
+import type { Font } from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
 import * as Combiner from "effect/Combiner"
 import { constTrue, dual } from "effect/Function"
@@ -436,6 +437,9 @@ export const worldTransform: {
  * this as its `manifest`, so a film reads no frame twice; `dynamic` (false unless given) says frames may name more.
  */
 export const manifestOf: (scenes: Iterable<Scene>, dynamic?: boolean) => Manifests.Manifest = Manifests.manifestOf
+
+/** The fonts a scene's words are set in, each family, weight and style once: what a writer has a file for. */
+export const fontsOf: (scene: Scene) => ReadonlyArray<Font> = Manifests.fontsOf
 
 /**
  * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the

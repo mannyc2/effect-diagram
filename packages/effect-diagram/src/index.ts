@@ -7,9 +7,9 @@
  * pages use deep imports. The barrel leaves out everything under `Board/`, `fonts/`, `kit/`, `testing/`, `types/` and
  * `ui/`, and these modules, reached by their paths only: `A11y`, `Actor`, `Agent`, `AgUi`, `Assets`, `BoardView`,
  * `Cli`, `DragTarget`, `DragTesting`, `Elk`, `Film`, `FontFiles`, `FrameClock`, `Frames`, `Geometry`, `GraphView`,
- * `Host`, `HostTesting`, `Layers`, `Manner`, `Mix`, `Move`, `Order`, `Page`, `Player`, `Png`, `Pose`, `Position`,
- * `Preferences`, `Script`, `ScriptTesting`, `Signal`, `Stage`, `ToolState`, `Types`, `Units`, `Video` and `View`
- * (layers.test.ts holds this list to the folder). Of those, modules whose types expose a module Effect 4 marks
+ * `Host`, `HostTesting`, `Layers`, `Manner`, `Mix`, `Move`, `Order`, `Page`, `Pen`, `Player`, `Png`, `Pose`,
+ * `Position`, `Preferences`, `Script`, `ScriptTesting`, `Signal`, `Stage`, `ToolState`, `Types`, `Units`, `Video` and
+ * `View` (layers.test.ts holds this list to the folder). Of those, modules whose types expose a module Effect 4 marks
  * unstable are tagged unstable: `Agent`, `Assets`, `Cli`, `FontFiles`, `GraphView`, `Layers`, `Png`, `Video` and
  * `testing`; so is `AgUi`, built on Effect's experimental AG-UI modules. Each step of the rewrite adds its modules
  * here.

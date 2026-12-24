@@ -306,7 +306,7 @@ describe("Motion", () => {
       const scene = Scene.overlay(wide, [dot])
       const tl = Motion.timeline([
         { _tag: "Show", scene },
-        { _tag: "Along", mark: "dot", through: ["nodes/a", "nodes/e"], duration: 1000 },
+        { _tag: "Along", targets: ["dot"], through: ["nodes/a", "nodes/e"], duration: 1000 },
         { _tag: "Hold", duration: 500 }
       ])
       const dotAt = (time: number) => centre(Scene.bounds(Array.filter(tl.at(time).marks, (m) => m.id === "dot")))
@@ -319,7 +319,7 @@ describe("Motion", () => {
       // `to` trims the path: a quarter of the way, then it stays.
       const short = Motion.timeline([
         { _tag: "Show", scene },
-        { _tag: "Along", mark: "dot", through: ["nodes/a", "nodes/e"], to: 0.25, duration: 100 }
+        { _tag: "Along", targets: ["dot"], through: ["nodes/a", "nodes/e"], to: 0.25, duration: 100 }
       ])
       expect(centre(Scene.bounds(Array.filter(short.at(100).marks, (m) => m.id === "dot"))).x).toBeCloseTo(
         a.x + (e.x - a.x) / 4,

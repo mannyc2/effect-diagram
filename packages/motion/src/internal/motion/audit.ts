@@ -7,23 +7,26 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
+import type { Spot } from "./place.ts"
 import { presetOf } from "./presets.ts"
 import type * as Motion from "./step.ts"
-import { isStart, isStep, picksIn, type Spot } from "./step.ts"
+import { isStep, picksIn } from "./step.ts"
 import { picker } from "./targets.ts"
-import { clipsOf, insideOf } from "./timeline.ts"
+import { insideOf } from "./timeline.ts"
 
 const isShow = /*#__PURE__*/ isStep("Show")
 const isReveal = /*#__PURE__*/ isStep("Reveal")
 const isHide = /*#__PURE__*/ isStep("Hide")
-const isAlong = /*#__PURE__*/ isStep("Along")
 const isCamera = /*#__PURE__*/ isStep("Camera")
 const isOverlay = /*#__PURE__*/ isStep("Overlay")
-const isCue = /*#__PURE__*/ isStart("Cue")
+const isFlash = /*#__PURE__*/ isStep("PassingFlash")
+const isCircle = /*#__PURE__*/ isStep("Circumscribe")
+const isCue = /*#__PURE__*/ Data.taggedEnum<Motion.Start>().$is("Cue")
 
 /** What `audit` checks against: how often it looks, the least text size, and the box text keeps to. */
 export interface AuditOptions {
@@ -153,10 +156,11 @@ const behind = (
   problem: Problem.Problem
 ): Option.Option<Spot> => {
   const mark = textOf(scene, problem)
-  const acts = ({ start, step }: Spot): boolean => {
-    if (mark === undefined || isCamera(step)) return false
-    if (!isOverlay(step)) return Array.some(namesOf(step), ([name]) => picker(scene, name)(mark))
-    const drawn = (step.scene ?? step.at)(time - start)
+  // A flash and a circle are drawn around what they name, and change nothing of it.
+  const acts = ({ names, start, step }: Spot): boolean => {
+    if (mark === undefined || isCamera(step) || isFlash(step) || isCircle(step)) return false
+    if (!isOverlay(step)) return Array.some(names, (name) => picker(scene, name)(mark))
+    const drawn = step.at(time - start)
     return Array.some(Scene.isScene(drawn) ? drawn.marks : drawn, (m) => m.id === mark.id)
   }
   const working = Array.filter(spots, (s) => atWork(s, time))
@@ -166,17 +170,9 @@ const behind = (
   )
 }
 
-/** The names a step gives, each with where it is in the step. */
-const namesOf = (step: Spot["step"]): ReadonlyArray<readonly [name: string, at: string]> => {
-  const all = (names: ReadonlyArray<string>, at: string) => Array.map(names, (name, j) => [name, `${at}/${j}`] as const)
-  if ("targets" in step) return all(step.targets, "/targets")
-  if (isAlong(step)) return [[step.mark, "/mark"]]
-  return isCamera(step) && typeof step.frame !== "string" && !("width" in step.frame) ? all(step.frame, "/frame") : []
-}
-
 /** What a step names that nothing has: a preset no timeline knows, a target or a cue word that is not there. */
 const missing = (
-  { path, step }: Spot,
+  { names, path, step }: Spot,
   scene: Scene.Scene,
   { narration = [], presets }: Motion.TimelineOptions
 ): ReadonlyArray<Problem.Problem> => {
@@ -186,10 +182,17 @@ const missing = (
     ...(typeof preset === "string" && presetOf(preset, presets) === undefined
       ? [Problem.make("unknown-preset", `${path}/preset`, `no preset is named ${preset}`)]
       : []),
-    ...Array.map(
-      Array.filter(namesOf(step), ([name]) => !picksIn(scene, name)),
-      ([name, at]) => Problem.make("dangling-ref", `${path}${at}`, `nothing is named ${name}`)
-    ),
+    // A selection's names are of marks that are there.
+    ...Array.flatMap(names, (name, i) =>
+      picksIn(scene, name)
+        ? []
+        : [
+          Problem.make(
+            "dangling-ref",
+            `${path}/${isCamera(step) ? "frame" : "targets"}/${i}`,
+            `nothing is named ${name}`
+          )
+        ]),
     ...(cue !== undefined && !Array.some(narration, (w) => w.word === cue)
       ? [Problem.make("dangling-ref", `${path}/start/word`, `the narration never says ${cue}`)]
       : [])
@@ -199,19 +202,20 @@ const missing = (
 /**
  * A timeline's problems with the times they show: text the camera shrinks under `minText`, text outside the safe
  * area (text wholly outside the frame is not checked, nor, while the camera zooms in on a subject, text off it),
- * presets, targets and cue words that name nothing; each at the clip behind it (the timeline's own default preset is
- * no clip's); in order of when they start.
+ * presets, targets and cue words that name nothing; each at the step behind it (the timeline's own default preset is
+ * no step's); in order of when they start.
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const { focus, options: own, settled, spots } = insideOf(timeline)
   const frame = timeline.viewport ?? own.viewport
   const safeArea = options.safeArea ?? (frame === undefined ? undefined : Viewport.safeBox(frame))
   const lint: Scene.LintOptions = { minText: options.minText, safeArea }
-  const clips = clipsOf(timeline)
-  const finding = (start: number, end: number, problem: Problem.Problem, spot?: Spot): Motion.Finding => {
-    const clipId = spot === undefined ? undefined : clips[spot.top]?.id
-    return { start, end, problem, ...(clipId !== undefined && { clipId }) }
-  }
+  const finding = (start: number, end: number, problem: Problem.Problem, spot?: Spot): Motion.Finding => ({
+    start,
+    end,
+    problem,
+    ...(spot !== undefined && { clipId: spot.id })
+  })
   const { reveal } = own
   const fallback = typeof reveal === "string" && presetOf(reveal, own.presets) === undefined
     ? [finding(0, timeline.durationMs, Problem.make("unknown-preset", "/reveal", `no preset is named ${reveal}`))]

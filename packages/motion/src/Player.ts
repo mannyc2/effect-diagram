@@ -45,11 +45,10 @@ import * as SynchronizedRef from "effect/SynchronizedRef"
 import { FrameClock } from "./FrameClock.ts"
 import * as Carry from "./internal/motion/carry.ts"
 import * as Clips from "./internal/motion/clip.ts"
-import * as Compiled from "./internal/motion/compile.ts"
 import * as Meter from "./internal/motion/meter.ts"
 import { Presets } from "./internal/motion/presets.ts"
 import type * as Motion from "./internal/motion/step.ts"
-import { type Anchor, type Clip, ms, protoOf, type Source } from "./internal/motion/step.ts"
+import { type Clip, ms, protoOf } from "./internal/motion/step.ts"
 import * as Timelines from "./internal/motion/timeline.ts"
 import { Preferences } from "./Preferences.ts"
 
@@ -112,9 +111,7 @@ const FRAMES = 64
 const EVENTS = 1024
 
 interface Model {
-  readonly spec: Source
   readonly timeline: Motion.Timeline
-  readonly clips: ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }>
   readonly timeMs: number
   readonly rate: number
   readonly status: Status
@@ -123,11 +120,6 @@ interface Model {
   /** Clips started and labels reached, by id (`label:<name>` for a label). */
   readonly told: ReadonlySet<string>
   readonly carry: { readonly velocity: ReadonlyMap<string, Carry.Channels>; readonly settleMs: number } | undefined
-}
-
-const modelOf = (spec: Source, m: Omit<Model, "spec" | "timeline" | "clips">): Model => {
-  const timeline = Compiled.compile(spec)
-  return { ...m, spec, timeline, clips: Timelines.clipsOf(timeline) }
 }
 
 const stateOf = (m: Model): PlaybackState => ({
@@ -146,7 +138,7 @@ const reached = (m: Model, t: number, strict: boolean): readonly [ReadonlySet<st
   const told = new Set(m.told)
   const out: Array<PlayerEvent> = []
   const due = (at: number) => (strict ? at < t : at <= t)
-  for (const c of m.clips) {
+  for (const c of Timelines.insideOf(m.timeline).spots) {
     if (told.has(c.id) || !due(c.start)) continue
     told.add(c.id)
     if (!strict) out.push({ _tag: "Started", clipId: c.id, timeMs: c.start })
@@ -182,12 +174,10 @@ const PlayerProto = /*#__PURE__*/ protoOf(json, { [TypeId]: TypeId })
 /** Whether a value is a player. */
 export const isPlayer = (u: unknown): u is Player => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
-const specFor = (u: Clip | Motion.Timeline | undefined, options: Motion.TimelineOptions): Source =>
-  u === undefined
-    ? { entries: [], options }
-    : Clips.isClip(u)
-    ? { entries: [{ clip: u, position: undefined }], options }
-    : Compiled.sourceWith(Compiled.sourceOf(u), options)
+const timelineFor = (u: Clip | Motion.Timeline | undefined, options: Motion.TimelineOptions): Motion.Timeline =>
+  Timelines.isTimeline(u)
+    ? Timelines.extended(u, [], options)
+    : Timelines.timeline(u === undefined ? [] : [u.step], options)
 
 /**
  * A player for `initial` (nothing unless given), in the scope: playing from its start unless `autoplay` is false,
@@ -207,14 +197,15 @@ export const make: (
       ...(Record.isEmptyRecord(presets) ? {} : { presets }),
       ...(options?.viewport === undefined ? {} : { viewport: options.viewport })
     }
-    const first = modelOf(specFor(initial, extra), {
+    const first: Model = {
+      timeline: timelineFor(initial, extra),
       timeMs: 0,
       rate: 1,
       status: options?.autoplay === false ? "idle" : "playing",
       last: undefined,
       told: new Set(),
       carry: undefined
-    })
+    }
     const frames = yield* PubSub.sliding<Scene.Scene>({ capacity: FRAMES, replay: 1 })
     const events = yield* PubSub.sliding<PlayerEvent>(EVENTS)
     const state = yield* SubscriptionRef.make(stateOf(first))
@@ -317,14 +308,9 @@ export const make: (
       append: (more: Clip | Motion.Timeline) =>
         updateNow((m, now) => {
           // Once settled, what follows starts where the player stands, not back at the last group's tail.
-          const position: Anchor | undefined = m.status === "settled"
-            ? { _tag: "Absolute", atMs: m.timeMs }
-            : undefined
-          const spec: Source = {
-            ...m.spec,
-            entries: [...m.spec.entries, { clip: Clips.clipOf(more), position }]
-          }
-          const next = modelOf(spec, m)
+          const { step } = Clips.clipOf(more)
+          const start = step.start ?? (m.status === "settled" ? { _tag: "At" as const, time: m.timeMs } : undefined)
+          const next: Model = { ...m, timeline: Timelines.extended(m.timeline, [{ ...step, start }]) }
           const status: Status = m.status === "settled" ? (atEnd(next, m.timeMs) ? "settled" : "playing") : m.status
           return [{ ...next, status, last: status === "playing" && m.status !== "playing" ? now : m.last }, [], false]
         }),
@@ -353,14 +339,11 @@ export const make: (
                   : new Map<string, Carry.Channels>())
             )
             const clip = Clips.clipOf(more)
-            const spec: Source = {
-              entries: [
-                { clip: Clips.show(now), position: { _tag: "Absolute", atMs: 0 } },
-                { clip, position: undefined }
-              ],
-              options: m.spec.options
-            }
-            const next = modelOf(spec, {
+            const next: Model = {
+              timeline: Timelines.timeline(
+                [Clips.show(now).step, clip.step],
+                Timelines.insideOf(m.timeline).options
+              ),
               timeMs: 0,
               rate,
               status: "playing",
@@ -369,7 +352,7 @@ export const make: (
               carry: velocity.size === 0
                 ? undefined
                 : { velocity, settleMs: Number.clamp(clip.durationMs, { minimum: 150, maximum: 400 }) }
-            })
+            }
             return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
           }, "cut")),
       awaitSettled: Effect.raceFirst(

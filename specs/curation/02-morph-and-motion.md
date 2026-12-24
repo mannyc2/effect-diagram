@@ -948,7 +948,8 @@ stays a failure until it is built or the user strikes it.
 | `morph/Morph`   | `Match`                                                                                                                          | Named in the sheets outside the blocks      |
 | `morph/Morph`   | `BlendOptions`, `State`, `blendTransforms`, `poses`                                                                              | In no sheet: as built (M0–M5), not reviewed |
 | `motion/Motion` | `Curve`, `PosePreset`, `Preset`, `PresetName`, `Stagger`, `Start`, `Step`, `TimelineOptions`, `parallel`, `sequence`, `timeline` | Named in the sheets outside the blocks      |
-| `motion/Motion` | `Anchor`, `ClipSpec`, `KeyframeSpec`, `Spec`, `StaggerOptions`, `TargetSpec`, `fromSpec`, `windows`                              | In no sheet: as built (M0–M5), not reviewed |
+| `motion/Motion` | `KeyframeSpec`, `Spec`, `StaggerOptions`, `fromSpec`, `windows`                                                                  | In no sheet: as built (M0–M5), not reviewed |
+| `motion/Motion` | `StepSpec`                                                                                                                       | One language for timelines                  |
 | `motion/Player` | `TypeId`, `make`                                                                                                                 | Named in the sheets outside the blocks      |
 | `motion/Player` | `isPlayer`                                                                                                                       | In no sheet: as built (M0–M5), not reviewed |
 | `motion/Signal` | `Extrapolate`                                                                                                                    | Named in the sheets outside the blocks      |

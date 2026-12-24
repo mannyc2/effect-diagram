@@ -25,6 +25,9 @@ export interface State {
   readonly trim: number | undefined
 }
 
+/** A target as it is drawn: what a step does to it is told against this. */
+export const REST: State = { pose: undefined, opacity: 1, blur: 0, wipe: undefined, trim: undefined }
+
 /** A preset made ready to play: its pose and its curve built once, and whether it moves anything (else it only fades or draws). */
 export interface Entrance {
   readonly pose: (p: number) => Scene.Pose | undefined
@@ -91,12 +94,12 @@ const between = (from: Scene.Pose, to: Scene.Pose): (p: number) => Scene.Pose =>
   return (p) => mix([1 - p, p])
 }
 
-/** A preset ready to play for the `index`th target of a step `duration` ms long, along `easing` when the step gives one. */
+/** A preset ready to play for the `index`th target of a step `duration` ms long, along `curve` when the step gives one. */
 export const entrance = (
   p: Look.PosePreset,
   duration: number,
   index: number,
-  easing: Motion.Curve | undefined
+  curve: Motion.Curve | undefined
 ): Entrance => {
   const from = p.from !== undefined && p.alternate === true && index % 2 === 1 ? mirrored(p.from) : p.from
   const blur = nonNeg(p.blur, 0)
@@ -107,7 +110,7 @@ export const entrance = (
     wipe: p.wipe,
     draw: p.draw === true,
     fade: clamp01(p.fade ?? 1),
-    ease: curveOf(easing ?? p.easing, duration),
+    ease: curveOf(curve ?? p.easing, duration),
     kinetic: !still(from ?? {}) || blur > 0 || p.wipe !== undefined
   }
 }
@@ -127,18 +130,28 @@ export const entering = (e: Entrance, x: number): State => {
   }
 }
 
-/** A keyframe with what it leaves out carried from the one before, and the way its pose is reached from that one's. */
-interface Moment {
-  readonly at: number
-  readonly pose: Scene.Pose
-  readonly opacity: number
-  readonly blur: number
-  readonly trim: number
-  readonly ease: (x: number) => number
-  readonly reach: (p: number) => Scene.Pose
-}
+/** What keyframes animate, in the order a step names them. */
+export const KEYFRAME_CHANNELS = ["pose", "opacity", "blur", "trim"] as const
+export type KeyframeChannel = (typeof KEYFRAME_CHANNELS)[number]
 
-const DRAWN: Moment = { at: 0, pose: {}, opacity: 1, blur: 0, trim: 1, ease: clamp01, reach: () => ({}) }
+/** The channels some keyframes write. */
+export const keyframeChannels = (frames: ReadonlyArray<Motion.Keyframe>): ReadonlyArray<KeyframeChannel> =>
+  Array.filter(KEYFRAME_CHANNELS, (c) => Array.some(frames, (k) => k[c] !== undefined))
+
+/**
+ * One channel of an animation from `rest`: its value at each keyframe (what one leaves out carried from the one before,
+ * by `next`), and the way (`mix`) from the value before the `i`th to it.
+ */
+const track = <A, B>(
+  frames: ReadonlyArray<Motion.Keyframe>,
+  rest: A,
+  next: (before: A, k: Motion.Keyframe) => A,
+  mix: (a: A, b: A) => (p: number) => B
+): (i: number, p: number) => B => {
+  const values = Array.scan(frames, rest, next)
+  const ways = Array.map(values, (b, i) => mix(values[i - 1] ?? b, b))
+  return (i, p) => (ways[i] ?? mix(rest, rest))(p)
+}
 
 /**
  * An animation's keyframes made ready: from how the target is drawn (unless the first is at 0) through each, at its
@@ -147,34 +160,33 @@ const DRAWN: Moment = { at: 0, pose: {}, opacity: 1, blur: 0, trim: 1, ease: cla
 export const keyframes = (
   frames: ReadonlyArray<Motion.Keyframe>,
   duration: number,
-  easing: Motion.Curve | undefined
+  curve: Motion.Curve | undefined
 ): (x: number) => State => {
   const n = frames.length
   const first = frames[0]?.at === 0
-  const moments = Array.scan(frames.entries(), DRAWN, (before, [i, k]): Moment => {
-    const pose = { ...before.pose, ...k.pose }
-    return {
-      at: Math.max(before.at, clamp01(k.at ?? (first ? (n > 1 ? i / (n - 1) : 1) : (i + 1) / n))),
-      pose,
-      opacity: k.opacity ?? before.opacity,
-      blur: k.blur ?? before.blur,
-      trim: k.trim ?? before.trim,
-      ease: curveOf(k.curve ?? k.easing ?? easing, duration),
-      reach: between(before.pose, pose)
-    }
-  })
+  const spread = (i: number) => (first ? (n > 1 ? i / (n - 1) : 1) : (i + 1) / n)
+  const ats = Array.scan(frames.entries(), 0, (before, [i, k]) => Math.max(before, clamp01(k.at ?? spread(i))))
+  const eases = Array.map(frames, (k) => curveOf(k.curve ?? curve, duration))
+  const pose = track(frames, {}, (before: Scene.Pose, k) => ({ ...before, ...k.pose }), between)
+  const opacity = track(
+    frames,
+    REST.opacity,
+    (before, k) => k.opacity ?? before,
+    (a, b) => (p) => clamp01(lerp(a, b, clamp01(p)))
+  )
+  const blur = track(frames, REST.blur, (before, k) => k.blur ?? before, (a, b) => (p) => Math.max(0, lerp(a, b, p)))
+  const trim = track(
+    frames,
+    1,
+    (before, k) => k.trim ?? before,
+    (a, b) => (p) => a === 1 && b === 1 ? undefined : clamp01(lerp(a, b, p))
+  )
   return (x) => {
-    const i = Option.getOrElse(Array.findFirstIndex(moments, (m, j) => j > (first ? 1 : 0) && m.at >= x), () => n)
-    const b = moments[i] ?? DRAWN
-    const a = moments[i - 1] ?? b
-    const p = b.at > a.at && x <= b.at ? b.ease(clamp01((x - a.at) / (b.at - a.at))) : 1
-    return {
-      pose: b.reach(p),
-      opacity: clamp01(lerp(a.opacity, b.opacity, clamp01(p))),
-      blur: Math.max(0, lerp(a.blur, b.blur, p)),
-      wipe: undefined,
-      trim: a.trim === 1 && b.trim === 1 ? undefined : clamp01(lerp(a.trim, b.trim, p))
-    }
+    const i = Option.getOrElse(Array.findFirstIndex(ats, (at, j) => j > (first ? 1 : 0) && at >= x), () => n)
+    const from = ats[i - 1] ?? 0
+    const to = ats[i] ?? 0
+    const p = to > from && x <= to ? (eases[i - 1] ?? clamp01)(clamp01((x - from) / (to - from))) : 1
+    return { ...REST, pose: pose(i, p), opacity: opacity(i, p), blur: blur(i, p), trim: trim(i, p) }
   }
 }
 
@@ -237,7 +249,7 @@ const shuffled = (n: number, seed: number): ReadonlyArray<number> => {
   return out
 }
 
-/** When each of `n` targets starts after its step does, in ms. */
+/** How long each of `n` waits for its turn, in ms. */
 export const delays = (n: number, stagger: Motion.Stagger | undefined): ReadonlyArray<number> => {
   const s = typeof stagger === "number" ? { each: stagger } : stagger
   const each = nonNeg(s?.each, 0)
@@ -254,7 +266,7 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
   const least = Number.ReducerMin.combineAll(raw)
   const ranks = Array.map(raw, (r) => r - least)
   const most = Number.ReducerMax.combineAll(ranks)
-  const spread = s.easing === undefined || most === 0 ? undefined : curveOf(s.easing, most * each)
+  const spread = s.curve === undefined || most === 0 ? undefined : curveOf(s.curve, most * each)
   return Array.map(ranks, (r) => (spread === undefined ? r : most * spread(r / most)) * each)
 }
 

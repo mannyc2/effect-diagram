@@ -120,7 +120,7 @@ const fromStory = (d: Diagram.Any, model: unknown, entries: ReadonlyArray<Story.
   })
 
 /**
- * A motion spec's clips over the diagram drawn and shown first, compiled; no spec, the diagram's build (its parts
+ * A motion spec's steps over the diagram drawn and shown first, compiled; no spec, the diagram's build (its parts
  * revealed in reading order).
  */
 const fromMotion = (d: Diagram.Any, model: unknown, spec: typeof Motion.SpecSchema.Type | undefined) =>
@@ -130,7 +130,7 @@ const fromMotion = (d: Diagram.Any, model: unknown, spec: typeof Motion.SpecSche
       try: () =>
         spec === undefined
           ? Motion.build(drawn.scene)
-          : Motion.fromSpec({ ...spec, clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.clips] }),
+          : Motion.fromSpec({ ...spec, steps: [{ _tag: "Show", scene: drawn.scene }, ...spec.steps] }),
       catch: (cause) => {
         const why = Predicate.isError(cause) ? cause.message : globalThis.String(cause)
         return Problem.invalid([Problem.make("wrong-value", "/motion", why)])

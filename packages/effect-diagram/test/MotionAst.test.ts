@@ -88,11 +88,11 @@ describe("Building a timeline clip by clip", () => {
 describe("A clip spec is its node", () => {
   it("draws a decoded spec as the constructors draw the same clips", () => {
     const spec: Motion.Spec = {
-      clips: [
-        { clip: { _tag: "Show", scene: two } },
-        { clip: { _tag: "Reveal", target: "a", duration: 200, stagger: 20 } },
-        { clip: { _tag: "Spotlight", target: "b", duration: 100 }, position: { _tag: "WithPrevious", offsetMs: 50 } },
-        { clip: { _tag: "Stagger", each: 30, clips: [{ _tag: "Hide", target: "a", duration: 60 }] } }
+      steps: [
+        { _tag: "Show", scene: two },
+        { _tag: "Reveal", targets: ["a"], duration: 200, stagger: 20 },
+        { _tag: "Spotlight", targets: ["b"], duration: 100, start: { _tag: "With", offset: 50 } },
+        { _tag: "Parallel", stagger: 30, steps: [{ _tag: "Hide", targets: ["a"], duration: 60 }] }
       ]
     }
     const built = Motion.empty.pipe(
@@ -107,21 +107,21 @@ describe("A clip spec is its node", () => {
   })
 
   it("checks a spec's times as a constructor checks them", () => {
-    expect(() => Motion.fromSpec({ clips: [{ clip: { _tag: "Hold", duration: -1 } }] })).toThrow()
-    expect(Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Hold", duration: -1 } }] }))).toBe(true)
+    expect(() => Motion.fromSpec({ steps: [{ _tag: "Hold", duration: -1 }] })).toThrow()
+    expect(Exit.isFailure(decodeSpec({ steps: [{ _tag: "Hold", duration: -1 }] }))).toBe(true)
     expect(
-      Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Reveal", target: "a", duration: 100, stagger: -5 } }] }))
+      Exit.isFailure(decodeSpec({ steps: [{ _tag: "Reveal", targets: ["a"], duration: 100, stagger: -5 }] }))
     ).toBe(true)
-    expect(Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Stagger", each: -1, clips: [] } }] }))).toBe(true)
-    expect(Exit.isFailure(decodeSpec({ clips: [], narration: [{ word: "x", time: -1 }] }))).toBe(true)
+    expect(Exit.isFailure(decodeSpec({ steps: [{ _tag: "Parallel", stagger: -1, steps: [] }] }))).toBe(true)
+    expect(Exit.isFailure(decodeSpec({ steps: [], narration: [{ word: "x", time: -1 }] }))).toBe(true)
     expect(
       Exit.isFailure(
-        decodeSpec({ clips: [{ clip: { _tag: "Hold", duration: 10 }, position: { _tag: "Absolute", atMs: -1 } }] })
+        decodeSpec({ steps: [{ _tag: "Hold", duration: 10, start: { _tag: "At", time: -1 } }] })
       )
     ).toBe(true)
   })
 
-  it("measures nested Show transitions inside a timeline clip (Steps)", () => {
+  it("measures the shows of a timeline built on", () => {
     const shifted: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 50), rect("b", 80)] }
     const inner = Motion.timeline([
       { _tag: "Show", scene: two },
@@ -130,7 +130,7 @@ describe("A clip spec is its node", () => {
     expect(inner.durationMs).toBe(400)
     const outer = inner.pipe(Motion.add(Motion.hold(200)))
     expect(outer.durationMs).toBe(600)
-    expect(Array.map(Motion.windows(outer), (w) => [w.start, w.end])).toEqual([[0, 400], [400, 600]])
+    expect(Array.map(Motion.windows(outer), (w) => [w.start, w.end])).toEqual([[0, 0], [0, 400], [400, 600]])
   })
 
   it("preserves reduced motion fade when chaining add, inViewport and withNarration", () => {

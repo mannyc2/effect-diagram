@@ -116,7 +116,7 @@ describe("Motion takes a Curve (spec 03 §3.5, M6)", () => {
     // 100 of 200 ms: a quarter of 40 px along the square, an eighth along the cube; half along `ease-in-out`.
     expect(xAt(moved({ pose: { x: 40 } }, square), 100)).toBeCloseTo(10, 9)
     expect(xAt(moved({ pose: { x: 40 }, curve: cube }, square), 100)).toBeCloseTo(5, 9)
-    expect(xAt(moved({ pose: { x: 40 }, easing: cube }), 100)).toBeCloseTo(5, 9)
+    expect(xAt(moved({ pose: { x: 40 }, curve: cube }), 100)).toBeCloseTo(5, 9)
     expect(xAt(moved({ pose: { x: 40 } }), 100)).toBeCloseTo(20, 6)
     // Each lands where it was sent.
     expect(xAt(moved({ pose: { x: 40 } }, square), 200)).toBe(40)

@@ -51,20 +51,19 @@ describe("Finding.clipId on what a step names", () => {
     expect(Array.map(Motion.windows(tl), (w) => w.id)).toEqual(["0:show", "1:reveal", "2:animate"])
   })
 
-  it("is the one clip a group's, and a nested timeline's, steps were compiled to", () => {
+  it("is the step at fault, in a group or in a timeline built on", () => {
     const grouped = timelineOf(
       Motion.show(plain),
       Motion.all([Motion.hold(80), Motion.emphasis("nobody", "pulse", { duration: 80 })])
     )
     expect(found(grouped)).toEqual([["dangling-ref", "2:emphasis", 0]])
-    // A timeline of steps built on is one clip, whichever of its steps is at fault.
     const steps = Motion.timeline([
       { _tag: "Show", scene: plain },
       { _tag: "Hold", duration: 50 },
       { _tag: "Hide", targets: ["ghost"], duration: 50 }
     ])
     const on = Motion.add(steps, Motion.reveal("nobody", { duration: 50 }))
-    expect(found(on)).toEqual([["dangling-ref", "0:timeline", 50], ["dangling-ref", "1:reveal", 100]])
+    expect(found(on)).toEqual([["dangling-ref", "2:hide", 50], ["dangling-ref", "3:reveal", 100]])
   })
 
   it("is a step's place for a timeline of steps, a narrated word's too, and left out of the timeline's own preset", () => {
@@ -74,7 +73,7 @@ describe("Finding.clipId on what a step names", () => {
     ], { narration: [{ word: "hello", time: 0 }], reveal: "nope" })
     expect(Array.map(found(tl), ([code, id]) => [code, id])).toEqual([["unknown-preset", "-"], [
       "dangling-ref",
-      "1:Reveal"
+      "1:reveal"
     ]])
   })
 })

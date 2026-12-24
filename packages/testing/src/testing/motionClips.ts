@@ -230,47 +230,56 @@ const Specs = /*#__PURE__*/ Schema.Struct({
 
 const PRESETS = ["pulse", "shake", "float", "tilt", "highlight"] as const
 
-/** A clip as data, from the drawn kind, length and value. */
-const clipSpecOf = (kind: number, d: number, v: number): Motion.ClipSpec => {
+/** A step as data, from the drawn kind, length and value. */
+const stepSpecOf = (kind: number, d: number, v: number): Motion.StepSpec => {
   switch (kind) {
     case 0:
       return { _tag: "Hold", duration: d }
     case 1:
-      return { _tag: "Animate", target: "a", keyframes: [{ opacity: 1 }, { opacity: Math.abs(v) / 100 }], duration: d }
+      return {
+        _tag: "Animate",
+        targets: ["a"],
+        keyframes: [{ opacity: 1 }, { opacity: Math.abs(v) / 100 }],
+        duration: d
+      }
     case 2:
-      return { _tag: "Emphasis", target: ["a"], preset: PRESETS[Math.abs(v) % PRESETS.length] ?? "pulse", duration: d }
+      return { _tag: "Emphasis", targets: ["a"], preset: PRESETS[Math.abs(v) % PRESETS.length] ?? "pulse", duration: d }
     case 3:
       return {
         _tag: "Camera",
-        focus: "a",
-        zoom: 1 + Math.abs(v) / 50,
+        frame: ["a"],
+        minZoom: 1 + Math.abs(v) / 50,
+        maxZoom: 1 + Math.abs(v) / 50,
         duration: d,
         ...(v % 2 === 0 ? {} : { mode: v > 0 ? "van-wijk-nuij" : "log-zoom", rho: 1 + Math.abs(v) / 100 })
       }
     case 4:
       return { _tag: "Label", name: `l${v}` }
     case 5:
-      return { _tag: "Reveal", target: "a", duration: d, stagger: Math.abs(v) }
+      return { _tag: "Reveal", targets: ["a"], duration: d, stagger: Math.abs(v) }
     default:
-      return { _tag: "All", clips: [{ _tag: "Hold", duration: d }, { _tag: "Spotlight", target: "a", duration: d }] }
+      return {
+        _tag: "Parallel",
+        steps: [{ _tag: "Hold", duration: d }, { _tag: "Spotlight", targets: ["a"], duration: d }]
+      }
   }
 }
 
-/** A clip's place as data, from the drawn kind and value. */
+/** A step's place as data, from the drawn kind and value. */
 const positionOf = (at: number, v: number): Position.Position | undefined =>
   at === 0
     ? undefined
     : at === 1
-    ? { _tag: "AfterPrevious", offsetMs: v }
+    ? { _tag: "After", offset: v }
     : at === 2
-    ? { _tag: "WithPrevious", offsetMs: v }
+    ? { _tag: "With", offset: v }
     : at === 3
-    ? { _tag: "AtEnd", offsetMs: Math.abs(v) }
+    ? { _tag: "AtEnd", offset: Math.abs(v) }
     : at === 4
-    ? { _tag: "Absolute", atMs: Math.abs(v) * 3 }
+    ? { _tag: "At", time: Math.abs(v) * 3 }
     : at === 5
     ? { _tag: "Percent", of: "previous", percent: Math.abs(v) }
-    : { _tag: "AtLabel", label: "start", offsetMs: v }
+    : { _tag: "AtLabel", label: "start", offset: v }
 
 /**
  * A timeline as data goes through JSON and back as itself (spec 03 §4.6): specs drawn from a Schema (holds, fades,
@@ -290,13 +299,10 @@ export const specSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<void,
     ({ clips, narrated }) =>
       Effect.gen(function*() {
         const spec: Motion.Spec = {
-          clips: [
-            { clip: { _tag: "Show", scene: SHOWN } },
-            { clip: { _tag: "Label", name: "start" } },
-            ...Array.map(clips, (c) => {
-              const position = positionOf(c.at, c.v)
-              return { clip: clipSpecOf(c.kind, c.d, c.v), ...(position === undefined ? {} : { position }) }
-            })
+          steps: [
+            { _tag: "Show", scene: SHOWN },
+            { _tag: "Label", name: "start" },
+            ...Array.map(clips, (c) => ({ ...stepSpecOf(c.kind, c.d, c.v), start: positionOf(c.at, c.v) }))
           ],
           ...(narrated ? { narration: [{ word: "here", time: 120 }] } : {})
         }

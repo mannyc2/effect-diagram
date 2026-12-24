@@ -10,19 +10,13 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import { overlayClip } from "./clip.ts"
+import { make } from "./clip.ts"
 import type * as Signals from "./signal.ts"
 import type { Clip } from "./step.ts"
 
 /** A signal of scenes drawn over what shows, for its length. */
 export const fromSignal = (signal: Signals.Signal<Scene.Scene>): Clip =>
-  overlayClip({
-    _tag: "Overlay",
-    name: "fromSignal",
-    duration: signal.durationMs,
-    at: (t) => signal.sample(t).marks,
-    dynamic: true
-  })
+  make({ _tag: "Overlay", name: "fromSignal", duration: signal.durationMs, at: (t) => signal.sample(t).marks })
 
 /** A frame laid out: when it is first shown, and the preparation of the visual drawn from the signal there. */
 interface Laid {
@@ -68,13 +62,12 @@ export const visualSignal = <A>(
       return Option.getOrElse(Visual.repaint(prepared, render(signal.sample(t))), () => prepared.scene)
     }
     const props = options?.props ?? "auto"
-    return overlayClip({
+    return make({
       _tag: "Overlay",
       name: "visualSignal",
       duration: durationMs,
-      at: (t) => sceneAt(t).marks,
-      scene: sceneAt,
-      dynamic: props === "auto" ? laid.length > 1 : props !== "paint-only",
-      manifest: () => start.prepared.scene
+      at: sceneAt,
+      reads: start.prepared.scene,
+      dynamic: props === "auto" ? laid.length > 1 : props !== "paint-only"
     })
   })

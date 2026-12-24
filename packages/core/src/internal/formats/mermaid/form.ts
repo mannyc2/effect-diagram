@@ -286,13 +286,9 @@ export const losses = <M, E>(
   model: M
 ): ReadonlyArray<Problem.Problem> =>
   Result.match(back, {
-    onFailure: ({ reason }) => {
-      const why = "problems" in reason
-        ? Array.map(Array.filter(reason.problems, Problem.isError), (p) => p.message)
-        : ["the text is too long"]
-      return Array.map(why, (w) =>
-        Problem.make("unsupported", "", `Mermaid would not read this back: ${w}`, { severity: "error" }))
-    },
+    onFailure: ({ problems }) =>
+      Array.map(Array.filter(problems, Problem.isError), (p) =>
+        Problem.make("unsupported", "", `Mermaid would not read this back: ${p.message}`, { severity: "error" })),
     onSuccess: (read) =>
       Array.map(Patch.diff(diagram)(model, read.model), (p) => {
         const at = String.replace(p.path, /\/-$/, "")

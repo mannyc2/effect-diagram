@@ -24,7 +24,7 @@ import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Schema from "effect/Schema"
 import { arbitrary, LawError, type LawOptions } from "../../testing/models.ts"
-import { isTooLarge, isWideEvent } from "./tags.ts"
+import { isWideEvent } from "./tags.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
 export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
@@ -289,9 +289,7 @@ export const overModelsWith = <M, E, A, R>(
 
 /** A failure's problems in one line. */
 export const explain = (e: Problem.DiagramError): string =>
-  isTooLarge(e.reason)
-    ? `${e.reason.actual} ${e.reason.limit}, past ${e.reason.max}`
-    : Array.join(Array.map(e.reason.problems, (p) => `${p.code} at ${p.at || "/"}: ${p.message}`), "; ")
+  Array.join(Array.map(e.problems, (p) => `${p.code} at ${p.at || "/"}: ${p.message}`), "; ")
 
 /** What a door reports for a drawing that threw. */
 export const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"

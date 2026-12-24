@@ -75,13 +75,8 @@ const memberOf = (union: SchemaAST.Union, value: unknown) => {
 export const error = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) =>
   Problem.make(code, at, message, { severity: "error", ...more })
 
-const invalid = (problems: Problems): Problem.DiagramError => {
-  const [first = error("wrong-value", "", "the model did not decode"), ...rest] = problems
-  return new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [first, ...rest] }) })
-}
-
 /** A failed result with one `wrong-value` problem. */
-export const wrong = (at: string, message: string) => Result.fail(invalid([error("wrong-value", at, message)]))
+export const wrong = (at: string, message: string) => Result.fail(Problem.invalid([error("wrong-value", at, message)]))
 
 /**
  * A value none of the choices: the choices, and as the fix the nearest within `Keys.suggest`'s reach (a misspelling);
@@ -359,17 +354,6 @@ export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Budget): Opt
 export const encode = <M>(schema: Codec<M>, value: unknown): unknown =>
   Result.getOrElse(Schema.encodeUnknownResult(schema)(value), () => value)
 
-/** A failure's reasons, told apart by tag; the guard is taken from the proxy once, here. */
-const { $is: isReason } = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>()
-const isTooLarge = /*#__PURE__*/ isReason("TooLarge")
-
-const tooLargeProblem = (max: number, actual: number) =>
-  error("too-large", "", `the model has ${actual} parts, past the budget's ${max}`, { expected: max })
-
-/** Flattens a `DiagramError` into its problems (including `too-large`). */
-export const problemsOf = (e: Problem.DiagramError): Problems =>
-  isTooLarge(e.reason) ? [tooLargeProblem(e.reason.max, e.reason.actual)] : e.reason.problems
-
 /**
  * Decodes and checks: every problem, warnings included, and the model when it has no errors. A key that holds
  * `undefined` is a key left out, as the models' types allow and as JSON writes it.
@@ -397,14 +381,16 @@ export const check = <M>(schema: Codec<M>, doc: unknown, budget?: Budget): Resul
     onSome: (e) => Result.fail(e),
     onNone: () => {
       const { model, problems } = inspect(schema, doc)
-      return model !== undefined ? Result.succeed(model) : Result.fail(invalid(Array.filter(problems, Problem.isError)))
+      return model !== undefined
+        ? Result.succeed(model)
+        : Result.fail(Problem.invalid(Array.filter(problems, Problem.isError)))
     }
   })
 
 /** Every problem; past `maxParts`, only `too-large`. */
 export const problems = <M>(schema: Codec<M>, doc: unknown, budget?: Budget, reach?: number) =>
   Option.match(overParts(Part.catalog(schema), doc, budget), {
-    onSome: (e) => ({ model: undefined, problems: problemsOf(e) }),
+    onSome: ({ problems }) => ({ model: undefined, problems }),
     onNone: () => inspect(schema, doc, reach)
   })
 
@@ -419,18 +405,18 @@ const notModel = (input: unknown): string => {
  * Keeps the first `maxParts` parts of the writer's document, in document order (collections as the input lists them,
  * elements in turn): the `too-large` problem, when it held more.
  */
-const trim = (w: Writer, cat: Part.Catalog, maxParts: number): Problems => {
+const trim = (w: Writer, cat: Part.Catalog, budget: Budget): Problems => {
   const doc = w.doc()
-  const total = parts(cat, doc)
-  if (total <= maxParts) return []
-  let left = maxParts
+  const over = overParts(cat, doc, budget)
+  if (Option.isNone(over)) return []
+  let left = Kernel.limits(budget).maxParts
   for (const key of Keys.isRec(doc) ? Record.keys(doc) : []) {
     if (!Array.some(cat.collections, (c) => c.key === key)) continue
     const elements = Keys.elementsOf(doc, key)
     if (elements.length > left) w.push({ op: "replace", path: [key], value: Keys.toJson(Array.take(elements, left)) })
     left = Math.max(0, left - elements.length)
   }
-  return [tooLargeProblem(maxParts, total)]
+  return over.value.problems
 }
 
 /** Removes what each dangling reference takes, round after round (100 at most); whether anything went. */
@@ -490,7 +476,7 @@ export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, exa
   const { maxParts } = Kernel.limits(budget)
   const found = [
     ...(usable ? [] : [error("wrong-value", "", notModel(input))]),
-    ...trim(w, cat, maxParts),
+    ...trim(w, cat, budget),
     ...(usable ? inspect(schema, w.doc()).problems : [])
   ]
   for (const op of Problem.fixes(Array.filter(found, (p) => p.code === "duplicate-id"))) w.push(op)

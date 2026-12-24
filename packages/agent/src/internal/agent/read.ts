@@ -14,7 +14,6 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
-import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -28,15 +27,9 @@ import type { Input, RefId, Reply } from "./agentTypes.ts"
 /** A problem with the request as a whole (`at` the root). */
 export const said = (code: Problem.Code, message: string, severity: Problem.Severity = "error"): Problem.Problem =>
   Problem.make(code, "", message, { severity })
-const tooLargeProblem = (actual: number, max: number, limit: string): Problem.Problem =>
-  said("too-large", `${actual} ${limit}, past the budget of ${max}`)
-/** A failure's reason as problems: those it found, or the budget it went past. */
-const reasonProblems = /*#__PURE__*/ Match.typeTags<Problem.DiagramError["reason"], ReadonlyArray<Problem.Problem>>()({
-  Invalid: (r) => r.problems,
-  Unreadable: (r) => r.problems,
-  TooLarge: (r) => [tooLargeProblem(r.actual, r.max, r.limit)]
-})
-export const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> => reasonProblems(e.reason)
+/** A text past the source budget, as the failure every reader gives it. */
+const tooLong = (actual: number, max: number): Problem.DiagramError =>
+  new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "source", max, actual }) })
 type Codec = Diagram.Any["schema"]
 const encoderOf = /*#__PURE__*/ memoize((schema: Codec) => Schema.encodeUnknownResult(schema))
 /** A type's model decoder, made once for each Schema. */
@@ -114,7 +107,7 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
       })
     }
     const { maxSource } = Kernel.limits(budget)
-    if (input.length > maxSource) return [tooLargeProblem(input.length, maxSource, "source")]
+    if (input.length > maxSource) return tooLong(input.length, maxSource).problems
     const asLines = linesRead(served, input, maxSource)
     if (Option.isSome(asLines) && Result.isSuccess(asLines.value.read)) {
       return { diagram: asLines.value.diagram, model: asLines.value.read.success, problems: [], budget }
@@ -128,11 +121,11 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
         onSome: (diagram): Read => ({ diagram, model: encoded(diagram, model), problems, budget })
       })
     }
-    if (Option.isNone(asLines) || Result.isSuccess(asLines.value.read)) return problemsOf(mermaid.failure)
+    if (Option.isNone(asLines) || Result.isSuccess(asLines.value.read)) return mermaid.failure.problems
     // Both refused: a Mermaid reader that takes the first word says what the author needs, the line form after it.
-    const line = problemsOf(asLines.value.read.failure)
+    const line = asLines.value.read.failure.problems
     const word = asLines.value.diagram.name
-    return Array.some(codecs, (c) => c.keyword === word) ? [...problemsOf(mermaid.failure), ...line] : line
+    return Array.some(codecs, (c) => c.keyword === word) ? [...mermaid.failure.problems, ...line] : line
   })
 
 export const isRead = (r: Read | ReadonlyArray<Problem.Problem>): r is Read => !Array.isArray(r)
@@ -190,7 +183,7 @@ const removeOp = (colls: ReadonlyArray<Part.Keying>, line: string): Patch.Operat
  */
 const whyNot = (e: Problem.DiagramError): string =>
   String.replace(
-    Array.join(Array.map(problemsOf(e), (p) => p.message), "; "),
+    Array.join(Array.map(e.problems, (p) => p.message), "; "),
     /^the line form does not read: (?:line 2: )?/,
     ""
   )
@@ -202,7 +195,7 @@ export const linesPatch = (
   text: string,
   maxSource: number
 ): Patch.Patch | Problem.Problem => {
-  if (text.length > maxSource) return tooLargeProblem(text.length, maxSource, "source")
+  if (text.length > maxSource) return tooLong(text.length, maxSource).problems[0]
   const colls = d.collections
   const ops: Array<Patch.Operation> = []
   const applyTo = Patch.applyUnchecked(d)

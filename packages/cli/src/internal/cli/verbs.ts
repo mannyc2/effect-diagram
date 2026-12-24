@@ -28,7 +28,7 @@ import { capabilities, rows } from "./capabilities.ts"
 import type { After, CliRequirements, Errors, Given, Read } from "./cliTypes.ts"
 import { beside, writeBack, writePicture, writeSkill } from "./files.ts"
 import { drawCached } from "./renderCache.ts"
-import { invalid, refuse, said, sayAt, wrongValue } from "./said.ts"
+import { refuse, said, sayAt, wrong } from "./said.ts"
 
 interface VerbOptions<A> {
   readonly flags?: Readonly<Record<string, Flag.Flag<unknown>>>
@@ -208,7 +208,7 @@ const drawnTogether = /*#__PURE__*/ Effect.fnUntraced(function*(files: ReadonlyA
   const flag = Array.findFirst(["svg", "png"], (name) => some(given[name]) !== undefined)
   if (Option.isSome(flag)) {
     const why = `--${flag.value} names one file, and ${files.length} diagrams are given`
-    return yield* invalid([wrongValue(`${why}: leave it out to write each PNG beside its diagram`)])
+    return yield* wrong(`${why}: leave it out to write each PNG beside its diagram`)
   }
   if ((some(given["as"]) ?? "png") !== "png") return
   const path = yield* Path.Path
@@ -216,7 +216,7 @@ const drawnTogether = /*#__PURE__*/ Effect.fnUntraced(function*(files: ReadonlyA
   for (const file of files) {
     const png = path.resolve(beside(path, file, ".png"))
     const other = taken.get(png)
-    if (other !== undefined) return yield* invalid([wrongValue(`${other} and ${file} would both write ${png}`)])
+    if (other !== undefined) return yield* wrong(`${other} and ${file} would both write ${png}`)
     taken.set(png, file)
   }
 })
@@ -297,7 +297,7 @@ const parseVerbs = (raw: string): Effect.Effect<ReadonlyArray<Agent.Verb>, Probl
     const message = names.length === 0
       ? `--verbs cannot be empty; choose from: ${allowed}`
       : `unknown verb${bad.length === 1 ? "" : "s"}: ${Array.join(bad, ", ")}; choose from: ${allowed}`
-    return Effect.fail(invalid([wrongValue(message)]))
+    return Effect.fail(wrong(message))
   }
   return Effect.succeed(Array.filter(names, isVerb))
 }

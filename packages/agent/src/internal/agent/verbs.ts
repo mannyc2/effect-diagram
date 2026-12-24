@@ -45,7 +45,6 @@ import {
   isRead,
   linesOf,
   linesPatch,
-  problemsOf,
   putRef,
   read,
   replyField,
@@ -284,7 +283,7 @@ export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs
   const ops = params.ops ?? linesPatch(r.diagram, r.model, params.lines ?? "", Kernel.limits(r.budget).maxSource)
   if ("code" in ops) return yield* failWith([ops])
   const next = Patch.applyUnknown(r.diagram)(r.model, ops, { budget: r.budget })
-  if (Result.isFailure(next)) return yield* failWith(problemsOf(next.failure))
+  if (Result.isFailure(next)) return yield* failWith(next.failure.problems)
   const decoded = decoderOf(r.diagram.schema)(r.model)
   const undo = Result.isSuccess(decoded)
     ? Patch.diff(r.diagram)(next.success, decoded.success)

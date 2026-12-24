@@ -1,12 +1,10 @@
 /**
  * The tagged unions the laws read from the packages they hold to account, told apart by tag: a board's events and what
- * it has in hand, a recorder's event and a failure's reason. Each guard and matcher is taken from `Data.taggedEnum`'s
- * proxy once, here.
+ * it has in hand, and a recorder's event. Each guard is taken from `Data.taggedEnum`'s proxy once, here.
  */
 import type * as Board from "@effect-diagram/board/Board"
 import type * as Stage from "@effect-diagram/board/Stage"
 import type * as Observe from "@effect-diagram/doc/Observe"
-import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Data from "effect/Data"
 
 const { $is: isBoardEvent } = /*#__PURE__*/ Data.taggedEnum<Board.Event>()
@@ -26,7 +24,3 @@ export const isIdle = /*#__PURE__*/ isInteraction("Idle")
 
 const { $is: isObserved } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
 export const isWideEvent = /*#__PURE__*/ isObserved("WideEvent")
-
-const { $is: isReason } = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>()
-/** Whether a failure's reason is that the input was past its budget (`TooLarge`), which carries no problems. */
-export const isTooLarge = /*#__PURE__*/ isReason("TooLarge")

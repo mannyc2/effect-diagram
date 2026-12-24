@@ -11,7 +11,7 @@
 import * as Agent from "@effect-diagram/agent/Agent"
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Patch from "@effect-diagram/doc/Patch"
-import * as Problem from "@effect-diagram/doc/Problem"
+import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import type * as Rpc from "effect/rpc/Rpc"
@@ -19,7 +19,6 @@ import type * as RpcClient from "effect/rpc/RpcClient"
 import * as RpcTest from "effect/rpc/RpcTest"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import { isTooLarge } from "../internal/testing/tags.ts"
 import type { TestSession } from "./session.ts"
 
 /** What the page did with a proposal. */
@@ -75,13 +74,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
             yield* session.settle
             const { version } = yield* session.state
             const ok = Result.isSuccess(r)
-            const reason = ok ? undefined : r.failure.reason
-            const problems: ReadonlyArray<Problem.Problem> = !reason
-              ? []
-              : isTooLarge(reason)
-              ? [Problem.make("too-large", "", `past the budget of ${reason.max} ${reason.limit}`)]
-              : reason.problems
-            return { ok, version, problems }
+            return { ok, version, problems: ok ? [] : r.failure.problems }
           })
       }
     })

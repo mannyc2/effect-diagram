@@ -22,7 +22,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import type { After, Read } from "./cliTypes.ts"
-import { invalid, isBadArgument, wrongValue } from "./said.ts"
+import { isBadArgument, wrong, wrongValue } from "./said.ts"
 
 /** JSON text to a value. */
 export const parse = /*#__PURE__*/ Schema.decodeUnknownEffect(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
@@ -237,18 +237,18 @@ export const writeSkill = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeSkill
   skillOf: (served: ReadonlyArray<Diagram.Any>) => Skill.Skill,
   flag: string
 ) {
-  if (!String.hasNonWhitespace(dir)) return yield* invalid([wrongValue(`${flag} requires a non-empty directory path`)])
+  if (!String.hasNonWhitespace(dir)) return yield* wrong(`${flag} requires a non-empty directory path`)
   const bad = Array.findFirst(
     served,
     (d) => d.name === "" || d.name === "." || d.name === ".." || UNSAFE_NAME.test(d.name)
   )
-  if (Option.isSome(bad)) return yield* invalid([wrongValue(`unsafe diagram name for skill file: ${bad.value.name}`)])
+  if (Option.isSome(bad)) return yield* wrong(`unsafe diagram name for skill file: ${bad.value.name}`)
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = path.resolve(dir)
   for (const [name, content] of Record.toEntries(Skill.toFiles(skillOf(served)))) {
     const target = path.resolveWithin(root, name)
-    if (Option.isNone(target)) return yield* invalid([wrongValue(`refusing to write outside skill directory: ${name}`)])
+    if (Option.isNone(target)) return yield* wrong(`refusing to write outside skill directory: ${name}`)
     yield* fs.makeDirectory(path.dirname(target.value), { recursive: true })
     yield* writeFile(target.value, content)
   }

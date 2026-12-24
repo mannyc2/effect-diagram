@@ -34,7 +34,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { isJsonText, parse, pretty, readDiagram } from "./files.ts"
 import { behind, defaultExport, deliver, MODULE, noRasterizer, notAnimation, positive, say } from "./frames.ts"
-import { invalid, refuse, sayAt, wrongValue } from "./said.ts"
+import { refuse, sayAt, wrong } from "./said.ts"
 
 const TO = ["png", "rgba", "mp4", "webm", "mov"] as const
 
@@ -62,7 +62,7 @@ const fromDiagram = /*#__PURE__*/ Effect.fnUntraced(function*(file: string, type
   const drawn = yield* Agent.draw({ diagram: read.input, as: "scene" })
   if (!isScene(drawn)) {
     yield* refuse(drawn.problems)
-    return yield* invalid([wrongValue("nothing was drawn")])
+    return yield* wrong("nothing was drawn")
   }
   return { timeline: Motion.build(drawn.scene), problems: drawn.problems }
 })
@@ -91,12 +91,12 @@ const frameOf = (scenes: ReadonlyArray<Scene.Scene>): Viewport.Viewport | undefi
 const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
   const spec = yield* Effect.mapError(
     storySpec(json),
-    (e) => invalid([wrongValue(`a story is a type, a base and entries (Story.SpecSchema): ${e.message}`)])
+    (e) => wrong(`a story is a type, a base and entries (Story.SpecSchema): ${e.message}`)
   )
   const diagram = Diagram.byName(yield* Diagram.Types, spec.type)
   if (Option.isNone(diagram)) {
     const none = `the story is of type "${spec.type}", which is not served`
-    return yield* invalid([Problem.make("wrong-value", "/type", none, { severity: "error" })])
+    return yield* Problem.invalid([Problem.make("wrong-value", "/type", none, { severity: "error" })])
   }
   const story = Story.fromSpec(diagram.value, spec)
   if (Result.isFailure(story)) return yield* story.failure
@@ -149,8 +149,8 @@ export const command = () =>
       type: Flag.optional(Flag.withDescription(Flag.String("type"), "A JSON model's type, when it names none"))
     },
     Effect.fn("effect-diagram/Cli/render")(function*({ input, to, out, fps, scale, background, type }) {
-      if (!positive(fps)) return yield* invalid([wrongValue("--fps must be a positive number")])
-      if (!positive(scale)) return yield* invalid([wrongValue("--scale must be a positive number")])
+      if (!positive(fps)) return yield* wrong("--fps must be a positive number")
+      if (!positive(scale)) return yield* wrong("--scale must be a positive number")
       const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
       if (Option.isNone(rasterizer)) return yield* noRasterizer()
       const { timeline, problems } = MODULE.test(input)

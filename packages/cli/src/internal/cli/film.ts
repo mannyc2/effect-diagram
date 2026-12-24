@@ -54,7 +54,7 @@ import {
   say,
   type Shape
 } from "./frames.ts"
-import { invalid, refuse, sayAt, wrongValue } from "./said.ts"
+import { refuse, sayAt, wrong } from "./said.ts"
 
 const TO = ["png", "svg", "rgba", "mp4", "webm", "mov"] as const
 
@@ -194,7 +194,7 @@ export const command = () =>
       )
     },
     Effect.fn("effect-diagram/Cli/film")(function*({ input, to, out, scale, background }) {
-      if (!positive(scale)) return yield* invalid([wrongValue("--scale must be a positive number")])
+      if (!positive(scale)) return yield* wrong("--scale must be a positive number")
       const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
       if (to !== "svg" && Option.isNone(rasterizer)) return yield* noRasterizer()
       const { film, problems, cast } = MODULE.test(input)
@@ -206,7 +206,7 @@ export const command = () =>
       if (!cast) {
         yield* say(to, yield* answer(NOTHING, undefined))
         yield* refuse(problems).pipe(sayAt(input))
-        return yield* invalid([wrongValue("nothing to film: no line of the cast was planned")])
+        return yield* wrong("nothing to film: no line of the cast was planned")
       }
       const fps = Rational.toNumberUnsafe(film.rate)
       const format = to === "png" ? "png" : "rgba"

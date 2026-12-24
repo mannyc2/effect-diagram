@@ -21,7 +21,6 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
 import * as K from "./internal/formats/mermaid/form.ts"
-import { isTooLarge } from "./internal/kits/tags.ts"
 import type * as Diagram from "./internal/run/diagramTypes.ts"
 
 type Span = Problem.Span
@@ -219,10 +218,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
       decode: SchemaGetter.transformEffect((text: string) =>
         Effect.fromResult(Result.mapBoth(read(text), {
           onSuccess: ({ model }) => model,
-          onFailure: ({ reason }) =>
-            isTooLarge(reason)
-              ? issue(`${reason.actual} ${reason.limit}, past ${reason.max}`, "too-large", text)
-              : issue(Array.join(Array.map(reason.problems, (p) => p.message), "; "), reason.problems[0].code, text)
+          onFailure: ({ problems }) =>
+            issue(Array.join(Array.map(problems, (p) => p.message), "; "), problems[0].code, text)
         }))
       ),
       encode: SchemaGetter.transformEffect((model: M) => {

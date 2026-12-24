@@ -58,8 +58,6 @@ dist/internal/kits/graphSpec.d.ts
 dist/internal/kits/graphSpec.js
 dist/internal/kits/rules.d.ts
 dist/internal/kits/rules.js
-dist/internal/kits/tags.d.ts
-dist/internal/kits/tags.js
 dist/internal/run/actor.d.ts
 dist/internal/run/actor.js
 dist/internal/run/cuts.d.ts

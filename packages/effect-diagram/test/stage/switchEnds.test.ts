@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing/text"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
@@ -37,7 +38,7 @@ describe("Stage: switching a held line's ends", () => {
   it.live("goes straight from holding one end to holding the other: every interaction from the first hold to the drop is a hold", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, ABC)
-      const stage = yield* Stage.make({ state: ABC, target: Diagram.dragTarget(Sequence), scene })
+      const stage = yield* Stage.make({ state: ABC, target: DragTarget.make(Sequence), scene })
       const seen: Array<string> = []
       yield* Effect.forkScoped(
         Stream.runForEach(SubscriptionRef.changes(stage.interaction), (i) => Effect.sync(() => void seen.push(i._tag))),

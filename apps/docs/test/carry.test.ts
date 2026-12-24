@@ -13,7 +13,7 @@
  */
 import { expect, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
-import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Film from "effect-diagram/Film"
 import * as Host from "effect-diagram/Host"
 import * as HostTesting from "effect-diagram/HostTesting"
@@ -81,7 +81,7 @@ const kanbanBoard = Effect.gen(function*() {
   const before = yield* SubscriptionRef.get(recorded.board.state)
   // Where the card's grip goes, as the board island answers: the card's box there, set before the drop is told.
   const grip = Geo.grip(boxOf(before.scene, CARD))
-  const target = Diagram.dragTarget(p.diagram, { look: before.look, width: before.width })
+  const target = DragTarget.make(p.diagram, { look: before.look, width: before.width })
   const place = yield* Carry.dropPlace(target, before.model, before.scene, { part: CARD, into: INTO, at: grip })
   const card = boxOf(before.scene, CARD)
   return { recorded, before, place, lands: { ...card, x: card.x + place.x - grip.x, y: card.y + place.y - grip.y } }

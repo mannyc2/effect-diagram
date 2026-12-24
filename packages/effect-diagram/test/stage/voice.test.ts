@@ -20,6 +20,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
@@ -67,7 +68,7 @@ const shown = <S, A>(stage: Stage.Stage<S, A>) =>
 
 const stageOf = Effect.flatMap(
   Diagram.drawTotal(Sequence, ABC),
-  ({ scene }) => Stage.make({ state: ABC, target: Diagram.dragTarget(Sequence), scene })
+  ({ scene }) => Stage.make({ state: ABC, target: DragTarget.make(Sequence), scene })
 )
 
 type Needs = A11y.AnnouncementLog | A11y.Announcer | Text.TextMetrics | Scope.Scope

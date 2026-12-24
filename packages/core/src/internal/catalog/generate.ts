@@ -15,7 +15,7 @@ import type { Choice, Generated, Join } from "./catalogTypes.ts"
 import { contextOf, fixed, recOf } from "./context.ts"
 import { endSpecs, intoSpecs, orderSpecs } from "./gestures.ts"
 import { moveSpecs } from "./moves.ts"
-import { valueOf } from "./values.ts"
+import { valueOf, valueSpec } from "./values.ts"
 
 /** A press at the middle of a part's main mark: what `generate` reads with no press. */
 export const CENTER: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
@@ -60,7 +60,17 @@ export const generate = <M>(
     : discrete.length === 0 && roaming !== undefined
     ? roaming
     : Drag.withFloating(Drag.whenFar(Drag.closest([stay, ...discrete]), roaming ?? stay, {}))
-  return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
+  return {
+    stay,
+    into: some(into),
+    order: some(order),
+    move: free ?? some(places),
+    value,
+    end: some(end),
+    all,
+    join,
+    valueSpec
+  }
 }
 
 /**

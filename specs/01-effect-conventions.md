@@ -24,7 +24,7 @@ On `refactor/layers` (`6b8b1792`), Effect adoption is enforced primarily at the 
 
 #### `PAT-19`: Strict Public-Layer Composition (Zero Secret Internal APIs)
 
-1. Every package layer (Layers 0 → 5 in [README.md](README.md)) MUST expose a complete, standalone, generalizable public API, strictly acyclic (`scene` owns `Camera`, `layout` the `Solver` interface; `@effect-diagram/morph` is Layer 2; `Motion` and `Drag` are symmetric Layer 3 peers with zero sideways import; `Diagram.dragTarget` lives strictly in `@effect-diagram/core`).
+1. Every package layer (Layers 0 → 5 in [README.md](README.md)) MUST expose a complete, standalone, generalizable public API, strictly acyclic (`scene` owns `Camera`, `layout` the `Solver` interface; `@effect-diagram/morph` is Layer 2; `Motion` and `Drag` are symmetric Layer 3 peers with zero sideways import; `DragTarget.make` lives strictly in `@effect-diagram/core`).
 2. Every higher layer MUST build **strictly** on the public APIs of lower layers:
    - `Diagram` compiles strictly through the public `Visual` API (Spec 02, 05).
    - `Motion` and `Drag` build strictly on public Layer 2 `@effect-diagram/morph` (`Morph`, `Spring`, `Curve`, `TransitionOptions`) (Spec 03, 04).

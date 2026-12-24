@@ -3,6 +3,7 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Pie } from "effect-diagram/types/pie"
@@ -300,7 +301,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const model: Model = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
       const { scene } = yield* draw(model, 768)
       const part = { collection: "slices", id: "a" }
-      const value = Diagram.generate(Pie, model, scene, part).value
+      const value = DragTarget.generate(Pie, model, scene, part).value
       assertDefined(value)
       expect(Array.map(Drag.reach(value), (c) => [c.gesture, c.patch])).toEqual([
         ["value", [{ op: "replace", path: "/slices/a/value", value: 27 }]],
@@ -312,7 +313,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       /** The value a drop sets, the slice pressed at `at` and moved by `step` `n` times, every render landed. */
       const dropped = (step: Scene.Point, n: number) =>
         Effect.scoped(Effect.gen(function*() {
-          const session = yield* Drag.start(Diagram.dragTarget(Pie), {
+          const session = yield* Drag.start(DragTarget.make(Pie), {
             state: model,
             scene,
             part: "slices/a",
@@ -341,7 +342,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       // A value near the top of the doubles keeps its states finite: no hundredths to round to there.
       const huge: Model = { slices: [{ label: "a", value: 1e307 }, { label: "b", value: 1 }] }
       const hugeScene = (yield* draw(huge, 768)).scene
-      const hugeValue = Diagram.generate(Pie, huge, hugeScene, part).value
+      const hugeValue = DragTarget.generate(Pie, huge, hugeScene, part).value
       assertDefined(hugeValue)
       const nudges = Drag.reach(hugeValue)
       expect(Array.flatMap(nudges, (c) => Array.map(c.patch, (o) => ("value" in o ? Number.isFinite(o.value) : false))))
@@ -354,7 +355,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       // of the pie. The Schema takes any value from 0 up, so it is the drag's target that refuses one past that.
       const model: Model = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
       const { scene } = yield* draw(model, 768)
-      const target = Diagram.dragTarget(Pie)
+      const target = DragTarget.make(Pie)
       const set = (value: number): Diagram.Choice => ({
         key: `value:${value}`,
         gesture: "value",

@@ -8,6 +8,7 @@
 import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
@@ -43,7 +44,7 @@ const pageFor = (board: Board.Board<unknown>, label: string) => {
 }
 
 const boardOf = (diagram: Diagram.Any, props: Props, drag?: Diagram.Override<any>) =>
-  Board.make(diagram, props.model, { width: props.width, target: Diagram.dragTarget(diagram, { drag }) }).pipe(
+  Board.make(diagram, props.model, { width: props.width, target: DragTarget.make(diagram, { drag }) }).pipe(
     Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
   )
 
@@ -101,7 +102,7 @@ const answer =
     if (shown === undefined) return ask.reply(undefined)
     Effect.gen(function*() {
       const s = yield* SubscriptionRef.get(board.state)
-      const target = Diagram.dragTarget(diagram, { look: s.look, width: s.width, drag })
+      const target = DragTarget.make(diagram, { look: s.look, width: s.width, drag })
       return yield* Carry.dropPlace(target, s.model, s.scene, { ...ask, at: shown.toScene(ask.at) })
     }).pipe(
       Effect.match({ onFailure: () => ask.reply(undefined), onSuccess: (p) => ask.reply(shown.toClient(p)) }),

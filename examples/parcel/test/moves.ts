@@ -3,7 +3,7 @@
  * as an actor at 30 frames a second, the names of the laws its moves keep, and the facts and states they are checked
  * over.
  */
-import * as Diagram from "effect-diagram/Diagram"
+import * as Actor from "effect-diagram/Actor"
 import * as Script from "effect-diagram/Script"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -20,7 +20,7 @@ import { own } from "./parcel-laws.ts"
 export const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 
 /** Parcel, moving. */
-export const parcel = Diagram.actor(Moving)
+export const parcel = Actor.make(Moving)
 
 /** Parcel's own laws, by name, after the library's. */
 export const LAWS = ["mix", "move", "seek", "frames", "keys", ...Record.keys(own)]

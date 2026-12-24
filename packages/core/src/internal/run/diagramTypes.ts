@@ -141,7 +141,7 @@ export interface Members<M> extends Drawable<M> {
   readonly guide: Guide<M>
   /** How a table maps onto the model; none: columns map onto the first collection's fields by header. */
   readonly table: Option.Option<Data.Table>
-  /** The type's own drags over the generated ones (`Diagram.generate`); none: the generated `all`. */
+  /** The type's own drags over the generated ones (`DragTarget.generate`); none: the generated `all`. */
   readonly drag: Option.Option<Override<M>>
   /** The moves its drawing gives a part no place in, never generated (`Options.placeless`); none: every move has one. */
   readonly placeless: Placeless<M> | undefined

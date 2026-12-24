@@ -13,6 +13,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as DragTesting from "effect-diagram/DragTesting"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -145,7 +146,7 @@ describe("the feel laws on a free chart's drags", () => {
 describe("a law reads the held line where the preview draws it", () => {
   // The line a->c grabbed by its `from` end, moved to B: the catalog keys it b->c from then on (`heldAfter`, from the
   // state the move applies to).
-  const target = Diagram.dragTarget(Flowchart)
+  const target = DragTarget.make(Flowchart)
   const held = { target, part: "edges/a->c", grab: { _tag: "End", end: "from" }, state: model } as const
   const toB: Diagram.Choice = {
     key: "end:from:nodes/b",

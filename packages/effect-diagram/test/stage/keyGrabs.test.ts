@@ -19,6 +19,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing/text"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
@@ -80,7 +81,7 @@ describe("Stage: the keys take a line as a pointer does (D7)", () => {
   it.live("Shift+Space picks a line up at its end from: ArrowRight points it elsewhere", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, ABC)
-      const made = Stage.make({ state: ABC, target: Diagram.dragTarget(Sequence), scene })
+      const made = Stage.make({ state: ABC, target: DragTarget.make(Sequence), scene })
       yield* byEnd(yield* made)
       // Broken: Shift dropped from the keys.
       const stage = yield* made
@@ -90,7 +91,7 @@ describe("Stage: the keys take a line as a pointer does (D7)", () => {
   it.live("Shift+Space again takes the line at its end to: ArrowRight points it elsewhere", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, ABC)
-      const made = Stage.make({ state: ABC, target: Diagram.dragTarget(Sequence), scene })
+      const made = Stage.make({ state: ABC, target: DragTarget.make(Sequence), scene })
       yield* byTo(yield* made)
       // Broken: Shift dropped from the keys.
       const stage = yield* made

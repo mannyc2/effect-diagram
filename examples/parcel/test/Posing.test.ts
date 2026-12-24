@@ -5,9 +5,11 @@
  * render puts the part; and the drags keep the feel laws.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Actor from "effect-diagram/Actor"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Page from "effect-diagram/Page"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
@@ -146,7 +148,7 @@ describe("a drop by hand", () => {
 })
 
 /** Parcel as a board's drag target: its own drags. */
-const target = Diagram.dragTarget(Moving)
+const target = DragTarget.make(Moving)
 
 /** The middle of a part's main mark, as Parcel in a state draws it. */
 const middleOf = (scene: Scene.Scene, key: string): Scene.Point => {
@@ -318,7 +320,7 @@ const isDragging = /*#__PURE__*/ interactionIs("Dragging")
 const previewOf = <M>(s: Board.State<M>) => (isDragging(s.interaction) ? s.interaction.preview : undefined)
 
 /** Parcel's own actor, as still as a drag's states are between moves: no breath or blink while a pose holds. */
-const actor = { ...Diagram.actor(Moving), idle: undefined }
+const actor = { ...Actor.make(Moving), idle: undefined }
 
 describe("Parcel on a board", () => {
   it.effect("a flap pulled across its poses swings into each by Parcel's manner, as a script posing it so does", () =>

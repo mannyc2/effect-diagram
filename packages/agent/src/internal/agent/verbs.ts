@@ -3,6 +3,7 @@
  * mistakes are never failures: every verb answers with `problems`, and so does a picture it cannot write.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as DragTarget from "@effect-diagram/core/DragTarget"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
@@ -379,12 +380,12 @@ export const moves = /*#__PURE__*/ verb({
       return yield* Problem.invalid([...found, said("dangling-ref", `no part here is ${params.part}`)])
     }
     const key = drawn.value
-    // Every choice the part's drags reach (`Diagram.moves`): a line pressed at each end, as the board grabs it there
+    // Every choice the part's drags reach (`DragTarget.moves`): a line pressed at each end, as the board grabs it there
     // (each end's choices name it: `end:from:nodes/b`), any other part at its centre; the type's drags over the
     // generated ones.
     const partRef = Option.getOrElse(Part.fromKey(key), () => ({ collection: "", id: key }))
     const choices = Array.map(
-      Diagram.moves(r.diagram, model, scene, partRef),
+      DragTarget.moves(r.diagram, model, scene, partRef),
       (c): MovesResult["choices"][number] => ({ key: c.key, label: c.label, patch: c.patch })
     )
     return { problems: found, choices }

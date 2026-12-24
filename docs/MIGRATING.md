@@ -27,6 +27,8 @@ library's own code.
 | `Assets.ResolveImage`                                                                                                                       | Gone: pictures are kept in one `Cache`                                                                                 |
 | `Drag.between`'s `outside`                                                                                                                  | Gone: its two values drew the same                                                                                     |
 | `Cli.ConfigFileError`, `Cli.RenderError` and their twelve reasons (`NotLoaded`, `NotAConfig`, `BuildFailed`, …)                             | `CliFailure { code, message, cause }`, with the same messages                                                          |
+| `Diagram.dragTarget`, `Diagram.generate`, `Diagram.moves`, `Diagram.valueSpec`                                                              | `DragTarget.make`, `generate`, `moves`, `valueSpec`, from `effect-diagram/DragTarget`                                  |
+| `Diagram.actor`, `Diagram.thesis`                                                                                                           | `Actor.make`, `Actor.thesis`, from `effect-diagram/Actor`                                                              |
 
 `Diagram.Ranged`, `Diagram.Widths` and `Diagram.Salvaged` are new types.
 
@@ -676,8 +678,8 @@ earlier build of 2.0, or an earlier copy of these docs, has to change.
 | 0.1.0-beta.2                                                                                                                              | 2.0                                                                                                                                                                                                                                                                                                                                                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Board.make(type)(model, options)`                                                                                                        | `Board.make(type, model, options)`; `Board.make(model, options)` is the piped form                                                                                                                                                                                                                                                                       |
-| a board's `options.drag` (a page's drags over the type's)                                                                                 | `options.target`: `Diagram.dragTarget(type)` is the type's own drags, `Diagram.dragTarget(type, { drag })` adds a page's                                                                                                                                                                                                                                 |
-| `Drag.generate(type)(model, scene, part)`                                                                                                 | `Diagram.generate(type, model, scene, part)`                                                                                                                                                                                                                                                                                                             |
+| a board's `options.drag` (a page's drags over the type's)                                                                                 | `options.target`: `DragTarget.make(type)` is the type's own drags, `DragTarget.make(type, { drag })` adds a page's                                                                                                                                                                                                                                       |
+| `Drag.generate(type)(model, scene, part)`                                                                                                 | `DragTarget.generate(type, model, scene, part)`                                                                                                                                                                                                                                                                                                          |
 | `Drag.Spec<M>`, a spec over a model whose states are choices                                                                              | `Drag.Spec<S, A>`, over any state `S` and action `A`; `Drag.state(next)` is a state reached directly, `Drag.fixed(action)` one reached by action                                                                                                                                                                                                         |
 | `BoardView(h, board, { zoom, build, cards, copy })` from `effect-diagram/ui`                                                              | `BoardView.make(board, { plugins })(h)` from `effect-diagram/BoardView`                                                                                                                                                                                                                                                                                  |
 | the features `zoom`, `build(...)`, `cards(...)`, `copy(...)` (`BoardFeature`)                                                             | plugin values: `BoardView.plugins.zoomHud()`, `build(options)`, `cards(card)`, `copy(png)`, and the new `minimap()` and `snapGuides()`                                                                                                                                                                                                                   |
@@ -1333,7 +1335,7 @@ features (s1 RESULTS section 6).
 
 Today's page-written drag specs come back as one drag algebra (`effect-diagram/Drag`): `fixed`, `vary`,
 `dropTarget`, `closest`, `between`, `whenFar`, `switchToStateAndFollow`, `withFloating`, `withSnapRadius`,
-`withChaining`, `onDrop` and `during`, over the specs each type generates from its catalog (`Diagram.generate`). A
+`withChaining`, `onDrop` and `during`, over the specs each type generates from its catalog (`DragTarget.generate`). A
 state is a JSON Patch on the model with the layout rules that place it, so a drop lands as a checked edit that undo
 reverses. Three of today's specs have no counterpart (items 38, 39, and 80 below); `lockPast` (item 29) stays on
 `Drag.closest`.
@@ -1359,8 +1361,8 @@ JSON pointers, constraints as terms), and `fromData` made the spec from it.
 
 Instead, the states are data already: each `Diagram.Choice` is `{ key, label, gesture, patch, layout }`, plain JSON
 that an agent writes and reads. The spec over them holds functions (a `vary`'s state, its constraint) and is not
-written down: a type's generated specs are rebuilt from its catalog for each drag (`Diagram.generate`), and a page's
-own are code (`Diagram.dragTarget(type, { drag })`, given to a board as its `target`). An agent that wants a move applies the choice's
+written down: a type's generated specs are rebuilt from its catalog for each drag (`DragTarget.generate`), and a page's
+own are code (`DragTarget.make(type, { drag })`, given to a board as its `target`). An agent that wants a move applies the choice's
 patch (`Board.edit`), which the page's `accept` vetoes like any change; a drag in progress is plain data in
 `Board.State.drag` (the part, the state a drop lands on, its scene).
 
@@ -1407,7 +1409,7 @@ Instead, the board is a headless session the page drives (`effect-diagram/Board`
 `Board.input`, edits with `Board.edit` and `Board.restyle`, and reads `Board.state` and the `Board.events` stream
 (`Edited`, `Restyled`, `Refused`, `Drawn`, `Hovered`). A page that answers some presses itself does so in its own
 handler before or instead of `Board.input`, and its veto of any change is `Board.Options.accept`. The type's drags,
-and the page's over them (`Diagram.dragTarget(type, { drag })`, the board's `target`), are the only drags a board runs.
+and the page's over them (`DragTarget.make(type, { drag })`, the board's `target`), are the only drags a board runs.
 
 ### 71. Ways at forks on the rail (`PickedWay`, the board's `ways`)
 

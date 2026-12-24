@@ -7,6 +7,7 @@
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Flow from "effect-diagram/types/flowchart"
 import type * as Option from "effect/Option"
 import type * as Contract from "../contracts/diagram.ts"
@@ -32,15 +33,15 @@ describe("Diagram's drag bridge holds to contract C2", () => {
     expectTypeOf<Diagram.Generated<Slider>>().toEqualTypeOf<Contract.Generated<Slider>>()
     expectTypeOf<Diagram.Override<Flowchart>>().toEqualTypeOf<Contract.Override<Flowchart>>()
     expectTypeOf<Diagram.Override<Slider>>().toEqualTypeOf<Contract.Override<Slider>>()
-    expectTypeOf(Diagram.generate).toEqualTypeOf<typeof Contract.generate>()
-    expectTypeOf(Diagram.moves).toEqualTypeOf<typeof Contract.moves>()
-    expect([typeof Diagram.generate, typeof Diagram.moves]).toEqual(["function", "function"])
+    expectTypeOf(DragTarget.generate).toEqualTypeOf<typeof Contract.generate>()
+    expectTypeOf(DragTarget.moves).toEqualTypeOf<typeof Contract.moves>()
+    expect([typeof DragTarget.generate, typeof DragTarget.moves]).toEqual(["function", "function"])
   })
 
   it("value drags", () => {
     expectTypeOf<Diagram.ValueAxis>().toEqualTypeOf<Contract.ValueAxis>()
-    expectTypeOf(Diagram.valueSpec).toEqualTypeOf<typeof Contract.valueSpec>()
-    expect(typeof Diagram.valueSpec).toBe("function")
+    expectTypeOf(DragTarget.valueSpec).toEqualTypeOf<typeof Contract.valueSpec>()
+    expect(typeof DragTarget.valueSpec).toBe("function")
   })
 
   it("the target, its move and its options", () => {
@@ -50,8 +51,8 @@ describe("Diagram's drag bridge holds to contract C2", () => {
     expectTypeOf<Diagram.DragTarget<Slider>>().toEqualTypeOf<Contract.DragTarget<Slider>>()
     expectTypeOf<Diagram.DragTargetOptions<Flowchart>>().toEqualTypeOf<Contract.DragTargetOptions<Flowchart>>()
     expectTypeOf<Diagram.DragTargetOptions<Slider>>().toEqualTypeOf<Contract.DragTargetOptions<Slider>>()
-    expectTypeOf(Diagram.dragTarget).toEqualTypeOf<typeof Contract.dragTarget>()
-    expect(typeof Diagram.dragTarget).toBe("function")
+    expectTypeOf(DragTarget.make).toEqualTypeOf<typeof Contract.dragTarget>()
+    expect(typeof DragTarget.make).toBe("function")
   })
 
   it("a type's own drags: Options.drag and Members.drag take the contract's Override", () => {

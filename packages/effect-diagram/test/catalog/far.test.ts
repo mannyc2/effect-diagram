@@ -22,6 +22,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -53,7 +54,7 @@ const after: Scene.Scene = {
 
 /** The flowchart's own drags, A after B (the one state that writes layout rules) drawn by hand, the start as on screen. */
 const target: Drag.Target<Model, Diagram.Choice> = {
-  ...Diagram.dragTarget(Flowchart),
+  ...DragTarget.make(Flowchart),
   render: (state) => Effect.succeed(state.layout === undefined ? scene : after)
 }
 

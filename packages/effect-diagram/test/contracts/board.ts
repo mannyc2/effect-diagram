@@ -170,7 +170,7 @@ export interface Options<M, R = never> {
   /**
    * The drags. Why a `Diagram.DragTarget` over a diagram's `Choice` (the sheet had `Drag.Target<M, any, ...>`): the
    * board reads each drop's `patch` for `accept`, history and `Conflict.decide`. It replaces `Options.drag`: a page's
-   * own drags are `Diagram.dragTarget(type, { drag })`. Absent, `Diagram.dragTarget(diagram)`.
+   * own drags are `DragTarget.make(type, { drag })`. Absent, `DragTarget.make(diagram)`.
    */
   readonly target?: DiagramDrag.DragTarget<M> | undefined
   readonly bindings?: ReadonlyArray<Binding<M>> | undefined

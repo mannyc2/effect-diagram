@@ -1,6 +1,6 @@
 /**
  * The drag engine's feel laws from outside, through `effect-diagram/DragTesting`: cases in, one result per law out, on
- * a diagram as a drag's target (`Diagram.dragTarget`). A free layout's node drags by a vary, which `follow` checks; a
+ * a diagram as a drag's target (`DragTarget.make`). A free layout's node drags by a vary, which `follow` checks; a
  * laid-out flowchart has no continuous state, so `blend` has nothing there, and a page's `between` over a free layout's
  * moves gives it its checks; and `small` runs over a `whenFar` under the spec's root. The suite's own shape (one result
  * per law, in order; the same verdict for the same seed; none for no cases) is `laws/drag-feel-laws.test.ts`'s.
@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as DragTesting from "effect-diagram/DragTesting"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -44,14 +45,14 @@ describe("DragTesting.feel on a diagram's drags", () => {
   it.effect("follow holds on a free layout's vary, past its reach and at rest there too", () =>
     Effect.gen(function*() {
       const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Model>)
-      const [result] = yield* DragTesting.feel(Diagram.dragTarget(Flowchart), pinned, { laws: ["follow"] })
+      const [result] = yield* DragTesting.feel(DragTarget.make(Flowchart), pinned, { laws: ["follow"] })
       holds(result)
     }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 
   it.effect("blend has nothing on a laid-out flowchart, and holds on a page's between over a free layout's moves", () =>
     Effect.gen(function*() {
       const laid = yield* cases(Flowchart, [branching(6), nested(6)] as ReadonlyArray<Model>)
-      const [plain] = yield* DragTesting.feel(Diagram.dragTarget(Flowchart), laid, { laws: ["blend"] })
+      const [plain] = yield* DragTesting.feel(DragTarget.make(Flowchart), laid, { laws: ["blend"] })
       expect(plain).toMatchObject({ ok: false, checked: 0, message: "blend checked nothing: no case reached it" })
       // Between where the node is and each place its free move nudges it to: no text changes, so every mark can glide.
       const page: Diagram.Override<Model> = (generated) =>
@@ -62,7 +63,7 @@ describe("DragTesting.feel on a diagram's drags", () => {
             ...Array.map(Drag.reach(generated.move), (choice) => Drag.fixed<Model, Diagram.Choice>(choice))
           ])
       const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Model>)
-      const [blended] = yield* DragTesting.feel(Diagram.dragTarget(Flowchart, { drag: page }), pinned, {
+      const [blended] = yield* DragTesting.feel(DragTarget.make(Flowchart, { drag: page }), pinned, {
         laws: ["blend"]
       })
       holds(blended)
@@ -84,7 +85,7 @@ describe("DragTesting.feel on a diagram's drags", () => {
             Drag.whenFar(generated.stay, { gapIn: 8, gapOut: 16 }),
             Drag.onDrop((choice: Diagram.Choice) => choice)
           )
-        const [result] = yield* DragTesting.feel(Diagram.dragTarget(PlainHand, { drag: page }), runs, {
+        const [result] = yield* DragTesting.feel(DragTarget.make(PlainHand, { drag: page }), runs, {
           laws: ["small"]
         })
         holds(result)

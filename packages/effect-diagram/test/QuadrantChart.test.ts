@@ -3,6 +3,7 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
@@ -326,7 +327,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
        */
       const dragged = (model: Model, scene: Scene.Scene, from: Scene.Point, step: Scene.Point, n: number) =>
         Effect.scoped(Effect.gen(function*() {
-          const session = yield* Drag.start(Diagram.dragTarget(QuadrantChart), {
+          const session = yield* Drag.start(DragTarget.make(QuadrantChart), {
             state: model,
             scene,
             part: "points/a",

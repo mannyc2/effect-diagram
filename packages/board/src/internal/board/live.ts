@@ -188,7 +188,7 @@ export interface Live<M, E> extends Acting<M> {
   readonly options: Omit<Options<M>, "accept">
   /** The drags (`Options.target`, else the diagram's own). */
   readonly target: Diagram.DragTarget<M>
-  /** Whether a choice changes the model (as `Diagram.moves` leaves out `stay`). */
+  /** Whether a choice changes the model (as `DragTarget.moves` leaves out `stay`). */
   readonly counts: (choice: Diagram.Choice) => boolean
   /** The page's veto, given the services it was made with (`Options.accept`). */
   readonly accept: ((change: Change<M>) => Effect.Effect<AcceptResult>) | undefined

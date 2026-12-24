@@ -1,7 +1,11 @@
 LICENSE
 README.md
+dist/Actor.d.ts
+dist/Actor.js
 dist/Diagram.d.ts
 dist/Diagram.js
+dist/DragTarget.d.ts
+dist/DragTarget.js
 dist/Fit.d.ts
 dist/Fit.js
 dist/Mermaid.d.ts

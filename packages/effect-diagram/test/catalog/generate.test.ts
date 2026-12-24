@@ -1,5 +1,5 @@
 /**
- * `Diagram.generate` on the hand-drawn flowchart (`flow.ts`): which gestures a node and a line's end have, worked out
+ * `DragTarget.generate` on the hand-drawn flowchart (`flow.ts`): which gestures a node and a line's end have, worked out
  * from the flowchart's members by hand, and a part with none has only `stay`.
  *
  * The flowchart's members: `nodes` are unordered and have no value, and their one parent reference names `groups`,
@@ -7,12 +7,13 @@
  * keeps it in place (another place in its rank, or a later rank before its lines' far ends). A line's ends name `nodes`
  * or `groups`, so a line pressed at an end may go to every other node, and a line pressed anywhere else has nothing.
  *
- * Each answer is checked on `Diagram.generate` and shown failing on two broken ones: one that drops the press (every
+ * Each answer is checked on `DragTarget.generate` and shown failing on two broken ones: one that drops the press (every
  * press read at the middle of the part) and one that misreads the engine that drew the scene (a grid's).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -22,12 +23,12 @@ import { a, c, FROM, line, middle, type Model, model, scene, TO } from "./flow.t
 
 type Generate = (part: Part.Ref, press?: Drag.Press) => Diagram.Generated<Model>
 
-const real: Generate = (part, press) => Diagram.generate(Flowchart, model, scene, part, press)
+const real: Generate = (part, press) => DragTarget.generate(Flowchart, model, scene, part, press)
 /** Broken: the press dropped, so a line's end reads as its middle. */
-const pressDropped: Generate = (part) => Diagram.generate(Flowchart, model, scene, part)
+const pressDropped: Generate = (part) => DragTarget.generate(Flowchart, model, scene, part)
 /** Broken: the scene read as a grid's, whatever engine drew it. */
 const engineMisread: Generate = (part, press) =>
-  Diagram.generate(Flowchart, model, { ...scene, engine: "grid" }, part, press)
+  DragTarget.generate(Flowchart, model, { ...scene, engine: "grid" }, part, press)
 
 const GESTURES = ["into", "order", "move", "value", "end"] as const
 
@@ -134,7 +135,7 @@ const CASES: ReadonlyArray<{
 const offeredBy = (generate: Generate) => Array.map(CASES, (k) => [k.name, offered(generate(k.part, k.press))])
 const ANSWERS = Array.map(CASES, (k) => [k.name, k.answer])
 
-describe("Diagram.generate", () => {
+describe("DragTarget.generate", () => {
   it("a node's and a line end's gestures are the flowchart's members', and a part with none has only stay", () => {
     expect(offeredBy(real)).toEqual(ANSWERS)
     expect(offeredBy(pressDropped)).not.toEqual(ANSWERS)
@@ -143,7 +144,7 @@ describe("Diagram.generate", () => {
 
   it("is the same diagram first or last", () => {
     const press = { at: FROM, grab: { _tag: "End", end: "from" } } as const
-    const first = offered(Diagram.generate(Flowchart, model, scene, line, press))
-    expect(offered(Flowchart.pipe(Diagram.generate(model, scene, line, press)))).toEqual(first)
+    const first = offered(DragTarget.generate(Flowchart, model, scene, line, press))
+    expect(offered(Flowchart.pipe(DragTarget.generate(model, scene, line, press)))).toEqual(first)
   })
 })

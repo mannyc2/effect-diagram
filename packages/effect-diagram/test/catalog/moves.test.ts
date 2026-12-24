@@ -1,9 +1,9 @@
 /**
- * `Diagram.moves` on the hand-drawn flowchart (`flow.ts`): every choice a part's drags reach that edits something, what
+ * `DragTarget.moves` on the hand-drawn flowchart (`flow.ts`): every choice a part's drags reach that edits something, what
  * an agent and the keyboard are offered, with its key, words and patch listed by hand. A line is pressed at each end, as
  * a board grabs it there; any other part at its middle. A page's drags (`drag`) are what it offers when given.
  *
- * Each list is checked on `Diagram.moves` and shown failing on two broken ones: one that grabs a line at its middle
+ * Each list is checked on `DragTarget.moves` and shown failing on two broken ones: one that grabs a line at its middle
  * (no ends, so it offers nothing), and one that keeps `stay`, which edits nothing.
  *
  * A type leaves out a move its drawing gives the part no place in (`Diagram.Options.placeless`, PLACELESS): a Wardley
@@ -12,6 +12,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -24,8 +25,8 @@ import { a, b, c, line, type Model, model, scene } from "./flow.ts"
 
 type Moves = (part: Part.Ref) => ReadonlyArray<Diagram.Choice>
 
-const target = Diagram.dragTarget(Flowchart)
-const real: Moves = (part) => Diagram.moves(Flowchart, model, scene, part)
+const target = DragTarget.make(Flowchart)
+const real: Moves = (part) => DragTarget.moves(Flowchart, model, scene, part)
 /** Broken: a line grabbed at its middle only, as any other part. */
 const noEnds: Moves = (part) =>
   Array.filter(
@@ -77,7 +78,7 @@ const ANSWERS: ReadonlyArray<readonly [string, ReadonlyArray<Diagram.Choice>]> =
 
 const offeredBy = (moves: Moves) => Array.map([a, b, c, line], (part) => [Part.key(part), moves(part)] as const)
 
-describe("Diagram.moves", () => {
+describe("DragTarget.moves", () => {
   it("lists every choice a part's drags reach that edits something, a line's from each end", () => {
     expect(offeredBy(real)).toEqual(ANSWERS)
     expect(offeredBy(noEnds)).not.toEqual(ANSWERS)
@@ -93,19 +94,19 @@ describe("Diagram.moves", () => {
       layout: []
     }
     const page: Diagram.Override<Model> = (generated) => Drag.closest([generated.stay, Drag.fixed(rename)])
-    expect(Diagram.moves(Flowchart, model, scene, a, { drag: page })).toEqual([rename])
-    expect(Flowchart.pipe(Diagram.moves(model, scene, b))).toEqual(real(b))
+    expect(DragTarget.moves(Flowchart, model, scene, a, { drag: page })).toEqual([rename])
+    expect(Flowchart.pipe(DragTarget.moves(model, scene, b))).toEqual(real(b))
   })
 })
 
-/** The keys `Diagram.moves` offers a part, on the model as drawn. */
+/** The keys `DragTarget.moves` offers a part, on the model as drawn. */
 const keysOffered = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, part: Part.Ref) =>
   Effect.map(
     Diagram.draw(diagram, model),
-    ({ scene }) => Array.map(Diagram.moves(diagram, model, scene, part), (choice) => choice.key)
+    ({ scene }) => Array.map(DragTarget.moves(diagram, model, scene, part), (choice) => choice.key)
   ).pipe(Effect.provide(Testing.fixedText()))
 
-describe("Diagram.moves leaves out the moves a type's drawing gives no place in (PLACELESS, M5)", () => {
+describe("DragTarget.moves leaves out the moves a type's drawing gives no place in (PLACELESS, M5)", () => {
   /**
    * By hand. Components `a`, `b`, and `p`, a part of `b`'s pipeline; one link, `p` to `a`. Its `from` end may go to
    * `a` or `b` (not `p`, where it is): `a` makes a loop, which the map draws not at all, so only `b`. Its `to` end may

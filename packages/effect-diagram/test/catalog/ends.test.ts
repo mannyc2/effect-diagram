@@ -1,5 +1,5 @@
 /**
- * A line's ends among a flowchart's groups (`Diagram.moves`): a line's end goes to every part its reference names but
+ * A line's ends among a flowchart's groups (`DragTarget.moves`): a line's end goes to every part its reference names but
  * the one it is on, a group around its other end too, and every move offered draws its line, whichever engine lays the
  * drawing out: the layered one, which lays each group out by itself, or the manual one, which places the whole drawing
  * at once.
@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
@@ -52,16 +53,16 @@ const ANSWERS = [
   ]]
 ] as const
 
-const target = Diagram.dragTarget(Flowchart)
+const target = DragTarget.make(Flowchart)
 
-describe("Diagram.moves: a line's end goes to every part but its own", () => {
+describe("DragTarget.moves: a line's end goes to every part but its own", () => {
   it.effect.each([["layered", LAYERED], ["manual", MANUAL]] as const)(
     "two lines among nested groups, laid out by the %s engine: each move offered draws its line",
     ([, model]) =>
       Effect.gen(function*() {
         const { scene } = yield* Diagram.drawTotal(Flowchart, model)
         for (const [line, keys] of ANSWERS) {
-          const choices = Diagram.moves(Flowchart, model, scene, { collection: "edges", id: line })
+          const choices = DragTarget.moves(Flowchart, model, scene, { collection: "edges", id: line })
           expect(Array.map(choices, (c) => c.key)).toEqual(keys)
           for (const choice of choices) {
             const shown = yield* target.render(Option.getOrThrow(target.apply(model, choice)), scene)

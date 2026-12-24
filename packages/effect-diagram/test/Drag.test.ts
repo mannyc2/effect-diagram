@@ -1,5 +1,5 @@
 /**
- * The drag engine on diagrams (`Drag.start` over `Diagram.dragTarget`), each behaviour through the public API: the
+ * The drag engine on diagrams (`Drag.start` over `DragTarget.make`), each behaviour through the public API: the
  * renders behind the pointer nearest first; a drop that stops them; the public combinators on Kanban (`dropTarget`,
  * `whenFar`, `withSnapRadius`, `switchToStateAndFollow`, `withChaining`, `during`, `withBranchTransition`) and how
  * `during` and `onDrop` compose; the transitions a nested spec asks for; the key a held line is drawn under once a
@@ -9,6 +9,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -65,7 +66,7 @@ const stay: Diagram.Choice = { key: "stay", gesture: "custom", label: "Stay", pa
 
 /** A session on the Kanban example's docs card, pressed at `at`, dragging `spec` (a page's drag over the type's). */
 const onDocs = (scene: Scene.Scene, at: Scene.Point, spec: Drag.Spec<KanbanModel, Diagram.Choice>) =>
-  Drag.start(Diagram.dragTarget(Kanban, { drag: () => spec }), {
+  Drag.start(DragTarget.make(Kanban, { drag: () => spec }), {
     state: KB,
     scene,
     part: DOCS,
@@ -87,7 +88,7 @@ const moveTo = <A>(session: Drag.Session<KanbanModel, A>, at: Scene.Point, seq: 
 const failing = (spec: Drag.Spec<KanbanModel, Diagram.Choice>, gate: Effect.Effect<void>) => {
   const ran = { calls: 0 }
   const target: Diagram.DragTarget<KanbanModel> = {
-    ...Diagram.dragTarget(Kanban, { drag: () => spec }),
+    ...DragTarget.make(Kanban, { drag: () => spec }),
     render: () =>
       Effect.andThen(
         gate,
@@ -115,7 +116,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
     Effect.gen(function*() {
       const model = branching(12) as Model
       const { scene } = yield* Diagram.draw(Flowchart, model)
-      const base = Diagram.dragTarget(Flowchart)
+      const base = DragTarget.make(Flowchart)
       const part = "edges/n2->n5"
       // A line's end reaches every other node. Pressed at its `to` end: where that end goes in each state, read off
       // the state drawn, and the node it goes to.
@@ -161,7 +162,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       const model = nested(14) as Model
       const { scene } = yield* Diagram.draw(Flowchart, model)
       const at = centre(scene, "nodes/n4")
-      const base = Diagram.dragTarget(Flowchart)
+      const base = DragTarget.make(Flowchart)
       // Every render runs for ever once it has said it started.
       const started: Array<number> = []
       const stuck: Diagram.DragTarget<Model> = {
@@ -205,7 +206,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       expect(Option.map(dropped, (c) => c.key)).toEqual(Option.some("to:done"))
 
       // whenFar: the state near its target (guessed where it is drawn), the background once the pointer is past the gap.
-      const there = yield* Drag.targetOf(Diagram.dragTarget(Kanban), KB, scene, DOCS, cardAt, moveDone)
+      const there = yield* Drag.targetOf(DragTarget.make(Kanban), KB, scene, DOCS, cardAt, moveDone)
       const far = Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: there }).pipe(
         Drag.whenFar(Drag.fixed<KanbanModel, Diagram.Choice>(stay, { guess: cardAt }), { gapIn: 20, gapOut: 20 })
       )
@@ -223,8 +224,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
         Drag.withFloating,
         Drag.withSnapRadius(40)
       )
-      const placedDone = yield* Diagram.dragTarget(Kanban).render(
-        Option.getOrThrow(Diagram.dragTarget(Kanban).apply(KB, moveDone)),
+      const placedDone = yield* DragTarget.make(Kanban).render(
+        Option.getOrThrow(DragTarget.make(Kanban).apply(KB, moveDone)),
         scene
       )
       const doneBox = Scene.bounds([Drag.mainMarks(placedDone).get(DOCS)!])
@@ -329,7 +330,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       patch: [{ op: "replace", path: "/links/a->b/source", value: "c" }],
       layout: []
     }
-    const sankey = Diagram.dragTarget(Sankey)
+    const sankey = DragTarget.make(Sankey)
     // The state each move applies to: two links from a to b, the second keyed `a->b#2`.
     const flows = {
       nodes: [{ name: "a" }, { name: "b" }, { name: "c" }],
@@ -356,7 +357,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "z", label: "Z" }],
       edges: Array.map(["1", "2", "3"], (label) => ({ from: "a", to: "b", label }))
     }
-    expect(Diagram.dragTarget(Flowchart).heldAfter?.("edges/a->b#3", fromZ, body, lines)).toBe("edges/z->b")
+    expect(DragTarget.make(Flowchart).heldAfter?.("edges/a->b#3", fromZ, body, lines)).toBe("edges/z->b")
   })
 
   it.effect("a line's ends are read through its transform, and a sample that is no point moves nothing", () =>

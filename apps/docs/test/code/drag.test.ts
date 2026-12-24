@@ -3,7 +3,7 @@
  * or by key, and gets what its story says.
  */
 import { expect } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
@@ -57,7 +57,7 @@ const playQuadrant = (survey: typeof QuadrantModel.Type) =>
     const s = yield* Testing.TestSession.make(QuadrantChart)(quadrantGuess.unplaced(survey), {
       animate: false,
       width: 640,
-      target: Diagram.dragTarget(QuadrantChart, { drag: quadrantGuess.guess(survey) })
+      target: DragTarget.make(QuadrantChart, { drag: quadrantGuess.guess(survey) })
     })
     const from = yield* s.at("points/Rust")
     const to = { x: from.x + 150, y: from.y - 120 }
@@ -79,7 +79,7 @@ const playCurve = (truth: typeof XyModel.Type) =>
     const s = yield* Testing.TestSession.make(XyChart)(xychartGuess.unplaced(truth), {
       animate: false,
       width: 960,
-      target: Diagram.dragTarget(XyChart, { drag: xychartGuess.guess(truth) })
+      target: DragTarget.make(XyChart, { drag: xychartGuess.guess(truth) })
     })
     // Historical point stays fixed.
     const hist = yield* s.at("rows/1995")

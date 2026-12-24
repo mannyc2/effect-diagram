@@ -9,12 +9,13 @@
  * shows the held card's name. Then with a card that has an id among them, and with one whose id is a number, which
  * the moves' index tokens step round (`2` names that card, so index 2 is written `##2`).
  *
- * Each table is checked on `Diagram.dragTarget(Kanban)` and shown failing on a target whose held card keeps its key
+ * Each table is checked on `DragTarget.make(Kanban)` and shown failing on a target whose held card keeps its key
  * across an order move.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
@@ -51,7 +52,7 @@ const moves = (target: Diagram.DragTarget<Model>, model: Model, part: string) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Kanban, model)
     const ref = Option.getOrThrow(Part.fromKey(part))
-    const order = Diagram.generate(Kanban, model, scene, ref).order
+    const order = DragTarget.generate(Kanban, model, scene, ref).order
     return yield* Effect.forEach(order === undefined ? [] : Drag.reach(order), (choice) =>
       Effect.gen(function*() {
         const next = Option.getOrThrow(target.apply(model, choice))
@@ -114,7 +115,7 @@ const tables = (target: Diagram.DragTarget<Model>) =>
     { concurrency: 1 }
   )
 
-const real = Diagram.dragTarget(Kanban)
+const real = DragTarget.make(Kanban)
 
 /** Broken: a target whose held card keeps its key across an order move, as one keyed by its id does. */
 const keyKept: Diagram.DragTarget<Model> = {

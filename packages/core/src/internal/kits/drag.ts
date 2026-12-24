@@ -5,20 +5,19 @@
 import type * as Part from "@effect-diagram/doc/Part"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import type { Choice, Override } from "../catalog/catalogTypes.ts"
-import { valueSpec } from "../catalog/values.ts"
+import type { Choice, Override, ValueSpec } from "../catalog/catalogTypes.ts"
 
 /**
  * A type's drag that varies a part's numbers where `valuesOf` gives them, as `valueSpec`'s arguments, and the default
  * drags for any other part: a quadrant chart's points, a single-series chart's rows.
  */
 export const valueDrag = <M>(
-  valuesOf: (model: M, part: Part.Ref) => Option.Option<Readonly<Parameters<typeof valueSpec>>>
+  valuesOf: (model: M, part: Part.Ref) => Option.Option<Readonly<Parameters<ValueSpec>>>
 ): Override<M> =>
 (generated, model, part) =>
   Option.match(valuesOf(model, part), {
     onNone: () => generated.all,
-    onSome: (args) => valueSpec<M>(...args)
+    onSome: (args) => generated.valueSpec<M>(...args)
   })
 
 /**

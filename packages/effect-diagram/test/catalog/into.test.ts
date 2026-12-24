@@ -25,11 +25,12 @@
  * block may go before outer or at the end, each two places from inner's own; of two as near, the later. inner goes
  * after outer's run, Check still in it.
  *
- * Each is offered by `Diagram.moves` and drawn, the part under the key the drawing gives it, and shown failing on the
+ * Each is offered by `DragTarget.moves` and drawn, the part under the key the drawing gives it, and shown failing on the
  * move that writes the part's `in` alone, as the catalog wrote it: the model refuses each.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Patch from "effect-diagram/Patch"
 import * as Testing from "effect-diagram/testing/text"
@@ -70,7 +71,7 @@ const NESTED: Model = {
   ]
 }
 
-const target = Diagram.dragTarget(Sequence)
+const target = DragTarget.make(Sequence)
 const BODY = { _tag: "Body", u: 0.5, v: 0.5 } as const
 
 /** A step as the answers name it: its text, else its id, else its type; and the block it is in. */
@@ -79,11 +80,11 @@ const named = (step: Model["steps"][number]): string => {
   return "in" in step && step.in !== undefined ? `${name} in ${step.in}` : name
 }
 
-/** The into moves `Diagram.moves` offers a part: key, label, the steps once it lands, the part's key and its drawing. */
+/** The into moves `DragTarget.moves` offers a part: key, label, the steps once it lands, the part's key and its drawing. */
 const intoMoves = (model: Model, part: Part.Ref) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Sequence, model)
-    const offered = Array.filter(Diagram.moves(Sequence, model, scene, part), (c) => c.gesture === "into")
+    const offered = Array.filter(DragTarget.moves(Sequence, model, scene, part), (c) => c.gesture === "into")
     return yield* Effect.forEach(offered, (choice) =>
       Effect.gen(function*() {
         const next = Option.getOrThrow(target.apply(model, choice))

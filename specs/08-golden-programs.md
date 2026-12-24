@@ -302,7 +302,7 @@ export const startKanbanStage = (initial: KanbanState) =>
 
 ### Golden Program 4: Live Interactive Diagram Board in `effect/ui` (`Diagram` + `Board` + `Binding` + `ToolState` + `EventLog`)
 
-_Proves Layer 4–5 interactive editing: `Diagram.dragTarget` bridges `Diagram` to `Drag` cleanly from `@effect-diagram/core`,
+_Proves Layer 4–5 interactive editing: `DragTarget.make` bridges `Diagram` to `Drag` cleanly from `@effect-diagram/core`,
 STM `Board` commits with optimistic CAS + `batch`/history marks (`oneDragOneUndo`), reactive `Binding`s hold invariants,
 and `BoardView` reads the board's public `viewAdapter` + `BoardPlugin[]` with zero `WeakMap` backdoors._
 
@@ -310,7 +310,7 @@ and `BoardView` reads the board's public `viewAdapter` + `BoardPlugin[]` with ze
 import * as Board from "effect-diagram/Board"
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as BoardView from "effect-diagram/BoardView"
-import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Layers from "effect-diagram/Layers"
 import * as Look from "effect-diagram/Look"
 import * as Flowchart from "effect-diagram/types/flowchart"
@@ -335,7 +335,7 @@ const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
 export const makeInteractiveBoard = (initial: Flowchart.Model_) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Flowchart.Flowchart, initial, {
-      target: Diagram.dragTarget(Flowchart.Flowchart),
+      target: DragTarget.make(Flowchart.Flowchart),
       bindings: [keepEdgesAttached],
       camera: { zoomSteps: [0.25, 0.5, 1, 1.5, 2, 4], wheelBehavior: "zoom" }
     })

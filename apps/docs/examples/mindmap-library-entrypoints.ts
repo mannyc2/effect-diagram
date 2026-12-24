@@ -47,6 +47,7 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./BoardView",
     "./Drag",
     "./DragTesting",
+    "./DragTarget",
     "./Stage",
     "./ToolState",
     "./A11y",
@@ -65,6 +66,7 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./Mix"
   ]],
   ["Actors on a page", [
+    "./Actor",
     "./Page",
     "./Script",
     "./ScriptTesting",

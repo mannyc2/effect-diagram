@@ -1,9 +1,10 @@
 {
-  "at": "d772fccc",
+  "at": "386fd608",
   "command": "packages/effect-diagram/package.json exports",
   "exports": [
     "./A11y",
     ".",
+    "./Actor",
     "./AgUi",
     "./Agent",
     "./Assets",
@@ -18,6 +19,7 @@
     "./Diagram",
     "./Digest",
     "./Drag",
+    "./DragTarget",
     "./DragTesting",
     "./Elk",
     "./Film",

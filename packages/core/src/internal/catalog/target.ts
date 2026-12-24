@@ -28,7 +28,7 @@ import type { Choice, DragTarget, Generated, Join, Override } from "./catalogTyp
 import * as Catalog from "./generate.ts"
 import { pastReach } from "./values.ts"
 
-/** How `dragTarget` draws (`look`, `width`, ...) and whose drags it runs: a page's own, over the type's. */
+/** How `DragTarget.make` draws (`look`, `width`, ...) and whose drags it runs: a page's own, over the type's. */
 export interface DragTargetOptions<M> extends DrawOptions {
   /** The page's drags over the type's own. */
   readonly drag?: Override<M> | undefined
@@ -148,7 +148,7 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
  * state as that manner's move (`move`, DESIGN-3 §17); one with none has no `move`, and a board cross-fades its
  * drawings. `options`' look and width go over the scene's.
  */
-export const dragTarget: {
+export const make: {
   <M>(options?: DragTargetOptions<M>): <E>(self: Diagram<M, E>) => DragTarget<M>
   <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M>): DragTarget<M>
 } = /*#__PURE__*/ dual(first, dragTargetWith)

@@ -1,7 +1,7 @@
 /**
  * A live board's answers to the docs character's asks (`dropAsk.ts`, DESIGN-3 §11). Before a drop, where a part held
  * at a point goes when it drops into another part, in the board's scene: the action is the one a press there reaches
- * that puts the part into the other (an `into` gesture) on the board's target (`Diagram.dragTarget`, the page's drags
+ * that puts the part into the other (an `into` gesture) on the board's target (`DragTarget.make`, the page's drags
  * in it), and the point is read off that state drawn (`Drag.targetOf`). After it, where the board's model puts the
  * part: in the part its parent field names (`Board.landed`). The board island answers with them; the tests place them
  * as the island does.

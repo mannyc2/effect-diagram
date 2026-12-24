@@ -1,6 +1,6 @@
 /**
  * What runs behind the pointer (BUDGETS `drag.behind`), which bench/measure.ts's drag rows do not see: s5's
- * spike/background.ts, on contract C2's engine (M2): `Drag.start` over `Diagram.dragTarget`.
+ * spike/background.ts, on contract C2's engine (M2): `Drag.start` over `DragTarget.make`.
  *
  *   bun --conditions=@effect-diagram/source bench/behind.ts <nodes> [chain|nested] [node|line]
  *
@@ -33,6 +33,7 @@ import * as Nodes from "../packages/drag/src/internal/drag/nodes.ts"
 import * as Press from "../packages/drag/src/internal/drag/press.ts"
 import * as Services from "../packages/drag/src/internal/drag/services.ts"
 import * as Diagram from "../packages/effect-diagram/src/Diagram.ts"
+import * as DragTarget from "../packages/effect-diagram/src/DragTarget.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
@@ -47,7 +48,7 @@ const provide = <A, E>(e: Effect.Effect<A, E, Text.TextMetrics>) =>
 const run = <A, E>(e: Effect.Effect<A, E, Text.TextMetrics>): A => Effect.runSync(provide(e))
 const model: Model_ = modelOf(undefined, nodes, kind)
 const scene = run(Diagram.draw(Flowchart, model)).scene
-const target = Diagram.dragTarget(Flowchart)
+const target = DragTarget.make(Flowchart)
 const at41 = Math.floor(nodes * 0.41)
 const key = which === "node" ? `nodes/n${at41}` : `edges/n${at41 - 1}->n${at41}`
 type Leaf = Memory.Leaf<Model_, Diagram.Choice>

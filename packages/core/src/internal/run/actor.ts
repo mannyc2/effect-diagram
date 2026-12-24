@@ -1,5 +1,5 @@
 /**
- * Every diagram is an actor (DESIGN-3 §4): `Diagram.actor` makes a script's actor of any type, as `Diagram.dragTarget`
+ * Every diagram is an actor (DESIGN-3 §4): `Actor.make` makes a script's actor of any type, as `DragTarget.make`
  * makes a drag target of one. A type with a `motion` that has a manner moves by it, its states mixed by its joins. A
  * type with none moves by the thesis's own blend: each key drawn after the one before (so its layout keeps what it
  * can), and the marks of each two drawings blended by `Transition.between`. Its facts are patches to its model. A drag
@@ -26,7 +26,7 @@ import type { Diagram, DrawOptions } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
 
 /**
- * How a type moves on a clock, as its `drag` says how it moves under a pointer: what `Diagram.actor` makes of it.
+ * How a type moves on a clock, as its `drag` says how it moves under a pointer: what `Actor.make` makes of it.
  * @stability unstable
  */
 export interface Motion<M, F = Script.Fact, R = never> {
@@ -98,7 +98,7 @@ const blended = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): S
 })
 
 /** An actor of a type from a motion: mixed by its manner when it has one, else drawn by the thesis's blend. */
-export const fromMotion = <M, E, F, R>(
+const fromMotion = <M, E, F, R>(
   self: Diagram<M, E>,
   motion: Motion<M, F, R>,
   options: DrawOptions | undefined
@@ -116,6 +116,22 @@ export const fromMotion = <M, E, F, R>(
   hold: motion.hold,
   drawn: motion.manner === undefined ? blended(self, options) : undefined
 })
+
+/**
+ * Any diagram type as a script's actor (`Script.plan`): its Schema, its drawing and its `motion`. A type with no
+ * `motion` moves by the thesis's blend: its facts are patches to its model (`Patched`), and each change draws both
+ * models once and blends their marks, as `Transition.between` does. `options` are its drawings': a page's look, the
+ * width it draws at.
+ * @stability unstable
+ */
+export function make<M, E, F, R>(
+  self: Diagram<M, E> & Moving<M, F, R>,
+  options?: DrawOptions
+): Script.Actor<M, F, R | Text.TextMetrics>
+export function make<M, E>(self: Diagram<M, E>, options?: DrawOptions): Script.Actor<M, Script.Fact, Text.TextMetrics>
+export function make<M, E, F, R>(self: Diagram<M, E> & Partial<Moving<M, F, R>>, options?: DrawOptions) {
+  return self.motion === undefined ? fromMotion(self, thesis(self), options) : fromMotion(self, self.motion, options)
+}
 
 /** Whether a value is a function a type may move by: a manner, as far as can be told of it while running. */
 const isManner = <M>(u: unknown): u is Script.Manner<M> => Predicate.isFunction(u)

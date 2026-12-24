@@ -22,10 +22,20 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./Actor": {
+      "@effect-diagram/source": "./src/Actor.ts",
+      "types": "./dist/Actor.d.ts",
+      "default": "./dist/Actor.js"
+    },
     "./Diagram": {
       "@effect-diagram/source": "./src/Diagram.ts",
       "types": "./dist/Diagram.d.ts",
       "default": "./dist/Diagram.js"
+    },
+    "./DragTarget": {
+      "@effect-diagram/source": "./src/DragTarget.ts",
+      "types": "./dist/DragTarget.d.ts",
+      "default": "./dist/DragTarget.js"
     },
     "./Fit": {
       "@effect-diagram/source": "./src/Fit.ts",

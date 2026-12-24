@@ -7,7 +7,7 @@
  *
  * @since 0.1.0
  */
-import * as Diagram from "effect-diagram/Diagram"
+import * as Actor from "effect-diagram/Actor"
 import * as Film from "effect-diagram/Film"
 import * as Script from "effect-diagram/Script"
 import * as View from "effect-diagram/View"
@@ -57,7 +57,7 @@ export const shots = /*#__PURE__*/ shooting()
 export const lines = (contacts: Contacts) =>
   Effect.gen(function*() {
     const scroll = yield* Script.plan(scrolls, View.scroller(HeroV3.scroller), View.top)
-    const parcel = yield* Script.plan(lead(contacts), Script.riding(Diagram.actor(Moving), scroll), first)
+    const parcel = yield* Script.plan(lead(contacts), Script.riding(Actor.make(Moving), scroll), first)
     const camera = yield* View.plan(shots, { ...HeroV3.camera, watching: [Film.cast(parcel, "parcel")], scroll })
     return { scroll, parcel, camera }
   }).pipe(Effect.provideService(Script.FrameRate, Rational.makeUnsafe(BigInt(HeroV3.frame.rate), 1n)))

@@ -1,7 +1,7 @@
 /**
  * A value along a type's scale (a collection's `value`: `"value"`, `"values/0"` or `["x", "y"]`): a `vary` with no
  * guess, drawn exact and dropped rounded. A type that writes its own value drags uses `valueSpec`
- * (`Diagram.valueSpec`). Moved from v1's drag (B7). Plain.
+ * (`DragTarget.valueSpec`). Moved from v1's drag (B7). Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
@@ -90,7 +90,7 @@ const onGrid = (a: ValueAxis, prec: number): ValueAxis => ({
  * `min` and `max` and nudged by `step`. Its states are drawn to `fine` (a millionth of the grid a drop rounds to unless
  * given), so the slope read off them is true, and a drop rounds to `precision` (100: hundredths). The keys step a
  * whole number of that grid's units a key (`onGrid`) from the value as it is, which a press does not move: a key's
- * move is the edit its drop lands, rounded, as `Diagram.moves` offers it (`Drag.actionsOf` applies the drop's map).
+ * move is the edit its drop lands, rounded, as `DragTarget.moves` offers it (`Drag.actionsOf` applies the drop's map).
  */
 export const valueSpec = <M>(
   axes: ReadonlyArray<ValueAxis>,
@@ -117,9 +117,10 @@ const MOST = 100
  * least). A generated value has no scale but its collection's own numbers, and a type draws it by its share of them (a
  * pie's slice, a sankey's flow), which no value takes past the whole: a pointer past where the whole puts the part has
  * the solve run on after it, each step a little nearer (a slice of 85 among 526 to 25,948,261.82). At the bound the
- * part is over 99% of them all. A target refuses such a choice as it refuses one the Schema fails (`dragTarget`'s
- * `apply`), so the vary, which has no constraint, keeps the numbers it had (drag's `kept`), as it does at the Schema's
- * floor. A value a type drags by a spec of its own, in a collection that names no value, is not judged.
+ * part is over 99% of them all. A target refuses such a choice as it refuses one the Schema fails
+ * (`DragTarget.make`'s `apply`), so the vary, which has no constraint, keeps the numbers it had (drag's `kept`), as it
+ * does at the Schema's floor. A value a type drags by a spec of its own, in a collection that names no value, is not
+ * judged.
  */
 export const pastReach = (catalog: Part.Catalog, model: unknown, choice: Choice): boolean =>
   choice.gesture === "value" && Array.some(choice.patch, (op) => {

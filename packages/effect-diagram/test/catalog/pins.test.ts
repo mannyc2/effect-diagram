@@ -1,5 +1,5 @@
 /**
- * A free node's moves (`Diagram.moves` on a drawing the manual engine laid out): pins, in the frame the `Pin` rule
+ * A free node's moves (`DragTarget.moves` on a drawing the manual engine laid out): pins, in the frame the `Pin` rule
  * reads, the engine's, so each move offered puts the node a step from where it stands, as the keys' nudge does.
  *
  * Worked by hand on a small free chart: A pinned at 100, 50 and B unpinned, a line from A to B, each box 35 by 40 (the
@@ -11,7 +11,7 @@
  * 100, 58, each drawn 8 px from 116, 66. B moves from 76.5, 20 to 68.5, 20; 84.5, 20 and 76.5, 28, not up: a pin keeps
  * the box inside the engine's frame, and B's top is at its edge.
  *
- * Checked on `Diagram.moves`, and shown failing on the scene with no frame named (its pins read in the scene's own
+ * Checked on `DragTarget.moves`, and shown failing on the scene with no frame named (its pins read in the scene's own
  * frame: A's would be 108, 66 and the like, drawn 16 px further right and down than offered).
  *
  * Then a layered drawing whose pin puts its neighbours before zero, so its origin is not at the margin: a part dragged
@@ -20,6 +20,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
@@ -39,7 +40,7 @@ const FREE: Model = {
   layout: { engine: "manual", rules: [{ _tag: "Pin", part: "a", x: 100, y: 50 }] }
 }
 
-const target = Diagram.dragTarget(Flowchart)
+const target = DragTarget.make(Flowchart)
 
 /** A node's middle as drawn: its main box's. */
 const middle = (scene: Scene.Scene, key: string): readonly [number, number] =>
@@ -70,7 +71,7 @@ const offered = (seen: (scene: Scene.Scene) => Scene.Scene) =>
     return yield* Effect.forEach(["a", "b"], (id) =>
       Effect.gen(function*() {
         const key = `nodes/${id}`
-        const moves = Diagram.moves(Flowchart, FREE, seen(scene), { collection: "nodes", id })
+        const moves = DragTarget.moves(Flowchart, FREE, seen(scene), { collection: "nodes", id })
         const drawn = yield* Effect.forEach(moves, (choice) =>
           Effect.map(
             target.render(Option.getOrThrow(target.apply(FREE, choice)), scene),
@@ -86,7 +87,7 @@ const holds = (seen: (scene: Scene.Scene) => Scene.Scene) =>
 /** Broken: the scene with no frame named, so the catalog reads a pin in the scene's own. */
 const frameless = (scene: Scene.Scene): Scene.Scene => ({ ...scene, points: Record.remove(scene.points, "origin") })
 
-describe("Diagram.moves: a free node's pins are in the frame the Pin rule reads", () => {
+describe("DragTarget.moves: a free node's pins are in the frame the Pin rule reads", () => {
   it.effect("a pinned node and an unpinned one on a small free chart, each move worked by hand", () =>
     Effect.gen(function*() {
       yield* holds((scene) => scene)
@@ -118,7 +119,7 @@ describe("a layered drawing whose pin moves its origin", () => {
         const [dx] = middle(scene, "nodes/d")
         expect(dx).toBe(scene.points["origin"]?.x)
         expect(dx).toBeGreaterThan(60)
-        const moves = Diagram.moves(Flowchart, model, scene, { collection: "nodes", id: "b" })
+        const moves = DragTarget.moves(Flowchart, model, scene, { collection: "nodes", id: "b" })
         expect(Array.map(moves, (m) => m.label)).toEqual([
           "Move b before d",
           "Move b after d",

@@ -6,6 +6,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -104,7 +105,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
         const own = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(plain).get("nodes/n2")))
         const at = { x: 0.5 * (own.x + 0.25 * own.width) + 120, y: 0.5 * (own.y + 0.75 * own.height) + 60 }
         // The engine reads the stay as the start: drawn as the scene the drag started on, the grabbed point there.
-        const grabbed = yield* Drag.targetOf(Diagram.dragTarget(Flowchart), model, scene, "nodes/n2", at, stay)
+        const grabbed = yield* Drag.targetOf(DragTarget.make(Flowchart), model, scene, "nodes/n2", at, stay)
         expect(grabbed.x).toBeCloseTo(at.x, 9)
         expect(grabbed.y).toBeCloseTo(at.y, 9)
       })
@@ -115,18 +116,18 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const model = branching(6) as Model
       const { scene } = yield* Diagram.draw(Flowchart, model)
       const node = { collection: "nodes", id: "n2" }
-      const spec = Diagram.dragTarget(Flowchart).specAt(model, scene, "nodes/n2", centre(scene, "nodes/n2"))
+      const spec = DragTarget.make(Flowchart).specAt(model, scene, "nodes/n2", centre(scene, "nodes/n2"))
       // The stay first, then the places n2 can go.
       expect(keys(spec)[0]).toBe("stay")
       expect(edits(keys(spec)).length).toBeGreaterThan(0)
-      expect(keys(spec)).toEqual(keys(Diagram.generate(Flowchart, model, scene, node).all))
+      expect(keys(spec)).toEqual(keys(DragTarget.generate(Flowchart, model, scene, node).all))
     }))
 
   it.effect("specAt grabs a line by its nearer end; moves offers both ends' edits, each choice once", () =>
     Effect.gen(function*() {
       const model = branching(6) as Model
       const { scene } = yield* Diagram.draw(Flowchart, model)
-      const target = Diagram.dragTarget(Flowchart)
+      const target = DragTarget.make(Flowchart)
       const edge = { collection: "edges", id: "n0->n1" }
       // n0 is the line's `from` end, n1 its `to` end: a press nearer one drags that end, or puts the line back.
       const fromEnd = keys(target.specAt(model, scene, "edges/n0->n1", centre(scene, "nodes/n0")))
@@ -137,12 +138,12 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       expect(Array.every(edits(fromEnd), (k) => String.startsWith(k, "end:from:"))).toBe(true)
       expect(Array.every(edits(toEnd), (k) => String.startsWith(k, "end:to:"))).toBe(true)
       // An agent is offered what each end's drags edit, not the stay, which edits nothing.
-      expect(keysOf(Diagram.moves(Flowchart, model, scene, edge))).toEqual([
+      expect(keysOf(DragTarget.moves(Flowchart, model, scene, edge))).toEqual([
         ...new Set([...edits(fromEnd), ...edits(toEnd)])
       ])
       // A part that is not a line: what a press at its centre drags, but the stay.
       const node = { collection: "nodes", id: "n2" }
-      expect(keysOf(Diagram.moves(Flowchart, model, scene, node))).toEqual(
+      expect(keysOf(DragTarget.moves(Flowchart, model, scene, node))).toEqual(
         edits(keys(target.specAt(model, scene, "nodes/n2", centre(scene, "nodes/n2"))))
       )
     }))
@@ -153,18 +154,18 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const { scene } = yield* Diagram.draw(Kanban, kb)
       const at = centre(scene, DOCS)
       // The docs card is alone in Todo: it stays, or goes into Done.
-      expect(keys(Diagram.dragTarget(Kanban).specAt(kb, scene, DOCS, at))).toEqual([
+      expect(keys(DragTarget.make(Kanban).specAt(kb, scene, DOCS, at))).toEqual([
         "stay",
         "into:column:columns/done"
       ])
       const page: Diagram.Override<KanbanModel> = (generated) =>
         Drag.closest([generated.all, Drag.fixed<KanbanModel, Diagram.Choice>(moveDone)])
-      expect(keys(Diagram.dragTarget(Kanban, { drag: page }).specAt(kb, scene, DOCS, at))).toEqual([
+      expect(keys(DragTarget.make(Kanban, { drag: page }).specAt(kb, scene, DOCS, at))).toEqual([
         "stay",
         "into:column:columns/done",
         "to:done"
       ])
-      expect(keysOf(Diagram.moves(Kanban, kb, scene, docs, { drag: page }))).toEqual([
+      expect(keysOf(DragTarget.moves(Kanban, kb, scene, docs, { drag: page }))).toEqual([
         "into:column:columns/done",
         "to:done"
       ])
@@ -182,7 +183,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
         const key = press.at.x < card.x + card.width / 2 ? "left" : "right"
         return Drag.fixed<KanbanModel, Diagram.Choice>({ ...moveDone, key })
       }
-      const target = Diagram.dragTarget(Kanban, { drag: page })
+      const target = DragTarget.make(Kanban, { drag: page })
       const left = { x: card.x + card.width / 4, y: card.y + card.height / 2 }
       const right = { x: card.x + (card.width * 3) / 4, y: card.y + card.height / 2 }
       expect(keys(target.specAt(kb, scene, DOCS, left))).toEqual(["left"])
@@ -191,7 +192,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const grab = presses[0]?.grab
       expect(isBody(grab) ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25), expect.closeTo(0.5)])
       // A part no pointer pressed, as an agent's moves list it, is pressed at its main mark's centre.
-      expect(keysOf(Diagram.moves(Kanban, kb, scene, docs, { drag: page }))).toEqual(["right"])
+      expect(keysOf(DragTarget.moves(Kanban, kb, scene, docs, { drag: page }))).toEqual(["right"])
       expect(presses[2]?.at).toEqual(centre(scene, DOCS))
       // A drag started there runs the spec of that press.
       const session = yield* Drag.start(target, { state: kb, scene, part: DOCS, pointer: pressed(left) })
@@ -220,13 +221,13 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const kb = Kanban.guide.example as KanbanModel
       const { scene } = yield* Diagram.draw(Kanban, kb)
       const at = centre(scene, DOCS)
-      const target = Diagram.dragTarget(Kanban)
+      const target = DragTarget.make(Kanban)
       const own = yield* Drag.start(target, { state: kb, scene, part: DOCS, pointer: pressed(at) })
       expect(keys(yield* own.spec)).toEqual(["stay", "into:column:columns/done"])
       // A spec of the caller's own: the card stays, or goes to Done by a choice the type has not got.
       const done = centre(scene, "columns/done")
       const spec = Drag.closest([
-        Diagram.generate(Kanban, kb, scene, docs).stay,
+        DragTarget.generate(Kanban, kb, scene, docs).stay,
         Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: done })
       ])
       const given = yield* Drag.start(target, { state: kb, scene, part: DOCS, pointer: pressed(at), spec })
@@ -241,7 +242,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const kb = Kanban.guide.example as KanbanModel
       const { scene } = yield* Diagram.draw(Kanban, kb)
       const at = centre(scene, DOCS)
-      const session = yield* Drag.start(Diagram.dragTarget(Kanban), {
+      const session = yield* Drag.start(DragTarget.make(Kanban), {
         state: kb,
         scene,
         part: DOCS,

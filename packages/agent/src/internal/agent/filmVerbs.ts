@@ -4,6 +4,7 @@
  * moments, contacts and spans on their frames, and its Problems, out) and `film_sheet` (a line's key states as stills
  * on a contact sheet). A film's mistakes are never failures: each is a Problem at its place in the film written.
  */
+import * as Actor from "@effect-diagram/core/Actor"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Film from "@effect-diagram/motion/Film"
@@ -71,8 +72,7 @@ const namesIn = (fact: SchemaAST.AST, field: string): ReadonlyArray<string> =>
 const isMoving = (d: Diagram.Any): boolean => Predicate.hasProperty(d, "motion") && d.motion !== undefined
 
 /** The facts a type takes, as a script's: its motion's, or a plain type's one fact, a patch to its model. */
-const factsOf = (d: Diagram.Any): Schema.Codec<unknown, unknown> =>
-  isMoving(d) ? Diagram.actor(d).facts : Script.Patched
+const factsOf = (d: Diagram.Any): Schema.Codec<unknown, unknown> => isMoving(d) ? Actor.make(d).facts : Script.Patched
 
 /** A type as a character, as `cast` lists it: its use, whether it moves by its own manner, its facts and poses. */
 export const characterOf = (d: Diagram.Any): Character => {

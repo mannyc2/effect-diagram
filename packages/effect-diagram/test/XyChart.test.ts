@@ -2,6 +2,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { resolve, XyChart } from "effect-diagram/types/xychart"
@@ -368,7 +369,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
           const { scene } = yield* draw(model, 768)
           const b = box(scene, `rows/${row}#0`)
           const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-          const session = yield* Drag.start(Diagram.dragTarget(XyChart), {
+          const session = yield* Drag.start(DragTarget.make(XyChart), {
             state: model,
             scene,
             part: `rows/${row}`,

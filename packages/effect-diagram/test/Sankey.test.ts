@@ -3,6 +3,7 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
@@ -312,7 +313,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       }
       const { scene } = yield* draw(model, 768)
       const part = "links/a->c"
-      const target = Diagram.dragTarget(Sankey)
+      const target = DragTarget.make(Sankey)
       const b = box(scene, part)
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
       // A link has ends, but its band is a closed outline: a press on it holds the band's body, not an end.

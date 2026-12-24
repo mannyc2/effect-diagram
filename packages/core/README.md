@@ -16,7 +16,9 @@ bun add @effect-diagram/core@beta effect
 
 ## Entries
 
+- `@effect-diagram/core/Actor`: any type as the actor of a script
 - `@effect-diagram/core/Diagram`
+- `@effect-diagram/core/DragTarget`: any type as the target of a drag or a board
 - `@effect-diagram/core/Fit`
 - `@effect-diagram/core/Mermaid`
 - `@effect-diagram/core/Story`

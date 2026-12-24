@@ -18,12 +18,13 @@
  * no loop and no link whose ends touch, the chart no box under a pixel, and the lanes' layout routes no line to an
  * empty lane. The drag refuses such a state as its render lands (PLACELESS, `../drag/diagnosed-places.test.ts`), and
  * the keys skip it, so neither makes the move. It holds on a quadrant's point and an XY chart's bar off the grid a drop
- * rounds to: the keys show a nudge as its drop lands it, and `Diagram.moves` offers it so.
+ * rounds to: the keys show a nudge as its drop lands it, and `DragTarget.moves` offers it so.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
@@ -108,7 +109,7 @@ const firstOnEnter =
             }
             const offered = Option.flatMap(
               Part.fromKey(held.part),
-              (ref) => Array.head(Diagram.moves(diagram, s.model, s.scene, ref))
+              (ref) => Array.head(DragTarget.moves(diagram, s.model, s.scene, ref))
             )
             yield* made.board.input({ _tag: "Key", key: "Escape" })
             yield* made.settle
@@ -249,7 +250,7 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
     InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart)).pipe(Effect.provide(Testing.fixedText())))
 
   // A free node's moves are pins a step (8 px) from where it stands, closer than a pointer tells apart (16 px): the
-  // keys are compared with `Diagram.moves` and Enter, and no pointer is carried (a pointer's free move is the feel law
+  // keys are compared with `DragTarget.moves` and Enter, and no pointer is carried (a pointer's free move is the feel law
   // `follow`'s).
   it.effect("keyboardDragLaw holds on free flowcharts of nodes alone, whose nodes the arrows nudge", () =>
     InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: FREE_NODES }).pipe(
@@ -372,7 +373,7 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
       yield* overOne(Swimlane, model)
     }))
 
-  // The keys show a nudge as a drop lands it, on thousandths (x 0.262, y 0.123), and `Diagram.moves` offers it so: the
+  // The keys show a nudge as a drop lands it, on thousandths (x 0.262, y 0.123), and `DragTarget.moves` offers it so: the
   // keys step from where a drop leaves the point (`valueSpec`).
   it.effect("keyboardDragLaw holds on a quadrant point off the thousandths a drop rounds to (M2)", () =>
     Effect.gen(function*() {
@@ -380,7 +381,7 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
       yield* overOne(QuadrantChart, model)
     }))
 
-  // The same on hundredths: the keys show 25.12, and `Diagram.moves` offers it.
+  // The same on hundredths: the keys show 25.12, and `DragTarget.moves` offers it.
   it.effect("keyboardDragLaw holds on an XY chart's bar off the hundredths a drop rounds to (M2)", () =>
     Effect.gen(function*() {
       const model = {

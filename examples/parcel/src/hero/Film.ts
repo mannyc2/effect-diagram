@@ -6,7 +6,7 @@
  *
  * @since 0.1.0
  */
-import * as Diagram from "effect-diagram/Diagram"
+import * as Actor from "effect-diagram/Actor"
 import * as Film from "effect-diagram/Film"
 import * as Script from "effect-diagram/Script"
 import * as View from "effect-diagram/View"
@@ -25,7 +25,7 @@ export const first = /*#__PURE__*/ starting()
 const planning = () =>
   Effect.gen(function*() {
     const scroll = yield* Script.plan(HeroV3.scrolls, View.scroller(HeroV3.scroller), View.top)
-    const parcel = yield* Script.plan(HeroV3.lead, Script.riding(Diagram.actor(Moving), scroll), first)
+    const parcel = yield* Script.plan(HeroV3.lead, Script.riding(Actor.make(Moving), scroll), first)
     const camera = yield* View.plan(HeroV3.shots, { ...HeroV3.camera, watching: [Film.cast(parcel, "parcel")], scroll })
     return { scroll, parcel, camera }
   }).pipe(Effect.provideService(Script.FrameRate, Rational.makeUnsafe(BigInt(HeroV3.frame.rate), 1n)))

@@ -1,9 +1,10 @@
 /**
- * Every diagram is an actor (DESIGN-3 §4, §19): `Diagram.actor` makes a script's actor of any type. A type with no
+ * Every diagram is an actor (DESIGN-3 §4, §19): `Actor.make` makes a script's actor of any type. A type with no
  * motion plays patches to its model by the thesis's blend, each change's frames `Transition.between`'s on the same two
  * drawings; a type made moving mixes its states by its own manner; a fact a type can't take is a Problem.
  */
 import { expect, layer } from "@effect/vitest"
+import * as Actor from "effect-diagram/Actor"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Manner from "effect-diagram/Manner"
 import * as Page from "effect-diagram/Page"
@@ -46,7 +47,7 @@ const DotType = Dot.pipe(Diagram.make({
   guide: { use: "A dot.", avoid: "Anything else.", example: { x: 0, y: 0 } }
 }))
 
-layer(env)("Diagram.actor", (it) => {
+layer(env)("Actor.make", (it) => {
   it.effect("a type with no motion plays patches by the thesis's blend: each change is Transition.between's", () =>
     Effect.gen(function*() {
       const first = Flowchart.guide.example
@@ -56,7 +57,7 @@ layer(env)("Diagram.actor", (it) => {
           { op: "add", path: "/edges/-", value: { from: "draw", to: "ship" } }
         ]
       })
-      const line = yield* Script.plan(Script.make([Script.at(1000, add)]), Diagram.actor(Flowchart), first)
+      const line = yield* Script.plan(Script.make([Script.at(1000, add)]), Actor.make(Flowchart), first)
       expect(codes(line)).toEqual([])
       const after = line.states[0]
       expect(after?.nodes.length).toBe(first.nodes.length + 1)
@@ -78,7 +79,7 @@ layer(env)("Diagram.actor", (it) => {
       const bad = Script.Patched.make({ patch: [{ op: "replace", path: "/nodes/0/id", value: 42 }] })
       const line = yield* Script.plan(
         Script.make([Script.at(500, bad), Script.at(900, Script.Arrived.make({ on: "shelf" }))]),
-        Diagram.actor(Flowchart),
+        Actor.make(Flowchart),
         first
       )
       expect(codes(line)).toEqual(["script/invalid-state", "script/unknown-fact"])
@@ -98,7 +99,7 @@ layer(env)("Diagram.actor", (it) => {
       expect("motion" in DotType).toBe(false)
       expect(Moving.name).toBe("dot")
       expect(Diagram.isDiagram(Moving)).toBe(true)
-      const actor = Diagram.actor(Moving)
+      const actor = Actor.make(Moving)
       expect(actor.drawn).toBeUndefined()
       const line = yield* Script.plan(
         Script.make([Script.at(300, Script.Arrived.make({ on: "shelf" }))]),

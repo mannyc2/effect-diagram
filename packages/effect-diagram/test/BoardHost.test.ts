@@ -14,6 +14,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Film from "effect-diagram/Film"
 import * as Host from "effect-diagram/Host"
 import * as HostTesting from "effect-diagram/HostTesting"
@@ -441,7 +442,7 @@ describe("Board.cast", () => {
   it.effect("plays a character's switch of pose and its drop as its manner's move, as the board plays them", () =>
     scoped(Effect.gen(function*() {
       const s = yield* TestSession.make(SpringHand)({ turn: 0 }, {
-        target: Draw.dragTarget(SpringHand, { drag: poses })
+        target: DragTarget.make(SpringHand, { drag: poses })
       })
       const acting = yield* hand(tipAt(0), tipAt(90), undefined, [6, 36, 90], { part: "hands/tip", rate: BOARDS })
       const { drawn, board } = yield* bothWays(s, acting)

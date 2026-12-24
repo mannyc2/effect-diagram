@@ -20,8 +20,8 @@
  * (`Diagram.check(Flowchart, input)` or `Flowchart.pipe(Diagram.check(input))`).
  *
  * A diagram compiles through the public `Visual` API too: `toVisual` is its drawing as a visual, which
- * `Visual.compile` turns into the scene `draw` draws. `dragTarget` is the bridge from a type's catalog to a drag
- * (contract C2): the catalog's drags (`generate`, `moves`, `valueSpec`) with a type's and a page's own over them.
+ * `Visual.compile` turns into the scene `draw` draws. The bridge from a type's catalog to a drag is an entry of its
+ * own, `DragTarget`, and so is a type as a script's actor, `Actor`: drawing loads neither.
  *
  * @since 1.0.0
  */
@@ -32,7 +32,6 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Solver from "@effect-diagram/layout/Solver"
-import type * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
@@ -51,7 +50,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
 import { says } from "./internal/kits/draw.ts"
-import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
+import type { Motion, Moving } from "./internal/run/actor.ts"
 import {
   type Any,
   type Diagram,
@@ -82,10 +81,7 @@ export type {
   Played,
   ValueAxis
 } from "./internal/catalog/catalogTypes.ts"
-export { dragTarget, generate, moves } from "./internal/catalog/target.ts"
 export type { DragTargetOptions } from "./internal/catalog/target.ts"
-export { valueSpec } from "./internal/catalog/values.ts"
-export { thesis } from "./internal/run/actor.ts"
 export type { Motion, Moving } from "./internal/run/actor.ts"
 export { TypeId } from "./internal/run/diagramTypes.ts"
 export type {
@@ -251,7 +247,7 @@ export const byName: {
 
 /**
  * The type moving on a clock by `motion`, as its `drag` says how it moves under a pointer: a new diagram with the
- * motion attached, which `Diagram.actor` makes an actor of, its facts and services typed from the motion. The type
+ * motion attached, which `Actor.make` makes an actor of, its facts and services typed from the motion. The type
  * itself is left as it was.
  * @stability unstable
  */
@@ -411,22 +407,6 @@ export const drawUnknown: {
     options?: DrawOptions
   ): <M, E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual(first, drawUnknownWith)
-
-/**
- * Any diagram type as a script's actor (`Script.plan`): its Schema, its drawing and its `motion`. A type with no
- * `motion` moves by the thesis's blend: its facts are patches to its model (`Patched`), and each change draws both
- * models once and blends their marks, as `Transition.between` does. `options` are its drawings': a page's look, the
- * width it draws at.
- * @stability unstable
- */
-export function actor<M, E, F, R>(
-  self: Diagram<M, E> & Moving<M, F, R>,
-  options?: DrawOptions
-): Script.Actor<M, F, R | Text.TextMetrics>
-export function actor<M, E>(self: Diagram<M, E>, options?: DrawOptions): Script.Actor<M, Script.Fact, Text.TextMetrics>
-export function actor<M, E, F, R>(self: Diagram<M, E> & Partial<Moving<M, F, R>>, options?: DrawOptions) {
-  return self.motion === undefined ? fromMotion(self, thesis(self), options) : fromMotion(self, self.motion, options)
-}
 
 /** One drawing per width of a resizing box, re-formed rather than shrunk. */
 export const atWidths: {

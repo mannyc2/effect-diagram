@@ -7,6 +7,7 @@ import type * as Agent from "effect-diagram/Agent"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as FontFiles from "effect-diagram/FontFiles"
 import type * as Look from "effect-diagram/Look"
 import type * as Motion from "effect-diagram/Motion"
@@ -141,7 +142,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         edges: [{ from: "a", to: "b" }]
       }
       const { scene } = yield* Diagram.draw(Flowchart, model, { width: 600 })
-      const handle = yield* Drag.start(Diagram.dragTarget(Flowchart), {
+      const handle = yield* Drag.start(DragTarget.make(Flowchart), {
         state: model,
         scene,
         part: "nodes/a",

@@ -19,7 +19,7 @@
  * derived from the same Schemas. MCP serves `guide`, `check`, `draw` and `edit` by default. The types served are
  * `Diagram.Types`, which the host provides.
  *
- * The motion tools film what the verbs draw (DESIGN-3 §16). Every type served is an actor (`Diagram.actor`): `cast`
+ * The motion tools film what the verbs draw (DESIGN-3 §16). Every type served is an actor (`Actor.make`): `cast`
  * lists them, a film is written as JSON (`FilmInput`: a cast of lines, each a type, its first state and its script,
  * over a page a host read, with its scroll and a camera), `film_plan` plans it (`film`, the planner the CLI's
  * `film` command records from) and `film_sheet` draws a line's key states. `motionSkill` tells an agent how to write a

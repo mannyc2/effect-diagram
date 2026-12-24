@@ -44,6 +44,17 @@ export interface Generated<M> {
   readonly all: Drag.Spec<M, Choice>
   /** The type's join, where it moves by a manner (a character): what its own `between`s pass as `join`. */
   readonly join: Join<M> | undefined
+  /** `DragTarget.valueSpec`, handed over: a type's own value drag (`kit/Draw`'s `valueDrag`) loads no drag itself. */
+  readonly valueSpec: ValueSpec
+}
+
+/** How a type varies numbers of its own along their scales (`DragTarget.valueSpec`). */
+export interface ValueSpec {
+  <M>(
+    axes: ReadonlyArray<ValueAxis>,
+    label: (shown: ReadonlyArray<number>) => string,
+    options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
+  ): Drag.Spec<M, Choice>
 }
 
 /**

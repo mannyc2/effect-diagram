@@ -10,6 +10,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
@@ -103,7 +104,8 @@ layer(Text.layerBuiltin)((it) => {
       const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
       const before = yield* SubscriptionRef.get(recorded.board.state)
       // The character moves by a manner: its generated drags carry its join, which its face's `between` blends by.
-      expect(Diagram.generate(Character, model, before.scene, { collection: "layers", id: "face" }).join).toBeDefined()
+      expect(DragTarget.generate(Character, model, before.scene, { collection: "layers", id: "face" }).join)
+        .toBeDefined()
       const grip = centre(boxOf(before.scene, Posing.parts.face))
       // Pulled down toward the smile's mouth: a blend of the face it had, the frown and the smile. 16 px, which moves the
       // mouth some 7 px: 8 px moves no mark of the face half a px, and a blend drawn within half a screen px of the
@@ -178,7 +180,7 @@ layer(Text.layerBuiltin)((it) => {
       const { scene } = yield* Diagram.draw(Character, model)
       const reached = (id: string) =>
         Array.sort(
-          Array.map(Diagram.moves(Character, model, scene, { collection: "layers", id }), (c) => c.key),
+          Array.map(DragTarget.moves(Character, model, scene, { collection: "layers", id }), (c) => c.key),
           Order.String
         )
       expect(reached("body")).toEqual(["pose:leanLeft", "pose:leanRight", "pose:squat", "pose:tall"])

@@ -9,6 +9,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as DragTesting from "effect-diagram/DragTesting"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
@@ -60,7 +61,7 @@ const slide = Drag.vary<unknown, string>({
 const DOCS = "cards/docs"
 const docs = { collection: "cards", id: "docs" }
 const intoDone = (kb: KanbanModel, scene: Scene.Scene): Diagram.Choice => {
-  const found = Array.findFirst(Diagram.moves(Kanban, kb, scene, docs), (c) => c.key === "into:column:columns/done")
+  const found = Array.findFirst(DragTarget.moves(Kanban, kb, scene, docs), (c) => c.key === "into:column:columns/done")
   expect(Option.isSome(found)).toBe(true)
   return Option.getOrThrow(found)
 }
@@ -124,7 +125,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
     Effect.gen(function*() {
       const kb = Kanban.guide.example as KanbanModel
       const { scene } = yield* Diagram.draw(Kanban, kb)
-      const target = Diagram.dragTarget(Kanban)
+      const target = DragTarget.make(Kanban)
       // Grabbed a little up and left of its middle: the same point of the card, in the done column.
       const card = Scene.bounds([Drag.mainMarks(scene).get(DOCS)!])
       const at = { x: card.x + card.width * 0.3, y: card.y + card.height * 0.4 }
@@ -157,7 +158,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
   it.effect("between on a character: a drop lands on the blend at the pointer, one key a state, the start at the press", () =>
     Effect.gen(function*() {
       /** What a drop lands on at the end of a path from the press, on the hand at `turn`, by `target`. */
-      const dropOn = (path: ReadonlyArray<Scene.Point>, turn = 0, target = Diagram.dragTarget(MovingHand)) =>
+      const dropOn = (path: ReadonlyArray<Scene.Point>, turn = 0, target = DragTarget.make(MovingHand)) =>
         Effect.gen(function*() {
           const start: Hand = { turn }
           const { scene } = yield* Diagram.draw(MovingHand, start)
@@ -187,7 +188,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
     Effect.gen(function*() {
       const model = nested(10) as Model
       const { scene } = yield* Diagram.draw(Flowchart, model)
-      const base = Diagram.dragTarget(Flowchart)
+      const base = DragTarget.make(Flowchart)
       /** The target with each render held for a number of the kernel's slices, from a seed. */
       const slowed = (seed: number): Diagram.DragTarget<Model> => {
         let n = seed
@@ -258,7 +259,7 @@ const holdsOn = (law: DragTesting.Law, starts: ReadonlyArray<number>) =>
       (turn) => Effect.map(Diagram.draw(MovingHand, { turn }), ({ scene }) => ({ state: { turn }, scene })),
       { concurrency: 1 }
     )
-    const [result] = yield* DragTesting.feel(Diagram.dragTarget(MovingHand), cases, { laws: [law] })
+    const [result] = yield* DragTesting.feel(DragTarget.make(MovingHand), cases, { laws: [law] })
     if (reaches(law).length === 0) return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
     expect(result?.message).toBeUndefined()
     expect(result?.ok).toBe(true)

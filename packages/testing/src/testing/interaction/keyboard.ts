@@ -2,7 +2,7 @@
  * Suite 5 of spec 04 §4.2: what a reader without a pointer meets. An announcer says at most one thing a key every
  * window, the latest of a burst said when its window ends (`announceRateLaw`); a part carried by the keys, a line by
  * its body or either end, goes where a pointer could carry it and lands what a pointer's drop there lands
- * (`keyboardDragLaw`); and every move the keyboard and an agent are offered (`Diagram.moves`) is one the model takes
+ * (`keyboardDragLaw`); and every move the keyboard and an agent are offered (`DragTarget.moves`) is one the model takes
  * (`offeredMovesApplyLaw`).
  *
  * @stability unstable
@@ -11,6 +11,7 @@
 import * as A11y from "@effect-diagram/board/A11y"
 import type * as Board from "@effect-diagram/board/Board"
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as DragTarget from "@effect-diagram/core/DragTarget"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -195,7 +196,7 @@ interface Carried<M> {
 /**
  * `part` picked up on `tested`, made for `model`, as `grab` takes it (`SPACES`), carried by the gesture's arrows and
  * ended by its Enter or Escape. Fails where the Spaces hold no drag of the part at its start, an arrow lets go of it,
- * the first arrow shows a choice `Diagram.moves` does not offer, or a choice shown under an offered key carries another
+ * the first arrow shows a choice `DragTarget.moves` does not offer, or a choice shown under an offered key carries another
  * edit than offered.
  */
 const carried = <M, E>(
@@ -211,7 +212,7 @@ const carried = <M, E>(
     const start = yield* hand.state
     const offered = Option.match(Part.fromKey(part), {
       onNone: () => [],
-      onSome: (ref) => Diagram.moves(diagram, model, start.scene, ref)
+      onSome: (ref) => DragTarget.moves(diagram, model, start.scene, ref)
     })
     yield* tested.board.select([part])
     for (const shift of SPACES[grab]) yield* hand.key("Space", shift)
@@ -229,7 +230,10 @@ const carried = <M, E>(
       const c = choice.value
       const same = Array.findFirst(offered, (o) => o.key === c.key)
       if (Option.isSome(same) && !Equal.equals(same.value.patch, c.patch)) {
-        return yield* broken({ model, part, g, key: c.key }, `${c.key} carries another edit than Diagram.moves offers`)
+        return yield* broken(
+          { model, part, g, key: c.key },
+          `${c.key} carries another edit than DragTarget.moves offers`
+        )
       }
       if (Option.isNone(same) && i === 0 && !arrow.shift) {
         return yield* broken({ model, part, g, key: c.key }, `the first arrow shows ${c.key}, which no move offers`)
@@ -377,7 +381,7 @@ const byPointer = <M, R>(
  * board made for a model, a part that moves selected and picked up (held at its start, nothing chosen) with Space, or,
  * a line, by its end `from` with Shift+Space or by its end `to` with Shift+Space twice (D7: the second takes the other
  * end; M2), then carried by one to four arrows (Shift among them), then Enter or Escape. The first arrow's choice is one
- * `Diagram.moves` offers (what the keyboard and an agent are offered), and every choice under an offered key carries
+ * `DragTarget.moves` offers (what the keyboard and an agent are offered), and every choice under an offered key carries
  * the edit offered. Escape lands nothing: no version, no edit, the model as it was, the part let go. Enter lands the
  * choice shown last as one edit, its patch exactly (nothing where none is shown); and a pointer pressed on the part
  * where the keys press it (its middle, or the end they took; else where `pressOn` presses it), carried as a hand
@@ -392,7 +396,7 @@ export const keyboardDragLaw = <M, E, R>(
   options?: ModelOptions
 ): Effect.Effect<void, LawError, R | Text.TextMetrics> =>
   counted("keyboardDragLaw", "no model drew a part that moves", (tally) => {
-    const target = Diagram.dragTarget(diagram)
+    const target = DragTarget.make(diagram)
     const holds = ([model, g]: readonly [M, Gesture]) =>
       Effect.scoped(Effect.gen(function*() {
         const tested = yield* make(model, { animate: false })
@@ -413,12 +417,12 @@ export const keyboardDragLaw = <M, E, R>(
     })
   })
 
-/** What offers a part's moves on a model drawn as a scene: `Diagram.moves` unless a law is given another. */
+/** What offers a part's moves on a model drawn as a scene: `DragTarget.moves` unless a law is given another. */
 export type Moves<M> = (model: M, scene: Scene.Scene, part: Part.Ref) => ReadonlyArray<Diagram.Choice>
 
 /** How `offeredMovesApplyLaw` runs: over which models (`LawOptions`), and what offers the moves. */
 export interface OfferedMovesOptions<M> extends LawOptions {
-  /** What offers a part's moves; `Diagram.moves` unless given. */
+  /** What offers a part's moves; `DragTarget.moves` unless given. */
   readonly moves?: Moves<M> | undefined
 }
 
@@ -432,24 +436,24 @@ const isLine = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, part: Part.Ref):
 
 /**
  * The keys of the moves a part's drags reach pressed by its body at its middle (the type's own drags over the
- * catalog's, `Diagram.generate`) that edit something the model takes, however the catalog reads a press there.
+ * catalog's, `DragTarget.generate`) that edit something the model takes, however the catalog reads a press there.
  */
 const byBody = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, scene: Scene.Scene, part: Part.Ref) => {
   const key = Part.key(part)
   const apply = Patch.apply(diagram)
   const grab = { _tag: "Body", u: 0.5, v: 0.5 } as const
   const press: Drag.Press = { at: Drag.grabPoint(scene, key, grab) ?? { x: 0, y: 0 }, grab }
-  const generated = Diagram.generate(diagram, model, scene, part, press)
+  const generated = DragTarget.generate(diagram, model, scene, part, press)
   const spec = Option.match(diagram.drag, {
     onNone: () => generated.all,
     onSome: (own) => own(generated, model, part, press)
   })
   const takes = (c: Diagram.Choice) => c.patch.length > 0 && Result.isSuccess(apply(model, c.patch))
-  return Array.map(Array.filter(Drag.reach(spec, Diagram.dragTarget(diagram)), takes), (c) => c.key)
+  return Array.map(Array.filter(Drag.reach(spec, DragTarget.make(diagram)), takes), (c) => c.key)
 }
 
 /**
- * Every move `Diagram.moves` offers is one the model takes: on each model drawn (the guide example, then those
+ * Every move `DragTarget.moves` offers is one the model takes: on each model drawn (the guide example, then those
  * `arbitrary` draws, or the models given) in `options.look`, for each part its drawing shows, each move offered
  * applies to the model (its patch, through `Patch.apply`: the type's Schema and checks accept it). What the keyboard
  * and an agent are offered: an agent offered a move the model refuses fails with it, and the keys never show one (a
@@ -462,7 +466,7 @@ export const offeredMovesApplyLaw = <M, E>(
 ): Effect.Effect<void, LawError, Text.TextMetrics> =>
   counted("offeredMovesApplyLaw", "no model drew a part that is offered a move", (tally) => {
     const apply = Patch.apply(diagram)
-    const moves: Moves<M> = options?.moves ?? ((model, scene, part) => Diagram.moves(diagram, model, scene, part))
+    const moves: Moves<M> = options?.moves ?? ((model, scene, part) => DragTarget.moves(diagram, model, scene, part))
     const offered = (model: M, scene: Scene.Scene, key: string): ReadonlyArray<Diagram.Choice> =>
       Option.match(Part.fromKey(key), { onNone: () => [], onSome: (part) => moves(model, scene, part) })
     const holds = (model: M) =>

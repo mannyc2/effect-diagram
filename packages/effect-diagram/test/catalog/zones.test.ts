@@ -64,6 +64,7 @@ import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
@@ -85,7 +86,7 @@ import { TestHost } from "effect/ui/testing"
 /** Whether the board's pointer drags a part. */
 const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
-const target = Diagram.dragTarget(Sequence)
+const target = DragTarget.make(Sequence)
 
 /** The point `k` of `n` even steps from `from` to `to`. */
 const along = (from: Scene.Point, to: Scene.Point, k: number, n: number): Scene.Point => ({
@@ -280,7 +281,7 @@ const INTO_G2 = "into:group:groups/g2"
 /** c pressed at its middle, carried in six even steps to `to`, each landed, and let go: what the drop lands on. */
 const letGoC = (to: Scene.Point) =>
   Effect.scoped(Effect.gen(function*() {
-    const flow = Diagram.dragTarget(Flowchart)
+    const flow = DragTarget.make(Flowchart)
     const { scene } = yield* Diagram.drawTotal(Flowchart, GROUPED)
     const from = Option.getOrThrow(
       Option.fromUndefinedOr(Drag.grabPoint(scene, "nodes/c", { _tag: "Body", u: 0.5, v: 0.5 }))

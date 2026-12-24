@@ -1,7 +1,7 @@
 /**
  * Drag, Stage and Board used wrongly, against the frozen contracts C2 and C4 (specs/FINISH.md, M1): the bad-usage
  * matrix of specs/curation/04 §4 (B1–B7), spec 08's T5 and T6, and T2 at `Drag.Feel` and `Drag.PointerSample`; and the
- * shapes M2 builds to (the diagram's drag action, `Diagram.dragTarget`, `Session.rebase`, `Board.make`'s target,
+ * shapes M2 builds to (the diagram's drag action, `DragTarget.make`, `Session.rebase`, `Board.make`'s target,
  * `BoardView.make`). Each `@ts-expect-error` names its codes (the `pinned` stage holds them).
  *
  * Every check is a function that compiles and is never called. Written in M1 against the contracts' declarations
@@ -14,6 +14,7 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
@@ -254,11 +255,11 @@ describe("the catalog's drags are core's (B7)", () => {
   it("B7: Diagram has them, over its own action", () => {
     const part = Flowchart.part("nodes", "start")
     const generated = () =>
-      expectTypeOf(Diagram.generate(Flowchart, model, scene, part)).toEqualTypeOf<Diagram.Generated<Flow.Model_>>()
+      expectTypeOf(DragTarget.generate(Flowchart, model, scene, part)).toEqualTypeOf<Diagram.Generated<Flow.Model_>>()
     const offered = () =>
-      expectTypeOf(Flowchart.pipe(Diagram.moves(model, scene, part))).toEqualTypeOf<ReadonlyArray<Diagram.Choice>>()
+      expectTypeOf(Flowchart.pipe(DragTarget.moves(model, scene, part))).toEqualTypeOf<ReadonlyArray<Diagram.Choice>>()
     const value = () =>
-      expectTypeOf(Diagram.valueSpec<Flow.Model_>([{ path: "/x", value: 0, step: 1 }], () => "x")).toEqualTypeOf<
+      expectTypeOf(DragTarget.valueSpec<Flow.Model_>([{ path: "/x", value: 0, step: 1 }], () => "x")).toEqualTypeOf<
         Drag.Spec<Flow.Model_, Diagram.Choice>
       >()
     expect(part).toEqual({ collection: "nodes", id: "start" })
@@ -268,9 +269,8 @@ describe("the catalog's drags are core's (B7)", () => {
 
 describe("a diagram is a drag target over its Choice", () => {
   it("dragTarget is a Drag.Target over Choice, the diagram first or last", () => {
-    const target = () => expectTypeOf(Diagram.dragTarget(Flowchart)).toEqualTypeOf<Diagram.DragTarget<Flow.Model_>>()
-    const piped = () =>
-      expectTypeOf(Flowchart.pipe(Diagram.dragTarget())).toEqualTypeOf<Diagram.DragTarget<Flow.Model_>>()
+    const target = () => expectTypeOf(DragTarget.make(Flowchart)).toEqualTypeOf<Diagram.DragTarget<Flow.Model_>>()
+    const piped = () => expectTypeOf(Flowchart.pipe(DragTarget.make())).toEqualTypeOf<Diagram.DragTarget<Flow.Model_>>()
     const isTarget = () =>
       expectTypeOf<Diagram.DragTarget<Flow.Model_>>().toExtend<
         Drag.Target<Flow.Model_, Diagram.Choice, Text.TextMetrics>
@@ -282,7 +282,7 @@ describe("a diagram is a drag target over its Choice", () => {
   it("a board takes a diagram's target, with the page's drags in it", () => {
     const own = () =>
       Board.make(Flowchart, model, {
-        target: Diagram.dragTarget(Flowchart, { drag: (generated) => generated.all, width: 640 })
+        target: DragTarget.make(Flowchart, { drag: (generated) => generated.all, width: 640 })
       })
     const states = () =>
       Board.make(Flowchart, model, {

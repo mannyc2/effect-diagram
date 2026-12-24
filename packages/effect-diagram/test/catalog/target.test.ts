@@ -1,5 +1,5 @@
 /**
- * `Diagram.dragTarget`: a flowchart as a drag's target, its choices applied as their patches and drawn as `drawTotal`
+ * `DragTarget.make`: a flowchart as a drag's target, its choices applied as their patches and drawn as `drawTotal`
  * draws them. A node dragged to a hand-chosen place lands the hand-written patch; `apply` refuses a choice whose patch
  * no longer applies; `chain` of two choices applies as both, and the held line follows its moved end; a drop where the
  * press stayed changes nothing; and a press moved at once, still nearest its own place, drops nothing, the start's own
@@ -12,6 +12,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
@@ -23,7 +24,7 @@ import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { type Model, model } from "./flow.ts"
 
-const target = Diagram.dragTarget(Flowchart)
+const target = DragTarget.make(Flowchart)
 
 /** A part's main mark's box on a scene. */
 const boxOf = (scene: Scene.Scene, part: string): Scene.Box => {
@@ -65,7 +66,7 @@ const connect = (line: string, end: "from" | "to", id: string): Diagram.Choice =
   layout: []
 })
 
-layer(Testing.TestTextMetrics.layer())("Diagram.dragTarget", (it) => {
+layer(Testing.TestTextMetrics.layer())("DragTarget.make", (it) => {
   it.effect("a node dragged to a hand-chosen place lands the hand-written patch", () =>
     Effect.gen(function*() {
       // Drawn left to right: a and b in the first rank, c in the second. Over the top of c is where b stands once it
@@ -172,7 +173,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.dragTarget", (it) => {
         layout: []
       }
       const beside = (stay: (generated: Diagram.Generated<Model>) => Drag.Spec<Model, Diagram.Choice>) =>
-        Diagram.dragTarget(Flowchart, {
+        DragTarget.make(Flowchart, {
           drag: (generated) => Drag.closest([stay(generated), Drag.fixed(rename, { guess: { x: at.x + 24, y: at.y } })])
         })
       const movedAtOnce = (on: Diagram.DragTarget<Model>) =>

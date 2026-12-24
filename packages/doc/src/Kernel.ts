@@ -68,7 +68,11 @@ export class BudgetExceeded extends /*#__PURE__*/ Schema.TaggedError<
   over: Schema.Number,
   // oxlint-disable-next-line effecttsgo/schema-number -- as above
   max: Schema.Number
-}) {}
+}) {
+  override get message(): string {
+    return `${this.over} units of work, past the budget of ${this.max}`
+  }
+}
 
 /**
  * Where work under way shows its best output so far: what `cooperative` hands each new value its `peek` gives. Unset,

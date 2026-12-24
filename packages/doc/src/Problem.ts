@@ -178,6 +178,9 @@ export const summary = (problems: Iterable<Problem>): string => {
   return `${counted(errors.length, "error")}, ${counted(warnings.length, "warning")} (first: ${oneLine(first)})`
 }
 
+/** Every problem, each on a line of its own (`oneLine`). */
+const listed = (problems: ReadonlyArray<Problem>): string => Array.join(Array.map(problems, oneLine), "\n")
+
 // Unbranded `TaggedClass`/`TaggedError` keeps direct `new Invalid(...)` construction and public `.d.ts` shapes clean.
 /** The model failed its checks. */
 export class Invalid
@@ -187,7 +190,11 @@ export class Invalid
       problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
     }
   )
-{}
+{
+  get message(): string {
+    return listed(this.problems)
+  }
+}
 
 /** Text could not be read (syntax, an unknown keyword). */
 export class Unreadable
@@ -197,7 +204,11 @@ export class Unreadable
       problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
     }
   )
-{}
+{
+  get message(): string {
+    return listed(this.problems)
+  }
+}
 
 /** Input past `Kernel.Budget`: too many parts, too much text, a layout over its effort cap. */
 export class TooLarge
@@ -209,11 +220,16 @@ export class TooLarge
       actual: Schema.Int
     }
   )
-{}
+{
+  get message(): string {
+    return `${this.actual} ${this.limit}, past the budget of ${this.max}`
+  }
+}
 
 /**
  * A failure, with a tagged `reason` so `Effect.catchReason("DiagramError", "Invalid", ...)` works and no problem
- * is hidden behind another. Input mistakes are expected, so the error reporter ignores it. Nothing throws.
+ * is hidden behind another: its message is its reason's, each problem on a line. Input mistakes are expected, so the
+ * error reporter ignores it. Nothing throws.
  */
 export class DiagramError extends /*#__PURE__*/ Schema.TaggedError<
   DiagramError,
@@ -222,4 +238,7 @@ export class DiagramError extends /*#__PURE__*/ Schema.TaggedError<
   reason: /*#__PURE__*/ Schema.Union([Invalid, Unreadable, TooLarge])
 }) {
   override readonly [ErrorReporter.ignore] = true
+  override get message(): string {
+    return this.reason.message
+  }
 }

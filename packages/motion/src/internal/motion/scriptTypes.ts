@@ -207,7 +207,11 @@ export class UnknownPart extends /*#__PURE__*/ Schema.TaggedError<
   { readonly "~effect-diagram/motion/UnknownPart": unique symbol }
 >()("UnknownPart", {
   part: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return `the page has no part "${this.part}"`
+  }
+}
 
 /** A pose the actor doesn't have. */
 export class UnknownPose extends /*#__PURE__*/ Schema.TaggedError<
@@ -215,7 +219,11 @@ export class UnknownPose extends /*#__PURE__*/ Schema.TaggedError<
   { readonly "~effect-diagram/motion/UnknownPose": unique symbol }
 >()("UnknownPose", {
   pose: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return `the actor has no pose "${this.pose}"`
+  }
+}
 
 /** A way of moving (`by`) the actor's manner doesn't offer. */
 export class UnknownWay extends /*#__PURE__*/ Schema.TaggedError<
@@ -223,7 +231,11 @@ export class UnknownWay extends /*#__PURE__*/ Schema.TaggedError<
   { readonly "~effect-diagram/motion/UnknownWay": unique symbol }
 >()("UnknownWay", {
   way: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return `the actor's manner has no way "${this.way}"`
+  }
+}
 
 /** A fact the actor doesn't understand. */
 export class UnknownFact extends /*#__PURE__*/ Schema.TaggedError<
@@ -231,13 +243,21 @@ export class UnknownFact extends /*#__PURE__*/ Schema.TaggedError<
   { readonly "~effect-diagram/motion/UnknownFact": unique symbol }
 >()("UnknownFact", {
   fact: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return `the actor doesn't understand "${this.fact}"`
+  }
+}
 
 /** A state the actor can't reach: a key fails its check, or a reach can't be solved. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off -- drag's own `Unreachable` (`Drag.solve`, `Drag.targetOf`) must stay assignable to this one, so a script's seam that solves a drag fails as it did
 export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<Unreachable>()("Unreachable", {
   reason: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return this.reason
+  }
+}
 
 /** A state the fact would make that the actor's Schema rejects: a patch that doesn't hold. */
 export class InvalidState extends /*#__PURE__*/ Schema.TaggedError<
@@ -245,7 +265,11 @@ export class InvalidState extends /*#__PURE__*/ Schema.TaggedError<
   { readonly "~effect-diagram/motion/InvalidState": unique symbol }
 >()("InvalidState", {
   reason: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return this.reason
+  }
+}
 
 /** What a seam an author writes fails with: the planner reports each as a Problem at its fact and goes on. */
 export type ScriptError = UnknownPart | UnknownPose | UnknownWay | UnknownFact | Unreachable | InvalidState

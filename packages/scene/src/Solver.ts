@@ -13,6 +13,7 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as Option from "effect/Option"
@@ -178,6 +179,13 @@ export interface Placed {
   readonly unhonored: ReadonlyArray<string>
 }
 
+/** The dimensions a layout failed on and who claims them, as `left, width by a, b`. */
+const claimed = (e: LayoutError): string =>
+  Array.join(
+    Array.filter([Array.join(e.dimensions, ", "), Array.join(e.owners, ", ")], (names) => names !== ""),
+    " by "
+  )
+
 /** Typed failure emitted by `Visual.prepare` or any `Solver` implementation. */
 export class LayoutError extends /*#__PURE__*/ Schema.TaggedError<
   LayoutError,
@@ -193,7 +201,12 @@ export class LayoutError extends /*#__PURE__*/ Schema.TaggedError<
   owners: /*#__PURE__*/ Schema.Array(Schema.String),
   /** Optional human- and agent-readable diagnostic detail. */
   detail: /*#__PURE__*/ Schema.optionalKey(Schema.String)
-}) {}
+}) {
+  override get message(): string {
+    const why = this.detail ?? claimed(this)
+    return `${this.reason} at "${this.node}"${why === "" ? "" : `: ${why}`}`
+  }
+}
 
 /** Whether a value is a `LayoutError`. */
 export const isLayoutError: (u: unknown) => u is LayoutError = /*#__PURE__*/ Schema.is(LayoutError)

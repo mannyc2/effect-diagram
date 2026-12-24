@@ -20,12 +20,12 @@
  * asked for at most once. One without is read once through before the first frame, its scenes kept for the drawing
  * (up to 1,024 of them; a longer video reads the rest again).
  *
- * Then each frame's scene is written with literal colours (`Svg.write` with `colorMode: "literal"` and no faces), its
- * lines that keep their width (`strokeScaling: "fixed"`) drawn so that resvg keeps them, on its `background` (the
- * timeline's viewport's backdrop, else the canvas; `"transparent"` gives an alpha channel), and drawn. A frame whose
- * scene, or whose SVG, is the one before's is not drawn again: it carries that frame's bytes, marked `repeat`. A
- * drawing is handed the pictures its SVG names, noted as it is written. With no session, frames are drawn one by one
- * as PNG.
+ * Then each frame's scene is written with literal colours (as `Svg.write` does with `colorMode: "literal"` and no
+ * faces), on its `background` (the timeline's viewport's backdrop, else the canvas; `"transparent"` gives an alpha
+ * channel), and drawn. Its lines that keep their width (`strokeScaling: "fixed"`), and what is faded, clipped, filtered
+ * or blended far past the canvas's end, are written so that resvg keeps them. A frame whose scene, or whose SVG, is the
+ * one before's is not drawn again: it carries that frame's bytes, marked `repeat`. A drawing is handed the pictures its
+ * SVG names, noted as it is written. With no session, frames are drawn one by one as PNG.
  *
  * Each frame's `release` gives its buffer back once its bytes are written out (an encoder's pipe, a file): raw frames
  * are then drawn into the buffers released frames gave back, up to two per frame the session draws at once, which a
@@ -65,6 +65,7 @@ import * as Layers from "./internal/render/layers.ts"
 import { leases } from "./internal/render/lease.ts"
 import type { Lease } from "./internal/render/lease.ts"
 import { badScale } from "./internal/render/rasterizer.ts"
+import { writeNear } from "./internal/svg/writer.ts"
 import * as Png from "./Png.ts"
 import * as Svg from "./Svg.ts"
 
@@ -206,18 +207,20 @@ const svgOptionsFor = (
 })
 
 /**
- * A scene as resvg is handed it, its pictures by address, and those of `pictures` it names noted as it is written.
+ * A scene as resvg is handed it at `scale` (or, for `whole`, all of it, whatever its canvas shows), its pictures by
+ * address, and those of `pictures` it names noted as it is written.
  */
 const writer =
-  (pictures: ReadonlyMap<string, readonly [address: string, picture: Picture]>, options: Svg.Options) =>
-  (scene: Scene.Scene, background = options.background): Written => {
+  (pictures: ReadonlyMap<string, readonly [address: string, picture: Picture]>, options: Svg.Options, scale: number) =>
+  (scene: Scene.Scene, background = options.background, whole = false): Written => {
     const named = new Map<string, Picture>()
     const images = (href: string): string | undefined => {
       const [address, picture] = pictures.get(href) ?? []
       if (address !== undefined && picture !== undefined) named.set(address, picture)
       return address
     }
-    return { svg: Svg.write(scene, { ...options, background, images }), pictures: named }
+    const given = { ...options, background, images }
+    return { svg: whole ? Svg.write(scene, given) : writeNear(scene, given, scale), pictures: named }
   }
 
 /** A frame's scene as the timeline gives it, as it is drawn (its camera on whole pixels), and its layers. */
@@ -277,7 +280,7 @@ const open = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, optio
   // The pictures are scaled down through the session, several at once; each sprite joins them as a frame plans it.
   const pictures = yield* picturesFor(picture, scale, manifest.images, session.concurrency)
   const picturesRead = pictures.size
-  const written = writer(pictures, svgOptionsFor(timeline, options, tiles))
+  const written = writer(pictures, svgOptionsFor(timeline, options, tiles), scale)
   /** The bytes of the pictures a drawing names, those still to draw drawn as many at once as the session draws. */
   const picturesOf = (w: Written): Effect.Effect<ReadonlyMap<string, Uint8Array>, Png.PngError> =>
     Effect.map(
@@ -290,7 +293,7 @@ const open = /*#__PURE__*/ Effect.fnUntraced(function*(timeline: Seekable, optio
   const planner = reuse === "none" ? undefined : Layers.planner({
     scale,
     reuse,
-    write: (scene) => written(scene, "transparent").svg
+    key: (scene) => written(scene, "transparent", true).svg
   })
   // A layer drawn once, to paste: by the first frame that needs it.
   const sprite = (content: Scene.Scene): Picture =>

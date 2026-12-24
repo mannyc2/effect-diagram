@@ -55,7 +55,11 @@ class Unsupported
     "Unsupported",
     { reason: Schema.String }
   )
-{}
+{
+  override get message(): string {
+    return this.reason
+  }
+}
 
 /** The probe would not load, or has no drawAt, or its drawAt failed to be made. */
 class ProbeFailed

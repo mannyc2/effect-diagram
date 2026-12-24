@@ -33,7 +33,11 @@ export class SignalError extends /*#__PURE__*/ Schema.TaggedError<
 >()("SignalError", {
   reason: /*#__PURE__*/ Schema.Literals(["Cycle", "InvalidDuration", "InvalidFps"]),
   detail: /*#__PURE__*/ Schema.optionalKey(Schema.String)
-}) {}
+}) {
+  override get message(): string {
+    return this.detail === undefined ? this.reason : `${this.reason}: ${this.detail}`
+  }
+}
 
 /** A value over time: pure, seekable, `Pipeable` and `Inspectable`. */
 export interface Signal<out A> extends Pipeable.Pipeable, Inspectable.Inspectable {

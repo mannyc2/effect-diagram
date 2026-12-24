@@ -32,7 +32,11 @@ export class AssetError extends /*#__PURE__*/ Schema.TaggedError<
 >()("AssetError", {
   href: Schema.String,
   reason: Schema.String
-}) {}
+}) {
+  override get message(): string {
+    return `${this.href}: ${this.reason}`
+  }
+}
 
 /** A picture's bytes and their kind, read from the bytes themselves. */
 export interface Resolved {

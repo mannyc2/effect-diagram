@@ -9,8 +9,9 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import { type ElementOptions, elements, faceOf } from "./elements.ts"
+import { type ElementOptions, elementsAt, faceOf } from "./elements.ts"
 import { fontStack, idOf, num, safeFontSrc, xml } from "./escape.ts"
+import { canvasOf, type Place } from "./near.ts"
 import { PREFIX, write, type Writer, writerOf } from "./paint.ts"
 import { css, face, facesOf, fontsOf } from "./style.ts"
 
@@ -62,9 +63,10 @@ const styleOf = (
   return { style, palette }
 }
 
-export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
+/** The scene as SVG, `suffix` after its default id prefix; `at` is where a renderer that draws in layers writes it. */
+export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string, at?: Place): string => {
   const w = writerOf(scene.palette, options.colorMode === "literal", options.scheme === "dark")
-  const { backing, nodes } = elements(scene, options)
+  const { backing, nodes } = elementsAt(scene, options, at)
   const body = Array.join(Array.map(backing === undefined ? nodes : [backing, ...nodes], (n) => write(w, n)), "")
   const { palette, style } = styleOf(w, options, fontsOf(scene), faceOf(scene))
   const desc = scene.description === "" ? "" : `<desc id="${PREFIX}:desc">${xml(scene.description)}</desc>`
@@ -83,3 +85,7 @@ export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): 
   }" role="img" aria-labelledby="${labels}">${inner}</svg>`
   return String.replaceAll(svg, PREFIX, idOf(options.idPrefix ?? `ed${Digest.ofLong(inner)}${suffix}-`))
 }
+
+/** The scene as SVG for a rasterizer that draws it at `scale`: the same picture, each layer kept near the canvas. */
+export const writeNear = (scene: Scene.Scene, options: Options, scale: number): string =>
+  writeSvg(scene, options, "", canvasOf(scene, scale))

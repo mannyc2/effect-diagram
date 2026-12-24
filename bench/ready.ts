@@ -86,7 +86,11 @@ class Bailed
   extends Schema.TaggedError<Bailed, { readonly "~effect-diagram/bench/Bailed": unique symbol }>()("Bailed", {
     stage: Schema.String
   })
-{}
+{
+  override get message(): string {
+    return `${this.stage} failed`
+  }
+}
 
 /** One command of a stage, run to its end: whether it passed, its seconds, and its output, plain and trimmed. */
 interface Ran {

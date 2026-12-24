@@ -7,8 +7,8 @@
  * (a `lostpointercapture` after a release, taken as a cancel) reaches the board as it would in Chrome. A finger's press
  * lands on what the view drew under it, as the board's scene hits it through the board's camera: the mark's style says
  * whether the page may take the touch for its scroll (`touch-action`). With no DOM, the mount cannot run: the hands tell
- * the board what the mount would of a mouse inside the board's box, points in the drawing's box, and of a key, through
- * the mount's own `telling`; and a finger or the page's scroll, whose reading is the mount's alone, dies. `frame` moves
+ * the board what the mount would of a mouse inside the board's box, points in the drawing's box, of a finger and of a
+ * key, through the mount's own `telling`; and the page's scroll, whose reading is the mount's alone, dies. `frame` moves
  * the TestClock and fires an animation frame; `marks` and `svg` read what the view drew, and `page` is the mounted page,
  * for a locator and the view's message log. `mount` mounts the view a page makes of a recorded board, one at a time
  * over the same board.
@@ -17,12 +17,10 @@
  * @since 1.0.0
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -40,7 +38,7 @@ import * as Board from "../Board.ts"
 import * as BoardView from "../BoardView.ts"
 import { toScene, viewportOf } from "../internal/board/space.ts"
 import { BoardViewMessage, BoardViewProps } from "./board/definition.ts"
-import { TakeInput, takesKey, telling } from "./board/gestures.ts"
+import { TakeInput, telling } from "./board/gestures.ts"
 import type { Viewed } from "./board/seen.ts"
 import * as Hands from "./hands.ts"
 import { memo } from "./memo.ts"
@@ -113,12 +111,12 @@ export interface TestBoard<M> {
    * spread in four moves each, as Chrome fires them; with none, one pinch of `by` about the point.
    */
   readonly pinch: (at: Scene.Point, by: number) => Effect.Effect<void, Play.StepError>
-  /** A finger lands at a point, on what the view drew there, as Chrome fires a touch's press. Needs a DOM. */
+  /** A finger lands at a point, on what the view drew there, as Chrome fires a touch's press. */
   readonly touchDown: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /**
    * The finger moves, its capture shown at its first move. A touch that landed where the page may take it (nothing
    * there drawn with `touch-action:none`) is the page's scroll from its first move: Chrome fires the move, then cancels
-   * the pointer, and nothing more of it. Needs a DOM.
+   * the pointer, and nothing more of it.
    */
   readonly touchMove: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /** The finger lifts: its release, the capture lost, and the finger off the screen; nothing where the page took it. */
@@ -171,6 +169,37 @@ const DRAWN = /*#__PURE__*/ Locator.and(
   )
 )
 const COVER = /*#__PURE__*/ Locator.attr("data-ed-cover")
+
+type Page = TestHost.TestRoot<null, never, never>
+
+/** The marks a reader sees, by id, with their attributes (`TestBoard.marks`). */
+const marksOf = (page: Page): ReadonlyMap<string, Readonly<Record<string, string>>> => {
+  const out = new Map<string, Readonly<Record<string, string>>>()
+  const covers = page.all(COVER)
+  for (const node of covers.length > 0 ? covers : page.all(DRAWN)) collect(node, out)
+  return out
+}
+
+/**
+ * The style the view gave what it drew at a point, as a browser hits the drawing: the topmost mark there, by the board's
+ * scene read through its camera. None over nothing.
+ */
+const styleAt = <M>(page: Page, s: Board.State<M>, at: Scene.Point): string | undefined =>
+  Option.match(Scene.hit(s.scene, toScene(s, at), 0), {
+    onNone: () => undefined,
+    onSome: (mark) => marksOf(page).get(mark.id)?.["style"]
+  })
+
+/** Adapters that hear what a view tells them as late as `late` says then, ms on the TestClock: one for each given. */
+const hearingLate = (late: () => number): (adapter: Viewed) => Viewed => {
+  const known = new WeakMap<Viewed, Viewed>()
+  return (adapter) =>
+    memo(known, adapter, () => ({
+      ...adapter,
+      dispatch: (input) =>
+        Effect.suspend(() => late() > 0 ? Effect.delay(adapter.dispatch(input), late()) : adapter.dispatch(input))
+    }))
+}
 
 /**
  * Mounts a board for a model in a board's view on the test host, for the life of the scope. Provide
@@ -243,13 +272,7 @@ export const mount = <M>(
     const unmounted = (name: string) => new Error(`the view's ${name} mount is not mounted`)
     // How late the board is given what the view tells it, on the TestClock, while a late step holds it.
     let late = 0
-    const lates = new WeakMap<Viewed, Viewed>()
-    const lateOf = (adapter: Viewed) =>
-      memo(lates, adapter, () => ({
-        ...adapter,
-        dispatch: (input) =>
-          Effect.suspend(() => late > 0 ? Effect.delay(adapter.dispatch(input), late) : adapter.dispatch(input))
-      }))
+    const lateOf = hearingLate(() => late)
     // The view's props, as it gives them to the input mount on the board's box.
     const props = () => {
       const args: unknown = Option.getOrThrowWith(mountOf(TakeInput.name), () => unmounted(TakeInput.name)).mount.args
@@ -258,124 +281,65 @@ export const mount = <M>(
     }
     const say = (said: BoardViewMessage) => Option.map(mountOf(TakeInput.name), (m) => m.answer(said))
     const told = yield* telling(props, (words) => say(BoardViewMessage.Said({ words })))
-    // With no DOM, a mouse's sample as the mount would tell it: at the TestClock's now.
-    const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point, merged: ReadonlyArray<Hands.Merged> = []) =>
-      Effect.map(Clock.currentTimeMillis, (now) => {
-        const coalesced = Array.map(merged, (m) => ({ at: m.at, t: now - m.before }))
-        const own = Drag.sample(at, 0, now)
-        told.input({ _tag: phase, pointer: 1, sample: merged.length === 0 ? own : { ...own, coalesced } })
-      })
-    const wheel = (at: Scene.Point, by: Scene.Point, key?: Hands.WheelKey) =>
-      Effect.sync(() => {
-        const meta = key === "Command" ? { meta: true } : {}
-        told.input({ _tag: "Wheel", at, deltaX: by.x, deltaY: by.y, ctrl: key === "Control", ...meta })
-      })
-    const marks = () => {
-      const out = new Map<string, Readonly<Record<string, string>>>()
-      const covers = root.all(COVER)
-      for (const node of covers.length > 0 ? covers : root.all(DRAWN)) collect(node, out)
-      return out
-    }
-    // What the view drew at a point, as a browser hits the drawing: the topmost mark there, by the board's scene read
-    // through its camera, and the style the view gave it.
-    const drawnAt = (at: Scene.Point): string | undefined => {
-      const s = SubscriptionRef.getUnsafe(board.state)
-      return Option.match(Scene.hit(s.scene, toScene(s, at), 0), {
-        onNone: () => undefined,
-        onSome: (mark) => marks().get(mark.id)?.["style"]
-      })
-    }
+    const state = () => SubscriptionRef.getUnsafe(board.state)
+    const drawnAt = (at: Scene.Point) => styleAt(root, state(), at)
+    const viewport = () => viewportOf(state().scene)
     // With a DOM, the browser's events at the view's own input mount.
-    const hands = Hands.hasDom()
-      ? yield* Hands.make(
-        say,
-        props,
-        drawnAt,
-        () => viewportOf(SubscriptionRef.getUnsafe(board.state).scene)
-      )
-      : undefined
-    const byHand = (
-      fired: (h: Hands.Hands) => Effect.Effect<void>,
-      answered: () => Effect.Effect<void>
-    ): Effect.Effect<void> =>
-      Effect.suspend(() => {
-        if (Option.isNone(mountOf(TakeInput.name))) return Effect.die(unmounted(TakeInput.name))
-        return hands === undefined ? answered() : fired(hands)
-      })
-    // A finger's step, or the page's scroll: the mount's reading of them has no stand-in, so with no DOM it dies.
-    const byDom = (fired: (h: Hands.Hands) => Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
-      act(byHand(fired, () =>
-        Effect.die(new Error("TestBoard's fingers and the page's scroll need a DOM: the input mount reads them"))))
+    const hands = Hands.hasDom() ? yield* Hands.make(say, props, drawnAt, viewport) : Hands.heard(told, drawnAt)
+    const hand = (does: Effect.Effect<void>): Effect.Effect<void> =>
+      Effect.suspend(() => Option.isNone(mountOf(TakeInput.name)) ? Effect.die(unmounted(TakeInput.name)) : does)
     // A press lands on what covers the board there first, then on the board's box, as the browser's event bubbles.
-    const pressCovers = (at: Scene.Point) =>
-      Effect.sync(() => {
-        for (const cover of root.all(COVER)) {
-          Locator.fire(cover, "pointerdown", { ...POINTER, ...at })
-        }
-      })
-    const fire = (key: string, ctrlKey = false, shiftKey = false) => {
-      const pressed = { key, ctrlKey, shiftKey, altKey: false, metaKey: false }
-      return byHand((h) =>
-        h.key(pressed), () => Effect.sync(() => void takesKey(told, pressed)))
-    }
+    const pressed = (at: Scene.Point, does: Effect.Effect<void>) =>
+      act(Effect.andThen(
+        Effect.sync(() =>
+          Array.forEach(root.all(COVER), (cover) => Locator.fire(cover, "pointerdown", { ...POINTER, ...at }))
+        ),
+        hand(does)
+      ))
+    const key = (key: string, ctrlKey = false, shiftKey = false) =>
+      act(hand(hands.key({ key, ctrlKey, shiftKey, altKey: false, metaKey: false })))
     return {
       board,
       page: root,
-      press: (at) =>
-        act(Effect.andThen(
-          pressCovers(at),
-          byHand((h) => h.press(at), () => Effect.andThen(pointer("Down", at), pointer("Up", at)))
-        )),
+      press: (at) => pressed(at, hands.press(at)),
       drag: (from, to, steps = 8) =>
         Effect.gen(function*() {
           const n = Math.max(1, steps)
-          yield* act(
-            Effect.andThen(pressCovers(from), byHand((h) => h.down(from), () => pointer("Down", from)))
-          )
+          yield* pressed(from, hands.down(from))
           const start = base
           for (let i = 1; i <= n; i++) {
             const at = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n }
-            yield* act(byHand((h) => h.move(at), () => pointer("Move", at)))
+            yield* act(hand(hands.move(at)))
           }
-          yield* act(byHand((h) => h.up(to), () => pointer("Up", to)))
+          yield* act(hand(hands.up(to)))
           base = start
         }),
-      down: (at) => act(Effect.andThen(pressCovers(at), byHand((h) => h.down(at), () => pointer("Down", at)))),
+      down: (at) => pressed(at, hands.down(at)),
       move: (at, options) => {
-        const merged = options?.merged ?? []
-        const moved = byHand((h) => h.move(at, merged), () => pointer("Move", at, merged))
+        const moved = hand(hands.move(at, options?.merged))
         const wait = options?.late ?? 0
         if (wait <= 0) return act(moved)
         // Heard now, and held while the TestClock moves on.
         const held = Effect.andThen(Effect.sync(() => (late = wait)), Effect.andThen(moved, ui))
         return act(Effect.andThen(Effect.ensuring(held, Effect.sync(() => (late = 0))), TestClock.adjust(wait)))
       },
-      up: (at) => act(byHand((h) => h.up(at), () => pointer("Up", at))),
-      key: (key, shift = false) => act(fire(key === "Space" ? " " : key, false, shift)),
+      up: (at) => act(hand(hands.up(at))),
+      key: (name, shift = false) => key(name === "Space" ? " " : name, false, shift),
       resize: (width, sizes) => act(Effect.sync(() => told.measured(width, sizes ?? {}))),
       frame: (delta = 16) =>
         act(TestClock.adjust(delta).pipe(Effect.andThen(Effect.provide(TestAnimationFrames.fire(delta), context)))),
-      marks,
+      marks: () => marksOf(root),
       svg: () => attrsOf(root.all(DRAWN)[0]),
-      hover: (at) => act(byHand((h) => h.hover(at), () => pointer("Move", at))),
-      wheel: (at, deltaY, key = "Control") =>
-        act(byHand(
-          (h) => h.wheel(at, deltaY, key),
-          () => wheel(at, { x: 0, y: deltaY }, key)
-        )),
-      scroll: (at, by) =>
-        act(byHand(
-          (h) => h.scroll(at, by),
-          () => wheel(at, by)
-        )),
-      pinch: (at, by) =>
-        act(byHand((h) => h.pinch(at, by), () => Effect.sync(() => told.input({ _tag: "Pinch", at, scale: by })))),
-      touchDown: (at) => byDom((h) => h.touchDown(at)),
-      touchMove: (at) => byDom((h) => h.touchMove(at)),
-      touchUp: (at) => byDom((h) => h.touchUp(at)),
-      scrollPage: (by) => byDom((h) => h.scrollPage(by)),
-      zoomKey: (key) => act(fire(key)),
-      copy: act(fire("c", true)),
+      hover: (at) => act(hand(hands.hover(at))),
+      wheel: (at, deltaY, key = "Control") => act(hand(hands.wheel(at, { x: 0, y: deltaY }, key))),
+      scroll: (at, by) => act(hand(hands.wheel(at, by))),
+      pinch: (at, by) => act(hand(hands.pinch(at, by))),
+      touchDown: (at) => act(hand(hands.touchDown(at))),
+      touchMove: (at) => act(hand(hands.touchMove(at))),
+      touchUp: (at) => act(hand(hands.touchUp(at))),
+      scrollPage: (by) => act(hand(hands.scrollPage(by))),
+      zoomKey: (name) => key(name),
+      copy: key("c", true),
       focus: act(Effect.sync(() => Locator.fire(box(), "focus", FOCUS))),
       click: (locator) => act(Effect.sync(() => Locator.fire(root.get(locator), "click", {}))),
       answer: (name, ...values) =>

@@ -104,12 +104,17 @@ const rulesOf = (name: string, mine: Look.Override | undefined) => {
 /** What the host gives a draw: its look, a measure for the look's font, and the engines it offers by name. */
 type Host = Pick<DrawAttempt, "look" | "measure" | "engines">
 
-/** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */
+/**
+ * The text measure for a look: the host's `TextMetrics` prepared for its two faces, for its label face alone where the
+ * other cannot be loaded, else the built-in widths.
+ */
 export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
-  Effect.flatMap(
-    Text.TextMetrics,
-    (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Text.measureBuiltin)
-  )
+  Effect.flatMap(Text.TextMetrics, (m) => {
+    const { font, mono } = look.metrics
+    return Effect.catch(m.prepare([font, mono]), () => m.prepare([font])).pipe(
+      Effect.orElseSucceed(() => Text.measureBuiltin)
+    )
+  })
 
 /**
  * What the host gives a draw, its measure as a span. A text service that dies dies here, before the drawing runs, so no

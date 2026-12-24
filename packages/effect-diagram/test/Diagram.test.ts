@@ -4,6 +4,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Kernel from "effect-diagram/Kernel"
 import * as KitDraw from "effect-diagram/kit/Draw"
+import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
@@ -359,6 +360,37 @@ describe("Diagram.draw and the budget", () => {
       expect(yield* yielded(taking(() => clock.move(3)))).toBe(true)
       expect(yield* yielded(taking(() => clock.move(1)))).toBe(false)
     }).pipe(Effect.provide(Text.layerBuiltin)))
+})
+
+describe("the faces a draw prepares", () => {
+  /** A text service that keeps what it is asked for, and refuses to load `missing`. */
+  const asking = (missing?: string) => {
+    const asked: Array<ReadonlyArray<string>> = []
+    const layer = Layer.succeed(
+      Text.TextMetrics,
+      Text.TextMetrics.of({
+        prepare: (fonts) => {
+          const families = Array.map(fonts, (f) => f.family)
+          asked.push(families)
+          return missing !== undefined && Array.contains(families, missing)
+            ? Effect.fail(new Text.FontError({ family: missing, reason: "not found" }))
+            : Effect.succeed(Text.measureBuiltin)
+        }
+      })
+    )
+    return { asked, layer }
+  }
+  const { font, mono } = Look.standard.metrics
+
+  it.effect("are the look's two, its label face alone where the mono one cannot be loaded", () =>
+    Effect.gen(function*() {
+      const both = asking()
+      yield* Effect.provide(Diagram.draw(Toy, example), both.layer)
+      expect(both.asked).toEqual([[font.family, mono.family]])
+      const one = asking(mono.family)
+      yield* Effect.provide(Diagram.draw(Toy, example), one.layer)
+      expect(one.asked).toEqual([[font.family, mono.family], [font.family]])
+    }))
 })
 
 describe("a host's text service that dies", () => {

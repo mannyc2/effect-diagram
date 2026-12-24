@@ -3,7 +3,7 @@
  * (`Mixer`), and a join, the Effect that gives the state a share of the way between two keys. `Mix` re-exports them.
  */
 import * as Springs from "@effect-diagram/morph/Spring"
-import { lerp } from "@effect-diagram/scene/Geometry"
+import { farthest, lerp } from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -292,12 +292,8 @@ const settles = (d: number, within: number, w: number, z: number): number => {
   const from = Springs.channel({ key: "settle", unit: "px", config, value: [d], target: [0] })
   const away = (t: number) => Math.abs(Springs.step(from, t * 1000).value[0] ?? 0)
   if (away(MOST_SETTLE) > within) return MOST_SETTLE
-  // The fall from rest only shrinks, so halving finds where it crosses.
-  const found = Array.reduce(Array.range(1, 60), { lo: 0, hi: MOST_SETTLE }, ({ hi, lo }) => {
-    const mid = (lo + hi) / 2
-    return away(mid) > within ? { lo: mid, hi } : { lo, hi: mid }
-  })
-  return found.hi
+  // The fall from rest only shrinks, so it crosses once.
+  return farthest(MOST_SETTLE, 0, (t) => !(away(t) > within), 60)
 }
 
 /**

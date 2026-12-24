@@ -1,7 +1,8 @@
 /**
  * Geometry: the plain primitives every package that draws shares. Maps undone only when they can be (a NaN map is not),
  * path data read with relative commands, its reads kept but bounded, ends' tangents that walk back past a handle on
- * the endpoint, ends drawn back with their handles, and the scene's line ends drawn on them.
+ * the endpoint, ends drawn back with their handles, the scene's line ends drawn on them, and a halving search that ends
+ * on a number that holds.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Geometry from "effect-diagram/Geometry"
@@ -138,6 +139,22 @@ describe("Geometry paths", () => {
     Geometry.lineTo(line, 3, 0)
     expect(line).toEqual([0, 0, 1, 0, 2, 0, 3, 0])
     close(Geometry.flatten(line, 3), [0, 0, 1, 0, 2, 0, 3, 0])
+  })
+})
+
+describe("Geometry numbers", () => {
+  it("halves to the farthest number that still holds, toward either side", () => {
+    const edge = Math.SQRT1_2
+    const up = Geometry.farthest(0, 2, (at) => at <= edge, 20)
+    expect(up).toBeLessThanOrEqual(edge)
+    expect(edge - up).toBeLessThanOrEqual(2 / 2 ** 20)
+    const down = Geometry.farthest(2, 0, (at) => at >= edge, 20)
+    expect(down).toBeGreaterThanOrEqual(edge)
+    expect(down - edge).toBeLessThanOrEqual(2 / 2 ** 20)
+    // One halving asks for the middle and keeps it only if it holds; none asks for nothing.
+    expect(Geometry.farthest(0, 2, (at) => at <= 1, 1)).toBe(1)
+    expect(Geometry.farthest(0, 2, (at) => at < 1, 1)).toBe(0)
+    expect(Geometry.farthest(0, 2, () => true, 0)).toBe(0)
   })
 })
 

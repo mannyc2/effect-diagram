@@ -5,6 +5,7 @@
  * A seam's failure is a Problem at its fact, with the thesis's blend in its place. The line seeks by replay.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -233,14 +234,8 @@ const fit = <S, F, R>(st: Plan<S, F, R>, move: Move<S, R>, { index, target }: Pi
   const scaled = (scale: number) =>
     Array.zipWith(lengths, least, (n, min) => Number.clamp(n * scale, { minimum: Math.min(n, min), maximum: n }))
   const given = (scale: number) => Number.sumAll(lengths) - Number.sumAll(scaled(scale))
-  let low = 0
-  let high = 1
-  for (let i = 0; i < 40; i++) {
-    const mid = (low + high) / 2
-    if (given(mid) < need) high = mid
-    else low = mid
-  }
-  return { start: free, lengths: scaled(low), late: Math.max(0, need - given(0)) }
+  const scale = Geometry.farthest(0, 1, (s) => given(s) >= need, 40)
+  return { start: free, lengths: scaled(scale), late: Math.max(0, need - given(0)) }
 }
 
 /** Fits a body's move to its pin and lays it; where it ends. */

@@ -3,6 +3,7 @@
  * `vary` is solved (`VarySolver`, read optionally: Levenberg-Marquardt where no layer gives one, so `start` never asks
  * for it). Both solvers are plain: a solve runs inside a drag's turn, many residuals a move.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
@@ -53,19 +54,10 @@ export const within = (
   if (feasible(p, q)) return q
   const line = (a: ReadonlyArray<number>, b: ReadonlyArray<number>, t: number) =>
     Array.map(a, (x, i) => x + t * ((b[i] ?? x) - x))
-  const farthest = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): ReadonlyArray<number> => {
-    if (feasible(p, b)) return b
-    let lo = 0
-    let hi = 1
-    for (let it = 0; it < 52; it++) {
-      const t = (lo + hi) / 2
-      if (feasible(p, line(a, b, t))) lo = t
-      else hi = t
-    }
-    return line(a, b, lo)
-  }
-  let at = farthest(from, q)
-  for (let i = 0; i < at.length; i++) at = farthest(at, Array.map(at, (x, j) => (j === i ? (q[i] ?? x) : x)))
+  const toward = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): ReadonlyArray<number> =>
+    feasible(p, b) ? b : line(a, b, Geometry.farthest(0, 1, (t) => feasible(p, line(a, b, t)), 52))
+  let at = toward(from, q)
+  for (let i = 0; i < at.length; i++) at = toward(at, Array.map(at, (x, j) => (j === i ? (q[i] ?? x) : x)))
   return at
 }
 

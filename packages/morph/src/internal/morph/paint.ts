@@ -6,6 +6,7 @@
  * palette and the dark. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -287,22 +288,12 @@ const extremeOf = (colour: string, bg: string, floor: number, opacity: number): 
  * keeps its side, so a held text darkens or lightens as the fill under it changes.
  */
 const legible = (colour: string, bg: string, floor: number, opacity: number): string => {
-  if (seen(colour, bg, opacity) >= floor) return colour
+  const stands = (c: string) => seen(c, bg, opacity) >= floor
+  if (stands(colour)) return colour
   const extreme = extremeOf(colour, bg, floor, opacity)
-  if (seen(extreme, bg, opacity) < floor) return extreme
-  let lo = 0
-  let hi = 1
-  let best = extreme
-  // A bisection: each step halves the share toward the extreme that still reads.
-  for (let k = 0; k < 24; k++) {
-    const mid = (lo + hi) / 2
-    const c = Option.getOrUndefined(Color.mix(colour, extreme, mid))
-    if (c !== undefined && seen(c, bg, opacity) >= floor) {
-      hi = mid
-      best = c
-    } else lo = mid
-  }
-  return best
+  if (!stands(extreme)) return extreme
+  const toward = (share: number) => Option.getOrElse(Color.mix(colour, extreme, share), () => extreme)
+  return toward(Geometry.farthest(1, 0, (share) => stands(toward(share)), 24))
 }
 
 /** Names under none of `taken`: `id~1`, `id~2` and on, each the first no mark has and none given before it. */
@@ -360,15 +351,7 @@ const sharesOf = (
     seen(stacked(Array.map(colours, (c) => c[side]), shares), bg[side], opacity) >=
       Math.min(least, seen(alone[side], bg[side], opacity))
   const legibly = (shares: ReadonlyArray<number>) => reads(0, floor.light, shares) && reads(1, floor.dark, shares)
-  if (legibly(own)) return own
-  let lo = 0
-  let hi = 1
-  for (let k = 0; k < HALVINGS; k++) {
-    const mid = (lo + hi) / 2
-    if (legibly(toward(mid))) hi = mid
-    else lo = mid
-  }
-  return toward(hi)
+  return legibly(own) ? own : toward(Geometry.farthest(1, 0, (q) => legibly(toward(q)), HALVINGS))
 }
 
 /** How a guarded text stands in a frame: its opacity there, the one its contrast is read at, and the fill under it. */

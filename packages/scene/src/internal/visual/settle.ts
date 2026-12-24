@@ -117,7 +117,7 @@ const frame = function*(scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay):
     height: h,
     children: [rect]
   })
-  out.shape = { _tag: "Like", index: 0 }
+  out.tracedAsFirst = true
   if (label !== undefined) {
     label.x = position === "top" || position === "bottom" ? (w - label.width) / 2 : s.left
     label.y = above > 0 ? s.top / 2 : h - s.bottom / 2 - label.height

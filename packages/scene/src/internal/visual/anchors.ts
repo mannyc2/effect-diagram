@@ -10,10 +10,12 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { applyXY, invert } from "../geometry/affine.ts"
 import { center, spot } from "../geometry/box.ts"
+import { isGlyph, isPath } from "../scene/guards.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { trace as traceMark } from "../scene/trace.ts"
 import { SPOT } from "./arrange.ts"
-import { type Laid, type Shape, shapeIs } from "./laid.ts"
+import { isMarkLeaf, type Laid } from "./laid.ts"
+import { inBox } from "./leaf.ts"
 import type { AnchorExpr, Ref } from "./visualTypes.ts"
 
 const { $is: anchorIs, $match: matchAnchor } = /*#__PURE__*/ Data.taggedEnum<AnchorExpr>()
@@ -24,48 +26,22 @@ const isHv = /*#__PURE__*/ anchorIs("Hv")
 const isVh = /*#__PURE__*/ anchorIs("Vh")
 const isOffset = /*#__PURE__*/ anchorIs("Offset")
 
-const isLike = /*#__PURE__*/ shapeIs("Like")
-const isEllipse = /*#__PURE__*/ shapeIs("Ellipse")
-const isPoly = /*#__PURE__*/ shapeIs("Poly")
-const isRect = /*#__PURE__*/ shapeIs("Rect")
-
 /** Whether a place is an anchor, not a point: a point has no tag. */
 export const isAnchor = (u: unknown): u is AnchorExpr => Predicate.hasProperty(u, "_tag")
 
-/** A node as anchors see it: its box at rest, its outline's shape, and its pose's map (none at rest). */
+/** A node as anchors see it: its box at rest, the mark it is traced as in it, and its pose's map (none at rest). */
 export interface Target {
   readonly box: Scene.Box
-  readonly shape: Shape
+  /** None for a node traced as its box. */
+  readonly mark?: Scene.Mark | undefined
   readonly matrix?: Scene.Matrix | undefined
 }
 
-/** The shape a node is traced by: a backdrop's when it has one. */
-export const shapeOf = (l: Laid): Shape => {
-  if (!isLike(l.shape)) return l.shape
-  const back = l.children[l.shape.index]
-  return back === undefined ? { _tag: "Box" } : shapeOf(back)
-}
-
-/** The mark a node's shape traces as, in its box: a box or a backdrop's stand-in (`shapeOf` takes the backdrop's). */
-const markOf = (t: Target): Scene.Mark => {
-  const { x, y, width, height } = t.box
-  const shape = t.shape
-  if (isEllipse(shape)) {
-    return {
-      _tag: "Ellipse",
-      id: "",
-      role: "node",
-      cx: x + width / 2,
-      cy: y + height / 2,
-      rx: width / 2,
-      ry: height / 2
-    }
-  }
-  if (isPoly(shape)) {
-    return { _tag: "Path", id: "", role: "node", outline: shape.outline, transform: [1, 0, 0, 1, x, y] }
-  }
-  if (isRect(shape)) return { _tag: "Rect", id: "", role: "node", x, y, width, height, radius: shape.radius }
-  return { _tag: "Rect", id: "", role: "node", x, y, width, height }
+/** The mark a node is traced as, its leaf's or its backdrop's: none for words, an icon and what holds others. */
+export const tracedAs = (l: Laid): Scene.Mark | undefined => {
+  const first = l.children[0]
+  if (l.tracedAsFirst) return first && tracedAs(first)
+  return isMarkLeaf(l.leaf) && !isGlyph(l.leaf.mark) ? l.leaf.mark : undefined
 }
 
 /**
@@ -76,7 +52,11 @@ export const trace = (t: Target, toward: Scene.Point, box: boolean): Scene.Point
   const b = t.box
   const c = center(b)
   if (b.width <= 0 || b.height <= 0) return c
-  const mark = markOf(box ? { box: b, shape: { _tag: "Box" } } : t)
+  const mark: Scene.Mark = box || t.mark === undefined
+    ? { _tag: "Rect", id: "", role: "node", ...b }
+    : isPath(t.mark)
+    ? { ...t.mark, transform: [1, 0, 0, 1, b.x, b.y] }
+    : inBox(t.mark, "", b)
   return Option.getOrElse(traceMark(mark, { x: toward.x - c.x, y: toward.y - c.y }, { origin: c }), () => c)
 }
 

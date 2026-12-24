@@ -21,12 +21,10 @@
  */
 import * as Array from "effect/Array"
 import * as Ids from "../scene/ids.ts"
-import { type DrawnAs, type Laid, qualified, walk } from "./laid.ts"
+import { type DrawnAs, isMarkLeaf, type Laid, qualified, walk } from "./laid.ts"
 
-/** What draws its id as a mark: a shape, or a link's line. The rest draw it, if at all, as a group. */
-const SHAPES = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Image", "Icon"])
-
-const drawsMark = (l: Laid): boolean => l.link !== undefined || SHAPES.has(l.leaf._tag)
+/** Whether a node draws its id as a mark: a shape, or a link's line. The rest draw it, if at all, as a group. */
+const drawsMark = (l: Laid): boolean => l.link !== undefined || isMarkLeaf(l.leaf)
 
 /** How a scene leaf names the ids it brings: as they are (0), under the stem it is drawn with (1), or qualified (2). */
 type Naming = 0 | 1 | 2

@@ -172,7 +172,7 @@ export const placeOp = (scope: Laid, l: Laid, at: AnchorExpr, idx: Names.Index, 
   const byName = new Map(Array.map(Anchors.refsOf(at), (ref, i) => [ref.id, refs[i] ?? l]))
   const lookup = (ref: { readonly id: string }): Anchors.Target => {
     const t = byName.get(ref.id) ?? l
-    return { box: boxIn(t, scope), shape: Anchors.shapeOf(t) }
+    return { box: boxIn(t, scope), mark: Anchors.tracedAs(t) }
   }
   const across = stepper()
   const down = stepper()

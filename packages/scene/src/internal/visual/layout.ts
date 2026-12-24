@@ -145,7 +145,7 @@ const backdrop = function*(node: N.BackdropNode, c: BoxConstraints, who: Leaf.Na
   const back = tagged(yield* lay(node.backdrop, within, ctx), "backdrop")
   back.c = within
   const out = container(node, who, [back, host], c)
-  out.shape = { _tag: "Like", index: 0 }
+  out.tracedAsFirst = true
   const owner = ownerLabel("backdrop", out)
   for (const k of [host, back]) {
     claim(k, owner, "left")

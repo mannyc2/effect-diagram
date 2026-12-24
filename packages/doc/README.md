@@ -21,6 +21,7 @@ bun add @effect-diagram/doc@beta effect
 - `@effect-diagram/doc/Digest`
 - `@effect-diagram/doc/GraphView`
 - `@effect-diagram/doc/Kernel`
+- `@effect-diagram/doc/Observe`
 - `@effect-diagram/doc/Order`
 - `@effect-diagram/doc/Part`
 - `@effect-diagram/doc/Patch`

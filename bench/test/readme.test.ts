@@ -6,9 +6,10 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { pets } from "../fixtures/first-drawing.ts"
-import { ROOT } from "../lib/workspace.ts"
+import { entries, type Entry, ROOT } from "../lib/workspace.ts"
 
 /** A file of the workspace, as text. */
 const read = (file: string) =>
@@ -46,5 +47,43 @@ layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the READMEs' first drawi
       expect(Array.filter(problems, (p) => p.severity === "error")).toEqual([])
       expect(String.startsWith(svg, "<svg")).toBe(true)
       expect(svg).toContain("Dogs")
+    }))
+})
+
+/** What a README says under `## Entries`. */
+const listed = (readme: string): string =>
+  Option.getOrElse(Array.findFirst(String.split(readme, "\n## "), String.startsWith("Entries\n")), () => "")
+
+/** Whether a README's list names an entry: in full, or beside another by its path alone, as `/Film` and `kit/Chart`. */
+const names = (list: string, { pkg, subpath }: Entry): boolean =>
+  Array.some(
+    [`${pkg.name}${String.slice(subpath, 1)}`, String.slice(subpath, 1), String.slice(subpath, 2)],
+    (name) => String.includes(list, `\`${name}\``)
+  )
+
+// A package's README lists every entry its `exports` have, so none is forgotten there, and the repository's README those
+// of `effect-diagram`. The types are one entry of a list.
+layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the packages' READMEs", (it) => {
+  it.effect("list every entry", () =>
+    Effect.gen(function*() {
+      const path = yield* Path.Path
+      const library = Array.filter(
+        yield* entries(),
+        ({ pkg, subpath }) =>
+          subpath !== "." && !String.startsWith(subpath, "./types/") &&
+          path.basename(path.dirname(pkg.dir)) === "packages"
+      )
+      const own = Array.groupBy(library, ({ pkg }) => path.join(path.relative(ROOT, pkg.dir), "README.md"))
+      const missing = yield* Effect.forEach(
+        Record.toEntries({ ...own, "README.md": own["packages/effect-diagram/README.md"] ?? [] }),
+        ([file, of]) =>
+          Effect.map(read(file), (readme) =>
+            Array.map(
+              Array.filter(of, (entry) => !names(listed(readme), entry)),
+              ({ subpath }) => `${file}: ${subpath}`
+            )),
+        { concurrency: 1 }
+      )
+      expect(Array.flatten(missing)).toEqual([])
     }))
 })

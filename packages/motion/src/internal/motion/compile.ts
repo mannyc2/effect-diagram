@@ -14,14 +14,26 @@
 import type * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
-import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
-import { clipOf, delaysOf, lengthOf, make, nameOf, type Node, nodeOf, type Spec, specNode } from "./clip.ts"
+import {
+  apartOf,
+  clipOf,
+  delaysOf,
+  isSelect,
+  lengthOf,
+  make,
+  nameOf,
+  namesIn,
+  type Node,
+  nodeOf,
+  type Spec,
+  specNode
+} from "./clip.ts"
 import { clamp01 } from "./curve.ts"
 import { HIGHLIGHT_DIM } from "./presets.ts"
 import type * as Motion from "./step.ts"
@@ -80,10 +92,6 @@ interface Ctx {
   count: number
 }
 
-const isVisualRef = (u: unknown): u is Visual.Ref => Predicate.hasProperty(u, Visual.RefTypeId)
-const isMany = (t: Target): t is ReadonlyArray<Visual.Ref | Part.Ref | string> => Array.isArray(t)
-const isPartRef = (u: unknown): u is Part.Ref =>
-  Predicate.hasProperty(u, "collection") && Predicate.hasProperty(u, "id") && Predicate.isString(u.id)
 const isBox = (u: unknown): u is Scene.Box => Predicate.hasProperty(u, "width") && Predicate.hasProperty(u, "height")
 
 /** A selection's marks on a scene: by id, role, class and collection (its model's `where` and `type` need a model). */
@@ -99,14 +107,8 @@ const selected = (select: Part.Select, scene: Scene.Scene): ReadonlyArray<string
   )
 
 /** The names a target gives on a scene: ids of marks, parts and groups, as steps name them. */
-export const namesOf = (target: Target | undefined, scene: Scene.Scene): ReadonlyArray<string> => {
-  if (target === undefined) return []
-  if (Predicate.isString(target)) return [target]
-  if (isMany(target)) return Array.dedupe(Array.flatMap(target, (t) => namesOf(t, scene)))
-  if (isVisualRef(target)) return [target.id]
-  if (isPartRef(target)) return [`${target.collection}/${target.id}`]
-  return selected(target, scene)
-}
+export const namesOf = (target: Target | undefined, scene: Scene.Scene): ReadonlyArray<string> =>
+  target === undefined ? [] : isSelect(target) ? selected(target, scene) : namesIn(target)
 
 /** The marks a step's names pick on a scene, by mark id, part or group. */
 const picked = (scene: Scene.Scene, names: ReadonlyArray<string>): ReadonlyArray<Scene.Mark> =>
@@ -202,15 +204,12 @@ const showStep = (node: Of<"Show">): Motion.Step => {
 }
 
 const entranceStep = (node: Of<"Reveal" | "Hide">, names: ReadonlyArray<string>): Motion.Step => {
-  const d = ms(node.duration)
-  const s = node.stagger
-  const stagger = s === undefined ? undefined : Predicate.isNumber(s) ? ms(s) : Math.max(0, s.lagRatio) * d
   const common = {
     targets: names,
-    duration: d,
+    duration: ms(node.duration),
     ...(node.preset === undefined ? {} : { preset: node.preset }),
     ...(node.curve === undefined ? {} : { easing: node.curve }),
-    ...(stagger === undefined ? {} : { stagger })
+    ...(node.stagger === undefined ? {} : { stagger: apartOf(node) })
   }
   return isReveal(node) ? { _tag: "Reveal", ...common } : { _tag: "Hide", ...common }
 }

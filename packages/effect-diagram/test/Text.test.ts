@@ -104,6 +104,47 @@ describe("layerBuiltin's measure", () => {
     }))
 })
 
+describe("wrap without spaces", () => {
+  /** Lines at `maxWidth`, a character one wide. */
+  const lines = (text: string, maxWidth: number) =>
+    Text.wrap({ text, font, maxWidth }, (s) => Array.fromIterable(s).length)
+
+  it("breaks Chinese and Japanese between any two characters, with no hyphen", () => {
+    expect(lines("春眠不觉晓处处闻啼鸟", 5)).toEqual(["春眠不觉晓", "处处闻啼鸟"])
+    expect(lines("データを読み込んで", 5)).toEqual(["データを読", "み込んで"])
+    // Beside a Latin word, which stays whole.
+    expect(lines("打开Settings页面", 8)).toEqual(["打开", "Settings", "页面"])
+  })
+
+  it("starts no line with a closing mark and ends none with an opening one", () => {
+    expect(lines("你好，世界。", 3)).toEqual(["你好，", "世界。"])
+    expect(lines("他说「好」", 4)).toEqual(["他说", "「好」"])
+    for (let max = 2; max <= 12; max++) {
+      for (const line of lines("你好，世界。他说「再见」、然后走了！", max)) {
+        expect(line, `at ${max}`).not.toMatch(/^[，。」、！]|「$|-$/)
+      }
+    }
+  })
+
+  it("keeps Korean words whole, as its spaces end its lines, and cuts one too wide with no hyphen", () => {
+    expect(lines("안녕하세요 세계 여러분", 5)).toEqual(["안녕하세요", "세계", "여러분"])
+    expect(Array.join(lines("데이터베이스관리시스템", 6), "")).toBe("데이터베이스관리시스템")
+  })
+
+  it("measures a long word by its length, not by its square", () => {
+    const measured = (n: number): number => {
+      let total = 0
+      Text.wrap({ text: String.repeat("a", n), font, maxWidth: 30 }, (s) => {
+        total += s.length
+        return s.length
+      })
+      return total
+    }
+    // Eight times the letters: eight times the work, where cutting the rest anew for each line took 64 times.
+    expect(measured(8000) / measured(1000)).toBeLessThan(12)
+  })
+})
+
 describe("Text layers", () => {
   it.effect("layerTables over layerFontsBuiltin measures as layerBuiltin does", () =>
     Effect.gen(function*() {

@@ -18,14 +18,16 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { hasFlag } from "../lib/cli.ts"
 import { walk } from "../lib/files.ts"
 import * as Host from "../lib/host.ts"
 import * as Json from "../lib/json.ts"
 import { run } from "../lib/proc.ts"
-import { finish, ROOT } from "../lib/workspace.ts"
+import { finish, folders, ROOT } from "../lib/workspace.ts"
 
 /**
  * A directive: where it is and the line it holds (1-based: the first line after it that is code, as tsc reads it), the
@@ -103,6 +105,42 @@ const errorsOf = (out: string, copies: string, path: Path.Path): HashMap.HashMap
     return HashMap.set(acc, key, [...Option.getOrElse(HashMap.get(acc, key), () => []), m[3] ?? ""])
   })
 
+const ExportTarget = Schema.Union([
+  Schema.Null,
+  Schema.String,
+  Schema.Struct({ "@effect-diagram/source": Schema.optionalKey(Schema.String) })
+])
+const PackageManifest = Schema.fromJsonString(Schema.Struct({
+  name: Schema.String,
+  exports: Schema.optionalKey(Schema.Record(Schema.String, ExportTarget))
+}))
+const decodeManifest = Schema.decodeUnknownEffect(PackageManifest)
+
+/** Map every workspace package's `@effect-diagram/source` export so copied type tests resolve `@effect-diagram/*`. */
+const workspacePaths = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const map: Record<string, ReadonlyArray<string>> = {}
+  const pkgsRoot = path.join(ROOT, "packages")
+  for (const name of yield* folders(pkgsRoot)) {
+    const dir = path.join(pkgsRoot, name)
+    const manifest = path.join(dir, "package.json")
+    if (!(yield* fs.exists(manifest))) continue
+    const pkg = yield* decodeManifest(yield* fs.readFileString(manifest))
+    for (const [sub, target] of Record.toEntries(pkg.exports ?? {})) {
+      const src = target === null
+        ? undefined
+        : typeof target === "string"
+        ? target
+        : target["@effect-diagram/source"]
+      if (src === undefined) continue
+      const spec = sub === "." ? pkg.name : `${pkg.name}/${String.slice(sub, 2)}`
+      map[spec] = [path.resolve(dir, src)]
+    }
+  }
+  return map
+})
+
 const same = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   Array.join(Array.sort(Array.dedupe(a), String.Order), " ") ===
     Array.join(Array.sort(Array.dedupe(b), String.Order), " ")
@@ -131,7 +169,7 @@ Host.main(Effect.gen(function*() {
   )
   yield* Json.write(path.join(copies, "tsconfig.json"), {
     extends: path.join(ROOT, "tsconfig.base.json"),
-    compilerOptions: { types: ["node"], noEmit: true },
+    compilerOptions: { types: ["node"], noEmit: true, paths: yield* workspacePaths },
     include: Array.map(files, (f) => path.relative(ROOT, f))
   })
   const tsc = path.join(ROOT, "node_modules/.bin", "tsc")

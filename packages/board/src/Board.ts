@@ -119,15 +119,15 @@ export const isBoard = (u: unknown): u is Board<unknown> => Predicate.hasPropert
  * `{ board: ["model"] }` (and the like) listens to; the boards of one `Reactivity` share them.
  */
 export const make: {
-  <M, R = never>(
-    model: M,
-    options?: Options<M, R>
-  ): <E>(diagram: Diagram.Diagram<M, E>) => Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
   <M, E, R = never>(
     diagram: Diagram.Diagram<M, E>,
     model: M,
     options?: Options<M, R>
   ): Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
+  <M, R = never>(
+    model: M,
+    options?: Options<M, R>
+  ): <E>(diagram: Diagram.Diagram<M, E>) => Effect.Effect<Board<M>, never, Scope.Scope | Text.TextMetrics | R>
 } = /*#__PURE__*/ dual(
   (args) => Diagram.isDiagram(args[0]),
   <M, E, R>(diagram: Diagram.Diagram<M, E>, model: M, options: Options<M, R> = {}) =>

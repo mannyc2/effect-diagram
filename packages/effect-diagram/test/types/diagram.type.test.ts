@@ -63,6 +63,19 @@ describe("draw is a dual, never curried twice (D3)", () => {
     expectTypeOf(Diagram.check(Flowchart, raw)).toEqualTypeOf(Flowchart.pipe(Diagram.check(raw)))
     expect(curried).toBeTypeOf("function")
   })
+
+  it("takes a model whose type says nothing, as JSON.parse gives it, and gives the diagram's own", () => {
+    const untyped = () => {
+      const parsed = JSON.parse("{}")
+      expectTypeOf(Diagram.draw(Flowchart, parsed)).toEqualTypeOf(Diagram.draw(Flowchart, model))
+      expectTypeOf(Diagram.drawTotal(Flowchart, parsed)).toEqualTypeOf(Diagram.drawTotal(Flowchart, model))
+      expectTypeOf(Diagram.drawUnknown(Flowchart, {})).toEqualTypeOf(Diagram.drawUnknown(Flowchart, raw))
+      expectTypeOf(Diagram.check(Flowchart, {})).toEqualTypeOf(Diagram.check(Flowchart, raw))
+      expectTypeOf(Diagram.problems(Flowchart, {})).toEqualTypeOf(Diagram.problems(Flowchart, raw))
+      expectTypeOf(Diagram.salvage(Flowchart, {})).toEqualTypeOf(Diagram.salvage(Flowchart, raw))
+    }
+    expect(untyped).toBeTypeOf("function")
+  })
 })
 
 describe("draw says what it needs and how it fails (D4, T3)", () => {

@@ -266,8 +266,8 @@ export const moving: {
 
 /** Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. */
 export const check: {
-  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Result.Result<M, Problem.DiagramError>
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
 } = /*#__PURE__*/ dual(
   first,
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking) => Data.check(self.schema, input, options)
@@ -275,8 +275,8 @@ export const check: {
 
 /** Every problem in unknown input, warnings included; past `maxParts` it reports `too-large` and checks no further. */
 export const problems: {
-  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): ReadonlyArray<Problem.Problem>
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
 } = /*#__PURE__*/ dual(first, <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking) => {
   const { model, problems: found } = Data.problems(self.schema, input, options)
   return model === undefined ? found : [...found, ...Array.flatMap(self.lint, (lint) => lint(model))]
@@ -295,8 +295,8 @@ export interface Salvaged<M> {
  * `too-large`. Agents and editors see the picture and the problems together (d4).
  */
 export const salvage: {
-  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Salvaged<M>
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Salvaged<M>
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Salvaged<M>
 } = /*#__PURE__*/ dual(
   first,
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Salvaged<M> =>
@@ -385,11 +385,11 @@ const drawUnknownWith = <M, E>(
 
 /** Salvages unknown input within `Kernel.Budget`, then draws it; the problems include what salvage did. */
 export const drawUnknown: {
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
   (
     input: unknown,
     options?: DrawOptions
   ): <M, E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
-  <M, E>(self: Diagram<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual(first, drawUnknownWith)
 
 /**

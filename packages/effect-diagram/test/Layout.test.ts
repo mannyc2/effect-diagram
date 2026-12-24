@@ -268,6 +268,30 @@ describe("layout freedom: groups", () => {
     }))
 })
 
+describe("a line laid round a part in its way", () => {
+  const turn = (group: string, direction: Layout.Direction): Layout.Rule => ({ _tag: "Group", group, direction })
+
+  it.effect("ends on its box where a lane down the page and one across it leave the same box", () =>
+    Effect.gen(function*() {
+      // n's side has two lanes: b's runs down the page to its left edge, a's across it to its top.
+      const graph: Layout.Graph = {
+        direction: "TB",
+        nodes: [node("a", "inner"), node("b", "other"), node("c", "inner"), node("n", "outer"), node("d", "other")],
+        edges: [edge("n", "a"), edge("b", "n"), edge("a", "c")],
+        groups: [
+          { id: "outer", padding: 16 },
+          { id: "inner", padding: 16, parent: "outer" },
+          { id: "other", padding: 16 }
+        ],
+        rules: [turn("outer", "LR"), turn("inner", "RL"), turn("other", "LR")]
+      }
+      const placed = yield* place(Layout.layered, graph)
+      const [x, y] = at(graph, placed, "n")
+      expect(end(placed, graph, "bn", true)).toEqual([x - W / 2, y])
+      expect(end(placed, graph, "na")).toEqual([x, y - H / 2])
+    }))
+})
+
 describe("layout freedom: rules that cannot all hold", () => {
   it.effect("says the one a built-in engine drew broken, read off its placement", () =>
     Effect.gen(function*() {

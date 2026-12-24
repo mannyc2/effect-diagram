@@ -6,6 +6,7 @@
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -17,7 +18,6 @@ import {
   at,
   type Axis,
   boxMid,
-  center,
   type Context,
   fixed,
   isEnd,
@@ -133,11 +133,6 @@ const putIn = (cx: Context, field: string, to: string | undefined, runs: boolean
   return reorder(cx, near, to === undefined ? Record.remove(cx.element, field) : { ...cx.element, [field]: to })
 }
 
-/** Whether a point is inside a box, its edges too. */
-const inside = (b: Scene.Box, p: Scene.Point): boolean =>
-  Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&
-  Number.between(p.y, { minimum: b.y, maximum: b.y + b.height })
-
 /**
  * A move into a container: a drop zone over the container as the press found it, every mark that draws it
  * (`Drag.dropTarget`), so the part lands in it let go anywhere over it, or where the move draws the part. But a
@@ -147,11 +142,11 @@ const inside = (b: Scene.Box, p: Scene.Point): boolean =>
  */
 const intoOne = <M>(cx: Context, zone: string, choice: Choice, pressed: Scene.Point | undefined): Spec<M> => {
   const drawn = Scene.ofPart(cx.scene, zone).length > 0 ? Scene.boundsOf(cx.scene, [zone]) : undefined
-  if (drawn === undefined || pressed === undefined || !inside(drawn, pressed)) {
+  if (drawn === undefined || pressed === undefined || !Geometry.contains(drawn, pressed)) {
     return Drag.dropTarget<M, Choice>(zone, choice, { in: "start", key: choice.key, label: choice.label })
   }
   const box = cx.boxes.get(zone)
-  return fixed(choice, box && center(box))
+  return fixed(choice, box && Geometry.center(box))
 }
 
 /**
@@ -183,7 +178,7 @@ export const intoSpecs = <M>(cx: Context): ReadonlyArray<Spec<M>> => {
     if (!optional || typeof current !== "string") return into
     const parent = Option.getOrUndefined(Array.findFirst(parents, (p) => p.id === current))
     const box = cx.boxes.get(parent?.key ?? "")
-    const under = box && cx.home && { x: center(cx.home).x, y: box.y + box.height + cx.home.height / 2 + 16 }
+    const under = box && cx.home && { x: Geometry.center(cx.home).x, y: box.y + box.height + cx.home.height / 2 + 16 }
     return [...into, fixed<M>(choice("-", `out of ${parent?.name ?? current}`, parent?.collection), under)]
   })
 }
@@ -213,7 +208,7 @@ export const orderSpecs = <M>(cx: Context): ReadonlyArray<Spec<M>> => {
     ({ box }: Placed) => box[along],
     Order.Number
   )
-  const across = cx.home !== undefined && isLine(cx) ? center(cx.home) : undefined
+  const across = cx.home !== undefined && isLine(cx) ? Geometry.center(cx.home) : undefined
   return Array.flatMap(slots(cx, others), ({ at, by, next, s, where }) => {
     const before = next?.j ?? by.j + runAt(cx, by.j)
     const to = before > cx.i ? before - runAt(cx, cx.i) : before
@@ -225,7 +220,7 @@ export const orderSpecs = <M>(cx: Context): ReadonlyArray<Spec<M>> => {
       patch: reorder(cx, to),
       layout: []
     }
-    return [fixed<M>(choice, { ...(across ?? center(by.box)), [along]: at(along, 8) })]
+    return [fixed<M>(choice, { ...(across ?? Geometry.center(by.box)), [along]: at(along, 8) })]
   })
 }
 
@@ -255,7 +250,7 @@ export const endSpecs = <M>(cx: Context): ReadonlyArray<Spec<M>> => {
         patch: [{ op: "replace", path: at(cx, field), value: id }],
         layout: []
       }
-      return [fixed<M>(choice, box && center(box))]
+      return [fixed<M>(choice, box && Geometry.center(box))]
     })
   })
 }

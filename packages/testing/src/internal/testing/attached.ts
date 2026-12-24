@@ -141,9 +141,9 @@ const groupMaps = (g: GroupPose, row: Scene.Box) => {
 
 /** How far a point is from a box's outline. */
 const offOutline = (p: Scene.Point, b: Scene.Box): number => {
-  const inside = Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&
-    Number.between(p.y, { minimum: b.y, maximum: b.y + b.height })
-  if (inside) return Number.min(Number.min(p.x - b.x, b.x + b.width - p.x), Number.min(p.y - b.y, b.y + b.height - p.y))
+  if (Geometry.contains(b, p)) {
+    return Number.min(Number.min(p.x - b.x, b.x + b.width - p.x), Number.min(p.y - b.y, b.y + b.height - p.y))
+  }
   const dx = Number.max(Number.max(b.x - p.x, 0), p.x - b.x - b.width)
   const dy = Number.max(Number.max(b.y - p.y, 0), p.y - b.y - b.height)
   return Math.hypot(dx, dy)

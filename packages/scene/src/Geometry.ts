@@ -24,7 +24,7 @@ export {
   translation
 } from "./internal/geometry/affine.ts"
 export type { MixOptions, Polar } from "./internal/geometry/affine.ts"
-export { boxOfFlat, center, inflate, isFiniteBox, overlaps, spot, union } from "./internal/geometry/box.ts"
+export { boxOfFlat, center, contains, inflate, isFiniteBox, overlaps, spot, union } from "./internal/geometry/box.ts"
 export {
   bernstein,
   closeExplicitly,

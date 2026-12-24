@@ -165,8 +165,7 @@ const outlines = (page: Page.Snapshot, crop: Page.Box): ReadonlyArray<Scene.Mark
   Array.flatMap(
     HashMap.toEntries(page.parts),
     ([part, { box }]): ReadonlyArray<Scene.Mark> =>
-      box.x >= crop.x && box.y >= crop.y && box.x + box.width <= crop.x + crop.width &&
-        box.y + box.height <= crop.y + crop.height
+      Geometry.contains(crop, box)
         ? [{
           _tag: "Rect",
           id: `page/${part}`,

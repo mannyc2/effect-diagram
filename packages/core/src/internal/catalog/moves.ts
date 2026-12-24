@@ -8,6 +8,7 @@ import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -19,7 +20,6 @@ import {
   type Axis,
   boxMid,
   boxSize,
-  center,
   type Context,
   fixed,
   grabAt,
@@ -167,7 +167,7 @@ const sequenceSpecs = <M>(cx: Context, home: Scene.Box, cells: boolean): Readonl
   const now = Option.getOrUndefined(Array.findFirstIndex(seq, (s) => s.j === cx.i))
   return Array.map(slots(cx, Array.filter(seq, (s) => s.j !== cx.i), now), ({ at, by, order, s, where }) => {
     const cell = cells ? seq[s] : undefined
-    const c = cell ? center(cell.box) : { x: by.box.x + home.width / 2, y: at("y", 12 + home.height / 2) }
+    const c = cell ? Geometry.center(cell.box) : { x: by.box.x + home.width / 2, y: at("y", 12 + home.height / 2) }
     return fixed<M>(
       moveChoice(cx, `seq:${s}`, where, { order: { targets: order, axis: "flow" } }),
       grabAt(cx, home, c)
@@ -181,7 +181,7 @@ const sequenceSpecs = <M>(cx: Context, home: Scene.Box, cells: boolean): Readonl
  * guess is exact while a candidate's drawing keeps the scene's frame (no mark of it past the margin shifts it).
  */
 const pinSpec = <M>(cx: Context, home: Scene.Box): Spec<M> => {
-  const c0 = center(home)
+  const c0 = Geometry.center(home)
   const o = cx.scene.points["origin"] ?? { x: 0, y: 0 }
   return Drag.vary<M, Choice>({
     params: [c0.x - o.x, c0.y - o.y],

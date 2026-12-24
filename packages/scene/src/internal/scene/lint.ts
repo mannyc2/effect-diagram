@@ -11,7 +11,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { center, inflate, overlaps, spot, union } from "../geometry/box.ts"
+import { center, contains, overlaps, spot, union } from "../geometry/box.ts"
 import { covers, filled, groundAt, reading, schemesOf, shade, shown } from "./ground.ts"
 import { isImage, isPath, isText } from "./guards.ts"
 import { safeImageHref } from "./image.ts"
@@ -245,12 +245,6 @@ interface Checked {
   readonly safeArea: Box | undefined
 }
 
-/** Whether one box holds another, each side to within `slack`. */
-const holds = (outer: Box, b: Box, slack: number): boolean => {
-  const { height, width, x, y } = inflate(outer, slack)
-  return b.x >= x && b.y >= y && b.x + b.width <= x + width && b.y + b.height <= y + height
-}
-
 /** Whether a box is large enough to press, as the scene is shown. */
 const roomy = (b: Box, scene: Scene.Scene): boolean => Math.min(b.width, b.height) * scene.fit.scale >= 24
 
@@ -276,7 +270,7 @@ const OF_MARKS = {
   bounds: ({ authored, drawn, out }: Checked) => (m: Mark, b: Box, i: number) => {
     if (!finite(b)) report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`)
     else if (
-      !holds({ x: 0, y: 0, width: drawn.width, height: drawn.height }, b, 1) &&
+      !contains({ x: 0, y: 0, width: drawn.width, height: drawn.height }, b, 1) &&
       cameraFor(authored, groupsOf(authored, authored.marks[i] ?? m)[0]) === undefined
     ) report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`)
   },
@@ -303,7 +297,7 @@ const OF_TEXTS = {
     if (size < minText) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under ${minText}`)
   },
   "outside-safe-area": ({ out, safeArea }: Checked) => (m: Scene.Text, b: Box) => {
-    if (safeArea !== undefined && !holds(safeArea, b, 0.5)) {
+    if (safeArea !== undefined && !contains(safeArea, b, 0.5)) {
       report(out, "outside-safe-area", m, `${m.id} runs outside the safe area`)
     }
   },

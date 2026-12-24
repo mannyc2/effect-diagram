@@ -5,6 +5,7 @@
  * down, equal within half a screen px (half a px over the camera's zoom, in the scene's units); it runs over both boxes.
  */
 import * as Svg from "@effect-diagram/render/Svg"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
@@ -33,10 +34,6 @@ const linesOf = (b: Scene.Box, axis: Guide["axis"]) =>
 const spanOf = (b: Scene.Box, axis: Guide["axis"]) =>
   axis === "x" ? [b.y, b.y + b.height] as const : [b.x, b.x + b.width] as const
 
-const within = (inner: Scene.Box, outer: Scene.Box) =>
-  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width &&
-  inner.y + inner.height <= outer.y + outer.height
-
 /**
  * The guides for a part held in a scene, the camera at `zoom`: each line of another part that one of the held part's
  * lies on, within half a screen px, once, running over every box that lines up on it.
@@ -49,7 +46,7 @@ export const guidesOf = (scene: Scene.Scene, held: string, zoom: number): Readon
   const near = 0.5 / (globalThis.Number.isFinite(zoom) && zoom > 0 ? zoom : 1)
   const others = Array.filter(
     [...boxes],
-    ([part, p]) => part !== held && isBoxed(p.role) && !within(p.box, mine)
+    ([part, p]) => part !== held && isBoxed(p.role) && !Geometry.contains(mine, p.box)
   )
   const found = new Map<string, Guide>()
   for (const [, { box }] of others) {

@@ -9,7 +9,6 @@ import * as Color from "@effect-diagram/scene/Color"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 
@@ -51,7 +50,7 @@ const mixLabs = (labs: ReadonlyArray<Color.Oklab>, weights: ReadonlyArray<number
   if (labs.length === 0 || labs.length !== weights.length) return Option.none()
   let total = 0
   for (const w of weights) total += w
-  if (!(total > 0 && globalThis.Number.isFinite(total))) return Option.none()
+  if (!(total > 0 && Number.isFinite(total))) return Option.none()
   let L = 0
   let a = 0
   let b = 0
@@ -202,9 +201,7 @@ export const background = (
 ): string | undefined => {
   const t = marks[i]
   if (t === undefined) return undefined
-  const b = Scene.bounds([t])
-  const x = b.x + b.width / 2
-  const y = b.y + b.height / 2
+  const middle = Geometry.center(Scene.bounds([t]))
   // The nearest shape below is the first found walking back from the text.
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
@@ -212,10 +209,7 @@ export const background = (
     if (m === undefined || Scene.isText(m) || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
       continue
     }
-    const c = Scene.bounds([m])
-    const inside = Number.between(x, { minimum: c.x, maximum: c.x + c.width }) &&
-      Number.between(y, { minimum: c.y, maximum: c.y + c.height })
-    if (inside) return fill
+    if (Geometry.contains(Scene.bounds([m]), middle)) return fill
   }
   return undefined
 }

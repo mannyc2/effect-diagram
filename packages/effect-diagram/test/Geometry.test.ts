@@ -177,6 +177,20 @@ describe("Geometry boxes, rays and markers", () => {
     expect(boxOfAll([])).toEqual({ x: NaN, y: NaN, width: NaN, height: NaN })
   })
 
+  it("holds a point, or a box whole: on its edges too, and past them by no more than the slack", () => {
+    const b = { x: 0, y: 0, width: 4, height: 2 }
+    expect(Geometry.contains(b, { x: 4, y: 2 })).toBe(true)
+    expect(Geometry.contains(b, { x: 4.5, y: 1 })).toBe(false)
+    expect(Geometry.contains(b, { x: 4.5, y: 1 }, 0.5)).toBe(true)
+    expect(Geometry.contains(b, { x: 1, y: NaN })).toBe(false)
+    expect(Geometry.contains(b, b)).toBe(true)
+    // Each side is asked: a box that starts inside may end outside, across or down, and one round `b` is not in it.
+    expect(Geometry.contains(b, { x: 1, y: 1, width: 3.5, height: 1 })).toBe(false)
+    expect(Geometry.contains(b, { x: 1, y: 1, width: 3, height: 1.5 })).toBe(false)
+    expect(Geometry.contains(b, { x: 1, y: 1, width: 3.5, height: 1.5 }, 0.5)).toBe(true)
+    expect(Geometry.contains(b, { x: -1, y: -1, width: 9, height: 9 })).toBe(false)
+  })
+
   it("casts a ray at rings: the nearest crossing ahead, Infinity for none", () => {
     const ring = [-1, -1, 1, -1, 1, 1, -1, 1, -1, -1]
     expect(Geometry.rayRings(0, 0, 2, 0, [ring])).toBe(0.5)

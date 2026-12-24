@@ -15,6 +15,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { isLayoutError, LayoutError } from "../../Solver.ts"
+import { contains } from "../geometry/box.ts"
 import type * as Look from "../look/lookTypes.ts"
 import { boxed, finite } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
@@ -114,16 +115,7 @@ const links = (root: Laid): void => {
       return { box: boxIn(t, undefined), mark: Anchors.tracedAs(t) }
     }
     const ends = [Anchors.point(l.node.from, lookup, "box"), Anchors.point(l.node.to, lookup, "box")]
-    const clear = Array.filter(
-      obstacles,
-      (b) =>
-        !Array.some(
-          ends,
-          (p) =>
-            Number.between(p.x, { minimum: b.x - 1, maximum: b.x + b.width + 1 }) &&
-            Number.between(p.y, { minimum: b.y - 1, maximum: b.y + b.height + 1 })
-        )
-    )
+    const clear = Array.filter(obstacles, (b) => !Array.some(ends, (p) => contains(b, p, 1)))
     l.route = route(l.node.from, l.node.to, l.node.options, lookup, clear)
   }
 }

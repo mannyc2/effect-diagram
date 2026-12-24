@@ -152,10 +152,6 @@ export const drawnAt = (p: Place, m: Scene.Mark, stroke: number): Drawn | undefi
   return { whole: at(own(uncut(m))), seen: at(seen) }
 }
 
-/** Whether a box lies in another. */
-const within = (a: Box, b: Box): boolean =>
-  a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height
-
 /**
  * What to cut a layer to, in the space it is written in; none when it may be written as it is. It may when it ends by
  * the canvas's end and starts near the canvas; and in no other layer, when it ends in what resvg keeps. Its end is
@@ -169,7 +165,7 @@ export const cutOf = (p: Place, drawn: Drawn): Box | undefined => {
   const ends = nested ? 1 : 2
   if (at.x + at.width <= ends * width && at.y + at.height <= ends * height) {
     const near = nested ? around(p, Infinity).view : undefined
-    if (near === undefined || within(drawn.whole, near)) return undefined
+    if (near === undefined || Geometry.contains(near, drawn.whole)) return undefined
   }
   return meet(drawn.seen, p.view)
 }

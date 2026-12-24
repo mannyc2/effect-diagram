@@ -22,6 +22,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema_ from "effect/Schema"
 import { apply, similarity, times, translation } from "./internal/geometry/affine.ts"
+import { center } from "./internal/geometry/box.ts"
 import * as Outlines from "./internal/scene/outline.ts"
 import type { Box, Matrix, Of, Outline, Placement, Point } from "./internal/scene/sceneTypes.ts"
 import type { Size } from "./Scene.ts"
@@ -119,7 +120,7 @@ export const fitBox = (box: Box, viewport: Size, options?: FitCameraOptions): Ca
   const down = room.height / box.height
   const wanted = options?.fit === "cover" ? Number.max(across, down) : Number.min(across, down)
   const zoom = Number.clamp(globalThis.Number.isNaN(wanted) ? most : wanted, { minimum: least, maximum: most })
-  return make({ x: box.x + box.width / 2, y: box.y + box.height / 2, zoom })
+  return make({ ...center(box), zoom })
 }
 
 /** The camera moved by a world distance. Subject first, or piped. */

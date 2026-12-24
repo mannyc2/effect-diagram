@@ -9,6 +9,7 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Layout from "@effect-diagram/layout/Layout"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -20,7 +21,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { isRec } from "../internal/testing/doc.ts"
-import { centreOf, dist } from "../internal/testing/measure.ts"
+import { dist } from "../internal/testing/measure.ts"
 import { checklist } from "../internal/testing/run.ts"
 import type { LawError } from "./models.ts"
 
@@ -120,7 +121,7 @@ const centres = (scene: Scene.Scene, collection: string): Readonly<Record<string
     scene.marks,
     (m) => m.part !== undefined && (m.role === "node" || String.startsWith(`${collection}/`)(m.part))
   )
-  return Record.map(Array.groupBy(measured, (m) => m.part ?? ""), (marks) => centreOf(Scene.bounds(marks)))
+  return Record.map(Array.groupBy(measured, (m) => m.part ?? ""), (marks) => Geometry.center(Scene.bounds(marks)))
 }
 
 /** How far one edit moves the parts it leaves alone (`mean`), over how many parts (`count`). */

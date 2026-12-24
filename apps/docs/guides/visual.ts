@@ -7,7 +7,11 @@
  */
 import { code, file, type Guide, note, page, section, text } from "./guide.ts"
 
-export const files = { card: "guides/visual/card.ts", main: "examples/code/guide-visual.ts" } as const
+export const files = {
+  card: "guides/visual/card.ts",
+  main: "examples/code/guide-visual.ts",
+  pen: "guides/visual/pen.ts"
+} as const
 
 export const guide: Guide = {
   group: "Drawing",
@@ -128,6 +132,29 @@ export const guide: Guide = {
           "lint-note",
           "A graphic needs no screenshot to be checked. Compile it in a test, run `Scene.lint`, and assert on the " +
             "marks' boxes: each mark carries its id, its part and its geometry."
+        ),
+        section("pen", "With a pen"),
+        text(
+          "pen-what",
+          "When you know where everything goes, no layout is needed: a pen puts marks down in the order they are " +
+            "painted, and what it drew is a scene like any other. Text is one string or a list of pieces, each " +
+            "with a font or a colour of its own, broken into lines together:"
+        ),
+        file("pen-code", files.pen, read),
+        text(
+          "pen-how",
+          "- **Names.** `pen.rect(\"note\", \"bar\", ...)` draws the mark `note#bar` of the part `note`, and " +
+            "`pen.rect(\"note\", \"\", ...)` the part's own mark, `note`. `Scene.boundsOf(scene, [\"note#words\"])` " +
+            "gives the words' box.\n" +
+            "- **Words** are placed by the top of their first line. A line of size 14 is 14 × 1.25 = 17.5 px, so three " +
+            "lines are 52.5 px, and the box, with 16 px above and below them, is 84.5 px tall.\n" +
+            "- **Lines.** `wrap: \"fill\"` puts as much on a line as goes. `\"balance\"`, the rule without one, makes " +
+            "the lines about as long as each other, and `\"none\"` keeps the lines the text has.\n" +
+            "- **Corners.** `radius` is one number, or one for each corner from the top left clockwise; none is more " +
+            "than half the box's shorter side.\n" +
+            "- **Groups.** `pen.group({ opacity: 0.5 })` is a pen too. Its marks move, fade and are cut together.\n\n" +
+            "`Scene.lint` checks this scene as it checks any other, and a [timeline](/guides/motion) moves its parts by " +
+            "the names they were drawn with."
         ),
         section("more", "Larger graphics"),
         text(

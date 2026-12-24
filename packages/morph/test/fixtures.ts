@@ -7,6 +7,7 @@ import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -151,7 +152,11 @@ export const image = (
 })
 
 /** Deterministic stub Text.Measure for Visual.prepare without pulling @effect-diagram/text. */
-export const fixedMeasure = ({ font, text: label }: { readonly text: string; readonly font: Scene.Text["font"] }) => {
+export const fixedMeasure = ({ font, text: said }: {
+  readonly text: string | ReadonlyArray<{ readonly text: string }>
+  readonly font: Scene.Text["font"]
+}) => {
+  const label = Predicate.isString(said) ? said : Array.join(Array.map(said, ({ text }) => text), "")
   const width = label.length * font.size * 0.6
   return {
     width,

@@ -22,10 +22,12 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Cache from "effect/Cache"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import type * as Exit from "effect/Exit"
+import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -196,6 +198,49 @@ export const wide = (
       linkIn(fiber.context)
     )
   })
+
+/** What a miss of a told cache calls as its lookup starts; none outside one, and none for the lookup's own work. */
+class Missed extends /*#__PURE__*/ Context.Reference<(() => void) | undefined>(
+  "effect-diagram/Observe/Missed",
+  { defaultValue: () => undefined }
+) {}
+
+/**
+ * An `effect/Cache` told to the sink in effect when it takes `CACHE`, by `name` and the key as `told` writes it: a miss
+ * for the get whose lookup starts, a hit for one that finds its value held or on its way. What succeeds is kept, up to
+ * `capacity`; what fails is looked up again, unless `failures` says to keep it too. Gives the cache's `get`.
+ */
+export const cache = <K, A, E, R>(name: string, options: {
+  readonly lookup: (key: K) => Effect.Effect<A, E, R>
+  readonly capacity: number
+  readonly told: (key: K) => string
+  readonly failures?: "kept" | undefined
+}): Effect.Effect<(key: K) => Effect.Effect<A, E>, never, R> => {
+  const lookup = (key: K) =>
+    Effect.withFiber<A, E, R>((fiber) => {
+      fiber.getRef(Missed)?.()
+      return Effect.provideService(options.lookup(key), Missed, undefined)
+    })
+  const kept = (exit: Exit.Exit<A, E>) =>
+    Exit.isSuccess(exit) || options.failures === "kept" ? Duration.infinity : Duration.zero
+  return Effect.map(
+    Cache.makeWith(lookup, { capacity: options.capacity, timeToLive: kept }),
+    (held) => (key) =>
+      Effect.flatMap(bound(Types.CACHE), (sink) => {
+        if (sink === undefined) return Cache.get(held, key)
+        let op: "hit" | "miss" = "hit"
+        const say = () => sink.emit({ _tag: "CacheOp", cache: name, op, key: options.told(key) })
+        const missed = () => {
+          op = "miss"
+          say()
+        }
+        return Effect.onExitPrimitive(Effect.provideService(Cache.get(held, key), Missed, missed), () => {
+          if (op === "hit") say()
+          return undefined
+        })
+      })
+  )
+}
 
 /** A flight recorder stamped by the fiber's clock (a `TestClock` too), so what it keeps is deterministic in tests. */
 export const make = (options?: Ring.RingOptions): Effect.Effect<Ring.FlightRecorder> =>

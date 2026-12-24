@@ -8,11 +8,8 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Cache from "effect/Cache"
 import * as Context from "effect/Context"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -91,10 +88,6 @@ const READS = 8
 /** Without a service: raster data URLs decode, and nothing else resolves. */
 const alone = /*#__PURE__*/ resolveWith((href) => Effect.fail(refuse(href, "no Assets service resolves it")))
 
-/** What reads is kept, and what fails is kept for no time, so the next lookup tries again. */
-const keptFor = (exit: Exit.Exit<unknown, unknown>): Duration.Duration =>
-  Exit.isSuccess(exit) ? Duration.infinity : Duration.zero
-
 /** The longest key an event names an address by. */
 const KEY_LENGTH = 200
 
@@ -113,24 +106,9 @@ export const keyOf = (href: string): string => {
   return key.length > KEY_LENGTH ? `${String.slice(key, 0, KEY_LENGTH - 1)}…` : key
 }
 
-/** `Cache.get`, told to the sink in effect as a hit (read, or being read) or a miss when it takes `CACHE`. */
-const lookup = <A>(
-  name: string,
-  cache: Cache.Cache<string, A, AssetError>,
-  href: string
-): Effect.Effect<A, AssetError> =>
-  Effect.flatMap(
-    Observe.bound(Observe.CACHE),
-    (sink) =>
-      sink === undefined ? Cache.get(cache, href) : Effect.flatMap(Cache.has(cache, href), (held) => {
-        sink.emit({ _tag: "CacheOp", cache: name, op: held ? "hit" : "miss", key: keyOf(href) })
-        return Cache.get(cache, href)
-      })
-  )
-
 /**
- * The service over `load`: each address read once, at most `READS` at a time, and kept (`Cache`): lookups asked at
- * once are one read, what reads is kept, and what fails is tried again next time (`keptFor`). `check` is asked of
+ * The service over `load`: each address read once, at most `READS` at a time, and kept (`Observe.cache`): lookups asked
+ * at once are one read, what reads is kept, and what fails is tried again next time. `check` is asked of
  * every picture's bytes, a raster data URL's (decoded here, never through `load`) among them. A picture's size is kept
  * beside it in a cache of its own, which outlives its bytes. Each lookup is told to a sink that takes `CACHE`.
  */
@@ -142,18 +120,18 @@ export const make = (
   Effect.gen(function*() {
     const reads = yield* Semaphore.make(READS)
     const resolved = resolveWith(load, check)
-    const pictures = yield* Cache.makeWith((href: string) => Semaphore.withPermit(reads, resolved(href)), {
+    const resolve = yield* Observe.cache("render/assets", {
+      lookup: (href: string) => Semaphore.withPermit(reads, resolved(href)),
       capacity,
-      timeToLive: keptFor
+      told: keyOf
     })
-    const resolve = (href: string) => lookup("render/assets", pictures, href)
     const measure = (href: string): Effect.Effect<Scene.Size, AssetError> =>
       Effect.flatMap(resolve(href), (picture) => {
         const size = sizeOf(picture.bytes)
         return size === undefined ? Effect.fail(refuse(href, "its size does not read")) : Effect.succeed(size)
       })
-    const sizes = yield* Cache.makeWith(measure, { capacity: KEPT, timeToLive: keptFor })
-    return Assets.of({ resolve, probe: (href) => lookup("render/probes", sizes, href) })
+    const probe = yield* Observe.cache("render/probes", { lookup: measure, capacity: KEPT, told: keyOf })
+    return Assets.of({ resolve, probe })
   })
 
 const isMap = (p: unknown): p is ReadonlyMap<string, Uint8Array> => p instanceof Map

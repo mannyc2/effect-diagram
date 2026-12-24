@@ -54,6 +54,7 @@ import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Observe from "effect-diagram/Observe"
 import * as Testing from "effect-diagram/testing"
+import type * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -110,6 +111,24 @@ const captureOf = (mask: number) =>
 
 type Codec = (typeof Types.all)[number]
 
+/** The plain stages of one draw by a checkout's own `draw.ts`, this one's or another's: how many marks it made. */
+const stagesOf = (
+  draw: typeof Draw,
+  diagram: Diagram.Diagram<unknown, unknown>,
+  model: unknown,
+  look: Look.Look,
+  measure: Text.Measure
+) =>
+(sink: Observe.Sink | undefined) =>
+(): number => {
+  const prepared = draw.ready(diagram, model, undefined, { look, measure, engines: [] })
+  const drawn = Effect.flatMap(
+    draw.laid(diagram, model, prepared, prepared.width),
+    (fitted) => draw.painting(diagram, model, prepared, fitted, sink)
+  )
+  return Effect.runSync(Effect.provideService(drawn, Observe.Current, sink)).scene.marks.length
+}
+
 /**
  * One model's runs in each mode, with recorders and runtimes of their own: what they need is made here, outside the
  * timing, and each recorder is kept across the calls of the test, as a host keeps its own. `dispose` lets them go.
@@ -128,14 +147,7 @@ const runsOf = (codec: Codec, model: unknown) =>
       capture: over(captureOf(Observe.ALL)),
       capflight: over(captureOf(Observe.FLIGHT))
     }
-    const stages = (sink: Observe.Sink | undefined) => () => {
-      const prepared = Draw.ready(diagram, model, undefined, { look, measure, engines: [] })
-      const drawn = Effect.flatMap(
-        Draw.laid(diagram, model, prepared, prepared.width),
-        (fitted) => Draw.painting(diagram, model, prepared, fitted, sink)
-      )
-      return Effect.runSync(Effect.provideService(drawn, Observe.Current, sink)).scene.marks.length
-    }
+    const stages = stagesOf(Draw, diagram, model, look, measure)
     const draw = Diagram.drawTotal(diagram, model, { look })
     return {
       marks: stages(undefined)(),
@@ -177,23 +189,10 @@ const picked = (modes: Record.ReadonlyRecord<string, () => unknown>): Record.Rea
   MODES.length === 0 ? modes : Record.filter(modes, (_, mode) => mode === AGAINST || Array.contains(MODES, mode))
 
 interface BaseModules {
-  readonly types: { readonly all: ReadonlyArray<{ readonly diagram: { readonly name: string } }> }
-  readonly mermaid: {
-    readonly read: (codecs: ReadonlyArray<unknown>) => (text: string) => Result.Result<{ model: unknown }, unknown>
-  }
-  readonly look: { readonly standard: unknown }
-  readonly kernel: {
-    readonly limits: () => { readonly maxUnits: number }
-    readonly drain: (run: unknown, units: number) => Option.Option<unknown>
-  }
-  readonly draw: { readonly measureFor: (look: unknown) => Effect.Effect<unknown, never, never> }
-  readonly pipeline: {
-    readonly prepare: (diagram: unknown, model: unknown, options: unknown) => unknown
-    readonly fit: (diagram: unknown, model: unknown, prepared: unknown) => unknown
-    readonly finish: (diagram: unknown, model: unknown, prepared: unknown, fitted: unknown) => {
-      readonly scene: { readonly marks: ReadonlyArray<unknown> }
-    }
-  }
+  readonly types: typeof Types
+  readonly mermaid: typeof Mermaid
+  readonly look: typeof Look
+  readonly draw: typeof Draw
 }
 
 /** A checkout's stages for type `name`, under its label: none when it has no such type or its input does not read. */
@@ -204,30 +203,20 @@ const baseOf = async (
   text: string
 ): Promise<Record.ReadonlyRecord<string, () => number>> => {
   const at = (file: string): Promise<unknown> => import(path.join(base, file))
-  const [types, mermaid, look, kernel, draw, pipeline] = await Promise.all([
+  const [types, mermaid, look, draw] = await Promise.all([
     at("packages/effect-diagram/src/Types.ts"),
     at("packages/effect-diagram/src/Mermaid.ts"),
     at("packages/effect-diagram/src/Look.ts"),
-    at("packages/effect-diagram/src/Kernel.ts"),
-    at("packages/core/src/internal/run/draw.ts"),
-    at("packages/core/src/internal/run/told.ts")
+    at("packages/core/src/internal/run/draw.ts")
   ])
-  const m = { types, mermaid, look, kernel, draw, pipeline } as BaseModules
+  const m = { types, mermaid, look, draw } as BaseModules
   const codec = Array.findFirst(m.types.all, (c) => c.diagram.name === name)
   if (Option.isNone(codec)) return {}
   const read = m.mermaid.read([codec.value])(text)
   if (Result.isFailure(read)) return {}
-  const model = read.success.model
-  const diagram = codec.value.diagram
   const measure = await runtime.runPromise(m.draw.measureFor(m.look.standard))
-  const units = m.kernel.limits().maxUnits
-  return {
-    [label]: () => {
-      const prepared = m.pipeline.prepare(diagram, model, { look: m.look.standard, measure })
-      const fitted = Option.getOrThrow(m.kernel.drain(m.pipeline.fit(diagram, model, prepared), units))
-      return m.pipeline.finish(diagram, model, prepared, fitted).scene.marks.length
-    }
-  }
+  const stages = stagesOf(m.draw, codec.value.diagram, read.success.model, m.look.standard, measure)
+  return { [label]: stages(undefined) }
 }
 
 /** The overhead rounds that count, the warm-up rounds before them, and the calls a batch. */

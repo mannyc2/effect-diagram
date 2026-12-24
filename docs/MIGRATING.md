@@ -6,6 +6,180 @@ and their Mermaid, and changes nearly everything around them: one package with a
 command line whose verbs are the MCP server's. Each section below says what you wrote against 0.1.0-beta.0 and what you
 write now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this branch); the commands were run.
 
+## 4.0: a smaller library
+
+The same diagrams, looks, films and boards from less code. What a drawing looks like is unchanged but where "What is
+drawn or written differently" says otherwise. The names that went were a second way to do something, or served only the
+library's own code.
+
+### Names
+
+| 3.0                                                                                                                                         | 4.0                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `Grammar.make`, `Grammar.Pattern`, `Grammar.Values`, `Grammar.isGrammar`                                                                    | A form is written once and read both ways: `Grammar.of(Schema)` with `line`, `text` and the pieces beside them (below) |
+| `kit/Mermaid`'s helpers of the old grammar                                                                                                  | `kit/Mermaid`'s form pieces                                                                                            |
+| `Time.fields(t).month` from 0                                                                                                               | `Time.fields(t)` has `effect/DateTime`'s names, and `month` counts from 1                                              |
+| `Film.Frame.poses`, `Film.ElementPose`                                                                                                      | `Morph.poses`                                                                                                          |
+| `Fit.runWith`, `Fit.Shot`                                                                                                                   | `Fit.run`                                                                                                              |
+| `Svg.describeMark`, `markFilter`, `groupFilter`, `fillNode`, `clipNode`, `styledMark`, `writeNode`, `DescribedMark`, `DefNode`, `DefColour` | `Svg.elements(scene)`: the drawing as a tree of SVG elements, which `Svg.write` and a board's view both draw from      |
+| `Observe.BreadcrumbRecord`                                                                                                                  | A breadcrumb is a `SpanData`                                                                                           |
+| `Observe`'s `PoolSample`, and the wide events `png`, `frames/batch`, `video` and `video/attempt`                                            | Attributes of the span each stood beside                                                                               |
+| `Assets.ResolveImage`                                                                                                                       | Gone: pictures are kept in one `Cache`                                                                                 |
+| `Drag.between`'s `outside`                                                                                                                  | Gone: its two values drew the same                                                                                     |
+| `Cli.ConfigFileError`, `Cli.RenderError` and their twelve reasons (`NotLoaded`, `NotAConfig`, `BuildFailed`, …)                             | `CliFailure { code, message, cause }`, with the same messages                                                          |
+
+`Diagram.Ranged`, `Diagram.Widths` and `Diagram.Salvaged` are new types.
+
+### What is drawn or written differently
+
+- **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every
+  pin is met, and a drawing with a pin keeps its engine's own frame.
+- **A line between a part and its own group is drawn.** It was left out, with a problem. A drag offers to connect a part
+  to the group around it, too. A `Port` on such a line is not kept.
+- **A rule that is not kept is said, whatever the engine.** It is read off the finished drawing. A rule that names a part
+  twice takes it once. Of two pins on one part, the last is taken and the other said to be unmet.
+- **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
+  names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
+  groups and effects of each.
+- **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
+- **A live cut** leaves one frame sooner.
+- **Gantt** gives up past 2,000,000 steps of work on one chart, where it took 4,000,000.
+- **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
+  `Time.utc` is NaN past the dates JavaScript has.
+
+### The drawings
+
+Every type but the graph types is drawn on one sheet (`kit/Sheet`). Colours, engines and the form a drawing takes at
+each width are the same. In the docs' 1,957 drawings, natural size and 320 to 1,440 px wide, these changed size; the
+types not named kept theirs.
+
+| Type              | Width                                                                | Height                                    |
+| ----------------- | -------------------------------------------------------------------- | ----------------------------------------- |
+| cynefin           | up to 0.4 px more                                                    | up to 0.7 px more                         |
+| eventmodeling     | up to 16 px less                                                     | 8 to 24 px less                           |
+| gantt             | the same                                                             | up to 5 px less, 32 px less with no tasks |
+| info              | 0.4 px more                                                          | 3 px less                                 |
+| ishikawa          | up to 0.4 px more                                                    | the same                                  |
+| journey, timeline | the same                                                             | 4 px less                                 |
+| packet, pie       | the same                                                             | up to 3 px, up to 1 px less               |
+| railroad          | 2 px less to 6 px more                                               | 1 px less                                 |
+| sequence          | up to 1 px less                                                      | 6 px less to 12 px more                   |
+| wardley           | up to 62 px less: words that reached past the room are inside it now | 15 px less to 27 px more                  |
+| xychart           | the same                                                             | up to 4 px more                           |
+
+- **A mark's id is its part, `#`, and what it is of the part**, in every type: `slices/a#rim`, `tasks/1#bar`,
+  `points/a#label`, `steps/a->b#number#label`. It was `.` in the charts, sequence and quadrant, and `/` in gantt, gitgraph,
+  journey, kanban, timeline and event models. The box behind a label is `#label#back` (it was `halo`), a commit's crossing
+  is `#cross`, an actor's body `#figure`. A part's own mark still goes by the part's key. Code that finds a mark by its id
+  (a test, a clip's target, CSS) needs the new one; a `Target` that names a part does not.
+- **An axis label wider than the room widens an xychart.** It was cut at the drawing's edge.
+- **A venn's circles** stand in the middle under a wider title. **A pie** with a slice under 0 takes nothing from the whole
+  for it, and starts at its highest mark when a slice is pulled out.
+- **Problems.** A type with a drawing of its own says so when a model names an engine for it (`unknown-engine`). A rule
+  that is not honoured is said in one way for all: "the Gap rule is not honoured: this form of a venn honours …".
+- `Fit`'s `tried[].needed` is the least a form can need for class, er, state, requirement and usecase, not its exact width.
+- A swimlane without lanes no longer says "in 0 lanes" in its alt text. An event model's lane with an empty name counts.
+- A `Rect` always says its `radius`, 0 when it has none.
+
+### Drawing a type of your own
+
+`kit/Sheet` holds what `kit/Order` and most of `kit/Chart` and `kit/Draw` did, once: `sheet(type, model, attempt, own)`
+measures words, gives pens for three layers, answers the author's rules, and `done(alt)` puts it all under the title and
+inside the margin. `kit/Table` writes a graph type as what each of its collections draws. The old helpers are gone.
+
+| 3.0                                                                                                                                      | 4.0                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `kit/Order`: `measurer`, `Measured`, `lineHeight`, `text`, `heading`                                                                     | `s.words(text, step, …)`, drawn by `s.text`; the title is the sheet's                         |
+| `kit/Order`: `boxOf`, `solve`, `boxesOf`, `Boxes`, `arrow`, `namer`                                                                      | `s.card`, `s.solve`, `s.arrow`, `s.keyed`                                                     |
+| `kit/Order`: `compose`, `scene`, `finish`; `kit/Chart`: `finish`; `kit/Draw`: `frameScene`                                               | `s.done(alt, …)`                                                                              |
+| `kit/Order`: `wideNarrow`, `runs`, `unused`, `pieces`                                                                                    | The same names in `kit/Sheet`                                                                 |
+| `kit/Chart`: `text`, `path`, `rect`, `line`, `circle`, `halo`, `Tags`; `kit/Draw`: `text`, `rect`, `path`, `circle`, `halo`, `arrowHead` | The sheet's pens: `s.rect`, `s.path`, `s.paths`, `s.circle`, `s.text` (`halo`), `s.arrow`     |
+| `kit/Draw`: `board`, `layered`, `Board`                                                                                                  | `s.under`, `s` itself and `s.over`                                                            |
+| `kit/Draw`: `image`, `group`, `outline`, `SubPath`, `unitPath`                                                                           | The mark or the group as data (`Scene.Mark`); `Scene.cubicOutline` for a path                 |
+| `kit/Draw`: `hits`                                                                                                                       | `s.press`                                                                                     |
+| `kit/Draw`: `sayOn`, `honorsNone`, `nudge`; `kit/Chart`: `rules`, `sizeRule`, `gapOf`, `nudges`, `applyNudges`                           | `s.say`; the reason as the sheet's `honors`; `s.size`, `s.gap`, `s.order`, `s.nudge`, `s.put` |
+| `kit/Chart`: `legend`, `legendFlow`, `LegendItem`                                                                                        | `s.legend`                                                                                    |
+| `kit/Chart`: `room`, `settleAxis`, `Settled`, `Named`, `pieces`                                                                          | `s.room`, `s.past`; `s.words` with `keep: "pieces"`                                           |
+| `kit/Graph`: `addNotes`, `missingEnd`                                                                                                    | `kit/Table` joins notes to their parts and says a missing end                                 |
+| A type's `draw` module: `describe`, `drawing`, `forms`, `engines`, `lint`                                                                | `drawable`, which every type has, holds them; a few types still give one apart                |
+
+New beside them: `kit/Sectioned` (cards in runs of sections, across or down), `kit/Tree`'s `engines` and `spec`, and
+`Layout.rounded`.
+
+### Mermaid
+
+Mermaid itself reads everything written from the library's 522 sample texts. The writer reads its own text back, and
+says what the text does not keep:
+
+- A difference is a `lossy` problem at the model's own path, and more of them are said. What Mermaid would refuse is an
+  error: a class member with a brace, a state note with no text, a name that is a word of the grammar and takes no
+  quotes.
+- An option out of its range is refused with a warning, not capped. A line that does not read says "does not read: …;
+  expected …".
+- `title` beats `accTitle`. `er` is read in any case. Every type that reads `#…;` codes takes the names and the
+  hexadecimal ones (`#copy;`, `#xA9;`).
+- Items outside a section are written before the sections, and a title that a line cannot hold goes in front matter.
+- A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
+  quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
+- A `;` or a `%%` comment at a line's end is read as Mermaid reads it: it ends the line, and is no part of the last word.
+- Writing takes about three times as long as in 3.0, under a millisecond for each sample.
+
+### Boards and drags
+
+- **A board's view sends one message**, `Said`, with the words of its live region. A press, a move, a key, a wheel or a
+  pinch goes from the page straight to the board, so Effect UI's log and a replay of it no longer hold them.
+  `Board.makeRecorded` keeps what a board was told and showed.
+- **`TestBoard.answer`** speaks for a plugin's mount. The board's own mount takes the view's props and reports only words,
+  so a test uses `down`, `move`, `up`, `key` and the rest.
+- **A film's board** (`Board.cast`) is a board like the one it was made from, on a clock the film steps. It gives the same
+  frames. Its bindings react now, and what it commits is told to the `Observe` sink in effect. A time between two of its
+  frames shows the earlier one: give `rate` for more of them.
+- **An arrow key** with a part in hand moves it on from the last place asked for. It went on from the last one shown, so
+  keys pressed faster than the board drew were lost. On a stage a key's sample has the clock's time.
+- **A stage** shows a drag's previews while a slow `setState` still draws.
+- **Less motion**, asked for in the middle of a character's drag, holds at once. It waited for the next drag.
+- `Session.rebase` on a drag that has ended lists the choices it held. The list was empty.
+
+### Checking your own types
+
+**A law that does not hold fails**, with a `LawError`: the law, why, the smallest model that breaks it, and the token
+that replays it. A test of a law is the law itself. In 3.0 a law gave a `LawResult` whatever it found, and a test that did
+not read `ok` passed.
+
+```ts
+// 3.0
+const results = yield * Testing.laws(Parcel)
+expect(results.filter((r) => !r.ok)).toEqual([])
+
+// 4.0
+yield * Testing.laws(Parcel)
+```
+
+`Testing.laws` runs every law and fails with all that do not hold, a reason each. `contrast` and `geometry` are plain
+functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
+
+### Recordings and logs
+
+- Text logs are in Effect's own formats, with the trace's ids after the line, and `fiberId` for `fiber_id`.
+- `freezeOnP99` compares with the exact 99th percentile, worked out every 32 events. `onFreeze` may be given no entry.
+- A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
+- `scene/overlaps` counts in `pairs` the marks behind each text whose boxes meet it.
+
+### Fixed
+
+- `Mermaid.write` never ended on a block diagram with a group that has no id. Six of the docs' own texts were written in
+  a form Mermaid refuses.
+- `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
+- The `grid` engine never ended when a part had its group's name.
+- A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
+- `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
+- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A fact told and
+  taken back within one frame is not played, and every `tell` still waiting when its line ends gets an answer.
+- `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.
+- A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
+- A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
+- The host of a picture's web address is sent no trace headers.
+
 ## 3.0: one Effect pipeline
 
 Everything that lays out is an `Effect`: a drawing, a layout engine, a visual's preparation. One pass draws a model and

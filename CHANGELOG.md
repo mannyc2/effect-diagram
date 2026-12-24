@@ -4,7 +4,43 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
-## Unreleased
+## 4.0.0 — unreleased
+
+A smaller library: the same diagrams, looks, films and boards from less code. What went, and what to write instead, is
+in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-library).
+
+### Breaking
+
+- **A type's text is written once and read both ways:** `Grammar.of(Schema)` with `line`, `text` and the pieces beside
+  them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
+  text does not keep (`lossy`), and what Mermaid would refuse is an error.
+- **Every type but the graph types is drawn on one sheet** (`kit/Sheet`), and a graph type is a table of what its
+  collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
+  few px.
+- **A mark's id is its part, `#`, and what it is of the part**, in every type: `tasks/1#bar`, `slices/a#rim`.
+- **A pin is held by every engine,** a line between a part and its own group is drawn, and a rule that is not kept is
+  always said.
+- **A law that does not hold fails** with a `LawError`: `yield* Testing.laws(Type)` is the whole test. In 3.0 it gave
+  results to read.
+- **A board's view sends one message, `Said`.** A press, a move, a key, a wheel or a pinch goes from the page straight
+  to the board, so Effect UI's log and a replay of it no longer hold them. `Board.makeRecorded` keeps what a board was
+  told and showed.
+- `Svg.elements(scene)` is the drawing as a tree of SVG elements, for `Svg.describeMark`, `writeNode` and eight names
+  beside them.
+- The command's failures are one, `CliFailure { code, message, cause }`, for `Cli.ConfigFileError`, `Cli.RenderError`
+  and their twelve reasons.
+- `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
+  `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
+
+### Added & Changed
+
+- `kit/Sectioned`, `kit/Tree`'s `engines` and `spec`, `Layout.rounded`, `Svg.elements`, `Morph.poses`.
+- A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
+- An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
+  draws are not lost.
+- Text logs are in Effect's own formats, with the trace's ids after the line.
+- Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
+  each sample.
 
 ### Fixed
 
@@ -20,6 +56,18 @@ is in [docs/MIGRATING.md](docs/MIGRATING.md).
 - **Every error says what went wrong in its `message`.** 19 of them had an empty one (`PngError`, `LayoutError`,
   `DiagramError`, ...), so an uncaught one printed its name and nothing else. When resvg crashes, `PngError` says so,
   and no longer `recursive use of an object detected`, which was only its clean-up failing after it.
+- `Mermaid.write` never ended on a block diagram with a group that has no id.
+- `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
+- The layered engine put most parts beside their `Pin`, usually with no word.
+- The `grid` engine never ended when a part had its group's name.
+- An xychart's longest axis label was cut at the drawing's edge.
+- A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
+- `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
+- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once.
+- `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.
+- A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
+- A plugin's chord or a new size that died took the board's view down with it.
+- A picture's request to another host carried trace headers.
 
 ## 3.0.0 — 2026-12-19
 

@@ -18,7 +18,6 @@ import * as Inspectable from "effect/Inspectable"
 import type * as Pipeable from "effect/Pipeable"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
-import type * as Solver from "../../Solver.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import {
   type AnchorExpr,
@@ -111,7 +110,7 @@ export interface MarksNode extends Common {
   readonly _tag: "Marks"
   readonly key: string
   readonly version: number
-  readonly size: Solver.Size
+  readonly size: Scene.Size
   readonly data: ReadonlyArray<unknown>
   /** The encoder, kept as given: what `sameLayout` compares by reference (`(key, version)` stands for it in `Equal`). */
   readonly encode: (datum: never, index: number) => Scene.Mark
@@ -153,7 +152,7 @@ export interface CustomNode extends Common {
   readonly version: number
   readonly children: ReadonlyArray<{ readonly id: string; readonly visual: Visual }>
   /** The solve: a layout result, or an Effect of one; checked where it is run. */
-  solve(measured: ReadonlyMap<string, Solver.Size>, constraints: BoxConstraints): unknown
+  solve(measured: ReadonlyMap<string, Scene.Size>, constraints: BoxConstraints): unknown
 }
 export interface ConnectNode extends Common {
   readonly _tag: "Connect"

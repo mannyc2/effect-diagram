@@ -6,7 +6,7 @@
 import type * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Solver from "@effect-diagram/scene/Solver"
+import type { LayoutError } from "@effect-diagram/scene/Visual"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
@@ -89,10 +89,18 @@ export type Rule = typeof RuleSchema.Type
 export const Rule: Schema.Codec<Rule, Rule> = RuleSchema
 export type Tag = Rule["_tag"]
 /**
- * A rule as a drawing reads it, with where it was written: a JSON pointer into the model (`/layout/rules/2`), kept
- * when the rule's parts are put in other words. Absent, its place in the list it is in says it.
+ * A rule as a graph holds it. `pointer` is where it was written, a JSON pointer into the model (`/layout/rules/2`),
+ * kept when the rule's parts are put in other words; absent, its place in the list it is in says it. A program's
+ * `Port` may say more than a model's: how far along the side its lines meet the part (`offset`, px from its top or
+ * left), and the name of a port they share (`port`), which an engine that joins lines there brings them all to: on the
+ * side it likes, when the port is `free`.
  */
-export type Asked = Rule & { readonly pointer?: string | undefined }
+export type Asked = Rule & {
+  readonly pointer?: string | undefined
+  readonly offset?: number | undefined
+  readonly port?: string | undefined
+  readonly free?: boolean | undefined
+}
 
 /** What a model, a file or a draw may ask of layout. Absent keys are the library's to decide, per width. */
 export interface Settings {
@@ -141,6 +149,8 @@ export interface Graph {
     readonly label?: { readonly width: number; readonly height: number } | undefined
     /** The fewest ranks the edge spans (Mermaid's extra dashes); default 1. */
     readonly minlen?: number | undefined
+    /** How much the edge pulls on ranks and crossings, for a solver that weighs edges; default 1. */
+    readonly weight?: number | undefined
   }>
   readonly groups: ReadonlyArray<{
     readonly id: string
@@ -209,7 +219,7 @@ export interface EngineMeta {
   /** Its straight lines are routed round the parts they cross (manual). */
   readonly obstacleDetour?: boolean | undefined
   /**
-   * Its routes are its own, kept as they come, with no routing after it. (Not `Solver.Capabilities.deterministic`,
+   * Its routes are its own, kept as they come, with no routing after it. (Not `Capabilities.deterministic`,
    * which says equal requests give equal placements.)
    */
   readonly ownsRoutes?: boolean | undefined
@@ -218,6 +228,11 @@ export interface EngineMeta {
    * order, rail and tree along their column or branch, and radial ranks in rings and orders around them.
    */
   readonly rough?: ReadonlyArray<Tag> | undefined
+  /**
+   * For an engine made over another of its name (a swimlane's lanes over the flow's): itself again, with `meet` of that
+   * other placing the parts. So a solver stands in for the engine inside, never for what is made over it.
+   */
+  readonly over?: ((meet: (inner: Engine) => Engine) => Engine) | undefined
 }
 
 /** What every engine says of itself. */
@@ -227,11 +242,38 @@ export interface EngineInfo {
   /** What the composer knows of the engine (`EngineMeta`); absent, nothing. */
   readonly meta?: EngineMeta | undefined
   /**
-   * What the engine says it supports, in the solver contract's terms (`Solver.Capabilities`): the rule tags it meets
-   * exactly as `Solver.LayoutRule` and `Layout.Rule` define them, whether it seeds from `previous`, and so on. Every
-   * built-in and every `Layout.engine` carries one; absent, `Layout.capabilitiesOf` derives it from `honors`.
+   * What the engine supports as a solver would: the rules it keeps to the letter, whether it seeds from `previous`,
+   * and so on. Every built-in and every `Layout.engine` carries one; absent, `Layout.capabilitiesOf` derives it from
+   * `honors`.
    */
-  readonly capabilities?: Solver.Capabilities | undefined
+  readonly capabilities?: Capabilities | undefined
+}
+
+/** What a solver supports, said honestly (PAT-20). */
+export interface Capabilities {
+  /** The rules it keeps to the letter, by tag. */
+  readonly honours: ReadonlySet<Tag>
+  /** Whether it starts from `Graph.previous`, so an edit moves only what it must. */
+  readonly interactive: boolean
+  /** Whether it reuses work across small edits. */
+  readonly incremental: boolean
+  /** Whether equal requests always give equal placements. */
+  readonly deterministic: boolean
+  /** The most nodes it takes, above which a router should choose another. */
+  readonly maxNodes?: number | undefined
+}
+
+/** An engine's run as one value: the graph, the engine the drawing named (`"layered"`) and its spacing. */
+export interface Request extends Graph {
+  readonly kind: string
+  readonly spacing: Spacing
+}
+
+/** Places a request as an engine places a graph. */
+export interface Solve {
+  (request: Request): Effect.Effect<Placed, LayoutError>
+  /** Which requests the built-in engines in process place here (`true`, all): a draw runs those engines itself. */
+  readonly builtin?: true | ((request: Request) => boolean) | undefined
 }
 
 /**
@@ -244,7 +286,7 @@ export interface Engine extends EngineInfo {
     graph: Graph,
     spacing: Spacing,
     options?: RunOptions
-  ) => Effect.Effect<Placed, Solver.LayoutError | Kernel.BudgetExceeded>
+  ) => Effect.Effect<Placed, LayoutError | Kernel.BudgetExceeded>
   /**
    * The engine each level of a grouped graph runs, for an engine composed for groups (every built-in, and each
    * `Layout.engine`); absent, the engine itself.

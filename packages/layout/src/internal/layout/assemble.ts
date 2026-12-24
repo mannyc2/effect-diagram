@@ -123,7 +123,7 @@ const assemble = (k: K, kept: boolean): Out => {
  * The whole moved to start at zero, unless it keeps its engine's frame (`keepsFrame`): a pin is in px from that
  * engine's origin, so nothing past the top or left edge (a box pinned there, a neighbour of one, a line's loop, a label)
  * moves what it placed; the placement says where it starts (`origin`). The drawing's frame takes what passes the edge
- * (`points.origin`), and a visual's graph its own (`Solver.Placed.frame`).
+ * (`points.origin`), and so does a visual's (`visualGraph`).
  */
 const normalise = (k: K, out: Out, kept: boolean): Placed & { readonly labels: Float64Array } => {
   const { G, X, Y, labels, routes } = out

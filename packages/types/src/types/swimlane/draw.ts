@@ -191,7 +191,7 @@ const boxesOf = (nested: ReadonlyArray<Group>, { groups }: Layout.Placed) =>
 
 /** The flow placed with no lanes, each lane's parts moved into its band, then the lines routed where their ends sit. */
 const place = /*#__PURE__*/ Effect.fnUntraced(function*(
-  inner: Layout.Engine,
+  { flow, inner }: { readonly flow: Layout.Engine; readonly inner: Layout.Engine },
   graph: Layout.Graph,
   spacing: Layout.Spacing,
   options: Layout.RunOptions | undefined,
@@ -207,7 +207,7 @@ const place = /*#__PURE__*/ Effect.fnUntraced(function*(
   const head = Math.max(0, ...Array.map(lanes, (g) => g.label?.[along] ?? 0)) + 2 * pad
 
   const flat = flatOf(graph, family, prev)
-  const placed = facing(yield* inner.run(flat, spacing, options))
+  const placed = facing(yield* flow.run(flat, spacing, options))
   const { h, w } = Layout.sizes(flat, Layout.nodeIndex(flat))
   const boxes = boxesOf(nested, placed)
   const units = Array.filter(
@@ -280,16 +280,20 @@ const isStill = (graph: Layout.Graph, { groups, x, y }: Layout.Placed, prev: Pre
   return level(Array.map(moves, ([dx]) => dx)) && level(Array.map(moves, ([, dy]) => dy))
 }
 
-/** An engine run with lanes (see the module). A scene drawn again from itself stays as it was, to the bit. */
-const laned = (inner: Layout.Engine): Layout.Engine => ({
+/**
+ * An engine run with lanes (see the module): the flow placed by `inner`, or by a solver standing in for it (`flow`), and
+ * the lines routed by `inner`. A scene drawn again from itself stays as it was, to the bit.
+ */
+const laned = (inner: Layout.Engine, flow = inner): Layout.Engine => ({
   name: inner.name,
   honors: Array.filter(inner.honors, (t) => t !== "Group"),
+  meta: { over: (meet) => laned(inner, meet(inner)) },
   run: Effect.fnUntraced(function*(graph, spacing, options) {
-    const fresh = yield* place(inner, graph, spacing, options)
+    const fresh = yield* place({ flow, inner }, graph, spacing, options)
     const { previous } = graph
     return previous === undefined || isStill(graph, fresh, previous)
       ? fresh
-      : yield* place(inner, graph, spacing, options, previous)
+      : yield* place({ flow, inner }, graph, spacing, options, previous)
   })
 })
 
@@ -310,6 +314,6 @@ export const drawable: Diagram.Drawable<Swimlane> = /*#__PURE__*/ graph<Swimlane
     return direction === "TB" || direction === "BT" ? Math.max(1, share) : undefined
   },
   forms,
-  engines: /*#__PURE__*/ Array.map([Layout.layered, Layout.grid, Layout.manual], laned),
+  engines: /*#__PURE__*/ Array.map([Layout.layered, Layout.grid, Layout.manual], (e) => laned(e)),
   visual: false
 })

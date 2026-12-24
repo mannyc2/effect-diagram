@@ -22,7 +22,6 @@ bun add @effect-diagram/scene@beta effect
 - `@effect-diagram/scene/Geometry`
 - `@effect-diagram/scene/Look`
 - `@effect-diagram/scene/Scene`
-- `@effect-diagram/scene/Solver`
 - `@effect-diagram/scene/Units`
 - `@effect-diagram/scene/Viewport`
 - `@effect-diagram/scene/Visual`

@@ -6,7 +6,7 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { LayoutError } from "../../Solver.ts"
+import { LayoutError } from "./failure.ts"
 import { behind, extent, fit, type Laid, type Laying, type Relay, sameConstraints, sides, type Slot } from "./laid.ts"
 import type * as N from "./node.ts"
 import {

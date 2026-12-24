@@ -27,7 +27,7 @@
  */
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Solver from "@effect-diagram/scene/Solver"
+import type * as Solver from "@effect-diagram/layout/Solver"
 import type * as Text from "@effect-diagram/text/Text"
 import type * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

@@ -5,9 +5,9 @@
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
+import type * as Solver from "@effect-diagram/layout/Solver"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Look from "@effect-diagram/scene/Look"
-import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Units from "@effect-diagram/scene/Units"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"

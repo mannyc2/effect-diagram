@@ -1,82 +1,81 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Layout from "effect-diagram/Layout"
 import * as Solver from "effect-diagram/Solver"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { box, end } from "./layout-graphs.ts"
 
-const request = (mode: "FREE" | "FIXED_SIDE" | "FIXED_POS"): Solver.LayoutRequest => ({
-  kind: "layered",
+/** a above b, the line between them asked to leave by a's right side and to arrive at b's left. */
+const request = (rules: ReadonlyArray<Layout.Asked>, kind = "layered"): Solver.Request => ({
+  kind,
+  spacing: { node: 32, rank: 48, edge: 16 },
   direction: "TB",
-  nodes: [
-    { id: "a", width: 80, height: 40, ports: [{ id: "out", side: "right" }, { id: "spare", side: "top", offset: 10 }] },
-    { id: "b", width: 80, height: 40, ports: [{ id: "in", side: "left" }] }
-  ],
-  edges: [{ id: "ab", from: "a", to: "b", fromPort: "out", toPort: "in" }],
-  rules: [{ _tag: "PortConstraint", node: "a", mode }, { _tag: "PortConstraint", node: "b", mode }]
+  nodes: [{ id: "a", width: 80, height: 40 }, { id: "b", width: 80, height: 40 }],
+  edges: [{ id: "ab", from: "a", to: "b" }],
+  groups: [],
+  rules
 })
+const SIDES: ReadonlyArray<Layout.Asked> = [
+  { _tag: "Port", lines: ["ab"], end: "from", side: "right" },
+  { _tag: "Port", lines: ["ab"], end: "to", side: "left" }
+]
+/** Every rule a placement says it did not keep, by tag, and every problem by its code. */
+const missed = (placed: Solver.Placed) => [
+  ...Array.map(placed.unmet, (r) => r._tag),
+  ...Array.map(placed.problems ?? [], (p) => p.code)
+]
 
-describe("ports as anchors in a solver's placement", () => {
-  it.effect("an engine that keeps Port sides honours PortConstraint, and each port sits on its side", () =>
+describe("ports in a solver's placement", () => {
+  it.effect("an engine that keeps Port says so, and each line meets its nodes on the sides asked for", () =>
     Effect.gen(function*() {
-      const { honours } = (yield* Solver.Solver).capabilities
-      expect(honours.has("PortConstraint")).toBe(true)
-      const placed = yield* Solver.solve(request("FIXED_SIDE"))
-      expect(placed.unhonored).toEqual([])
-      const a = placed.nodes["a"]
-      const b = placed.nodes["b"]
-      expect(a?.ports?.["out"]?.x).toBeCloseTo((a?.box.x ?? 0) + (a?.box.width ?? 0), 6)
-      expect(b?.ports?.["in"]?.x).toBeCloseTo(b?.box.x ?? 0, 6)
-      // A port no line uses sits on its side at its offset.
-      expect(a?.ports?.["spare"]).toEqual({ x: (a?.box.x ?? 0) + 10, y: a?.box.y ?? 0 })
+      expect((yield* Solver.Solver).capabilities.honours.has("Port")).toBe(true)
+      const asked = request(SIDES)
+      const placed = yield* Solver.solve(asked)
+      expect(missed(placed)).toEqual([])
+      const a = box(asked, placed, "a")
+      const b = box(asked, placed, "b")
+      expect(end(placed, asked, "ab")[0]).toBeCloseTo(a.x + a.width, 6)
+      expect(end(placed, asked, "ab", true)[0]).toBeCloseTo(b.x, 6)
     }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
 
-  it.effect("a line leaves where its port is and arrives where the other is", () =>
+  it.effect("a line no rule names meets its nodes wherever the engine chose", () =>
     Effect.gen(function*() {
-      const placed = yield* Solver.solve(request("FIXED_SIDE"))
-      const route = placed.edges["ab"]?.points ?? []
-      expect(route[0]).toEqual(placed.nodes["a"]?.ports?.["out"])
-      expect(route[route.length - 1]).toEqual(placed.nodes["b"]?.ports?.["in"])
+      const placed = yield* Solver.solve(request([]))
+      expect(missed(placed)).toEqual([])
+      expect(placed.routes[0]?.length ?? 0).toBeGreaterThanOrEqual(8)
     }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
 
-  it.effect("FREE ports are placed where the line meets the node, whatever side the engine chose", () =>
+  it.effect("an engine that keeps no Port side reports it", () =>
     Effect.gen(function*() {
-      const placed = yield* Solver.solve(request("FREE"))
-      const route = placed.edges["ab"]?.points ?? []
-      expect(placed.nodes["a"]?.ports?.["out"]).toBeDefined()
-      expect(placed.unhonored).toEqual([])
-      expect(route.length).toBeGreaterThan(1)
-    }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
-
-  it.effect("an engine that keeps no Port side reports PortConstraint unhonored", () =>
-    Effect.gen(function*() {
-      const placed = yield* Solver.solve({ ...request("FIXED_SIDE"), kind: "stress" })
-      expect(placed.unhonored).toContain("PortConstraint")
+      expect(missed(yield* Solver.solve(request(SIDES, "stress")))).toContain("unhonored")
+      // A free port asks for no side, so there is nothing to miss.
+      const free = Array.map(SIDES, (r) => ({ ...r, port: "p", free: true }))
+      expect(missed(yield* Solver.solve(request(free, "stress")))).toEqual([])
     }).pipe(Effect.provide(Layout.layerEngine(Layout.stress))))
 
-  it.effect("the engines keep a port's side, not its offset: a FIXED_POS end off its offset is PortConstraint unhonored", () =>
+  it.effect("the engines keep a port's side, not its offset: a line's end off its offset is unmet", () =>
     Effect.gen(function*() {
-      // Without offsets FIXED_POS asks only for sides, which the engine keeps.
-      expect((yield* Solver.solve(request("FIXED_POS"))).unhonored).toEqual([])
-      // `out` at 10 px down a's right side: the engine brings the line in where it routes it, not there.
-      const base = request("FIXED_POS")
-      const nodes = [{ ...base.nodes[0]!, ports: [{ id: "out", side: "right" as const, offset: 10 }] }, base.nodes[1]!]
-      const placed = yield* Solver.solve({ ...base, nodes })
-      const a = placed.nodes["a"]?.box
-      const out = placed.nodes["a"]?.ports?.["out"]
-      expect(out?.y).not.toBeCloseTo((a?.y ?? 0) + 10, 6)
-      expect(placed.unhonored).toEqual(["PortConstraint"])
+      // 10 px down a's right side: the engine brings the line out where it routes it, not there.
+      const asked = request([{ _tag: "Port", lines: ["ab"], end: "from", side: "right", offset: 10 }])
+      const placed = yield* Solver.solve(asked)
+      expect(end(placed, asked, "ab")[1]).not.toBeCloseTo(box(asked, placed, "a").y + 10, 6)
+      expect(missed(placed)).toEqual(["Port"])
     }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
 
-  it.effect("a parent cycle fails as a Cycle naming its nodes, where it was drawn as nested groups", () =>
+  it.effect("groups inside one another fail as a Cycle naming them, where they were drawn nested", () =>
     Effect.gen(function*() {
-      const box = (id: string, parent?: string) => ({ id, width: 80, height: 40, parent })
-      const cycle = yield* Effect.flip(Solver.solve({
-        kind: "layered",
-        nodes: [box("a"), box("b", "c"), box("c", "b"), box("d", "b")],
-        edges: []
-      }))
-      // b's parent is c and c's is b: b is the first node in request order inside its own lineage.
+      const grouped = (groups: ReadonlyArray<{ readonly id: string; readonly parent?: string }>): Solver.Request => ({
+        ...request([]),
+        groups: Array.map(groups, (g) => ({ ...g, padding: 16 }))
+      })
+      const cycle = yield* Effect.flip(Solver.solve(grouped([
+        { id: "d", parent: "b" },
+        { id: "b", parent: "c" },
+        { id: "c", parent: "b" }
+      ])))
+      // b's parent is c and c's is b: b is the first group inside itself; d is only inside the cycle.
       expect([cycle.reason, cycle.node, cycle.owners]).toEqual(["Cycle", "b", ["b", "c"]])
-      const own = yield* Effect.flip(Solver.solve({ kind: "layered", nodes: [box("a", "a")], edges: [] }))
+      const own = yield* Effect.flip(Solver.solve(grouped([{ id: "a", parent: "a" }])))
       expect([own.reason, own.node, own.owners]).toEqual(["Cycle", "a", ["a"]])
     }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
 })

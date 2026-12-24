@@ -10,8 +10,6 @@ dist/Look.d.ts
 dist/Look.js
 dist/Scene.d.ts
 dist/Scene.js
-dist/Solver.d.ts
-dist/Solver.js
 dist/Units.d.ts
 dist/Units.js
 dist/Viewport.d.ts
@@ -90,6 +88,8 @@ dist/internal/visual/cache.d.ts
 dist/internal/visual/cache.js
 dist/internal/visual/emit.d.ts
 dist/internal/visual/emit.js
+dist/internal/visual/failure.d.ts
+dist/internal/visual/failure.js
 dist/internal/visual/ids.d.ts
 dist/internal/visual/ids.js
 dist/internal/visual/laid.d.ts

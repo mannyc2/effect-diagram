@@ -11,12 +11,12 @@ import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import * as Solver from "../../Solver.ts"
 import { polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { isAnchor } from "./anchors.ts"
 import { arrange, claim, claimGrid, claimStack, claimZ, fail, ownerLabel, regrow } from "./arrange.ts"
 import * as Cache from "./cache.ts"
+import { isLayoutError, LayoutError } from "./failure.ts"
 import { behind, deflate, type Env, fit, type Laid, laid, type Laying, loosen, qualified, sides } from "./laid.ts"
 import * as Leaf from "./leaf.ts"
 import type * as N from "./node.ts"
@@ -55,7 +55,7 @@ import type { BoxConstraints, LayoutResult } from "./visualTypes.ts"
 /** A custom layout's solve that was an Effect, and its result. */
 interface Solved {
   readonly node: N.CustomNode
-  readonly measured: ReadonlyMap<string, Solver.Size>
+  readonly measured: ReadonlyMap<string, Scene.Size>
   readonly c: BoxConstraints
   readonly result: LayoutResult
 }
@@ -195,10 +195,10 @@ const loosenAll: BoxConstraints = { minW: 0, maxW: Infinity, minH: 0, maxH: Infi
 const isResult = (u: unknown): u is LayoutResult =>
   typeof u === "object" && u !== null && "size" in u && "positions" in u && u.positions instanceof Map
 
-const isSolveEffect = (u: unknown): u is Effect.Effect<unknown, Solver.LayoutError> => Effect.isEffect(u)
+const isSolveEffect = (u: unknown): u is Effect.Effect<unknown, LayoutError> => Effect.isEffect(u)
 
 /** Sizes measured alike. */
-const sameSizes = (a: ReadonlyMap<string, Solver.Size>, b: ReadonlyMap<string, Solver.Size>): boolean =>
+const sameSizes = (a: ReadonlyMap<string, Scene.Size>, b: ReadonlyMap<string, Scene.Size>): boolean =>
   Array.every(Array.fromIterable(a), ([id, size]) => Equal.equals(b.get(id), size))
 
 /**
@@ -207,7 +207,7 @@ const sameSizes = (a: ReadonlyMap<string, Solver.Size>, b: ReadonlyMap<string, S
  */
 const solve = function*(
   node: N.CustomNode,
-  measured: ReadonlyMap<string, Solver.Size>,
+  measured: ReadonlyMap<string, Scene.Size>,
   c: BoxConstraints,
   ctx: Ctx
 ): Laying<LayoutResult> {
@@ -218,8 +218,8 @@ const solve = function*(
   if (Option.isSome(known)) return known.value.result
   const owners = [`customLayout(${node.key})`]
   const failed = (detail: string) =>
-    new Solver.LayoutError({ reason: "SolverFailed", node: node.key, dimensions: [], owners, detail })
-  const failure = (e: unknown) => (Solver.isLayoutError(e) ? e : failed(Inspectable.toStringUnknown(e)))
+    new LayoutError({ reason: "SolverFailed", node: node.key, dimensions: [], owners, detail })
+  const failure = (e: unknown) => (isLayoutError(e) ? e : failed(Inspectable.toStringUnknown(e)))
   const own = Result.getOrThrow(Result.try({ try: () => node.solve(measured, c), catch: failure }))
   if (!isSolveEffect(own)) return isResult(own) ? own : fail("SolverFailed", node.key, [], owners, NO_RESULT)
   const result = yield* Effect.filterOrFail(Effect.mapError(own, failure), isResult, () => failed(NO_RESULT))

@@ -8,8 +8,8 @@
  * @stability unstable
  * @since 1.0.0
  */
+import type * as Solver from "@effect-diagram/layout/Solver"
 import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"

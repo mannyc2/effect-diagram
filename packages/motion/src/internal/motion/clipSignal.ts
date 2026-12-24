@@ -3,8 +3,8 @@
  * signal's value (`visualSignal`), laid out before it plays, once when only its paint changes.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
-import type { LayoutError } from "@effect-diagram/scene/Solver"
 import * as Units from "@effect-diagram/scene/Units"
+import type { LayoutError } from "@effect-diagram/scene/Visual"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"

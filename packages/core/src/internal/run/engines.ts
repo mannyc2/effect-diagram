@@ -1,19 +1,12 @@
 /** How a draw's drawing meets each engine it is offered: itself, or the solver in context by its name. */
 import * as Layout from "@effect-diagram/layout/Layout"
-import type * as Solver from "@effect-diagram/scene/Solver"
+import type * as Solver from "@effect-diagram/layout/Solver"
+import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Predicate from "effect/Predicate"
 import * as Tracer from "effect/Tracer"
 
-const BuiltinsId = /*#__PURE__*/ Symbol.for("~effect-diagram/layout/Builtins")
-
-/** Whether a solver is a hybrid route that sends some requests to built-in engines and others to a foreign solver. */
-const isHybridSolver = (solver: Context.Service.Shape<typeof Solver.Solver>): boolean =>
-  Predicate.hasProperty(solver, BuiltinsId) && Predicate.hasProperty(solver[BuiltinsId], "for") &&
-  typeof solver[BuiltinsId].for === "function"
-
-/** The names a solver is asked by (`Layout.requestOf`'s `kind`): the built-in engines', as data, so none is loaded. */
+/** The names a solver is asked by (a request's `kind`): the built-in engines', as data, so none is loaded. */
 const SOLVED: ReadonlySet<string> = /*#__PURE__*/ new Set([
   "layered",
   "tree",
@@ -24,39 +17,47 @@ const SOLVED: ReadonlySet<string> = /*#__PURE__*/ new Set([
   "manual"
 ])
 
+type Shape = Context.Service.Shape<typeof Solver.Solver>
+
+/**
+ * Whether a solver keeps no pins and a graph is drawn by them: its engine meets each exactly (a free layout's, where a
+ * part is where it is pinned), or its type writes them (a grid's cells).
+ */
+const losesPins = ({ capabilities }: Shape, engine: Layout.Engine, { rules }: Layout.Graph): boolean =>
+  !capabilities.honours.has("Pin") && (engine.capabilities?.honours.has("Pin") === true ||
+    Array.some(rules, (r) => Layout.isPin(r) && r.pointer === Layout.RULES))
+
 /**
  * An engine as a draw's drawing meets it. Under a `solver`, one of a built-in's name has its graphs placed by that
- * solver, unless the solver would send the graph to the built-ins anyway: then the engine runs itself. An engine of any
- * other name runs itself always. Each graph the solver or such an engine places is told to `placed`, and timed as a
- * span; a built-in's own run is part of the layout's.
+ * solver, unless the solver would send the graph to the built-ins anyway or lose its pins (`losesPins`): then the
+ * engine runs itself. An engine of any other name runs itself always. Each graph the solver or such an engine places is
+ * told to `placed`, and timed as a span; a built-in's own run is part of the layout's.
  */
 export const engineIn = (
-  solver: Context.Service.Shape<typeof Solver.Solver> | undefined,
+  solver: Shape | undefined,
   placed: (by: "engine" | "solver") => void
-) =>
-(engine: Layout.Engine): Layout.Engine => {
-  if (!SOLVED.has(engine.name)) {
+) => {
+  const meet = (engine: Layout.Engine): Layout.Engine => {
+    if (!SOLVED.has(engine.name)) {
+      return {
+        ...engine,
+        run: (graph, spacing, options) => timed(() => engine.run(graph, spacing, options), placed, "engine")
+      }
+    }
+    if (solver === undefined) return engine
+    if (engine.meta?.over !== undefined) return engine.meta.over(meet)
     return {
-      ...engine,
-      run: (graph, spacing, options) => timed(() => engine.run(graph, spacing, options), placed, "engine")
+      name: engine.name,
+      honors: engine.honors,
+      run: (graph, spacing, options) => {
+        const request = { ...graph, kind: engine.name, spacing }
+        return Layout.isBuiltins(solver, request) || losesPins(solver, engine, graph)
+          ? engine.run(graph, spacing, options)
+          : timed(() => solver.solve(request), placed, "solver")
+      }
     }
   }
-  if (solver === undefined) return engine
-  const honors = isHybridSolver(solver) ? engine.honors : Layout.honoursOf(engine, solver.capabilities)
-  return {
-    name: engine.name,
-    honors,
-    run: (graph, spacing, options) => {
-      const request = Layout.requestOf(engine.name, graph, spacing)
-      return Layout.isBuiltins(solver, request)
-        ? engine.run(graph, spacing, options)
-        : timed(
-          () => Effect.map(solver.solve(request), (answer) => Layout.placementOf(graph, answer, honors)),
-          placed,
-          "solver"
-        )
-    }
-  }
+  return meet
 }
 
 /**

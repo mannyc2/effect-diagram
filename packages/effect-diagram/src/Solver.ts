@@ -1,4 +1,4 @@
 /**
- * `effect-diagram/Solver` is `@effect-diagram/scene/Solver`: the layout solver contract a visual asks for layouts by.
+ * `effect-diagram/Solver` is `@effect-diagram/layout/Solver`: what places a drawing's graphs in the engines' stead.
  */
-export * from "@effect-diagram/scene/Solver"
+export * from "@effect-diagram/layout/Solver"

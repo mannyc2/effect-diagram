@@ -7,9 +7,9 @@ import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
-import type * as Solver from "../../Solver.ts"
 import type * as Look from "../look/lookTypes.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import type { LayoutError } from "./failure.ts"
 
 /** The string brand every visual carries in an own field. */
 export const TypeId = "~effect-diagram/scene/Visual" as const
@@ -143,7 +143,7 @@ export interface PreparedVisual extends Inspectable.Inspectable {
   /** The scene at rest (no live overrides). */
   readonly scene: Scene.Scene
   /** The laid-out size in world px. */
-  readonly size: Solver.Size
+  readonly size: Scene.Size
   /**
    * The world box of a bound ref or an id visible from outside, at rest: where the layout put it. None for a name
    * nothing visible bears, for one two nodes bear, and for a connector's or a callout's (and its label's or
@@ -272,7 +272,7 @@ export interface MarksOptions<A> {
   /** Bump it when the encoder changes: the pair `(key, version)` stands for the closure in cache keys. */
   readonly version: number
   /** The declared size. */
-  readonly size: Solver.Size
+  readonly size: Scene.Size
   /** The data, each datum one mark. */
   readonly data: ReadonlyArray<A>
   /** A datum's mark, in the node's own coordinates. */
@@ -407,7 +407,7 @@ export interface FacetOptions<A> {
 /** What a custom layout's solve gives: its size, its children's top-left corners, routes and extra marks. */
 export interface LayoutResult {
   /** The layout's size. */
-  readonly size: Solver.Size
+  readonly size: Scene.Size
   /** Each child's top-left corner, by child id. */
   readonly positions: ReadonlyMap<string, Scene.Point>
   /** Polylines drawn as edges, by id. */
@@ -429,9 +429,9 @@ export interface CustomLayoutOptions {
    * for where it meets it. A solve that throws, or gives no result, fails the preparation (`SolverFailed`).
    */
   readonly solve: (
-    measured: ReadonlyMap<string, Solver.Size>,
+    measured: ReadonlyMap<string, Scene.Size>,
     constraints: BoxConstraints
-  ) => LayoutResult | Effect.Effect<LayoutResult, Solver.LayoutError>
+  ) => LayoutResult | Effect.Effect<LayoutResult, LayoutError>
 }
 
 /** Options of `prepare` and `compile`. */

@@ -31,21 +31,22 @@ describe("Layout's visual bridges", () => {
 
   it.effect("visualGraph with no engine named is placed by the Solver in context", () =>
     Effect.gen(function*() {
-      const asked: Array<Solver.LayoutRequest> = []
+      const asked: Array<Solver.Request> = []
       const spy = Layer.succeed(
         Solver.Solver,
         Solver.Solver.of({
           capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
           solve: (request) => {
             asked.push(request)
+            // a, 100 by 50, at 10, 20; b, 60 by 30, at 200, 90: their middles.
             return Effect.succeed({
-              nodes: {
-                a: { id: "a", box: { x: 10, y: 20, width: 100, height: 50 } },
-                b: { id: "b", box: { x: 200, y: 90, width: 60, height: 30 } }
-              },
-              edges: {},
-              size: { width: 300, height: 150 },
-              unhonored: []
+              width: 300,
+              height: 150,
+              x: Float64Array.of(60, 230),
+              y: Float64Array.of(45, 105),
+              routes: [],
+              groups: new Float64Array(0),
+              unmet: []
             })
           }
         })
@@ -63,7 +64,7 @@ describe("Layout's visual bridges", () => {
       expect(Option.map(rect("b"), (m) => (isRect(m) ? [m.x, m.y] : []))).toEqual(Option.some([200, 90]))
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it.effect("visualGraph's ports are anchors of their own, on the sides a PortConstraint fixes", () =>
+  it.effect("visualGraph's ports are anchors of their own, on the sides they name", () =>
     Effect.gen(function*() {
       const graph = Layout.visualGraph({
         key: "ported",
@@ -72,11 +73,7 @@ describe("Layout's visual bridges", () => {
           { id: "a", visual: box("a", 100, 50), ports: [{ id: "out", side: "right" }] },
           { id: "b", visual: box("b", 60, 30), ports: [{ id: "in", side: "left" }, { id: "spare", side: "top" }] }
         ],
-        edges: [{ id: "ab", from: "a", to: "b", fromPort: "out", toPort: "in" }],
-        rules: [
-          { _tag: "PortConstraint", node: "a", mode: "FIXED_SIDE" },
-          { _tag: "PortConstraint", node: "b", mode: "FIXED_SIDE" }
-        ]
+        edges: [{ id: "ab", from: "a", to: "b", fromPort: "out", toPort: "in" }]
       })
       const prepared = yield* Visual.prepare(graph)
       const box_ = (name: string) => Option.getOrThrow(prepared.boxOf(name))
@@ -105,7 +102,7 @@ describe("Layout's visual bridges", () => {
 
   // The manual engine honours `Pin` and keeps a box pinned past the top-left where it is pinned. Its grid has two
   // columns (the ceiling of √2), each cell as wide as the widest node and the node spacing, 60 + 32: b, second and not
-  // pinned, at 92, 0; a pinned with its top-left at -70, 30. The graph's frame runs from -70 to b's right, 152, across
+  // pinned, at 92, 0; a pinned with its middle at -50, 40, so its top-left at -70, 30. The graph's frame runs from -70 to b's right, 152, across
   // and from 0 to a's bottom, 50, down: 222 by 50, everything in it 70 px right of where the engine put it. Beside a
   // 50 px square in a row it starts at 50: a at 50, 30, b at 212, 0, and the line from a's right, 90, 40, to b's left,
   // 212, 15. As it was, the graph's box was 152 wide, from the far edges alone, and a was drawn 70 px left of it, over
@@ -118,7 +115,7 @@ describe("Layout's visual bridges", () => {
         nodes: [{ id: "a", visual: box("a", 40, 20) }, { id: "b", visual: box("b", 60, 30) }],
         edges: [{ id: "ab", from: "a", to: "b" }],
         engine: Layout.manual,
-        rules: [{ _tag: "Pin", node: "a", at: { x: -70, y: 30 } }]
+        rules: [{ _tag: "Pin", part: "a", x: -50, y: 40 }]
       }).pipe(Visual.withId("g"))
       const row = Visual.row([box("left", 50, 50), graph])
       const prepared = yield* Visual.prepare(row)

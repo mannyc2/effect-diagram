@@ -30,6 +30,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Arrange from "./internal/visual/arrange.ts"
 import * as Emit from "./internal/visual/emit.ts"
+import type { LayoutError } from "./internal/visual/failure.ts"
 import * as N from "./internal/visual/node.ts"
 import * as Prep from "./internal/visual/prepare.ts"
 import * as Refs from "./internal/visual/refs.ts"
@@ -64,8 +65,8 @@ import type {
 } from "./internal/visual/visualTypes.ts"
 import * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
-import type { LayoutError } from "./Solver.ts"
 
+export { isLayoutError, LayoutError } from "./internal/visual/failure.ts"
 export { PreparedTypeId, RefTypeId, RelationTypeId, TypeId } from "./internal/visual/visualTypes.ts"
 export type {
   AlignAxis,

@@ -156,14 +156,12 @@ const builtin = (engine: Engine, meta: Layout.EngineMeta = {}, interactive = fal
   ...engine,
   meta: { ownsRoutes: true, ...meta },
   capabilities: {
-    // An engine that keeps `Port` sides keeps a port's side: the contract's `PortConstraint`.
-    honours: new Set([
-      ...Array.filter(
+    honours: new Set(
+      Array.filter(
         engine.honors,
         (tag) => (tag !== "Pin" || engine === manualFlat) && meta.rough?.includes(tag) !== true
-      ),
-      ...(engine.honors.includes("Port") ? ["PortConstraint"] : [])
-    ]),
+      )
+    ),
     interactive,
     incremental: false,
     deterministic: true

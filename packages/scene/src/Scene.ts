@@ -54,7 +54,8 @@ import type {
   Placement,
   Point,
   Role,
-  Scene
+  Scene,
+  Size
 } from "./internal/scene/sceneTypes.ts"
 import { SceneSchema, TypeId } from "./internal/scene/sceneTypes.ts"
 import * as Space from "./internal/scene/space.ts"
@@ -111,6 +112,7 @@ export type {
   Role,
   Scene,
   Shadow,
+  Size,
   Sticker,
   Stop,
   Swatch,
@@ -178,14 +180,6 @@ export const point = (x: number, y: number): Point => ({ x, y })
 
 /** A box at `(x, y)`, `width` wide and `height` high: a plain record, compared by its fields (see `point`). */
 export const box = (x: number, y: number, width: number, height: number): Box => ({ x, y, width, height })
-
-/** A width and a height. */
-export interface Size {
-  /** How wide. */
-  readonly width: number
-  /** How high. */
-  readonly height: number
-}
 
 /** A size `width` by `height`: a plain record, compared by its fields (see `point`). */
 export const size = (width: number, height: number): Size => ({ width, height })

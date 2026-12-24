@@ -1,20 +1,24 @@
 /**
- * The solver contract kept by ELK (the Eclipse Layout Kernel, as elkjs): a request written as ELK's JSON graph, with
- * every coordinate in the root's frame, and its answer decoded back (`effect/Schema`, no casts) as boxes, polylines,
- * label centres and port places. Under a sink that takes `WIDE` (`Observe.Current`), each ELK layout and each decode
+ * ELK (the Eclipse Layout Kernel, as elkjs) as a solver: a request written as ELK's JSON graph, with every coordinate in
+ * the root's frame, and its answer decoded (`effect/Schema`, no casts) as a placement. A `Port` rule becomes a port, a
+ * `Size` is in the boxes, and a group keeps the padding and the caption's room the composer gives it; what ELK has no
+ * word for comes back as a problem. Under a sink that takes `WIDE` (`Observe.Current`), each ELK layout and each decode
  * of its answer is a wide event (`layout/elk/layout`, `layout/elk/decode`), timed by the fiber's clock.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
-import * as Solver from "@effect-diagram/scene/Solver"
+import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import * as Option from "effect/Option"
-import * as Record from "effect/Record"
+import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
-import { cycleError, parentCycle, parentsOf } from "./solver.ts"
+import * as Solver from "../../Solver.ts"
+import { straight } from "./geom.ts"
+import { around, inset, isAlways, unhonored } from "./groups.ts"
+import * as P from "./place.ts"
+import { OWN, pointerOf } from "./rules.ts"
+import { cycleIn, failure } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
 export interface Api {
@@ -37,40 +41,19 @@ const ALGORITHMS: Readonly<Record<string, string>> = {
 }
 
 const DIRECTIONS = { TB: "DOWN", BT: "UP", LR: "RIGHT", RL: "LEFT" } as const
-const SIDES = { top: "NORTH", right: "EAST", bottom: "SOUTH", left: "WEST" } as const
 
-/** The tags ELK meets exactly as the contract defines them. */
+/** What ELK does: it keeps `Port` rules (their sides, orders and offsets) and `Size` rules, and starts from `previous`. */
 export const capabilities: Solver.Capabilities = {
-  honours: /*#__PURE__*/ new Set(["PortConstraint"]),
+  honours: /*#__PURE__*/ new Set(["Port", "Size"]),
   interactive: true,
   incremental: false,
   deterministic: true
 }
 
-/** A contract rule that fixes a node's ports (`PortConstraint`), told by tag; the guard is taken once, here. */
-const { $is: isContractRule } = /*#__PURE__*/ Data.taggedEnum<Solver.LayoutRule>()
-const isPortConstraint = /*#__PURE__*/ isContractRule("PortConstraint")
-
-/** A port's id in ELK's graph, where port ids are global. */
-const portId = (node: string, port: string): string => `${node}\u0000${port}`
-
-interface Out {
-  readonly id: string
-  readonly x?: number | undefined
-  readonly y?: number | undefined
-  readonly width?: number | undefined
-  readonly height?: number | undefined
-  readonly children?: ReadonlyArray<Out> | undefined
-  readonly ports?:
-    | ReadonlyArray<{ readonly id: string; readonly x?: number | undefined; readonly y?: number | undefined }>
-    | undefined
-  readonly edges?: ReadonlyArray<Edge> | undefined
-}
-
-const Point = /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite })
 const Coordinate = /*#__PURE__*/ Schema.optional(Schema.Finite)
-const ShapeSchema = /*#__PURE__*/ Schema.Struct({ x: Coordinate, y: Coordinate, width: Coordinate, height: Coordinate })
-const EdgeSchema = /*#__PURE__*/ Schema.Struct({
+const Shape = /*#__PURE__*/ Schema.Struct({ x: Coordinate, y: Coordinate, width: Coordinate, height: Coordinate })
+const Point = /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite })
+const Line = /*#__PURE__*/ Schema.Struct({
   id: Schema.String,
   sections: /*#__PURE__*/ Schema.optional(
     /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({
@@ -79,205 +62,225 @@ const EdgeSchema = /*#__PURE__*/ Schema.Struct({
       bendPoints: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(Point))
     }))
   ),
-  labels: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(ShapeSchema))
+  labels: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(Shape))
 })
-type Edge = typeof EdgeSchema.Type
-
-const child = /*#__PURE__*/ Schema.suspend((): Schema.Codec<Out> => OutSchema)
-const OutSchema: Schema.Codec<Out> = /*#__PURE__*/ Schema.Struct({
+type Line = typeof Line.Type
+type Out = typeof Shape.Type & {
+  readonly id: string
+  readonly children?: ReadonlyArray<Out> | undefined
+  readonly edges?: ReadonlyArray<Line> | undefined
+}
+const child = /*#__PURE__*/ Schema.suspend((): Schema.Codec<Out> => Out)
+const Out: Schema.Codec<Out> = /*#__PURE__*/ Schema.Struct({
   id: Schema.String,
   x: Coordinate,
   y: Coordinate,
   width: Coordinate,
   height: Coordinate,
   children: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(child)),
-  ports: /*#__PURE__*/ Schema.optional(
-    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ id: Schema.String, x: Coordinate, y: Coordinate }))
-  ),
-  edges: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(EdgeSchema))
+  edges: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(Line))
 })
-const decode = /*#__PURE__*/ Schema.decodeUnknownEffect(OutSchema)
+const decode = /*#__PURE__*/ Schema.decodeUnknownEffect(Out)
 
-const failure = (detail: string) =>
-  new Solver.LayoutError({ reason: "SolverFailed", node: "elk", dimensions: [], owners: [], detail })
-
-type Mode = Extract<Solver.LayoutRule, { readonly _tag: "PortConstraint" }>["mode"]
-type Side = keyof typeof SIDES
-
-/** Each sided port's place in ELK's clockwise order (top left to right, right down, bottom and left back): a side's ports in the order listed, read left to right or top to bottom. */
-const clockwise = (ports: ReadonlyArray<Solver.PortSpec>): ReadonlyMap<string, number> => {
-  const sides: ReadonlyArray<Side> = ["top", "right", "bottom", "left"]
-  const order = Array.flatMap(sides, (side) => {
-    const on = Array.filter(ports, (p) => p.side === side)
-    return side === "bottom" || side === "left" ? Array.reverse(on) : on
-  })
-  return new Map(Array.map(order, (p, i) => [p.id, i] as const))
+/** The side of ELK's a port is on, `undefined` where ELK may choose. */
+const sideOf = ({ free, side }: P.Port, direction: Solver.Request["direction"]) => {
+  if (free === true) return undefined
+  const [x, y] = P.sideVector(side, direction)
+  return y < 0 ? "NORTH" : y > 0 ? "SOUTH" : x > 0 ? "EAST" : "WEST"
 }
 
-/** A port's place on its node, relative to the node: at its offset on its side, its middle without one (the right side's for no side); none unless its place is fixed or it has a side and an offset. */
-const placeOf = (n: Solver.LayoutNode, p: Solver.PortSpec, mode: Mode | undefined) => {
-  const named = p.side === undefined || p.side === "auto" ? undefined : p.side
-  const fixed = mode === "FIXED_POS" || mode === "FIXED_RATIO"
-  if (!fixed && (named === undefined || p.offset === undefined || mode === "FIXED_ORDER")) return {}
-  const side = named ?? "right"
-  const along = (length: number) => p.offset ?? length / 2
-  return side === "top" || side === "bottom"
-    ? { x: along(n.width), y: side === "top" ? 0 : n.height }
-    : { x: side === "left" ? 0 : n.width, y: along(n.height) }
+/** Ports in ELK's order round a box, clockwise from its top left: each side's by `order`, read left to right or down. */
+const clockwise = (ports: ReadonlyArray<readonly [string, P.Port]>, direction: Solver.Request["direction"]) => {
+  const listed = Array.sortWith(ports, ([, p]) => p.order ?? Infinity, Order.Number)
+  const on = (side?: string) => Array.filter(listed, ([, p]) => sideOf(p, direction) === side)
+  return [...on(), ...on("NORTH"), ...on("EAST"), ...Array.reverse(on("SOUTH")), ...Array.reverse(on("WEST"))]
 }
 
-/** A request as ELK's JSON graph: nodes nested under their parents, every edge at the root, coordinates absolute. */
-export const graphOf = (request: Solver.LayoutRequest): unknown => {
+/** A request as ELK's JSON graph: groups nested, every edge at the root, coordinates absolute. */
+export const graphOf = (request: Solver.Request): unknown => {
+  const { direction, edges, groups, nodes, previous, spacing } = request
   const algorithm = ALGORITHMS[request.kind] ?? "layered"
-  const previous = Option.getOrUndefined(Option.flatten(Option.fromNullishOr(request.previous)))
-  const modes = new Map(
-    Array.flatMap(request.rules ?? [], (r) => isPortConstraint(r) ? [[r.node, r.mode] as const] : [])
-  )
-  const parentOf = parentsOf(request)
-  const parents = new Set(parentOf.values())
-  const nodeOf = (n: Solver.LayoutNode): unknown => {
-    const ports = n.ports ?? []
-    const sided = Array.some(ports, (p) => p.side !== undefined && p.side !== "auto")
-    const mode = modes.get(n.id) ?? (sided ? "FIXED_SIDE" : undefined)
-    const index = mode === "FIXED_ORDER" ? clockwise(ports) : new Map<string, number>()
-    const seed = previous?.nodes[n.id]?.box
+  const index = P.indexOf(request)
+  const { h, w } = P.sizes(request, index)
+  const { containerOf } = P.groupTree(request, index)
+  const portOf = P.portsOf(request, true)
+  const ports = new Map<string, Array<readonly [string, P.Port]>>()
+  /** What a line's end is tied to: the port its rule makes there, one for all the lines that name it, else the part. */
+  const tied = (e: (typeof edges)[number], end: "from" | "to"): string => {
+    const port = portOf(e.id, end)
+    if (port === undefined) return e[end]
+    const id = `${e[end]}\u0000${port.port ?? `${e.id}:${end}`}`
+    if (!Array.some(ports.get(e[end]) ?? [], ([other]) => other === id)) P.pushMap(ports, e[end], [id, port])
+    return id
+  }
+  const lines = Array.map(edges, (e) => ({
+    id: e.id,
+    sources: [tied(e, "from")],
+    targets: [tied(e, "to")],
+    ...(e.label === undefined ? {} : { labels: [{ text: "", ...e.label }] })
+  }))
+  const node = (id: string, width: number, height: number) => {
+    const own = clockwise(ports.get(id) ?? [], direction)
+    const mode = Array.some(own, ([, p]) => p.offset !== undefined)
+      ? "FIXED_POS"
+      : Array.some(own, ([, p]) => p.order !== undefined)
+      ? "FIXED_ORDER"
+      : Array.some(own, ([, p]) => p.free !== true)
+      ? "FIXED_SIDE"
+      : "FREE"
+    const seed = previous?.get(id)
     return {
-      id: n.id,
-      width: n.width,
-      height: n.height,
-      ...(seed === undefined ? {} : { x: seed.x, y: seed.y }),
-      ...(parents.has(n.id)
-        ? { children: Array.map(Array.filter(request.nodes, (m) => parentOf.get(m.id) === n.id), nodeOf) }
-        : {}),
-      ports: Array.map(ports, (p) => {
-        const side = p.side === undefined || p.side === "auto" ? undefined : p.side
-        const at = index.get(p.id)
+      id,
+      width,
+      height,
+      ...(seed === undefined ? {} : { x: seed.x - width / 2, y: seed.y - height / 2 }),
+      ports: Array.map(own, ([id, port], i) => {
+        const side = sideOf(port, direction)
+        const [x, y] = P.sidePoint([width / 2, height / 2, width, height], port.side, direction, port.offset)
         return {
-          id: portId(n.id, p.id),
+          id,
           width: 0,
           height: 0,
-          ...placeOf(n, p, mode),
-          ...(side === undefined ? {} : {
-            layoutOptions: {
-              "elk.port.side": SIDES[side],
-              ...(at === undefined ? {} : { "elk.port.index": String(at) })
-            }
-          })
+          ...(mode === "FIXED_POS" ? { x, y } : {}),
+          layoutOptions: {
+            ...(side === undefined ? {} : { "elk.port.side": side }),
+            ...(mode === "FIXED_ORDER" ? { "elk.port.index": `${i}` } : {})
+          }
         }
       }),
-      layoutOptions: {
-        ...(mode === undefined ? {} : { "elk.portConstraints": mode }),
-        ...(parents.has(n.id) ? { "elk.padding": "[top=16,left=16,bottom=16,right=16]" } : {})
-      }
+      layoutOptions: own.length === 0 ? {} : { "elk.portConstraints": mode }
     }
   }
-  const endpoint = (node: string, port: string | undefined) => port === undefined ? node : portId(node, port)
+  // ELK's layered reads a group's least size in the frame it works in, left to right: turned for a flow down or up.
+  const turned = algorithm === "layered" && P.dirTransform(direction).tb
+  const inside = (group: string): ReadonlyArray<unknown> => [
+    ...Array.map(Array.filter(groups, (g) => containerOf(g.id) === group), (g) => {
+      const children = inside(g.id)
+      const { height, width } = around(g, children.length === 0)
+      return {
+        id: g.id,
+        width,
+        height,
+        children,
+        layoutOptions: {
+          "elk.padding": `[top=${inset(g)},left=${g.padding},bottom=${g.padding},right=${g.padding}]`,
+          "elk.nodeSize.constraints": "MINIMUM_SIZE",
+          "elk.nodeSize.minimum": turned ? `(${height},${width})` : `(${width},${height})`
+        }
+      }
+    }),
+    ...Array.flatMap(nodes, (n, i) => (containerOf(n.id) === group ? [node(n.id, P.v(w, i), P.v(h, i))] : []))
+  ]
+  const flat = groups.length === 0
   return {
     id: "~root",
     layoutOptions: {
       "elk.algorithm": algorithm,
-      "elk.direction": DIRECTIONS[request.direction ?? "TB"],
+      "elk.direction": DIRECTIONS[direction],
       "elk.json.shapeCoords": "ROOT",
       "elk.json.edgeCoords": "ROOT",
-      "elk.hierarchyHandling": parents.size > 0 ? "INCLUDE_CHILDREN" : "SEPARATE_CHILDREN",
+      "elk.hierarchyHandling": flat ? "SEPARATE_CHILDREN" : "INCLUDE_CHILDREN",
       "elk.edgeLabels.inline": "false",
-      ...(request.nodeSpacing === undefined ? {} : { "elk.spacing.nodeNode": String(request.nodeSpacing) }),
-      ...(request.rankSpacing === undefined
-        ? {}
-        : { "elk.layered.spacing.nodeNodeBetweenLayers": String(request.rankSpacing) }),
-      ...(previous === undefined ? {} : {
-        "elk.interactive": "true",
-        ...(algorithm === "layered" && parents.size === 0
-          ? {
-            "elk.layered.cycleBreaking.strategy": "INTERACTIVE",
-            "elk.layered.layering.strategy": "INTERACTIVE",
-            "elk.layered.crossingMinimization.strategy": "INTERACTIVE"
-          }
-          : {})
+      "elk.spacing.nodeNode": `${spacing.node}`,
+      "elk.layered.spacing.nodeNodeBetweenLayers": `${spacing.rank}`,
+      ...(previous === undefined ? {} : { "elk.interactive": "true" }),
+      ...(previous === undefined || !flat || algorithm !== "layered" ? {} : {
+        "elk.layered.cycleBreaking.strategy": "INTERACTIVE",
+        "elk.layered.layering.strategy": "INTERACTIVE",
+        "elk.layered.crossingMinimization.strategy": "INTERACTIVE"
       })
     },
-    children: Array.map(Array.filter(request.nodes, (n) => !parentOf.has(n.id)), nodeOf),
-    edges: Array.map(request.edges, (e) => ({
-      id: e.id,
-      sources: [endpoint(e.from, e.fromPort)],
-      targets: [endpoint(e.to, e.toPort)],
-      ...(e.labelSize === undefined ? {} : { labels: [{ text: "", ...e.labelSize }] })
-    }))
+    children: inside(""),
+    edges: lines
   }
 }
 
-/** ELK's answer as the contract's placement: boxes, polylines through each section, label centres, port places. */
-export const placedOf = (request: Solver.LayoutRequest, out: Out): Solver.Placed => {
-  const all = (o: Out): ReadonlyArray<Out> => [o, ...Array.flatMap(o.children ?? [], all)]
-  const shapes = Array.filter(all(out), (o) => o.id !== out.id)
-  const edges = Array.flatMap(all(out), (o) => o.edges ?? [])
-  const asked = new Map(Array.map(request.nodes, (n) => [n.id, n.ports ?? []]))
-  const nodes = Record.fromEntries(Array.map(shapes, (o) => {
-    const ports = Array.flatMap(
-      asked.get(o.id) ?? [],
-      (spec) =>
-        Option.match(Array.findFirst(o.ports ?? [], (p) => p.id === portId(o.id, spec.id)), {
-          onNone: () => [],
-          onSome: (p) => [[spec.id, { x: p.x ?? 0, y: p.y ?? 0 }] as const]
-        })
-    )
-    return [o.id, {
-      id: o.id,
-      box: { x: o.x ?? 0, y: o.y ?? 0, width: o.width ?? 0, height: o.height ?? 0 },
-      ...(ports.length === 0 ? {} : { ports: Record.fromEntries(ports) })
-    }] as const
-  }))
-  return {
-    nodes,
-    edges: Record.fromEntries(Array.map(edges, (e) => {
-      const label = Array.head(e.labels ?? [])
-      return [e.id, {
-        id: e.id,
-        points: Array.flatMap(e.sections ?? [], (s) => [s.startPoint, ...(s.bendPoints ?? []), s.endPoint]),
-        ...Option.match(label, {
-          onNone: () => ({}),
-          onSome: (l) => ({ labelAt: { x: (l.x ?? 0) + (l.width ?? 0) / 2, y: (l.y ?? 0) + (l.height ?? 0) / 2 } })
-        })
-      }] as const
-    })),
-    size: { width: out.width ?? 0, height: out.height ?? 0 },
-    unhonored: Array.dedupe(
-      Array.filter(Array.map(request.rules ?? [], (r) => r._tag), (tag) => !capabilities.honours.has(tag))
-    )
+/** What ELK has no word for, said: any other rule of the author's, and a line asked to span more than one rank. */
+const unsaid = ({ edges, rules }: Solver.Request): ReadonlyArray<Problem.Problem> => [
+  ...Array.flatMap(
+    rules,
+    (r, i) =>
+      P.isPort(r) || isAlways(r) || r.pointer === OWN ? [] : [unhonored(r, pointerOf(r, i), { name: "elk" }, [])]
+  ),
+  ...Array.flatMap(
+    edges,
+    (e) =>
+      (e.minlen ?? 1) > 1 ? [Problem.make("unhonored", `/${e.id}`, `ELK draws ${e.id} as short as its ends allow`)] : []
+  )
+]
+
+/** A line as cubics, each stretch of its sections straight. */
+const routeOf = (line: Line | undefined): Float64Array => {
+  const points = Array.flatMap(line?.sections ?? [], (s) => [s.startPoint, ...(s.bendPoints ?? []), s.endPoint])
+  const [first, ...rest] = points
+  return first === undefined ? P.NONE : Float64Array.from([
+    first.x,
+    first.y,
+    ...Array.flatMap(rest, (q, i) => [...straight(points[i]?.x ?? 0, points[i]?.y ?? 0, q.x, q.y).subarray(2)])
+  ])
+}
+
+/**
+ * ELK's answer as the graph's placement: middles, group boxes, label middles (`NaN` for a line with none), and routes,
+ * its own or, from an algorithm that draws no lines (`rectpacking`, `fixed`), between the parts it placed.
+ */
+export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
+  const shapes = new Map<string, Out>()
+  const lines = new Map<string, Line>()
+  const visit = (o: Out): void => {
+    shapes.set(o.id, o)
+    for (const line of o.edges ?? []) lines.set(line.id, line)
+    Array.forEach(o.children ?? [], visit)
   }
+  visit(out)
+  const middle = (s: typeof Shape.Type | undefined, none = 0): readonly [number, number] => [
+    (s?.x ?? none) + (s?.width ?? 0) / 2,
+    (s?.y ?? none) + (s?.height ?? 0) / 2
+  ]
+  const boxes = Array.map(request.groups, (g) => shapes.get(g.id))
+  return P.withRoutes(request, {
+    width: out.width ?? 0,
+    height: out.height ?? 0,
+    x: Float64Array.from(request.nodes, (n) => middle(shapes.get(n.id))[0]),
+    y: Float64Array.from(request.nodes, (n) => middle(shapes.get(n.id))[1]),
+    routes: Array.map(request.edges, (e) => routeOf(lines.get(e.id))),
+    groups: Float64Array.from(Array.flatMap(boxes, (b) => [b?.x ?? 0, b?.y ?? 0, b?.width ?? 0, b?.height ?? 0])),
+    labels: Float64Array.from(Array.flatMap(request.edges, (e) => middle(lines.get(e.id)?.labels?.[0], NaN))),
+    unmet: [],
+    problems: unsaid(request)
+  })
 }
 
 /**
  * One request laid out by ELK and its answer decoded; each step a wide event to `sink` when given (one that takes
  * `WIDE`), with the request's kind, ELK's algorithm and the request's nodes and edges.
  */
-const layout = (api: Api, request: Solver.LayoutRequest, sink: Observe.Sink | undefined) => {
+const layout = (api: Api, request: Solver.Request, sink: Observe.Sink | undefined) => {
   const step = <A, E>(self: Effect.Effect<A, E>, unit: string) =>
     Observe.told(self, sink, (exit, ms) => {
       const { edges, kind, nodes } = request
       const fields = { kind, algorithm: ALGORITHMS[kind] ?? "layered", nodes: nodes.length, edges: edges.length }
       return { _tag: "WideEvent", unit, ms, ok: Exit.isSuccess(exit), fields }
     })
-  const asked = Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure(String(e)) })
+  const asked = Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure("elk", String(e)) })
   return Effect.flatMap(
     step(asked, "layout/elk/layout"),
-    (out) => step(Effect.mapError(decode(out), (e) => failure(e.message)), "layout/elk/decode")
+    (out) => step(Effect.mapError(decode(out), (e) => failure("elk", e.message)), "layout/elk/decode")
   )
 }
 
 /**
- * The solver contract over an ELK: each request laid out once by `layout`, its failure a `LayoutError`; told to the
- * sink in effect, read once a solve, when it takes `WIDE`.
+ * ELK as a solver: each request laid out once by `layout`, its failure a `LayoutError`; told to the sink in effect, read
+ * once a solve, when it takes `WIDE`.
  */
 export const solverOf = (api: Api): Context.Service.Shape<typeof Solver.Solver> => ({
   capabilities,
-  solve: (request) =>
-    Option.match(parentCycle(request), {
-      onSome: (cycle) => Effect.fail(cycleError(cycle)),
-      onNone: () =>
-        Effect.flatMap(
-          Observe.bound(Observe.WIDE),
-          (sink) => Effect.map(layout(api, request, sink), (out) => placedOf(request, out))
-        )
-    })
+  solve: (request) => {
+    const cycle = cycleIn(request)
+    if (cycle !== undefined) return Effect.fail(cycle)
+    return Effect.flatMap(
+      Observe.bound(Observe.WIDE),
+      (sink) => Effect.map(layout(api, request, sink), (out) => placedOf(request, out))
+    )
+  }
 })

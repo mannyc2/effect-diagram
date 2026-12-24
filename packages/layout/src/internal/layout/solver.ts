@@ -1,10 +1,6 @@
 /**
- * The solver contract (`Solver.Solver`, in the scene package) kept by this package's engines: an engine run
- * on a request read as a graph (`contract.ts` reads both ways), what an engine honestly supports, the built-in
- * engines' mark, and the combinators that pick a solver by input or solve many requests at once.
- *
- * A request's node whose id another node names as its `parent` is a group, laid out round its members as the
- * composer lays groups out; an edge to or from a group has no route here (the built-in engines route node to node).
+ * Solvers (`Solver.Solver`): the engines as one, what an engine honestly supports, and the combinators that pick a
+ * solver by input or solve many requests at once.
  *
  * Under the sink in effect (`Observe.Current`, read once a solve): an engine reads it for its own
  * rounds and passes; `singlePass` says each lookup's hit or miss (`CacheOp`, cache
@@ -14,7 +10,6 @@
  * which `Observe.toPerfetto` draws as a flow arrow.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
-import * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -23,70 +18,38 @@ import * as Hash from "effect/Hash"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as Request from "effect/Request"
 import * as RequestResolver from "effect/RequestResolver"
 import * as Tracer from "effect/Tracer"
-import { placedOf, type Read, read } from "./contract.ts"
-import type { Engine, EngineInfo } from "./layoutTypes.ts"
+import * as Solver from "../../Solver.ts"
+import type { Engine, EngineInfo, Graph } from "./layoutTypes.ts"
+
+type Shape = Context.Service.Shape<typeof Solver.Solver>
 
 /** A failure of a solver run, as the contract's typed error. */
-const failure = (node: string, detail: string, reason: Solver.LayoutError["reason"] = "SolverFailed") =>
-  new Solver.LayoutError({ reason, node, dimensions: [], owners: [], detail })
+export const failure = (
+  node: string,
+  detail: string,
+  reason: Solver.LayoutError["reason"] = "SolverFailed",
+  owners: ReadonlyArray<string> = []
+) => new Solver.LayoutError({ reason, node, dimensions: [], owners, detail })
 
-/** A parent cycle as the contract's `Cycle`: a group nests its members, so a cycle has no place to start. */
-export const cycleError = (cycle: ReadonlyArray<string>) =>
-  new Solver.LayoutError({
-    reason: "Cycle",
-    node: cycle[0] ?? "",
-    dimensions: [],
-    owners: cycle,
-    detail: cycle.length === 1
-      ? `"${cycle[0]}" is its own parent`
-      : `each of ${Array.join(Array.map(cycle, (id) => `"${id}"`), ", ")} is inside the next, and the last in the first`
-  })
-
-/** Each node's parent, where the request has a node of that id: a node whose parent is absent goes to the root. */
-export const parentsOf = (request: Solver.LayoutRequest): ReadonlyMap<string, string> => {
-  const ids = new Set(Array.map(request.nodes, (n) => n.id))
-  return new Map(
-    Array.flatMap(request.nodes, (n) => n.parent !== undefined && ids.has(n.parent) ? [[n.id, n.parent] as const] : [])
-  )
-}
-
-/** `id` and its ancestors, nearest first, up to the first that repeats or has no parent. */
-const lineage = (
-  parents: ReadonlyMap<string, string>,
-  id: string,
-  seen: ReadonlyArray<string> = []
-): ReadonlyArray<string> => {
-  const up = parents.get(id)
-  const at: ReadonlyArray<string> = [...seen, id]
-  return up === undefined || Array.contains(at, up) ? at : lineage(parents, up, at)
-}
-
-/** The first node in request order that is its own ancestor, with the nodes of its cycle in parent order. */
-export const parentCycle = (request: Solver.LayoutRequest): Option.Option<ReadonlyArray<string>> => {
-  const parents = parentsOf(request)
-  return Array.findFirst(request.nodes, (n) => {
-    const line = lineage(parents, n.id)
-    const last = line[line.length - 1]
-    return last !== undefined && parents.get(last) === n.id ? Option.some(line) : Option.none()
-  })
-}
-
-/**
- * What an engine supports, in the contract's terms: its own `capabilities` when it says them, else its `honors` (a
- * `Port` as the contract's `PortConstraint` too), and no seeding, reuse or determinism claimed.
- */
-export const capabilitiesOf = (engine: EngineInfo): Solver.Capabilities =>
-  engine.capabilities ?? {
-    // An engine that honours `Port` sides keeps a port's side: the contract's `PortConstraint`.
-    honours: new Set([...engine.honors, ...(Array.contains(engine.honors, "Port") ? ["PortConstraint"] : [])]),
-    interactive: false,
-    incremental: false,
-    deterministic: false
+/** A graph's first group inside itself, as the contract's `Cycle`, which names the groups on the way up to it. */
+export const cycleIn = ({ groups }: Graph): Solver.LayoutError | undefined => {
+  const parentOf = new Map(Array.map(groups, (g) => [g.id, g.parent] as const))
+  for (const { id, parent } of groups) {
+    const line = [id]
+    let up = parent
+    for (; up !== undefined && !line.includes(up); up = parentOf.get(up)) line.push(up)
+    if (up === id) return failure(id, Array.join([...line, id], " is inside "), "Cycle", line)
   }
+  return undefined
+}
+
+/** What an engine supports: its own `capabilities` when it says them, else its `honors` and nothing more. */
+export const capabilitiesOf = (engine: EngineInfo): Solver.Capabilities =>
+  engine.capabilities ??
+    { honours: new Set(engine.honors), interactive: false, incremental: false, deterministic: false }
 
 /**
  * What several solvers support together, honestly for whichever of them answers: the rules all honour, seeding,
@@ -108,89 +71,40 @@ export const meet = (all: ReadonlyArray<Solver.Capabilities>): Solver.Capabiliti
   }
 }
 
-/** Runs an engine on a graph within the fiber's budget: past it, the contract's `NotConverged`. */
-const place = (engine: Engine, request: Read, pool: ReadonlyArray<Engine>) =>
-  Effect.catchTag(
-    engine.run(request.graph, request.spacing, { engines: pool }),
-    "BudgetExceeded",
-    (over) =>
-      Effect.fail(
-        failure(
-          engine.name,
-          `${engine.name} ran past its budget (${over.over} of ${over.max} units)`,
-          "NotConverged"
-        )
-      )
-  )
-
 /**
- * A solver over engines: a request goes to the engine its `kind` names, else to the first. It says what all of them
- * support together (`meet`); each placement says which of its own rules its engine missed.
+ * A solver over engines: a request goes to the engine its `kind` names, else to the first; one past its budget is the
+ * contract's `NotConverged`. It says what all of them support together (`meet`), and each placement what its own engine
+ * missed, a rule it keeps only in its own sense (`EngineMeta.rough`) with them. `builtin`: they are the built-in
+ * engines, so a draw runs its own (`Solve.builtin`).
  */
-export const solverOf = (engines: ReadonlyArray<Engine>): Context.Service.Shape<typeof Solver.Solver> => ({
-  capabilities: meet(Array.map(engines, capabilitiesOf)),
-  solve: (request) => {
-    const engine = Option.getOrUndefined(
-      Option.orElse(Array.findFirst(engines, (e) => e.name === request.kind), () => Array.head(engines))
-    )
+export const solverOf = (engines: ReadonlyArray<Engine>, builtin?: true): Shape => {
+  const solve = (request: Solver.Request): ReturnType<Solver.Solve> => {
+    const engine = Option.getOrUndefined(Array.findFirst(engines, (e) => e.name === request.kind)) ?? engines[0]
     if (engine === undefined) return Effect.fail(failure(request.kind, "no engine to solve with", "Unresolved"))
-    const cycle = parentCycle(request)
-    if (Option.isSome(cycle)) return Effect.fail(cycleError(cycle.value))
-    const asked = read(request)
-    const honours = capabilitiesOf(engine).honours
-    return Effect.map(place(engine, asked, engines), (placed) => placedOf(request, asked.graph, placed, honours))
+    const cycle = cycleIn(request)
+    if (cycle !== undefined) return Effect.fail(cycle)
+    const rough = Array.filter(request.rules, (r) => engine.meta?.rough?.includes(r._tag) === true)
+    return engine.run(request, request.spacing, { engines }).pipe(
+      Effect.map((placed) => rough.length === 0 ? placed : { ...placed, unmet: [...placed.unmet, ...rough] }),
+      Effect.catchTag("BudgetExceeded", ({ max, over }) =>
+        Effect.fail(
+          failure(engine.name, `${engine.name} ran past its budget (${over} of ${max} units)`, "NotConverged")
+        ))
+    )
   }
-})
-
-type Shape = Context.Service.Shape<typeof Solver.Solver>
-
-/**
- * The mark of a solver that places as the built-in engines in process do, as data on the solver itself: the `solve` it
- * vouches for, and `for`: `true` when every request goes to built-ins (`Layout.layerBuiltins`, or `singlePass`/`route`
- * over built-ins alone), or a per-request predicate for a hybrid `route` (or `singlePass` around one) so built-in
- * branches keep the native path.
- */
-const BuiltinsId: unique symbol = /*#__PURE__*/ Symbol.for("~effect-diagram/layout/Builtins")
-
-type BuiltinsMark = true | ((request: Solver.LayoutRequest) => boolean)
-
-const isBuiltinsMark = (u: unknown): u is BuiltinsMark => u === true || typeof u === "function"
-
-/**
- * What a solver's mark says, while the solver still solves by the `solve` it was marked with: a copy of it is the
- * built-ins too, and a solver of one's own made from it (`{ ...solver, solve }`) is not.
- */
-const builtinsMark = (solver: Shape): BuiltinsMark | undefined => {
-  const mark = Predicate.hasProperty(solver, BuiltinsId) ? solver[BuiltinsId] : undefined
-  return Predicate.hasProperty(mark, "solve") && mark.solve === solver.solve &&
-      Predicate.hasProperty(mark, "for") && isBuiltinsMark(mark.for)
-    ? mark.for
-    : undefined
+  return { capabilities: meet(Array.map(engines, capabilitiesOf)), solve: Object.assign(solve, { builtin }) }
 }
 
-/** A solver with the built-ins' mark when `builtins` is set, else as it is. */
-const marked = (
-  solver: Shape,
-  builtins: BuiltinsMark | undefined
-): Shape & { readonly [BuiltinsId]?: { readonly solve: Shape["solve"]; readonly for: BuiltinsMark } } =>
-  builtins === undefined ? solver : { ...solver, [BuiltinsId]: { solve: solver.solve, for: builtins } }
-
-/** Marks a solver as the built-in engines in process. */
-export const markBuiltins = (solver: Shape): Shape => marked(solver, true)
-
 /**
- * Whether a solver places as the built-in engines in process do (`markBuiltins`, kept by `singlePass` and `route`).
- * Without `request`, true only when every request goes to built-ins; with `request`, true whenever that request does.
+ * Whether a solver places as the built-in engines in process do: every request, or the one given. Its `solve` says so
+ * (`Solve.builtin`), so a copy of the solver does too, and one with a `solve` of its own does not.
  */
-export const isBuiltins = (solver: Shape, request?: Solver.LayoutRequest): boolean => {
-  const mark = builtinsMark(solver)
-  if (mark === true) return true
-  return request !== undefined && mark !== undefined && mark(request)
-}
+export const isBuiltins = ({ solve: { builtin } }: Shape, request?: Solver.Request): boolean =>
+  builtin === true || (request !== undefined && builtin !== undefined && builtin(request))
 
 /** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
 export interface Route<E, R> {
-  readonly when: (request: Solver.LayoutRequest) => boolean
+  readonly when: (request: Solver.Request) => boolean
   readonly layer: Layer.Layer<Solver.Solver, E, R>
 }
 
@@ -209,29 +123,21 @@ export const route = <E1, R1, E2, R2>(
   Layer.effect(
     Solver.Solver,
     Effect.gen(function*() {
-      const solvers = yield* Effect.forEach(routes, (r) => Effect.map(built(r.layer), (s) => ({ when: r.when, s })), {
-        concurrency: 1
-      })
+      const solvers = yield* Effect.forEach(
+        routes,
+        ({ layer, when }) => Effect.map(built(layer), (s) => ({ when, s })),
+        {
+          concurrency: 1
+        }
+      )
       const fallback = yield* built(otherwise)
-      const routed: Shape = {
-        capabilities: meet([...Array.map(solvers, (r) => r.s.capabilities), fallback.capabilities]),
-        solve: (request) =>
-          Option.match(Array.findFirst(solvers, (r) => r.when(request)), {
-            onNone: () => fallback.solve(request),
-            onSome: (r) => r.s.solve(request)
-          })
-      }
-      const targets = [...Array.map(solvers, (r) => r.s), fallback]
-      const mark: BuiltinsMark | undefined = Array.every(targets, (s) => builtinsMark(s) === true)
-        ? true
-        : Array.some(targets, (s) => builtinsMark(s) !== undefined)
-        ? (request) =>
-          Option.match(Array.findFirst(solvers, (r) => r.when(request)), {
-            onNone: () => isBuiltins(fallback, request),
-            onSome: (r) => isBuiltins(r.s, request)
-          })
-        : undefined
-      return Solver.Solver.of(marked(routed, mark))
+      const to = (request: Solver.Request) =>
+        Option.getOrUndefined(Array.findFirst(solvers, (r) => r.when(request)))?.s ?? fallback
+      const all = [...Array.map(solvers, (r) => r.s), fallback]
+      const builtin = Array.every(all, (s) => isBuiltins(s)) ||
+        ((request: Solver.Request) => isBuiltins(to(request), request))
+      const solve = Object.assign((request: Solver.Request) => to(request).solve(request), { builtin })
+      return Solver.Solver.of({ capabilities: meet(Array.map(all, (s) => s.capabilities)), solve })
     })
   )
 
@@ -242,7 +148,7 @@ export const route = <E1, R1, E2, R2>(
  */
 const handedOn = (
   solver: Shape,
-  request: Solver.LayoutRequest,
+  request: Solver.Request,
   by: "cache" | "batch"
 ): Effect.Effect<Solver.Placed, Solver.LayoutError> =>
   Effect.withFiber((fiber) => {
@@ -268,19 +174,20 @@ export const singlePass = <E, R>(
     Solver.Solver,
     Effect.gen(function*() {
       const inner = yield* built(layer)
-      const solve = yield* Observe.cache("layout/solver", {
+      const cached = yield* Observe.cache("layout/solver", {
         capacity,
-        lookup: (request: Solver.LayoutRequest) => handedOn(inner, request, "cache"),
+        lookup: (request: Solver.Request) => handedOn(inner, request, "cache"),
         told: (request) => `${Hash.hash(request)}`,
         failures: "kept"
       })
-      return Solver.Solver.of(marked({ capabilities: inner.capabilities, solve }, builtinsMark(inner)))
+      const solve = Object.assign(cached, { builtin: inner.solve.builtin })
+      return Solver.Solver.of({ capabilities: inner.capabilities, solve })
     })
   )
 
 /** One solve as an `effect/Request`, so a resolver can gather solves into batches. */
 class Solve extends Request.Class<
-  { readonly request: Solver.LayoutRequest },
+  { readonly request: Solver.Request },
   Solver.Placed,
   Solver.LayoutError
 > {}
@@ -344,9 +251,9 @@ const toldResolver = (
 }
 
 /** The distinct requests (`Equal.equals`), each where it is first met, and each request's place among them. */
-const distinctOf = (requests: ReadonlyArray<Solver.LayoutRequest>) => {
-  const places = MutableHashMap.empty<Solver.LayoutRequest, number>()
-  const distinct: Array<Solver.LayoutRequest> = []
+const distinctOf = (requests: ReadonlyArray<Solver.Request>) => {
+  const places = MutableHashMap.empty<Solver.Request, number>()
+  const distinct: Array<Solver.Request> = []
   const at = Array.map(requests, (request) =>
     Option.getOrElse(MutableHashMap.get(places, request), () => {
       const place = distinct.push(request) - 1
@@ -362,11 +269,11 @@ const distinctOf = (requests: ReadonlyArray<Solver.LayoutRequest>) => {
  * answered in order. Each batch is said to a sink that takes `WIDE`, read once where the solves start.
  */
 export const solveAll: (
-  requests: ReadonlyArray<Solver.LayoutRequest>,
+  requests: ReadonlyArray<Solver.Request>,
   options?: SolveAllOptions
 ) => Effect.Effect<ReadonlyArray<Solver.Placed>, Solver.LayoutError, Solver.Solver> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Layout/solveAll"
-)(function*(requests: ReadonlyArray<Solver.LayoutRequest>, options?: SolveAllOptions) {
+)(function*(requests: ReadonlyArray<Solver.Request>, options?: SolveAllOptions) {
   const solver = yield* Solver.Solver
   const sink = yield* Observe.bound(Observe.WIDE)
   const { at, distinct } = distinctOf(requests)

@@ -4,14 +4,14 @@ dist/Elk.d.ts
 dist/Elk.js
 dist/Layout.d.ts
 dist/Layout.js
+dist/Solver.d.ts
+dist/Solver.js
 dist/Track.d.ts
 dist/Track.js
 dist/internal/layout/assemble.d.ts
 dist/internal/layout/assemble.js
 dist/internal/layout/compose.d.ts
 dist/internal/layout/compose.js
-dist/internal/layout/contract.d.ts
-dist/internal/layout/contract.js
 dist/internal/layout/detour.d.ts
 dist/internal/layout/detour.js
 dist/internal/layout/elk.d.ts

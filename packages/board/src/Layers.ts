@@ -23,9 +23,9 @@
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Layout from "@effect-diagram/layout/Layout"
+import type * as Solver from "@effect-diagram/layout/Solver"
 import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Png from "@effect-diagram/render/Png"
-import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Text from "@effect-diagram/text/Text"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"

@@ -58,7 +58,7 @@ export class RenderCache extends /*#__PURE__*/ Context.Service<RenderCache, {
 }>()("effect-diagram/Cli/RenderCache") {}
 
 /** The layout solver a host gives a drawing (`effect-diagram/Solver`), by its key: whether there is one is all asked. */
-class Solver extends /*#__PURE__*/ Context.Service<Solver, object>()("~effect-diagram/scene/Solver") {}
+class Solver extends /*#__PURE__*/ Context.Service<Solver, object>()("~effect-diagram/layout/Solver") {}
 
 /** The layout engines a host offers by name (`Layout.Engines`), by its key: whether there are any is all asked. */
 class Engines extends /*#__PURE__*/ Context.Reference<{ readonly engines: Record.ReadonlyRecord<string, unknown> }>(

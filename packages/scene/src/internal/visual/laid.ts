@@ -9,9 +9,9 @@ import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
-import type * as Solver from "../../Solver.ts"
 import type * as Look from "../look/lookTypes.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import type { LayoutError } from "./failure.ts"
 import type { Node } from "./node.ts"
 import type {
   AnchorExpr,
@@ -27,7 +27,7 @@ import type {
  * resumed with the answer of. Run inside an Effect (`yield*`), it waits for nothing else, so a visual with no such
  * solve is laid out in one go.
  */
-export type Laying<A> = Generator<Effect.Effect<LayoutResult, Solver.LayoutError>, A, never>
+export type Laying<A> = Generator<Effect.Effect<LayoutResult, LayoutError>, A, never>
 
 /** A node laid out afresh within constraints. */
 export type Relay = (node: Node, c: BoxConstraints) => Laying<Laid>

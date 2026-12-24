@@ -20,7 +20,6 @@
  *
  * @since 1.0.0
  */
-import * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
 import type * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
@@ -33,10 +32,10 @@ import * as Compose from "./internal/layout/compose.ts"
 import type { Engine, Settings } from "./internal/layout/layoutTypes.ts"
 import * as SolverImpl from "./internal/layout/solver.ts"
 import type * as Visuals from "./internal/layout/visual.ts"
+import * as Solver from "./Solver.ts"
 
 /** A line through points as cubics, its corners rounded by up to `radius`: what lines and arrows are drawn as. */
 export { builtins, grid, layered, leastWidth, manual, radial, rail, stress, tree } from "./internal/layout/compose.ts"
-export { honoursOf, placementOf, requestOf } from "./internal/layout/contract.ts"
 export { rounded } from "./internal/layout/geom.ts"
 export { flowOrder } from "./internal/layout/graphOps.ts"
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
@@ -128,9 +127,8 @@ export const register = (engines: ReadonlyArray<Engine>): Layer.Layer<never> =>
 export const provide: (engines: ReadonlyArray<Engine>) => Layer.Layer<never> = register
 
 /**
- * The solver contract kept by one engine: a request read as a graph (a node another names as its `parent` is a
- * group), the engine run within the fiber's budget, and its placement read back as boxes and polylines.
- * Rule tags the engine does not honour, or honours but missed, come back in `Placed.unhonored`.
+ * One engine as the solver: it places every graph, whatever engine the drawing named, within the fiber's budget. A rule
+ * it does not honour comes back in `Placed.problems`, one it could not meet in `Placed.unmet`.
  */
 export const layerEngine = (engine: Engine): Layer.Layer<Solver.Solver> =>
   Layer.succeed(Solver.Solver, Solver.Solver.of(SolverImpl.solverOf([engine])))
@@ -142,10 +140,10 @@ export const layerEngine = (engine: Engine): Layer.Layer<Solver.Solver> =>
 export const layerBuiltins: Layer.Layer<Solver.Solver> = /*#__PURE__*/ Layer.effect(
   Solver.Solver,
   /*#__PURE__*/ Effect.map(Engines, (registry) =>
-    Solver.Solver.of(SolverImpl.markBuiltins(SolverImpl.solverOf([
+    Solver.Solver.of(SolverImpl.solverOf([
       ...Array.map(Compose.builtins, (e) => registry.engines[e.name] ?? e),
       ...Array.filter(Record.values(registry.engines), (e) => !Array.some(Compose.builtins, (b) => b.name === e.name))
-    ]))))
+    ], true)))
 )
 
 /** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */

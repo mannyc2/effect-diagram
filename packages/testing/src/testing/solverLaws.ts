@@ -6,10 +6,10 @@
  * - `effectEngineSinglePassLaw`: the solver in context made to wait (an async mock over it, counting), behind
  *   `Layout.singlePass` and asked by `Layout.solveAll` for sibling requests with repeats, then again: it runs once
  *   per distinct request, several at a time, in batches too, and every request gets its own answer.
- * - `capabilitiesHonestLaw`: every contract tag in `capabilities.honours` (`Pin`, `Order`, `Rank`,
- *   `PortConstraint`) holds of the placement, unreported; every one outside it is kept or reported in `unhonored`
- *   (a solver over several engines says what all of them honour, and a placement what its own engine missed). An
- *   `Order` is asked of the first rank and of a rank alone, as well as of one below another.
+ * - `capabilitiesHonestLaw`: every rule in `capabilities.honours` asked here (`Pin`, `Order`, `Rank`, `Port`) holds of
+ *   the placement, unreported; every one outside it is kept, or reported in `unmet` or `problems` (a solver over
+ *   several engines says what all of them honour, and a placement what its own engine missed). An `Order` is asked of
+ *   the first rank and of a rank alone, as well as of one below another.
  * - `routeTotalLaw`: `Layout.route` over counting copies of the solver sends every request to exactly one of them,
  *   the first route whose `when` holds, else the fallback, and supports no more than the fallback does.
  *
@@ -20,10 +20,9 @@
  * @since 1.0.0
  */
 import * as Layout from "@effect-diagram/layout/Layout"
-import * as Solver from "@effect-diagram/scene/Solver"
+import * as Solver from "@effect-diagram/layout/Solver"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Layer from "effect/Layer"
@@ -40,10 +39,6 @@ export type SolverLawOptions = CheckOptions
 
 /** How far a placed coordinate may be from where a rule puts it. */
 const EPSILON = 0.5
-
-/** A request's rule that ranks its nodes, told by tag; the guard is taken from the proxy once, here. */
-const { $is: isLayoutRule } = /*#__PURE__*/ Data.taggedEnum<Solver.LayoutRule>()
-const isRank = /*#__PURE__*/ isLayoutRule("Rank")
 
 const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(10, 80), h: /*#__PURE__*/ int(10, 60) })
 
@@ -65,157 +60,126 @@ const GUIDE: Shape = {
   side: "bottom"
 }
 
-type Side = Shape["side"]
-type Tag = Solver.LayoutRule["_tag"]
-const TAGS: ReadonlyArray<Tag> = ["Pin", "Order", "Rank", "PortConstraint"]
+type Tag = "Pin" | "Order" | "Rank" | "Port"
+const TAGS: ReadonlyArray<Tag> = ["Pin", "Order", "Rank", "Port"]
 
 /** A request's nodes `n0`, `n1`, … with the drawn sizes, and the flow (`TB`, or `LR` when `across`). */
-const base = (s: Shape, kind = "layered"): Solver.LayoutRequest => ({
+const base = (s: Shape, kind = "layered"): Solver.Request => ({
   kind,
+  spacing: { node: 32, rank: 48, edge: 16 },
   direction: s.across ? "LR" : "TB",
-  nodes: Array.map(s.boxes, (b, i) => ({ id: `n${i}`, width: b.w, height: b.h })),
-  edges: []
+  nodes: Array.map(s.boxes, (b, i) => ({ id: idOf(i), width: b.w, height: b.h })),
+  edges: [],
+  groups: [],
+  rules: []
 })
 
+type Edges = Solver.Request["edges"]
 const idOf = (i: number): string => `n${i}`
-const last = (s: Shape): number => s.boxes.length - 1
-const chain = (count: number): ReadonlyArray<Solver.LayoutEdge> =>
-  count < 2 ? [] : Array.map(Array.range(1, count - 1), (i) => ({ id: `e${i}`, from: idOf(i - 1), to: idOf(i) }))
+/** An edge into each node after `n0`, up to `count` nodes, from the one `from` says. */
+const into = (count: number, from: (i: number) => number): Edges =>
+  count < 2 ? [] : Array.map(Array.range(1, count - 1), (i) => ({ id: `e${i}`, from: idOf(from(i)), to: idOf(i) }))
+const chain = (count: number): Edges => into(count, Number.decrement)
 
-/** Edges from `n0` to every other node: one rank of siblings below it. */
-const fan = (count: number): ReadonlyArray<Solver.LayoutEdge> =>
-  count < 2 ? [] : Array.map(Array.range(1, count - 1), (i) => ({ id: `e${i}`, from: idOf(0), to: idOf(i) }))
-
-/** The nodes after `n0`, last first: the order an `Order` rule asks of them. */
-const ordered = (s: Shape): ReadonlyArray<string> => Array.reverse(Array.map(Array.range(1, last(s)), idOf))
-
-/** A placed node's centre along the flow (`flow`) or along its rank. */
-const centre = (placed: Solver.Placed, id: string, s: Shape, flow: boolean): number => {
-  const box = placed.nodes[id]?.box
-  if (box === undefined) return globalThis.Number.NaN
-  return flow === s.across ? box.x + box.width / 2 : box.y + box.height / 2
+/** A request that asks one rule, which an engine that honours it can keep, and how a placement misses it, if it does. */
+interface Ask {
+  readonly request: Solver.Request
+  readonly miss: (placed: Solver.Placed) => string | undefined
 }
 
-/**
- * The requests that ask `tag`, each satisfiable by an engine that honours it. An order across a rank is asked of the
- * rank below `n0`, of the first rank (each of them a line into `n0`, above it), and of a rank alone (no lines).
- */
-const asking = (tag: Tag, s: Shape): ReadonlyArray<Solver.LayoutRequest> => {
-  if (tag === "Order") {
-    const rules: ReadonlyArray<Solver.LayoutRule> = [{ _tag: "Order", nodes: ordered(s) }]
-    const below = fan(s.boxes.length)
-    return [
-      { ...base(s), edges: below, rules },
-      { ...base(s), edges: Array.map(below, (e) => ({ ...e, from: e.to, to: e.from })), rules },
-      { ...base(s), rules }
-    ]
+const near = (a: number | undefined, b: number | undefined): boolean => Math.abs((a ?? NaN) - (b ?? NaN)) <= EPSILON
+
+const OUT = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] } as const
+
+/** What is asked of each tag, over the drawn shape. */
+const asks = (s: Shape): Readonly<Record<Tag, ReadonlyArray<Ask>>> => {
+  const count = s.boxes.length
+  const last = count - 1
+  const ask = (edges: Edges, rule: Layout.Rule, miss: Ask["miss"]): Ask => ({
+    request: { ...base(s), edges, rules: [rule] },
+    miss
+  })
+  /** Each node's middle along the flow, and along its rank. */
+  const flow = (placed: Solver.Placed) => (s.across ? placed.x : placed.y)
+  const rank = (placed: Solver.Placed) => (s.across ? placed.y : placed.x)
+  // The nodes after `n0`, last first, in the rank below it, in the first rank (each a line into it), and in one alone.
+  const order = Array.reverse(Array.range(1, last))
+  const below = into(count, () => 0)
+  const above = Array.map(below, (e) => ({ ...e, from: e.to, to: e.from }))
+  const [vx, vy] = OUT[s.side]
+  /** Whether the point at `j` of a route is on the side of the node `i` the rule names. */
+  const onSide = (placed: Solver.Placed, i: number, route: Float64Array | undefined, j: number) => {
+    const box = s.boxes[i] ?? { w: NaN, h: NaN }
+    const dx = (route?.at(j) ?? NaN) - (placed.x[i] ?? NaN)
+    const dy = (route?.at(j + 1) ?? NaN) - (placed.y[i] ?? NaN)
+    return vx === 0
+      ? near(dy, (vy * box.h) / 2) && Math.abs(dx) <= box.w / 2 + EPSILON
+      : near(dx, (vx * box.w) / 2) && Math.abs(dy) <= box.h / 2 + EPSILON
   }
-  return tag === "Rank"
-    ? [
-      {
-        ...base(s),
-        edges: chain(s.boxes.length - 1),
-        rules: [{ _tag: "Rank", nodes: [idOf(1), idOf(last(s))], relation: "same" }]
-      },
-      {
-        ...base(s),
-        edges: chain(s.boxes.length - 1),
-        rules: [{ _tag: "Rank", nodes: [idOf(last(s))], relation: "max" }]
-      }
-    ]
-    : [one(tag, s)]
-}
-
-const one = (tag: Exclude<Tag, "Rank" | "Order">, s: Shape): Solver.LayoutRequest => {
-  const r = base(s)
-  const n = s.boxes.length
-  switch (tag) {
-    case "Pin":
-      return { ...r, edges: chain(n), rules: [{ _tag: "Pin", node: idOf(1), at: s.pin }] }
-    case "PortConstraint":
-      return {
-        ...r,
-        nodes: Array.map(r.nodes, (node) => ({ ...node, ports: [{ id: "p", side: s.side }] })),
-        edges: Array.map(chain(n), (e) => ({ ...e, fromPort: "p", toPort: "p" })),
-        rules: Array.map(r.nodes, (node) => ({ _tag: "PortConstraint", node: node.id, mode: "FIXED_SIDE" }))
-      }
-  }
-}
-
-/** Whether the placement keeps the rule `request` asked of `tag`; a message saying how not, else none. */
-const kept = (tag: Tag, s: Shape, request: Solver.LayoutRequest, placed: Solver.Placed): Option.Option<string> => {
-  const near = (a: number, b: number) => Math.abs(a - b) <= EPSILON
-  switch (tag) {
-    case "Pin": {
-      const box = placed.nodes[idOf(1)]?.box
-      return box !== undefined && near(box.x, s.pin.x) && near(box.y, s.pin.y)
-        ? Option.none()
-        : Option.some(`n1 pinned at ${s.pin.x},${s.pin.y} was placed at ${box?.x},${box?.y}`)
-    }
-    case "Order": {
-      const along = Array.map(ordered(s), (id) => centre(placed, id, s, false))
-      return Array.every(Array.range(1, along.length - 1), (i) => (along[i] ?? 0) > (along[i - 1] ?? 0))
-        ? Option.none()
-        : Option.some(`ordered nodes placed at ${Array.join(Array.map(along, String), ", ")} along their rank`)
-    }
-    case "Rank": {
-      const end = idOf(last(s))
-      const same = Array.some(request.rules ?? [], (r) => isRank(r) && r.relation === "same")
-      if (same) {
-        const a = centre(placed, idOf(1), s, true)
-        const b = centre(placed, end, s, true)
-        return near(a, b)
-          ? Option.none()
-          : Option.some(`n1 and ${end} in one rank placed at ${a} and ${b} along the flow`)
-      }
-      const deep = Array.every(
-        s.boxes,
-        (_, i) => centre(placed, end, s, true) >= centre(placed, idOf(i), s, true) - EPSILON
+  return {
+    Pin: [
+      ask(
+        chain(count),
+        { _tag: "Pin", part: idOf(1), ...s.pin },
+        ({ x, y }) =>
+          near(x[1], s.pin.x) && near(y[1], s.pin.y)
+            ? undefined
+            : `n1 pinned at ${s.pin.x},${s.pin.y} was placed at ${x[1]},${y[1]}`
       )
-      return deep ? Option.none() : Option.some(`${end} in the last rank is not last along the flow`)
-    }
-    case "PortConstraint": {
-      const off = Array.filter(Array.map(s.boxes, (_, i) => idOf(i)), (id) => {
-        const node = placed.nodes[id]
-        const p = node?.ports?.["p"]
-        if (node === undefined || p === undefined) return true
-        const { x, y, width, height } = node.box
-        return !onSide(s.side, p, { x, y, width, height })
+    ],
+    Order: Array.map(
+      [below, above, []],
+      (edges) =>
+        ask(edges, { _tag: "Order", targets: Array.map(order, idOf), axis: "across" }, (placed) => {
+          const at = Array.map(order, (i) => rank(placed)[i] ?? NaN)
+          return Array.every(at, (p, i) => i === 0 || p > (at[i - 1] ?? NaN))
+            ? undefined
+            : `ordered nodes placed at ${Array.join(Array.map(at, String), ", ")} along their rank`
+        })
+    ),
+    Rank: [
+      ask(chain(last), { _tag: "Rank", targets: [idOf(1), idOf(last)], rank: "same" }, (placed) => {
+        const a = flow(placed)[1]
+        const b = flow(placed)[last]
+        return near(a, b) ? undefined : `n1 and ${idOf(last)} in one rank placed at ${a} and ${b} along the flow`
+      }),
+      ask(
+        chain(last),
+        { _tag: "Rank", targets: [idOf(last)], rank: "last" },
+        (placed) =>
+          flow(placed).every((p) => p <= (flow(placed)[last] ?? NaN) + EPSILON)
+            ? undefined
+            : `${idOf(last)} in the last rank is not last along the flow`
+      )
+    ],
+    Port: [ask(chain(count), {
+      _tag: "Port",
+      lines: Array.map(chain(count), (e) => e.id),
+      end: "both",
+      side: s.side
+    }, (placed) => {
+      const off = Array.filter(Array.range(1, last), (i) => {
+        const route = placed.routes[i - 1]
+        return !onSide(placed, i - 1, route, 0) || !onSide(placed, i, route, -2)
       })
       return off.length === 0
-        ? Option.none()
-        : Option.some(`ports off their ${s.side} side on ${Array.join(off, ", ")}`)
-    }
+        ? undefined
+        : `lines off the ${s.side} sides of their nodes: ${Array.join(Array.map(off, (i) => `e${i}`), ", ")}`
+    })]
   }
 }
 
-const onSide = (
-  side: Side,
-  p: { readonly x: number; readonly y: number },
-  b: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
-): boolean => {
-  const within = (v: number, lo: number, hi: number) =>
-    Number.between(v, { minimum: lo - EPSILON, maximum: hi + EPSILON })
-  switch (side) {
-    case "top":
-      return Math.abs(p.y - b.y) <= EPSILON && within(p.x, b.x, b.x + b.width)
-    case "bottom":
-      return Math.abs(p.y - (b.y + b.height)) <= EPSILON && within(p.x, b.x, b.x + b.width)
-    case "left":
-      return Math.abs(p.x - b.x) <= EPSILON && within(p.y, b.y, b.y + b.height)
-    case "right":
-      return Math.abs(p.x - (b.x + b.width)) <= EPSILON && within(p.y, b.y, b.y + b.height)
-  }
-}
+/** Whether a placement says it missed the one rule it was asked. */
+const said = ({ problems = [], unmet }: Solver.Placed): boolean =>
+  unmet.length > 0 || Array.some(problems, (p) => p.code === "unhonored")
 
 /** A solve whose failure is the law's: the request it failed on and why. */
-const solved = (request: Solver.LayoutRequest) =>
+const solved = (request: Solver.Request) =>
   Effect.catchTag(Solver.solve(request), "LayoutError", (e) => broken(request, `the solver failed: ${e.message}`))
 
 /**
- * Every contract tag the solver in context says it honours holds of its placement of a request asking it, and is
- * not reported unhonoured; every tag it does not say it honours is kept, or reported in `unhonored`: none is dropped
- * silently.
+ * Every rule the solver in context says it honours holds of its placement of a request asking it, and is not reported;
+ * every one it does not say it honours is kept, or reported: none is dropped silently.
  */
 export const capabilitiesHonestLaw = (
   options?: SolverLawOptions
@@ -223,20 +187,19 @@ export const capabilitiesHonestLaw = (
   check("capabilitiesHonest", Arbitrary.schema(ShapeSchema), [GUIDE], (s) =>
     Effect.gen(function*() {
       const { honours } = (yield* Solver.Solver).capabilities
+      const asked = asks(s)
       for (const tag of TAGS) {
-        for (const request of asking(tag, s)) {
+        for (const { miss, request } of asked[tag]) {
           const placed = yield* solved(request)
-          if (!honours.has(tag)) {
-            if (!Array.contains(placed.unhonored, tag) && Option.isSome(kept(tag, s, request, placed))) {
-              return yield* broken({ tag, shape: s }, `${tag} was neither kept nor reported in unhonored`)
-            }
-            continue
-          }
-          if (Array.contains(placed.unhonored, tag)) {
-            return yield* broken({ tag, shape: s }, `${tag} is honoured but was reported in unhonored`)
-          }
-          const miss = kept(tag, s, request, placed)
-          if (Option.isSome(miss)) return yield* broken({ tag, shape: s }, `${tag} is honoured but ${miss.value}`)
+          const missed = miss(placed)
+          const fault = !honours.has(tag)
+            ? missed !== undefined && !said(placed) ? `${tag} was neither kept nor reported` : undefined
+            : said(placed)
+            ? `${tag} is honoured but was reported`
+            : missed === undefined
+            ? undefined
+            : `${tag} is honoured but ${missed}`
+          if (fault !== undefined) return yield* broken({ tag, shape: s }, fault)
         }
       }
     }), options)
@@ -279,7 +242,7 @@ type Siblings = typeof SiblingsSchema.Type
 const SIBLINGS: Siblings = { shape: GUIDE, picks: [0, 1, 0, 2, 1, 3], batch: 2 }
 
 /** Sibling requests: the `picks`th of four distinct requests over the shape, repeats and all. */
-const siblingsOf = (s: Siblings): ReadonlyArray<Solver.LayoutRequest> =>
+const siblingsOf = (s: Siblings): ReadonlyArray<Solver.Request> =>
   Array.map(s.picks, (k) => ({ ...base(s.shape), edges: chain(Math.min(s.shape.boxes.length, k + 1)) }))
 
 /**
@@ -312,11 +275,12 @@ export const effectEngineSinglePassLaw = (
       if (distinct.length > 1 && most < 2) {
         return yield* broken(s, `${distinct.length} distinct sibling requests were solved one at a time`)
       }
-      const answer = (request: Solver.LayoutRequest) =>
-        Option.flatMap(Array.findFirstIndex(distinct, (d) => Equal.equals(d, request)), (i) => Array.get(alone, i))
+      // Without the labels' middles: a line with no label has `NaN` there, which `Equal` holds equal to nothing.
+      const read = (placed: Solver.Placed | undefined) => ({ ...placed, labels: undefined })
       const wrong = Array.findFirstIndex(requests, (request, i) => {
-        const expected = answer(request)
-        return !Equal.equals(Array.get(batched, i), expected) || !Equal.equals(Array.get(again, i), expected)
+        const own = Option.getOrUndefined(Array.findFirstIndex(distinct, (d) => Equal.equals(d, request)))
+        const expected = own === undefined ? undefined : read(alone[own])
+        return !Equal.equals(read(batched[i]), expected) || !Equal.equals(read(again[i]), expected)
       })
       if (Option.isSome(wrong)) return yield* broken(s, `request ${wrong.value} got another request's answer`)
     }), options)
@@ -337,7 +301,7 @@ const SMALL: Shape = {
 const ROUTED: Routed = [{ shape: GUIDE, kind: "tree" }, { shape: SMALL, kind: "tree" }, { shape: SMALL, kind: "grid" }]
 
 /** Which solver `route`'s routes send a request to: big ones first, then trees, else the fallback (2). */
-const expectedRoute = (request: Solver.LayoutRequest): number =>
+const expectedRoute = (request: Solver.Request): number =>
   request.nodes.length >= 4 ? 0 : request.kind === "tree" ? 1 : 2
 
 /**

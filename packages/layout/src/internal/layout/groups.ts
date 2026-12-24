@@ -42,14 +42,14 @@ export const flat = (e: Engine): Engine => e.level ?? e
 /** What the composer knows of an engine, nothing when it says nothing. */
 export const metaOf = (e: Engine): Layout.EngineMeta => e.meta ?? {}
 
-/** A rule every engine honours, as the composer applies it after placement: a size or a nudge. */
-export const isAlways = (r: Rule): boolean => P.isSize(r) || P.isNudge(r)
+/** A rule every engine honours: a size or a nudge, which the composer applies, and a port free to be on any side. */
+export const isAlways = (r: Layout.Asked): boolean => P.isSize(r) || P.isNudge(r) || r.free === true
 
 /** A rule the engine does not honour, with a fix naming one of `available` that does when there is one. */
 export const unhonored = (
   rule: Rule,
   at: string,
-  engine: Engine,
+  engine: Pick<Engine, "name">,
   available: ReadonlyArray<Engine>,
   group?: string
 ): Problem.Problem => {
@@ -252,15 +252,16 @@ type Group = Graph["groups"][number]
 /** Where a group's content starts in its box: inside its padding, under its label. */
 export const inset = (g: Group): number => g.padding + (g.label === undefined ? 0 : g.label.height + 4)
 
-/** A level's size around content `w` by `h`: that at the root, and a group's padded, with room for its label. */
+/** A group's size round content `w` by `h`: padded, with room for its label, and some of its own when `empty`. */
+export const around = (g: Group, empty: boolean, w = 0, h = 0): P.Size => ({
+  width: Math.max(w, empty ? 48 : 0, g.label?.width ?? 0) + 2 * g.padding,
+  height: Math.max(h, empty ? 24 : 0) + g.padding + inset(g)
+})
+
+/** A level's size round content `w` by `h`: that at the root, and a group's round it. */
 export const boxed = (k: K, l: Level, w: number, h: number): P.Size => {
   const g = k.graph.groups[k.groupIx.get(l.id) ?? -1]
-  if (g === undefined) return { width: w, height: h }
-  const empty = l.graph.nodes.length === 0
-  return {
-    width: Math.max(w, empty ? 48 : 0, g.label?.width ?? 0) + 2 * g.padding,
-    height: Math.max(h, empty ? 24 : 0) + g.padding + inset(g)
-  }
+  return g === undefined ? { width: w, height: h } : around(g, l.graph.nodes.length === 0, w, h)
 }
 
 /** A level's box from its placement, around its parts and lines. */

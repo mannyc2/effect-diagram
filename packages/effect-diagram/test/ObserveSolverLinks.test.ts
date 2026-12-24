@@ -48,10 +48,10 @@ const named = (spans: ReadonlyArray<Tracer.Span>, name: string) => Array.filter(
 const linksOf = (span: Tracer.Span | undefined) =>
   Array.map(span?.links ?? [], (l) => [l.attributes, isOwnSpan(l.span) ? l.span.name : "external"])
 
-const request = Layout.requestOf("layered", fan, SPACING)
-const other = Layout.requestOf("layered", grouped, SPACING)
+const request: Solver.Request = { ...fan, kind: "layered", spacing: SPACING }
+const other: Solver.Request = { ...grouped, kind: "layered", spacing: SPACING }
 
-const solve = (r: Solver.LayoutRequest) => Effect.flatMap(Solver.Solver, (s) => s.solve(r))
+const solve = (r: Solver.Request) => Effect.flatMap(Solver.Solver, (s) => s.solve(r))
 
 /** A solver that is not the built-ins, so a draw asks it: it answers as the layered engine does. */
 const foreign = Layer.effect(

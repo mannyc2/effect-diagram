@@ -19,7 +19,6 @@ import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import * as Record from "effect/Record"
 import * as Scheduler from "effect/Scheduler"
 import { edge, fan, grouped, node, SPACING } from "./layout-graphs.ts"
 
@@ -308,8 +307,8 @@ describe("no sink", () => {
     }))
 })
 
-/** The solver contract's request for a graph, as a drawing makes it. */
-const requestOf = (kind: string, graph: Layout.Graph) => Layout.requestOf(kind, graph, SPACING)
+/** A solver's request for a graph, as a drawing makes it. */
+const requestOf = (kind: string, graph: Layout.Graph): Solver.Request => ({ ...graph, kind, spacing: SPACING })
 
 describe("the solver", () => {
   it.effect("its cache misses a request, then hits it; the miss's engine says its rounds under the solve's span", () =>
@@ -386,7 +385,7 @@ describe("ELK", () => {
     Effect.gen(function*() {
       const recorder = yield* record
       const placed = yield* Solver.solve(requestOf("layered", fan)).pipe(Observe.withSink(recorder))
-      expect(Record.keys(placed.nodes).length).toBe(4)
+      expect(placed.x.length).toBe(4)
       const events = eventsOf(recorder)
       for (const unit of ["layout/elk/layout", "layout/elk/decode"]) {
         const told = widesOf(events, unit)

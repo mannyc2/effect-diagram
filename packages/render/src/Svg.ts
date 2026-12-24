@@ -38,8 +38,8 @@
  * A renderer of one's own (a DOM, a canvas, a virtual DOM) draws what `write` writes from `elements`, unstable: each
  * element's tag, attributes, colours as the scene names them, and the definitions it names (a gradient, a clip, a
  * filter), which the renderer defines once each. `num`, `fontStack` and `cssVariable` write numbers, faces and tokens
- * as `write` does; `safeText` and `safeCssValue` check what it writes. The live board's views draw so, each colour
- * inline.
+ * as `write` does; `safeText`, `safeHref` and `safeCssValue` check what it writes. The live board's views draw so,
+ * each colour inline.
  *
  * @since 1.0.0
  */
@@ -50,9 +50,11 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Assets from "./internal/render/assets.ts"
 import { toDataUrl } from "./internal/render/dataUrl.ts"
 import { fontKey } from "./internal/render/faces.ts"
+import { safeHref as safeHrefOf } from "./internal/svg/escape.ts"
 import { containerRules, css, facesOf, fontsOf } from "./internal/svg/style.ts"
 import { writeSvg } from "./internal/svg/writer.ts"
 import type { Options } from "./internal/svg/writer.ts"
@@ -67,6 +69,13 @@ export type { Options } from "./internal/svg/writer.ts"
 
 /** The palette as custom properties for a scheme, for pages that style live views (on `.ed-root` by default). Plain. */
 export const toCss: (palette: Scene.Scene["palette"], scheme: Look.Scheme, prefix?: string) => string = css
+
+/**
+ * A link's address as the writer writes it, if it is http, https, mailto, tel or relative; none otherwise, and the
+ * mark is drawn unlinked. Controls are stripped, spaces kept. Plain.
+ * @stability unstable
+ */
+export const safeHref = (href: string): Option.Option<string> => Option.fromUndefinedOr(safeHrefOf(href))
 
 /** Whether a dual's first argument is the scene: it carries the scene brand (`Scene.isScene`). */
 const isScene = (args: IArguments): boolean => Scene.isScene(args[0])

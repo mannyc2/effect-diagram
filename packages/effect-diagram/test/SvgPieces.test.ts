@@ -7,6 +7,7 @@ import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 
 const rect = (id: string, paint: Scene.Paint, over: Partial<Omit<Scene.Rect, "_tag">> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -124,6 +125,12 @@ describe("a scene as elements", () => {
 
     expect(Svg.safeText("a\u0000b\uD800c")).toBe("abc")
     expect(Svg.safeText(`<a & "b">`)).toBe(`<a & "b">`)
+    expect(Svg.safeHref(" https://example.com/x ")).toStrictEqual(Option.some("https://example.com/x"))
+    expect(Svg.safeHref("mailto:a@example.com")).toStrictEqual(Option.some("mailto:a@example.com"))
+    expect([Svg.safeHref("javascript:alert(1)"), Svg.safeHref("//evil.example")]).toStrictEqual([
+      Option.none(),
+      Option.none()
+    ])
     const linked = (link: string) => only(sceneOf([rect("a", {}, { link })]))
     expect(linked(" https://example.com/x ")?.attrs["href"]).toBe("https://example.com/x")
     expect(linked("mailto:a@example.com")?.attrs["href"]).toBe("mailto:a@example.com")

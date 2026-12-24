@@ -50,6 +50,8 @@ dist/internal/look/style.d.ts
 dist/internal/look/style.js
 dist/internal/scene/color.d.ts
 dist/internal/scene/color.js
+dist/internal/scene/ground.d.ts
+dist/internal/scene/ground.js
 dist/internal/scene/guards.d.ts
 dist/internal/scene/guards.js
 dist/internal/scene/ids.d.ts

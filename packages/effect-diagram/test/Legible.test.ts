@@ -120,6 +120,51 @@ describe("legible", () => {
       ])
     }))
 
+  it("takes no shape for a label's ground where its clip, or its group's, cuts it away", () => {
+    // Words at x 150 on a navy shape as wide as the drawing. Cut to its left half, it leaves them on the canvas.
+    const palette = Record.fromEntries(
+      Array.map(["canvas", "text", "textOnAccent"], (t) => [t, Palettes.swatchOf(Presets.standard, t)!])
+    )
+    const half: Scene.ClipShape = { _tag: "Rect", x: 0, y: 0, width: 100, height: 100 }
+    const on = (cut: Pick<Scene.Rect, "clip" | "group">, groups: ReadonlyArray<Scene.Group> = []): Scene.Scene => ({
+      ...Scenes.empty(200, 100),
+      palette,
+      groups,
+      marks: [
+        {
+          _tag: "Rect",
+          id: "navy",
+          role: "node",
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 100,
+          paint: { fill: "#000080" },
+          ...cut
+        },
+        {
+          _tag: "Text",
+          id: "words",
+          role: "label",
+          x: 150,
+          y: 50,
+          lines: ["Hello"],
+          widths: [35],
+          font: { family: "sans-serif", size: 14 },
+          anchor: "middle",
+          paint: { fill: "text" }
+        }
+      ]
+    })
+    const inkOn = (s: Scene.Scene) => ink(Lints.legible(s, Presets.standard)[0], "words")
+    expect(low(on({}))).toHaveLength(1)
+    expect(inkOn(on({}))).not.toEqual(palette["text"])
+    for (const s of [on({ clip: half }), on({ group: "g" }, [{ id: "g", clip: half }])]) {
+      expect(low(s)).toEqual([])
+      expect(inkOn(s)).toEqual(palette["text"])
+    }
+  })
+
   it.effect("the rail form draws no fill behind its label: the look's text, not the author's white on white", () =>
     Effect.gen(function*() {
       const fan = globalThis.Array.from(

@@ -10,173 +10,181 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import * as Color from "../../Color.ts"
 import { center } from "../geometry/box.ts"
 import { evalAt, segmentsOf } from "../geometry/cubic.ts"
 import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
+import * as Ground from "./ground.ts"
 import { isIcon, isImage, isText } from "./guards.ts"
-import { covers, filled, groundOn, pictured, type Scheme, schemesOf, shade, told } from "./lint.ts"
-import { boxesOf, search } from "./marks.ts"
+import { told } from "./lint.ts"
+import { boxesOf } from "./marks.ts"
 import { apply, loose, outlineOf } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
 
-/** Where a mark's words, border or line must read: its middle, or up to three points along an unfilled line. */
-const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {
-  const { fill, stroke = "none", strokeWidth = 1 } = m.paint ?? {}
-  const middle = { line: false, at: [center(loose(m))] }
-  if (isText(m)) return Array.every(m.lines, String.isEmpty) ? undefined : middle
-  if (isIcon(m) || isImage(m) || m.role === "grid" || !(strokeWidth > 0)) return undefined
-  if (stroke === "none" || stroke === "canvas" || stroke === fill) return undefined
-  if (filled(fill)) return middle
+// ── What must read ───────────────────────────────────────────────────────────
+
+/** What a mark shows that must read, its words, its border or a line: in what colour, where, and how well. */
+interface Ask {
+  /** The colour it is drawn in; `ink` for words that take any that reads. */
+  readonly own: string
+  /** The colours it may take, the first that reads: only its own when its author chose that. */
+  readonly tries: Array.NonEmptyReadonlyArray<string>
+  readonly floor: number
+  readonly at: ReadonlyArray<Point>
+  /** The fill inside a border: where that reads, the shape does. */
+  readonly inside?: string | undefined
+  /** Whether it is a line, along which its own part's shapes may end. */
+  readonly line?: boolean
+}
+
+/** The contrast words and lines must have, and the look's colours that take the place of one that lacks it. */
+const WORDS = { floor: 4.5, tries: ["text", "textOnAccent", "#000000", "#ffffff"] } as const
+const LINES = { floor: 3, tries: ["edge", "strong", "textOnAccent", "#000000", "#ffffff"] } as const
+
+/** Up to three points along a line. */
+const along = (m: Mark): ReadonlyArray<Point> => {
   const points = outlineOf(m).contours[0]?.points ?? []
   const n = segmentsOf(points)
-  const at = Array.map(Array.dedupe(Array.map([1, 3, 5], (t) => Math.floor((t * n) / 6))), (k) => {
+  return Array.map(n < 1 ? [] : Array.dedupe(Array.map([1, 3, 5], (t) => Math.floor((t * n) / 6))), (k) => {
     const { x, y } = evalAt(points, k, 0.5)
     return apply(m.transform, x, y)
   })
-  return n < 1 ? undefined : { line: true, at }
 }
 
-/** How a colour reads on one ground: their contrast, NaN on a ground that is no colour. */
-interface Reading {
-  readonly ratio: number
-  readonly on: string
+const asks = (m: Mark, named: (c: string) => boolean): Ask | undefined => {
+  const { fill, stroke = "none", strokeWidth = 1 } = m.paint ?? {}
+  const asked = (own: string, { floor, tries }: typeof WORDS | typeof LINES) => ({
+    own,
+    floor,
+    tries: [own, ...(named(own) ? tries : [])] as const
+  })
+  if (isText(m)) {
+    const at = Array.every(m.lines, String.isEmpty) ? [] : [center(loose(m))]
+    return fill === "ink" ? { own: fill, ...WORDS, at } : { ...asked(fill ?? "text", WORDS), at }
+  }
+  if (isIcon(m) || isImage(m) || m.role === "grid" || !(strokeWidth > 0)) return undefined
+  if (stroke === "none" || stroke === "canvas" || stroke === fill) return undefined
+  return Ground.filled(fill)
+    ? { ...asked(stroke, LINES), at: [center(loose(m))], inside: fill }
+    : { ...asked(stroke, LINES), at: along(m), line: true }
 }
-const WORST = /*#__PURE__*/ Order.mapInput(Order.Number, (r: Reading) => r.ratio)
+
+/** Whether a shape of a line's own part ends along it at a point: the line is its edge, not drawn on it. */
+const endsAlong = (o: Mark, m: Mark, { x, y }: Point): boolean => {
+  const r = (m.paint?.strokeWidth ?? 1) / 2 + 1
+  const around = [[r, 0], [-r, 0], [0, r], [0, -r]] as const
+  return m.part !== undefined && o.part === m.part &&
+    !Array.every(around, ([dx, dy]) => Ground.covers(o, { x: x + dx, y: y + dy }))
+}
+
+/** The grounds a mark must read on, one a point: none on a picture, or where `on` is given and shows at no point. */
+const groundsOf = (scene: Scene.Scene, i: number, m: Mark, { at, line }: Ask, on: ReadonlySet<Mark> | undefined) => {
+  if (on?.size === 0) return []
+  const all = Option.getOrElse(Option.all(Array.map(at, (p) => Ground.groundAt(scene, i, p))), () => [])
+  if (on !== undefined && !Array.some(all, (g) => Array.some(g, (o) => on.has(o)))) return []
+  return line === true ? Array.zipWith(all, at, (g, p) => Array.filter(g, (o) => !endsAlong(o, m, p))) : all
+}
+
+// ── The colour that reads ────────────────────────────────────────────────────
+
+/** The colour a mark takes in a scheme, how it reads on the worst of its grounds, and whether that is enough. */
+interface Choice extends Ground.Reading {
+  readonly name: string
+  readonly reads: boolean
+}
+const WORST = /*#__PURE__*/ Order.mapInput(Order.Number, (r: Ground.Reading) => r.ratio)
+
+/** The first of the colours a mark may take that reads on every ground, else the one that comes closest. */
+const choose = (
+  m: Mark,
+  { floor, inside, tries }: Ask,
+  grounds: Array.NonEmptyReadonlyArray<Ground.Ground>,
+  colour: (name: string) => string
+): Choice => {
+  const seen = Array.map(grounds, (g) => Ground.shown(g, colour))
+  const read = (name: string) => Array.map(seen, (on) => Ground.reading(colour(name), on, m.paint?.opacity))
+  const worst = (name: string) => Array.min(read(name), WORST)
+  const kept = inside !== undefined && worst(inside).ratio >= 3
+  const first = Array.findFirst(tries, (name) => kept || worst(name).ratio >= floor)
+  const name = Option.getOrElse(first, () => Array.max(tries, Order.mapInput(WORST, worst)))
+  return { name, reads: Option.isSome(first), ...worst(name) }
+}
+
+/** A scene's colours by name, the look's where it names none, and names for those its marks take: `palette` as it grows. */
+const coloursOf = (scene: Scene.Scene, look: Look.Look) => {
+  const palette: Record<string, Scene.Swatch> = { ...scene.palette }
+  const swatch = (c: string) => Option.getOrUndefined(Record.get(palette, c)) ?? Palettes.swatchOf(look, c)
+  const colour = (c: string, scheme: Ground.Scheme) => Ground.shade(swatch(c), c, scheme)
+  return {
+    palette,
+    schemes: Ground.schemesOf(palette),
+    colour,
+    named: (c: string): boolean => c === "none" || Record.has(palette, c),
+    /** What a colour a scheme is drawn by: its own name when they are one, else a token made of both. */
+    nameOf: ([l = "text", d = l]: ReadonlyArray<string>): string => {
+      const light = colour(l, "light")
+      const dark = colour(d, "dark")
+      const name = l === d ? l : `ink-${String.replace(light + dark, /\W/g, "")}`
+      if (!String.startsWith(name, "#") && !Record.has(palette, name)) palette[name] = swatch(name) ?? { light, dark }
+      return name
+    }
+  }
+}
+
+// ── The pass ─────────────────────────────────────────────────────────────────
+
+/** Draws a mark in `to`, and a line's heads, its part's marks right after it, where they were in the same colour. */
+const redraw = (marks: Array<Mark>, i: number, m: Mark, from: string, to: string): void => {
+  marks[i] = { ...m, paint: isText(m) ? { ...m.paint, fill: to } : { ...m.paint, stroke: to } }
+  if (isText(m) || m.part === undefined) return
+  const taking = (c: string | undefined) => (c === from ? to : c)
+  for (let j = i + 1; marks[j]?.part === m.part; j++) {
+    const o = marks[j]
+    if (o?.paint === undefined || isText(o)) continue
+    marks[j] = { ...o, paint: { ...o.paint, fill: taking(o.paint.fill), stroke: taking(o.paint.stroke) } }
+  }
+}
+
+const problem = (m: Mark, floor: number, c: Choice & { readonly scheme: Ground.Scheme }): Problem.Problem => {
+  const is = Number.isNaN(c.ratio) ? "of no known contrast (the ground is no colour)" : `${c.ratio.toFixed(2)}:1`
+  const at = m.part ? `/${m.part}` : ""
+  return Problem.make("low-contrast", at, `${m.id} (${c.name}) on ${c.on} in ${c.scheme} is ${is}, under ${floor}:1`)
+}
 
 /** `legible`'s work. */
 const legibleIn = (scene: Scene.Scene, look: Look.Look) => {
-  const palette: Record<string, Scene.Swatch> = { ...scene.palette }
-  const problems: Array<Problem.Problem> = []
-  const named = (c = "none"): boolean => c === "none" || Record.has(palette, c)
-  if (Array.every(scene.marks, ({ paint }) => named(paint?.fill) && named(paint?.stroke))) return { scene, problems }
+  const { colour, named, nameOf, palette, schemes } = coloursOf(scene, look)
+  const plain = (c = "none") => named(c)
+  if (Array.every(scene.marks, ({ paint }) => plain(paint?.fill) && plain(paint?.stroke))) {
+    return { scene, problems: [] }
+  }
   const { drawn } = boxesOf(scene)
   const marks = [...drawn.marks]
-  const swatch = (c: string) => Option.getOrUndefined(Record.get(palette, c)) ?? Palettes.swatchOf(look, c)
-  const colour = (c: string, scheme: Scheme) => shade(swatch(c), c, scheme)
-  const schemes = schemesOf(palette)
-  const authored = new Set(Array.filter(drawn.marks, (m) => !isText(m) && !named(m.paint?.fill)))
-  const said = new Set<string>()
-
-  /**
-   * The grounds under a mark where it must read, a colour a scheme: none where a look's colour is on no authored one,
-   * or on a picture, whose colours are not known.
-   */
-  const groundsOf = (m: Mark, i: number, looks: boolean) => {
-    const where = spots(m)
-    if (where === undefined || (looks && authored.size === 0)) return undefined
-    const under = Array.map(where.at, (q) => ({
-      q,
-      marks: Array.flatMap(search(scene, { ...q, width: 0, height: 0 }), (k) => {
-        const o = k < i ? drawn.marks[k] : undefined
-        return o === undefined ? [] : [o]
-      })
-    }))
-    if (looks && !Array.some(under, (u) => Array.some(u.marks, (o) => authored.has(o) && covers(o, u.q)))) {
-      return undefined
-    }
-    if (Array.some(under, (u) => pictured(u.marks, u.q, drawn.defs?.fills))) return undefined
-    const r = (m.paint?.strokeWidth ?? 1) / 2 + 1
-    const atEdge = (o: Mark, { x, y }: Point) =>
-      !Array.every([[r, 0], [-r, 0], [0, r], [0, -r]] as const, ([dx, dy]) => covers(o, { x: x + dx, y: y + dy }))
-    return Array.map(under, (u) => {
-      const shown = Array.filter(
-        u.marks,
-        (o) => covers(o, u.q) && !(where.line && m.part !== undefined && o.part === m.part && atEdge(o, u.q))
-      )
-      return (scheme: Scheme) => groundOn(shown, (c) => colour(c, scheme))
-    })
-  }
-
-  /** Says a part's words, or its lines, that no colour tried makes read: once each. */
-  const say = (m: Mark, floor: number, k: string, scheme: Scheme, { on, ratio }: Reading) => {
-    const at = m.part ? `/${m.part}` : ""
-    if (said.has(`${floor}${at}`)) return
-    said.add(`${floor}${at}`)
-    const is = Number.isNaN(ratio) ? "of no known contrast (the ground is no colour)" : `${ratio.toFixed(2)}:1`
-    problems.push(Problem.make("low-contrast", at, `${m.id} (${k}) on ${on} in ${scheme} is ${is}, under ${floor}:1`))
-  }
-
-  /** The colour a mark keeps or takes, in each scheme; none when its own reads, or is the author's. */
-  const pick = (m: Mark, i: number, c: string, ink: boolean): ReadonlyArray<string> | undefined => {
-    const looks = named(c) && !ink
-    const grounds = groundsOf(m, i, looks) ?? []
-    if (!Array.isReadonlyArrayNonEmpty(grounds)) return undefined
-    const text = isText(m)
-    const floor = text ? 4.5 : 3
-    const border = !text && filled(m.paint?.fill) ? m.paint?.fill : undefined
-    const worst = (k: string, scheme: Scheme) =>
-      Array.min(
-        Array.map(grounds, (ground): Reading => {
-          const on = ground(scheme)
-          if (Option.isNone(Color.rgba(on))) return { ratio: NaN, on }
-          const ratio = Color.ratio(Color.over(colour(k, scheme), on, m.paint?.opacity), on)
-          return { ratio: Option.getOrElse(ratio, () => Infinity), on }
-        }),
-        WORST
-      )
-    const reads = (k: string, scheme: Scheme) =>
-      worst(k, scheme).ratio >= floor || (border !== undefined && worst(border, scheme).ratio >= 3)
-    if (!ink && Array.every(schemes, (scheme) => reads(c, scheme))) return undefined
-    const tried = looks || ink
-      ? [c, ...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"]
-      : [c]
-    // In each scheme the first colour tried that keeps the floor, else the one that comes closest.
-    const picks = Array.map(
-      schemes,
-      (scheme) =>
-        Option.getOrElse(
-          Array.findFirst(tried, (k) => reads(k, scheme)),
-          () => Array.reduce(tried, c, (a, b) => (worst(b, scheme).ratio > worst(a, scheme).ratio ? b : a))
-        )
-    )
-    const failed = Array.findFirst(Array.zip(picks, schemes), ([k, scheme]) => !reads(k, scheme))
-    if (Option.isSome(failed)) say(m, floor, ...failed.value, worst(...failed.value))
-    return tried.length === 1 ? undefined : picks
-  }
-
-  /** The name a colour a scheme is drawn by: its own when they are one, else a token made of both. */
-  const tokenOf = (picks: ReadonlyArray<string>): string => {
-    const [l = "text", d = l] = picks
-    const light = colour(l, "light")
-    const dark = colour(d, "dark")
-    const token = l === d ? l : `ink-${String.replace(light + dark, /\W/g, "")}`
-    if (!String.startsWith(token, "#") && !Record.has(palette, token)) palette[token] = swatch(token) ?? { light, dark }
-    return token
-  }
-
-  /** Draws a mark, and a line's own marks after it (its heads), in `token` where they were in `c`. */
-  const repaint = (i: number, c: string, token: string) => {
-    const taking = (x: string | undefined) => (x === c ? token : x)
-    const part = marks[i]?.part
-    for (let j = i; j === i || (part !== undefined && marks[j]?.part === part); j++) {
-      const o = marks[j]
-      if (o?.paint === undefined || isText(o)) continue
-      const { fill, stroke } = o.paint
-      marks[j] = { ...o, paint: { ...o.paint, fill: j > i ? taking(fill) : fill, stroke: taking(stroke) } }
-    }
-  }
-
-  for (const i of marks.keys()) {
-    const m = marks[i]
-    if (m === undefined) continue
-    const ink = isText(m) && m.paint?.fill === "ink"
-    const c = isText(m) ? (ink ? "text" : m.paint?.fill ?? "text") : m.paint?.stroke ?? "none"
-    const picks = pick(m, i, c, ink) ?? (ink ? ["text"] : undefined)
-    if (picks === undefined) continue
-    const token = tokenOf(picks)
-    if (isText(m)) marks[i] = { ...m, paint: { ...m.paint, fill: token } }
-    else repaint(i, c, token)
+  const authored = new Set(Array.filter(marks, (m) => !isText(m) && !plain(m.paint?.fill)))
+  // One a part's words, and one its lines.
+  const problems = new Map<string, Problem.Problem>()
+  for (const [i, m] of marks.entries()) {
+    const ask = asks(m, named)
+    if (ask === undefined) continue
+    // A look's colour reads on the look's own, so only an author's fill is asked about.
+    const grounds = groundsOf(scene, i, m, ask, named(ask.own) ? authored : undefined)
+    const choices = Array.isReadonlyArrayNonEmpty(grounds)
+      ? Array.map(schemes, (scheme) => ({ scheme, ...choose(m, ask, grounds, (c) => colour(c, scheme)) }))
+      : []
+    const failed = Array.findFirst(choices, (c) => !c.reads)
+    const key = `${ask.floor}/${m.part ?? ""}`
+    if (Option.isSome(failed) && !problems.has(key)) problems.set(key, problem(m, ask.floor, failed.value))
+    const names = choices.length === 0 ? [ask.tries[0]] : Array.map(choices, (c) => c.name)
+    if (Array.some(names, (c) => c !== ask.own)) redraw(marks, i, m, ask.own, nameOf(names))
   }
   const painted = Array.map(scene.marks, (m, i) => {
     const now = marks[i]?.paint
     return now === drawn.marks[i]?.paint ? m : { ...m, paint: { ...m.paint, fill: now?.fill, stroke: now?.stroke } }
   })
-  return { scene: { ...scene, marks: painted, palette }, problems }
+  return { scene: { ...scene, marks: painted, palette }, problems: Array.fromIterable(problems.values()) }
 }
 
 /**

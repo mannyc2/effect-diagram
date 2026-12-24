@@ -1,9 +1,9 @@
 /**
- * The drag engine's pieces run on a clock instead of under a pointer (DESIGN-3 §8, §11, §17): a `vary`'s numbers
- * solved to the end so its point lands on a target; where a press lands in a state a drag reaches, read off the state
- * drawn, as the engine reads every state's target and holds a floating part; every action a part's drags reach; and a
- * drag replayed along a path from its press, each frame read once every render behind it has landed. Their failure is
- * the drag's own `Unreachable`: the drag imports nothing of motion (spec 03 §1.6, PAT-19).
+ * The drag engine's pieces run on a clock instead of under a pointer: a `vary`'s numbers solved to the end so its point
+ * lands on a target; where a press lands in a state a drag reaches, read off the state drawn, as the engine reads every
+ * state's target and holds a floating part; every action a part's drags reach; and a drag replayed along a path from
+ * its press, each frame read once every render behind it has landed. Their failure is the drag's own `Unreachable`: the
+ * drag imports nothing of motion (spec 03 §1.6, PAT-19).
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"

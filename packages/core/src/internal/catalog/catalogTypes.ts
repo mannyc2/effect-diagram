@@ -81,7 +81,7 @@ export interface ValueAxis {
   readonly max?: number | undefined
 }
 
-/** A change of state played as the type's own move (a character, DESIGN-3 §17), its states on a clock. */
+/** A change of state played as the type's own move (as a character does), its states on a clock. */
 export interface Played<M> {
   readonly duration: Duration.Duration
   readonly at: (time: Duration.Input) => Effect.Effect<M, never, Text.TextMetrics>

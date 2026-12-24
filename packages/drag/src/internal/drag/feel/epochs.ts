@@ -1,11 +1,11 @@
 /**
- * Each epoch's start, as a law reads it off the previews (drag-semantics §3 and §4): the press's at epoch 0; after a
- * switch or a chain step, the state the spec before it reaches that the epoch's `matchId` names next, the keys of the
- * starts passed through coming first, joined by `>`; after going back through a chain, the start passed through that
- * the `matchId` names. Each start is drawn by the law, through the target's own `render`, from the start before it, as
- * the engine draws the state a switch goes on from. A law walking the drag keeps the spec each epoch goes on with
- * (`Session.spec`, read settled in that epoch); a start whose epoch, or one before it, it never saw settled is not
- * known, nor one past the press where the target keys no state. Plain, apart from the renders it draws.
+ * Each epoch's start, as a law reads it off the previews: the press's at epoch 0; after a switch or a chain step, the
+ * state the spec before it reaches that the epoch's `matchId` names next, the keys of the starts passed through coming
+ * first, joined by `>`; after going back through a chain, the start passed through that the `matchId` names. Each start
+ * is drawn by the law, through the target's own `render`, from the start before it, as the engine draws the state a
+ * switch goes on from. A law walking the drag keeps the spec each epoch goes on with (`Session.spec`, read settled in
+ * that epoch); a start whose epoch, or one before it, it never saw settled is not known, nor one past the press where
+ * the target keys no state. Plain, apart from the renders it draws.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -25,8 +25,8 @@ export interface Start<S, A> {
   readonly state: S
   readonly scene: Scene.Scene
   /**
-   * What a drop on the start itself lands (drag-semantics §5): the switch's action, after those before it where the
-   * target chains (`Target.chain`); none at the press.
+   * What a drop on the start itself lands: the switch's action, after those before it where the target chains
+   * (`Target.chain`); none at the press.
    */
   readonly before: Option.Option<A>
   /** What the epoch's spec reaches, as a preview names it: chained after `before` where the target chains. */

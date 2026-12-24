@@ -1,6 +1,6 @@
 /**
- * What the program an agent talks to can do, after shopify's `inspectCapabilityManifest`: each optional service,
- * provided or not, and how many types it serves. The MCP server's instructions and `guide`'s advice say it in words.
+ * What the program an agent talks to can do: each optional service, provided or not, and how many types it serves. The
+ * MCP server's instructions and `guide`'s advice say it in words.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Assets from "@effect-diagram/render/Assets"

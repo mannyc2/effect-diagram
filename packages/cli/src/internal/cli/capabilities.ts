@@ -1,9 +1,9 @@
 /**
- * What the command can do here (PAT-03), after shopify's `inspectCapabilityManifest`: each optional capability, found
- * or not. `png` and `assets` are the agent's (`Agent.capabilities`); `fonts` is faces beyond the bundled default face,
- * which every host has; `ffmpeg` is looked for on PATH and never required, as only `render --to mp4|webm|mov` runs it.
- * `types` says them on stderr after its list. `doctor` says them with the types served and the config read, and tries
- * a rasterizer it finds on one pixel, so a resvg that is not installed shows before the first PNG.
+ * What the command can do here (PAT-03): each optional capability, found or not. `png` and `assets` are the agent's
+ * (`Agent.capabilities`); `fonts` is faces beyond the bundled default face, which every host has; `ffmpeg` is looked
+ * for on PATH and never required, as only `render --to mp4|webm|mov` runs it. `types` says them on stderr after its
+ * list. `doctor` says them with the types served and the config read, and tries a rasterizer it finds on one pixel, so
+ * a resvg that is not installed shows before the first PNG.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"

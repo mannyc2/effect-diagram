@@ -11,7 +11,7 @@
  * - The words a `describe` says, one way for every type: `says` (the head, counts, names and lines), with `counted`,
  *   `listed` and `namesOf`.
  * - A drawing as a visual of its parts (`partsOf`, each leaf sized as a `Sizing` says), and a drawing given as one
- *   (`pictured`: flowchart, sequence and pie draw theirs so).
+ *   (`pictured`: flowchart draws its own so).
  *
  * @since 1.0.0
  */

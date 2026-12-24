@@ -141,13 +141,13 @@ const _Metrics = /*#__PURE__*/ (() =>
     }),
     /** The legible floor in CSS px: fitting never draws text smaller. The default is 12. */
     minText: floor,
-    /** Widths past which a type stops stretching (r11: gantt 1200, XY 960); extra room becomes margin. */
+    /** Widths past which a type stops stretching (gantt 1200, XY 960); extra room becomes margin. */
     maxWidth: Schema.Record(Schema.String, room),
     /** The width a drawing gets when a draw gives none, in CSS px (near today's 816 in `standard`); `maxWidth` caps. */
     readingWidth: room
   }))()
 
-/** The half of a look that changes layout. Names and values follow r11's `look-tokens.json`. */
+/** The half of a look that changes layout. */
 export interface Metrics extends Of<typeof _Metrics> {}
 
 const MetricsSchema: Schema.Codec<Metrics> = _Metrics
@@ -208,8 +208,8 @@ const _Palette = /*#__PURE__*/ (() =>
   }))()
 
 /**
- * The half of a look that only paints: colours named by the contrast job they do (r11). Every text pair passes
- * 4.5:1 and APCA |Lc| >= 60, every line that identifies something 3:1, in light and dark (0 failures, r11).
+ * The half of a look that only paints: colours named by the contrast job they do. Every text pair passes 4.5:1 and APCA
+ * |Lc| >= 60, every line that identifies something 3:1, in light and dark.
  */
 export interface Palette extends Of<typeof _Palette> {}
 
@@ -413,12 +413,10 @@ const _TypeOverride = /*#__PURE__*/ (() => {
   }).annotate({ identifier: "LookTypeOverride" })
 })()
 
-/**
- * The Schema of an override: one type's, and overrides by type one level deep, as a look's `types` hold them (B5).
- */
 /** One type's override, typed as an `Override` (its `types` never there), for a look's `types`. */
 const TypeOverrideSchema: Schema.Codec<Override, unknown> = _TypeOverride
 
+/** The Schema of an override: one type's, and overrides by type one level deep, as a look's `types` hold them (B5). */
 export const OverrideSchema: Schema.Codec<Override, unknown> =
   /*#__PURE__*/ (() =>
     Schema.Struct({ ..._TypeOverride.fields, types: opt(Schema.Record(Schema.String, _TypeOverride)) })

@@ -1,10 +1,10 @@
 /**
- * A board as a film's host (DESIGN-3 §15): its parts as the page, its view as the screen, and its pointer as the
- * input. The page is the board's scene as a reader would point at it, read again whenever the board's model or scene
- * changes (never on a drag's frames, which are the board's own); the screen is the picture a film shows over the
- * board's view; and a contact reaches the board as a pointer would: a grip is `Down`, the held point each frame a
- * `Move`, a drop `Up`, a press `Down` then `Up`, a hover a `Move`. A drop that names a part to land in is checked
- * against the board's model once the board has handled it: a part its model puts elsewhere fails the drop (§11).
+ * A board as a film's host: its parts as the page, its view as the screen, and its pointer as the input. The page is
+ * the board's scene as a reader would point at it, read again whenever the board's model or scene changes (never on a
+ * drag's frames, which are the board's own); the screen is the picture a film shows over the board's view; and a
+ * contact reaches the board as a pointer would: a grip is `Down`, the held point each frame a `Move`, a drop `Up`, a
+ * press `Down` then `Up`, a hover a `Move`. A drop that names a part to land in is checked against the board's model
+ * once the board has handled it: a part its model puts elsewhere fails the drop.
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"

@@ -44,7 +44,7 @@ export interface Pressed<S, A, R, E> {
   /**
    * The press's offset from the grabbed point, in the scene's space (none where the pressed scene draws no grab): a
    * line grabbed by an end, pressed along it, holds that end that far from the pointer, and the engine reads the
-   * grabbed point there, the pointer less the offset, as `Drag.targetOf` answers (drag-semantics §7).
+   * grabbed point there, the pointer less the offset, as `Drag.targetOf` answers.
    */
   readonly offset: Point
   readonly spec: Drag.Spec<S, A>

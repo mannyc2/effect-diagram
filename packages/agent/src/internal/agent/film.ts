@@ -1,11 +1,11 @@
 /**
- * A film written as data, planned (DESIGN-3 §5, §16): each line of its cast an actor of a type served
- * (`Actor.make`), its script read against the facts that type understands and planned on the page the film names,
- * at its rate; then the page's scroll, and the camera, which watches the cast and rides the scroll. Every mistake is
- * a Problem at its place in the film, never a failure: a line whose type isn't served is left out, a first state is
- * salvaged, and an entry that doesn't read is left out of its script. The film the lines make is what `film_sheet`
- * draws stills of and the CLI's `film` command records; its frames are audited as a timeline's are (`Motion.audit`),
- * and what they show (text too small to read, or cut by the frame) is among its Problems, at the line that draws it.
+ * A film written as data, planned: each line of its cast an actor of a type served (`Actor.make`), its script read
+ * against the facts that type understands and planned on the page the film names, at its rate; then the page's scroll,
+ * and the camera, which watches the cast and rides the scroll. Every mistake is a Problem at its place in the film,
+ * never a failure: a line whose type isn't served is left out, a first state is salvaged, and an entry that doesn't
+ * read is left out of its script. The film the lines make is what `film_sheet` draws stills of and the CLI's `film`
+ * command records; its frames are audited as a timeline's are (`Motion.audit`), and what they show (text too small to
+ * read, or cut by the frame) is among its Problems, at the line that draws it.
  */
 import * as Actor from "@effect-diagram/core/Actor"
 import * as Diagram from "@effect-diagram/core/Diagram"

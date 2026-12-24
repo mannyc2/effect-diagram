@@ -1,8 +1,8 @@
 /**
  * The catalog's moves: only what the engine that drew the scene meets. On a layered drawing, the places it keeps in
- * place (U-recommended: another place in the part's rank, or a later rank before any of its lines' far ends); a free
- * engine's pin; a sequence engine's places in reading order; a grid's cells. Each writes layout rules into the model,
- * never touching a bystander's. Plain.
+ * place (another place in the part's rank, or a later rank before any of its lines' far ends); a free engine's pin; a
+ * sequence engine's places in reading order; a grid's cells. Each writes layout rules into the model, never touching a
+ * bystander's. Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
@@ -126,7 +126,7 @@ const bandsOf = (placed: ReadonlyArray<Placed>, flow: Axis) => {
 /**
  * A layered drawing's moves that the layout meets in place: another place in the part's rank (`Order` across), or a
  * place in a later rank that still comes before every part its lines lead to (`Rank` same, then `Order`). A rank the
- * longest path would not put the part in reflows the drawing, so it is not offered (U-recommended).
+ * longest path would not put the part in reflows the drawing, so it is not offered.
  */
 const layeredSpecs = <M>(cx: Context, home: Scene.Box): ReadonlyArray<Spec<M>> => {
   const dir = directionOf(cx.rec, cx.scene)

@@ -8,11 +8,11 @@
  * - `Figure` is a static diagram that re-forms when its box resizes, animating between forms.
  *
  * The views paint inline (`fill:var(--ed-accent,#3764cd)`, both schemes through `light-dark()` for `auto` and
- * `attribute`), not with classes in a `style` element: happy-dom fails to hydrate one inside an `svg` (s1 F7; Chrome
- * 158 hydrates it). Gradients, patterns, filters and clips sit in the view's own `<defs>`, each id (`ed-fx-…`) a
- * hash of what it draws with its colours resolved, so views on one page share a definition only where they draw the
- * same, and a dark view never takes a light one's. Under `attribute`, each view brings the one rule for a dark
- * `data-theme` beside its drawing: in its own box, and `DiagramView` in a `span` that draws no box (`display:contents`).
+ * `attribute`), not with classes in a `style` element: happy-dom fails to hydrate one inside an `svg` (Chrome 158
+ * hydrates it). Gradients, patterns, filters and clips sit in the view's own `<defs>`, each id (`ed-fx-…`) a hash of
+ * what it draws with its colours resolved, so views on one page share a definition only where they draw the same, and a
+ * dark view never takes a light one's. Under `attribute`, each view brings the one rule for a dark `data-theme` beside
+ * its drawing: in its own box, and `DiagramView` in a `span` that draws no box (`display:contents`).
  *
  * @stability experimental
  * @since 1.0.0

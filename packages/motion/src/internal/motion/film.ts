@@ -1,15 +1,15 @@
 /**
- * The film loop, written once over a host's services (DESIGN-3 §15): a frame is every line drawn at its time, placed
- * in the page's space and scrolled with it, under the camera. `perform` plays a film on a host in real time on the
- * `Clock`; `record` holds the page's time and, for each frame, shows it, performs the contacts due on it, steps the
- * page's time to the frame's and captures the result. Because the order is the library's, a contact lands on its own
- * frame on every host, and so does what the page does with it. The rules are the film's to give: a frame's time, the
- * frame that first shows a time and the one showing it once it has come (`timeOf`, `indexOf`, `indexAt`), and the
- * input due on a frame (`inputsOn`), so a cast that answers the film's input itself reads them rather than copies them.
+ * The film loop, written once over a host's services: a frame is every line drawn at its time, placed in the page's
+ * space and scrolled with it, under the camera. `perform` plays a film on a host in real time on the `Clock`; `record`
+ * holds the page's time and, for each frame, shows it, performs the contacts due on it, steps the page's time to the
+ * frame's and captures the result. Because the order is the library's, a contact lands on its own frame on every host,
+ * and so does what the page does with it. The rules are the film's to give: a frame's time, the frame that first shows
+ * a time and the one showing it once it has come (`timeOf`, `indexOf`, `indexAt`), and the input due on a frame
+ * (`inputsOn`), so a cast that answers the film's input itself reads them rather than copies them.
  *
- * Off a host, a film plays as a timeline does (DESIGN-3 §16): `framesOf` gives its own frames as scenes, paced on the
- * `Clock` or pulled, and `playOf` seeks it at any stream of times (`Motion.frames`, `Motion.play`). A timeline or a
- * transition is cast beside the lines, its camera folded into its groups so the film draws it as it draws itself.
+ * Off a host, a film plays as a timeline does: `framesOf` gives its own frames as scenes, paced on the `Clock` or
+ * pulled, and `playOf` seeks it at any stream of times (`Motion.frames`, `Motion.play`). A timeline or a transition is
+ * cast beside the lines, its camera folded into its groups so the film draws it as it draws itself.
  */
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Geometry from "@effect-diagram/scene/Geometry"

@@ -45,8 +45,8 @@ export const anchorPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Po
 
 /**
  * The key the held part goes by in a preview: the shown state's word for it, its action applied to `held.state` (the
- * case's, or after a rebase the edit's). Until the shown state's render lands (drag-semantics §5) an unsettled preview
- * may still show the start's scene, which draws the part under the press's key.
+ * case's, or after a rebase the edit's). Until the shown state's render lands an unsettled preview may still show the
+ * start's scene, which draws the part under the press's key.
  */
 export const heldIn = <S, A, R, E>(
   held: Pick<Ctx<S, A, R, E>, "target" | "part" | "grab" | "state">,

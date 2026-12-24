@@ -198,7 +198,7 @@ export const hit: {
   (scene: Scene, at: Point, slop?: number): Option.Option<Mark> => Option.fromUndefinedOr(Marks.hit(scene, at, slop))
 )
 
-/** The marks within `radius` of a point, nearest first, each with its `distance` from the point (R-CHAR-05). */
+/** The marks within `radius` of a point, nearest first, each with its `distance` from the point. */
 export const near: {
   (at: Point, radius: number): (scene: Scene) => ReadonlyArray<{ readonly mark: Mark; readonly distance: number }>
   (scene: Scene, at: Point, radius: number): ReadonlyArray<{ readonly mark: Mark; readonly distance: number }>
@@ -230,7 +230,7 @@ export const trace: {
   (self: Mark, direction: Point, options?: Traces.TraceOptions): Option.Option<Point>
 } = /*#__PURE__*/ dual((args) => isMark(args[0]), Traces.trace)
 
-/** The distance from a point to a mark's outline; 0 inside a closed shape, and at least its clip's (R-CHAR-05). */
+/** The distance from a point to a mark's outline; 0 inside a closed shape, and at least its clip's. */
 export const distance: {
   (at: Point): (mark: Mark) => number
   (mark: Mark, at: Point): number
@@ -284,10 +284,10 @@ export const outline: {
 } = /*#__PURE__*/ dual((args) => isMark(args[0]), Outlines.outline)
 
 /**
- * A point along an outline by arc length (R-CHAR-08): at a distance in px or a share of the length, with the unit
- * tangent and its angle in degrees, so equal steps move at even speed. "30% along the edge from A to B" (R-CHAR-02)
- * is `pointAt(outline(edge), { share: 0.3 })`. The contours are walked one after the other, as listed. The
- * arc-length table is built once per contour.
+ * A point along an outline by arc length: at a distance in px or a share of the length, with the unit tangent and its
+ * angle in degrees, so equal steps move at even speed. "30% along the edge from A to B" is
+ * `pointAt(outline(edge), { share: 0.3 })`. The contours are walked one after the other, as listed. The arc-length
+ * table is built once per contour.
  */
 export const pointAt: {
   (
@@ -299,12 +299,12 @@ export const pointAt: {
   ): { readonly point: Point; readonly tangent: Point; readonly angle: number }
 } = /*#__PURE__*/ dual(2, Outlines.pointAt)
 
-/** An outline's length in px, by arc length (R-CHAR-08): its contours' lengths added. */
+/** An outline's length in px, by arc length: its contours' lengths added. */
 export const length: (self: Outline) => number = Outlines.length
 
 /**
  * The stretch of an outline between two shares of its length, a contour per piece: an edge drawn 60%, a line
- * unrolling (R-CHAR-08). A contour wholly inside the stretch stays closed if it was.
+ * unrolling. A contour wholly inside the stretch stays closed if it was.
  */
 export const trim: {
   (from: number, to: number): (self: Outline) => Outline
@@ -327,15 +327,14 @@ export const cubicOutline: (contours: ReadonlyArray<Contour>, fillRule?: "nonzer
   Outlines.cubicOutline
 
 /**
- * A page's boxes as a scene (R-CHAR-04), in viewport or document coordinates: each box a `Rect` whose id and part
- * are the box's id, labelled by its name or text. `hit`, `near`, `anchor`, `surfaces`, `frame` and `parts` work on
- * it as on any drawing.
+ * A page's boxes as a scene, in viewport or document coordinates: each box a `Rect` whose id and part are the box's id,
+ * labelled by its name or text. `hit`, `near`, `anchor`, `surfaces` and `parts` work on it as on any drawing.
  */
 export const fromPage: (boxes: ReadonlyArray<PageBox>, space: "viewport" | "document") => Scene = Plain.fromPage
 
 /**
- * Every addressable part with its key, role, label and box, in reading order and the same for the same model
- * (R-CHAR-07): what a language model picks from instead of inventing coordinates, on a drawing or a page.
+ * Every addressable part with its key, role, label and box, in reading order and the same for the same model: what a
+ * language model picks from instead of inventing coordinates, on a drawing or a page.
  */
 export const parts: (
   scene: Scene
@@ -357,8 +356,8 @@ export const surfaces: (
 ) => ReadonlyArray<{ readonly id: string; readonly from: Point; readonly to: Point }> = Plain.surfaces
 
 /**
- * Marks deformed after layout (R-CHAR-12), by mark id or part key, labels included; nothing is laid out again. A mark
- * in a group is deformed in its group's space.
+ * Marks deformed after layout, by mark id or part key, labels included; nothing is laid out again. A mark in a group is
+ * deformed in its group's space.
  */
 export const deform: {
   (ids: ReadonlyArray<string>, by: Deform): (scene: Scene) => Scene

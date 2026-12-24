@@ -71,8 +71,7 @@ const alone = /*#__PURE__*/ Effect.catchDefect((defect) =>
  * adapter in the order told. A size is begun in its place and not waited for: its layout may take long, and the board
  * drops a stale one for the newest itself. A chord runs the first plugin's that takes it, in place of the last one's
  * run, and gives its words to `say`. As the scope ends, each pointer left pressed is cancelled through the adapter that
- * took it, as the pointer's own cancel would, so a page that drops the view mid-drag leaves its board holding nothing
- * (UNMOUNT_HELD).
+ * took it, as the pointer's own cancel would, so a page that drops the view mid-drag leaves its board holding nothing.
  * @stability experimental
  */
 export const telling = (
@@ -332,8 +331,8 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, told: Told, cl
   page.addEventListener("lostpointercapture", hears("Lost"), { signal })
   // The page scrolled under a still mouse, which fires no move: the mouse's last point again, read against where the
   // box is now. Heard as it comes down to whatever scrolled, the page or a box the board is in, and no other. Chrome
-  // fires the box's `pointerleave` or `pointerover` before it (m2's `ui-events.md`); where no leave came and the box
-  // has left the mouse, the scroll is its leave, but under a press, whose capture keeps it on the box.
+  // fires the box's `pointerleave` or `pointerover` before it; where no leave came and the box has left the mouse, the
+  // scroll is its leave, but under a press, whose capture keeps it on the box.
   const scrolled = (e: Event) => {
     const { mouse } = presses
     if (mouse === undefined || !(e.target instanceof Node && e.target.contains(node))) return

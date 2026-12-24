@@ -238,8 +238,8 @@ interface Code {
 }
 
 /**
- * Marks (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
- * line's, `Scene.outline`) or over `Scene.surfaces`; `from` and `to` trim the path to shares of its length.
+ * Marks (the character) moving at even speed through named scene points, along any outline (a drawn line's,
+ * `Scene.outline`) or over `Scene.surfaces`; `from` and `to` trim the path to shares of its length.
  */
 interface Along extends Code {
   readonly _tag: "Along"
@@ -254,7 +254,7 @@ interface Along extends Code {
 /** What an overlay draws at a time: marks, or a scene, whose groups, palette and defs are drawn with its marks. */
 export type Drawn = Scene.Scene | ReadonlyArray<Scene.Mark>
 
-/** What the caller draws over the scene, ms into the step; `reduced` is its form for less motion (R-CHAR-36). */
+/** What the caller draws over the scene, ms into the step; `reduced` is its form for less motion. */
 interface Overlay extends Code {
   readonly _tag: "Overlay"
   readonly at: (t: number) => Drawn

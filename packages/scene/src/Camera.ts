@@ -7,9 +7,9 @@
  * `camera` takes. A camera is plain data with its own brand (`isCamera`), so a spread keeps it.
  *
  * A `Placement` is where a drawing sits in another space: its origin at `x`, `y`, scaled, then turned `rotate` degrees
- * clockwise about that origin (R-CHAR-03). `toSpace` and `fromSpace` carry points (and outlines) between a drawing
- * and the space it sits in, and `compose` stacks placements, or cameras, one inside another. `Scene.place` makes a
- * placement from a drawing and where its points should land.
+ * clockwise about that origin. `toSpace` and `fromSpace` carry points (and outlines) between a drawing and the space it
+ * sits in, and `compose` stacks placements, or cameras, one inside another. `Scene.place` makes a placement from a
+ * drawing and where its points should land.
  *
  * Board, Stage, Motion and Render share this one camera, from Layer 0.
  *
@@ -196,7 +196,7 @@ export const compose: {
   }
 )
 
-/** A drawing's point, or outline (R-CHAR-17), in the space a placement maps it into (R-CHAR-03). */
+/** A drawing's point, or outline, in the space a placement maps it into. */
 export const toSpace: {
   (point: Point): (placement: Placement) => Point
   (outline: Outline): (placement: Placement) => Outline

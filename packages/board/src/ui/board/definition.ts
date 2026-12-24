@@ -64,9 +64,9 @@ const placings = /*#__PURE__*/ keyed<ReadonlyArray<Placed>>()
 
 /**
  * The page's plugins placed over `adapter` (`placedOf`), the same array for the same adapter and plugins, each told by
- * its id and members (L6): so `plugins.zoomHud()` made again is the same, and a page that calls `BoardView.make` on
- * every render gives the view the same props. A plugin made with arguments (`build`, `cards`,
- * `copy`) is the same only when the page keeps it.
+ * its id and members: so `plugins.zoomHud()` made again is the same, and a page that calls `BoardView.make` on every
+ * render gives the view the same props. A plugin made with arguments (`build`, `cards`, `copy`) is the same only when
+ * the page keeps it.
  * @stability experimental
  */
 export const placedAll = <M>(adapter: Board.ViewAdapter<M>, plugins: ReadonlyArray<BoardPlugin<M>>) =>

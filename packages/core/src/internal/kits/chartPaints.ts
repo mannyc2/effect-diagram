@@ -68,7 +68,7 @@ export interface Paints {
     readonly colour: string
     readonly dash?: ReadonlyArray<number> | undefined
   }>
-  /** A fill under 3:1 on the canvas takes a 1 px edge outline (r11). */
+  /** A fill under 3:1 on the canvas takes a 1 px edge outline. */
   readonly outline: (fill: string) => Scene.Paint
   /**
    * A label's colour on `fill`: the first of the look's text colours that passes 4.5:1 on it in every scheme, else a

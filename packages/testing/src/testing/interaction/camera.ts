@@ -99,8 +99,8 @@ const Spot = /*#__PURE__*/ Schema.Struct({ x: Share, y: Share })
  * A camera input: a wheel, a pinch, or a zoom key. A wheel comes with Control (`ctrl`), Command (`meta`), both or
  * neither. It is often a whole 500 px, which doubles or halves the zoom, or one that tells the rules for a wheel with
  * `ctrl` apart, and so for one with `meta`, which keeps a plain wheel's: a few px, as Chrome sends a trackpad's pinch
- * (row 14 of m2's `ui-events.md`: 1.15 to 4.78 px), and a Mac its two-finger scroll; either side of 13.86 px, where
- * `ctrl`'s cap starts to bind; either side of 100 px, where the cap stops being a notch's and becomes the wheel's own.
+ * (1.15 to 4.78 px), and a Mac its two-finger scroll; either side of 13.86 px, where `ctrl`'s cap starts to bind;
+ * either side of 100 px, where the cap stops being a notch's and becomes the wheel's own.
  */
 const Turn = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Wheel", {

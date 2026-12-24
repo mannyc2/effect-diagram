@@ -1,7 +1,7 @@
 /**
- * What a film needs a page to do, as services a host provides as layers (DESIGN-3 §15). No browser code: a recorded
- * page, a board, the docs site, a browser driven from outside and a test are each a set of layers over these. The
- * public `Host` re-exports them.
+ * What a film needs a page to do, as services a host provides as layers. No browser code: a recorded page, a board, the
+ * docs site, a browser driven from outside and a test are each a set of layers over these. The public `Host` re-exports
+ * them.
  */
 import * as Context from "effect/Context"
 import type * as Duration from "effect/Duration"

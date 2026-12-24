@@ -93,9 +93,9 @@ export const flick = (random: () => number, from: Point, area: Area, frames: num
 
 /**
  * From the press `from` to `at`, the last sample a move of more than `jitter` px, so a match is made at `at` and the
- * drag's tremor is measured from there (drag-semantics §1: within `jitter` px of the press no sample matches): where
- * `at` lies within `jitter` px of the press, out `jitter + 1` px past it, away from the press (rightwards, at the press
- * itself), and back; else straight there, 6 px a sample.
+ * drag's tremor is measured from there (within `jitter` px of the press no sample matches): where `at` lies within
+ * `jitter` px of the press, out `jitter + 1` px past it, away from the press (rightwards, at the press itself), and
+ * back; else straight there, 6 px a sample.
  */
 export const movedTo = (from: Point, at: Point, jitter: number): ReadonlyArray<Point> => {
   const d = hyp(from, at)

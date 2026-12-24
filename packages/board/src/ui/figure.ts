@@ -34,7 +34,7 @@ const isDrawing = (u: unknown): u is Drawing => Predicate.hasProperty(u, "drawin
 const formAt = (d: Drawing, width: number) =>
   Option.getOrElse(Array.findLastIndex(d.drawings, (x, i) => i === 0 || x.from <= width), () => -1)
 
-/** Memoized `Transition.between` pairs so `FigureView` never re-pairs outlines on every 16 ms frame (#24). */
+/** Memoized `Transition.between` pairs, so a `Figure` never pairs its outlines again on every 16 ms frame. */
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const figureTweens = /*#__PURE__*/ new WeakMap<
   Scene.Scene,
@@ -144,7 +144,7 @@ export type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene
 /** How a figure is shown. */
 export interface FigureOptions {
   readonly scheme?: Look.Scheme | undefined
-  /** Re-forms as cuts or cross-fades (R-CHAR-36). Default: the platform's reduced-motion preference. */
+  /** Re-forms as cuts or cross-fades. Default: the platform's reduced-motion preference. */
   readonly reduced?: boolean | undefined
   /**
    * The figure's key among its parent's figures: two figures in one view each need one, and a new key starts the

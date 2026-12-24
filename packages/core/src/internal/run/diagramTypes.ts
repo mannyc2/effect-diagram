@@ -89,7 +89,7 @@ export interface Unmarked<in M> {
   (model: M, part: Part.Ref): boolean
 }
 
-/** What an agent reads before writing a model of this type (d4); `toJsonSchema` supplies the schema. */
+/** What an agent reads before writing a model of this type; `toJsonSchema` supplies the schema. */
 export interface Guide<out M = unknown> {
   readonly use: string
   readonly avoid: string

@@ -173,7 +173,7 @@ const layeredLevel: Engine = /*#__PURE__*/ builtin(layeredFlat, { flowOriented: 
 
 /** Layered (Sugiyama): honours Pin (as rank and order), Order, Rank, Align, Port, Group, Size, Nudge. */
 export const layered: Engine = /*#__PURE__*/ withGroups(layeredLevel)
-/** Rows and columns, with wire sides (today's Architecture placer, ported): honours Pin (to a cell), Order, Align, Port, Group, Size, Nudge. */
+/** Rows and columns, with wire sides: honours Pin (to a cell), Order, Align, Port, Group, Size, Nudge. */
 export const grid: Engine = /*#__PURE__*/ withGroups(
   /*#__PURE__*/ builtin(gridFlat, { wholeGraph: true, rough: ["Order"] })
 )

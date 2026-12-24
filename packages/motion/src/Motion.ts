@@ -18,9 +18,9 @@
  * its camera into the frame's safe box; `audit` says when a camera shrinks text past reading or pushes it out of the
  * safe area.
  *
- * For whatever moves over a drawing (the docs character among them, r10's R-CHAR musts): springs that keep their
- * velocity, split and merge, any clock as a driver, a scoped `player` that can be interrupted and reports what it
- * did, and a reduced form of every transition and timeline, where what moves becomes a cut or a short fade.
+ * For whatever moves over a drawing (the docs character among them): springs that keep their velocity, split and merge,
+ * any clock as a driver, a scoped `player` that can be interrupted and reports what it did, and a reduced form of every
+ * transition and timeline, where what moves becomes a cut or a short fade.
  *
  * Clips (spec 03 §3.5): motion with no place yet (`show`, `reveal`, `animate`, `passingFlash`, `camera`...), grouped
  * (`all`, `seq`, `stagger` by `each` or Manim's `lagRatio`) and added to a timeline at a `Position` (GSAP's grammar:
@@ -30,12 +30,8 @@
  * time: `at` (a `Duration.Input`), `sample` (ms) and `atFrame` (a whole frame at an exact rate), its `manifest` the
  * fonts, images and grain its frames draw.
  *
- * A film (`Film`) plays as a timeline does (DESIGN-3 §16): `frames`, `play` and `audit` take one, each frame a seek
- * of every line; and a timeline plays in a film beside its lines (`Film.cast`).
- *
- * Sources: d2 (match by id then key, cross-type morph, keyframe channels with a Lerp), d3 (Transition, frames as a
- * stream, scenes as streams), d4 (Timeline as data, steps after another or on a word, live append; lay out a build
- * once), d1 (along and reveal for the character).
+ * A film (`Film`) plays as a timeline does: `frames`, `play` and `audit` take one, each frame a seek of every line; and
+ * a timeline plays in a film beside its lines (`Film.cast`).
  *
  * @since 1.0.0
  */
@@ -198,12 +194,12 @@ export interface BuildOptions {
 }
 
 /**
- * Plays a timeline from any clock (R-CHAR-22). A timeline takes a time value only, so any stream of times in ms
- * drives it: `frames` below for real time and video, the presenter's scroll driver (progress times `duration`),
- * or the times a test chooses. Each time is a seek.
+ * Plays a timeline from any clock. A timeline takes a time value only, so any stream of times in ms drives it: `frames`
+ * below for real time and video, the presenter's scroll driver (progress times `duration`), or the times a test
+ * chooses. Each time is a seek.
  *
- * A film plays the same way (DESIGN-3 §16): each time a seek of every line, drawn as `Film.frame` draws it, with the
- * film's requirements. Unstable as `Film` is, since it takes one; a timeline plays as it did.
+ * A film plays the same way: each time a seek of every line, drawn as `Film.frame` draws it, with the film's
+ * requirements. Unstable as `Film` is, since it takes one; a timeline plays as it did.
  * @stability unstable
  */
 export const play: {
@@ -218,13 +214,12 @@ export const play: {
 )
 
 /**
- * Frames of a timeline at `fps` (R-CHAR-22): paced by Effect's `Clock`, which is real time on a page and a
- * `TestClock` in a test, or with `paced: false` every frame as fast as it is pulled: a video's frames at a fixed
- * rate.
+ * Frames of a timeline at `fps`: paced by Effect's `Clock`, which is real time on a page and a `TestClock` in a test,
+ * or with `paced: false` every frame as fast as it is pulled: a video's frames at a fixed rate.
  *
- * A film's frames are its own (DESIGN-3 §16): at its rate unless `fps` is given, frame `i` at `i / rate` up to the one
- * showing its end, as `Film.length` counts them and `Film.record` takes them; each a seek of every line, paced or
- * pulled the same way. Unstable as `Film` is, since it takes one; a timeline's frames are as they were.
+ * A film's frames are its own: at its rate unless `fps` is given, frame `i` at `i / rate` up to the one showing its
+ * end, as `Film.length` counts them and `Film.record` takes them; each a seek of every line, paced or pulled the same
+ * way. Unstable as `Film` is, since it takes one; a timeline's frames are as they were.
  * @stability unstable
  */
 export const frames: {
@@ -250,9 +245,9 @@ export interface FramesOptions {
 type Fade = { readonly fade?: Duration.Input | undefined }
 
 /**
- * The same motion for readers who ask for less (R-CHAR-36): end states unchanged; movement, large scaling and
- * camera moves become cuts or cross-fades of `fade` (a `Duration.Input`; a number is ms; default 150 ms); opacity and
- * colour changes stay; overlays play their `reduced` form. Apply it when the platform asks (the presenter reads the preference), or force it
+ * The same motion for readers who ask for less: end states unchanged; movement, large scaling and camera moves become
+ * cuts or cross-fades of `fade` (a `Duration.Input`; a number is ms; default 150 ms); opacity and colour changes stay;
+ * overlays play their `reduced` form. Apply it when the platform asks (the presenter reads the preference), or force it
  * either way. A page that reduces only transitions takes `Transition.reduced` (`@effect-diagram/morph`).
  */
 export const reduced: {

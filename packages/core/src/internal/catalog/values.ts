@@ -1,7 +1,7 @@
 /**
  * A value along a type's scale (a collection's `value`: `"value"`, `"values/0"` or `["x", "y"]`): a `vary` with no
  * guess, drawn exact and dropped rounded. A type that writes its own value drags uses `valueSpec`
- * (`DragTarget.valueSpec`). Moved from v1's drag (B7). Plain.
+ * (`DragTarget.valueSpec`). Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"

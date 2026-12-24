@@ -1,8 +1,8 @@
 /**
- * A character's changes on the live board (DESIGN-3 §17): a switch of its drag's state, its drop and its way home play
- * as its own move (`Diagram.DragTarget.move`), each state of the move drawn as the drag draws its states, where a plain
- * type cross-fades the two drawings (`play.ts`). A state that moves with the pointer shows as it comes. For a reader
- * who asks for less motion, or with `animate: false`, a character plays as a plain type does: it has no mover.
+ * A character's changes on the live board: a switch of its drag's state, its drop and its way home play as its own move
+ * (`Diagram.DragTarget.move`), each state of the move drawn as the drag draws its states, where a plain type
+ * cross-fades the two drawings (`play.ts`). A state that moves with the pointer shows as it comes. For a reader who
+ * asks for less motion, or with `animate: false`, a character plays as a plain type does: it has no mover.
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Drag from "@effect-diagram/drag/Drag"

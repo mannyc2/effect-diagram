@@ -41,7 +41,7 @@ interface Step<A> {
 
 /**
  * Each continuous preview, settled or not, with the last settled one before it in its epoch, none but continuous ones
- * between: the last whose scene stands for its state (an unsettled preview's need not yet: drag-semantics §5).
+ * between: the last whose scene stands for its state (an unsettled preview's need not yet).
  */
 const sinceSettled = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<Step<A>> => {
   const out: Array<Step<A>> = []
@@ -112,10 +112,10 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
  * A frame shows no more than the pointer explains, with the fade it pays for: from the last settled continuous preview
  * in an epoch to each continuous preview after it, settled or not (`sinceSettled`), no mark changes more than `glides`
  * allows over the pointer's move (twice the listed rate, half a px, and what two it passes and cannot tell apart
- * change), which a continuous match may show at once, unfaded, as it tracks the pointer (JOIN_FADES), and the share of
- * a whole fade the pointer pays for over that move and its time (`admitted`), counted as the scene's diagonal as
- * `still` counts it. What moves marks further than the pointer explains fades in over the scene on screen as the
- * pointer pays (drag-semantics §5), and a frame that shows more of it, while its renders run too, jumps.
+ * change), which a continuous match may show at once, unfaded, as it tracks the pointer, and the share of a whole fade
+ * the pointer pays for over that move and its time (`admitted`), counted as the scene's diagonal as `still` counts it.
+ * What moves marks further than the pointer explains fades in over the scene on screen as the pointer pays, and a frame
+ * that shows more of it, while its renders run too, jumps.
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   kept(
@@ -229,11 +229,11 @@ const twinReach = (anchors: ReadonlyArray<Point>, p: Point): number => {
 /**
  * At rest `settleFrames` samples at each of `ends`, past the anchors, a settled continuous preview that shows a state
  * its epoch's spec does not list (a vary's numbers, a blend by its join) is that state's render, drawn from the
- * epoch's own start (`drawShown`), landed and faded in (drag-semantics §5): every mark within half a screen px of where
- * the render draws it, the held part too, which past the numbers' reach stays where they stop (§7). Read at rest, not
- * on every settled frame, which may still be fading a landing in (law 2); a state that cannot be drawn so is
- * `statesGlide`'s to count. A held part the engine floats (`Driver.floats`, `withFloating`) is drawn on the pointer
- * instead: its grabbed point within half a px of it, every other mark where the render draws it (spec 04 §4.1 item 4).
+ * epoch's own start (`drawShown`), landed and faded in: every mark within half a screen px of where the render draws
+ * it, the held part too, which past the numbers' reach stays where they stop. Read at rest, not on every settled frame,
+ * which may still be fading a landing in (law 2); a state that cannot be drawn so is `statesGlide`'s to count. A held
+ * part the engine floats (`Driver.floats`, `withFloating`) is drawn on the pointer instead: its grabbed point within
+ * half a px of it, every other mark where the render draws it (spec 04 §4.1 item 4).
  */
 const drawnAtRest = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,

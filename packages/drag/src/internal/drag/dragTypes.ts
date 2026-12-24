@@ -71,7 +71,7 @@ export interface PointerSample {
   readonly seq: number
   /**
    * The samples the host merged into this one (`getCoalescedEvents`): each is matched in turn, then `at`, as the
-   * samples it merges would be (law 12), and they feed the velocity.
+   * samples it merges would be (spec 04's law 12), and they feed the velocity.
    */
   readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
 }

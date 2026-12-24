@@ -7,8 +7,8 @@
  * made again on the new one. Whatever the transaction's exit, the state is published from what it left
  * (`committing`), so an interrupt anywhere leaves the state and the document agreeing and the board taking changes.
  *
- * Why no lock: `v2/p4-board` ran every commit under a `Semaphore(1)` with `accept` inside it, so its compare-and-set
- * could never contend, and a commit interrupted between its `TxRef` and its state left every later edit refused.
+ * Why no lock: with every commit under a `Semaphore(1)` and `accept` inside it, the compare-and-set could never
+ * contend, and a commit interrupted between the `TxRef` and the state would leave every later edit refused.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
@@ -212,9 +212,9 @@ const mended = <M, E>(live: Live<M, E>, s: On<M>, patch: Patch.Patch, refused: R
 
 /**
  * An edit with the bindings' reactions landed in it, round by round up to `ROUNDS`: one patch and one inverse, so the
- * edit and what it made the bindings do land in one commit and one undo step. (`v2/p4-board` landed each round as a
- * commit of its own and merged it into the edit's step only while the history was below its cap.) Each round the
- * bindings react in, a mend's too, is counted on the change's tally.
+ * edit and what it made the bindings do land in one commit and one undo step. (A commit for each round, merged into the
+ * edit's step, would stay apart once the history is at its cap.) Each round the bindings react in, a mend's too, is
+ * counted on the change's tally.
  */
 const reacted = <M, E>(
   live: Live<M, E>,

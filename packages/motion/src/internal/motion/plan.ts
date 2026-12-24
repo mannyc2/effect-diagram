@@ -1,8 +1,8 @@
 /**
- * How a line is made (DESIGN-3 §6): the page read once; the facts folded by `update`; a move between each two states
- * from the manner, told the room the scene leaves; each fact's time pinning one moment of its move, moved to the
- * first frame at or after it; the lengths fitted so every pinned moment lands there; layers on tracks of their own.
- * A seam's failure is a Problem at its fact, with the thesis's blend in its place. The line seeks by replay.
+ * How a line is made: the page read once; the facts folded by `update`; a move between each two states from the manner,
+ * told the room the scene leaves; each fact's time pinning one moment of its move, moved to the first frame at or after
+ * it; the lengths fitted so every pinned moment lands there; layers on tracks of their own. A seam's failure is a
+ * Problem at its fact, with the thesis's blend in its place. The line seeks by replay.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Geometry from "@effect-diagram/scene/Geometry"

@@ -1,6 +1,6 @@
 /**
- * Random valid edits of a model (the test kits, U-recommended), for property tests of an app's own edit handling.
- * `edits` exposes `effect/Arbitrary`, which Effect 4 marks unstable.
+ * Random valid edits of a model, for property tests of an app's own edit handling. `edits` exposes `effect/Arbitrary`,
+ * which Effect 4 marks unstable.
  *
  * @stability unstable
  * @since 1.0.0
@@ -26,7 +26,7 @@ export interface Edit<M> {
 }
 
 const Choice = Pick255
-/** One edit's choices, each counted round the places there are (today's TestStates). */
+/** One edit's choices, each counted round the places there are. */
 const Choices = /*#__PURE__*/ Schema.Struct({ kind: Choice, part: Choice, given: Choice, to: Choice })
 
 /** `id` if no part holds it, else `id_2`, `id_3` and on; ids keep only the characters `Part.Id` allows. */
@@ -107,11 +107,11 @@ const edit = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, donor: Rec, c: typ
 const ChoicesArbitrary = /*#__PURE__*/ Arbitrary.schema(Choices)
 
 /**
- * Random edits of a model, for property tests of an app's own edit handling (today's TestStates): at most `count`
- * (default 8), each a patch that `Patch.apply` applies to the model the edits before it leave and that checks
- * there, given with that model. What an edit adds or sets comes from a model `arbitrary` draws, so it is the
- * Schema's own, its references connected by the checker's fixes; an edit no part allows is left out. A failing
- * property shrinks to fewer edits, each nearer the first kind (an add) and the first part.
+ * Random edits of a model, for property tests of an app's own edit handling: at most `count` (default 8), each a patch
+ * that `Patch.apply` applies to the model the edits before it leave and that checks there, given with that model. What
+ * an edit adds or sets comes from a model `arbitrary` draws, so it is the Schema's own, its references connected by the
+ * checker's fixes; an edit no part allows is left out. A failing property shrinks to fewer edits, each nearer the first
+ * kind (an add) and the first part.
  * @stability unstable
  */
 export const edits = <M, E>(

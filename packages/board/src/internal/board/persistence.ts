@@ -1,13 +1,13 @@
 /**
  * Where a board keeps its commits (`Board.Persistence`): each change to the model or the look, with its time on the
  * replica's hybrid logical clock, appended as it lands; and every entry kept, in clock order, then each new one as it
- * comes. The board reads the service optionally (PAT-03); `layerMemory` keeps the entries in memory, and M3's event
- * log keeps them in an Effect `EventLog`.
+ * comes. The board reads the service optionally (PAT-03); `layerMemory` keeps the entries in memory, and
+ * `EventLog.layer` keeps them in an Effect `EventLog`.
  *
  * The memory store subscribes before it reads: its append and a reader's subscribe-and-read are each one transaction,
  * so an entry appended while a reader starts is either among the kept ones the reader reads or in its subscription,
- * never both and never neither. `v2/p4-board`'s store read the kept entries first and subscribed only once they were
- * told, and lost every entry appended in between.
+ * never both and never neither. A store that read the kept entries first and subscribed only once they were told would
+ * lose every entry appended in between.
  */
 import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Array from "effect/Array"

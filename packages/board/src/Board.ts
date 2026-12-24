@@ -1,10 +1,11 @@
 /**
  * A board is a live diagram session, headless: its document (model, look, version, clock and history) in one `TxRef`
- * that every change commits to in one transaction, the state a view reads in a SubscriptionRef published from it, an
- * unbounded mailbox that never drops a pointer event, a bounded bus of events, and a stream of frames. Every change, to
- * the model or to the look, is a Patch; undo applies the inverse; the page may veto any change before it lands, and
- * its veto runs outside the commit, so two changes can contend: one made against a `base` the board has moved past is
- * refused, one made against the document now is made again on the new one. A host's `Persistence` keeps each commit.
+ * that every change commits to in one transaction, the state a view reads in a SubscriptionRef published from it, a
+ * mailbox in which an input waits for room and none is dropped, a bounded bus of events, and a stream of frames. Every
+ * change, to the model or to the look, is a Patch; undo applies the inverse; the page may veto any change before it
+ * lands, and its veto runs outside the commit, so two changes can contend: one made against a `base` the board has
+ * moved past is refused, one made against the document now is made again on the new one. A host's `Persistence` keeps
+ * each commit.
  *
  * The session needs no DOM and no Effect UI, so it lives outside `effect-diagram/ui`, which renders it
  * (`BoardView`); `TestSession` in `effect-diagram/testing` drives it on the TestClock, through `makeRecorded`.
@@ -34,12 +35,9 @@
  * as its own move (`Drag.Target.move`, a character's manner) plays a switch of state, a drop and the way home as that
  * move instead, for as long as the move lasts; the pointer, moving a `vary` or a `between`, cuts it.
  *
- * A board is also a film's host and one of a film's cast (DESIGN-3 §15, §9 item 7): `page` reads its parts as the
- * page a line plans on, `host` adds its view as the screen and its pointer as the input, and `cast` draws it in a
- * film at any time, as a board like it, given the film's inputs, shows it.
- *
- * Sources: d3 (session with SubscriptionRef, mailbox, PubSub, versioned patches, veto, restyle by patch, resize
- * re-forms), d2 (drag states drive gestures), d4 (snapshot for agents), s1 (the session), today's board (motion).
+ * A board is also a film's host and one of a film's cast: `page` reads its parts as the page a line plans on, `host`
+ * adds its view as the screen and its pointer as the input, and `cast` draws it in a film at any time, as a board like
+ * it, given the film's inputs, shows it.
  *
  * @since 1.0.0
  */
@@ -185,22 +183,21 @@ export const bailToMark: {
 } = /*#__PURE__*/ dual(2, <M>(self: Board<M>, name: string): Effect.Effect<void> => self.bailToMark(name))
 
 /**
- * A board's parts as a page (DESIGN-3 §15): each part's box and label, the top of each box a surface, the whole
- * scene in view, read again whenever the board's model or scene changes (an edit, a drop, a re-form), never on a
- * drag's frames. Under a `name`, a part is `name#key` (`flow#nodes/review`), as a page with several boards names them.
+ * A board's parts as a page: each part's box and label, the top of each box a surface, the whole scene in view, read
+ * again whenever the board's model or scene changes (an edit, a drop, a re-form), never on a drag's frames. Under a
+ * `name`, a part is `name#key` (`flow#nodes/review`), as a page with several boards names them.
  *
  * @stability unstable
  */
 export const page: <M>(board: Board<M>, options?: PageOptions) => Layer.Layer<Page.Page> = Hosts.page
 
 /**
- * A board as a film's host (DESIGN-3 §15): its parts as the page (`page`), its view as the screen (each frame's
- * picture shown over the board, in the board's space, as `BoardView` draws it), and its pointer as the input. A grip
- * is `Down`, the held point each frame a `Move`, a drop `Up`, a press `Down` then `Up` (once a click), a hover a
- * `Move`; a contact with no point touches the middle of its part. A drop that names a part to land in is checked once
- * the board has handled it: where the board's model puts the part elsewhere (by its parent field), the drop fails with
- * a `HostError`, which a live line reports as `script/input` at its fact (§11). A board takes no typing and doesn't
- * scroll: those contacts fail.
+ * A board as a film's host: its parts as the page (`page`), its view as the screen (each frame's picture shown over the
+ * board, in the board's space, as `BoardView` draws it), and its pointer as the input. A grip is `Down`, the held point
+ * each frame a `Move`, a drop `Up`, a press `Down` then `Up` (once a click), a hover a `Move`; a contact with no point
+ * touches the middle of its part. A drop that names a part to land in is checked once the board has handled it: where
+ * the board's model puts the part elsewhere (by its parent field), the drop fails with a `HostError`, which a live line
+ * reports as `script/input` at its fact. A board takes no typing and doesn't scroll: those contacts fail.
  *
  * @stability unstable
  */
@@ -210,13 +207,13 @@ export const host: <M>(
 ) => Layer.Layer<Page.Page | Host.Screen | Host.Input> = Hosts.host
 
 /**
- * A board as one of a film's cast (DESIGN-3 §9 item 7, §11), drawn under the lines acting on it: at any time, the
- * board as it shows then, answering those lines' inputs as `Film.perform` sends them to a host and a live board
- * answers `host`'s. A grip presses it, the part held is carried to its holder's point on each frame, the first move
- * past the slop starts the part's drag, and a drop lands what the drag shows through the board's checks and its
- * `accept`. The frames are those a board like it, made as it stands when the cast is, shows on a clock the film steps,
- * each read once every render has landed: worked out once, the first time one is asked for, so the film gives the same
- * frame for the same time in any order. The board itself is not changed.
+ * A board as one of a film's cast, drawn under the lines acting on it: at any time, the board as it shows then,
+ * answering those lines' inputs as `Film.perform` sends them to a host and a live board answers `host`'s. A grip
+ * presses it, the part held is carried to its holder's point on each frame, the first move past the slop starts the
+ * part's drag, and a drop lands what the drag shows through the board's checks and its `accept`. The frames are those a
+ * board like it, made as it stands when the cast is, shows on a clock the film steps, each read once every render has
+ * landed: worked out once, the first time one is asked for, so the film gives the same frame for the same time in any
+ * order. The board itself is not changed.
  *
  * @stability unstable
  */

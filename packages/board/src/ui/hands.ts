@@ -5,26 +5,26 @@
  * nothing else (`make`). With no DOM the mount cannot run, and each hand tells the board what the mount would
  * (`heard`), its pointers through the mount's own `presses.ts`.
  *
- * Recorded in headless Chrome 151 (m2's `ui-events.md`): a mouse goes to a point, to hover there or before it presses
- * there, in a move with no button held (`buttons` 0, `button` -1), a `pointerover` before it where it comes onto the
- * box. A press, a mouse's or a finger's, captures its pointer, which shows at its next event (`gotpointercapture`); each
- * move while pressed holds the main button (`buttons` 1, `button` -1), and lists the points the browser merged into it
- * and then its own (`getCoalescedEvents`), each stamped when it happened (`timeStamp`, on the page's clock); the release
- * is a `pointerup` and at once a `lostpointercapture`, and for a mouse a `click` where nothing moved between. Control
- * with a wheel is a `wheel` with `ctrlKey`, Command with it one with `metaKey`, and a wheel with no key held, a mouse's
- * or a trackpad's two fingers, one with neither, its deltas across and down as given (`deltaX`, `deltaY`). A finger is a
- * touch with its own pointer (the first primary), its press fired at what the view drew under it (`drawnAt`), which says
- * whether the page may take the touch for its scroll (nothing there drawn with `touch-action:none`, as a part that moves
- * is): where it may, the page's scroll does at the finger's first move, and Chrome fires a `pointercancel` at the page's
- * (0, 0) and nothing more of it. A finger's end is followed by the `pointerout` and `pointerleave` it fires as it leaves
- * the screen. The box is the view's size on the screen (its `getBoundingClientRect`), at the screen's (0, 0) till the
- * page scrolls. The page's scroll under a still mouse moves the box on the screen as far up and left as the page
- * scrolled, and every event after shows its point of the view so moved (`clientX`, `clientY`): Chrome fires `scroll` at
- * the document, and no move. Before the `scroll`, where the box has left the mouse, Chrome fires the box's `pointerout`
- * and `pointerleave`, and where the box has come under it, a `pointerover`; none while the mouse holds a press, which
- * its capture keeps on the box. Chrome fires more around these that the mount does not hear (a finger's `pointerover`,
- * the mouse's as it crosses what the view drew, the compatibility mouse and touch events, the box's focus on a press,
- * with no focus ring), and the hands leave them out.
+ * Recorded in headless Chrome 151: a mouse goes to a point, to hover there or before it presses there, in a move with
+ * no button held (`buttons` 0, `button` -1), a `pointerover` before it where it comes onto the box. A press, a mouse's
+ * or a finger's, captures its pointer, which shows at its next event (`gotpointercapture`); each move while pressed
+ * holds the main button (`buttons` 1, `button` -1), and lists the points the browser merged into it and then its own
+ * (`getCoalescedEvents`), each stamped when it happened (`timeStamp`, on the page's clock); the release is a
+ * `pointerup` and at once a `lostpointercapture`, and for a mouse a `click` where nothing moved between. Control with a
+ * wheel is a `wheel` with `ctrlKey`, Command with it one with `metaKey`, and a wheel with no key held, a mouse's or a
+ * trackpad's two fingers, one with neither, its deltas across and down as given (`deltaX`, `deltaY`). A finger is a
+ * touch with its own pointer (the first primary), its press fired at what the view drew under it (`drawnAt`), which
+ * says whether the page may take the touch for its scroll (nothing there drawn with `touch-action:none`, as a part that
+ * moves is): where it may, the page's scroll does at the finger's first move, and Chrome fires a `pointercancel` at the
+ * page's (0, 0) and nothing more of it. A finger's end is followed by the `pointerout` and `pointerleave` it fires as
+ * it leaves the screen. The box is the view's size on the screen (its `getBoundingClientRect`), at the screen's (0, 0)
+ * till the page scrolls. The page's scroll under a still mouse moves the box on the screen as far up and left as the
+ * page scrolled, and every event after shows its point of the view so moved (`clientX`, `clientY`): Chrome fires
+ * `scroll` at the document, and no move. Before the `scroll`, where the box has left the mouse, Chrome fires the box's
+ * `pointerout` and `pointerleave`, and where the box has come under it, a `pointerover`; none while the mouse holds a
+ * press, which its capture keeps on the box. Chrome fires more around these that the mount does not hear (a finger's
+ * `pointerover`, the mouse's as it crosses what the view drew, the compatibility mouse and touch events, the box's
+ * focus on a press, with no focus ring), and the hands leave them out.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Scene from "@effect-diagram/scene/Scene"

@@ -1,7 +1,7 @@
 /**
  * TestMotion: a motion played on the `TestClock` as a page plays it, frame by frame, with a driver that moves the
- * clock and reads the scene on screen, so `geometry` can check where a part is mid-animation (the test kits,
- * U-recommended). `it.effect` provides the TestClock; time moves only by `advance`.
+ * clock and reads the scene on screen, so `geometry` can check where a part is mid-animation. `it.effect` provides the
+ * TestClock; time moves only by `advance`.
  *
  * @stability unstable
  * @since 1.0.0

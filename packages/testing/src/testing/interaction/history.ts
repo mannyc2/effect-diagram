@@ -89,9 +89,9 @@ const Nudge = /*#__PURE__*/ Schema.Literals([-1, 0, 1])
 
 /**
  * A pointer's press kept within the slop, ended by its cancel or Escape, as a pinch's first finger and a touch the
- * page takes for a scroll are (PINCH_SELECTS): a pinch just before it or not, one or two steps of at most 1 px each
- * way, a second pointer about as `Escapes` has it. The drags `Escapes` draws reach one rarely, their steps up to 80 px
- * (on the kanban, none in 100 cases), so `escapeNoHistoryLaw` draws these too, on every model it checks.
+ * page takes for a scroll are: a pinch just before it or not, one or two steps of at most 1 px each way, a second
+ * pointer about as `Escapes` has it. The drags `Escapes` draws reach one rarely, their steps up to 80 px (on the
+ * kanban, none in 100 cases), so `escapeNoHistoryLaw` draws these too, on every model it checks.
  */
 const KeptPress = /*#__PURE__*/ Schema.Struct({
   by: /*#__PURE__*/ Schema.Literal("pointer"),
@@ -267,8 +267,8 @@ const noStep = <M>(tested: Tested<M>, what: string, before: Board.State<M>, told
 const listed = (selection: ReadonlyArray<string>) => `[${Array.join(selection, ", ")}]`
 
 /**
- * What a press ended before its drag began left: the selection as it was before the press (PINCH_SELECTS: a pinch's
- * first finger, a touch the page takes for a scroll).
+ * What a press ended before its drag began left: the selection as it was before the press (a pinch's first finger, a
+ * touch the page takes for a scroll).
  */
 const selectionKept = <M>(tested: Tested<M>, what: string, before: Board.State<M>, at: unknown) =>
   Effect.gen(function*() {

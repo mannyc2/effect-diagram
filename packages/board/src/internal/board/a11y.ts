@@ -5,7 +5,7 @@
  * Given none, a board speaks through its own, `layerRef` over a ref its view's live region shows, and a stage says
  * nothing. Announcements are throttled per key (Zag's live region): a key says at most one thing every 250 ms, the
  * latest of a burst said when its window ends, so a keyboard drag over ten targets says where it is without a queue of
- * stale words. Salvaged from `v2/p4-board`'s `A11y.ts`; public as `A11y` (`../../A11y.ts`).
+ * stale words. Public as `A11y` (`../../A11y.ts`).
  */
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"

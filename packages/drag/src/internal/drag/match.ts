@@ -287,10 +287,10 @@ const yields = <M, A>(
 /**
  * The nearest result (`nearestOf`). The one shown keeps winning within `stickiness`, outright while it
  * is within `lockPast` of the pointer, and under tremor while it is a pick at all; at the first match the start's own
- * state is the one shown (drag-semantics 1). Off tremor, never against a state drawn at its place, at its gap: two
- * states the pointer cannot tell apart have no boundary between them for a hold to keep, and are the first listed's
- * from the pointer's next move, so they settle alike however their renders land (law 6), and a render landing at rest
- * changes nothing shown (law 2). Nor, a zone, where it yields (`yields`).
+ * state is the one shown. Off tremor, never against a state drawn at its place, at its gap: two states the pointer
+ * cannot tell apart have no boundary between them for a hold to keep, and are the first listed's from the pointer's
+ * next move, so they settle alike however their renders land (spec 04's law 6), and a render landing at rest changes
+ * nothing shown (law 2). Nor, a zone, where it yields (`yields`).
  */
 const pick = <M, A>(
   c: Ctx<M, A>,
@@ -448,14 +448,17 @@ const modsOver = <M, A>(
   )
 }
 
-/** Half a screen px: a pointer that moves less than it from where it last moved is at rest, as law 2 counts one. */
+/**
+ * Half a screen px: a pointer that moves less than it from where it last moved is at rest, as spec 04's law 2 counts
+ * one.
+ */
 const REST_PX = 0.5
 
 /**
  * Where a between is read: where the pointer last moved past the jitter (`Memory.anchor`) while it rests within half a
- * screen px of there, as law 2 counts a rest; else where it is. Its weights can turn far faster than the pointer moves
- * (a target a px off the line through two others takes a quarter of the weight for a quarter px), so a rest's tremor
- * would move them; read where the pointer last moved, a rest moves none.
+ * screen px of there, as spec 04's law 2 counts a rest; else where it is. Its weights can turn far faster than the
+ * pointer moves (a target a px off the line through two others takes a quarter of the weight for a quarter px), so a
+ * rest's tremor would move them; read where the pointer last moved, a rest moves none.
  */
 const restingAt = <M, A>(c: Ctx<M, A>): Ctx<M, A> =>
   hyp(c.pointer, c.m.anchor) < REST_PX * c.m.feel.scale

@@ -12,11 +12,11 @@
  * hold, so each move subtracts an integer no greater than a non-negative number and adds it back, which floating point
  * does without rounding.
  *
- * A type whose drawing is given as a visual (contract C1, D1's pilot: flowchart, sequence and pie) wraps it in
- * `pictured`: its drawing painted in the look as `draw` paints it, taken apart so, each leaf as large as its marks
- * reach within the drawing (`"reach"`); the draw's own painting, run again over marks painted already, leaves them as
- * they are. The painted scene is kept beside the visual (`compiled`): what the visual compiles back to, so fitting
- * measures each attempt by it and lays out only the one it keeps (`painted`).
+ * A type whose drawing is given as a visual (contract C1; flowchart's is) wraps it in `pictured`: its drawing painted
+ * in the look as `draw` paints it, taken apart so, each leaf as large as its marks reach within the drawing
+ * (`"reach"`); the draw's own painting, run again over marks painted already, leaves them as they are. The painted
+ * scene is kept beside the visual (`compiled`): what the visual compiles back to, so fitting measures each attempt by
+ * it and lays out only the one it keeps (`painted`).
  */
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"

@@ -14,10 +14,10 @@
  * measures with `TextMetrics` and waits for the engines and solver that take time. It takes a `Drawable`, the
  * Schema-free members a type's `draw` module exports, so a page that draws typed models never loads Schema. Past the budget a draw fails with a
  * typed `DrawError`; a drawing that throws is a defect, and `drawTotal` and `drawUnknown` turn either into a scene
- * that says so. The library is for programs that run Effect (U-effect-only), so there is no door without a runtime;
- * Effect is used where it adds something (U-effect-value): the stages' inner loops stay plain, and so do the pure
- * functions (`check`, `problems`, `salvage`). Every operation takes the diagram first or last
- * (`Diagram.check(Flowchart, input)` or `Flowchart.pipe(Diagram.check(input))`).
+ * that says so. The library is for programs that run Effect, so there is no door without a runtime; Effect is used
+ * where it adds something: the stages' inner loops stay plain, and so do the pure functions (`check`, `problems`,
+ * `salvage`). Every operation takes the diagram first or last (`Diagram.check(Flowchart, input)` or
+ * `Flowchart.pipe(Diagram.check(input))`).
  *
  * A diagram compiles through the public `Visual` API too: `toVisual` is its drawing as a visual, which
  * `Visual.compile` turns into the scene `draw` draws. The bridge from a type's catalog to a drag is an entry of its
@@ -300,7 +300,7 @@ export interface Salvaged<M> {
  * The largest drawable model in unknown input: certain fixes applied (a dangling edge removed, a duplicate id
  * renamed, a wrong value left out and its part kept, a type's own fix where it only takes something away), every
  * problem kept; past `maxParts` it keeps the first `maxParts` parts in document order and reports `too-large`. Agents
- * and editors see the picture and the problems together (d4).
+ * and editors see the picture and the problems together.
  */
 export const salvage: {
   <A>(

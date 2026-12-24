@@ -1,9 +1,9 @@
 /**
- * Every diagram is an actor (DESIGN-3 §4): `Actor.make` makes a script's actor of any type, as `DragTarget.make`
- * makes a drag target of one. A type with a `motion` that has a manner moves by it, its states mixed by its joins. A
- * type with none moves by the thesis's own blend: each key drawn after the one before (so its layout keeps what it
- * can), and the marks of each two drawings blended by `Transition.between`. Its facts are patches to its model. A drag
- * on a type with a manner plays each change of state as that manner's move (`moveOf`, DESIGN-3 §17).
+ * Every diagram is an actor: `Actor.make` makes a script's actor of any type, as `DragTarget.make` makes a drag target
+ * of one. A type with a `motion` that has a manner moves by it, its states mixed by its joins. A type with none moves
+ * by the thesis's own blend: each key drawn after the one before (so its layout keeps what it can), and the marks of
+ * each two drawings blended by `Transition.between`. Its facts are patches to its model. A drag on a type with a manner
+ * plays each change of state as that manner's move (`moveOf`).
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -159,9 +159,9 @@ const NOWHERE = /*#__PURE__*/ Page.Page.of({
 const CHANGE = /*#__PURE__*/ Script.make([/*#__PURE__*/ Script.after(/*#__PURE__*/ Script.Patched.make({ patch: [] }))])
 
 /**
- * A type's change of state as its own move (DESIGN-3 §17), where it moves by a manner: the change planned as a script
- * plans its one fact (`Script.plan`), from one state to the other by the manner and its joins, on an empty page and
- * with no idle; its states on the plan's clock. A type with no manner has none, and a board cross-fades its drawings.
+ * A type's change of state as its own move, where it moves by a manner: the change planned as a script plans its one
+ * fact (`Script.plan`), from one state to the other by the manner and its joins, on an empty page and with no idle; its
+ * states on the plan's clock. A type with no manner has none, and a board cross-fades its drawings.
  */
 export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): DragTarget<M>["move"] => {
   const manner = mannerOf<M>(self)

@@ -1,10 +1,10 @@
 /**
- * The line form (d4), read and printed from a type's catalog. The first line is the type's name, its title quoted,
- * and its other fields as `key=value` (a collection present but empty as `key=[]`). Then one line per part, in
- * collection order: the first collection without ends bare (`draft "Draft" group=work`), the first collection with
- * ends as `from -> to "label"`, any other after its key (`groups work "Work"`). A value is bare when it reads back as
- * the same string, else JSON with no spaces outside its strings. Lines starting `#` are comments. The form holds the
- * model's encoded side exactly, so it round-trips every model. Plain.
+ * The line form, read and printed from a type's catalog. The first line is the type's name, its title quoted, and its
+ * other fields as `key=value` (a collection present but empty as `key=[]`). Then one line per part, in collection
+ * order: the first collection without ends bare (`draft "Draft" group=work`), the first collection with ends as
+ * `from -> to "label"`, any other after its key (`groups work "Work"`). A value is bare when it reads back as the same
+ * string, else JSON with no spaces outside its strings. Lines starting `#` are comments. The form holds the model's
+ * encoded side exactly, so it round-trips every model. Plain.
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"

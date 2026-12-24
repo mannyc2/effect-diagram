@@ -23,7 +23,7 @@ export const replaceWith = (s: string, re: RegExp, by: (match: string, ...groups
 
 /**
  * `s` with Mermaid's entities read: a name, or a character's number in tens or, after an `x`, in sixteens. One that names
- * no character stays as it is (S4).
+ * no character stays as it is.
  */
 export const entities = (s: string, re = /#(\w+);/g): string =>
   replaceWith(s, re, (all, e = "") => {
@@ -34,7 +34,7 @@ export const entities = (s: string, re = /#(\w+);/g): string =>
       : globalThis.String.fromCodePoint(n)
   })
 
-/** Strips outer quotes and markdown backticks, turns `<br>` into `\n`, and decodes `#entity;` safely (S4). */
+/** Strips outer quotes and markdown backticks, turns `<br>` into `\n`, and decodes `#entity;` safely. */
 export const clean = (raw: string, entity = /#(\w+);/g): string => {
   let t = String.trim(raw)
   // The outer quotes and backticks by index: this runs on every label read.

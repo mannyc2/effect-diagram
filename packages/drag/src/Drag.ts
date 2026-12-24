@@ -376,7 +376,7 @@ export const transitions = <S, A>(spec: Spec<S, A>): {
  */
 export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark> = Memory.mainMarks
 
-// ── On a clock (not frozen by C2: DESIGN-3's characters) ──────────────────────
+// ── On a clock, for characters (not frozen by C2) ─────────────────────────────
 
 /**
  * Where a press at `at` falls on the part keyed `part`: a line's nearer end where `ends` (the target grabs it by its

@@ -170,9 +170,8 @@ const reachable = <S, A, R, E>(
 
 /**
  * A drop, checked against the preview it lands from: the latest once the drop has returned, which answers the newest
- * sample sent, a drop taking the move it races first (drag-semantics §9). It lands on that preview's choice, none where
- * the target refuses it; and the spec reaches what it lands on, unless that preview shows a continuous state, whose
- * numbers no list holds.
+ * sample sent, a drop taking the move it races first. It lands on that preview's choice, none where the target refuses
+ * it; and the spec reaches what it lands on, unless that preview shows a continuous state, whose numbers no list holds.
  */
 const dropChecked = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {

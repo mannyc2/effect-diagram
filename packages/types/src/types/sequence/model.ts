@@ -139,7 +139,7 @@ export const Options = /*#__PURE__*/ (() =>
   M.struct({
     /** Participants again at the foot of the lifelines. */
     mirror: M.bool,
-    /** Where a message's words sit along it: left when left out (r11). */
+    /** Where a message's words sit along it: left when left out. */
     align: M.optLit(["left", "center", "right"]),
     /** Number every message, as if the steps began with autonumber. */
     numbered: M.bool,

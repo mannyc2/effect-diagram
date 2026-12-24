@@ -14,7 +14,6 @@ import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -23,9 +22,9 @@ import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as PubSub from "effect/PubSub"
-import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as A11y from "../board/a11y.ts"
@@ -192,40 +191,15 @@ const play =
       })
     )
 
-/** Work for the stage's fiber, and its answer to whoever asked. */
-interface Asked {
-  readonly work: Effect.Effect<void>
-  readonly done: Deferred.Deferred<void>
-}
-
 /**
- * Work done one at a time, in the order it was asked, on a fiber of the scope's: each answered once done, a defect told
+ * Work done one at a time, in the order it was asked, on fibers of the scope's: each answered once done, a defect told
  * to whoever asked it. What waits as the scope closes is answered as done, as is what is asked after.
  */
 const turns = /*#__PURE__*/ Effect.gen(function*() {
-  const mailbox = yield* Queue.unbounded<Asked>()
-  // Added before the fiber is forked, so it runs once the fiber is stopped. Synchronous, so no offer slips between.
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      for (let m = Queue.takeUnsafe(mailbox); m !== undefined; m = Queue.takeUnsafe(mailbox)) {
-        if (Exit.isSuccess(m)) Deferred.doneUnsafe(m.value.done, Exit.void)
-      }
-      Queue.shutdownUnsafe(mailbox)
-    })
-  )
-  yield* Effect.forkScoped(
-    Effect.forever(
-      Effect.flatMap(
-        Queue.take(mailbox),
-        ({ done, work }) => Effect.exit(Effect.onExit(work, (exit) => Deferred.done(done, answer(exit))))
-      )
-    )
-  )
+  const run = yield* FiberSet.makeRuntime<never, void>()
+  const one = yield* Semaphore.make(1)
   return (work: Effect.Effect<void>): Effect.Effect<void> =>
-    Effect.gen(function*() {
-      const done = yield* Deferred.make<void>()
-      if (yield* Queue.offer(mailbox, { work, done })) yield* Deferred.await(done)
-    })
+    Effect.suspend(() => Effect.flatMap(Fiber.await(run(Semaphore.withPermit(one, work))), answer))
 })
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Gantt, plan, resolve } from "effect-diagram/types/gantt"
 import type { Model_ as Model } from "effect-diagram/types/gantt"
 import { drawable } from "effect-diagram/types/gantt/draw"

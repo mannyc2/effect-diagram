@@ -5,7 +5,7 @@
  * `prepare` gives one measure, made once.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"

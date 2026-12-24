@@ -6,7 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { StateDiagram } from "effect-diagram/types/state"
 import * as Visual from "effect-diagram/Visual"

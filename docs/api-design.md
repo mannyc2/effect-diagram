@@ -322,6 +322,7 @@ so they never clutter root autocomplete or casual docs:
   `effect-diagram/Agent`, `effect-diagram/AgUi`, `effect-diagram/FontFiles`, `effect-diagram/fonts/geist`, `effect-diagram/Cli`
 - **Built-in Types & Authoring Kits:** `effect-diagram/Types`, `effect-diagram/types/*`, `effect-diagram/kit/*`
 - **UI & Testing:** `effect-diagram/ui`, `effect-diagram/ui/testing`, `effect-diagram/testing`, `effect-diagram/testing/agent`,
+  `effect-diagram/testing/text` (the text measures alone),
   `effect-diagram/testing/Ecosystem` (`EcosystemLaws`: kept off `effect-diagram/testing`, as its laws expose `effect/eventlog`
   and `effect/ai`), `effect-diagram/DragTesting`
 - **Low-Level Plumbing (migrated out of root barrel):** `effect-diagram/Kernel`, `effect-diagram/Digest`, `effect-diagram/Fit`,

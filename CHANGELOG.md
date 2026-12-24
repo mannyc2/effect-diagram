@@ -44,6 +44,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 ### Added & Changed
 
+- `effect-diagram/testing/text`: the text measures alone (`fixedText`, `TestTextMetrics`), for a test that needs no more
+  of `effect-diagram/testing`.
 - `kit/Sectioned`, `kit/Tree`'s `engines` and `spec`, `Layout.rounded`, `Svg.elements`, `Morph.poses`.
 - `Patch.fromLines` turns edits in the line form into a patch: `ship "Ship"` puts a part in, `-ship` takes one away. Only
   an agent could apply such an edit.

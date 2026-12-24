@@ -168,6 +168,8 @@ dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/index.d.ts
 dist/testing/index.js
+dist/testing/text.d.ts
+dist/testing/text.js
 dist/types/agentflow/draw.d.ts
 dist/types/agentflow/draw.js
 dist/types/agentflow/index.d.ts

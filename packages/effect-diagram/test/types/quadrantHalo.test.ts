@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"

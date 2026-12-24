@@ -24,7 +24,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as TestClock from "effect/testing/TestClock"

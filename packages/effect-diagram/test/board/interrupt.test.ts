@@ -6,7 +6,7 @@
  * interrupt can fall between the document and the state (the wedge the survey inferred at land.ts:183-189).
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"

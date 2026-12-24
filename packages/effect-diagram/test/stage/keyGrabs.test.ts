@@ -20,7 +20,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Stage from "effect-diagram/Stage"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"

@@ -1,5 +1,5 @@
 import { expect, layer } from "@effect/vitest"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { RequirementDiagram } from "effect-diagram/types/requirement"
 import type { Model_ as Model } from "effect-diagram/types/requirement"
 import { mermaid } from "effect-diagram/types/requirement/mermaid"

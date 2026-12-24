@@ -1,5 +1,5 @@
 {
-  "at": "e06f5b79",
+  "at": "d772fccc",
   "command": "packages/effect-diagram/package.json exports",
   "exports": [
     "./A11y",
@@ -24,6 +24,7 @@
     "./Fit",
     "./Frames",
     "./FontFiles",
+    "./Geometry",
     "./Grammar",
     "./GraphView",
     "./Host",
@@ -38,11 +39,14 @@
     "./Morph",
     "./Motion",
     "./FrameClock",
+    "./Pen",
     "./Player",
     "./Position",
     "./Preferences",
     "./Signal",
     "./Move",
+    "./Observe",
+    "./Order",
     "./Page",
     "./Part",
     "./Patch",
@@ -73,6 +77,7 @@
     "./testing",
     "./testing/agent",
     "./testing/Ecosystem",
+    "./testing/text",
     "./ui",
     "./ui/testing"
   ],

@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
+import * as Hash from "effect/Hash"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
@@ -382,12 +383,10 @@ describe("Png sessions on other engines", () => {
 })
 
 describe("FontSet", () => {
-  it("tells apart faces whose digests collide, by their bytes", () => {
-    // Two 8-byte faces whose 32-bit FNV-1a digests collide (1780423345, found by a birthday search): the digest alone
-    // would keep the second set's faces under the first's files.
+  it("tells apart faces whose hashes collide, by their bytes", () => {
     const a = new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])])
     const b = new FontSet([new Uint8Array([203, 211, 129, 127, 87, 196, 65, 250])])
-    expect(a.digest).toBe(b.digest)
+    expect(Hash.hash(a)).toBe(Hash.hash(b))
     expect(Equal.equals(a, b)).toBe(false)
     expect(Equal.equals(a, new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])]))).toBe(true)
   })

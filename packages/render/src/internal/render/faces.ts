@@ -5,6 +5,7 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Text from "@effect-diagram/text/Text"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
@@ -25,7 +26,7 @@ export const facesOf = (
   Effect.gen(function*() {
     const service = yield* Text.Fonts
     const seen = new Set<string>()
-    const out: Array<Uint8Array> = []
+    const out: globalThis.Array<Uint8Array> = []
     for (const font of fonts) {
       const src = (yield* service.inline(font)).src
       if (src === undefined || seen.has(src)) continue
@@ -36,46 +37,19 @@ export const facesOf = (
     return out
   })
 
-/** FNV-1a over every byte of some faces: the key their files are kept under. */
-const digestOf = (fonts: ReadonlyArray<Uint8Array>): string => {
-  let h = 0x811c9dc5
-  // pattern-exception: PAT-04 — a hash over a face's every byte (no Effect form: typed-array math)
-  for (const bytes of fonts) {
-    for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ (bytes[i] ?? 0), 0x01000193)
-    h = Math.imul(h ^ bytes.length, 0x01000193)
-  }
-  return `${fonts.length}:${(h >>> 0).toString(36)}`
-}
-
-/** Whether two lists of faces hold the same bytes, face by face. */
-const sameBytes = (a: ReadonlyArray<Uint8Array>, b: ReadonlyArray<Uint8Array>): boolean => {
-  if (a.length !== b.length) return false
-  // pattern-exception: PAT-04 — a comparison over a face's every byte (no Effect form: typed-array math)
-  for (let k = 0; k < a.length; k++) {
-    const x = a[k]
-    const y = b[k]
-    if (x === y) continue
-    if (x === undefined || y === undefined || x.length !== y.length) return false
-    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false
-  }
-  return true
-}
-
 /**
- * Some faces, equal to others by their bytes: the key `layerNative` keeps their files under. The digest is only the
- * hash: two sets whose digests collide are told apart by their bytes.
+ * Some faces, equal to others by their bytes: the key `layerNative` keeps their files under. Hashed by their lengths
+ * alone, enough to tell apart the few sets a layer keeps: only a set as long is read byte by byte.
  */
 export class FontSet implements Equal.Equal {
   readonly fonts: ReadonlyArray<Uint8Array>
-  readonly digest: string
   constructor(fonts: ReadonlyArray<Uint8Array>) {
     this.fonts = fonts
-    this.digest = digestOf(fonts)
   }
   [Equal.symbol](that: Equal.Equal): boolean {
-    return that instanceof FontSet && that.digest === this.digest && sameBytes(this.fonts, that.fonts)
+    return that instanceof FontSet && Equal.equals(this.fonts, that.fonts)
   }
   [Hash.symbol](): number {
-    return Hash.string(this.digest)
+    return Hash.array(Array.map(this.fonts, (bytes) => bytes.length))
   }
 }

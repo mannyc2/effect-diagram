@@ -109,13 +109,13 @@ export interface Drawn<M> extends Omit<Diagram.Drawable<M>, "drawing" | "engines
 
 /** A sheet type's Schema-free members. */
 export const drawable = <M extends { readonly title?: string; readonly description?: string }>(
-  { compact, draw, honors, ...type }: Drawn<M>
+  { collections, compact, draw, engines, honors, names, ...type }: Drawn<M>
 ): Diagram.Drawable<M> => ({
   ...type,
+  collections,
   engines: [],
   drawing: (model, attempt) => {
-    const own = { collections: type.collections, ...(honors && { honors }), ...(compact && { compact }) }
-    const s = S.sheet(type.name, model, attempt, own)
+    const s = S.sheet(type.name, model, attempt, { collections, compact, engines, honors, names })
     return s.done(type.describe(model), draw(s, model, attempt))
   }
 })

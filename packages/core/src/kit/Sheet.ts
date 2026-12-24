@@ -70,13 +70,13 @@ export interface ArrowOptions extends Options {
 
 /** What a type says of itself: the rules it honours besides `Nudge` (or why none), its parts, what else a rule may name. */
 interface Own {
-  readonly honors?: ReadonlyArray<Layout.Tag> | string
+  readonly honors?: ReadonlyArray<Layout.Tag> | string | undefined
   readonly collections: ReadonlyArray<Part.Keying>
-  readonly names?: ReadonlyArray<string>
+  readonly names?: ReadonlyArray<string> | undefined
   /** The engines a model may name, a type with more than one drawing, this one first. */
-  readonly engines?: ReadonlyArray<string>
+  readonly engines?: ReadonlyArray<string> | undefined
   /** Half the margin at a wide size. */
-  readonly compact?: boolean
+  readonly compact?: boolean | undefined
 }
 
 /** The name of a mark that goes with another of its part's: `label#back`. */

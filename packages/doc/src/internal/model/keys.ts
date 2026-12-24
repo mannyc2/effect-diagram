@@ -54,6 +54,22 @@ const isJsonIn = (u: unknown, inside: ReadonlyArray<unknown>): boolean => {
 /** A finite, acyclic JSON value as JsonPatch takes it; an object's undefined values count as absent keys. */
 export const isJson = (u: unknown): u is Schema.Json => isJsonIn(u, [])
 
+/**
+ * A value with each object's keys that hold `undefined` left out, as JSON leaves them out; itself where there is none
+ * to leave out, or where it holds itself.
+ */
+export const written = (u: unknown, inside: ReadonlyArray<unknown> = []): unknown => {
+  if (inside.includes(u)) return u
+  const within = [...inside, u]
+  if (Array.isArray(u)) {
+    const next = Array.map(u, (v) => written(v, within))
+    return Array.some(next, (v, i) => v !== u[i]) ? next : u
+  }
+  if (!isRec(u)) return u
+  const next = Record.map(Record.filter(u, (v) => v !== undefined), (v) => written(v, within))
+  return Record.size(next) < Record.size(u) || Record.some(next, (v, key) => v !== u[key]) ? next : u
+}
+
 /** A value for a patch: itself when it is JSON, null for nothing, else its text (a bigint literal). */
 export const toJson = (u: unknown): Schema.Json => (isJson(u) ? u : u === undefined ? null : globalThis.String(u))
 

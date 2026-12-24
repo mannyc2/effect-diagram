@@ -50,6 +50,24 @@ describe("Diagram.make", () => {
     }))
 })
 
+describe("a key that holds undefined", () => {
+  const nodes = [{ id: "a" }]
+  it("is a key left out, wherever it is, as the model's type and JSON have it", () => {
+    const given = { title: undefined, nodes: [{ id: "a", label: undefined }], edges: [], layout: { engine: undefined } }
+    const checked = Diagram.check(Flowchart, given)
+    expect(checked).toEqual(Result.succeed({ nodes, edges: [], layout: {} }))
+    expect(Diagram.problems(Flowchart, given)).toEqual([])
+  })
+
+  it("is still a fault as an item of a list, and beside another fault only that one is told", () => {
+    expect(Array.map(Diagram.problems(Flowchart, { nodes: [undefined], edges: [] }), (p) => p.code)).toEqual([
+      "wrong-value"
+    ])
+    const given = { nodes: [{ id: "a", label: undefined }], edges: [{ from: "a", to: "b" }] }
+    expect(Array.map(Diagram.problems(Flowchart, given), (p) => p.code)).toEqual(["dangling-ref"])
+  })
+})
+
 describe("Diagram.register", () => {
   it.effect("merges over the outer types: an outer type of the same name gives way to the inner one", () => {
     const again = Diagram.make(Model, options)

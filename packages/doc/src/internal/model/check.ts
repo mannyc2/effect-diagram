@@ -370,10 +370,16 @@ const tooLargeProblem = (max: number, actual: number) =>
 export const problemsOf = (e: Problem.DiagramError): Problems =>
   isTooLarge(e.reason) ? [tooLargeProblem(e.reason.max, e.reason.actual)] : e.reason.problems
 
-/** Decodes and checks: every problem, warnings included, and the model when it has no errors. */
-export const inspect = <M>(schema: Codec<M>, doc: unknown, reach?: number) => {
+/**
+ * Decodes and checks: every problem, warnings included, and the model when it has no errors. A key that holds
+ * `undefined` is a key left out, as the models' types allow and as JSON writes it.
+ */
+export const inspect = <M>(schema: Codec<M>, input: unknown, reach?: number) => {
   const cat = Part.catalog(schema)
-  const strict = Schema.decodeUnknownResult(schema, STRICT)(doc)
+  const decode = Schema.decodeUnknownResult(schema, STRICT)
+  const first = decode(input)
+  const doc = Result.isFailure(first) ? Keys.written(input) : input
+  const strict = doc === input ? first : decode(doc)
   const all = keyed(cat, doc)
   const problems = [
     ...(Result.isFailure(strict) ? fromIssue(strict.failure.issue, doc, Keys.collsOf(cat), STRICT) : []),

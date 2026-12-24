@@ -130,7 +130,7 @@ const load = async (ctx: Context) => {
     if (job === undefined) return false
     const drawn = (state: Any): Any => state === undefined ? undefined : run<Any>(target.render(state, m.scene))
     matchJob(job, {
-      Leaf: ({ leaf }: Any) => Land.land(m, leaf, drawn(Land.nextModel(m, leaf))),
+      Leaf: (leaf: Any) => Land.land(m, leaf, drawn(Land.nextModel(m, leaf))),
       Vary: ({ params, vary }: Any) =>
         Land.landVary(m, vary, params, drawn(m.check(m.model, vary.node.state(params).action)?.next)),
       Blend: ({ blend, choice }: Any) => Land.landBlend(blend, choice, drawn(m.check(m.model, choice.action)?.next))

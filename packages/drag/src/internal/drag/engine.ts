@@ -215,7 +215,7 @@ const show = <S, A, R, E>(d: Drag<S, A, R, E>, settled: boolean) =>
 /** Whether a job still answers the match: the shown leaf's, the newest numbers a vary or a blend wants. */
 const wanted = <S, A>(m: Memory<S, A>, job: Job<S, A>): boolean =>
   matchJob(job, {
-    Leaf: (j) => activeLeaf(m.shown.active) === j.leaf,
+    Leaf: (leaf) => activeLeaf(m.shown.active) === leaf,
     Vary: (j) => j.vary.wanted === j.params,
     Blend: (j) => j.blend.wanted === j.choice
   })
@@ -234,7 +234,7 @@ const mayInterrupt = <S, A, R, E>(d: Drag<S, A, R, E>, job: Job<S, A>, now: numb
 /** The model a job draws, checked; undefined where the target refuses it. */
 const modelOf = <S, A>(m: Memory<S, A>, job: Job<S, A>): S | undefined => {
   // Told apart by guards: through `matchJob` the answer's type, unified, would no longer be `S`.
-  if (isLeaf(job)) return nextModel(m, job.leaf)
+  if (isLeaf(job)) return nextModel(m, job)
   const action = isVary(job) ? job.vary.node.state(job.params).action : job.choice.action
   return m.check(m.model, action)?.next
 }
@@ -242,7 +242,7 @@ const modelOf = <S, A>(m: Memory<S, A>, job: Job<S, A>): S | undefined => {
 /** A job's render landed, or failed (`undefined`), into the memory. */
 const landJob = <S, A>(m: Memory<S, A>, job: Job<S, A>, scene: Scene.Scene | undefined): void =>
   matchJob(job, {
-    Leaf: (j) => land(m, j.leaf, scene),
+    Leaf: (leaf) => land(m, leaf, scene),
     Vary: (j) => landVary(m, j.vary, j.params, scene),
     Blend: (j) => landBlend(j.blend, j.choice, scene)
   })

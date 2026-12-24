@@ -87,24 +87,15 @@ const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
 
 /** The leaf a match shows: its own, or a blend's heaviest where that is a leaf. */
 export const activeLeaf = <M, A>(a: Active<M, A>): Leaf<M, A> | undefined => {
-  if (a._tag === "Leaf") return a.leaf
-  return a._tag === "Blended" && a.heaviest?._tag === "Leaf" ? a.heaviest.leaf : undefined
+  if (a._tag === "Leaf") return a
+  return a._tag === "Blended" && a.heaviest?._tag === "Leaf" ? a.heaviest : undefined
 }
 
 /** The match's own id: the shown leaf's key, a vary's or a between's own id, never their numbers or weights. */
 const ownId = <M, A>(a: Active<M, A>): string | undefined => {
-  switch (a._tag) {
-    case "Vary":
-      return a.vary.id
-    case "Blended":
-      return a.id
-    case "Leaf":
-      return a.leaf.same ? undefined : a.leaf.key
-    case "Empty":
-      return undefined
-    default:
-      return a satisfies never
-  }
+  if (a._tag === "Empty") return undefined
+  if (a._tag === "Leaf") return a.same ? undefined : a.key
+  return a.id
 }
 
 /** A match's id (the one shown unless given), after the keys of the starts a switch went through: `""` at the start. */
@@ -182,26 +173,11 @@ const BY_WEIGHT: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Order.m
 export const heaviestOf = <T>(list: ReadonlyArray<readonly [T, number]>): (readonly [T, number]) | undefined =>
   Array.isReadonlyArrayNonEmpty(list) ? Array.max(list, BY_WEIGHT) : undefined
 
-const sameMember = <M, A>(a: Member<M, A>, b: Member<M, A>): boolean =>
-  a._tag === "Leaf" ? b._tag === "Leaf" && a.leaf === b.leaf : b._tag === "Vary" && a.vary === b.vary
-
-const sameHeaviest = <M, A>(a: Member<M, A> | undefined, b: Member<M, A> | undefined): boolean =>
-  a === undefined || b === undefined ? a === b : sameMember(a, b)
-
-/** Whether two matches show the same state: the same leaf, vary, or between's heaviest member. */
+/** Whether two matches show the same state: none, the same leaf or vary, or a between's same heaviest member. */
 export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
-  switch (a._tag) {
-    case "Empty":
-      return b._tag === "Empty"
-    case "Leaf":
-      return b._tag === "Leaf" && a.leaf === b.leaf
-    case "Vary":
-      return b._tag === "Vary" && a.vary === b.vary
-    case "Blended":
-      return b._tag === "Blended" && a.id === b.id && sameHeaviest(a.heaviest, b.heaviest)
-    default:
-      return a satisfies never
-  }
+  if (a._tag === "Empty") return b._tag === "Empty"
+  if (a._tag === "Blended") return b._tag === "Blended" && a.id === b.id && a.heaviest === b.heaviest
+  return a === b
 }
 
 const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<M, A> => {
@@ -209,7 +185,7 @@ const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<
   // A state its render or its check refused is never shown (C2), alone at the root as among others.
   if (leaf === undefined || leaf.status._tag === "Bad") return nothing()
   const gap = gapOf(c.m, leaf, c.p)
-  return { gap, near: gap, area: areaOf(leaf), active: { _tag: "Leaf", leaf }, mods: unmodified }
+  return { gap, near: gap, area: areaOf(leaf), active: leaf, mods: unmodified }
 }
 
 const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
@@ -220,7 +196,7 @@ const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
   if (c.commit) showNumbers(v, q, aim, c.p)
   const at = predict(v, q) ?? v.grab ?? v.anchor?.grab
   const gap = at === undefined ? Infinity : hyp(at, c.p)
-  return { gap, near: gap, area: Infinity, active: { _tag: "Vary", vary: v }, mods: unmodified }
+  return { gap, near: gap, area: Infinity, active: v, mods: unmodified }
 }
 
 /** Whether the start's own state is what the match shows: nothing matched yet (the press), or the start's state. */
@@ -242,7 +218,7 @@ const startAmong = <M, A>(
   near: (r: Result<M, A>) => boolean
 ): number | undefined =>
   Option.getOrUndefined(Array.findFirstIndex(results, (r) => {
-    const leaf = r.active._tag === "Leaf" && near(r) ? r.active.leaf : undefined
+    const leaf = r.active._tag === "Leaf" && near(r) ? r.active : undefined
     return leaf !== undefined && (leaf.same || (c.commit && checked(c.m, leaf) && leaf.same))
   }))
 
@@ -255,14 +231,14 @@ const onePlace = <M, A>(a: Result<M, A>, b: Result<M, A>): boolean => {
 
 /** Whether a result is a zone's state where the zone holds the pointer (`holds`). */
 const holding = <M, A>(c: Ctx<M, A>, r: Result<M, A> | undefined): boolean =>
-  r?.active._tag === "Leaf" && holds(c.m, r.active.leaf, c.p)
+  r?.active._tag === "Leaf" && holds(c.m, r.active, c.p)
 
 /**
  * How far from the pointer a state's place is, where it draws the grabbed point, with what it still owes: a state's
  * gap; a zone's reach, wherever its ground is.
  */
 const placeGap = <M, A>(c: Ctx<M, A>, r: Result<M, A>): number => {
-  const leaf = r.active._tag === "Leaf" ? r.active.leaf : undefined
+  const leaf = r.active._tag === "Leaf" ? r.active : undefined
   if (leaf?.geom._tag !== "Zone") return leaf === undefined ? Infinity : r.gap
   const reach = leaf.geom.reach
   return reach === undefined ? Infinity : hyp(reach, c.p) + leaf.penalty
@@ -367,14 +343,10 @@ const evalClosest = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag
 /** A between's member as a result shows it: a drawn, checked leaf, or a vary whose render has landed. */
 const memberOf = <M, A>(c: Ctx<M, A>, r: Result<M, A>): Member<M, A> | undefined => {
   if (r.gap === Infinity) return undefined
-  if (r.active._tag === "Vary") {
-    return r.active.vary.scene === undefined
-      ? undefined
-      : { _tag: "Vary", vary: r.active.vary }
-  }
+  if (r.active._tag === "Vary") return r.active.scene === undefined ? undefined : r.active
   const leaf = activeLeaf(r.active)
   if (leaf === undefined || leafScene(leaf) === undefined || (c.commit && !checked(c.m, leaf))) return undefined
-  return { _tag: "Leaf", leaf }
+  return leaf
 }
 
 /** A child a between weighs: its gap, where its target sits (none for a zone), its modifiers, and its member once drawn. */
@@ -385,7 +357,7 @@ interface Weighable<M, A> extends Pick<Result<M, A>, "gap" | "mods"> {
 
 /** Where a child's target sits, drawn or not: a leaf's point (none for a zone), a vary's solution's point. */
 const pointIn = <M, A>(active: Active<M, A>): Point | undefined => {
-  if (active._tag === "Vary") return predict(active.vary, active.vary.params) ?? active.vary.grab
+  if (active._tag === "Vary") return predict(active, active.params) ?? active.grab
   const leaf = activeLeaf(active)
   return leaf?.geom._tag === "Point" ? leaf.geom.eff : undefined
 }
@@ -398,10 +370,8 @@ const pointIn = <M, A>(active: Active<M, A>): Point | undefined => {
  */
 const unplaced = <M, A>(active: Active<M, A>): boolean => {
   if (active._tag === "Blended") return !active.placed
-  if (active._tag !== "Leaf") return false
-  const leaf = active.leaf
-  if (leaf.status._tag === "Bad" || leaf.status._tag === "Drawn") return false
-  return leaf.geom.eff === undefined
+  if (active._tag !== "Leaf" || active.status._tag === "Bad" || active.status._tag === "Drawn") return false
+  return active.geom.eff === undefined
 }
 
 /** The children a between weighs: each with a target known and not refused, drawn or still to be. */
@@ -412,7 +382,7 @@ const weighable = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>): Ar
     return r.gap === Infinity || refused ? [] : [{ gap: r.gap, mods: r.mods, point: pointIn(r.active), member }]
   })
 
-const fadeOf = <M, A>(member: Member<M, A>): number => (member._tag === "Leaf" ? member.leaf.fade : 1)
+const fadeOf = <M, A>(member: Member<M, A>): number => (member._tag === "Leaf" ? member.fade : 1)
 
 /**
  * The members' weights at the pointer, out of a whole: every target a point, the hull and what is asked within it

@@ -91,6 +91,7 @@ export type LeafStatus<M> =
 
 /** One discrete state of the spec, with what is known of its target. */
 export interface Leaf<M, A> {
+  readonly _tag: "Leaf"
   readonly key: string
   readonly choice: Choice<A>
   readonly geom: LeafTarget
@@ -126,6 +127,7 @@ export const leafModel = <M, A>(leaf: Leaf<M, A>): M | undefined => {
 
 /** A `vary` as the drag solves it: its numbers, and what the renders so far say of where its grabbed point sits. */
 export interface VaryMemory<A> {
+  readonly _tag: "Vary"
   /** The vary's own id, its place in the spec: its match id, whatever its numbers. */
   readonly id: string
   readonly node: VaryNode<Choice<A>>
@@ -191,15 +193,12 @@ export interface BlendMemory<A> {
 }
 
 /** One state a `between` weighs: a discrete leaf, or a `vary` solved first, at its solution's point. */
-export type Member<M, A> =
-  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M, A> }
-  | { readonly _tag: "Vary"; readonly vary: VaryMemory<A> }
+export type Member<M, A> = Leaf<M, A> | VaryMemory<A>
 
 /** What the match shows: nothing (the start), one leaf, a vary, or a `between`'s blend. */
 export type Active<M, A> =
   | { readonly _tag: "Empty" }
-  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M, A> }
-  | { readonly _tag: "Vary"; readonly vary: VaryMemory<A> }
+  | Member<M, A>
   | {
     readonly _tag: "Blended"
     /** The between's own id: its match id, whatever its weights. */
@@ -500,6 +499,7 @@ const startOffset = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): Po
 }
 
 export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): VaryMemory<A> => ({
+  _tag: "Vary",
   id: node.id,
   node,
   params: node.params,
@@ -533,17 +533,14 @@ export const joinedChoice = <M, A>(
 ): Choice<A> | undefined => {
   const shares = Array.map(weights, ([member, w]) => [member, Number.round(w, 4)] as const)
   const models = Array.flatMap(shares, ([member, w]) => {
-    const next = isLeaf(member)
-      ? leafModel(member.leaf)
-      : m.check(m.model, member.vary.choice.action)?.next
+    const next = isLeaf(member) ? leafModel(member) : m.check(m.model, member.choice.action)?.next
     return next === undefined ? [] : [[next, w] as const]
   })
   if (models.length !== weights.length) return undefined
-  const named = (member: Member<M, A>) => isLeaf(member) ? member.leaf.key : member.vary.id
-  const worded = (member: Member<M, A>) => isLeaf(member) ? member.leaf.choice.label : member.vary.choice.label
+  const named = (member: Member<M, A>) => (isLeaf(member) ? member.key : member.id)
   return {
     key: `${id}@${Array.join(Array.map(shares, ([member, w]) => `${named(member)}:${w}`), "+")}`,
-    label: Array.join(Array.map(shares, ([member, w]) => `${worded(member)} ${Number.round(w * 100, 0)}%`), ", "),
+    label: Array.join(Array.map(shares, ([member, w]) => `${member.choice.label} ${Number.round(w * 100, 0)}%`), ", "),
     action: join(m.model, Array.filter(models, ([, w]) => w > 0))
   }
 }

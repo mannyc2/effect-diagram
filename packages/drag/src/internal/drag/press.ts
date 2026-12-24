@@ -63,6 +63,7 @@ export const press = <M, A>(o: Start<M, A>): Memory<M, A> => {
     if (known !== undefined) return void (known.blended ||= blended)
     let held: string | undefined
     leaves.set(choice.key, {
+      _tag: "Leaf",
       key: choice.key,
       choice,
       geom: targetAt(scene, s),

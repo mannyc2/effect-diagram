@@ -310,7 +310,7 @@ describe("a text mark of several pieces", () => {
     expect(palette).toHaveProperty("accent")
   })
 
-  it("is another text where a piece's words, face, colour or share of the size differ, and the same at another size", () => {
+  it("is another text where a piece's words, face or share of the size differ, not its colour nor the size of all", () => {
     const [mark] = drawn(words).marks
     const other = (text: Text.Run["text"], at?: Text.Font) => drawn(text, "start", at).marks[0]
     const same = (b: Scene.Mark | undefined) => mark !== undefined && b !== undefined && Scene.alike(mark, b)
@@ -318,7 +318,7 @@ describe("a text mark of several pieces", () => {
     expect(same(other(words))).toBe(true)
     expect(same(other(words, { ...font, size: 20 }))).toBe(true)
     expect(same(other("See bold"))).toBe(false)
-    expect(same(other([see, { ...bold, fill: "#0000cc" }]))).toBe(false)
+    expect(same(other([see, { ...bold, fill: "#0000cc" }]))).toBe(true)
     expect(same(other([see, { ...bold, font: { weight: 600 } }]))).toBe(false)
     expect(same(other([see, { ...bold, font: { weight: 700, size: 8 } }]))).toBe(false)
   })

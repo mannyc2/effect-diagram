@@ -15,7 +15,7 @@ import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { type Holding, holdingOf, type TransformOptions } from "./held.ts"
-import { type Geometry, geometryOf, identity, sameCounts, type Shape, tidy } from "./marks.ts"
+import { type Geometry, geometryOf, identity, piecesOf, refilled, sameCounts, type Shape, tidy } from "./marks.ts"
 import { meanAt, type Means, meansOf } from "./mean.ts"
 import { alignMany, fitsAsWritten, turnedTo } from "./outline.ts"
 import {
@@ -243,6 +243,26 @@ const paintSlot = (
 }
 
 /**
+ * How the pieces of a text that `marks` draw alike are coloured, in their order; none where no frame changes one. A
+ * piece that names no colour is drawn as its text is, so beside one that does it blends from its text's.
+ */
+const pieceColours = (
+  marks: ReadonlyArray<Mark>,
+  states: ReadonlyArray<number>,
+  base: Mark,
+  reading: Reading
+): ReadonlyArray<Colour> | undefined => {
+  const pieces = Array.map(marks, piecesOf)
+  const colours = Array.map(piecesOf(base), ({ fill }, k): Colour => {
+    const named = Array.map(pieces, (own) => own[k]?.fill)
+    if (Array.every(named, (v) => v === undefined)) return { own: undefined }
+    const drawn = Array.map(named, (v, j) => v ?? marks[j]?.paint?.fill)
+    return colourOf(fill ?? base.paint?.fill, drawn, states, Scene.inkOf(base), reading)
+  })
+  return Array.some(colours, ({ mix }) => mix !== undefined) ? colours : undefined
+}
+
+/**
  * How much of a key shows: the weights of the states that hold it (all weights sum to one), each times the mark's own
  * opacity there. A curve past its end, whose weights run under 0 and over 1, shows no more than that end does.
  */
@@ -330,21 +350,23 @@ const shaped = (
 const DISCRETE = ["head", "tail", "blend", "cap", "dash"] as const
 const MIXED = ["fill", "stroke", "strokeWidth", "dashOffset"] as const
 
-/** Whether the colours of two marks mix: each one that reads or none, or one name in both. */
+/** Whether the colours of two marks mix, a text's pieces' too: each one that reads or none, or one name in both. */
 const coloursMix = (paints: Paints) => ([a, i]: Held, [b, j]: Held): boolean => {
   const x = a.paint ?? {}
   const y = b.paint ?? {}
+  const other = piecesOf(b)
   // A gradient reads as no colour: it blends only with itself.
   const reads = (state: number, v: string | undefined) => v === undefined || drawsNone(v) || paints.swatchIn(state, v)
   const mixes = (v: string | undefined, w: string | undefined) => v === w || (reads(i, v) && reads(j, w))
-  return Boolean(mixes(x.fill, y.fill) && mixes(x.stroke, y.stroke))
+  return Boolean(mixes(x.fill, y.fill) && mixes(x.stroke, y.stroke)) &&
+    Array.every(piecesOf(a), (p, k) => Boolean(mixes(p.fill ?? x.fill, other[k]?.fill ?? y.fill)))
 }
 
 /** Whether two marks are painted and cut in what a blend can mix: their colours (`coloursMix`), the rest alike. */
 const paintedAlike = (paints: Paints) => (one: Held, other: Held): boolean => {
   const [a] = one
   const [b] = other
-  if (a.paint === b.paint && a.clip === b.clip) return true
+  if (a.paint === b.paint && a.clip === b.clip && piecesOf(a).length === 0) return true
   const x = a.paint ?? {}
   const y = b.paint ?? {}
   return coloursMix(paints)(one, other) &&
@@ -372,6 +394,8 @@ export interface Slot {
   /** Its transform and pose at any weights; none where the marks are held alike. */
   readonly held: Holding | undefined
   readonly paint: PaintSlot
+  /** The colours of its text's pieces (`pieceColours`), for a key of one kind. */
+  readonly pieces: ReadonlyArray<Colour> | undefined
   /** A key's kinds (`kindsOf`) where it has more than one, and its texts' boxes where their words differ. */
   readonly kinds: ReadonlyArray<Slot>
   readonly boxes: Means | undefined
@@ -441,6 +465,7 @@ const slotOf = (present: ReadonlyArray<Held>, reading: Reading): Slot | undefine
     geometry: geometryOf(base, drawn),
     held: holdingOf(drawn, base, anchor),
     paint: paintSlot(drawn, states, base, reading),
+    pieces: crosses ? undefined : pieceColours(drawn, states, base, reading),
     kinds: crosses ? Array.map(slotsIn(kinds, reading), standing) : [],
     boxes: words ? boxesOf(present) : undefined,
     mixes,
@@ -491,9 +516,19 @@ export const outlinesOf = (slots: ReadonlyArray<Slot>) => {
 export const weightsOf = ({ states }: Slot, { ws }: Frame): ReadonlyArray<number> =>
   states.length === ws.length ? ws : Array.map(states, (i) => ws[i] ?? 0)
 
+/** What a key's mark draws at a frame's weights, before its paint: its geometry, its text's pieces in their colours. */
+const drawnAt = ({ geometry, pieces }: Slot, weights: ReadonlyArray<number>, frame: Frame): Mark => {
+  const m = geometry(weights)
+  if (pieces === undefined) return m
+  return refilled(m, (named, k) => {
+    const colour = pieces[k]
+    return colour === undefined ? named : colourAt(colour, frame) ?? named
+  })
+}
+
 /** A key's mark at a frame's weights: geometry, transform, pose and paint blended across the states that hold it. */
 export const markAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Frame): Mark => {
-  const m = slot.geometry(weights)
+  const m = drawnAt(slot, weights, frame)
   const paint = slot.paint.at(weights, frame)
   const held = slot.held?.(weights, frame.options)
   // Told apart, not spread as nothing: a spread of none costs a frame a third of its time (bench/measure.ts, `motion`).
@@ -522,7 +557,7 @@ export const crossedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Fra
   const mixed = paint && Struct.pick(paint, MIXED)
   return Array.map(slot.kinds, (kind) => {
     const own = weightsOf(kind, frame)
-    const m = kind.geometry(box === undefined ? weights : own)
+    const m = drawnAt(kind, box === undefined ? weights : own, frame)
     const painted = mixed ? { ...kind.paint.own, ...mixed } : kind.paint.at(own, frame)
     const mark = {
       ...(box !== undefined && Scene.isText(m) ? laidIn(m, box) : m),

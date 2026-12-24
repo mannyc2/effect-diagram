@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Record from "effect/Record"
-import { groupOf, image, isPath, markOf, poly, rect, scene, text, turnDeg } from "./fixtures.ts"
+import { groupOf, image, isPath, isText, markOf, poly, rect, scene, text, turnDeg } from "./fixtures.ts"
 
 const linear = { duration: 100, curve: "linear" } as const
 
@@ -220,6 +220,68 @@ describe("a line", () => {
       const mid = Morph.between(headed(from), headed(line("f", [100, 40], [0, 40])), 0.25, { match: "row" })
       expect(endOf(mid)).toEqual([75, 10])
     })
+  })
+})
+
+describe("a label of several pieces", () => {
+  /** "a b" with its `b` filled so, in a text filled with `ink`, where one is given. */
+  const label = (fill: string | undefined, ink?: string, size = 14) =>
+    text("t", ["a b"], {
+      widths: [2 * size],
+      pieces: [[
+        { text: "a ", width: 1.5 * size, span: 0 },
+        { text: "b", width: size / 2, span: 1, ...(fill !== undefined && { fill }) }
+      ]],
+      font: { family: "sans-serif", size },
+      ...(ink !== undefined && { paint: { fill: ink } })
+    })
+  const fills = (s: Scene.Scene) =>
+    Array.map(s.marks, (m) => isText(m) ? Array.map(Array.flatten(m.pieces ?? []), ({ fill }) => fill) : [])
+
+  // Between black and white a mix is the grey whose OKLab lightness is the share: a quarter is #222222, half #636363 and
+  // three quarters #aeaeae.
+  it("mixes the colour of the one that changes, and leaves the others as their text is", () => {
+    for (const frame of Record.values(both(scene([label("#000000")]), scene([label("#ffffff")]), 0.25))) {
+      expect(fills(frame)).toEqual([[undefined, "#222222"]])
+    }
+  })
+
+  it("mixes from its text's colour, or its ink, where one drawing names none for it", () => {
+    for (const [ink, to, mixed] of [["#ffffff", "#000000", "#aeaeae"], [undefined, "#ffffff", "#222222"]] as const) {
+      for (const frame of Record.values(both(scene([label(undefined, ink)]), scene([label(to, ink)]), 0.25))) {
+        expect(fills(frame)).toEqual([[undefined, mixed]])
+      }
+    }
+  })
+
+  it("mixes a palette's token as each drawing reads it, light and dark", () => {
+    const look = (light: string, dark: string) => scene([label("accent")], { palette: { accent: { light, dark } } })
+    for (const frame of Record.values(both(look("#000000", "#ffffff"), look("#ffffff", "#ffffff"), 0.5))) {
+      const [[, token = ""] = []] = fills(frame)
+      expect(frame.palette[token]).toEqual({ light: "#636363", dark: "#ffffff" })
+    }
+  })
+
+  it("cross-fades where one of them is filled with a gradient, each drawing's under a name of its own", () => {
+    const filled = (color: string) =>
+      scene([label("warm")], {
+        defs: {
+          fills: { warm: { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color }, { offset: 1, color }] } }
+        }
+      })
+    const frame = Transition.between(filled("#cc0000"), filled("#00cc00"), linear).sample(25)
+    const [[, leaving = ""] = [], [, coming = ""] = []] = fills(frame)
+    expect(Array.map([leaving, coming], (name) => frame.defs?.fills?.[name])).toEqual([
+      filled("#cc0000").defs?.fills?.["warm"],
+      filled("#00cc00").defs?.fills?.["warm"]
+    ])
+    expect(Array.map(frame.marks, (m) => m.paint?.opacity)).toEqual([0.75, 0.25])
+  })
+
+  it("is one text that grows, not two that cross", () => {
+    for (const frame of Record.values(both(scene([label("#000000")]), scene([label("#000000", undefined, 28)]), 0.5))) {
+      expect(Array.map(frame.marks, (m) => isText(m) && m.font.size)).toEqual([21])
+    }
   })
 })
 

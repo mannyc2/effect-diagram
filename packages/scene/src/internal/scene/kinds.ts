@@ -88,14 +88,14 @@ export const fillOf = (m: Mark, palette: Scene.Scene["palette"]): string | undef
 /** A piece's size as a share of its text's, which a mix of two sizes leaves as it is. */
 const shareOf = (t: Scene.Text, { font }: Text.Piece): number => (font?.size ?? t.font.size) / t.font.size
 
-/** Two texts whose lines are cut into the same pieces, each in the same face and colour; or that have none. */
+/** Two texts whose lines are cut into the same pieces, each in the same face, whatever its colour; or that have none. */
 const samePieces = (a: Scene.Text, b: Scene.Text): boolean => {
   if (a.pieces === b.pieces) return true
   const own = Array.flatten(a.pieces ?? [])
   const other = Array.flatten(b.pieces ?? [])
   return own.length === other.length && Array.every(own, (p, i) => {
     const q = other[i]
-    return q !== undefined && p.text === q.text && p.fill === q.fill && p.font?.family === q.font?.family &&
+    return q !== undefined && p.text === q.text && p.font?.family === q.font?.family &&
       p.font?.weight === q.font?.weight && p.font?.style === q.font?.style && p.font?.src === q.font?.src &&
       Math.abs(shareOf(a, p) - shareOf(b, q)) < 1e-9
   })

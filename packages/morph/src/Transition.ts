@@ -37,7 +37,7 @@ import * as Curve from "./Curve.ts"
 import { type BlendOptions, frameAt, lineUp } from "./internal/morph/blend.ts"
 import { clamp01, nonNeg } from "./internal/morph/curve.ts"
 import { outlinesOf, type Slot } from "./internal/morph/engine.ts"
-import { defined } from "./internal/morph/marks.ts"
+import { defined, refilled } from "./internal/morph/marks.ts"
 import { namer } from "./internal/morph/paint.ts"
 import { pair } from "./internal/morph/pair.ts"
 import type { Held } from "./internal/morph/text.ts"
@@ -207,7 +207,7 @@ const apartFrom = (from: Scene.Scene, to: Scene.Scene): Scene.Scene => {
       effects: from.defs.effects && Record.mapKeys(from.defs.effects, kept)
     }),
     marks: Array.map(from.marks, (m) => ({
-      ...m,
+      ...refilled(m, (fill) => named(fills, fill)),
       paint: m.paint && {
         ...m.paint,
         fill: named(fills, m.paint.fill),

@@ -38,6 +38,22 @@ export const identity = /*#__PURE__*/ matchShape({
   Path: ({ _tag: _t, outline: _o, ...rest }) => rest
 })
 
+/** A text's pieces, line after line; none for a text that is all set one way, and any other mark. */
+export const piecesOf = (m: Mark): NonNullable<Scene.Text["pieces"]>[number] =>
+  Scene.isText(m) ? Array.flatten(m.pieces ?? []) : []
+
+/** `m` with each of its pieces (`piecesOf`) in the colour `fillOf` gives it, told what it names and its place. */
+export const refilled = (m: Mark, fillOf: (named: string | undefined, k: number) => string | undefined): Mark => {
+  if (!Scene.isText(m) || m.pieces === undefined) return m
+  let k = 0
+  const pieces = Array.map(m.pieces, (line) =>
+    Array.map(line, (piece) => {
+      const fill = fillOf(piece.fill, k++)
+      return fill === piece.fill ? piece : { ...piece, fill }
+    }))
+  return { ...m, pieces }
+}
+
 /** A mark's geometry at any weights, one for each mark it was read from: the base itself where none of it changes. */
 export type Geometry = (weights: Numbers) => Mark
 

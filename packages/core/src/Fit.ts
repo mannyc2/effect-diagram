@@ -25,8 +25,9 @@ import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { isPin, isText } from "./internal/kits/tags.ts"
+import { cuts } from "./internal/run/cuts.ts"
 import type { DrawAttempt, Form, Need } from "./internal/run/diagramTypes.ts"
-import { rested } from "./internal/run/meter.ts"
+import { metered, meterIn, rested } from "./internal/run/meter.ts"
 
 export type { Form, Need } from "./internal/run/diagramTypes.ts"
 
@@ -456,3 +457,31 @@ export const run = /*#__PURE__*/ Effect.fnUntraced(function*<M, R = never>(
   }
   return last === undefined ? yield* Effect.die("a drawing has no form to draw") : last()
 })
+
+/**
+ * The widths in `[min, max]` where the chosen form changes, found by bisection: a static page writes one drawing
+ * per range and switches with container queries (`Svg.responsive`). Each width is fitted within `Kernel.Budget` on its
+ * own; one that runs past it has no form, so the range around it keeps its neighbour's.
+ */
+export const boundaries = /*#__PURE__*/ Effect.fn("effect-diagram/Fit/boundaries", { captureStackTrace: false })(
+  function*<M, R = never>(
+    draw: Draw<M, R>,
+    forms: ReadonlyArray<Form<M>>,
+    model: M,
+    authored: Layout.Settings,
+    range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
+  ): Effect.fn.Return<ReadonlyArray<{ readonly from: number; readonly form: string }>, Solver.LayoutError, R> {
+    const formAt = (width: number) =>
+      Effect.withFiber((fiber) =>
+        metered(run(draw, forms, model, authored, { width }), meterIn(fiber)).pipe(
+          Effect.map((scene) => scene.fit.form),
+          Effect.catchTag("BudgetExceeded", () => Effect.succeed(""))
+        )
+      )
+    const out: Array<{ readonly from: number; readonly form: string }> = []
+    for (const c of yield* cuts(formAt, range)) {
+      if (c.form !== "" && out.at(-1)?.form !== c.form) out.push(c)
+    }
+    return out
+  }
+)

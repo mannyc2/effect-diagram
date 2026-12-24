@@ -62,6 +62,8 @@ dist/internal/kits/tags.d.ts
 dist/internal/kits/tags.js
 dist/internal/run/actor.d.ts
 dist/internal/run/actor.js
+dist/internal/run/cuts.d.ts
+dist/internal/run/cuts.js
 dist/internal/run/diagramTypes.d.ts
 dist/internal/run/diagramTypes.js
 dist/internal/run/draw.d.ts

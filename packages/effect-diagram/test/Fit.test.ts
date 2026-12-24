@@ -5,6 +5,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Fit from "effect-diagram/Fit"
+import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
@@ -19,7 +20,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { cuts } from "../../core/src/internal/run/responsive.ts"
+import { cuts } from "../../core/src/internal/run/cuts.ts"
 import { isRect, isText } from "./tags.ts"
 import { drawable } from "./toy-draw.ts"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
@@ -233,13 +234,12 @@ describe("Fit.run: the ladder", () => {
 
   it.effect("finds the widths where the form changes by bisection", () =>
     Effect.gen(function*() {
-      const formAt = (width: number) => Effect.map(fit(width, 12), (s) => s.fit.form)
-      const found = yield* cuts(formAt, { min: 200, max: 1440, step: 4 })
-      expect(Array.map(found, (c) => c.form)).toEqual(["rail", "tall", "wide"])
-      expect(found[1]?.from).toBeGreaterThan(396)
-      expect(found[1]?.from).toBeLessThanOrEqual(404)
-      expect(found[2]?.from).toBeGreaterThan(716)
-      expect(found[2]?.from).toBeLessThanOrEqual(724)
+      const cuts = yield* Fit.boundaries(draw(12), forms, {}, {}, { min: 200, max: 1440, step: 4 })
+      expect(Array.map(cuts, (c) => c.form)).toEqual(["rail", "tall", "wide"])
+      expect(cuts[1]?.from).toBeGreaterThan(396)
+      expect(cuts[1]?.from).toBeLessThanOrEqual(404)
+      expect(cuts[2]?.from).toBeGreaterThan(716)
+      expect(cuts[2]?.from).toBeLessThanOrEqual(724)
     }))
 
   it.effect("guards cuts(NaN), width <= 0 / NaN, minText: NaN, tighter form spacing, structural spacing, and as-written anywhere", () =>
@@ -283,6 +283,9 @@ describe("Fit.run: the ladder", () => {
       // as-written honored anywhere in forms, not only at index 0.
       const aw = yield* fit(400, 12, { forms: ["wide", "as-written"], direction: "LR" })
       expect(aw.fit.form).toBe("as-written")
+      // Fit.boundaries strips phantom "" when a run never finishes.
+      const stuck = () => Kernel.cooperative<null, Scene.Scene>({ init: () => null, step: () => ({ units: 1 }) })
+      expect(yield* Fit.boundaries(stuck, forms, {}, {}, { min: 200, max: 400 })).toEqual([])
     }))
 })
 

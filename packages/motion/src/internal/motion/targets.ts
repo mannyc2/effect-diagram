@@ -6,7 +6,6 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import { clamp01 } from "./curve.ts"
 import { alphaOf, entering, type Entrance, type State } from "./presets.ts"
 import { answers, copyId } from "./step.ts"
@@ -130,9 +129,6 @@ export const namedIn = (scene: Scene.Scene, vis: ReadonlyMap<string, ReadonlyArr
   }
 }
 
-const isPath = /*#__PURE__*/ Data.taggedEnum<Mark>().$is("Path")
-const isOpen = (m: Mark): m is Scene.Path => isPath(m) && Array.every(m.outline.contours, (c) => !c.closed)
-
 const NONE: ReadonlyArray<Wrap> = []
 
 /**
@@ -162,7 +158,7 @@ export const visible = (
       wraps ??= new Map()
       wraps.set(v, { name: v.name, id: copyId(v.name, v.order), state: entering(v.entrance, x) })
     }
-    if (v.entrance.draw && isOpen(m)) {
+    if (v.entrance.draw && Scene.isLine(m)) {
       marks.push({ ...m, outline: Scene.trim(m.outline, 0, clamp01(v.entrance.ease(x))) })
     } else marks.push(held ? m : faded(m, alphaOf(v.entrance, x)))
   }
@@ -296,7 +292,7 @@ export const touched = (
     ...scene,
     marks: Array.map(scene.marks, (m) => {
       if (!picks(m)) return dim > 0 ? faded(m, 1 - dim) : m
-      return trim !== undefined && isOpen(m) ? { ...m, outline: Scene.trim(m.outline, 0, clamp01(trim)) } : m
+      return trim !== undefined && Scene.isLine(m) ? { ...m, outline: Scene.trim(m.outline, 0, clamp01(trim)) } : m
     })
   }
 }

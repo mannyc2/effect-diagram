@@ -15,7 +15,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { type Holding, holdingOf, type TransformOptions } from "./held.ts"
-import { type Geometry, geometryOf, identity, isPath, isShape, isText, sameCounts, tidy } from "./marks.ts"
+import { type Geometry, geometryOf, identity, sameCounts, tidy } from "./marks.ts"
 import { meanAt, type Means, meansOf } from "./mean.ts"
 import { alignMany, fitsAsWritten } from "./outline.ts"
 import {
@@ -24,7 +24,6 @@ import {
   type Ends,
   type Guarded,
   inkIn,
-  inkOf,
   isLiteral,
   mixShades,
   mixSwatches,
@@ -204,7 +203,7 @@ interface PaintSlot {
 /**
  * Numbers of each present paint averaged; the base's discrete paint; written colours blended, and palette tokens
  * through the palettes of `states`, the state each present paint is in; a text's or an icon's fill that some states
- * name and some do not read in those as the ink it is drawn in there, its state's token or else black (`inkOf`); and a
+ * name and some do not read in those as the ink it is drawn in there, its state's token or else black (`Scene.inkOf`); and a
  * paint that some states draw none of faded with clear there (`fadedPaint`).
  */
 const paintSlot = (
@@ -222,7 +221,7 @@ const paintSlot = (
     return (weights: ReadonlyArray<number>) => meanAt(means, weights)[0] ?? none
   }
   const own = base.paint
-  const fill = colourOf(own?.fill, given((p) => p.fill), states, inkOf(base), reading)
+  const fill = colourOf(own?.fill, given((p) => p.fill), states, Scene.inkOf(base), reading)
   const stroke = colourOf(own?.stroke, given((p) => p.stroke), states, undefined, reading)
   const width = number((p) => p.strokeWidth, 1)
   const offset = number((p) => p.dashOffset, 0)
@@ -271,9 +270,9 @@ const shownBy = (opacity: ReadonlyArray<number>) => (weights: ReadonlyArray<numb
  */
 const inOrder = (marks: ReadonlyArray<Mark>, anchor: number): boolean => {
   const a = marks[anchor]
-  if (a === undefined || !isPath(a)) return true
+  if (a === undefined || !Scene.isPath(a)) return true
   return Array.every(marks, (m) =>
-    m === a || !isPath(m) ||
+    m === a || !Scene.isPath(m) ||
     Array.every(m.outline.contours, (c, k) => {
       const ca = a.outline.contours[k]
       return ca === undefined || fitsAsWritten(ca, c)
@@ -286,7 +285,7 @@ export const aligned = (
   anchor: number,
   resample: number | undefined
 ): ReadonlyArray<Scene.Path> | undefined => {
-  const shapes = Array.filter(marks, isShape)
+  const shapes = Array.filter(marks, Scene.isShape)
   const outlines = shapes.length === marks.length ? alignMany(Array.map(shapes, Scene.outline), anchor, resample) : []
   if (outlines === undefined || outlines.length < shapes.length) return undefined
   return Array.map(shapes, (m, i) => ({ ...identity(m), _tag: "Path", outline: outlines[i] ?? Scene.outline(m) }))
@@ -294,10 +293,10 @@ export const aligned = (
 
 /** Shapes of different kinds or counts as paths of one outline (`aligned`); the marks as they are otherwise. */
 const shaped = (marks: ReadonlyArray<Mark>, anchor: number, resample: number | undefined): ReadonlyArray<Mark> => {
-  if (marks.length < 2 || !Array.every(marks, isShape)) return marks
+  if (marks.length < 2 || !Array.every(marks, Scene.isShape)) return marks
   const first = marks[0]
   const alike = first !== undefined && Array.every(marks, (m) => Predicate.isTagged(m, first._tag)) &&
-    (!isPath(first) || Array.every(marks, (m) => isPath(m) && sameCounts(m.outline, first.outline))) &&
+    (!Scene.isPath(first) || Array.every(marks, (m) => Scene.isPath(m) && sameCounts(m.outline, first.outline))) &&
     inOrder(marks, anchor)
   return alike ? marks : aligned(marks, anchor, resample) ?? marks
 }
@@ -324,7 +323,7 @@ export interface Slot {
 
 /** The fill a text is drawn in at a state: the one it names, or the ink it is drawn in there. */
 const fillIn = (m: Mark, state: number, paints: Paints): string | undefined => {
-  const ink = inkOf(m)
+  const ink = Scene.inkOf(m)
   return m.paint?.fill ?? (ink === undefined ? undefined : inkIn(ink, state, paints))
 }
 
@@ -373,7 +372,7 @@ export const slotOf = (
     paint: paintSlot(drawn, states, base, reading),
     kinds: fading ? slotsIn(kindsOf(present), reading) : [],
     boxes: boxesOf(fading ? present : []),
-    ends: options.guarded && isText(main) ? endsOf(present, reading) : []
+    ends: options.guarded && Scene.isText(main) ? endsOf(present, reading) : []
   }
 }
 
@@ -425,7 +424,7 @@ export const crossedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Fra
   return Array.flatMap(slot.kinds, (kind) => {
     const own = weightsOf(kind, frame)
     const m = kind.geometry(own)
-    if (!isText(m)) return []
+    if (!Scene.isText(m)) return []
     const mark: Scene.Text = {
       ...laidIn(m, box),
       paint: { ...paint, opacity: kind.paint.shown(own) },

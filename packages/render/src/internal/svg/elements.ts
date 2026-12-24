@@ -29,7 +29,7 @@ import {
 import { type Drawing, type Element, loadAsIs, markOf, matrix, painted } from "./describe.ts"
 import { safeCssValue, safeHref } from "./escape.ts"
 import { cutOf, drawnAt, isGiant, layerIn, mapped, type Place } from "./near.ts"
-import { isGroup, isImage, isPosed, isText, matchNode } from "./tags.ts"
+import { isGroup, isPosed, matchNode } from "./tags.ts"
 import { tiled } from "./tiled.ts"
 
 /** How a scene's elements are made. */
@@ -68,7 +68,7 @@ const holdLayer = (all: ReadonlyArray<Scene.Nested>, at: Place): boolean =>
   Array.some(all, (n) => {
     if ("children" in n) return (isGroup(n) && isLayered(n)) || holdLayer(n.children, at)
     const m = isPosed(n) ? n.mark : n
-    return isImage(m) || isLayered({ ...m.paint, clip: m.clip }) || isGiant(at, m)
+    return Scene.isImage(m) || isLayered({ ...m.paint, clip: m.clip }) || isGiant(at, m)
   })
 
 /** The place of what an element's effects read: a layer's, when it is one, that may hold another (`holds`). */
@@ -170,7 +170,7 @@ const nodes = (w: Walk, all: ReadonlyArray<Scene.Nested>, at: Place | undefined)
  * @stability unstable
  */
 export const faceOf = (scene: Scene.Scene): string =>
-  Option.match(Array.findFirst(scene.marks, isText), { onNone: () => "", onSome: (t) => t.font.family })
+  Option.match(Array.findFirst(scene.marks, Scene.isText), { onNone: () => "", onSome: (t) => t.font.family })
 
 /** What shows behind the marks: a rect in its colour; none when transparent, unsafe or not in the palette. */
 const backingOf = (w: Walk, value: string): Element | undefined =>

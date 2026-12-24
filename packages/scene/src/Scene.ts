@@ -31,6 +31,7 @@ import * as Predicate from "effect/Predicate"
 import type * as Look from "./internal/look/lookTypes.ts"
 import { isBoxed, isEllipse, isGlyph, isPath } from "./internal/scene/guards.ts"
 import * as Images from "./internal/scene/image.ts"
+import * as Kinds from "./internal/scene/kinds.ts"
 import * as Legibles from "./internal/scene/legible.ts"
 import * as Lints from "./internal/scene/lint.ts"
 import * as Manifests from "./internal/scene/manifest.ts"
@@ -49,6 +50,7 @@ import type {
   Matrix,
   Outline,
   PageBox,
+  Path,
   Placement,
   Point,
   Role,
@@ -58,7 +60,21 @@ import { SceneSchema, TypeId } from "./internal/scene/sceneTypes.ts"
 import * as Space from "./internal/scene/space.ts"
 import * as Traces from "./internal/scene/trace.ts"
 
+export {
+  isEllipse,
+  isIcon,
+  isImage,
+  isPath,
+  isRect,
+  isShape,
+  isText,
+  matchClip,
+  matchEffect,
+  matchFill,
+  matchMark
+} from "./internal/scene/guards.ts"
 export type { Placed } from "./internal/scene/image.ts"
+export { fillOf, inkOf, leading, type Numbers, numbersOf, type Redrawn } from "./internal/scene/kinds.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
 export type { Manifest } from "./internal/scene/manifest.ts"
 export type { PlacementOptions, PlaceOptions, Spanning } from "./internal/scene/place.ts"
@@ -537,6 +553,34 @@ export const surfaceUnder: {
     options?: { readonly slop?: number | undefined }
   ): Option.Option<S & { readonly y: number }>
 } = /*#__PURE__*/ dual((args) => Arr.isArray(args[0]), Places.surfaceUnder)
+
+/**
+ * A mark drawn by other numbers, as many as its own (`numbersOf`): at other places, and of other sizes where they are
+ * given (one under 0 as 0). What a blend or a change of a drawing by hand gives back.
+ */
+export const drawnBy: {
+  (by: Kinds.Redrawn): (self: Mark) => Mark
+  (self: Mark, by: Kinds.Redrawn): Mark
+} = /*#__PURE__*/ dual(2, Kinds.drawnBy)
+
+/**
+ * Whether two marks show the same thing, wherever and however large each is drawn: the same words in the same face, the
+ * same icon, the same picture filling its box the same way, outlines of as many points, or two boxes or two ellipses.
+ */
+export const alike: {
+  (that: Mark): (self: Mark) => boolean
+  (self: Mark, that: Mark): boolean
+} = /*#__PURE__*/ dual(2, Kinds.alike)
+
+/** Whether a mark is a line: a path none of whose contours closes. */
+export const isLine = (mark: Mark): mark is Path => isPath(mark) && Outlines.isOpen(mark.outline)
+
+/**
+ * The scene with each mark where it is drawn: its whole map (`worldTransform`) as its transform, its groups' opacity in
+ * its own, and no pose, group or camera left to apply. Itself where nothing but marks' transforms places them; kept per
+ * scene. What to read a drawing's boxes, outlines and points from.
+ */
+export const placed: (scene: Scene) => Scene = Space.placed
 
 /**
  * The box around everything a scene draws, as drawn: each mark through its groups and its pose, and the camera.

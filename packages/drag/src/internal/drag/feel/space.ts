@@ -6,7 +6,6 @@ import * as Camera from "@effect-diagram/scene/Camera"
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -14,15 +13,6 @@ import * as Record from "effect/Record"
 
 /** A point, in a scene's space or on the screen. */
 export type Point = Scene.Point
-
-/** A mark's kinds (Scene's union), told apart by tag. */
-const { $is: isMark } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
-
-/** A text. */
-export const isTextMark = /*#__PURE__*/ isMark("Text")
-
-/** An icon. */
-const isIconMark = /*#__PURE__*/ isMark("Icon")
 
 /** The distance between two points. */
 export const hyp = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
@@ -68,17 +58,6 @@ export const toScene = (zoom: number, p: Point): Point => ({ x: p.x / zoom, y: p
 /** A box. */
 export type Box = Scene.Box
 
-/**
- * A mark's box as drawn, in the scene's space: its outline through its whole map (its transform, its pose, its groups'
- * and the camera's) applied once, as the engine places a part's main mark (`Drag.mainMarks`). A mark no group, pose or
- * camera places, a copy so placed among them, is drawn by its own transform alone.
- */
-export const boxOf = (scene: Scene.Scene, mark: Scene.Mark): Box => {
-  if (mark.group === undefined && mark.pose === undefined && scene.camera === undefined) return Scene.bounds([mark])
-  const { group: _group, pose: _pose, ...own } = mark
-  return Scene.bounds([{ ...own, transform: Scene.worldTransform(scene, mark) }])
-}
-
 /** A mark as a law compares it: its box as drawn and how much of it shows. */
 export interface Drawn {
   readonly box: Box
@@ -88,9 +67,9 @@ export interface Drawn {
 
 /** Every mark of a scene as drawn, by its id (once a scene: scenes are immutable). */
 export const drawnOf = /*#__PURE__*/ memoize((scene: Scene.Scene): ReadonlyMap<string, Drawn> =>
-  new Map(Array.map(scene.marks, (mark) => [
+  new Map(Array.map(Scene.placed(scene).marks, (mark) => [
     mark.id,
-    { box: boxOf(scene, mark), opacity: Scene.effectiveOpacity(scene, mark), part: mark.part }
+    { box: Scene.bounds([mark]), opacity: mark.paint?.opacity ?? 1, part: mark.part }
   ]))
 )
 
@@ -230,16 +209,6 @@ const paintRounding = (scene: Scene.Scene, v: string | undefined): number => {
   return named === undefined || named === "unread" ? 0 : Math.max(roundingOf(named[0]), roundingOf(named[1]))
 }
 
-/**
- * The fill a mark is drawn in, as the writers draw it and `between` mixes it: the one it names; a text naming none, its
- * palette's `text`, an icon its `text2`, either black where the palette lacks the token (SVG's own fill); none for any
- * other mark.
- */
-const fillOf = (scene: Scene.Scene, mark: Scene.Mark): string | undefined => {
-  const ink = isTextMark(mark) ? "text" : isIconMark(mark) ? "text2" : undefined
-  return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
-}
-
 /** Every mark's colours as drawn, by its id, a token read through each of the scene's palettes (once a scene). */
 export const coloursOf = /*#__PURE__*/ memoize((scene: Scene.Scene): ReadonlyMap<string, Colour> => {
   const tints = new Map<string | undefined, Tint>()
@@ -249,7 +218,7 @@ export const coloursOf = /*#__PURE__*/ memoize((scene: Scene.Scene): ReadonlyMap
   }
   return new Map(Array.map(scene.marks, (mark) => [
     mark.id,
-    [read(fillOf(scene, mark)), read(mark.paint?.stroke), Scene.effectiveOpacity(scene, mark)]
+    [read(Scene.fillOf(mark, scene.palette)), read(mark.paint?.stroke), Scene.effectiveOpacity(scene, mark)]
   ]))
 })
 
@@ -284,7 +253,7 @@ const roundings = (a: Scene.Scene, b: Scene.Scene, id: string, shows: number): n
   const p = Array.findFirst(a.marks, (m) => m.id === id)
   const q = Array.findFirst(b.marks, (m) => m.id === id)
   if (Option.isNone(p) || Option.isNone(q)) return 0
-  const fill = paintRounding(a, fillOf(a, p.value)) + paintRounding(b, fillOf(b, q.value))
+  const fill = paintRounding(a, Scene.fillOf(p.value, a.palette)) + paintRounding(b, Scene.fillOf(q.value, b.palette))
   const stroke = paintRounding(a, p.value.paint?.stroke) + paintRounding(b, q.value.paint?.stroke)
   return Math.max(fill, stroke) * shows
 }

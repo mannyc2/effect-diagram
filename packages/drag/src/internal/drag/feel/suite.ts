@@ -3,6 +3,7 @@
  * a `Driver`, each run seeded (seed 1 unless given: T1). A law that fails stops at its first counterexample; a law that
  * checked nothing is not ok. `DragTesting.feel` is this suite over the real engine.
  */
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -79,8 +80,8 @@ const pressAll = <S, A, R, E>(
     const feel = feelOf(yield* driver.feel)
     const out: Array<Pressed<S, A, R, E>> = []
     for (const [caseIndex, { scene, state }] of cases.entries()) {
-      // Each part pressed where the scene draws its main mark: the scene's own, which a driver may give placed already.
-      const own = new Map(Array.map(scene.marks, (m) => [m.id, m] as const))
+      // Each part pressed where the scene draws its main mark, which a driver may give as authored.
+      const own = new Map(Array.map(Scene.placed(scene).marks, (m) => [m.id, m] as const))
       const marks = Array.sortWith(driver.mainMarks(scene), ([part]) => part, Order.String)
       const pressed = Array.getSomes(
         yield* Effect.forEach(marks, ([part, mark], j) =>

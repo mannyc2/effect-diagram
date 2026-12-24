@@ -9,13 +9,13 @@
  * laws read two listed renders (`rendersMove`), what a blend's members explain. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
+import { memoize } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { placedMark } from "./memory.ts"
-import { isEllipseMark, isIconMark, isImageMark, isPathMark, isRectMark, isTextMark } from "./tags.ts"
 
 type Mark = Scene.Mark
 
@@ -44,8 +44,9 @@ const toeSlope = (L: number): number => {
 }
 
 /**
- * Two drawings compared: the zoom (screen px a scene px), a whole fade's worth, the press's scene's diagonal in screen
- * px, as `still` counts one, and whether a mark's move is read off its outline's points too (`outlineMove`).
+ * Two drawings compared, each mark where it is drawn (`Scene.placed`): the zoom (screen px a scene px), a whole fade's
+ * worth, the press's scene's diagonal in screen px, as `still` counts one, and whether a mark's move is read off its
+ * outline's points too (`outlineMove`).
  */
 interface Pair {
   readonly a: Scene.Scene
@@ -55,28 +56,19 @@ interface Pair {
   readonly outline: boolean
 }
 
-/** A mark as one sees it: placed through every map on it, its box as drawn, and how much of it shows. */
-interface Drawn {
-  readonly placed: Mark
-  readonly box: Scene.Box
-  readonly opacity: number
-}
+const pairOf = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, outline = false): Pair => ({
+  a: Scene.placed(a),
+  b: Scene.placed(b),
+  zoom,
+  diag,
+  outline
+})
 
-const drawnCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<Mark, Drawn>>()
+/** A mark's box, kept with the mark. */
+const boxOf = /*#__PURE__*/ memoize((m: Mark): Scene.Box => Scene.bounds([m]))
 
-const drawnAs = (scene: Scene.Scene, mark: Mark): Drawn => {
-  let byMark = drawnCache.get(scene)
-  if (byMark === undefined) {
-    byMark = new Map()
-    drawnCache.set(scene, byMark)
-  }
-  const cached = byMark.get(mark)
-  if (cached !== undefined) return cached
-  const placed = placedMark(scene, mark)
-  const out: Drawn = { placed, box: Scene.bounds([placed]), opacity: Scene.effectiveOpacity(scene, mark) }
-  byMark.set(mark, out)
-  return out
-}
+/** How much of a mark shows. */
+const showing = (m: Mark): number => m.paint?.opacity ?? 1
 
 /** How far a box moved: the most any of its edges did. */
 const boxMove = (a: Scene.Box, b: Scene.Box): number =>
@@ -92,65 +84,53 @@ const stretchOf = (
   t: Scene.Matrix | undefined
 ): number => (t === undefined ? 1 : Math.sqrt(Math.abs(t[0] * t[3] - t[1] * t[2])))
 
-/** A point through a map. */
-const through = (t: Scene.Matrix | undefined, x: number, y: number): readonly [number, number] =>
-  t === undefined ? [x, y] : [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]]
+/** A mark's outline as drawn, kept with the mark: each contour's points through its map, flat (`x0, y0, …`). */
+const contoursOf = /*#__PURE__*/ memoize((m: Mark): ReadonlyArray<ReadonlyArray<number>> =>
+  Array.map(Scene.outline(m).contours, (c) => through(m, c.points))
+)
 
-/** How far a path's points moved, each through its map: the most any did; endless where its contours differ in kind. */
-const pointsMove = (a: Scene.Path, b: Scene.Path): number => {
-  const p = a.outline
-  const q = b.outline
-  if (p.fillRule !== q.fillRule || p.contours.length !== q.contours.length) return Infinity
+const through = ({ transform }: Mark, points: ReadonlyArray<number>): ReadonlyArray<number> =>
+  transform === undefined ? points : Geometry.mapFlat(transform, points)
+
+/** How far a path's points moved, each through its map: the most any did. */
+const pointsMove = (a: Mark, b: Mark): number => {
   let most = 0
-  for (let i = 0; i < p.contours.length; i++) {
-    const c = p.contours[i]
-    const d = q.contours[i]
-    if (c === undefined || d === undefined || c.closed !== d.closed || c.points.length !== d.points.length) {
-      return Infinity
-    }
-    for (let k = 0; k + 1 < c.points.length; k += 2) {
-      const [x0, y0] = through(a.transform, c.points[k] ?? 0, c.points[k + 1] ?? 0)
-      const [x1, y1] = through(b.transform, d.points[k] ?? 0, d.points[k + 1] ?? 0)
-      most = Math.max(most, Math.hypot(x1 - x0, y1 - y0))
+  for (const [i, p] of contoursOf(a).entries()) {
+    const q = contoursOf(b)[i] ?? p
+    for (let k = 0; k + 1 < p.length; k += 2) {
+      most = Math.max(most, Math.hypot((q[k] ?? 0) - (p[k] ?? 0), (q[k + 1] ?? 0) - (p[k + 1] ?? 0)))
     }
   }
   return most
 }
 
-/** Whether two texts say the same words in the same face: their lines, the font's family, style, weight and file. */
-const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
-  a.lines.length === b.lines.length && Array.every(a.lines, (line, i) => line === b.lines[i]) &&
-  a.font.family === b.font.family && a.font.style === b.font.style && a.font.src === b.font.src &&
-  Math.abs((a.font.weight ?? 400) - (b.font.weight ?? 400)) < 1
-
-/** Whether two pictures show the same: their source, and how it fills and sits in its box. */
-const samePicture = (a: Scene.Image, b: Scene.Image): boolean =>
-  a.href === b.href && a.fit === b.fit && Equal.equals(a.focus, b.focus) && Equal.equals(a.natural, b.natural)
-
-/** How far a round corner moved: its radius, each through its own map. */
-const cornerMove = (a: Scene.Rect | Scene.Image, b: Scene.Rect | Scene.Image): number =>
-  Math.abs((a.radius ?? 0) * stretchOf(a.transform) - (b.radius ?? 0) * stretchOf(b.transform))
-
-/** The four corners of a mark's own box, its map not applied: top left, top right, bottom left, bottom right. */
-const cornersOf = (mark: Mark): ReadonlyArray<readonly [number, number]> => {
-  const b = Scene.bounds([{ ...mark, transform: undefined }])
-  return [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]
+/** The furthest of some points moved along either axis, as a box's edges move. */
+const furthest = (p: ReadonlyArray<number>, q: ReadonlyArray<number>): number => {
+  let most = 0
+  for (let i = 0; i < p.length; i++) most = Math.max(most, Math.abs((q[i] ?? 0) - (p[i] ?? 0)))
+  return most
 }
+
+/** A round corner's radius through a mark's map; 0 for a mark that has none. */
+const cornerOf = (m: Mark): number => Scene.isRect(m) || Scene.isImage(m) ? (m.radius ?? 0) * stretchOf(m.transform) : 0
+
+/** Whether two pictures sit alike in their boxes: at one focus, of one size of their own. */
+const sameView = (a: Mark, b: Mark): boolean =>
+  !Scene.isImage(a) || !Scene.isImage(b) || (Equal.equals(a.focus, b.focus) && Equal.equals(a.natural, b.natural))
+
+/** The four corners of a mark's own box, each through its map, flat; kept with the mark. */
+const cornersOf = /*#__PURE__*/ memoize((m: Mark): ReadonlyArray<number> => {
+  const b = Scene.bounds([{ ...m, transform: undefined }])
+  const right = b.x + b.width
+  const bottom = b.y + b.height
+  return through(m, [b.x, b.y, right, b.y, b.x, bottom, right, bottom])
+})
 
 /**
  * How far a mark's own box moved, each corner through its map, by the axis it moved most along: what its box as drawn
  * misses, a turn or a flip about its middle (a label upside down keeps its box).
  */
-const cornersMove = (a: Mark, b: Mark): number => {
-  const p = cornersOf(a)
-  const q = cornersOf(b)
-  return Array.reduce(p, 0, (most, c, i) => {
-    const d = q[i] ?? c
-    const [x0, y0] = through(a.transform, c[0], c[1])
-    const [x1, y1] = through(b.transform, d[0], d[1])
-    return Math.max(most, Math.abs(x1 - x0), Math.abs(y1 - y0))
-  })
-}
+const cornersMove = (a: Mark, b: Mark): number => furthest(cornersOf(a), cornersOf(b))
 
 /**
  * How far a mark's shape moved past what its box shows, in the scene's px: a path's points; a box's corners through
@@ -158,14 +138,10 @@ const cornersMove = (a: Mark, b: Mark): number => {
  * picture).
  */
 const shapeMove = (a: Mark, b: Mark): number => {
-  if (isPathMark(a)) return isPathMark(b) ? pointsMove(a, b) : Infinity
-  if (isRectMark(a)) return isRectMark(b) ? Math.max(cornerMove(a, b), cornersMove(a, b)) : Infinity
-  if (isTextMark(a)) return isTextMark(b) && sameWords(a, b) ? cornersMove(a, b) : Infinity
-  if (isIconMark(a)) return isIconMark(b) && a.name === b.name ? cornersMove(a, b) : Infinity
-  if (isImageMark(a)) {
-    return isImageMark(b) && samePicture(a, b) ? Math.max(cornerMove(a, b), cornersMove(a, b)) : Infinity
-  }
-  return isEllipseMark(b) ? cornersMove(a, b) : Infinity
+  if (!Scene.alike(a, b) || !sameView(a, b)) return Infinity
+  return Scene.isPath(a) && Scene.isPath(b)
+    ? pointsMove(a, b)
+    : Math.max(Math.abs(cornerOf(a) - cornerOf(b)), cornersMove(a, b))
 }
 
 /** A paint value's colour in each palette, light then dark, in OKLab; none where it names none. */
@@ -224,16 +200,6 @@ const CLEAR: readonly [Color.Oklab, Color.Oklab] = [[0, 0, 0, 0], [0, 0, 0, 0]]
 const drawsNone = (v: string | undefined): v is undefined | "none" => v === undefined || v === "none"
 
 /**
- * The fill a mark is drawn in, as the writers draw it (`describeMark`) and `between` mixes it: the one it names; a text
- * naming none, its palette's `text`, an icon its `text2`, either black where the palette lacks the token (SVG's own
- * fill); none for any other mark.
- */
-const fillOf = (scene: Scene.Scene, mark: Mark): string | undefined => {
-  const ink = isTextMark(mark) ? "text" : isIconMark(mark) ? "text2" : undefined
-  return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
-}
-
-/**
  * How far a fill or a stroke moved as one sees it (`apart`), a whole change (black to white, opaque to clear) 1: the
  * most either palette's colour moved, by as much of the mark as shows (the more of its two opacities, whose own change
  * is counted apart, as `between` mixes it apart); a paint that draws nothing (none named, or `none`) read as clear, as
@@ -289,30 +255,17 @@ const lineSeen = (pair: Pair, p: Scene.Paint, q: Scene.Paint, stretch: number): 
 }
 
 /** Whether a mark one drawing has and the other lacks shows: its opacity a fade from nothing. */
-const fadesOut = (pair: Pair, scene: Scene.Scene, mark: Mark): boolean =>
-  Scene.effectiveOpacity(scene, mark) * pair.diag >= UNSEEN_PX
+const fadesOut = (pair: Pair, mark: Mark): boolean => showing(mark) * pair.diag >= UNSEEN_PX
 
 /** Whether one sees a mark change: its box, its shape, its opacity, its class or its paint. */
 const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
-  const was = drawnAs(pair.a, old)
-  const now = drawnAs(pair.b, mark)
-  if (Math.max(boxMove(was.box, now.box), shapeMove(was.placed, now.placed)) * pair.zoom >= UNSEEN_PX) return true
-  if (Math.abs(was.opacity - now.opacity) * pair.diag >= UNSEEN_PX || old.class !== mark.class) return true
+  if (Math.max(boxMove(boxOf(old), boxOf(mark)), shapeMove(old, mark)) * pair.zoom >= UNSEEN_PX) return true
+  const shows = [showing(old), showing(mark)] as const
+  if (Math.abs(shows[0] - shows[1]) * pair.diag >= UNSEEN_PX || old.class !== mark.class) return true
   const p = old.paint ?? NO_PAINT
   const q = mark.paint ?? NO_PAINT
-  const shows = [was.opacity, now.opacity] as const
-  return lineSeen(pair, p, q, stretchOf(now.placed.transform)) ||
-    colourSeen(pair, fillOf(pair.a, old), fillOf(pair.b, mark), shows) || colourSeen(pair, p.stroke, q.stroke, shows)
-}
-
-const outlineCache = /*#__PURE__*/ new WeakMap<Mark, ReadonlyArray<ReadonlyArray<number>>>()
-
-const contoursOf = (mark: Mark): ReadonlyArray<ReadonlyArray<number>> => {
-  const cached = outlineCache.get(mark)
-  if (cached !== undefined) return cached
-  const out = Array.map(Scene.outline(mark).contours, (c) => c.points)
-  outlineCache.set(mark, out)
-  return out
+  return lineSeen(pair, p, q, stretchOf(mark.transform)) || colourSeen(pair, p.stroke, q.stroke, shows) ||
+    colourSeen(pair, Scene.fillOf(old, pair.a.palette), Scene.fillOf(mark, pair.b.palette), shows)
 }
 
 /**
@@ -322,33 +275,10 @@ const contoursOf = (mark: Mark): ReadonlyArray<ReadonlyArray<number>> => {
  * faster, and two renders may keep a box that a mark changes between them. 0 where they are not drawn alike.
  */
 const outlineMove = (a: Mark, b: Mark): number => {
-  if (a === b) return 0
   const p = contoursOf(a)
   const q = contoursOf(b)
-  if (p.length !== q.length) return 0
-  const ta = a.transform
-  const tb = b.transform
-  let most = 0
-  for (let i = 0; i < p.length; i++) {
-    const c = p[i] ?? []
-    const d = q[i] ?? []
-    if (c.length !== d.length) return 0
-    for (let k = 0; k + 1 < c.length; k += 2) {
-      const ax = c[k] ?? 0
-      const ay = c[k + 1] ?? 0
-      const bx = d[k] ?? 0
-      const by = d[k + 1] ?? 0
-      const x0 = ta === undefined ? ax : ta[0] * ax + ta[2] * ay + ta[4]
-      const y0 = ta === undefined ? ay : ta[1] * ax + ta[3] * ay + ta[5]
-      const x1 = tb === undefined ? bx : tb[0] * bx + tb[2] * by + tb[4]
-      const y1 = tb === undefined ? by : tb[1] * bx + tb[3] * by + tb[5]
-      const dx = Math.abs(x1 - x0)
-      const dy = Math.abs(y1 - y0)
-      if (dx > most) most = dx
-      if (dy > most) most = dy
-    }
-  }
-  return most
+  if (a === b || p.length !== q.length || Array.some(p, (c, i) => c.length !== q[i]?.length)) return 0
+  return Array.reduce(p, 0, (most, c, i) => Math.max(most, furthest(c, q[i] ?? c)))
 }
 
 /**
@@ -356,19 +286,15 @@ const outlineMove = (a: Mark, b: Mark): number => {
  * (`outlineMove`), its opacity, and where it reads them (`apart`) its fill's and its stroke's colours.
  */
 const markMove = (pair: Pair, old: Mark, mark: Mark, apart: Apart | undefined): number => {
-  const was = drawnAs(pair.a, old)
-  const now = drawnAs(pair.b, mark)
-  const p = old.paint ?? NO_PAINT
-  const q = mark.paint ?? NO_PAINT
-  const shows = [was.opacity, now.opacity] as const
+  const shows = [showing(old), showing(mark)] as const
   const tint = apart === undefined ? 0 : Math.max(
-    paintMove(pair, apart, fillOf(pair.a, old), fillOf(pair.b, mark), shows),
-    paintMove(pair, apart, p.stroke, q.stroke, shows)
+    paintMove(pair, apart, Scene.fillOf(old, pair.a.palette), Scene.fillOf(mark, pair.b.palette), shows),
+    paintMove(pair, apart, old.paint?.stroke, mark.paint?.stroke, shows)
   )
-  const points = pair.outline ? outlineMove(was.placed, now.placed) : 0
+  const points = pair.outline ? outlineMove(old, mark) : 0
   return Math.max(
-    Math.max(boxMove(was.box, now.box), points) * pair.zoom,
-    Math.max(Math.abs(was.opacity - now.opacity), tint) * pair.diag
+    Math.max(boxMove(boxOf(old), boxOf(mark)), points) * pair.zoom,
+    Math.max(Math.abs(shows[0] - shows[1]), tint) * pair.diag
   )
 }
 
@@ -377,16 +303,13 @@ const movesOf = (pair: Pair, apart: Apart | undefined): ReadonlyMap<string, numb
   if (pair.a === pair.b) return new Map()
   const was = new Map(Array.map(pair.a.marks, (mark) => [mark.id, mark] as const))
   const moves = new Map<string, number>()
-  const moved = (id: string, move: number) => moves.set(id, Math.max(moves.get(id) ?? 0, move))
+  const note = (id: string, move: number) => moves.set(id, Math.max(moves.get(id) ?? 0, move))
   for (const mark of pair.b.marks) {
     const old = was.get(mark.id)
     was.delete(mark.id)
-    moved(
-      mark.id,
-      old === undefined ? Scene.effectiveOpacity(pair.b, mark) * pair.diag : markMove(pair, old, mark, apart)
-    )
+    note(mark.id, old === undefined ? showing(mark) * pair.diag : markMove(pair, old, mark, apart))
   }
-  for (const old of was.values()) moved(old.id, Scene.effectiveOpacity(pair.a, old) * pair.diag)
+  for (const old of was.values()) note(old.id, showing(old) * pair.diag)
   return moves
 }
 
@@ -401,7 +324,7 @@ const mostMoved = (pair: Pair, apart: Apart | undefined): number =>
  * either palette), a whole fade or a whole change (black to white) counted as `diag` px; a mark one lacks as faded out.
  */
 export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, paint: boolean): number =>
-  mostMoved({ a, b, zoom, diag, outline: false }, paint ? stepped : undefined)
+  mostMoved(pairOf(a, b, zoom, diag), paint ? stepped : undefined)
 
 /** How far one sees each mark move from `a` to `b`, by id (`seenMove`, the most): one a scene lacks faded out. */
 export const seenMoves = (
@@ -410,7 +333,7 @@ export const seenMoves = (
   zoom: number,
   diag: number,
   paint: boolean
-): ReadonlyMap<string, number> => movesOf({ a, b, zoom, diag, outline: false }, paint ? stepped : undefined)
+): ReadonlyMap<string, number> => movesOf(pairOf(a, b, zoom, diag), paint ? stepped : undefined)
 
 /**
  * How fast a fade from `a` to `b` moves what one sees at its fastest, in screen px a whole fade at `zoom`: `seenMove`
@@ -418,7 +341,7 @@ export const seenMoves = (
  * steepest, moves up to 1.165 times what a step from one to the other counts. What a landing's fade spreads.
  */
 export const fadePace = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): number =>
-  mostMoved({ a, b, zoom, diag, outline: false }, paced)
+  mostMoved(pairOf(a, b, zoom, diag), paced)
 
 /**
  * How far one sees a mark move from one render to another, in screen px at `zoom`, as the feel laws read two listed
@@ -427,7 +350,7 @@ export const fadePace = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: num
  * members move a mark by, read for how far the pointer explains a landing (view.ts `leverageOf`).
  */
 export const rendersMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): number =>
-  mostMoved({ a, b, zoom, diag, outline: true }, undefined)
+  mostMoved(pairOf(a, b, zoom, diag, true), undefined)
 
 /**
  * Whether nothing one sees changes from `a` to `b` at `zoom` (screen px a scene px): no mark's box (as drawn, through
@@ -439,12 +362,12 @@ export const rendersMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: 
 export const unseen = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): boolean => {
   if (a === b) return true
   if (!Equal.equals(a.defs?.effects, b.defs?.effects)) return false
-  const pair: Pair = { a, b, zoom, diag, outline: false }
-  const was = new Map(Array.map(a.marks, (mark) => [mark.id, mark] as const))
-  for (const mark of b.marks) {
+  const pair = pairOf(a, b, zoom, diag)
+  const was = new Map(Array.map(pair.a.marks, (mark) => [mark.id, mark] as const))
+  for (const mark of pair.b.marks) {
     const old = was.get(mark.id)
     was.delete(mark.id)
-    if (old === undefined ? fadesOut(pair, b, mark) : markSeen(pair, old, mark)) return false
+    if (old === undefined ? fadesOut(pair, mark) : markSeen(pair, old, mark)) return false
   }
-  return !Array.some(Array.fromIterable(was.values()), (old) => fadesOut(pair, a, old))
+  return !Array.some(Array.fromIterable(was.values()), (old) => fadesOut(pair, old))
 }

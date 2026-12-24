@@ -3,7 +3,7 @@
  * container-query rules `responsive` switches drawings with.
  */
 import type * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -11,7 +11,6 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import { cssVariable, num, quoted, safeCssValue, safeFontSrc } from "./escape.ts"
-import { isText } from "./tags.ts"
 
 type Palette = Scene.Scene["palette"]
 
@@ -39,7 +38,7 @@ export const face = (f: Text.FontFace): string => {
   };font-style:${style};font-display:block}`
 }
 
-export const fontsOf = (scene: Scene.Scene) => Array.flatMap(scene.marks, (m) => (isText(m) ? [m.font] : []))
+export const fontsOf = (scene: Scene.Scene) => Array.flatMap(scene.marks, (m) => (Scene.isText(m) ? [m.font] : []))
 
 /** One face per family, style and file, with the weights drawn. */
 export const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {

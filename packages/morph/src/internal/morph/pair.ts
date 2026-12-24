@@ -6,26 +6,23 @@
  * Every match but nearness looks pairs up by key, the kind's key in it, so pairing takes time in proportion to the
  * marks.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import type { Match } from "./blend.ts"
-import { isShape, isText } from "./marks.ts"
 
 type Mark = Scene.Mark
 
-const centre = (m: Mark): Scene.Point => {
-  const b = Scene.bounds([m])
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-}
-const compatible = (a: Mark, b: Mark) => (isShape(a) ? isShape(b) : Predicate.isTagged(b, a._tag))
+const centre = (m: Mark): Scene.Point => Geometry.center(Scene.bounds([m]))
+const compatible = (a: Mark, b: Mark) => (Scene.isShape(a) ? Scene.isShape(b) : Predicate.isTagged(b, a._tag))
 const keyOf = (kind: Exclude<Match, "near">) => (m: Mark): string | undefined => {
   const k = kind === "part" ? m.part : kind === "key" ? m.key : m.row
   return kind === "id" ? m.id : k === undefined ? undefined : `${m.role}\u0000${k}`
 }
 /** The order marks pair in unless `match` gives one. */
 const DEFAULT: ReadonlyArray<Match> = ["id", "part", "key", "row"]
-const sameWords = (m: Mark) => (isText(m) && m.key ? `${m.key}\u0000${Array.join(m.lines, "\n")}` : undefined)
+const sameWords = (m: Mark) => (Scene.isText(m) && m.key ? `${m.key}\u0000${Array.join(m.lines, "\n")}` : undefined)
 
 /**
  * Which marks may pair, beyond what they can turn into: those whose key `of` gives is the same (none pairs with

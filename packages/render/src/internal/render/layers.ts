@@ -21,7 +21,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { drawnBy, effectsOf, reach, strokeOf, widest } from "../svg/defs.ts"
 import { through } from "../svg/near.ts"
-import { isCamera, isGroup, isImage, isLayer, isPosed, isText } from "../svg/tags.ts"
+import { isCamera, isGroup, isLayer, isPosed } from "../svg/tags.ts"
 import { layerAt } from "./resvg.ts"
 
 type Matrix = Scene.Matrix
@@ -152,7 +152,7 @@ const groupsOf = (
       const group = isGroup(n)
       const mark = isPosed(n) ? n.mark : n
       const own = group ? n : "paint" in mark ? mark.paint : undefined
-      pays = pays || isImage(mark) || effectsOf(defs, own?.effect).length > 0
+      pays = pays || Scene.isImage(mark) || effectsOf(defs, own?.effect).length > 0
       if (!isolated && blends(own?.blend)) return false
       if (!group) return true
       const given = byId.get(n.id)
@@ -186,8 +186,8 @@ const worthOf = (scene: Scene.Scene): Box | undefined => {
       } else {
         const m = isPosed(n) ? { ...n.mark, transform: n.transform } : n
         const effects = effectsOf(scene.defs, m.paint?.effect)
-        const text = isText(m) ? m.font.size / 2 : 0
-        add(Scene.bounds([m]), strokeOf(m) / 2 + reach(effects) + text, t, isImage(m) || effects.length > 0)
+        const text = Scene.isText(m) ? m.font.size / 2 : 0
+        add(Scene.bounds([m]), strokeOf(m) / 2 + reach(effects) + text, t, Scene.isImage(m) || effects.length > 0)
       }
     }
   }

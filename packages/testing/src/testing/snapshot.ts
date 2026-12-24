@@ -4,15 +4,13 @@
  * @stability unstable
  * @since 1.0.0
  */
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { rec } from "../internal/testing/doc.ts"
-import { isIcon, isText, matchMark } from "../internal/testing/tags.ts"
 
 /** Numbers to a tenth (or to `1 / k`), by spaces. */
 const at = (ns: ReadonlyArray<number>, k = 10) => Array.join(Array.map(ns, (n) => `${Math.round(n * k) / k}`), " ")
@@ -28,7 +26,7 @@ const rounded = (m: { readonly radius?: number | undefined; readonly width: numb
 }
 
 /** A mark's geometry, its words with their widths and font, and an image's fit and source. */
-const shape: (m: Scene.Mark) => ReadonlyArray<unknown> = /*#__PURE__*/ matchMark({
+const shape: (m: Scene.Mark) => ReadonlyArray<unknown> = /*#__PURE__*/ Scene.matchMark({
   Rect: (m) => [at([m.x, m.y, m.width, m.height]), rounded(m)],
   Ellipse: (m) => [at([m.cx, m.cy, m.rx, m.ry])],
   Path: (m) => [
@@ -49,17 +47,14 @@ const shape: (m: Scene.Mark) => ReadonlyArray<unknown> = /*#__PURE__*/ matchMark
   Text: (m) => {
     const f = m.font
     const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
-    const leading = m.lines.length > 1 && `leading=${at([(f.lineHeight ?? 1.25) * f.size])}`
+    const leading = m.lines.length > 1 && `leading=${at([Scene.leading(f)])}`
     const widths = Array.some(m.widths, (w) => w > 0) && `widths=${at(Array.map(m.widths, (w) => Math.max(0, w)))}`
     return [at([m.x, m.y]), m.anchor, quote(Array.join(m.lines, "\n")), widths, font, leading, quote(f.family)]
   }
 })
 
-/** A clip's shapes, told apart by tag; taken from the proxy once, here. */
-const { $match: matchClip } = /*#__PURE__*/ Data.taggedEnum<Scene.ClipShape>()
-
 /** A mark's or a group's clip as its line writes it. */
-const clipOf: (c: Scene.ClipShape) => string = /*#__PURE__*/ matchClip({
+const clipOf: (c: Scene.ClipShape) => string = /*#__PURE__*/ Scene.matchClip({
   Rect: (c) => `clip=rect ${at([c.x, c.y, c.width, c.height])}${(c.radius ?? 0) > 0 ? ` r${at([c.radius ?? 0])}` : ""}`,
   Ellipse: (c) => `clip=ellipse ${at([c.cx, c.cy, c.rx, c.ry])}`,
   Outline: (c) =>
@@ -111,7 +106,7 @@ export const snapshot = (scene: Scene.Scene): string => {
   }
   const line = (m: Scene.Mark): string => {
     const p = m.paint ?? {}
-    const ink = isText(m) ? "text" : isIcon(m) ? "text2" : "none"
+    const ink = Scene.inkOf(m) ?? "none"
     const fill = p.fill ?? (ink === "none" || token(ink) ? ink : undefined)
     const stroke = p.stroke === "none" ? undefined : p.stroke
     note(fill, stroke)

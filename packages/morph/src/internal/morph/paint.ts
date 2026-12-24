@@ -11,7 +11,6 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { isIcon, isText } from "./marks.ts"
 
 type Mark = Scene.Mark
 
@@ -108,12 +107,6 @@ const hashOf = (text: string): number => {
 /** What a text or an icon is filled with where its palette has no ink for it: black, SVG's own fill. */
 export const BLACK = "#000000"
 const WHITE = "#ffffff"
-
-/**
- * The ink a mark is filled with where it names no fill, as the writers draw it (`describeMark`): its palette's `text`
- * for a text, `text2` for an icon; none for any other mark, which is filled with nothing there.
- */
-export const inkOf = (mark: Mark): string | undefined => isText(mark) ? "text" : isIcon(mark) ? "text2" : undefined
 
 /** An ink as a state draws it: its palette's token, or black where that palette lacks it. */
 export const inkIn = (ink: string, state: number, paints: Pick<Paints, "swatchIn">): string =>
@@ -215,7 +208,7 @@ export const background = (
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
     const fill = m?.paint?.fill
-    if (m === undefined || isText(m) || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
+    if (m === undefined || Scene.isText(m) || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
       continue
     }
     const c = Scene.bounds([m])
@@ -445,13 +438,13 @@ export const guard = (
   let fresh: ((id: string) => string) | undefined
   const tokens = (k: string) => paints.isToken(k) || paints.swatchOf(k) !== undefined
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
-    const g = isText(m) ? texts.get(m.id) : undefined
+    const g = Scene.isText(m) ? texts.get(m.id) : undefined
     // A text the frame does not draw yet (or any more) reads as nothing: no colour to hold.
     if (g === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
     const fill = background(marks, i, tokens)
     if (fill === undefined) return [m]
     const under = bothOf(fill, paints)
-    const ink = inkOf(m) ?? BLACK
+    const ink = Scene.inkOf(m) ?? BLACK
     const [light, dark] = bothOf(m.paint?.fill ?? (paints.swatchOf(ink) === undefined ? BLACK : ink), paints)
     const drawn = m.paint?.opacity ?? 1
     const opacity = steadyOf(drawn, g.presence)

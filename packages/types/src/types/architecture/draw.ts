@@ -41,8 +41,6 @@ const isAlign = /*#__PURE__*/ ruleIs("Align")
 const isGap = /*#__PURE__*/ ruleIs("Gap")
 const isPin = /*#__PURE__*/ ruleIs("Pin")
 const isPort = /*#__PURE__*/ ruleIs("Port")
-const { $is: markIs } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
-const isPath = /*#__PURE__*/ markIs("Path")
 
 const ICON = 48
 // dprint-ignore: a table, the glyphs on a 24 px grid; `shapes` sets each in a square, inset by a seventh
@@ -226,7 +224,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
     Array.map(model.edges, (e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
   )
   const parts = Array.flatMap(scene.marks, (m) =>
-    isPath(m) && m.role === "node" && m.part !== undefined
+    Scene.isPath(m) && m.role === "node" && m.part !== undefined
       ? [{ part: m.part, box: corners(m.outline.contours[0]?.points ?? []) }]
       : [])
   const crosses = (q: ReadonlyArray<number>, a: number, b: number, c: number, d: number): boolean => {
@@ -247,7 +245,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
   const said: Array<Problem.Problem> = []
   for (const line of scene.marks) {
     const joins = line.part === undefined ? undefined : ends.get(line.part)
-    if (!isPath(line) || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
+    if (!Scene.isPath(line) || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
     const q = line.outline.contours[0]?.points ?? []
     const [x0, y0, x1, y1] = corners(q)
     for (const { part, box: [a, b, c, d] } of parts) {

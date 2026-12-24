@@ -7,7 +7,6 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -18,7 +17,6 @@ import { isStart, isStep, picksIn, type Spot } from "./step.ts"
 import { picker } from "./targets.ts"
 import { clipsOf, insideOf } from "./timeline.ts"
 
-const isText = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Text")
 const isShow = /*#__PURE__*/ isStep("Show")
 const isReveal = /*#__PURE__*/ isStep("Reveal")
 const isHide = /*#__PURE__*/ isStep("Hide")
@@ -119,7 +117,7 @@ const lintAt = (
   const opts: Scene.LintOptions = { ...lint, checks: AUDIT_CHECKS, inFrame: true }
   if (subject === undefined || lint.safeArea === undefined) return Scene.lint(scene, opts)
   const picks = Array.map(subject, (name) => picker(scene, name))
-  const own = Array.filter(scene.marks, (m) => !isText(m) || Array.some(picks, (picked) => picked(m)))
+  const own = Array.filter(scene.marks, (m) => !Scene.isText(m) || Array.some(picks, (picked) => picked(m)))
   return [
     ...Scene.lint(scene, { ...opts, safeArea: undefined }),
     ...Scene.lint({ ...scene, marks: own }, { ...opts, checks: ["outside-safe-area"] })
@@ -138,7 +136,7 @@ const atWork = ({ end, start, step }: Spot, time: number): boolean =>
 const textOf = (scene: Scene.Scene, { message }: Problem.Problem): Scene.Mark | undefined => {
   let found: Scene.Mark | undefined
   for (const m of scene.marks) {
-    if (isText(m) && String.startsWith(`${m.id} `)(message) && m.id.length > (found?.id.length ?? -1)) found = m
+    if (Scene.isText(m) && String.startsWith(`${m.id} `)(message) && m.id.length > (found?.id.length ?? -1)) found = m
   }
   return found
 }

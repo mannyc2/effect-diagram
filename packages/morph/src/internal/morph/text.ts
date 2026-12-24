@@ -7,7 +7,7 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import { isText, sameText, widest } from "./marks.ts"
+import { widest } from "./marks.ts"
 import { meanAt, type Means, meansOf } from "./mean.ts"
 
 type Mark = Scene.Mark
@@ -15,11 +15,11 @@ type Mark = Scene.Mark
 /** A mark one state holds under a key: the mark, the state's weight and the state's place among the states. */
 export type Held = readonly [mark: Mark, weight: number, state: number]
 
-/** Whether the held marks cross-fade: every one a text, and some two not one text (`sameText`). */
+/** Whether the held marks cross-fade: every one a text, and some two not one text (`Scene.alike`). */
 export const crossfades = (present: ReadonlyArray<Held>): boolean => {
-  const texts = Array.filter(Array.map(present, ([m]) => m), isText)
+  const texts = Array.filter(Array.map(present, ([m]) => m), Scene.isText)
   const [first] = texts
-  return first !== undefined && texts.length === present.length && Array.some(texts, (t) => !sameText(first, t))
+  return first !== undefined && texts.length === present.length && !Array.every(texts, Scene.alike(first))
 }
 
 /** The held texts in kinds, each kind the texts that are one text, in the order each kind first appears. */
@@ -27,10 +27,7 @@ export const kindsOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArr
   const kinds: Array<Array<Held>> = []
   for (const held of present) {
     const [m] = held
-    const kind = Array.findFirst(kinds, (k) => {
-      const t = k[0]?.[0]
-      return t !== undefined && isText(t) && isText(m) && sameText(t, m)
-    })
+    const kind = Array.findFirst(kinds, ([first]) => first !== undefined && Scene.alike(first[0], m))
     if (Option.isSome(kind)) kind.value.push(held)
     else kinds.push([held])
   }
@@ -43,7 +40,7 @@ const boxOf = (t: Scene.Text) => Scene.bounds([{ ...t, transform: undefined, pos
 /** Each held text's box, read once for `mixedBox`: left, top, width and height. */
 export const boxesOf = (present: ReadonlyArray<Held>): Means =>
   meansOf(Array.map(present, ([m]) => {
-    const b = isText(m) ? boxOf(m) : Scene.bounds([m])
+    const b = Scene.isText(m) ? boxOf(m) : Scene.bounds([m])
     return [b.x, b.y, b.width, b.height]
   }))
 

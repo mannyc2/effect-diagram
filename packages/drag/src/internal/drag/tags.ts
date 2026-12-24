@@ -74,24 +74,6 @@ export const isModified = <T extends Tagged>(s: T): s is Variant<T, "Modified"> 
 /** `custom`: an operator of the author's own. */
 export const isCustom = <T extends Tagged>(s: T): s is Variant<T, "Custom"> => s._tag === "Custom"
 
-/** A mark drawn by an outline: a line, or any shape written as one (the seen measure, per mark of every state). */
-export const isPathMark = <T extends Tagged>(m: T): m is Variant<T, "Path"> => m._tag === "Path"
-
-/** A box, its corners maybe round. */
-export const isRectMark = <T extends Tagged>(m: T): m is Variant<T, "Rect"> => m._tag === "Rect"
-
-/** A text. */
-export const isTextMark = <T extends Tagged>(m: T): m is Variant<T, "Text"> => m._tag === "Text"
-
-/** An ellipse. */
-export const isEllipseMark = <T extends Tagged>(m: T): m is Variant<T, "Ellipse"> => m._tag === "Ellipse"
-
-/** An icon. */
-export const isIconMark = <T extends Tagged>(m: T): m is Variant<T, "Icon"> => m._tag === "Icon"
-
-/** A picture. */
-export const isImageMark = <T extends Tagged>(m: T): m is Variant<T, "Image"> => m._tag === "Image"
-
 /** A press on a line's end. */
 export const isEndGrab = <T extends Tagged>(g: T): g is Variant<T, "End"> => g._tag === "End"
 

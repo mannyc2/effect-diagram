@@ -16,22 +16,10 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { type Element, pathData, rectOf } from "./describe.ts"
+import { type Element, ellipseOf, pathData, rectOf } from "./describe.ts"
 import { fixed, num } from "./escape.ts"
 import { cropped, cutOf, type Place, uncut } from "./near.ts"
-import {
-  isBlur,
-  isCamera,
-  isGlow,
-  isGroup,
-  isLayer,
-  isPosed,
-  isShadow,
-  isSticker,
-  matchClip,
-  matchEffect,
-  matchFill
-} from "./tags.ts"
+import { isBlur, isCamera, isGlow, isGroup, isLayer, isPosed, isShadow, isSticker } from "./tags.ts"
 import { onPixel } from "./tiled.ts"
 
 const NONE: ReadonlyArray<never> = []
@@ -109,7 +97,7 @@ const tile = (p: Pattern): Element => {
  * A gradient or a pattern as a definition: a gradient spans the box it fills, a pattern's tiles are px in the space of
  * what it fills.
  */
-export const fillNode: (def: Scene.FillDef) => Element = /*#__PURE__*/ matchFill({
+export const fillNode: (def: Scene.FillDef) => Element = /*#__PURE__*/ Scene.matchFill({
   LinearGradient: (def) => {
     // The line through the box's middle at the angle, ending where the farthest corners meet it square on.
     const a = (def.angle * Math.PI) / 180
@@ -150,7 +138,7 @@ const shadowReach = (s: Omit<Scene.Shadow, "_tag">): number =>
 export const reach = (effects: ReadonlyArray<Scene.EffectDef>): number => Number.sumAll(Array.map(effects, reachOf))
 
 /** How far past what it reads one effect draws; grain draws over it, no farther. */
-const reachOf: (e: Scene.EffectDef) => number = /*#__PURE__*/ matchEffect({
+const reachOf: (e: Scene.EffectDef) => number = /*#__PURE__*/ Scene.matchEffect({
   Shadow: shadowReach,
   Sticker: (e) => e.width + (e.shadow === undefined ? 0 : shadowReach(e.shadow)),
   Glow: (e) => 3 * e.blur,
@@ -389,10 +377,9 @@ const filterNode = (
 }
 
 /** A shape to cut to as a definition (`<clipPath>`), in the space of what it cuts. */
-export const clipNode: (c: Scene.ClipShape) => Element = /*#__PURE__*/ matchClip({
+export const clipNode: (c: Scene.ClipShape) => Element = /*#__PURE__*/ Scene.matchClip({
   Rect: (c) => node("clipPath", {}, [node("rect", rectOf(c, c.radius))]),
-  Ellipse: (c) =>
-    node("clipPath", {}, [node("ellipse", { cx: c.cx, cy: c.cy, rx: Math.max(0, c.rx), ry: Math.max(0, c.ry) })]),
+  Ellipse: (c) => node("clipPath", {}, [node("ellipse", ellipseOf(c))]),
   Outline: (c) =>
     node("clipPath", {}, [
       node("path", { d: pathData(c.outline), "clip-rule": c.outline.fillRule === "evenodd" ? "evenodd" : undefined })

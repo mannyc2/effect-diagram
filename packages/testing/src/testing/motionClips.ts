@@ -10,6 +10,7 @@
  */
 import * as Motion from "@effect-diagram/motion/Motion"
 import type * as Position from "@effect-diagram/motion/Position"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -48,15 +49,8 @@ const encodeScene = /*#__PURE__*/ Schema.encodeUnknownEffect(/*#__PURE__*/ Schem
 const shown = (u: unknown): string => Inspectable.toStringUnknown(u)
 
 /** Where mark `a`'s middle is drawn: its box's middle through every map it sits in, the camera's too. */
-const drawnMiddle = (scene: Scene.Scene): Scene.Point | undefined => {
-  const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "a"))
-  if (mark === undefined) return undefined
-  const box = Scene.bounds([mark])
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  const t = Scene.worldTransform(scene, mark)
-  return { x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] }
-}
+const drawnMiddle = (scene: Scene.Scene): Scene.Point | undefined =>
+  Option.getOrUndefined(Option.map(Scene.find(Scene.placed(scene), "a"), (m) => Geometry.center(Scene.bounds([m]))))
 
 const samePoint = (a: Scene.Point | undefined, b: Scene.Point | undefined): boolean =>
   a !== undefined && b !== undefined && Math.abs(a.x - b.x) <= 1e-6 * (1 + Math.abs(a.x)) &&

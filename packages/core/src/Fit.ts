@@ -14,7 +14,7 @@ import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
@@ -24,7 +24,7 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { isPin, isText } from "./internal/kits/tags.ts"
+import { isPin } from "./internal/kits/tags.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import type { DrawAttempt, Form, Need } from "./internal/run/diagramTypes.ts"
 import { metered, meterIn, rested } from "./internal/run/meter.ts"
@@ -49,7 +49,7 @@ export interface Options {
 const smallest = (scene: Scene.Scene): number => {
   let small: number | undefined
   for (const m of scene.marks) {
-    if (isText(m) && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
+    if (Scene.isText(m) && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
   }
   return small ?? 0
 }

@@ -3,13 +3,13 @@
  * states its spec reaches (each drawn by the law itself, through the target's own `render`), and the zoom. Built once
  * per case and part, the zoom and the seed added per run. Plain.
  */
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../Drag.ts"
 import type { Driver, Feel } from "./driver.ts"
-import { atGrip, boxOf, type Grip, type Point } from "./space.ts"
+import { atGrip, type Grip, type Point } from "./space.ts"
 
 /** A state the spec reaches, as the law drew it: the action, the state it makes, its render, and its anchor. */
 export interface Listed<S, A> {
@@ -128,7 +128,7 @@ export const press = <S, A, R, E>(
   grip: Grip
 ): Effect.Effect<Option.Option<Pressed<S, A, R, E>>, never, R> =>
   Effect.gen(function*() {
-    const at = atGrip(boxOf(base.scene, mark), grip)
+    const at = atGrip(Scene.bounds([mark]), grip)
     const grab = base.driver.grabOf(
       base.scene,
       part,

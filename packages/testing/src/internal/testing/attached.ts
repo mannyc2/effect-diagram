@@ -3,6 +3,7 @@
  * of a kind (a box, a box with a slot, a ring) in a row, maybe in a posed group, with where each is and the group's map
  * worked out by hand, and why a drawn link is not on its nodes. No Effect.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
@@ -10,7 +11,6 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { finite, int } from "./schemas.ts"
-import { isPath } from "./tags.ts"
 
 /** A node's size. */
 export const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(4, 80), h: /*#__PURE__*/ int(4, 80) })
@@ -151,13 +151,11 @@ const offOutline = (p: Scene.Point, b: Scene.Box): number => {
 
 /** A path mark's points where the scene draws them: through its whole map (its groups' poses and its own). */
 const pointsOf = (scene: Scene.Scene) => (m: Scene.Mark): ReadonlyArray<Scene.Point> => {
-  if (!isPath(m)) return []
+  if (!Scene.isPath(m)) return []
   const t = Scene.worldTransform(scene, m)
   return Array.flatMap(m.outline.contours, (c) =>
     Array.makeBy(Math.floor(c.points.length / 2), (i) => {
-      const x = c.points[2 * i] ?? 0
-      const y = c.points[2 * i + 1] ?? 0
-      return { x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] }
+      return Geometry.applyXY(t, c.points[2 * i] ?? 0, c.points[2 * i + 1] ?? 0)
     }))
 }
 

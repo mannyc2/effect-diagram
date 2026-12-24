@@ -187,8 +187,6 @@ export type Written =
 
 /** Whether a scene was written as neither. */
 export const isRefused = /*#__PURE__*/ Data.taggedEnum<Written>().$is("Refused")
-/** Whether a mark is a picture, read through `Assets`. */
-const isImage = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Image")
 
 const NO_RASTERIZER = "PNG drawing unavailable: no rasterizer provided, so this is the SVG; provide Png.layerWasm or" +
   " Png.layerNative to draw PNGs"
@@ -203,7 +201,7 @@ export const write = /*#__PURE__*/ Effect.fnUntraced(function*(
   as: "png" | "svg",
   options: { readonly scheme?: "light" | "dark" | undefined; readonly look?: Look.Look | undefined }
 ) {
-  const images = Array.filter(scene.marks, isImage)
+  const images = Array.filter(scene.marks, Scene.isImage)
   const found = yield* Assets.findAll(Array.dedupe(Array.map(images, (m) => m.href)))
   const missing = missingImages(images, found)
   const failed = (kind: string, more: ReadonlyArray<Problem.Problem>) => (e: { readonly reason: string }): Written => ({

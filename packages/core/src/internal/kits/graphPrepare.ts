@@ -6,7 +6,8 @@
 import type { Words } from "@effect-diagram/core/kit/Sheet"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Geometry from "@effect-diagram/scene/Geometry"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -19,7 +20,7 @@ import { icon, own, parse } from "./graphGeometry.ts"
 import { measureNodes } from "./graphNode.ts"
 import type { Spec } from "./graphSpec.ts"
 import { named, targetsOf } from "./rules.ts"
-import { isGap, isGroup, isNudge, isPin, isPort, isRect, isSize } from "./tags.ts"
+import { isGap, isGroup, isNudge, isPin, isPort, isSize } from "./tags.ts"
 
 /** A marker of markdown emphasis: a text without one has nothing for `plain` to take out. */
 const MARKER = /[*_]/
@@ -82,10 +83,7 @@ const recalled = (
 ): ReadonlyMap<string, Scene.Point> | undefined => {
   if (last === undefined) return undefined
   const middles = new Map(
-    Array.flatMap(
-      last.marks,
-      (b) => isRect(b) && b.role === "group" ? [[b.id, { x: b.x + b.width / 2, y: b.y + b.height / 2 }] as const] : []
-    )
+    Array.flatMap(last.marks, (b) => Scene.isRect(b) && b.role === "group" ? [[b.id, Geometry.center(b)] as const] : [])
   )
   const previous = new Map(Array.flatMap(keys, (key) => {
     const q = middles.get(key) ?? last.points[key]

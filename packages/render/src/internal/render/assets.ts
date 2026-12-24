@@ -21,7 +21,6 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 import * as String from "effect/String"
-import { isImage } from "../svg/tags.ts"
 import { decoded, parseDataUrl } from "./dataUrl.ts"
 import { mimeOf, sizeOf } from "./imageHeader.ts"
 import type { Mime } from "./imageHeader.ts"
@@ -181,7 +180,7 @@ export const layerMemory = (
  * those nothing resolves left out with a warning (they draw as placeholders). Raster data URLs need no service.
  */
 export const pictures = (scene: Scene.Scene): Effect.Effect<ReadonlyMap<string, Resolved>> =>
-  resolveAll(Array.dedupe(Array.flatMap(scene.marks, (m) => (isImage(m) ? [m.href] : []))))
+  resolveAll(Array.dedupe(Array.flatMap(scene.marks, (m) => (Scene.isImage(m) ? [m.href] : []))))
 
 /**
  * The pictures at `hrefs`, as `pictures` reads a scene's: through the program's `Assets` when it has one, those

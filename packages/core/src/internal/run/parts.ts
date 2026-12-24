@@ -23,7 +23,6 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { matchMark } from "../kits/tags.ts"
 import type { DrawAttempt } from "./diagramTypes.ts"
 
 const whole = (v: number): number => (Number.isFinite(v) && v > 0 && v < 2 ** 52 ? Math.floor(v) : 0)
@@ -35,27 +34,14 @@ const whole = (v: number): number => (Number.isFinite(v) && v > 0 && v < 2 ** 52
 const cornerOf = (marks: ReadonlyArray<Scene.Mark>): Scene.Point => {
   let x = Infinity
   let y = Infinity
-  const take = (px: number, py: number): void => {
-    x = Math.min(x, px)
-    y = Math.min(y, py)
-  }
-  const corner = (m: { readonly x: number; readonly y: number }) => take(m.x, m.y)
-  const least = matchMark({
-    Ellipse: (m) => take(m.cx, m.cy),
-    Path: (m) => {
-      for (const c of m.outline.contours) {
-        const p = c.points
-        for (let i = 0; i + 1 < p.length; i += 2) take(p[i] ?? Infinity, p[i + 1] ?? Infinity)
-      }
-    },
-    Rect: corner,
-    Text: corner,
-    Icon: corner,
-    Image: corner
-  })
   for (const m of marks) {
-    if (m.transform !== undefined) take(m.transform[4], m.transform[5])
-    else least(m)
+    const runs = m.transform === undefined ? Scene.numbersOf(m).places : [[m.transform[4], m.transform[5]]]
+    for (const run of runs) {
+      for (let i = 0; i + 1 < run.length; i += 2) {
+        x = Math.min(x, run[i] ?? Infinity)
+        y = Math.min(y, run[i + 1] ?? Infinity)
+      }
+    }
   }
   return { x: whole(x), y: whole(y) }
 }

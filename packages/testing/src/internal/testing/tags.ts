@@ -1,5 +1,5 @@
 /**
- * The tagged unions the laws read from the packages they hold to account, told apart by tag: a scene's mark, a layout
+ * The tagged unions the laws read from the packages they hold to account, told apart by tag: a layout
  * rule, a board's events and what it has in hand, a recorder's event and a failure's reason. Each guard and matcher
  * is taken from `Data.taggedEnum`'s proxy once, here.
  */
@@ -8,15 +8,7 @@ import type * as Stage from "@effect-diagram/board/Stage"
 import type * as Observe from "@effect-diagram/doc/Observe"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Data from "effect/Data"
-
-const { $is: isMark, $match: matchMark } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
-export { matchMark }
-export const isRect = /*#__PURE__*/ isMark("Rect")
-export const isPath = /*#__PURE__*/ isMark("Path")
-export const isText = /*#__PURE__*/ isMark("Text")
-export const isIcon = /*#__PURE__*/ isMark("Icon")
 
 const { $is: isRule } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
 export const isPin = /*#__PURE__*/ isRule("Pin")

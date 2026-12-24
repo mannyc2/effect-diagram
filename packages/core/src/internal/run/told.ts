@@ -44,16 +44,13 @@ export const tallied = (): Tally => ({
 /** A number of a box as a pass snapshot holds it: one SVG cannot draw (not a number, or past the range) is 0. */
 const orZero = (n: number) => (holds(n) ? n : 0)
 
-/** Each mark's box where it is drawn, its groups, pose and the camera applied as `Scene.extent` places them. */
-const boxesOf = (scene: Scene.Scene): Array<Observe.Box> => {
-  const spaced = (scene.groups?.length ?? 0) > 0 || scene.camera !== undefined
-  return Array.map(scene.marks, (m): Observe.Box => {
-    const placed = spaced || m.pose !== undefined ? { ...m, transform: Scene.worldTransform(scene, m) } : m
-    const b = Scene.bounds([placed])
+/** Each mark's box where it is drawn, its groups, pose and the camera applied. */
+const boxesOf = (scene: Scene.Scene): Array<Observe.Box> =>
+  Array.map(Scene.placed(scene).marks, (m): Observe.Box => {
+    const b = Scene.bounds([m])
     const box = { id: m.id, x: orZero(b.x), y: orZero(b.y), w: orZero(b.width), h: orZero(b.height) }
     return m.part === undefined ? box : { ...box, part: m.part }
   })
-}
 
 /** A scene's marks' boxes as a snapshot of the draw's one pass, when the sink takes `PASS`. */
 export const snapshot = (

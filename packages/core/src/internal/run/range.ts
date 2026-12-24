@@ -8,7 +8,6 @@ import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { matchMark } from "../kits/tags.ts"
 
 const RANGE = 3.4028235e38
 /** Whether SVG draws a number (an absent one is none). */
@@ -29,7 +28,7 @@ const place = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon) => out("x"
 const box = (m: Scene.Rect | Scene.Image) =>
   place(m) || out("width", m.width) || out("height", m.height) || out("radius", m.radius)
 /** The field of a mark's own kind holding a number SVG can't draw, else "". A kind added fails to compile here. */
-const own: (m: Scene.Mark) => string = /*#__PURE__*/ matchMark({
+const own: (m: Scene.Mark) => string = /*#__PURE__*/ Scene.matchMark({
   Rect: box,
   Image: box,
   Ellipse: (m) => out("cx", m.cx) || out("cy", m.cy) || out("rx", m.rx) || out("ry", m.ry),

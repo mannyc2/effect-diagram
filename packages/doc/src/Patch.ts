@@ -19,12 +19,13 @@ import * as Reducer from "effect/Reducer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TextDiff from "effect/TextDiff"
+import * as Lines from "./internal/formats/lines.ts"
 import * as Check from "./internal/model/check.ts"
 import * as Keys from "./internal/model/keys.ts"
 import * as Plain from "./internal/model/patch.ts"
 import type * as Kernel from "./Kernel.ts"
 import * as Part from "./Part.ts"
-import type * as Problem from "./Problem.ts"
+import * as Problem from "./Problem.ts"
 
 export { Operation, Patch } from "./internal/model/patch.ts"
 
@@ -133,6 +134,26 @@ export const applyUnchecked =
   <M, E>(diagram: Part.Cataloged<M, E>) =>
   (input: unknown, patch: Patch): Result.Result<unknown, Problem.DiagramError> =>
     Result.map(plain(diagram.collections, input, patch), (landed) => landed.doc)
+
+/**
+ * Edit lines, in the line form, as a patch: each line puts its part in place of the one with its key, or adds it, and
+ * `-key` (`-from -> to` for a line) takes one away. Each reads the document as the lines before it leave it, which
+ * need not decode. A line that does not read, or takes away a part that is not there, fails.
+ *
+ * @stability unstable
+ */
+export const fromLines = <M, E>(diagram: Part.Cataloged<M, E>) => (input: unknown, text: string): Checked<Patch> =>
+  Result.gen(function*() {
+    const edit = Lines.edit(diagram.catalog)
+    const ops: Array<Operation> = []
+    let doc = input
+    for (const { line } of Lines.saidIn(text)) {
+      const next = yield* Result.mapError(edit(doc, line), (why) => Problem.invalid([Check.error("syntax", "", why)]))
+      doc = (yield* plain(diagram.collections, doc, next)).doc
+      ops.push(...next)
+    }
+    return ops
+  })
 
 /** Field operations from one record to another: nested records recurse, anything else is replaced whole. */
 const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: ReturnType<typeof Plain.writer>): void => {

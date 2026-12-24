@@ -16,12 +16,10 @@ import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as String from "effect/String"
-import { readJson, Refs } from "./agentTypes.ts"
+import { Refs } from "./agentTypes.ts"
 import type { Input, RefId, Reply } from "./agentTypes.ts"
 
 /** A problem with the request as a whole (`at` the root). */
@@ -152,43 +150,7 @@ export const changesOf = (d: Diagram.Any, patch: Patch.Patch): string => {
     : Array.join(Array.map(patch, (op) => op.description ?? `${done(op)} ${part(op)}`), "; ")
 }
 
-const unquote = (tok: string): string => {
-  if (!String.startsWith(tok, "\"")) return tok
-  const r = readJson(tok)
-  return Result.isSuccess(r) && typeof r.success === "string" ? r.success : tok
-}
-
-const removeOp = (colls: ReadonlyArray<Part.Keying>, line: string): Patch.Operation => {
-  const [rawA = "", rawB = "", rawC = "", rawD = ""] = Data.lineTokens(String.trim(String.slice(line, 1)))
-  const keyed = !String.startsWith(rawA, "\"") && rawB !== "->" && rawB !== ""
-    ? Array.findFirst(colls, (k) => k.key === rawA)
-    : Option.none()
-  if (Option.isSome(keyed) && keyed.value.ends !== undefined && rawC === "->") {
-    return { op: "remove", path: Part.pointer([keyed.value.key, `${unquote(rawB)}->${unquote(rawD)}`]) }
-  }
-  const coll = rawB === "->"
-    ? Array.findFirst(colls, (k) => k.ends !== undefined)
-    : Option.orElse(keyed, () => Array.findFirst(colls, (k) => !k.ends))
-  const target = rawB === "->"
-    ? `${unquote(rawA)}->${unquote(rawC)}`
-    : Option.isSome(keyed)
-    ? unquote(rawB)
-    : unquote(rawA)
-  return { op: "remove", path: Part.pointer([Option.match(coll, { onNone: () => "", onSome: (k) => k.key }), target]) }
-}
-
-/**
- * Why one edit line, read as the line form's second line under its type's header, does not read: the reader's words,
- * without `Data.parse`'s preamble or the number of the one line read.
- */
-const whyNot = (e: Problem.DiagramError): string =>
-  String.replace(
-    Array.join(Array.map(e.problems, (p) => p.message), "; "),
-    /^the line form does not read: (?:line 2: )?/,
-    ""
-  )
-
-/** Line-form edit lines as a patch against an evolving model: each line upserts by key, `-key` removes one. */
+/** Edit lines, in the line form, as a patch (`Patch.fromLines`), or why they are not one. */
 export const linesPatch = (
   d: Diagram.Any,
   model: unknown,
@@ -196,39 +158,8 @@ export const linesPatch = (
   maxSource: number
 ): Patch.Patch | Problem.Problem => {
   if (text.length > maxSource) return tooLong(text.length, maxSource).problems[0]
-  const colls = d.collections
-  const ops: Array<Patch.Operation> = []
-  const applyTo = Patch.applyUnchecked(d)
-  let current: unknown = model
-  const push = (op: Patch.Operation) => {
-    ops.push(op)
-    const applied = applyTo(current, [op])
-    if (Result.isSuccess(applied)) current = applied.success
-  }
-  for (const line of Array.map(String.split(text, /\r\n?|\n/), (l) => String.trim(l))) {
-    if (line === "" || String.startsWith(line, "#")) continue
-    if (String.startsWith(line, "-")) {
-      push(removeOp(colls, line))
-      continue
-    }
-    const r = Data.parse(d, "lines", { maxSource: maxSource + d.name.length + 1 })(`${d.name}\n${line}`)
-    if (Result.isFailure(r)) return said("syntax", `${line}: ${whyNot(r.failure)}`)
-    for (const c of colls) {
-      for (const e of Part.elementsOf(r.success, c.key)) {
-        if (Predicate.isObject(current) && !Record.has(current, c.key)) {
-          push({ op: "add", path: Part.pointer([c.key]), value: [] })
-        }
-        const [key = "#"] = Part.keysOf([e], c)
-        const known = !String.startsWith(key, "#") && Part.indexOf(colls, current, c.key, key) >= 0
-        push({
-          op: known ? "replace" : "add",
-          path: Part.pointer([c.key, known ? key : "-"]),
-          value: Patch.toJson(e)
-        })
-      }
-    }
-  }
-  return ops
+  const edited = Patch.fromLines(d)(model, text)
+  return Result.isSuccess(edited) ? edited.success : edited.failure.problems[0]
 }
 
 /** `guest` with each of its palette's tokens that `host` gives another colour renamed: both keep their colours. */

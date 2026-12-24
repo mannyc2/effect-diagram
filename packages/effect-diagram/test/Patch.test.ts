@@ -119,6 +119,34 @@ describe("Patch.applyUnchecked", () => {
     }))
 })
 
+describe("Patch.fromLines", () => {
+  const lined = (text: string, doc: unknown = example) => Patch.fromLines(Toy)(doc, text)
+  const said = (r: ReturnType<typeof lined>) => Array.map(problemsOf(r), (p) => [p.code, p.at, p.message])
+
+  it("puts a part in place of the one with its key, adds one, and takes one away by its key or its ends", () => {
+    const text = "# notes are skipped\nreview \"Check\" group=work\n\nthanks\ndone -> thanks\n-draft -> review"
+    expect(Result.getOrThrow(lined(text))).toEqual([
+      { op: "replace", path: "/nodes/review", value: { id: "review", label: "Check", group: "work" } },
+      { op: "add", path: "/nodes/-", value: { id: "thanks" } },
+      { op: "add", path: "/edges/-", value: { from: "done", to: "thanks" } },
+      { op: "remove", path: "/edges/draft->review" }
+    ])
+  })
+
+  it("reads each line against the document as the lines before it leave it, one with no such list too", () => {
+    const thrice = Result.getOrThrow(lined("thanks\nthanks \"Thank you\"\n-thanks"))
+    expect(lines(thrice)).toEqual(["add /nodes/-", "replace /nodes/thanks", "remove /nodes/thanks"])
+    expect(lines(Result.getOrThrow(lined("a\nb", {})))).toEqual(["add /nodes", "add /nodes/-", "add /nodes/-"])
+  })
+
+  it("fails at the first line that does not read, or that takes away a part that is not there", () => {
+    expect(said(lined("thanks\ndone ->\nx y"))).toEqual([["syntax", "", "done ->: missing edge target after ->"]])
+    expect(Array.map(said(lined("thanks\n-nobody")), ([code, at]) => [code, at])).toEqual([
+      ["wrong-value", "/nodes/nobody"]
+    ])
+  })
+})
+
 describe("Patch.remove", () => {
   const model: Model = {
     nodes: [{ id: "a", group: "g" }, { id: "b", group: "g", after: ["a"] }],

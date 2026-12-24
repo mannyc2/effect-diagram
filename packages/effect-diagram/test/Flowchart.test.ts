@@ -322,6 +322,21 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
     }))
 
+  it.effect("holds a pin that names the form drawn as one that names none, and leaves out one for another form", () =>
+    Effect.gen(function*() {
+      const m = read("flowchart TB\n  a --> b\n  a --> c")
+      const pinned = (form: string | undefined) => {
+        const pin = { _tag: "Pin", part: "b", x: 400, y: 300, ...(form !== undefined && { form }) } as const
+        return draw({ ...m, layout: Struct.assign(m.layout ?? {}, { rules: [pin] }) })
+      }
+      const place = (scene: Scene.Scene) => scene.points["nodes/b"]
+      const held = (yield* pinned(undefined)).scene
+      const free = (yield* draw(m)).scene
+      expect(place(held)).not.toEqual(place(free))
+      expect(place((yield* pinned(held.fit.form)).scene)).toEqual(place(held))
+      expect(place((yield* pinned("another")).scene)).toEqual(place(free))
+    }))
+
   it.effect("breaks a word wider than its box at a case change, never leaving a line one or two characters", () =>
     Effect.gen(function*() {
       // The graph kit's types broke such a word by characters: "AuthenticatorA-ssertionRespon-se", "Wardl-ey".

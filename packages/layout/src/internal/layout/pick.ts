@@ -12,6 +12,7 @@ import { sample } from "./geom.ts"
 import { isAlways, unhonored, unknownEngine } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
+import * as R from "./rules.ts"
 
 type Placed = Layout.Placed
 type Engine = Layout.Engine
@@ -87,13 +88,12 @@ export const pick = (
   }
   const engine = found ?? fallback
   Array.forEach(settings.rules ?? [], (r, i) => {
+    const at = R.pointerOf(r, i)
     if (P.isGroup(r) && r.engine !== undefined && !names.includes(r.engine) && r.engine !== engine.name) {
       const msg = `no engine named ${r.engine} is available for group ${r.group}`
-      problems.push(unknownEngine(`/layout/rules/${i}/engine`, msg, names, engine.name))
+      problems.push(unknownEngine(`${at}/engine`, msg, names, engine.name))
     }
-    if (!engine.honors.includes(r._tag) && !isAlways(r)) {
-      problems.push(unhonored(r, `/layout/rules/${i}`, engine, available))
-    }
+    if (!engine.honors.includes(r._tag) && !isAlways(r)) problems.push(unhonored(r, at, engine, available))
   })
   return { engine, problems }
 }

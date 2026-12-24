@@ -19,8 +19,7 @@ import { fontOf, marginOf } from "./draw.ts"
 import { icon, own, parse } from "./graphGeometry.ts"
 import { measureNodes } from "./graphNode.ts"
 import type { Spec } from "./graphSpec.ts"
-import { named, targetsOf } from "./rules.ts"
-import { isGap, isGroup, isNudge, isPin, isPort, isSize } from "./tags.ts"
+import { targetsOf } from "./rules.ts"
 
 /** A marker of markdown emphasis: a text without one has nothing for `plain` to take out. */
 const MARKER = /[*_]/
@@ -93,40 +92,29 @@ const recalled = (
 }
 
 /**
- * The author's rules by part key, each at its own index, then the stacked form's; the nudges, in px, which no engine
- * applies; and the engine picked for them.
+ * The author's rules by part key, then the stacked form's; the nudges, in px, which no engine applies; and the engine
+ * picked for them.
  */
 const rulesOf = (spec: Spec, { engines, settings }: DrawAttempt, em: number) => {
   const parts = [...spec.nodes, ...spec.edges, ...spec.groups]
   const all = Array.map(parts, (p) => [coll(p.key), p.id, p.element, p.key] as const)
-  const keyOf = (id: string) => named(id, all)[0] ?? id
-  const targets = (t: Layout.Targets) => targetsOf(t, all, spec.type)
-  const authored = Array.filter(settings.rules ?? [], (r) => !STACKED.includes(r))
+  const given = settings.rules ?? []
+  const authored = Layout.asked(Array.filter(given, (r) => !STACKED.includes(r)))
   const picked = Layout.pick(engines, { ...settings, rules: authored }, engines[0] ?? Layout.layered)
-  const keyed = Array.map(authored, (r): Layout.Rule =>
-    isPin(r)
-      ? { ...r, part: keyOf(r.part) }
-      : isGap(r)
-      ? { ...r, from: keyOf(r.from), to: keyOf(r.to) }
-      : isPort(r)
-      ? { ...r, lines: targets(r.lines) }
-      : isGroup(r)
-      ? { ...r, group: keyOf(r.group) }
-      : { ...r, targets: targets(r.targets) })
-  const pinned = Array.flatMap(keyed, (r) => (isPin(r) && r.x !== undefined ? [r.part] : []))
+  const keyed = Array.map(authored, (r) => Layout.renamed(r, (t) => targetsOf(t, all, spec.type)))
+  const pinned = Array.flatMap(keyed, (r) => (Layout.isPin(r) && r.x !== undefined ? [r.part] : []))
   const boxes = Array.map([...spec.nodes, ...spec.groups], (p) => p.key)
-  const stacked = !Array.some(settings.rules ?? [], (r) => STACKED.includes(r)) ||
-      picked.engine.name !== Layout.layered.name
+  const stacked = !Array.some(given, (r) => STACKED.includes(r)) || picked.engine.name !== Layout.layered.name
     ? []
     : [
-      { _tag: "Order", targets: stackOrder(spec), axis: "flow" } as const,
-      { _tag: "Align", targets: Array.difference(boxes, pinned), axis: "x" } as const
+      { _tag: "Order", targets: stackOrder(spec), axis: "flow", pointer: Layout.OWN } as const,
+      { _tag: "Align", targets: Array.difference(boxes, pinned), axis: "x", pointer: Layout.OWN } as const
     ]
   const nudges = Array.flatMap(
-    authored,
-    (r, i) => isNudge(r) ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
+    keyed,
+    (r) => Layout.isNudge(r) ? [{ rule: r, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: Layout.namesOf(r) }] : []
   )
-  return { picked, authored: authored.length, rules: [...keyed, ...stacked], nudges }
+  return { picked, rules: [...keyed, ...stacked], nudges }
 }
 
 /**
@@ -196,8 +184,8 @@ export const prepare = (spec: Spec, context: DrawAttempt) => {
     return { ...g, s, text }
   })
 
-  const { authored, nudges, picked, rules } = rulesOf(spec, context, em)
-  if (Array.some(rules, isSize)) {
+  const { nudges, picked, rules } = rulesOf(spec, context, em)
+  if (Array.some(rules, Layout.isSize)) {
     const plainly = Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h }))
     const raw: Layout.Graph = { direction, nodes: plainly, edges: [], groups: [], rules }
     const { h, w } = Layout.sizes(raw, Layout.nodeIndex(raw))
@@ -266,9 +254,6 @@ export const prepare = (spec: Spec, context: DrawAttempt) => {
     /** The author's `Nudge` rules: which each is, how far in px, and the parts it moves. */
     nudges,
     graph,
-    /** The graph's rules: first an arrangement's, so many, then so many of the author's, then the form's. */
-    arranged: 0,
-    authored,
     /** The engine picked, and what picking it found. */
     picked,
     engines: context.engines,
@@ -309,7 +294,7 @@ export const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: []
  */
 export const needs = (p: Prepared): Fit.Need => {
   const { graph: g, margin, title } = p
-  if (p.picked.engine.name !== Layout.layered.name || Array.some(g.rules, (r) => !isGroup(r))) {
+  if (p.picked.engine.name !== Layout.layered.name || Array.some(g.rules, (r) => !Layout.isGroup(r))) {
     return { width: 0, smallestText: 0 }
   }
   let smallest = Infinity

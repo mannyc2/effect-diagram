@@ -203,6 +203,12 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       expect(Math.hypot((p[0] ?? 0) - c.x, (p[1] ?? 0) - c.y)).toBeCloseTo(14, 6)
       const gapped = (yield* rules({ _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 })).scene
       expect(box(gapped, "slices/a#swatch").x - box(plain, "slices/a#swatch").x).toBeCloseTo(80 - 32, 0)
+      // Two gaps between the same two are both kept: the larger holds, whichever is written first.
+      const both = (yield* rules(
+        { _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 40 },
+        { _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 }
+      )).scene
+      expect(box(both, "slices/a#swatch").x).toBeCloseTo(box(gapped, "slices/a#swatch").x, 6)
     }))
 })
 

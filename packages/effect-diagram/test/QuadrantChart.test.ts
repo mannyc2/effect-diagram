@@ -272,6 +272,12 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ ...two, layout: { rules: r } })
       const sized = (yield* rules({ _tag: "Size", targets: ["quadrantChart"], width: 300, height: 200 })).scene
       expect([sized.width, sized.height]).toEqual([300, 200])
+      // A rule for each side is one rule for both.
+      const sides = (yield* rules(
+        { _tag: "Size", targets: ["quadrantChart"], width: 300 },
+        { _tag: "Size", targets: ["quadrantChart"], height: 200 }
+      )).scene
+      expect([sides.width, sides.height]).toEqual([300, 200])
       const plain = (yield* draw(two)).scene
       const nudged = (yield* rules({ _tag: "Nudge", targets: ["points/a"], dx: 1 })).scene
       expect(box(nudged, "points/a").x - box(plain, "points/a").x).toBeCloseTo(14, 6)

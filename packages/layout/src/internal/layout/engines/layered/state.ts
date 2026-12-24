@@ -45,14 +45,12 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) =
   const pinV = numbers(NaN)
   const prevU = numbers(NaN)
   const orders: Array<ReadonlyArray<number>> = []
-  for (const r of g.rules) {
-    if (P.isPin(r)) {
-      const u = index.get(r.part)
-      if (u === undefined) continue
-      const [across, along] = tb ? [r.x, r.y] : [r.y, r.x]
-      if (across !== undefined) pinU[u] = across
-      if (along !== undefined) pinV[u] = sign * along
-    } else if (P.isOrder(r) && r.axis !== "flow") orders.push(P.members(r.targets, index))
+  for (const r of g.rules) if (P.isOrder(r) && r.axis !== "flow") orders.push(P.members(r.targets, index))
+  for (const [part, { x, y }] of P.pinsOf(g)) {
+    const u = index.get(part)
+    if (u === undefined) continue
+    pinU[u] = (tb ? x : y) ?? NaN
+    pinV[u] = sign * ((tb ? y : x) ?? NaN)
   }
   let old = 0
   g.previous?.forEach((q, id) => {

@@ -14,7 +14,6 @@ import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -26,10 +25,6 @@ import type * as Fit from "../Fit.ts"
 import { widest } from "../internal/kits/chart.ts"
 import { paints } from "../internal/kits/chartPaints.ts"
 import * as D from "./Draw.ts"
-
-const { $is: isRule } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
-const isGap = /*#__PURE__*/ isRule("Gap")
-const isNudge = /*#__PURE__*/ isRule("Nudge")
 
 export type At = readonly [x: number, y: number]
 export type Box = D.Box
@@ -164,7 +159,14 @@ export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
 }
 
 /** The author's rules as a type answers them: each one's targets as part keys, those it cannot honour or meet said. */
-const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.Settings, own: Own, em: number) => {
+const answered = (
+  type: string,
+  model: unknown,
+  { engine, rules: given = [] }: Layout.Settings,
+  own: Own,
+  em: number
+) => {
+  const rules = Layout.asked(given)
   const { engines = [], honors = [], names = [] } = own
   const parts = Array.flatMap(
     own.collections,
@@ -174,50 +176,46 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
   const targets = (t: Layout.Targets) => D.targetsOf(t, parts, type)
   const problems: Array<Problem.Problem> = []
   /** The rules the drawing has taken something from. */
-  const used = new Set<number>()
+  const used = new Set<Layout.Rule>()
   if (engine !== undefined && !engines.includes(engine)) {
     const message = `a ${type} has its own layout, not ${engine}`
     problems.push(Problem.removable("unknown-engine", "/layout/engine", message))
   }
   const honored: ReadonlyArray<Layout.Tag> = Predicate.isString(honors) ? [] : ["Nudge", ...honors]
-  const miss = (code: Code, i: number, { _tag }: Layout.Rule, why: string) => {
-    const at = Layout.ruleAt(i)
-    if (Array.some(problems, (p) => p.at === at)) return
-    problems.push(Problem.removable(code, at, `the ${_tag} rule is not ${why}`))
+  const say = (code: Code, { pointer: at = Layout.RULES }: Layout.Asked, message: string) => {
+    if (!Array.some(problems, (p) => p.at === at)) problems.push(Problem.removable(code, at, message))
   }
-  const asked = Array.flatMap(rules, (rule, i) => {
-    const keys = "targets" in rule ? targets(rule.targets) : isGap(rule) ? targets([rule.from, rule.to]) : []
+  const miss = (code: Code, rule: Layout.Asked, why: string) => say(code, rule, `the ${rule._tag} rule is not ${why}`)
+  const asked = Array.flatMap(rules, (rule) => {
+    const keys = Layout.namesOf(rule, targets)
     const can = honored.includes(rule._tag)
-    if (can && Array.some(keys, (k) => known.has(k))) return [{ rule, keys, i }]
-    if (can) miss("unmet", i, rule, "met: it names no part")
+    if (can && Array.some(keys, (k) => known.has(k))) return [{ rule, keys }]
+    if (can) miss("unmet", rule, "met: it names no part")
     else if (!Predicate.isString(honors)) {
-      miss("unhonored", i, rule, `honoured: this form of a ${type} honours ${Array.join(honored, ", ")}`)
-    } else {
-      const message = `a ${type} places its parts itself and honours no ${rule._tag} rule: ${honors}`
-      problems.push(Problem.removable("unhonored", Layout.ruleAt(i), message))
-    }
+      miss("unhonored", rule, `honoured: this form of a ${type} honours ${Array.join(honored, ", ")}`)
+    } else say("unhonored", rule, `a ${type} places its parts itself and honours no ${rule._tag} rule: ${honors}`)
     return []
   })
   /** The rules of a tag that name all of these. */
   const of = <T extends Layout.Tag>(tag: T, ...named: ReadonlyArray<string>) =>
-    Array.flatMap(asked, ({ i, keys, rule }) => {
+    Array.flatMap(asked, ({ keys, rule }) => {
       if (!Predicate.isTagged(rule, tag) || !Array.every(named, (k) => keys.includes(k))) return []
-      used.add(i)
-      return [{ rule, keys, i }]
+      used.add(rule)
+      return [{ rule, keys }]
     })
   /** A rule's number within what a drawing can take, which is said when it was not. */
-  const held = ({ i, rule }: { readonly i: number; readonly rule: Layout.Rule }, v: number, [lo, hi]: At) => {
+  const held = (rule: Layout.Asked, v: number, [lo, hi]: At) => {
     const h = Number.clamp(v, { minimum: lo, maximum: hi })
-    if (h !== v) miss("unmet", i, rule, `met: ${v} is held to ${h}`)
+    if (h !== v) miss("unmet", rule, `met: ${v} is held to ${h}`)
     return h
   }
   /** How far the author's nudges move something, in px. */
   const nudge = (target: string): At => {
     // Asked of every part drawn, and most drawings have no rules.
     if (asked.length === 0) return [0, 0]
-    const by = Array.map(of("Nudge", target), (a) => {
-      const { dx = 0, dy = 0 } = a.rule
-      return [held(a, dx, [-50, 50]) * em, held(a, dy, [-50, 50]) * em] as const
+    const by = Array.map(of("Nudge", target), ({ rule }) => {
+      const { dx = 0, dy = 0 } = rule
+      return [held(rule, dx, [-50, 50]) * em, held(rule, dy, [-50, 50]) * em] as const
     })
     return [Number.sumAll(Array.map(by, ([dx]) => dx)), Number.sumAll(Array.map(by, ([, dy]) => dy))]
   }
@@ -227,11 +225,11 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
     points,
     nudge,
     /** Says why a rule is not met, unless it is said already. */
-    unmet: (rule: Layout.Rule, why: string) => miss("unmet", rules.indexOf(rule), rule, `met: ${why}`),
+    unmet: (rule: Layout.Rule, why: string) => miss("unmet", rules[given.indexOf(rule)] ?? rule, `met: ${why}`),
     /** Says each rule that changed nothing, once all is drawn. */
     idle: () =>
-      Array.forEach(asked, ({ i, rule }) => {
-        if (!used.has(i)) miss("unmet", i, rule, "met: it names nothing it can change here")
+      Array.forEach(asked, ({ rule }) => {
+        if (!used.has(rule)) miss("unmet", rule, "met: it names nothing it can change here")
       }),
     /** Where a part goes, its named point: where the drawing puts it, moved by the author's nudges, with all its marks. */
     put: (part: string, [x, y]: At): At => {
@@ -240,7 +238,8 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
       return [x + dx, y + dy]
     },
     /**
-     * How large something is: what the author's last `Size` on it says, else its own size, a width of at most `widest`.
+     * How large something is: what the author's `Size`s of it say, the later for a side both do, else its own size, a
+     * width of at most `widest`.
      * A side the rule leaves out keeps the shape, or its own length when the sides are `free`; an `aspect` sets the
      * height it leaves out, and a `minWidth` is what it is at least, with room for it or not.
      */
@@ -250,11 +249,12 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
       [lo, hi, widest = hi]: readonly [lo: number, hi: number, widest?: number] = [0, 4000],
       free = false
     ): At =>
-      Option.match(Array.last(of("Size", target)), {
-        onNone: () => [w, h],
-        onSome: (a) => {
-          const { aspect, height, minWidth = 0, width } = a.rule
-          const shaped = held(a, width ?? (free || height === undefined ? w : (w * height) / h), [
+      Array.match(Array.map(of("Size", target), (a) => a.rule), {
+        onEmpty: () => [w, h],
+        onNonEmpty: (sizes) => {
+          const rule = Array.reduce(sizes, sizes[0], (all, r) => ({ ...all, ...r }))
+          const { aspect, height, minWidth = 0, width } = rule
+          const shaped = held(rule, width ?? (free || height === undefined ? w : (w * height) / h), [
             Math.min(lo, widest),
             widest
           ])
@@ -264,14 +264,15 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
             : free || width === undefined
             ? h
             : (h * width) / w
-          return [wide, held(a, height ?? tall, [lo, hi])]
+          return [wide, held(rule, height ?? tall, [lo, hi])]
         }
       }),
-    /** The room between two things: the author's `Gap`, else `own`. */
+    /** The room between two things: the largest the author's `Gap`s ask, else `own`. */
     gap: (from: string, to: string, own: number): number =>
-      Option.match(Array.head(of("Gap", from, to)), {
-        onNone: () => own,
-        onSome: (a) => held(a, a.rule.min, [0, 100 * em])
+      Array.match(of("Gap", from, to), {
+        onEmpty: () => own,
+        onNonEmpty: (gaps) =>
+          Array.max(Array.map(gaps, ({ rule }) => held(rule, rule.min, [0, 100 * em])), Order.Number)
       }),
     /** A list as the author's `Order` rules have it: by value, largest first, by label, or those a rule names first. */
     order: <A extends { readonly part: string; readonly label: string; readonly value: number }>(
@@ -288,20 +289,11 @@ const answered = (type: string, model: unknown, { engine, rules = [] }: Layout.S
      * moves its parts itself): each one's box.
      */
     solve: (tracks: Track.Tracks, items: ReadonlyArray<Track.Item>, nudged = true) => {
-      const taken = Array.filter(asked, (a) => nudged || !isNudge(a.rule))
-      const { boxes, unhonored, unmet } = Track.solve(tracks, items, Array.map(taken, (a) => a.rule), {
-        names: targets,
-        em
-      })
-      Array.forEach(taken, (a) => used.add(a.i))
-      Array.forEach(
-        unhonored,
-        ({ index, rule }) => miss("unhonored", taken[index]?.i ?? index, rule, "one tracks honour")
-      )
-      Array.forEach(
-        unmet,
-        ({ index, rule }) => miss("unmet", taken[index]?.i ?? index, rule, "met: it names no parts it can use")
-      )
+      const taken = Array.filter(Array.map(asked, (a) => a.rule), (r) => nudged || !Layout.isNudge(r))
+      const { boxes, unhonored, unmet } = Track.solve(tracks, items, taken, { names: targets, em })
+      Array.forEach(taken, (r) => used.add(r))
+      Array.forEach(unhonored, ({ rule }) => miss("unhonored", rule, "one tracks honour"))
+      Array.forEach(unmet, ({ rule }) => miss("unmet", rule, "met: it names no parts it can use"))
       return (id: string): Box => {
         const b = boxes.get(id)
         return b === undefined ? [0, 0, 0, 0] : [b.x, b.y, b.width, b.height]

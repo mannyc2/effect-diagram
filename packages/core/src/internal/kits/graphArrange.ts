@@ -3,7 +3,7 @@
  * layout, and the engine's places after it: from the margin and below the title, nudged, with repeated pairs bowed
  * apart and line ends clipped to outlines that are not boxes.
  */
-import type * as Layout from "@effect-diagram/layout/Layout"
+import * as Layout from "@effect-diagram/layout/Layout"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -31,13 +31,8 @@ export const arranged = (p: Prepared, a: Arranged): Prepared => {
     p.graph.nodes,
     (g, i) => ({ ...g, width: nodes[i]?.w ?? g.width, height: nodes[i]?.h ?? g.height })
   )
-  const { rules = [] } = a
-  return {
-    ...p,
-    nodes,
-    arranged: rules.length,
-    graph: { ...p.graph, nodes: sized, rules: [...rules, ...p.graph.rules] }
-  }
+  const own = Array.map(a.rules ?? [], (r) => ({ ...r, pointer: Layout.RULES }))
+  return { ...p, nodes, graph: { ...p.graph, nodes: sized, rules: [...own, ...p.graph.rules] } }
 }
 
 /**

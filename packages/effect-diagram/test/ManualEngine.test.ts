@@ -178,6 +178,23 @@ const pinsMoveNothing = (middles: Middles) =>
     return { moved, tried }
   })
 
+describe("two pins on one part, one for each axis", () => {
+  it.effect("are one pin on both, for every engine that keeps pins", () =>
+    Effect.gen(function*() {
+      const x = { _tag: "Pin", part: "b", x: 300 } as const
+      const y = { _tag: "Pin", part: "b", y: 260 } as const
+      expect((yield* real(pinned(x, y)))["b"]).toEqual([300, 260])
+      for (const engine of [Layout.manual, Layout.layered, Layout.stress]) {
+        const middles = middlesOf(engine)
+        const one = yield* middles(pinned({ _tag: "Pin", part: "b", x: 300, y: 260 }))
+        expect(yield* middles(pinned(x, y))).toEqual(one)
+        expect(yield* middles(pinned(y, x))).toEqual(one)
+      }
+      // Of two for one axis the later holds.
+      expect((yield* real(pinned({ _tag: "Pin", part: "b", x: 10, y: 260 }, x)))["b"]).toEqual([300, 260])
+    }))
+})
+
 describe("the manual engine: pinning one node moves no other", () => {
   it.effect("the fan, nothing pinned, b pinned, c pinned on x, a and d pinned: each middle worked by hand", () =>
     Effect.gen(function*() {

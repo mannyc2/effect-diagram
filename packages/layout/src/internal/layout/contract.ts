@@ -20,6 +20,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import type { Direction, Engine, Graph, Placed, Rule, Side, Spacing, Tag, Targets } from "./layoutTypes.ts"
 import * as P from "./place.ts"
+import { isFor } from "./rules.ts"
 
 /** Spacing a request leaves out: between nodes, between ranks, and between parallel lines. */
 const NODE = 32
@@ -79,8 +80,7 @@ const contractRule = (
 ): Option.Option<Solver.LayoutRule> => {
   if (P.isPin(rule)) {
     const size = sizes.get(rule.part)
-    return rule.x === undefined || rule.y === undefined || size === undefined ||
-        (rule.form !== undefined && rule.form !== form)
+    return rule.x === undefined || rule.y === undefined || size === undefined || !isFor(rule, form)
       ? Option.none()
       : Option.some({ _tag: "Pin", node: rule.part, at: { x: rule.x - size.width / 2, y: rule.y - size.height / 2 } })
   }

@@ -18,17 +18,11 @@ import { graph } from "@effect-diagram/core/kit/Table"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { flow, forms } from "../flowchart/draw.ts"
 import type { Swimlane } from "./model.ts"
-
-const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
-const isGap = /*#__PURE__*/ ruleIs("Gap")
-const isNudge = /*#__PURE__*/ ruleIs("Nudge")
-const isPin = /*#__PURE__*/ ruleIs("Pin")
 
 const at = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
 type Prev = ReadonlyMap<string, Scene.Point>
@@ -155,18 +149,10 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           onNone: () => laneOf(),
           onSome: (n) => laneOf(n.group)
         })
-    const idsOf = (r: Layout.Rule) =>
-      isPin(r)
-        ? [r.part]
-        : isGap(r)
-        ? [r.from, r.to]
-        : "targets" in r
-        ? Layout.targetIds(r.targets)
-        : []
     const banded = Array.filter(graph.rules, (r) => {
-      const parts = Array.filter(idsOf(r), (id) => up.has(id) || Array.some(graph.nodes, (n) => n.id === id))
+      const parts = Array.filter(Layout.namesOf(r), (id) => up.has(id) || Array.some(graph.nodes, (n) => n.id === id))
       const across = "axis" in r && (r.axis === "across" || r.axis === (tb ? "x" : "y"))
-      return (!isNudge(r) && Array.some(parts, isLane)) ||
+      return (!Layout.isNudge(r) && !Layout.isGroup(r) && Array.some(parts, isLane)) ||
         (across && new Set(Array.map(parts, laneOfPart)).size > 1)
     })
     const baseFlat: Layout.Graph = {
@@ -223,9 +209,9 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
         return [n.id, at(placed.x, i) + dx, at(placed.y, i) + dy] as const
       })
       const targets = Array.map([...xy].sort((a, b) => (tb ? a[1] - b[1] : a[2] - b[2])), ([id]) => id)
-      const ours: Array<Layout.Rule> = [
-        ...Array.map(xy, ([part, x, y]): Layout.Rule => ({ _tag: "Pin", part, x, y })),
-        { _tag: "Order", axis: "across", targets }
+      const ours: Array<Layout.Asked> = [
+        ...Array.map(xy, ([part, x, y]) => ({ _tag: "Pin", part, x, y, pointer: Layout.OWN }) as const),
+        { _tag: "Order", axis: "across", targets, pointer: Layout.OWN }
       ]
       const pinned: Layout.Graph = {
         ...baseFlat,
@@ -268,7 +254,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
         routes: Array.map(routed.routes, across),
         ...(routed.labels !== undefined && { labels: across(routed.labels) }),
         groups: grown,
-        unmet: [...new Set([...placed.unmet, ...Array.filter(routed.unmet, (r) => !ours.includes(r)), ...banded])],
+        unmet: [...new Set([...placed.unmet, ...routed.unmet, ...banded])],
         problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
       }
       return out

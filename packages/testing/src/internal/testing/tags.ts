@@ -1,20 +1,13 @@
 /**
- * The tagged unions the laws read from the packages they hold to account, told apart by tag: a layout
- * rule, a board's events and what it has in hand, a recorder's event and a failure's reason. Each guard and matcher
- * is taken from `Data.taggedEnum`'s proxy once, here.
+ * The tagged unions the laws read from the packages they hold to account, told apart by tag: a board's events and what
+ * it has in hand, a recorder's event and a failure's reason. Each guard and matcher is taken from `Data.taggedEnum`'s
+ * proxy once, here.
  */
 import type * as Board from "@effect-diagram/board/Board"
 import type * as Stage from "@effect-diagram/board/Stage"
 import type * as Observe from "@effect-diagram/doc/Observe"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Data from "effect/Data"
-
-const { $is: isRule } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
-export const isPin = /*#__PURE__*/ isRule("Pin")
-export const isNudge = /*#__PURE__*/ isRule("Nudge")
-export const isAlign = /*#__PURE__*/ isRule("Align")
-export const isGap = /*#__PURE__*/ isRule("Gap")
 
 const { $is: isBoardEvent } = /*#__PURE__*/ Data.taggedEnum<Board.Event>()
 export const isEdited = /*#__PURE__*/ isBoardEvent("Edited")

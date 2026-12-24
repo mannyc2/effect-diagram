@@ -56,6 +56,8 @@ dist/internal/layout/pick.d.ts
 dist/internal/layout/pick.js
 dist/internal/layout/place.d.ts
 dist/internal/layout/place.js
+dist/internal/layout/rules.d.ts
+dist/internal/layout/rules.js
 dist/internal/layout/solver.d.ts
 dist/internal/layout/solver.js
 dist/internal/layout/visual.d.ts

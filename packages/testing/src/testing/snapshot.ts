@@ -7,6 +7,7 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
@@ -63,6 +64,84 @@ const clipOf: (c: Scene.ClipShape) => string = /*#__PURE__*/ Scene.matchClip({
     }`
 })
 
+/** A line's words, what is not there left out. */
+const words = (...ws: ReadonlyArray<unknown>): string => Array.join(Array.filter(ws, Predicate.isString), " ")
+
+/** `name=value`, numbers to a hundredth: nothing for a value that is not set, is empty or is the `usual` one. */
+const field = (name: string, value: string | number | ReadonlyArray<number> | undefined, usual?: string | number) => {
+  if (value === undefined || value === usual) return undefined
+  const text = typeof value === "string" ? value : at(Array.ensure(value), 100)
+  return text === "" ? undefined : `${name}=${text}`
+}
+
+/** The effects a mark or a group names: none, one or several. */
+const effectsOf = (effect: string | ReadonlyArray<string> | undefined) => Array.ensure(effect ?? [])
+
+/** A mark's or a group's clip, effects and blend. */
+const styled = ({ blend, effect }: Pick<Scene.Paint, "blend" | "effect">, clip: Scene.ClipShape | undefined) => [
+  clip && clipOf(clip),
+  field("effect", Array.join(effectsOf(effect), ",")),
+  field("blend", blend, "normal")
+]
+
+/** The colours a mark is drawn in: an unset fill is its kind's default, and a line of `none` is no line. */
+const paintOf = (palette: Scene.Scene["palette"], m: Scene.Mark) => {
+  const { fill, stroke } = m.paint ?? {}
+  const ink = Scene.inkOf(m) ?? "none"
+  const usual = ink === "none" || Record.has(palette, ink) ? ink : undefined
+  return [fill ?? usual, stroke === "none" ? undefined : stroke] as const
+}
+
+/** A mark's line, led by its id. */
+const markLine = (palette: Scene.Scene["palette"]) => (m: Scene.Mark): string => {
+  const p = m.paint ?? {}
+  const [fill, stroke] = paintOf(palette, m)
+  return words(
+    m.id,
+    m._tag,
+    ...shape(m),
+    field("fill", fill),
+    field("stroke", stroke),
+    stroke && field("strokeWidth", p.strokeWidth ?? 1),
+    field("dash", p.dash),
+    field("dashOffset", p.dashOffset),
+    field("cap", p.cap),
+    field("opacity", p.opacity, 1),
+    field("transform", m.transform),
+    ...styled(p, m.clip),
+    field("group", m.group),
+    field("link", m.link)
+  )
+}
+
+/** A group's line. */
+const groupLine = (g: Scene.Group): string =>
+  words(
+    "group",
+    g.id,
+    field("parent", g.parent),
+    field("space", g.space, "world"),
+    field("parallax", g.parallax),
+    g.pose && `pose=${valueOf(g.pose)}`,
+    field("transform", g.transform),
+    field("opacity", g.opacity, 1),
+    ...styled(g, g.clip)
+  )
+
+/** The colours a gradient, a pattern or an effect names: a stop's, a tile's, its ground's, a shadow's. */
+const coloursIn = (v: unknown): ReadonlyArray<string> =>
+  Array.isArray(v)
+    ? Array.flatMap(v, coloursIn)
+    : Array.flatMap(Record.toEntries(rec(v)), ([k, w]) =>
+      (k === "color" || k === "background") && typeof w === "string" ? [w] : coloursIn(w))
+
+/** The entries of `all` that are among `names`, by name. */
+const named = <A>(all: Readonly<Record<string, A>>, names: Iterable<string | undefined>) => {
+  const wanted = new Set(names)
+  const found = Array.filter(Record.toEntries(all), ([name]) => wanted.has(name))
+  return Array.sort(found, Order.mapInput(String.Order, ([name]: readonly [string, A]) => name))
+}
+
 /**
  * A scene as stable text for snapshot tests, in place of raw SVG: its type and drawn size, the colour tokens it
  * paints with (light, then dark; the canvas always), then a line per mark in drawing order, led by its id: its kind,
@@ -77,107 +156,26 @@ const clipOf: (c: Scene.ClipShape) => string = /*#__PURE__*/ Scene.matchClip({
  * @stability unstable
  */
 export const snapshot = (scene: Scene.Scene): string => {
-  const token = (t: string | undefined): t is string => t !== undefined && Record.has(scene.palette, t)
-  const used = new Set(token("canvas") ? ["canvas"] : [])
-  // The gradients, patterns and effects the marks and groups name, each written once as a `def` line.
-  const fillDefs = scene.defs?.fills ?? {}
-  const effectDefs = scene.defs?.effects ?? {}
-  const fills = new Set<string>()
-  const effects = new Set<string>()
-  /** A mark's or a group's clip, effects and blend. */
-  const styled = (
-    clip: Scene.ClipShape | undefined,
-    effect: string | ReadonlyArray<string> | undefined,
-    blend: Scene.BlendMode | undefined
-  ) => {
-    const named = effect === undefined ? [] : typeof effect === "string" ? [effect] : effect
-    for (const e of named) if (Record.has(effectDefs, e)) effects.add(e)
-    return [
-      clip !== undefined && clipOf(clip),
-      named.length > 0 && `effect=${Array.join(named, ",")}`,
-      blend !== undefined && blend !== "normal" && `blend=${blend}`
-    ]
-  }
-  /** Notes the colours and the gradient or pattern a mark paints with: a gradient's or a pattern's name shadows a token's. */
-  const note = (fill: string | undefined, stroke: string | undefined) => {
-    if (fill !== undefined && Record.has(fillDefs, fill)) fills.add(fill)
-    else if (token(fill)) used.add(fill)
-    if (token(stroke)) used.add(stroke)
-  }
-  const line = (m: Scene.Mark): string => {
-    const p = m.paint ?? {}
-    const ink = Scene.inkOf(m) ?? "none"
-    const fill = p.fill ?? (ink === "none" || token(ink) ? ink : undefined)
-    const stroke = p.stroke === "none" ? undefined : p.stroke
-    note(fill, stroke)
-    return Array.join(
-      Array.filter([
-        m.id,
-        m._tag,
-        ...shape(m),
-        fill !== undefined && `fill=${fill}`,
-        stroke !== undefined && `stroke=${stroke} strokeWidth=${at([p.strokeWidth ?? 1], 100)}`,
-        p.dash?.length && `dash=${at(p.dash, 100)}`,
-        p.dashOffset !== undefined && `dashOffset=${at([p.dashOffset], 100)}`,
-        p.cap !== undefined && `cap=${p.cap}`,
-        p.opacity !== undefined && p.opacity !== 1 && `opacity=${at([p.opacity], 100)}`,
-        m.transform && `transform=${at(m.transform, 100)}`,
-        ...styled(m.clip, p.effect, p.blend),
-        m.group !== undefined && `group=${m.group}`,
-        m.link !== undefined && `link=${m.link}`
-      ], (w) => typeof w === "string"),
-      " "
-    )
-  }
-  const marks = Array.map(scene.marks, line)
-  const groups = Array.map(scene.groups ?? [], (g) =>
-    Array.join(
-      Array.filter([
-        "group",
-        g.id,
-        g.parent !== undefined && `parent=${g.parent}`,
-        g.space === "viewport" && "space=viewport",
-        g.parallax !== undefined && `parallax=${at([g.parallax], 100)}`,
-        g.pose !== undefined && `pose=${valueOf(g.pose)}`,
-        g.transform && `transform=${at(g.transform, 100)}`,
-        g.opacity !== undefined && g.opacity !== 1 && `opacity=${at([g.opacity], 100)}`,
-        ...styled(g.clip, g.effect, g.blend)
-      ], (w) => typeof w === "string"),
-      " "
-    ))
-  const camera = scene.camera === undefined ? [] : [`camera ${at(scene.camera, 100)}`]
-  if (Record.has(fillDefs, "canvas")) fills.add("canvas")
-  const defLine = (kind: "fill" | "effect", name: string, def: Scene.FillDef | Scene.EffectDef) => {
-    // Its colours are the palette's when they are tokens: a stop's, a tile's, its ground's, a shadow's.
-    const colours = (v: unknown): void => {
-      if (typeof v !== "object" || v === null) return
-      for (const [k, w] of Record.toEntries(v)) {
-        if ((k === "color" || k === "background") && typeof w === "string" && token(w)) used.add(w)
-        else colours(w)
-      }
-    }
-    colours(def)
-    return String.trimEnd(`def ${kind} ${name} ${def._tag} ${fieldsOf(def)}`)
-  }
-  const defs = [
-    ...Array.flatMap([...fills].sort(), (n) => (fillDefs[n] === undefined ? [] : [defLine("fill", n, fillDefs[n])])),
-    ...Array.flatMap(
-      [...effects].sort(),
-      (n) => (effectDefs[n] === undefined ? [] : [defLine("effect", n, effectDefs[n])])
-    )
-  ]
-  const palette = Array.map(
-    [...used].sort(),
-    (t) => String.trim(Array.join([t, scene.palette[t]?.light ?? "", scene.palette[t]?.dark ?? ""], " "))
-  )
-  const scale = scene.fit.scale === 1 ? "" : ` scale ${at([scene.fit.scale], 100)}`
+  const { camera, defs = {}, fit, groups = [], marks, palette } = scene
+  const { effects = {}, fills = {} } = defs
+  const paints = ["canvas", ...Array.flatMap(marks, (m) => paintOf(palette, m))]
+  const styles = [...Array.map(marks, (m) => m.paint?.effect), ...Array.map(groups, (g) => g.effect)]
+  const fillDefs = named(fills, paints)
+  const effectDefs = named(effects, Array.flatMap(styles, effectsOf))
+  // A gradient's or a pattern's name shadows a token's; the canvas is always there.
+  const tokens = ["canvas", ...Array.filter(paints, (name) => name !== undefined && !Record.has(fills, name))]
+  const inDefs = Array.flatMap([...fillDefs, ...effectDefs], ([, def]) => coloursIn(def))
+  const defLine = (kind: string) => ([name, def]: readonly [string, Scene.FillDef | Scene.EffectDef]) =>
+    String.trimEnd(`def ${kind} ${name} ${def._tag} ${fieldsOf(def)}`)
+  const scale = fit.scale === 1 ? undefined : `scale ${at([fit.scale], 100)}`
   return Array.join([
-    `${scene.type} ${at([scene.width])}x${at([scene.height])}${scale}`,
-    ...palette,
-    ...defs,
-    ...camera,
-    ...groups,
-    ...marks
+    words(`${scene.type} ${at([scene.width])}x${at([scene.height])}`, scale),
+    ...Array.map(named(palette, [...tokens, ...inDefs]), ([token, { dark, light }]) => words(token, light, dark)),
+    ...Array.map(fillDefs, defLine("fill")),
+    ...Array.map(effectDefs, defLine("effect")),
+    ...(camera === undefined ? [] : [`camera ${at(camera, 100)}`]),
+    ...Array.map(groups, groupLine),
+    ...Array.map(marks, markLine(palette))
   ], "\n")
 }
 
@@ -192,13 +190,9 @@ const fieldsOf = (o: object): string => {
     " "
   )
 }
-const valueOf = (v: unknown): string =>
-  typeof v === "number"
-    ? `${Number.round(v, 2)}`
-    : typeof v === "string"
-    ? /[\s"\\(),=]/.test(v) ? `"${String.replace(String.replace(v, /\\/g, "\\\\"), /"/g, "\\\"")}"` : v
-    : Array.isArray(v)
-    ? Array.join(Array.map(v, valueOf), ",")
-    : Predicate.isObjectOrArray(v)
-    ? `(${fieldsOf(v)})`
-    : globalThis.String(v)
+const valueOf = (v: unknown): string => {
+  if (typeof v === "number") return `${Number.round(v, 2)}`
+  if (typeof v === "string") return /[\s"\\(),=]/.test(v) ? quote(v) : v
+  if (Array.isArray(v)) return Array.join(Array.map(v, valueOf), ",")
+  return Predicate.isObjectOrArray(v) ? `(${fieldsOf(v)})` : globalThis.String(v)
+}

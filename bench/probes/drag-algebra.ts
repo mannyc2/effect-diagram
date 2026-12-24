@@ -79,7 +79,7 @@ const load = async (ctx: Context) => {
   // Contract C2's engine is M2's: its `Drag` has the vary's solver, v1's had none. A tree before it (v1's engine, from
   // plan phase 5c until M2 deleted it) is measured by this probe at that tree's own commit.
   if (Drag.VarySolver === undefined) throw new Error("the drag-algebra probe measures contract C2's engine (M2 on)")
-  const internal = (name: string): Promise<Any> => import(ctx.file(`src/internal/drag/${name}.ts`))
+  const internal = async (name: string): Promise<Any> => import(ctx.file(`src/internal/drag/${name}.ts`))
   // A tree before `pace.ts` keeps its rules in a record the press is given.
   const Kernel = await internal("kernel").catch((): Any => ({}))
   const [Engine, Glide, Land, Memory, Nodes, Press, Services, View] = await Promise.all(

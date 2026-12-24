@@ -569,8 +569,9 @@ export const dodge = (
   })
 }
 
-/** The least box round all of these. */
+/** The least box round all of these; round none, an empty one at the origin. */
 export const hull = (boxes: ReadonlyArray<Box>): Box => {
+  if (boxes.length === 0) return [0, 0, 0, 0]
   const x = Number.ReducerMin.combineAll(Array.map(boxes, ([left]) => left))
   const y = Number.ReducerMin.combineAll(Array.map(boxes, ([, top]) => top))
   const right = Number.ReducerMax.combineAll(Array.map(boxes, ([left, , w]) => left + w))

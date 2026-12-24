@@ -54,6 +54,12 @@ library's own code.
   drops the `minWidth` before it, and a later `aspect` makes the height anew from the width. The last rule alone
   counted. To keep a drawing as it was, leave the others out.
 - **Lines round a part**: the ends on one side of a box spread about the middle of the side.
+  twice takes it once. Of two pins on one part, the last is taken and the other said to be unmet.
+- **A rule that names some parts and something that is none** says so: "the Size rule names reviw (did you mean
+  review?): no part here". It is kept for the parts it names, as before, when it said nothing.
+- **A tool's request** (`Agent.draw` and the other verbs, as an MCP server takes them) is answered with a warning for
+  each key it does not know, with the nearest name. The key was dropped with no word. A request that does not read is
+  refused with a problem at each wrong place, where it was one text for the whole.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.
@@ -159,7 +165,9 @@ inside the margin. `kit/Table` writes a graph type as what each of its collectio
 | packet's `rows` and pie's `wedge`, in their `draw` modules                                                                                     | Parts of their own drawing now. `kit/Chart`'s `arc` draws a wedge's rim                                                                                                                                                             |
 
 New beside them: `kit/Sectioned` (cards in runs of sections, across or down), `kit/Tree`'s `engines` and `spec`, and
-`Layout.rounded`.
+`Layout.rounded`. A `kit/Graph` spec says with `leaves` which parts of the model its drawing leaves out, so that a rule
+that names one is not told that it is no part; `kit/Table` says it by itself. `kit/Draw`'s `misnamed` is that check of a
+rule's names, for a drawing that answers its rules on its own.
 
 ### Mermaid
 
@@ -242,6 +250,9 @@ functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationVali
 
 ### Fixed
 
+- `Diagram.draw(type, model)` with a model typed `any`, as `JSON.parse` gives it, was taken for the call that waits for
+  its diagram: its type was a function. So were `check`, `problems`, `salvage`, `drawTotal`, `drawUnknown` and
+  `Board.make`.
 - `Mermaid.write` never ended on a block diagram with a group that has no id. Six of the docs' own texts were written in
   a form Mermaid refuses.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
@@ -1039,8 +1050,9 @@ Mermaid `styles` entries now sit under look rules too (previously `styles` took 
 groups. `Look.sketch` is gone, as nothing drew it
 (`{ ...Look.standard, name: "sketch" }` names a look of your own), and so is a rule's presenter `state`, as nothing
 styled one; the live board still marks a part's state as `data-state`, for a page's CSS. A rule that names a state
-now applies at all times (a model's own look reports the field as `unknown-field`; the `--look` flag refuses it; the
-MCP/`Agent.draw` schema strips the unknown field), so delete it. A layout rule's id that names no part is kept as written, so a type's own line (xychart's `plot`) takes a
+now applies at all times (a model's own look and a tool's `look` report the field as `unknown-field`; the `--look` flag
+refuses it; a request over RPC drops it), so delete it. A layout rule's id that names no part is kept as written, so a
+type's own line (xychart's `plot`) takes a
 nudge; a timeline or journey section's id names every run of the section; a selector picks gitgraph's implicit
 lanes. Unhonoured and unmet layout rules now carry the fix that removes them where no engine switch applies (charts,
 self-placed nudges, graph-kit `unmet`, and engine-level `unhonored` rules). Pie,

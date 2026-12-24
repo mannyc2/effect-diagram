@@ -47,6 +47,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   requirement, state, swimlane, use case and xy chart.
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
+- `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
+  by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
@@ -93,6 +95,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   over AG-UI.
 - A diagram whose `model` a model writes before its `type` is drawn while it is written, by its own type and not by a
   part's.
+- **`Diagram.draw(type, model)` with a model typed `any`,** as `JSON.parse` gives it, was taken for the call that waits
+  for its diagram, and gave a function by its type. So were `check`, `problems`, `salvage`, `drawTotal`, `drawUnknown`
+  and `Board.make`.
+- **A tool says which keys of its request it does not know,** with the nearest name: they were dropped with no word. A
+  request that does not read is refused with a problem at each wrong place. An agent was told that `draw`'s `look` holds
+  a `palette`; it holds `light` and `dark`.
+- **A layout rule says which of its names is no part here,** with the nearest there is, and is kept for the others.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.

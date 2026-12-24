@@ -251,3 +251,29 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
     expect(read(write(odd).text)).toEqual(odd)
   })
 })
+
+layer(Testing.TestTextMetrics.layer())("BlockDiagram: what is not drawn", (it) => {
+  it.effect("says which block it leaves out for having no id, by its place among all the blocks", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw({
+        blocks: [{ kind: "space" }, { label: "Lost" }, { id: "a" }],
+        edges: []
+      })
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/blocks/#1"]])
+      const ids = Array.map(scene.marks, (m) => m.id)
+      expect(Array.map(["blocks/#1", "blocks/a"], (part) => Array.some(ids, String.startsWith(part)))).toEqual([
+        false,
+        true
+      ])
+      expect(scene.description).toBe("A block diagram of 2 blocks and 0 edges: Lost; a.")
+    }))
+
+  it.effect("leaves out an edge that ends at a space, and says so of the edge", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        blocks: [{ id: "gap", kind: "space" }, { id: "a" }],
+        edges: [{ from: "a", to: "gap" }]
+      })
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->gap"]])
+    }))
+})

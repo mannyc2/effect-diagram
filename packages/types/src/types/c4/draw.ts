@@ -12,9 +12,9 @@ import type * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Cells from "@effect-diagram/core/kit/Grid"
 import { graph, lines, parts } from "@effect-diagram/core/kit/Table"
 import * as Layout from "@effect-diagram/layout/Layout"
-import { BOUNDARIES_IN_ROW, type C4Diagram, ELEMENTS_IN_ROW } from "@effect-diagram/types/types/c4/model"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
+import { BOUNDARIES_IN_ROW, type C4Diagram, ELEMENTS_IN_ROW } from "./model.ts"
 
 const NAMES: Readonly<Record<string, string>> = { system: "software system" }
 const SHAPES = { database: "cylinder", queue: "h-cyl", card: "round" }
@@ -61,14 +61,8 @@ const COLUMN: Fit.Form<C4Diagram>["restate"] = () => [
 export const drawable: Diagram.Drawable<C4Diagram> = /*#__PURE__*/ graph<C4Diagram>({
   name: "c4",
   kind: (model) => `C4 ${model.level ?? "context"} diagram`,
-  counts: (m) => [
-    [m.elements.length, "element", "elements"],
-    [m.boundaries?.length ?? 0, "boundary", "boundaries"],
-    [m.relations.length, "relation", "relations"]
-  ],
-  names: (m) => m.elements,
-  parts: (m) => [
-    ...parts("elements", m.elements, (e) => {
+  draws: (m) => ({
+    elements: parts(["element", "elements"], m.elements, (e) => {
       const kind = Array.join([...(e.external === true ? ["external"] : []), NAMES[e.kind] ?? e.kind], " ")
       return {
         in: e.boundary,
@@ -82,18 +76,17 @@ export const drawable: Diagram.Drawable<C4Diagram> = /*#__PURE__*/ graph<C4Diagr
         style: TONE[e.external === true ? "external" : e.kind]
       }
     }),
-    ...parts("boundaries", m.boundaries, (b) => ({
+    boundaries: parts(["boundary", "boundaries"], m.boundaries, (b) => ({
       holds: true,
       in: b.boundary,
       label: stacked(b.label ?? b.id, bracketed(b.technology))
-    }))
-  ],
-  lines: (m) =>
-    lines("relations", "relation", m.relations, ({ from, label, technology, to, way }) => ({
+    })),
+    relations: lines(["relation", "relations"], m.relations, ({ from, label, technology, to, way }) => ({
       ...(way === "back" && { from: to, to: from }),
       label: technology ? String.trim(`${label ?? ""} ${bracketed(technology)}`) : label,
       tail: way === "both" ? "arrow" : "none"
-    })),
+    }))
+  }),
   arrange: rows,
   forms: [
     { name: "rows", settings: () => ({ engine: "manual" }) },

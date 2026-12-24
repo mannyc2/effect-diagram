@@ -15,10 +15,8 @@ const BAR = { fill: "strong", stroke: "strong" }
 export const drawable: Diagram.Drawable<StateDiagram> = /*#__PURE__*/ graph<StateDiagram>({
   name: "state",
   kind: "state diagram",
-  counts: (m) => [[m.states.length, "state", "states"], [m.transitions.length, "transition", "transitions"]],
-  names: (m) => Array.filter(m.states, (s) => s.kind === undefined),
-  parts: ({ states }) =>
-    parts("states", states, ({ details, id, kind, label = id }) => {
+  draws: ({ states, transitions }) => ({
+    states: parts(["state", "states"], states, ({ details, id, kind, label = id }) => {
       if (Array.some(states, (s) => s.parent === id)) {
         return { holds: true, label: kind === "region" ? undefined : label }
       }
@@ -27,7 +25,9 @@ export const drawable: Diagram.Drawable<StateDiagram> = /*#__PURE__*/ graph<Stat
       }
       return { label, shape: "round", sections: details && !kind ? [Array.map(details, (d) => [d])] : undefined }
     }),
-  lines: (m) => lines("transitions", "transition", m.transitions, () => ({})),
+    transitions: lines(["transition", "transitions"], transitions, () => ({}))
+  }),
+  names: (m) => Array.filter(m.states, (s) => s.kind === undefined),
   notesInside: true,
   // A choice is a rhombus, whatever the look draws `diamond` as.
   shapes: { choice: { path: "M0.5 0L1 0.5L0.5 1L0 0.5Z" } },

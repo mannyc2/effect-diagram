@@ -28,30 +28,27 @@ const card = (kind: string, name: string, fields: ReadonlyArray<readonly [string
 export const drawable: Diagram.Drawable<RequirementDiagram> = /*#__PURE__*/ graph<RequirementDiagram>({
   name: "requirement",
   kind: "requirement diagram",
-  counts: (m) => [
-    [m.requirements.length, "requirement", "requirements"],
-    [m.elements?.length ?? 0, "element", "elements"],
-    [m.relations.length, "relation", "relations"]
-  ],
-  names: (m) => m.requirements,
-  parts: (m) => [
-    ...parts("requirements", m.requirements, (r) =>
-      card(KINDS[r.kind ?? "requirement"], r.label ?? r.id, [
-        ["ID", r.number],
-        ["Text", r.text],
-        ["Risk", String.capitalize(r.risk ?? "")],
-        ["Verification", String.capitalize(r.verification ?? "")]
-      ])),
-    ...parts(
-      "elements",
+  draws: (m) => ({
+    requirements: parts(
+      ["requirement", "requirements"],
+      m.requirements,
+      (r) =>
+        card(KINDS[r.kind ?? "requirement"], r.label ?? r.id, [
+          ["ID", r.number],
+          ["Text", r.text],
+          ["Risk", String.capitalize(r.risk ?? "")],
+          ["Verification", String.capitalize(r.verification ?? "")]
+        ])
+    ),
+    elements: parts(
+      ["element", "elements"],
       m.elements,
       ({ id, label = id, reference, type }) => card("Element", label, [["Type", type], ["Doc Ref", reference]])
-    )
-  ],
-  lines: (m) =>
-    lines("relations", "relation", m.relations, ({ type }) =>
+    ),
+    relations: lines(["relation", "relations"], m.relations, ({ type }) =>
       type === "contains"
         ? { label: "«contains»", head: "none", tail: "circle-plus" }
-        : { label: `«${type}»`, line: "dotted" }),
+        : { label: `«${type}»`, line: "dotted" })
+  }),
   markers: { "circle-plus": { path: PLUS, size: 18, filled: false } }
 })

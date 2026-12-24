@@ -14,7 +14,7 @@
  * @since 1.0.0
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import { graph } from "@effect-diagram/core/kit/Table"
+import { graph, within } from "@effect-diagram/core/kit/Table"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -299,7 +299,8 @@ const lanesOf = (m: Swimlane) => Array.filter(m.groups ?? [], (g) => g.parent ==
 export const drawable: Diagram.Drawable<Swimlane> = /*#__PURE__*/ graph<Swimlane>(flow, {
   name: "swimlane",
   kind: "swimlane diagram",
-  within: (m) => [lanesOf(m).length, "lane", "lanes"],
+  // Every group is drawn, and those in no other are the lanes the alt text counts.
+  draws: (m) => ({ ...flow.draws(m), groups: { ...within(["lane", "lanes"], m.groups), list: lanesOf(m) } }),
   names: lanesOf,
   // Top to bottom, each lane's words wrap at its share of the room (16 px margins, lanes 4 px apart and in, a step's
   // words 6 px in), never inside a word, so four lanes fit a phone.

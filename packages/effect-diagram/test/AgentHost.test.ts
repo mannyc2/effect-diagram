@@ -202,6 +202,22 @@ describe("Agent.toolkitLayer", () => {
         )
       )
     ))
+
+  it.effect("gives a model a PNG as an image, and the rest of the answer as text without its bytes", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit
+      const drawn = (as: "png" | "svg") =>
+        Effect.flatMap(tools.handle("draw", { diagram: FLOW, as }), Stream.runCollect)
+      const [png] = yield* drawn("png")
+      const [image, rest, ...others] = png?.modelOutput ?? []
+      expect(image).toMatchObject({ type: "file", mediaType: "image/png" })
+      expect(png?.result).toMatchObject({ png: image?.type === "file" ? image.data : "no image" })
+      expect(rest).toMatchObject({ type: "text", text: expect.stringMatching(/^\{"_tag":"Png",.*"words":/) })
+      expect(rest).not.toMatchObject({ text: expect.stringContaining("\"png\"") })
+      expect(others).toEqual([])
+      const [svg] = yield* drawn("svg")
+      expect(svg?.modelOutput).toMatchObject([{ type: "text", text: expect.stringContaining("<svg") }])
+    }).pipe(Effect.provide(Agent.toolkitLayer.pipe(Layer.provideMerge(host)))))
 })
 
 /** What an MCP reply says that the test reads: the server's instructions, and a tool call's structured content. */

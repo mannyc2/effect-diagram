@@ -288,9 +288,6 @@ export type Still = typeof Still.Type
 const sheetVariant = <const T extends string, F extends Schema.Struct.Fields>(tag: T, extra: F) =>
   Schema.TaggedStruct(tag, { problems, line: Schema.String, stills: Schema.Array(Still), ...extra })
 
-/** A PNG contact sheet without its bytes: what MCP writes as text beside the image. */
-export const FilmSheetPngMeta = /*#__PURE__*/ sheetVariant("Png", {})
-
 /** @stability unstable */
 export const FilmSheetResult = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ sheetVariant("Png", { png: Schema.Uint8Array }),

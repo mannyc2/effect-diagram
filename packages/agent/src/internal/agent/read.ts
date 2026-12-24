@@ -26,7 +26,7 @@ import type { Input, RefId, Reply } from "./agentTypes.ts"
 export const said = (code: Problem.Code, message: string, severity: Problem.Severity = "error"): Problem.Problem =>
   Problem.make(code, "", message, { severity })
 /** A text past the source budget, as the failure every reader gives it. */
-const tooLong = (actual: number, max: number): Problem.DiagramError =>
+export const tooLong = (actual: number, max: number): Problem.DiagramError =>
   new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "source", max, actual }) })
 type Codec = Diagram.Any["schema"]
 const encoderOf = /*#__PURE__*/ memoize((schema: Codec) => Schema.encodeUnknownResult(schema))
@@ -85,27 +85,30 @@ export const classify: (text: string) => Effect.Effect<Classified> = /*#__PURE__
   }
 )
 
-/** A request's diagram (its JSON form, as every reader gives it), or the problems that kept it from being read. */
-export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.Problem>, never, Refs> =
-  /*#__PURE__*/ Effect.fnUntraced(function*(input: Input) {
+/**
+ * A request's diagram, its model in the JSON form as every reader gives it; it fails with the problems that kept it
+ * from being read.
+ * @stability unstable
+ */
+export const read: (input: Input) => Effect.Effect<Read, Problem.DiagramError, Refs> = /*#__PURE__*/ Effect.fnUntraced(
+  function*(input: Input) {
     const served = yield* Diagram.Types
     const budget = yield* Kernel.Budget
-    const named = (name: string) => Diagram.byName(served, name)
-    const unknown = (name: string) =>
-      said(
-        "unsupported",
-        `no type here is named ${name}; served: ${Array.join(Array.map(served, (t) => Diagram.typeOf(t).name), ", ")}`
-      )
+    const named = (name: string) =>
+      Effect.mapError(Effect.fromOption(Diagram.byName(served, name)), () => {
+        const names = Array.join(Array.map(served, (t) => Diagram.typeOf(t).name), ", ")
+        return Problem.invalid([said("unsupported", `no type here is named ${name}; served: ${names}`)])
+      })
     if (typeof input !== "string") {
       const given = "ref" in input ? yield* (yield* Refs).get(input.ref) : input
-      if (given === undefined) return [said("dangling-ref", "no recent diagram has that ref: send the diagram itself")]
-      return Option.match(named(given.type), {
-        onNone: () => [unknown(given.type)],
-        onSome: (diagram): Read => ({ diagram, model: given.model, problems: [], budget })
-      })
+      if (given === undefined) {
+        const gone = "no recent diagram has that ref: send the diagram itself"
+        return yield* Problem.invalid([said("dangling-ref", gone)])
+      }
+      return { diagram: yield* named(given.type), model: given.model, problems: [], budget }
     }
     const { maxSource } = Kernel.limits(budget)
-    if (input.length > maxSource) return tooLong(input.length, maxSource).problems
+    if (input.length > maxSource) return yield* tooLong(input.length, maxSource)
     const asLines = linesRead(served, input, maxSource)
     if (Option.isSome(asLines) && Result.isSuccess(asLines.value.read)) {
       return { diagram: asLines.value.diagram, model: asLines.value.read.success, problems: [], budget }
@@ -114,19 +117,18 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
     const mermaid = Mermaid.read(codecs)(input, { budget })
     if (Result.isSuccess(mermaid)) {
       const { model, problems, type } = mermaid.success
-      return Option.match(named(type), {
-        onNone: () => [unknown(type)],
-        onSome: (diagram): Read => ({ diagram, model: encoded(diagram, model), problems, budget })
-      })
+      const diagram = yield* named(type)
+      return { diagram, model: encoded(diagram, model), problems, budget }
     }
-    if (Option.isNone(asLines) || Result.isSuccess(asLines.value.read)) return mermaid.failure.problems
+    if (Option.isNone(asLines) || Result.isSuccess(asLines.value.read)) return yield* mermaid.failure
     // Both refused: a Mermaid reader that takes the first word says what the author needs, the line form after it.
-    const line = asLines.value.read.failure.problems
+    const lines = asLines.value.read.failure
     const word = asLines.value.diagram.name
-    return Array.some(codecs, (c) => c.keyword === word) ? [...mermaid.failure.problems, ...line] : line
-  })
-
-export const isRead = (r: Read | ReadonlyArray<Problem.Problem>): r is Read => !Array.isArray(r)
+    return yield* Array.some(codecs, (c) => c.keyword === word)
+      ? Problem.invalid([...mermaid.failure.problems, ...lines.problems])
+      : lines
+  }
+)
 /** How many parts each collection holds, in words. */
 export const sizeOf = (d: Diagram.Any, model: unknown): string =>
   Array.join(Array.map(d.catalog.collections, (c) => `${Part.elementsOf(model, c.key).length} ${c.key}`), ", ")
@@ -148,18 +150,6 @@ export const changesOf = (d: Diagram.Any, patch: Patch.Patch): string => {
   return patch.length === 0
     ? "no change"
     : Array.join(Array.map(patch, (op) => op.description ?? `${done(op)} ${part(op)}`), "; ")
-}
-
-/** Edit lines, in the line form, as a patch (`Patch.fromLines`), or why they are not one. */
-export const linesPatch = (
-  d: Diagram.Any,
-  model: unknown,
-  text: string,
-  maxSource: number
-): Patch.Patch | Problem.Problem => {
-  if (text.length > maxSource) return tooLong(text.length, maxSource).problems[0]
-  const edited = Patch.fromLines(d)(model, text)
-  return Result.isSuccess(edited) ? edited.success : edited.failure.problems[0]
 }
 
 /** `guest` with each of its palette's tokens that `host` gives another colour renamed: both keep their colours. */

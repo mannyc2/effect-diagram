@@ -129,9 +129,6 @@ const DrawParts = /*#__PURE__*/ Schema.Array(
 const drawVariant = <const T extends string, F extends Schema.Struct.Fields>(tag: T, extra: F) =>
   Schema.TaggedStruct(tag, { problems, words: Schema.String, ref, ...extra })
 
-/** A PNG answer without its bytes: what MCP writes as text beside the image. */
-export const DrawPngMeta = /*#__PURE__*/ drawVariant("Png", {})
-
 export const DrawResult = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ drawVariant("Png", { png: Schema.Uint8Array }),
   /*#__PURE__*/ drawVariant("Svg", { svg: Schema.String }),

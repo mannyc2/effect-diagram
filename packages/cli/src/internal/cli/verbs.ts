@@ -13,7 +13,6 @@ import * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as Console from "effect/Console"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -23,16 +22,18 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { collect, type FieldEntry, flagOf, formatAnswer, some } from "./args.ts"
+import { collect, type FieldEntry, flagOf, printed, some } from "./args.ts"
 import { capabilities, rows } from "./capabilities.ts"
 import type { After, CliRequirements, Errors, Given, Read } from "./cliTypes.ts"
 import { beside, writeBack, writePicture, writeSkill } from "./files.ts"
 import { drawCached } from "./renderCache.ts"
 import { refuse, said, sayAt, wrong } from "./said.ts"
 
-interface VerbOptions<A> {
+interface VerbOptions<P, A> {
   readonly flags?: Readonly<Record<string, Flag.Flag<unknown>>>
   readonly extra?: (given: Given, raw: Given) => Effect.Effect<Given, never, Agent.Requirements>
+  /** What answers the request in the verb's place: `draw`, through the host's kept pictures. */
+  readonly run?: (params: P, given: Given) => Effect.Effect<A, never, Agent.Requirements>
   readonly after?: (
     answer: A,
     given: Given,
@@ -52,76 +53,72 @@ const AT_ONCE = 4
 const isFiles = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.NonEmptyArray(Schema.String))
 
 /** Several diagrams' failures as the one line the command says; one alone as it is. */
-const sayAll = (failures: ReadonlyArray<CliError.UserError>): Effect.Effect<void, CliError.UserError> => {
-  const [first, ...rest] = failures
-  if (first === undefined) return Effect.void
-  if (rest.length === 0) return Effect.fail(first)
-  const userMessage = Array.join(Array.map(failures, (e) => said(e, undefined)), "; ")
-  return Effect.fail(new CliError.UserError({ cause: first.cause, userMessage }))
+const sayAll = ([first, ...rest]: Array.NonEmptyReadonlyArray<CliError.UserError>): CliError.UserError => {
+  if (rest.length === 0) return first
+  const userMessage = Array.join(Array.map([first, ...rest], (e) => said(e, undefined)), "; ")
+  return new CliError.UserError({ cause: first.cause, userMessage })
 }
 
-/** A verb as a subcommand: its Schema's fields as arguments and flags, plus the CLI's own flags. */
-const verb = <P, A>(
-  name: Agent.Verb,
-  params: Schema.Codec<P, unknown> & { readonly fields: Schema.Struct.Fields },
-  result: Schema.Codec<A, unknown>,
-  run: (params: P, given: Given) => Effect.Effect<A, never, Agent.Requirements>,
-  options: VerbOptions<A> = {}
+/** A diagram file as an argument, or several. */
+const diagramAt = (key: string, several: boolean): Argument.Argument<string | ReadonlyArray<string>> => {
+  const file = Argument.withDescription(Argument.String(key), "A diagram file: JSON, Mermaid or the line form")
+  return several ? Argument.variadic(file, { min: 1 }) : file
+}
+
+/** A verb as a subcommand: its request's fields as arguments and flags, plus the CLI's own flags. */
+const verb = <
+  P extends Agent.Request,
+  A extends Schema.Codec<unknown, unknown>,
+  R extends Agent.Requirements
+>(
+  self: Agent.VerbOf<Agent.Verb, P, A, R>,
+  { after, extra, flags, run = self, together }: VerbOptions<P["Type"], A["Type"]> = {}
 ) => {
-  const fields: ReadonlyArray<FieldEntry> = Record.toEntries(params.fields)
-  const config: Record<string, Flag.Flag<unknown> | Argument.Argument<string | ReadonlyArray<string>>> = {
-    ...options.flags
+  const fields: ReadonlyArray<FieldEntry> = Record.toEntries(self.params.fields)
+  const takesDiagram = Array.some(fields, ([, field]) => field === Agent.Input)
+  const config = {
+    ...flags,
+    ...Record.fromEntries(
+      Array.map(
+        fields,
+        ([key, field]) =>
+          [key, field === Agent.Input ? diagramAt(key, together !== undefined) : flagOf(key, field)] as const
+      )
+    ),
+    ...(takesDiagram && { type: file("type", "A JSON model's type, when it names none") })
   }
-  for (const [key, field] of fields) {
-    const input = Argument.withDescription(Argument.String(key), "A diagram file: JSON, Mermaid or the line form")
-    config[key] = field !== Agent.Input
-      ? flagOf(key, field)
-      : options.together === undefined
-      ? input
-      : Argument.variadic(input, { min: 1 })
-  }
-  if (Array.some(fields, ([, field]) => field === Agent.Input)) {
-    config["type"] = Flag.optional(Flag.withDescription(Flag.String("type"), "A JSON model's type, when it names none"))
-  }
-  const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(params))
-  const encode = Schema.encodeEffect(Schema.toCodecJson(result))
-  /** One diagram answered: the text to print, and whether the command then fails. */
+  const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(self.params))
+  /** One request answered: the text to print, and whether the command then fails. */
   const one = Effect.fnUntraced(function*(given: Given) {
     const { raw, reads } = yield* collect(fields, given)
-    const sent = options.extra ? { ...raw, ...(yield* options.extra(given, raw)) } : raw
+    const sent = extra ? { ...raw, ...(yield* extra(given, raw)) } : raw
     const answer = yield* Effect.flatMap(decode(sent), (params) => run(params, given)).pipe(sayAt(undefined))
     const at = reads[0]?.file
-    const { wrote, refused, extraProblems } = options.after
-      ? yield* options.after(answer, given, reads, sent).pipe(sayAt(at))
-      : {}
-    const drop = ["png", ...(some(given["svg"]) === undefined ? [] : ["svg"])]
-    const text = yield* formatAnswer(encode, answer, drop, wrote, extraProblems).pipe(sayAt(at))
-    return { text, ended: refuse(refused).pipe(sayAt(at)) }
+    const done: After = after ? yield* after(answer, given, reads, sent).pipe(sayAt(at)) : {}
+    const { json } = yield* Effect.fromResult(self.sent(answer)).pipe(sayAt(at))
+    // The SVG a flag sends to a file is not printed too.
+    const text = yield* printed(some(given["svg"]) === undefined ? json : Record.remove(json, "svg"), done).pipe(
+      sayAt(at)
+    )
+    return { text, ended: refuse(done.refused).pipe(sayAt(at)) }
   })
-  const handler = Effect.fn(`effect-diagram/Cli/${name}`)(function*(given: Given) {
+  const handler = Effect.fn(`effect-diagram/Cli/${self.verb}`)(function*(given: Given) {
     const files = given["diagram"]
-    if (options.together === undefined || !isFiles(files)) {
-      const { text, ended } = yield* one(given)
-      yield* Console.log(text)
-      return yield* ended
-    }
-    yield* options.together(files, given).pipe(sayAt(undefined))
-    const answers = yield* Effect.forEach(files, (diagram) => Effect.result(one({ ...given, diagram })), {
-      concurrency: AT_ONCE
-    })
-    const failures: Array<CliError.UserError> = []
-    for (const answer of answers) {
-      if (Result.isFailure(answer)) {
-        failures.push(answer.failure)
-        continue
+    const several = together !== undefined && isFiles(files)
+    if (several) yield* together(files, given).pipe(sayAt(undefined))
+    const asked = several ? Array.map(files, (diagram) => ({ ...given, diagram })) : [given]
+    const answers = yield* Effect.forEach(asked, (request) => Effect.result(one(request)), { concurrency: AT_ONCE })
+    // Each answer is printed in its turn, whatever the others came to.
+    yield* Effect.validate(
+      answers,
+      (answer) =>
+        Effect.flatMap(Effect.fromResult(answer), ({ ended, text }) => Effect.andThen(Console.log(text), ended)),
+      {
+        discard: true
       }
-      yield* Console.log(answer.success.text)
-      const ended = yield* Effect.result(answer.success.ended)
-      if (Result.isFailure(ended)) failures.push(ended.failure)
-    }
-    yield* sayAll(failures)
+    ).pipe(Effect.mapError(sayAll))
   })
-  return Command.make(name, config, handler).pipe(Command.withDescription(Agent.descriptions[name]))
+  return Command.make(self.verb, config, handler).pipe(Command.withDescription(self.description))
 }
 
 const file = (name: string, description: string) => Flag.optional(Flag.withDescription(Flag.String(name), description))
@@ -139,40 +136,30 @@ const isInput = /*#__PURE__*/ Schema.is(Agent.Input)
  */
 const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
   if (!isInput(input)) return input
-  const checked = yield* Agent.check({ diagram: input, reply: "none" })
-  const kept = checked.ref === undefined ? undefined : yield* (yield* Agent.Refs).get(checked.ref)
-  if (kept === undefined) return input
-  const d = Diagram.byName(yield* Diagram.Types, kept.type)
-  if (Option.isNone(d)) return input
-  const applyTo = Patch.applyUnchecked(d.value)
-  const fixes = (model: unknown) =>
-    Array.flatMap(
-      Diagram.problems(d.value, model),
-      (p) =>
-        p.fix === undefined || (p.code === "dangling-ref" && Array.some(p.fix, (op) => op.op === "remove"))
-          ? []
-          : [p.fix]
+  const read = yield* Effect.option(Agent.read(input))
+  if (Option.isNone(read)) return input
+  const { diagram } = read.value
+  const applyTo = Patch.applyUnchecked(diagram)
+  /** The model after the first fix that changes it. */
+  const step = (model: unknown) =>
+    Array.findFirst(
+      Diagram.problems(diagram, model),
+      ({ code, fix }) =>
+        fix === undefined || (code === "dangling-ref" && Array.some(fix, (op) => op.op === "remove"))
+          ? Option.none()
+          : Option.filter(Result.getSuccess(applyTo(model, fix)), (next) => !Patch.same(next, model))
     )
-  let model = kept.model
-  let changed = false
-  for (let step = 0; step < ROUNDS; step++) {
-    let next: unknown
-    for (const fix of fixes(model)) {
-      const r = applyTo(model, fix)
-      if (Result.isSuccess(r) && !Patch.same(r.success, model)) {
-        next = r.success
-        break
-      }
-    }
-    if (next === undefined) break
-    model = next
-    changed = true
+  let { model } = read.value
+  for (let round = 0; round < ROUNDS; round++) {
+    const next = step(model)
+    if (Option.isNone(next)) break
+    model = next.value
   }
-  return changed ? { type: kept.type, model } : input
+  return model === read.value.model ? input : { type: diagram.name, model }
 })
 
 const check = () =>
-  verb("check", Agent.CheckParams, Agent.CheckResult, Agent.check, {
+  verb(Agent.check, {
     flags: { fix: toggle("fix", "Apply each problem's fix and write the diagram back to its file") },
     // The fixed diagram is what is checked: the reply lists what no fix changed, with the salvage agents draw.
     extra: (given, raw) =>
@@ -190,13 +177,6 @@ const check = () =>
         })
       )
   })
-
-/** `Agent.draw`'s answers, told apart by tag. */
-const { $is: isDrawn } = /*#__PURE__*/ Data.taggedEnum<Agent.DrawResult>()
-/** Whether a drawing was answered as PNG bytes. */
-const isPng = /*#__PURE__*/ isDrawn("Png")
-/** Whether a drawing was answered as SVG text. */
-const isSvg = /*#__PURE__*/ isDrawn("Svg")
 
 /** `Agent.draw`, through the host's kept pictures as `--cache-dir` and `--no-cache` say. */
 const drawn = (params: Agent.DrawParams, given: Given) =>
@@ -222,7 +202,8 @@ const drawnTogether = /*#__PURE__*/ Effect.fnUntraced(function*(files: ReadonlyA
 })
 
 const draw = () =>
-  verb("draw", Agent.DrawParams, Agent.DrawResult, drawn, {
+  verb(Agent.draw, {
+    run: drawn,
     together: drawnTogether,
     flags: {
       cacheDir: Flag.optional(Flag.withDescription(
@@ -247,17 +228,12 @@ const draw = () =>
         const png = some(given["png"]) ?? (svg === undefined && (sent["as"] ?? "png") === "png" && read !== undefined
           ? beside(yield* Path.Path, read.file, ".png")
           : undefined)
-        const picture = {
-          problems: answer.problems,
-          png: isPng(answer) ? answer.png : undefined,
-          svg: isSvg(answer) ? answer.svg : undefined
-        }
-        return yield* writePicture(picture, svg, png)
+        return yield* writePicture(answer, svg, png)
       })
   })
 
 const edit = () =>
-  verb("edit", Agent.EditParams, Agent.EditResult, Agent.edit, {
+  verb(Agent.edit, {
     flags: { write: toggle("write", "Write the new diagram back to its file") },
     after: (answer, given, [read]) =>
       Effect.gen(function*() {
@@ -270,7 +246,7 @@ const edit = () =>
   })
 
 const diff = () =>
-  verb("diff", Agent.DiffParams, Agent.DiffResult, Agent.diff, {
+  verb(Agent.diff, {
     flags: { png: file("png", "Write both sides, side by side, to this PNG file") },
     extra: (given) => Effect.succeed(some(given["png"]) !== undefined ? { as: "png" } : {}),
     after: (answer, given) => writePicture(answer, undefined, some(given["png"]))
@@ -278,28 +254,28 @@ const diff = () =>
 
 /** One subcommand a verb, in the order the help lists them. */
 export const verbs = () => [
-  verb("guide", Agent.GuideParams, Agent.GuideResult, Agent.guide),
+  verb(Agent.guide),
   check(),
   draw(),
   edit(),
   diff(),
-  verb("moves", Agent.MovesParams, Agent.MovesResult, Agent.moves)
+  verb(Agent.moves)
 ]
 
-const isVerb = (name: string): name is Agent.Verb =>
-  Array.some(Record.keys(Agent.descriptions), (verb) => verb === name)
+const names = /*#__PURE__*/ Record.keys(Agent.descriptions)
+const isVerb = (name: string): name is Agent.Verb => Array.some(names, (verb) => verb === name)
 
 const parseVerbs = (raw: string): Effect.Effect<ReadonlyArray<Agent.Verb>, Problem.DiagramError> => {
-  const names = Array.filter(Array.map(String.split(raw, ","), String.trim), String.isNonEmpty)
-  const bad = Array.filter(names, (name) => !isVerb(name))
-  if (names.length === 0 || bad.length > 0) {
-    const allowed = Array.join(Record.keys(Agent.descriptions), ", ")
-    const message = names.length === 0
+  const asked = Array.filter(Array.map(String.split(raw, ","), String.trim), String.isNonEmpty)
+  const bad = Array.filter(asked, (name) => !isVerb(name))
+  if (asked.length === 0 || bad.length > 0) {
+    const allowed = Array.join(names, ", ")
+    const message = asked.length === 0
       ? `--verbs cannot be empty; choose from: ${allowed}`
       : `unknown verb${bad.length === 1 ? "" : "s"}: ${Array.join(bad, ", ")}; choose from: ${allowed}`
     return Effect.fail(wrong(message))
   }
-  return Effect.succeed(Array.filter(names, isVerb))
+  return Effect.succeed(Array.filter(asked, isVerb))
 }
 
 /** `mcp`: the verbs over MCP on stdio. */
@@ -309,8 +285,8 @@ export const mcp = () =>
     {
       verbs: file(
         "verbs",
-        "The verbs to serve, comma-separated (default guide,check,draw,edit; diff, moves, cast, film_plan, " +
-          "film_sheet and animate too)"
+        `The verbs to serve, comma-separated (default ${Array.join(Agent.mcpVerbs, ",")}; ` +
+          `${Array.join(Array.difference(names, Agent.mcpVerbs), ", ")} too)`
       )
     },
     Effect.fn("effect-diagram/Cli/mcp")(function*({ verbs }) {

@@ -9,6 +9,7 @@ import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
@@ -52,11 +53,12 @@ const tagsOf = (ast: SchemaAST.AST): ReadonlyMap<string, ReadonlyArray<unknown>>
 
 /**
  * The member of a tagged union a value is (s2-11), or no member when its tag is none of the choices; undefined when
- * no tag tells. A tag is a literal field every member has.
+ * no tag tells. A tag is a literal field every member has but the names among them, which no value with fields is.
  */
 const memberOf = (union: SchemaAST.Union, value: unknown) => {
   if (!Keys.isRec(value)) return undefined
-  const members = Array.map(union.types, (ast) => ({ ast, tags: tagsOf(ast) }))
+  const forms = Array.filter(union.types, (ast) => literals(ast).length === 0)
+  const members = Array.map(forms, (ast) => ({ ast, tags: tagsOf(ast) }))
   for (const key of members[0]?.tags.keys() ?? []) {
     if (!Array.every(members, (m) => m.tags.has(key))) continue
     const hits = Array.filter(members, (m) => m.tags.get(key)?.includes(value[key]) === true)
@@ -70,6 +72,10 @@ const memberOf = (union: SchemaAST.Union, value: unknown) => {
   }
   return undefined
 }
+
+/** The names of an object Schema's fields; none for any other Schema. */
+const fieldsOf = (ast: SchemaAST.AST): ReadonlyArray<string> =>
+  Array.map(SchemaAST.isObjects(ast) ? ast.propertySignatures : [], (ps) => globalThis.String(ps.name))
 
 /** An error problem. */
 export const error = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) =>
@@ -101,7 +107,7 @@ const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Pr
 }
 
 const unexpectedKey = (ast: SchemaAST.AST, name: string, parent: unknown, at: string): Problem.Problem => {
-  const known = Array.map(SchemaAST.isObjects(ast) ? ast.propertySignatures : [], (p) => globalThis.String(p.name))
+  const known = fieldsOf(ast)
   // Within two edits, and not a field the parent sets already: the move would overwrite it.
   const near = Option.filter(
     Keys.suggest(name, known, { most: 2 }),
@@ -130,6 +136,14 @@ const invalidValue = (node: SchemaIssue.InvalidValue, at: string): Problem.Probl
   return error(isCode(c) ? c : "wrong-value", at, typeof m === "string" ? m : format(node), more)
 }
 
+/** A value that is none of a union's `kinds`, in words: Effect's own, or the fields of the objects it may be. */
+const noKind = (node: SchemaIssue.AnyOf, kinds: ReadonlyArray<SchemaAST.AST>): string => {
+  if (node.issues.length === 0) return format(node)
+  const forms = Array.map(Array.filter(kinds, SchemaAST.isObjects), (t) => `{${Array.join(fieldsOf(t), ", ")}}`)
+  const such = forms.length === 0 ? "" : `, such as ${Array.join(forms, " or ")}`
+  return `matches none of the ${kinds.length} kinds here${such}`
+}
+
 /** An issue's kinds, matched by tag (exhaustive); taken from the proxy once, here, not built again for each node. */
 const { $match: matchIssue } = /*#__PURE__*/ Data.taggedEnum<SchemaIssue.Issue>()
 
@@ -149,23 +163,32 @@ const fromIssue = (
   }
   const formatted = (node: SchemaIssue.InvalidType | SchemaIssue.OneOf | SchemaIssue.Forbidden, path: PropPath) =>
     mismatch("ast" in node ? node.ast : undefined, path, () => [error("wrong-value", at(path), format(node))])
-  const anyOf = ({ ast, issues }: SchemaIssue.AnyOf, path: PropPath): Problems => {
+  /** The problems of the kind the value comes nearest to, the one with the fewest; none where two are as near. */
+  const nearest = (kinds: ReadonlyArray<Problems>): Problems | undefined => {
+    const [best, next] = Array.sortWith(kinds, (found) => found.length, Order.Number)
+    return best?.length === next?.length && Array.some(best ?? [], Problem.isError) ? undefined : best
+  }
+  const anyOf = (node: SchemaIssue.AnyOf, path: PropPath): Problems => {
+    const { ast, issues } = node
     const value = Keys.valueAt(doc, path)
+    const as = (member: SchemaAST.AST): Problems =>
+      Result.match(decoder(member, options)(value), { onFailure: (e) => walk(e.issue, path), onSuccess: () => [] })
     const tagged = memberOf(ast, value)
-    if (tagged?.member !== undefined) {
-      return Result.match(decoder(tagged.member, options)(value), {
-        onFailure: (e) => walk(e.issue, path),
-        onSuccess: () => []
-      })
-    }
+    if (tagged?.member !== undefined) return as(tagged.member)
     if (tagged !== undefined) {
       const tag = [...path, tagged.key]
       return [choice(at(tag), Keys.valueAt(doc, tag), tagged.choices)]
     }
-    return mismatch(ast, path, () =>
-      issues.length === 1 && issues[0] !== undefined
-        ? walk(issues[0], path)
-        : [error("wrong-value", at(path), `matches none of the ${ast.types.length} kinds here`)])
+    return mismatch(ast, path, () => {
+      if (issues.length === 1 && issues[0] !== undefined) return walk(issues[0], path)
+      // A field that may be left out takes `undefined`, which is no kind of value.
+      const kinds = Array.filter(ast.types, (t) => !SchemaAST.isUndefined(t))
+      const alike = kinds.length === 1 ? kinds : Array.filter(
+        kinds,
+        (t) => Keys.isRec(value) && Array.some(fieldsOf(t), (name) => Record.has(value, name))
+      )
+      return nearest(Array.map(alike, as)) ?? [error("wrong-value", at(path), noKind(node, kinds))]
+    })
   }
   const walk = (node: SchemaIssue.Issue, path: PropPath): Problems => {
     const last = globalThis.String(path.at(-1) ?? "")

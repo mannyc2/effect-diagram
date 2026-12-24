@@ -2,6 +2,8 @@
  * The verbs served: from the one table of them come `Verb`, the `RpcGroup` (`Verbs`) with its handlers, and the
  * effect/ai `Toolkit` with its handlers for MCP and any LanguageModel.
  */
+import * as Data from "@effect-diagram/doc/Data"
+import * as Problem from "@effect-diagram/doc/Problem"
 import * as Text from "@effect-diagram/text/Text"
 import * as Prompt from "effect/ai/Prompt"
 import * as Tool from "effect/ai/Tool"
@@ -12,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import type * as JsonSchema from "effect/JsonSchema"
 import type * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -22,7 +25,6 @@ import * as Struct from "effect/Struct"
 import { Refs, type Requirements, writeJson } from "./agentTypes.ts"
 import { animate, type Preview, previewed } from "./animate.ts"
 import { cast, filmPlan, filmSheet } from "./filmVerbs.ts"
-import { said } from "./read.ts"
 import type { Request, Sent, Verb as Described } from "./verb.ts"
 import { check, diff, draw, edit, guide, moves } from "./verbs.ts"
 
@@ -31,6 +33,20 @@ type Handle<A> = (
   input: unknown,
   context?: { readonly toolCallId?: string | undefined }
 ) => Effect.Effect<A, never, never>
+
+/** A request's problem as an answer says it, with no fix: a fix is a patch of a diagram, for `edit` to apply. */
+const unfixed: (problem: Problem.Problem) => Problem.Problem = /*#__PURE__*/ Struct.omit(["fix"])
+
+/** An answer that says first what was `found` in its request: among its problems, or in `guide`'s advice. */
+const noted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A => {
+  if (found.length === 0) return answer
+  if (Predicate.hasProperty(answer, "problems") && Array.isArray(answer.problems)) {
+    return { ...answer, problems: [...found, ...answer.problems] }
+  }
+  return Predicate.hasProperty(answer, "advice") && Predicate.isString(answer.advice)
+    ? { ...answer, advice: `${Problem.summary(found)}\n\n${answer.advice}` }
+    : answer
+}
 
 /** What serves a verb (`run`): its Rpc, its tool, and the tool's handler over a host's services. */
 const served = <
@@ -44,7 +60,7 @@ const served = <
   const parameters: JsonSchema.JsonSchema = Record.isEmptyRecord(doc.definitions)
     ? doc.schema
     : { ...doc.schema, $defs: doc.definitions }
-  const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(params))
+  const request = Schema.toCodecJson(params)
   /** An answer as a model reads it: its picture, if any, and the rest as JSON text, `{}` where it does not encode. */
   const shown = (answer: unknown): { readonly png?: Uint8Array | undefined; readonly text: string } => {
     const { json, png } = Result.getOrElse(run.sent(answer), (): Sent => ({ json: {} }))
@@ -54,9 +70,9 @@ const served = <
     run,
     shown,
     rpc: Rpc.make(name, { payload: params, success }),
-    // `Tool.dynamic` keeps the input's validation in our handler, so a bad input is an answer with a `wrong-value`
-    // problem (`isError: false`), not McpServer's own refusal: JSON-RPC `InvalidParams` before protocol 2025-11-25,
-    // and a tool result with `isError: true` and no problem codes from it on.
+    // `Tool.dynamic` keeps the input's validation in our handler, so a bad input is an answer with its problems
+    // (`isError: false`), not McpServer's own refusal: JSON-RPC `InvalidParams` before protocol 2025-11-25, and a tool
+    // result with `isError: true` and no problem codes from it on.
     tool: Tool.dynamic(name, {
       description,
       parameters,
@@ -70,19 +86,23 @@ const served = <
         }
       })
     }),
-    /** The tool's handler: `go` (the verb by default) in the request's own context over `host`'s services. */
+    /**
+     * The tool's handler: `go` (the verb by default) in the request's own context over `host`'s services. The request
+     * is checked as a model is, so a key it does not have is said beside the answer, and what it needs refuses it.
+     */
     handle: (
       host: Context.Context<Requirements>,
       go: (params: P["Type"], toolCallId?: string) => Effect.Effect<A["Type"], never, Requirements> = run
     ): Handle<A["Type"]> =>
     (input, context) =>
-      Effect.flatMap(Effect.result(decode(input)), (r) =>
-        Result.isSuccess(r)
-          ? Effect.updateContext(
-            go(r.success, context?.toolCallId),
-            (call: Context.Context<never>) => Context.merge(host, call)
-          )
-          : Effect.succeed(refused([said("wrong-value", r.failure.message)])))
+      Effect.suspend(() => {
+        const { model, problems } = Data.problems(request, input)
+        const found = Array.map(problems, unfixed)
+        return model === undefined ? Effect.succeed(refused(found)) : go(model, context?.toolCallId).pipe(
+          Effect.map((answer) => noted(answer, found)),
+          Effect.updateContext((call: Context.Context<never>) => Context.merge(host, call))
+        )
+      })
   }
 }
 

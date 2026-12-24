@@ -31,6 +31,7 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as RpcTest from "effect/rpc/RpcTest"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import agentPackage from "../../agent/package.json" with { type: "json" }
@@ -476,6 +477,47 @@ layer(host)("Agent.mcp via McpTest", (it) => {
       expect(yield* Agent.classify("kanban\ntodo")).toEqual({ form: "mermaid" })
       expect(yield* Agent.classify("flowchart LR\n  A --> B")).toEqual({ form: "mermaid" })
     }))
+
+  it.effect("a tool says a key its request does not have, beside the answer; what a request lacks refuses it", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      const lines = "flowchart\na \"Start\"\nb \"End\"\na -> b"
+      const draws = (request: Record.ReadonlyRecord<string, unknown>) =>
+        tools.handle("draw", { as: "words", ...request }).pipe(
+          Effect.flatMap(Stream.runCollect),
+          Effect.map((answers) => answers[0]?.result)
+        )
+      // No fix: an agent sends each through `edit`, and this one is a patch of the request, not of the diagram.
+      expect(yield* draws({ diagram: lines, widht: 390 })).toEqual({
+        _tag: "Words",
+        problems: [{
+          code: "unknown-field",
+          severity: "warning",
+          at: "/widht",
+          message: "widht is not a field; did you mean width?",
+          expected: ["diagram", "as", "width", "widths", "look", "scheme"]
+        }],
+        words: expect.any(globalThis.String),
+        ref: expect.any(globalThis.String)
+      })
+      const { model } = { model: { nodes: [{ id: "a", labl: "Start" }], edges: [] } }
+      expect(yield* draws({ diagram: { type: "flowchart", model, note: "mine" } })).toMatchObject({
+        _tag: "Words",
+        problems: [{ at: "/diagram/note" }, { at: "/nodes/a/labl", fix: [{ op: "remove" }, { op: "add" }] }]
+      })
+      expect(yield* draws({ diagram: { type: "flowchart", modle: model }, width: "390" })).toMatchObject({
+        _tag: "Refused",
+        problems: [
+          { code: "unknown-field", at: "/diagram/modle" },
+          { code: "missing-field", at: "/diagram/model" },
+          { code: "wrong-value", at: "/width" }
+        ]
+      })
+      const [guided] = yield* Stream.runCollect(yield* tools.handle("guide", { typ: "flowchart" }))
+      expect(guided?.result).toMatchObject({
+        advice: expect.stringMatching(/^0 errors, 1 warning .*\/typ.*mean type\?/)
+      })
+    }).pipe(Effect.provide(host)))
 
   it.effect("lists default and requested verbs and runs draw/check/moves in memory", () =>
     Effect.scoped(Effect.gen(function*() {

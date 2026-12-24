@@ -116,7 +116,7 @@ export const DrawParams = /*#__PURE__*/ Schema.Struct({
     /*#__PURE__*/ Schema.Array(Schema.Finite),
     "Up to six widths side by side in one image, to see how the diagram re-forms"
   ),
-  look: /*#__PURE__*/ field(Look.OverrideSchema, "A look override: palette, metrics and rules"),
+  look: /*#__PURE__*/ field(Look.OverrideSchema, "A look override: light and dark colours, metrics and rules"),
   scheme: /*#__PURE__*/ field(/*#__PURE__*/ Schema.Literals(["light", "dark"]), "light or dark")
 })
 export type DrawParams = typeof DrawParams.Type

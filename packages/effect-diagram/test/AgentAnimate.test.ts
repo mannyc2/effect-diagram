@@ -101,7 +101,7 @@ layer(live)("Agent's animate verb", (it) => {
       )
       expect(bad?.result).toMatchObject({
         ok: false,
-        problems: [{ code: "wrong-value", message: expect.stringContaining("motion") }]
+        problems: [{ code: "wrong-value", at: "/motion/clips" }]
       })
       const layer = yield* verbs.animate({ diagram, story: [{ _tag: "Layer", id: "x", model: { nodes: 1 } }] })
       expect(layer.ok).toBe(false)

@@ -213,6 +213,43 @@ describe("Data", () => {
   })
 })
 
+describe("Data.problems, at a value of several kinds", () => {
+  const Kinds = Schema.Struct({
+    of: Schema.Union([
+      Schema.Struct({ type: Schema.String, model: Schema.Unknown }),
+      Schema.String,
+      Schema.Struct({ ref: Schema.String })
+    ]),
+    width: Schema.optional(Schema.Finite),
+    curve: Schema.optional(Schema.Union([
+      Schema.Literals(["ease", "linear"]),
+      Schema.TaggedStruct("Spring", { mass: Schema.Finite }),
+      Schema.TaggedStruct("Steps", { steps: Schema.Finite })
+    ]))
+  })
+  const said = (input: unknown) =>
+    Array.map(Data.problems(Kinds, input).problems, (p) => `${p.severity} ${p.at}: ${p.message}`)
+
+  it("says what keeps the value from the kind it comes nearest to", () => {
+    expect(said({ of: { type: "er", model: {}, note: "mine" } })).toEqual(["warning /of/note: note is not a field"])
+    expect(said({ of: { type: "er", modle: {} } })).toEqual([
+      "warning /of/modle: modle is not a field; did you mean model?",
+      "error /of/model: model is required"
+    ])
+    // A field that may be left out has one kind.
+    expect(said({ of: "er", width: "390" })).toEqual([expect.stringMatching(/^error \/width: Expected number/)])
+    expect(said({ of: "er", curve: { _tag: "Sprng" } })).toEqual([
+      "error /curve/_tag: \"Sprng\" is not one of Spring, Steps; the nearest is Spring"
+    ])
+  })
+
+  it("names none where two kinds are as near, or none has a field of the value's", () => {
+    const none = ["error /of: matches none of the 3 kinds here, such as {type, model} or {ref}"]
+    expect([said({ of: { type: "er", ref: 2 } }), said({ of: {} })]).toEqual([none, none])
+    expect(said({ of: 4 })).toEqual(["error /of: Expected object | string"])
+  })
+})
+
 describe("Data", () => {
   it("detects a format from a file name, else from the text's first characters", () => {
     const cases: ReadonlyArray<readonly [string | undefined, string, Data.Format]> = [

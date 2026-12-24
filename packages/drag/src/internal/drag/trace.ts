@@ -184,7 +184,7 @@ export const render = <A, E, R>(
   const cause = trace.spans.pointer
   return Effect.withSpan(self, RENDER, {
     parent: trace.spans.session,
-    links: cause === undefined ? [] : [{ span: cause, attributes: { "drag.link": "pointer" } }],
+    links: cause === undefined ? [] : [{ span: cause, attributes: { "ed.link": "drag.pointer" } }],
     attributes: { "drag.render": id, "drag.epoch": epoch, "drag.job": job },
     captureStackTrace: false
   })

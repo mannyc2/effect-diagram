@@ -155,7 +155,7 @@ describe("Drag traced", () => {
         expect(Option.getOrUndefined(render.parent)).toBe(session)
         expect(render.links.length).toBe(1)
         expect(pointers).toContain(render.links[0]?.span)
-        expect(render.links[0]?.attributes).toEqual({ "drag.link": "pointer" })
+        expect(render.links[0]?.attributes).toEqual({ "ed.link": "drag.pointer" })
       }
       // Each render began after the batch it answers did, and before the next batch began: the newest when it started.
       for (const render of renders) {

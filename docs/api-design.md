@@ -220,7 +220,7 @@ by legacy synonyms (`Frame`, `Track` for motion, `Diagram.Context`).
 
 1. **Service vs. Reference vs. Reactive State (`PAT-20`):**
    - `Context.Service` for any capability whose omission would silently compromise correctness (`Text.TextMetrics`), or
-     that touches IO / optional peers / stateful runtimes (`Text.Fonts`, `Scene.Solver`, `Drag.VarySolver`, `Assets`,
+     that touches IO / optional peers / stateful runtimes (`Text.Fonts`, `Solver.Solver`, `Drag.VarySolver`, `Assets`,
      `Png.Rasterizer`, `Video.Encoder`, `Board.Persistence`, `A11y.Announcer`).
    - `Context.Reference` strictly for pure, lightweight, process-safe defaults and additive `PAT-14` registries
      (`Look.Current`, `Drag.Feel`, `Motion.FrameClock`, `Layout.Engines`, `Diagram.Types`, `Motion.Presets`,

@@ -18,12 +18,12 @@ Today's visual layer has six deep structural limitations:
 
 ## 2. Architecture: Strictly Acyclic Layer 0–1 + 2-Stage Incremental `Visual`
 
-To keep packages strictly acyclic (`PAT-19`), **`@effect-diagram/scene`** (Layer 0–1a) owns the **`Solver` interface** (`@effect-diagram/scene/Solver`), **`Camera`** (`@effect-diagram/scene/Camera`), **`Viewport`**, **`Color`**, **`Look`**, **`Scene`**, and **`Visual`**. **`@effect-diagram/layout`** (Layer 1b) imports `@effect-diagram/scene` to implement `Solver` layers (`layerBuiltins`, `layerElkWorker`, `Layout.route`) and provide `Visual.graph`/`Visual.track` strictly via `Visual.customLayout`. Scene NEVER imports layout.
+To keep packages strictly acyclic (`PAT-19`), **`@effect-diagram/scene`** (Layer 0–1a) owns **`Camera`** (`@effect-diagram/scene/Camera`), **`Viewport`**, **`Color`**, **`Look`**, **`Scene`**, and **`Visual`**. **`@effect-diagram/layout`** (Layer 1b) imports `@effect-diagram/scene`, owns the **`Solver` interface** (`@effect-diagram/layout/Solver`, §3.1) and implements its layers (`layerBuiltins`, `layerElkWorker`, `Layout.route`) and provide `Visual.graph`/`Visual.track` strictly via `Visual.customLayout`. Scene NEVER imports layout.
 
 ```text
 Visual (declarative 2D tree: shapes, text, bulk Visual.marks, containers, Bluefish relations, Fletcher anchors, customLayout, live connect/callout)
    │
-   ▼  Stage 1: Visual.prepare  (Effect, requires Text.TextMetrics Service; reads Look.Current + optional Scene.Solver)
+   ▼  Stage 1: Visual.prepare  (Effect, requires Text.TextMetrics Service; reads Look.Current; a graph inside it, the Solver)
       - Top-down BoxConstraints { minW, maxW, minH, maxH } + bottom-up sizes + relayout boundaries
       - Per-dimension Claim ownership (Overconstrained -> LayoutError) + Tarjan SCC (Cycle -> LayoutError)
       - LCA frame resolution + bounded fixpoint rounds (NotConverged -> LayoutError / Problem)
@@ -42,32 +42,36 @@ Visual (declarative 2D tree: shapes, text, bulk Visual.marks, containers, Bluefi
 
 ## 3. Normative Public API
 
-### 3.1 `@effect-diagram/scene/Solver` (Interface in Layer 0 — Zero `scene ↔ layout` Cycle, P0-05)
+### 3.1 `@effect-diagram/layout/Solver` (in `scene` until 4.0)
+
+The contract was in `scene`, with a request and an answer of its own, so that a visual could ask for a layout without
+`scene` importing `layout` (P0-05). Nothing in `scene` ever asked: `visualGraph` is `layout`'s, through `Visual.customLayout`.
+What the contract cost was a translation both ways that lost a group's padding and caption, an edge's `minlen`, the spacing
+of lines and most rules. Since 4.0 it stands beside the engines, and a solver reads and answers what an engine does.
+`LayoutError` stays in `scene`, as `Visual.LayoutError`: `Visual.prepare` fails with it too.
 
 ```ts
+/** An engine's run as one value: the graph, the engine the drawing named (`"layered"`) and its spacing. */
+export interface Request extends Layout.Graph {
+  readonly kind: string
+  readonly spacing: Layout.Spacing
+}
+export type Placed = Layout.Placed
+
 export interface Capabilities {
-  /** Layout.Rule tags this solver actually respects (e.g., "Pin", "Order", "Rank", "PortConstraint"). */
-  readonly honours: ReadonlySet<string>
-  /** Seeds layout from `previous` coordinates (ELK INTERACTIVE / mental-map stability). */
+  /** The rules it keeps to the letter, by tag. */
+  readonly honours: ReadonlySet<Layout.Tag>
+  /** Seeds layout from `previous` (ELK INTERACTIVE / mental-map stability). */
   readonly interactive: boolean
   readonly incremental: boolean
   readonly deterministic: boolean
   readonly maxNodes?: number | undefined
 }
 
-export class LayoutError extends /*#__PURE__*/ Schema.TaggedError<LayoutError>()("LayoutError", {
-  reason: /*#__PURE__*/ Schema.Literals(["Overconstrained", "Cycle", "Unresolved", "NotConverged", "SolverFailed"]),
-  node: Schema.String,
-  dimensions: /*#__PURE__*/ Schema.Array(Schema.String),
-  /** Relation ids claiming the dimension (Overconstrained) or forming the cycle (Cycle). */
-  owners: /*#__PURE__*/ Schema.Array(Schema.String),
-  detail: /*#__PURE__*/ Schema.optionalKey(Schema.String)
-}) {}
-
 export class Solver extends /*#__PURE__*/ Context.Service<Solver, {
   readonly capabilities: Capabilities
-  readonly solve: (request: LayoutRequest) => Effect.Effect<Placed, LayoutError>
-}>()("~effect-diagram/scene/Solver") {}
+  readonly solve: Solve // (request: Request) => Effect.Effect<Placed, LayoutError>
+}>()("~effect-diagram/layout/Solver") {}
 ```
 
 ### 3.2 `@effect-diagram/scene/Visual`

@@ -17,26 +17,26 @@
 
 ### 2.1 Layout Solvers, Input Routing & Fallbacks (`@effect-diagram/layout/Layout`, P0-04, P0-05, P1-14)
 
-The `Scene.Solver` service interface + `Capabilities` live in Layer 0 (`@effect-diagram/scene/Solver`, Spec 02 §3.1). `@effect-diagram/layout` implements providers and clean routing/fallback combinators:
+The `Solver.Solver` service interface + `Capabilities` live beside the engines (`@effect-diagram/layout/Solver`, Spec 02 §3.1). `@effect-diagram/layout` implements providers and clean routing/fallback combinators:
 
 ```ts
-/** Registers all built-in pure engines into `Layout.Engines` and provides `Scene.Solver` (`PAT-14`, zero global registration). */
-export const layerBuiltins: Layer.Layer<Scene.Solver>
+/** Registers all built-in pure engines into `Layout.Engines` and provides `Solver.Solver` (`PAT-14`, zero global registration). */
+export const layerBuiltins: Layer.Layer<Solver.Solver>
 
 /** Separate subpath (`@effect-diagram/layout/Elk`) so ELK never bloats core bundles (`PAT-01`). */
-export const layerElkWorker: Layer.Layer<Scene.Solver, LayoutError>
+export const layerElkWorker: Layer.Layer<Solver.Solver, LayoutError>
 
 /** Input-driven routing (`PAT-20`, `S6`): accepts `Layer`s directly and builds each route once in scope! */
 export const route: <E1, R1, E2, R2>(
   routes: ReadonlyArray<{
-    readonly when: (request: LayoutRequest) => boolean
-    readonly layer: Layer.Layer<Scene.Solver, E1, R1>
+    readonly when: (request: Solver.Request) => boolean
+    readonly layer: Layer.Layer<Solver.Solver, E1, R1>
   }>,
-  otherwise: Layer.Layer<Scene.Solver, E2, R2>
-) => Layer.Layer<Scene.Solver, E1 | E2, R1 | R2>
+  otherwise: Layer.Layer<Solver.Solver, E2, R2>
+) => Layer.Layer<Solver.Solver, E1 | E2, R1 | R2>
 
 /** Acquisition-time fallback: provider chosen once when the layer builds. */
-export const layerElkOrBuiltin: Layer.Layer<Scene.Solver> = /*#__PURE__*/ layerElkWorker.pipe(
+export const layerElkOrBuiltin: Layer.Layer<Solver.Solver> = /*#__PURE__*/ layerElkWorker.pipe(
   Layer.catchCause(() => layerBuiltins)
 )
 
@@ -116,7 +116,7 @@ export const dragTarget: {
 }
 ```
 
-- **`Diagram.draw` (`dual` + `Effect.fn`):** Declares `R = Text.TextMetrics` (explicit `Context.Service`, P0-09), reads `Look.Current`, `Layout.Engines`, optional `Scene.Solver`, and `Kernel.Budget`, returns `Drawn` holding `{ prepared: Visual.PreparedVisual, scene: Scene.Scene, problems, form }`, and separates typed `DrawError` from defects (use `Diagram.drawTotal`/`drawUnknown` for untrusted agent input).
+- **`Diagram.draw` (`dual` + `Effect.fn`):** Declares `R = Text.TextMetrics` (explicit `Context.Service`, P0-09), reads `Look.Current`, `Layout.Engines`, optional `Solver.Solver`, and `Kernel.Budget`, returns `Drawn` holding `{ prepared: Visual.PreparedVisual, scene: Scene.Scene, problems, form }`, and separates typed `DrawError` from defects (use `Diagram.drawTotal`/`drawUnknown` for untrusted agent input).
 - **`Mermaid` codec cleanup (`PAT-19`, P1-13):** Replace `packages/core/src/Mermaid.ts:60`'s module `WeakMap` with a public branded field on the codec value so wrapped/proxied codecs keep working identically.
 
 ### 2.3 All 33 Built-In Types Mapped Cleanly to `Visual` (P2-10, P2-11, P2-12, P2-13)

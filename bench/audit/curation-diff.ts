@@ -3,7 +3,7 @@
  * packages export. Nothing is built or written; it prints tables and exits 1 while they differ.
  *
  * What a sheet lists: every `export` in a `ts` block under a "Complete Public Surface" heading. The names belong to
- * the modules the block's heading names (`@effect-diagram/scene/Solver`; a package alone is all its modules); a
+ * the modules the block's heading names (`@effect-diagram/layout/Solver`; a package alone is all its modules); a
  * comment line that names a module by its full path narrows the block to it from there on, and an
  * `export declare namespace X { … }` whose name is one of the package's modules lists that module's names. A
  * heading that names no module of a package (the hosts' adapters) is not checked, and said so.

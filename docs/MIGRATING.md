@@ -192,6 +192,39 @@ New beside them: `kit/Sectioned` (cards in runs of sections, across or down), `k
 that names one is not told that it is no part; `kit/Table` says it by itself. `kit/Draw`'s `misnamed` is that check of a
 rule's names, for a drawing that answers its rules on its own.
 
+### Layout solvers
+
+A program that provides `Layout.layerBuiltins`, `Layout.route` or one of `effect-diagram/Elk`'s layers is written as before.
+A solver of your own is now handed the very graph an engine gets, and answers as an engine does: nothing is lost on the way.
+Its module is `@effect-diagram/layout/Solver`, not `@effect-diagram/scene/Solver`; `effect-diagram/Solver` is as before.
+
+| 3.0                                                                                                | 4.0                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Solver.LayoutRequest`                                                                             | `Solver.Request`: a `Layout.Graph` with `kind` and `spacing`                                                                                    |
+| `direction` may be left out, `nodeSpacing`, `rankSpacing`                                          | `direction`, `spacing: { node, rank, edge }`, always there                                                                                      |
+| A group is a node that another names as its `parent`                                               | `groups`, with their `padding` and `label`; a node's `group`                                                                                    |
+| An edge's `labelSize`                                                                              | Its `label`, and `minlen` beside it                                                                                                             |
+| A node's `ports`, an edge's `fromPort` and `toPort`, a `PortConstraint` rule                       | A `Port` rule for the lines' end: `side`, `order`, `offset`, a `port` that lines share by name, `free` where the side is the solver's to choose |
+| `Solver.LayoutRule`: a `Pin` of a box's corner, `at`; `Order` with `nodes`; `Rank` with `relation` | `Layout.Rule`, every one the author wrote: a `Pin` is of a part's middle, `x` and `y`; `Order` and `Rank` have `targets`, and `Rank` a `rank`   |
+| `previous`: an `Option` of a placement                                                             | A map from an id to its middle, absent when there is none                                                                                       |
+| `Solver.Placed`: `nodes` and `edges` by id, `size`, `frame`                                        | `x` and `y` (middles), `routes` (each a line's cubics, flat), `labels` and `groups` in the request's order, `width`, `height`, `origin`         |
+| `unhonored`: rule tags                                                                             | `unmet`: the rules it could not meet; `problems`: anything else it has to say                                                                   |
+| `capabilities.honours` with `PortConstraint`                                                       | The tags of `Layout.Rule`: `Port`                                                                                                               |
+| `Layout.requestOf`, `Layout.placementOf`, `Layout.honoursOf`                                       | Nothing to translate                                                                                                                            |
+| `Layout.visualGraph`'s `rules`; a port's `side: "auto"`                                            | `Layout.Rule`; a port without a `side`, and one may say its `order`                                                                             |
+
+A solver that knows only where the parts go is easiest written as an engine, whose lines are then routed for it:
+
+```ts
+const mine: Layer.Layer<Solver.Solver> = Layout.layerEngine(Layout.engine({ name: "mine", honors: ["Rank"], run }))
+```
+
+**Drawings under ELK change.** A group has its padding and its caption's room. A line that ELK gives no way (in a tree, a
+stress layout or a grid) is drawn all the same. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block
+or a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than
+`Port`, `Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one
+part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.
+
 ### Mermaid
 
 Mermaid itself reads everything written from the library's 522 sample texts. The writer reads its own text back, and

@@ -22,7 +22,7 @@ Multimodal agents can inspect a handful of screenshots, but they cannot verify t
    - **`Motion`** (Layer 3a — temporal state-space algebra: `Signal<A>`, `Target`, `Clip`, `Position`, `Motion.gen`, `Timeline`, scoped `Motion.Player`, `Motion.Preferences`)
    - **`Drag`** (Layer 3b — spatial state-space algebra: polymorphic `Drag.Spec<S, A>`, `Drag.Preview`, `Drag.Feel` in screen px, `Drag.VarySolver`, single-owner actor, black-box `DragTesting.feel` laws)
    - **`Diagram<M, E>` & `Board<M>`** (Layer 4 — immutable `Pipeable` struct with `.schema`, `DrawAttempt`, `Diagram.dragTarget`, `Story` [`layer`/`scenario`/`step`], STM `Board` document with version CAS + `batch`/history marks + `Binding<M>` + hierarchical `ToolState` + HLC `Persistence` + `ViewAdapter` + `A11y.Announcer` + `effect/ui`)
-   - **`Viewport`** (`@effect-diagram/scene/Viewport`), **`Camera`** (`@effect-diagram/scene/Camera`), **`Solver`** (`@effect-diagram/scene/Solver`), **`Scene.boundsOf`**, **`Scene.trace`**, **`Scene.index`** (packed STR R-tree).
+   - **`Viewport`** (`@effect-diagram/scene/Viewport`), **`Camera`** (`@effect-diagram/scene/Camera`), **`Solver`** (`@effect-diagram/layout/Solver`), **`Scene.boundsOf`**, **`Scene.trace`**, **`Scene.index`** (packed STR R-tree).
 
 ## Strictly Acyclic Transparent Layer Stack (Layers 0 → 5)
 

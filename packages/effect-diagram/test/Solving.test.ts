@@ -201,7 +201,7 @@ describe("Solving", () => {
     Effect.gen(function*() {
       // A stacked form asks for an Order along the flow and an Align of its own. A request carries neither, nor the
       // author's Align, so the solver behind the route meets none of the three.
-      const seen: Array<Solver.LayoutRequest> = []
+      const seen: Array<Solver.Request> = []
       const hybrid = Layout.route([{ when: (r) => r.kind === "layered", layer: spying(seen) }], Layout.layerBuiltins)
       const said = (rules: ReadonlyArray<Layout.Rule>) =>
         Effect.gen(function*() {

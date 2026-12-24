@@ -16,7 +16,7 @@
 Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
 
 - **Layer 1b — `@effect-diagram/layout` (`Layout`, `Track`, subpath `Elk`):**
-  - Implements Layer 0 `Solver.Solver` layers (`layerBuiltins`, `Elk.layerElkWorker`, `layerElkOrBuiltin` via
+  - Owns the `Solver.Solver` contract (sheet 01, §3.1) and implements its layers (`layerBuiltins`, `Elk.layerElkWorker`, `layerElkOrBuiltin` via
     `Layer.catchCause`, input-driven `Layout.route` accepting `Layer`s directly, call-time `planElkThenBuiltin`),
     plus `Visual.graph` and `Visual.track` builders strictly over `Visual.customLayout` (`PAT-19`).
   - Deletes hidden `WeakSet`s (`trusted`, `whole`, `flowEngine`, `detourEngine`) in favor of public `engine.meta: EngineMeta`
@@ -102,7 +102,7 @@ import type * as Schema from "effect/Schema"
 import type * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Solver from "@effect-diagram/scene/Solver"
+import type * as Solver from "@effect-diagram/layout/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
 
 // ── 1. Public Engine Metadata (Replaces `groups.ts` WeakSets, PAT-19) ────────
@@ -123,7 +123,8 @@ export type Axis = "x" | "y"
 export type Direction = "TB" | "BT" | "LR" | "RL"
 export type Side = "before" | "after" | "start" | "end" | "top" | "right" | "bottom" | "left"
 export type Targets = ReadonlyArray<string> | Part.Select
-export type Rule = Solver.LayoutRule // extended with existing model layout rule tags
+/** A layout rule, JSON wherever it is written: `Pin`, `Nudge`, `Align`, `Distribute`, `Order`, `Rank`, `Gap`, `Near`, `Port`, `Group`, `Size`. */
+export type Rule = Schema.Schema.Type<typeof Rule>
 export type Tag = Rule["_tag"]
 
 export interface Spacing { readonly node: number; readonly rank: number; readonly edge: number }
@@ -139,8 +140,8 @@ export interface Settings {
 export interface Graph {
   readonly direction: Direction
   readonly form?: string | undefined
-  readonly nodes: ReadonlyArray<{ readonly id: string; readonly width: number; readonly height: number; readonly group?: string | undefined; readonly ports?: ReadonlyArray<Solver.PortSpec> | undefined }>
-  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly fromPort?: string | undefined; readonly toPort?: string | undefined; readonly label?: { readonly width: number; readonly height: number } | undefined; readonly minlen?: number | undefined }>
+  readonly nodes: ReadonlyArray<{ readonly id: string; readonly width: number; readonly height: number; readonly group?: string | undefined }>
+  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly label?: { readonly width: number; readonly height: number } | undefined; readonly minlen?: number | undefined; readonly weight?: number | undefined }>
   readonly groups: ReadonlyArray<{ readonly id: string; readonly parent?: string | undefined; readonly padding: number; readonly label?: { readonly width: number; readonly height: number } | undefined }>
   readonly rules: ReadonlyArray<Rule>
   readonly previous?: ReadonlyMap<string, { readonly x: number; readonly y: number }> | undefined
@@ -199,9 +200,9 @@ export const visualGraph: (options: {
   readonly key: string
   readonly version: number
   readonly direction?: Direction | undefined
-  readonly nodes: ReadonlyArray<{ readonly id: string; readonly visual: Visual.Visual; readonly ports?: ReadonlyArray<Solver.PortSpec> | undefined }>
+  readonly nodes: ReadonlyArray<{ readonly id: string; readonly visual: Visual.Visual; readonly ports?: ReadonlyArray<{ readonly id: string; readonly side?: Side; readonly order?: number; readonly offset?: number }> | undefined }>
   readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly label?: string | Visual.Visual | undefined }>
-  readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
+  readonly rules?: ReadonlyArray<Rule> | undefined
 }) => Visual.Visual
 
 // ── 6. Registry, `Solver` Layers, Input Routing (`S6`) & Fallbacks ───────────
@@ -217,7 +218,7 @@ export const layerBuiltins: Layer.Layer<Solver.Solver>
 /** Input-driven router `Layer` (`PAT-20`, `S6`): builds each route's `Layer` once in scope! */
 export const route: <E1, R1, E2, R2>(
   routes: ReadonlyArray<{
-    readonly when: (request: Solver.LayoutRequest) => boolean
+    readonly when: (request: Solver.Request) => boolean
     readonly layer: Layer.Layer<Solver.Solver, E1, R1>
   }>,
   otherwise: Layer.Layer<Solver.Solver, E2, R2>
@@ -243,11 +244,11 @@ import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
+import type * as Solver from "@effect-diagram/layout/Solver"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Motion from "@effect-diagram/motion/Motion"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import type * as Differ from "effect/Differ"

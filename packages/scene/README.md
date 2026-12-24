@@ -1,6 +1,6 @@
 # @effect-diagram/scene
 
-A 2D vector scene with looks, visual composition trees, geometry, branded units, and the layout solver contract:
+A 2D vector scene with looks, visual composition trees, geometry and branded units:
 marks, groups and viewports, colours and effects by token, hit testing and a legibility check.
 
 It is the `scene` group of [effect-diagram](https://github.com/mannyc2/effect-diagram) (docs/layout.md, LAY-02),

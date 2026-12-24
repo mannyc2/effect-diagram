@@ -241,6 +241,20 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
         ])
     }))
 
+  it.effect("says which of a rule's names is no slice, with the nearest there is", () =>
+    Effect.gen(function*() {
+      const model = read("pie\n  \"Dogs\" : 3\n  \"Cats\" : 2").model
+      const rules = [{ _tag: "Nudge", targets: ["Dogs", "Cat"], dx: 1 }, {
+        _tag: "Nudge",
+        targets: ["pie", "slices/Cats"],
+        dx: 1
+      }] as const
+      const { problems } = yield* td.drawing().succeedEffect(model, { width: 768, layout: { rules } })
+      expect(Array.map(problems, (p) => [p.at, p.message])).toEqual([
+        ["/layout/rules/0", "the Nudge rule names Cat (did you mean Cats?): no part here"]
+      ])
+    }))
+
   it.effect("never writes a slice that is there as 0%: one decimal under 1%, <0.1% under 0.05%", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw({

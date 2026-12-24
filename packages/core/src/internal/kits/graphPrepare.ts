@@ -19,7 +19,7 @@ import { fontOf, marginOf } from "./draw.ts"
 import { icon, own, parse } from "./graphGeometry.ts"
 import { measureNodes } from "./graphNode.ts"
 import type { GroupSpec, Spec } from "./graphSpec.ts"
-import { targetsOf } from "./rules.ts"
+import { misnamed, targetsOf } from "./rules.ts"
 
 /** A marker of markdown emphasis: a text without one has nothing for `plain` to take out. */
 const MARKER = /[*_]/
@@ -114,7 +114,8 @@ const rulesOf = (spec: Spec, { engines, settings }: DrawAttempt, em: number) => 
   const all = Array.map(parts, (p) => [coll(p.key), p.id, p.element, p.key] as const)
   const given = settings.rules ?? []
   const authored = Layout.asked(Array.filter(given, (r) => !STACKED.includes(r)))
-  const picked = Layout.pick(engines, { ...settings, rules: authored }, engines[0] ?? Layout.layered)
+  const { engine, problems } = Layout.pick(engines, { ...settings, rules: authored }, engines[0] ?? Layout.layered)
+  const picked = { engine, problems: [...Array.flatMap(authored, (r) => misnamed(r, all, spec.leaves)), ...problems] }
   const keyed = Array.map(authored, (r) => Layout.renamed(r, (t) => targetsOf(t, all, spec.type)))
   const pinned = Array.flatMap(keyed, (r) => (Layout.isPin(r) && r.x !== undefined ? [r.part] : []))
   const boxes = Array.map([...spec.nodes, ...spec.groups], (p) => p.key)

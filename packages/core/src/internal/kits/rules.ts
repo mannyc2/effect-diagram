@@ -1,9 +1,11 @@
 /**
  * The author's layout rules, for a type that places its parts itself: a rule's targets as the names the drawing gives
- * its parts (`targetsOf`, `named`), `Nudge` where moving keeps meaning, and every other rule `unhonored`. The draw
- * says a look rule's (`internal/look/style.ts`).
+ * its parts (`targetsOf`, `named`), `Nudge` where moving keeps meaning, and every other rule `unhonored`; and, for any
+ * type, the names of a rule that are of no part (`misnamed`). The draw says a look rule's (`internal/look/style.ts`).
  */
 import * as Part from "@effect-diagram/doc/Part"
+import * as Problem from "@effect-diagram/doc/Problem"
+import * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 
@@ -36,3 +38,26 @@ export const targetsOf = (
       : Array.flatMap(parts, ([c, k, e, n]) => (Part.picks(targets, type, c, k, e) ? [n] : []))
   )
 ]
+
+/**
+ * What a rule names that is no part here, beside what is, with the nearest id there is. The rule holds for the others,
+ * so no fix removes it; one that names no part at all is for its reader to say. `besides`: whether an id is of something
+ * else a rule may name, such as a name of the drawing's own or a part it leaves out.
+ */
+export const misnamed = (
+  rule: Layout.Asked,
+  parts: ReadonlyArray<Named>,
+  besides: (id: string) => boolean = () => false
+): ReadonlyArray<Problem.Problem> => {
+  const given = Layout.namesOf(rule)
+  const strange = Array.filter(given, (id) => !Array.some(parts, (p) => names(id, p)) && !besides(id))
+  if (strange.length === 0 || strange.length === given.length) return []
+  const ids = Array.map(parts, (p) => p[1])
+  const said = Array.map(
+    strange,
+    (id) =>
+      Option.match(Problem.suggest(id, ids), { onNone: () => id, onSome: (near) => `${id} (did you mean ${near}?)` })
+  )
+  const message = `the ${rule._tag} rule names ${Array.join(said, ", ")}: no part here`
+  return [Problem.make("unmet", Layout.pointerOf(rule, -1), message)]
+}

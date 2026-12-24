@@ -202,7 +202,10 @@ const answered = (
   const asked = Array.flatMap(rules, (rule) => {
     const keys = Layout.namesOf(rule, targets)
     const can = honored.includes(rule._tag)
-    if (can && Array.some(keys, (k) => known.has(k))) return [{ rule, keys }]
+    if (can && Array.some(keys, (k) => known.has(k))) {
+      problems.push(...D.misnamed(rule, parts, (id) => known.has(id)))
+      return [{ rule, keys }]
+    }
     if (can) miss("unmet", rule, "met: it names no part")
     else if (!Predicate.isString(honors)) {
       miss("unhonored", rule, `honoured: this form of a ${type} honours ${Array.join(honored, ", ")}`)

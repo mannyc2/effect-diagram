@@ -20,7 +20,7 @@ import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import docs from "./corpus/flowchart-docs.json" with { type: "json" }
 import real from "./corpus/flowchart-real.json" with { type: "json" }
-import { isEllipse, isPath, isText } from "./tags.ts"
+import { isEllipse, isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Flowchart, mermaid)
@@ -305,6 +305,32 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         op: "remove",
         path: "/layout/rules/2"
       }])
+    }))
+
+  it.effect("says which of a rule's names is no part here, with the nearest there is, and keeps it for the others", () =>
+    Effect.gen(function*() {
+      const model = read("flowchart TB\n  review --> ship\n  ship --> done")
+      const rules: ReadonlyArray<Layout.Rule> = [
+        { _tag: "Size", targets: ["reviw", "ship"], width: 200 },
+        { _tag: "Size", targets: ["review", "nodes/done"], width: 90 },
+        { _tag: "Align", targets: ["ship", "zz"], axis: "x" }
+      ]
+      const { problems, scene } = yield* td.drawing().succeedEffect(model, { width: 1440, layout: { rules } })
+      expect(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules"))).toEqual([
+        // A name put right mends the rule: no fix takes it away.
+        {
+          code: "unmet",
+          severity: "warning",
+          at: "/layout/rules/0",
+          message: "the Size rule names reviw (did you mean review?): no part here"
+        },
+        { code: "unmet", severity: "warning", at: "/layout/rules/2", message: "the Align rule names zz: no part here" }
+      ])
+      const widths = Array.map(
+        ["review", "ship", "done"],
+        (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => isRect(m) && m.part === `nodes/${id}`))
+      )
+      expect(widths).toMatchObject([{ width: 90 }, { width: 200 }, { width: 90 }])
     }))
 
   it.effect("holds layoutHonest on a pin against the flow, which the drawing says at the rule's pointer", () =>

@@ -220,7 +220,13 @@ const read = <M extends Titled>(t: Table<M>, model: M) => {
       edges.push({ ...part, key: `${key}#for`, part: key, from: key, to, line: "dotted", head: "none", tail: "none" })
     }
   }
-  return { spec: { nodes, edges, groups: boxes, problems }, styles }
+  const leaves = (id: string) =>
+    Array.some(
+      entries,
+      ([key, e]) =>
+        Array.some([...(e.parts?.(key) ?? []), ...(e.lines?.(key) ?? [])], (r) => r.id === id || r.key === id)
+    )
+  return { spec: { nodes, edges, groups: boxes, problems, leaves }, styles }
 }
 
 /** The alt text from the entries: what each counts, what they are in, and the first parts' names. */

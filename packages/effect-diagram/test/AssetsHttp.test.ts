@@ -270,6 +270,46 @@ describe("Assets.layerHttp: responses", () => {
   }
 })
 
+describe("Assets.layerHttp: redirects", () => {
+  const to = (status: number, location?: string): Answer => ({
+    status,
+    headers: location === undefined ? {} : { location },
+    body: "endless"
+  })
+  const answers: Readonly<Record<string, Answer>> = {
+    "https://cdn.test/300.png": to(300, "/dot.png"),
+    "https://cdn.test/301.png": to(301, "/dot.png"),
+    "https://cdn.test/303.png": to(303, "https://other.test/dot.png"),
+    "https://cdn.test/308.png": to(308, "dot.png"),
+    "https://cdn.test/twice.png": to(302, "/301.png"),
+    "https://cdn.test/nowhere.png": to(302),
+    "https://cdn.test/lost.png": to(302, "/nowhere.png")
+  }
+
+  it.effect("follows any 3xx that names another address, read against the one it came from", () =>
+    Effect.gen(function*() {
+      const other = "https://other.test/dot.png"
+      const dot = "https://cdn.test/dot.png"
+      for (const [from, last] of [["300", dot], ["301", dot], ["303", other], ["308", dot]] as const) {
+        const { exchanges, outcome } = yield* through(`https://cdn.test/${from}.png`, {}, answers)
+        expect([from, outcome, ...Array.map(exchanges, (e) => e.href)]).toEqual(
+          [from, "image/png", `https://cdn.test/${from}.png`, last]
+        )
+      }
+    }))
+
+  it.effect("says why it stops: too many, or an answer that names no address, also at the last one allowed", () =>
+    Effect.gen(function*() {
+      const why = (name: string, maxRedirects: number) =>
+        Effect.map(through(`https://cdn.test/${name}.png`, { maxRedirects }, answers), (r) => r.outcome)
+      expect(yield* why("twice", 2)).toBe("image/png")
+      expect(yield* why("twice", 1)).toBe("refused: it redirects more than 1 times")
+      expect(yield* why("twice", 0)).toBe("refused: it redirects more than 0 times")
+      expect(yield* why("nowhere", 5)).toBe("refused: it answered 302 with no Location")
+      expect(yield* why("lost", 1)).toBe("refused: it answered 302 with no Location")
+    }))
+})
+
 describe("Assets.layerHttp: data URLs", () => {
   it.effect("holds a data URL to maxPixels and maxBytes, as it holds a picture from the web", () =>
     Effect.gen(function*() {

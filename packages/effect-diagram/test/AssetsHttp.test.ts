@@ -121,6 +121,19 @@ const resolver = (table: Readonly<Record<string, ReadonlyArray<string>>>) => (ho
   Effect.succeed(table[hostname] ?? ["93.184.216.34"])
 
 describe("Assets.layerHttp: the connection", () => {
+  it.effect("asks for an address as it is written, its query's spelling kept: a signed one is refused otherwise", () =>
+    Effect.gen(function*() {
+      const query = "?sig=a%20b~c%2Fd&flag&x=(1)"
+      const signed = `https://cdn.test/dot.png${query}`
+      const { exchanges, outcome } = yield* through(`https://a.test/moved.png${query}`, {}, {
+        [`https://a.test/moved.png${query}`]: { status: 302, headers: { location: signed }, body: DOT }
+      })
+      expect([outcome, Array.map(exchanges, (e) => e.href)]).toEqual([
+        "image/png",
+        [`https://a.test/moved.png${query}`, signed]
+      ])
+    }))
+
   it.effect("tells an outside host nothing of the trace it is fetched in, on any hop", () =>
     Effect.gen(function*() {
       const { exchanges, outcome } = yield* Effect.withSpan(

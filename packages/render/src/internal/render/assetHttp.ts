@@ -300,7 +300,10 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
        * retries told (`retriesTold`).
        */
       const get = (href: string, url: URL, pinned: Option.Option<Pinned>, sink: Observe.Sink | undefined) => {
-        const request = HttpClientRequest.get(url, { headers: { accept: "image/png,image/jpeg,image/gif,image/webp" } })
+        // As text: a `URL` has its query written anew, and a server that signs its addresses refuses that.
+        const request = HttpClientRequest.get(url.href, {
+          headers: { accept: "image/png,image/jpeg,image/gif,image/webp" }
+        })
         const via = sink === undefined ? client : retried(retriesTold(given, sink, url))
         const sent = via.execute(request).pipe(
           Effect.provideServiceEffect(FetchHttpClient.RequestInit, manual),

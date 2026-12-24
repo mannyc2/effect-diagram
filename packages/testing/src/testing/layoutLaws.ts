@@ -71,14 +71,6 @@ const sameBox = (a: Scene.Box, b: Scene.Box | undefined) =>
   b !== undefined &&
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) < 1
 
-/** String reference values reached at `path` inside `value` (`*` walks array elements). */
-const refValues = (value: unknown, path: ReadonlyArray<string>): ReadonlyArray<string> => {
-  if (path.length === 0) return typeof value === "string" ? [value] : []
-  const [step, ...rest] = path
-  if (step === "*") return Array.isArray(value) ? Array.flatMap(value, (v) => refValues(v, rest)) : []
-  return isRec(value) && step !== undefined ? refValues(value[step], rest) : []
-}
-
 /** What `next` leads to from `start`, a step at a time, `start` among it. */
 const reached = (start: string, next: (key: string) => ReadonlyArray<string>): ReadonlySet<string> => {
   const found = new Set([start])
@@ -93,32 +85,24 @@ const reached = (start: string, next: (key: string) => ReadonlyArray<string>): R
  * `k` or stretch between `k` and the rest of the diagram.
  */
 const coupledParts = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, k: string): ReadonlySet<string> => {
-  const keyed = new Map(Array.map(diagram.collections, (c) => [c.key, Part.keyed(model, c)] as const))
-  const partsOf = (collection: string) => keyed.get(collection) ?? []
-  const isGroup = (collection: string) =>
-    Array.some(diagram.catalog.collections, (c) => c.key === collection && c.role === "group")
-  const parents = Array.filter(diagram.catalog.refs, (r) => r.parent)
-  const others = Array.filter(diagram.catalog.refs, (r) => !r.parent)
-  /** The parts whose refs among `refs` name `key`. */
-  const naming = (refs: Part.Catalog["refs"]) => (key: string) =>
-    Array.flatMap(refs, (r) => {
-      const names = ([, element]: readonly [string, unknown]) =>
-        Array.some(refValues(element, r.at), (v) => Array.some(r.to, (to) => `${to}/${v}` === key))
-      return Array.map(Array.filter(partsOf(r.from), names), ([id]) => `${r.from}/${id}`)
-    })
-  /** The groups a part sits in: a parent ref's first group collection that holds the id it names. */
-  const groupsOf = (key: string) =>
-    Array.flatMap(parents, (r) => {
-      const element = Array.findFirst(partsOf(r.from), ([id]) => `${r.from}/${id}` === key)
-      const named = Option.match(element, { onNone: () => [], onSome: ([, e]) => refValues(e, r.at) })
-      return Array.getSomes(Array.map(named, (v) =>
-        Option.map(
-          Array.findFirst(r.to, (to) => isGroup(to) && Array.some(partsOf(to), ([id]) => id === v)),
-          (to) => `${to}/${v}`
-        )))
-    })
-  const moved = isGroup(String.split(k, "/")[0]) ? [...reached(k, naming(parents))] : [k]
-  return new Set([...moved, ...reached(k, groupsOf), ...Array.flatMap(moved, naming(others))])
+  const { catalog, collections } = diagram
+  const parts = Array.map(collections, (c) => Array.map(Part.keyed(model, c), ([id]) => `${c.key}/${id}`))
+  const drawn = new Map(Array.map(collections, (c, i) => [c.key, parts[i]] as const))
+  const groups = Array.filter(catalog.collections, (c) => c.role === "group")
+  const isGroup = (key: string) => Array.some(groups, (c) => drawn.get(c.key)?.includes(key) === true)
+  /** Each reference a part holds: the part, and the parts its value may name. */
+  const links = Array.map(Part.references(catalog.refs, model), ({ i, site, v }) => ({
+    part: drawn.get(site.from)?.[i] ?? "",
+    names: Array.map(site.to, (to) => `${to}/${globalThis.String(v)}`),
+    parent: site.parent === true
+  }))
+  const naming = (parent: boolean) => (key: string) =>
+    Array.flatMap(links, (l) => (l.parent === parent && l.names.includes(key) ? [l.part] : []))
+  /** The groups a part sits in: the first group each parent ref of its may name that the model holds. */
+  const holding = (key: string) =>
+    Array.flatMap(links, (l) => (l.parent && l.part === key ? Array.take(Array.filter(l.names, isGroup), 1) : []))
+  const moved = isGroup(k) ? [...reached(k, naming(true))] : [k]
+  return new Set([...moved, ...reached(k, holding), ...Array.flatMap(moved, naming(false))])
 }
 
 /**
@@ -145,18 +129,110 @@ const restMoved = (prev: Scene.Scene, scene: Scene.Scene, coupled: ReadonlySet<s
   return moves.length > 0 && Array.every(moves, (m) => m.sized && Math.hypot(m.dx, m.dy) >= 1)
 }
 
-/** A pin as drawn: its rule, its frame, and how far its part stands from where it asks, on each axis it pins. */
-interface Pinned {
+/** Where a part is drawn on one axis: its box's start and end, and its middle, its named point's when it has one. */
+type Span = Readonly<Record<"start" | "center" | "end", number>>
+
+const LENGTH = { x: "width", y: "height" } as const
+type Axis = keyof typeof LENGTH
+
+/** A drawing as rules speak of it: a part by its key, or by its id in the first collection that holds it. */
+const placement = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, scene: Scene.Scene) => {
+  const select = Part.select(diagram)
+  const keyOf = (name: string): string =>
+    String.includes(name, "/")
+      ? name
+      : Option.match(Array.head(select(model, { ids: [name] })), { onNone: () => name, onSome: Part.key })
+  /** A part's own marks, else those that show it among others. */
+  const marksOf = (key: string): ReadonlyArray<Scene.Mark> => {
+    const shown = Scene.ofPart(scene, key)
+    const own = Array.filter(shown, (m) => m.part === key)
+    return own.length > 0 ? own : shown
+  }
+  // A type that names its parts' points places only those: a graph's nodes, not its lines.
+  const pointed = Array.some(Record.keys(scene.points), (key) => marksOf(key).length > 0)
+  return {
+    keyOf,
+    keysOf: (targets: Layout.Targets): ReadonlyArray<string> =>
+      "length" in targets ? Array.map(targets, keyOf) : Array.map(select(model, targets), Part.key),
+    /** Where the layout put a part: none for one it does not place, as a line, or a self-loop with no node drawn. */
+    span: (axis: Axis) => (name: string): Option.Option<Span> => {
+      const key = keyOf(name)
+      const point = scene.points[key]
+      const marks = marksOf(key)
+      // The lines into a part that a type draws as its own (an event model's arrows) are not in its box.
+      const body = Array.filter(marks, (m) => m.role !== "edge")
+      const line = body.length < marks.length && Array.every(body, (m) => m.role === "label" || m.role === "note")
+      if (marks.length === 0 || (point === undefined && (pointed || line))) return Option.none()
+      const box = Scene.bounds(body.length > 0 ? body : marks)
+      const start = box[axis]
+      const end = start + box[LENGTH[axis]]
+      return Option.some({ start, center: point?.[axis] ?? (start + end) / 2, end })
+    },
+    /** What a pin places a part in: the group its parent ref names, nothing for the drawing. */
+    frameOf: (name: string): unknown =>
+      Option.getOrUndefined(Option.gen(function*() {
+        const { collection, id } = yield* Part.fromKey(keyOf(name))
+        const up = yield* Array.findFirst(Part.refsFrom(diagram.catalog, collection), (r) => r.parent === true)
+        const coll = yield* Array.findFirst(diagram.collections, (c) => c.key === collection)
+        const [, element] = yield* Array.findFirst(Part.keyed(model, coll), ([key]) => key === id)
+        return Part.valueAt(element, up.at)
+      }))
+  }
+}
+type Placement = ReturnType<typeof placement>
+
+/** A rule with its place in the list, which its pointer names. */
+interface Asked<R extends Layout.Rule = Layout.Rule> {
   readonly i: number
-  readonly frame: unknown
-  readonly x: number | undefined
-  readonly y: number | undefined
+  readonly rule: R
+}
+
+/** How far the parts an `Align` names are from sharing their centre, start or end, or a `Gap`'s from their distance. */
+const missed = (at: Placement, r: Layout.Rule): Option.Option<string> => {
+  if (Layout.isAlign(r)) {
+    const lines = Array.map(
+      Array.getSomes(Array.map(at.keysOf(r.targets), at.span(r.axis))),
+      (s) => s[r.at ?? "center"]
+    )
+    const out = Number.ReducerMax.combineAll(lines) - Number.ReducerMin.combineAll(lines)
+    return out > 1 ? Option.some(` on ${r.axis}, is ${out.toFixed(1)} px out`) : Option.none()
+  }
+  if (!Layout.isGap(r)) return Option.none()
+  const span = at.span(r.axis)
+  const gap = Option.zipWith(span(r.from), span(r.to), (a, b) => Math.max(b.center - a.center, b.start - a.start))
+  const short = Option.filter(gap, (d) => d < r.min - 1)
+  return Option.map(short, (d) => `, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}`)
+}
+
+/** The first pin whose part stands off, by more than a px, from where the first pin of its frame puts the frame. */
+const pinOff = (at: Placement, pins: ReadonlyArray<Asked<Extract<Layout.Rule, { readonly _tag: "Pin" }>>>) =>
+  Array.findFirst(["x", "y"] as const, (axis) => {
+    const offs = Array.flatMap(
+      pins,
+      ({ i, rule }) =>
+        Option.match(rule[axis] === undefined ? Option.none() : at.span(axis)(rule.part), {
+          onNone: () => [],
+          onSome: (s) => [{ i, frame: at.frameOf(rule.part), by: s.center - (rule[axis] ?? 0) }]
+        })
+    )
+    return Array.findFirst(offs, ({ by, frame, i }) => {
+      const apart = by - (Array.filter(offs, (o) => o.frame === frame)[0]?.by ?? by)
+      return Math.abs(apart) > 1
+        ? Option.some(`rule ${i}, Pin, is ${apart.toFixed(1)} px off on ${axis}, not reported`)
+        : Option.none()
+    })
+  })
+
+/** A part's marks' boxes by mark id, a legend's left out. */
+const boxesOf = (scene: Scene.Scene, key: string): ReadonlyMap<string, Scene.Box> => {
+  const marks = Array.filter(Scene.ofPart(scene, key), (m) => m.role !== "legend")
+  return new Map(Array.map(marks, (m) => [m.id, Scene.bounds([m])] as const))
 }
 
 /**
- * Why a drawing neither honours nor reports one of its rules, measured on the parts' boxes: pins in one frame keep the
- * distances they ask for, aligned parts share their centre, start or end, a gap holds between centres, and a nudge
- * moves its parts from where `before` drew them, or every other part from them (`restMoved`).
+ * Why a drawing neither honours nor reports one of its rules, measured on the parts' boxes: aligned parts share their
+ * centre, start or end, a gap holds between centres, a nudge moves its parts from where `before` drew them, or every
+ * other part from them (`restMoved`), and pins in one frame keep the distances they ask for.
  */
 const dishonest = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -165,114 +241,28 @@ const dishonest = <M, E>(
   { problems, scene }: Diagram.Drawn,
   before: Scene.Scene | undefined
 ): string | undefined => {
-  const said = (i: number) =>
-    Array.some(
-      problems,
-      (p) =>
-        REPORTS.includes(p.code) && (p.at === `/layout/rules/${i}` || String.startsWith(p.at, `/layout/rules/${i}/`))
-    )
-  // A rule names a part by its key, or by its id in the first collection that holds it.
-  const keyOf = (name: string) => {
-    const ref = String.includes(name, "/") ? undefined : Part.select(diagram)(model, { ids: [name] })[0]
-    return ref ? Part.key(ref) : name
-  }
-  // A part's box: its own marks (else those that show it among others), but the lines into it a type draws as its
-  // own (an event model's arrows) when it has more.
-  const marksOf = (name: string) => {
-    const k = keyOf(name)
-    const own = Array.filter(scene.marks, (m) => m.part === k)
-    return own.length > 0 ? own : Array.filter(scene.marks, (m) => m.parts !== undefined && Array.contains(m.parts, k))
-  }
-  const boxOf = (name: string) => {
-    const marks = marksOf(name)
-    const body = Array.filter(marks, (m) => m.role !== "edge")
-    return marks.length === 0 ? undefined : Scene.bounds(body.length > 0 ? body : marks)
-  }
-  // Where the layout put a part: its named point, which a shape's own bounds or an outside label do not move. A type
-  // that names its parts' points places only those (a graph's nodes, not its lines); another, its parts' boxes.
-  // Edge-only parts without a named point (e.g. a zero-node graph with self-loops) are never placed nodes.
-  const pointed = Array.some(Record.keys(scene.points), (k) => scene.points[k] !== undefined && boxOf(k) !== undefined)
-  const placed = (name: string) => {
-    const k = keyOf(name)
-    const ms = marksOf(name)
-    const edgeOnly = Array.some(ms, (m) => m.role === "edge") &&
-      Array.every(ms, (m) => m.role === "edge" || m.role === "label" || m.role === "note")
-    if (scene.points[k] === undefined && (pointed || edgeOnly)) return undefined
-    return boxOf(name)
-  }
-  const centre = (name: string, b: Scene.Box, axis: "x" | "y") =>
-    scene.points[keyOf(name)]?.[axis] ?? (axis === "x" ? b.x + b.width / 2 : b.y + b.height / 2)
-  const named = (t: Layout.Targets) => ("length" in t ? t : Array.map(Part.select(diagram)(model, t), Part.key))
-  // A pin places a part in its frame: the group its parent ref names, else (none) the drawing. A part is named by
-  // its key or its id.
-  const parent = (name: string): Option.Option<unknown> =>
-    Option.gen(function*() {
-      const at = yield* Array.head(Part.select(diagram)(model, { ids: [String.replace(name, /^[^/]*\//, "")] }))
-      const coll = yield* Array.findFirst(diagram.catalog.collections, (c) => c.key === at.collection)
-      const up = yield* Array.findFirst(diagram.catalog.refs, (r) => r.from === at.collection && r.parent)
-      const elements = Part.elementsOf(model, coll.key)
-      const i = yield* Array.findFirstIndex(Part.keysOf(elements, coll), (k) => k === at.id)
-      return Part.valueAt(elements[i], up.at)
+  const at = placement(diagram, model, scene)
+  const reported = (i: number) =>
+    Array.some(problems, (p) => REPORTS.includes(p.code) && String.startsWith(`${p.at}/`, `/layout/rules/${i}/`))
+  const asked = Array.filter(Array.map(rules, (rule, i): Asked => ({ i, rule })), ({ i }) => !reported(i))
+  /** A nudged part drawn just where `prev` had it, while the parts round it stayed too. */
+  const unmoved = (targets: Layout.Targets, prev: Scene.Scene) =>
+    Array.findFirst(at.keysOf(targets), (key) => {
+      const was = boxesOf(prev, key)
+      const now = [...boxesOf(scene, key)]
+      return Array.some(now, ([, b]) => b.width * b.height > 0) &&
+        Array.every(now, ([id, b]) => sameBox(b, was.get(id))) &&
+        !restMoved(prev, scene, coupledParts(diagram, model, key))
     })
-  const pins: Array<Pinned> = []
-  const pmarks = (s: Scene.Scene, k: string) =>
-    Array.map(
-      Array.filter(s.marks, (m) =>
-        m.role !== "legend" && (m.part === k || (m.parts !== undefined && Array.contains(m.parts, k)))),
-      (m) =>
-        [m.id, Scene.bounds([m])] as const
-    )
-  const checkNudge = (targets: Layout.Targets, rule: string, prev: Scene.Scene) => {
-    for (const t of named(targets)) {
-      const k = keyOf(t)
-      const was = new Map(pmarks(prev, k))
-      const now = pmarks(scene, k)
-      if (
-        Array.some(now, ([, a]) => a.width * a.height > 0) &&
-        Array.every(now, ([id, a]) => sameBox(a, was.get(id))) &&
-        !restMoved(prev, scene, coupledParts(diagram, model, k))
-      ) {
-        return `${rule}, leaves ${t} where it was, not reported`
-      }
-    }
-    return undefined
-  }
-  const checkRule = (i: number, r: Layout.Rule): string | undefined => {
-    const rule = `rule ${i}, ${r._tag}`
-    if (Layout.isPin(r) && (r.form === undefined || r.form === scene.fit.form)) {
-      const b = placed(r.part)
-      if (!b) return undefined
-      const off = (a: "x" | "y") => (r[a] === undefined ? undefined : centre(r.part, b, a) - r[a])
-      // A part whose parent is unset sits in the drawing, as one with none.
-      pins.push({ i, frame: Option.getOrUndefined(parent(r.part)), x: off("x"), y: off("y") })
-    } else if (Layout.isAlign(r)) {
-      const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
-      const at = Array.flatMap(named(r.targets), (t) => {
-        const b = placed(t)
-        return !b ? [] : [!r.at || r.at === "center" ? centre(t, b, axis) : b[axis] + (r.at === "end" ? b[size] : 0)]
-      })
-      const spread = Number.ReducerMax.combineAll(at) - Number.ReducerMin.combineAll(at)
-      if (at.length > 1 && spread > 1) return `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
-    } else if (Layout.isGap(r)) {
-      const a = placed(r.from)
-      const b = placed(r.to)
-      const d = a && b ? Math.max(centre(r.to, b, r.axis) - centre(r.from, a, r.axis), b[r.axis] - a[r.axis]) : Infinity
-      if (d < r.min - 1) return `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported`
-    } else if (Layout.isNudge(r) && before) return checkNudge(r.targets, rule, before)
-    return undefined
-  }
-  for (const [i, r] of rules.entries()) {
-    const why = said(i) ? undefined : checkRule(i, r)
-    if (why) return why
-  }
-  for (const axis of ["x", "y"] as const) {
-    for (const pin of pins) {
-      const first = Array.findFirst(pins, (p) => p.frame === pin.frame && p[axis] !== undefined)
-      const apart = (pin[axis] ?? NaN) - (Option.getOrUndefined(first)?.[axis] ?? NaN)
-      if (Math.abs(apart) > 1) return `rule ${pin.i}, Pin, is ${apart.toFixed(1)} px off on ${axis}, not reported`
-    }
-  }
-  return undefined
+  const why = Array.findFirst(asked, ({ i, rule }) => {
+    const how = Layout.isNudge(rule) && before !== undefined
+      ? Option.map(unmoved(rule.targets, before), (key) => `, leaves ${key} where it was`)
+      : missed(at, rule)
+    return Option.map(how, (how) => `rule ${i}, ${rule._tag}${how}, not reported`)
+  })
+  const inForm = (a: Asked): a is Asked<Extract<Layout.Rule, { readonly _tag: "Pin" }>> =>
+    Layout.isPin(a.rule) && (a.rule.form === undefined || a.rule.form === scene.fit.form)
+  return Option.getOrUndefined(Option.orElse(why, () => pinOff(at, Array.filter(asked, inForm))))
 }
 
 /** A model's own layout rules, read through their Schema. */

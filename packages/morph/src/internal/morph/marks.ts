@@ -63,6 +63,7 @@ const beside = (base: Mark, m: Mark): Scene.Numbers => {
  * every number the mean of theirs by weight.
  */
 export const geometryOf = (base: Mark, marks: ReadonlyArray<Mark>): Geometry => {
+  if (marks.length < 2) return () => base
   const at = Array.flatMap(marks, (m, j) => mixes(base, m) ? [j] : [])
   const peers = Array.flatMap(marks, (m) => mixes(base, m) ? [beside(base, m)] : [])
   const own = Scene.numbersOf(base)

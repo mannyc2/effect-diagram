@@ -25,19 +25,16 @@ import * as Visual from "@effect-diagram/scene/Visual"
 import * as Arr from "effect/Array"
 import { blendScene } from "./internal/morph/blend.ts"
 import { posesOf, transformsOf } from "./internal/morph/held.ts"
+import type { Matching } from "./internal/morph/pair.ts"
 
-/**
- * How marks correspond across states: by `id`, by `part`, by data `key` (a text by its words) or data `row`, or by
- * nearness within a role (`near`, two-way transitions only). A list is tried in order; a function gives a mark's key.
- */
-export type Match = "id" | "part" | "key" | "row" | "near"
+export type { Match } from "./internal/morph/pair.ts"
 
 /** How scenes blend: colour space, correspondence, transforms, outlines, contrast and pinned poses. */
 export interface MorphOptions {
   /** Paint's colour space: premultiplied `"oklab"` (the default); OKLCH the shorter or longer way only two-way. */
   readonly space?: "oklab" | "oklch-shorter" | "oklch-longer" | undefined
   /** How marks correspond (`"id"` for a blend, `["id", "part", "key", "row"]` for a transition, unless given). */
-  readonly match?: Match | ReadonlyArray<Match> | ((mark: Scene.Mark) => string | undefined) | undefined
+  readonly match?: Matching | undefined
   /** Given one-to-many correspondences, by mark id or part: a `whole` that splits into `pieces` (two-way only). */
   readonly splits?: ReadonlyArray<{ readonly whole: string; readonly pieces: ReadonlyArray<string> }> | undefined
   /** `"polar"` (the default: `R(θ)·S` with unwrapped turns, no collapse) or `"matrix"` (each entry averaged). */

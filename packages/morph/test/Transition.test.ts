@@ -201,7 +201,7 @@ describe("Transition: engine parity with Morph.between, token blending, and fram
     const drawn = (s: Scene.Scene) => Array.map(s.marks, (m) => [isText(m) ? m.lines : [], m.paint, Scene.bounds([m])])
     const tr = Transition.between(from, to, linear)
     for (const t of [0.2, 0.5, 0.7]) expect(drawn(tr.sample(t * 100))).toEqual(drawn(Morph.between(from, to, t)))
-    expect(Array.map(tr.sample(50).marks, (m) => m.id)).toEqual(["label~from", "label"])
+    expect(Array.map(tr.sample(50).marks, (m) => m.id)).toEqual(["label~1", "label"])
   })
 
   const tokens = {
@@ -365,7 +365,6 @@ describe("Transition: what cannot be blended", () => {
         rect("b", { paint: { opacity: 0.5 } }),
         icon("ic", "star"),
         image("im", "one.png", { fit: "cover" }),
-        rect("fillAppear", { paint: { fill: "none" } }),
         path("deg", { contours: [{ points: [0, 0], closed: false }], fillRule: "nonzero" })
       ],
       { palette: { accent: { light: "#111111" } } }
@@ -376,39 +375,29 @@ describe("Transition: what cannot be blended", () => {
         rect("b", { paint: { fill: "#ff0000" }, clip: cut }),
         icon("ic", "heart"),
         image("im", "two.png", { fit: "contain" }),
-        rect("fillAppear", { paint: { fill: "#ff0000" } }),
         path("deg", { contours: [{ points: [0, 0, 10, 0, 20, 0, 30, 0], closed: false }], fillRule: "nonzero" })
       ],
       { palette: { accent: { light: "#222222" } } }
     )
     const mid = Transition.between(from, to, linear).sample(50)
-    expect(markOf(mid, "a~from")?.paint).toStrictEqual({
-      stroke: "accent~from",
+    const leaving = markOf(mid, "a~1")?.paint
+    expect(resolveRgb(mid, leaving?.stroke)).toEqual(resolveRgb(from, "accent"))
+    expect(leaving).toStrictEqual({
+      stroke: leaving?.stroke,
       strokeWidth: 2,
       dash: [2, 2],
       opacity: expect.closeTo(0.5, 6)
     })
-    expect(markOf(mid, "b~from")).not.toHaveProperty("clip")
+    expect(markOf(mid, "b~1")).not.toHaveProperty("clip")
     expect(markOf(mid, "b")?.clip).toEqual(cut)
-    for (const id of ["ic", "im", "fillAppear", "deg"]) {
-      expect(markOf(mid, `${id}~from`)?.paint?.opacity, id).toBeCloseTo(0.5, 9)
-    }
+    for (const id of ["ic", "im", "deg"]) expect(markOf(mid, `${id}~1`)?.paint?.opacity, id).toBeCloseTo(0.5, 9)
     expect(isValidScene(mid)).toBe(true)
   })
 
-  it("fades one gradient into another", () => {
-    const gradient = (angle: number) => ({
-      _tag: "LinearGradient" as const,
-      angle,
-      stops: [{ offset: 0, color: "#000000" }, { offset: 1, color: "#ffffff" }]
-    })
-    const defs = { fills: { up: gradient(0), across: gradient(90) } }
-    const filled = (fill: string) => scene([rect("r", { paint: { fill } })], { defs })
-    const mid = Transition.between(filled("up"), filled("across"), linear).sample(25)
-    expect(Array.map(mid.marks, (m) => [m.id, m.paint])).toEqual([
-      ["r~from", { fill: "up", opacity: 0.75 }],
-      ["r", { fill: "across", opacity: 0.25 }]
-    ])
+  it("brings in a fill that appears on the one mark", () => {
+    const filled = (fill: string) => scene([rect("r", { paint: { fill } })])
+    const mid = Transition.between(filled("none"), filled("#ff0000"), linear).sample(25)
+    expect(Array.map(mid.marks, (m) => [m.id, m.paint])).toEqual([["r", { fill: "rgba(255, 0, 0, 0.25)" }]])
   })
 
   it("takes a key written as undefined like one that is left out", () => {
@@ -471,7 +460,6 @@ describe("Transition: names, groups and the reduced form", () => {
         rect("stay", { x: 0, group: "root" })
       ],
       {
-        palette: { brand: { light: "#111111" } },
         defs: {
           fills: { grad: gradient(0, "#000000", "#ffffff") },
           effects: { glow: shadow(0, 1, 2, "#000000") }
@@ -483,7 +471,7 @@ describe("Transition: names, groups and the reduced form", () => {
     const to = scene(
       [rect("stay", { x: 100, group: "root" }), rect("leave", { x: 50, role: "decoration" })],
       {
-        palette: { brand: { light: "#eeeeee" }, text: { light: "#223344" } },
+        palette: { text: { light: "#223344" } },
         defs: {
           fills: { grad: gradient(90, "#ff0000", "#0000ff") },
           effects: { glow: shadow(4, 4, 8, "#ff0000") }
@@ -494,23 +482,22 @@ describe("Transition: names, groups and the reduced form", () => {
     )
     const halfway = () => Transition.between(from, to, { ...linear, match: "part" }).sample(50)
 
-    it("keeps the first scene's colours, fills and effects under a name of their own", () => {
+    it("keeps the first scene's fills and effects under a name of their own", () => {
       const mid = halfway()
-      expect(mid.palette["brand~from"]?.light).toBe("#111111")
       expect(mid.defs?.fills?.["grad~from"]).toBeDefined()
       expect(mid.defs?.effects?.["glow~from"]).toBeDefined()
-      expect(markOf(mid, "leave~from")?.paint?.effect).toEqual(["glow~from"])
+      expect(markOf(mid, "leave~1")?.paint?.effect).toEqual(["glow~from"])
       // A renamed fill is no colour, so the palette gets no entry for it.
       expect(Record.has(mid.palette, "grad~from")).toBe(false)
       expect(isValidScene(mid)).toBe(true)
     })
 
-    it("keeps a leaving mark in the group it came from, at that group's old place", () => {
+    it("moves a mark that leaves with the group it is in", () => {
       const mid = halfway()
-      expect(markOf(mid, "leave~from")?.group).toBe("child~from")
-      expect(groupOf(mid, "child~from")?.parent).toBe("root~from")
-      expect(groupOf(mid, "root~from")?.pose).toEqual({ x: 5 })
+      expect(Array.map(mid.groups ?? [], (g) => g.id)).toEqual(["root", "child"])
       expect(groupOf(mid, "root")?.pose).toEqual({ x: 15 })
+      expect(groupOf(mid, "child")?.parent).toBe("root")
+      expect(markOf(mid, "leave~1")?.group).toBe("child")
     })
 
     it("draws a leaving text without a fill in black when only the other scene names a text colour", () => {
@@ -578,7 +565,7 @@ describe("Transition: names, groups and the reduced form", () => {
 
     it("leaves a mark that is the same in both scenes as it is, whatever its kind", () => {
       const frame = quarter()
-      for (const id of ["r-same", "e-same", "p-same", "t-same", "i-same", "m-same", "imgZero"]) {
+      for (const id of ["r-same", "e-same", "p-same", "t-same", "i-same", "m-same", "imgZero", "nanTx"]) {
         expect(markOf(frame, id)?.paint?.opacity ?? 1, id).toBe(1)
         expect(Array.filter(frame.marks, (m) => String.startsWith(m.id, id)), id).toHaveLength(1)
       }
@@ -587,21 +574,21 @@ describe("Transition: names, groups and the reduced form", () => {
     it("fades a mark from its old place to its new one instead of moving it", () => {
       const frame = quarter()
       expect(markOf(frame, "moved")?.paint?.opacity).toBeCloseTo(0.25, 9)
-      expect(markOf(frame, "moved~from")?.paint?.opacity).toBeCloseTo(0.75, 9)
-      expect([markOf(frame, "turned~from")?.pose?.rotate, markOf(frame, "turned")?.pose?.rotate]).toEqual([0, 360])
+      expect(markOf(frame, "moved~1")?.paint?.opacity).toBeCloseTo(0.75, 9)
+      expect([markOf(frame, "turned~1")?.pose?.rotate, markOf(frame, "turned")?.pose?.rotate]).toEqual([0, 360])
       expect(groupOf(frame, "g")?.pose).toEqual({ x: 80 })
     })
 
-    it("fades a mark whose corners changed, or whose transform cannot be read", () => {
+    it("fades a mark whose corners changed", () => {
       const frame = quarter()
-      for (const id of ["radDiff", "imgRad", "nanTx"]) expect(markOf(frame, `${id}~from`), id).toBeDefined()
+      for (const id of ["radDiff", "imgRad"]) expect(markOf(frame, `${id}~1`), id).toBeDefined()
     })
 
     it("fades a path that is filled by another rule", () => {
       const star = (fillRule: "nonzero" | "evenodd") =>
         scene([path("star", { contours: [{ points: [0, 0, 10, 0, 20, 0, 30, 30], closed: true }], fillRule })])
       const reduced = Transition.reduced(Transition.between(star("nonzero"), star("evenodd"), linear))
-      expect(Array.map(reduced.sample(50).marks, (m) => m.id)).toEqual(["star~from", "star"])
+      expect(Array.map(reduced.sample(50).marks, (m) => m.id)).toEqual(["star~1", "star"])
     })
 
     it("lasts as long as the full one, and is at its end once the fade is over", () => {

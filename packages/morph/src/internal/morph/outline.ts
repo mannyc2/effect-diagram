@@ -293,6 +293,20 @@ const countFor = (a: Scene.Contour, b: Scene.Contour, resample: number): number 
   return Math.max(loops ? Number.clamp(room, { minimum: 1, maximum: SEGMENTS }) : 0, sa, sb)
 }
 
+/**
+ * `b` with each open contour run whichever way round puts its points nearest those of the one it meets in `a`, where
+ * they are as many: for a line that becomes another one, whose start answers to nothing of the first's.
+ */
+export const turnedTo = (a: Scene.Outline, b: Scene.Outline): Scene.Outline => ({
+  ...b,
+  contours: Array.map(b.contours, (c, k) => {
+    const met = a.contours[k]
+    return met === undefined || met.closed || c.closed || met.points.length !== c.points.length
+      ? c
+      : { ...c, points: fit(met.points, c.points, false) }
+  })
+})
+
 /** A contour of as many points, all in the middle of `c`'s corners: a hole that grows from nothing. */
 const collapsed = (c: Scene.Contour): Scene.Contour => {
   const p = c.closed ? closeExplicitly(c.points) : c.points

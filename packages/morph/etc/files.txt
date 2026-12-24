@@ -28,6 +28,4 @@ dist/internal/morph/pair.d.ts
 dist/internal/morph/pair.js
 dist/internal/morph/text.d.ts
 dist/internal/morph/text.js
-dist/internal/morph/tween.d.ts
-dist/internal/morph/tween.js
 package.json

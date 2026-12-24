@@ -288,7 +288,7 @@ describe("a board, driven by TestSession", () => {
           Array.flatMap(
             f.marks,
             (m) =>
-              (m.id === "cards/docs#box" || m.id === "cards/docs#box~from") && isRect(m)
+              (m.id === "cards/docs#box" || m.id === "cards/docs#box~1") && isRect(m)
                 ? [Formatter.format({ x: m.x, y: m.y, width: m.width, height: m.height })]
                 : []
           )

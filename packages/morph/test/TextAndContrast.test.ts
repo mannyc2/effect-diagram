@@ -566,7 +566,7 @@ describe("Morph & Transition: WCAG contrast guard for fading and effect-split te
     ])
     const mid = Transition.between(carded("#ffffff", "#000000"), glowing, { ...linear, contrast: hold }).sample(50)
     const under = resolveRgb(mid, markOf(mid, "card")?.paint?.fill)!
-    for (const id of ["label~from", "label"]) {
+    for (const id of ["label~1", "label"]) {
       const paint = markOf(mid, id)?.paint
       expect(paint?.opacity, id).toBeCloseTo(0.5, 9)
       expect(wcagContrast(resolveRgb(mid, paint?.fill)!, under, 1), id).toBeGreaterThanOrEqual(4.5 - SLACK)

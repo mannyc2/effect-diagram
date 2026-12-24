@@ -12,22 +12,17 @@ import { meanAt, type Means, meansOf } from "./mean.ts"
 
 type Mark = Scene.Mark
 
-/** A mark one state holds under a key: the mark, the state's weight and the state's place among the states. */
-export type Held = readonly [mark: Mark, weight: number, state: number]
+/** A mark one state holds under a key: the mark, and the state's place among the states. */
+export type Held = readonly [mark: Mark, state: number]
 
-/** Whether the held marks cross-fade: every one a text, and some two not one text (`Scene.alike`). */
-export const crossfades = (present: ReadonlyArray<Held>): boolean => {
-  const texts = Array.filter(Array.map(present, ([m]) => m), Scene.isText)
-  const [first] = texts
-  return first !== undefined && texts.length === present.length && !Array.every(texts, Scene.alike(first))
-}
-
-/** The held texts in kinds, each kind the texts that are one text, in the order each kind first appears. */
-export const kindsOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArray<Held>> => {
+/** The held marks in kinds, each those that blend into its first, in the order each kind first appears. */
+export const kindsOf = (
+  present: ReadonlyArray<Held>,
+  blends: (a: Held, b: Held) => boolean
+): ReadonlyArray<ReadonlyArray<Held>> => {
   const kinds: Array<Array<Held>> = []
   for (const held of present) {
-    const [m] = held
-    const kind = Array.findFirst(kinds, ([first]) => first !== undefined && Scene.alike(first[0], m))
+    const kind = Array.findFirst(kinds, ([first]) => first !== undefined && blends(first, held))
     if (Option.isSome(kind)) kind.value.push(held)
     else kinds.push([held])
   }
@@ -87,14 +82,14 @@ const closedUp = (
   return lineHeight >= 0 ? { ...t.font, lineHeight } : undefined
 }
 
-/** A copy of a text drawn under another name: drawn, but not pressed, matched, read or followed as what it draws. */
-export const asCopy = (t: Scene.Text, id: string): Scene.Text => {
+/** A copy of a mark drawn under another name: drawn, but not pressed, matched, read or followed as what it draws. */
+export const asCopy = (t: Mark, id: string): Mark => {
   const { key: _y, label: _l, link: _k, part: _p, parts: _ps, row: _r, ...rest } = t
   return { ...rest, id }
 }
 
-/** `t` under `id` as the text its key draws: what `main` draws, matches by, reads as and opens, and no copy's. */
-export const asMain = (t: Scene.Text, id: string, main: Mark): Scene.Text => ({
+/** `t` under `id` as the mark its key draws: what `main` draws, matches by, reads as and opens, and no copy's. */
+export const asMain = (t: Mark, id: string, main: Mark): Mark => ({
   ...asCopy(t, id),
   ...(main.part !== undefined && { part: main.part }),
   ...(main.parts !== undefined && { parts: main.parts }),

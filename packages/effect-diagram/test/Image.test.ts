@@ -257,7 +257,7 @@ describe("Motion", () => {
   it("cross-fades to another picture", () => {
     const marks = halfway(image({ href: "https://example.test/dog.png" }))
     expect(Array.map(marks, (m) => [m.id, isImage(m) ? m.href : "", m.paint?.opacity])).toEqual([
-      ["photo~from", "https://example.test/cat.png", 0.5],
+      ["photo~1", "https://example.test/cat.png", 0.5],
       ["photo", "https://example.test/dog.png", 0.5]
     ])
   })

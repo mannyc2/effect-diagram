@@ -39,7 +39,7 @@ import {
 import { type Holding, holdingOf, type TransformOptions, transformsOf } from "./held.ts"
 import { defined } from "./marks.ts"
 import { meanAt, type Means, meansOf } from "./mean.ts"
-import { type Contrast, guard, type Guarded, namer, paintsOf } from "./paint.ts"
+import { type Contrast, groundsOf, guard, type Guarded, namer, paintsOf } from "./paint.ts"
 import { keyOf, type Matching } from "./pair.ts"
 import { asCopy, asMain, type Held } from "./text.ts"
 
@@ -209,13 +209,9 @@ export const lineUp = (
   const lightest = Array.reverse(live)
   const palette = Array.reduce(lightest, {}, (p, i) => ({ ...p, ...states[i]?.palette }))
   // Reading names no mix, so what it would name them in is never read.
-  const slots = slotsIn(keys, {
-    states,
-    ranked,
-    options,
-    paints: paintsOf(states, palette, new Map()),
-    colours: new Map()
-  })
+  const paints = paintsOf(states, palette, new Map())
+  const grounds = options.guarded ? Array.map(states, (s) => groundsOf(s.marks, paints.isToken)) : []
+  const slots = slotsIn(keys, { states, ranked, options, paints, grounds, colours: new Map() })
   const idsOf = (scenes: ReadonlyArray<Scene.Scene>) =>
     new Set(Array.flatMap(scenes, (s) => Array.map(s.marks, (m) => m.id)))
   const own = idsOf([top])

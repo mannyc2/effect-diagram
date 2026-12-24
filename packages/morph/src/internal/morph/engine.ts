@@ -17,18 +17,19 @@ import { type Geometry, geometryOf, identity, sameCounts, type Shape, tidy } fro
 import { meanAt, type Means, meansOf } from "./mean.ts"
 import { alignMany, fitsAsWritten, turnedTo } from "./outline.ts"
 import {
-  background,
   BLACK,
   drawnAs,
   type Ends,
   floorsOf,
+  type Ground,
   type Guarded,
   inkIn,
   mixingOf,
   type Paints,
   sameSwatch,
   seen,
-  type Space
+  type Space,
+  standsOn
 } from "./paint.ts"
 import { boxesOf, type Held, kindsOf, laidIn, mixedBox } from "./text.ts"
 
@@ -94,6 +95,8 @@ export interface Reading {
   readonly ranked: ReadonlyArray<number>
   readonly options: Shaping
   readonly paints: Paints
+  /** What each state's texts can stand on, where the contrast guard will ask. */
+  readonly grounds: ReadonlyArray<ReadonlyArray<Ground>>
   readonly colours: Map<string, Colour>
 }
 
@@ -349,10 +352,9 @@ const fillIn = (m: Mark, state: number, paints: Paints): string | undefined => {
 }
 
 /** Each state's own contrast for a text (`Slot.ends`): its colour as that state's palette reads it, light and dark. */
-const endsOf = (present: ReadonlyArray<Held>, { paints, states }: Reading): Ends =>
+const endsOf = (present: ReadonlyArray<Held>, { grounds, paints, states }: Reading): Ends =>
   Array.flatMap(present, ([p, i]) => {
-    const marks = states[i]?.marks ?? []
-    const under = background(marks, marks.indexOf(p), paints.isToken)
+    const under = standsOn(grounds[i] ?? [], p, states[i]?.marks.indexOf(p) ?? -1)
     const bg = under === undefined ? undefined : paints.swatchIn(i, under)
     const fill = fillIn(p, i, paints)
     const s = fill === undefined ? undefined : paints.swatchIn(i, fill)

@@ -133,28 +133,27 @@ export const mixingOf = (
   }
 }
 
-/**
- * The fill of the shape a text stands on: the nearest earlier shape whose fill is a written colour or a palette token
- * and whose box holds the text's middle.
- */
-export const background = (
-  marks: ReadonlyArray<Mark>,
-  i: number,
-  tokens: (k: string) => boolean
-): string | undefined => {
-  const t = marks[i]
-  if (t === undefined) return undefined
-  const middle = Geometry.center(Scene.bounds([t]))
-  // The nearest shape below is the first found walking back from the text.
-  for (let j = i - 1; j >= 0; j--) {
-    const m = marks[j]
-    const fill = m?.paint?.fill
-    if (m === undefined || Scene.isText(m) || fill === undefined || !(tokens(fill) || reads(fill))) {
-      continue
-    }
-    if (Geometry.contains(Scene.bounds([m]), middle)) return fill
-  }
-  return undefined
+/** A shape a text can stand on: its fill (a written colour or a palette token), its place in the order, and its box. */
+export interface Ground {
+  readonly fill: string
+  readonly at: number
+  readonly box: Scene.Box
+}
+
+/** The shapes among some marks a text can stand on, the last drawn first: each measured once, for all their texts. */
+export const groundsOf = (marks: ReadonlyArray<Mark>, tokens: (k: string) => boolean): ReadonlyArray<Ground> =>
+  Array.reverse(Array.flatMap(marks, (m, at): ReadonlyArray<Ground> => {
+    const fill = m.paint?.fill
+    return Scene.isText(m) || fill === undefined || !(tokens(fill) || reads(fill))
+      ? []
+      : [{ fill, at, box: Scene.bounds([m]) }]
+  }))
+
+/** The fill of the shape a text, the mark at `i`, stands on: the nearest before it whose box holds the text's middle. */
+export const standsOn = (grounds: ReadonlyArray<Ground>, text: Mark, i: number): string | undefined => {
+  const middle = Geometry.center(Scene.bounds([text]))
+  const under = Array.findFirst(grounds, ({ at, box }) => at < i && Geometry.contains(box, middle))
+  return Option.getOrUndefined(under)?.fill
 }
 
 /** The contrast of two colours, 1 when either does not read. */
@@ -356,12 +355,12 @@ export const guard = (
 ): ReadonlyArray<Mark> => {
   if (texts.size === 0) return marks
   let fresh: ((id: string) => string) | undefined
-  const tokens = (k: string) => paints.isToken(k) || paints.swatchOf(k) !== undefined
+  const grounds = groundsOf(marks, (k) => paints.isToken(k) || paints.swatchOf(k) !== undefined)
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
     const g = Scene.isText(m) ? texts.get(m.id) : undefined
     // A text the frame does not draw yet (or any more) reads as nothing: no colour to hold.
     if (g === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
-    const fill = background(marks, i, tokens)
+    const fill = standsOn(grounds, m, i)
     if (fill === undefined) return [m]
     const under = bothOf(fill, paints)
     const ink = Scene.inkOf(m) ?? BLACK

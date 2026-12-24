@@ -2,7 +2,7 @@
  * What the library says of its own work when asked, as data: the categories a sink takes (a bitmask, checked with one
  * `&` where the work is done), the sink itself, and every event's Schema, one tagged union. Plain code takes an
  * optional `sink` read once from `Observe.Current` at the Effect boundary it runs under, and makes an event only
- * behind `sink !== undefined && (sink.mask & CATEGORY) !== 0`: with no sink, the check is one comparison and nothing
+ * for a sink that takes it (`taking(sink, CATEGORY)?.emit(…)`): with no sink, the check is one comparison and nothing
  * is allocated.
  *
  * An event carries no time and no trace of its own: the sink stamps each as it takes it (`FlightRecorder`, by its

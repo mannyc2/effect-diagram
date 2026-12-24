@@ -152,7 +152,8 @@ export const paint = (
   sink?: Observe.Sink
 ): Scene.Scene => {
   if (styles.rules.length === 0 && !styles.owned) return scene
-  if (sink !== undefined && (sink.mask & Observe.MATCH) !== 0) traceRules(sink, scene.marks, styles, look, draws)
+  const told = Observe.taking(sink, Observe.MATCH)
+  if (told !== undefined) traceRules(told, scene.marks, styles, look, draws)
   const skip = Array.filter(draws, (f) => !Array.some(SHAPING, (k) => k === f))
   const own = (m: Scene.Mark): Look.Style => {
     const s = styles(m.part, m.role)

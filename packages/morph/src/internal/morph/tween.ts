@@ -465,8 +465,9 @@ interface Watch {
 }
 
 /** A watch over a build, under a sink that takes `MATCH` or `WIDE`; none under any other, which makes nothing. */
-const watching = (sink: Observe.Sink | undefined): Watch | undefined => {
-  if (sink === undefined || (sink.mask & (Observe.MATCH | Observe.WIDE)) === 0) return undefined
+const watching = (given: Observe.Sink | undefined): Watch | undefined => {
+  const sink = Observe.taking(given, Observe.MATCH | Observe.WIDE)
+  if (sink === undefined) return undefined
   const now = Observe.clockOf(sink)
   return {
     sink,

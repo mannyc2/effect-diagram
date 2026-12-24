@@ -263,9 +263,8 @@ const say = <M>(
   drawn: number,
   scale = 1,
   changes: Patch.Patch = []
-): void => {
-  if (sink === undefined || (sink.mask & Observe.PASS) === 0) return
-  sink.emit({
+): void =>
+  Observe.taking(sink, Observe.PASS)?.emit({
     _tag: "FitRung",
     rung: k,
     form: rung.form.name,
@@ -274,15 +273,15 @@ const say = <M>(
     ...(scale === 1 ? {} : { scale }),
     ...(changes.length === 0 ? {} : { patch: patchOf(changes) })
   })
-}
 
 /**
  * Says whether an attempt laid out starts from the last drawing (`CacheOp` of `fit/previous`: a hit when it drew it),
  * when there is one and the sink takes `CACHE`.
  */
 const sayPrevious = <M>({ options, sink }: Ladder<M>, { name, previous }: Attempt<M>): void => {
-  if (sink === undefined || (sink.mask & Observe.CACHE) === 0 || options.previous === undefined) return
-  sink.emit({ _tag: "CacheOp", cache: "fit/previous", op: previous === undefined ? "miss" : "hit", key: name })
+  if (options.previous === undefined) return
+  const op = previous === undefined ? "miss" : "hit"
+  Observe.taking(sink, Observe.CACHE)?.emit({ _tag: "CacheOp", cache: "fit/previous", op, key: name })
 }
 
 /**

@@ -323,9 +323,15 @@ const quietly = <A>(told: () => A): A | undefined => {
 /** A flight recorder (`FlightRecorder`): the last `capacity` events (4096), stamped by `now` (the live clock). */
 export const ringBuffer = (options?: RingOptions): FlightRecorder => new FlightRecorder(options)
 
-/** Whether `sink` takes events of `category`: false for none. The inline check, as a function. */
-export const enabled = (sink: Sink | undefined, category: number): sink is Sink =>
-  sink !== undefined && (sink.mask & category) !== 0
+/**
+ * `sink` where it takes events of `category`, else none, so an event is made only for a sink that takes it:
+ * `taking(sink, PASS)?.emit({ … })`.
+ */
+export const taking = (sink: Sink | undefined, category: number): Sink | undefined =>
+  sink !== undefined && (sink.mask & category) !== 0 ? sink : undefined
+
+/** Whether `sink` takes events of `category`: false for none. */
+export const enabled = (sink: Sink | undefined, category: number): sink is Sink => taking(sink, category) !== undefined
 
 /**
  * `sink` bound to a span: each event it is handed without a span of its own is given `link`'s. Made once at a

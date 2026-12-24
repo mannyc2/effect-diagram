@@ -7,7 +7,6 @@
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Units from "@effect-diagram/scene/Units"
-import type * as Clock from "effect/Clock"
 import * as Option from "effect/Option"
 
 /** A frame's length at 60 frames a second, ms: the budget of a frame clock that keeps no rate (a display's frames). */
@@ -19,27 +18,23 @@ export const budgetOf = (fps: Units.Fps | undefined): number =>
     ? DEFAULT_BUDGET_MS
     : Option.match(Units.fpsRatio(fps), { onNone: () => DEFAULT_BUDGET_MS, onSome: ([num, den]) => (1000 * den) / num })
 
-/** The `Clock`'s time in ms, finer than a millisecond where the clock keeps nanoseconds. */
-export const millisOf = (clock: Clock.Clock): number => Number(clock.currentTimeNanosUnsafe()) / 1_000_000
-
 /**
  * A tick of a paced frame clock, told: frame `frame` of the clock's own schedule, `skipped` frames past since the tick
- * before (each due while the stream was not read), now by `clock`, `last` the tick before's time (the start's, for the
- * first), `ideal` frame `frame`'s time on the schedule unrounded, both read by `millisOf(clock)` as the tick is (a start
- * by the whole ms would put its fraction of a ms in every drift). Its drift is how far the tick is from `ideal`, which
+ * before (each due while the stream was not read), drawn `at`, `last` the tick before's time (the start's, for the
+ * first), `ideal` frame `frame`'s time on the schedule unrounded, all read by `Observe.nowOf` the clock (a start by the
+ * whole ms would put its fraction of a ms in every drift). Its drift is how far the tick is from `ideal`, which
  * a clock that works each frame's time out from the start does not let add up: rounding to the clock's grain, a
  * sleep that wakes late. Returns the tick's time, the next tick's `last`.
  */
 export const ticked = (
   sink: Observe.Sink,
-  clock: Clock.Clock,
+  at: number,
   budgetMs: number,
   frame: number,
   skipped: number,
   last: number,
   ideal: number
 ): number => {
-  const at = millisOf(clock)
   sink.emit({
     _tag: "MotionFrame",
     source: "frameclock",
@@ -70,7 +65,8 @@ export type Kind = "tick" | "cut" | undefined
  */
 export interface PlayMeter {
   readonly sink: Observe.Sink
-  readonly clock: Clock.Clock
+  /** The `Clock`'s time in ms (`Observe.nowOf`). */
+  readonly now: () => number
   readonly budgetMs: number
   playing: boolean
   /** When the play began, ms on the `Clock`. */
@@ -91,10 +87,10 @@ export interface PlayMeter {
   rate: number
 }
 
-/** A meter for a player under `sink`, on `clock`, at the frame clock's rate (`FrameClockService.fps`). */
-export const playMeter = (sink: Observe.Sink, clock: Clock.Clock, fps: Units.Fps | undefined): PlayMeter => ({
+/** A meter for a player under `sink`, timed by `now`, at the frame clock's rate (`FrameClockService.fps`). */
+export const playMeter = (sink: Observe.Sink, now: () => number, fps: Units.Fps | undefined): PlayMeter => ({
   sink,
-  clock,
+  now,
   budgetMs: budgetOf(fps),
   playing: false,
   startedAt: 0,
@@ -137,18 +133,21 @@ const tick = (meter: PlayMeter, now: number): void => {
   meter.last = now
   meter.dropped += dropped
   meter.frames++
-  if ((meter.sink.mask & Observe.INTERACTIVE) !== 0) {
-    meter.sink.emit({
-      _tag: "MotionFrame",
-      source: "player",
-      frame: meter.frames - 1,
-      dtMs: dt,
-      budgetMs: b,
-      dropped,
-      driftMs: meter.driftMs
-    })
-  }
+  framed(meter, dt, dropped)
 }
+
+/** The frame just counted, told: `dtMs` since the last, the frames dropped before it, whether an interrupt drew it. */
+const framed = (meter: PlayMeter, dtMs: number, dropped: number, interrupted = false): void =>
+  Observe.taking(meter.sink, Observe.INTERACTIVE)?.emit({
+    _tag: "MotionFrame",
+    source: "player",
+    frame: meter.frames - 1,
+    dtMs,
+    budgetMs: meter.budgetMs,
+    dropped,
+    driftMs: meter.driftMs,
+    ...(interrupted ? { interrupted } : {})
+  })
 
 /**
  * An interrupt at `now`: the frame it draws (the scene on screen, what plays next starting from it) told as
@@ -158,26 +157,14 @@ const cut = (meter: PlayMeter, now: number, carried: boolean): void => {
   meter.interrupts++
   if (carried) meter.carried++
   meter.frames++
-  if ((meter.sink.mask & Observe.INTERACTIVE) !== 0) {
-    meter.sink.emit({
-      _tag: "MotionFrame",
-      source: "player",
-      frame: meter.frames - 1,
-      dtMs: now - meter.last,
-      budgetMs: meter.budgetMs,
-      dropped: 0,
-      driftMs: meter.driftMs,
-      interrupted: true
-    })
-  }
+  framed(meter, now - meter.last, 0, true)
 }
 
 /** The play under way ends at `now`, settled, paused or closed: its wide event, with all it counted. */
 export const end = (meter: PlayMeter, now: number, outcome: string): void => {
   if (!meter.playing) return
   meter.playing = false
-  if ((meter.sink.mask & Observe.WIDE) === 0) return
-  meter.sink.emit({
+  Observe.taking(meter.sink, Observe.WIDE)?.emit({
     _tag: "WideEvent",
     unit: "motion/player",
     ms: now - meter.startedAt,
@@ -203,7 +190,7 @@ export const end = (meter: PlayMeter, now: number, outcome: string): void => {
  * to): a frame clock that wakes late, or a frame that takes long, shows in the frames' time and drift.
  */
 export const saw = (meter: PlayMeter, from: Played["status"], next: Played, drawn: boolean, kind: Kind): void => {
-  const now = millisOf(meter.clock)
+  const now = meter.now()
   if (from !== "playing" && next.status === "playing") begin(meter, now)
   meter.timeMs = next.timeMs
   meter.durationMs = next.timeline.durationMs
@@ -229,10 +216,6 @@ export interface Replan {
   readonly problems: number
 }
 
-/** A live line's replan, told as a `motion/replan` wide event, `ms` the planning's time by the sink's clock. */
-export const replanned = (sink: Observe.Sink, ms: number, replan: Replan): void =>
-  sink.emit({ _tag: "WideEvent", unit: "motion/replan", ms, ok: true, fields: { ...replan } })
-
 /** A live line's replan that did not finish: the messages its batch held, and how it ended. */
 export interface Unplanned {
   readonly told: number
@@ -241,6 +224,7 @@ export interface Unplanned {
   readonly outcome: "failed" | "died" | "interrupted"
 }
 
-/** A live line's replan that did not finish, told as a `motion/replan` wide event that is not ok. */
-export const unplanned = (sink: Observe.Sink, ms: number, failed: Unplanned): void =>
-  sink.emit({ _tag: "WideEvent", unit: "motion/replan", ms, ok: false, fields: { ...failed } })
+/** A live line's replan as its `motion/replan` wide event: what it did, or how it ended without, in `ms`. */
+export const replanned = (ms: number, ok: boolean, did: Replan | Unplanned): Observe.Event => (
+  { _tag: "WideEvent", unit: "motion/replan", ms, ok, fields: { ...did } }
+)

@@ -42,8 +42,9 @@ export const paced = (fps: Units.Fps): FrameClockService => ({
     const clock = yield* Clock.Clock
     const sink = yield* Observe.bound(Observe.INTERACTIVE)
     const start = clock.currentTimeMillisUnsafe()
-    // Where the schedule starts on the clock the ticks are told by (`Meter.millisOf`), read with `start`.
-    const origin = sink === undefined ? 0 : Meter.millisOf(clock)
+    const at = Observe.nowOf(clock)
+    // Where the schedule starts on the clock the ticks are told by (`at`), read with `start`.
+    const origin = sink === undefined ? 0 : at()
     let last = origin
     return Stream.unfold(0, (i) =>
       Effect.gen(function*() {
@@ -52,8 +53,8 @@ export const paced = (fps: Units.Fps): FrameClockService => ({
         while (start + Math.round(frameTime(k, fps)) < now) k++
         const due = start + Math.round(frameTime(k, fps))
         if (due > now) yield* Effect.sleep(due - now)
-        if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0) {
-          last = Meter.ticked(sink, clock, frameTime(1, fps), k, k - i, last, origin + frameTime(k, fps))
+        if (sink !== undefined) {
+          last = Meter.ticked(sink, at(), frameTime(1, fps), k, k - i, last, origin + frameTime(k, fps))
         }
         return [due, k + 1] as const
       }))

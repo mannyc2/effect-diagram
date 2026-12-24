@@ -245,19 +245,16 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
   const replan = (batch: ReadonlyArray<Told<F>>, next: number) =>
     Effect.suspend(() => {
       if (sink === undefined) return planned(batch, next)
-      const clock = Observe.clockOf(sink)
-      const began = clock()
       const withdrawn = Array.filter(batch, (k) => p.told.includes(k)).length
-      return Effect.onExit(planned(batch, next), (exit) =>
-        Effect.sync(() => {
-          const ms = clock() - began
-          if (Exit.isSuccess(exit)) return exit.value === undefined ? undefined : Meter.replanned(sink, ms, exit.value)
-          Meter.unplanned(sink, ms, {
-            told: batch.length - withdrawn,
-            withdrawn,
-            outcome: Cause.hasInterruptsOnly(exit.cause) ? "interrupted" : Cause.hasDies(exit.cause) ? "died" : "failed"
-          })
-        }))
+      return Observe.told(planned(batch, next), sink, (exit, ms) => {
+        if (Exit.isSuccess(exit)) return exit.value === undefined ? [] : Meter.replanned(ms, true, exit.value)
+        const outcome = Cause.hasInterruptsOnly(exit.cause)
+          ? "interrupted"
+          : Cause.hasDies(exit.cause)
+          ? "died"
+          : "failed"
+        return Meter.replanned(ms, false, { told: batch.length - withdrawn, withdrawn, outcome })
+      })
     })
 
   /** A host's input that failed, as a Problem at the fact it was for (by its place in the plan): the line plays on. */

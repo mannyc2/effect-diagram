@@ -205,14 +205,15 @@ export const settle = function*(
   relations: ReadonlyArray<Relation>,
   env: Env,
   relay: Relay,
-  sink?: Observe.Sink
+  given?: Observe.Sink
 ): Laying<void> {
+  const sink = Observe.taking(given, Observe.SOLVER)
   link(scope)
   const { frames, ops } = opsOf(scope, relations, Names.index(scope, scope, false))
   for (const op of ops) for (const w of op.writes) claim(w.node, op.id, w.dimension)
   const order = ordered(ops)
   for (let round = 1; order.length > 0; round++) {
-    const before = sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 ? placesOf(order, scope) : undefined
+    const before = sink === undefined ? undefined : placesOf(order, scope)
     const moved = Array.reduce(order, 0, (m, op) => Number.max(m, op.run()))
     yield* replace(scope, relay)
     link(scope)

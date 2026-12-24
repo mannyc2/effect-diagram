@@ -57,12 +57,11 @@ import type { Board } from "../board/boardTypes.ts"
 import * as Commits from "../board/commit.ts"
 import * as Hlc from "../board/hlc.ts"
 import { docOf, issue, type Live, liveOf, tell } from "../board/live.ts"
-import { stopwatch } from "../board/observed.ts"
 import { Origin, type Outgoing } from "../board/persistence.ts"
 import { lookBack } from "../board/rebase.ts"
 import { byTime, decodeEntry, type DiagramEvent, isEvent, keyOf } from "./events.ts"
 import * as Hubs from "./hub.ts"
-import { replay } from "./replay.ts"
+import { replay, synced } from "./replay.ts"
 
 /**
  * How a sync replays: the order it replays a document's events in, as the replica `own` sees them, and whether it
@@ -259,9 +258,8 @@ const reread = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<void>
       (cause) => Effect.as(Effect.logError("BoardEventLog: the event log could not be read", cause), [])
     )
     const unread = Array.filter(entries, (entry) => !s.read.has(entry.idString))
-    const says = sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0
-    const read = decoded(s, unread, says)
-    if (sink !== undefined && says) {
+    const read = decoded(s, unread, sink !== undefined)
+    if (sink !== undefined) {
       const before = s.before ?? (yield* docOf(s.live)).hlc
       s.before = undefined
       yield* pulled(s, sink, before, read)
@@ -359,15 +357,11 @@ const settle = (s: Syncing): Effect.Effect<void> =>
 const pushed = (s: Syncing, held: ReadonlyArray<Outgoing>): Effect.Effect<void> =>
   Effect.gen(function*() {
     const sink = s.sink === undefined || held.length === 0 ? undefined : yield* Observe.bound(Observe.INTERACTIVE)
-    const lap = sink === undefined ? undefined : yield* stopwatch
     yield* Effect.forEach(
       held,
       ({ entry, origin }) => Effect.provideService(Hubs.write(s.hub, s.log, s.document, entry), Origin, origin),
       { concurrency: 1, discard: true }
-    )
-    if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 && lap !== undefined) {
-      sink.emit({ _tag: "EventLogSync", op: "push", entries: held.length, ms: lap() })
-    }
+    ).pipe(synced(sink, () => ({ op: "push", entries: held.length })))
   })
 
 /**
@@ -419,7 +413,7 @@ export const make = (seams: Seams) =>
       seams,
       before: undefined,
       origins: [],
-      sink: sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 ? sink : undefined,
+      sink: Observe.taking(sink, Observe.INTERACTIVE),
       span: { attributes: { document, replica: own }, captureStackTrace: false }
     }
     yield* pushed(s, held)

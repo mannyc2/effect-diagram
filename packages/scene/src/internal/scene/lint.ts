@@ -36,12 +36,13 @@ const LOCATED = 16
  * checked, how many problems it found in all and by code, and where the first of them are.
  */
 export const told = <A extends { readonly problems: ReadonlyArray<Problem.Problem> }>(
-  sink: Observe.Sink | undefined,
+  given: Observe.Sink | undefined,
   unit: string,
   run: () => A,
   checked: (a: A) => Readonly<Record<string, number>>
 ): A => {
-  if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return run()
+  const sink = Observe.taking(given, Observe.WIDE)
+  if (sink === undefined) return run()
   const now = Observe.clockOf(sink)
   const t0 = now()
   const out = run()

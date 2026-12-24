@@ -8,12 +8,12 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import type * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import { type Change, isRejected } from "../board/boardTypes.ts"
 import type { Live } from "../board/live.ts"
-import { stopwatch } from "../board/observed.ts"
 import type { On } from "../board/positions.ts"
 import { apply } from "../board/rebase.ts"
 import { authorOf, byTime, type DiagramEvent, isEvent, SnapshotBody } from "./events.ts"
@@ -60,6 +60,19 @@ export interface Replayed<M> extends On<M> {
 }
 
 /**
+ * A step of the log's work, told to `sink` as an `EventLogSync` of what `said` makes of its answer once it has one: one
+ * that is stopped on the way is not told.
+ */
+export const synced = <A>(
+  sink: Observe.Sink | undefined,
+  said: (a: A) => Omit<Extract<Observe.Event, { readonly _tag: "EventLogSync" }>, "_tag" | "ms">
+) =>
+  Observe.told<A, never>(
+    sink,
+    (exit, ms) => Exit.isSuccess(exit) ? { _tag: "EventLogSync", ...said(exit.value), ms } : []
+  )
+
+/**
  * What a document's events leave, replayed in `order`: from where they start (`startOf`), each patch applied to what
  * the ones before it left and, where `accepts`, asked of the page's `accept` as its author's (`by`; absent, the
  * user's); one that does not apply or that the page refuses is skipped. The look counts as the log's (`restyled`) once
@@ -75,7 +88,6 @@ export const replay = <M, E>(
   sink?: Observe.Sink
 ): Effect.Effect<Replayed<M>> =>
   Effect.gen(function*() {
-    const lap = sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 ? yield* stopwatch : undefined
     const inOrder = Array.sort(events, order)
     const start = startOf(live, inOrder)
     let now: On<M> = start.on
@@ -102,9 +114,9 @@ export const replay = <M, E>(
       }
       now = { model: applied.model, look: applied.look }
     }
-    if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 && lap !== undefined) {
-      sink.emit({ _tag: "EventLogSync", op: "replay", entries: replayed, conflicts: skipped, ms: lap() })
-    }
     const restyled = start.from > 0 || Array.some(inOrder, isLookPatched)
-    return { ...now, restyled }
-  })
+    return { on: { ...now, restyled }, replayed, skipped }
+  }).pipe(
+    synced(sink, ({ replayed, skipped }) => ({ op: "replay", entries: replayed, conflicts: skipped })),
+    Effect.map(({ on }) => on)
+  )

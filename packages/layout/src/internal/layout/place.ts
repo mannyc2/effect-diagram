@@ -348,16 +348,14 @@ export const finishPlaced = (
 }
 
 /** An engine's one round said to the sink (`done`, the nodes it placed) when it takes `SOLVER`. */
-const saidOnce = (sink: Observe.Sink | undefined, engine: string, graph: Graph): void => {
-  if (sink === undefined || (sink.mask & Observe.SOLVER) === 0) return
-  sink.emit({
+const saidOnce = (sink: Observe.Sink | undefined, engine: string, graph: Graph): void =>
+  Observe.taking(sink, Observe.SOLVER)?.emit({
     _tag: "EngineRound",
     engine: `layout/${engine}`,
     phase: "done",
     round: 1,
     value: graph.nodes.length
   })
-}
 
 /**
  * An engine that places in one step, `place`. Under a sink that takes `SOLVER`, read where the run starts, the step

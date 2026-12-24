@@ -20,10 +20,9 @@ import type * as Scope from "effect/Scope"
 import type * as Tracer from "effect/Tracer"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxRef from "effect/TxRef"
-import { stopwatch } from "../board/observed.ts"
 import { type Entry, Origin, type Outgoing } from "../board/persistence.ts"
 import { type DiagramEvent, DiagramEvents, eventOf, keyAt, keyOf, schema } from "./events.ts"
-import { compact } from "./replay.ts"
+import { compact, synced } from "./replay.ts"
 
 /** A board's replica, as the log's stores and syncs know it. */
 export interface Replica {
@@ -109,15 +108,11 @@ const register = (registry: Registry, hub: Hub["Service"]): void => {
  * for the document) takes `Observe.INTERACTIVE`, as an `EventLogSync` (`compact`: the events kept, and its time).
  */
 const compacted = (events: ReadonlyArray<DiagramEvent>, write: (event: DiagramEvent) => Effect.Effect<void>) =>
-  Effect.gen(function*() {
-    const sink = yield* Observe.bound(Observe.INTERACTIVE)
-    const lap = sink === undefined ? undefined : yield* stopwatch
-    const kept = compact(events)
-    yield* Effect.forEach(kept, write, { concurrency: 1, discard: true })
-    if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 && lap !== undefined) {
-      sink.emit({ _tag: "EventLogSync", op: "compact", entries: kept.length, ms: lap() })
-    }
-  })
+  Effect.flatMap(Observe.bound(Observe.INTERACTIVE), (sink) =>
+    Effect.suspend(() => {
+      const kept = compact(events)
+      return Effect.as(Effect.forEach(kept, write, { concurrency: 1, discard: true }), kept.length)
+    }).pipe(synced(sink, (entries) => ({ op: "compact", entries })), Effect.asVoid))
 
 /** The log's compaction of each document's events (`compacted`), written in the order it keeps them. */
 const compaction = (registry: Registry): Layer.Layer<never> =>
@@ -239,16 +234,13 @@ export const write = (
   document: string,
   entry: Entry
 ): Effect.Effect<boolean> =>
-  Effect.flatMap(Observe.bound(Observe.INTERACTIVE), (sink) =>
-    sink === undefined
-      ? written(hub, log, document, entry)
-      : Effect.flatMap(stopwatch, (lap) =>
-        Effect.tap(written(hub, log, document, entry), (took) =>
-          Effect.sync(() => {
-            if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0) {
-              sink.emit({ _tag: "EventLogSync", op: took ? "write" : "reject", entries: 1, ms: lap() })
-            }
-          }))))
+  Effect.flatMap(
+    Observe.bound(Observe.INTERACTIVE),
+    (sink) =>
+      synced<boolean>(sink, (took) => ({ op: took ? "write" : "reject", entries: 1 }))(
+        written(hub, log, document, entry)
+      )
+  )
 
 /**
  * An entry written to the log as its document's event, at its time; whether the log took it. The syncs hear of it

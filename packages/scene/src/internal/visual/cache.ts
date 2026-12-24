@@ -55,8 +55,9 @@ const entriesIn = (kept: ReadonlyMap<number, ReadonlyArray<Entry>>): number =>
  */
 export const make = (env: Store["env"], previous: Store | undefined, retain = true, sink?: Observe.Sink): Store => {
   const same = previous !== undefined && previous.env[0] === env[0] && previous.env[1] === env[1]
-  if (previous !== undefined && !same && sink !== undefined && (sink.mask & Observe.CACHE) !== 0) {
-    sink.emit({ _tag: "CacheOp", cache: "visual/stage1", op: "invalidate", size: entriesIn(previous.next) })
+  if (previous !== undefined && !same) {
+    Observe.taking(sink, Observe.CACHE)
+      ?.emit({ _tag: "CacheOp", cache: "visual/stage1", op: "invalidate", size: entriesIn(previous.next) })
   }
   return { env, previous: same ? previous.next : undefined, next: new Map(), live: retain || same, sink }
 }
@@ -76,12 +77,14 @@ const sizeOf = (l: Laid): number => Array.reduce(l.children, 1, (n, c) => n + si
 
 /** A cache answer told: the node named by its own id when it has one, and for a kept subtree, its size. */
 const tell = (
-  sink: Observe.Sink,
+  store: Store,
   op: "hit" | "miss" | "store" | "clone",
   node: Node,
   prefix: string,
   laid?: Laid
 ): void => {
+  const sink = Observe.taking(store.sink, Observe.CACHE)
+  if (sink === undefined) return
   const id = node.id ?? node.names[0]
   sink.emit({
     _tag: "CacheOp",
@@ -132,15 +135,14 @@ export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string)
     Option.getOrUndefined(Array.findFirst(entries ?? [], (e) => same(e, node, c, prefix)))
   const own = hit(store.next.get(key))
   const found = own ?? hit(store.previous?.get(key))
-  const sink = store.sink
   if (found === undefined) {
-    if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "miss", node, prefix)
+    tell(store, "miss", node, prefix)
     return undefined
   }
-  if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "hit", node, prefix, found.laid)
+  tell(store, "hit", node, prefix, found.laid)
   if (own === undefined) {
     keep(store, key, node, c, prefix, found.laid)
-    if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "clone", node, prefix, found.laid)
+    tell(store, "clone", node, prefix, found.laid)
   }
   return clone(found.laid)
 }
@@ -149,6 +151,5 @@ export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string)
 export const put = (store: Store, node: Node, c: BoxConstraints, prefix: string, laid: Laid): void => {
   if (!keeps(store, node)) return
   keep(store, keyOf(node, c, prefix), node, c, prefix, laid)
-  const sink = store.sink
-  if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "store", node, prefix, laid)
+  tell(store, "store", node, prefix, laid)
 }

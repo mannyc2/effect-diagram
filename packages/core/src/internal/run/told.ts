@@ -57,10 +57,7 @@ export const snapshot = (
   sink: Observe.Sink | undefined,
   stage: "draw/pass" | "draw/paint",
   scene: Scene.Scene
-): void => {
-  if (sink === undefined || (sink.mask & Observe.PASS) === 0) return
-  sink.emit({ _tag: "PassSnapshot", stage, pass: 1, boxes: boxesOf(scene) })
-}
+): void => Observe.taking(sink, Observe.PASS)?.emit({ _tag: "PassSnapshot", stage, pass: 1, boxes: boxesOf(scene) })
 
 /** Why a draw failed: its error's reason (a `DrawError`'s, a `LayoutError`'s), else `defect` or `interrupted`. */
 const whyFailed = (cause: Cause.Cause<unknown>): string =>
@@ -101,9 +98,9 @@ const wideOf = (type: string, tally: Tally, exit: Exit.Exit<Drawn, unknown>, ms:
 
 /**
  * A draw observed: the sink in effect read once, inside the draw's span, and handed to `draw` bound to the span
- * (`Observe.boundIn`, in the one step the fiber is read in); when it takes `WIDE`, the draw's wide event once it ends,
- * however it ends (drawn, failed, died or interrupted), timed by the sink's clock, from what `draw` counts on the tally
- * it is handed. With no sink, `draw` is all there is: one read of the fiber's context.
+ * (`Observe.boundIn`, in the one step the fiber is read in); when it takes `WIDE`, the draw's wide event once it ends
+ * (`Observe.told`), from what `draw` counts on the tally it is handed. With no sink, `draw` is all there is: one read of
+ * the fiber's context.
  */
 export const observing = <M, E, R>(
   type: string,
@@ -112,13 +109,8 @@ export const observing = <M, E, R>(
 ): Effect.Effect<Drawn<M>, E, R> =>
   Effect.withFiber((fiber) => {
     const sink = Observe.boundIn(fiber)
-    if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return draw(sink, undefined)
+    const wide = Observe.taking(sink, Observe.WIDE)
+    if (wide === undefined) return draw(sink, undefined)
     const tally = counted()
-    const now = Observe.clockOf(sink)
-    const began = now()
-    // Told as the draw ends, in the one step `onExit` takes: an interrupted draw is told too, not ok.
-    return Effect.onExitPrimitive(draw(sink, tally), (exit) => {
-      sink.emit(wideOf(type, tally, exit, now() - began))
-      return undefined
-    })
+    return Observe.told(draw(sink, tally), wide, (exit, ms) => wideOf(type, tally, exit, ms))
   })

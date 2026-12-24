@@ -13,7 +13,6 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -148,10 +147,8 @@ const told = <R>(
   check: Effect.Effect<boolean, Broken, R>
 ): Effect.Effect<boolean, Broken, R> =>
   Effect.withFiber((fiber) => {
-    const sink = fiber.getRef(Observe.Current)
-    if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return check
-    const clock = fiber.getRef(Clock.Clock)
-    const start = clock.currentTimeNanosUnsafe()
+    const sink = Observe.boundIn(fiber, Observe.WIDE)
+    if (sink === undefined) return check
     const named = type ?? fiber.getRef(References.TracerSpanAnnotations)["type"]
     let draws = 0
     const counter: Observe.Sink = {
@@ -160,22 +157,25 @@ const told = <R>(
         if (isWideEvent(event) && event.unit === "draw") draws += 1
       }
     }
-    return Effect.onExit(Effect.provideService(check, Observe.Current, Observe.tee([sink, counter])), (exit) => {
-      const ms = Number(clock.currentTimeNanosUnsafe() - start) / 1_000_000
-      const why = Exit.isSuccess(exit) ? undefined : Option.match(Cause.findErrorOption(exit.cause), {
-        onNone: () => Cause.pretty(exit.cause),
-        onSome: (broke) => broke.message
-      })
-      const fields = () => ({
-        law,
-        ...(Predicate.isString(named) && { type: named }),
-        seed,
-        run,
-        draws,
-        ...(why !== undefined && { message: why })
-      })
-      return Observe.wide("law/model", fields, { ms, ok: why === undefined })
-    })
+    return Observe.told(
+      Effect.provideService(check, Observe.Current, Observe.tee([sink, counter])),
+      sink,
+      (exit, ms) => {
+        const why = Exit.isSuccess(exit) ? undefined : Option.match(Cause.findErrorOption(exit.cause), {
+          onNone: () => Cause.pretty(exit.cause),
+          onSome: (broke) => broke.message
+        })
+        const fields = {
+          law,
+          ...(Predicate.isString(named) && { type: named }),
+          seed,
+          run,
+          draws,
+          ...(why !== undefined && { message: why })
+        }
+        return { _tag: "WideEvent", unit: "law/model", ms, ok: why === undefined, fields }
+      }
+    )
   })
 
 const { $is: isResult } = /*#__PURE__*/ Data.taggedEnum<Arbitrary.CheckResult<unknown, Broken>>()

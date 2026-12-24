@@ -14,7 +14,7 @@ import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import { cycleError, millis, parentCycle, parentsOf } from "./solver.ts"
+import { cycleError, parentCycle, parentsOf } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
 export interface Api {
@@ -247,31 +247,21 @@ export const placedOf = (request: Solver.LayoutRequest, out: Out): Solver.Placed
   }
 }
 
-/** `self` as a wide event `unit` to `sink`: its ms by the fiber's clock, whether it succeeded, and `fields`. */
-const timed = <A, E>(self: Effect.Effect<A, E>, sink: Observe.Sink, unit: string, fields: Observe.Attrs) =>
-  Effect.flatMap(millis, (start) =>
-    Effect.onExit(self, (exit) =>
-      Effect.map(millis, (end) => {
-        sink.emit({ _tag: "WideEvent", unit, ms: end - start, ok: Exit.isSuccess(exit), fields })
-      })))
-
 /**
  * One request laid out by ELK and its answer decoded; each step a wide event to `sink` when given (one that takes
  * `WIDE`), with the request's kind, ELK's algorithm and the request's nodes and edges.
  */
 const layout = (api: Api, request: Solver.LayoutRequest, sink: Observe.Sink | undefined) => {
+  const step = <A, E>(self: Effect.Effect<A, E>, unit: string) =>
+    Observe.told(self, sink, (exit, ms) => {
+      const { edges, kind, nodes } = request
+      const fields = { kind, algorithm: ALGORITHMS[kind] ?? "layered", nodes: nodes.length, edges: edges.length }
+      return { _tag: "WideEvent", unit, ms, ok: Exit.isSuccess(exit), fields }
+    })
   const asked = Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure(String(e)) })
-  const decoded = (out: unknown) => Effect.mapError(decode(out), (e) => failure(e.message))
-  if (sink === undefined) return Effect.flatMap(asked, decoded)
-  const fields = {
-    kind: request.kind,
-    algorithm: ALGORITHMS[request.kind] ?? "layered",
-    nodes: request.nodes.length,
-    edges: request.edges.length
-  }
   return Effect.flatMap(
-    timed(asked, sink, "layout/elk/layout", fields),
-    (out) => timed(decoded(out), sink, "layout/elk/decode", fields)
+    step(asked, "layout/elk/layout"),
+    (out) => step(Effect.mapError(decode(out), (e) => failure(e.message)), "layout/elk/decode")
   )
 }
 

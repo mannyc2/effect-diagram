@@ -12,10 +12,11 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Cause from "effect/Cause"
-import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import type { Author } from "./boardTypes.ts"
 
 /** The categories a change's events go to: one of them taken, it is told. */
@@ -98,12 +99,6 @@ export const ran = (tally: Tally): Effect.Effect<void> =>
     if (Option.isSome(meta) && meta.value.attempt > 1) tally.retries += 1
   })
 
-/** A stopwatch on the fiber's clock (a `TestClock` in tests): the ms since it was read. */
-export const stopwatch: Effect.Effect<() => number> = /*#__PURE__*/ Effect.map(Clock.Clock, (clock) => {
-  const start = clock.currentTimeNanosUnsafe()
-  return () => Number(clock.currentTimeNanosUnsafe() - start) / 1_000_000
-})
-
 /** How a change came out, as its events say it. */
 type Came = "committed" | "rebased" | "refused" | "conflict" | "unchanged" | "interrupted" | "died"
 
@@ -129,49 +124,24 @@ const reasonOf = (exit: Exit.Exit<number, Problem.DiagramError>): string | undef
  * and not ok.
  */
 const said = (
-  sink: Observe.Sink,
   request: string,
   tally: Tally,
   exit: Exit.Exit<number, Problem.DiagramError>,
   ms: number
-): void => {
-  const came = cameOf(tally, exit)
+): ReadonlyArray<Observe.Event> => {
+  const { attempt, by, conflicts, ops, retries, rounds, target, version } = tally
+  const outcome = cameOf(tally, exit)
   const reason = reasonOf(exit)
-  const why = reason === undefined ? {} : { reason }
-  if (
-    (sink.mask & Observe.INTERACTIVE) !== 0 &&
-    (came === "committed" || came === "rebased" || came === "refused" || came === "conflict")
-  ) {
-    const { attempt, conflicts, retries, rounds } = tally
-    sink.emit({ _tag: "BoardCommit", attempt, retries, outcome: came, conflicts, rounds, ms, ...why })
-  }
-  if ((sink.mask & Observe.WIDE) !== 0) {
-    sink.emit({
-      _tag: "WideEvent",
-      unit: "board/commit",
-      ms,
-      ok: Exit.isSuccess(exit),
-      fields: {
-        request,
-        outcome: came,
-        attempt: tally.attempt,
-        retries: tally.retries,
-        conflicts: tally.conflicts,
-        rounds: tally.rounds,
-        ...(tally.ops === undefined ? {} : { ops: tally.ops }),
-        ...(tally.target === undefined ? {} : { target: tally.target }),
-        ...(tally.by === undefined ? {} : { by: tally.by }),
-        ...(tally.version === undefined ? {} : { version: tally.version }),
-        ...why
-      }
-    })
-  }
+  const went = { attempt, retries, conflicts, rounds, ...(reason === undefined ? {} : { reason }) }
+  const landed = Record.filter({ ops, target, by, version }, Predicate.isNotUndefined)
+  const fields = { request, outcome, ...went, ...landed }
+  const wide: Observe.Event = { _tag: "WideEvent", unit: "board/commit", ms, ok: Exit.isSuccess(exit), fields }
+  return outcome === "unchanged" || outcome === "interrupted" || outcome === "died"
+    ? [wide]
+    : [{ _tag: "BoardCommit", outcome, ms, ...went }, wide]
 }
 
-/**
- * A change run with a tally (`run`): where a sink takes it, timed by the fiber's clock, and its events handed over once
- * it ends, however it ends.
- */
+/** A change run with a tally (`run`), and told (`said`) where a sink takes it. */
 export const observed = (
   sink: Observe.Sink | undefined,
   request: string,
@@ -179,9 +149,5 @@ export const observed = (
 ): Effect.Effect<number, Problem.DiagramError> =>
   Effect.suspend(() => {
     const tally = fresh()
-    if (sink === undefined) return run(tally)
-    return Effect.flatMap(
-      stopwatch,
-      (lap) => Effect.onExit(run(tally), (exit) => Effect.sync(() => said(sink, request, tally, exit, lap())))
-    )
+    return Observe.told(run(tally), sink, (exit, ms) => said(request, tally, exit, ms))
   })

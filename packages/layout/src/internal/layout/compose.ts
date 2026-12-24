@@ -32,13 +32,11 @@ type Composed = ReturnType<typeof finish>
  * its own frame, staged by its engine).
  */
 const saidLevel = (sink: Observe.Sink | undefined, level: Level, index: number): void => {
-  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
-    const value = level.graph.nodes.length
-    sink.emit({ _tag: "EngineRound", engine: "layout/compose", phase: level.engine.name, round: index, value })
-  }
-  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
-    sink.emit(P.snapshot(`layout/${level.engine.name}`, index, level.graph, level.placed))
-  }
+  const value = level.graph.nodes.length
+  const phase = level.engine.name
+  Observe.taking(sink, Observe.SOLVER)
+    ?.emit({ _tag: "EngineRound", engine: "layout/compose", phase, round: index, value })
+  Observe.taking(sink, Observe.PASS)?.emit(P.snapshot(`layout/${phase}`, index, level.graph, level.placed))
 }
 
 /**
@@ -63,9 +61,7 @@ const settled = (k: K, level: Level, given: Placed, index: number, sink: Observe
  */
 const finished = (k: K, sink: Observe.Sink | undefined): Composed["placed"] => {
   const { placed, problems } = finish(k, sink)
-  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
-    sink.emit(P.snapshot("layout/compose", k.order.length, k.graph, placed))
-  }
+  Observe.taking(sink, Observe.PASS)?.emit(P.snapshot("layout/compose", k.order.length, k.graph, placed))
   return problems.length === 0 ? placed : { ...placed, problems }
 }
 

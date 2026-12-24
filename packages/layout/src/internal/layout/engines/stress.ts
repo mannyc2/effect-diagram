@@ -89,9 +89,9 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink 
       fy[i] = 1
     }
   })
-  const watch: Watch | undefined = sink !== undefined && (sink.mask & Observe.SOLVER) !== 0
-    ? { seen: new Float64Array(n * 2), round: 0 }
-    : undefined
+  const watch: Watch | undefined = Observe.taking(sink, Observe.SOLVER) === undefined
+    ? undefined
+    : { seen: new Float64Array(n * 2), round: 0 }
   return { n, index, size, D, W, x, y, fx, fy, rounds: 0, last: Infinity, unit, sink, watch }
 }
 type State = ReturnType<typeof setup>
@@ -284,9 +284,8 @@ const separate = (s: State, gap: number): void => {
         p[j] = pj
       }
     }
-    if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
-      sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "separate", round: pass, value: pushed })
-    }
+    Observe.taking(sink, Observe.SOLVER)
+      ?.emit({ _tag: "EngineRound", engine: ENGINE, phase: "separate", round: pass, value: pushed })
   }
 }
 
@@ -318,9 +317,7 @@ const advance = (
     watch.seen.set(s.y, s.n)
   }
   const [moved, st] = round(s, graph.rules)
-  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 && watch !== undefined) {
-    tellRound(sink, s, watch, st)
-  }
+  if (sink !== undefined && watch !== undefined) tellRound(sink, s, watch, st)
   const settled = moved < STILL || Math.abs(s.last - st) < SETTLED * s.last || ++s.rounds >= ROUNDS
   s.last = st
   const done = settled ? finish(graph, s, spacing) : undefined

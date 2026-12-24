@@ -257,6 +257,6 @@ export const decider =
   (held: Drag.Held<Diagram.Choice>): Decision => {
     const s = seen(landing, held)
     const decision = rule(s)
-    if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) sink.emit(decided(landing, s, decision))
+    Observe.taking(sink, Observe.WIDE)?.emit(decided(landing, s, decision))
     return decision
   }

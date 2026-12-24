@@ -175,6 +175,9 @@ describe("FlightRecorder", () => {
     expect(Observe.enabled(undefined, Observe.PASS)).toBe(false)
     expect(Observe.enabled(a, Observe.CACHE)).toBe(false)
     expect(Observe.enabled(a, Observe.PASS)).toBe(true)
+    expect(Observe.taking(undefined, Observe.PASS)).toBeUndefined()
+    expect(Observe.taking(a, Observe.CACHE)).toBeUndefined()
+    expect(Observe.taking(a, Observe.PASS)).toBe(a)
   })
 })
 
@@ -228,6 +231,29 @@ describe("the sink in effect", () => {
       sink?.emit(pass0)
       expect(r.snapshot()).toEqual([{ seq: 0, at: 0, trace: span.traceId, span: span.spanId, event: pass0 }])
       expect(sink?.now?.()).toBe(0)
+    }))
+
+  it.effect("told hands a sink what it makes of how work ended, and of the ms it took, also when it is interrupted", () =>
+    Effect.gen(function*() {
+      const r = yield* Observe.make({ mask: Observe.WIDE })
+      const work = Effect.sleep(20).pipe(
+        Observe.told(r, (exit, ms) => [
+          // The recorder takes the wide event, and leaves the other.
+          { _tag: "WideEvent", unit: "work", ms, ok: Exit.isSuccess(exit), fields: {} },
+          pass0
+        ]),
+        Effect.forkChild
+      )
+      const whole = yield* work
+      yield* TestClock.adjust(20)
+      yield* Fiber.join(whole)
+      const cut = yield* work
+      yield* TestClock.adjust(5)
+      yield* Fiber.interrupt(cut)
+      expect(Array.map(r.snapshot(), ({ event }) => event)).toEqual([
+        { _tag: "WideEvent", unit: "work", ms: 20, ok: true, fields: {} },
+        { _tag: "WideEvent", unit: "work", ms: 5, ok: false, fields: {} }
+      ])
     }))
 
   it.effect("layerRecorder puts a recorder in effect and hands it back", () =>

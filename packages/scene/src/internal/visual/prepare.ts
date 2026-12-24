@@ -186,9 +186,8 @@ const staged = function*(node: N.Node, { env, options, retain, sink }: Input): L
   const taken = name(root)
   links(root)
   const out = make(root, env.look, cache, taken)
-  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
-    sink.emit({ _tag: "PassSnapshot", stage: "visual/prepare", pass: 0, boxes: boxesOf(out.scene) })
-  }
+  Observe.taking(sink, Observe.PASS)
+    ?.emit({ _tag: "PassSnapshot", stage: "visual/prepare", pass: 0, boxes: boxesOf(out.scene) })
   return out
 }
 

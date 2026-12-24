@@ -346,11 +346,6 @@ export interface SolveAllOptions {
 /** How many distinct requests `solveAll` has in flight at once when it is not told: solves are compute, not waiting. */
 const IN_FLIGHT = 8
 
-/** The fiber's clock's time, in ms by its monotonic reading (a `TestClock` sets it). */
-export const millis = /*#__PURE__*/ Effect.clockWith((clock) =>
-  Effect.sync(() => Number(clock.monotonicTimeNanosUnsafe()) / 1_000_000)
-)
-
 /** A resolver gathering at most `batch` solves to a batch, else all in flight. */
 const batched = (
   each: RequestResolver.RequestResolver<Solve>,
@@ -387,12 +382,15 @@ const toldResolver = (
     ),
     batch
   )
-  return RequestResolver.around(inner, () => millis, (entries, start) =>
-    Effect.map(millis, (end) => {
-      const lost = Array.filter(entries, (entry) => failed.has(entry.request)).length
-      const fields = { batch: count.batches++, size: entries.length, failed: lost, requests: of, max: batch ?? of }
-      sink.emit({ _tag: "WideEvent", unit: "layout/solver/batch", ms: end - start, ok: lost === 0, fields })
-    }))
+  return RequestResolver.makeWith({
+    ...inner,
+    runAll: (entries, key) =>
+      Observe.told(inner.runAll(entries, key), sink, (_, ms) => {
+        const lost = Array.filter(entries, (entry) => failed.has(entry.request)).length
+        const fields = { batch: count.batches++, size: entries.length, failed: lost, requests: of, max: batch ?? of }
+        return { _tag: "WideEvent", unit: "layout/solver/batch", ms, ok: lost === 0, fields }
+      })
+  })
 }
 
 /** The distinct requests (`Equal.equals`), each where it is first met, and each request's place among them. */

@@ -88,12 +88,13 @@ const told = (
   edge: string,
   search: (tally?: Tally) => Detour | undefined
 ): Detour | undefined => {
-  if (sink === undefined || (sink.mask & Observe.SOLVER) === 0) return search()
-  const rays: Array<number> | undefined = (sink.mask & Observe.PASS) !== 0 ? [] : undefined
+  const out = Observe.taking(sink, Observe.SOLVER)
+  if (out === undefined) return search()
+  const rays: Array<number> | undefined = Observe.taking(sink, Observe.PASS) === undefined ? undefined : []
   const tally: Tally = { tries: 0, weighed: new Set(), rays }
   const found = search(tally)
   const step = { edge, tries: tally.tries, exhausted: found === undefined, obstacles: tally.weighed.size }
-  sink.emit(rays === undefined ? { _tag: "DetourStep", ...step } : { _tag: "DetourStep", ...step, rays })
+  out.emit(rays === undefined ? { _tag: "DetourStep", ...step } : { _tag: "DetourStep", ...step, rays })
   return found
 }
 

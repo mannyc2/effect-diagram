@@ -63,7 +63,7 @@ export interface PlaybackState {
   readonly rate: number
 }
 
-/** What a player reports as it plays: a clip started, a label reached, an interrupt, the end. */
+/** What a player reports as it plays: a clip or a named group started, a label reached, an interrupt, the end. */
 export type PlayerEvent =
   | { readonly _tag: "Started"; readonly clipId: string; readonly timeMs: number }
   | { readonly _tag: "LabelReached"; readonly label: string; readonly timeMs: number }

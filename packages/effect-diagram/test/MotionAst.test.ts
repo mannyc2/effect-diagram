@@ -85,6 +85,49 @@ describe("Building a timeline clip by clip", () => {
   })
 })
 
+describe("A group with a name", () => {
+  const steps: ReadonlyArray<Motion.StepSpec> = [
+    { _tag: "Show", scene: two },
+    {
+      _tag: "Sequence",
+      name: "intro",
+      start: Position.after(50),
+      steps: [
+        { _tag: "Hold", duration: 100 },
+        { _tag: "Parallel", steps: [{ _tag: "Hold", duration: 30 }, { _tag: "Hold", duration: 70 }] }
+      ]
+    },
+    { _tag: "Hold", duration: 10 }
+  ]
+
+  it("has a window of its own, from where it is placed to its last step's end; one without a name has none", () => {
+    expect(Motion.windows(Motion.timeline(steps))).toEqual([
+      { id: "0:show", start: 0, end: 0 },
+      { id: "1:intro", start: 50, end: 220 },
+      { id: "2:hold", start: 50, end: 150 },
+      { id: "3:hold", start: 150, end: 180 },
+      { id: "4:hold", start: 150, end: 220 },
+      { id: "5:hold", start: 220, end: 230 }
+    ])
+    expect(Motion.windows(Motion.fromSpec({ steps }))).toEqual(Motion.windows(Motion.timeline(steps)))
+  })
+
+  it("ends when its show has: one written before the scene it comes from takes its whole transition", () => {
+    const later: Motion.Step = {
+      _tag: "Parallel",
+      name: "later",
+      start: Position.at(100),
+      steps: [{ _tag: "Show", scene: two, transition: { duration: 400 } }]
+    }
+    const tl = Motion.timeline([later, { _tag: "Show", scene: Scene.empty(100, 40), start: Position.at(0) }])
+    expect(Motion.windows(tl)).toEqual([
+      { id: "0:later", start: 100, end: 500 },
+      { id: "1:show", start: 100, end: 500 },
+      { id: "2:show", start: 0, end: 0 }
+    ])
+  })
+})
+
 describe("A clip spec is its node", () => {
   it("draws a decoded spec as the constructors draw the same clips", () => {
     const spec: Motion.Spec = {
@@ -104,6 +147,18 @@ describe("A clip spec is its node", () => {
     const decoded = Motion.fromSpec(spec)
     expect(Motion.windows(decoded)).toEqual(Motion.windows(built))
     for (const t of [0, 60, 120, 260, 330]) expect(decoded.sample(t)).toEqual(built.sample(t))
+  })
+
+  it("refuses a key no step has, by its name, where leaving it out would play something else", () => {
+    const old = {
+      steps: [{ _tag: "Animate", targets: ["a"], keyframes: [{ blur: 2 }], duration: 100, easing: "linear" }]
+    }
+    expect(() => Motion.fromSpec(old as unknown as Motion.Spec)).toThrow(/easing/)
+    // The same steps with the key as it is named play.
+    const renamed: Motion.Spec = {
+      steps: [{ _tag: "Animate", targets: ["a"], keyframes: [{ blur: 2 }], duration: 100, curve: "linear" }]
+    }
+    expect(Motion.fromSpec(renamed).durationMs).toBe(100)
   })
 
   it("checks a spec's times as a constructor checks them", () => {

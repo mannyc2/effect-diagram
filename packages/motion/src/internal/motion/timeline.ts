@@ -17,6 +17,7 @@ import * as Number from "effect/Number"
 import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { framed, intoOf, mapped, shoot, type View, whole, zoomOf } from "./camera.ts"
 import { clamp01, curveOf, nonNeg } from "./curve.ts"
@@ -41,9 +42,9 @@ import {
   copyId,
   type Drawn,
   freshCopyId,
+  isGroup,
   isStep,
-  type Leaf,
-  matchLeaf,
+  matchStep,
   ms,
   type Of,
   picksIn,
@@ -75,8 +76,10 @@ const isOverlay = /*#__PURE__*/ isStep("Overlay")
 const byStart = (a: Pick<Window, "start">, b: Pick<Window, "start">) => a.start - b.start
 
 /** The spots of one kind of step, in order of start. */
-const spotsOf = <L extends Leaf>(spots: ReadonlyArray<Spot>, is: (step: Leaf) => step is L): ReadonlyArray<Spot<L>> =>
-  Array.filter(spots, (s): s is Spot<L> => is(s.step)).sort(byStart)
+const spotsOf = <S extends Motion.Step>(
+  spots: ReadonlyArray<Spot>,
+  is: (step: Motion.Step) => step is S
+): ReadonlyArray<Spot<S>> => Array.filter(spots, (s): s is Spot<S> => is(s.step)).sort(byStart)
 
 /** A window over as it starts: what less motion makes of a move. */
 const atOnce = <W extends Window>(w: W): W => ({ ...w, end: w.start })
@@ -235,11 +238,13 @@ const actsOf = (
     }
     const over = (at: Over["at"], reduced: Over["at"] = () => []) => [Over({ start, end, at, reduced })]
     const nothing = () => []
-    return matchLeaf(spot.step, {
+    return matchStep(spot.step, {
       Show: nothing,
       Hold: nothing,
       Label: nothing,
       Camera: nothing,
+      Parallel: nothing,
+      Sequence: nothing,
       Reveal: enter("reveal"),
       Hide: enter("hide"),
       Animate: ({ composite = "replace", curve, keyframes: frames, overwrite }) => {
@@ -436,6 +441,14 @@ const showsOf = (
   return shows
 }
 
+/** Spots with their ends: a show's as its transition makes it, and so a group's, its last step's. */
+const ended = (spots: ReadonlyArray<Spot>, shows: ReadonlyMap<string, Shown>): ReadonlyArray<Spot> => {
+  const own = Array.map(spots, (s) => ({ ...s, end: shows.get(s.id)?.end ?? s.end }))
+  const endIn = ({ end, path }: Spot): number =>
+    Array.reduce(own, end, (last, s) => (String.startsWith(`${path}/`)(s.path) ? Math.max(last, s.end) : last))
+  return Array.map(own, (s) => (isGroup(s.step) ? { ...s, end: endIn(s) } : s))
+}
+
 /** Where the view goes over a window: to a camera's frame, or home, as a show starts a fresh one. */
 interface Shot extends Window {
   readonly home: boolean
@@ -563,7 +576,7 @@ const score = (
   const plan = place(steps, options.narration ?? [])
   const byId = showsOf(plan.spots, frame, fade)
   const shows = Array.fromIterable(byId.values())
-  const spots = Array.map(plan.spots, (s) => ({ ...s, end: byId.get(s.id)?.end ?? s.end }))
+  const spots = ended(plan.spots, byId)
   const empty = Scene.empty(frame?.width ?? 0, frame?.height ?? 0)
   const settled = (time: number): { readonly scene: Scene.Scene; readonly home: Box } =>
     startedBy(shows, time) ?? shows[0] ?? { scene: empty, home: whole(empty) }

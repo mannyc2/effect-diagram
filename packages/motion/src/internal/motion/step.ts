@@ -48,6 +48,7 @@ const start = /*#__PURE__*/ Schema.optional(PositionSchema)
 const number = /*#__PURE__*/ Schema.optional(Schema.Finite)
 const curve = /*#__PURE__*/ Schema.optional(Look.CurveSpecSchema)
 const color = /*#__PURE__*/ Schema.optional(Schema.String)
+const name = /*#__PURE__*/ Schema.optional(Schema.String)
 const flag = /*#__PURE__*/ Schema.optional(Schema.Boolean)
 
 /** What a step acts on: marks by id, parts by key and groups by id (all a group holds), or a selection of parts. */
@@ -249,6 +250,8 @@ interface Overlay extends Code {
 /** Steps that start together, or take turns by `stagger`, unless one says otherwise; it ends with the last of them. */
 interface Parallel<S, T> {
   readonly _tag: "Parallel"
+  /** Gives the group a place of its own beside its steps': a window (`Motion.windows`) and a player's `Started`. */
+  readonly name?: string | undefined
   readonly start?: Start | undefined
   readonly steps: ReadonlyArray<S>
   readonly stagger?: T | undefined
@@ -257,6 +260,8 @@ interface Parallel<S, T> {
 /** Steps one after another; it ends with the last of them. */
 interface Sequence<S> {
   readonly _tag: "Sequence"
+  /** As a parallel's. */
+  readonly name?: string | undefined
   readonly start?: Start | undefined
   readonly steps: ReadonlyArray<S>
 }
@@ -279,11 +284,13 @@ export type Of<T extends Step["_tag"]> = Extract<Step, { readonly _tag: T }>
 const StepSchema: Schema.Codec<StepSpec, unknown> = /*#__PURE__*/ Schema.Union([
   Leaves,
   /*#__PURE__*/ Schema.TaggedStruct("Parallel", {
+    name,
     start,
     steps: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend(() => StepSchema)),
     stagger
   }),
   /*#__PURE__*/ Schema.TaggedStruct("Sequence", {
+    name,
     start,
     steps: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend(() => StepSchema))
   })
@@ -312,10 +319,12 @@ export const SpecSchema: Schema.Codec<Spec, unknown> = /*#__PURE__*/ Schema.Stru
 })
 
 /** The steps, told apart by tag: take a guard once, where it is used (`isStep("Show")`). */
-const { $is: stepIs } = /*#__PURE__*/ Data.taggedEnum<Step>()
+const { $is: stepIs, $match: stepMatch } = /*#__PURE__*/ Data.taggedEnum<Step>()
 export const isStep: Data.TaggedEnum.Constructor<Step>["$is"] = stepIs
-const { $match: leafMatch } = /*#__PURE__*/ Data.taggedEnum<Leaf>()
-export const matchLeaf: Data.TaggedEnum.Constructor<Leaf>["$match"] = leafMatch
+export const matchStep: Data.TaggedEnum.Constructor<Step>["$match"] = stepMatch
+
+/** Whether a step holds steps: a parallel or a sequence. */
+export const isGroup = (step: Step): step is Of<"Parallel" | "Sequence"> => "steps" in step
 
 // ── Timelines ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -400,7 +409,7 @@ export interface Clip extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [ClipTypeId]: ClipTypeId
   /** The step it is. */
   readonly step: Step
-  /** Its name: what it is (`reveal`, `passingFlash`...); placed, its id is `<n>:<name>`. */
+  /** Its name: what it is (`reveal`, `passingFlash`, `label:<name>`...); placed, its id is `<n>:<name>`. */
   readonly id: string
   /** Its length in ms, alone (a `show` that is a timeline's first lasts no time there). */
   readonly durationMs: number

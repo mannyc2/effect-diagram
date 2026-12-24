@@ -16,7 +16,7 @@ import * as Predicate from "effect/Predicate"
 import type { Position } from "../../Position.ts"
 import { lengthOf, nameOf } from "./place.ts"
 import type * as Motion from "./step.ts"
-import { type Clip, ClipTypeId, ms, type Of, type Step, type Target, type Targets } from "./step.ts"
+import { type Clip, ClipTypeId, isGroup, ms, type Of, type Step, type Target, type Targets } from "./step.ts"
 import { insideOf } from "./timeline.ts"
 import { DURATION } from "./tween.ts"
 
@@ -250,9 +250,16 @@ export const label = (name: string): Clip => make({ _tag: "Label", name })
 /** A clip with a place of its own, which wins over the place it is added at. */
 export const anchored = (clip: Clip, start: Position): Clip => make({ ...clip.step, start })
 
-/** A timeline or a clip as a clip: a timeline's steps where they play in it, counted from where it is placed. */
-export const clipOf = (u: Clip | Motion.Timeline): Clip =>
-  isClip(u) ? u : make({
+/**
+ * A timeline or a clip as a clip: a timeline's steps where they play in it, counted from where it is placed, under the
+ * name `timeline`.
+ */
+export const clipOf = (u: Clip | Motion.Timeline): Clip => {
+  if (isClip(u)) return u
+  const leaves = Array.filter(insideOf(u).spots, ({ step }) => !isGroup(step))
+  return make({
     _tag: "Sequence",
-    steps: Array.map(insideOf(u).spots, ({ start, step }) => ({ ...step, start: { _tag: "At", time: start } }))
+    name: "timeline",
+    steps: Array.map(leaves, ({ start, step }) => ({ ...step, start: { _tag: "At", time: start } }))
   })
+}

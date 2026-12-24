@@ -448,6 +448,30 @@ describe("Motion", () => {
       ])
     }))
 
+  it.effect("a player tells a named group's start, before its first step's", () =>
+    Effect.gen(function*() {
+      const hold = (duration: number): Motion.Step => ({ _tag: "Hold", duration })
+      const chapters = Motion.timeline([
+        { _tag: "Sequence", name: "one", steps: [hold(100)] },
+        { _tag: "Sequence", name: "two", steps: [hold(100), hold(100)] }
+      ])
+      const player = yield* Motion.player(chapters, { autoplay: false })
+      const events: Array<Motion.PlayerEvent> = []
+      yield* Effect.forkScoped(Stream.runForEach(player.events, (e) => Effect.sync(() => events.push(e))))
+      yield* Effect.yieldNow
+      yield* player.play
+      yield* TestClock.adjust(400)
+      yield* player.awaitSettled
+      expect(Array.map(events, (e) => ("clipId" in e ? [e.clipId, e.timeMs] : [e._tag, e.timeMs]))).toEqual([
+        ["0:one", 0],
+        ["1:hold", 0],
+        ["2:two", 100],
+        ["3:hold", 100],
+        ["4:hold", 200],
+        ["Settled", 300]
+      ])
+    }).pipe(Effect.scoped))
+
   it.effect("handles numeric paint lerp, palette conflicts, and out-of-order timelines", () =>
     Effect.gen(function*() {
       const { rail, wide } = yield* charts

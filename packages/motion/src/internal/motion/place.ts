@@ -1,7 +1,8 @@
 /**
  * Placing steps: one walk gives each leaf its id, its window, the names its targets have on the scene showing as it
- * starts and when each takes its turn; and what placing them found. Ids are `<n>:<name>`, numbered in the order the
- * steps give them: two identical steps at one time are two.
+ * starts and when each takes its turn; each group with a name its id and where it starts; and what placing them found.
+ * Ids are `<n>:<name>`, numbered in the order the steps give them, a group before its steps: two identical steps at one
+ * time are two.
  */
 import type * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -14,7 +15,7 @@ import * as String from "effect/String"
 import type { Position } from "../../Position.ts"
 import { nonNeg } from "./curve.ts"
 import { delays, type KeyframeChannel, keyframeChannels } from "./presets.ts"
-import { isStep, type Leaf, type Narration, type Of, type Step, type Targets } from "./step.ts"
+import { isGroup, isStep, type Leaf, type Narration, type Of, type Step, type Targets } from "./step.ts"
 import { durationOf } from "./tween.ts"
 
 export interface Window {
@@ -22,10 +23,10 @@ export interface Window {
   readonly end: number
 }
 
-/** A leaf where it is placed, what it names on the scene showing as it starts, and where it is written. */
-export interface Spot<out L = Leaf> extends Window {
+/** A leaf or a named group where it is placed, what it names on the scene showing as it starts, where it is written. */
+export interface Spot<out S = Step> extends Window {
   readonly id: string
-  readonly step: L
+  readonly step: S
   readonly names: ReadonlyArray<string>
   /** When each of its targets takes its turn, in the order of `names`. */
   readonly turns: ReadonlyArray<Window>
@@ -33,7 +34,7 @@ export interface Spot<out L = Leaf> extends Window {
   readonly path: string
 }
 
-/** Steps placed: each leaf once, the labels, and what placing them found. */
+/** Steps placed: each leaf and named group once, the labels, and what placing them found. */
 export interface Plan {
   readonly spots: ReadonlyArray<Spot>
   readonly labels: ReadonlyMap<string, number>
@@ -60,7 +61,6 @@ const isAnimate = /*#__PURE__*/ isStep("Animate")
 const isAlong = /*#__PURE__*/ isStep("Along")
 const isLabel = /*#__PURE__*/ isStep("Label")
 const isParallel = /*#__PURE__*/ isStep("Parallel")
-const isSequence = /*#__PURE__*/ isStep("Sequence")
 const isCamera = /*#__PURE__*/ isStep("Camera")
 const isOverlay = /*#__PURE__*/ isStep("Overlay")
 const { $match: matchStart } = /*#__PURE__*/ Data.taggedEnum<Position>()
@@ -86,9 +86,11 @@ const selected = (select: Part.Select, scene: Scene.Scene): ReadonlyArray<string
     (m) => m.id
   )
 
-/** A step's name: what it is, as `Clip.id` says (`reveal`, `passingFlash`, `fromSignal`...). */
-export const nameOf = (step: Step): string =>
-  (isOverlay(step) ? step.name : undefined) ?? String.uncapitalize(step._tag)
+/** A step's name, as `Clip.id` says: its own, or what it is (`reveal`, `passingFlash`, `label:intro`...). */
+export const nameOf = (step: Step): string => {
+  if (isLabel(step)) return `label:${step.name}`
+  return (isOverlay(step) || isGroup(step) ? step.name : undefined) ?? String.uncapitalize(step._tag)
+}
 
 /** How long each of a leaf's `count` targets waits for its turn. */
 const waitsOf = (step: Leaf, count: number): ReadonlyArray<number> =>
@@ -100,17 +102,17 @@ const turnOf = (step: Leaf): number =>
 
 /** A step's length in ms, alone: a selection counts as one target, and a group's steps each start where they would. */
 export const lengthOf = (step: Step): number => {
-  if (isSequence(step)) return Array.reduce(step.steps, 0, (n, s) => n + lengthOf(s))
   if (isParallel(step)) {
     const waits = delays(step.steps.length, step.stagger)
     return Math.max(0, ...Array.map(step.steps, (s, i) => (waits[i] ?? 0) + lengthOf(s)))
   }
+  if (isGroup(step)) return Array.reduce(step.steps, 0, (n, s) => n + lengthOf(s))
   const targets = targetsOf(step)
   return turnOf(step) + Math.max(0, ...waitsOf(step, targets !== undefined && isMany(targets) ? targets.length : 1))
 }
 
 /** What a step writes of its targets and how, for two steps replacing the same at once to be told. */
-const writesOf = (step: Leaf) => {
+const writesOf = (step: Step) => {
   const writing = (
     { composite = "replace", overwrite = "none" }: Pick<Of<"Animate">, "composite" | "overwrite">,
     channels: ReadonlyArray<"visibility" | "position" | KeyframeChannel>
@@ -148,12 +150,17 @@ const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> =>
   })
 }
 
-/** Every leaf where it starts and ends, in the order the steps give them, with what placing them found. */
+/**
+ * Every leaf where it starts and ends, in the order the steps give them, with what placing them found. A named group has
+ * only its start: it ends with its steps, some of which are shows, as long as their transitions turn out (`score`).
+ */
 export const place = (steps: ReadonlyArray<Step>, narration: Narration): Plan => {
   const spots: Array<Spot> = []
   const shows: Array<{ readonly start: number; readonly scene: Scene.Scene }> = []
   const labels = new Map<string, number>()
   const problems: Array<Problem.Problem> = []
+  /** The next spot's id. */
+  const idOf = (step: Step): string => `${spots.length}:${nameOf(step)}`
   /** The scene showing at a time, as placed so far. */
   const showing = (time: number): Scene.Scene =>
     (Array.findLast(shows, (s) => s.start <= time).pipe(Option.getOrUndefined) ?? shows[0])?.scene ?? Scene.empty(0, 0)
@@ -199,8 +206,16 @@ export const place = (steps: ReadonlyArray<Step>, narration: Narration): Plan =>
     if (isShow(step)) shows.push({ start, scene: step.scene })
     const turns = Array.map(waitsOf(step, names.length), (wait) => ({ start: start + wait, end: start + wait + turn }))
     const end = Math.max(start + turn, ...Array.map(turns, (t) => t.end))
-    spots.push({ id: `${spots.length}:${nameOf(step)}`, step, names, turns, path, start, end })
+    spots.push({ id: idOf(step), step, names, turns, path, start, end })
     return { start, end, tail: end, label: false }
+  }
+
+  const group = (step: Of<"Parallel" | "Sequence">, start: number, path: string): Placed => {
+    if (step.name !== undefined) {
+      spots.push({ id: idOf(step), step, names: [], turns: [], path, start, end: start })
+    }
+    const waits = isParallel(step) ? delays(step.steps.length, step.stagger) : undefined
+    return walk(step.steps, start, waits, `${path}/steps`)
   }
 
   /** Steps placed from `origin`: each after the one before, or, given `waits`, together, each `waits` ms on. */
@@ -211,11 +226,7 @@ export const place = (steps: ReadonlyArray<Step>, narration: Narration): Plan =>
       const path = `${at}/${i}`
       const own = waits === undefined ? prev.tail : origin + (waits[i] ?? 0)
       const start = step.start === undefined ? own : startOf(step, step.start, { prev, end, origin }, path)
-      const p: Placed = isParallel(step)
-        ? walk(step.steps, start, delays(step.steps.length, step.stagger), `${path}/steps`)
-        : isSequence(step)
-        ? walk(step.steps, start, undefined, `${path}/steps`)
-        : leaf(step, start, path)
+      const p: Placed = isGroup(step) ? group(step, start, path) : leaf(step, start, path)
       end = Math.max(end, p.end)
       if (!p.label) prev = p
     })

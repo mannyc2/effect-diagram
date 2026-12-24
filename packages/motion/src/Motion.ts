@@ -49,6 +49,7 @@ import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
@@ -280,9 +281,17 @@ export const PlayerTypeId: Players.TypeId = Players.TypeId
 /** Whether a value is a clip. Total: any value may be asked. */
 export const isClip: (u: unknown) => u is Clip = Clips.isClip
 
-/** A timeline from its spec, checked against `SpecSchema`: what isn't one throws, as a constructor's options do. */
+const specOf = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.toType(SpecSchema), {
+  errors: "all",
+  onExcessProperty: "error"
+})
+
+/**
+ * A timeline from its spec, checked against `SpecSchema`: what isn't one throws, as a constructor's options do, and so
+ * does a key no step has (a misspelt one would be left out without a word).
+ */
 export const fromSpec = (spec: Spec): Timeline => {
-  Schema.asserts(SpecSchema, spec)
+  Result.getOrThrow(specOf(spec))
   return timeline(spec.steps, { narration: spec.narration, viewport: spec.viewport })
 }
 
@@ -391,7 +400,10 @@ export const add: {
   }
 )
 
-/** Where each step of a timeline was placed: its id (`<n>:<name>`, in order) and the ms it starts and ends at. */
+/**
+ * Where each step of a timeline was placed: its id (`<n>:<name>`, in order) and the ms it starts and ends at. A parallel
+ * or a sequence with a `name` has a window too, before its steps'; a label's time is in `Timeline.labels`.
+ */
 export const windows = (
   timeline: Timeline
 ): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> =>

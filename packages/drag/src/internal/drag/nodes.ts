@@ -8,6 +8,11 @@
  * them); `resolve` keys them by the target before the engine runs it (`Choice<A>`): `Target.keyOf`, else the key a
  * spec gave the state, else its place in the spec. A `vary` and a `between` carry their own id, their place: a
  * continuous state's match id is its combinator's, never its numbers or weights (drag-semantics 4).
+ *
+ * Every modifier (`withFloating`, `onDrop`, ...) is one node, `Modified`, its asks a field each of `Mods`: they hold
+ * for the states under it and no other, so what a match shows, what a drop there lands and what the keyboard offers all
+ * read the same ones (`placedIn`, `Shown.mods`). One more modifier is one more field: how two of it combine (`over`),
+ * and where it is read.
  */
 import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -31,16 +36,12 @@ import {
 } from "./dragTypes.ts"
 import {
   isBetween,
-  isChaining,
   isClosest,
   isCustom,
   isDropTarget,
-  isDuring,
   isFixed,
-  isFloating,
-  isOnDrop,
+  isModified,
   isSwitch,
-  isTransition,
   isVary,
   isWhenFar
 } from "./tags.ts"
@@ -69,6 +70,7 @@ export type Join<M, A> = (from: M, weighted: ReadonlyArray<readonly [M, number]>
 /** A user-defined operator: picks among its children by what it sees (`CustomView`). Plain and total. */
 export interface CustomNode<M, A, L> {
   readonly _tag: "Custom"
+  readonly id: string
   readonly name: string
   readonly nodes: ReadonlyArray<Node<M, A, L>>
   readonly choose: (view: CustomView) => Option.Option<number>
@@ -86,13 +88,56 @@ export interface BetweenNode<M, A, L> {
   readonly join?: Join<M, A> | undefined
 }
 
-/** The drag algebra's tree over a state `M`, its states held as `L`: written (`Written<A>`) or keyed (`Choice<A>`). */
+/** What modifiers ask of the states under them. */
+export interface Mods<M, A, L> {
+  /** The held part drawn on the pointer, over the state behind it. */
+  readonly floating: boolean
+  /** How near its state's place a floating part snaps to it, in screen px. */
+  readonly snap: number | undefined
+  /** The drag goes on from each state it reaches. */
+  readonly chaining: boolean
+  /** The maps a drop applies to the state it lands on, the innermost first. */
+  readonly onDrop: ReadonlyArray<(choice: L, model: M) => L>
+  /** The maps over the scene shown, the innermost first. */
+  readonly during: ReadonlyArray<(scene: Scene.Scene, preview: Preview<A>) => Scene.Scene>
+  /** How a drop plays, and each change of state while the drag lasts. */
+  readonly drop: Transition.TransitionOptions | undefined
+  readonly branch: Transition.TransitionOptions | undefined
+}
+
+/** Nothing asked. */
+export const unmodified = {
+  floating: false,
+  snap: undefined,
+  chaining: false,
+  onDrop: [],
+  during: [],
+  drop: undefined,
+  branch: undefined
+} as const
+
+/** What `outer`'s modifiers ask over `inner`'s: the outer's word where both say one, and maps from the inside out. */
+export const over = <M, A, L>(outer: Mods<M, A, L>, inner: Mods<M, A, L>): Mods<M, A, L> => ({
+  floating: outer.floating || inner.floating,
+  snap: outer.snap ?? inner.snap,
+  chaining: outer.chaining || inner.chaining,
+  onDrop: [...inner.onDrop, ...outer.onDrop],
+  during: [...inner.during, ...outer.during],
+  drop: outer.drop ?? inner.drop,
+  branch: outer.branch ?? inner.branch
+})
+
+/**
+ * The drag algebra's tree over a state `M`, its states held as `L`: written (`Written<A>`) or keyed (`Choice<A>`). A
+ * node that picks keeps its pick by its `id`, its place in the spec (`resolve` sets it).
+ */
 export type Node<M, A, L> =
   | { readonly _tag: "Fixed"; readonly state: L; readonly guess?: Point | undefined }
   | VaryNode<L>
   | { readonly _tag: "DropTarget"; readonly zone: string; readonly state: L; readonly in: "state" | "start" }
   | {
     readonly _tag: "Closest"
+    readonly id: string
     readonly nodes: ReadonlyArray<Node<M, A, L>>
     /** Screen px; absent, `Feel`'s `stickinessPx`. */
     readonly stickiness?: number | undefined
@@ -101,6 +146,7 @@ export type Node<M, A, L> =
   | BetweenNode<M, A, L>
   | {
     readonly _tag: "WhenFar"
+    readonly id: string
     readonly node: Node<M, A, L>
     readonly background: Node<M, A, L>
     /** Screen px; absent, `Feel`'s `farPx` less its `stickinessPx`. */
@@ -114,20 +160,7 @@ export type Node<M, A, L> =
     /** The spec the drag goes on with from the state reached, as written: the engine keys it when it switches. */
     readonly follow: (model: M) => Node<M, A, Written<A>>
   }
-  | { readonly _tag: "Floating"; readonly node: Node<M, A, L>; readonly snap?: number | undefined }
-  | { readonly _tag: "OnDrop"; readonly node: Node<M, A, L>; readonly f: (choice: L, model: M) => L }
-  | {
-    readonly _tag: "During"
-    readonly node: Node<M, A, L>
-    readonly f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene
-  }
-  | { readonly _tag: "Chaining"; readonly node: Node<M, A, L> }
-  | {
-    readonly _tag: "Transition"
-    readonly node: Node<M, A, L>
-    readonly which: "drop" | "branch"
-    readonly options: Transition.TransitionOptions
-  }
+  | { readonly _tag: "Modified"; readonly node: Node<M, A, L>; readonly mods: Mods<M, A, L> }
   | CustomNode<M, A, L>
 
 /** A spec as written: its states as their authors wrote them. */
@@ -161,7 +194,7 @@ export class SpecImpl<S, A> extends Pipeable.Class implements Spec<S, A> {
 export const make = <S, A>(node: WrittenNode<S, A>): Spec<S, A> => new SpecImpl(node)
 
 /** A spec that reaches nothing: what a value that only claims the brand stands for. */
-const none = <S, A, L>(): Node<S, A, L> => ({ _tag: "Closest", nodes: [], stickiness: 0 })
+const none = <S, A, L>(): Node<S, A, L> => ({ _tag: "Closest", id: "", nodes: [], stickiness: 0 })
 
 export const isSpec = (u: unknown): u is Spec<unknown, unknown> =>
   Predicate.hasProperty(u, SpecTypeId) && Predicate.isObject(u[SpecTypeId])
@@ -190,19 +223,30 @@ export const isState = <M, A, L>(s: Node<M, A, L>): s is StateNode<M, A, L> =>
 const isChoosing = <M, A, L>(s: Node<M, A, L>): s is Extract<Node<M, A, L>, { readonly nodes: unknown }> =>
   isClosest(s) || isBetween(s) || isCustom(s)
 
-/** A modifier over one node, whose states it keeps: `floating`, `onDrop`, `during`, `chaining`, a transition. */
-export const isModifier = <M, A, L>(
-  s: Node<M, A, L>
-): s is Extract<Node<M, A, L>, { readonly _tag: "Floating" | "OnDrop" | "During" | "Chaining" | "Transition" }> =>
-  isFloating(s) || isOnDrop(s) || isDuring(s) || isChaining(s) || isTransition(s)
-
 /** The nodes right under a node, in the spec's order; none under a state or a vary. */
-export const childrenOf = <M, A, L>(s: Node<M, A, L>): ReadonlyArray<Node<M, A, L>> => {
+const childrenOf = <M, A, L>(s: Node<M, A, L>): ReadonlyArray<Node<M, A, L>> => {
   if (isState(s) || isVary(s)) return []
   if (isChoosing(s)) return s.nodes
-  if (isWhenFar(s)) return [s.node, s.background]
-  if (isModifier(s)) return [s.node]
-  return s satisfies never
+  return isWhenFar(s) ? [s.node, s.background] : [s.node]
+}
+
+/** A node of a spec where it stands: the modifiers over it, and whether a `between` blends it. */
+export interface Placed<M, A, L> {
+  readonly node: Node<M, A, L>
+  readonly mods: Mods<M, A, L>
+  readonly blended: boolean
+}
+
+/** Every node of a spec where it stands, each before those under it. */
+export const placedIn = <M, A, L>(root: Node<M, A, L>): ReadonlyArray<Placed<M, A, L>> => {
+  const out: Array<Placed<M, A, L>> = []
+  const walk = (node: Node<M, A, L>, mods: Mods<M, A, L>, blended: boolean): void => {
+    out.push({ node, mods, blended })
+    const under = isModified(node) ? over(mods, node.mods) : mods
+    for (const child of childrenOf(node)) walk(child, under, blended || isBetween(node))
+  }
+  walk(root, unmodified, false)
+  return out
 }
 
 /** How a target keys and words an action: what `resolve` reads of a target. */
@@ -216,10 +260,13 @@ export const choiceOf = <A>(keys: Keys<A>, w: Written<A>, fallback: string): Cho
 
 /**
  * A written spec keyed for the engine: every state's key and words read off the target. A state with no key of its
- * own or the target's is keyed by its path in the spec, so two of them never share a key; a vary's and a between's
- * own id is their path.
+ * own or the target's is keyed by its path in the spec, so two of them never share a key; a node's own id is its path.
  */
 export const resolve = <S, A>(root: WrittenNode<S, A>, keys: Keys<A>): Keyed<S, A> => {
+  const dropped = (f: Mods<S, A, Written<A>>["onDrop"][number]) => (c: Choice<A>, model: S) => {
+    const next = f({ action: c.action, key: c.key, label: c.label }, model)
+    return next.action === c.action ? c : choiceOf(keys, next, `${c.key}:dropped`)
+  }
   const go = (n: WrittenNode<S, A>, path: string): Keyed<S, A> => {
     const under = (child: WrittenNode<S, A>, i: number) => go(child, `${path}.${i}`)
     if (isFixed(n) || isDropTarget(n)) return { ...n, state: choiceOf(keys, n.state, `state:${path}`) }
@@ -229,28 +276,17 @@ export const resolve = <S, A>(root: WrittenNode<S, A>, keys: Keys<A>): Keyed<S, 
       return { ...n, id, state: (q) => choiceOf(keys, n.state(q), id) }
     }
     if (isBetween(n)) return { ...n, id: `between:${path}`, nodes: Array.map(n.nodes, under) }
-    if (isChoosing(n)) return { ...n, nodes: Array.map(n.nodes, under) }
-    if (isWhenFar(n)) return { ...n, node: under(n.node, 0), background: under(n.background, 1) }
-    if (isOnDrop(n)) {
-      const f = (c: Choice<A>, model: S) => {
-        const next = n.f({ action: c.action, key: c.key, label: c.label }, model)
-        return next.action === c.action ? c : choiceOf(keys, next, `${c.key}:dropped`)
-      }
-      return { _tag: "OnDrop", node: under(n.node, 0), f }
-    }
-    if (isModifier(n)) return { ...n, node: under(n.node, 0) }
-    return n satisfies never
+    if (isChoosing(n)) return { ...n, id: path, nodes: Array.map(n.nodes, under) }
+    if (isWhenFar(n)) return { ...n, id: path, node: under(n.node, 0), background: under(n.background, 1) }
+    return { ...n, node: under(n.node, 0), mods: { ...n.mods, onDrop: Array.map(n.mods.onDrop, dropped) } }
   }
   return go(root, "0")
 }
 
-/** The maps a drop applies to the state it lands on, outermost first (`OnDrop`'s). */
-type Drops<M, A> = ReadonlyArray<(choice: Choice<A>, model: M) => Choice<A>>
-
 /**
  * Every state a keyed spec reaches, each key once, in the keyboard's order: a vary offers its numbers nudged by a step
  * each way, within its constraints, each keyed by the target or else by its nudge (never by its numbers). From a state
- * given (`from`), each is mapped as a drop there lands it (`OnDrop`'s maps, the innermost first), as a drop reads it.
+ * given (`from`), each is mapped as a drop there lands it (`Mods.onDrop`), as a drop reads it.
  */
 export const reach = <M, A>(
   root: Keyed<M, A>,
@@ -260,40 +296,33 @@ export const reach = <M, A>(
 ): ReadonlyArray<Choice<A>> => {
   const out: Array<Choice<A>> = []
   const seen = new Set<string>()
-  const add = (c0: Choice<A>, drops: Drops<M, A>) => {
-    const c = from === undefined ? c0 : Array.reduceRight(drops, c0, (c, f) => f(c, from.state))
+  const add = (c0: Choice<A>, { onDrop }: Mods<M, A, Choice<A>>) => {
+    const c = from === undefined ? c0 : Array.reduce(onDrop, c0, (c, f) => f(c, from.state))
     if (seen.has(c.key)) return
     seen.add(c.key)
     out.push(c)
   }
-  const nudges = (s: VaryNode<Choice<A>>, drops: Drops<M, A>) =>
+  const nudges = (s: VaryNode<Choice<A>>, mods: Mods<M, A, Choice<A>>) =>
     Array.forEach(s.params, (_, i) => {
       for (const sign of [-1, 1]) {
         const q = nudged(s, i, sign, shift)
         if (!fitsConstraint(s, q)) continue
         const c = s.state(q)
-        add(keys.keyOf === undefined ? { ...c, key: `${s.id}/${i}${sign > 0 ? "+" : "-"}` } : c, drops)
+        add(keys.keyOf === undefined ? { ...c, key: `${s.id}/${i}${sign > 0 ? "+" : "-"}` } : c, mods)
       }
     })
-  const walk = (s: Keyed<M, A>, drops: Drops<M, A>): void => {
-    if (isState(s)) return add(s.state, drops)
-    if (isVary(s)) return nudges(s, drops)
-    const under = isOnDrop(s) ? [...drops, s.f] : drops
-    for (const child of childrenOf(s)) walk(child, under)
+  for (const { mods, node } of placedIn(root)) {
+    if (isState(node)) add(node.state, mods)
+    if (isVary(node)) nudges(node, mods)
   }
-  walk(root, [])
   return out
 }
 
 /** The transitions a spec asks for: the first `withDropTransition` and `withBranchTransition` on its tree. */
-export const transitions = <M, A, L>(
-  root: Node<M, A, L>
-): { drop?: Transition.TransitionOptions; branch?: Transition.TransitionOptions } => {
-  const out: { drop?: Transition.TransitionOptions; branch?: Transition.TransitionOptions } = {}
-  const walk = (s: Node<M, A, L>): void => {
-    if (isTransition(s)) out[s.which] ??= s.options
-    Array.forEach(childrenOf(s), walk)
-  }
-  walk(root)
-  return out
+export const transitions = <M, A, L>(root: Node<M, A, L>): Pick<Mods<M, A, L>, "drop" | "branch"> => {
+  const none: Pick<Mods<M, A, L>, "drop" | "branch"> = unmodified
+  return Array.reduce(placedIn(root), none, ({ branch, drop }, { mods }) => ({
+    drop: drop ?? mods.drop,
+    branch: branch ?? mods.branch
+  }))
 }

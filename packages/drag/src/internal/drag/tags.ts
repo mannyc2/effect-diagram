@@ -68,20 +68,8 @@ export const isWhenFar = <T extends Tagged>(s: T): s is Variant<T, "WhenFar"> =>
 /** `switchToStateAndFollow`: a state the drag goes on from by its own spec. */
 export const isSwitch = <T extends Tagged>(s: T): s is Variant<T, "Switch"> => s._tag === "Switch"
 
-/** `withFloating`. */
-export const isFloating = <T extends Tagged>(s: T): s is Variant<T, "Floating"> => s._tag === "Floating"
-
-/** `onDrop`. */
-export const isOnDrop = <T extends Tagged>(s: T): s is Variant<T, "OnDrop"> => s._tag === "OnDrop"
-
-/** `during`. */
-export const isDuring = <T extends Tagged>(s: T): s is Variant<T, "During"> => s._tag === "During"
-
-/** `withChaining`. */
-export const isChaining = <T extends Tagged>(s: T): s is Variant<T, "Chaining"> => s._tag === "Chaining"
-
-/** `withDropTransition` or `withBranchTransition`. */
-export const isTransition = <T extends Tagged>(s: T): s is Variant<T, "Transition"> => s._tag === "Transition"
+/** A spec under a modifier: `withFloating`, `withSnapRadius`, `withChaining`, `onDrop`, `during`, a transition. */
+export const isModified = <T extends Tagged>(s: T): s is Variant<T, "Modified"> => s._tag === "Modified"
 
 /** `custom`: an operator of the author's own. */
 export const isCustom = <T extends Tagged>(s: T): s is Variant<T, "Custom"> => s._tag === "Custom"

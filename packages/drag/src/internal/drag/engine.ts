@@ -412,16 +412,21 @@ const abandon = <S, A, R, E>(d: Drag<S, A, R, E>) =>
     return running === undefined ? Effect.void : letGo(running.fiber)
   })
 
+/** A new epoch: the drag goes on from another start, by its spec, and the render of the start before is let go. */
+const begun = <S, A, R, E>(d: Drag<S, A, R, E>, next: Pick<Drag<S, A, R, E>, "memory" | "stack" | "spec">) =>
+  Effect.suspend(() => {
+    d.memory = next.memory
+    d.stack = next.stack
+    d.spec = next.spec
+    d.epoch++
+    return abandon(d)
+  })
+
 /** Where the shown state is a switch drawn (or the spec chains), the drag goes on from it, in a new epoch. */
 const switchIfShown = <S, A, R, E>(d: Drag<S, A, R, E>) =>
-  Effect.gen(function*() {
+  Effect.suspend(() => {
     const sw = switched(d.memory, d.stack, d.respec, d.target)
-    if (sw === undefined) return
-    d.memory = sw.memory
-    d.stack = sw.stack
-    d.epoch++
-    d.spec = sw.spec
-    yield* abandon(d)
+    return sw === undefined ? Effect.void : begun(d, sw)
   })
 
 const take = <S, A, R, E>(d: Drag<S, A, R, E>, sample: PointerSample) =>
@@ -541,13 +546,15 @@ const rebase = <S, A, R, E>(
     } else {
       // Where the held part's grabbed point is on screen, under the pointer: the drag keeps it there (law 14(a)).
       d.keptGrab = keptGrabOf(m, d.framed, framedOf(m, d.kept).part)
-      d.memory = isRegenerate(decision)
-        // Asked at the drag's grab in the edit's scene, as a chained state's spec is.
-        ? regenerated(m, state, scene, d.respec(state, scene, m.part), d.target)
-        : rebased(m, state, scene, decision.keep)
-      if (isRegenerate(decision)) d.stack = []
+      // A spec regenerated is asked at the drag's grab in the edit's scene, as a chained state's is.
+      const spec = isRegenerate(decision) ? d.respec(state, scene, m.part) : d.spec
+      yield* begun(
+        d,
+        isRegenerate(decision)
+          ? { memory: regenerated(m, state, scene, spec, d.target), stack: [], spec }
+          : { memory: rebased(m, state, scene, decision.keep), stack: d.stack, spec }
+      )
       d.origin = { state, scene }
-      d.epoch++
       if (d.trace !== undefined) Trace.rebased(d.trace, decision._tag, d.epoch, held.choices.length)
       // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
       d.kept = d.framed
@@ -555,7 +562,6 @@ const rebase = <S, A, R, E>(
         Trace.reflowed(d.trace, "cut", d.epoch - 1, progressOf(d.reflow, yield* dragNow(d)))
       }
       d.reflow = undefined
-      yield* abandon(d)
       yield* settle(d, true)
     }
     return { held, decision, epoch: d.epoch }

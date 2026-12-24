@@ -58,7 +58,6 @@ import type {
 import * as Engine from "./internal/drag/engine.ts"
 import * as Memory from "./internal/drag/memory.ts"
 import * as Nodes from "./internal/drag/nodes.ts"
-import { isFloating } from "./internal/drag/tags.ts"
 
 export { Unreachable } from "./internal/drag/clock.ts"
 export { SpecTypeId, tolerance } from "./internal/drag/dragTypes.ts"
@@ -177,6 +176,7 @@ export const closest = <S, A>(
 ): Spec<S, A> =>
   Nodes.make({
     _tag: "Closest",
+    id: "",
     nodes: Array.map(specs, node),
     stickiness: options?.stickiness,
     lockPast: options?.lockPast
@@ -226,9 +226,19 @@ export const custom = <S, A>(operator: {
   readonly specs: ReadonlyArray<Spec<S, A>>
   readonly choose: (view: CustomView) => Option.Option<number>
 }): Spec<S, A> =>
-  Nodes.make({ _tag: "Custom", name: operator.name, nodes: Array.map(operator.specs, node), choose: operator.choose })
+  Nodes.make({
+    _tag: "Custom",
+    id: "",
+    name: operator.name,
+    nodes: Array.map(operator.specs, node),
+    choose: operator.choose
+  })
 
 // ── Combinators and modifiers ─────────────────────────────────────────────────
+
+/** A spec under one more modifier: it holds wherever a state of the spec is shown, and nowhere else. */
+const modified = <S, A>(self: Spec<S, A>, mods: Partial<Nodes.Mods<S, A, Written<A>>>): Spec<S, A> =>
+  Nodes.make({ _tag: "Modified", node: node(self), mods: { ...Nodes.unmodified, ...mods } })
 
 /**
  * `background` while the pointer is far from the spec's nearest target: on past `gapOut` screen px, off again inside
@@ -244,6 +254,7 @@ export const whenFar: {
   <S, A>(self: Spec<S, A>, background: Spec<S, A>, options: Gaps): Spec<S, A> =>
     Nodes.make({
       _tag: "WhenFar",
+      id: "",
       node: node(self),
       background: node(background),
       gapIn: options.gapIn,
@@ -256,10 +267,10 @@ export const whenFar: {
  * there; the actions so far are composed by `Target.chain` (absent, the later stands), and a return to a start the
  * drag went through is that start again.
  */
-export const withChaining = <S, A>(self: Spec<S, A>): Spec<S, A> => Nodes.make({ _tag: "Chaining", node: node(self) })
+export const withChaining = <S, A>(self: Spec<S, A>): Spec<S, A> => modified(self, { chaining: true })
 
 /** The grabbed part drawn at the pointer over the state behind it, so it never leaves the pointer. */
-export const withFloating = <S, A>(self: Spec<S, A>): Spec<S, A> => Nodes.make({ _tag: "Floating", node: node(self) })
+export const withFloating = <S, A>(self: Spec<S, A>): Spec<S, A> => modified(self, { floating: true })
 
 /**
  * A floating part whose grabbed point, where the pointer holds it, comes within `radiusPx` screen px of the winning
@@ -268,10 +279,10 @@ export const withFloating = <S, A>(self: Spec<S, A>): Spec<S, A> => Nodes.make({
 export const withSnapRadius: {
   (radiusPx: number): <S, A>(self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A>
-} = /*#__PURE__*/ dual(2, <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A> => {
-  const s = node(self)
-  return Nodes.make(isFloating(s) ? { ...s, snap: radiusPx } : { _tag: "Floating", node: s, snap: radiusPx })
-})
+} = /*#__PURE__*/ dual(
+  2,
+  <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A> => modified(self, { floating: true, snap: radiusPx })
+)
 
 /** Maps the action a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. */
 export const onDrop: {
@@ -280,7 +291,7 @@ export const onDrop: {
 } = /*#__PURE__*/ dual(
   2,
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A> =>
-    Nodes.make<S, A>({ _tag: "OnDrop", node: node(self), f: (w, s) => ({ action: f(w.action, s) }) })
+    modified(self, { onDrop: [(w, s) => ({ action: f(w.action, s) })] })
 )
 
 /** Maps the state a drop makes, from the state the drag started on, where a drag's actions are its states. */
@@ -296,14 +307,13 @@ export const during: {
 } = /*#__PURE__*/ dual(
   2,
   <S, A>(self: Spec<S, A>, f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): Spec<S, A> =>
-    Nodes.make<S, A>({ _tag: "During", node: node(self), f })
+    modified(self, { during: [f] })
 )
 
 const transition = (which: "drop" | "branch") =>
   dual(
     2,
-    <S, A>(self: Spec<S, A>, options: Transition.TransitionOptions): Spec<S, A> =>
-      Nodes.make({ _tag: "Transition", node: node(self), which, options })
+    <S, A>(self: Spec<S, A>, options: Transition.TransitionOptions): Spec<S, A> => modified(self, { [which]: options })
   )
 
 /** How the drop plays (`Transition.between`'s options); the states are unchanged. */

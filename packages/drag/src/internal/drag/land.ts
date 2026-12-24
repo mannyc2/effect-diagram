@@ -362,7 +362,7 @@ const goingOnFrom = <M, A>(
   const leaf = a.leaf
   const st = leaf.status
   if (leaf.same || !isDrawnStatus(st) || st.scene === undefined || st.next === undefined) return undefined
-  if (leaf.follow === undefined && !m.shown.chaining) return undefined
+  if (leaf.follow === undefined && !m.shown.mods.chaining) return undefined
   if (mainMark(st.scene, leaf.part) !== undefined) return { leaf, model: st.next, scene: st.scene }
   refuse(m, leaf)
   return goingOnFrom(m)

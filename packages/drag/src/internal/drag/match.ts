@@ -14,7 +14,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as Between from "./between.ts"
-import type { Choice, Preview } from "./dragTypes.ts"
+import type { Choice } from "./dragTypes.ts"
 import { zoneGap, zoneOver } from "./hull.ts"
 import {
   type Active,
@@ -30,7 +30,7 @@ import {
   type Memory,
   type Shown
 } from "./memory.ts"
-import { type BetweenNode, isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
+import { type BetweenNode, type Keyed, type Mods, over, type StateNode, unmodified, type VaryNode } from "./nodes.ts"
 import { predict, showNumbers, solveShown } from "./solve.ts"
 
 type Point = Scene.Point
@@ -43,13 +43,9 @@ export interface DecideOptions {
   readonly hold: boolean
 }
 
-interface Mods<M, A> {
+/** What a match notes on its way, wherever in the spec: the backgrounds on, and how near a pick changed by. */
+interface Notes {
   readonly far: Set<string>
-  floating: boolean
-  snap: number | undefined
-  readonly onDrop: Array<(choice: Choice<A>, model: M) => Choice<A>>
-  readonly during: Array<(scene: Scene.Scene, preview: Preview<A>) => Scene.Scene>
-  chaining: boolean
   within: number | undefined
 }
 
@@ -59,7 +55,7 @@ interface Ctx<M, A> extends DecideOptions {
   readonly p: Point
   /** The pointer itself, which a custom pick is told. */
   readonly pointer: Point
-  readonly mods: Mods<M, A>
+  readonly notes: Notes
 }
 
 interface Result<M, A> {
@@ -68,9 +64,17 @@ interface Result<M, A> {
   readonly near: number
   readonly area: number
   readonly active: Active<M, A>
+  /** The modifiers over the state it shows. */
+  readonly mods: Mods<M, A, Choice<A>>
 }
 
-const nothing = <M, A>(near = Infinity): Result<M, A> => ({ gap: Infinity, near, area: Infinity, active: EMPTY_ACTIVE })
+const nothing = <M, A>(near = Infinity): Result<M, A> => ({
+  gap: Infinity,
+  near,
+  area: Infinity,
+  active: EMPTY_ACTIVE,
+  mods: unmodified
+})
 
 const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
   Array.reduce(results, Infinity, (n, r) => Math.min(n, r.near))
@@ -199,7 +203,7 @@ const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<
   // A state its render or its check refused is never shown (C2), alone at the root as among others.
   if (leaf === undefined || leaf.status._tag === "Bad") return nothing()
   const gap = gapOf(c.m, leaf, c.p)
-  return { gap, near: gap, area: areaOf(leaf), active: { _tag: "Leaf", leaf } }
+  return { gap, near: gap, area: areaOf(leaf), active: { _tag: "Leaf", leaf }, mods: unmodified }
 }
 
 const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
@@ -210,7 +214,7 @@ const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
   if (c.commit) showNumbers(v, q, aim, c.p)
   const at = predict(v, q) ?? v.grab ?? v.anchor?.grab
   const gap = at === undefined ? Infinity : hyp(at, c.p)
-  return { gap, near: gap, area: Infinity, active: { _tag: "Vary", vary: v } }
+  return { gap, near: gap, area: Infinity, active: { _tag: "Vary", vary: v }, mods: unmodified }
 }
 
 /** Whether the start's own state is what the match shows: nothing matched yet (the press), or the start's state. */
@@ -309,14 +313,14 @@ const yields = <M, A>(
 const pick = <M, A>(
   c: Ctx<M, A>,
   results: ReadonlyArray<Result<M, A>>,
-  path: string,
+  id: string,
   stickiness: number,
   lockPast: number
 ): number => {
   const { best, place } = nearestOf(c, results, stickiness)
   const b = results[best]
   const gap = b?.gap ?? Infinity
-  const was = c.m.winners.get(path) ??
+  const was = c.m.winners.get(id) ??
     (startShown(c.m) ? startAmong(c, results, (r) => r.gap - gap < stickiness || r.gap <= lockPast) : undefined)
   const w = was === undefined ? undefined : results[was]
   if (was === undefined || w === undefined || w.gap === Infinity) return best
@@ -330,19 +334,12 @@ const pick = <M, A>(
 const leafAt = <M, A>(r: Result<M, A> | undefined): Leaf<M, A> | undefined =>
   r === undefined ? undefined : activeLeaf(r.active)
 
-const childResults = <M, A>(c: Ctx<M, A>, nodes: ReadonlyArray<Keyed<M, A>>, path: string) =>
-  Array.map(nodes, (n, i) => (isState(n) ? stateResult(c, n) : evaluate(c, n, `${path}.${i}`)))
-
-const evalClosest = <M, A>(
-  c: Ctx<M, A>,
-  s: Extract<Keyed<M, A>, { readonly _tag: "Closest" }>,
-  path: string
-): Result<M, A> => {
-  const results = childResults(c, s.nodes, path)
+const evalClosest = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag: "Closest" }>): Result<M, A> => {
+  const results = Array.map(s.nodes, (n) => evaluate(c, n))
   const { feel } = c.m
   const stickiness = s.stickiness === undefined ? feel.stickiness : s.stickiness * feel.scale
   const lockPast = (s.lockPast ?? 0) * feel.scale
-  let best = pick(c, results, path, stickiness, lockPast)
+  let best = pick(c, results, s.id, stickiness, lockPast)
   // A state is checked before it is first shown; one that fails is out, and the next nearest is tried.
   for (
     let leaf = leafAt(results[best]);
@@ -350,11 +347,11 @@ const evalClosest = <M, A>(
     leaf = leafAt(results[best])
   ) {
     results[best] = nothing()
-    best = pick(c, results, path, stickiness, lockPast)
+    best = pick(c, results, s.id, stickiness, lockPast)
   }
   if (c.commit && best >= 0) {
-    if (c.m.winners.get(path) !== best) c.mods.within = Math.min(c.mods.within ?? Infinity, stickiness)
-    c.m.winners.set(path, best)
+    if (c.m.winners.get(s.id) !== best) c.notes.within = Math.min(c.notes.within ?? Infinity, stickiness)
+    c.m.winners.set(s.id, best)
   }
   const won = results[best]
   const near = nearOf(results)
@@ -374,9 +371,8 @@ const memberOf = <M, A>(c: Ctx<M, A>, r: Result<M, A>): Member<M, A> | undefined
   return { _tag: "Leaf", leaf }
 }
 
-/** A child a between weighs: its gap, where its target sits (none for a zone), and its member once drawn. */
-interface Weighable<M, A> {
-  readonly gap: number
+/** A child a between weighs: its gap, where its target sits (none for a zone), its modifiers, and its member once drawn. */
+interface Weighable<M, A> extends Pick<Result<M, A>, "gap" | "mods"> {
   readonly point: Point | undefined
   readonly member: Member<M, A> | undefined
 }
@@ -407,7 +403,7 @@ const weighable = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>): Ar
   Array.flatMap(results, (r) => {
     const member = memberOf(c, r)
     const refused = activeLeaf(r.active)?.status._tag === "Bad"
-    return r.gap === Infinity || refused ? [] : [{ gap: r.gap, point: pointIn(r.active), member }]
+    return r.gap === Infinity || refused ? [] : [{ gap: r.gap, mods: r.mods, point: pointIn(r.active), member }]
   })
 
 const fadeOf = <M, A>(member: Member<M, A>): number => (member._tag === "Leaf" ? member.leaf.fade : 1)
@@ -474,14 +470,10 @@ const restingAt = <M, A>(c: Ctx<M, A>): Ctx<M, A> =>
     ? { ...c, p: heldAt(c.m, c.m.anchor), pointer: c.m.anchor }
     : c
 
-const evalBetween = <M, A>(
-  at: Ctx<M, A>,
-  s: Extract<Keyed<M, A>, { readonly _tag: "Between" }>,
-  path: string
-): Result<M, A> => {
+const evalBetween = <M, A>(at: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag: "Between" }>): Result<M, A> => {
   const c = restingAt(at)
   // Every child first: a vary among them is solved for the pointer before the weights are read.
-  const results = Array.map(s.nodes, (n, i) => evaluate(c, n, `${path}.${i}`))
+  const results = Array.map(s.nodes, (n) => evaluate(c, n))
   const near = nearOf(results)
   const gap = Array.reduce(results, Infinity, (g, r) => Math.min(g, r.gap))
   const children = weighable(c, results)
@@ -502,7 +494,7 @@ const evalBetween = <M, A>(
       blend: undefined,
       placed
     } as const
-    return { gap: Infinity, near, area: Infinity, active: start }
+    return { gap: Infinity, near, area: Infinity, active: start, mods: unmodified }
   }
   // The members' shares among themselves: what the join mixes and a drop lands by.
   const shares = Array.map(weights, ([member, w]) => [member, w / total] as const)
@@ -520,19 +512,19 @@ const evalBetween = <M, A>(
       held: Math.min(1, total),
       blend,
       placed
-    }
+    },
+    // The state a drop lands on, the heaviest's, has its own.
+    mods: Array.findFirst(children, ({ member }) => member === heaviest[0]).pipe(
+      Option.match({ onNone: () => unmodified, onSome: ({ mods }) => mods })
+    )
   }
 }
 
 /** A custom operator picks among its children by what it sees of them: their distances, in screen px. */
-const evalCustom = <M, A>(
-  c: Ctx<M, A>,
-  s: Extract<Keyed<M, A>, { readonly _tag: "Custom" }>,
-  path: string
-): Result<M, A> => {
-  const results = childResults(c, s.nodes, path)
+const evalCustom = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag: "Custom" }>): Result<M, A> => {
+  const results = Array.map(s.nodes, (n) => evaluate(c, n))
   const near = nearOf(results)
-  const was = c.m.winners.get(path)
+  const was = c.m.winners.get(s.id)
   const held = c.hold && was !== undefined && (results[was]?.gap ?? Infinity) < Infinity
   const chosen = held ? Option.fromUndefinedOr(was) : s.choose({
     pointer: c.pointer,
@@ -543,7 +535,7 @@ const evalCustom = <M, A>(
   const won = results[i]
   const leaf = won === undefined ? undefined : activeLeaf(won.active)
   if (won === undefined || (c.commit && leaf !== undefined && !checked(c.m, leaf))) return nothing(near)
-  if (c.commit) c.m.winners.set(path, i)
+  if (c.commit) c.m.winners.set(s.id, i)
   return { ...won, near }
 }
 
@@ -567,8 +559,8 @@ const gapsOf = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>): readonly [inside: number,
  */
 const letGo = <M, A>(c: Ctx<M, A>, side: string): void => {
   if (!c.commit) return
-  for (const path of c.m.winners.keys()) {
-    if (path === side || String.startsWith(path, `${side}.`)) c.m.winners.delete(path)
+  for (const id of c.m.winners.keys()) {
+    if (id === side || String.startsWith(id, `${side}.`)) c.m.winners.delete(id)
   }
 }
 
@@ -577,19 +569,18 @@ const letGo = <M, A>(c: Ctx<M, A>, side: string): void => {
  * the boundary never chatters); under tremor, whichever is on stays on. The
  * side not shown lets go of its picks.
  */
-const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>, path: string): Result<M, A> => {
-  const r = evaluate(c, s.node, `${path}.s`)
-  const wasFar = c.m.shown.far.has(path)
+const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>): Result<M, A> => {
+  const r = evaluate(c, s.node)
+  const wasFar = c.m.shown.far.has(s.id)
   const [inside, outside] = gapsOf(c, s)
   const near = c.hold ? !wasFar : r.near <= (wasFar ? inside : outside)
-  letGo(c, near ? `${path}.b` : `${path}.s`)
+  letGo(c, `${s.id}.${near ? 1 : 0}`)
   if (near) return r
-  c.mods.far.add(path)
-  return evaluate(c, s.background, `${path}.b`)
+  c.notes.far.add(s.id)
+  return evaluate(c, s.background)
 }
 
-// Post-order pushes, so an inner `onDrop` or `during` runs before an outer one.
-const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>, path: string): Result<M, A> => {
+const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>): Result<M, A> => {
   switch (s._tag) {
     case "Fixed":
     case "Switch":
@@ -598,32 +589,17 @@ const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>, path: string): Result<M, A
     case "Vary":
       return evalVary(c, s)
     case "Closest":
-      return evalClosest(c, s, path)
+      return evalClosest(c, s)
     case "Between":
-      return evalBetween(c, s, path)
+      return evalBetween(c, s)
     case "WhenFar":
-      return evalWhenFar(c, s, path)
+      return evalWhenFar(c, s)
     case "Custom":
-      return evalCustom(c, s, path)
-    case "Floating":
-      c.mods.floating = true
-      if (s.snap !== undefined) c.mods.snap ??= s.snap * c.m.feel.scale
-      return evaluate(c, s.node, path)
-    case "OnDrop": {
-      const r = evaluate(c, s.node, path)
-      c.mods.onDrop.push(s.f)
-      return r
+      return evalCustom(c, s)
+    case "Modified": {
+      const r = evaluate(c, s.node)
+      return { ...r, mods: over(s.mods, r.mods) }
     }
-    case "During": {
-      const r = evaluate(c, s.node, path)
-      c.mods.during.push(s.f)
-      return r
-    }
-    case "Chaining":
-      c.mods.chaining = true
-      return evaluate(c, s.node, path)
-    case "Transition":
-      return evaluate(c, s.node, path)
     default:
       return s satisfies never
   }
@@ -634,17 +610,9 @@ const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>, path: string): Result<M, A
  * holds the grabbed point (`heldAt`), and the modifiers over it.
  */
 export const decide = <M, A>(m: Memory<M, A>, pointer: Point, options: DecideOptions): Shown<M, A> => {
-  const mods: Mods<M, A> = {
-    far: new Set(),
-    floating: false,
-    snap: undefined,
-    onDrop: [],
-    during: [],
-    chaining: false,
-    within: undefined
-  }
-  const r = evaluate({ ...options, m, p: heldAt(m, pointer), pointer, mods }, m.root, "")
-  return { active: r.active, ...mods }
+  const notes: Notes = { far: new Set(), within: undefined }
+  const { active, mods } = evaluate({ ...options, m, p: heldAt(m, pointer), pointer, notes }, m.root)
+  return { active, mods, ...notes }
 }
 
 /** A new start's memory (a switch's, a rebase's) matched at the pointer at once: it is no tremor sample. */

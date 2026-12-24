@@ -56,7 +56,7 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
 /** The vary shown whose held part goes where its numbers put it: none where the part floats, drawn at the pointer. */
 const heldVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
   const a = m.shown.active
-  return a._tag === "Vary" && !m.shown.floating ? a.vary : undefined
+  return a._tag === "Vary" && !m.shown.mods.floating ? a.vary : undefined
 }
 
 /**
@@ -127,9 +127,11 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
 
 /** Whether a floating part snaps to its place in the state shown: its grabbed point, where held, within the radius. */
 export const snappedOf = <M, A>(m: Memory<M, A>, s: Shown<M, A>): boolean => {
-  if (s.snap === undefined) return false
+  const { snap } = s.mods
+  if (snap === undefined) return false
   const leaf = activeLeaf(s.active)
-  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined && hyp(leaf.geom.eff, heldAt(m)) <= s.snap
+  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined &&
+    hyp(leaf.geom.eff, heldAt(m)) <= snap * m.feel.scale
 }
 
 const sameFar = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>

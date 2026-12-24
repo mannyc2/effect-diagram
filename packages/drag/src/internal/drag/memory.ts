@@ -9,9 +9,19 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import type { Choice, FeelConfig, Grab, Preview } from "./dragTypes.ts"
+import type { Choice, FeelConfig, Grab } from "./dragTypes.ts"
 import { type Zone, zoneRound } from "./hull.ts"
-import { fitsConstraint, type Join, type Keyed, nudged, type Params, type VaryNode, type WrittenNode } from "./nodes.ts"
+import {
+  fitsConstraint,
+  type Join,
+  type Keyed,
+  type Mods,
+  nudged,
+  type Params,
+  unmodified,
+  type VaryNode,
+  type WrittenNode
+} from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
 import { isChecked, isDrawnStatus, isEndGrab, isLeaf, isPathMark, isRefused } from "./tags.ts"
 
@@ -216,28 +226,17 @@ export type Active<M, A> =
 
 export const EMPTY_ACTIVE: Extract<Active<never, never>, { readonly _tag: "Empty" }> = { _tag: "Empty" }
 
-/** What a frame shows, before its scene is composed: the match, and the modifiers in force over it. */
+/** What a frame shows, before its scene is composed: the match, and the modifiers over the state it shows. */
 export interface Shown<M, A> {
   readonly active: Active<M, A>
-  readonly floating: boolean
-  readonly snap?: number | undefined
-  readonly during: ReadonlyArray<(scene: Scene.Scene, preview: Preview<A>) => Scene.Scene>
-  readonly onDrop: ReadonlyArray<(choice: Choice<A>, model: M) => Choice<A>>
-  readonly chaining: boolean
-  /** Which `whenFar` backgrounds are on, by path: part of the match, so adopting a target never flips one. */
+  readonly mods: Mods<M, A, Choice<A>>
+  /** Which `whenFar` backgrounds are on, by id: part of the match, so adopting a target never flips one. */
   readonly far: ReadonlySet<string>
   /** The least stickiness of the `closest`s whose pick changed in the match that made this, if any did. */
   readonly within?: number | undefined
 }
 
-export const emptyShown = <M, A>(): Shown<M, A> => ({
-  active: EMPTY_ACTIVE,
-  floating: false,
-  during: [],
-  onDrop: [],
-  chaining: false,
-  far: new Set()
-})
+export const emptyShown = <M, A>(): Shown<M, A> => ({ active: EMPTY_ACTIVE, mods: unmodified, far: new Set() })
 
 /**
  * A scene as a frame showed it (before a rebase's reflow and the spec's `during`): the parts drawn with the held part
@@ -290,7 +289,7 @@ export interface Memory<M, A> {
   readonly list: Array<Leaf<M, A>>
   /** Each `vary` by its id. */
   readonly varies: Map<string, VaryMemory<A>>
-  /** Each `closest`'s and `custom`'s pick, by its path. */
+  /** Each `closest`'s and `custom`'s pick, by its id. */
   readonly winners: Map<string, number>
   /** Each `between`'s blend by its join, by its id. */
   readonly blends: Map<string, BlendMemory<A>>

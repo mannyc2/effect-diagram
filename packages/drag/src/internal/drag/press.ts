@@ -20,8 +20,8 @@ import {
   varyOf,
   zoneOf
 } from "./memory.ts"
-import { childrenOf, isState, type Keyed, type StateNode } from "./nodes.ts"
-import { isBetween, isChaining, isDropTarget, isFixed, isPointTarget, isSwitch, isVary } from "./tags.ts"
+import { isState, placedIn, type StateNode } from "./nodes.ts"
+import { isDropTarget, isFixed, isPointTarget, isSwitch, isVary } from "./tags.ts"
 
 /** What a memory is built from: a drag's own goes on into its next start, `pointer` where that is pressed. */
 export type Start<M, A> =
@@ -56,10 +56,11 @@ export const press = <M, A>(o: Start<M, A>): Memory<M, A> => {
   const at = isFinitePoint(o.pointer) ? o.pointer : (start ?? { x: 0, y: 0 })
   const leaves = new Map<string, Leaf<M, A>>()
   const varies = new Map<string, VaryMemory<A>>()
-  let chains = false
   // The first state of a key is its leaf. Its part is asked for once it is drawn: a press offers hundreds and draws few.
   const addLeaf = (s: StateNode<M, A, Choice<A>>, blended: boolean) => {
     const choice = s.state
+    const known = leaves.get(choice.key)
+    if (known !== undefined) return void (known.blended ||= blended)
     let held: string | undefined
     leaves.set(choice.key, {
       key: choice.key,
@@ -76,18 +77,11 @@ export const press = <M, A>(o: Start<M, A>): Memory<M, A> => {
       status: { _tag: "Pending" }
     })
   }
-  const walk = (s: Keyed<M, A>, under: boolean): void => {
-    if (isVary(s)) return void varies.set(s.id, varyOf(s, start))
-    if (isState(s)) {
-      const blended = under && !isDropTarget(s)
-      const known = leaves.get(s.state.key)
-      if (known === undefined) return addLeaf(s, blended)
-      return void (known.blended ||= blended)
-    }
-    chains ||= isChaining(s)
-    for (const child of childrenOf(s)) walk(child, under || isBetween(s))
+  const placed = placedIn(o.root)
+  for (const { blended, node } of placed) {
+    if (isVary(node)) varies.set(node.id, varyOf(node, start))
+    if (isState(node)) addLeaf(node, blended && !isDropTarget(node))
   }
-  walk(o.root, false)
   const list = [...leaves.values()]
   const memory: Memory<M, A> = {
     ...o,
@@ -97,7 +91,7 @@ export const press = <M, A>(o: Start<M, A>): Memory<M, A> => {
     varies,
     winners: new Map(),
     blends: new Map(),
-    chains,
+    chains: Array.some(placed, ({ mods }) => mods.chaining),
     targets: targetsOf(list),
     pointer: at,
     anchor: at,

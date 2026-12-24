@@ -223,7 +223,7 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
  */
 const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: boolean } => {
   const a = m.shown.active
-  const at = m.shown.floating || !isVary(a) ? undefined : a.vary.drawn ?? missedAt(m, a.vary)
+  const at = m.shown.mods.floating || !isVary(a) ? undefined : a.vary.drawn ?? missedAt(m, a.vary)
   return at === undefined ? { at: heldAt(m), on: true } : { at, on: false }
 }
 
@@ -234,7 +234,7 @@ const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: 
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
-  const g = s.floating || isVary(s.active) ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
+  const g = s.mods.floating || isVary(s.active) ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
   if (g === undefined || snappedOf(m, s)) {
     return {
       ...drawn,
@@ -308,7 +308,7 @@ export const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
   const landed = landedOf(m.shown.active)
   const back = landed !== undefined && unseen(m.scene, landed, 1 / m.feel.scale, m.feel.fade / m.feel.scale)
   const base = back ? undefined : landsOn(m.shown.active)
-  return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.onDrop, base, (c, f) => f(c, m.model)))
+  return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.mods.onDrop, base, (c, f) => f(c, m.model)))
 }
 
 /** The scene a frame shows as on screen (`OnScreen`): the match it draws, where the pointer is. */
@@ -480,7 +480,7 @@ export const previewOf = <M, A>(
     drawn: Array.countBy(m.list, isDrawn) + Iterable.countBy(m.varies.values(), (v) => v.scene !== undefined),
     states: m.list.length + m.varies.size
   }
-  return Array.reduce(s.during, p, (q, f) => ({ ...q, scene: f(q.scene, q) }))
+  return Array.reduce(s.mods.during, p, (q, f) => ({ ...q, scene: f(q.scene, q) }))
 }
 
 /** What the keyboard reads off a frame, plain and immutable: the targets on screen, or a vary's nudges. */

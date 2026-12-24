@@ -24,244 +24,272 @@ import * as Option from "effect/Option"
 import { flow, forms } from "../flowchart/draw.ts"
 import type { Swimlane } from "./model.ts"
 
+type Group = Layout.Graph["groups"][number]
+type Sizes = ArrayLike<number>
+type Previous = ReadonlyMap<string, Scene.Point>
+/** What moves as one into a band: where it starts and ends across the lanes, and along the flow. */
+interface Unit {
+  readonly id: string
+  readonly left: number
+  readonly right: number
+  readonly top: number
+  readonly bottom: number
+}
+
 const at = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
-type Prev = ReadonlyMap<string, Scene.Point>
-type Unit = readonly [key: string, lane: string | undefined, lo: number, hi: number, a0: number, a1: number]
-/** A part's id and where it sits: a node's centre, a group's middle. */
-type Spot = readonly [id: string, x: number, y: number]
 
-/** Orders one lane row: fresh across-flow order, or the last scene's where fresh flips previously drawn units. */
-const orderRow = (row: ReadonlyArray<Unit>, prev: Prev | undefined, tb: boolean) => {
-  const fresh = [...row].sort((p, q) => p[2] + p[3] - q[2] - q[3])
-  if (prev === undefined || fresh.length < 2) return fresh
-  let last = -Infinity
-  let flipped = false
-  const keys = Array.map(fresh, ([k]) => {
-    const q = prev.get(k)
-    const p = q === undefined ? undefined : tb ? q.x : q.y
-    if (p !== undefined) {
-      if (p < last) flipped = true
-      last = p
-    }
-    return last
-  })
-  return flipped
-    ? Array.map(Array.map(fresh, (u, i) => [u, keys[i] ?? 0] as const).sort((a, b) => a[1] - b[1]), ([u]) => u)
-    : fresh
-}
-
-/** Whether `p` holds every part in `prev` up to one uniform shift (a drawing given its own scene stays bit-identical). */
-const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: Prev): boolean => {
-  const ds = Array.flatMap([
-    ...Array.map(graph.nodes, (n, i) => [n.id, at(p.x, i), at(p.y, i)] as const),
-    ...Array.map(graph.groups, (g, j) => {
-      const k = j * 4
-      return [g.id, at(p.groups, k) + at(p.groups, k + 2) / 2, at(p.groups, k + 1) + at(p.groups, k + 3) / 2] as const
-    })
-  ], ([id, x, y]: Spot) => {
-    const q = prev.get(id)
-    return q === undefined ? [] : [[x - q.x, y - q.y] as const]
-  })
-  const flat = (i: 0 | 1) =>
-    Number.ReducerMax.combineAll(Array.map(ds, (d) => d[i])) -
-        Number.ReducerMin.combineAll(Array.map(ds, (d) => d[i])) <= 1e-6
-  return ds.length === 0 || (flat(0) && flat(1))
-}
-
-/** Packs top-level units into lane bands, returning per-unit across-flow shifts, band spans, and end offset. */
-const packLanes = (
-  units: ReadonlyArray<Unit>,
-  lanes: ReadonlyArray<Layout.Graph["groups"][number]>,
-  [tb, pad, apart, gap]: readonly [boolean, number, number, number],
-  prev?: Prev
-) => {
-  const shift = new Map<string, number>()
-  const bands = new Map<string, readonly [number, number]>()
-  const loose = Array.some(units, (u) => u[1] === undefined)
-  let end = 0
-  for (const g of [...lanes, ...(loose ? [undefined] : [])]) {
-    const rows: Array<Array<Unit>> = []
-    let reach = -Infinity
-    for (const u of Array.filter(units, (u) => u[1] === g?.id).sort((p, q) => p[4] - q[4])) {
-      const row = rows.at(-1)
-      const next = row === undefined || u[4] >= reach
-      if (next) rows.push([u])
-      else row.push(u)
-      reach = next ? u[5] : Math.max(reach, u[5])
-    }
-    const widths = Array.map(rows, (r) => Array.reduce(r, (r.length - 1) * gap, (s, u) => s + u[3] - u[2]))
-    const size = Math.max(0, Number.ReducerMax.combineAll(widths), (tb ? g?.label?.width : g?.label?.height) ?? 0) +
-      2 * pad
-    Array.forEach(rows, (row, k) => {
-      let at0 = end + (size - (widths[k] ?? 0)) / 2
-      for (const u of orderRow(row, prev, tb)) {
-        shift.set(u[0], at0 - u[2])
-        at0 += u[3] - u[2] + gap
-      }
-    })
-    if (g !== undefined) bands.set(g.id, [end, size])
-    end += size + apart
+/** A placement with x and y changed about: turned twice, it is as it was. */
+const turn = (p: Layout.Placed): Layout.Placed => {
+  const swap = (q: Float64Array) => Float64Array.from(q, (_, i) => at(q, i ^ 1))
+  return {
+    ...p,
+    width: p.height,
+    height: p.width,
+    x: p.y,
+    y: p.x,
+    groups: swap(p.groups),
+    routes: Array.map(p.routes, swap),
+    ...(p.labels !== undefined && { labels: swap(p.labels) })
   }
-  return [shift, bands, loose, end] as const
+}
+
+/** Which lane each part is in: a lane is a group in no other. */
+const familyOf = ({ groups, nodes }: Layout.Graph) => {
+  const up = new Map(Array.map(groups, (g) => [g.id, g.parent] as const))
+  const own = new Map(Array.map(nodes, (n) => [n.id, n.group] as const))
+  /** The groups round a part, a group itself first, its lane last. */
+  const round = (id: string | undefined): ReadonlyArray<string> =>
+    id === undefined ? [] : up.has(id) ? [id, ...round(up.get(id))] : round(own.get(id))
+  const isLane = (id: string | undefined) => id !== undefined && up.has(id) && up.get(id) === undefined
+  return {
+    isLane,
+    lanes: Array.filter(groups, (g) => isLane(g.id)),
+    nested: Array.filter(groups, (g) => !isLane(g.id)),
+    has: (id: string) => up.has(id) || own.has(id),
+    laneOf: (id: string) => round(id).at(-1),
+    /** What a part moves with: the group in its lane that holds it, or itself. */
+    unitOf: (id: string) => round(id).at(-2) ?? id,
+    /** Where a line to a part ends: at a lane's or a group's first node. */
+    endOf: (id: string) =>
+      Option.match(Array.findFirst(up.has(id) ? nodes : [], (n) => round(n.id).includes(id)), {
+        onNone: () => id,
+        onSome: (n) => n.id
+      })
+  }
+}
+type Family = ReturnType<typeof familyOf>
+
+/** The flow without its lanes, as the engine sees it; what is in a group of a lane keeps near its last place. */
+const flatOf = (graph: Layout.Graph, { endOf, isLane, nested }: Family, prev?: Previous): Layout.Graph => {
+  const inner = [
+    ...Array.map(graph.nodes, (n) => [n.id, n.group] as const),
+    ...Array.map(nested, (g) => [g.id, g.parent] as const)
+  ]
+  const previous = new Map(Array.flatMap(inner, ([id, group]) => {
+    const was = group === undefined || isLane(group) ? undefined : prev?.get(id)
+    return was === undefined ? [] : [[id, was] as const]
+  }))
+  return {
+    ...graph,
+    nodes: Array.map(graph.nodes, (n) => (isLane(n.group) ? { ...n, group: undefined } : n)),
+    edges: Array.map(graph.edges, (e) => ({ ...e, from: endOf(e.from), to: endOf(e.to) })),
+    groups: Array.map(nested, (g) => (isLane(g.parent) ? { ...g, parent: undefined } : g)),
+    previous: previous.size > 0 ? previous : undefined
+  }
+}
+
+/** The rules lanes leave unmet: one on a lane itself, and one across the lanes on parts of more than one. */
+const unmetIn = ({ rules }: Layout.Graph, { has, isLane, laneOf }: Family, down: boolean) =>
+  Array.filter(rules, (r) => {
+    const parts = Array.filter(Layout.namesOf(r), has)
+    const across = "axis" in r && (r.axis === "across" || r.axis === (down ? "x" : "y"))
+    return (!Layout.isNudge(r) && !Layout.isGroup(r) && Array.some(parts, isLane)) ||
+      (across && new Set(Array.map(parts, laneOf)).size > 1)
+  })
+
+/** Units in rows down the flow, those that share any of it side by side. */
+const rowsOf = (units: ReadonlyArray<Unit>) => {
+  const rows: Array<Array<Unit>> = []
+  let reach = -Infinity
+  for (const u of [...units].sort((p, q) => p.top - q.top)) {
+    const row = rows.at(-1)
+    if (row !== undefined && u.top < reach) row.push(u)
+    else rows.push([u])
+    reach = row !== undefined && u.top < reach ? Math.max(reach, u.bottom) : u.bottom
+  }
+  return rows
+}
+
+/** A row's units as the engine has them across, but those of the last scene in the order they had there. */
+const inOrder = (row: ReadonlyArray<Unit>, was: (id: string) => number | undefined): ReadonlyArray<Unit> => {
+  const [, keyed] = Array.mapAccum(
+    [...row].sort((p, q) => p.left + p.right - q.left - q.right),
+    -Infinity,
+    (last, u) => [was(u.id) ?? last, { u, key: was(u.id) ?? last }]
+  )
+  return Array.map(keyed.sort((a, b) => a.key - b.key), ({ u }) => u)
 }
 
 /**
- * An engine run with lanes (see the module): the flow placed with none, each lane's parts moved into its band, then the
- * lines routed again, where `inner` places the parts pinned.
+ * The bands across the page, one a lane and a last one for the parts in none: each as deep as its rows or its `title`,
+ * `pad` round them and `apart` between bands. Gives each band's place, how far each unit moves into its own, and the
+ * end.
  */
+const bandsOf = (
+  lanes: ReadonlyArray<Group | undefined>,
+  { apart, gap, inLane, pad, title, was }: {
+    readonly apart: number
+    readonly gap: number
+    readonly pad: number
+    readonly title: (lane: Group | undefined) => number
+    readonly inLane: (id: string | undefined) => ReadonlyArray<Unit>
+    readonly was: (id: string) => number | undefined
+  }
+) => {
+  const shift = new Map<string, number>()
+  const bands = new Map<string | undefined, readonly [at: number, size: number]>()
+  let end = 0
+  for (const lane of lanes) {
+    const rows = Array.map(rowsOf(inLane(lane?.id)), (row) => ({
+      units: inOrder(row, was),
+      width: Array.reduce(row, (row.length - 1) * gap, (sum, u) => sum + u.right - u.left)
+    }))
+    const size = Math.max(0, title(lane), ...Array.map(rows, (r) => r.width)) + 2 * pad
+    for (const { units, width } of rows) {
+      let next = end + (size - width) / 2
+      for (const u of units) {
+        shift.set(u.id, next - u.left)
+        next += u.right - u.left + gap
+      }
+    }
+    bands.set(lane?.id, [end, size])
+    end += size + apart
+  }
+  return { bands, shift, end: Math.max(0, end - apart) }
+}
+
+/** Each node as a unit, by its middle and its size across the lanes and along the flow. */
+const unitsOf = (graph: Layout.Graph, { x, y }: Layout.Placed, [wide, tall]: readonly [Sizes, Sizes]) =>
+  Array.map(graph.nodes, ({ id }, i): Unit => ({
+    id,
+    left: at(x, i) - at(wide, i) / 2,
+    right: at(x, i) + at(wide, i) / 2,
+    top: at(y, i) - at(tall, i) / 2,
+    bottom: at(y, i) + at(tall, i) / 2
+  }))
+
+/** Each group's box as the engine placed it, and the unit it is. */
+const boxesOf = (nested: ReadonlyArray<Group>, { groups }: Layout.Placed) =>
+  new Map(Array.map(nested, ({ id }, j) => {
+    const x = at(groups, 4 * j)
+    const y = at(groups, 4 * j + 1)
+    const width = at(groups, 4 * j + 2)
+    const height = at(groups, 4 * j + 3)
+    const unit: Unit = { id, left: x, right: x + width, top: y, bottom: y + height }
+    return [id, { x, y, width, height, unit }] as const
+  }))
+
+/** The flow placed with no lanes, each lane's parts moved into its band, then the lines routed where their ends sit. */
+const place = /*#__PURE__*/ Effect.fnUntraced(function*(
+  inner: Layout.Engine,
+  graph: Layout.Graph,
+  spacing: Layout.Spacing,
+  options: Layout.RunOptions | undefined,
+  prev?: Previous
+) {
+  // Worked out as for a flow down the page, x across the lanes and y along the flow, and turned back at the end.
+  const down = graph.direction === "TB" || graph.direction === "BT"
+  const facing = (p: Layout.Placed) => (down ? p : turn(p))
+  const [across, along] = down ? (["width", "height"] as const) : (["height", "width"] as const)
+  const family = familyOf(graph)
+  const { laneOf, lanes, nested, unitOf } = family
+  const pad = lanes[0]?.padding ?? 14
+  const head = Math.max(0, ...Array.map(lanes, (g) => g.label?.[along] ?? 0)) + 2 * pad
+
+  const flat = flatOf(graph, family, prev)
+  const placed = facing(yield* inner.run(flat, spacing, options))
+  const { h, w } = Layout.sizes(flat, Layout.nodeIndex(flat))
+  const boxes = boxesOf(nested, placed)
+  const units = Array.filter(
+    [...unitsOf(graph, placed, down ? [w, h] : [h, w]), ...Array.map([...boxes.values()], ({ unit }) => unit)],
+    (u) => unitOf(u.id) === u.id
+  )
+  const loose = Array.some(units, (u) => laneOf(u.id) === undefined)
+  const { bands, end, shift } = bandsOf(loose ? [...lanes, undefined] : lanes, {
+    apart: Math.min(8, pad),
+    gap: spacing.node,
+    pad,
+    title: (lane) => lane?.label?.[across] ?? 0,
+    inLane: (id) => Array.filter(units, (u) => laneOf(u.id) === id),
+    was: (id) => prev?.get(id)?.[down ? "x" : "y"]
+  })
+  const moved = (id: string) => shift.get(unitOf(id)) ?? 0
+
+  const spots = Array.map(
+    graph.nodes,
+    ({ id }, i) => ({ id, x: at(placed.x, i) + moved(id), y: at(placed.y, i) + head })
+  )
+  const pins = Array.map(spots, ({ id: part, x, y }) => {
+    return { _tag: "Pin", part, x: down ? x : y, y: down ? y : x, pointer: Layout.OWN } as const
+  })
+  const targets = Array.map([...spots].sort((a, b) => a.x - b.x), (s) => s.id)
+  const ours: ReadonlyArray<Layout.Asked> = [...pins, { _tag: "Order", axis: "across", targets, pointer: Layout.OWN }]
+  const nodes = Array.map(graph.nodes, (n) => ({ ...n, group: undefined }))
+  const pinned = { ...flat, nodes, groups: [], rules: [...graph.rules, ...ours], previous: undefined }
+  const routed = facing(yield* inner.run(pinned, spacing, options))
+
+  // Lines past the first band or the last widen it, and the rest moves over.
+  const reach = Array.flatMap(routed.routes, (r) => Array.filter(Array.fromIterable(r), (_, i) => i % 2 === 0))
+  const before = Math.max(0, pad - Number.ReducerMin.combineAll(reach))
+  const after = Math.max(0, Number.ReducerMax.combineAll(reach) + pad - end)
+  const over = (q: Float64Array) => Float64Array.from(q, (c, i) => (i % 2 === 0 ? c + before : c))
+  const length = placed.height + head + pad
+  const groups = Array.flatMap(graph.groups, ({ id }) => {
+    const box = boxes.get(id)
+    if (box !== undefined) return [box.x + moved(id) + before, box.y + head, box.width, box.height]
+    const [start, size] = bands.get(id) ?? [0, 0]
+    const first = id === lanes[0]?.id
+    const last = !loose && id === lanes.at(-1)?.id
+    return [first ? start : start + before, 0, size + (first ? before : 0) + (last ? after : 0), length]
+  })
+  return facing({
+    ...routed,
+    width: end + before + after,
+    height: length,
+    x: Float64Array.from(routed.x, (x) => x + before),
+    routes: Array.map(routed.routes, over),
+    ...(routed.labels !== undefined && { labels: over(routed.labels) }),
+    groups: Float64Array.from(groups),
+    unmet: [...new Set([...placed.unmet, ...routed.unmet, ...unmetIn(graph, family, down)])],
+    problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
+  })
+})
+
+/** Whether a placement has every part of the last scene where it was, up to one shift of them all. */
+const isStill = (graph: Layout.Graph, { groups, x, y }: Layout.Placed, prev: Previous): boolean => {
+  const middle = (o: number) => at(groups, o) + at(groups, o + 2) / 2
+  const moves = Array.flatMap([
+    ...Array.map(graph.nodes, (n, i) => [n.id, at(x, i), at(y, i)] as const),
+    ...Array.map(graph.groups, (g, j) => [g.id, middle(4 * j), middle(4 * j + 1)] as const)
+  ], ([id, x, y]: readonly [string, number, number]) => {
+    const was = prev.get(id)
+    return was === undefined ? [] : [[x - was.x, y - was.y] as const]
+  })
+  const level = (by: ReadonlyArray<number>) =>
+    Number.ReducerMax.combineAll(by) - Number.ReducerMin.combineAll(by) <= 1e-6
+  return level(Array.map(moves, ([dx]) => dx)) && level(Array.map(moves, ([, dy]) => dy))
+}
+
+/** An engine run with lanes (see the module). A scene drawn again from itself stays as it was, to the bit. */
 const laned = (inner: Layout.Engine): Layout.Engine => ({
   name: inner.name,
   honors: Array.filter(inner.honors, (t) => t !== "Group"),
   run: Effect.fnUntraced(function*(graph, spacing, options) {
-    const up = new Map(Array.map(graph.groups, (g) => [g.id, g.parent] as const))
-    const laneOf = (id?: string): string | undefined => (up.get(id ?? "") === undefined ? id : laneOf(up.get(id ?? "")))
-    const isLane = (id: string | undefined) => id !== undefined && up.has(id) && up.get(id) === undefined
-    const within = (g: string | undefined, id: string): boolean =>
-      g !== undefined && (g === id || within(up.get(g), id))
-    // A line to a lane or a group goes to its first node.
-    const first = (id: string) =>
-      up.has(id)
-        ? Option.match(Array.findFirst(graph.nodes, (n) => within(n.group, id)), {
-          onNone: () => id,
-          onSome: (n) => n.id
-        })
-        : id
-    const nested = Array.filter(graph.groups, (g) => !isLane(g.id))
-    const lanes = Array.filter(graph.groups, (g) => isLane(g.id))
-    const tb = graph.direction === "TB" || graph.direction === "BT"
-    const pad = lanes[0]?.padding ?? 14
-    const apart = Math.min(8, pad)
-    const head = Math.max(
-      0,
-      Number.ReducerMax.combineAll(Array.map(lanes, (g) => (tb ? g.label?.height : g.label?.width) ?? 0))
-    ) +
-      2 * pad
-    const unitOf = (g: string | undefined, own: string): string => {
-      let found = own
-      for (let c = g; c !== undefined && !isLane(c); c = up.get(c)) found = c
-      return found
-    }
-    // A group's lane, or its node's group's (none for an id that names no part).
-    const laneOfPart = (id: string) =>
-      up.has(id)
-        ? laneOf(id)
-        : Option.match(Array.findFirst(graph.nodes, (n) => n.id === id), {
-          onNone: () => laneOf(),
-          onSome: (n) => laneOf(n.group)
-        })
-    const banded = Array.filter(graph.rules, (r) => {
-      const parts = Array.filter(Layout.namesOf(r), (id) => up.has(id) || Array.some(graph.nodes, (n) => n.id === id))
-      const across = "axis" in r && (r.axis === "across" || r.axis === (tb ? "x" : "y"))
-      return (!Layout.isNudge(r) && !Layout.isGroup(r) && Array.some(parts, isLane)) ||
-        (across && new Set(Array.map(parts, laneOfPart)).size > 1)
-    })
-    const baseFlat: Layout.Graph = {
-      ...graph,
-      nodes: Array.map(graph.nodes, (n) => (isLane(n.group) ? { ...n, group: undefined } : n)),
-      edges: Array.map(graph.edges, (e) => ({ ...e, from: first(e.from), to: first(e.to) })),
-      groups: Array.map(nested, (g) => (isLane(g.parent) ? { ...g, parent: undefined } : g)),
-      previous: undefined
-    }
-    const layout = Effect.fnUntraced(function*(prev?: Prev) {
-      const nestedPrev = new Map<string, Scene.Point>()
-      const keep = (id: string, p: string | undefined) => {
-        const q = p !== undefined && !isLane(p) ? prev?.get(id) : undefined
-        if (q !== undefined) nestedPrev.set(id, q)
-      }
-      Array.forEach(graph.nodes, (n) => keep(n.id, n.group))
-      Array.forEach(nested, (g) => keep(g.id, g.parent))
-      const flat = nestedPrev.size > 0 ? { ...baseFlat, previous: nestedPrev } : baseFlat
-      const placed = yield* inner.run(flat, spacing, options)
-      const { h, w } = Layout.sizes(flat, Layout.nodeIndex(flat))
-      const G = placed.groups
-      const units = new globalThis.Array<Unit>()
-      Array.forEach(graph.nodes, (n, i) => {
-        if (unitOf(n.group, n.id) !== n.id) return
-        const [c, s, a, l] = tb
-          ? [at(placed.x, i), at(w, i), at(placed.y, i), at(h, i)]
-          : [at(placed.y, i), at(h, i), at(placed.x, i), at(w, i)]
-        units.push([n.id, laneOf(n.group), c - s / 2, c + s / 2, a - l / 2, a + l / 2])
-      })
-      Array.forEach(nested, (g, j) => {
-        if (unitOf(g.id, g.id) !== g.id) return
-        const k = j * 4
-        const [lo, a0, s, l] = tb
-          ? [at(G, k), at(G, k + 1), at(G, k + 2), at(G, k + 3)]
-          : [at(G, k + 1), at(G, k), at(G, k + 3), at(G, k + 2)]
-        units.push([g.id, laneOf(g.id), lo, lo + s, a0, a0 + l])
-      })
-      const [shift, bands, loose, end] = packLanes(units, lanes, [tb, pad, apart, spacing.node], prev)
-      const length = (tb ? placed.height : placed.width) + head + pad
-      const move = (g: string | undefined, own: string): readonly [number, number] => {
-        const s = shift.get(unitOf(g, own)) ?? 0
-        return tb ? [s, head] : [head, s]
-      }
-      const groups = Float64Array.from(Array.flatMap(graph.groups, (g) => {
-        const band = bands.get(g.id)
-        const j = nested.indexOf(g) * 4
-        const [dx, dy] = move(up.get(g.id), g.id)
-        return band !== undefined
-          ? (tb ? [band[0], 0, band[1], length] : [0, band[0], length, band[1]])
-          : [at(G, j) + dx, at(G, j + 1) + dy, at(G, j + 2), at(G, j + 3)]
-      }))
-      const xy = Array.map(graph.nodes, (n, i) => {
-        const [dx, dy] = move(n.group, n.id)
-        return [n.id, at(placed.x, i) + dx, at(placed.y, i) + dy] as const
-      })
-      const targets = Array.map([...xy].sort((a, b) => (tb ? a[1] - b[1] : a[2] - b[2])), ([id]) => id)
-      const ours: Array<Layout.Asked> = [
-        ...Array.map(xy, ([part, x, y]) => ({ _tag: "Pin", part, x, y, pointer: Layout.OWN }) as const),
-        { _tag: "Order", axis: "across", targets, pointer: Layout.OWN }
-      ]
-      const pinned: Layout.Graph = {
-        ...baseFlat,
-        nodes: Array.map(graph.nodes, (n) => ({ ...n, group: undefined })),
-        groups: [],
-        rules: [...graph.rules, ...ours]
-      }
-      const routed = yield* inner.run(pinned, spacing, options)
-      let lo = Infinity
-      let hi = -Infinity
-      for (const r of routed.routes) {
-        for (let i = tb ? 0 : 1; i < r.length; i += 2) {
-          lo = Math.min(lo, at(r, i))
-          hi = Math.max(hi, at(r, i))
-        }
-      }
-      const box = Math.max(0, end - apart)
-      const ends = [lanes[0]?.id, lanes.at(-1)?.id]
-      const last = bands.size > 0 && !loose
-      const before = Math.max(0, pad - lo)
-      const after = Math.max(0, hi + pad - box)
-      const across = (q: ArrayLike<number>) => Float64Array.from(q, (c, i) => (i % 2 === (tb ? 0 : 1) ? c + before : c))
-      const grown = Float64Array.from(groups)
-      Array.forEach(graph.groups, (g, j) => {
-        const o = j * 4 + (tb ? 0 : 1)
-        const band = bands.get(g.id)
-        const isFirst = band !== undefined && g.id === ends[0]
-        grown[o] = at(grown, o) + (isFirst ? 0 : before)
-        grown[o + 2] = at(grown, o + 2) + (isFirst ? before : 0) +
-          (band !== undefined && last && g.id === ends[1] ? after : 0)
-      })
-      const deep = box + before + after
-      const shift1 = (a: Float64Array) => Float64Array.from(a, (c) => c + before)
-      const out: Layout.Placed = {
-        ...routed,
-        width: tb ? deep : length,
-        height: tb ? length : deep,
-        x: tb ? shift1(routed.x) : routed.x,
-        y: tb ? routed.y : shift1(routed.y),
-        routes: Array.map(routed.routes, across),
-        ...(routed.labels !== undefined && { labels: across(routed.labels) }),
-        groups: grown,
-        unmet: [...new Set([...placed.unmet, ...routed.unmet, ...banded])],
-        problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
-      }
-      return out
-    })
-    const prev = graph.previous
-    const fresh = yield* layout()
-    return prev === undefined || isStill(graph, fresh, prev) ? fresh : yield* layout(prev)
+    const fresh = yield* place(inner, graph, spacing, options)
+    const { previous } = graph
+    return previous === undefined || isStill(graph, fresh, previous)
+      ? fresh
+      : yield* place(inner, graph, spacing, options, previous)
   })
 })
 

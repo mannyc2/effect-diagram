@@ -373,19 +373,25 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   `Drag.Unreachable`, the same tag and shape as `Script.Unreachable`.
 - Fixed in M6: a `Transition` colour that changes to or from a palette token is blended in one mark. The frame's
   palette gains a `mix-…` token whose light and dark colours are mixed apart, as `Morph.between` does, and the
-  contrast guard now holds such a text. A colour that reads as none (`none`, a gradient) still fades as two copies.
+  contrast guard now holds such a text. A gradient still fades as two copies; since 4.0 a colour that appears where
+  there was none fades in on the one mark.
 - Closed in 3.0: one morph engine. `Transition.between` and `Morph.between` read a key's marks into the same slot
   (`internal/morph/engine.ts`) and draw it by the same arithmetic, so at one share they draw a pair alike
   ([`Transition.test.ts`](../packages/morph/test/Transition.test.ts)). A transition's texts whose words
-  change are now laid in the box the two mix to, as a blend's are. A transition still pairs marks its own way, draws the
-  later mark throughout, and draws a `~from` copy for a change no blend makes (a dash, a head, an effect, a gradient, a
-  clip): those frames are pinned by name (the `reducedCuts` law among them) and did not change.
+  change are now laid in the box the two mix to, as a blend's are. A transition still pairs marks its own way.
+- Closed in 4.0: one blend. A transition is `internal/morph/blend.ts` over the pairs its marks make, at the weights `1 − p`
+  and `p`. Marks of a key that no blend turns into one another (other words, a dash, a head, an effect, a gradient, a clip,
+  a picture) are its kinds, each drawn at its own presence, in a blend as in a transition; a copy takes a name no mark has
+  (`id~1`, not `id~from`), so no part's id can meet it. A mark that leaves goes with its group, a line keeps its direction,
+  and one that becomes another line is run the way round that moves it least. What looks different is in
+  [MIGRATING, "Transitions and blends"](../docs/MIGRATING.md#transitions-and-blends).
 - Closed in 3.0: `Morph.blend` and `Transition` blend a mark's and a group's `pose`, number by number, by weight
   ([`Morph.test.ts`](../packages/morph/test/Morph.test.ts)). A turn goes as it is written, so a spin
   past a half turn stays one; a pose one side lacks goes from or to none; the origin moves with it, between two shares
   of the box or two points (a share and a point have no middle without the box: the base's). A pinned pose still
-  replaces the blend. A transition blends a group's pose alone: the group's `transform` is the later scene's from the
-  first frame, as before. A reduced transition slides neither, and a mark whose pose changes cross-fades.
+  replaces the blend, in a transition too since 4.0. Since 4.0 a transition blends a group's `transform` and opacity as
+  well, which were the later scene's from the first frame. A reduced transition slides neither, and a mark whose pose or
+  group changes place cross-fades.
 - Closed in 3.0: motion blends partial poses (`Pose.blend`, its fields read off the Schema once): a field one pose
   leaves unset goes from or to the rest's, an additive one from or to adding nothing. A clip's keyframes and
   `Signal.pose` move the origin too, where it changed at once

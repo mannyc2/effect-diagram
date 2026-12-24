@@ -6,8 +6,9 @@
  * an outline with fewer contours grows the missing ones from a point. A text is mixed as its drawn box (its edges,
  * line widths and size) when its words and face are the same; where they differ, each is drawn, laid in the box the
  * two mix to, their opacities crossing: the one drawn most keeps the id, each other is a copy under a name no mark
- * has, `id~1` and on. A blend of a scene that draws copies draws each as a text of its own, fading where it was, so
- * every text's opacity is continuous, a fade begun over a fade included. Transforms blend in polar form (`R(θ)·S`,
+ * has, `id~1` and on. A mark whose dash, head, effect, gradient, clip or picture changes crosses so too, each copy
+ * where the mark stands. A blend of a scene that draws copies draws each as a mark of its own, fading where it was, so
+ * every opacity is continuous, a fade begun over a fade included. Transforms blend in polar form (`R(θ)·S`,
  * turns unwrapped about an anchor's), so a half turn stays a turn instead of collapsing; a group is drawn once, its
  * transform and opacity mixed across the states that draw it, so what it places moves as a mark does; colours written
  * out blend in premultiplied OKLab, and palette tokens as their palettes read them, light and dark apart, under a token
@@ -72,8 +73,8 @@ const empty = (): Scene.Scene => Scene.empty(0, 0)
 
 /**
  * Any number of states blended by weight (scaled to sum to one) over the union of their keyed marks. Every mark's
- * opacity is the sum of the weights of the states that hold it (a text's that differ in words or face, each wording's
- * of the states that hold that); geometry is blended directly; the heaviest state gives the rest. The first state
+ * opacity is the sum of the weights of the states that hold it (where no blend turns one into another, other words or
+ * another dash, each kind's of the states that hold that); geometry is blended directly; the heaviest state gives the rest. The first state
  * when the weights sum to nothing; an empty scene when there are no states.
  */
 export const blend = (

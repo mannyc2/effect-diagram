@@ -373,6 +373,33 @@ A form is a list of statements, so what `kit/Mermaid` had for patterns, states a
 | `warn`, `unsupported`, `expected`                                                                                 | `report` and `fail` of the `Reading`                                                                                |
 | `splitComma`, `csvRow`                                                                                            | `Grammar.list`, or a pattern of the line's own, as sankey's cells have                                              |
 | `Mut`, `opt`, `arr`, `groupBy`, `tail`                                                                            | Gone: a form keeps no state while it reads                                                                          |
+### Transitions and blends
+
+`Transition.between`, `Morph.blend`, `blendInto` and `between` are called as before, with the same options. A transition is
+now a blend of its two drawings by the same code, so a drag, a timeline's `Show` and a board's change move alike. The first
+and the last frame are as they were. What is between looks different here:
+
+| What changes                                                                           | 3.0                                                                 | 4.0                                                          |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| A dash, a head, an effect, a gradient, a clip or a picture, in a drag or `Morph.blend` | Jumps half way                                                      | Cross-fades, as in a transition                              |
+| A group's transform or opacity, in a transition                                        | Is at its end from the first frame                                  | Moves and fades                                              |
+| A mark that leaves a group that moves                                                  | Stays where it was                                                  | Goes with its group while it fades                           |
+| A fill or a stroke that appears, or goes, in a transition                              | Two copies cross-fade, and the rest of the mark turns pale half way | Fades on the one mark                                        |
+| A line whose two ends change places, in a transition                                   | Its ends are matched by nearness, so it comes off its parts         | Keeps its direction                                          |
+| A line that becomes another line (by `match`), in a blend                              | Keeps its direction, and can shrink to a point                      | Is run the way round that moves it least, as in a transition |
+| A mark whose group moved, under less motion                                            | Is at its new place at once                                         | Cross-fades                                                  |
+| A blend's canvas, past a curve's end                                                   | Runs past its size as the marks do                                  | Stops at its size                                            |
+
+Code or styles that look for a copy by its name have to change:
+
+- **A fading copy** is `id~1`, `id~2` and so on, the first name no mark has. It was `id~from`. Each copy keeps its own
+  role, class and group.
+- **A colour token** the two drawings define apart is under a `mix-…` name in the frame's palette. It was `name~from`. A
+  gradient or an effect they define apart is still `name~from` in the frame's `defs`.
+- **`Morph.blendInto`**: go on from the scene it returns. The one handed in has the marks, but not the palette their mixed
+  colours are named in, and a blend from it cross-fades those colours.
+
+`pinnedPoses` holds in a transition too.
 
 ### Boards and drags
 

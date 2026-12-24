@@ -24,6 +24,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   always said.
 - **A law that does not hold fails** with a `LawError`: `yield* Testing.laws(Type)` is the whole test. In 3.0 it gave
   results to read.
+- **A transition is a blend of its two drawings,** by the code `Morph.blend` runs, so a drag, a timeline's `Show` and a
+  board's change move alike. The first and the last frame are as they were; some of what is between looks different
+  ([docs/MIGRATING.md, "Transitions and blends"](docs/MIGRATING.md#transitions-and-blends)). A fading copy is `id~1`, not
+  `id~from`, and a frame's palette has no `name~from` tokens.
 - **A board's view sends one message, `Said`.** A press, a move, a key, a wheel or a pinch goes from the page straight
   to the board, so Effect UI's log and a replay of it no longer hold them. `Board.makeRecorded` keeps what a board was
   told and showed.
@@ -76,6 +80,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
   `wheel` and `scroll` turn at the view's point they are given, where they were off by as much as the page had scrolled.
+- `Color.mixOklab` blends colours already read. A frame that keeps its texts' contrast takes about a quarter as long on
+  a drawing of 300 marks. A transition takes a little longer to make, and its less-motion form about three times as long:
+  1 ms for such a drawing.
 - Text logs are in Effect's own formats, with the trace's ids after the line.
 - `Scene` says what a mark is: `isRect` and the other guards, `matchMark`, `placed`, `numbersOf`, `drawnBy`, `alike`,
   `inkOf`, `fillOf`, `leading`.
@@ -183,6 +190,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - In a timeline, a clip with a position of its own inside `Motion.all` or `Motion.stagger` was placed as if it had none,
   and what a flash, a circle or a camera's reset acts on depended on the order in which clips were written.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
+- In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored.
+- In a blend, which drawing `anchor` named for the camera changed with the weights, and a mark only one drawing has took
+  its colours from another's palette.
 - A plugin's chord or a new size that died took the board's view down with it.
 - A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.
 - A picture's request to another host carried trace headers.

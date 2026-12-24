@@ -3,6 +3,7 @@
  * workers): the SVG read with the session's fonts at its scale, each picture handed over by the address the SVG names
  * it by, drawn, and returned as straight-alpha RGBA or as PNG. Plain: a worker runs it with no Effect runtime.
  */
+import type { Format, Raster } from "./rasterizer.ts"
 
 /** The family the default face's files carry. */
 const FACE = "Geist ED"
@@ -116,17 +117,8 @@ interface Drawn extends Held {
 
 /** How a session draws each frame: the pictures it hands over and what it returns. */
 export interface Setup {
-  readonly format: "rgba" | "png"
+  readonly format: Format
   readonly images: ReadonlyMap<string, Uint8Array>
-}
-
-/** A frame as drawn: its bytes in the session's format and its size in device pixels. */
-export interface Frame {
-  readonly data: Uint8Array
-  readonly width: number
-  readonly height: number
-  /** Whether `data` is the buffer handed over for it, refilled. */
-  readonly filled?: boolean | undefined
 }
 
 /**
@@ -157,7 +149,7 @@ export const drawFrame = (
   svg: string,
   extra?: ReadonlyMap<string, Uint8Array>,
   target?: Uint8Array
-): Frame =>
+): Raster =>
   using(parse(svg), (tree) =>
     using(resolved(tree, setup.images, extra).render(), (drawn) => {
       if (setup.format === "png") return { data: drawn.asPng(), width: drawn.width, height: drawn.height }

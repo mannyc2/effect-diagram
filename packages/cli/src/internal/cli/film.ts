@@ -43,20 +43,20 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { pretty } from "./files.ts"
 import {
-  behind,
   defaultExport,
   deliver,
+  drawingFlags,
+  drawnFor,
   MODULE,
   noRasterizer,
   notAnimation,
   NOTHING,
   positive,
   say,
-  type Shape
+  type Shape,
+  TO
 } from "./frames.ts"
 import { refuse, sayAt, wrong } from "./said.ts"
-
-const TO = ["png", "svg", "rgba", "mp4", "webm", "mov"] as const
 
 /** A film file's text, decoded with the Schema `film_plan` reads: JSON in, a film as data out. */
 const fromJson = /*#__PURE__*/ Schema.decodeUnknownEffect(
@@ -185,13 +185,7 @@ export const command = () =>
           "Where to write (by default beside the film: a.json to a-frames, a.mp4)"
         )
       ),
-      scale: Flag.withDefault(Flag.withDescription(Flag.Finite("scale"), "Device pixels per CSS pixel"), 1),
-      background: Flag.optional(
-        Flag.withDescription(
-          Flag.String("background"),
-          "What shows behind the marks: a colour, canvas or transparent (the default, but canvas for mp4)"
-        )
-      )
+      ...drawingFlags()
     },
     Effect.fn("effect-diagram/Cli/film")(function*({ input, to, out, scale, background }) {
       if (!positive(scale)) return yield* wrong("--scale must be a positive number")
@@ -209,14 +203,13 @@ export const command = () =>
         return yield* wrong("nothing to film: no line of the cast was planned")
       }
       const fps = Rational.toNumberUnsafe(film.rate)
-      const format = to === "png" ? "png" : "rgba"
       const frames: Stream.Stream<
         Frames.Frame,
         Png.PngError | Text.FontError,
         Text.TextMetrics | Text.Fonts
       > = Option.match(Option.filter(rasterizer, () => to !== "svg"), {
         onNone: () => svgs(film, fps),
-        onSome: (r) => rasterized(film, r, { fps, scale, format, background: behind(to, background) })
+        onSome: (r) => rasterized(film, r, { ...drawnFor(to, scale, background), fps })
       })
       const { shape, wrote } = yield* deliver(frames, {
         input,

@@ -33,7 +33,17 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { isJsonText, parse, pretty, readDiagram } from "./files.ts"
-import { behind, defaultExport, deliver, MODULE, noRasterizer, notAnimation, positive, say } from "./frames.ts"
+import {
+  defaultExport,
+  deliver,
+  drawingFlags,
+  drawnFor,
+  MODULE,
+  noRasterizer,
+  notAnimation,
+  positive,
+  say
+} from "./frames.ts"
 import { refuse, sayAt, wrong } from "./said.ts"
 
 const TO = ["png", "rgba", "mp4", "webm", "mov"] as const
@@ -139,13 +149,7 @@ export const command = () =>
         )
       ),
       fps: Flag.withDefault(Flag.withDescription(Flag.Finite("fps"), "Frames a second"), 30),
-      scale: Flag.withDefault(Flag.withDescription(Flag.Finite("scale"), "Device pixels per CSS pixel"), 1),
-      background: Flag.optional(
-        Flag.withDescription(
-          Flag.String("background"),
-          "What shows behind the marks: a colour, canvas or transparent (the default, but canvas for mp4)"
-        )
-      ),
+      ...drawingFlags(),
       type: Flag.optional(Flag.withDescription(Flag.String("type"), "A JSON model's type, when it names none"))
     },
     Effect.fn("effect-diagram/Cli/render")(function*({ input, to, out, fps, scale, background, type }) {
@@ -157,12 +161,7 @@ export const command = () =>
         ? yield* sayAt(input)(fromModule(input))
         : yield* sayAt(input)(fromFile(input, Option.getOrUndefined(type)))
       const frames = Stream.provideService(
-        Frames.stream(timeline, {
-          fps,
-          scale,
-          format: to === "png" ? "png" : "rgba",
-          background: behind(to, background)
-        }),
+        Frames.stream(timeline, { ...drawnFor(to, scale, background), fps }),
         Png.Rasterizer,
         rasterizer.value
       )

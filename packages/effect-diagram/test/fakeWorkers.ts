@@ -12,9 +12,8 @@ import * as RpcWorker from "effect/rpc/RpcWorker"
 import * as Scope from "effect/Scope"
 import * as Worker from "effect/workers/Worker"
 import { WorkerError, WorkerUnknownError } from "effect/workers/WorkerError"
-import type { PngError } from "../../render/src/internal/render/rasterizer.ts"
+import type { PngError, Raster } from "../../render/src/internal/render/rasterizer.ts"
 import { RenderRpc, Setup } from "../../render/src/internal/render/renderRpc.ts"
-import type { Frame } from "../../render/src/internal/render/resvg.ts"
 import { layerRunner, serverOf } from "../../render/src/internal/render/worker.ts"
 
 /** The smallest WebAssembly module, which a setup carries to each worker. */
@@ -44,7 +43,7 @@ export interface Ask {
 /** How the test's workers draw, start and answer. */
 export interface Options {
   /** A frame drawn by `fake`. */
-  readonly draw: (ask: Ask, fake: Fake) => Effect.Effect<Frame, PngError>
+  readonly draw: (ask: Ask, fake: Fake) => Effect.Effect<Raster, PngError>
   /** Told as each worker starts, which then waits for `open` before it answers. */
   readonly gate?: { readonly asked: Deferred.Deferred<void>; readonly open: Deferred.Deferred<void> } | undefined
 }

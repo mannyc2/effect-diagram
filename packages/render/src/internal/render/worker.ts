@@ -24,14 +24,14 @@ import * as Scope from "effect/Scope"
 import type { WorkerError } from "effect/workers/WorkerError"
 import * as WorkerRunner from "effect/workers/WorkerRunner"
 import { failed } from "./rasterizer.ts"
-import type { PngError } from "./rasterizer.ts"
+import type { PngError, Raster } from "./rasterizer.ts"
 import { RenderRpc, Setup } from "./renderRpc.ts"
 import type { RenderRpc as RenderRpcs } from "./renderRpc.ts"
 import { drawFrame, FAMILIES } from "./resvg.ts"
-import type { Frame, Tree } from "./resvg.ts"
+import type { Tree } from "./resvg.ts"
 
 /** A frame drawn by a worker set up: its SVG, the pictures it alone draws and the buffer to fill. */
-type Draw = (svg: string, extra: ReadonlyMap<string, Uint8Array> | undefined, target: Uint8Array | undefined) => Frame
+type Draw = (svg: string, extra: ReadonlyMap<string, Uint8Array> | undefined, target: Uint8Array | undefined) => Raster
 
 /** resvg set up from a worker's setup: its WASM, its fonts beside nothing else, its pictures, scale and format. */
 const drawerOf = (setup: Setup): Effect.Effect<Draw, PngError> =>

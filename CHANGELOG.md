@@ -29,6 +29,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   beside them.
 - The command's failures are one, `CliFailure { code, message, cause }`, for `Cli.ConfigFileError`, `Cli.RenderError`
   and their twelve reasons.
+- **A timeline has one language, its steps.** A clip is a step made by a constructor, and `Motion.Spec` is
+  `{ steps: [...] }`, for `{ clips: [{ clip, position }] }`. `easing` is `curve`, a position's tags are a step's `start`'s,
+  and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each other unless told
+  to add up.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 
@@ -50,6 +54,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
+- A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
+  every position, curves, staggers in an order, and selections of parts. A `Parallel` or a `Sequence` with a `name` has a
+  window in `Motion.windows` and a `Started` event of its own.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
@@ -150,6 +157,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
 - A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once.
 - `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.
+- In a timeline, a clip with a position of its own inside `Motion.all` or `Motion.stagger` was placed as if it had none,
+  and what a flash, a circle or a camera's reset acts on depended on the order in which clips were written.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.
 - A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.

@@ -204,12 +204,13 @@ export const atFrame: {
 
 ```ts
 export type Position =
-  | { readonly _tag: "AfterPrevious"; readonly offsetMs: number } // GSAP ">": associative!
-  | { readonly _tag: "WithPrevious"; readonly offsetMs: number } // GSAP "<"
-  | { readonly _tag: "AtEnd"; readonly offsetMs: number } // GSAP "+=" relative to timeline end
-  | { readonly _tag: "AtLabel"; readonly label: string; readonly offsetMs: number }
-  | { readonly _tag: "Absolute"; readonly atMs: number }
+  | { readonly _tag: "After"; readonly offset?: number | undefined } // GSAP ">": associative!
+  | { readonly _tag: "With"; readonly offset?: number | undefined } // GSAP "<"
+  | { readonly _tag: "AtEnd"; readonly offset?: number | undefined } // GSAP "+=" relative to timeline end
+  | { readonly _tag: "AtLabel"; readonly label: string; readonly offset?: number | undefined }
+  | { readonly _tag: "At"; readonly time: number } // from the start of the timeline, or of the group the step is in
   | { readonly _tag: "Percent"; readonly of: "previous" | "self"; readonly percent: number } // GSAP "<25%"
+  | { readonly _tag: "Cue"; readonly word: string; readonly offset?: number | undefined } // a word of the narration
 
 /** Readable `Position` constructors (`API-04` — callers never hand-write raw `_tag` objects at Tier 1–2). */
 export namespace Position {

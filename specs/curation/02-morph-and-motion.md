@@ -515,12 +515,13 @@ export type Overwrite = "none" | "auto" | "all"
  */
 export declare namespace Position {
   export type Position =
-    | { readonly _tag: "AfterPrevious"; readonly offsetMs: number }
-    | { readonly _tag: "WithPrevious"; readonly offsetMs: number }
-    | { readonly _tag: "AtEnd"; readonly offsetMs: number }
-    | { readonly _tag: "AtLabel"; readonly label: string; readonly offsetMs: number }
-    | { readonly _tag: "Absolute"; readonly atMs: number }
+    | { readonly _tag: "After"; readonly offset?: number | undefined }
+    | { readonly _tag: "With"; readonly offset?: number | undefined }
+    | { readonly _tag: "AtEnd"; readonly offset?: number | undefined }
+    | { readonly _tag: "AtLabel"; readonly label: string; readonly offset?: number | undefined }
+    | { readonly _tag: "At"; readonly time: number }
     | { readonly _tag: "Percent"; readonly of: "previous" | "self"; readonly percent: number }
+    | { readonly _tag: "Cue"; readonly word: string; readonly offset?: number | undefined }
   export const after: (offset?: Duration.Input) => Position
   export const withPrev: (offset?: Duration.Input) => Position
   export const atEnd: (offset?: Duration.Input) => Position

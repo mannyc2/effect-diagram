@@ -244,6 +244,38 @@ says what the text does not keep:
   Drag.withFloating(Drag.whenFar(near, background, gaps))
   ```
 
+### Timelines
+
+A timeline has one language now, its steps. A clip is a step made by a constructor, and a spec is a list of steps as data.
+`Motion.show`, `reveal`, `animate`, `all`, `seq` and the other constructors, `Motion.gen`, `Motion.add` and the functions of
+`Position` are called as before. What code or stored JSON spells out itself changes:
+
+| 3.0                                                                                         | 4.0                                                               |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `easing` in a step, a stagger or a keyframe                                                 | `curve`                                                           |
+| `{ _tag: "Along", mark: "dot", … }`                                                         | `{ _tag: "Along", targets: ["dot"], … }`                          |
+| An `Overlay` step's `scene: (t) => Scene`                                                   | `at`, which gives marks or a scene                                |
+| `Motion.Spec`: `{ clips: [{ clip: { _tag: "Reveal", target: "a", … }, position }] }`        | `{ steps: [{ _tag: "Reveal", targets: ["a"], …, start }] }`       |
+| A spec's `All`, `Seq`, `Stagger` with `each` and `clips`                                    | `Parallel`, `Sequence`, `Parallel` with `stagger` and `steps`     |
+| A spec's camera: `focus`, `zoom`                                                            | `frame`, `minZoom` and `maxZoom` (the same number for a set zoom) |
+| A spec's `Show` with `duration`                                                             | `transition: { duration }`                                        |
+| A position as data: `AfterPrevious`, `WithPrevious` with `offsetMs`; `Absolute` with `atMs` | `After`, `With` with `offset`; `At` with `time`                   |
+| `Motion.ClipSpec`, `Motion.TargetSpec`, `Motion.Anchor`                                     | `Motion.StepSpec`, its `targets`, `Position.Position`             |
+
+- **Two steps that write one property of one mark at once** replace each other: the later one wins, and the timeline says
+  `motion/overlap`. In a timeline of steps they added up. Say `composite: "add"` for that, or `overwrite: "auto"` when the
+  later one is meant to win.
+- **A step placed `At` a time inside a `Parallel` or a `Sequence`** counts from the start of that group. It counted from the
+  start of the timeline.
+- **`Motion.windows` and a player's `Started`** have an entry for each step, those inside a group too, under
+  `<n>:<name>` as a clip always had (`1:reveal`; a step was `1:Reveal`). A group has an entry of its own when it has a
+  `name`: `{ _tag: "Sequence", name: "intro", steps }`. One without a name counts for nothing itself: when it is empty, or
+  its steps all play before the place it was given, the timeline is no longer kept open up to that place.
+- **`Timeline.steps`** are the steps as they were given. They were the steps a clip was compiled to.
+- **`Motion.fromSpec`** checks its spec against `Motion.SpecSchema` and throws for what isn't one, a key no step has too.
+- **More mistakes are said** in a timeline of steps: two that overwrite each other, a label or a word that nothing has.
+- Under less motion a moving target's group keeps the id it has in the full form.
+
 ### Checking your own types
 
 **A law that does not hold fails**, with a `LawError`: the law, why, the smallest model that breaks it, and the token
@@ -294,6 +326,9 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A fact told and
   taken back within one frame is not played, and every `tell` still waiting when its line ends gets an answer.
 - `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.
+- A clip with a position of its own inside `Motion.all` or `Motion.stagger` is placed there, and a timeline used as a clip
+  plays its steps at their own times. What a flash, a circle or a camera's reset acts on no longer depends on the order in
+  which clips are written.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
 - The host of a picture's web address is sent no trace headers.

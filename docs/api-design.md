@@ -171,7 +171,7 @@ const diagram = Visual.row([apiCard, dbCard], { gap: 64 }).pipe(
 ### Readable Builders for Tagged Unions (Zero Raw `{ _tag: ... }` at Tier 1–2 Call Sites)
 
 Whenever a public API accepts a discriminated union (such as `Motion.Position` or `Curve.CurveSpec`), the module MUST
-export lightweight constructor helpers so callers never hand-write `{ _tag: "AfterPrevious", offsetMs: -150 }`:
+export lightweight constructor helpers so callers never hand-write `{ _tag: "After", offset: -150 }`:
 
 ```ts
 // GOOD: reads like prose, compiles to the exact Schema-backed ADT

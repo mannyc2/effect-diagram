@@ -58,7 +58,7 @@ interface Detour {
   enterAt: number
 }
 /** One end of a detour at a box's side, and how long that side is. */
-type Leg = { readonly detour: Detour; readonly atStart: boolean; readonly length: number }
+type Leg = { readonly detour: Detour; readonly atStart: boolean; readonly middle: number; readonly length: number }
 /** A line laid as a detour: from where to where its lane was found, and the room its label takes across it, either way. */
 type Laid = { readonly i: number; readonly d: Detour; readonly span: G.Span; readonly half: number }
 
@@ -380,8 +380,8 @@ const shiftSpans = (
 }
 
 /**
- * Spreads the legs that share a box's side apart, up to 16 px each, in the order their lanes nest (outer lanes
- * outward): shifted together to the nearest place where every detour stays clear, or left as they were.
+ * Spreads the legs that share a box's side apart about its middle, up to 16 px each, in the order their lanes nest
+ * (outer lanes outward): shifted together to the nearest place where every detour stays clear, or left as they were.
  */
 const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
   const at = (l: Leg) => (l.atStart ? l.detour.leaveAt : l.detour.enterAt)
@@ -389,15 +389,14 @@ const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
   const depth = (l: Leg) => Math.abs(l.detour.lane - (l.atStart ? l.detour.start : l.detour.end))
   const order = [...legs].sort((p, q) => runs(p) - runs(q) || (runs(p) < 0 ? depth(p) - depth(q) : depth(q) - depth(p)))
   const n = order.length
-  const length = legs[0]?.length ?? 0
+  const { length, middle } = legs[0] ?? { length: 0, middle: 0 }
   const step = Math.min(16, (length * 0.6) / Math.max(1, n - 1))
-  const centre = legs[0] ? at(legs[0]) : 0
   const set = (l: Leg, value: number) => {
     if (l.atStart) l.detour.leaveAt = value
     else l.detour.enterAt = value
   }
   const before = Array.map(order, at)
-  const bases = Array.map(order, (_, i) => centre + (i - (n - 1) / 2) * step)
+  const bases = Array.map(order, (_, i) => middle + (i - (n - 1) / 2) * step)
   const apply = (shift: number): boolean => {
     Array.forEach(order, (l, i) => set(l, (bases[i] ?? 0) + shift))
     return Array.every(order, (l) => clearDetour(l.detour))
@@ -443,12 +442,10 @@ const addLegs = (
   a: P.Box,
   b: P.Box
 ): void => {
-  const add = (id: string, box: P.Box, atStart: boolean) =>
-    P.pushMap(legsAt, `${id}\u0000${detour.tb}\u0000${detour.side}`, {
-      detour,
-      atStart,
-      length: turned(box, detour.tb)[3]
-    })
+  const add = (id: string, box: P.Box, atStart: boolean) => {
+    const [, middle, , length] = turned(box, detour.tb)
+    P.pushMap(legsAt, `${id}\u0000${detour.tb}\u0000${detour.side}`, { detour, atStart, middle, length })
+  }
   add(from, a, true)
   add(to, b, false)
 }

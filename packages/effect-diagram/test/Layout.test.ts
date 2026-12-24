@@ -11,6 +11,7 @@ import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
+import * as Random from "effect/Random"
 import { at, edge, end, fan, grouped, H, node, place, SPACING, W } from "./layout-graphs.ts"
 
 const isKernelSlice = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("KernelSlice")
@@ -268,6 +269,59 @@ describe("layout freedom: groups", () => {
     }))
 })
 
+/** How far a point is from a box's border, in px, on either side of it. */
+const offBorder = ([cx, cy, w, h]: readonly [number, number, number, number], [x, y]: readonly [number, number]) => {
+  const dx = Math.abs(x - cx) - w / 2
+  const dy = Math.abs(y - cy) - h / 2
+  return dx <= 0 && dy <= 0 ? Math.min(-dx, -dy) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0))
+}
+
+/** The lines of a placement that start or end more than half a pixel off the border of what they join. */
+const loose = (graph: Layout.Graph, placed: Layout.Placed): ReadonlyArray<string> => {
+  const boxes = new Map<string, readonly [number, number, number, number]>([
+    ...Array.map(graph.nodes, (n, i) => [n.id, [placed.x[i] ?? NaN, placed.y[i] ?? NaN, n.width, n.height]] as const),
+    ...Array.map(graph.groups, (g, i) => {
+      const [x = NaN, y = NaN, w = NaN, h = NaN] = placed.groups.slice(4 * i, 4 * i + 4)
+      return [g.id, [x + w / 2, y + h / 2, w, h]] as const
+    })
+  ])
+  const meets = (id: string, p: readonly [number, number]) => offBorder(boxes.get(id) ?? [NaN, NaN, NaN, NaN], p) <= 0.5
+  const off = Array.filter(
+    graph.edges,
+    (e) => !(meets(e.from, end(placed, graph, e.id)) && meets(e.to, end(placed, graph, e.id, true)))
+  )
+  return Array.map(off, (e) => e.id)
+}
+
+const DIRECTIONS = ["TB", "BT", "LR", "RL"] as const
+
+/** Parts in one to four groups, some of them in another and half with a direction of their own, and lines between any. */
+const tangle = Effect.gen(function*() {
+  const below = (n: number) => Effect.map(Random.next, (r) => Math.floor(r * n))
+  const any = <A>(xs: ReadonlyArray<A>, or: A) => Effect.map(below(xs.length), (i) => xs[i] ?? or)
+  const groups: Array<Layout.Graph["groups"][number]> = []
+  const rules: Array<Layout.Rule> = []
+  for (let i = yield* below(4); i >= 0; i--) {
+    const inside = groups.length > 0 && (yield* below(5)) < 2
+    const parent = inside ? (yield* any(groups, groups[0]))?.id : undefined
+    const id = `g${i}`
+    groups.push({ id, padding: 16, ...(parent !== undefined && { parent }) })
+    if ((yield* below(2)) === 0) rules.push({ _tag: "Group", group: id, direction: yield* any(DIRECTIONS, "TB") })
+  }
+  const nodes: Array<Layout.Graph["nodes"][number]> = []
+  for (let i = 2 + (yield* below(14)); i >= 0; i--) {
+    const group = (yield* below(10)) < 7 ? (yield* any(groups, groups[0]))?.id : undefined
+    const size = { width: 30 + (yield* below(120)), height: 20 + (yield* below(60)) }
+    nodes.push({ id: `n${i}`, ...size, ...(group !== undefined && { group }) })
+  }
+  const ends = Array.map([...nodes, ...groups], (x) => x.id)
+  const edges: Array<Layout.Graph["edges"][number]> = []
+  for (let i = yield* below(nodes.length * 2); i >= 0; i--) {
+    edges.push({ id: `e${i}`, from: yield* any(ends, "n0"), to: yield* any(ends, "n0") })
+  }
+  return { direction: yield* any(DIRECTIONS, "TB"), nodes, edges, groups, rules } satisfies Layout.Graph
+})
+
 describe("a line laid round a part in its way", () => {
   const turn = (group: string, direction: Layout.Direction): Layout.Rule => ({ _tag: "Group", group, direction })
 
@@ -289,6 +343,17 @@ describe("a line laid round a part in its way", () => {
       const [x, y] = at(graph, placed, "n")
       expect(end(placed, graph, "bn", true)).toEqual([x - W / 2, y])
       expect(end(placed, graph, "na")).toEqual([x, y - H / 2])
+    }))
+
+  it.effect("ends on what it joins, whatever the groups and their directions", () =>
+    Effect.gen(function*() {
+      const found: Array<string> = []
+      for (let i = 0; i < 1_000; i++) {
+        const graph = yield* Random.withSeed(tangle, i)
+        const ids = loose(graph, yield* place(Layout.layered, graph))
+        if (ids.length > 0) found.push(`tangle ${i}: ${Array.join(ids, ", ")}`)
+      }
+      expect(found).toEqual([])
     }))
 })
 

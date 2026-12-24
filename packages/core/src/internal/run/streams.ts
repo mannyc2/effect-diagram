@@ -10,14 +10,10 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
-import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import { lookOf, totalWith } from "./draw.ts"
 import { drawnOf } from "./drawn.ts"
-import * as Json from "./prefix.ts"
-
-const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 /**
  * One model's drawing as a stream: each better scene the drawing shows on its way (`Kernel.Provisional`: what a
@@ -65,7 +61,7 @@ export const prefixes = <M, E>(self: Diagram<M, E>) =>
   options?: DrawOptions
 ): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
   text.pipe(
-    Stream.mapAccum(() => Json.reader(readJson), (read, chunk: string) => [read, read(chunk)] as const),
+    Stream.mapAccum(Data.partialJson, (read, chunk: string) => [read, read(chunk)] as const),
     Stream.switchMap(({ problems, value }) =>
       Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
         const salvaged = Data.salvage(self.schema, value, self.guide.example, { budget })

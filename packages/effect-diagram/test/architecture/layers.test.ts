@@ -84,7 +84,7 @@ type Group =
 /** Where each file goes, first match wins: the "Public modules" and "Internal folders" columns of LAY-02. */
 const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["doc", /^(Part|Problem|Patch|Order|Data|GraphView|Kernel|Digest|Observe)\.ts$/],
-  ["doc", /^internal\/(model\/[^/]+|observe\/[^/]+|formats\/lines\.ts)$/],
+  ["doc", /^internal\/(model\/[^/]+|observe\/[^/]+|formats\/(lines|prefix)\.ts)$/],
   ["grammar", /^(Grammar\.ts|internal\/formats\/(engine|pieces|statements)\.ts)$/],
   ["scale", /^(Scale|Time)\.ts$/],
   ["text", /^(Text\.ts|FontFiles\.ts|fonts\/[^/]+|internal\/scene\/(text|textTypes|geist)\.ts)$/],

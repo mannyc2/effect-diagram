@@ -1,13 +1,14 @@
 /**
- * JSON text as it streams in, read as far as its parts are complete (`Diagram.prefixes`). Fed chunk by chunk, a reader
+ * JSON text as it streams in, read as far as its parts are complete (`Data.partialJson`). Fed chunk by chunk, a reader
  * scans each character once and keeps the longest prefix from the text's first `{` that closes into a value: each
- * string, number and literal whole, each element of a list whole (a part half written is left for the next chunk),
+ * string, number and literal whole (a text still open by its whole lines), each element of a list whole (a part half
+ * written is left for the next chunk),
  * and the lists and objects still open closed. Plain: the caller's `parse` reads the JSON.
  */
-import * as Problem from "@effect-diagram/doc/Problem"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
+import * as Problem from "../../Problem.ts"
 
 /**
  * A reader: fed each chunk, it answers the value the text so far reads as when that changed (nothing before the first
@@ -32,15 +33,17 @@ export const reader = (parse: (json: string) => Result.Result<unknown, unknown>)
   let whole = false
   let last: { readonly said: string; readonly value: unknown; readonly to: number } | undefined
   /** The prefix up to `i` closes into a value, unless an object in a list is open: a part half written. */
-  const mark = (i: number): void => {
+  const mark = (i: number, quote = ""): void => {
     if (String.includes("}]")(open)) return
     to = i
-    shut = open
+    shut = quote + open
   }
   const scan = (c: string | undefined): void => {
     if (quoted) {
-      if (escaped) escaped = false
-      else if (c === "\\") escaped = true
+      if (escaped) {
+        escaped = false
+        if (c === "n" && !key) mark(at + 1, "\"")
+      } else if (c === "\\") escaped = true
       else if (c === "\"") {
         quoted = false
         if (!key) mark(at + 1)

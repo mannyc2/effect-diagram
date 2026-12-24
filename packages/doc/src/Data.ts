@@ -29,6 +29,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Lines from "./internal/formats/lines.ts"
+import * as Prefix from "./internal/formats/prefix.ts"
 import * as Check from "./internal/model/check.ts"
 import * as Keys from "./internal/model/keys.ts"
 import type * as Kernel from "./Kernel.ts"
@@ -48,6 +49,15 @@ type Op<A, B> = (a: A) => Result.Result<B, { readonly message: string }>
 const stripBom = (s: string): string => (String.startsWith(s, "\uFEFF") ? String.slice(s, 1) : s)
 const decodeJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 const readJson: Op<string, unknown> = (s) => decodeJson(stripBom(s))
+
+/**
+ * A reader of JSON text as it streams in: fed each chunk, it answers the value the text so far reads as, when that
+ * changed, with an `omitted` warning while any of the text lies outside it. A list's element half written is left for
+ * a later chunk, a text still open is given by its whole lines, and the lists and objects still open are closed.
+ *
+ * @stability unstable
+ */
+export const partialJson = () => Prefix.reader(readJson)
 
 const tooLong = (text: string, maxSource = Infinity): Result.Result<never, Problem.DiagramError> | undefined => {
   const max = Math.round(Math.max(0, maxSource))

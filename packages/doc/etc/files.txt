@@ -20,6 +20,8 @@ dist/Problem.d.ts
 dist/Problem.js
 dist/internal/formats/lines.d.ts
 dist/internal/formats/lines.js
+dist/internal/formats/prefix.d.ts
+dist/internal/formats/prefix.js
 dist/internal/model/check.d.ts
 dist/internal/model/check.js
 dist/internal/model/keys.d.ts

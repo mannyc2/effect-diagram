@@ -22,7 +22,7 @@ add a violation, and fix one when you touch it.
    (`apps/cli`, the command on Bun, published as `effect-diagram-cli`; `apps/docs`, the docs site), never `packages/`.
    Every package under `packages/` is a library with no platform code (LAY-08).
 7. **A new package**: only if it passes LAY-01.
-8. **An example**, a diagram type built on the public API alone (Parcel, DESIGN-3 step 5): `examples/<name>/`, a
+8. **An example**, a diagram type built on the public API alone (Parcel): `examples/<name>/`, a
    private workspace package with its own tests. It imports only `effect-diagram/<entry>`, `effect/<module>` and its
    own files, and is held to the library's source rules.
 

@@ -1,4 +1,4 @@
-# Effect patterns (PAT-01 to PAT-09, PAT-14, PAT-18 to PAT-20)
+# Effect patterns (PAT-01 to PAT-09, PAT-14, PAT-18 to PAT-21)
 
 How code inside a module is written. The companion, [layout.md](layout.md), says where a module goes and what it may
 import. Both are adapted from the shopify-dvr standard (its `docs/patterns`), which the user pointed to as the
@@ -16,7 +16,7 @@ are named under the rule each holds. They hold in every file, the docs app and t
 | PAT-02 | The command's configuration is a file of layers, checked after it is built    | the config tests (`CliConfig.test.ts`)                                                                     |
 | PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (`Cli.capabilities`)                               |
 | PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset; oxlint `no-raw-tag-check`                                            |
-| PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                                                        |
+| PAT-05 | An operation with work of its own runs in one span that names it              | effect-tsgo `effect-fn-opportunity` (today); review                                                        |
 | PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal`, `no-throwing-url-globals`, `no-throw-in-effect`, `tagged-error-message`; review |
 | PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)                                                                     |
 | PAT-08 | A public function whose first argument is its subject is `dual`               | `Dual.test.ts`; the API report; review                                                                     |
@@ -25,6 +25,7 @@ are named under the rule each holds. They hold in every file, the docs app and t
 | PAT-18 | A batch of Effects names its bound, a number sized to the work                | `bounded-concurrency`; effect-tsgo `missing-concurrency-option`                                            |
 | PAT-19 | A layer builds on the public API below it; no value is told by its identity   | `layers.test.ts`; the laws (`EffectLaws.typeIdGuardLaw`); review                                           |
 | PAT-20 | A capability is declared once, apart from the layers that provide it          | the laws (`ContextLaws`); review                                                                           |
+| PAT-21 | A comment stands on its own, and cites only what the repository has           | review                                                                                                     |
 
 ## PAT-01: Services
 
@@ -301,11 +302,16 @@ or `Option.isNone` that reads `.value` by hand is an `Option.match` (or `Option.
 function from module-level schemas is built again on every call, so it is built once, as a module-level constant
 marked `/*#__PURE__*/` (`const decodeConfig = /*#__PURE__*/ Schema.decodeEffect(ConfigSchema)`).
 
-## PAT-05: `Effect.fn` with a span name
+## PAT-05: One span names an operation
 
-An exported function that returns an Effect MUST be written with `Effect.fn("effect-diagram/<Module>/<function>")`, so
-traces and errors name it. A small internal helper MAY use `Effect.fnUntraced`. Don't wrap a plain function in
-`Effect.sync` to make it look effectful: if it can't fail and needs no service, it stays plain.
+An operation with work of its own MUST run in a span named `effect-diagram/<Module>/<function>`, so traces and errors
+name it: a solve, a picture or a film written, a script or a view planned, an agent's verb, a command. The span is made
+where the work is: with `Effect.fn("effect-diagram/<Module>/<function>")` for a generator, with `Effect.withSpan` around
+a call that is none (a draw and its stages, a solver's `solve`, a video's encoder).
+
+An exported function that only hands on or runs others' Effects (a getter over a service, an alias, `Story.drawAll` over
+its draws) makes no span: what it runs has its own. A small internal helper MAY use `Effect.fnUntraced`. Don't wrap a
+plain function in `Effect.sync` to make it look effectful: if it can't fail and needs no service, it stays plain.
 
 A dual that returns an Effect (`Diagram.draw`, `Diagram.drawTotal`, `Look.withOverride`) is built by `dual` over a
 plain function, so its span is inside that function rather than an `Effect.fn` around it: `Diagram.draw` keeps the
@@ -445,11 +451,10 @@ gives way to the inner one. A config file (PAT-02) asks first: its `types` or `e
 would replace a type or an engine the host serves, unless the config's `override` names it, as in
 `override: { types: ["flowchart"] }`, or `true` for every name. A name served as the very same thing is no clash.
 
-Layout's composer doesn't hold to it yet, and says so in two exceptions. The built-in engines a group may name
-register as they load (`held`, in `internal/layout/groups.ts`), so that a page bundles only the engines it uses; and
-what the composer knows of each engine it wraps sits in a `WeakMap` and four `WeakSet`s keyed by the engine. Phase 5
-puts what it knows on the wrapper. The engines a draw offers reach the composer as an argument: a drawing hands
-`Diagram.DrawAttempt.engines` to the engine it runs (`Layout.RunOptions`), and every engine that runs another hands them on.
+Layout's composer keeps no registry of its own. The built-in engines are a fixed list (`Layout.builtins`), so importing
+layout registers nothing; what the composer knows of an engine is on the engine (`Layout.EngineMeta`), where a copy keeps
+it; and the engines a draw offers reach it as an argument: a drawing hands `Diagram.DrawAttempt.engines` to the engine it
+runs (`Layout.RunOptions`), and every engine that runs another hands them on.
 
 `effect-diagram/no-module-let` holds the rest: a module-level `let` is state that every diagram, board and session
 loading the module shares. A table built on first use is a constant built lazily, `Function.memoize` over what it is
@@ -480,9 +485,8 @@ value, where a copy or a wrapper keeps it, never in a table kept beside it by th
   flowchart's shape aliases, a shape's flattened outline). Remove it and nothing changes but the time.
 - Not allowed: a module-level `WeakMap`, `WeakSet`, array or private symbol that changes what a function does by which
   object it was handed. A codec's internals, an engine's traits, a board's view and a store's counter belong on the
-  value (a branded field, `engine.meta`) or in the state of the service that owns them. The ones still in the code
-  (Mermaid's codec table, layout's engine sets, the board's `viewed` and `moves`, the agent's `storeSeq`) are listed
-  in spec 01 and go one by one.
+  value (a branded field, `engine.meta`) or in the state of the service that owns them. The ones that
+  [spec 01](../specs/01-effect-conventions.md) lists are gone.
 
 The test is a wrapper: for a public value and a copy or forwarding proxy of it, every public function gives the same
 answer for both. A brand passes it, being an own field; `instanceof` and a `WeakMap` fail it.
@@ -514,6 +518,15 @@ configuration, `Layer.unwrap`; and only for retrying a call that failed for a pa
 
 **Held by:** `ContextLaws.lookOverrideCompositionLaw` (nested overrides are the two combined; `options.look` wins);
 review.
+
+## PAT-21: A comment stands on its own
+
+A comment MUST say the rule or the reason in words. It MAY name where more is said, if a reader of the repository can
+open it: a file of `docs/` or `specs/` with its section (`spec 04 §3.2`), a rule of this page (`PAT-19`), a test, a
+public page or paper. It MUST NOT cite a note, a branch, a phase of a plan or a label that the repository does not have.
+Where an earlier design is the reason for this one, the comment says what goes wrong with the earlier one.
+
+**Held by:** review.
 
 ## Exceptions
 

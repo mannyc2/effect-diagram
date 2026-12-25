@@ -1,7 +1,8 @@
 /**
  * A pen: marks put down in the order they are painted, each named by the part it draws and by what it is of that part,
  * inside groups opened as they are needed. The kits draw every type with one; a drawing that is no type takes one
- * itself, and `Scene.modify(Scene.empty(width, height), pen.drawn)` is its scene.
+ * itself, and `Scene.modify(Scene.empty(width, height), pen.drawn)` is its scene. That has no colours by name yet:
+ * `Scene.repaint(scene, look)` gives it a look's (`surface`, `text`, `accent`), and a name with none is drawn black.
  *
  * Plain: a pen holds arrays and adds to them. Words are measured before they are drawn (`Text.Measure`).
  *
@@ -98,11 +99,12 @@ export interface Pen {
   readonly image: (of: Of, name: string, box: Box, picture: Picture) => void
   /**
    * A pen whose marks move, fade and are cut together. The group is drawn where its first mark is, inside this pen's
-   * own, and is not there without one.
+   * own, and is not there without one. An `id` given is one group's: give another its own, or none.
    */
   readonly group: (group?: Partial<Omit<Scene.Group, "parent">>) => Pen
   /** The name a paint gives a gradient or a pattern by, as its `fill` or `stroke`. */
   readonly fill: (def: Scene.FillDef) => string
+  /** All that is on the sheet so far, also when a group's pen is asked. What is drawn later is not added to it. */
   readonly drawn: () => Drawn
 }
 
@@ -124,11 +126,17 @@ const given = <A extends object>(options: A): A => {
   return out
 }
 
-/** A pen on a sheet of its own. */
-export const make = (): Pen => {
+/**
+ * A pen on a sheet of its own. What it names itself, a group with no id and a gradient, starts with `names`: give each
+ * its own where two pens draw one scene.
+ */
+export const make = (names = ""): Pen => {
   const marks: Array<Scene.Mark> = []
   const groups: Array<Scene.Group> = []
   const fills: Array<[name: string, def: Scene.FillDef]> = []
+  const taken = new Set<string>()
+  /** The name of a group given none: one that no group before it has. */
+  const unnamed = (n = groups.length): string => taken.has(`${names}g${n}`) ? unnamed(n + 1) : `${names}g${n}`
   const within = (open: () => string | undefined): Pen => {
     const put = (mark: Scene.Mark) => {
       const group = open()
@@ -179,18 +187,19 @@ export const make = (): Pen => {
         return within(() => {
           if (id === undefined) {
             const parent = open()
-            id = group.id ?? `g${groups.length}`
+            id = group.id ?? unnamed()
+            taken.add(id)
             groups.push({ ...given(group), id, ...(parent === undefined ? {} : { parent }) })
           }
           return id
         })
       },
       fill: (def) => {
-        const name = `paint-${fills.length}`
+        const name = `${names}paint-${fills.length}`
         fills.push([name, def])
         return name
       },
-      drawn: () => ({ marks, groups, defs: { fills: Record.fromEntries(fills) } })
+      drawn: () => ({ marks: [...marks], groups: [...groups], defs: { fills: Record.fromEntries(fills) } })
     }
   }
   return within(constUndefined)

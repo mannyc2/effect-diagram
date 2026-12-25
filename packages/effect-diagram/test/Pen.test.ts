@@ -114,6 +114,30 @@ describe("a pen's groups", () => {
     pen.group({ clip: undefined, transform: undefined, opacity: undefined }).rect("a", "", [0, 0, 1, 1], ink)
     expect(pen.drawn().groups).toStrictEqual([{ id: "g0" }])
   })
+
+  it("are named as no other is: past the ids that are given, and by each pen as it is told to", () => {
+    const pen = Pen.make()
+    const given = pen.group({ id: "g1" })
+    given.rect("a", "", [0, 0, 1, 1], ink)
+    given.group().rect("b", "", [0, 0, 1, 1], ink)
+    expect(pen.drawn().groups).toStrictEqual([{ id: "g1" }, { id: "g2", parent: "g1" }])
+    const notes = Pen.make("note-")
+    notes.group().rect("c", "", [0, 0, 1, 1], ink)
+    expect(notes.drawn().groups).toStrictEqual([{ id: "note-g0" }])
+    const stops = [{ offset: 0, color: "surface" }, { offset: 1, color: "accent" }]
+    expect(notes.fill({ _tag: "LinearGradient", angle: 90, stops })).toBe("note-paint-0")
+  })
+})
+
+it("gives all that is on its sheet so far, to which nothing drawn later is added", () => {
+  const pen = Pen.make()
+  pen.rect("a", "", [0, 0, 10, 10], ink)
+  const scene = Scene.modify(Scene.empty(100, 50), pen.drawn)
+  const card = pen.group()
+  card.rect("b", "", [0, 0, 10, 10], ink)
+  expect([scene.marks.length, scene.groups?.length]).toEqual([1, 0])
+  // A group's pen draws on the same sheet.
+  expect(names(card)).toEqual([["a", "a", "node", undefined], ["b", "b", "node", "g0"]])
 })
 
 it("draws a scene the writers take", () => {

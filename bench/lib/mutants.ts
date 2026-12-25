@@ -24,7 +24,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import { listed } from "./mutate-cover.ts"
+import { isPlace } from "./mutate-cover.ts"
 import { type TypeScript, typescript } from "./ts.ts"
 
 /** The parser's nodes, typed as loosely as its module (bench/lib/ts.ts). */
@@ -44,8 +44,8 @@ export type Operator =
 
 /**
  * One mutant: `original` at [start, end) of `file`'s text becomes `replacement`. Line and column count from 1;
- * `statement` is where the innermost listed statement around it starts (bench/lib/mutate-cover.ts), whose tests are
- * the mutant's.
+ * `place` is where the innermost code around it that a hit is counted for starts (bench/lib/mutate-cover.ts), whose
+ * tests are the mutant's.
  */
 export interface Mutant {
   readonly file: string
@@ -56,7 +56,7 @@ export interface Mutant {
   readonly operator: Operator
   readonly original: string
   readonly replacement: string
-  readonly statement: number
+  readonly place: number
 }
 
 /** Each binary operator's swaps, by operator, as [operator, replacement] pairs. */
@@ -90,8 +90,8 @@ interface Scan {
   readonly file: string
   readonly text: string
   readonly found: Array<Mutant>
-  /** Where the innermost listed statement around the node being visited starts. */
-  statement: number
+  /** Where the innermost code around the node being visited that a hit is counted for starts. */
+  place: number
 }
 
 const add = (s: Scan, start: number, end: number, operator: Operator, replacement: string): void => {
@@ -105,7 +105,7 @@ const add = (s: Scan, start: number, end: number, operator: Operator, replacemen
     operator,
     original: String.slice(s.text, start, end),
     replacement,
-    statement: s.statement
+    place: s.place
   })
 }
 
@@ -178,8 +178,8 @@ const returned = (s: Scan, node: Node): void => {
 const visit = (s: Scan, node: Node): void => {
   const ts = s.ts
   if (typeOnly(ts, node)) return
-  const outer = s.statement
-  if (listed(ts, node)) s.statement = node.getStart(s.sf)
+  const outer = s.place
+  if (isPlace(ts, node)) s.place = node.getStart(s.sf)
   if (ts.isBinaryExpression(node)) binary(s, node)
   else if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
     add(s, node.getStart(s.sf), node.operand.getStart(s.sf), "negation", "")
@@ -191,7 +191,7 @@ const visit = (s: Scan, node: Node): void => {
     condition(s, node.expression)
   } else if (ts.isForStatement(node) || ts.isConditionalExpression(node)) condition(s, node.condition)
   ts.forEachChild(node, (child: Node) => visit(s, child))
-  s.statement = outer
+  s.place = outer
 }
 
 const bySpan: Order.Order<Mutant> = Order.combine(
@@ -203,7 +203,7 @@ const bySpan: Order.Order<Mutant> = Order.combine(
 export const mutantsOf = Effect.fn("bench/mutants/mutantsOf")(function*(file: string, text: string) {
   const ts = yield* typescript()
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  const s: Scan = { ts, sf, file, text, found: [], statement: -1 }
+  const s: Scan = { ts, sf, file, text, found: [], place: -1 }
   ts.forEachChild(sf, (child: Node) => visit(s, child))
   return Array.sort(s.found, bySpan)
 })

@@ -5,10 +5,10 @@
  * (`staged`), so it goes when its run ends, fails or is interrupted, and an interrupted run's processes go with it
  * (the child leads its own process group, which the spawner kills).
  *
- * The clean run runs every test file once with each module's statements counted (bench/lib/mutate-cover.ts): it gives
- * each passing file's time and, for each statement, the files that ran it. A mutant's run is the passing files that
- * ran its statement, quickest first, ended by the first failure or by a timeout three times the estimate of its
- * clean run.
+ * The clean run runs every test file, or those asked for, once with each module's statements and one-line arrows
+ * counted (bench/lib/mutate-cover.ts): it gives each passing file's time and, for each place counted, the files that
+ * ran it. A mutant's run is the passing files that ran its place, quickest first, ended by the first failure or by a
+ * timeout three times the estimate of its clean run.
  */
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -125,12 +125,12 @@ const vitest = Effect.fn("bench/mutate-run/vitest")(
   }
 )
 
-/** The clean run: each passing file's time, the failing files, and for each module's statement the files that ran it. */
+/** The clean run: each passing file's time, the failing files, and for each place in a module the files that ran it. */
 export interface Clean {
   /** Each passing test file (absolute path) and its time, in ms. */
   readonly passed: ReadonlyMap<string, number>
   readonly failed: ReadonlyArray<string>
-  /** Module path (from the root), then statement start, then the test files (absolute paths) that ran it. */
+  /** Module path (from the root), then where a place starts, then the test files (absolute paths) that ran it. */
   readonly covers: ReadonlyMap<string, ReadonlyMap<number, ReadonlyArray<string>>>
 }
 
@@ -146,8 +146,15 @@ const covered = (all: ReadonlyArray<Schema.Schema.Type<typeof Hits>>): Clean["co
   return covers
 }
 
-/** Runs every test file once with each statement's hits counted, on at most `threads` workers. */
-export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(scratch: string, threads: number) {
+/**
+ * Runs the test files whose path holds one of `only` (every one when it is empty) once with each place's hits counted,
+ * on at most `threads` workers.
+ */
+export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(
+  scratch: string,
+  threads: number,
+  only: ReadonlyArray<string>
+) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const hits = path.join(scratch, "hits")
@@ -158,7 +165,7 @@ export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(scratch
       "clean",
       (dir) => ({ root: ROOT, mutant: null, hits, order: [], cacheDir: path.join(dir, "vite") })
     ),
-    (dir) => vitest(dir, [], threads)
+    (dir) => vitest(dir, only, threads)
   ))
   const report = yield* Option.match(ran.report, {
     onNone: () => Effect.die(new Error(`the clean run wrote no report (vitest exited ${ran.code})`)),
@@ -178,10 +185,10 @@ export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(scratch
   } satisfies Clean
 })
 
-/** A mutant's test files: the passing files that ran its statement, quickest first. */
+/** A mutant's test files: the passing files that ran its place, quickest first. */
 export const testsOf = (clean: Clean, m: Mutant): ReadonlyArray<string> => {
   const ran = Option.getOrElse(
-    Option.fromUndefinedOr(clean.covers.get(m.file)?.get(m.statement)),
+    Option.fromUndefinedOr(clean.covers.get(m.file)?.get(m.place)),
     () => Array.empty<string>()
   )
   const timed = Array.getSomes(

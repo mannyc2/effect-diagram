@@ -10,7 +10,7 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as String from "effect/String"
 import { apply, mutantsOf, sample } from "../lib/mutants.ts"
-import { instrument, statements } from "../lib/mutate-cover.ts"
+import { instrument, starts } from "../lib/mutate-cover.ts"
 import { staged } from "../lib/mutate-run.ts"
 import { typescript } from "../lib/ts.ts"
 import { ROOT } from "../lib/workspace.ts"
@@ -81,20 +81,37 @@ layer(Services)("bun run mutate", (it) => {
       const sf = ts.createSourceFile("x.ts", FIXTURE, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
       const line = (start: number) => `${sf.getLineAndCharacterOfPosition(start).line + 1}`
       // The type on line 2 is no statement a test runs; line 6 has the `while`, `a -= 1;` and the `return`.
-      expect(Array.map(statements(ts, sf), line)).toEqual(["3", "4", "5", "6", "6", "6", "7"])
+      expect(Array.map(starts(ts, sf), line)).toEqual(["3", "4", "5", "6", "6", "6", "7"])
       const found = yield* mutantsOf("x.ts", FIXTURE)
-      const byStatement = Array.map(found, (m) => `${m.line}:${m.column} ${line(m.statement)}`)
+      const byStatement = Array.map(found, (m) => `${m.line}:${m.column} ${line(m.place)}`)
       expect(Array.filter(byStatement, (s) => String.startsWith(s, "5:"))).toEqual(
         Array.map(["5:7", "5:7", "5:9", "5:9", "5:13", "5:16", "5:36", "5:38", "5:40", "5:40"], (s) => `${s} 5`)
       )
-      const [whileAt, decrementAt, returnAt] = Array.filter(statements(ts, sf), (s) => line(s) === "6")
-      expect(Array.map(Array.filter(found, (m) => m.line === 6), (m) => m.statement)).toEqual([
+      const [whileAt, decrementAt, returnAt] = Array.filter(starts(ts, sf), (s) => line(s) === "6")
+      expect(Array.map(Array.filter(found, (m) => m.line === 6), (m) => m.place)).toEqual([
         ...Array.replicate(whileAt, 6),
         decrementAt,
         decrementAt,
         decrementAt,
         returnAt
       ])
+    }))
+
+  it.effect("ties what a one-line arrow does to its body, which runs only when the arrow is called", () =>
+    Effect.gen(function*() {
+      const ts = yield* typescript()
+      const text = "const add = (a) => (b) => a + b\nconst one = () => ({ n: 1 })\n"
+      const sf = ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+      // The first statement, its arrow's body (an arrow again) and that one's; the second statement and its object.
+      expect(starts(ts, sf)).toEqual([0, 19, 26, 32, 50])
+      const found = yield* mutantsOf("x.ts", text)
+      expect(Array.map(found, (m) => [m.original, m.place])).toEqual([["+", 26], ["1", 50], ["1", 50]])
+      const [body] = String.split(instrument(ts, "p/x.ts", text), "\n\nfunction ")
+      expect(body).toBe(
+        "__effectDiagramMutateHit(0);const add = (a) => (__effectDiagramMutateHit(19),(b) => " +
+          "(__effectDiagramMutateHit(26),a + b))\n" +
+          "__effectDiagramMutateHit(32);const one = () => (__effectDiagramMutateHit(50),({ n: 1 }))"
+      )
     }))
 
   it.effect("puts a hit before each listed statement and declares the hit's function", () =>

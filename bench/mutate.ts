@@ -2,15 +2,17 @@
  * Mutation scores (FINISH T6): how many generated mutants of a package's source its tests kill. On demand, outside
  * the gate, on gpu for a long run.
  *
- *   bun run mutate <package...> | --all  [--sample 40] [--seed 1] [--workers 4] [--threads 3] [--out <file>]
+ *   bun run mutate <package...> | --all  [--tests <part,part>] [--sample 40] [--seed 1] [--workers 4] [--threads 3]
+ *                                        [--out <file>]
  *
  * A package is a folder of packages/ (`scale`, `core`). Its mutants are made from `src/**\/*.ts` (bench/lib/mutants.ts,
  * which lists the operators); `--sample` takes that many of each package's, the same ones for the same `--seed`, and
- * all of them when it is left out. One clean run first runs every test file with each statement's hits counted
- * (bench/lib/mutate-cover.ts), on `--workers` × `--threads` vitest workers. Then `--workers` mutants run at a time,
- * each on `--threads` workers, on the passing test files that ran its statement, quickest first, until one fails or a
- * timeout of three times their clean estimate (bench/lib/mutate-run.ts). A mutant is served to vitest in place of its
- * file and never written into the workspace.
+ * all of them when it is left out. One clean run first runs every test file with the hits of each statement and
+ * one-line arrow counted (bench/lib/mutate-cover.ts), on `--workers` × `--threads` vitest workers; `--tests` keeps it,
+ * and so the whole score, to the test files whose path holds one of its parts (`packages/morph/test/`). Then
+ * `--workers` mutants run at a time, each on `--threads` workers, on the passing test files that ran its code, quickest
+ * first, until one fails or a timeout of three times their clean estimate (bench/lib/mutate-run.ts). A mutant is served
+ * to vitest in place of its file and never written into the workspace.
  *
  * The report: per package, mutants killed, survived, timed out (counted as killed), with no test that runs them
  * (counted as survived) and errors (left out), the score with its 95% interval, and the workers' time; then each
@@ -37,10 +39,11 @@ import { type Result, survivorLine, table, tally } from "./lib/mutate-report.ts"
 import { cleanRun, runMutant } from "./lib/mutate-run.ts"
 import { folders, ROOT } from "./lib/workspace.ts"
 
-const USAGE = "bun run mutate <package...> | --all  [--sample N] [--seed S] [--workers W] [--threads T] [--out <file>]"
+const USAGE = "bun run mutate <package...> | --all  [--tests <part,part>] [--sample N] [--seed S] [--workers W] " +
+  "[--threads T] [--out <file>]"
 
 /** The options that take a value, so a value is never read as a package. */
-const VALUED = ["--sample", "--seed", "--workers", "--threads", "--out"]
+const VALUED = ["--tests", "--sample", "--seed", "--workers", "--threads", "--out"]
 
 const count = (name: string, fallback: number): number => {
   const given = globalThis.Number(flag(name) ?? globalThis.Number.NaN)
@@ -107,6 +110,7 @@ Host.main(
     const seed = count("--seed", 1)
     const workers = count("--workers", 4)
     const threads = count("--threads", 3)
+    const only = Array.filter(String.split(flag("--tests") ?? "", ","), String.isNonEmpty)
     const sources = yield* Effect.forEach(pkgs, sourceOf, { concurrency: 1 })
     const runs = Array.flatMap(
       sources,
@@ -117,7 +121,7 @@ Host.main(
       `mutate: ${runs.length} mutants of ${pkgs.length} packages (seed ${seed}), ${workers} at a time on ${threads} workers each`
     )
     const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "ed-mutate-" })
-    const [cleanTook, clean] = yield* Effect.timed(cleanRun(scratch, workers * threads))
+    const [cleanTook, clean] = yield* Effect.timed(cleanRun(scratch, workers * threads, only))
     yield* Console.log(
       `mutate: clean run ${Duration.format(cleanTook)}, ${clean.passed.size} test files passed` +
         (clean.failed.length === 0
@@ -156,6 +160,7 @@ Host.main(
     yield* Json.write(out, {
       seed,
       sample: flag("--sample") ?? null,
+      tests: only,
       workers,
       threads,
       cleanMs: Duration.toMillis(cleanTook),

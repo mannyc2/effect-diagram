@@ -11,6 +11,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 ### Breaking
 
+- **Effect 4.2.2 is the lowest version:** the peer range is `~4.2.2`. A film's kept layers are written with Effect's own
+  checksum, in half the time.
 - **A type's text is written once and read both ways:** `Grammar.of(Schema)` with `line`, `text` and the pieces beside
   them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
   text does not keep (`lossy`), and what Mermaid would refuse is an error.
@@ -90,6 +92,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   was; it was told as the lookup began.
 - `Png.layerNative` reads each font given to it once for a PNG, not twice, and not at all when it is given the same
   arrays again. So a font's bytes must not be changed in place once a rasterizer has them: it draws with the first ones.
+- Developed and tested on Effect 4.2.2.
+- A `Figure` asks the window of its own element for a `ResizeObserver`, not the global object. A browser has one; a test
+  that stubs it does so on `document.defaultView`.
 - Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
   each sample.
 - `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
@@ -201,6 +206,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
 - A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.
+- A row of a table that is not as long as its header is evened out in the description a screen reader reads, as GitHub
+  and Effect's own Markdown do: a short row gains empty cells, and cells past the header's last are left out. Only a
+  description you write yourself can hold a table.
 - A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
   same outline closed.
 

@@ -12,6 +12,9 @@ The same diagrams, looks, films and boards from less code. What a drawing looks 
 drawn or written differently" says otherwise. The names that went were a second way to do something, or served only the
 library's own code.
 
+Effect 4.2.2 is the lowest version it runs on: the peer range of `effect` is `~4.2.2`, where 3.0 took `~4.2.0`. An
+application on 4.2.0 or 4.2.1 raises Effect first.
+
 ### Names
 
 | 3.0                                                                                                                                                                                                                                | 4.0                                                                                                                                 |
@@ -385,6 +388,9 @@ A form is a list of statements, so what `kit/Mermaid` had for patterns, states a
   frames shows the earlier one: give `rate` for more of them.
 - **An arrow key** with a part in hand moves it on from the last place asked for. It went on from the last one shown, so
   keys pressed faster than the board drew were lost. On a stage a key's sample has the clock's time.
+- **A `Figure`** asks the window of its own element for a `ResizeObserver`. In a browser that is the global one, as
+  before. A test that gives a simulated page an observer of its own puts it on `document.defaultView`, which there need
+  not be `globalThis`.
 - **A stage** shows a drag's previews while a slow `setState` still draws.
 - **Less motion**, asked for in the middle of a character's drag, holds at once. It waited for the next drag.
 - `Session.rebase` on a drag that has ended lists the choices it held. The list was empty.

@@ -4,12 +4,15 @@
  * provider is the program's: nothing here names one.
  *
  * Each run is `AgUiServer.agent`'s: the run's conversation as a prompt (the client's own instructions dropped), the
- * verbs as server tools and the run's own tools as the page's, rounds until one needs no tool. On top of it, while the
- * model writes a `draw`, `check` or `edit` call's diagram, each time a part of it closes (a `{ type, model }`'s) or a
- * line of it ends (a text's), the diagram so far (`Data.partialJson`) is read as the verbs read it, drawn and sent as a `CUSTOM` event named `PROVISIONAL`: the picture builds as the model types. And
- * after an `animate` call's result, the animation it set in motion is sent as a `CUSTOM` event named `ANIMATION`,
- * its keyframes drawn by the call itself, compiled once: the page previews it whether or not the call asked for
- * frames, and a refused call sends none.
+ * verbs as server tools and the run's own tools as the page's, rounds until one needs no tool. A picture an earlier run
+ * drew, which the page sends back in its conversation, is a picture to the model again.
+ *
+ * On top of it, while the model writes a `draw`, `check` or `edit` call's diagram, each time a part of it closes (a
+ * `{ type, model }`'s) or a line of it ends (a text's), the diagram so far (`Data.partialJson`) is read as the verbs
+ * read it, drawn and sent as a `CUSTOM` event named `PROVISIONAL`: the picture builds as the model types. And after an
+ * `animate` call's result, the animation it set in motion is sent as a `CUSTOM` event named `ANIMATION`, its keyframes
+ * drawn by the call itself, compiled once: the page previews it whether or not the call asked for frames, and a refused
+ * call sends none.
  *
  * Serve it with `AgUiServer.handler` (`HttpApiBuilder`) or `AgUiServer.layerHttp`:
  *
@@ -41,14 +44,15 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { type Input, Refs, type Requirements } from "./internal/agent/agentTypes.ts"
+import { type Input, Refs, type Requirements, writeJson } from "./internal/agent/agentTypes.ts"
 import type { Preview } from "./internal/agent/animate.ts"
 import { read } from "./internal/agent/read.ts"
-import { toolkit, toolkitLayerPreviewing } from "./internal/agent/toolkit.ts"
+import { TABLE, toolkit, toolkitLayerPreviewing } from "./internal/agent/toolkit.ts"
 import type { Previews, Verb } from "./internal/agent/toolkit.ts"
 import { instructions } from "./internal/agent/verbs.ts"
 
@@ -102,7 +106,7 @@ const DRAWING: ReadonlySet<string> = /*#__PURE__*/ new Set(["draw", "check", "ed
 /** A diagram a call's arguments write out, not one kept by its ref. */
 type Written = Exclude<Input, { readonly ref: unknown }>
 
-/** Whether a call's arguments so far write a diagram out: a `{ type, model }`, or text as far as its last whole line. */
+/** Whether a call's arguments so far write a diagram out: a `{ type, model }`, or text to its last whole line. */
 const isWriting = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.Struct({
   diagram: /*#__PURE__*/ Schema.Union([
     Schema.String,
@@ -110,7 +114,7 @@ const isWriting = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.Struct({
   ])
 }))
 
-/** A call being written: its verb, the reader of its arguments, and the diagram last drawn from them. */
+/** A call being written: its verb, the reader of its arguments, and what was last drawn from them and said of it. */
 interface Call {
   readonly verb: Verb
   readonly read: ReturnType<typeof Data.partialJson>
@@ -132,7 +136,10 @@ const isVerb = (name: string): name is Verb => DRAWING.has(name)
 
 type Calls = HashMap.HashMap<string, Call>
 
-/** One event over the calls being written: the calls after it, and the event with what to draw after it. */
+/**
+ * One event over the calls being written: the calls after it, and the event with what to draw after it. A call is
+ * written once its diagram has closed: what follows in its arguments changes nothing of the drawing.
+ */
 const stepped = (calls: Calls, event: AgUiSchema.Event): readonly [Calls, ReadonlyArray<Step>] => {
   const quiet = (next: Calls): readonly [Calls, ReadonlyArray<Step>] => [next, [[event, Option.none()]]]
   if (event.type === "TOOL_CALL_START" && isVerb(event.toolCallName)) {
@@ -144,10 +151,16 @@ const stepped = (calls: Calls, event: AgUiSchema.Event): readonly [Calls, Readon
   const { delta, toolCallId: id } = event
   const call = Option.getOrUndefined(HashMap.get(calls, id))
   const [so] = call?.read(delta) ?? []
-  if (call === undefined || !isWriting(so?.value) || Patch.same(so.value.diagram, call.drawn)) return quiet(calls)
-  const { problems, value: { diagram } } = so
+  if (call === undefined || !isWriting(so?.value)) return quiet(calls)
+  const { open, problems, value: { diagram } } = so
+  // Only the arguments are still open, so the diagram is whole: the reader's `omitted` is of what follows it.
+  if (open < 2) {
+    return [HashMap.remove(calls, id), [[event, Option.some({ id, verb: call.verb, diagram, problems: [] })]]]
+  }
+  const drawn = [diagram, Array.map(problems, (p) => p.code)]
+  if (Patch.same(drawn, call.drawn)) return quiet(calls)
   return [
-    HashMap.set(calls, id, { ...call, drawn: diagram }),
+    HashMap.set(calls, id, { ...call, drawn }),
     [[event, Option.some({ id, verb: call.verb, diagram, problems })]]
   ]
 }
@@ -204,6 +217,64 @@ const animations = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>, previews:
     ))
   })
 
+/** The verbs whose answer may hold a picture (`png`). */
+const PICTURED: ReadonlySet<string> = /*#__PURE__*/ new Set(
+  /*#__PURE__*/ Record.keys(/*#__PURE__*/ Record.filter(TABLE, (s) => s.run.pictured === true))
+)
+
+/** A verb's answer as a page sends it back: JSON, its picture in base64. */
+const readPictured = /*#__PURE__*/ Schema.decodeUnknownOption(
+  /*#__PURE__*/ Schema.fromJsonString(
+    /*#__PURE__*/ Schema.StructWithRest(/*#__PURE__*/ Schema.Struct({ png: Schema.String }), [
+      /*#__PURE__*/ Schema.Record(Schema.String, Schema.Unknown)
+    ])
+  )
+)
+
+/** What a conversation carries on from message to message: each call's tool, and the pictures of a round's results. */
+interface Round {
+  readonly tools: HashMap.HashMap<string, string>
+  readonly pictures: ReadonlyArray<AgUiSchema.ContentPart>
+}
+
+/** A round's pictures as a message; none without any. */
+const shown = ({ pictures }: Round): ReadonlyArray<AgUiSchema.Message> =>
+  pictures.length === 0 ? [] : [{ id: "effect-diagram/pictures", role: "user", content: pictures }]
+
+/**
+ * A page's conversation with the pictures the verbs drew in earlier runs as pictures. The page holds an answer as the
+ * JSON it was sent, its PNG in base64, and `AgUiServer.agent` makes a tool's result of that text alone. So the answer
+ * keeps its words, and its picture follows in a message of its own, after the last result of its round: a provider
+ * takes no message between the results of one.
+ */
+const seen = (messages: ReadonlyArray<AgUiSchema.Message>): ReadonlyArray<AgUiSchema.Message> => {
+  const start: Round = { tools: HashMap.empty(), pictures: [] }
+  const [last, told] = Array.mapAccum(
+    messages,
+    start,
+    (round, message): readonly [Round, ReadonlyArray<AgUiSchema.Message>] => {
+      if (message.role === "tool") {
+        const tool = Option.getOrElse(HashMap.get(round.tools, message.toolCallId), () => "")
+        const answer = PICTURED.has(tool) ? Option.getOrUndefined(readPictured(message.content)) : undefined
+        if (answer === undefined) return [round, [message]]
+        const { png, ...rest } = answer
+        const pictures: Round["pictures"] = [
+          ...round.pictures,
+          { type: "text", text: `The picture ${tool} answered with:` },
+          { type: "image", source: { type: "data", value: png, mimeType: "image/png" } }
+        ]
+        const content = Result.getOrElse(writeJson(rest), () => "{}")
+        return [{ ...round, pictures }, [{ ...message, content }]]
+      }
+      if (message.role !== "user" && message.role !== "assistant") return [round, [message]]
+      const calls = message.role === "assistant" ? message.toolCalls ?? [] : []
+      const tools = Array.reduce(calls, round.tools, (all, call) => HashMap.set(all, call.id, call.function.name))
+      return [{ tools, pictures: [] }, [...shown(round), message]]
+    }
+  )
+  return [...Array.flatten(told), ...shown(last)]
+}
+
 /**
  * A handler of AG-UI runs over the program's `LanguageModel`, with the verbs as its tools and the verbs' services
  * taken from where it is made (`Agent.Requirements`, and the types served, rasterizer and assets if there).
@@ -233,7 +304,10 @@ export const handler: (
     Stream.unwrap(Effect.gen(function*() {
       const refused: AgUiSchema.Event = { type: "RUN_ERROR", message: "a tool the page sent has a verb's name" }
       const events = Stream.unwrap(
-        Effect.map(Effect.result(agent.run(input)), (r) => (Result.isSuccess(r) ? r.success : Stream.succeed(refused)))
+        Effect.map(
+          Effect.result(agent.run({ ...input, messages: seen(input.messages) })),
+          (r) => (Result.isSuccess(r) ? r.success : Stream.succeed(refused))
+        )
       )
       // Each `animate` call's keyframes, drawn by the call itself for the run's `ANIMATION` events.
       const previews = yield* Ref.make(HashMap.empty<string, Preview>())

@@ -112,7 +112,8 @@ a type served reads it so, and otherwise Mermaid.
 ## `AgUi`
 
 The verbs over AG-UI (`effect/ai/AgUi`): `AgUi.handler(options?)` gives a handler whose `run` answers a run of any
-`LanguageModel` as AG-UI events, from `RUN_STARTED` to `RUN_FINISHED` or `RUN_ERROR`. The provider is the program's.
+`LanguageModel` as AG-UI events, from `RUN_STARTED` to `RUN_FINISHED` or `RUN_ERROR`. The provider is the program's. A
+PNG that a run drew is a picture to the model in the chat's later runs too.
 
 ```ts
 const agUi = yield * AgUi.handler()

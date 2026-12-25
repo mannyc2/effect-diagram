@@ -117,11 +117,14 @@ export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, 
     const { font, mono } = look.metrics
     const unloaded = unloadedBy(m)
     const face = mono.src ?? mono.family
-    const alone = () => m.prepare([font])
     // Kept only once the label face loads without it: where neither loads, the next draw asks for both again.
-    const both = () =>
-      Effect.catch(m.prepare([font, mono]), () => Effect.tap(alone(), () => Effect.sync(() => unloaded.add(face))))
-    return Effect.orElseSucceed(unloaded.has(face) ? alone() : both(), () => Text.measureBuiltin)
+    const prepared = unloaded.has(face)
+      ? m.prepare([font])
+      : Effect.catch(
+        m.prepare([font, mono]),
+        () => Effect.tap(m.prepare([font]), () => Effect.sync(() => unloaded.add(face)))
+      )
+    return Effect.orElseSucceed(prepared, () => Text.measureBuiltin)
   })
 
 /**

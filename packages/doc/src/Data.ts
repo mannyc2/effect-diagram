@@ -51,9 +51,12 @@ const decodeJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema
 const readJson: Op<string, unknown> = (s) => decodeJson(stripBom(s))
 
 /**
- * A reader of JSON text as it streams in: fed each chunk, it answers the value the text so far reads as, when that
- * changed, with an `omitted` warning while any of the text lies outside it. A list's element half written is left for
- * a later chunk, a text still open is given by its whole lines, and the lists and objects still open are closed.
+ * A reader of the first object in JSON text as it streams in: fed each chunk, it answers the value the object so far
+ * reads as, when that changed, and nothing for a list, a text or a number that is in no object. An object half written
+ * in a list is left for a later chunk, a text still open is given by its whole lines, and what is still open (`open` of
+ * them: lists, objects and a text) is closed. An `omitted` warning says that some of the text lies outside the value,
+ * be it before the object or after it. Text that does not read gives a `syntax` error with the last value that did, and
+ * nothing after it is read.
  *
  * @stability unstable
  */

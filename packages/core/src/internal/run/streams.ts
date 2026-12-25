@@ -51,9 +51,10 @@ export const scenes = <M, E>(self: Diagram<M, E>) =>
 
 /**
  * Draws the complete parts of JSON text as it streams in (an LLM writing a model): after each chunk that completes a
- * part, the text so far from its first `{`, a part half written left for a later chunk and the open lists and objects
- * closed, salvaged and drawn as `scenes` draws a model. While any of the text lies outside what is drawn, an `omitted`
- * warning says how much is; text that does not read leaves the drawing where it last read, with a `syntax` error.
+ * part, or a line of a text still open, the text so far from its first `{`, a part half written left for a later chunk
+ * and the open texts, lists and objects closed, salvaged and drawn as `scenes` draws a model. While any of the text
+ * lies outside what is drawn, an `omitted` warning says how much is; text that does not read leaves the drawing where
+ * it last read, with a `syntax` error.
  */
 export const prefixes = <M, E>(self: Diagram<M, E>) =>
 <R, Err>(

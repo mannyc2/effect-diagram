@@ -1,9 +1,9 @@
 /**
  * JSON text as it streams in, read as far as its parts are complete (`Data.partialJson`). Fed chunk by chunk, a reader
  * scans each character once and keeps the longest prefix from the text's first `{` that closes into a value: each
- * string, number and literal whole (a text still open by its whole lines), each element of a list whole (a part half
- * written is left for the next chunk),
- * and the lists and objects still open closed. Plain: the caller's `parse` reads the JSON.
+ * string, number and literal whole (a text still open by its whole lines, in a list too), each object in a list whole
+ * (a part half written is left for the next chunk), and the lists and objects still open closed. Plain: the caller's
+ * `parse` reads the JSON.
  */
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
@@ -12,8 +12,9 @@ import * as Problem from "../../Problem.ts"
 
 /**
  * A reader: fed each chunk, it answers the value the text so far reads as when that changed (nothing before the first
- * `{`), with an `omitted` warning while any of the text lies outside it, and once the text does not read, a `syntax`
- * error with the last value that did, after which it answers nothing.
+ * `{`), with how many lists, objects and texts are still `open` where it ends and an `omitted` warning while any of the
+ * text lies outside it, and once the text does not read, a `syntax` error with the last value that did, after which it
+ * answers nothing.
  */
 export const reader = (parse: (json: string) => Result.Result<unknown, unknown>) => {
   let text = ""
@@ -31,7 +32,7 @@ export const reader = (parse: (json: string) => Result.Result<unknown, unknown>)
   let shut = ""
   /** Whether the value has closed, or a bracket did not match: nothing past it is scanned. */
   let whole = false
-  let last: { readonly said: string; readonly value: unknown; readonly to: number } | undefined
+  let last: { readonly said: string; readonly value: unknown; readonly to: number; readonly open: number } | undefined
   /** The prefix up to `i` closes into a value, unless an object in a list is open: a part half written. */
   const mark = (i: number, quote = ""): void => {
     if (String.includes("}]")(open)) return
@@ -76,15 +77,16 @@ export const reader = (parse: (json: string) => Result.Result<unknown, unknown>)
     const read = parse(json)
     if (Result.isFailure(read)) {
       const message = `the JSON does not read past character ${last?.to ?? from}: drawn as far as it read`
-      last = { said: "", value: last?.value ?? {}, to }
+      last = { said: "", value: last?.value ?? {}, to, open: last?.open ?? shut.length }
       return [{
         value: last.value,
+        open: last.open,
         problems: [Problem.make("syntax", "", message)]
       }]
     }
-    last = { said, value: read.success, to }
+    last = { said, value: read.success, to, open: shut.length }
     const message = `characters ${from} to ${to} of ${text.length} read as JSON so far: drawn from their complete parts`
     const problems: ReadonlyArray<Problem.Problem> = outside ? [Problem.make("omitted", "", message)] : []
-    return [{ value: last.value, problems }]
+    return [{ value: last.value, open: last.open, problems }]
   }
 }

@@ -80,7 +80,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
-  law of plain claims says "does not hold: …" and what it found, where it printed the claim alone.
+  law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails
+  when no model it drew has two parts to give a rule, and `reducedCuts` when no edit it drew changed a drawing. Both are in
+  `Testing.laws`, and a type with no parts, or models given (`models`), is not asked for either.
 
 - **A camera that zooms in no longer crashes `Png` and `Frames`, nor cuts off what is faded, clipped, filtered or
   blended.** resvg draws each such mark or group in a layer, and keeps of it only what falls within two canvases of the

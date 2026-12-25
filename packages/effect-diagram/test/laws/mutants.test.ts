@@ -260,4 +260,28 @@ describe("a law that checks nothing fails", () => {
       yield* fails(result)
       expect(result.message).toContain("checked nothing")
     }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("layoutHonest fails when no model it drew has two parts to give a rule; a model given is its caller's", () =>
+    Effect.gen(function*() {
+      const alone: Model = { nodes: [{ id: "alone" }], edges: [] }
+      const Alone = Diagram.make(Model, { ...options, guide: { ...options.guide, example: alone } })
+      const result = yield* Effect.flip(Testing.layoutHonest(Alone, { runs: 0 }))
+      expect(result.message).toContain("checked nothing: no model it drew has a rule, or two parts with ids")
+      yield* Testing.layoutHonest(Alone, { models: [alone] })
+      // The toy's own example has two nodes in one group, which is enough to ask.
+      yield* Testing.layoutHonest(Diagram.make(Model, options), { runs: 0 })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("reducedCuts fails on a drawing that no edit changes, and needs the guide example alone to see one", () =>
+    Effect.gen(function*() {
+      const Still = Diagram.make(Model, {
+        ...options,
+        name: "toy-still",
+        drawing: (_model, context) => drawing(example, context)
+      })
+      const result = yield* Effect.flip(Testing.reducedCuts(Still, { runs: 5 }))
+      expect(result.message).toBe("checked nothing: no edit changed a drawing, so nothing could slide")
+      // Without its first node, "draft", the toy's example loses that box: an edit that shows, with none drawn.
+      yield* Testing.reducedCuts(Diagram.make(Model, options), { runs: 0 })
+    }).pipe(Effect.provide(Testing.fixedText())))
 })

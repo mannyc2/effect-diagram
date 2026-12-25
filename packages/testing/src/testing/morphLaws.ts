@@ -183,7 +183,8 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<void, 
     const moved = Number.sumAll(Array.map(Array.zip(shares(one), shares(two)), ([p, q]) => Math.abs(p - q)))
     const a = opacities(Morph.blend(states, one))
     const b = opacities(Morph.blend(states, two))
-    const jump = Array.findFirst(IDS, (id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > moved + 1e-9)
+    // Each asks for what must hold, so an opacity that is no number breaks the law too.
+    const jump = Array.findFirst(IDS, (id) => !(Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) <= moved + 1e-9))
     if (Option.isSome(jump)) {
       const id = jump.value
       return broken(u, `${id} went from opacity ${a.get(id) ?? 0} to ${b.get(id) ?? 0} for weights ${moved} apart`)
@@ -192,7 +193,7 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<void, 
       IDS,
       (id, i) =>
         !Array.some(Array.take(u.states, u.count), (h, k) => h.holds[i] === true && (one[k] ?? 0) > 0) &&
-        (a.get(id) ?? 0) > 1e-9
+        !((a.get(id) ?? 0) <= 1e-9)
     )
     return Option.match(unheld, {
       onNone: () => Effect.void,
@@ -429,7 +430,7 @@ const cardScene = (c: typeof Card.Type, tokened: boolean): Scene.Scene => {
 
 /**
  * The text's contrast on its card in a scene, at its opacity, read through the scene's palette, and the most black or
- * white text at that opacity would read there: none when either is unread.
+ * white text at that opacity would read there: none when either is unread, or the opacity is no number.
  */
 const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, best: number]> => {
   const read = (fill: string | undefined) =>
@@ -439,7 +440,7 @@ const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, 
   const back = read(card?.paint?.fill)
   const ink = read(label?.paint?.fill)
   const op = label?.paint?.opacity ?? 1
-  return back === undefined || ink === undefined
+  return back === undefined || ink === undefined || !globalThis.Number.isFinite(op)
     ? Option.none()
     : Option.some([
       contrastOf(ink, back, op),

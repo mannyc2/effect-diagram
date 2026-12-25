@@ -13,6 +13,8 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Part from "@effect-diagram/doc/Part"
+import * as Patch from "@effect-diagram/doc/Patch"
 import * as Curve from "@effect-diagram/morph/Curve"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as FrameClock from "@effect-diagram/motion/FrameClock"
@@ -28,10 +30,12 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -39,7 +43,7 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { leakFree } from "../internal/testing/leakFree.ts"
-import { broken, brokenIf, check, given, overModelsWith } from "../internal/testing/run.ts"
+import { broken, brokenIf, check, countedOver, given, overModelsWith } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
 import { edits } from "./edits.ts"
 import { arbitrary, type CheckOptions, type LawError, type LawOptions } from "./models.ts"
@@ -211,13 +215,24 @@ const played = (motion: Transition.Transition): Effect.Effect<ReadonlyArray<Scen
     Effect.provide(TestClock.layer())
   )
 
+/** A model with one of its parts taken out, the first that can go: an edit that shows. */
+const without = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): Option.Option<M> => {
+  const apply = Patch.apply(diagram)
+  const parts = Array.flatMap(
+    diagram.collections,
+    (coll) => Array.map(Part.keyed(model, coll), ([id]) => ({ collection: coll.key, id }))
+  )
+  return Array.findFirst(parts, (part) => Result.getSuccess(apply(model, Patch.remove(diagram)(model, part))))
+}
+
 /**
  * Reduced motion cuts: a model and the model some random valid edits leave (`edits`), each drawn, joined by
  * `Motion.reduced(Transition.between(...))` and played by `TestMotion` on a TestClock, show in every frame each mark where
  * it is drawn in the one scene or the other (a mark that stays, one that fades out, one that fades in), never
- * between: every move is a cut or a cross-fade. The guide example is checked against itself first; models given
- * (`LawOptions.models`) are each checked against itself, then each against the one after it, as an edit from the one
- * to the other.
+ * between: every move is a cut or a cross-fade. The guide example is checked against itself first, then against itself
+ * without one of its parts; models given (`LawOptions.models`) are each checked against itself, then each against the
+ * one after it, as an edit from the one to the other. A lone model given has nothing to move to: give two. A run in
+ * which no edit changed what is drawn checked nothing, and fails.
  */
 export const reducedCuts = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -229,28 +244,34 @@ export const reducedCuts = <M, E>(
       edits(diagram, a, { count: 3 }),
       (list) => [a, Option.match(Array.last(list), { onNone: () => a, onSome: (e) => e.model })] as const
     ))
-  const first = given(diagram, options)
-  return check(
-    "reducedCuts",
-    options?.models === undefined ? pairs : undefined,
-    [...Array.map(first, (m) => [m, m] as const), ...Array.zip(first, Array.drop(first, 1))],
-    ([a, b]) =>
-      Effect.gen(function*() {
-        const from = yield* draw(a)
-        const to = yield* draw(b)
-        const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
-        const was = boxesOf(from)
-        const now = boxesOf(to)
-        const stood = stoodIndex(was)
-        for (const [i, frame] of frames.entries()) {
-          // The first and the last frame are the two scenes themselves.
-          if (frame === from || frame === to) continue
-          const why = slid(was, now, stood, frame)
-          yield* brokenIf({ from: a, to: b, frame: i }, why)
-        }
-      }),
-    options
-  )
+  return countedOver("reducedCuts", diagram, options, "no edit changed a drawing, so nothing could slide", (tally) => {
+    const first = given(diagram, options)
+    const edited = options?.models === undefined
+      ? Array.flatMap(first, (m) => Array.map(Option.toArray(without(diagram, m)), (less) => [m, less] as const))
+      : Array.zip(first, Array.drop(first, 1))
+    return check(
+      "reducedCuts",
+      options?.models === undefined ? pairs : undefined,
+      [...Array.map(first, (m) => [m, m] as const), ...edited],
+      ([a, b]) =>
+        Effect.gen(function*() {
+          const from = yield* draw(a)
+          const to = yield* draw(b)
+          const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
+          const was = boxesOf(from)
+          const now = boxesOf(to)
+          const stood = stoodIndex(was)
+          for (const [i, frame] of frames.entries()) {
+            // The first and the last frame are the two scenes themselves.
+            if (frame === from || frame === to) continue
+            const why = slid(was, now, stood, frame)
+            yield* brokenIf({ from: a, to: b, frame: i }, why)
+          }
+          if (!Equal.equals(from.marks, to.marks)) tally.checked += 1
+        }),
+      options
+    )
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------------

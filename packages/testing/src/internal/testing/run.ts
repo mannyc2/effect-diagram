@@ -136,6 +136,22 @@ export const countedBy = <K extends string, R>(
 export const counted = <R>(law: string, why: string, run: (tally: Tally) => Effect.Effect<void, LawError, R>) =>
   countedBy(law, { checked: why }, run)
 
+/**
+ * As `counted`, for a law over a type's models that needs more of a model than that it draws: two parts to give a rule,
+ * an edit that shows. It answers for the models it draws itself. Those given, or named by a replay, are its caller's,
+ * and a type with no collection has no parts to ask for.
+ */
+export const countedOver = <M, E, R>(
+  law: string,
+  diagram: Diagram.Diagram<M, E>,
+  options: ModelOptions | undefined,
+  why: string,
+  run: (tally: Tally) => Effect.Effect<void, LawError, R>
+): Effect.Effect<void, LawError, R> =>
+  options?.models === undefined && options?.replay === undefined && diagram.collections.length > 0
+    ? counted(law, why, run)
+    : Effect.suspend(() => run({ checked: 0 }))
+
 /** A thrown value in one line. */
 export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : globalThis.String(e))
 

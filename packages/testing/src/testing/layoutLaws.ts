@@ -20,7 +20,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { encode, isRec } from "../internal/testing/doc.ts"
-import { broken, overModels } from "../internal/testing/run.ts"
+import { broken, countedOver, overModels } from "../internal/testing/run.ts"
 import type { LawError, LawOptions } from "./models.ts"
 
 /** The codes that say a layout rule was not honoured. */
@@ -268,12 +268,16 @@ const dishonest = <M, E>(
 /** A model's own layout rules, read through their Schema. */
 const isRules = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.Array(Layout.Rule))
 
+/** Why a run of `layoutHonest` that measured no rule checked nothing. */
+const UNASKED = "no model it drew has a rule, or two parts with ids in one frame to give one: draw more (`runs`)"
+
 /**
  * Every layout rule in a model is honoured, or reported `unhonored`, `unmet`, `clash` or `pin-against-flow` at its pointer
  * (`/layout/rules/<i>`): each model's own rules, and rules of each kind the law gives two of its parts in the draw's
  * layout layer, one kind at a time, on the model without its own. Honoured is measured on the drawn parts' boxes for
  * `Pin`, `Align`, `Gap` and `Nudge` (its own nudge: how far a part moves is the type's, a pie pulling a slice out
- * along its bisector); the other kinds count as honoured unless reported.
+ * along its bisector); the other kinds count as honoured unless reported. A run whose models gave it no two parts to
+ * ask a rule of checked nothing, and fails.
  */
 export const layoutHonest = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -281,21 +285,30 @@ export const layoutHonest = <M, E>(
 ): Effect.Effect<void, LawError, Text.TextMetrics> => {
   const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
     Diagram.drawTotal(diagram, model, { look: options?.look, ...(rules && { layout: { rules } }) })
-  return overModels("layoutHonest", diagram, (model) =>
-    Effect.gen(function*() {
-      const own = Part.valueAt(model, ["layout", "rules"])
-      if (isRules(own) && own.length > 0) {
-        const why = dishonest(diagram, model, own, yield* draw(model), undefined)
-        if (why !== undefined) return yield* broken({ model }, why)
-      }
-      // Without its own rules, through its Schema, so the law's are the only ones and keep their pointers.
-      const bare = Data.check(diagram.schema, ruled(encode(diagram, model), []))
-      if (Result.isFailure(bare)) return
-      const sets = probes(diagram.catalog, bare.success)
-      const plain = sets.length === 0 ? undefined : (yield* draw(bare.success)).scene
-      for (const rules of sets) {
-        const why = dishonest(diagram, bare.success, rules, yield* draw(bare.success, rules), plain)
-        if (why !== undefined) return yield* broken({ model: bare.success, layout: { rules } }, why)
-      }
-    }), options)
+  return countedOver(
+    "layoutHonest",
+    diagram,
+    options,
+    UNASKED,
+    (tally) =>
+      overModels("layoutHonest", diagram, (model) =>
+        Effect.gen(function*() {
+          const own = Part.valueAt(model, ["layout", "rules"])
+          if (isRules(own) && own.length > 0) {
+            const why = dishonest(diagram, model, own, yield* draw(model), undefined)
+            if (why !== undefined) return yield* broken({ model }, why)
+            tally.checked += 1
+          }
+          // Without its own rules, through its Schema, so the law's are the only ones and keep their pointers.
+          const bare = Data.check(diagram.schema, ruled(encode(diagram, model), []))
+          if (Result.isFailure(bare)) return
+          const sets = probes(diagram.catalog, bare.success)
+          const plain = sets.length === 0 ? undefined : (yield* draw(bare.success)).scene
+          for (const rules of sets) {
+            const why = dishonest(diagram, bare.success, rules, yield* draw(bare.success, rules), plain)
+            if (why !== undefined) return yield* broken({ model: bare.success, layout: { rules } }, why)
+            tally.checked += 1
+          }
+        }), options)
+  )
 }

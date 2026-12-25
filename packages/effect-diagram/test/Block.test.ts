@@ -20,6 +20,9 @@ const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
 const boxOf = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
+/** Whether a drawn box is inside another. */
+const isIn = (b: Scene.Box, o: Scene.Box) =>
+  b.width > 0 && b.x > o.x && b.y > o.y && b.x + b.width < o.x + o.width && b.y + b.height < o.y + o.height
 
 const SAMPLE = `block
   columns 3
@@ -250,6 +253,40 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
     }
     expect(read(write(odd).text)).toEqual(odd)
   })
+})
+
+layer(Testing.TestTextMetrics.layer())("BlockDiagram: a draft's groups in themselves", (it) => {
+  it.effect("draws a group that names itself as its parent at the top, its blocks in it", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw({
+        blocks: [{ id: "g", kind: "group", parent: "g" }, { id: "b", parent: "g" }, { id: "a" }],
+        edges: []
+      })
+      const [a, b, g] = [boxOf(scene, "blocks/a"), boxOf(scene, "blocks/b"), boxOf(scene, "blocks/g")]
+      expect(problems).toEqual([])
+      // The frame, two blocks and their words; `a` in the next column of the one row.
+      expect(scene.marks).toHaveLength(5)
+      expect(isIn(b, g)).toBe(true)
+      expect(a.x).toBeGreaterThan(g.x + g.width)
+    }))
+
+  it.effect("draws the first of two groups in each other at the top, the other in it", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw({
+        blocks: [
+          { id: "out", kind: "group", parent: "in" },
+          { id: "in", kind: "group", parent: "out" },
+          { id: "b", parent: "in" },
+          { id: "a" }
+        ],
+        edges: []
+      })
+      const [a, b] = [boxOf(scene, "blocks/a"), boxOf(scene, "blocks/b")]
+      const [inner, out] = [boxOf(scene, "blocks/in"), boxOf(scene, "blocks/out")]
+      expect(problems).toEqual([])
+      expect([isIn(inner, out), isIn(b, inner)]).toEqual([true, true])
+      expect(a.x).toBeGreaterThan(out.x + out.width)
+    }))
 })
 
 layer(Testing.TestTextMetrics.layer())("BlockDiagram: what is not drawn", (it) => {

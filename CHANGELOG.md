@@ -84,6 +84,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A diagram whose `model` a model writes before its `type` is drawn while it is written, by its own type and not by a
   part's.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
+- A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
+  is drawn round the other.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
 - **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
 - In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the

@@ -68,12 +68,16 @@ const arrow = (points: ReadonlyArray<string>): string => {
 /** Each grid's blocks as its cells, in order: the top's, and each group's. */
 const cells = (model: BlockDiagram, p: Kit.Prepared): Kit.Arranged => {
   const boxes = new Map(Array.map(p.groups, (g) => [g.id, g.key] as const))
+  const around = new Map(Array.map(p.groups, (g) => [g.key, g.parent] as const))
   const keyed = Array.zip(Part.keysOf(model.blocks, BLOCKS), model.blocks)
   const kids = Array.groupBy(
     Array.map(keyed, ([key, { kind, parent = "", points, shape, span = 1 }]) => {
       const fill = points === undefined && !KEEP.includes(shape)
       const across = Number.clamp(span, { minimum: 1, maximum: 1000 })
-      return { into: boxes.get(parent) ?? "", ...Cells.item(`blocks/${key}`, kind === "group", fill, across) }
+      const at = `blocks/${key}`
+      // A group is in the one the kit has it in, which is never itself or one inside it.
+      const into = around.has(at) ? around.get(at) : boxes.get(parent)
+      return { into: into ?? "", ...Cells.item(at, kind === "group", fill, across) }
     }),
     (cell) => cell.into
   )

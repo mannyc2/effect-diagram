@@ -5,13 +5,15 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as Ref from "effect/Ref"
 import * as String from "effect/String"
 import { apply, mutantsOf, sample } from "../lib/mutants.ts"
 import { instrument, starts } from "../lib/mutate-cover.ts"
-import { staged } from "../lib/mutate-run.ts"
+import { type Outcome, outcomes, staged } from "../lib/mutate-run.ts"
 import { typescript } from "../lib/ts.ts"
 import { ROOT } from "../lib/workspace.ts"
 
@@ -134,6 +136,27 @@ layer(Services)("bun run mutate", (it) => {
     expect(sample(all, 10, 8)).not.toEqual(a)
     expect(sample(all, 100, 7)).toBe(all)
   })
+
+  it.effect("runs a mutant that timed out once more, alone, after the others and with more patience", () =>
+    Effect.gen(function*() {
+      const runs: Array<string> = []
+      const open = yield* Ref.make(0)
+      const alone: Array<boolean> = []
+      // `slow` ends when it gets more time, as on a busy machine; `loop` never does.
+      const run = (name: string, index: number, patience: number) =>
+        Effect.gen(function*() {
+          runs.push(`${index} ${name} ${patience}`)
+          alone.push((yield* Ref.updateAndGet(open, Number.increment)) === 1)
+          yield* Effect.yieldNow
+          yield* Ref.update(open, Number.decrement)
+          const status = name === "loop" || (name === "slow" && patience === 1) ? "timeout" : "survived"
+          return { status, ms: patience, tests: 1 } satisfies Outcome
+        })
+      const found = yield* outcomes(["slow", "quick", "loop"], run, 3)
+      expect(Array.map(found, (o) => o.status)).toEqual(["survived", "survived", "timeout"])
+      expect(runs).toEqual(["0 slow 1", "1 quick 1", "2 loop 1", "0 slow 3", "2 loop 3"])
+      expect(alone).toEqual([true, false, false, true, true])
+    }))
 
   it.effect("removes a run's folder, and the mutant in it, when the run fails or is interrupted", () =>
     Effect.gen(function*() {

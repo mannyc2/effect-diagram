@@ -8,7 +8,8 @@
  * The clean run runs every test file, or those asked for, once with each module's statements and one-line arrows
  * counted (bench/lib/mutate-cover.ts): it gives each passing file's time and, for each place counted, the files that
  * ran it. A mutant's run is the passing files that ran its place, quickest first, ended by the first failure or by a
- * timeout three times the estimate of its clean run.
+ * timeout three times the estimate of its clean run. A mutant that timed out runs once more when the others are done,
+ * alone and with three times that timeout (`outcomes`): what else the machine does can slow a run as much as a mutant.
  */
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -38,6 +39,9 @@ const STARTUP_MS = 10_000
 
 /** No mutant's run times out before this. */
 const LEAST_TIMEOUT_MS = 30_000
+
+/** How many times its timeout a mutant gets when it runs again. */
+const PATIENCE = 3
 
 /** What vitest's JSON reporter says of a run's files. */
 const Report = Schema.fromJsonString(Schema.Struct({
@@ -234,13 +238,24 @@ const statusOf = (ran: Vitest): Outcome => {
   })
 }
 
-/** Runs one mutant (the `index`th) of `text` on its test files, on at most `threads` workers. */
+/**
+ * Runs one mutant (the `index`th) of `text` on its test files, on at most `threads` workers, for `patience` times its
+ * timeout.
+ */
 export const runMutant = Effect.fn("bench/mutate-run/runMutant")(
-  function*(scratch: string, index: number, m: Mutant, text: string, clean: Clean, threads: number) {
+  function*(
+    scratch: string,
+    index: number,
+    m: Mutant,
+    text: string,
+    clean: Clean,
+    threads: number,
+    patience: number
+  ) {
     const path = yield* Path.Path
     const tests = testsOf(clean, m)
     if (!Array.isReadonlyArrayNonEmpty(tests)) return { status: "no-test", ms: 0, tests: 0 } satisfies Outcome
-    const timeout = timeoutOf(clean, tests, threads)
+    const timeout = patience * timeoutOf(clean, tests, threads)
     const setup = (dir: string): Setup => ({
       root: ROOT,
       mutant: { target: path.join(ROOT, m.file), source: apply(text, m) },
@@ -258,3 +273,24 @@ export const runMutant = Effect.fn("bench/mutate-run/runMutant")(
     })
   }
 )
+
+/**
+ * What became of each item: `run` on `workers` items at a time, then again, one at a time and with more patience, on
+ * each that timed out. So a timeout is a mutant that does not end, and not a machine that was busy.
+ */
+export const outcomes = Effect.fn("bench/mutate-run/outcomes")(function*<A, B extends Outcome, E, R>(
+  items: ReadonlyArray<A>,
+  run: (item: A, index: number, patience: number) => Effect.Effect<B, E, R>,
+  workers: number
+) {
+  const first = yield* Effect.forEach(
+    items,
+    (item, i) => Effect.map(run(item, i, 1), (outcome) => [item, outcome] as const),
+    { concurrency: workers }
+  )
+  return yield* Effect.forEach(
+    first,
+    ([item, outcome], i) => outcome.status === "timeout" ? run(item, i, PATIENCE) : Effect.succeed(outcome),
+    { concurrency: 1 }
+  )
+})

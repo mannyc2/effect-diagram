@@ -4,12 +4,10 @@
  */
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Transition from "@effect-diagram/morph/Transition"
-import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import {
   compositeRgbExact,
@@ -40,6 +38,10 @@ const txt = (id: string, more: Partial<Scene.Text>): Scene.Text =>
 
 const oneText = (mark: Scene.Text) => scene([mark], { width: 200, height: 100 })
 
+/**
+ * Each mark by its id, its words, its opacity and its box. A line of text is a box 1.2 times its size high that begins
+ * 0.95 of it above the baseline, and each line more adds 1.25: at size 10, 12 high and 24.5 for two.
+ */
 const drawn = (s: Scene.Scene) =>
   Array.map(s.marks, (m) => {
     const b = Scene.bounds([m])
@@ -124,6 +126,8 @@ describe("Morph: text morphing, resizing, and cross-fading", () => {
       ["card~1", ["Write the", "docs"], 0.25, [63.75, 30.5, 72.5, 15.125]],
       ["card", ["Write the docs"], 0.75, [63.75, 30.5, 72.5, 15.125]]
     ])
+    // Half way the box is 65 by 18.25. Two lines fill it at size 10 with 0.625 of it between them, (18.25 - 12) / 10,
+    // the second as much shorter as it was; one line fills it at the size whose 1.2 is 18.25.
     const half = Morph.between(oneText(two), oneText(one), 0.5).marks
     expect(
       Array.map(half, (m) => (isText(m)
@@ -321,6 +325,7 @@ describe("Morph: fade-over-fade text continuity", () => {
 
 const linearOpt = { duration: 100, curve: "linear" } as const
 const holdOpt = { min: 4.5, policy: "hold" } as const
+/** What a step of one byte in a colour changes of a contrast near 4.5: the guard's search stops at one. */
 const SLACK = 0.06
 
 const shown = (s: Scene.Scene, side: "light" | "dark"): readonly [number, number] => {
@@ -334,6 +339,18 @@ const shown = (s: Scene.Scene, side: "light" | "dark"): readonly [number, number
   return [relativeLuminance(under), relativeLuminance(over)]
 }
 const lumRatio = ([a, b]: readonly [number, number]) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+const lowest = (frames: ReadonlyArray<Scene.Scene>, side: "light" | "dark"): number =>
+  Number.ReducerMin.combineAll(Array.map(frames, (s) => lumRatio(shown(s, side))))
+
+/** Both engines' frames at every hundredth of the way, the ends left out. */
+const framesOf = (from: Scene.Scene, to: Scene.Scene, options: Morph.MorphOptions) => {
+  const tr = Transition.between(from, to, { ...linearOpt, ...options })
+  const shares = Array.makeBy(99, (i) => (i + 1) / 100)
+  return [
+    ["transition", Array.map(shares, (t) => tr.sample(t * 100))],
+    ["blend", Array.map(shares, (t) => Morph.between(from, to, t, options))]
+  ] as const
+}
 const carded = (bg: string, fg: string, palette: Scene.Scene["palette"] = {}) =>
   scene([
     rect("card", { x: 0, y: 0, width: 200, height: 100, paint: { fill: bg } }),
@@ -345,6 +362,17 @@ const carded = (bg: string, fg: string, palette: Scene.Scene["palette"] = {}) =>
       paint: { fill: fg }
     })
   ], { width: 200, height: 100, palette })
+
+const cardOf = (fill: string) => scene([rect("card", { x: 0, y: 0, width: 200, height: 100, paint: { fill } })])
+
+/** The card and one text, the text as it reads when it is not fading. */
+const whole = (s: Scene.Scene, id: string): Scene.Scene => ({
+  ...s,
+  marks: [
+    ...marksOf(s, "card"),
+    ...Array.map(marksOf(s, id), (m): Scene.Mark => ({ ...m, paint: { ...m.paint, opacity: 1 } }))
+  ]
+})
 
 describe("Morph & Transition: WCAG contrast guard (hold, crossfade, tokens)", () => {
   const linear = linearOpt
@@ -367,6 +395,8 @@ describe("Morph & Transition: WCAG contrast guard (hold, crossfade, tokens)", ()
       ["title~1", undefined]
     ])
     expect(mid.marks[1]?.paint?.opacity).toBe(1)
+    // Black reads 4.69 on #777777 (luminance 0.184) and white 4.48, the lower. White over the black makes it a grey of
+    // its opacity, which reads 4.48 there up to a byte of 7.7, an opacity of 0.030; the search stops a little under.
     expect(mid.marks[2]?.paint?.opacity).toBeGreaterThan(0.02)
     expect(mid.marks[2]?.paint?.opacity).toBeLessThan(0.03)
   })
@@ -377,18 +407,24 @@ describe("Morph & Transition: WCAG contrast guard (hold, crossfade, tokens)", ()
   }
   const heldCases: ReadonlyArray<readonly [string, Scene.Scene, Scene.Scene, Scene.Swatch | string]> = [
     [
+      // Half way in OKLab the root of the light is halved: #222222 is 0.0160 light and so its half 0.0020, #070707; the
+      // dark palette's #111111 is 0.0056 and its half 0.0007, #020202. Both read on white.
       "a written colour and a token on white",
       carded("#ffffff", "#000000"),
       carded("#ffffff", "ink", { ink: { light: "#222222", dark: "#111111" } }),
       { light: "#070707", dark: "#020202" }
     ],
     [
+      // Black half way to white would be #636363, which can't be read on #777777. White reads 4.48 there, black 4.69,
+      // so the text is held at 4.48: #070707 reads 4.50, #080808 4.47.
       "a written colour and a token whose dark side is light, on grey",
       carded("#777777", "#000000"),
       carded("#777777", "ink", { ink: { light: "#000000", dark: "#ffffff" } }),
       { light: "#000000", dark: "#070707" }
     ],
     [
+      // The card is #636363, luminance 0.125: black reads 3.50 on it and white 6.01, so the text is light, and as near
+      // its mix as reads 4.5: #dfdfde reads 4.505, #dedede 4.47.
       "one token that changes sides with its card",
       carded("paper", "ink", { paper: { light: "#ffffff" }, ink: { light: "#000000" } }),
       carded("paper", "ink", { paper: { light: "#000000" }, ink: { light: "#ffffff" } }),
@@ -430,20 +466,16 @@ describe("Morph & Transition: WCAG contrast guard (hold, crossfade, tokens)", ()
       ["tokens apart in the dark alone", carded("card", "black", apart), carded("card", "turns", apart)],
       ["the palette's own text colour", unfilled("#ffffff", tokens.ink), unfilled("#000000", { light: "#ffffff" })]
     ]
-    const shares = Array.makeBy(19, (i) => (i + 1) / 20)
-    const worst = (frame: (share: number) => Scene.Scene, side: "light" | "dark") =>
-      Number.ReducerMin.combineAll(Array.map(shares, (share) => lumRatio(shown(frame(share), side))))
-
+    // Where an end itself reads lower in a palette, the floor is that end's; everywhere else it is 4.5.
     for (const policy of ["hold", "crossfade"] as const) {
       for (const [name, from, to] of pairs) {
         it(`${name}, by ${policy}`, () => {
-          const contrast = { min: 4.5, policy }
-          const tr = Transition.between(from, to, { ...linear, contrast })
+          const engines = framesOf(from, to, { contrast: { min: 4.5, policy } })
           for (const side of ["light", "dark"] as const) {
             const floor = Math.min(4.5, lumRatio(shown(from, side)), lumRatio(shown(to, side))) - SLACK
-            expect(worst((share) => tr.sample(share * 100), side), `transition, ${side}`).toBeGreaterThanOrEqual(floor)
-            expect(worst((share) => Morph.between(from, to, share, { contrast }), side), `blend, ${side}`)
-              .toBeGreaterThanOrEqual(floor)
+            for (const [engine, frames] of engines) {
+              expect(lowest(frames, side), `${engine}, ${side}`).toBeGreaterThanOrEqual(floor)
+            }
           }
         })
       }
@@ -451,29 +483,41 @@ describe("Morph & Transition: WCAG contrast guard (hold, crossfade, tokens)", ()
   })
 
   it("crossfades on #777777 keeping full combined opacity with one mark under the original id", () => {
-    const trCf = Transition.between(carded("#777777", "#000000"), carded("#777777", "#ffffff"), {
-      ...linear,
+    const engines = framesOf(carded("#777777", "#000000"), carded("#777777", "#ffffff"), {
       contrast: { min: 4.5, policy: "crossfade" }
     })
-    for (const ms of [10, 30, 50, 70, 90]) {
-      const f = trCf.sample(ms)
-      expect(lumRatio(shown(f, "light"))).toBeGreaterThanOrEqual(4.48 - SLACK)
-      const clear = Array.reduce(f.marks, 1, (left, m) => (isText(m) ? left * (1 - (m.paint?.opacity ?? 1)) : left))
-      expect(clear).toBeCloseTo(0, 6)
-      expect(marksOf(f, "label")).toHaveLength(1)
+    for (const [engine, frames] of engines) {
+      expect(lowest(frames, "light"), engine).toBeGreaterThanOrEqual(4.48 - SLACK)
+      for (const f of frames) {
+        const clear = Array.reduce(f.marks, 1, (left, m) => (isText(m) ? left * (1 - (m.paint?.opacity ?? 1)) : left))
+        expect(clear, engine).toBeCloseTo(0, 6)
+        expect(marksOf(f, "label"), engine).toHaveLength(1)
+      }
     }
   })
 
   it("flips held text polarity exactly once across a dark-to-light card without mid-range jumps", () => {
-    const trHold = Transition.between(carded("#ffffff", "#000000"), carded("#000000", "#ffffff"), {
-      ...linear,
-      contrast: hold
-    })
-    const lit = Array.map(Array.makeBy(99, Number.increment), (ms) => shown(trHold.sample(ms), "light"))
-    const steps = Array.zip(lit, Array.drop(lit, 1))
     const side = ([back, ink]: readonly [number, number]) => Math.sign(ink - back)
-    expect(Array.filter(steps, ([a, b]) => side(a) !== side(b))).toHaveLength(1)
-    for (const [a, b] of steps) if (side(a) === side(b)) expect(Math.abs(a[1] - b[1])).toBeLessThan(0.25)
+    const engines = framesOf(carded("#ffffff", "#000000"), carded("#000000", "#ffffff"), { contrast: hold })
+    for (const [engine, frames] of engines) {
+      const lit = Array.map(frames, (s) => shown(s, "light"))
+      const steps = Array.zip(lit, Array.drop(lit, 1))
+      expect(Array.filter(steps, ([a, b]) => side(a) !== side(b)), engine).toHaveLength(1)
+      for (const [a, b] of steps) if (side(a) === side(b)) expect(Math.abs(a[1] - b[1]), engine).toBeLessThan(0.25)
+    }
+  })
+
+  it("holds a dark text dark over a fill white would read better on, while black still reads well enough", () => {
+    // Over #6a6a6a (luminance 0.144) black reads 3.88 and white 5.41: at a floor of 3 the text has no need to turn
+    // white and back. #303030 itself reads 2.4 there.
+    const engines = framesOf(cardOf("#6a6a6a"), carded("#ffffff", "#303030"), { contrast: { min: 3, policy: "hold" } })
+    for (const [engine, frames] of engines) {
+      for (const s of frames) {
+        const [back, ink] = shown(whole(s, "label"), "light")
+        expect(ink, engine).toBeLessThan(back)
+        expect(lumRatio([back, ink]), engine).toBeGreaterThanOrEqual(3 - SLACK)
+      }
+    }
   })
 
   for (
@@ -483,17 +527,8 @@ describe("Morph & Transition: WCAG contrast guard (hold, crossfade, tokens)", ()
     ] as const
   ) {
     it(`keeps a ${name} text ${name} where the other side would read better but its own is good enough`, () => {
-      const mid = Morph.between(
-        scene([rect("card", { x: 0, y: 0, width: 200, height: 100, paint: { fill: grey } })]),
-        carded(card, ink),
-        0.2,
-        { contrast: { min: 3, policy: "hold" } }
-      )
-      const lbl = markOf(mid, "label")!
-      const [back, own] = shown({
-        ...mid,
-        marks: [...marksOf(mid, "card"), { ...lbl, paint: { ...lbl.paint, opacity: 1 } }]
-      }, "light")
+      const mid = Morph.between(cardOf(grey), carded(card, ink), 0.2, { contrast: { min: 3, policy: "hold" } })
+      const [back, own] = shown(whole(mid, "label"), "light")
       // Black and white read alike on a grey of luminance 0.179; this one is on the text's own side of it.
       expect(Math.sign(back - 0.179)).toBe(side)
       expect(Math.sign(own - back)).toBe(side)
@@ -505,32 +540,36 @@ describe("Morph & Transition: WCAG contrast guard (hold, crossfade, tokens)", ()
 describe("Morph & Transition: WCAG contrast guard for fading and effect-split texts", () => {
   const linear = linearOpt
   const hold = holdOpt
-  const onlyCard = (fill: string) => scene([rect("card", { x: 0, y: 0, width: 200, height: 100, paint: { fill } })])
   const INK = "#1a2028"
   const withInk = carded("#ffffff", INK)
 
   it("lets a text come in and go in its own colour where that is readable", () => {
-    const white = onlyCard("#ffffff")
+    const white = cardOf("#ffffff")
     const label = (s: Scene.Scene) => markOf(s, "label")?.paint
+    // It reads 16.4 on white.
     const coming = { fill: INK, opacity: 0.1 }
     expect(label(Transition.between(white, withInk, { ...linear, contrast: hold }).sample(10))).toEqual(coming)
     expect(label(Morph.between(white, withInk, 0.1, { contrast: hold }))).toEqual(coming)
-    expect(label(Morph.between(withInk, white, 0.9, { contrast: hold }))?.opacity).toBeCloseTo(0.1, 12)
+    const going = { fill: INK, opacity: expect.closeTo(0.1, 12) }
+    expect(label(Transition.between(withInk, white, { ...linear, contrast: hold }).sample(90))).toEqual(going)
+    expect(label(Morph.between(withInk, white, 0.9, { contrast: hold }))).toEqual(going)
   })
 
   it("holds a text that comes in over a card on its way from black to white, as if it were whole", () => {
-    const paint = markOf(Morph.between(onlyCard("#000000"), withInk, 0.5, { contrast: hold }), "label")?.paint
+    const mid = Morph.between(cardOf("#000000"), withInk, 0.5, { contrast: hold })
+    const paint = markOf(mid, "label")?.paint
     expect(paint?.opacity).toBe(0.5)
     // Half way from black to white the card is #636363.
-    const ratio = Option.getOrElse(Color.ratio(paint?.fill ?? "none", "#636363"), () => globalThis.Number.NaN)
+    const ratio = wcagContrast(resolveRgb(mid, paint?.fill)!, [99, 99, 99])
     expect(ratio).toBeGreaterThanOrEqual(4.5 - 0.01)
     expect(ratio).toBeLessThan(4.6)
   })
 
   it("leaves a text that is hard to read at its end as it is, and lint names it", () => {
     const pale = carded("#ffffff", "#c8c8c8")
-    const tr = Transition.between(onlyCard("#ffffff"), pale, { ...linear, contrast: hold })
+    const tr = Transition.between(cardOf("#ffffff"), pale, { ...linear, contrast: hold })
     expect(markOf(tr.sample(50), "label")?.paint).toEqual({ fill: "#c8c8c8", opacity: 0.5 })
+    // #c8c8c8 has a luminance of 0.578, and (1 + 0.05) / (0.578 + 0.05) is 1.67.
     expect(Array.map(Array.filter(Scene.lint(pale), (p) => p.code === "low-contrast"), (p) => p.message)).toEqual([
       "label (#c8c8c8) on #ffffff in light is 1.67:1, under 4.5:1"
     ])
@@ -573,8 +612,25 @@ describe("Morph & Transition: WCAG contrast guard for fading and effect-split te
     }
   })
 
+  it("holds each of two copies of a text that gains an effect, all the way, read whole while it fades", () => {
+    const glowing = scene([
+      rect("card", { x: 0, y: 0, width: 200, height: 100, paint: { fill: "#000000" } }),
+      text("label", ["Ready"], { x: 100, y: 55, paint: { fill: "#ffffff", effect: "glow" } })
+    ])
+    const tr = Transition.between(carded("#ffffff", "#000000"), glowing, { ...linear, contrast: hold })
+    for (const ms of [10, 30, 50, 70, 90]) {
+      const s = tr.sample(ms)
+      const copies = Array.filter(s.marks, isText)
+      const drawnBy = Array.map(copies, (m) => round6(m.paint?.opacity ?? 1))
+      expect(drawnBy, `at ${ms}`).toEqual([round6(1 - ms / 100), ms / 100])
+      for (const copy of copies) {
+        expect(lumRatio(shown(whole(s, copy.id), "light")), `${copy.id} at ${ms}`).toBeGreaterThanOrEqual(4.5 - SLACK)
+      }
+    }
+  })
+
   it("leaves out a text of a state that has no weight", () => {
-    const states = [onlyCard("#ffffff"), contrastCard("#808080", "#888888")]
+    const states = [cardOf("#ffffff"), contrastCard("#808080", "#888888")]
     expect(markOf(Morph.blend(states, [1, 0], { contrast: hold }), "lbl")).toBeUndefined()
   })
 })

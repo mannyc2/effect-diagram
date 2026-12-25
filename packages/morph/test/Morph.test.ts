@@ -515,6 +515,32 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
     expect(mid && isPath(mid) && mid.outline.contours[0]?.closed === true).toBe(true)
     expect(segmentsOf(mid)).toBeGreaterThanOrEqual(2)
   })
+
+  it("takes an open contour that ends where it began for a loop", () => {
+    const corners = [[0, 0], [30, 0], [30, 30]] as const
+    const open = poly("lp", [...corners, corners[0]], { closed: false })
+    const triangle = poly("lp", corners)
+    for (const [from, to] of [[open, triangle], [triangle, open]] as const) {
+      const mid = markOf(Morph.between(scene([from]), scene([to]), 0.5, { resample: 100 }), "lp")
+      expect(segmentsOf(mid)).toBe(3)
+      // Both ends are one triangle, and so is what is between them.
+      expect(mid && isPath(mid) ? contourCorners(mid.outline.contours[0]!) : []).toEqual(
+        Array.map(corners, ([x, y]) => ({ x, y }))
+      )
+    }
+  })
+
+  it("grows a missing hole from the middle of the one it becomes", () => {
+    const [withoutHole, withHole] = squareContours()
+    const mid = markOf(Morph.between(withoutHole, withHole, 0.5), "h")
+    expect(mid && isPath(mid) && mid.outline.contours.length === 2).toBe(true)
+    if (mid && isPath(mid)) {
+      const { height, width, x, y } = Scene.bounds([
+        path("hole", { ...mid.outline, contours: [mid.outline.contours[1]!] })
+      ])
+      expect(Array.map([x, y, width, height], round6)).toEqual([40, 40, 20, 20])
+    }
+  })
 })
 
 describe("Morph: matching and colours", () => {

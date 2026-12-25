@@ -161,6 +161,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
 - A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.
+- A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
+  same outline closed.
 
 ## 3.0.0 — 2026-12-19
 

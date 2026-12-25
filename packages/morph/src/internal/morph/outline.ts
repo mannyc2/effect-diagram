@@ -126,7 +126,7 @@ const lengthOf = (p: Numbers): number => Number.sumAll(lengthsOf(p))
  */
 export const fitsAsWritten = (ca: Scene.Contour, cb: Scene.Contour): boolean => {
   if (linesMeetLoops([ca, cb])) return false
-  if (!ca.closed || !cb.closed) return true
+  if (!ca.closed && !cb.closed) return true
   const pa = closeExplicitly(ca.points)
   const pb = closeExplicitly(cb.points)
   if (pa.length !== pb.length) return true
@@ -282,22 +282,21 @@ const retraced = (
   return Array.map(runs, ([out, back]) => [...subdivide(out, m), ...subdivide(back, total - m).slice(2)])
 }
 
-/** How many segments two contours are both cut to: 0 when either has none. */
+/** How many segments two contours, loops where one is closed, are both cut to: 0 when either has none. */
 const countFor = (a: Scene.Contour, b: Scene.Contour, resample: number): number => {
-  const [pa, pb] = a.closed && b.closed ? [closeExplicitly(a.points), closeExplicitly(b.points)] : [a.points, b.points]
+  const loops = a.closed || b.closed
+  const [pa, pb] = loops ? [closeExplicitly(a.points), closeExplicitly(b.points)] : [a.points, b.points]
   const sa = segmentsOf(pa)
   const sb = segmentsOf(pb)
-  if (sa === 0 || sb === 0 || (sa === sb && a.closed === b.closed)) return Math.min(sa, sb)
+  if (sa === 0 || sb === 0 || sa === sb) return Math.min(sa, sb)
   const room = Math.floor(Math.max(lengthOf(pa), lengthOf(pb)) / Math.max(1e-9, resample))
-  return Math.max(a.closed || b.closed ? Number.clamp(room, { minimum: 1, maximum: SEGMENTS }) : 0, sa, sb)
+  return Math.max(loops ? Number.clamp(room, { minimum: 1, maximum: SEGMENTS }) : 0, sa, sb)
 }
 
-/** A contour of as many segments, all at the centroid of `c`'s points: a hole that grows from nothing. */
+/** A contour of as many points, all in the middle of `c`'s corners: a hole that grows from nothing. */
 const collapsed = (c: Scene.Contour): Scene.Contour => {
-  const n = Math.floor(c.points.length / 2)
-  const mean = (side: 0 | 1) => Array.reduce(c.points, 0, (sum, v, i) => (i % 2 === side ? sum + v / n : sum))
-  const x = mean(0)
-  const y = mean(1)
+  const p = c.closed ? closeExplicitly(c.points) : c.points
+  const [x, y] = centroid(p, c.closed ? Math.max(1, segmentsOf(p)) : segmentsOf(p) + 1)
   return { closed: c.closed, points: Array.map(c.points, (_, i) => (i % 2 === 0 ? x : y)) }
 }
 
@@ -317,14 +316,16 @@ const fitted = (
   }
   const head = own[anchor] ?? own[lead]
   if (head === undefined) return undefined
-  const whole = (c: Scene.Contour) => (c.closed && head.closed ? closeExplicitly(c.points) : c.points)
+  // No line meets a closed contour here, so where one is closed all of them are loops.
+  const loops = Array.some(own, (c) => c.closed)
+  const whole = (c: Scene.Contour) => (loops ? closeExplicitly(c.points) : c.points)
   const n = Array.reduce(own, segmentsOf(whole(head)), (most, c) => Math.max(most, countFor(head, c, resample)))
   const from = subdivide(whole(head), n)
   const cut = Array.map(own, (c) => subdivide(whole(c), n))
   if (Array.some(cut, (p) => p.length !== from.length)) return undefined
   return Array.map(own, ({ closed }, i) => ({
     closed,
-    points: i === anchor ? from : fit(from, cut[i] ?? from, head.closed && closed)
+    points: i === anchor ? from : fit(from, cut[i] ?? from, loops)
   }))
 }
 /**

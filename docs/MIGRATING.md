@@ -291,6 +291,9 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning. Where two types know
   the same keys and find as little wrong, the first served is taken, so a swimlane's model is read as a flowchart:
   `--type swimlane` says what it is, and so does `{ "type": ..., "model": ... }`.
+- A morph grows a hole that one shape lacks from its middle. It grew from a point beside it, as the closing edge was left
+  out. An open outline drawn back to its start meets a closed one as the loop it is; it bulged on its way to the same
+  outline closed.
 
 ## 3.0: one Effect pipeline
 

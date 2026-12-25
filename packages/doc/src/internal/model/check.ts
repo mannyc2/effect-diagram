@@ -492,6 +492,13 @@ const dropDangling = (w: Writer, cat: Part.Catalog, decodes: Decodes): boolean =
 const isValue = ({ code }: Problem.Problem): boolean => code === "wrong-value" || code === "missing-field"
 
 /**
+ * Whether an error's own fix can't be wrong: it only takes something away. A value put in another's place is a guess,
+ * as a dangling name's is: a step in a block that ended before it need not belong in the one open there.
+ */
+const isSure = ({ code, fix }: Problem.Problem): boolean =>
+  code !== "dangling-ref" && Array.every(fix ?? [], ({ op }) => op === "remove")
+
+/**
  * What goes from a document for one error: the value itself, or where there is none (a field that must be there) what
  * holds it; for a check's on the whole model, the smallest array entry that holds its place.
  */
@@ -511,13 +518,13 @@ const FIXED = 10
 /**
  * One round of repairs of a document that fails its Schema. Every wrong value goes, so a field that may be left out
  * goes alone, and one that may not takes what holds it the round after; a top field that must be there takes its value
- * in `empty`. Checks on the whole model run once every value is right: each error's own fix is taken, but for a
- * dangling name's, which may be a guess, and where none applies the part goes. Whether anything changed.
+ * in `empty`. Checks on the whole model run once every value is right: each error's own fix is taken where it is sure
+ * (`isSure`), and where none applies the part goes. Whether anything changed.
  */
 const repair = (w: Writer, issue: SchemaIssue.Issue, empty: Keys.Rec, round: number): boolean => {
   const doc = w.doc()
   const errors = fromIssue(issue, doc, [], ALL)
-  const fixes = Problem.fixes(Array.filter(errors, (p) => round < FIXED && !isValue(p) && p.code !== "dangling-ref"))
+  const fixes = Problem.fixes(Array.filter(errors, (p) => round < FIXED && !isValue(p) && isSure(p)))
   if (Array.filter(fixes, (op) => w.push(op)).length > 0) return true
   // Each once: a type whose list may not be empty finds that value wrong too, and the example is all there is for it.
   const given = Array.map(w.out, ({ op, path }) => `${op} ${path}`)

@@ -634,6 +634,24 @@ describe("Diagram.salvage", () => {
     expect(flat.model.groups).toEqual(Array.map(groups, ({ id }) => ({ id })))
   })
 
+  it("takes no fix that puts a value in another's place: a step of a block that has ended goes", () => {
+    // Three says loop1, which ended where alt1 began. The check's fix puts it in alt1, under a condition not its own.
+    const message = (text: string, within: string) => ({ type: "message", from: "ann", to: "bob", text, in: within })
+    const steps = [
+      { type: "loop", id: "loop1" },
+      message("one", "loop1"),
+      { type: "alt", id: "alt1" },
+      message("two", "alt1"),
+      message("three", "loop1"),
+      message("four", "alt1")
+    ]
+    const talk = Diagram.salvage(Sequence, { participants: [{ id: "ann" }, { id: "bob" }], steps })
+    expect(Array.map(talk.problems, (p) => [p.code, p.at, p.fix?.[0]?.op])).toEqual([
+      ["sequence/split-block", "/steps/ann->bob#3/in", "replace"]
+    ])
+    expect(talk.model.steps).toEqual(Array.remove(steps, 4))
+  })
+
   it("removes newly dangling edges after repair drops an invalid node", () => {
     // A C4 element must say its kind, so one with a wrong kind goes, and the relation that names it after it.
     const broken = {

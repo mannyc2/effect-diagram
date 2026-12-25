@@ -8,7 +8,8 @@
  *   (one action over a part, and near where its state draws the held part);
  * - combinators: `closest`, `between`, `whenFar`, `switchToStateAndFollow`, and `custom`, an operator of one's own;
  * - modifiers: `withFloating`, `withSnapRadius`, `onDrop`, `onDropModel`, `during`, `withChaining`,
- *   `withDropTransition`, `withBranchTransition`.
+ *   `withDropTransition`, `withBranchTransition`. Each holds while a state of the spec it is written round is shown,
+ *   and nowhere else; the two transitions are the whole drag's, the first of each its spec names.
  *
  * Distance is read from rendered states, as in the paper: an action's target is where the grabbed point sits when the
  * state it makes is drawn. A press off the grabbed point (a line pressed along it holds its nearer end, a small mark
@@ -192,6 +193,8 @@ export const closest = <S, A>(
  * zone is among them. With a `join` the states are mixed by it and that state drawn, and a drop lands on it; else the
  * states' marks are mixed (`Morph.blend`) and a drop lands on the heaviest. Where that is drawn back where nothing one
  * sees differs from the start's scene, a drop lands nothing, as a `vary`'s. Its match id is its own, never its weights.
+ * A modifier written round one of the states holds while a drop would land on it: while it is the heaviest, or with a
+ * `join` while it weighs anything.
  */
 export const between = <S, A>(
   specs: ReadonlyArray<Spec<S, A>>,
@@ -236,7 +239,7 @@ export const custom = <S, A>(operator: {
 
 // ── Combinators and modifiers ─────────────────────────────────────────────────
 
-/** A spec under one more modifier: it holds wherever a state of the spec is shown, and nowhere else. */
+/** A spec under one more modifier: it holds while a state of the spec is shown (a transition, the whole drag). */
 const modified = <S, A>(self: Spec<S, A>, mods: Partial<Nodes.Mods<S, A, Written<A>>>): Spec<S, A> =>
   Nodes.make({ _tag: "Modified", node: node(self), mods: { ...Nodes.unmodified, ...mods } })
 
@@ -244,7 +247,8 @@ const modified = <S, A>(self: Spec<S, A>, mods: Partial<Nodes.Mods<S, A, Written
  * `background` while the pointer is far from the spec's nearest target: on past `gapOut` screen px, off again inside
  * `gapIn` (hysteresis, so a pointer on the boundary never chatters). A gap left out is the feel's in effect at the
  * press: `gapOut` its `farPx`, `gapIn` that less its `stickinessPx` (48 and 40 by default), so `{}` follows a host's
- * `layerFeel`.
+ * `layerFeel`. A modifier written round the spec does not hold over `background`: one for both goes round the
+ * `whenFar`, as in `withFloating(whenFar(near, background, {}))`.
  */
 export const whenFar: {
   <S, A>(background: Spec<S, A>, options: Gaps): (self: Spec<S, A>) => Spec<S, A>

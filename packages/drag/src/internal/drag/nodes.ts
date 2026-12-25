@@ -11,8 +11,8 @@
  *
  * Every modifier (`withFloating`, `onDrop`, ...) is one node, `Modified`, its asks a field each of `Mods`: they hold
  * for the states under it and no other, so what a match shows, what a drop there lands and what the keyboard offers all
- * read the same ones (`placedIn`, `Shown.mods`). One more modifier is one more field: how two of it combine (`over`),
- * and where it is read.
+ * read the same ones (`placedIn`, `Shown.mods`). The two transitions alone are the whole drag's, the first the spec
+ * names (`transitions`). One more modifier is one more field: how two of it combine (`over`), and where it is read.
  */
 import type * as Transition from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"

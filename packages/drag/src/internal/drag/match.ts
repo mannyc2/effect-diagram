@@ -68,12 +68,18 @@ interface Result<M, A> {
   readonly mods: Mods<M, A, Choice<A>>
 }
 
-const nothing = <M, A>(near = Infinity): Result<M, A> => ({
+const nothing = <M, A>(near = Infinity, mods: Mods<M, A, Choice<A>> = unmodified): Result<M, A> => ({
   gap: Infinity,
   near,
   area: Infinity,
   active: EMPTY_ACTIVE,
-  mods: unmodified
+  mods
+})
+
+/** The modifiers while none of `results` is shown: where each of them floats the held part, it is on the pointer. */
+const amongNone = <M, A>(results: ReadonlyArray<Result<M, A>>): Mods<M, A, Choice<A>> => ({
+  ...unmodified,
+  floating: results.length > 0 && Array.every(results, (r) => r.mods.floating)
 })
 
 const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
@@ -346,7 +352,7 @@ const evalClosest = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag
     c.commit && leaf !== undefined && !checked(c.m, leaf);
     leaf = leafAt(results[best])
   ) {
-    results[best] = nothing()
+    results[best] = nothing(Infinity, results[best]?.mods)
     best = pick(c, results, s.id, stickiness, lockPast)
   }
   if (c.commit && best >= 0) {
@@ -355,7 +361,7 @@ const evalClosest = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag
   }
   const won = results[best]
   const near = nearOf(results)
-  return won === undefined ? nothing(near) : { ...won, near }
+  return won === undefined ? nothing(near, amongNone(results)) : { ...won, near }
 }
 
 /** A between's member as a result shows it: a drawn, checked leaf, or a vary whose render has landed. */
@@ -456,6 +462,22 @@ const joined = <M, A>(
   return b
 }
 
+/**
+ * The modifiers over a blend: those of each child that is in what a drop on it lands (`landed`), their maps in the
+ * spec's order. A joined state is made of every member that weighs; with no join, a drop lands the heaviest alone.
+ */
+const modsOver = <M, A>(
+  children: ReadonlyArray<Weighable<M, A>>,
+  landed: ReadonlyArray<Member<M, A>>
+): Mods<M, A, Choice<A>> => {
+  const none: Mods<M, A, Choice<A>> = unmodified
+  return Array.reduce(
+    children,
+    none,
+    (all, { member, mods }) => (member !== undefined && landed.includes(member) ? over(mods, all) : all)
+  )
+}
+
 /** Half a screen px: a pointer that moves less than it from where it last moved is at rest, as law 2 counts one. */
 const REST_PX = 0.5
 
@@ -494,7 +516,7 @@ const evalBetween = <M, A>(at: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _ta
       blend: undefined,
       placed
     } as const
-    return { gap: Infinity, near, area: Infinity, active: start, mods: unmodified }
+    return { gap: Infinity, near, area: Infinity, active: start, mods: amongNone(results) }
   }
   // The members' shares among themselves: what the join mixes and a drop lands by.
   const shares = Array.map(weights, ([member, w]) => [member, w / total] as const)
@@ -513,10 +535,7 @@ const evalBetween = <M, A>(at: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _ta
       blend,
       placed
     },
-    // The state a drop lands on, the heaviest's, has its own.
-    mods: Array.findFirst(children, ({ member }) => member === heaviest[0]).pipe(
-      Option.match({ onNone: () => unmodified, onSome: ({ mods }) => mods })
-    )
+    mods: modsOver(children, s.join === undefined ? [heaviest[0]] : Array.map(shares, ([member]) => member))
   }
 }
 
@@ -534,7 +553,9 @@ const evalCustom = <M, A>(c: Ctx<M, A>, s: Extract<Keyed<M, A>, { readonly _tag:
   const i = Option.getOrElse(chosen, () => -1)
   const won = results[i]
   const leaf = won === undefined ? undefined : activeLeaf(won.active)
-  if (won === undefined || (c.commit && leaf !== undefined && !checked(c.m, leaf))) return nothing(near)
+  if (won === undefined || (c.commit && leaf !== undefined && !checked(c.m, leaf))) {
+    return nothing(near, amongNone(results))
+  }
   if (c.commit) c.m.winners.set(s.id, i)
   return { ...won, near }
 }

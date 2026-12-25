@@ -491,7 +491,8 @@ input and on generated models. Read the `mean` column.
 | `ED_BENCH_MODELS`, `ED_BENCH_SEED` | How many generated models, and the seed they are drawn from.                                      |
 | `ED_BENCH_MS`                      | How long each benchmark samples.                                                                  |
 
-`bench/micro/gantt.bench.ts` times the longest schedule a Gantt chart can ask for.
+`bench/micro/gantt.bench.ts` times the longest schedule a Gantt chart can ask for, and `bench/micro/text.bench.ts` a
+paragraph that changes its font at every character, at two lengths.
 
 These complement the yardstick; they don't replace it. `bench/measure.ts` and `bench/budgets.json` still hold the
 figures a release is checked against.

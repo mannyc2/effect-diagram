@@ -17,7 +17,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
-import { asciiOf, familyOf } from "./internal/scene/text.ts"
+import { familyOf } from "./internal/scene/text.ts"
 import * as Text from "./Text.ts"
 
 const MAX_CP = 0x10ffff
@@ -217,8 +217,7 @@ const parse = (bytes: Uint8Array): Parse<Omit<Face, "src">> =>
         ascent: v.getInt16(hhea.at + 4),
         descent: v.getInt16(hhea.at + 6),
         advance,
-        has: (cp: number) => lookup(cp) !== undefined,
-        ascii: asciiOf(advance)
+        has: (cp: number) => lookup(cp) !== undefined
       },
       weight: os2 === undefined || os2.at + 6 > os2.end ? 400 : v.getUint16(os2.at + 4),
       style: head.at + 46 <= head.end && (v.getUint16(head.at + 44) & 2) !== 0 ? "italic" as const : "normal" as const

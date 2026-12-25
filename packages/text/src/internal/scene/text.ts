@@ -4,6 +4,7 @@
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as G from "./geist.ts"
 import type * as Text from "./textTypes.ts"
@@ -31,19 +32,36 @@ const bundled = (widths: ReadonlyArray<number>): Text.Table => {
     known.get(cp) ??
       (inRanges(cp, ZERO) ? 0 : inRanges(cp, WIDE) ? G.unitsPerEm : cp >= 1536 && cp <= 1791 ? n * 0.68 : n)
   const { ascent, descent, unitsPerEm } = G
-  return { unitsPerEm, ascent, descent, advance, has: (cp) => known.has(cp), ascii: asciiOf(advance) }
+  return { unitsPerEm, ascent, descent, advance, has: (cp) => known.has(cp) }
 }
 
 /** The advances of the first 128 characters: a control is nothing, and a tab four spaces. */
-export const asciiOf = (advance: (cp: number) => number): ArrayLike<number> =>
+const asciiOf = (advance: (cp: number) => number): ArrayLike<number> =>
   Float64Array.from({ length: 128 }, (_, cp) => (cp === 9 ? 4 * advance(32) : inRanges(cp, ZERO) ? 0 : advance(cp)))
 
-/** A family's faces as one table: `cut` finds the one for a weight and a slant, the regular one where none is asked. */
-export const familyOf = (cut: NonNullable<Text.Table["cut"]>): Text.Table => ({
-  ...cut(400, "normal"),
-  advance: (cp, weight = 400) => cut(weight, "normal").advance(cp),
-  cut
-})
+/**
+ * A table with what is read before its `advance`, out of a spread's sight: a table made of it with advances of its own
+ * (`{ ...table, advance }`) is measured by those.
+ */
+const quickly = (table: Text.Table, { ascii, cut }: Pick<Text.Table, "ascii" | "cut">): Text.Table =>
+  Object.defineProperties({ ...table }, { ascii: { value: ascii }, cut: { value: cut } })
+
+/**
+ * A family's faces as one table: `find` gives the one for a weight and a slant, asked once for each, and the regular
+ * one is what the family is where none is asked.
+ */
+export const familyOf = (find: NonNullable<Text.Table["cut"]>): Text.Table => {
+  const faces = { normal: new Map<number, Text.Table>(), italic: new Map<number, Text.Table>() }
+  const cut: typeof find = (weight, style) => {
+    const known = faces[style].get(weight)
+    if (known !== undefined) return known
+    const table = find(weight, style)
+    const face = quickly(table, { ascii: asciiOf(table.advance) })
+    faces[style].set(weight, face)
+    return face
+  }
+  return quickly({ ...cut(400, "normal"), advance: (cp, weight = 400) => cut(weight, "normal").advance(cp) }, { cut })
+}
 
 /** A face of three cuts, for weights to 450, to 550 and over. */
 const cuts = (regular: Text.Table, medium: Text.Table, semibold: Text.Table): Text.Table =>
@@ -106,7 +124,7 @@ const byFamily = (
   const out: Array<[text: string, family: string]> = []
   for (const [said] of text.matchAll(CLUSTER)) {
     const able = having(said.codePointAt(0) ?? 0)
-    const [face = family] = EMOJI.test(said) ? Array.intersection(having(0x1f600), able) : able
+    const [face = family] = EMOJI.test(said) ? [...Array.intersection(having(0x1f600), able), ...able] : able
     const last = out.at(-1)
     if (last?.[1] === face) last[0] += said
     else out.push([said, face])
@@ -120,11 +138,14 @@ interface Stretch extends Omit<Text.Piece, "width"> {
   readonly to: number
   readonly set: Text.Font
   readonly pad: readonly [before: number, after: number]
+  /** What is written after it, a hyphen or an ellipsis, in the font of its span and what stands in for that. */
+  readonly ended: (tail: string) => ReadonlyArray<Stretch>
 }
 
-/** A text and its stretches; `along` goes over a part of it from left to right, and gives how wide that is. */
+/** A text and its stretches; `along` goes over a part of it as it is read, and gives how wide that is. */
 interface Copy {
   readonly text: string
+  /** Whether it can only be set one way: `along` then tells no pieces. */
   readonly plain: boolean
   readonly along: (from: number, to: number, tail?: string, each?: (piece: Text.Piece) => void) => number
 }
@@ -139,32 +160,59 @@ const stretchesOf = ({ font: own, text: said }: Text.Run, tableOf: (family: stri
   for (const [span, { fill, font, pad = 0, text }] of (typeof said === "string" ? [{ text: said }] : said).entries()) {
     const set = { ...own, ...font }
     const parts = byFamily(breaks(text), set, tableOf)
+    const ended = (tail: string) =>
+      Array.map(stretchesOf({ font: own, text: [{ fill, font, text: tail }] }, tableOf), (end) => ({ ...end, span }))
     for (const [i, [part, family]] of parts.entries()) {
       const to = from + part.length
       const face = family === set.family ? font : { ...font, family }
       const beside = [i === 0 ? pad : 0, i === parts.length - 1 ? pad : 0] as const
-      out.push({ text: part, from, to, set: { ...set, family }, font: face, fill, pad: beside, span })
+      out.push({ text: part, from, to, set: { ...set, family }, font: face, fill, pad: beside, span, ended })
       from = to
     }
   }
   return out
 }
 
-/** Goes along stretches from one offset up to another: `tail`, written after them, is set as their end is. */
+/** A stretch from one offset of the text up to another, with the room at those of its ends that are among them. */
+const partOf = (s: Stretch, from: number, to: number): Stretch => ({
+  ...s,
+  text: s.text.slice(from - s.from, to - s.from),
+  pad: [from === s.from ? s.pad[0] : 0, to === s.to ? s.pad[1] : 0]
+})
+
+/** A stretch and what is written after it: one where one family draws both. */
+const endedBy = (s: Stretch, tail: string): ReadonlyArray<Stretch> => {
+  const ends = s.ended(tail)
+  const [end] = ends
+  const all = end?.set.family === s.set.family
+    ? [{ ...s, text: s.text + end.text }, ...Array.drop(ends, 1)]
+    : Array.filter([s, ...ends], ({ text }) => text !== "")
+  return Array.map(all, (part, k): Stretch => ({
+    ...part,
+    pad: [k === 0 ? s.pad[0] : 0, k === all.length - 1 ? s.pad[1] : 0]
+  }))
+}
+
+/** Goes along stretches from one offset up to another, `tail` written after them as the span of the last one is set. */
 const alongOf =
   (stretches: ReadonlyArray<Stretch>, textWidth: TextWidth): Copy["along"] => (from, to, tail = "", each) => {
     let x = 0
-    for (const { fill, font, from: start, pad: [before, after], set, span, text, to: stop } of stretches) {
-      const a = Math.max(from, start)
-      const b = Math.min(to, stop)
+    // Those that end before it are passed by halving: no word of a long text is looked for from the text's start.
+    const passed = lastFit(1, stretches.length, (n) => (stretches[n - 1]?.to ?? from) < from) ?? 0
+    for (let i = passed; i < stretches.length; i++) {
+      const s = stretches[i]
+      if (s === undefined || s.from > to) break
+      const a = Math.max(from, s.from)
+      const b = Math.min(to, s.to)
       // Also where nothing of the line is left.
-      const end = b === to && (a < b || (from === to && x === 0)) ? tail : ""
-      if (a > b || (a === b && end === "")) continue
-      const words = text.slice(a - start, b - start) + end
-      const width = textWidth(set, words)
-      const pad = [a === start ? before : 0, b === stop ? after : 0] as const
-      each?.({ text: words, width, ...(font && { font }), ...(fill !== undefined && { fill }), pad, span })
-      x += pad[0] + width + pad[1]
+      const last = tail !== "" && b === to && (a < b || (from === to && x === 0))
+      if (a === b && !last) continue
+      const words = partOf(s, a, b)
+      for (const { fill, font, pad, set, span, text } of last ? endedBy(words, tail) : [words]) {
+        const width = textWidth(set, text)
+        each?.({ text, width, ...(font && { font }), ...(fill !== undefined && { fill }), pad, span })
+        x += pad[0] + width + pad[1]
+      }
     }
     return x
   }
@@ -178,7 +226,7 @@ const copyOf = (run: Text.Run, textWidth: TextWidth, tableOf: (family: string) =
   const stretches = stretchesOf(run, tableOf)
   return {
     text: Array.join(Array.map(stretches, (s) => s.text), ""),
-    plain: typeof said === "string" && stretches.length < 2 && stretches[0]?.font === undefined,
+    plain: false,
     along: alongOf(stretches, textWidth)
   }
 }
@@ -190,20 +238,23 @@ const classOf = (ranges: ReadonlyArray<number>): string =>
     Array.map(Array.chunksOf(ranges, 2), ([from, to = 0]) => `\\u{${from.toString(16)}}-\\u{${to.toString(16)}}`),
     ""
   )
-/** The wide characters a browser may end a line beside, as a regular expression's class: `WIDE` without its emoji. */
-const CJK = /*#__PURE__*/ (() => classOf(Array.filter(WIDE, (cp) => cp >> 12 !== 0x1f)))()
 /**
- * Those a label may: the characters of Chinese and Japanese, their marks among them, as a regular expression's class: by script, and the
- * marks by range, never by script extension, which a newer Unicode widens (`·` is Han's too since 16), so that lines
- * break alike in every engine.
+ * The characters a browser may end a line beside, as a regular expression's class: the wide ones without the emoji, and
+ * the half-width forms of Japanese and Korean.
+ */
+const CJK = /*#__PURE__*/ (() => classOf([...Array.filter(WIDE, (cp) => cp >> 12 !== 0x1f), 0xff61, 0xffdc]))()
+/**
+ * Those a label's line may: the characters of Chinese and Japanese, their marks among them, by script, and the marks by
+ * range, never by script extension, which a newer Unicode widens (`·` is Han's too since 16), so that lines break alike
+ * in every engine. Korean's lines end at its spaces, as Latin's do.
  */
 const HAN = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\u3001-\\u303f\\u3099-\\u30ff\\u3190-\\u33ff\\uff01-\\uff9f"
-/** What a cut word takes no hyphen after: Korean neither, whose lines end at its spaces as Latin's do. */
+/** What a cut word takes no hyphen after. */
 const UNHYPHENATED = /*#__PURE__*/ (() => new RegExp(`[${HAN}\\p{sc=Hangul}]$`, "u"))()
 
 /** What no line ends after, and what none starts with: a mark on the character before it (`か` + U+3099) among them. */
-const OPENS = "(\\[{<\"'«‘“〈《「『【（"
-const CLOSES = "!\"'),./:;?\\]}«»–‘’“”…、。々〉》」』】・！），．：；？\\p{M}\\u200d\\u2060\\uff9e\\uff9f"
+const OPENS = "(\\[{<\"'«‘“〈《「『【（｢"
+const CLOSES = "!\"'),./:;?\\]}«»–‘’“”…、。々〉》」』】・！），．：；？｡｣､･\\p{M}\\u200d\\u2060\\uff9e\\uff9f"
 
 const ends = (wide: string, ...ways: ReadonlyArray<string>): RegExp =>
   new RegExp(
@@ -290,17 +341,26 @@ const whole = (text: string, at: number): number => (/[\udc00-\udfff]/.test(text
 /** A word's first line at `max`, none when it is not to be cut. */
 type Cut = (c: Copy, from: number, to: number, max: number) => Line | undefined
 
+/** The offset three characters after one, or before it: an emoji is one, though its surrogate pair is two units. */
+const three = (text: string, at: number, way: 1 | -1): number => {
+  let to = at
+  for (let i = 0; i < 3; i++) to += (text.codePointAt(way > 0 ? to : to - 2) ?? 0) > 0xffff ? 2 * way : way
+  return to
+}
+
 /**
  * A label's: cut at the last natural boundary that fits, else after as many characters as fit, with a hyphen where the
  * script takes one, three at least left on either side. It looks no further along the word than fits.
  */
 const hyphenated: Cut = (c, from, to, max) => {
-  const fit = (tail: string) => lastFit(from + 3, to - 3, (n) => c.along(from, whole(c.text, n), tail) <= max + SLACK)
+  const least = three(c.text, from, 1)
+  const most = three(c.text, to, -1)
+  const fit = (tail: string) => lastFit(least, most, (n) => c.along(from, whole(c.text, n), tail) <= max + SLACK)
   const room = fit("")
   if (room === undefined) return undefined
   // A boundary is told by up to three units after it.
   const natural = [...c.text.slice(from, room + 3).matchAll(INSIDE)].findLast((m) =>
-    m.index >= 3 && from + m.index <= room
+    from + m.index >= least && from + m.index <= room
   )
   if (natural !== undefined) return { from, to: from + natural.index, tail: "" }
   const hyphen = UNHYPHENATED.test(c.text.slice(from, whole(c.text, room))) ? "" : "-"
@@ -364,19 +424,19 @@ const balanced = (c: Copy, words: ReadonlyArray<Word>, max: number, most: number
   return best
 }
 
-/** A line cut where it and the ellipsis after it fit: a label's right after a letter, a browser's where it is. */
-const ellipsized = (c: Copy, run: Text.Run, from: number, to: number): Line => {
-  const { ellipsis: tail = "…", maxWidth = Infinity, wrap } = run
+/** A line cut where it and its ellipsis fit in `max`: a label's right after a letter, a browser's where it is. */
+const ellipsized = (c: Copy, run: Text.Run, from: number, to: number, max: number): Line => {
+  const { ellipsis: tail = "…", wrap } = run
   const close = wrap === "fill" || wrap === "none"
     ? (at: number) => whole(c.text, at)
     : (at: number) => from + c.text.slice(from, whole(c.text, at)).trimEnd().length
-  const at = lastFit(from, to, (n) => c.along(from, close(n), tail) <= maxWidth)
+  const at = lastFit(from, to, (n) => c.along(from, close(n), tail) <= max)
   return { from, to: close(at ?? from), tail: at === undefined && wrap === "none" ? "" : tail }
 }
 
 /** The lines of a paragraph too wide for its room, little more than `most` of them. */
 const broken = (c: Copy, run: Text.Run, from: number, to: number, max: number, most: number): ReadonlyArray<Line> => {
-  if (run.wrap === "none") return [ellipsized(c, run, from, to)]
+  if (run.wrap === "none") return [ellipsized(c, run, from, to, max)]
   if (run.wrap === "fill") return filled(c, wordsOf(c, from, to, PARAGRAPH), max, anywhere, most)
   const lines = balanced(c, wordsOf(c, from, to, LABEL).filter((word) => word.w > 0), max, most)
   return lines.length > 0 ? lines : [{ from, to: from, tail: "" }]
@@ -410,7 +470,7 @@ const linesOf = (c: Copy, run: Text.Run): readonly [lines: ReadonlyArray<Line>, 
   const last = kept.pop()
   if (last === undefined) return [kept, c.text !== ""]
   const rest = c.text.indexOf("\n", last.from)
-  return [[...kept, ellipsis === "" ? last : ellipsized(c, run, last.from, rest < 0 ? c.text.length : rest)], true]
+  return [[...kept, ellipsis === "" ? last : ellipsized(c, run, last.from, rest < 0 ? c.text.length : rest, max)], true]
 }
 
 const said = (c: Copy, { from, tail, to }: Line): string => c.text.slice(from, to) + tail
@@ -423,13 +483,16 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
   return Array.map(linesOf(c, run)[0], (line) => said(c, line))
 }
 
+/** How tall a line of a font is. */
+const leading = ({ lineHeight = 1.25, size }: Text.Font): number => lineHeight * size
+
 /** A `Measure` from a width function: wraps, cuts to `maxLines` with an ellipsis, and boxes the lines. */
 const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Table): Text.Measure => (run) => {
   const c = copyOf(run, textWidth, tableOf)
   const [lines, truncated] = linesOf(c, run)
-  const { lineHeight = 1.25, size } = run.font
-  const t = tableOf(run.font.family)
-  const lh = lineHeight * size
+  const { family, size } = run.font
+  const t = tableOf(family)
+  const lh = leading(run.font)
   const pieces: Array<ReadonlyArray<Text.Piece>> = []
   const widths = Array.map(lines, ({ from, tail, to }) => {
     if (c.plain) return c.along(from, to, tail)
@@ -437,14 +500,22 @@ const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Tab
     pieces.push(own)
     return c.along(from, to, tail, (piece) => void own.push(piece))
   })
+  /** How much taller than the label's own lines each is, for what is set larger in it. */
+  const over = Array.map(
+    pieces,
+    (own) => Array.reduce(own, lh, (most, { font }) => Math.max(most, leading({ ...run.font, ...font }))) - lh
+  )
+  const oneWay = Predicate.isString(run.text) &&
+    Array.every(pieces, (own) => Array.every(own, ({ font }) => font === undefined))
   const content = ((t.ascent - t.descent) * size) / t.unitsPerEm
   return {
     width: Math.max(0, Number.ReducerMax.combineAll(widths)),
-    height: lines.length * lh,
-    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm,
+    height: lines.length * lh + Number.sumAll(over),
+    // What is taller stands on the line's baseline, so its room is above it.
+    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm + (over[0] ?? 0),
     lines: Array.map(lines, (line) => said(c, line)),
     widths,
-    ...(c.plain ? {} : { pieces }),
+    ...(oneWay ? {} : { pieces }),
     truncated
   }
 }
@@ -468,9 +539,10 @@ const cssFamily = (family: string): string => {
 export const canvas = (): Text.Measure => {
   const context = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1).getContext("2d") : null
   if (context === null) return measure
-  return measureWith((font, s) => {
-    context.font = `${font.style ?? "normal"} ${font.weight ?? 400} ${font.size}px ${cssFamily(font.family)}`
+  return measureWith(({ fallback = [], family, size, style = "normal", weight = 400 }, s) => {
+    // The browser finds the faces for what this one lacks: first among those that stand in for it.
+    const families = Array.join(Array.map([family, ...fallback], cssFamily), ", ")
+    context.font = `${style} ${weight} ${size}px ${families}`
     return context.measureText(s).width
-    // The browser finds the faces for what this one lacks.
   }, () => ({ ...builtin, has: undefined }))
 }

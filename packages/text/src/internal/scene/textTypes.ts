@@ -9,7 +9,11 @@ export interface Font {
   readonly lineHeight?: number | undefined
   /** The font file as a URL or data URL; writers emit `@font-face` from it so the drawn font is the measured one. */
   readonly src?: string | undefined
-  /** The families that draw what this one has no glyph for, the first that has it; emoji in the first with emoji. */
+  /**
+   * The families that draw what this one has no glyph for, the first that has it; emoji in the first with emoji. An SVG
+   * names them after this one, for a browser to choose from. Words are measured in them where a table says what its
+   * family has (`Table.has`), as those read from font files do (`FontFiles`).
+   */
   readonly fallback?: ReadonlyArray<string> | undefined
 }
 
@@ -26,7 +30,10 @@ export interface FontFace {
   readonly src: string
 }
 
-/** Words of a label set their own way: what they change of its font, their colour, and room at both their ends in px. */
+/**
+ * Words of a label set their own way: what they change of its font, their colour, and room at both their ends in px. A
+ * line is as tall as the tallest of its words, and never less than the label's own font asks.
+ */
 export interface Span {
   readonly text: string
   readonly font?: Partial<Font> | undefined
@@ -70,7 +77,7 @@ export interface Box {
   readonly lines: ReadonlyArray<string>
   /** Each line's measured width: the writer's `textLength`. */
   readonly widths: ReadonlyArray<number>
-  /** Each line's stretches from left to right, for a label that is not all set one way. */
+  /** Each line's stretches in the order they are read, for a label that is not all set one way. */
   readonly pieces?: ReadonlyArray<ReadonlyArray<Piece>> | undefined
   readonly truncated: boolean
 }

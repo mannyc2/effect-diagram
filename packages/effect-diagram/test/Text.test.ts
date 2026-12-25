@@ -271,6 +271,9 @@ describe("Text layers", () => {
         m({ text: "x", font: { family: "Geist ED", size: 14 } })
         expect(assigned[0]).toBe("normal 400 12px ui-monospace")
         expect(assigned.at(-1)).toBe("normal 400 14px \"Geist ED\"")
+        // And names what stands in for a family, so that it measures with the face the page draws with.
+        m({ text: "x", font: { family: "Geist ED", size: 14, fallback: ["Noto Sans SC", "sans-serif"] } })
+        expect(assigned.at(-1)).toBe("normal 400 14px \"Geist ED\", \"Noto Sans SC\", sans-serif")
       }).pipe(Effect.ensuring(Effect.sync(() => Reflect.set(globalThis, "OffscreenCanvas", prev))))
     }))
 })

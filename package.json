@@ -31,9 +31,9 @@
     "docs:build": "bun run --cwd apps/docs build"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-bun": "4.2.2",
     "@effect/tsgo": "0.76.0",
-    "@effect/vitest": "4.2.1",
+    "@effect/vitest": "4.2.2",
     "@microsoft/api-extractor": "7.60.2",
     "@oxlint/plugins": "1.96.0",
     "@resvg/resvg-js": "2.6.2",
@@ -41,7 +41,7 @@
     "@types/bun": "1.4.5",
     "@types/node": "26.6.11",
     "dprint": "0.66.3",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "effect-diagram": "workspace:*",
     "effect-diagram-cli": "workspace:*",
     "elkjs": "0.12.2",

@@ -1,4 +1,4 @@
-# Every pull request and every push to main or rewrite: `bun run ready` on Effect 4.2.1 (types, lint, tests, laws,
+# Every pull request and every push to main or rewrite: `bun run ready` on Effect 4.2.2 (types, lint, tests, laws,
 # the removed paths, PURE marks, the pinned type errors, the curation, the build and check-packed), and r11's render
 # audit in Chrome (width and looks) on the flowchart corpus. Nothing here publishes. The Effect-main job ended when
 # Effect 4.2.0 shipped; bench/effect-main.ts is now a manual check.

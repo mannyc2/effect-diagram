@@ -34,13 +34,19 @@ export const pretty = /*#__PURE__*/ Schema.encodeEffect(
 /** Whether text is JSON rather than Mermaid or the line form. */
 export const isJsonText = (text: string): boolean => /^\s*[[{]/.test(text)
 
-/** The served type a bare model fits best: the fewest errors, the first served on a tie. */
+/**
+ * The served type a bare model fits best: the fewest errors, then the fewest problems of any kind (a key that no field
+ * of a type is named by is only a warning), and the first served on a tie.
+ */
 const bestFit = (served: ReadonlyArray<Diagram.Any>, json: unknown): string =>
   Option.match(
     Array.head(
       Array.sort(
-        Array.map(served, (d) => ({ d, n: Array.countBy(Diagram.problems(d, json), Problem.isError) })),
-        Order.mapInput(Order.Number, (x: { readonly n: number }) => x.n)
+        Array.map(served, (d) => {
+          const problems = Diagram.problems(d, json)
+          return { d, errors: Array.countBy(problems, Problem.isError), all: problems.length }
+        }),
+        Order.Struct({ errors: Order.Number, all: Order.Number })
       )
     ),
     { onNone: () => "", onSome: ({ d }) => d.name }

@@ -6,6 +6,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
+import * as Types from "effect-diagram/Types"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -109,6 +110,21 @@ layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
         `effect-diagram: ${bare}: 1 error, the first dangling-ref at /edges/a->zz/to: to names zz, which is no part of nodes or groups`
       ])
     }))
+
+  it.effect("a bare model is taken for the type that has its keys, not for one that knows none of them", () =>
+    Effect.gen(function*() {
+      const { put } = yield* folder("cli-")
+      const bare = {
+        journey: { tasks: [{ name: "Make tea", score: 5, actors: ["Me"] }] },
+        pie: { slices: [{ label: "Dogs", value: 3 }] },
+        timeline: { periods: [{ name: "1991", events: ["The first website"] }] },
+        venn: { sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"], label: "both" }] }
+      }
+      for (const [type, model] of Record.toEntries(bare)) {
+        const { printed } = yield* run("check", yield* put(`${type}.json`, yield* toJson(model)))
+        expect(yield* answer(printed)).toMatchObject({ ok: true, type, problems: [] })
+      }
+    }).pipe(Effect.provide(Types.layer)))
 
   it.effect("check --fix applies each problem's fix and writes the file back in its form; salvage's removals never", () =>
     Effect.gen(function*() {

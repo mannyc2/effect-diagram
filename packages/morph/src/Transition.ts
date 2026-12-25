@@ -20,6 +20,7 @@
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Visual from "@effect-diagram/scene/Visual"
@@ -31,11 +32,13 @@ import * as Number from "effect/Number"
 import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Struct from "effect/Struct"
 import * as Curve from "./Curve.ts"
 import { type BlendOptions, frameAt, lineUp } from "./internal/morph/blend.ts"
 import { clamp01, nonNeg } from "./internal/morph/curve.ts"
 import { outlinesOf, type Slot } from "./internal/morph/engine.ts"
 import { defined } from "./internal/morph/marks.ts"
+import { namer } from "./internal/morph/paint.ts"
 import { pair } from "./internal/morph/pair.ts"
 import type { Held } from "./internal/morph/text.ts"
 import type * as Morph from "./Morph.ts"
@@ -109,29 +112,91 @@ const planOf = (o: TransitionOptions): Plan => {
   }
 }
 
-/** A scene's groups by id, each with those it sits in, innermost first, a loop cut where it closes. */
-const chainsOf = ({ groups = [] }: Scene.Scene): Readonly<Record<string, ReadonlyArray<Scene.Group>>> => {
+/** The group of a name in a scene and each it sits in, innermost first, a loop cut where it closes. */
+const chainIn = ({ groups = [] }: Scene.Scene) => {
   const byId = new Map(Array.map(groups, (g) => [g.id, g] as const))
-  return Record.fromIterableWith(groups, (group) => {
+  return (id: string | undefined): ReadonlyArray<Scene.Group> => {
     const chain: Array<Scene.Group> = []
-    for (let g: Scene.Group | undefined = group; g !== undefined && !chain.includes(g); g = byId.get(g.parent ?? "")) {
-      chain.push(g)
-    }
-    return [group.id, chain]
-  })
+    for (let g = byId.get(id ?? ""); g !== undefined && !chain.includes(g); g = byId.get(g.parent ?? "")) chain.push(g)
+    return chain
+  }
 }
 
+/** What places a group, each default written out. */
+const placeOf = ({ parallax = 1, pose, space = "world", transform = Geometry.ID }: Scene.Group) => ({
+  parallax,
+  pose,
+  space,
+  transform
+})
+
+/** The place of a group that moves nothing. */
+const STILL = /*#__PURE__*/ placeOf({ id: "" })
+
+/** Whether the groups two marks are in, one of each scene, place them alike: by what they do, whatever their names. */
+const groupedAlike = (from: Scene.Scene, to: Scene.Scene) => {
+  const placesIn = (scene: Scene.Scene) => {
+    const chain = chainIn(scene)
+    return ({ group }: Scene.Mark) => Array.filter(Array.map(chain(group), placeOf), (at) => !Patch.same(at, STILL))
+  }
+  const was = placesIn(from)
+  const now = placesIn(to)
+  return (a: Scene.Mark, b: Scene.Mark): boolean => Patch.same(was(a), now(b))
+}
+
+/** What a transition moves of a group both scenes draw. All else of one is the later's from the first frame. */
+const MOVES = ["opacity", "pose", "transform"] as const
+
 /**
- * The earlier scene, each gradient and effect the later has otherwise under a name of its own (`~from`), and in the
- * reduced form each group, so what leaves stays in it where it stood.
+ * The earlier scene and what leaves it, in its groups as they were: each the later scene has otherwise is kept for it
+ * under a name no group has (`g~1`). In the full form that is otherwise than a transition moves (`MOVES`), so a mark
+ * goes with its group, and is not cut to a clip that only the later has. The reduced form (`soft`) moves none: it keeps
+ * each for what leaves, and draws no other of the earlier's that the later has too.
  */
-const apartFrom = (from: Scene.Scene, to: Scene.Scene, soft: boolean): Scene.Scene => {
+const groupsKept = (
+  from: Scene.Scene,
+  to: Scene.Scene,
+  leaving: ReadonlyArray<Scene.Mark>,
+  soft: boolean
+): { readonly earlier: Scene.Scene; readonly left: ReadonlyArray<Scene.Mark> } => {
+  const { groups = [] } = from
+  if (groups.length === 0) return { earlier: from, left: leaving }
+  const chain = chainIn(from)
+  const theirs = new Map(Array.map(to.groups ?? [], (g) => [g.id, g] as const))
+  const told = (g: Scene.Group) => (soft ? g : Struct.omit(g, MOVES))
+  const differs = (g: Scene.Group) => {
+    const later = theirs.get(g.id)
+    return later !== undefined && !Patch.same(told(g), told(later))
+  }
+  const next = namer(new Set([...Array.map(groups, (g) => g.id), ...theirs.keys()]))
+  const holding = new Set(Array.flatMap(leaving, (m) => chain(m.group)))
+  const names = new Map(
+    Array.flatMap(
+      Array.fromIterable(holding),
+      ({ id }) => Array.some(chain(id), differs) ? [[id, next(id)] as const] : []
+    )
+  )
+  const named = (id: string | undefined) => names.get(id ?? "") ?? id
+  const kept = Array.flatMap(groups, (g) => {
+    const id = names.get(g.id)
+    return id === undefined ? [] : [{ ...g, id, parent: named(g.parent) }]
+  })
+  const own = new Map(Array.map(leaving, (m) => [m, { ...m, group: named(m.group) }] as const))
+  const ownOf = (m: Scene.Mark): Scene.Mark => own.get(m) ?? m
+  const drawn = soft ? Array.filter(groups, (g) => !theirs.has(g.id)) : groups
+  return {
+    earlier: { ...from, groups: [...drawn, ...kept], marks: Array.map(from.marks, ownOf) },
+    left: Array.map(leaving, ownOf)
+  }
+}
+
+/** The earlier scene, each gradient and effect the later has otherwise under a name of its own (`~from`). */
+const apartFrom = (from: Scene.Scene, to: Scene.Scene): Scene.Scene => {
   const clash = <D>(a: Readonly<Record<string, D>> = {}, b: Readonly<Record<string, D>> = {}) =>
     new Set(Array.filter(Record.keys(a), (k) => Record.has(b, k) && !Patch.same(a[k], b[k])))
   const fills = clash(from.defs?.fills, to.defs?.fills)
   const effects = clash(from.defs?.effects, to.defs?.effects)
-  const groups = soft ? clash(chainsOf(from), chainsOf(to)) : new Set<string>()
-  if (fills.size + effects.size + groups.size === 0) return from
+  if (fills.size + effects.size === 0) return from
   const own = (names: ReadonlySet<string>) => (k: string) => (names.has(k) ? `${k}~from` : k)
   const named = (names: ReadonlySet<string>, k: string | undefined) => k && own(names)(k)
   const kept = own(effects)
@@ -141,14 +206,8 @@ const apartFrom = (from: Scene.Scene, to: Scene.Scene, soft: boolean): Scene.Sce
       fills: from.defs.fills && Record.mapKeys(from.defs.fills, own(fills)),
       effects: from.defs.effects && Record.mapKeys(from.defs.effects, kept)
     }),
-    groups: from.groups && Array.map(from.groups, (g) => ({
-      ...g,
-      id: own(groups)(g.id),
-      parent: named(groups, g.parent)
-    })),
     marks: Array.map(from.marks, (m) => ({
       ...m,
-      group: named(groups, m.group),
       paint: m.paint && {
         ...m.paint,
         fill: named(fills, m.paint.fill),
@@ -196,12 +255,14 @@ const sampleOf = (
   const soft = fade !== undefined
   const plan = soft ? { ...full, durationMs: Math.min(fade, full.durationMs), ease: clamp01 } : full
   const { anchor = 0, contrast, durationMs, resample } = plan
-  const earlier = apartFrom(from, to, soft)
-  const { leaving, matched, sources } = pair(earlier.marks, to.marks, plan, soft, watched)
+  const apart = apartFrom(from, to)
+  const grouped = soft ? groupedAlike(from, to) : undefined
+  const { leaving, matched, sources } = pair(apart.marks, to.marks, plan, grouped, watched)
+  const { earlier, left } = groupsKept(apart, to, leaving, soft)
   const pairs = Array.zip(to.marks, sources)
   const entering = Array.flatMap(pairs, ([m, of]) => (of.length === 0 ? [m] : []))
   const keys = [
-    ...Array.map(leaving, (m): ReadonlyArray<Held> => [[m, 0]]),
+    ...Array.map(left, (m): ReadonlyArray<Held> => [[m, 0]]),
     ...Array.flatMap(
       pairs,
       ([m, of]): ReadonlyArray<ReadonlyArray<Held>> =>
@@ -282,8 +343,8 @@ export const between = (
 /**
  * A transition's form for `prefers-reduced-motion`: marks that stay where they stood and draw alike stay, everything
  * else cross-fades evenly over `fade` (150 ms unless given, the whole transition when it is shorter), keeping how its
- * marks pair. Its length is the transition's. Subject first, or piped. Given `sink`, how its marks paired is told as
- * it is built (`MATCH`, `WIDE`).
+ * marks pair and the poses pinned in it. Its length is the transition's. Subject first, or piped. Given `sink`, how its
+ * marks paired is told as it is built (`MATCH`, `WIDE`).
  */
 export const reduced: {
   (options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): (self: Transition) => Transition
@@ -291,8 +352,8 @@ export const reduced: {
 } = /*#__PURE__*/ dual(
   (args) => isTransition(args[0]),
   (self: Transition, options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): Transition => {
-    const { match, splits }: TransitionOptions = isMade(self) ? self.options : {}
-    const kept = { match, splits, duration: self.durationMs }
+    const { match, pinnedPoses, splits }: TransitionOptions = isMade(self) ? self.options : {}
+    const kept = { match, pinnedPoses, splits, duration: self.durationMs }
     return new TransitionImpl(self.from, self.to, kept, msOf(options?.fade, FADE), sink)
   }
 )

@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Record from "effect/Record"
-import { image, isPath, markOf, poly, rect, scene, text, turnDeg } from "./fixtures.ts"
+import { groupOf, image, isPath, markOf, poly, rect, scene, text, turnDeg } from "./fixtures.ts"
 
 const linear = { duration: 100, curve: "linear" } as const
 
@@ -92,6 +92,37 @@ describe("a group that moves and fades", () => {
   })
 })
 
+describe("a mark that leaves a group", () => {
+  const clip: Scene.ClipShape = { _tag: "Rect", x: 60, y: 0, width: 40, height: 20 }
+  const stays = box({ x: 60, group: "g" }, "stays")
+  const from = scene([box({ group: "g" }, "leaves"), stays], { groups: [{ id: "g" }] })
+  /** The mark that leaves, a hundredth of the way on, and the group it is drawn in. */
+  const leaving = (to: Scene.Scene) => {
+    const frame = Transition.between(from, to, linear).sample(1)
+    const mark = markOf(frame, "leaves")
+    return { mark, group: groupOf(frame, mark?.group ?? "") }
+  }
+
+  it("is not cut to a clip that only the later drawing gives the group", () => {
+    const { group, mark } = leaving(scene([stays], { groups: [{ id: "g", clip }] }))
+    expect(mark?.paint?.opacity).toBeCloseTo(0.99, 9)
+    expect(group).toEqual({ id: "g~1" })
+  })
+
+  it("is not cut to a clip that only the later drawing gives a group around it", () => {
+    const inner = scene([box({ group: "in" }, "leaves"), stays], { groups: [{ id: "g" }, { id: "in", parent: "g" }] })
+    const to = scene([stays], { groups: [{ id: "g", clip }, { id: "in", parent: "g" }] })
+    const frame = Transition.between(inner, to, linear).sample(1)
+    const group = groupOf(frame, markOf(frame, "leaves")?.group ?? "")
+    expect([group, groupOf(frame, group?.parent ?? "")]).toEqual([{ id: "in~1", parent: "g~1" }, { id: "g~1" }])
+  })
+
+  it("goes with the group where the two drawings give it another place alone", () => {
+    const { group } = leaving(scene([stays], { groups: [{ id: "g", transform: [1, 0, 0, 1, 50, 0] }] }))
+    expect(group).toEqual({ id: "g", transform: [1, 0, 0, 1, 0.5, 0] })
+  })
+})
+
 describe("a transition for less motion", () => {
   it("leaves alone what draws the same, whether a default is written out or left out", () => {
     const words = (font: Partial<Scene.Text["font"]>) =>
@@ -104,6 +135,33 @@ describe("a transition for less motion", () => {
     const left = scene([box(), image("picture", "a.png"), words({})])
     const { marks } = Transition.reduced(Transition.between(written, left, linear)).sample(50)
     expect(Array.map(marks, (m) => [m.id, m.paint?.opacity ?? 1])).toEqual([["a", 1], ["picture", 1], ["words", 1]])
+  })
+
+  const inGroup = (id: string, transform?: Scene.Matrix) =>
+    scene([box({ group: id })], { groups: [{ id, ...(transform && { transform }) }] })
+  const regrouped: ReadonlyArray<readonly [string, Scene.Scene, Scene.Scene]> = [
+    ["comes into a group that moves nothing", scene([box()]), inGroup("g")],
+    ["is in a group that takes another name", inGroup("g", [1, 0, 0, 1, 5, 0]), inGroup("h", [1, 0, 0, 1, 5, 0])],
+    ["is in a group that writes a default out", inGroup("g"), inGroup("g", [1, 0, 0, 1, 0, 0])]
+  ]
+  for (const [name, from, to] of regrouped) {
+    it(`leaves alone a mark that ${name}`, () => {
+      const { marks } = Transition.reduced(Transition.between(from, to, linear)).sample(50)
+      expect(Array.map(marks, (m) => [m.id, m.paint?.opacity ?? 1])).toEqual([["a", 1]])
+    })
+  }
+
+  it("cross-fades one mark that both drawings share where its group moved", () => {
+    const own = box({ group: "g" })
+    const at = (x: number) => scene([own], { groups: [{ id: "g", transform: [1, 0, 0, 1, x, 0] }] })
+    const { marks } = Transition.reduced(Transition.between(at(0), at(80), linear)).sample(50)
+    expect(Array.map(marks, (m) => m.paint?.opacity)).toEqual([0.5, 0.5])
+  })
+
+  it("holds a pinned pose, on what fades out as on what fades in", () => {
+    const pinnedPoses = new Map([["a", { x: 12 }]])
+    const tr = Transition.between(scene([box()]), scene([box({ x: 60 })]), { ...linear, pinnedPoses })
+    expect(Array.map(Transition.reduced(tr).sample(50).marks, (m) => m.pose)).toEqual([{ x: 12 }, { x: 12 }])
   })
 
   it("pairs as the transition it is made from does, and as a copy of one does, which keeps its length", () => {

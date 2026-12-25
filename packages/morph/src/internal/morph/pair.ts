@@ -72,14 +72,18 @@ type Fits = (a: Mark, b: Mark) => boolean
 
 const turnsInto: Fits = (a, b) => (Scene.isShape(a) ? Scene.isShape(b) : Predicate.isTagged(b, a._tag))
 
-/** What places a mark beside its own numbers: its maps, its clip and its group. */
-const PLACES = ["clip", "group", "pose", "transform"] as const
+/** What places a mark beside its own numbers and its groups: its maps and its clip. */
+const PLACES = ["clip", "pose", "transform"] as const
 
-/** Whether two marks stand in one place and draw alike there, whatever their names and their paint. */
-const staysPut: Fits = (a, b) =>
-  a === b ||
-  (Scene.alike(a, b) && standing(a) === standing(b) && Patch.same(Scene.numbersOf(a), Scene.numbersOf(b)) &&
-    Patch.same(Struct.pick(tidy(a), PLACES), Struct.pick(tidy(b), PLACES)))
+/**
+ * Whether two marks stand in one place and draw alike there, whatever their names and their paint: only where the
+ * groups they are in place them alike (`grouped`), for a mark both scenes share stands elsewhere once its group moved.
+ */
+const staysPut = (grouped: Fits): Fits => (a, b) =>
+  grouped(a, b) &&
+  (a === b ||
+    (Scene.alike(a, b) && standing(a) === standing(b) && Patch.same(Scene.numbersOf(a), Scene.numbersOf(b)) &&
+      Patch.same(Struct.pick(tidy(a), PLACES), Struct.pick(tidy(b), PLACES))))
 
 /** A mark's box, written out: worked out once a mark, however many keys it is looked up by. */
 const standing = /*#__PURE__*/ memoize((m: Mark): string => {
@@ -158,17 +162,18 @@ const bySplit = (splits: Splits, fits: Fits): Way => (from, to) => {
 
 /**
  * Two scenes' marks paired: the sources each target pairs with, in order (none for one that enters, several for a whole
- * its pieces merge into), the sources left, and how many pairs each match made. `soft` is the reduced form's pairing.
+ * its pieces merge into), the sources left, and how many pairs each match made. Given `grouped`, whether the groups two
+ * marks are in place them alike, the pairing is the reduced form's.
  */
 export const pair = (
   from: ReadonlyArray<Mark>,
   to: ReadonlyArray<Mark>,
   { match = DEFAULT, splits = [] }: { readonly match?: Matching | undefined; readonly splits?: Splits | undefined },
-  soft: boolean,
+  grouped: Fits | undefined,
   sink?: Observe.Sink
 ) => {
-  const fits = soft ? staysPut : turnsInto
-  const keyed = (key: Key) => byKey(soft ? placed(key) : key, fits)
+  const fits = grouped === undefined ? turnsInto : staysPut(grouped)
+  const keyed = (key: Key) => byKey(grouped === undefined ? key : placed(key), fits)
   const ways: ReadonlyArray<readonly [rule: string, ways: ReadonlyArray<Way>]> = [
     ...(splits.length > 0 ? [["by-split", [bySplit(splits, fits)]] as const] : []),
     ...(typeof match === "function"

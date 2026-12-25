@@ -371,7 +371,8 @@ export const transitions = <S, A>(spec: Spec<S, A>): {
 
 /**
  * Every part's main mark on a scene, in the scene's order: the mark named as the part, else its first node or series
- * mark, where it is drawn, as `Scene.hit` sees it. What a drag grabs, and where it reads each state's target. Plain.
+ * mark, as it is drawn (`Scene.placed`): its groups' maps and opacity are in its own, and no `group` or `pose` is left
+ * on it. What a drag grabs, and where it reads each state's target. Plain.
  */
 export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark> = Memory.mainMarks
 

@@ -345,6 +345,24 @@ describe("a line laid round a part in its way", () => {
       expect(end(placed, graph, "na")).toEqual([x, y - H / 2])
     }))
 
+  it.effect("stands apart from another that leaves its side, where a part covers the side's middle", () =>
+    Effect.gen(function*() {
+      // Both lines go round o by a lane right of n and p. n's right side is x 230, y 150 to 250, and p covers y 175 to
+      // 225 of it, a touch of 2 px allowed. About the middle they are at 192 and 208: clear of p 31 px lower, so 32 in
+      // steps of 4. The outer lane's, two's, is the upper.
+      const box = (id: string, width: number, height: number) => ({ id, width, height })
+      const pin = (part: string, x: number, y: number): Layout.Rule => ({ _tag: "Pin", part, x, y })
+      const graph: Layout.Graph = {
+        direction: "TB",
+        nodes: [box("n", 60, 100), box("p", 40, 50), box("o", 200, 30), box("t", 60, 30)],
+        edges: [{ id: "one", from: "n", to: "t" }, { id: "two", from: "n", to: "t" }],
+        groups: [],
+        rules: [pin("n", 200, 200), pin("p", 270, 200), pin("o", 190, 320), pin("t", 200, 440)]
+      }
+      const placed = yield* place(Layout.manual, graph)
+      expect([end(placed, graph, "one"), end(placed, graph, "two")]).toEqual([[230, 240], [230, 224]])
+    }))
+
   it.effect("ends on what it joins, whatever the groups and their directions", () =>
     Effect.gen(function*() {
       const found: Array<string> = []

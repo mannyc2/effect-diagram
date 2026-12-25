@@ -381,7 +381,8 @@ const shiftSpans = (
 
 /**
  * Spreads the legs that share a box's side apart about its middle, up to 16 px each, in the order their lanes nest
- * (outer lanes outward): shifted together to the nearest place where every detour stays clear, or left as they were.
+ * (outer lanes outward): shifted together to the nearest place on the side where every detour stays clear, or left as
+ * they were when it has none.
  */
 const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
   const at = (l: Leg) => (l.atStart ? l.detour.leaveAt : l.detour.enterAt)
@@ -403,7 +404,7 @@ const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
   }
   if (apply(0)) return
   Array.forEach(order, (l, i) => set(l, before[i] ?? 0))
-  const maxShift = Math.max(0, length * 0.35 - ((n - 1) / 2) * step)
+  const maxShift = Math.max(0, length / 2 - ((n - 1) / 2) * step)
   const forbidden = shiftSpans(order, bases, maxShift)
   const found = forbidden === undefined ? undefined : G.nearestClear(0, maxShift, forbidden, 4)
   if (found !== undefined && apply(found)) return

@@ -25,7 +25,7 @@ const inRanges = (cp: number, rs: ReadonlyArray<number>): boolean => {
   return false
 }
 // dprint-ignore: zero-width controls/marks/ZWJ and East Asian Wide/Fullwidth/emoji fallback pairs
-const ZERO = [0, 8, 10, 31, 127, 127, 0x0300, 0x036f, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200d, 0xfe00, 0xfe0f, 0xfeff, 0xfeff]
+const ZERO = [0, 8, 10, 31, 127, 127, 0x0300, 0x036f, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200d, 0x3099, 0x309a, 0xfe00, 0xfe0f, 0xfeff, 0xfeff]
 // dprint-ignore
 const WIDE = [0x1100, 0x115f, 0x2329, 0x232a, 0x2e80, 0x303e, 0x3040, 0xa4cf, 0xa960, 0xa97c, 0xac00, 0xd7a3, 0xf900, 0xfaff, 0xfe10, 0xfe19, 0xfe30, 0xfe6f, 0xff01, 0xff60, 0xffe0, 0xffe6, 0x1f300, 0x1faff, 0x20000, 0x3fffd]
 
@@ -83,14 +83,21 @@ interface Seg {
   readonly space: boolean
 }
 
-/** The characters of Chinese and Japanese, their marks among them, as a regular expression's class. */
-const HAN = "\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}\\uff01-\\uff60"
-/** What no line ends after, and what none starts with. */
+/**
+ * The characters of Chinese and Japanese, their marks among them, as a regular expression's class: by script, and the
+ * marks by range, never by script extension, which a newer Unicode widens (`·` is Han's too since 16), so that lines
+ * break alike in every engine.
+ */
+const HAN = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\u3001-\\u303f\\u3099-\\u30ff\\u3190-\\u33ff\\uff01-\\uff9f"
+/** What no line ends after, and what none starts with: a mark on the character before it (`か` + U+3099) among them. */
 const OPENS = "(\\[{<\"'«‘“〈《「『【（"
-const CLOSES = "!\"'),./:;?\\]}«»–‘’“”…、。々〉》」』】・！），．：；？"
+const CLOSES = "!\"'),./:;?\\]}«»–‘’“”…、。々〉》」』】・！），．：；？\\p{M}\\u200d\\u2060\\uff9e\\uff9f"
 
-/** Where a word may break: after a dash, a slash, an underscore, `:`, `,`, `;` or `|`; never at a full stop (`Britain.Some`). */
-const BREAK_AFTER = /(?<=[-/–—_:,;|])(?=\S)/
+/**
+ * Where a word may break: after a dash, a slash, an underscore, `:`, `,`, `;`, `|` or an ideographic space; never at a
+ * full stop (`Britain.Some`).
+ */
+const BREAK_AFTER = /(?<=[-/–—_:,;|\u3000])(?=\S)/
 const HAS_HAN = /*#__PURE__*/ (() => new RegExp(`[${HAN}]`, "u"))()
 /** In a text with Chinese or Japanese, also beside each of their characters: not after what opens, nor before what closes. */
 const BREAK_BESIDE = /*#__PURE__*/ (() =>
@@ -99,7 +106,7 @@ const BREAK_BESIDE = /*#__PURE__*/ (() =>
     "u"
   ))()
 /** The scripts a cut word takes no hyphen in: Chinese, Japanese, and Korean, whose lines end at its spaces as Latin's do. */
-const UNHYPHENATED = /*#__PURE__*/ (() => new RegExp(`[${HAN}\\p{scx=Hangul}]`, "u"))()
+const UNHYPHENATED = /*#__PURE__*/ (() => new RegExp(`[${HAN}\\p{sc=Hangul}]`, "u"))()
 /**
  * Where a word too wide for its line breaks first: before a full stop or an opening bracket (`network` `.ts`,
  * `RejectPromise` `(reason)`), or before a capital after a small letter (`Ordered` `Collection`).

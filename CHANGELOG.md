@@ -45,6 +45,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
+- `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
+  `wheel` and `scroll` turn at the view's point they are given, where they were off by as much as the page had scrolled.
 - Text logs are in Effect's own formats, with the trace's ids after the line.
 - `Scene` says what a mark is: `isRect` and the other guards, `matchMark`, `placed`, `numbersOf`, `drawnBy`, `alike`,
   `inkOf`, `fillOf`, `leading`.
@@ -109,6 +111,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.
+- A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.
 - A picture's request to another host carried trace headers.
 - **A drag's modifier acts where it is written.** `Drag.onDrop`, `during`, `withFloating`, `withSnapRadius` and
   `withChaining` round one choice of a `closest`, a `custom`, a `whenFar` or a `between` also acted on the others: a

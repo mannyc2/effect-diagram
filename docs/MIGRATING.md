@@ -177,6 +177,8 @@ says what the text does not keep:
   `Board.makeRecorded` keeps what a board was told and showed.
 - **`TestBoard.answer`** speaks for a plugin's mount. The board's own mount takes the view's props and reports only words,
   so a test uses `down`, `move`, `up`, `key` and the rest.
+- **`TestBoard`'s `wheel` and `scroll`** turn at the view's point they are given, also after `scrollPage`. They turned
+  as far from it as the page had scrolled: a test that allowed for that must stop. Its fingers need no DOM now.
 - **A film's board** (`Board.cast`) is a board like the one it was made from, on a clock the film steps. It gives the same
   frames. Its bindings react now, and what it commits is told to the `Observe` sink in effect. A time between two of its
   frames shows the earlier one: give `rate` for more of them.

@@ -126,6 +126,23 @@ layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
       }
     }).pipe(Effect.provide(Types.layer)))
 
+  it.effect("a bare model at fault is still taken for the type that has its keys, and that type's fault is told", () =>
+    Effect.gen(function*() {
+      const { put } = yield* folder("cli-")
+      const task = { name: "Make tea", score: 5, actors: ["Me"] }
+      const faulty = [
+        ["flowchart", "dangling-ref", { nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] }],
+        ["pie", "pie/empty", { slices: [{ label: "Dogs", value: 0 }] }],
+        ["pie", "wrong-value", { slices: [{ label: "Dogs", value: "3" }] }],
+        ["journey", "journey/score", { tasks: [{ ...task, score: 9 }] }],
+        ["journey", "wrong-value", { tasks: [{ ...task, score: "5" }] }]
+      ] as const
+      for (const [type, code, model] of faulty) {
+        const { printed } = yield* run("check", yield* put("faulty.json", yield* toJson(model)))
+        expect(yield* answer(printed)).toMatchObject({ type, problems: [{ code }] })
+      }
+    }).pipe(Effect.provide(Types.layer)))
+
   it.effect("check --fix applies each problem's fix and writes the file back in its form; salvage's removals never", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem

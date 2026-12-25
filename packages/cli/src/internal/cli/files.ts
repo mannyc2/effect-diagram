@@ -34,9 +34,13 @@ export const pretty = /*#__PURE__*/ Schema.encodeEffect(
 /** Whether text is JSON rather than Mermaid or the line form. */
 export const isJsonText = (text: string): boolean => /^\s*[[{]/.test(text)
 
+/** Whether a problem is at a key of the model itself, not at one further in: its pointer has one name. */
+const isAtTop = ({ at }: Problem.Problem): boolean => String.split(at, "/").length === 2
+
 /**
- * The served type a bare model fits best: the fewest errors, then the fewest problems of any kind (a key that no field
- * of a type is named by is only a warning), and the first served on a tie.
+ * The served type a bare model is written for, told by its keys and not by its faults: the type that knows the most of
+ * the model's own keys, then of those further in. Of types that know the same, the one with the fewest errors, then the
+ * fewest problems of any kind, and the first served on a tie.
  */
 const bestFit = (served: ReadonlyArray<Diagram.Any>, json: unknown): string =>
   Option.match(
@@ -44,9 +48,16 @@ const bestFit = (served: ReadonlyArray<Diagram.Any>, json: unknown): string =>
       Array.sort(
         Array.map(served, (d) => {
           const problems = Diagram.problems(d, json)
-          return { d, errors: Array.countBy(problems, Problem.isError), all: problems.length }
+          const unknown = Array.filter(problems, (p) => p.code === "unknown-field")
+          return {
+            d,
+            top: Array.countBy(unknown, isAtTop),
+            unknown: unknown.length,
+            errors: Array.countBy(problems, Problem.isError),
+            all: problems.length
+          }
         }),
-        Order.Struct({ errors: Order.Number, all: Order.Number })
+        Order.Struct({ top: Order.Number, unknown: Order.Number, errors: Order.Number, all: Order.Number })
       )
     ),
     { onNone: () => "", onSome: ({ d }) => d.name }

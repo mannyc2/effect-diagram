@@ -20,10 +20,10 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
-import type * as Diagram from "../Diagram.ts"
 import type * as Fit from "../Fit.ts"
 import { widest } from "../internal/kits/chart.ts"
 import { paints } from "../internal/kits/chartPaints.ts"
+import type { DrawAttempt } from "../internal/run/diagramTypes.ts"
 import * as D from "./Draw.ts"
 
 export type At = readonly [x: number, y: number]
@@ -329,7 +329,7 @@ const answered = (
 export const sheet = <M extends { readonly title?: string; readonly description?: string }>(
   type: string,
   model: M,
-  { look, measure, settings, width: given }: Diagram.DrawAttempt,
+  { look, measure, settings, width: given }: DrawAttempt,
   own: Own
 ) => {
   const m = look.metrics

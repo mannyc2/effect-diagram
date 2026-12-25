@@ -3,7 +3,6 @@
  * nodes with their outlines, details, labels and compartments, line labels clear of nodes and of each other, and the
  * frame (the title, numbered notes, points and problems).
  */
-import * as S from "@effect-diagram/core/kit/Sheet"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Geometry from "@effect-diagram/scene/Geometry"
@@ -12,6 +11,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as S from "../../kit/Sheet.ts"
 import { type Box } from "./dodge.ts"
 import * as D from "./draw.ts"
 import type { Placed } from "./graphArrange.ts"

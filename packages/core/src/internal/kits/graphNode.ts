@@ -3,7 +3,6 @@
  * `edgeOf` is the outline its lines end at, and `paintNodes` draws them. A node's words and picture are placed from its
  * `spot`, a share of its box, so they stay in place when a rule or an arrangement grows it.
  */
-import { painter, type Words } from "@effect-diagram/core/kit/Sheet"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Look from "@effect-diagram/scene/Look"
@@ -11,6 +10,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
+import { painter, type Words } from "../../kit/Sheet.ts"
 import type { Box } from "./dodge.ts"
 import * as D from "./draw.ts"
 import { own, parse, polyline, sizeOf, v } from "./graphGeometry.ts"

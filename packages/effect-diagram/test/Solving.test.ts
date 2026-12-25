@@ -290,6 +290,8 @@ describe("Rules under a solver of one's own", () => {
       // One that says itself what it missed is taken at its word, and the rest is said for it.
       const saying = lining([], { unmet: ({ rules }) => Array.filter(rules, (r) => r.pointer === "/layout/rules/0") })
       expect(yield* under(saying)).toEqual([["unhonored", "/layout/rules/1"], ["unmet", "/layout/rules/0"]])
+      const all = lining([], { unmet: ({ rules }) => rules })
+      expect(yield* under(all)).toEqual([["unmet", "/layout/rules/0"], ["unmet", "/layout/rules/1"]])
     }))
 
   it.effect("a rule the author did not write is not said to be missed: the library's own, or one of the type's", () =>

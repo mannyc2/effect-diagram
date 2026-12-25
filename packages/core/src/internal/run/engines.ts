@@ -34,23 +34,25 @@ const isAuthors = ({ pointer = Layout.RULES }: Layout.Asked): boolean =>
 /**
  * A solver's answer as the author is to read it. A rule of theirs that the solver neither says it honours nor says
  * anything of is `unhonored`; a rule they did not write is `unmet` only where the type wrote it and the solver says it
- * honours it. A route that sends some requests to the built-in engines says what all its solvers honour, which is not
- * what the one that answered does: that one's word is taken for it.
+ * honours it. There is nothing to honour in a size, which is in the boxes already, a nudge, which comes after, and a
+ * free port, which asks for no side: none is said. A route that sends some requests to the built-in engines says what
+ * all its solvers honour, which is not what the one that answered does: that one's word is taken for it.
  */
 const answered = ({ capabilities, solve }: Shape, { rules }: Layout.Graph, placed: Layout.Placed): Layout.Placed => {
   const { problems = [], unmet } = placed
   const honours = (r: Layout.Asked) => solve.builtin !== undefined || capabilities.honours.has(r._tag)
-  // A size is in the boxes already, a nudge comes after, and a free port asks for no side: there is nothing to honour.
-  const always = (r: Layout.Asked) => Layout.isSize(r) || Layout.isNudge(r) || r.free === true
+  const asks = (r: Layout.Asked) => !Layout.isSize(r) && !Layout.isNudge(r) && r.free !== true
   const heard = new Set([...Array.map(unmet, (r) => r.pointer), ...Array.map(problems, (p) => p.at)])
-  const silent = Array.filter(rules, (r) => isAuthors(r) && !honours(r) && !always(r) && !heard.has(r.pointer))
+  const silent = Array.filter(rules, (r) => asks(r) && isAuthors(r) && !honours(r) && !heard.has(r.pointer))
   return {
     ...placed,
-    unmet: Array.filter(unmet, (r) => isAuthors(r) || (r.pointer !== Layout.OWN && honours(r))),
+    unmet: Array.filter(unmet, (r) => asks(r) && (isAuthors(r) || (r.pointer !== Layout.OWN && honours(r)))),
     problems: [
       ...problems,
-      ...Array.map(silent, ({ _tag, pointer = Layout.RULES }) =>
-        Layout.refused("unhonored", pointer, `the solver does not honour ${_tag}`))
+      ...Array.map(
+        silent,
+        ({ _tag, pointer = Layout.RULES }) => Layout.refused("unhonored", pointer, `the solver does not honour ${_tag}`)
+      )
     ]
   }
 }

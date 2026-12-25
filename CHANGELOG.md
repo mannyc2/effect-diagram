@@ -45,6 +45,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Transition.reduced` fades a text whose face changed also where its box did not. It showed the new one at once.
 - Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
   each sample.
+- `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
+  `pointerOf` and `refused`.
 
 ### Fixed
 
@@ -63,6 +65,14 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
 - The layered engine put most parts beside their `Pin`, usually with no word.
+- **A pin for a form is held in that form** on the graph types, where it did nothing. Two pins on one part, one for each
+  axis, are both held by every engine that keeps pins.
+- **Several `Size` rules on one thing are read in turn on a chart too,** as the engines read them. A chart took the last
+  one alone: `width: 300`, then `height: 200`, drew it 200 px wide. A side out of bounds is said of the rule that asks
+  it.
+- **A line laid round a part ends on its box.** Where lanes down the page and across it left the same box, it could end
+  far from it, and where several left one side, a little past the side's end.
+- Of two `Gap` rules between the same two things, the larger holds on a pie as on a kanban.
 - The `grid` engine never ended when a part had its group's name.
 - An xychart's longest axis label was cut at the drawing's edge.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.

@@ -37,7 +37,16 @@ library's own code.
 - **A line between a part and its own group is drawn.** It was left out, with a problem. A drag offers to connect a part
   to the group around it, too. A `Port` on such a line is not kept.
 - **A rule that is not kept is said, whatever the engine.** It is read off the finished drawing. A rule that names a part
-  twice takes it once. Of two pins on one part, the last is taken and the other said to be unmet.
+  twice takes it once. Two pins on one part, one for each axis, are both held; of two for one axis the later is, and the
+  other is said to clash.
+- **A `Pin` with a `form` is held in that form** on the graph types. A model that has one, and was drawn as if it had
+  not, is drawn with it now.
+- **A `Pin` on one axis** moves a block or a C4 part on that axis only. It took the part out of its cell on the other
+  axis too.
+- **Several `Size` rules on one chart, or one part of it,** are read in turn, as on a graph's parts: a later `width`
+  drops the `minWidth` before it, and a later `aspect` makes the height anew from the width. The last rule alone
+  counted. To keep a drawing as it was, leave the others out.
+- **Lines round a part**: the ends on one side of a box spread about the middle of the side.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.

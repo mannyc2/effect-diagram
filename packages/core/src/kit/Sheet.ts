@@ -20,6 +20,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type * as Fit from "../Fit.ts"
 import { paints } from "../internal/kits/chartPaints.ts"
@@ -72,9 +73,9 @@ const NOTHING: Text.Box = { width: 0, height: 0, ascent: 0, lines: [], widths: [
 export const rounded = (points: ReadonlyArray<At>, radius: number): Array<number> =>
   Array.fromIterable(Layout.rounded(points, radius))
 
-/** A pen that draws arrows too, as a look has them. */
-export const painter = (m: Look.Metrics) => {
-  const pen = Pen.make()
+/** A pen that draws arrows too, as a look has them; `names` as `Pen.make` takes it. */
+export const painter = (m: Look.Metrics, names?: string) => {
+  const pen = Pen.make(names)
   /** A line through points, its corners rounded, a head at its last point, and at its first when `both`. */
   const arrow = (of: Of, name: string, points: ReadonlyArray<At>, o: ArrowOptions = {}) => {
     const paint = { stroke: "edge", ...o.paint, strokeWidth: o.paint?.strokeWidth ?? m.stroke.edge }
@@ -280,9 +281,9 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const width = Math.min(given ?? Infinity, m.maxWidth[type] ?? Infinity)
   const margin = D.marginOf(m, width, own.compact !== true)
   const room = width - 2 * margin
-  const under = painter(m)
+  const under = painter(m, "under-")
   const pen = painter(m)
-  const over = painter(m)
+  const over = painter(m, "over-")
   const { points, problems, ...answers } = answered(type, model, settings, own, m.font.size)
   const tints = D.tinter(look)
   const ink = paints(look)
@@ -307,7 +308,18 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   }
   const title = words(model.title || undefined, "title", { width: room })
   const top = (gap: number) => margin + (title.height === 0 ? 0 : title.height + gap)
-  const laid = () => Array.flatMap([under, pen, over], (p) => p.drawn().marks)
+  /** What is drawn so far, the lowest layer first. */
+  const laid = () => {
+    const layers = Array.map([under, pen, over], (p) => p.drawn())
+    return {
+      marks: Array.flatMap(layers, (d) => d.marks),
+      groups: Array.flatMap(layers, (d) => d.groups),
+      fills: Record.fromEntries(Array.flatMap(layers, (d) => Record.toEntries(d.defs.fills ?? {})))
+    }
+  }
+  /** The box marks take, each where its groups put it. */
+  const boxOf = (marks: ReadonlyArray<Scene.Mark>, groups: ReadonlyArray<Scene.Group>) =>
+    groups.length === 0 ? Scene.bounds(marks) : Scene.boundsOf({ ...Scene.empty(0, 0), marks, groups })
   /** Whether a mark counts for the box what is drawn takes: a halo or an empty press target may reach into the margin. */
   const counts = ({ id, paint }: Scene.Mark) => {
     const { fill, stroke = "none" } = paint ?? {}
@@ -403,7 +415,10 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     /** An author's CSS colour as a tint of the look's, or the look's in its place, which is said. */
     tint: tints.of,
     /** How far the marks drawn so far reach past the room's width. */
-    past: () => Scene.bounds(Array.filter(laid(), counts)).width - room,
+    past: () => {
+      const { groups, marks } = laid()
+      return boxOf(Array.filter(marks, counts), groups).width - room
+    },
     /**
      * The scene: the marks `gap` under the title, inside the margin, with what the sheet found. A drawing with a `plot`,
      * or with a width it has at `least`, keeps that in place: what reaches past it takes the margin first.
@@ -422,9 +437,9 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         const head = painter(m)
         const [dx, dy] = answers.nudge("title")
         head.text(undefined, "title", title, [margin + dx, margin + dy], { role: "title" })
-        const marks = laid()
-        const drawn = Scene.bounds(Array.filter(marks, counts))
-        const all = Scene.bounds(marks)
+        const { fills, groups, marks } = laid()
+        const drawn = boxOf(Array.filter(marks, counts), groups)
+        const all = boxOf(marks, groups)
         const across = least > 0 ? [0, least] as const : [drawn.x, drawn.width] as const
         const [px, py, pw, ph] = o.plot ?? [across[0], drawn.y, across[1], drawn.height]
         const x = Math.min(px, all.x + margin)
@@ -438,7 +453,13 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         const wide = inner + 2 * margin
         const taken = wide > width && wide <= width + 0.5 ? width : whole(wide)
         const base = Scene.empty(taken, whole(top(gap) + low - y + margin))
-        const named = { ...base, marks, points: { ...points, ...o.points } }
+        const named = {
+          ...base,
+          marks,
+          ...(groups.length > 0 && { groups }),
+          ...(!Record.isEmptyRecord(fills) && { defs: { fills } }),
+          points: { ...points, ...o.points }
+        }
         const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
         const description = model.description ?? describe
         const layout = [...problems, ...tints.problems]

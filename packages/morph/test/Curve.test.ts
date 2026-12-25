@@ -243,6 +243,12 @@ describe("Curve: spring() and normalizeSpring()", () => {
     expect(Array.some(Array.makeBy(101, (i) => i / 100), (x) => asPhysics.sample(x, 800) > 1)).toBe(true)
   })
 
+  it("runs a spring in Hz over 1000 ms when it is told no time", () => {
+    // Two turns a second are 4π a run of one second.
+    const spring = Curve.spring({ frequency: 2, damping: 0.5 })
+    expect(spring.sample(0.3)).toBeCloseTo(sprungOracle(0.5, 4 * Math.PI, 0.3), 11)
+  })
+
   it("scales timed springs with durationMs, extends by measured slope, and keeps no cross-sample state", () => {
     const hz = Curve.spring({ frequency: 2, damping: 0.7, velocity: 3 })
     const alone = Array.map(
@@ -255,7 +261,10 @@ describe("Curve: spring() and normalizeSpring()", () => {
     }
     expect(slopeAt0((x) => hz.sample(x, 500), 2e-5)).toBeCloseTo(1.5, 6)
     expect(hz.sample(-1, 500, { left: "extend" })).toBeCloseTo(-1.5, 3)
-    expect(hz.sample(2, 500, { right: "extend" })).not.toBe(1)
+    // It comes to its end falling by 0.092 a run, after its overshoot, and goes on so.
+    const falling = -slopeAt0((h) => hz.sample(1 - h, 500), 2e-5)
+    expect(falling).toBeCloseTo(-0.092, 3)
+    expect(hz.sample(2, 500, { right: "extend" })).toBeCloseTo(1 + falling, 5)
 
     const { sample } = Curve.reverse(Curve.mirror(hz))
     expect([sample(0.3, 200), sample(0.3, 900), sample(0.3, 200)]).toEqual([

@@ -5,7 +5,6 @@
 import * as Curve from "@effect-diagram/morph/Curve"
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Transition from "@effect-diagram/morph/Transition"
-import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import { describe, expect, it } from "@effect/vitest"
@@ -129,7 +128,8 @@ describe("Transition: brand, traits, timing, curves, and endpoints", () => {
       const tr = Transition.between(a, b, linear)
       expect(tr.sample(0)).toBe(a.scene)
       expect(tr.sample(100)).toBe(b.scene)
-      expect(tr.sample(50).marks.length).toBeGreaterThan(0)
+      // Half way from a box 40 wide to one of 80.
+      expect(Scene.bounds(tr.sample(50).marks).width).toBeCloseTo(60, 9)
     }))
 })
 
@@ -443,6 +443,45 @@ describe("Transition: what cannot be blended", () => {
     }
   })
 
+  it("takes a key that one scene alone writes as undefined like one left out, in frames that are scenes", () => {
+    // A mark that moves, a text whose words change, a mark that leaves and one that enters, in a group.
+    const made = (blank: object, x: number, words: string, only: string): Scene.Scene => {
+      const own = { ...blank, group: "g" }
+      return scene([
+        rect("card", { ...own, x, paint: { ...blank, fill: "#ff0000" } }),
+        text("label", [words], { ...own, paint: { ...blank, fill: "#000000" } }),
+        rect(only, { ...own, paint: { ...blank, fill: "#00ff00" } })
+      ], { groups: [{ ...blank, id: "g" }] })
+    }
+    const pairOf = (blank: object) => [made(blank, 0, "Ready", "gone"), made(blank, 40, "Done", "new")] as const
+    const [a, b] = pairOf({
+      transform: undefined,
+      clip: undefined,
+      pose: undefined,
+      label: undefined,
+      stroke: undefined,
+      dash: undefined,
+      effect: undefined,
+      opacity: undefined,
+      parent: undefined,
+      radius: undefined
+    })
+    const [x, y] = pairOf({})
+    for (const [from, to] of [[a, b], [a, y], [x, b]] as const) {
+      for (const t of [0.2, 0.5, 0.8]) {
+        const frames = [
+          [Transition.between(from, to, linear).sample(t * 100), Transition.between(x, y, linear).sample(t * 100)],
+          [Morph.between(from, to, t), Morph.between(x, y, t)]
+        ] as const
+        for (const [got, want] of frames) {
+          expect(got.marks).toStrictEqual(want.marks)
+          expect(got.groups).toStrictEqual(want.groups)
+          expect(isValidScene(got)).toBe(true)
+        }
+      }
+    }
+  })
+
   it("moves a mark as one when both scenes cut it to equal shapes", () => {
     const cut = (x: number) => scene([rect("r", { x, clip: { _tag: "Rect", x: 0, y: 0, width: 50, height: 50 } })])
     const mid = Transition.between(cut(0), cut(100), linear).sample(50)
@@ -518,8 +557,11 @@ describe("Transition: names, groups and the reduced form", () => {
     })
 
     it("turns the camera without squeezing the drawing", () => {
+      // Half way of a quarter turn and of the way to (10, 20). The mean of the two matrices is 0.71 times as big.
+      const c = Math.SQRT1_2
       const { camera } = halfway()
-      expect(camera && Geometry.det(camera)).toBeCloseTo(1, 6)
+      expect(camera).toBeDefined()
+      for (const [i, want] of [c, c, -c, c, 5, 10].entries()) expect(camera?.[i], `entry ${i}`).toBeCloseTo(want, 9)
     })
   })
 

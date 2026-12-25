@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Motion from "effect-diagram/Motion"
 import * as Position from "effect-diagram/Position"
 import * as Scene from "effect-diagram/Scene"
+import * as Signal from "effect-diagram/Signal"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Exit from "effect/Exit"
@@ -15,6 +16,7 @@ import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
 import { isRect } from "./tags.ts"
 
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
+const strictly = Schema.decodeUnknownExit(Motion.SpecSchema, { onExcessProperty: "error" })
 const rect = (id: string, x: number): Scene.Mark => ({ _tag: "Rect", id, role: "node", x, y: 0, width: 10, height: 10 })
 const two: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 0), rect("b", 40)] }
 
@@ -45,6 +47,19 @@ describe("A clip's length", () => {
       Motion.empty.pipe(Motion.add(Motion.show(two)), Motion.add(Motion.reveal(["a", "b"], stagger)))
     )
     expect(Array.map(windows, (w) => w.end - w.start)).toEqual([0, 400])
+  })
+})
+
+describe("A clip with no end", () => {
+  const endless = Motion.fromSignal(Signal.loop(Signal.computed(100, () => two)))
+
+  it("says so by its length, in a group too, and takes no time on a timeline", () => {
+    expect([endless.durationMs, Motion.all([endless, Motion.hold(10)]).durationMs]).toEqual([Infinity, Infinity])
+    const tl = Motion.empty.pipe(Motion.add(endless), Motion.add(Motion.hold(10)))
+    expect(tl.durationMs).toBe(10)
+    // Half of no length is none: it starts where the hold ends.
+    const half = Motion.empty.pipe(Motion.add(Motion.hold(10)), Motion.add(endless, Position.percent("self", 50)))
+    expect(Array.map(Motion.windows(half), (w) => [w.start, w.end])).toEqual([[0, 10], [10, 10]])
   })
 })
 
@@ -210,7 +225,6 @@ describe("A clip spec is its node", () => {
   })
 
   it("refuses a key no step has at any depth, in `fromSpec` and where its Schema is told to", () => {
-    const strictly = Schema.decodeUnknownExit(Motion.SpecSchema, { onExcessProperty: "error" })
     const hold = { _tag: "Hold", duration: 100 }
     const right = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offset: 500 } }] }
     const early = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offsetMs: 500 } }] }

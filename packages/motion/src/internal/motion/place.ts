@@ -102,8 +102,12 @@ const waitsOf = (step: Leaf, count: number): ReadonlyArray<number> =>
 const turnOf = (step: Leaf): number =>
   isLabel(step) ? 0 : isShow(step) ? durationOf(step.transition) : nonNeg(step.duration, 0)
 
-/** A step's length in ms, alone: a selection counts as one target, and a group's steps each start where they would. */
+/**
+ * A step's length in ms, alone: a selection counts as one target, and a group's steps each start where they would. An
+ * overlay with no end (a looped signal's) has no end here either; on a timeline, which has one, it takes no time.
+ */
 export const lengthOf = (step: Step): number => {
+  if (isOverlay(step) && step.duration === Infinity) return Infinity
   if (isParallel(step)) {
     const waits = delays(step.steps.length, step.stagger)
     return Math.max(0, ...Array.map(step.steps, (s, i) => (waits[i] ?? 0) + lengthOf(s)))
@@ -181,7 +185,7 @@ export const place = (steps: ReadonlyArray<Step>, narration: Narration): Plan =>
       Percent: ({ of, percent }) =>
         of === "previous"
           ? prev.start + ((prev.end - prev.start) * finite(percent)) / 100
-          : prev.tail + (lengthOf(step) * finite(percent)) / 100,
+          : prev.tail + (finite(lengthOf(step)) * finite(percent)) / 100,
       AtLabel: ({ label, offset }) => {
         const time = labels.get(label)
         return time === undefined

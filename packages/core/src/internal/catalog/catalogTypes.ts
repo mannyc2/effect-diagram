@@ -1,8 +1,8 @@
 /**
  * The catalog's vocabulary (contract C2, core's side: `packages/effect-diagram/test/contracts/diagram.ts`): a diagram's
  * drag action (`Choice`), a part's generated drags and the overrides over them, a value drag's axes, and a diagram as
- * a drag's target with its own move. `Diagram` re-exports every name here; what a target draws with
- * (`DragTargetOptions`) is `target.ts`'s, beside the draw options it extends. Types only.
+ * a drag's target with its own move. `DragTarget` re-exports every name here, and `Diagram` all but `ValueSpec`; what a
+ * target draws with (`DragTargetOptions`) is `target.ts`'s, beside the draw options it extends. Types only.
  */
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"

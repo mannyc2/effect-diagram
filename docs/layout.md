@@ -82,6 +82,10 @@ The layers test names the module itself (`MAY_MODULES`), so `doc` stays off the 
 option name motion's types, as `DragTarget.make` and the `drag` option name drag's. Motion knows nothing of a
 diagram: an actor is handed to `Script.plan`, and `Actor.make` makes one of a type.
 
+What a page needs to draw, `Diagram`, `kit/*` and the built-in types, MUST load no `drag`, `motion` or `morph` when it
+runs: these modules, and all that they load, take only types from the three (`import type`). `DragTarget`, `Actor` and
+`Story` are entries of their own for that.
+
 `drag` sits below `core` because the engine knows nothing of a diagram: a session is handed a `Drag.Target`, which
 checks and draws a state (`apply`, `render`), and `DragTarget.make` makes one of a diagram. A board and an agent
 drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read an engine
@@ -94,8 +98,9 @@ into another group's internal modules (LAY-05): `ui/testing.ts` (board) makes it
 `TestSession` does, so no import goes to a group the table doesn't allow.
 
 **Held by:** `packages/effect-diagram/test/architecture/layers.test.ts`, which fails on a file under a group's `src/`
-that its table places in another group, or in none, and on an import its group's row doesn't allow but for the ones
-it lists. It also fails on a listed violation that no longer occurs, so the list only shrinks.
+that its table places in another group, or in none, on a file of `drag`, `motion` or `morph` that a drawing loads, and on
+an import its group's row doesn't allow but for the ones it lists. It also fails on a listed violation that no longer
+occurs, so the list only shrinks.
 
 ## LAY-03: Exports and barrels
 

@@ -5,7 +5,8 @@
  * never their `internal/` modules (LAY-02, LAY-05). Each package's package.json declares the workspace packages its
  * code imports, and the code imports nothing the package.json doesn't declare; so does each example's (examples/), and
  * an example imports only `effect-diagram/<entry>`, `effect/<module>` and its own files. A package's own tests
- * (`packages/<group>/test`) keep to the same rows. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every
+ * (`packages/<group>/test`) keep to the same rows. What a page needs to draw loads no drag, motion or morph when it
+ * runs, whatever its types name (LAY-02). The umbrella, `effect-diagram`, only re-exports (LAY-03). Every
  * `pattern-exception` comment names a rule and gives a reason. Lint holds every file to one config, whose root turns a
  * rule off only by a ruling, and to 500 code lines (LAY-07).
  *
@@ -620,6 +621,95 @@ describe("a single module a group may import of another (`MAY_MODULES`)", () => 
     }
     // It is the drag's alone: a group with no row for doc still may not.
     expect(keysOf("text", `${SCOPE}doc/Observe`)).toEqual(["LAY-02 text -> doc"])
+  })
+})
+
+/** An import or a re-export that is not written `import type` or `export type`, with its specifier. */
+const LOADED =
+  /^(?:import\s+(?!type\s)(?:[^"]*?\sfrom\s+)?|export\s+(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+)"([^"]+)"/gm
+
+/**
+ * What a module's text loads when it runs, by specifier. An import whose names are all types (`import { type A }`)
+ * still loads its module. A dynamic import waits until it is called, so it is none.
+ */
+const loadedBy = (text: string): ReadonlyArray<string> =>
+  Array.map([...String.matchAll(code(text), LOADED)], (m) => m[1]!)
+
+/** Every source file of every group, by path from packages/ (`core/src/Diagram.ts`), with the files it loads. */
+const loads = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { packages } = yield* places
+  const each = yield* Effect.forEach(GROUPS, (group) =>
+    Effect.map(
+      entriesOf(path.join(packages, group)),
+      Array.map(([subpath, file]) => [`${SCOPE}${group}/${subpath}`, `${group}/${file}`] as const)
+    ), { concurrency: 4 })
+  const entries = new Map<string, string>(Array.flatten(each))
+  const files = yield* Effect.forEach(yield* listed, ([group, name]) => {
+    const file = `${group}/src/${name}`
+    const at = (s: string) => String.startsWith(s, ".") ? path.join(path.dirname(file), s) : entries.get(s)
+    return Effect.map(
+      fs.readFileString(path.join(packages, file)),
+      (text) => [file, Array.flatMap(loadedBy(text), (s) => Array.fromNullishOr(at(s)))] as const
+    )
+  }, { concurrency: 16 })
+  return new Map(files)
+})
+
+/** The files of drag, motion and morph that come with `from`, each with the file through which it came first. */
+const movers = (all: Effect.Success<typeof loads>, from: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const through = new Map<string, string>(Array.map(from, (file) => [file, "the entry itself"] as const))
+  // A Map is read on while it grows, so this goes to the end of the graph.
+  for (const file of through.keys()) {
+    for (const next of all.get(file) ?? []) if (!through.has(next)) through.set(next, file)
+  }
+  return Array.map(
+    Array.filter([...through], ([file]) => /^(drag|motion|morph)\//.test(file)),
+    ([file, by]) => `${file}, loaded by ${by}`
+  )
+}
+
+describe("what a drawing loads (docs/layout.md, LAY-02)", () => {
+  it("reads as loaded every import and re-export but those of types alone", () => {
+    const text = [
+      "import * as A from \"a\"",
+      "import type * as B from \"b\"",
+      "import {",
+      "  c",
+      "} from \"c\"",
+      "import { type D } from \"d\"",
+      "import \"e\"",
+      "// import * as F from \"f\"",
+      "export * from \"g\"",
+      "export type { H } from \"h\"",
+      "export { i } from \"i\"",
+      "export const j = () => import(\"j\")"
+    ]
+    expect(loadedBy(Array.join(text, "\n"))).toEqual(["a", "c", "d", "e", "g", "i"])
+  })
+
+  layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
+    it.effect("brings no drag, motion or morph with Diagram, the type kit and the built-in types", () =>
+      Effect.gen(function*() {
+        const all = yield* loads
+        const drawing = Array.filter(
+          [...all.keys()],
+          (file) => /^(core\/src\/(Diagram\.ts|kit\/.+)|types\/src\/.+)$/.test(file)
+        )
+        expect(drawing).toContain("core/src/Diagram.ts")
+        expect(drawing).toContain("types/src/Types.ts")
+        expect(movers(all, drawing)).toEqual([])
+      }))
+
+    it.effect("finds them behind DragTarget and Actor, which are entries of their own for it", () =>
+      Effect.gen(function*() {
+        const all = yield* loads
+        const packagesOf = (file: string) =>
+          Array.dedupe(Array.map(movers(all, [file]), (at) => String.split(at, "/")[0])).sort()
+        expect(packagesOf("core/src/DragTarget.ts")).toEqual(["drag", "morph", "motion"])
+        expect(packagesOf("core/src/Actor.ts")).toEqual(["morph", "motion"])
+      }))
   })
 })
 

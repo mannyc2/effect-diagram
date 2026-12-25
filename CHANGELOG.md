@@ -154,6 +154,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - An xychart's longest axis label was cut at the drawing's edge.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.
+- Under ELK a line's label was put in the drawing's corner, with no room for it between the parts, and ELK was not told
+  how far apart lines go. A line that ends at a group, with a side asked for that end (as every line of an architecture
+  diagram has), failed the whole drawing.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
 - **A label beside a clipped shape keeps its colour.** The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground: `Scene.legible` painted white words on a white canvas, and `Scene.lint` said they

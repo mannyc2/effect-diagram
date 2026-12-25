@@ -17,7 +17,7 @@ import * as Solver from "../../Solver.ts"
 import { straight } from "./geom.ts"
 import { around, inset, isAlways, unhonored } from "./groups.ts"
 import * as P from "./place.ts"
-import { OWN, pointerOf } from "./rules.ts"
+import { OWN, pointerOf, refused } from "./rules.ts"
 import { cycleIn, failure } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
@@ -39,6 +39,10 @@ const ALGORITHMS: Readonly<Record<string, string>> = {
   manual: "fixed",
   fixed: "fixed"
 }
+const algorithmOf = ({ kind }: Pick<Solver.Request, "kind">): string => ALGORITHMS[kind] ?? "layered"
+
+/** The algorithms that place a line's label; any other leaves it at 0, 0. */
+const LABELLING: ReadonlySet<string> = /*#__PURE__*/ new Set(["layered", "stress", "force"])
 
 const DIRECTIONS = { TB: "DOWN", BT: "UP", LR: "RIGHT", RL: "LEFT" } as const
 
@@ -99,25 +103,29 @@ const clockwise = (ports: ReadonlyArray<readonly [string, P.Port]>, direction: S
 /** A request as ELK's JSON graph: groups nested, every edge at the root, coordinates absolute. */
 export const graphOf = (request: Solver.Request): unknown => {
   const { direction, edges, groups, nodes, previous, spacing } = request
-  const algorithm = ALGORITHMS[request.kind] ?? "layered"
+  const algorithm = algorithmOf(request)
   const index = P.indexOf(request)
   const { h, w } = P.sizes(request, index)
   const { containerOf } = P.groupTree(request, index)
   const portOf = P.portsOf(request, true)
   const ports = new Map<string, Array<readonly [string, P.Port]>>()
-  /** What a line's end is tied to: the port its rule makes there, one for all the lines that name it, else the part. */
+  /**
+   * What a line's end is tied to: the port its rule makes there, one for all the lines that name it, else the part. A
+   * group is given no ports, so an end there is tied to the group (`unsaid` says so).
+   */
   const tied = (e: (typeof edges)[number], end: "from" | "to"): string => {
     const port = portOf(e.id, end)
-    if (port === undefined) return e[end]
+    if (port === undefined || !index.has(e[end])) return e[end]
     const id = `${e[end]}\u0000${port.port ?? `${e.id}:${end}`}`
     if (!Array.some(ports.get(e[end]) ?? [], ([other]) => other === id)) P.pushMap(ports, e[end], [id, port])
     return id
   }
+  // ELK's layered passes over a label with no text, whatever its size: it is given the line's id.
   const lines = Array.map(edges, (e) => ({
     id: e.id,
     sources: [tied(e, "from")],
     targets: [tied(e, "to")],
-    ...(e.label === undefined ? {} : { labels: [{ text: "", ...e.label }] })
+    ...(e.label === undefined ? {} : { labels: [{ text: e.id, ...e.label }] })
   }))
   const node = (id: string, width: number, height: number) => {
     const own = clockwise(ports.get(id) ?? [], direction)
@@ -151,7 +159,8 @@ export const graphOf = (request: Solver.Request): unknown => {
       layoutOptions: own.length === 0 ? {} : { "elk.portConstraints": mode }
     }
   }
-  // ELK's layered reads a group's least size in the frame it works in, left to right: turned for a flow down or up.
+  // ELK's layered reads the least size of a group round others in the frame it works in, left to right: turned for a
+  // flow down or up. An empty group is a part like any other to it, its size read as written.
   const turned = algorithm === "layered" && P.dirTransform(direction).tb
   const inside = (group: string): ReadonlyArray<unknown> => [
     ...Array.map(Array.filter(groups, (g) => containerOf(g.id) === group), (g) => {
@@ -165,7 +174,7 @@ export const graphOf = (request: Solver.Request): unknown => {
         layoutOptions: {
           "elk.padding": `[top=${inset(g)},left=${g.padding},bottom=${g.padding},right=${g.padding}]`,
           "elk.nodeSize.constraints": "MINIMUM_SIZE",
-          "elk.nodeSize.minimum": turned ? `(${height},${width})` : `(${width},${height})`
+          "elk.nodeSize.minimum": turned && children.length > 0 ? `(${height},${width})` : `(${width},${height})`
         }
       }
     }),
@@ -183,6 +192,8 @@ export const graphOf = (request: Solver.Request): unknown => {
       "elk.edgeLabels.inline": "false",
       "elk.spacing.nodeNode": `${spacing.node}`,
       "elk.layered.spacing.nodeNodeBetweenLayers": `${spacing.rank}`,
+      "elk.spacing.edgeEdge": `${spacing.edge}`,
+      "elk.layered.spacing.edgeEdgeBetweenLayers": `${spacing.edge}`,
       ...(previous === undefined ? {} : { "elk.interactive": "true" }),
       ...(previous === undefined || !flat || algorithm !== "layered" ? {} : {
         "elk.layered.cycleBreaking.strategy": "INTERACTIVE",
@@ -195,19 +206,35 @@ export const graphOf = (request: Solver.Request): unknown => {
   }
 }
 
-/** What ELK has no word for, said: any other rule of the author's, and a line asked to span more than one rank. */
-const unsaid = ({ edges, rules }: Solver.Request): ReadonlyArray<Problem.Problem> => [
-  ...Array.flatMap(
-    rules,
-    (r, i) =>
-      P.isPort(r) || isAlways(r) || r.pointer === OWN ? [] : [unhonored(r, pointerOf(r, i), { name: "elk" }, [])]
-  ),
-  ...Array.flatMap(
-    edges,
-    (e) =>
-      (e.minlen ?? 1) > 1 ? [Problem.make("unhonored", `/${e.id}`, `ELK draws ${e.id} as short as its ends allow`)] : []
-  )
-]
+/**
+ * What ELK has no word for, said: any rule but a `Port`, a `Port` where ELK itself brought a line to a group (`drew`
+ * says which lines it did), and a line asked to span more than one rank.
+ */
+const unsaid = (
+  { edges, groups, rules }: Solver.Request,
+  drew: (line: string) => boolean
+): ReadonlyArray<Problem.Problem> => {
+  const grouped = new Set(Array.map(groups, (g) => g.id))
+  const atGroup = ({ end, lines }: P.RuleOf<"Port">) =>
+    Array.some(edges, ({ from, id, to }) =>
+      drew(id) && P.targetIds(lines).includes(id) &&
+      ((end !== "to" && grouped.has(from)) || (end !== "from" && grouped.has(to))))
+  return [
+    ...Array.flatMap(rules, (r, i) => {
+      if (isAlways(r) || r.pointer === OWN) return []
+      const at = pointerOf(r, i)
+      if (!P.isPort(r)) return [unhonored(r, at, { name: "elk" }, [])]
+      return atGroup(r) ? [refused("unhonored", at, "ELK brings a line to a group by the side it likes")] : []
+    }),
+    ...Array.flatMap(
+      edges,
+      (e) =>
+        (e.minlen ?? 1) > 1
+          ? [Problem.make("unhonored", `/${e.id}`, `ELK draws ${e.id} as short as its ends allow`)]
+          : []
+    )
+  ]
+}
 
 /** A line as cubics, each stretch of its sections straight. */
 const routeOf = (line: Line | undefined): Float64Array => {
@@ -221,10 +248,12 @@ const routeOf = (line: Line | undefined): Float64Array => {
 }
 
 /**
- * ELK's answer as the graph's placement: middles, group boxes, label middles (`NaN` for a line with none), and routes,
- * its own or, from an algorithm that draws no lines (`rectpacking`, `fixed`), between the parts it placed.
+ * ELK's answer as the graph's placement: middles, group boxes, label middles (`NaN` for a line with none, or whose
+ * label ELK did not place), and routes, its own or, from an algorithm that draws no lines (`rectpacking`, `fixed`),
+ * between the parts and groups it placed.
  */
 export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
+  const { edges, groups, nodes, rules } = request
   const shapes = new Map<string, Out>()
   const lines = new Map<string, Line>()
   const visit = (o: Out): void => {
@@ -237,18 +266,33 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
     (s?.x ?? none) + (s?.width ?? 0) / 2,
     (s?.y ?? none) + (s?.height ?? 0) / 2
   ]
-  const boxes = Array.map(request.groups, (g) => shapes.get(g.id))
-  return P.withRoutes(request, {
+  const across = (of: ReadonlyArray<{ readonly id: string }>) =>
+    Float64Array.from(of, ({ id }) => middle(shapes.get(id))[0])
+  const down = (of: ReadonlyArray<{ readonly id: string }>) =>
+    Float64Array.from(of, ({ id }) => middle(shapes.get(id))[1])
+  const drew = (id: string): boolean => (lines.get(id)?.sections ?? []).length > 0
+  const labelling = LABELLING.has(algorithmOf(request))
+  const boxes = Array.map(groups, (g) => shapes.get(g.id))
+  const placed: Solver.Placed = {
     width: out.width ?? 0,
     height: out.height ?? 0,
-    x: Float64Array.from(request.nodes, (n) => middle(shapes.get(n.id))[0]),
-    y: Float64Array.from(request.nodes, (n) => middle(shapes.get(n.id))[1]),
-    routes: Array.map(request.edges, (e) => routeOf(lines.get(e.id))),
+    x: across(nodes),
+    y: down(nodes),
+    routes: Array.map(edges, (e) => routeOf(lines.get(e.id))),
     groups: Float64Array.from(Array.flatMap(boxes, (b) => [b?.x ?? 0, b?.y ?? 0, b?.width ?? 0, b?.height ?? 0])),
-    labels: Float64Array.from(Array.flatMap(request.edges, (e) => middle(lines.get(e.id)?.labels?.[0], NaN))),
+    labels: Float64Array.from(
+      Array.flatMap(edges, ({ id }) => middle(labelling && drew(id) ? lines.get(id)?.labels?.[0] : undefined, NaN))
+    ),
     unmet: [],
-    problems: unsaid(request)
+    problems: unsaid(request, drew)
+  }
+  // A line may end at a group: to draw the lines ELK gave no way, groups are parts too, each of the size ELK gave.
+  const parts = Array.map([...nodes, ...groups], ({ id }) => {
+    const shape = shapes.get(id)
+    return { id, width: shape?.width ?? 0, height: shape?.height ?? 0 }
   })
+  const ends = { ...request, nodes: parts, groups: [], rules: Array.filter(rules, P.isPort) }
+  return { ...placed, routes: P.withRoutes(ends, { ...placed, x: across(parts), y: down(parts) }).routes }
 }
 
 /**
@@ -259,7 +303,7 @@ const layout = (api: Api, request: Solver.Request, sink: Observe.Sink | undefine
   const step = <A, E>(self: Effect.Effect<A, E>, unit: string) =>
     Observe.told(self, sink, (exit, ms) => {
       const { edges, kind, nodes } = request
-      const fields = { kind, algorithm: ALGORITHMS[kind] ?? "layered", nodes: nodes.length, edges: edges.length }
+      const fields = { kind, algorithm: algorithmOf(request), nodes: nodes.length, edges: edges.length }
       return { _tag: "WideEvent", unit, ms, ok: Exit.isSuccess(exit), fields }
     })
   const asked = Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure("elk", String(e)) })

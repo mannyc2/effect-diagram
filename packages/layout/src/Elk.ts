@@ -9,8 +9,9 @@
  * - `planElkThenBuiltin`: an `effect/ExecutionPlan` that tries ELK twice per run, then the built-in engines.
  *
  * ELK keeps `Port` rules (sides, orders and offsets) and `Size` rules, gives a group its padding and its caption's
- * room, and seeds from `previous`; it reports any other rule as unhonoured. A request's `kind` names ELK's algorithm
- * (`layered`, `tree` as `mrtree`, `radial`, `stress`, `force`, `grid` as `rectpacking`, …), else layered.
+ * room, and seeds from `previous`; it reports any other rule as unhonoured, and a `Port` where a line ends at a group.
+ * A request's `kind` names ELK's algorithm (`layered`, `tree` as `mrtree`, `radial`, `stress`, `force`, `grid` as
+ * `rectpacking`, …), else layered.
  *
  * @since 1.0.0
  */

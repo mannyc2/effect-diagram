@@ -360,16 +360,22 @@ const lettersIn = (letters: ReadonlySet<string>, text: string): number => {
 
 /**
  * A finder of near names with an end to its work: for each name the `most` candidates fewest edits from it, the nearest
- * first and ties in turn, or all of them as they come when there are no more. It compares `pairs` pairs of letters in
- * all, and has none for a name that would take more.
+ * first and ties in turn, or all of them as they come when there are no more. In all it reads `reads` letters of
+ * candidates, to pass over the far ones, and compares `pairs` pairs of letters of the others: it has none for a name
+ * that would take more of either.
  */
-export const finder = (most: number, pairs: number) => {
+export const finder = (most: number, pairs: number, reads: number) => {
   let left = pairs
+  let unread = reads
   return (name: string, candidates: ReadonlyArray<string>): Option.Option<ReadonlyArray<string>> => {
     const best: Array<{ readonly id: string; readonly far: number }> = []
     const letters = new Set(String.split(name, ""))
     for (const id of candidates) {
       const cap = (best[most - 1]?.far ?? Infinity) - 1
+      // Two texts are at least as far as their lengths, which takes no reading.
+      if (Math.abs(name.length - id.length) > cap) continue
+      if (id.length > unread) return Option.none()
+      unread -= id.length
       // Each letter of the longer text that has none like it in the other costs an edit: most ids are that far.
       if (Math.max(name.length, id.length) - Math.min(name.length, lettersIn(letters, id)) > cap) continue
       const [a, b] = apart(name, id)

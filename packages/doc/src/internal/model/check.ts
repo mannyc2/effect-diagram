@@ -344,12 +344,20 @@ const LISTED = 20
 const COMPARED = 5e7
 
 /**
+ * How many letters of ids are read to pass over those too far to compare, some 0.5 s of work. A model of 2,000 parts
+ * named by file paths is under it: for both ends of a thousand edges, a thousand ids of sixty letters are 120 million.
+ * Only longer ids go past it: of a thousand with a thousand letters each, 150 names have the nearest.
+ */
+const READ = 1.5e8
+
+/**
  * Each reference that names no part. It retargets to its nearest id only within `reach` edits (by default
  * `Keys.suggest`'s: a third of its length, none for one letter); past it, its fix is salvage's removal. Past `COMPARED`
- * a name is told with no ids and no fix, as a removal would be a guess: it gets them once those before it are mended.
+ * or `READ` a name is told with no ids and no fix, as a removal would be a guess: it gets them once those before it are
+ * mended.
  */
 const dangling = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>, decodes: Decodes, reach?: number) => {
-  const nearest = Keys.finder(LISTED, COMPARED)
+  const nearest = Keys.finder(LISTED, COMPARED, READ)
   return Array.map(danglingIn(cat, doc, all), (ref): Problem.Problem => {
     const { e, i, path, site, v } = ref
     const from = Option.getOrUndefined(Array.findFirst(all, (k) => k.coll.key === site.from))

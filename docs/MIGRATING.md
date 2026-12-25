@@ -81,6 +81,15 @@ library's own code.
   showed the new one at once.
 - **`Drag.mainMarks`** gives each mark as it is drawn: its groups' maps and opacity are in its own, and no `group` is
   left on it. The scene's own mark is `Scene.find(scene, mark.id)`.
+- **`Diagram.prefixes`** draws a text still being written as far as its last whole line: `{"title":"One\nTw` has the
+  title `One` and its line end, where it had none until the text closed. A text in a list is an element of it from its
+  first whole line on. The drawing of the whole text is the same.
+- **An agent's refusal** is worded by `Problem.summary`, the same for every verb. A refused edit names the first line
+  that does not read, without the number `line 2` that belonged to no text of the caller's.
+- **A PNG over AG-UI** (`AgUi.handler`) is an image to the model. In the chat's later runs, where the page sends a tool's
+  result back as text, the result has no `png`, and the image follows the results of its round in a user message.
+- **A `PROVISIONAL` event of a diagram written as text** has the `omitted` warning until the text closes, as one of a
+  `{ type, model }` had. The warning counts the characters of the call's arguments, not of the model alone.
 
 ### The drawings
 

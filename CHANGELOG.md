@@ -35,6 +35,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 ### Added & Changed
 
 - `kit/Sectioned`, `kit/Tree`'s `engines` and `spec`, `Layout.rounded`, `Svg.elements`, `Morph.poses`.
+- `Patch.fromLines` turns edits in the line form into a patch: `ship "Ship"` puts a part in, `-ship` takes one away. Only
+  an agent could apply such an edit.
+- `Data.partialJson` reads a JSON object while it streams in, and says how much of it is still open.
+- `Diagram.prefixes` draws a text still being written as far as its last whole line, in a list too. It waited for the
+  text's end.
+- Mermaid text is drawn while a model writes it, as JSON and the line form are.
+- `Agent.read`, `Agent.mcpVerbs`, and the types `Agent.Read`, `Agent.VerbOf` and `Agent.Request`.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
@@ -69,6 +76,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **Every error says what went wrong in its `message`.** 19 of them had an empty one (`PngError`, `LayoutError`,
   `DiagramError`, ...), so an uncaught one printed its name and nothing else. When resvg crashes, `PngError` says so,
   and no longer `recursive use of an object detected`, which was only its clean-up failing after it.
+- **A model sees the picture it asked for.** Through `Agent.toolkit` and AG-UI a PNG reached it as base64 text in its
+  next prompt, tens of thousands of characters. It is an image now, as over MCP, and stays one in a chat's later runs
+  over AG-UI.
+- A diagram whose `model` a model writes before its `type` is drawn while it is written, by its own type and not by a
+  part's.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
 - **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.

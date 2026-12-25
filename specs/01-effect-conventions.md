@@ -216,7 +216,7 @@ Phase 0 landed as four merges (`p5-jit` aside): `v2/p0-workspace`, `v2/p0-channe
 - `Scene.point` / `box` / `size` return plain records. Effect 4.2.1's `Equal.equals` already compares plain objects field
   by field, and a value with its own `Equal` never equals a plain one, so prototype values would break comparisons with
   the plain points and boxes every package already makes.
-- `EngineMeta` is public; `Solver.capabilities` on engines waits for `scene/Solver` (Phase 1).
+- `EngineMeta` is public; `Solver.capabilities` on engines waits for `scene/Solver` (Phase 1; `layout/Solver` since 4.0).
 - `Board.ViewAdapter` is today's view-read shape; the generic Phase 4 shape replaces it there.
 - `Duration.Input` is validated at `Motion.curve`, `Motion.reduced`'s `fade` and `Mix`; the rest of motion's raw ms
   inputs move with Phase 2's `Signal`/`Clip`.

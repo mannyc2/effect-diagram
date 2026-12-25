@@ -420,7 +420,7 @@ export const unproject: (camera: Camera, viewport: Scene.Size, screen: Scene.Poi
 
 ## 5. Acceptance Criteria
 
-- [x] `@effect-diagram/scene/Solver` & `@effect-diagram/scene/Camera` implemented in Layer 0 (zero `scene ↔ layout` cycle). Proof: A1 in §6.
+- [x] `@effect-diagram/scene/Solver` & `@effect-diagram/scene/Camera` implemented in Layer 0 (zero `scene ↔ layout` cycle; the solver is `@effect-diagram/layout/Solver` since 4.0, where it reads one graph with the engines). Proof: A1 in §6.
 - [x] `@effect-diagram/scene/Visual` implemented with per-dimension ownership, Tarjan SCC, LCA frames, `BoxConstraints`, relayout boundaries, `qualify`/`localize`, `envelope`/`beside`, `Visual.marks`, Fletcher anchors, Stage-1/Stage-2 routing, verified cache key, and sync-typed `compileSync`. Proof: A2 in §6.
 - [x] `Scene.trace`, multi-contour `Outline`, `stroke.scaling`, `Scene.index`, premultiplied OKLab `Color.mix`/`mixMany`/`toGamut`, `Look.rule` + `effect`, and `Viewport` implemented. Proof: A3 in §6.
 - [x] All 9 `SceneLaws` & `VisualLaws` pass under `@effect/vitest` (10 with M6's `combinerDefsLaw`). Proof: A4 in §6.

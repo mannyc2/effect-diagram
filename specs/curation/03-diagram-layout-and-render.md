@@ -943,7 +943,7 @@ export declare namespace Assets {
       cycle); `Video.Encoder`, `Png.Rasterizer`, `Solver.Solver`, and `Assets` all swap in ~10 LOC (`PAT-20`); `MermaidCodec`
       is transparently wrappable.
 - [x] **AI Agent / LLM Author:** `Diagram.drawUnknown` cleanly separates untrusted LLM recovery from internal defects;
-      `Diagram.toJsonSchema` exports draft 2020-12 from `.schema`; `Layout.Placed.unmet` & `Solver.Placed.unhonored` report
+      `Diagram.toJsonSchema` exports draft 2020-12 from `.schema`; `Layout.Placed.unmet` and `Placed.problems` report
       exact ignored constraints.
 
 ## 6. Recorded export differences (M6)

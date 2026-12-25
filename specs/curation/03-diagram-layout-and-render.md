@@ -657,6 +657,87 @@ export interface Codec<M> {
 }
 ```
 
+### 3.2.1 `@effect-diagram/core/DragTarget` & `@effect-diagram/core/Actor` (Layer 4)
+
+Entries of their own, so that `Diagram` loads no drag, motion or morph (docs/layout.md, LAY-02).
+
+```ts
+// ── The bridge from a type's catalog to a drag (`@effect-diagram/core/DragTarget`) ─
+
+/** Contract C2's types; `valueSpec` is also a member of `Generated`, so a type's own value drag loads no drag. */
+export type {
+  Choice,
+  DragTarget,
+  DragTargetOptions,
+  Generated,
+  Gesture,
+  Join,
+  Override,
+  Placeless,
+  Played,
+  ValueAxis,
+  ValueSpec
+}
+
+export const make: {
+  <M>(options?: DragTargetOptions<M>): <E>(self: Diagram<M, E>) => DragTarget<M>
+  <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M>): DragTarget<M>
+}
+export const generate: {
+  <M>(
+    model: M,
+    scene: Scene.Scene,
+    part: Part.Ref,
+    press?: Drag.Press
+  ): <E>(self: Diagram<M, E>) => Generated<M>
+  <M, E>(self: Diagram<M, E>, model: M, scene: Scene.Scene, part: Part.Ref, press?: Drag.Press): Generated<M>
+}
+export const moves: {
+  <M>(
+    model: M,
+    scene: Scene.Scene,
+    part: Part.Ref,
+    options?: { readonly drag?: Override<M> | undefined }
+  ): <E>(self: Diagram<M, E>) => ReadonlyArray<Choice>
+  <M, E>(
+    self: Diagram<M, E>,
+    model: M,
+    scene: Scene.Scene,
+    part: Part.Ref,
+    options?: { readonly drag?: Override<M> | undefined }
+  ): ReadonlyArray<Choice>
+}
+export const valueSpec: <M>(
+  axes: ReadonlyArray<ValueAxis>,
+  label: (shown: ReadonlyArray<number>) => string,
+  options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
+) => Drag.Spec<M, Choice>
+
+// ── A type as a script's actor (`@effect-diagram/core/Actor`) ─
+
+export interface Motion<M, F = Script.Fact, R = never> {
+  readonly facts: Schema.Codec<F, unknown>
+  readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script.ScriptError, Page.Page>) | undefined
+  readonly manner?: Script.Manner<M, R> | undefined
+  readonly idle?: Script.Actor<M, F, R>["idle"]
+  readonly ride?: Script.Actor<M, F, R>["ride"]
+  readonly align?: Script.Actor<M, F, R>["align"]
+  readonly points?: Script.Actor<M, F, R>["points"]
+  readonly hold?: Duration.Duration | undefined
+}
+export interface Moving<M, F, R> {
+  readonly motion: Motion<M, F, R>
+}
+export const thesis: <M, E>(self: Diagram<M, E>) => Motion<M>
+export const make: {
+  <M, E, F, R>(
+    self: Diagram<M, E> & Moving<M, F, R>,
+    options?: DrawOptions
+  ): Script.Actor<M, F, R | Text.TextMetrics>
+  <M, E>(self: Diagram<M, E>, options?: DrawOptions): Script.Actor<M, Script.Fact, Text.TextMetrics>
+}
+```
+
 ### 3.3 `@effect-diagram/render` (`Svg`, `Png`, `Frames`, `Video`, `Assets` — Layer 4)
 
 ```ts

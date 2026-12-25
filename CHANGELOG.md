@@ -53,6 +53,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   each sample.
 - `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
   `pointerOf` and `refused`.
+- `Part.references`: every reference a document holds, with where it stands.
 
 ### Fixed
 
@@ -85,6 +86,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - The `grid` engine never ended when a part had its group's name.
 - An xychart's longest axis label was cut at the drawing's edge.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
+- **A label beside a clipped shape keeps its colour.** The part of a shape that its clip, or its group's, cuts away was
+  still taken for the label's ground: `Scene.legible` painted white words on a white canvas, and `Scene.lint` said they
+  did not read. `Scene.overlaps` reads a shape's own clip too: what it cuts away hides no line and lies under no words.
+- `Testing.snapshot` writes the gradient or pattern a line is drawn in. A stored snapshot with one gains its `def` line.
+- `Assets.layerHttp` says what is wrong with the last answer it may follow, where it said only that there were too many
+  redirects.
 - `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
 - A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once.
 - `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.

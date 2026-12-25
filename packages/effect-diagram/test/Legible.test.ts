@@ -165,6 +165,52 @@ describe("legible", () => {
     }
   })
 
+  it("a shape hides a line from the words over both only where its own clip leaves it", () => {
+    // The line runs through the words, under a navy shape as wide as the drawing. Cut to its left half, it shows it.
+    const over = (cut: Pick<Scene.Rect, "clip">) =>
+      Array.map(
+        Scene.overlaps({
+          ...Scenes.empty(200, 100),
+          marks: [
+            {
+              _tag: "Path",
+              id: "rule",
+              role: "edge",
+              outline: Scene.polyline([{ x: 0, y: 48 }, { x: 200, y: 48 }]),
+              paint: { stroke: "edge" }
+            },
+            {
+              _tag: "Rect",
+              id: "navy",
+              role: "node",
+              x: 0,
+              y: 0,
+              width: 200,
+              height: 100,
+              paint: { fill: "#000080" },
+              ...cut
+            },
+            {
+              _tag: "Text",
+              id: "words",
+              role: "label",
+              x: 150,
+              y: 50,
+              lines: ["Hello"],
+              widths: [35],
+              font: { family: "sans-serif", size: 14 },
+              anchor: "middle"
+            }
+          ]
+        }),
+        (p) => p.message
+      )
+    expect(over({})).toEqual([])
+    expect(over({ clip: { _tag: "Rect", x: 0, y: 0, width: 100, height: 100 } })).toEqual([
+      "words lies over the line rule"
+    ])
+  })
+
   it.effect("the rail form draws no fill behind its label: the look's text, not the author's white on white", () =>
     Effect.gen(function*() {
       const fan = globalThis.Array.from(

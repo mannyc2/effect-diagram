@@ -58,6 +58,12 @@ library's own code.
   `story.json: 2001 parts, …`.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
 - **A live cut** leaves one frame sooner.
+- **A label beside a clipped shape** keeps its colour. The part of a shape that its clip, or its group's, cuts away was
+  still taken for the label's ground, so white words were painted on a white canvas. `Scene.overlaps` reads a shape's own
+  clip too, and may say of such a drawing that words lie over a line, or no longer say that they lie over the shape.
+- **`Testing.snapshot`** has a `def` line for a gradient or pattern that only a line is drawn in: store such a snapshot
+  anew.
+- **A law's complaint about a `Nudge`** names the part's key where the rule names its bare id.
 - **Gantt** gives up past 2,000,000 steps of work on one chart, where it took 4,000,000.
 - **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
   `Time.utc` is NaN past the dates JavaScript has.

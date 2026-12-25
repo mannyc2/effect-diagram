@@ -250,17 +250,57 @@ A timeline has one language now, its steps. A clip is a step made by a construct
 `Motion.show`, `reveal`, `animate`, `all`, `seq` and the other constructors, `Motion.gen`, `Motion.add` and the functions of
 `Position` are called as before. What code or stored JSON spells out itself changes:
 
-| 3.0                                                                                         | 4.0                                                               |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `easing` in a step, a stagger or a keyframe                                                 | `curve`                                                           |
-| `{ _tag: "Along", mark: "dot", … }`                                                         | `{ _tag: "Along", targets: ["dot"], … }`                          |
-| An `Overlay` step's `scene: (t) => Scene`                                                   | `at`, which gives marks or a scene                                |
-| `Motion.Spec`: `{ clips: [{ clip: { _tag: "Reveal", target: "a", … }, position }] }`        | `{ steps: [{ _tag: "Reveal", targets: ["a"], …, start }] }`       |
-| A spec's `All`, `Seq`, `Stagger` with `each` and `clips`                                    | `Parallel`, `Sequence`, `Parallel` with `stagger` and `steps`     |
-| A spec's camera: `focus`, `zoom`                                                            | `frame`, `minZoom` and `maxZoom` (the same number for a set zoom) |
-| A spec's `Show` with `duration`                                                             | `transition: { duration }`                                        |
-| A position as data: `AfterPrevious`, `WithPrevious` with `offsetMs`; `Absolute` with `atMs` | `After`, `With` with `offset`; `At` with `time`                   |
-| `Motion.ClipSpec`, `Motion.TargetSpec`, `Motion.Anchor`                                     | `Motion.StepSpec`, its `targets`, `Position.Position`             |
+| 3.0                                                                         | 4.0                                                                       |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `easing` in a step, a stagger or a keyframe                                 | `curve` (a preset given as an object keeps its `easing`)                  |
+| `{ _tag: "Along", mark: "dot", … }`                                         | `{ _tag: "Along", targets: ["dot"], … }`                                  |
+| An `Overlay` step's `scene: (t) => Scene`                                   | `at`, which gives marks or a scene                                        |
+| `Motion.Spec`: `{ clips: [{ clip, position }] }`                            | `{ steps: [step] }`, the position in the step as its `start`              |
+| A spec's `target: "a"` or `target: ["a", "b"]`                              | `targets: ["a"]`, `targets: ["a", "b"]`                                   |
+| A spec's `All`, `Seq`, `Stagger` with `each` and `clips`                    | `Parallel`, `Sequence`, `Parallel` with `stagger` and `steps`             |
+| A spec's `Animate` with no `composite`                                      | `composite: "replace"`, unless its moves are to add up in turn            |
+| A spec's `Show` with `duration`                                             | `transition: { duration }`                                                |
+| A spec's camera: `focus: "a"`, `zoom: 2`                                    | `frame: ["a"]`, `minZoom: 2` and `maxZoom: 2`                             |
+| A spec's camera with no `focus`, `focus: []` or `focus: "all"`              | `frame: "all"` (`frame: "home"` is what `Motion.camera("reset")` goes to) |
+| A position as data: `AfterPrevious`, `WithPrevious`                         | `After`, `With`                                                           |
+| `offsetMs` in a position, `AtEnd` and `AtLabel` too                         | `offset`                                                                  |
+| `{ _tag: "Absolute", atMs: 100 }`                                           | `{ _tag: "At", time: 100 }`                                               |
+| `Motion.ClipSpec`, `Motion.TargetSpec`, `Motion.Anchor`                     | `Motion.StepSpec`, its `targets`, `Position.Position`                     |
+| `Clip.id` of `all`, `seq` (and `morph`), `stagger`: `all`, `seq`, `stagger` | `parallel`, `sequence`, `parallel`                                        |
+| A problem's `at`: `/clips/2`, `/clips/2:animate`                            | `/steps/2/start` for where it starts, `/steps/2` for what it writes       |
+| `body` in a clip's JSON                                                     | `clip.step._tag`                                                          |
+
+The same timeline as data, in both:
+
+```ts
+// 3.0
+const before = {
+  clips: [
+    { clip: { _tag: "Reveal", target: "a", duration: 300 } },
+    {
+      clip: { _tag: "Animate", target: "a", keyframes: [{ pose: { x: 40 } }], duration: 200 },
+      position: { _tag: "AtEnd", offsetMs: 500 }
+    },
+    { clip: { _tag: "Camera", focus: "a", zoom: 2, duration: 400 }, position: { _tag: "WithPrevious", offsetMs: 0 } }
+  ]
+}
+
+// 4.0
+const after = {
+  steps: [
+    { _tag: "Reveal", targets: ["a"], duration: 300 },
+    {
+      _tag: "Animate",
+      targets: ["a"],
+      keyframes: [{ pose: { x: 40 } }],
+      duration: 200,
+      composite: "replace",
+      start: { _tag: "AtEnd", offset: 500 }
+    },
+    { _tag: "Camera", frame: ["a"], minZoom: 2, maxZoom: 2, duration: 400, start: { _tag: "With" } }
+  ]
+}
+```
 
 - **Two steps that write one property of one mark at once** replace each other: the later one wins, and the timeline says
   `motion/overlap`. In a timeline of steps they added up. Say `composite: "add"` for that, or `overwrite: "auto"` when the
@@ -274,7 +314,8 @@ A timeline has one language now, its steps. A clip is a step made by a construct
   `<n>:<name>` as a clip always had (`1:reveal`; a step was `1:Reveal`). A group has an entry of its own when it has a
   `name`: `{ _tag: "Sequence", name: "intro", steps }`. One without a name counts for nothing itself: when it is empty, or
   its steps all play before the place it was given, the timeline is no longer kept open up to that place.
-- **`Timeline.steps`** are the steps as they were given. They were the steps a clip was compiled to.
+- **`Timeline.steps`** are the steps as they were given. They were the steps a clip was compiled to. A clip added to a
+  `Motion.timeline` comes after all of its steps, as before, so there they are one group before it.
 - **`Motion.fromSpec`** checks its spec against `Motion.SpecSchema` and throws for what isn't one, a key no step has too.
   The Schema by itself refuses a spec of 3.0 (it has no `steps`), but leaves out a key of 3.0 in a step (`easing`,
   `offsetMs`), as any Schema does, and the step plays without it. Read stored JSON so that it is refused by its name:

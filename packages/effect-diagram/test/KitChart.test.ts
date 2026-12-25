@@ -42,6 +42,11 @@ describe("kit/Chart", () => {
     // A name is cut at its full stops, before one of them: `www.` and `example.` are pieces of it.
     expect(Chart.widest(measure, font, "a www.example.com b")).toBe(80)
     expect(Chart.widest(measure, font, "")).toBe(0)
+    // Also where they are cut at no other place: `v2.` is 30 px and `mmmm` 80, an m 20 px wide.
+    const wide = Text.fromTables(
+      new Map([["Geist ED", { unitsPerEm: 14, ascent: 12, descent: -2, advance: (cp) => (cp === 0x6d ? 20 : 10) }]])
+    )
+    expect(Chart.widest(wide, font, "v2.mmmm")).toBe(80)
     // Any measure will do, one that knows nothing of words among them.
     const plain: Text.Measure = ({ text }) => {
       const width = 10 * text.length

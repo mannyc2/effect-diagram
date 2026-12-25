@@ -7,14 +7,18 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
+import * as String from "effect/String"
 import { cssColor } from "./chartPaints.ts"
 
 /** The widest piece of a label: what a column must hold so no word breaks. */
 export const widest = (measure: Text.Measure, font: Text.Font, text: string): number => {
   const widthOf = (said: string): number => measure({ text: said, font }).width
-  return Number.ReducerMax.combineAll(
-    Array.map(Text.wrap({ text, font, maxWidth: 0, keep: "pieces" }, widthOf), widthOf)
+  // No line of a label ends at a full stop, so a name's pieces between them are told apart here.
+  const lines = Array.flatMap(
+    String.split(text, /(?<=\.)(?=\S)/),
+    (part) => Text.wrap({ text: part, font, maxWidth: 0, keep: "pieces" }, widthOf)
   )
+  return Number.ReducerMax.combineAll(Array.map(lines, widthOf))
 }
 
 /** The decimals a number may be written with, 0 to 20: each count's format is made once and kept. */

@@ -283,6 +283,36 @@ describe("a label of several pieces", () => {
       expect(Array.map(frame.marks, (m) => isText(m) && m.font.size)).toEqual([21])
     }
   })
+
+  /** "12 ms", its `ms` set at 10 px where the rest is 14, or both as many times larger. */
+  const reading = (by = 1) =>
+    text("t", ["12 ms"], {
+      widths: [30 * by],
+      pieces: [[
+        { text: "12 ", width: 20 * by, span: 0 },
+        { text: "ms", width: 10 * by, span: 1, font: { size: 10 * by } }
+      ]],
+      font: { family: "sans-serif", size: 14 * by }
+    })
+  const sizes = (s: Scene.Scene) =>
+    Array.flatMap(
+      s.marks,
+      (m) => isText(m) ? Array.map(Array.flatten(m.pieces ?? []), (p) => [p.width, p.font?.size]) : []
+    )
+
+  it("grows whole, a piece that has a size of its own as the rest does", () => {
+    for (const frame of Record.values(both(scene([reading()]), scene([reading(2)]), 0.5))) {
+      expect(sizes(frame)).toEqual([[30, undefined], [15, 15]])
+    }
+  })
+
+  it("keeps a piece's size beside the rest where it fades into other words, however wide they are", () => {
+    // Both are 14 px, so the words fading out are too, across the 165 px between 30 and 300: 5.5 times as wide.
+    const long = text("t", ["a much longer label"], { widths: [300], font: { family: "sans-serif", size: 14 } })
+    for (const frame of Record.values(both(scene([reading()]), scene([long]), 0.5))) {
+      expect(sizes(frame)).toEqual([[110, undefined], [55, expect.closeTo(10, 6)]])
+    }
+  })
 })
 
 describe("what the two drawings differ in beside their marks", () => {

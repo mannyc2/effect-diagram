@@ -6,6 +6,7 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { widest } from "./marks.ts"
 import { meanAt, type Means, meansOf } from "./mean.ts"
@@ -50,35 +51,47 @@ export const mixedBox = (boxes: Means, weights: ReadonlyArray<number>): Scene.Bo
  * box's height (its line height kept as a share of its size), moved onto it, all as Scene measures a text's box. A
  * text of no lines is given an empty one, so it has a box to be laid in. Scene measures a text across by its widths
  * and anchor alone and down from its first baseline in proportion to its size, so its box at size 1 gives its box at
- * any: one measure lays it.
+ * any: one measure lays it. What is set in a size of its own keeps its share of the text's.
  */
 export const laidIn = (t: Scene.Text, box: Scene.Box): Scene.Text => {
   const lines = t.lines.length === 0 ? [""] : t.lines
   const wide = widest(t)
   const widths = wide > 0 ? Array.map(t.widths, (w) => (w / wide) * box.width) : Array.map(lines, () => box.width)
-  const unit = boxOf({ ...t, lines, widths, font: { ...t.font, size: 1 } })
-  const font = closedUp(t, lines, box.height, unit.height) ??
+  const setIn = (font: Scene.Text["font"]): Scene.Text => ({
+    ...t,
+    lines,
+    widths,
+    font,
+    ...(t.pieces && { pieces: Scene.piecesAt(t, font.size, widths) })
+  })
+  const one = setIn({ ...t.font, size: 1 })
+  const unit = boxOf(one)
+  const font = closedUp(t, one, box.height, unit.height) ??
     (unit.height > 0 ? { ...t.font, size: box.height / unit.height } : t.font)
-  return { ...t, lines, widths, font, x: t.x + box.x - unit.x, y: box.y - (unit.y - t.y) * font.size }
+  // The room over a first line for what is set larger in it closes up as the lines do.
+  const top = t.pieces === undefined ? unit.y : boxOf({ ...one, font: { ...font, size: 1 } }).y
+  return { ...setIn(font), x: t.x + box.x - unit.x, y: box.y - (top - t.y) * font.size }
 }
 
 /**
  * The font of a text of more than one line laid in a box shorter than it is at its size: its size kept and its lines
  * closed up to the box's height (its line height that share of its size), so a text mixed with one of fewer lines
  * never dips in size; none when the box is no shorter, or shorter than one line at that size (then it shrinks).
- * `tall` is the text's height at size 1, as Scene measures it, from one line's height and a line height a line.
+ * `tall` is the height of `one`, the text at size 1, as Scene measures it: from one line's height, a line height a line,
+ * and more for a line with something larger in it.
  */
 const closedUp = (
   t: Scene.Text,
-  lines: ReadonlyArray<string>,
+  one: Scene.Text,
   height: number,
   tall: number
 ): Scene.Text["font"] | undefined => {
   const size = t.font.size
-  const n = lines.length
+  const n = one.lines.length
   if (n < 2 || !(size > 0) || !(height < tall * size)) return undefined
-  const one = boxOf({ ...t, lines: [""], widths: [0], font: { ...t.font, size: 1 } }).height
-  const lineHeight = (height / size - one) / (n - 1)
+  const least = boxOf({ ...one, lines: [""], widths: [0], pieces: undefined }).height
+  const over = Number.sumAll(Scene.overLeading(one))
+  const lineHeight = (height / size - least) / (n - 1 + (over > 0 ? over / Scene.leading(one.font) : 0))
   return lineHeight >= 0 ? { ...t.font, lineHeight } : undefined
 }
 

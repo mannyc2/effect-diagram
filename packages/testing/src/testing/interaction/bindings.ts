@@ -20,7 +20,7 @@ import { broken, check, counted } from "../../internal/testing/run.ts"
 import { int } from "../../internal/testing/schemas.ts"
 import { isEdited } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawError, LawOptions } from "../models.ts"
+import type { CheckOptions, LawError, ModelOptions } from "../models.ts"
 
 /** The first binding whose `react` on `model`, at either of its ends, still asks for a change: none when all hold. */
 const unheld = <M>(bindings: ReadonlyArray<Board.Binding<M>>, model: M) =>
@@ -38,7 +38,7 @@ export const bindingHoldsLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   bindings: ReadonlyArray<Board.Binding<M>>,
   make: BoardMaker<M, R>,
-  options?: LawOptions & { readonly count?: number | undefined }
+  options?: ModelOptions & { readonly count?: number | undefined }
 ): Effect.Effect<void, LawError, R> =>
   counted("bindingHoldsLaw", "no edit landed", (tally) => {
     const holds = ([model, drawn]: readonly [M, ReadonlyArray<Edit<M>>]) =>
@@ -175,7 +175,7 @@ const Shape = /*#__PURE__*/ int(0, 6)
  */
 export const keyBetweenOrderedLaw = (
   keyBetween: (before: Option.Option<Order.OrderKey>, after: Option.Option<Order.OrderKey>) => Order.OrderKey,
-  options?: LawOptions
+  options?: CheckOptions
 ): Effect.Effect<void, LawError> =>
   check(
     "keyBetweenOrderedLaw",

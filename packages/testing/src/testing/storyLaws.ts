@@ -33,8 +33,8 @@ import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { brokenIf, check, checklist, counted, type Tally } from "../internal/testing/run.ts"
-import { arbitrary, type LawError, type LawOptions } from "./models.ts"
+import { brokenIf, check, checklist, type Claim, counted, refuted, type Tally } from "../internal/testing/run.ts"
+import { arbitrary, type LawError, type ModelOptions } from "./models.ts"
 import { addPart } from "./smallEditLaw.ts"
 
 const LAW = "storyInheritance"
@@ -60,14 +60,14 @@ const sameModel = <M, E>(diagram: Diagram.Diagram<M, E>, a: M, b: M): boolean =>
 const roundTrip = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   story: Story.Story<M, E>
-): ReadonlyArray<readonly [string, boolean]> => {
+): ReadonlyArray<Claim> => {
   const spec = Story.toSpec(story)
   const written = writeSpec(spec)
-  if (Result.isFailure(written)) return [[`the spec did not write as JSON: ${written.failure.message}`, false]]
+  if (Result.isFailure(written)) return [["the spec writes as JSON", false, written.failure.message]]
   const read = readSpec(written.success)
-  if (Result.isFailure(read)) return [[`the spec's JSON did not read back: ${read.failure.message}`, false]]
+  if (Result.isFailure(read)) return [["the spec's JSON reads back", false, read.failure.message]]
   const back = Story.fromSpec(diagram, read.success)
-  if (Result.isFailure(back)) return [[`the spec read back is no story: ${back.failure.message}`, false]]
+  if (Result.isFailure(back)) return [["the spec read back is a story", false, back.failure.message]]
   const again = writeSpec(Story.toSpec(back.success))
   const pairs = Array.zip(story.entries, back.success.entries)
   return [
@@ -99,7 +99,13 @@ export const storyParts: StoryParts = {
   layer: (self, id, model) => Story.layer(self, id, model)
 }
 
-/** D2's three inheritance rules on `diagram` from `base`, each as a check that holds or does not. */
+/** What the law claims of a story, and whether its changes tell the rules apart (true of one that does not draw). */
+interface Inheritance {
+  readonly apart: boolean
+  readonly claims: ReadonlyArray<Claim>
+}
+
+/** D2's three inheritance rules on `diagram` from `base`, each a claim. */
 const inheritance = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   base: M,
@@ -107,20 +113,21 @@ const inheritance = <M, E>(
   b: (model: M) => M,
   fresh: M,
   parts: StoryParts = storyParts
-): Effect.Effect<ReadonlyArray<readonly [string, boolean]>, never, Text.TextMetrics> =>
+): Effect.Effect<Inheritance, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const scenarios = parts.scenario(parts.scenario(parts.make(diagram, base), "scenario-a", a), "scenario-b", b)
     const story = parts.layer(parts.step(parts.step(scenarios, "step-a", a), "step-b", b), "layer", fresh)
     const expected = [base, a(base), b(base), a(base), b(a(base)), fresh]
     const drawn = yield* Effect.exit(Story.drawAll(story))
     const alone = yield* Effect.exit(Effect.forEach(expected, (m) => Diagram.draw(diagram, m), { concurrency: 1 }))
-    if (Exit.isFailure(drawn)) return [[`the story did not draw: ${Cause.pretty(drawn.cause)}`, false]]
-    if (Exit.isFailure(alone)) return [[`a model did not draw: ${Cause.pretty(alone.cause)}`, false]]
+    if (Exit.isFailure(drawn)) return { apart: true, claims: [["the story draws", false, Cause.pretty(drawn.cause)]] }
+    if (Exit.isFailure(alone)) {
+      return { apart: true, claims: [["its models draw alone", false, Cause.pretty(alone.cause)]] }
+    }
     const got = Array.map(drawn.value, (d) => partsOf(d.scene))
     const want = Array.map(alone.value, (d) => partsOf(d.scene))
     const at = (i: number) => sameParts(got[i] ?? [], want[i] ?? [])
-    return [
-      ["the changes tell the rules apart: a adds a part b does not keep", !sameParts(want[4] ?? [], want[2] ?? [])],
+    const claims: ReadonlyArray<Claim> = [
       ["the base draws its own parts", at(0)],
       ["scenario a draws the base changed by a", at(1)],
       ["scenario b draws the base changed by b, without scenario a's change", at(2)],
@@ -144,6 +151,7 @@ const inheritance = <M, E>(
       ],
       ...roundTrip(diagram, story)
     ]
+    return { apart: !sameParts(want[4] ?? [], want[2] ?? []), claims }
   })
 
 /**
@@ -159,7 +167,11 @@ export const storyInheritanceLaw = <M, E>(
   fresh: M,
   parts?: StoryParts
 ): Effect.Effect<void, LawError, Text.TextMetrics> =>
-  Effect.flatMap(inheritance(diagram, base, a, b, fresh, parts), (checks) => checklist(LAW, checks))
+  Effect.flatMap(
+    inheritance(diagram, base, a, b, fresh, parts),
+    ({ apart, claims }) =>
+      checklist(LAW, [["the changes tell the rules apart: a adds a part b does not keep", apart], ...claims])
+  )
 
 /** A change adding a part keyed `key` (`addPart`), the model as the type checks it; the model as it was if none. */
 const adding = <M, E>(diagram: Diagram.Diagram<M, E>, key: string) => (model: M): M =>
@@ -174,11 +186,11 @@ const adding = <M, E>(diagram: Diagram.Diagram<M, E>, key: string) => (model: M)
  * copy (`addPart`), its changes adding parts keyed `story-a` and `story-b`. A pair whose changes are not drawn apart
  * (a look that hides every part) tells no rule apart and is passed over, but a law that told none apart fails. A
  * failure shrinks to the smallest pair that still fails and carries a `replay` token; models given
- * (`LawOptions.models`) are each a base, with the guide example as their layer.
+ * (`ModelOptions.models`) are each a base, with the guide example as their layer.
  */
 export const storyInheritanceProperty = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  options?: LawOptions
+  options?: ModelOptions
 ): Effect.Effect<void, LawError, Text.TextMetrics> =>
   Effect.suspend(() => {
     const example = diagram.guide.example
@@ -190,13 +202,10 @@ export const storyInheritanceProperty = <M, E>(
     const a = adding(diagram, "story-a")
     const b = adding(diagram, "story-b")
     const holds = (tally: Tally) => ([base, fresh]: readonly [M, M]) =>
-      Effect.flatMap(inheritance(diagram, base, a, b, fresh), ([apart, ...checks]) => {
-        if (apart === undefined || !apart[1]) return Effect.void
+      Effect.flatMap(inheritance(diagram, base, a, b, fresh), ({ apart, claims }) => {
+        if (!apart) return Effect.void
         tally.checked++
-        return brokenIf(
-          { base, fresh },
-          Option.map(Array.findFirst(checks, ([, ok]) => !ok), ([message]) => message)
-        )
+        return brokenIf({ base, fresh }, refuted(claims))
       })
     return counted(LAW, "no model's two changes were drawn apart", (tally) =>
       check<readonly [M, M], Text.TextMetrics>(

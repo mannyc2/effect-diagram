@@ -30,7 +30,7 @@ import {
   undeclared
 } from "../internal/testing/run.ts"
 import { Pick255 } from "../internal/testing/schemas.ts"
-import { arbitrary, type LawError, type LawOptions } from "./models.ts"
+import { arbitrary, type CheckOptions, type LawError, type ModelOptions } from "./models.ts"
 import { TestTextMetrics } from "./text.ts"
 
 /**
@@ -40,7 +40,7 @@ import { TestTextMetrics } from "./text.ts"
 export const roundTrip = <M>(
   codec: Schema.Codec<M, string>,
   models: Arbitrary.Arbitrary<M>,
-  options?: LawOptions
+  options?: CheckOptions
 ): Effect.Effect<void, LawError> => {
   const write = Schema.encodeUnknownResult(codec)
   const read = Schema.decodeResult(codec)
@@ -68,7 +68,7 @@ const PickArbitrary = /*#__PURE__*/ Arbitrary.schema(Pick)
  */
 export const patchInverse = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  options?: LawOptions
+  options?: ModelOptions
 ): Effect.Effect<void, LawError> => {
   const apply = Patch.apply(diagram)
   const same = (a: M, b: M) => Patch.same(encode(diagram, a), encode(diagram, b))

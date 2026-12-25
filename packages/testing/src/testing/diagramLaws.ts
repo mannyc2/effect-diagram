@@ -205,8 +205,9 @@ export const diagramUsesPublicVisualLaw = <M, E>(
         Equal.equals(Visual.evaluate(compiled.value), scene)
       ],
       [
-        `the visual reaches every part by its key, at its marks; not ${Array.join(missed, ", ")}`,
-        missed.length === 0
+        "the visual reaches every part by its key, at its marks",
+        missed.length === 0,
+        `not ${Array.join(missed, ", ")}`
       ],
       ["the drawing holds its model", drawn.value.model === model],
       [

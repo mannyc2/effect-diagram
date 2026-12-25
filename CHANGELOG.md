@@ -78,6 +78,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 ### Fixed
 
+- **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
+  colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
+  law of plain claims says "does not hold: …" and what it found, where it printed the claim alone.
+
 - **A camera that zooms in no longer crashes `Png` and `Frames`, nor cuts off what is faded, clipped, filtered or
   blended.** resvg draws each such mark or group in a layer, and keeps of it only what falls within two canvases of the
   corner of the layer around it. One past that was cut short, or crashed resvg (its WASM threw `unreachable`, its native

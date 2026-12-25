@@ -3,6 +3,7 @@
  * planted mutants: `Story`'s own builders but for one, each breaking one of D2's three rules.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Story from "effect-diagram/Story"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
@@ -11,7 +12,7 @@ import { Pie } from "effect-diagram/types/pie"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import { example, type Model, Toy } from "../toy.ts"
+import { drawing, example, Model, options, Toy } from "../toy.ts"
 
 const { StoryLaws } = Testing
 
@@ -63,18 +64,22 @@ describe("the story law fails on a planted mutation", () => {
   it.effect("a scenario that inherits from the scenario before it: scenario b draws a's part too", () =>
     Effect.gen(function*() {
       expect(yield* brokenBy(ChainedScenario)).toBe(
-        "scenario b draws the base changed by b, without scenario a's change"
+        "does not hold: scenario b draws the base changed by b, without scenario a's change"
       )
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("a step that inherits from the base: step b loses step a's part", () =>
     Effect.gen(function*() {
-      expect(yield* brokenBy(StepFromBase)).toBe("step b draws step a changed by b, keeping step a's change")
+      expect(yield* brokenBy(StepFromBase)).toBe(
+        "does not hold: step b draws step a changed by b, keeping step a's change"
+      )
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("a layer that inherits the step before it: it draws that step's parts, not its own model's", () =>
     Effect.gen(function*() {
-      expect(yield* brokenBy(LayerKeepsStep)).toBe("the layer draws only its own model's parts, inheriting none")
+      expect(yield* brokenBy(LayerKeepsStep)).toBe(
+        "does not hold: the layer draws only its own model's parts, inheriting none"
+      )
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
@@ -111,6 +116,22 @@ describe("the story law", () => {
       }).pipe(Effect.provide(Testing.fixedText())),
     120_000
   )
+
+  it.effect("storyInheritanceProperty fails on a model whose story does not draw, and does not pass it over", () =>
+    Effect.gen(function*() {
+      // The guide example with both changes has five nodes, so its story draws and tells the rules apart.
+      const crowded = Diagram.make(Model, {
+        ...options,
+        name: "toy-crowded",
+        drawing: (model, context) => {
+          if (model.nodes.length > 5) throw new Error(`${model.nodes.length} nodes`)
+          return drawing(model, context)
+        }
+      })
+      yield* StoryLaws.storyInheritanceProperty(crowded, { runs: 0 })
+      const r = yield* Effect.flip(StoryLaws.storyInheritanceProperty(crowded, { runs: 20 }))
+      expect(r.message).toContain("does not hold: the story draws (Error: 6 nodes")
+    }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("storyInheritanceProperty checks the models given, and fails when none can be changed", () =>
     Effect.gen(function*() {

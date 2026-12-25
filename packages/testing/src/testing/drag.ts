@@ -8,10 +8,10 @@ import * as DragTesting from "@effect-diagram/drag/DragTesting"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import { samples } from "../internal/testing/run.ts"
-import { LawError, type LawOptions } from "./models.ts"
+import { LawError, type ModelOptions } from "./models.ts"
 
-/** What `dragFeel` checks: which models (`LawOptions`), whose drags, and which laws at which zooms. */
-export interface DragFeelOptions<M> extends LawOptions {
+/** What `dragFeel` checks: which models (`ModelOptions`), whose drags, and which laws at which zooms. */
+export interface DragFeelOptions<M> extends ModelOptions {
   /** A page's drags over the type's own (`Diagram.dragTarget`'s `drag`). */
   readonly drag?: Diagram.Override<M> | undefined
   /** The laws to check; every one unless given. */

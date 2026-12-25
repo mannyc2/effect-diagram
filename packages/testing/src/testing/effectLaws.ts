@@ -80,7 +80,7 @@ export const typeIdGuardLaw: Effect.Effect<void, LawError> = /*#__PURE__*/ Effec
     ["an override is not a look", !Look.isLook({ name: "mine" })],
     ...Array.flatMap(
       guards,
-      ([name, guard]) => Array.map(ducks, ([label, duck]) => [`${name} takes ${label}`, !guard(duck)] as const)
+      ([name, guard]) => Array.map(ducks, ([label, duck]) => [`${name} refuses ${label}`, !guard(duck)] as const)
     )
   ])
 })

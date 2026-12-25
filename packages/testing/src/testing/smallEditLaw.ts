@@ -22,7 +22,7 @@ import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { isRec } from "../internal/testing/doc.ts"
 import { dist } from "../internal/testing/measure.ts"
-import { checklist } from "../internal/testing/run.ts"
+import { checklist, type Claim } from "../internal/testing/run.ts"
 import type { LawError } from "./models.ts"
 
 /**
@@ -179,17 +179,18 @@ export const smallEditSmallMoveLaw = <M, E>(
     const edits = options?.edits ?? nodeEdits(diagram, model)
     const { scene } = yield* Diagram.drawTotal(diagram, model, { layout })
     const again = (yield* Diagram.drawTotal(diagram, model, { layout, previous: scene })).scene
-    const checks: Array<readonly [string, boolean]> = [
+    const claims: Array<Claim> = [
       ["the model drawn again from its own drawing is the same drawing", Patch.same(again, scene)],
-      ["the model has a part to add or remove: a law that edits nothing checks nothing", edits.length > 0]
+      ["the model has a part to add or remove", edits.length > 0, "a law that edits nothing checks nothing"]
     ]
     for (const edit of edits) {
       const m = yield* moves(diagram, model, edit, options)
-      checks.push([`with ${edit.part} ${edit.name}, no part left alone was measured`, m.count > 0])
-      checks.push([
-        `with ${edit.part} ${edit.name}, the other parts moved ${m.mean.toFixed(3)} > k = ${k}`,
-        m.mean <= k
+      claims.push([`with ${edit.part} ${edit.name}, a part left alone is measured`, m.count > 0])
+      claims.push([
+        `with ${edit.part} ${edit.name}, the other parts move by k = ${k} at most`,
+        m.mean <= k,
+        `they moved ${m.mean.toFixed(3)}`
       ])
     }
-    return yield* checklist(law, checks)
+    return yield* checklist(law, claims)
   })

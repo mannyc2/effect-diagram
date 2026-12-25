@@ -22,7 +22,7 @@ import * as String from "effect/String"
 import { approx } from "../internal/testing/measure.ts"
 import { broken, check } from "../internal/testing/run.ts"
 import { int } from "../internal/testing/schemas.ts"
-import type { LawError, LawOptions } from "./models.ts"
+import type { CheckOptions, LawError } from "./models.ts"
 
 /** Equal to a millionth of their size: what a map's rounding leaves. */
 export const near = (a: number, b: number): boolean => approx(a, b)
@@ -77,7 +77,7 @@ const Cameras = /*#__PURE__*/ Schema.Struct({
  * where it came to rest; and a mark moved `dx` while a camera follows it is drawn, at the end, where a still mark
  * framed at that zoom is, while a camera that only framed it where it started lets it slide away.
  */
-export const cameraScopeAndFollow = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const cameraScopeAndFollow = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "cameraScopeAndFollow",
     Arbitrary.schema(Cameras),
@@ -161,7 +161,7 @@ const Together = /*#__PURE__*/ Schema.Struct({
  * at the same time, say no overlap, and the end shows each one's last keyframe; the same clip given twice, adding to
  * itself, is two clips, not one, and the mark ends moved twice as far.
  */
-export const concurrentTargetClip = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const concurrentTargetClip = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "concurrentTargetClip",
     Arbitrary.schema(Together),
@@ -279,7 +279,7 @@ const positionOf = (at: number, v: number): Position.Position | undefined =>
  * timeline compiled from what came back (`Motion.fromSpec`) has the same length, windows and labels, and draws the
  * same scene at its start, middle and end.
  */
-export const specSchemaRoundTrip = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const specSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "specSchemaRoundTrip",
     Arbitrary.schema(Specs),
@@ -333,7 +333,7 @@ const Overlaps = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(50, 500), o:
  * `motion/overlap` problem exactly when they overlap, unless the second says what wins (`overwrite: "auto"` or
  * `"all"`) or adds to the first (`composite: "add"`).
  */
-export const noSilentOverlap = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const noSilentOverlap = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "noSilentOverlap",
     Arbitrary.schema(Overlaps),

@@ -7,7 +7,7 @@ import * as Look from "@effect-diagram/scene/Look"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import { checklist } from "../internal/testing/run.ts"
+import { checklist, type Claim } from "../internal/testing/run.ts"
 import type { LawError } from "./models.ts"
 
 /** Two overrides that touch the same fields and some of their own. */
@@ -52,12 +52,12 @@ export const lookOverrideCompositionLaw = <M, E>(
       Look.withOverride(outer),
       Effect.provideService(Look.Current, base)
     )
-    const checks: ReadonlyArray<readonly [string, boolean]> = [
+    const claims: ReadonlyArray<Claim> = [
       ["nested overrides are the two combined", Equal.equals(nested, once)],
       ["nested overrides merge over the look around them", Equal.equals(nested, Look.merge(base, outer, inner))],
       ["the standard look when none is provided", Equal.equals(yield* current, Look.standard)],
       ["a draw given no look takes the one around it", around === "outer"],
       ["options.look wins over the look around the draw", given === Look.contrast.name]
     ]
-    return yield* checklist("lookOverrideComposition", checks)
+    return yield* checklist("lookOverrideComposition", claims)
   })

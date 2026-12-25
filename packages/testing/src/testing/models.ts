@@ -1,7 +1,7 @@
 /**
- * What a law takes and gives: random valid models of a type from its catalog (`arbitrary`), the options every law
- * takes (`LawOptions`, and `CheckOptions` for a plain law), and what one
- * that does not hold fails with (`LawError`), shared by every law of the group; a plain check gives a `LawResult`.
+ * What a law takes and gives: random valid models of a type from its catalog (`arbitrary`), the options a law takes
+ * (`CheckOptions`; `ModelOptions` over a type's models; `LawOptions` where it draws them), and what one that does not
+ * hold fails with (`LawError`), shared by every law of the group; a plain check gives a `LawResult`.
  *
  * `arbitrary` exposes `effect/Arbitrary`, which Effect 4 marks unstable.
  *
@@ -41,26 +41,11 @@ export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbit
   return fresh
 }
 
-/**
- * What a law checks, and how. A law checks the models given, else the type's guide example and then `runs` models
- * `arbitrary` draws from `seed`, growing to size 8, through `Arbitrary.checkEffect`: a failure shrinks to the smallest
- * model that still fails, and its result carries a `replay` token.
- */
-export interface LawOptions {
-  /** How many models a law draws; 50 unless given. */
+/** How a law is checked: how many draws, from which seed, or the one draw a replay token names. */
+export interface CheckOptions {
+  /** How many models, or values of its own, a law draws; 50 unless given. */
   readonly runs?: number | undefined
-  /** The widths the drawing laws draw at, besides the look's reading width; each law has its own unless given. */
-  readonly widths?: ReadonlyArray<number> | undefined
-  /** The look every law draws with, and `contrast` checks; `Look.standard` unless given. */
-  readonly look?: Look.Look | undefined
-  /** The models to check, salvaged first; absent, the type's guide example and `runs` models from `arbitrary`. */
-  readonly models?: ReadonlyArray<unknown> | undefined
-  /**
-   * The parts `fitSound` expects a mark for, narrower than the type's own word (`Diagram.Options.unmarked`, which it
-   * always heeds); absent, every other part.
-   */
-  readonly drawn?: ((part: Part.Ref, model: unknown) => boolean) | undefined
-  /** The seed the models are drawn from; 1 unless given, so a law checks the same models on every run. */
+  /** The seed they are drawn from; 1 unless given, so a law checks the same ones on every run. */
   readonly seed?: number | undefined
   /**
    * A failure's `replay` token: the law checks that one model again, and the steps that shrank it, in place
@@ -69,8 +54,29 @@ export interface LawOptions {
   readonly replay?: string | undefined
 }
 
-/** How a plain law is checked: how many draws (50), from which seed (1), or the one draw a replay token names. */
-export type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">
+/** How a law over a type's models is checked, and on which models. */
+export interface ModelOptions extends CheckOptions {
+  /** The models to check, salvaged first; absent, the type's guide example and `runs` models from `arbitrary`. */
+  readonly models?: ReadonlyArray<unknown> | undefined
+}
+
+/**
+ * What a law checks, and how. A law checks the models given, else the type's guide example and then `runs` models
+ * `arbitrary` draws from `seed`, growing to size 8, through `Arbitrary.checkEffect`: a failure shrinks to the smallest
+ * model that still fails, and its result carries a `replay` token. These are all the options there are, as `laws` and
+ * the laws of a type's drawing take them; a law that reads fewer takes fewer (`ModelOptions`, `CheckOptions`).
+ */
+export interface LawOptions extends ModelOptions {
+  /** The widths the drawing laws draw at, besides the look's reading width; each law has its own unless given. */
+  readonly widths?: ReadonlyArray<number> | undefined
+  /** The look every law of a drawing draws with, and `contrast` checks; `Look.standard` unless given. */
+  readonly look?: Look.Look | undefined
+  /**
+   * The parts `fitSound` expects a mark for, narrower than the type's own word (`Diagram.Options.unmarked`, which it
+   * always heeds); absent, every other part.
+   */
+  readonly drawn?: ((part: Part.Ref, model: unknown) => boolean) | undefined
+}
 
 /**
  * A law that does not hold: why, the first counterexample, the smallest one checking found, and a token that checks the

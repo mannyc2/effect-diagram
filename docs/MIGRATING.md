@@ -245,6 +245,11 @@ yield * Testing.laws(Parcel)
 `Testing.laws` runs every law and fails with all that do not hold, a reason each. `contrast` and `geometry` are plain
 functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
 
+A law takes the options it reads. `LawOptions` holds all of them, for `laws` and each law of a type's drawing; a law that
+reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a story's, most of `InteractionLaws`) takes
+`ModelOptions`, without `look`, `widths` and `drawn`; one that draws values of its own (`roundTrip`, `SceneLaws`,
+`MotionLaws`) takes `CheckOptions`: `runs`, `seed` and `replay`. In 3.0 these took every option and ignored the rest.
+
 ### Recordings and logs
 
 - Text logs are in Effect's own formats, with the trace's ids after the line, and `fiberId` for `fiber_id`.

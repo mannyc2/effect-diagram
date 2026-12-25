@@ -42,7 +42,7 @@ import { leakFree } from "../internal/testing/leakFree.ts"
 import { broken, brokenIf, check, given, overModelsWith } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
 import { edits } from "./edits.ts"
-import { arbitrary, type LawError, type LawOptions } from "./models.ts"
+import { arbitrary, type CheckOptions, type LawError, type LawOptions } from "./models.ts"
 import * as TestMotion from "./motion.ts"
 import { near, SHOWN } from "./motionClips.ts"
 
@@ -286,7 +286,7 @@ const HopsArbitrary = /*#__PURE__*/ Arbitrary.schema(Hops)
  * the end of the one before (`m.overlap`; a negative overlap is a gap), are placed alike grouped to the left
  * (`seq([seq([a, b]), c])`), to the right (`seq([a, seq([b, c])])`) or not at all.
  */
-export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const afterPreviousAssociative = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "afterPreviousAssociative",
     HopsArbitrary,
@@ -354,7 +354,7 @@ const FramesArbitrary = /*#__PURE__*/ Arbitrary.schema(Frames)
  * the times `Frames.stream` draws at), a seekable as long as frame `i`'s time has `i + 1` frames, its last at that time
  * and its middle one at its exact time, and one a thousandth of a ms longer `i + 2`, the last at its end.
  */
-export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const frameExactBoundaries = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "frameExactBoundaries",
     FramesArbitrary,
@@ -451,7 +451,7 @@ const ReadsArbitrary = /*#__PURE__*/ Arbitrary.schema(Reads)
  * a reverse go on as what they are built over carried on does. A loop reads the line again every `d` ms, `n` times
  * then its end; a loop of a loop of `m` and `n` reads as one of `m·n`, and a loop of an endless loop as that loop.
  */
-export const extrapolationModes = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const extrapolationModes = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "extrapolationModes",
     ReadsArbitrary,
@@ -501,7 +501,7 @@ const PaintsArbitrary = /*#__PURE__*/ Arbitrary.schema(Paints)
  * `d` ms, its props left to `auto`, measures its text as often as laying out its first frame alone does, however
  * many frames are read; its fill does change; and the timeline's manifest keeps `dynamic` false.
  */
-export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const paintOnlySignalsPrepareOnce = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "paintOnlySignalsPrepareOnce",
     PaintsArbitrary,
@@ -671,7 +671,7 @@ const PlaysArbitrary = /*#__PURE__*/ Arbitrary.schema(Plays)
  * closes before it settles ends `awaitSettled`; and once the scopes close, `FiberDiagnostics` finds no fiber they
  * started left.
  */
-export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const playerLifecycleAndZeroLeak = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "playerLifecycleAndZeroLeak",
     PlaysArbitrary,

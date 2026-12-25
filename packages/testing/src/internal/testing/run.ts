@@ -22,11 +22,14 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Schema from "effect/Schema"
-import { arbitrary, LawError, type LawOptions } from "../../testing/models.ts"
+import { arbitrary, type CheckOptions, LawError, type ModelOptions } from "../../testing/models.ts"
 import { isWideEvent } from "./tags.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
-export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
+export const given = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options: ModelOptions | undefined
+): ReadonlyArray<M> => {
   if (options?.models !== undefined) return Array.map(options.models, (m) => Diagram.salvage(diagram, m).model)
   const example = diagram.guide.example
   return Schema.is(diagram.schema)(example) ? [example] : []
@@ -38,7 +41,7 @@ export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions 
  */
 export const samples = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  options: LawOptions | undefined
+  options: ModelOptions | undefined
 ): Effect.Effect<ReadonlyArray<M>, Arbitrary.SampleError> => {
   const first = given(diagram, options)
   if (options?.models !== undefined) return Effect.succeed(first)
@@ -72,9 +75,19 @@ export const outcome = (law: string, broke: string | undefined, counterexample?:
 export const failed = (law: string, counterexample: unknown, message: string): Effect.Effect<never, LawError> =>
   Effect.fail(new LawError({ law, message, counterexample }))
 
-/** A law of plain checks: it fails with the first of `checks` that does not hold. */
-export const checklist = (law: string, checks: ReadonlyArray<readonly [string, boolean]>) =>
-  outcome(law, Option.getOrUndefined(Array.findFirst(checks, ([, ok]) => !ok))?.[0])
+/** What a law claims, whether that holds, and what was found where that says more than the claim. */
+export type Claim = readonly [claim: string, holds: boolean, found?: string]
+
+/** The first of `claims` that does not hold, and what was found in its place. */
+export const refuted = (claims: ReadonlyArray<Claim>): Option.Option<string> =>
+  Option.map(
+    Array.findFirst(claims, ([, holds]) => !holds),
+    ([claim, , found]) => `does not hold: ${claim}${found === undefined ? "" : ` (${found})`}`
+  )
+
+/** A law of plain claims: it fails with the first that does not hold. */
+export const checklist = (law: string, claims: ReadonlyArray<Claim>) =>
+  outcome(law, Option.getOrUndefined(refuted(claims)))
 
 const isLawError = /*#__PURE__*/ Schema.is(LawError)
 
@@ -112,9 +125,10 @@ export const countedBy = <K extends string, R>(
     const tally: Tally<K> = Record.map(whys, () => 0)
     return Effect.andThen(
       run(tally),
-      Effect.suspend(() =>
-        checklist(law, Array.map(Record.keys(whys), (k) => [`checked nothing: ${whys[k]}`, tally[k] > 0]))
-      )
+      Effect.suspend(() => {
+        const none = Array.findFirst(Record.keys(whys), (k) => tally[k] === 0)
+        return outcome(law, Option.getOrUndefined(Option.map(none, (k) => `checked nothing: ${whys[k]}`)))
+      })
     )
   })
 
@@ -200,7 +214,7 @@ export const check = <A, R>(
   models: Arbitrary.Arbitrary<A> | undefined,
   first: ReadonlyArray<A>,
   holds: Holds<A, R>,
-  options: LawOptions | undefined,
+  options: CheckOptions | undefined,
   type?: string
 ): Effect.Effect<void, LawError, R> => {
   const { replay, runs = 50, seed = 1 } = options ?? {}
@@ -225,9 +239,10 @@ export const check = <A, R>(
       )
     }
     if (models === undefined || (runs <= 0 && replay === undefined)) {
-      return yield* checklist(law, [
-        ["checked nothing: no model was given or decoded, and none was drawn", first.length > 0]
-      ])
+      return yield* outcome(
+        law,
+        first.length > 0 ? undefined : "checked nothing: no model was given or decoded, and none was drawn"
+      )
     }
     const result = yield* Arbitrary.checkEffect(models, property, {
       runs,
@@ -248,14 +263,14 @@ export const check = <A, R>(
 }
 
 /**
- * A law over a type's models: those given (`LawOptions.models`), salvaged; else its guide example, then the models
+ * A law over a type's models: those given (`ModelOptions.models`), salvaged; else its guide example, then the models
  * `arbitrary` draws.
  */
 export const overModels = <M, E, R>(
   law: string,
   diagram: Diagram.Diagram<M, E>,
   holds: Holds<M, R>,
-  options: LawOptions | undefined
+  options: ModelOptions | undefined
 ): Effect.Effect<void, LawError, R> =>
   check(
     law,
@@ -276,7 +291,7 @@ export const overModelsWith = <M, E, A, R>(
   extra: Arbitrary.Arbitrary<A>,
   first: A,
   holds: Holds<readonly [M, A], R>,
-  options: LawOptions | undefined
+  options: ModelOptions | undefined
 ): Effect.Effect<void, LawError, R> =>
   check<readonly [M, A], R>(
     law,

@@ -23,7 +23,7 @@ import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { arbitrary, type LawError, type LawOptions } from "../../testing/models.ts"
+import { arbitrary, type LawError, type ModelOptions } from "../../testing/models.ts"
 import { dist } from "./measure.ts"
 import { check, given, type Holds } from "./run.ts"
 import { isEdited } from "./tags.ts"
@@ -174,14 +174,14 @@ export const gated = /*#__PURE__*/ Effect.gen(function*() {
 /**
  * A law over a type's models, each with a value drawn for it (its edits, a gesture on it): the models `given` returns,
  * the `i`-th with the first value `extra` draws for it from seed `seed + i`, then `runs` pairs drawn, the value from
- * the model: the model one of those given (`LawOptions.models`), else one `arbitrary` draws.
+ * the model: the model one of those given (`ModelOptions.models`), else one `arbitrary` draws.
  */
 export const overModelsDrawn = <M, E, A, R>(
   law: string,
   diagram: Diagram.Diagram<M, E>,
   extra: (model: M) => Arbitrary.Arbitrary<A>,
   holds: Holds<readonly [M, A], R>,
-  options: LawOptions | undefined
+  options: ModelOptions | undefined
 ): Effect.Effect<void, LawError, R> =>
   Effect.gen(function*() {
     const seed = options?.seed ?? 1

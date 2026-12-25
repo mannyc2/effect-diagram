@@ -12,7 +12,7 @@ published on its own. `effect-diagram` re-exports it at the paths it always had,
 bun add @effect-diagram/drag@beta effect
 ```
 
-`effect` (~4.2.0) is a peer dependency.
+`effect` (~4.2.2) is a peer dependency.
 
 ## Entries
 

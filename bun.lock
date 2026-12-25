@@ -41,10 +41,10 @@
         "@effect-diagram/render": "workspace:*",
         "@effect-diagram/text": "workspace:*",
         "@effect-diagram/types": "workspace:*",
-        "@effect/platform-bun": "~4.2.0",
+        "@effect/platform-bun": "~4.2.2",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "apps/docs": {
@@ -77,7 +77,7 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/board": {
@@ -95,7 +95,7 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/cli": {
@@ -112,7 +112,7 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/core": {
@@ -129,14 +129,14 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/doc": {
       "name": "@effect-diagram/doc",
       "version": "3.0.0",
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/drag": {
@@ -148,7 +148,7 @@
         "@effect-diagram/scene": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/effect-diagram": {
@@ -173,7 +173,7 @@
         "@effect-diagram/types": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
         "elkjs": ">=0.10.0 <1",
       },
       "optionalPeers": [
@@ -187,7 +187,7 @@
         "@effect-diagram/doc": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/layout": {
@@ -198,7 +198,7 @@
         "@effect-diagram/scene": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
         "elkjs": ">=0.10.0 <1",
       },
       "optionalPeers": [
@@ -213,7 +213,7 @@
         "@effect-diagram/scene": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/motion": {
@@ -226,7 +226,7 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/render": {
@@ -240,7 +240,7 @@
       "peerDependencies": {
         "@resvg/resvg-js": "^2.6.2",
         "@resvg/resvg-wasm": "^2.6.2",
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
       "optionalPeers": [
         "@resvg/resvg-js",
@@ -254,7 +254,7 @@
         "@effect-diagram/doc": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/scene": {
@@ -265,7 +265,7 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/testing": {
@@ -285,14 +285,14 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/text": {
       "name": "@effect-diagram/text",
       "version": "3.0.0",
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
     "packages/types": {
@@ -308,7 +308,7 @@
         "@effect-diagram/text": "workspace:*",
       },
       "peerDependencies": {
-        "effect": "~4.2.0",
+        "effect": "~4.2.2",
       },
     },
   },

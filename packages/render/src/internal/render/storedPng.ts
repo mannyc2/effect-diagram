@@ -3,26 +3,10 @@
  * and the next one reads again (`Frames`' layers). Its rows are stored as they are (filter none) in deflate's stored
  * blocks, so writing it is a copy and two checksums, and reading it is a copy. Plain.
  */
-
-/** CRC-32 (ISO 3309) of each byte value, as PNG's chunks are checked. */
-const CRC = /*#__PURE__*/ (() => {
-  const table = new Uint32Array(256)
-  for (let n = 0; n < 256; n++) {
-    let c = n
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    table[n] = c >>> 0
-  }
-  return table
-})()
-
-// pattern-exception: PAT-04 — checksums over a picture's every byte (no Effect form: typed-array math)
-const crc = (bytes: Uint8Array, from: number, to: number): number => {
-  let c = 0xffffffff
-  for (let i = from; i < to; i++) c = (CRC[(c ^ (bytes[i] ?? 0)) & 0xff] ?? 0) ^ (c >>> 8)
-  return (c ^ 0xffffffff) >>> 0
-}
+import * as Crc32 from "effect/encoding/Crc32"
 
 /** Adler-32, as zlib checks what it holds: its sums folded every 5552 bytes, the most that cannot overflow. */
+// pattern-exception: PAT-04 — a checksum over a picture's every byte (no Effect form: typed-array math)
 const adler = (bytes: Uint8Array): number => {
   let a = 1
   let b = 0
@@ -63,7 +47,7 @@ export const stored = (width: number, height: number, rgba: Uint8Array): Uint8Ar
     view.setUint32(at, length)
     out.set(ASCII.encode(type), at + 4)
     fill(at + 8)
-    view.setUint32(at + 8 + length, crc(out, at + 4, at + 8 + length))
+    view.setUint32(at + 8 + length, Crc32.compute(out.subarray(at + 4, at + 8 + length)))
     at += 12 + length
   }
   chunk("IHDR", 13, (p) => {

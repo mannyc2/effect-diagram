@@ -754,14 +754,14 @@ const view = BoardView.make(board, { label: "Signup flow", plugins: [BoardView.p
 ## Install and support
 
 ```sh
-bun add effect-diagram effect             # effect ~4.2.0; the library needs nothing else
+bun add effect-diagram effect             # effect ~4.2.2; the library needs nothing else
 bun add @resvg/resvg-wasm                 # only to write PNGs
 bun add -d effect-diagram-cli             # the command line, on Bun; @effect/platform-bun comes with it
 ```
 
 |                        | 0.1.0-beta.0                                                 | now                                                                                                                                                                             |
 | ---------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Effect                 | `effect` ~4.1.7                                              | `effect` ~4.2.0, a peer                                                                                                                                                         |
+| Effect                 | `effect` ~4.1.7                                              | `effect` ~4.2.2, a peer                                                                                                                                                         |
 | Effect UI              | `@effect/ui`, a snapshot from pkg.pr.new, an optional peer   | inside `effect` 4.2 (`effect/ui`): nothing to install                                                                                                                           |
 | `@effect/platform-bun` | an optional peer, for the bins                               | a dependency of `effect-diagram-cli`, the command's own package (its bin imports it first); the library has none                                                                |
 | PNG                    | `@resvg/resvg-js` (native), an optional peer                 | `@resvg/resvg-wasm` (WASM), an optional peer                                                                                                                                    |

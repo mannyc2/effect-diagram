@@ -30,7 +30,9 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as RpcTest from "effect/rpc/RpcTest"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
@@ -46,6 +48,8 @@ const isPngDrawn = /*#__PURE__*/ drawnIs("Png")
 const isSvg = /*#__PURE__*/ drawnIs("Svg")
 const isScene = /*#__PURE__*/ drawnIs("Scene")
 const isParts = /*#__PURE__*/ drawnIs("Parts")
+
+const readProblems = Schema.decodeUnknownEffect(Schema.Struct({ problems: Schema.Array(Problem.Problem) }))
 
 const live = Agent.handlers.pipe(Layer.provideMerge(host))
 const client = RpcTest.makeClient(Agent.Verbs)
@@ -525,6 +529,49 @@ layer(host)("Agent.mcp via McpTest", (it) => {
         summary: "flowchart, 2 nodes, 1 edges, 0 groups: 0 errors, 1 warning " +
           "(first: unknown-field at /rply: rply is not a field; did you mean reply?)"
       })
+    }).pipe(Effect.provide(host)))
+
+  it.effect("a tool tells a mistake made at many places once, with its other places and every fix", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      // Fifty nodes of a shape that is none, half of them a misspelling, and two lines to a part that is not there.
+      const nodes = Array.makeBy(50, (i) => ({ id: `n${i}`, shape: i % 2 === 0 ? "rectangle" : "circl" }))
+      const edges = [{ from: "n0", to: "n1" }, { from: "n0", to: "zz" }, { from: "n1", to: "zz" }]
+      const diagram = { type: "flowchart", model: { nodes, edges } }
+      const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram }))
+      const at = (i: number) => `/nodes/n${i}/shape`
+      expect(checked?.result).toMatchObject({
+        ok: false,
+        summary: expect.stringMatching(/: 52 errors, 0 warnings /),
+        problems: [
+          {
+            code: "wrong-value",
+            at: at(0),
+            message: expect.stringMatching(/^"rectangle" is not one of .*; the same at 24 more places$/),
+            related: Array.makeBy(24, (i) => at(2 * i + 2))
+          },
+          {
+            code: "wrong-value",
+            at: at(1),
+            message: expect.stringMatching(/; the nearest is circle; the same at 24 more places$/),
+            related: Array.makeBy(24, (i) => at(2 * i + 3))
+          },
+          {
+            code: "dangling-ref",
+            at: "/edges/n0->zz/to",
+            message: "to names zz, which is no part of nodes or groups; the same at 1 more place",
+            related: ["/edges/n1->zz/to"]
+          }
+        ]
+      })
+      // One call of `edit` with a mistake's fix mends it at every place.
+      const { problems } = yield* readProblems(checked?.result)
+      const [edited] = yield* Stream.runCollect(yield* tools.handle("edit", { diagram, ops: Problem.fixes(problems) }))
+      expect(edited?.result).toMatchObject({ problems: [{ at: at(0), related: { length: 24 } }] })
+      // The verb gives one problem a place, as an editor marks them; what is sent of its answer tells it once.
+      const answer = yield* Agent.check({ diagram })
+      expect(answer.problems).toHaveLength(52)
+      expect(Result.getOrThrow(Agent.check.sent(answer)).json["problems"]).toHaveLength(3)
     }).pipe(Effect.provide(host)))
 
   it.effect("lists default and requested verbs and runs draw/check/moves in memory", () =>

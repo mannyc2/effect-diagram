@@ -76,6 +76,10 @@ library's own code.
   its first 80 characters, and names eight of more than 16 choices, as `expected` holds them all. Where a model has so
   many long names that are none that finding the nearest ids would take seconds, the last of them have neither
   `expected` nor `fix`, and get them once the others are mended.
+- **A tool's answer and the command's** tell a mistake made at many places once. Its problem is at the first of them,
+  says how many more there are, and holds their places in `related` and all their fixes in `fix`. A script that marks
+  each `at` reads `related` too. `Agent.check` and the other verbs as functions, the RPCs and `Diagram.problems` give
+  one problem a place, as before, and `summary` counts every one.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.

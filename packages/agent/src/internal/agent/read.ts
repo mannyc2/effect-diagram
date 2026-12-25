@@ -13,6 +13,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -49,6 +50,52 @@ export const dedupeProblems: (list: ReadonlyArray<Problem.Problem>) => ReadonlyA
   /*#__PURE__*/ Array.dedupeWith((a, b) =>
     a.at === b.at && a.code === b.code && a.severity === b.severity && a.message === b.message
   )
+
+/** Whether two problems with one message are one mistake. A name that is none lists other ids at each part: its own go. */
+const isSame = (a: Problem.Problem, b: Problem.Problem): boolean =>
+  a.code === b.code && a.severity === b.severity &&
+  (a.code === "dangling-ref" || Equal.equals(a.expected, b.expected))
+
+/** One problem for a mistake made at each of these places: at the first, the others in `related`, with every fix. */
+const merged = ([first, ...others]: Array.NonEmptyReadonlyArray<Problem.Problem>): Problem.Problem => {
+  if (others.length === 0) return first
+  const fix = Problem.fixes([first, ...others])
+  return {
+    ...first,
+    message: `${first.message}; the same at ${others.length} more ${others.length === 1 ? "place" : "places"}`,
+    related: Array.map(others, (p) => p.at),
+    ...(fix.length === 0 ? {} : { fix })
+  }
+}
+
+/**
+ * Problems as a model reads them, a mistake made at many places told once: fifty nodes with one shape that is none gave
+ * fifty times the 54 shapes there are. A problem that says its own places (a `span`, `related`) stays as it is.
+ */
+export const once = (problems: ReadonlyArray<Problem.Problem>): ReadonlyArray<Problem.Problem> => {
+  const all: Array<Array.NonEmptyArray<Problem.Problem>> = []
+  const byMessage = new Map<string, Array.NonEmptyArray<Problem.Problem>>()
+  for (const problem of problems) {
+    const isOwn = problem.span !== undefined || problem.related !== undefined
+    const same = isOwn ? undefined : byMessage.get(problem.message)
+    if (same !== undefined && isSame(same[0], problem)) {
+      if (Array.every(same, (p) => p.at !== problem.at)) same.push(problem)
+      continue
+    }
+    const places: Array.NonEmptyArray<Problem.Problem> = [problem]
+    all.push(places)
+    if (!isOwn) byMessage.set(problem.message, places)
+  }
+  return Array.map(all, merged)
+}
+
+const hasProblems = /*#__PURE__*/ Schema.is(
+  /*#__PURE__*/ Schema.Struct({ problems: /*#__PURE__*/ Schema.Array(Problem.Problem) })
+)
+
+/** An answer as a model reads it: what was `found` in its request before its own problems, each mistake once. */
+export const told = <A>(answer: A, found: ReadonlyArray<Problem.Problem> = []): A =>
+  hasProblems(answer) ? { ...answer, problems: once([...found, ...answer.problems]) } : answer
 
 /** A request's diagram, read: its type, its model in the JSON form, what reading it found, and the budget. */
 export interface Read {

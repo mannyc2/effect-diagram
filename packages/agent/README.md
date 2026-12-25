@@ -26,7 +26,8 @@ Every module is free of side effects (`sideEffects: false`); `internal/` is not 
 ## `Agent`
 
 The verbs. A diagram mistake is never a tool error: every verb succeeds with `problems`, so a model reads them as data
-and fixes them in its next call.
+and fixes them in its next call. A tool and the command tell a mistake made at many places once: at the first, with the
+others in `related` and the fixes of all in `fix`. A verb called as a function, or over RPC, gives one problem a place.
 
 | Verb         | What it does                                                                                        |
 | ------------ | --------------------------------------------------------------------------------------------------- |

@@ -56,7 +56,8 @@ export const instructions = `Draw diagrams with effect-diagram:
 in the line form and the problem codes.
 2. Write the diagram as line-form text (like the example), Mermaid, or {type, model} JSON.
 3. check it. Mistakes come back as problems, never errors: each has \`at\` (an id-pointer such as
-/edges/a->b/to) and often a \`fix\` patch to send through edit.
+/edges/a->b/to), \`related\` where the same is wrong at more places, and often a \`fix\` patch for all of
+them to send through edit.
 4. draw it as a png and look at it; \`widths\` shows how it re-forms in narrow rooms.
 5. edit with JSON Patch or line-form lines (one part per line, -key removes); send {ref} rather than the
 whole diagram again, and keep \`undo\` to step back.`

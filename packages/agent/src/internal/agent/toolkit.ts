@@ -26,6 +26,7 @@ import * as Struct from "effect/Struct"
 import { Refs, type Requirements, writeJson } from "./agentTypes.ts"
 import { animate, type Preview, previewed } from "./animate.ts"
 import { cast, filmPlan, filmSheet } from "./filmVerbs.ts"
+import { told } from "./read.ts"
 import type { Request, Sent, Verb as Described } from "./verb.ts"
 import { check, diff, draw, edit, guide, moves } from "./verbs.ts"
 
@@ -51,16 +52,15 @@ const counted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A => {
   return { ...answer, summary: `${String.slice(answer.summary, 0, -own.length)}${all}` }
 }
 
-/** An answer that says first what was `found` in its request: among its problems, or in `guide`'s advice. */
-const noted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A => {
-  if (found.length === 0) return answer
-  if (Predicate.hasProperty(answer, "problems") && Array.isArray(answer.problems)) {
-    return { ...counted(answer, found), problems: [...found, ...answer.problems] }
-  }
-  return Predicate.hasProperty(answer, "advice") && Predicate.isString(answer.advice)
+/** An answer as a model reads it, first what was `found` in its request: among its problems, or in `guide`'s advice. */
+const noted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A =>
+  found.length === 0
+    ? told(answer)
+    : Predicate.hasProperty(answer, "problems")
+    ? told(counted(answer, found), found)
+    : Predicate.hasProperty(answer, "advice") && Predicate.isString(answer.advice)
     ? { ...answer, advice: `${Problem.summary(found)}\n\n${answer.advice}` }
     : answer
-}
 
 /** What serves a verb (`run`): its Rpc, its tool, and the tool's handler over a host's services. */
 const served = <
@@ -112,7 +112,7 @@ const served = <
       Effect.suspend(() => {
         const { model, problems } = Data.problems(request, input)
         const found = Array.map(problems, unfixed)
-        return model === undefined ? Effect.succeed(refused(found)) : go(model, context?.toolCallId).pipe(
+        return model === undefined ? Effect.succeed(noted(refused(found), [])) : go(model, context?.toolCallId).pipe(
           Effect.map((answer) => noted(answer, found)),
           Effect.updateContext((call: Context.Context<never>) => Context.merge(host, call))
         )

@@ -9,6 +9,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { told } from "./read.ts"
 
 /** A verb's request, a struct: its fields are its tool's parameters and its subcommand's flags. */
 export type Request = Schema.Codec<unknown, unknown> & { readonly fields: Schema.Struct.Fields }
@@ -42,10 +43,10 @@ export interface Verb<Name extends string, P extends Request, A extends Schema.C
 
 const NO_BYTES = /*#__PURE__*/ new Uint8Array(0)
 
-/** An answer's Schema as what sends it (`Sent`). */
+/** An answer's Schema as what sends it (`Sent`), each mistake told once. */
 const sender = (result: Schema.Codec<unknown, unknown>) => {
   const encode = Schema.encodeUnknownResult(Schema.toCodecJson(result))
-  const jsonOf = (answer: unknown) => Result.map(encode(answer), (json) => (Predicate.isObject(json) ? json : {}))
+  const jsonOf = (answer: unknown) => Result.map(encode(told(answer)), (json) => (Predicate.isObject(json) ? json : {}))
   return (answer: unknown): Result.Result<Sent, Schema.SchemaError> => {
     if (!Predicate.hasProperty(answer, "png") || !Predicate.isUint8Array(answer.png)) {
       return Result.map(jsonOf(answer), (json) => ({ json }))

@@ -119,6 +119,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   a thousand such names were 10 MB of problems, and a minute's work where the ids are file paths. It lists the twenty
   nearest, in under a second. A `shape` that is none is told with eight of the 54 there are, as `expected` holds
   them all, and a long value by its first letters.
+- **A tool and the command tell a mistake made at many places once,** at the first, with the others in `related` and
+  every fix in `fix`. Fifty nodes with one shape that is none were 55,000 characters for a model to read, and are 2,800.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.

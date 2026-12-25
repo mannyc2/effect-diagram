@@ -252,9 +252,12 @@ const HAN = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\u3001-\\u303f\\u3099-\
 /** What a cut word takes no hyphen after. */
 const UNHYPHENATED = /*#__PURE__*/ (() => new RegExp(`[${HAN}\\p{sc=Hangul}]$`, "u"))()
 
-/** What no line ends after, and what none starts with: a mark on the character before it (`か` + U+3099) among them. */
+/**
+ * What no line ends after, and what none starts with: an ideographic space and a mark on the character before it
+ * (`か` + U+3099) among them.
+ */
 const OPENS = "(\\[{<\"'«‘“〈《「『【（｢"
-const CLOSES = "!\"'),./:;?\\]}«»–‘’“”…、。々〉》」』】・！），．：；？｡｣､･\\p{M}\\u200d\\u2060\\uff9e\\uff9f"
+const CLOSES = "!\"'),./:;?\\]}«»–‘’“”…、。々〉》」』】・！），．：；？｡｣､･\\u3000\\p{M}\\u200d\\u2060\\uff9e\\uff9f"
 
 const ends = (wide: string, ...ways: ReadonlyArray<string>): RegExp =>
   new RegExp(

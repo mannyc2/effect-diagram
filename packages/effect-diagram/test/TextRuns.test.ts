@@ -106,6 +106,23 @@ describe("where a line ends", () => {
     expect(linesOf("재밌다ㅋㅋ", 45)).toEqual(["재밌다ㅋㅋ"])
   })
 
+  it("starts no line with an ideographic space or a half-width closing sign, in a label or a paragraph", () => {
+    for (const wrap of ["balance", "fill"] as const) {
+      // 東京　太郎 at two characters a line: the space stays with 京, so 東 has a line to itself.
+      expect(linesOf("東京\u{3000}太郎", 20, { wrap })).toEqual(["東", "京\u{3000}", "太郎"])
+      // ｱ｢ｲ｣､ｳ｡ at four: ｲ with all three of its signs, and ｳ with its full stop.
+      expect(linesOf("ｱ｢ｲ｣､ｳ｡", 40, { wrap })).toEqual(["ｱ", "｢ｲ｣､", "ｳ｡"])
+    }
+  })
+
+  it("starts no line of a paragraph with a mark on the character before it, which takes no room", () => {
+    const text = "か\u{3099}き\u{3099}"
+    // Counted as characters, marks too, three a line: か and its mark, and き only with its own.
+    expect(Text.wrap({ text, font, maxWidth: 3, wrap: "fill" }, String.length)).toEqual(["か\u{3099}", "き\u{3099}"])
+    // In a font, two letters of 10 px.
+    expect(measure({ text, font }).width).toBe(20)
+  })
+
   it("keeps the spaces typed inside a line, and leaves out those at its end", () => {
     // Two spaces are 10 px: a  b is 30, and with c 45.
     const box = measure({ text: "a  b  c", font, maxWidth: 40, wrap: "fill" })

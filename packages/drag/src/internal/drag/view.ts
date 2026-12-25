@@ -15,6 +15,7 @@ import { missedAt, snappedOf } from "./glide.ts"
 import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
 import {
   type Active,
+  copiedId,
   type Display,
   grabIn,
   heldAt,
@@ -71,27 +72,33 @@ const movedBy = (scene: Scene.Scene, mk: Mark, d: Point): Mark => {
   return own === undefined ? mk : Scene.move(mk, own)
 }
 
+/**
+ * Which of a scene's marks draw one of some parts: those of that part, and the copies a blend made of them, which draw
+ * no part of their own (`copiedId`).
+ */
+const drawing = (scene: Scene.Scene, parts: ReadonlyArray<string>): (mk: Mark) => boolean => {
+  const own = (mk: Mark) => mk.part !== undefined && parts.includes(mk.part)
+  const ids = new Set(Array.map(Array.filter(scene.marks, own), (mk) => mk.id))
+  return (mk) => own(mk) || (mk.part === undefined && ids.has(copiedId(mk.id)))
+}
+
 /** Moves some parts' marks (their labels and heads too) so each is drawn a delta further on (`movedBy`). */
-const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene =>
-  (d.x === 0 && d.y === 0) || parts.length === 0
-    ? scene
-    : {
-      ...scene,
-      marks: Array.map(
-        scene.marks,
-        (mk) => (mk.part !== undefined && parts.includes(mk.part) ? movedBy(scene, mk, d) : mk)
-      )
-    }
+const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene => {
+  if ((d.x === 0 && d.y === 0) || parts.length === 0) return scene
+  const draws = drawing(scene, parts)
+  return { ...scene, marks: Array.map(scene.marks, (mk) => (draws(mk) ? movedBy(scene, mk, d) : mk)) }
+}
 
 /**
  * Some parts' marks drawn after every other mark, each kept in its order: a drawing paints its marks in the scene's
  * order, so a part on the pointer shows over the state behind it (`Drag.withFloating`).
  */
 const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene => {
-  // One pass a frame: every frame of a floating or varied part is drawn through here.
+  // Two passes a frame: every frame of a floating or varied part is drawn through here.
+  const draws = drawing(scene, parts)
   const marks: Array<Mark> = []
   const over: Array<Mark> = []
-  for (const mk of scene.marks) (mk.part !== undefined && parts.includes(mk.part) ? over : marks).push(mk)
+  for (const mk of scene.marks) (draws(mk) ? over : marks).push(mk)
   if (over.length === 0) return scene
   for (const mk of over) marks.push(mk)
   return { ...scene, marks }

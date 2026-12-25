@@ -10,6 +10,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as String from "effect/String"
 import type { Choice, FeelConfig, Grab } from "./dragTypes.ts"
 import { type Zone, zoneRound } from "./hull.ts"
 import {
@@ -399,6 +400,12 @@ export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
 
 /** A part's main mark (`mainMarks`). */
 export const mainMark = (scene: Scene.Scene, part: string): Mark | undefined => mainMarks(scene).get(part)
+
+/**
+ * The id of the mark a blend's copy was made of: `Morph.blend` draws a key whose marks do not turn into one another as
+ * both, the lighter as a copy that draws no part, named `id~1`, `id~2` and on. Any other id as it is.
+ */
+export const copiedId = (id: string): string => String.replace(id, /(?:~\d+)+$/, "")
 
 const zoneCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Zone | undefined>>()
 

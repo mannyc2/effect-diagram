@@ -5,7 +5,8 @@
  * chain's switch and a rebase each go on from a press of their own at the pointer, and the offset carries through
  * both. Worked by hand on a line from (100, 50) to (200, 50), pressed at (103, 54): its from-end, 5 px off (3 right,
  * 4 down), so the end is drawn at the pointer less (3, 4). And a render landing under a floating part at rest fades in
- * where the part was shown, as any render landing at rest does (spec 04 §4.1 law 2: no mark jumps at rest).
+ * where the part was shown, as any render landing at rest does (spec 04 §4.1 law 2: no mark jumps at rest). Where a
+ * blend draws the part as two marks, both are held.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -15,7 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { sample } from "./slider.ts"
+import { KNOB, knobAt, moveTo, pressAt, sample, type Slider, slider, TAG, taggedAt } from "./slider.ts"
 
 /** Where a line's from-end is drawn along y = 50 (its to-end 100 px right of it), and a node it does not hold. */
 interface Line {
@@ -181,5 +182,36 @@ describe("Drag session: a floating part", () => {
         Option.some([AT, AT]),
         Option.some([NONE, AT])
       ])
+    }))
+
+  it.effect("holds every copy a between's blend draws of the part on the pointer, over the rest", () =>
+    Effect.gen(function*() {
+      // The slider's knob, its edge solid at 50 and dashed at 150: marks no blend turns into one another, so it draws
+      // both, the lighter as a copy (`knob~1`) that draws no part. The tag, at 200, comes after the knob.
+      const edgedAt = ({ value }: Slider): Scene.Scene => {
+        const scene = taggedAt({ value, tag: 200 })
+        const paint = { stroke: "#111111", ...(value === 150 && { dash: [2, 2] }) }
+        return { ...scene, marks: Array.map(scene.marks, (mark) => (mark.part === KNOB ? { ...mark, paint } : mark)) }
+      }
+      const states = Array.map([50, 150], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) }))
+      const target = slider({
+        spec: () => Drag.withFloating(Drag.between(states)),
+        render: (state) => Effect.succeed(edgedAt(state))
+      })
+      const s = yield* Drag.start(target, { ...pressAt(50), scene: edgedAt({ value: 50 }) })
+      // The pointer rests at (90, 80) for 320 ms, both states faded in: 0.4 of the way from 50 to 150, where the blend
+      // draws the knob's box from (85, 45), and 30 px under it. Held, the knob and its copy are drawn from (85, 75),
+      // after the tag, whose box is from (195, 15).
+      yield* Effect.forEach(Array.range(1, 20), (seq) => moveTo(s, 90, 80, seq), { concurrency: 1, discard: true })
+      const { scene } = yield* s.latest
+      expect(Array.map(scene.marks, (mark) => ({ id: mark.id, ...Scene.bounds([mark]) }))).toEqual(
+        Array.map([[TAG, 195, 15], [KNOB, 85, 75], [`${KNOB}~1`, 85, 75]] as const, ([id, x, y]) => ({
+          id,
+          x: expect.closeTo(x, 6),
+          y: expect.closeTo(y, 6),
+          width: expect.closeTo(10, 6),
+          height: expect.closeTo(10, 6)
+        }))
+      )
     }))
 })

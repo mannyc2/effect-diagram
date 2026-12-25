@@ -10,7 +10,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
-import { grabIn, heldAt, type Hold, hyp, type Memory } from "./memory.ts"
+import { copiedId, grabIn, heldAt, type Hold, hyp, type Memory } from "./memory.ts"
 
 /** How long the marks an edit moved take to get where they go, ms. */
 export const REFLOW_MS = 150
@@ -68,7 +68,8 @@ const asTheirs = (mark: Scene.Mark, theirs: Scene.Mark): Scene.Mark => ({
  * (`Morph.between`: geometry in a straight line, a mark only one of them has fading), the held part's marks as `to`
  * draws them throughout, where the blend first draws the held part; `to` itself once there. A mark is its id, so where
  * a scene numbers its marks by place (as `Visual` does) and an edit reorders the parts, an id `to` gives the held part
- * is the held part's from the first frame, and one the held part had that `to` gives another part is that part's.
+ * is the held part's from the first frame, and one the held part had that `to` gives another part is that part's. A
+ * copy the blend made of a held mark (`copiedId`) is left out with it.
  */
 export const reflowed = (from: Scene.Scene, to: Scene.Scene, part: string, progress: number): Scene.Scene => {
   if (progress >= 1) return to
@@ -79,7 +80,8 @@ export const reflowed = (from: Scene.Scene, to: Scene.Scene, part: string, progr
   const others: Array<Scene.Mark> = []
   let at: number | undefined
   for (const mark of mixed.marks) {
-    const heldId = heldIds.has(mark.id)
+    const copied = mark.part === undefined && !theirs.has(mark.id)
+    const heldId = heldIds.has(copied ? copiedId(mark.id) : mark.id)
     if (!heldId && mark.part !== part) {
       others.push(mark)
       continue

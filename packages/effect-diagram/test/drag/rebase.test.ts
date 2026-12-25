@@ -8,7 +8,8 @@
  * the slider with a tag beside the knob that an edit moves: the scene on screen stays till the new epoch's render of
  * what is shown lands, the held part under the pointer; then the marks the edit moved ease there over 150 ms of the
  * drag's time, by the `Clock` where no sample comes (a tick a frame) and by the samples' time where the clock stands
- * still (as m2-feel's laws drive a drag). The reflow holds nothing unsettled: the drag settles once no render runs.
+ * still (as m2-feel's laws drive a drag), the held part drawn as the edit has it from the first of them. The reflow
+ * holds nothing unsettled: the drag settles once no render runs.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -237,6 +238,39 @@ describe("Drag session: what a rebase shows", () => {
         ...Array.map(Array.range(0, 9), (k) => ({ knob: 145, tag: 195 + 8 * k, settled: true })),
         { knob: 145, tag: 270, settled: true }
       ])
+    }))
+
+  it.effect("draws the held part once, as the edit has it, where the edit dashes its edge while the tag eases", () =>
+    Effect.gen(function*() {
+      // The knob's edge is solid while the tag is at 200, and dashed once the edit moves the tag to 275: marks no blend
+      // turns into one another, so it draws both, the lighter as a copy (`knob~1`).
+      const edgedAt = (state: Tagged): Scene.Scene => {
+        const scene = taggedAt(state)
+        const paint = { stroke: "#111111", ...(state.tag === 275 && { dash: [2, 2] }) }
+        return { ...scene, marks: Array.map(scene.marks, (mark) => (mark.part === KNOB ? { ...mark, paint } : mark)) }
+      }
+      const target = tagged({ render: (state) => Effect.succeed(edgedAt(state)) })
+      const s = yield* Drag.start(target, { ...pressed, scene: edgedAt(pressed.state) })
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      yield* restAt(s, 150, 2)
+      yield* s.rebase(edited, edgedAt(edited))
+      yield* s.awaitSettled
+      // While the tag eases from 195 to 270, 8 px a tick, the knob is the edit's alone, dashed from the first frame: no
+      // copy of the solid one fades out over it.
+      const read = (p: Drag.Preview<Tagged>) => ({
+        dashes: Array.map(p.scene.marks, (mark) => [mark.id, mark.paint?.dash]),
+        tag: boxes(p).tag
+      })
+      const eased = [read(yield* s.latest)]
+      for (let tick = 1; tick <= 9; tick++) {
+        yield* TestClock.adjust(16)
+        eased.push(read(yield* s.latest))
+      }
+      expect(eased).toEqual(Array.map(Array.range(0, 9), (tick) => ({
+        dashes: [[KNOB, [2, 2]], [TAG, undefined]],
+        tag: 195 + 8 * tick
+      })))
     }))
 
   it.effect("keeps a between's blend on screen till its members' fresh renders carry it, never the edit's scene", () =>

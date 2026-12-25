@@ -27,6 +27,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 import { hand, spend } from "./hand.ts"
@@ -259,6 +260,33 @@ describe("Diagram.check and Diagram.problems", () => {
       ])
     }))
 
+  it("lists the twenty ids nearest a name that is none, the nearest first; all in turn when there are no more", () => {
+    const nodes = Array.map(["db", ...Array.makeBy(40, (i) => `worker-${i}`), "authentication"], (id) => ({ id }))
+    const expectedOf = (nodes: ReadonlyArray<{ readonly id: string }>) =>
+      Diagram.problems(Flowchart, { nodes, edges: [{ from: "db", to: "auth-service" }] })[0]?.expected
+    // By hand: auth-service is 9 edits from authentication, 10 or more from a worker and all 12 of its letters from db.
+    const listed = expectedOf(nodes)
+    expect(Array.isArray(listed) ? [listed.length, listed[0], listed.includes("db")] : listed)
+      .toEqual([20, "authentication", false])
+    expect(expectedOf([{ id: "db" }, { id: "authentication" }])).toEqual(["db", "authentication"])
+  })
+
+  it("compares only so many letters for the nearest ids: a name that takes more is told with no ids and no fix", () => {
+    // Ten thousand letters against as many are a hundred million pairs, some 0.3 s; the short name after them is found.
+    const as = String.repeat("a", 10_000)
+    const bs = String.repeat("b", 10_000)
+    const [long, short] = Diagram.problems(Flowchart, {
+      nodes: [{ id: "check" }, { id: as }],
+      edges: [{ from: "check", to: bs }, { from: "check", to: "chekc" }]
+    })
+    expect([long?.code, long?.expected, long?.fix]).toEqual(["dangling-ref", undefined, undefined])
+    expect(short).toMatchObject({
+      code: "dangling-ref",
+      expected: ["check", as],
+      fix: [{ op: "replace", value: "check" }]
+    })
+  })
+
   it("offers a one-letter name no retarget: one edit is the whole of it, so its fix removes the edge (G6's input)", () => {
     // c is one edit from a and from b alike, and that edit is all of c: a misspelling of neither. Its fix was
     // "retargets c to a, the nearest id", and every fix applied left an edge b → a that nobody wrote.
@@ -317,6 +345,13 @@ describe("Diagram.check and Diagram.problems", () => {
     expect(line?.fix).toBeUndefined()
     const [legend] = Diagram.problems(Pie, { slices: [{ label: "a", value: 1 }], legend: "lft" })
     expect(fixOf(legend)).toEqual([["/legend", "left"]])
+    // Of many choices the message names eight, as `expected` holds them all, and of a long value its first letters.
+    const shapes = [{ id: "a", shape: "rectangle" }, { id: "b", shape: String.repeat("x", 500) }]
+    const [far, long] = Diagram.problems(Flowchart, { nodes: shapes, edges: [] })
+    const eight = "box, round, stadium, diamond, hexagon, circle, cylinder, parallelogram and 46 more"
+    expect(far?.message).toBe(`"rectangle" is not one of ${eight}`)
+    expect(long?.message).toBe(`"${String.repeat("x", 78)}… is not one of ${eight}`)
+    expect(far?.expected).toHaveLength(54)
   })
 
   it.effect("fails too-large past maxParts and checks no further", () =>

@@ -16,6 +16,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as String from "effect/String"
 import * as Kernel from "../../Kernel.ts"
 import * as Part from "../../Part.ts"
 import * as Problem from "../../Problem.ts"
@@ -84,13 +85,25 @@ export const error = (code: Problem.Problem["code"], at: string, message: string
 /** A failed result with one `wrong-value` problem. */
 export const wrong = (at: string, message: string) => Result.fail(Problem.invalid([error("wrong-value", at, message)]))
 
+/** A value as a message quotes it: its first letters, as who reads the message has the value. */
+const shown = (value: unknown): string => {
+  const said = value === undefined ? "nothing" : Formatter.format(value)
+  return said.length > 80 ? `${String.slice(said, 0, 79)}…` : said
+}
+
+/** Names as a message lists them: a list too long to read by its first few, as `expected` holds them all. */
+const listed = (names: ReadonlyArray<string>): string =>
+  names.length > 16
+    ? `${Array.join(Array.take(names, 8), ", ")} and ${names.length - 8} more`
+    : Array.join(names, ", ")
+
 /**
  * A value none of the choices: the choices, and as the fix the nearest within `Keys.suggest`'s reach (a misspelling);
  * past it no fix, as a dangling name has no retarget there: a far choice is a guess.
  */
 const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Problem.Problem => {
   const names = Array.map(choices, (c) => globalThis.String(c))
-  const said = `${value === undefined ? "nothing" : Formatter.format(value)} is not one of ${Array.join(names, ", ")}`
+  const said = `${shown(value)} is not one of ${listed(names)}`
   return Option.match(Predicate.isString(value) ? Keys.suggest(value, names) : Option.none(), {
     onNone: () => error("wrong-value", at, said, { expected: names }),
     onSome: (name) =>
@@ -321,12 +334,23 @@ const danglingIn = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>) 
   return Array.filter(Keys.references(cat.refs, doc), isDangling)
 }
 
+/** How many ids a dangling name's problem lists, the nearest where there are more: each listed every id of the model. */
+const LISTED = 20
+
+/**
+ * How many pairs of letters are compared for the ids nearest a model's dangling names, some 0.2 s of work: a thousand
+ * names of eighty letters against as many ids took 13 s.
+ */
+const COMPARED = 5e7
+
 /**
  * Each reference that names no part. It retargets to its nearest id only within `reach` edits (by default
- * `Keys.suggest`'s: a third of its length, none for one letter); past it, its fix is salvage's removal.
+ * `Keys.suggest`'s: a third of its length, none for one letter); past it, its fix is salvage's removal. Past `COMPARED`
+ * a name is told with no ids and no fix, as a removal would be a guess: it gets them once those before it are mended.
  */
-const dangling = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>, decodes: Decodes, reach?: number) =>
-  Array.map(danglingIn(cat, doc, all), (ref): Problem.Problem => {
+const dangling = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>, decodes: Decodes, reach?: number) => {
+  const nearest = Keys.finder(LISTED, COMPARED)
+  return Array.map(danglingIn(cat, doc, all), (ref): Problem.Problem => {
     const { e, i, path, site, v } = ref
     const from = Option.getOrUndefined(Array.findFirst(all, (k) => k.coll.key === site.from))
     // A reference to its own collection does not retarget to the part that holds it.
@@ -339,9 +363,13 @@ const dangling = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>, de
       Option.filter(Predicate.isString),
       Option.getOrUndefined
     )
-    const near = Keys.suggest(v, candidates, { avoid, most: reach })
     const part = [site.from, from?.tokens[i] ?? i]
     const there = Keys.pointer([...part, ...path])
+    const field = Array.join(Array.filter(site.at, (t) => t !== "*"), ".")
+    const said = `${field} names ${v}, which is no part of ${Array.join(site.to, " or ")}`
+    const expected = nearest(v, candidates)
+    if (Option.isNone(expected)) return error("dangling-ref", there, said)
+    const near = Keys.suggest(v, expected.value, { avoid, most: reach })
     const fix = Option.match(near, {
       onSome: (to): PlainPatch.Operation => ({
         op: "replace",
@@ -355,10 +383,9 @@ const dangling = (cat: Part.Catalog, doc: unknown, all: ReadonlyArray<Keyed>, de
         return { op: "remove", path: Keys.pointer([...part, ...gone]), description }
       }
     })
-    const field = Array.join(Array.filter(site.at, (t) => t !== "*"), ".")
-    const said = `${field} names ${v}, which is no part of ${Array.join(site.to, " or ")}`
-    return error("dangling-ref", there, said, { expected: candidates, fix: [fix] })
+    return error("dangling-ref", there, said, { expected: expected.value, fix: [fix] })
   })
+}
 
 /** How many parts the input holds: every element of every collection. */
 const parts = (cat: Part.Catalog, doc: unknown): number =>

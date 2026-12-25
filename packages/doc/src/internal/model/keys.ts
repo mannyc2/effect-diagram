@@ -311,12 +311,20 @@ export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: S
   })
 
 /**
- * Edit distance, for "the nearest id" in fixes: insertions, deletions, substitutions and swaps of two neighbours, one
- * edit each (optimal string alignment, as rustc's suggestions count). Exits early past `cap`.
+ * Two texts, the shorter first, without what both begin with and both end with, which costs no edit: ids are often
+ * paths.
  */
-export const distance = (a: string, b: string, cap = Infinity): number => {
-  if (a === b) return 0
-  if (Math.abs(a.length - b.length) > cap) return cap + 1
+const apart = (one: string, other: string): readonly [string, string] => {
+  const [a, b] = one.length < other.length ? [one, other] : [other, one]
+  let from = 0
+  while (from < a.length && a[from] === b[from]) from++
+  let to = 0
+  while (to < a.length - from && a[a.length - 1 - to] === b[b.length - 1 - to]) to++
+  return [String.slice(a, from, a.length - to), String.slice(b, from, b.length - to)]
+}
+
+/** The edits between two texts no further than `cap` apart in length; past `cap`, one more than it. */
+const edits = (a: string, b: string, cap: number): number => {
   let last: Array<number> = []
   let row: Array<number> = Array.makeBy(b.length + 1, (i) => i)
   for (let i = 1; i <= a.length; i++) {
@@ -334,6 +342,47 @@ export const distance = (a: string, b: string, cap = Infinity): number => {
     row = next
   }
   return row[b.length] ?? 0
+}
+
+/**
+ * Edit distance, for "the nearest id" in fixes: insertions, deletions, substitutions and swaps of two neighbours, one
+ * edit each (optimal string alignment, as rustc's suggestions count). Exits early past `cap`.
+ */
+export const distance = (a: string, b: string, cap = Infinity): number =>
+  Math.abs(a.length - b.length) > cap ? cap + 1 : edits(...apart(a, b), cap)
+
+/** How many letters of a text are among some letters. */
+const lettersIn = (letters: ReadonlySet<string>, text: string): number => {
+  let n = 0
+  for (let i = 0; i < text.length; i++) if (letters.has(text[i] ?? "")) n++
+  return n
+}
+
+/**
+ * A finder of near names with an end to its work: for each name the `most` candidates fewest edits from it, the nearest
+ * first and ties in turn, or all of them as they come when there are no more. It compares `pairs` pairs of letters in
+ * all, and has none for a name that would take more.
+ */
+export const finder = (most: number, pairs: number) => {
+  let left = pairs
+  return (name: string, candidates: ReadonlyArray<string>): Option.Option<ReadonlyArray<string>> => {
+    const best: Array<{ readonly id: string; readonly far: number }> = []
+    const letters = new Set(String.split(name, ""))
+    for (const id of candidates) {
+      const cap = (best[most - 1]?.far ?? Infinity) - 1
+      // Each letter of the longer text that has none like it in the other costs an edit: most ids are that far.
+      if (Math.max(name.length, id.length) - Math.min(name.length, lettersIn(letters, id)) > cap) continue
+      const [a, b] = apart(name, id)
+      if (a.length * b.length > left) return Option.none()
+      left -= a.length * b.length
+      const far = edits(a, b, cap)
+      if (far > cap) continue
+      const at = Array.findFirstIndex(best, (b) => b.far > far)
+      best.splice(Option.getOrElse(at, () => best.length), 0, { id, far })
+      if (best.length > most) best.pop()
+    }
+    return Option.some(candidates.length > most ? Array.map(best, ({ id }) => id) : candidates)
+  }
 }
 
 /**

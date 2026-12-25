@@ -57,7 +57,10 @@ export const Problem = /*#__PURE__*/ Schema.Struct({
   severity: Severity,
   at: Schema.String,
   message: Schema.String,
-  /** What would fit: a JSON Schema fragment, an engine name, a width; for `scrolls`, `{ room, needs, overflow }` px. */
+  /**
+   * What would fit: a JSON Schema fragment, the choices there are, the ids nearest a name that is none (twenty at most),
+   * an engine name, a width; for `scrolls`, `{ room, needs, overflow }` px.
+   */
   expected: /*#__PURE__*/ Schema.optionalKey(Schema.Json),
   fix: /*#__PURE__*/ Schema.optionalKey(PatchSchema.Patch),
   /** Where in source text, when the model came from text. */

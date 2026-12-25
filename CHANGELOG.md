@@ -115,6 +115,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   every line that names it, so a flowchart of such nodes was drawn empty. The field is left out alone, and the part only
   where the field must be there. Nor does a message go that ends an activation nobody began: the fix that a type's own
   check gives is taken. A thousand such nodes also took 17 s to check, and take 0.1 s.
+- **What the checker says is short, and soon said.** The problem of a name that is no part listed every id of the model:
+  a thousand such names were 10 MB of problems, and a minute's work where the ids are file paths. It lists the twenty
+  nearest, in under a second. A `shape` that is none is told with eight of the 54 there are, as `expected` holds
+  them all, and a long value by its first letters.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.

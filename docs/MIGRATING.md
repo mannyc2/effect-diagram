@@ -71,6 +71,11 @@ library's own code.
   "rectangle" was drawn empty. Where a type's own check finds a mistake and gives its fix (a message that ends an
   activation nobody began), the fix is taken and the part stays. The problems are the same. A top field gone wrong is
   left out too, where it took the value of the type's example.
+- **Problems are shorter.** Where a model has more than twenty ids, the `expected` of a name that is no part
+  (`dangling-ref`) holds the twenty nearest it, the nearest first; it held them all. A message quotes a wrong value by
+  its first 80 characters, and names eight of more than 16 choices, as `expected` holds them all. Where a model has so
+  many long names that are none that finding the nearest ids would take seconds, the last of them have neither
+  `expected` nor `fix`, and get them once the others are mended.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.

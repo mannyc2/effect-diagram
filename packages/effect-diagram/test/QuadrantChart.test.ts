@@ -286,6 +286,26 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       expect(codes(problems)).toContain("unmet")
     }))
 
+  it.effect("reads several sizes in turn, as the engines do, and says one out of bounds of the rule that asks it", () =>
+    Effect.gen(function*() {
+      const sized = (...sizes: ReadonlyArray<Partial<Record<"aspect" | "height" | "minWidth" | "width", number>>>) => {
+        const rules = Array.map(sizes, (asks) => ({ _tag: "Size", targets: ["quadrantChart"], ...asks }) as const)
+        return Effect.map(draw({ ...two, layout: { rules } }), ({ problems, scene }) => ({
+          size: [scene.width, scene.height],
+          said: Array.map(Array.filter(problems, (p) => String.startsWith(p.at, "/layout")), (p) => [p.at, p.message])
+        }))
+      }
+      // The chart is 500 by 500 by itself. A later width drops the least one before it, and the height keeps the shape.
+      expect(yield* sized({ minWidth: 300 }, { width: 200 })).toEqual({ size: [200, 200], said: [] })
+      // A later aspect makes the height anew, 300 / 2; an earlier one made it 500 / 2, which a later width leaves.
+      expect(yield* sized({ width: 300, height: 200 }, { aspect: 2 })).toEqual({ size: [300, 150], said: [] })
+      expect(yield* sized({ aspect: 2 }, { width: 300 })).toEqual({ size: [300, 250], said: [] })
+      // No side is over 4,000 px. The rule beside it holds, and is not the one to mend.
+      const said = [["/layout/rules/0", "the Size rule is not met: 99999 is held to 4000"]]
+      expect(yield* sized({ height: 99_999 }, { width: 300 })).toEqual({ size: [300, 4000], said })
+      expect((yield* sized({ width: 99_999 }, { height: 200 })).said).toEqual(said)
+    }))
+
   it.effect("reports a rule it does not honour and an engine that is not its own", () =>
     Effect.gen(function*() {
       const { problems } = yield* draw({

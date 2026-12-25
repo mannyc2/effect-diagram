@@ -158,6 +158,19 @@ export const painter = (m: Look.Metrics, out: Array<Scene.Mark>) => {
   }
 }
 
+/** A side's length as a `Size` has it, and that rule: it is told where the side cannot be so long. */
+interface Side {
+  readonly px: number
+  readonly by: Layout.Asked
+}
+/** What the `Size`s of one thing have asked so far: its width, the least it may be, and its height. */
+interface Sides {
+  readonly least: number
+  readonly width?: Side | undefined
+  readonly height?: Side | undefined
+}
+const UNSIZED: Sides = { least: 0 }
+
 /** The author's rules as a type answers them: each one's targets as part keys, those it cannot honour or meet said. */
 const answered = (
   type: string,
@@ -238,10 +251,11 @@ const answered = (
       return [x + dx, y + dy]
     },
     /**
-     * How large something is: what the author's `Size`s of it say, the later for a side both do, else its own size, a
-     * width of at most `widest`.
-     * A side the rule leaves out keeps the shape, or its own length when the sides are `free`; an `aspect` sets the
-     * height it leaves out, and a `minWidth` is what it is at least, with room for it or not.
+     * How large something is: what the author's `Size`s of it say, else its own size, a width of at most `widest`. They
+     * are read in turn, as the engines read them: a later `width` drops the `minWidth` before it, and a later `aspect`
+     * makes the height anew. A side no rule gives keeps the shape, or its own length when the sides are `free`; an
+     * `aspect` sets the height its rule leaves out, and a `minWidth` is what it is at least, with room for it or not. A
+     * side out of bounds is said of the rule that gives it.
      */
     size: (
       target: string,
@@ -252,19 +266,22 @@ const answered = (
       Array.match(Array.map(of("Size", target), (a) => a.rule), {
         onEmpty: () => [w, h],
         onNonEmpty: (sizes) => {
-          const rule = Array.reduce(sizes, sizes[0], (all, r) => ({ ...all, ...r }))
-          const { aspect, height, minWidth = 0, width } = rule
-          const shaped = held(rule, width ?? (free || height === undefined ? w : (w * height) / h), [
-            Math.min(lo, widest),
-            widest
-          ])
-          const wide = Math.max(shaped, minWidth)
-          const tall = aspect !== undefined && aspect > 0
-            ? wide / aspect
-            : free || width === undefined
-            ? h
-            : (h * width) / w
-          return [wide, held(rule, height ?? tall, [lo, hi])]
+          const across: At = [Math.min(lo, widest), widest]
+          const { height, least, width } = Array.reduce(sizes, UNSIZED, (was, rule): Sides => {
+            const { aspect = 0, minWidth = 0 } = rule
+            const sized = rule.width === undefined
+              ? { least: Math.max(was.least, minWidth), width: was.width }
+              : { least: minWidth, width: { px: rule.width, by: rule } }
+            if (rule.height !== undefined) return { ...sized, height: { px: rule.height, by: rule } }
+            if (!(aspect > 0)) return { ...sized, height: was.height }
+            const from = sized.width ?? { px: w, by: rule }
+            const wide = Math.max(Number.clamp(from.px, { minimum: across[0], maximum: across[1] }), sized.least)
+            return { least: sized.least, width: from, height: { px: wide / aspect, by: rule } }
+          })
+          const last = Array.lastNonEmpty(sizes)
+          const wide = width ?? { px: free || height === undefined ? w : (w * height.px) / h, by: height?.by ?? last }
+          const tall = height ?? { px: free || width === undefined ? h : (h * width.px) / w, by: width?.by ?? last }
+          return [Math.max(held(wide.by, wide.px, across), least), held(tall.by, tall.px, [lo, hi])]
         }
       }),
     /** The room between two things: the largest the author's `Gap`s ask, else `own`. */

@@ -452,10 +452,15 @@ export const isDrawable = (u: unknown): u is Drawable<unknown> =>
 /**
  * Draws a model (`drawWith`), the diagram first or last: `Diagram.draw(Flowchart, model)` or
  * `Flowchart.pipe(Diagram.draw(model))`. Past the budget it fails with `DrawError`; a drawing that throws is a
- * defect. `drawTotal` draws untrusted input. The call with the diagram first is the first overload: a model typed `any`
- * would otherwise pass for the options of the other.
+ * defect. `drawTotal` draws untrusted input. A model typed `any` fits every place of these calls, so their order tells
+ * them apart: the diagram last takes one with options in a call of its own (`0 extends 1 & M` only when `M` is `any`),
+ * and the diagram first comes before the rest.
  */
 export const draw: {
+  <M>(
+    model: 0 extends 1 & M ? M : never,
+    options: DrawOptions | undefined
+  ): (self: Drawable<M>) => Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
   <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
   <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), drawWith)
@@ -466,6 +471,10 @@ export const draw: {
  * `draw`.
  */
 export const drawTotal: {
+  <M>(
+    model: 0 extends 1 & M ? M : never,
+    options: DrawOptions | undefined
+  ): (self: Drawable<M>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
   <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
   <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), totalWith)

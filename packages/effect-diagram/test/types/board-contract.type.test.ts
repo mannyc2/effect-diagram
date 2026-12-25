@@ -122,6 +122,10 @@ describe("Board against contract C4", () => {
       expectTypeOf(Board.make(Flowchart, JSON.parse("{}"))).toExtend<
         Effect.Effect<Board.Board<M>, never, Scope.Scope | Text.TextMetrics>
       >()
+    const untypedLast = () =>
+      expectTypeOf(Flowchart.pipe(Board.make(JSON.parse("{}"), {}))).toExtend<
+        Effect.Effect<Board.Board<M>, never, Scope.Scope | Text.TextMetrics>
+      >()
     const accepting = () =>
       expectTypeOf(
         Board.make(Flowchart, model, { accept: () => Effect.as(Effect.service(Board.Persistence), Board.accepted) })
@@ -131,6 +135,6 @@ describe("Board against contract C4", () => {
       expectTypeOf<() => Effect.Effect<Board.AcceptResult, string>>().not.toExtend<
         NonNullable<Board.Options<M>["accept"]>
       >()
-    holds(first, last, untyped, accepting, failing)
+    holds(first, last, untyped, untypedLast, accepting, failing)
   })
 })

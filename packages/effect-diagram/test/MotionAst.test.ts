@@ -85,6 +85,54 @@ describe("Building a timeline clip by clip", () => {
   })
 })
 
+describe("A timeline of steps", () => {
+  it("is of the steps it was given: a list that grows later changes nothing", () => {
+    const steps: Array<Motion.Step> = [{ _tag: "Hold", duration: 100 }]
+    const tl = Motion.timeline(steps)
+    steps.push({ _tag: "Hold", duration: 900 })
+    expect([tl.durationMs, tl.steps.length]).toEqual([100, 1])
+  })
+})
+
+describe("A clip added to a timeline", () => {
+  const vp = Viewport.make({ width: 200, height: 100 })
+  /** From when to when the last clip plays. */
+  const last = (tl: Motion.Timeline) => Array.map(Array.takeRight(Motion.windows(tl), 1), (w) => [w.start, w.end])
+
+  it("comes after all of one written as steps, which count as one clip before it", () => {
+    // 1000 ms and 100 ms from one start: over at 1000, though the last of the two is over at 100.
+    const both = Motion.timeline([
+      { _tag: "Hold", duration: 1000 },
+      { _tag: "Hold", duration: 100, start: { _tag: "With" } }
+    ])
+    expect(last(both.pipe(Motion.add(Motion.hold(50))))).toEqual([[1000, 1050]])
+    // 1000 ms, then 500: it starts at 0, is half over at 750, and stays one with a viewport over it.
+    const row = Motion.timeline([{ _tag: "Hold", duration: 1000 }, { _tag: "Hold", duration: 500 }])
+    for (const tl of [row, Motion.inViewport(row, vp), Motion.reduced(row)]) {
+      expect(last(tl.pipe(Motion.add(Motion.hold(10), Position.withPrev())))).toEqual([[0, 10]])
+      expect(last(tl.pipe(Motion.add(Motion.hold(10), Position.percent("previous", 50))))).toEqual([[750, 760]])
+    }
+    // A clip after that one is placed from it, not from the steps again.
+    const more = row.pipe(Motion.add(Motion.hold(50)), Motion.add(Motion.hold(20), Position.withPrev()))
+    expect(last(more)).toEqual([[1500, 1520]])
+  })
+
+  it("goes on from the last clip of one built of clips, a generator or a spec", () => {
+    const built = Motion.empty.pipe(Motion.add(Motion.hold(1000)), Motion.add(Motion.hold(100), Position.withPrev()))
+    const generated = Motion.gen(function*(m) {
+      yield* Motion.hold(1000)
+      yield* m.withPrev(Motion.hold(100))
+    })
+    const read = Motion.fromSpec({
+      steps: [{ _tag: "Hold", duration: 1000 }, { _tag: "Hold", duration: 100, start: { _tag: "With" } }]
+    })
+    for (const tl of [built, generated, read]) {
+      const added = tl.pipe(Motion.add(Motion.hold(50)))
+      expect([last(added), added.durationMs]).toEqual([[[100, 150]], 1000])
+    }
+  })
+})
+
 describe("A group with a name", () => {
   const steps: ReadonlyArray<Motion.StepSpec> = [
     { _tag: "Show", scene: two },

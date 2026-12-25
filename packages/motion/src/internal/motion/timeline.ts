@@ -629,12 +629,15 @@ class TimelineImpl extends Inspectable.Class implements Motion.Timeline {
   readonly [TimelineTypeId]: typeof TimelineTypeId = TimelineTypeId
   readonly steps: ReadonlyArray<Motion.Step>
   readonly options: Motion.TimelineOptions
+  /** Whether its steps were written as one: what is added comes after all of them, not after the last (`extended`). */
+  readonly whole: boolean
   readonly fade: number | undefined
   private played: Score | undefined
-  constructor(steps: ReadonlyArray<Motion.Step>, options: Motion.TimelineOptions, fade?: number) {
+  constructor(steps: ReadonlyArray<Motion.Step>, options: Motion.TimelineOptions, whole: boolean, fade?: number) {
     super()
     this.steps = steps
     this.options = options
+    this.whole = whole
     this.fade = fade
   }
   get score(): Score {
@@ -677,12 +680,16 @@ class TimelineImpl extends Inspectable.Class implements Motion.Timeline {
 export const isTimeline = (u: unknown): u is Motion.Timeline =>
   Predicate.hasProperty(u, TimelineTypeId) && u[TimelineTypeId] === TimelineTypeId
 
+/** A timeline written as a whole, of the steps as they are now (a list changed later changes nothing). */
 export const timeline = (steps: ReadonlyArray<Motion.Step>, options: Motion.TimelineOptions = {}): Motion.Timeline =>
-  new TimelineImpl(steps, options)
+  new TimelineImpl(Array.copy(steps), options, true)
+
+/** The timeline with nothing on it: what is built a step at a time starts from it (`extended`). */
+export const empty: Motion.Timeline = /*#__PURE__*/ timeline([])
 
 /** A timeline as made here; one another copy of the package made, made again from its steps. */
 const implOf = (tl: Motion.Timeline): TimelineImpl =>
-  tl instanceof TimelineImpl ? tl : new TimelineImpl(tl.steps, { viewport: tl.viewport })
+  tl instanceof TimelineImpl ? tl : new TimelineImpl(tl.steps, { viewport: tl.viewport }, true)
 
 /** What a timeline was built with, and its steps as they play. */
 export const insideOf = (tl: Motion.Timeline): Score & { readonly options: Motion.TimelineOptions } => {
@@ -690,18 +697,45 @@ export const insideOf = (tl: Motion.Timeline): Score & { readonly options: Motio
   return { ...score, options }
 }
 
-/** A timeline with steps after its own, and options over its own. */
+/** Steps as one, from where it is placed: what follows starts once all of them are over, not once the last is. */
+const asOne = (steps: ReadonlyArray<Motion.Step>, name?: string): Motion.Step => ({
+  _tag: "Parallel",
+  name,
+  steps: [{ _tag: "Sequence", steps }]
+})
+
+/**
+ * A timeline with steps after its own, and options over its own. One written as a whole is one step before them, as a
+ * clip is; one built a step at a time goes on from its last.
+ */
 export const extended = (
   tl: Motion.Timeline,
   steps: ReadonlyArray<Motion.Step>,
   options?: Motion.TimelineOptions
 ): Motion.Timeline => {
   const own = implOf(tl)
-  return new TimelineImpl([...own.steps, ...steps], { ...own.options, ...options }, own.fade)
+  const on = { ...own.options, ...options }
+  if (steps.length === 0) return new TimelineImpl(own.steps, on, own.whole, own.fade)
+  const before = own.whole && own.steps.length > 0 ? [asOne(own.steps)] : own.steps
+  return new TimelineImpl([...before, ...steps], on, false, own.fade)
+}
+
+/**
+ * A timeline as one step, named `timeline`: the steps of one written as a whole as they are written, those of one built
+ * a step at a time where they play in it.
+ */
+export const stepOf = (tl: Motion.Timeline): Motion.Step => {
+  const own = implOf(tl)
+  if (own.whole) return asOne(own.steps, "timeline")
+  const leaves = Array.filter(own.score.spots, ({ step }) => !isGroup(step))
+  return asOne(
+    Array.map(leaves, ({ start, step }): Motion.Step => ({ ...step, start: { _tag: "At", time: start } })),
+    "timeline"
+  )
 }
 
 /** The timeline for less motion: its moves cuts, or fades of `fade` ms (`FADE` unless given). */
 export const reduced = (tl: Motion.Timeline, fade: number = FADE): Motion.Timeline => {
-  const { options, steps } = implOf(tl)
-  return new TimelineImpl(steps, options, nonNeg(fade, FADE))
+  const own = implOf(tl)
+  return new TimelineImpl(own.steps, own.options, own.whole, nonNeg(fade, FADE))
 }

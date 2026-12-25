@@ -286,17 +286,17 @@ const specOf = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.toT
   onExcessProperty: "error"
 })
 
+/** The timeline with nothing on it: what clips are added to. */
+export const empty: Timeline = Timelines.empty
+
 /**
  * A timeline from its spec, checked against `SpecSchema`: what isn't one throws, as a constructor's options do, and so
  * does a key no step has (a misspelt one would be left out without a word).
  */
 export const fromSpec = (spec: Spec): Timeline => {
   Result.getOrThrow(specOf(spec))
-  return timeline(spec.steps, { narration: spec.narration, viewport: spec.viewport })
+  return Timelines.extended(empty, spec.steps, { narration: spec.narration, viewport: spec.viewport })
 }
-
-/** The timeline with nothing on it: what clips are added to. */
-export const empty: Timeline = /*#__PURE__*/ timeline([])
 
 /** A scene (or a prepared visual's) shown, by `transition` from the scene before; a fresh camera unless `preserveCamera`. */
 export const show = Clips.show
@@ -386,8 +386,9 @@ const meeting = (step: Step, how: AddOptions): Step =>
 
 /**
  * A clip added to a timeline at `position` (after the clip added before it unless given, or the clip has a place of its
- * own); `composite` and `overwrite` override how its animations meet earlier ones. The timeline is played when it is
- * first read: adding n clips one at a time places them once, not n times.
+ * own); `composite` and `overwrite` override how its animations meet earlier ones. A timeline written as a whole
+ * (`timeline`, `build`) is one clip before it: the first added starts once all its steps are over. The timeline is
+ * played when it is first read: adding n clips one at a time places them once, not n times.
  */
 export const add: {
   (clip: Clip, position?: Position.Position, options?: AddOptions): (self: Timeline) => Timeline
@@ -484,7 +485,7 @@ export const gen = (body: (m: GenCursor) => Generator<Clip, void, unknown>): Tim
   const steps: Array<Step> = []
   const it = body(cursor)
   for (let r = it.next(); r.done !== true; r = it.next()) steps.push(r.value.step)
-  return timeline(steps)
+  return Timelines.extended(empty, steps)
 }
 
 /**

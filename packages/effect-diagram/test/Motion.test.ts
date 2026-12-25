@@ -472,6 +472,54 @@ describe("Motion", () => {
       ])
     }).pipe(Effect.scoped))
 
+  it.effect("what is appended after a timeline starts once all of it is over, however the timeline was made", () =>
+    Effect.gen(function*() {
+      // 1000 ms and 100 ms from one start: 1000 in all, though the last of the two is over at 100.
+      const written = Motion.timeline([
+        { _tag: "Hold", duration: 1000 },
+        { _tag: "Hold", duration: 100, start: { _tag: "With" } }
+      ])
+      const built = Motion.empty.pipe(Motion.add(Motion.hold(1000)), Motion.add(Motion.hold(100), { _tag: "With" }))
+      const lengths = yield* Effect.forEach([written, built], (timeline) =>
+        Effect.gen(function*() {
+          const player = yield* Motion.player(Motion.hold(10), { autoplay: false })
+          yield* player.append(timeline)
+          yield* player.append(Motion.hold(50))
+          return (yield* SubscriptionRef.get(player.state)).durationMs
+        }), { concurrency: 1 })
+      // 10, the timeline's 1000, 50.
+      expect(lengths).toEqual([1060, 1060])
+      // Appended to the timeline as it plays: its steps keep their ids, so none is told twice.
+      const player = yield* Motion.player(written, { autoplay: false })
+      const events: Array<Motion.PlayerEvent> = []
+      yield* Effect.forkScoped(Stream.runForEach(player.events, (e) => Effect.sync(() => events.push(e))))
+      yield* Effect.yieldNow
+      yield* player.play
+      yield* TestClock.adjust(500)
+      yield* player.append(Motion.hold(50))
+      yield* TestClock.adjust(1000)
+      yield* player.awaitSettled
+      expect(Array.map(events, (e) => ("clipId" in e ? [e.clipId, e.timeMs] : [e._tag, e.timeMs]))).toEqual([
+        ["0:hold", 0],
+        ["1:hold", 0],
+        ["2:hold", 1000],
+        ["Settled", 1050]
+      ])
+    }).pipe(Effect.scoped))
+
+  it.effect("an interrupt by a timeline morphs into its first show, then plays the steps after it", () =>
+    Effect.gen(function*() {
+      const boxAt = (x: number): Scene.Scene =>
+        Scene.overlay(Scene.empty(200, 40), [{ _tag: "Rect", id: "b", role: "node", x, y: 0, width: 10, height: 10 }])
+      const player = yield* Motion.player(Motion.show(boxAt(0)), { autoplay: false })
+      yield* player.interrupt(Motion.timeline([
+        { _tag: "Show", scene: boxAt(100), transition: { duration: 600 } },
+        { _tag: "Hold", duration: 400 }
+      ]))
+      // The show comes from the scene on screen, so its 600 ms are played before the hold's 400.
+      expect((yield* SubscriptionRef.get(player.state)).durationMs).toBe(1000)
+    }).pipe(Effect.scoped))
+
   it.effect("handles numeric paint lerp, palette conflicts, and out-of-order timelines", () =>
     Effect.gen(function*() {
       const { rail, wide } = yield* charts

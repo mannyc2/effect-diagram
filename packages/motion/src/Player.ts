@@ -177,7 +177,7 @@ export const isPlayer = (u: unknown): u is Player => Predicate.hasProperty(u, Ty
 const timelineFor = (u: Clip | Motion.Timeline | undefined, options: Motion.TimelineOptions): Motion.Timeline =>
   Timelines.isTimeline(u)
     ? Timelines.extended(u, [], options)
-    : Timelines.timeline(u === undefined ? [] : [u.step], options)
+    : Timelines.extended(Timelines.empty, u === undefined ? [] : [u.step], options)
 
 /**
  * A player for `initial` (nothing unless given), in the scope: playing from its start unless `autoplay` is false,
@@ -338,10 +338,10 @@ export const make: (
                   )
                   : new Map<string, Carry.Channels>())
             )
-            const clip = Clips.clipOf(more)
             const next: Model = {
-              timeline: Timelines.timeline(
-                [Clips.show(now).step, clip.step],
+              timeline: Timelines.extended(
+                Timelines.empty,
+                [Clips.show(now).step, Clips.clipOf(more).step],
                 Timelines.insideOf(m.timeline).options
               ),
               timeMs: 0,
@@ -351,7 +351,7 @@ export const make: (
               told: new Set(),
               carry: velocity.size === 0
                 ? undefined
-                : { velocity, settleMs: Number.clamp(clip.durationMs, { minimum: 150, maximum: 400 }) }
+                : { velocity, settleMs: Number.clamp(more.durationMs, { minimum: 150, maximum: 400 }) }
             }
             return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
           }, "cut")),

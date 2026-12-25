@@ -276,6 +276,11 @@ A timeline has one language now, its steps. A clip is a step made by a construct
   its steps all play before the place it was given, the timeline is no longer kept open up to that place.
 - **`Timeline.steps`** are the steps as they were given. They were the steps a clip was compiled to.
 - **`Motion.fromSpec`** checks its spec against `Motion.SpecSchema` and throws for what isn't one, a key no step has too.
+  The Schema by itself refuses a spec of 3.0 (it has no `steps`), but leaves out a key of 3.0 in a step (`easing`,
+  `offsetMs`), as any Schema does, and the step plays without it. Read stored JSON so that it is refused by its name:
+  `Schema.decodeUnknownEffect(Motion.SpecSchema, { onExcessProperty: "error" })`.
+- **A selection in a spec** (`targets: { role: "node" }`) picks marks by `ids`, `role`, `class` and `collection`, one of them
+  at least. `where` and `type` need a model, which a timeline's scenes have not, so a step's selection has neither key.
 - **More mistakes are said** in a timeline of steps: two that overwrite each other, a label or a word that nothing has.
 - Under less motion a moving target's group keeps the id it has in the full form.
 

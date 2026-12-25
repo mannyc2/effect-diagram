@@ -67,7 +67,10 @@ const isLag = (s: Duration.Input | Lag): s is Lag =>
 const idOf = (t: Visual.Ref | Part.Ref | string): string =>
   Predicate.isString(t) ? t : isVisualRef(t) ? t.id : `${t.collection}/${t.id}`
 
-/** A target as a step names it: ids, or a selection, made once it is known what scene shows. */
+/**
+ * A target as a step names it: ids, or a selection, made once it is known what scene shows (by id, role, class and
+ * collection: `where` and `type` need a model, and pick nothing out here).
+ */
 const targetsOf = (target: Target): Targets => {
   if (Predicate.isString(target)) return [target]
   if (isSelect(target)) return target

@@ -32,7 +32,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A timeline has one language, its steps.** A clip is a step made by a constructor, and `Motion.Spec` is
   `{ steps: [...] }`, for `{ clips: [{ clip, position }] }`. `easing` is `curve`, a position's tags are a step's `start`'s,
   and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each other, and the
-  timeline says so, unless told to add up; one after the other they add up, as before.
+  timeline says so, unless told to add up; one after the other they add up, as before. Read stored specs with
+  `{ onExcessProperty: "error" }`, so that a name of 3.0 left in one is refused, not left out.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 
@@ -55,8 +56,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
-  every position, curves, staggers in an order, and selections of parts. A `Parallel` or a `Sequence` with a `name` has a
-  window in `Motion.windows` and a `Started` event of its own.
+  every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
+  `Parallel` or a `Sequence` with a `name` has a window in `Motion.windows` and a `Started` event of its own.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,

@@ -51,8 +51,25 @@ const color = /*#__PURE__*/ Schema.optional(Schema.String)
 const name = /*#__PURE__*/ Schema.optional(Schema.String)
 const flag = /*#__PURE__*/ Schema.optional(Schema.Boolean)
 
-/** What a step acts on: marks by id, parts by key and groups by id (all a group holds), or a selection of parts. */
-const Targets = /*#__PURE__*/ Schema.Union([/*#__PURE__*/ Schema.Array(Schema.String), Part.Select])
+/**
+ * Marks picked on the scene showing: those by one of `ids` (a mark's or its part's), of a role, of a class, of a
+ * collection, all that is given at once. One of the four has to be: a selection by none would pick every mark.
+ */
+const Selection = /*#__PURE__*/ Schema.Struct({
+  ids: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Array(Schema.String)),
+  role: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Literals(Part.MARK_ROLES)),
+  class: /*#__PURE__*/ Schema.optional(Schema.String),
+  collection: /*#__PURE__*/ Schema.optional(Schema.String)
+}).check(
+  /*#__PURE__*/ Schema.makeFilter((s) =>
+    Array.some([s.ids, s.role, s.class, s.collection], (given) => given !== undefined)
+      ? undefined
+      : "expected ids, a role, a class or a collection"
+  )
+).annotate({ identifier: "Selection" })
+
+/** What a step acts on: marks by id, parts by key and groups by id (all a group holds), or a selection of marks. */
+const Targets = /*#__PURE__*/ Schema.Union([/*#__PURE__*/ Schema.Array(Schema.String), Selection])
 export type Targets = typeof Targets.Type
 
 /**
@@ -311,7 +328,8 @@ export interface Spec {
 
 /**
  * A timeline as data, checked on decode: its steps, its viewport and narration (for a model to write, a file to keep, a
- * test to round-trip). `Motion.fromSpec` plays one.
+ * test to round-trip). `Motion.fromSpec` plays one. A key no step has is left out without a word, as by any Schema: read
+ * a spec that may hold one (a person's, an older version's) with `{ onExcessProperty: "error" }`, which refuses it.
  */
 export const SpecSchema: Schema.Codec<Spec, unknown> = /*#__PURE__*/ Schema.Struct({
   steps: /*#__PURE__*/ Schema.Array(StepSchema),

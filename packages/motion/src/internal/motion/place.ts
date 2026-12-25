@@ -4,7 +4,6 @@
  * Ids are `<n>:<name>`, numbered in the order the steps give them, a group before its steps: two identical steps at one
  * time are two.
  */
-import type * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -77,8 +76,8 @@ const targetsOf = (step: Leaf): Targets | undefined => {
   return Predicate.isString(step.frame) || "width" in step.frame ? undefined : step.frame
 }
 
-/** A selection's marks on a scene: by id, role, class and collection (its model's `where` and `type` need a model). */
-const selected = (select: Part.Select, scene: Scene.Scene): ReadonlyArray<string> =>
+/** A selection's marks on a scene: by id, role, class and collection. */
+const selected = (select: Exclude<Targets, ReadonlyArray<string>>, scene: Scene.Scene): ReadonlyArray<string> =>
   Array.map(
     Array.filter(scene.marks, (m) =>
       (select.ids === undefined || select.ids.includes(m.id) ||

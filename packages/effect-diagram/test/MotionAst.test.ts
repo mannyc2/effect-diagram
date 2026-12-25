@@ -209,6 +209,39 @@ describe("A clip spec is its node", () => {
     expect(Motion.fromSpec(renamed).durationMs).toBe(100)
   })
 
+  it("refuses a key no step has at any depth, in `fromSpec` and where its Schema is told to", () => {
+    const strictly = Schema.decodeUnknownExit(Motion.SpecSchema, { onExcessProperty: "error" })
+    const hold = { _tag: "Hold", duration: 100 }
+    const right = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offset: 500 } }] }
+    const early = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offsetMs: 500 } }] }
+    const nested = { steps: [{ _tag: "Parallel", steps: [{ ...hold, easing: "linear" }] }] }
+    const selected = { steps: [{ _tag: "Hide", targets: { ids: ["a"], where: { n: { is: 1 } } }, duration: 10 }] }
+    const all = [right, early, nested, selected, { steps: [], clips: [{ clip: hold }] }]
+    expect(Array.map(all, (spec) => Exit.isSuccess(strictly(spec)))).toEqual([true, false, false, false, false])
+    expect(() => Motion.fromSpec(early as unknown as Motion.Spec)).toThrow(/offsetMs/)
+    // Not told to, the Schema leaves the key out, and the hold would start 500 ms early.
+    const lost = { steps: [hold, { ...hold, start: { _tag: "AtEnd" } }] }
+    expect(Exit.getSuccess(decodeSpec(early))).toEqual(Option.some(lost))
+    // A spec of 3.0 as a whole has no steps, so it is refused either way.
+    expect(Exit.isSuccess(decodeSpec({ clips: [{ clip: hold }] }))).toBe(false)
+  })
+
+  it("refuses a selection that says nothing a scene can be asked, which would pick every mark", () => {
+    const read = (targets: unknown) => Exit.isSuccess(decodeSpec({ steps: [{ _tag: "Hide", targets, duration: 10 }] }))
+    const right = [["a"], { ids: ["a"] }, { role: "node" }, { class: "hot", collection: "nodes" }]
+    expect(Array.map(right, read)).toEqual([true, true, true, true])
+    const wrong = [{}, { id: "a" }, { type: "flowchart" }, { where: { n: { is: 1 } } }, { role: "box" }]
+    expect(Array.map(wrong, read)).toEqual([false, false, false, false, false])
+    const framing = (frame: unknown) => Exit.isSuccess(decodeSpec({ steps: [{ _tag: "Camera", frame, duration: 10 }] }))
+    const box = { x: 0, y: 0, width: 20, height: 10 }
+    expect(Array.map(["all", ["a"], box, { x: 0, y: 0, w: 20, h: 10 }], framing)).toEqual([true, true, true, false])
+    // What it picks: marks by id, and only those.
+    const hidden = Motion.fromSpec({
+      steps: [{ _tag: "Show", scene: two }, { _tag: "Hide", targets: { ids: ["a"] }, duration: 10 }]
+    })
+    expect(Array.map(hidden.sample(20).marks, (m) => m.id)).toEqual(["b"])
+  })
+
   it("checks a spec's times as a constructor checks them", () => {
     expect(() => Motion.fromSpec({ steps: [{ _tag: "Hold", duration: -1 }] })).toThrow()
     expect(Exit.isFailure(decodeSpec({ steps: [{ _tag: "Hold", duration: -1 }] }))).toBe(true)

@@ -31,7 +31,7 @@ export const responsiveWith = <M, E>(
   { max, min, ...options }: Widths
 ): Effect.Effect<ReadonlyArray<Ranged<M>>, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const p = Draw.ready(self, model, options, yield* Draw.measured(options))
+    const p = Draw.ready(self, model, options, yield* Draw.measured(self.name, model, options))
     const tried = new Map<number, readonly [Draw.Fitted, Tally]>()
     const formAt = (width: number) => {
       const tally = tallied()

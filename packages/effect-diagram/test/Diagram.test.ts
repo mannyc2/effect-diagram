@@ -418,6 +418,29 @@ describe("the faces a draw prepares", () => {
       yield* Effect.provide(Diagram.draw(Toy, example), one.layer)
       expect(one.asked).toEqual([[font.family, mono.family], [font.family]])
     }))
+
+  it.effect("leave a mono one out once it could not be loaded; a label face that could not is asked for again", () =>
+    Effect.gen(function*() {
+      const both = [font.family, mono.family]
+      const draw = Diagram.draw(Toy, example)
+      const noMono = asking(mono.family)
+      yield* Effect.provide(Effect.all([draw, draw, draw], { concurrency: 1 }), noMono.layer)
+      expect(noMono.asked).toEqual([both, [font.family], [font.family], [font.family]])
+      const noLabel = asking(font.family)
+      yield* Effect.provide(Effect.all([draw, draw], { concurrency: 1 }), noLabel.layer)
+      expect(noLabel.asked).toEqual([both, [font.family], both, [font.family]])
+    }))
+
+  it.effect("are the model's own where its look names them, its type's over them", () =>
+    Effect.gen(function*() {
+      const own = asking()
+      const look = {
+        metrics: { font: { ...font, family: "Own" }, mono: { ...mono, family: "Other" } },
+        types: { flowchart: { metrics: { mono: { ...mono, family: "Own Mono" } } } }
+      }
+      yield* Effect.provide(Diagram.draw(Flowchart, { nodes: [{ id: "a" }], edges: [], look }), own.layer)
+      expect(own.asked).toEqual([["Own", "Own Mono"]])
+    }))
 })
 
 describe("a host's text service that dies", () => {

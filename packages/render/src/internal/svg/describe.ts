@@ -3,6 +3,7 @@
  * the definitions they name. `markOf` gives a mark's own element, `elements.ts` the whole scene's.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -109,8 +110,9 @@ const pictureOf = (d: Drawing, m: Scene.Image): Shape => {
   }
 }
 
-/** A family as a style, which outranks the drawing's own rule where an attribute does not. */
-const familyOf = (family: string): string => `font-family:${String.replaceAll(fontStack(family), "\"", "'")}`
+/** A family and what stands in for it, as a style: that outranks the drawing's own rule where an attribute does not. */
+const familyOf = (family: string, fallback?: ReadonlyArray<string>): string =>
+  `font-family:${String.replaceAll(fontStack(family, fallback), "\"", "'")}`
 
 /** A text's characters: SVG shows a run of spaces as one, and none at a line's ends; a tab is measured as four. */
 const spaced = (text: string): string =>
@@ -120,41 +122,58 @@ const spaced = (text: string): string =>
 
 const NONE = [0, 0] as const
 
+/** The scripts read from the right: Hebrew, Arabic and those between and after them, with Arabic's forms. */
+const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u
+
+/** A piece of a line of a text set in `font`: its characters, and what it changes of that font and of the colour. */
+const pieceOf = (d: Drawing, font: Text.Font, { fill, font: own = {}, text }: Text.Piece): Element => {
+  const { fallback = font.fallback, family = font.family, size, style, weight } = own
+  const face = own.family === undefined && own.fallback === undefined ? undefined : familyOf(family, fallback)
+  return {
+    tag: "tspan",
+    attrs: { "font-size": size, "font-weight": weight, "font-style": style, style: face },
+    children: [spaced(text)],
+    ...painted(d, fill)
+  }
+}
+
 /** Each line of a text as a `tspan` a piece, one for a line all set one way, at the widths they were measured to take. */
-const linesOf = (d: Drawing, { anchor, font, lines, pieces, widths, x, y }: Scene.Text): Array<Element> =>
-  Array.flatMap(lines, (line, i) => {
+const linesOf = (d: Drawing, m: Scene.Text): Array<Element> => {
+  const { anchor, font, lines, pieces, widths, x } = m
+  const step = Scene.leading({ ...font, size: Math.max(0, font.size) })
+  const over = Scene.overLeading(m)
+  // The first line stands at the text's own baseline, whatever room it takes above it.
+  let lower = -(over[0] ?? 0)
+  return Array.flatMap(lines, (line, i) => {
     const whole = widths[i] ?? 0
-    const tspan = (text: string, across: number, width: number, set?: Element["attrs"]): Element => ({
-      tag: "tspan",
-      attrs: {
-        x: across,
-        y: y + i * Scene.leading({ ...font, size: Math.max(0, font.size) }),
-        ...set,
-        ...(width > 0 && { textLength: width, lengthAdjust: "spacingAndGlyphs" })
-      },
-      children: [spaced(text)]
+    lower += over[i] ?? 0
+    const y = m.y + i * step + lower
+    const placed = (across: number, width: number): Element["attrs"] => ({
+      x: across,
+      y,
+      ...(width > 0 && { textLength: width, lengthAdjust: "spacingAndGlyphs" })
     })
     const own = pieces?.[i]
     // Words changed since they were measured are set one way.
-    if (own === undefined || Array.join(Array.map(own, (p) => p.text), "") !== line) return [tspan(line, x, whole)]
+    if (own === undefined || Array.join(Array.map(own, (p) => p.text), "") !== line) {
+      return [{ tag: "tspan", attrs: placed(x, whole), children: [spaced(line)] }]
+    }
+    const drawn = Array.map(own, (piece) => pieceOf(d, font, piece))
+    // A browser orders words read from the right, and only those with no place of their own: the line alone has one.
+    if (FROM_RIGHT.test(line)) return [{ tag: "tspan", attrs: placed(x, whole), children: drawn }]
     const measured = Array.reduce(own, 0, (sum, { pad: [a, b] = NONE, width }) => sum + a + width + b)
     const scale = measured > 0 ? whole / measured : 1
     // Each piece is anchored as its text is, so in its own middle where that is anchored in the middle.
     const [start, middle] = anchor === "start" ? [0, 0] : anchor === "end" ? [-whole, 1] : [-whole / 2, 0.5]
     let at = x + start
-    return Array.map(
-      own,
-      ({ fill, font: { family, size, style, weight } = {}, pad: [before, after] = NONE, text, width }) => {
-        const w = width * scale
-        const left = at + before * scale
-        at = left + w + after * scale
-        const face = family === undefined ? undefined : familyOf(family)
-        // A frame between two sizes writes the text's size and widths, and leaves the pieces as they were measured.
-        const set = { "font-size": size && size * scale, "font-weight": weight, "font-style": style, style: face }
-        return { ...tspan(text, left + w * middle, w, set), ...painted(d, fill) }
-      }
-    )
+    return Array.zipWith(own, drawn, ({ pad: [before, after] = NONE, width }, element) => {
+      const w = width * scale
+      const left = at + before * scale
+      at = left + w + after * scale
+      return { ...element, attrs: { ...placed(left + w * middle, w), ...element.attrs } }
+    })
   })
+}
 
 /** Words in their font, their lines anchored where the mark is. */
 const wordsOf = (d: Drawing, m: Scene.Text): Shape => {
@@ -190,11 +209,15 @@ const shapeOf: (m: Exclude<Scene.Mark, Scene.Image | Scene.Text>) => Shape = /*#
   }
 })
 
-/** The face a text asks for when it is not the drawing's: a style, as the drawing's own rule outranks an attribute. */
-const faceOf = (d: Drawing, m: Scene.Mark): string | undefined =>
-  !Scene.isText(m) || m.font.family === d.face || m.font.family === ""
-    ? undefined
-    : familyOf(m.font.family)
+/**
+ * The face a text asks for when it is not the drawing's, or names what stands in for it: a style, as the drawing's own
+ * rule outranks an attribute.
+ */
+const faceOf = (d: Drawing, m: Scene.Mark): string | undefined => {
+  if (!Scene.isText(m)) return undefined
+  const { fallback, family } = m.font
+  return family === "" || (family === d.face && fallback === undefined) ? undefined : familyOf(family, fallback)
+}
 
 /** What an element is painted with: each colour as it is, or the gradient or pattern it names. */
 export const painted = (

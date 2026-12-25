@@ -13,6 +13,7 @@ import * as DragTesting from "effect-diagram/DragTesting"
 import * as Frames from "effect-diagram/Frames"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
+import * as Look from "effect-diagram/Look"
 import * as Motion from "effect-diagram/Motion"
 import * as Patch from "effect-diagram/Patch"
 import * as Png from "effect-diagram/Png"
@@ -169,6 +170,8 @@ describe("Graphics of your own: the cards", () => {
         ["note#words", "note"]
       ])
       const words = Option.getOrThrow(Array.findFirst(scene.marks, isText))
+      // The face that measured them is the bundled one, which a page or a picture draws them with.
+      expect(words.font.family).toBe(Look.standard.metrics.font.family)
       expect(words.lines).toEqual([
         "Run bun run ready before you push.",
         "It checks the types, the tests and",

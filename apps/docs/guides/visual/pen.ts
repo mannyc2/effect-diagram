@@ -5,7 +5,8 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
 
-const font: Text.Font = { family: "Geist", size: 14 }
+// The bundled face, under the name it has in every look.
+const font: Text.Font = { family: "Geist ED", size: 14 }
 
 export const scene = Effect.gen(function*() {
   // Words are measured before they are drawn, by the measure `Text.TextMetrics` prepares for the fonts named.

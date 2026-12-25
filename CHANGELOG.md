@@ -101,7 +101,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A tool says which keys of its request it does not know,** with the nearest name: they were dropped with no word. A
   request that does not read is refused with a problem at each wrong place. An agent was told that `draw`'s `look` holds
   a `palette`; it holds `light` and `dark`.
-- **A layout rule says which of its names is no part here,** with the nearest there is, and is kept for the others.
+- **A layout rule says which of its names is no part here,** with the nearest there is (a `dangling-ref` warning), and
+  is kept for the others. Where it is not kept for them, that is said beside it, with its fix.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.

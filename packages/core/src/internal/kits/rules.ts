@@ -41,8 +41,9 @@ export const targetsOf = (
 
 /**
  * What a rule names that is no part here, beside what is, with the nearest id there is. The rule holds for the others,
- * so no fix removes it; one that names no part at all is for its reader to say. `besides`: whether an id is of something
- * else a rule may name, such as a name of the drawing's own or a part it leaves out.
+ * so no fix removes it; one that names no part at all is for its reader to say. Its code is its own (`dangling-ref`), so
+ * it stands beside what is said of a rule not kept for those others (`unmet`), and never for it. `besides`: whether an
+ * id is of something else a rule may name, such as a name of the drawing's own or a part it leaves out.
  */
 export const misnamed = (
   rule: Layout.Asked,
@@ -59,5 +60,5 @@ export const misnamed = (
       Option.match(Problem.suggest(id, ids), { onNone: () => id, onSome: (near) => `${id} (did you mean ${near}?)` })
   )
   const message = `the ${rule._tag} rule names ${Array.join(said, ", ")}: no part here`
-  return [Problem.make("unmet", Layout.pointerOf(rule, -1), message)]
+  return [Problem.make("dangling-ref", Layout.pointerOf(rule, -1), message, { severity: "warning" })]
 }

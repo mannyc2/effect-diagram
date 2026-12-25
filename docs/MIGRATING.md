@@ -55,8 +55,9 @@ library's own code.
   counted. To keep a drawing as it was, leave the others out.
 - **Lines round a part**: the ends on one side of a box spread about the middle of the side.
   twice takes it once. Of two pins on one part, the last is taken and the other said to be unmet.
-- **A rule that names some parts and something that is none** says so: "the Size rule names reviw (did you mean
-  review?): no part here". It is kept for the parts it names, as before, when it said nothing.
+- **A rule that names some parts and something that is none** says so, a `dangling-ref` warning with no fix: "the Size
+  rule names reviw (did you mean review?): no part here". It is kept for the parts it names, as before, when it said
+  nothing. What was said of a rule that is not kept for those (`unmet`, with its fix) is still said, beside it.
 - **A tool's request** (`Agent.draw` and the other verbs, as an MCP server takes them) is answered with a warning for
   each key it does not know, with the nearest name. The key was dropped with no word. A request that does not read is
   refused with a problem at each wrong place, where it was one text for the whole.

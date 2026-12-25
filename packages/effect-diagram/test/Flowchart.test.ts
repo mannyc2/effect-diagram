@@ -319,18 +319,41 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       expect(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules"))).toEqual([
         // A name put right mends the rule: no fix takes it away.
         {
-          code: "unmet",
+          code: "dangling-ref",
           severity: "warning",
           at: "/layout/rules/0",
           message: "the Size rule names reviw (did you mean review?): no part here"
         },
-        { code: "unmet", severity: "warning", at: "/layout/rules/2", message: "the Align rule names zz: no part here" }
+        {
+          code: "dangling-ref",
+          severity: "warning",
+          at: "/layout/rules/2",
+          message: "the Align rule names zz: no part here"
+        }
       ])
       const widths = Array.map(
         ["review", "ship", "done"],
         (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => isRect(m) && m.part === `nodes/${id}`))
       )
       expect(widths).toMatchObject([{ width: 90 }, { width: 200 }, { width: 90 }])
+    }))
+
+  it.effect("says a rule it does not keep for the parts it names beside the name that is no part here", () =>
+    Effect.gen(function*() {
+      const model = read("flowchart TB\n  subgraph box\n    a\n  end\n  a --> b")
+      const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Nudge", targets: ["box", "zz"], dx: 1 }]
+      const { problems } = yield* td.drawing().succeedEffect(model, { width: 1440, layout: { rules } })
+      const at = "/layout/rules/0"
+      expect(Array.filter(problems, (p) => p.at === at)).toEqual([
+        { code: "dangling-ref", severity: "warning", at, message: "the Nudge rule names zz: no part here" },
+        {
+          code: "unmet",
+          severity: "warning",
+          at,
+          message: "a nudge moves no group",
+          fix: [{ op: "remove", path: at }]
+        }
+      ])
     }))
 
   it.effect("holds layoutHonest on a pin against the flow, which the drawing says at the rule's pointer", () =>

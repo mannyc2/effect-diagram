@@ -195,8 +195,11 @@ const answered = (
     problems.push(Problem.removable("unknown-engine", "/layout/engine", message))
   }
   const honored: ReadonlyArray<Layout.Tag> = Predicate.isString(honors) ? [] : ["Nudge", ...honors]
+  // One word on a rule not kept; a name of it that is no part here (`misnamed`) is said beside that, not for it.
   const say = (code: Code, { pointer: at = Layout.RULES }: Layout.Asked, message: string) => {
-    if (!Array.some(problems, (p) => p.at === at)) problems.push(Problem.removable(code, at, message))
+    if (!Array.some(problems, (p) => p.at === at && p.code !== "dangling-ref")) {
+      problems.push(Problem.removable(code, at, message))
+    }
   }
   const miss = (code: Code, rule: Layout.Asked, why: string) => say(code, rule, `the ${rule._tag} rule is not ${why}`)
   const asked = Array.flatMap(rules, (rule) => {

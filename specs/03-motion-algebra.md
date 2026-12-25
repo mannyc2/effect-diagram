@@ -467,7 +467,10 @@ above:
 - `Morph.blend` (N-way) blends paint in premultiplied OKLab only. OKLCH (`"oklch-shorter"`/`"oklch-longer"`) is for the
   two-way `between` and `Transition`, because a hue has no N-way "shorter way".
 - `Morph.blendInto` writes into the caller's mark array but still builds each mark, so it is not zero-alloc.
-- `splits` work only in two-way transitions. `pinnedPoses` replace a mark's pose rather than blend toward it.
+- `splits` work in a transition and, since 4.0, in a blend of any number of scenes: each that draws the whole draws it
+  for every piece it does not draw itself. A scene that alone weighs is drawn as it is, so a translucent whole grows more
+  opaque at the first step away from it, where it is drawn once for each piece.
+- `pinnedPoses` replace a mark's pose rather than blend toward it.
 - The contrast guard holds its floor over the guard's own 64 samples. It does not prove a floor between samples.
 - `Script.live` keeps its own film clock (frames paced on `Clock`). It is not built on `Player`: a live line has to
   re-plan from the page as it reads, which a timeline of fixed clips cannot do.

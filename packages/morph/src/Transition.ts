@@ -88,7 +88,7 @@ const DURATION = 200
 const FADE = 150
 
 /** A transition's options, read once: its length, curve and stagger in ms, and how marks pair and blend. */
-interface Plan extends BlendOptions, Pick<Morph.MorphOptions, "splits"> {
+interface Plan extends BlendOptions {
   readonly durationMs: number
   readonly ease: (p: number) => number
   readonly staggerMs: number

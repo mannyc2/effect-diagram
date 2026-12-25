@@ -37,7 +37,10 @@ export interface MorphOptions {
   readonly space?: "oklab" | "oklch-shorter" | "oklch-longer" | undefined
   /** How marks correspond (`"id"` for a blend, `["id", "part", "key", "row"]` for a transition, unless given). */
   readonly match?: Matching | undefined
-  /** Given one-to-many correspondences, by mark id or part: a `whole` that splits into `pieces` (two-way only). */
+  /**
+   * Given one-to-many correspondences, by mark id or part: a `whole` that splits into `pieces`, or they into it. In a
+   * blend of any number of states, each that draws the whole draws it for every piece it does not draw itself.
+   */
   readonly splits?: ReadonlyArray<{ readonly whole: string; readonly pieces: ReadonlyArray<string> }> | undefined
   /** `"polar"` (the default: `R(θ)·S` with unwrapped turns, no collapse) or `"matrix"` (each entry averaged). */
   readonly transform?: "polar" | "matrix" | undefined

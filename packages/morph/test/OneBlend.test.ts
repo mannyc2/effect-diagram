@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Record from "effect/Record"
-import { groupOf, image, isPath, isText, markOf, poly, rect, scene, text, turnDeg } from "./fixtures.ts"
+import { groupOf, image, isPath, isRect, isText, markOf, poly, rect, round6, scene, text, turnDeg } from "./fixtures.ts"
 
 const linear = { duration: 100, curve: "linear" } as const
 
@@ -311,6 +311,65 @@ describe("a label of several pieces", () => {
     const long = text("t", ["a much longer label"], { widths: [300], font: { family: "sans-serif", size: 14 } })
     for (const frame of Record.values(both(scene([reading()]), scene([long]), 0.5))) {
       expect(sizes(frame)).toEqual([[110, undefined], [55, expect.closeTo(10, 6)]])
+    }
+  })
+})
+
+describe("a whole and the pieces it splits into", () => {
+  const at = (x: number, id: string, more: Partial<Scene.Rect> = {}) => box({ x, ...more }, id)
+  const whole = scene([at(0, "whole")])
+  const pieces = scene([at(100, "left"), at(150, "right")])
+  const splits = [{ whole: "whole", pieces: ["left", "right"] }]
+  /** Where each mark of a frame stands, and how much of it is drawn. */
+  const drawn = (s: Scene.Scene) =>
+    Array.map(s.marks, (m) => [isRect(m) ? round6(m.x) : m.id, round6(m.paint?.opacity ?? 1)])
+
+  it("turn into one another, each in full, in a blend as in a transition", () => {
+    // A quarter of the way from 0 to 100 and to 150, and a quarter of the way back.
+    for (const frame of Record.values(both(whole, pieces, 0.25, { splits }))) {
+      expect(drawn(frame)).toEqual([[25, 1], [37.5, 1]])
+    }
+    for (const frame of Record.values(both(pieces, whole, 0.25, { splits }))) {
+      expect(drawn(frame)).toEqual([[75, 1], [112.5, 1]])
+    }
+  })
+
+  it("do so among any number of drawings, whichever of them draw the whole", () => {
+    const later = scene([at(40, "left"), at(240, "right")])
+    const moved = scene([at(80, "whole")])
+    // left: 0/2 + 100/4 + 40/4, right: 0/2 + 150/4 + 240/4.
+    expect(drawn(Morph.blend([whole, pieces, later], [0.5, 0.25, 0.25], { splits }))).toEqual([[35, 1], [97.5, 1]])
+    // left: 0/4 + 80/4 + 100/2, right: 0/4 + 80/4 + 150/2.
+    expect(drawn(Morph.blend([whole, moved, pieces], [0.25, 0.25, 0.5], { splits }))).toEqual([[70, 1], [95, 1]])
+  })
+
+  it("are drawn as they are where one drawing alone weighs", () => {
+    expect(Array.map(Morph.between(whole, pieces, 0, { splits }).marks, (m) => m.id)).toEqual(["whole"])
+    expect(Array.map(Morph.between(whole, pieces, 1, { splits }).marks, (m) => m.id)).toEqual(["left", "right"])
+  })
+
+  it("are drawn where the whole was, between what is under it and over it", () => {
+    const among = (s: Scene.Scene) => scene([at(300, "under"), ...s.marks, at(300, "over")])
+    for (const frame of Record.values(both(among(whole), among(pieces), 0.25, { splits }))) {
+      expect(drawn(frame)).toEqual([[300, 1], [25, 1], [37.5, 1], [300, 1]])
+    }
+  })
+
+  it("leave a piece to itself that the drawing of the whole has too, the whole among its own pieces", () => {
+    const self = [{ whole: "a", pieces: ["a", "b"] }]
+    // `a` from 0 to 40, and `b` out of it, from 0 to 100.
+    const frames = both(scene([at(0, "a")]), scene([at(40, "a"), at(100, "b")]), 0.5, { splits: self })
+    for (const frame of Record.values(frames)) expect(drawn(frame)).toEqual([[20, 1], [50, 1]])
+    // `left` from 10 to 100, and `right` alone out of the whole, from 0 to 150.
+    const mid = Morph.between(scene([at(0, "whole"), at(10, "left")]), pieces, 0.5, { splits })
+    expect(drawn(mid)).toEqual([[75, 1], [55, 1]])
+  })
+
+  it("named by their part, take no mark the whole can't turn into", () => {
+    const named = scene([at(100, "box", { part: "left" }), text("words", ["Left"], { part: "left" })])
+    // The box comes out of the whole, half way from 0 to 100; the words only fade.
+    for (const frame of Record.values(both(whole, named, 0.5, { splits }))) {
+      expect(drawn(frame)).toEqual([[50, 1], ["words", 0.5]])
     }
   })
 })

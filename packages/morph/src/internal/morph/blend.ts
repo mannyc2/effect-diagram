@@ -40,7 +40,7 @@ import { type Holding, holdingOf, type TransformOptions, transformsOf } from "./
 import { defined } from "./marks.ts"
 import { meanAt, type Means, meansOf } from "./mean.ts"
 import { type Contrast, groundsOf, guard, type Guarded, namer, paintsOf } from "./paint.ts"
-import { keyOf, type Matching } from "./pair.ts"
+import { isNamed, keyOf, type Matching, type Splits, turnsInto } from "./pair.ts"
 import { asCopy, asMain, type Held } from "./text.ts"
 
 type Mark = Scene.Mark
@@ -104,31 +104,71 @@ const mixedGroup = (
 /** The options a blend reads, of two states or any number. */
 export interface BlendOptions extends FrameOptions {
   readonly match?: Matching | undefined
+  readonly splits?: Splits | undefined
   readonly resample?: number | undefined
   readonly contrast?: Contrast | undefined
   readonly pinnedPoses?: ReadonlyMap<string, Scene.Pose> | undefined
 }
 
+/** A state's marks by key, in its drawing order. */
+type Keyed = ReadonlyMap<string, Mark>
+
 /** Each state's marks by key, a key a state holds twice told apart by its count. */
-const keyed = (states: ReadonlyArray<Scene.Scene>, key: (m: Mark) => string) =>
+const keyed = (states: ReadonlyArray<Scene.Scene>, key: (m: Mark) => string): ReadonlyArray<Keyed> =>
   Array.map(states, (s) => {
     const seen = new Map<string, number>()
     const out = new Map<string, Mark>()
-    const order: Array<string> = []
     for (const m of s.marks) {
-      const k0 = key(m)
-      const n = seen.get(k0) ?? 0
-      seen.set(k0, n + 1)
-      const k = n === 0 ? k0 : `${k0}\u0001${n}`
-      out.set(k, m)
-      order.push(k)
+      const k = key(m)
+      const n = seen.get(k) ?? 0
+      seen.set(k, n + 1)
+      out.set(n === 0 ? k : `${k}\u0001${n}`, m)
     }
-    return { byKey: out, order }
+    return out
   })
+
+/**
+ * Each state's marks by key, the splits read: the `whole` a state draws stands under the key of each piece that the
+ * state does not draw itself, and no more under its own. So it turns into every piece, and they into it, among any
+ * number of states. A piece has one whole in a state, the first that names it. Only what a state of `live` draws is a
+ * piece, so a state alone is drawn as it is.
+ */
+const parted = (
+  lists: ReadonlyArray<Keyed>,
+  live: ReadonlyArray<number>,
+  splits: Splits
+): ReadonlyArray<Keyed> => {
+  if (splits.length === 0) return lists
+  const drawn = Array.flatMap(live, (i) => Array.fromIterable(lists[i] ?? []))
+  const parts = Array.map(splits, ({ pieces, whole }) => ({
+    keys: new Map(Array.filter(drawn, ([, m]) => isNamed(m, pieces))),
+    whole
+  }))
+  return Array.map(lists, (list) => {
+    const held = new Set(list.keys())
+    const under = new Map<string, ReadonlyArray<string>>()
+    for (const { keys, whole } of parts) {
+      const found = Array.findFirst(list, ([, m]) => isNamed(m, [whole]))
+      if (Option.isNone(found)) continue
+      const [own, mark] = found.value
+      const lacked = Array.flatMap(
+        Array.fromIterable(keys),
+        ([k, piece]) => !held.has(k) && turnsInto(mark, piece) ? [k] : []
+      )
+      if (lacked.length === 0) continue
+      for (const k of lacked) held.add(k)
+      // A whole that is one of its own pieces keeps its key.
+      under.set(own, [...(under.get(own) ?? (keys.has(own) ? [own] : [])), ...lacked])
+    }
+    return new Map(
+      Array.flatMap(Array.fromIterable(list), ([k, m]) => Array.map(under.get(k) ?? [k], (at) => [at, m] as const))
+    )
+  })
+}
 
 /** The union's keys in drawing order: the heaviest state's, each other's new keys after the key before them there. */
 const unionOrder = (
-  states: ReadonlyArray<{ readonly order: ReadonlyArray<string> }>,
+  states: ReadonlyArray<Keyed>,
   ranked: ReadonlyArray<number>
 ): ReadonlyArray<string> => {
   const placed = new Set<string>()
@@ -141,7 +181,7 @@ const unionOrder = (
   }
   for (const i of ranked) {
     let prev: string | undefined
-    for (const k of states[i]?.order ?? []) {
+    for (const k of states[i]?.keys() ?? []) {
       if (!placed.has(k)) put(prev, k)
       prev = k
     }
@@ -377,17 +417,17 @@ export const blendScene = (
   const ws = normalized(weights, states.length)
   if (ws === undefined) return states[0]
   if (into !== undefined) buffers.add(into)
-  const { anchor, contrast, match, resample } = options
+  const { anchor, contrast, match, resample, splits = [] } = options
   const ranked = rankedBy(ws, states.length)
   const live = Array.filter(ranked, (i) => ws[i] !== 0)
-  const asked = { anchor, resample, guarded: contrast !== undefined, settled: false, match, ranked, live }
+  const asked = { anchor, resample, guarded: contrast !== undefined, settled: false, match, splits, ranked, live }
   const read = (): Lineup => {
-    const lists = keyed(states, keyOf(match))
+    const lists = parted(keyed(states, keyOf(match)), live, splits)
     const keys = Array.map(
       unionOrder(lists, ranked),
       (k) =>
-        Array.flatMap(lists, ({ byKey }, i): ReadonlyArray<Held> => {
-          const m = live.includes(i) ? byKey.get(k) : undefined
+        Array.flatMap(lists, (list, i): ReadonlyArray<Held> => {
+          const m = live.includes(i) ? list.get(k) : undefined
           return m === undefined ? [] : [[m, i]]
         })
     )

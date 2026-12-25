@@ -439,7 +439,9 @@ Code or styles that look for a copy by its name have to change:
 - **`Morph.blendInto`**: go on from the scene it returns. The one handed in has the marks, but not the palette their mixed
   colours are named in, and a blend from it cross-fades those colours.
 
-`pinnedPoses` holds in a transition too, and in its less-motion form.
+`pinnedPoses` holds in a transition too, and in its less-motion form. `splits` holds in `Morph.blend`, `blendInto` and
+`between` too, among any number of drawings: each that draws the whole draws it for every piece it does not draw itself.
+3.0 took the option there and did nothing with it.
 
 ### Boards and drags
 

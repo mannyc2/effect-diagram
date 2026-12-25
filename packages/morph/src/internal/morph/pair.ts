@@ -70,7 +70,12 @@ export const keyOf = (match: Matching = "id") => (m: Mark): string => {
 /** Whether one mark may pair with another. */
 type Fits = (a: Mark, b: Mark) => boolean
 
-const turnsInto: Fits = (a, b) => (Scene.isShape(a) ? Scene.isShape(b) : Predicate.isTagged(b, a._tag))
+/** Whether one mark can turn into another: a shape into any shape, any other mark into one of its own kind. */
+export const turnsInto: Fits = (a, b) => (Scene.isShape(a) ? Scene.isShape(b) : Predicate.isTagged(b, a._tag))
+
+/** Whether a split's names, each a mark's id or its part, name a mark. */
+export const isNamed = (m: Mark, names: ReadonlyArray<string>): boolean =>
+  names.includes(m.id) || (m.part !== undefined && names.includes(m.part))
 
 /** What places a mark beside its own numbers and its groups: its maps and its clip. */
 const PLACES = ["clip", "pose", "transform"] as const
@@ -142,7 +147,7 @@ const nearest = (fits: Fits): Way => (from, to) => {
 /** A whole of either scene with each of its pieces in the other, a piece with one whole: `a` may be a piece of `a`. */
 const bySplit = (splits: Splits, fits: Fits): Way => (from, to) => {
   const named = (marks: ReadonlyArray<At>, names: ReadonlyArray<string>) =>
-    Array.filter(marks, ([m]) => names.includes(m.id) || (m.part !== undefined && names.includes(m.part)))
+    Array.filter(marks, ([m]) => isNamed(m, names))
   const used = new Set<At>()
   /** Whether a piece is still free, which a pair then takes, and its whole: that one is no other's piece. */
   const takes = (piece: At, whole: At) => {

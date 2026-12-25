@@ -198,6 +198,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored,
   under less motion too.
+- `Morph.blend`, `blendInto` and `between` took `splits` and did nothing with it. A whole now turns into its pieces
+  there, and they into it, as in a transition, among any number of drawings.
 - Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.
 - In a blend, which drawing `anchor` named for the camera changed with the weights, and a mark only one drawing has took
   its colours from another's palette.

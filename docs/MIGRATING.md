@@ -213,14 +213,112 @@ Its module is `@effect-diagram/layout/Solver`, not `@effect-diagram/scene/Solver
 | `Layout.requestOf`, `Layout.placementOf`, `Layout.honoursOf`                                       | Nothing to translate                                                                                                                            |
 | `Layout.visualGraph`'s `rules`; a port's `side: "auto"`                                            | `Layout.Rule`; a port without a `side`, and one may say its `order`                                                                             |
 
-A solver that knows only where the parts go is easiest written as an engine, whose lines are then routed for it:
+A solver whole, in 3.0 and in 4.0. It puts the parts one under another, draws each line straight from the foot of one part
+to the head of the next, and keeps no rule:
+
+```ts
+// 3.0
+const column = Layer.succeed(
+  Solver.Solver,
+  Solver.Solver.of({
+    capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
+    solve: ({ edges, nodes, rankSpacing = 48, rules = [] }) =>
+      Effect.sync(() => {
+        const width = Math.max(0, ...nodes.map((n) => n.width))
+        const placed: Record<string, Solver.PlacedNode> = {}
+        const lines: Record<string, Solver.PlacedEdge> = {}
+        const head = new Map<string, number>()
+        const foot = new Map<string, number>()
+        let top = 0
+        for (const { height, id, width: w } of nodes) {
+          placed[id] = { id, box: { x: (width - w) / 2, y: top, width: w, height } }
+          head.set(id, top)
+          foot.set(id, top + height)
+          top += height + rankSpacing
+        }
+        for (const { from, id, to } of edges) {
+          const points = [{ x: width / 2, y: foot.get(from) ?? 0 }, { x: width / 2, y: head.get(to) ?? 0 }]
+          lines[id] = { id, points }
+        }
+        const size = { width, height: Math.max(0, top - rankSpacing) }
+        return { nodes: placed, edges: lines, size, unhonored: rules.map((r) => r._tag) }
+      })
+  })
+)
+```
+
+```ts
+// 4.0
+const column = Layer.succeed(
+  Solver.Solver,
+  Solver.Solver.of({
+    capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
+    solve: ({ edges, groups, nodes, spacing }) =>
+      Effect.sync(() => {
+        const width = Math.max(0, ...nodes.map((n) => n.width))
+        const x = new Float64Array(nodes.length).fill(width / 2)
+        const y = new Float64Array(nodes.length)
+        const head = new Map<string, number>()
+        const foot = new Map<string, number>()
+        let top = 0
+        nodes.forEach(({ height, id }, i) => {
+          y[i] = top + height / 2
+          head.set(id, top)
+          foot.set(id, top + height)
+          top += height + spacing.rank
+        })
+        // Where the line starts, then six numbers: two control points, a third and two thirds of the way, and its end.
+        const down = (from: number, to: number) => {
+          const third = (to - from) / 3
+          return Float64Array.of(width / 2, from, width / 2, from + third, width / 2, to - third, width / 2, to)
+        }
+        return {
+          width,
+          height: Math.max(0, top - spacing.rank),
+          x,
+          y,
+          routes: edges.map(({ from, to }) => down(foot.get(from) ?? 0, head.get(to) ?? 0)),
+          labels: new Float64Array(edges.length * 2).fill(NaN),
+          groups: new Float64Array(groups.length * 4),
+          unmet: []
+        }
+      })
+  })
+)
+```
+
+What to know when you write one:
+
+- `x` and `y` are the middles of the nodes, where a `box` had its corner. `groups` has four numbers for each group: its
+  corner, its width and its height. The solver above gives its groups no box.
+- A route of several stretches has six more numbers for each. One left empty is a line not drawn, and is said to be left out.
+- A label with no place of its own is `NaN`, twice, not 0: it is then put on its line. `labels` may be left out whole.
+- `honours` names the rules the solver keeps. A draw tells the author of each rule of theirs that is not in it, unless the
+  solver says something of that rule itself. `unmet` is for a rule that is in it and could not be kept this time.
+- A solver without `Pin` in `honours` is not asked for a drawing made of pins: a free layout, a block or a C4 diagram. The
+  built-in engine draws it. In 3.0 the solver was asked, and the places were lost.
+- A `Size` rule is in the sizes of the nodes already, and a `Nudge` is applied to the answer: leave both alone.
+- A rule whose `pointer` is `Layout.OWN` is one the library asks for itself, such as those that stack the boxes on a narrow
+  page, and `Layout.RULES` is one a type writes from its model. Keep them as you would the author's. The author is not told
+  of one that `honours` does not name.
+- Give every node a place. `Layout.visualGraph` fails with the name of a node that has none.
+
+In `Layout.visualGraph`, a port's `side` is kept. In 3.0 it was a wish, unless a `PortConstraint` held it: leave `side` out
+where the engine may choose. A solver is told of a port only by the lines that use it, in `Port` rules, and answers with
+their ends: `Placed` has no `ports`. A port that no line uses is put on its side by `visualGraph`: at its `offset`, or
+spread evenly among the others there.
+
+A solver that knows only where the parts go is easiest written as an engine: its `run` answers as `solve` does above, with
+`routes: []`, and the lines are routed for it:
 
 ```ts
 const mine: Layer.Layer<Solver.Solver> = Layout.layerEngine(Layout.engine({ name: "mine", honors: ["Rank"], run }))
 ```
 
 **Drawings under ELK change.** A group has its padding and its caption's room. A line that ELK gives no way (in a tree, a
-stress layout or a grid) is drawn all the same. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block
+stress layout or a grid) is drawn all the same, and one that ends at a group with a side asked for no longer fails the whole
+drawing: ELK brings it to the group by the side it likes, and that is said. A line's label has room between the parts, and
+ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block
 or a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than
 `Port`, `Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one
 part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.

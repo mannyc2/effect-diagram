@@ -29,7 +29,7 @@ export const Targets: Schema.Codec<Targets, Targets> = /*#__PURE__*/ Schema.Unio
 
 /** A layout rule. Every rule is JSON: in a model's `layout`, a file, Mermaid front matter, props, or an agent's edit. */
 const RuleSchema = /*#__PURE__*/ Schema.TaggedUnion({
-  /** Fix a part on one axis or both, in px from the drawing's origin; with `form`, only in that form. */
+  /** Fix a part's middle on one axis or both, in px from the drawing's origin; with `form`, only in that form. */
   Pin: {
     part: Schema.String,
     x: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
@@ -90,10 +90,11 @@ export const Rule: Schema.Codec<Rule, Rule> = RuleSchema
 export type Tag = Rule["_tag"]
 /**
  * A rule as a graph holds it. `pointer` is where it was written, a JSON pointer into the model (`/layout/rules/2`),
- * kept when the rule's parts are put in other words; absent, its place in the list it is in says it. A program's
- * `Port` may say more than a model's: how far along the side its lines meet the part (`offset`, px from its top or
- * left), and the name of a port they share (`port`), which an engine that joins lines there brings them all to: on the
- * side it likes, when the port is `free`.
+ * kept when the rule's parts are put in other words; absent, its place in the list it is in says it. One that no author
+ * wrote has the pointer `RULES` (its type made it from the model) or `OWN` (the library asks it for itself): an engine
+ * treats it as any other. A program's `Port` may say more than a model's: how far along the side its lines meet the
+ * part (`offset`, px from its top or left), and the name of a port they share (`port`), which an engine that joins
+ * lines there brings them all to: on the side it likes, when the port is `free`.
  */
 export type Asked = Rule & {
   readonly pointer?: string | undefined
@@ -160,7 +161,7 @@ export interface Graph {
   }>
   /** Rules with selectors already expanded to ids. */
   readonly rules: ReadonlyArray<Asked>
-  /** Where parts sat before this edit: engines start from it, so an edit moves only what it must. */
+  /** Where the middles of parts sat before this edit: engines start from it, so an edit moves only what it must. */
   readonly previous?: ReadonlyMap<string, { readonly x: number; readonly y: number }> | undefined
   /** The form being drawn (`Fit`): a `Pin` with another `form` is left out. */
   readonly form?: string | undefined
@@ -172,17 +173,20 @@ export interface Spacing {
   readonly edge: number
 }
 
-/** Positions and routes in node, edge and group order; typed arrays inside. */
+/** Positions and routes in node, edge and group order; typed arrays inside. `x` and `y` are the middles of nodes. */
 export interface Placed {
   readonly width: number
   readonly height: number
   readonly x: Float64Array
   readonly y: Float64Array
-  /** Per edge: flat cubic Bezier points. */
+  /** Per edge: where it starts (x, y), then six numbers a cubic Bezier curve: two control points and its end. */
   readonly routes: ReadonlyArray<Float64Array>
   /** Per group: x, y, width, height. */
   readonly groups: Float64Array
-  /** Per edge: the label centre (x, y) the engine chose, when it places labels (layered puts them on a half rank). */
+  /**
+   * Per edge: the label centre (x, y) the engine chose, when it places labels (layered puts them on a half rank); `NaN`
+   * for an edge without one, whose label is then put at its line.
+   */
   readonly labels?: Float64Array | undefined
   /** Rules the engine honours but could not meet: what it says itself, and what the composer finds the placement misses. */
   readonly unmet: ReadonlyArray<Asked>
@@ -193,7 +197,8 @@ export interface Placed {
   readonly origin?: { readonly x: number; readonly y: number } | undefined
   /**
    * What the composer found on the way, each `at` where its rule was written (`Asked.pointer`): a rule a group's
-   * engine does not honour, a clash, a pin against the flow, a rule that names no part.
+   * engine does not honour, a clash, a pin against the flow, a rule that names no part. What an engine or a solver of
+   * one's own says here is kept beside it.
    */
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
 }
@@ -251,7 +256,10 @@ export interface EngineInfo {
 
 /** What a solver supports, said honestly (PAT-20). */
 export interface Capabilities {
-  /** The rules it keeps to the letter, by tag. */
+  /**
+   * The rules it keeps to the letter, by tag. A draw tells the author of each rule of theirs that is not among them, so
+   * a solver has only to say, in `Placed.unmet`, which of these it could not meet this time.
+   */
   readonly honours: ReadonlySet<Tag>
   /** Whether it starts from `Graph.previous`, so an edit moves only what it must. */
   readonly interactive: boolean

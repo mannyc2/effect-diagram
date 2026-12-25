@@ -68,18 +68,21 @@ library's own code.
   the value ("matches none of the 3 kinds here"). The library's own types take and refuse the models they did.
 - **A part with a field gone wrong is drawn without that field.** `Diagram.salvage`, and so `drawUnknown`, the tools and
   the command, left the whole part out, with every line that names it: a flowchart whose nodes all have the shape
-  "rectangle" was drawn empty. Where a type's own check finds a mistake and gives its fix (a message that ends an
-  activation nobody began), the fix is taken and the part stays. The problems are the same. A top field gone wrong is
-  left out too, where it took the value of the type's example.
+  "rectangle" was drawn empty. Where a type's own check finds a mistake and its fix only takes something away (a
+  message ends an activation nobody began, and then ends none), the fix is taken and the part stays. A fix that puts in
+  another value is a guess and yours to apply: a step in a block that has ended, while another is open, is left out, as
+  before. The problems are the same. A top field gone wrong is left out too, where it took the value of the type's
+  example.
 - **Problems are shorter.** Where a model has more than twenty ids, the `expected` of a name that is no part
-  (`dangling-ref`) holds the twenty nearest it, the nearest first; it held them all. A message quotes a wrong value by
-  its first 80 characters, and names eight of more than 16 choices, as `expected` holds them all. Where a model has so
-  many long names that are none that finding the nearest ids would take seconds, the last of them have neither
-  `expected` nor `fix`, and get them once the others are mended.
+  (`dangling-ref`) holds the twenty nearest it, the nearest first; it held them all. A message quotes a value that is
+  none of the choices by its first 80 characters, and names eight of more than 16 choices, as `expected` holds them all.
+  Where a model has so many long names that are none, or so many long ids to look for them in, that finding the nearest
+  would take seconds, the last of them have neither `expected` nor `fix`, and get them once the others are mended.
 - **A tool's answer and the command's** tell a mistake made at many places once. Its problem is at the first of them,
-  says how many more there are, and holds their places in `related` and all their fixes in `fix`. A script that marks
-  each `at` reads `related` too. `Agent.check` and the other verbs as functions, the RPCs and `Diagram.problems` give
-  one problem a place, as before, and `summary` counts every one.
+  says how many more there are, and holds their places in `related` and all their fixes in `fix`, the last place
+  first, so that they apply as one patch. A script that marks each `at` reads `related` too. `Agent.check` and the other
+  verbs as functions, the RPCs and `Diagram.problems` give one problem a place, as before, and `summary` counts every
+  one.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.

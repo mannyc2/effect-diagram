@@ -113,14 +113,15 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A layout rule says which of its names is no part here,** with the nearest there is, and is kept for the others.
 - **A field gone wrong no longer takes its part out of the drawing.** A node whose `shape` is none was left out, and
   every line that names it, so a flowchart of such nodes was drawn empty. The field is left out alone, and the part only
-  where the field must be there. Nor does a message go that ends an activation nobody began: the fix that a type's own
-  check gives is taken. A thousand such nodes also took 17 s to check, and take 0.1 s.
+  where the field must be there. Nor does a message go that ends an activation nobody began: a type's own fix is taken
+  where it only takes something away. A thousand such nodes also took 17 s to check, and take 0.1 s.
 - **What the checker says is short, and soon said.** The problem of a name that is no part listed every id of the model:
   a thousand such names were 10 MB of problems, and a minute's work where the ids are file paths. It lists the twenty
   nearest, in under a second. A `shape` that is none is told with eight of the 54 there are, as `expected` holds
-  them all, and a long value by its first letters.
+  them all, and such a value by its first 80 letters.
 - **A tool and the command tell a mistake made at many places once,** at the first, with the others in `related` and
-  every fix in `fix`. Fifty nodes with one shape that is none were 55,000 characters for a model to read, and are 2,800.
+  every fix in `fix`, one patch that applies whole. Fifty nodes with one shape that is none were 55,000 characters for a
+  model to read, and are 2,800. An MCP server's instructions say what `related` is.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.

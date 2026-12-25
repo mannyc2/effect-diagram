@@ -9,6 +9,7 @@ import * as Observe from "effect-diagram/Observe"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -253,6 +254,34 @@ describe("the sink in effect", () => {
       expect(Array.map(r.snapshot(), ({ event }) => event)).toEqual([
         { _tag: "WideEvent", unit: "work", ms: 20, ok: true, fields: {} },
         { _tag: "WideEvent", unit: "work", ms: 5, ok: false, fields: {} }
+      ])
+    }))
+
+  it.effect("told takes its ms from no time of day, set back while the work runs, nor from the sink's own clock", () =>
+    Effect.gen(function*() {
+      const r = Observe.ringBuffer({ mask: Observe.WIDE, now: () => 0 })
+      // The work sets the time of day back an hour, and takes 3 ms.
+      const at = { day: 7_200_000, mono: 0 }
+      const day = () => BigInt(at.day * 1_000_000)
+      const mono = () => BigInt(at.mono * 1_000_000)
+      const clock: Clock.Clock = {
+        currentTimeMillisUnsafe: () => at.day,
+        currentTimeMillis: Effect.sync(() => at.day),
+        currentTimeNanosUnsafe: day,
+        currentTimeNanos: Effect.sync(day),
+        monotonicTimeNanosUnsafe: mono,
+        monotonicTimeNanos: Effect.sync(mono),
+        sleep: () => Effect.void
+      }
+      const work = Effect.sync(() => {
+        at.day -= 3_600_000
+        at.mono += 3
+      })
+      yield* Observe.told(work, r, (exit, ms) => (
+        { _tag: "WideEvent", unit: "work", ms, ok: Exit.isSuccess(exit), fields: {} }
+      )).pipe(Effect.provideService(Clock.Clock, clock))
+      expect(Array.map(r.snapshot(), ({ event }) => event)).toEqual([
+        { _tag: "WideEvent", unit: "work", ms: 3, ok: true, fields: {} }
       ])
     }))
 

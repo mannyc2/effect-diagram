@@ -50,6 +50,12 @@ library's own code.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.
+- **The words for a diagram past its budget** are the same wherever it is refused: read from a text, in a story, in an
+  actor's `InvalidState`, on a board or by the command. They are `2001 parts, past the budget of 2000`. For JSON and the
+  line form they were `the model has 2001 parts, past the budget's 2000`, in a story
+  `the patch makes the model too large: parts past 2000`, for an actor `past the parts limit`. The command's line for a
+  story past it begins like every other refusal, `story.json: 1 error, the first too-large at /: 2001 parts, …`. It was
+  `story.json: 2001 parts, …`.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
 - **A live cut** leaves one frame sooner.
 - **Gantt** gives up past 2,000,000 steps of work on one chart, where it took 4,000,000.

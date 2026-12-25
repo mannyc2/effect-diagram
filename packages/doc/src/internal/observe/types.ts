@@ -71,7 +71,8 @@ export interface Link {
  * event of a category the mask holds, and never throws back into the work that made the event. A sink bound to a span
  * passes it as `link`. `now` is the sink's clock, in ms since the epoch: what it stamps what it keeps with (a
  * `TestClock`'s in tests). Plain code that times its own work reads `clockOf(sink)`, a duration clock: the sink's own
- * when it has one of its own, the live monotonic clock when it keeps the live clock or none.
+ * when it has one of its own, the live monotonic clock when it keeps the live clock or none. An Effect told by `told`
+ * is timed by its fiber's clock, whatever `now` is.
  *
  * `freeze`, when it has one, stops it keeping what it is handed (a flight recorder's tail trigger), for `reason` when
  * told one: what `flightRecorderErrorReporter({ freeze: true })` calls on a failure. `emit` and `freeze` are called with no `this`; a

@@ -43,6 +43,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `inkOf`, `fillOf`, `leading`.
 - `Drag.mainMarks` gives each mark as `Scene.placed` does: its groups' opacity is in its own, and no `group` is left.
 - `Transition.reduced` fades a text whose face changed also where its box did not. It showed the new one at once.
+- `DiagramError.problems` says what went wrong as problems, whatever the reason: a passed limit is one `too-large`.
+  `Problem.invalid` makes the failure for a list of problems.
+- `Observe.taking` and `Observe.told` tell an observer of work, the first in plain code, the second around an Effect.
+  `Observe.nowOf`, `Observe.linkOf` and the type `Observe.Said` go with them.
+- In a recording, the `ms` of a drawing and of a live line planned anew is by the fiber's clock, also where the
+  recorder has a clock of its own (`now`).
 - Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
   each sample.
 - `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
@@ -64,6 +70,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   and no longer `recursive use of an object detected`, which was only its clean-up failing after it.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
+- **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
+- In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
+  machine's time is set.
 - The layered engine put most parts beside their `Pin`, usually with no word.
 - **A pin for a form is held in that form** on the graph types, where it did nothing. Two pins on one part, one for each
   axis, are both held by every engine that keeps pins.

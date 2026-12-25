@@ -386,9 +386,15 @@ and the last frame are as they were. What is between looks different here:
 | A mark that leaves a group that moves                                                  | Stays where it was                                                  | Goes with its group while it fades                           |
 | A fill or a stroke that appears, or goes, in a transition                              | Two copies cross-fade, and the rest of the mark turns pale half way | Fades on the one mark                                        |
 | A line whose two ends change places, in a transition                                   | Its ends are matched by nearness, so it comes off its parts         | Keeps its direction                                          |
-| A line that becomes another line (by `match`), in a blend                              | Keeps its direction, and can shrink to a point                      | Is run the way round that moves it least, as in a transition |
+| A line with no head or tail that becomes another one (by `match`), in a blend          | Keeps its direction, and can shrink to a point                      | Is run the way round that moves it least, as in a transition |
 | A mark whose group moved, under less motion                                            | Is at its new place at once                                         | Cross-fades                                                  |
 | A blend's canvas, past a curve's end                                                   | Runs past its size as the marks do                                  | Stops at its size                                            |
+
+- **Two marks that cross-fade in a blend** are both drawn in the colours the two mix to, or each in its own where one is
+  a gradient. A gradient or an effect that two drawings define apart under one name still jumps half way in a blend, as
+  in 3.0.
+- **A mark that leaves** goes with its group as far as the group moves or fades. Where the later drawing gives the group
+  another clip, effect or parent, the mark stays in the group as it was.
 
 Code or styles that look for a copy by its name have to change:
 
@@ -396,10 +402,11 @@ Code or styles that look for a copy by its name have to change:
   role, class and group.
 - **A colour token** the two drawings define apart is under a `mix-…` name in the frame's palette. It was `name~from`. A
   gradient or an effect they define apart is still `name~from` in the frame's `defs`.
+- **A group** kept as it was for a mark that leaves is `g~1` in the frame's `groups`. It was `g~from`.
 - **`Morph.blendInto`**: go on from the scene it returns. The one handed in has the marks, but not the palette their mixed
   colours are named in, and a blend from it cross-fades those colours.
 
-`pinnedPoses` holds in a transition too.
+`pinnedPoses` holds in a transition too, and in its less-motion form.
 
 ### Boards and drags
 

@@ -190,7 +190,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - In a timeline, a clip with a position of its own inside `Motion.all` or `Motion.stagger` was placed as if it had none,
   and what a flash, a circle or a camera's reset acts on depended on the order in which clips were written.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
-- In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored.
+- In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored,
+  under less motion too.
+- Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.
 - In a blend, which drawing `anchor` named for the camera changed with the weights, and a mark only one drawing has took
   its colours from another's palette.
 - A plugin's chord or a new size that died took the board's view down with it.

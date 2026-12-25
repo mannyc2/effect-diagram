@@ -382,16 +382,19 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
 - Closed in 4.0: one blend. A transition is `internal/morph/blend.ts` over the pairs its marks make, at the weights `1 − p`
   and `p`. Marks of a key that no blend turns into one another (other words, a dash, a head, an effect, a gradient, a clip,
   a picture) are its kinds, each drawn at its own presence, in a blend as in a transition; a copy takes a name no mark has
-  (`id~1`, not `id~from`), so no part's id can meet it. A mark that leaves goes with its group, a line keeps its direction,
-  and one that becomes another line is run the way round that moves it least. What looks different is in
+  (`id~1`, not `id~from`), so no part's id can meet it. A blend draws them in the colours they mix to, for the
+  heaviest has the key's name and two of them trade it half way; a transition, where the later has the name throughout,
+  draws each in its own. A mark that leaves goes with its group, or stays in it as it was (`g~1`) where the later scene
+  gives the group another clip, effect or parent. A line keeps its direction, and one that becomes another line is run
+  the way round that moves it least; a blend turns none that has a head or a tail. What looks different is in
   [MIGRATING, "Transitions and blends"](../docs/MIGRATING.md#transitions-and-blends).
 - Closed in 3.0: `Morph.blend` and `Transition` blend a mark's and a group's `pose`, number by number, by weight
   ([`Morph.test.ts`](../packages/morph/test/Morph.test.ts)). A turn goes as it is written, so a spin
   past a half turn stays one; a pose one side lacks goes from or to none; the origin moves with it, between two shares
   of the box or two points (a share and a point have no middle without the box: the base's). A pinned pose still
-  replaces the blend, in a transition too since 4.0. Since 4.0 a transition blends a group's `transform` and opacity as
-  well, which were the later scene's from the first frame. A reduced transition slides neither, and a mark whose pose or
-  group changes place cross-fades.
+  replaces the blend, in a transition too since 4.0, reduced or not. Since 4.0 a transition blends a group's `transform`
+  and opacity as well, which were the later scene's from the first frame. A reduced transition slides neither, and a mark
+  whose pose or group changes place cross-fades.
 - Closed in 3.0: motion blends partial poses (`Pose.blend`, its fields read off the Schema once): a field one pose
   leaves unset goes from or to the rest's, an additive one from or to adding nothing. A clip's keyframes and
   `Signal.pose` move the origin too, where it changed at once

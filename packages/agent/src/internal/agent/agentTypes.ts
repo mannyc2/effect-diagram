@@ -12,8 +12,7 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
-/** JSON text to a value, and a value to JSON text, as every verb and the MCP server read and write it. */
-export const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+/** A value to JSON text, as every verb and the MCP server write it. */
 export const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 const opt = Schema.optional

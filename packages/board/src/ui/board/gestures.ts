@@ -71,7 +71,8 @@ const alone = /*#__PURE__*/ Effect.catchDefect((defect) =>
  * adapter in the order told. A size is begun in its place and not waited for: its layout may take long, and the board
  * drops a stale one for the newest itself. A chord runs the first plugin's that takes it, in place of the last one's
  * run, and gives its words to `say`. As the scope ends, each pointer left pressed is cancelled through the adapter that
- * took it, as the pointer's own cancel would, so a page that drops the view mid-drag leaves its board holding nothing.
+ * took it, as the pointer's own cancel would, so a page that drops the view mid-drag leaves its board holding nothing
+ * (UNMOUNT_HELD).
  * @stability experimental
  */
 export const telling = (
@@ -326,8 +327,8 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, told: Told, cl
   page.addEventListener("pointerup", away("Up"), { signal })
   page.addEventListener("pointercancel", away("Cancel"), { signal })
   // A press whose box the page takes out of the document loses its capture there: the browser fires the
-  // lostpointercapture at the document, which the box no longer reaches (Chrome 151). One that comes up from the box is
-  // ended already by then.
+  // lostpointercapture at the document, which the box no longer reaches (Chrome 151, REMOVED_HELD). One that comes up
+  // from the box is ended already by then.
   page.addEventListener("lostpointercapture", hears("Lost"), { signal })
   // The page scrolled under a still mouse, which fires no move: the mouse's last point again, read against where the
   // box is now. Heard as it comes down to whatever scrolled, the page or a box the board is in, and no other. Chrome

@@ -125,8 +125,8 @@ const press = <M, E>(live: Live<M, E>): Host<M>["press"] => (pointer, part, reac
  * A pointer's press that began no drag, ended. One that lands (its release, or Space or Enter) says the selection it
  * made, from the one before it; where the page pins, its release lets go the part it held, pinned before. One that goes
  * (its cancel, or Escape) puts the selection back as it was before it, unsaid: so a pinch's first finger, whose press
- * the second's cancels, and a touch the page takes for a scroll leave it alone. Nothing where the press no longer holds
- * the selection (`ActorState.press`).
+ * the second's cancels, and a touch the page takes for a scroll leave it alone (PINCH_SELECTS). Nothing where the press
+ * no longer holds the selection (`ActorState.press`).
  */
 const unpress = <M, E>(live: Live<M, E>): Host<M>["unpress"] => (pointer, how) =>
   Effect.gen(function*() {

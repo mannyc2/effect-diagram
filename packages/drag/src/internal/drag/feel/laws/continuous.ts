@@ -112,10 +112,10 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
  * A frame shows no more than the pointer explains, with the fade it pays for: from the last settled continuous preview
  * in an epoch to each continuous preview after it, settled or not (`sinceSettled`), no mark changes more than `glides`
  * allows over the pointer's move (twice the listed rate, half a px, and what two it passes and cannot tell apart
- * change), which a continuous match may show at once, unfaded, as it tracks the pointer, and the share of a whole fade
- * the pointer pays for over that move and its time (`admitted`), counted as the scene's diagonal as `still` counts it.
- * What moves marks further than the pointer explains fades in over the scene on screen as the pointer pays, and a frame
- * that shows more of it, while its renders run too, jumps.
+ * change), which a continuous match may show at once, unfaded, as it tracks the pointer (JOIN_FADES), and the share of
+ * a whole fade the pointer pays for over that move and its time (`admitted`), counted as the scene's diagonal as
+ * `still` counts it. What moves marks further than the pointer explains fades in over the scene on screen as the
+ * pointer pays, and a frame that shows more of it, while its renders run too, jumps.
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   kept(

@@ -33,7 +33,7 @@ export interface Mover<M> {
 /**
  * A pointer's press as the selection goes (`input.ts`): the selection it makes is shown at once and said once the press
  * lands (its release; a drag it begins says its own words), and where it ends before its drag begins (its cancel, or
- * Escape) the selection goes back to `before`, unsaid.
+ * Escape) the selection goes back to `before`, unsaid (PINCH_SELECTS).
  */
 export interface Press {
   readonly pointer: number

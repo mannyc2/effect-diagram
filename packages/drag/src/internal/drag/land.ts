@@ -291,7 +291,7 @@ const calibrate = <M, A>(
   if (v.node.guess !== undefined) {
     const at = v.node.guess(params)
     const offset = { x: g.x - at.x, y: g.y - at.y }
-    // A correction within the render's rounding is none: each would send the next solve a rounding off.
+    // A correction within the render's rounding is none (REST_CYCLE): each would send the next solve a rounding off.
     if (hyp(offset, v.offset) >= Math.max(ROUNDING, ROUNDING / m.feel.scale)) v.offset = offset
     return
   }

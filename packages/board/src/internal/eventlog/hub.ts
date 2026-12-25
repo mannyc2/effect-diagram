@@ -244,9 +244,9 @@ export const write = (
 
 /**
  * An entry written to the log as its document's event, at its time; whether the log took it. The syncs hear of it
- * once the journal commits it (its handler, which runs before the commit, tells them nothing). A log that fails to take
- * it says so in the log (`Effect.logError`) and to the syncs (`WriteRefused`), whose board then takes the edit back:
- * the store's append does not fail.
+ * once the journal commits it (B18a: its handler, which runs before the commit, tells them nothing). A log that fails
+ * to take it says so in the log (`Effect.logError`) and to the syncs (`WriteRefused`), whose board then takes the
+ * edit back: the store's append does not fail.
  */
 const written = (
   hub: Hub["Service"],

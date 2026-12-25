@@ -118,8 +118,8 @@ const continuousClear = (
 /**
  * Nearest value to `center` within `maxDist` outside every open forbidden interval `(lo, hi)`, preferring `>= center`
  * on a tie; `undefined` when `[center - maxDist, center + maxDist]` is completely covered. When `step` is given, only
- * grid points `center ± k * step` are considered. `O(k log k)` in the number of intervals, independent of coordinate
- * magnitude.
+ * grid points `center ± k * step` are considered: the answer is that of a scan by steps of `step`, worked out without
+ * the scan. `O(k log k)` in the number of intervals, independent of coordinate magnitude.
  */
 export const nearestClear = (
   center: number,

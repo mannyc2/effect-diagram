@@ -59,6 +59,15 @@ export default defineConfig({
           exclude: [...skip, "packages/effect-diagram/test/laws/**"]
         }
       },
+      // Each package's own tests, beside its source: `bun run test --project packages packages/morph/test/` runs one's.
+      {
+        extends: true,
+        test: {
+          name: "packages",
+          include: ["packages/*/test/**/*.test.ts"],
+          exclude: [...skip, "packages/effect-diagram/**"]
+        }
+      },
       {
         extends: true,
         test: { name: "laws", include: ["packages/effect-diagram/test/laws/**/*.test.ts"], exclude: skip }

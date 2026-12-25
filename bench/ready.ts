@@ -8,8 +8,8 @@
  *             code (tsconfig.base.json: an Effect warning or error fails it), so the stage first checks that tsc is the
  *             patched one (`bun install` patches it: the root's prepare runs `effect-tsgo patch`)
  *   lint      oxlint, Effect-patched and type-aware (`effect-tsgo oxlint`; warnings fail), and `dprint check`
- *   tests     vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's, the docs'
- *             and the examples'
+ *   tests     vitest (under Node, DECISIONS 10's lead default): the tests of the whole library, each package's own,
+ *             the bench's, the docs' and the examples'
  *   laws      vitest: the laws every type passes
  *   gone      vitest: today's removed paths stay removed
  *   pure      bench/gates/pure.ts
@@ -160,7 +160,7 @@ type VitestStage = (typeof VITEST)[number]
 
 /** Each vitest stage's projects (vitest.config.ts), and where the files of the laws' and gone's projects are. */
 const PROJECTS: Record<VitestStage, ReadonlyArray<string>> = {
-  tests: ["effect-diagram", "cli", "bench", "docs", "examples"],
+  tests: ["effect-diagram", "packages", "cli", "bench", "docs", "examples"],
   laws: ["laws"],
   gone: ["gone"]
 }

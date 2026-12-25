@@ -2,12 +2,12 @@
  * The layers of docs/layout.md, checked. Each group is a package, `packages/<group>`, published as
  * `@effect-diagram/<group>`, and every file under its `src/` belongs to that group (LAY-02, LAY-04). A group imports
  * only the groups its row lists, or a single module of another group its row names (`MAY_MODULES`), by package name and
- * never their `internal/` modules (LAY-02, LAY-05). Each package's
- * package.json declares the workspace packages its code imports, and the code imports nothing the package.json doesn't
- * declare; so does each example's (examples/), and an example imports only `effect-diagram/<entry>`, `effect/<module>`
- * and its own files. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every `pattern-exception` comment
- * names a rule and gives a reason. Lint holds every file to one config, whose root turns a rule off only by a ruling,
- * and to 500 code lines (LAY-07).
+ * never their `internal/` modules (LAY-02, LAY-05). Each package's package.json declares the workspace packages its
+ * code imports, and the code imports nothing the package.json doesn't declare; so does each example's (examples/), and
+ * an example imports only `effect-diagram/<entry>`, `effect/<module>` and its own files. A package's own tests
+ * (`packages/<group>/test`) keep to the same rows. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every
+ * `pattern-exception` comment names a rule and gives a reason. Lint holds every file to one config, whose root turns a
+ * rule off only by a ruling, and to 500 code lines (LAY-07).
  *
  * The violations there are today are listed in `KNOWN`, each with the plan phase that removes it. The list only
  * shrinks: a violation not on it fails the test, and so does an entry that no longer occurs, until it is deleted.
@@ -260,6 +260,12 @@ const packageName = (specifier: string): string =>
  * of Effect, `effect/<module>`, and no internal module of either. Its tests may import their runner, @effect/vitest.
  */
 const PUBLIC = /^(effect-diagram|effect)\/(?!internal(\/|$))[\w./-]+$/
+
+/** What a package's own tests may import besides packages of its row: Effect, and what they are run with. */
+const TESTED_WITH = /^(effect\/(?!internal(\/|$))[\w./-]+|@effect\/vitest(\/utils)?|fast-check)$/
+
+/** The groups whose own tests may take the laws of `testing`: the others would load every package to test one. */
+const MAY_TEST_WITH_LAWS: ReadonlyArray<Group> = ["core", "types", "board", "agent", "cli"]
 
 /** A platform's own modules, which no package.json declares. */
 const isBuiltin = (specifier: string): boolean =>
@@ -614,5 +620,40 @@ describe("a single module a group may import of another (`MAY_MODULES`)", () => 
     }
     // It is the drag's alone: a group with no row for doc still may not.
     expect(keysOf("text", `${SCOPE}doc/Observe`)).toEqual(["LAY-02 text -> doc"])
+  })
+})
+
+/** Whether `file`, one of `group`'s own tests under `dir`, may import a module: its own files, or a package of its row. */
+const mayTestWith = (path: Path.Path, group: Group, dir: string, file: string) => (s: string): boolean => {
+  if (String.startsWith(s, ".")) return !String.startsWith(under(path, dir, path.resolve(path.dirname(file), s)), "..")
+  if (!String.startsWith(s, SCOPE)) return isBuiltin(s) || TESTED_WITH.test(s)
+  const [to, entry] = String.split(String.replace(s, SCOPE, ""), "/")
+  return entry !== "internal" && isGroup(to) &&
+    (mayImport(group, to, s) || (to === "testing" && MAY_TEST_WITH_LAWS.includes(group)))
+}
+
+describe("each package's own tests (docs/testing.md)", () => {
+  layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
+    it.effect("import what the package may, by its name, mock nothing, and are named after what they test", () =>
+      Effect.gen(function*() {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const { packages } = yield* places
+        const bad = yield* Effect.forEach(GROUPS, (group) =>
+          Effect.gen(function*() {
+            const dir = path.join(packages, group, "test")
+            return yield* Effect.forEach(yield* walk(dir), (file) =>
+              Effect.gen(function*() {
+                const at = `packages/${group}/test/${under(path, dir, file)}`
+                const wrong = Array.filter(yield* specifiersOf(file), (s) => !mayTestWith(path, group, dir, file)(s))
+                return [
+                  ...Array.map(wrong, (s) => `${at} -> ${s}`),
+                  ...(/\bvi\.mock\(/.test(code(yield* fs.readFileString(file))) ? [`${at} mocks a module`] : []),
+                  ...(/(M|Stage|Phase|Round)\d+\.test\.ts$/.test(file) ? [`${at} is named after a milestone`] : [])
+                ]
+              }), { concurrency: 8 })
+          }), { concurrency: 1 })
+        expect(Array.flatten(Array.flatten(bad))).toEqual([])
+      }))
   })
 })

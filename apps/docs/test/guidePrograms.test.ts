@@ -172,9 +172,14 @@ describe("Check and fix: an answer repaired", () => {
         ["wrong-value", "/nodes/review/shape", "replaces it with diamond"],
         ["dangling-ref", "/edges/review->merg/to", "retargets merg to merge, the nearest id"]
       ])
-      // Salvage keeps what checks: `review` (a shape that is none) is out, and so both edges, which name it or `merg`.
-      expect(Array.map(first.model.nodes, (n) => n.id)).toEqual(["draft", "merge"])
-      expect(first.model.edges).toEqual([])
+      // Salvage keeps what checks: `review` without the shape that is none, and the edge to it; the one to `merg` is out.
+      expect(Array.map(first.model.nodes, (n) => [n.id, n.shape])).toEqual([
+        ["draft", undefined],
+        ["review", undefined],
+        ["merge", undefined]
+      ])
+      expect(first.model.edges).toEqual([{ from: "draft", to: "review" }])
+      expect(prose).toContain("three nodes, `review` a plain box, and one edge")
     }))
 
   it.effect("the repaired draw has no problems, all three nodes, the diamond and both edges", () =>

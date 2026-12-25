@@ -10,8 +10,11 @@ import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
+import * as Types from "effect-diagram/Types"
+import { C4Diagram } from "effect-diagram/types/c4"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -20,8 +23,11 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 import { hand, spend } from "./hand.ts"
 import { mermaid } from "./toy-mermaid.ts"
@@ -470,6 +476,22 @@ describe("a host's text service that dies", () => {
 
 const isScene = Schema.is(Scene.Schema)
 
+/** An encoded model with each field of each of its parts in turn left out, and of the wrong kind. */
+const fieldByField = (diagram: Diagram.Any, model: unknown) =>
+  Array.flatMap(diagram.catalog.collections, ({ key }) => {
+    const held = Predicate.isObject(model) ? model[key] : undefined
+    const parts: ReadonlyArray<unknown> = Array.isArray(held) ? held : []
+    return Array.flatMap(parts, (part, index) => {
+      if (!Predicate.isObject(model) || !Predicate.isObject(part)) return []
+      const put = (next: object) => ({ ...model, [key]: Array.map(parts, (p, i) => (i === index ? next : p)) })
+      return Array.map(Record.toEntries(part), ([field, value]) => ({
+        at: `${key}/${index}/${field}`,
+        without: put(Struct.omit(part, [field])),
+        wrong: put({ ...part, [field]: typeof value === "string" ? 5 : "x" })
+      }))
+    })
+  })
+
 describe("Diagram.salvage", () => {
   it.effect("keeps the largest drawable model: a dangling edge removed, a duplicate id renamed, every problem kept", () =>
     Effect.gen(function*() {
@@ -514,15 +536,79 @@ describe("Diagram.salvage", () => {
     expect(Array.map(fromNull.problems, (p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
   })
 
+  it("leaves a wrong value out and keeps its part; what must be there takes what holds it", () => {
+    // By hand: a shape and a head no list has and a label that is no text may be left out, an edge's end may not.
+    const salvaged = Diagram.salvage(Flowchart, {
+      nodes: [{ id: "a", label: 5, shape: "rectangle" }, { id: "b", label: "End" }],
+      edges: [{ from: "a", to: "b", label: "yes", head: "sharp" }, { from: "a", to: 5 }],
+      layout: { direction: "sideways" }
+    })
+    expect(salvaged.model).toEqual({
+      nodes: [{ id: "a" }, { id: "b", label: "End" }],
+      edges: [{ from: "a", to: "b", label: "yes" }],
+      layout: {}
+    })
+    // All in two rounds: the wrong values, then the edge whose end was one of them.
+    expect(Array.map(salvaged.applied, (op) => `${op.op} ${op.path}`)).toEqual([
+      "remove /nodes/a/shape",
+      "remove /nodes/a/label",
+      "remove /layout/direction",
+      "remove /edges/#1/to",
+      "remove /edges/a->b/head",
+      "remove /edges/#1"
+    ])
+    expect(Array.map(salvaged.problems, (p) => `${p.code} ${p.at}`).sort()).toEqual([
+      "wrong-value /edges/#1/to",
+      "wrong-value /edges/a->b/head",
+      "wrong-value /layout/direction",
+      "wrong-value /nodes/a/label",
+      "wrong-value /nodes/a/shape"
+    ])
+  })
+
+  it.effect("keeps every part that is right without the one field gone wrong, in every type", () =>
+    Effect.gen(function*() {
+      const isWrong = (diagram: Diagram.Any, input: unknown) =>
+        Array.some(Diagram.problems(diagram, input), Problem.isError)
+      let spoilt = 0
+      for (const { diagram } of Types.all) {
+        const encodeModel = Schema.encodeUnknownEffect(diagram.schema)
+        for (const { at, without, wrong } of fieldByField(diagram, yield* encodeModel(diagram.guide.example))) {
+          if (isWrong(diagram, without) || !isWrong(diagram, wrong)) continue
+          spoilt++
+          const kept = yield* encodeModel(Diagram.salvage(diagram, wrong).model)
+          expect(kept, `${diagram.name} ${at}`).toEqual(without)
+        }
+      }
+      expect(spoilt).toBeGreaterThan(150)
+    }))
+
+  it("takes a type's own fix where a check on the whole model fails: the part stays", () => {
+    // Bob is ended with no activation begun, and is made though he took part: both messages were left out whole.
+    const steps = [
+      { type: "message", from: "ann", to: "bob", text: "one" },
+      { type: "message", from: "bob", to: "ann", text: "two", deactivate: true },
+      { type: "message", from: "ann", to: "bob", text: "three", create: true }
+    ]
+    const talk = Diagram.salvage(Sequence, { participants: [{ id: "ann" }, { id: "bob" }], steps })
+    expect(Array.map(talk.problems, (p) => p.code)).toEqual(["sequence/inactive", "sequence/created-twice"])
+    expect(talk.model.steps).toEqual(Array.map(steps, ({ from, text, to, type }) => ({ type, from, to, text })))
+    // Every loop at once: each group in itself, and each then in none.
+    const groups = Array.makeBy(300, (i) => ({ id: `g${i}`, parent: `g${i}` }))
+    const flat = Diagram.salvage(Flowchart, { nodes: [], edges: [], groups })
+    expect(flat.model.groups).toEqual(Array.map(groups, ({ id }) => ({ id })))
+  })
+
   it("removes newly dangling edges after repair drops an invalid node", () => {
+    // A C4 element must say its kind, so one with a wrong kind goes, and the relation that names it after it.
     const broken = {
-      nodes: [{ id: "bad", label: 123 }, { id: "ok" }],
-      edges: [{ from: "bad", to: "ok" }]
+      elements: [{ id: "bad", kind: 5 }, { id: "ok", kind: "person" }],
+      relations: [{ from: "bad", to: "ok" }]
     }
-    const salvaged = Diagram.salvage(Toy, broken)
-    expect(Array.map(salvaged.model.nodes, (n) => n.id)).toEqual(["ok"])
-    expect(salvaged.model.edges).toEqual([])
-    expect(Array.filter(Diagram.problems(Toy, salvaged.model), Problem.isError)).toEqual([])
+    const salvaged = Diagram.salvage(C4Diagram, broken)
+    expect(Array.map(salvaged.model.elements, (n) => n.id)).toEqual(["ok"])
+    expect(salvaged.model.relations).toEqual([])
+    expect(Array.filter(Diagram.problems(C4Diagram, salvaged.model), Problem.isError)).toEqual([])
   })
 
   it("stops numeric part id '2' from hijacking duplicate-id index-fallback fixes", () => {

@@ -324,9 +324,9 @@ export const inspect = <M, E>(
 
 /**
  * The largest model in a document that decodes: past `maxParts` its first parts in document order, duplicate ids
- * renamed, references that name nothing unset or their holders removed, then whatever still fails dropped, the
- * smallest holder first; `example` when nothing is left. Every problem found is kept, and `applied` is the patch
- * that made the model. `Diagram.salvage` is this with the type's guide example.
+ * renamed, references that name nothing unset or their holders removed, then each value that still fails dropped, with
+ * what holds it only where it must be there; `example` when nothing is left. Every problem found is kept, and `applied`
+ * is the patch that made the model. `Diagram.salvage` is this with the type's guide example.
  */
 export const salvage = <M, E>(
   schema: Schema.Codec<M, E>,

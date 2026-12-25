@@ -302,8 +302,9 @@ export interface Salvaged<M> {
 
 /**
  * The largest drawable model in unknown input: certain fixes applied (a dangling edge removed, a duplicate id
- * renamed), every problem kept; past `maxParts` it keeps the first `maxParts` parts in document order and reports
- * `too-large`. Agents and editors see the picture and the problems together (d4).
+ * renamed, a wrong value left out and its part kept, the fix a type's own check gives), every problem kept; past
+ * `maxParts` it keeps the first `maxParts` parts in document order and reports `too-large`. Agents and editors see the
+ * picture and the problems together (d4).
  */
 export const salvage: {
   <A>(

@@ -66,6 +66,11 @@ library's own code.
 - **A value that may be of several kinds with no `_tag`,** in a type of your own, may hold a key that its kind does not
   have: `check` and `problems` warn of it, as of one in any other object, and give the model without it. They refused
   the value ("matches none of the 3 kinds here"). The library's own types take and refuse the models they did.
+- **A part with a field gone wrong is drawn without that field.** `Diagram.salvage`, and so `drawUnknown`, the tools and
+  the command, left the whole part out, with every line that names it: a flowchart whose nodes all have the shape
+  "rectangle" was drawn empty. Where a type's own check finds a mistake and gives its fix (a message that ends an
+  activation nobody began), the fix is taken and the part stays. The problems are the same. A top field gone wrong is
+  left out too, where it took the value of the type's example.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.

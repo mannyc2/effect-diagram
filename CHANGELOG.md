@@ -109,6 +109,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   a `palette`; it holds `light` and `dark`. `effect-diagram film` and `render` say it of a film's and a story's file.
 - **A layout rule says which of its names is no part here,** with the nearest there is (a `dangling-ref` warning), and
   is kept for the others. Where it is not kept for them, that is said beside it, with its fix.
+  a `palette`; it holds `light` and `dark`.
+- **A layout rule says which of its names is no part here,** with the nearest there is, and is kept for the others.
+- **A field gone wrong no longer takes its part out of the drawing.** A node whose `shape` is none was left out, and
+  every line that names it, so a flowchart of such nodes was drawn empty. The field is left out alone, and the part only
+  where the field must be there. Nor does a message go that ends an activation nobody began: the fix that a type's own
+  check gives is taken. A thousand such nodes also took 17 s to check, and take 0.1 s.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.

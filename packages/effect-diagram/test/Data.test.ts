@@ -250,6 +250,26 @@ describe("Data.problems, at a value of several kinds", () => {
   })
 })
 
+describe("Data.salvage", () => {
+  it("is the example where a list that may not be empty has nothing right, after a few rounds", () => {
+    const Row = Schema.Struct({ id: Part.Id, value: Schema.optionalKey(Schema.Finite) })
+    const schema = Schema.Struct({ rows: Part.collection(Row, { role: "node" }).check(Schema.isMinLength(1)) })
+    const salvage = (input: unknown) => Data.salvage(schema, input, { rows: [{ id: "eg" }] })
+    expect(salvage({ rows: [{ id: "a", value: "x" }] }).model).toEqual({ rows: [{ id: "a" }] })
+    // The list goes, an empty one is given in its place once, that one goes, and the example is what is left.
+    for (const input of [{ rows: [] }, { rows: 5 }]) {
+      const { applied, model } = salvage(input)
+      expect(model).toEqual({ rows: [{ id: "eg" }] })
+      expect(Array.map(applied, (op) => `${op.op} ${op.path}`)).toEqual([
+        "remove /rows",
+        "add /rows",
+        "remove /rows",
+        "replace "
+      ])
+    }
+  })
+})
+
 describe("Data", () => {
   it("detects a format from a file name, else from the text's first characters", () => {
     const cases: ReadonlyArray<readonly [string | undefined, string, Data.Format]> = [

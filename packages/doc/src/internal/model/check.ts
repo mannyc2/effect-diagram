@@ -453,27 +453,52 @@ const dropDangling = (w: Writer, cat: Part.Catalog, decodes: Decodes): boolean =
   return true
 }
 
+/** Whether an error is a value's own, of the wrong kind or missing, rather than a check's on the whole model. */
+const isValue = ({ code }: Problem.Problem): boolean => code === "wrong-value" || code === "missing-field"
+
 /**
- * One repair of a document that fails its Schema: the first error's holder goes, where a loop closes (the cycle's own
- * fix), else the smallest array entry that holds it, else its top field. Whether the change landed.
+ * What goes from a document for one error: the value itself, or where there is none (a field that must be there) what
+ * holds it; for a check's on the whole model, the smallest array entry that holds its place.
  */
-const dropLeaf = (w: Writer, doc: unknown, issue: SchemaIssue.Issue, empty: Keys.Rec): boolean => {
-  const leaves = fromIssue(issue, doc, [], ALL)
-  const leaf = Option.getOrElse(Array.findFirst(leaves, Problem.isError), () => leaves[0])
-  const tokens = Keys.tokens(leaf?.at ?? "")
+const goes = (doc: unknown, error: Problem.Problem): Path => {
+  const tokens = Keys.tokens(error.at)
   const path = Array.map(
     tokens,
     (t, i) => (Array.isArray(Keys.valueAt(doc, Array.take(tokens, i))) ? globalThis.Number(t) : t)
   )
-  const entry = Option.getOrElse(Array.findLastIndex(path, Predicate.isNumber), () => -1)
-  const end = leaf?.code === "cycle" ? path.length - 1 : entry
-  if (end > 0) return w.push({ op: "remove", path: Array.take(path, end + 1) })
-  const [head] = tokens
-  if (head === undefined) return false
-  // `add`, not `replace`: a field the input lacks takes the example's value too (a collection not yet written).
-  return Record.has(empty, head)
-    ? w.push({ op: "add", path: [head], value: Keys.toJson(empty[head]) })
-    : w.push({ op: "remove", path: [head] })
+  if (isValue(error)) return Keys.valueAt(doc, path) === undefined ? Array.dropRight(path, 1) : path
+  return Array.take(path, 1 + Option.getOrElse(Array.findLastIndex(path, Predicate.isNumber), () => 0))
+}
+
+/** The rounds in which a check's own fix is taken; one that did not help by then is not tried again. */
+const FIXED = 10
+
+/**
+ * One round of repairs of a document that fails its Schema. Every wrong value goes, so a field that may be left out
+ * goes alone, and one that may not takes what holds it the round after; a top field that must be there takes its value
+ * in `empty`. Checks on the whole model run once every value is right: each error's own fix is taken, but for a
+ * dangling name's, which may be a guess, and where none applies the part goes. Whether anything changed.
+ */
+const repair = (w: Writer, issue: SchemaIssue.Issue, empty: Keys.Rec, round: number): boolean => {
+  const doc = w.doc()
+  const errors = fromIssue(issue, doc, [], ALL)
+  const fixes = Problem.fixes(Array.filter(errors, (p) => round < FIXED && !isValue(p) && p.code !== "dangling-ref"))
+  if (Array.filter(fixes, (op) => w.push(op)).length > 0) return true
+  // Each once: a type whose list may not be empty finds that value wrong too, and the example is all there is for it.
+  const given = Array.map(w.out, ({ op, path }) => `${op} ${path}`)
+  const lacking = Array.filter(Record.keys(empty), (key) => {
+    const at = Keys.pointer([key])
+    return Array.some(errors, (p) => p.at === at && Keys.valueAt(doc, [key]) === undefined) &&
+      !Array.contains(given, `add ${at}`)
+  })
+  const ops = [
+    ...Array.map(
+      Array.filter(prunePaths(Array.map(errors, (p) => goes(doc, p))), (path) => path.length > 0),
+      (path) => ({ op: "remove" as const, path })
+    ),
+    ...Array.map(lacking, (key) => ({ op: "add" as const, path: [key], value: Keys.toJson(empty[key]) }))
+  ]
+  return Array.filter(ops, (op) => w.push(op)).length > 0
 }
 
 /** The operation that replaces a whole document. */
@@ -481,9 +506,9 @@ const whole = (value: unknown): PlainPatch.Operation => ({ op: "replace", path: 
 
 /**
  * The largest drawable model: past `maxParts` the first parts in document order, duplicate ids renamed, references
- * that name nothing unset or their holders removed, then whatever still fails its Schema dropped, the smallest holder
- * first. Every problem found in the input is kept. A key that holds `undefined` is a key left out, as `check` has it.
- * `example` is the type's guide example.
+ * that name nothing unset or their holders removed, then each value that still fails its Schema dropped, with what
+ * holds it only where it must be there. Every problem found in the input is kept. A key that holds `undefined` is a key
+ * left out, as `check` has it. `example` is the type's guide example.
  */
 export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, example: unknown) => {
   const given = Keys.written(input)
@@ -504,7 +529,7 @@ export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, exa
   ]
   for (const op of Problem.fixes(Array.filter(found, (p) => p.code === "duplicate-id"))) w.push(op)
   dropDangling(w, cat, decodes)
-  // As many rounds as parts, one holder each.
+  // A round takes every error, so a few do: one for each level a field is held at, and those of the whole model's checks.
   for (let round = 0; round <= maxParts + 100; round++) {
     const doc = w.doc()
     const r = Schema.decodeUnknownResult(schema, ALL)(doc)
@@ -512,7 +537,7 @@ export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, exa
       if (dropDangling(w, cat, decodes)) continue
       return { model: r.success, applied: w.out, problems: found }
     }
-    if (!dropLeaf(w, doc, r.failure.issue, empty) || Keys.same(w.doc(), doc)) break
+    if (!repair(w, r.failure.issue, empty, round)) break
   }
   for (const last of [empty, fallback]) {
     const r = Schema.decodeUnknownResult(schema)(last)

@@ -143,6 +143,7 @@ A recording's entries are read with the functions beside it:
 - `Observe.assertTrace(entries, rules)` says which rules a trace breaks: a test's check that a repaint ran no layout,
   or that a second draw hit its cache.
 
+Work that is an Effect is told by `Observe.told`, in ms by the fiber's clock, whatever clock the sink keeps.
 Plain code that times its own work reads `Observe.clockOf(sink)`. It is a duration clock, in ms from an arbitrary
 origin, so only the difference of two readings means anything: the live monotonic clock (`performance.now()`) when
 the sink keeps the live clock or none, and the sink's own clock otherwise (a `TestClock` in tests). `Sink.now` is the
@@ -562,9 +563,10 @@ into a capture as large as one run's would time the collector instead.
 
 `ED_BENCH_CHECKOUTS=label=path,…` adds other checkouts to the stages' rounds, to set this code against the code before.
 A checkout loaded beside this one runs as a second copy of the packages, which is slower than the first: so set the
-code before against a checkout of this commit, never against `off`, and compare two checkouts of one commit first
-(the file's header shows how). Processes that alternate are the surer test: `bench/measure.ts` with `--worktree`,
-or one process for each checkout.
+code before against a second checkout of this commit, never against `off`, in two runs, one with the checkouts named
+in the other order (the file's header shows how). The middle of the two overheads is the difference: what the order
+gives a copy in one run, it takes from it in the other. This checkout itself is refused as a side. Processes that
+alternate are the surer test: `bench/measure.ts` with `--worktree`, or one process for each checkout.
 
 ## Phase-4 additions (`v3/en-3.0`)
 

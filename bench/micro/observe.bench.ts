@@ -35,11 +35,14 @@
  * What instrumenting cost when off is "off" against the code before it. `ED_BENCH_CHECKOUTS` adds checkouts to the
  * stages' rounds, each a mode under its label (`baseOf` says how a checkout is set up). A checkout's code runs as a
  * second copy of the packages beside this one's, and a second copy runs slower than the first (about 30% on
- * flowchart): so set the code before against a checkout of this commit, never against "off", and check the two copies
- * of one commit against each other first.
+ * flowchart): so set the code before against a second checkout of this commit, never against "off". This checkout
+ * itself is refused as one (`checkoutsOf`). Of the two, the one loaded first may still have the better of the other:
+ * run them in both orders, a process each, and take the middle of the two overheads. What the order gives a copy in
+ * one run, it takes from it in the other. With two modes alone, each round turns the order they are timed in.
  *
- *   ED_BENCH_CHECKOUTS=a=<this commit>,b=<this commit> ED_BENCH_AGAINST=a bash -lc 'bunx vitest bench ... observe'
- *   ED_BENCH_CHECKOUTS=head=<this commit>,base=<the commit before> ED_BENCH_AGAINST=head bash -lc '...'
+ *   export ED_BENCH_AGAINST=before ED_BENCH_MODES=before,after
+ *   ED_BENCH_CHECKOUTS=before=<the commit before>,after=<this commit> bash -lc 'bunx vitest bench ... -t overhead'
+ *   ED_BENCH_CHECKOUTS=after=<this commit>,before=<the commit before> bash -lc 'bunx vitest bench ... -t overhead'
  *
  * `ED_BENCH_TYPES` names the types (`all` for every built-in one; flowchart, architecture, c4, packet and sequence unless
  * set), `ED_BENCH_MS` how long each benchmark samples (1000), `ED_BENCH_ROUNDS` the overhead rounds that count (40, one
@@ -71,6 +74,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import { afterAll, describe, test } from "vitest"
 import * as Draw from "../../packages/core/src/internal/run/draw.ts"
+import { checkoutsOf } from "../lib/checkouts.ts"
 
 const DEFAULT_TYPES = ["flowchart", "architecture", "c4", "packet", "sequence"]
 
@@ -169,12 +173,13 @@ const runsOf = (codec: Codec, model: unknown) =>
  * the corpus input itself. Its modules are reached by path and typed loosely, as a probe reaches a worktree's
  * (`bench/probe.ts`).
  */
-const CHECKOUTS = Array.filterMap(
-  Array.filter(String.split(process.env["ED_BENCH_CHECKOUTS"] ?? "", ","), String.isNonEmpty),
-  (pair) => {
-    const [label, at] = String.split(pair, "=")
-    return label === undefined || at === undefined ? Result.failVoid : Result.succeed([label, at] as const)
-  }
+const CHECKOUTS = Result.getOrThrowWith(
+  checkoutsOf(
+    process.env["ED_BENCH_CHECKOUTS"] ?? "",
+    path.resolve(import.meta.dirname, "../.."),
+    (at) => fs.realpathSync(at)
+  ),
+  (why) => new Error(why)
 )
 /** The mode every other is set against. */
 const AGAINST = process.env["ED_BENCH_AGAINST"] ?? "off"

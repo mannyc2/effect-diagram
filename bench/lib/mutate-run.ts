@@ -172,7 +172,10 @@ export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(
     (dir) => vitest(dir, only, threads)
   ))
   const report = yield* Option.match(ran.report, {
-    onNone: () => Effect.die(new Error(`the clean run wrote no report (vitest exited ${ran.code})`)),
+    onNone: () => {
+      const kept = only.length === 0 ? "" : `, kept to ${Array.join(only, ", ")}`
+      return Effect.die(new Error(`the clean run wrote no report (vitest exited ${ran.code}${kept})`))
+    },
     onSome: Effect.succeed
   })
   const passing = Array.filter(report.testResults, (t) => t.status === "passed")
@@ -188,6 +191,10 @@ export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(
     covers: covered(all)
   } satisfies Clean
 })
+
+/** The parts of `only` that are in no path of `files`: a mistyped one would score fewer tests than were asked for. */
+export const unmatched = (only: ReadonlyArray<string>, files: ReadonlyArray<string>): ReadonlyArray<string> =>
+  Array.filter(only, (part) => !Array.some(files, (file) => String.includes(file, part)))
 
 /** A mutant's test files: the passing files that ran its place, quickest first. */
 export const testsOf = (clean: Clean, m: Mutant): ReadonlyArray<string> => {
@@ -220,22 +227,21 @@ export interface Outcome {
   readonly killedBy?: string | undefined
 }
 
-/** The status of a finished run: killed on a failing file (or any failure vitest reports), else survived. */
-const statusOf = (ran: Vitest): Outcome => {
+/**
+ * The status of a finished run: survived when all of it passed, killed on a failing file. A run that failed with no
+ * failing file (it found none, or something threw outside them) says nothing of the mutant.
+ */
+export const statusOf = (ran: Vitest): Outcome => {
   const base = { ms: ran.ms, tests: 0 }
-  return Option.match(ran.report, {
-    onNone: () => ({ ...base, status: "error" as const }),
-    onSome: (report) => {
-      const failed = Array.findFirst(report.testResults, (t) => t.status === "failed")
-      if (ran.code === 0 && report.success) return { ...base, status: "survived" as const }
-      if (Option.isNone(failed) && report.success) return { ...base, status: "error" as const }
-      return {
-        ...base,
-        status: "killed" as const,
-        killedBy: Option.getOrUndefined(Option.map(failed, (t) => String.slice(t.name, ROOT.length + 1)))
-      }
-    }
-  })
+  const failed = Option.flatMap(
+    ran.report,
+    (report) => Array.findFirst(report.testResults, (t) => t.status === "failed")
+  )
+  if (Option.isSome(failed)) {
+    return { ...base, status: "killed", killedBy: String.slice(failed.value.name, ROOT.length + 1) }
+  }
+  const passed = ran.code === 0 && Option.exists(ran.report, (report) => report.success)
+  return { ...base, status: passed ? "survived" : "error" }
 }
 
 /**
@@ -276,7 +282,8 @@ export const runMutant = Effect.fn("bench/mutate-run/runMutant")(
 
 /**
  * What became of each item: `run` on `workers` items at a time, then again, one at a time and with more patience, on
- * each that timed out. So a timeout is a mutant that does not end, and not a machine that was busy.
+ * each that timed out. So a timeout is a mutant that does not end, and not a machine that was busy. The time of one
+ * that ran twice is that of both runs.
  */
 export const outcomes = Effect.fn("bench/mutate-run/outcomes")(function*<A, B extends Outcome, E, R>(
   items: ReadonlyArray<A>,
@@ -290,7 +297,10 @@ export const outcomes = Effect.fn("bench/mutate-run/outcomes")(function*<A, B ex
   )
   return yield* Effect.forEach(
     first,
-    ([item, outcome], i) => outcome.status === "timeout" ? run(item, i, PATIENCE) : Effect.succeed(outcome),
+    ([item, outcome], i) =>
+      outcome.status === "timeout"
+        ? Effect.map(run(item, i, PATIENCE), (again) => ({ ...again, ms: outcome.ms + again.ms }))
+        : Effect.succeed(outcome),
     { concurrency: 1 }
   )
 })

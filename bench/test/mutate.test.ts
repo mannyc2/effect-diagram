@@ -13,7 +13,7 @@ import * as Ref from "effect/Ref"
 import * as String from "effect/String"
 import { apply, mutantsOf, sample } from "../lib/mutants.ts"
 import { instrument, starts } from "../lib/mutate-cover.ts"
-import { type Outcome, outcomes, staged } from "../lib/mutate-run.ts"
+import { type Outcome, outcomes, staged, statusOf, unmatched } from "../lib/mutate-run.ts"
 import { typescript } from "../lib/ts.ts"
 import { ROOT } from "../lib/workspace.ts"
 
@@ -154,9 +154,35 @@ layer(Services)("bun run mutate", (it) => {
         })
       const found = yield* outcomes(["slow", "quick", "loop"], run, 3)
       expect(Array.map(found, (o) => o.status)).toEqual(["survived", "survived", "timeout"])
+      // Each run took as many ms as its patience: one that ran twice took 1 and 3.
+      expect(Array.map(found, (o) => o.ms)).toEqual([4, 1, 4])
       expect(runs).toEqual(["0 slow 1", "1 quick 1", "2 loop 1", "0 slow 3", "2 loop 3"])
       expect(alone).toEqual([true, false, false, true, true])
     }))
+
+  it("counts a mutant as killed by a failing test file, and by no other failure", () => {
+    const file = (name: string, status: string) => ({ name: `${ROOT}/${name}`, status, startTime: 0, endTime: 1 })
+    const ended = (code: number, success: boolean, testResults: ReadonlyArray<ReturnType<typeof file>>) =>
+      statusOf({ code, report: Option.some({ success, testResults }), ms: 7 })
+    const passed = file("a.test.ts", "passed")
+    expect(ended(0, true, [passed])).toEqual({ status: "survived", ms: 7, tests: 0 })
+    expect(ended(1, false, [passed, file("b.test.ts", "failed")])).toEqual({
+      status: "killed",
+      ms: 7,
+      tests: 0,
+      killedBy: "b.test.ts"
+    })
+    // No file found; an error outside the files; no report at all.
+    expect(ended(1, false, []).status).toBe("error")
+    expect(ended(1, true, [passed]).status).toBe("error")
+    expect(statusOf({ code: 1, report: Option.none(), ms: 7 }).status).toBe("error")
+  })
+
+  it("names each part of --tests that is in no test file's path", () => {
+    const files = ["/r/packages/morph/test/Curve.test.ts", "/r/packages/morph/test/Spring.test.ts"]
+    expect(unmatched(["packages/morph/test/", "Curve"], files)).toEqual([])
+    expect(unmatched(["Curve", "Curves"], files)).toEqual(["Curves"])
+  })
 
   it.effect("removes a run's folder, and the mutant in it, when the run fails or is interrupted", () =>
     Effect.gen(function*() {

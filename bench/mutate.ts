@@ -12,8 +12,9 @@
  * and so the whole score, to the test files whose path holds one of its parts (`packages/morph/test/`). Then
  * `--workers` mutants run at a time, each on `--threads` workers, on the passing test files that ran its code, quickest
  * first, until one fails or a timeout of three times their clean estimate; those that timed out run once more at the
- * end, alone and for three times as long, since a busy machine is slow too (bench/lib/mutate-run.ts). A mutant is
- * served to vitest in place of its file and never written into the workspace.
+ * end, alone and for three times as long, since a busy machine is slow too (bench/lib/mutate-run.ts): a mutant that
+ * never ends costs two minutes or more. A mutant is served to vitest in place of its file and never written into the
+ * workspace.
  *
  * The report: per package, mutants killed, survived, timed out (counted as killed), with no test that runs them
  * (counted as survived) and errors (left out), the score with its 95% interval, and the workers' time; then each
@@ -37,7 +38,7 @@ import * as Host from "./lib/host.ts"
 import * as Json from "./lib/json.ts"
 import { type Mutant, mutantsOf, sample } from "./lib/mutants.ts"
 import { type Result, survivorLine, table, tally } from "./lib/mutate-report.ts"
-import { cleanRun, outcomes, runMutant } from "./lib/mutate-run.ts"
+import { cleanRun, outcomes, runMutant, unmatched } from "./lib/mutate-run.ts"
 import { folders, ROOT } from "./lib/workspace.ts"
 
 const USAGE = "bun run mutate <package...> | --all  [--tests <part,part>] [--sample N] [--seed S] [--workers W] " +
@@ -68,6 +69,16 @@ const chosen = Effect.fn("bench/mutate/chosen")(function*() {
     return yield* new Host.Stop({ code: 2 })
   }
   return picked
+})
+
+/** The parts of `--tests`: none keeps every test file, so a `--tests` with nothing after it stops the run. */
+const asked = Effect.gen(function*() {
+  const parts = Array.filter(String.split(flag("--tests") ?? "", ","), String.isNonEmpty)
+  if (hasFlag("--tests") && parts.length === 0) {
+    yield* Console.error(`mutate: --tests names no test file\nusage: ${USAGE}`)
+    return yield* new Host.Stop({ code: 2 })
+  }
+  return parts
 })
 
 /** A package's source files with their text, in path order. */
@@ -111,7 +122,7 @@ Host.main(
     const seed = count("--seed", 1)
     const workers = count("--workers", 4)
     const threads = count("--threads", 3)
-    const only = Array.filter(String.split(flag("--tests") ?? "", ","), String.isNonEmpty)
+    const only = yield* asked
     const sources = yield* Effect.forEach(pkgs, sourceOf, { concurrency: 1 })
     const runs = Array.flatMap(
       sources,
@@ -129,6 +140,12 @@ Host.main(
           ? ""
           : `, ${clean.failed.length} failed and left out: ${Array.join(clean.failed, ", ")}`)
     )
+    const unknown = unmatched(only, [...clean.passed.keys(), ...clean.failed])
+    if (unknown.length > 0) {
+      yield* Console.error(`mutate: no test file's path holds ${Array.join(unknown, " or ")}`)
+      return yield* new Host.Stop({ code: 2 })
+    }
+
     const done = yield* Ref.make(0)
     const [took, results] = yield* Effect.timed(
       outcomes(runs, ({ mutant, source }, i, patience) =>

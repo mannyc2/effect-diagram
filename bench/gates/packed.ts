@@ -98,7 +98,8 @@ const scratch = (prefix: string, keep: boolean) =>
 /**
  * Where the consumers' installs keep what they unpack, from the root. Bun's own cache is the user's, and bun never
  * lets go of a tarball it unpacked from a file: one a package each run, under a path no later run has. In a cache of
- * their own those go with the run (`installs`), and what came from npm stays for the next.
+ * their own those go with the run (`installs`), and what came from npm (some 116 MB) stays for the next. Each checkout
+ * has its own, so the first run in a new worktree downloads all of it and needs the network.
  */
 const CACHE = "node_modules/.cache/check-packed"
 

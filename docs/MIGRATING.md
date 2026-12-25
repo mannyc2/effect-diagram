@@ -56,6 +56,10 @@ library's own code.
   length (`Position.percent("self", ...)`) starts by the new one, and `Motion.stagger(clips, { lagRatio })` sets such
   clips further apart: for the old times give a smaller share, or `each` in ms. One on a selection (`{ role: "node" }`)
   still says its length without the stagger, as how many it finds is not known before it is drawn.
+- **A transition for less motion** (`Transition.reduced`) fades a text whose face changed also where its box did not. It
+  showed the new one at once.
+- **`Drag.mainMarks`** gives each mark as it is drawn: its groups' maps and opacity are in its own, and no `group` is
+  left on it. The scene's own mark is `Scene.find(scene, mark.id)`.
 
 ### The drawings
 

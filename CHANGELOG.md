@@ -39,6 +39,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - Text logs are in Effect's own formats, with the trace's ids after the line.
+- `Scene` says what a mark is: `isRect` and the other guards, `matchMark`, `placed`, `numbersOf`, `drawnBy`, `alike`,
+  `inkOf`, `fillOf`, `leading`.
+- `Drag.mainMarks` gives each mark as `Scene.placed` does: its groups' opacity is in its own, and no `group` is left.
+- `Transition.reduced` fades a text whose face changed also where its box did not. It showed the new one at once.
 - Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
   each sample.
 

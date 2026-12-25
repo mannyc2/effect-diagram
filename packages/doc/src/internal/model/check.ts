@@ -473,17 +473,19 @@ const whole = (value: unknown): PlainPatch.Operation => ({ op: "replace", path: 
 /**
  * The largest drawable model: past `maxParts` the first parts in document order, duplicate ids renamed, references
  * that name nothing unset or their holders removed, then whatever still fails its Schema dropped, the smallest holder
- * first. Every problem found in the input is kept. `example` is the type's guide example.
+ * first. Every problem found in the input is kept. A key that holds `undefined` is a key left out, as `check` has it.
+ * `example` is the type's guide example.
  */
 export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, example: unknown) => {
+  const given = Keys.written(input)
   const cat = Part.catalog(schema)
   const decodes = elementTests(schema)
   const fallback = encode(schema, example)
   const empty: Keys.Rec = Keys.isRec(fallback)
     ? { ...fallback, ...Record.fromIterableWith(cat.collections, (c) => [c.key, []]) }
     : {}
-  const usable = Keys.isRec(input) && Keys.isJson(input)
-  const w = PlainPatch.writer(Keys.collsOf(cat), usable ? input : empty)
+  const usable = Keys.isRec(given) && Keys.isJson(given)
+  const w = PlainPatch.writer(Keys.collsOf(cat), usable ? given : empty)
   if (!usable) w.out.push(whole(empty))
   const { maxParts } = Kernel.limits(budget)
   const found = [

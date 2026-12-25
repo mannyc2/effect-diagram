@@ -66,6 +66,15 @@ describe("a key that holds undefined", () => {
     const given = { nodes: [{ id: "a", label: undefined }], edges: [{ from: "a", to: "b" }] }
     expect(Array.map(Diagram.problems(Flowchart, given), (p) => p.code)).toEqual(["dangling-ref"])
   })
+
+  it("is no reason for salvage to remove the part that has it", () => {
+    const edges = [{ from: "a", to: "b" }]
+    const layout = { engine: undefined, direction: "LR" }
+    const given = { nodes: [{ id: "a", label: undefined }, { id: "b" }], edges, layout }
+    const { applied, model, problems } = Diagram.salvage(Flowchart, given)
+    expect(model).toEqual({ nodes: [{ id: "a" }, { id: "b" }], edges, layout: { direction: "LR" } })
+    expect([applied, problems]).toEqual([[], []])
+  })
 })
 
 describe("Diagram.register", () => {

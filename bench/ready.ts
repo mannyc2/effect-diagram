@@ -42,6 +42,7 @@ import * as String from "effect/String"
 import { flag, hasFlag } from "./lib/cli.ts"
 import * as Host from "./lib/host.ts"
 import * as Proc from "./lib/proc.ts"
+import { leftOut } from "./lib/tests.ts"
 import { folders, plain, ROOT } from "./lib/workspace.ts"
 
 const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "pinned", "curation", "build", "packed"] as const
@@ -153,18 +154,6 @@ const projects = Effect.gen(function*() {
   return found
 })
 
-/** Whether a folder holds a test file, of those `keep` takes (by its path inside the folder). */
-const hasTests = Effect.fnUntraced(function*(dir: string, keep: (file: string) => boolean = () => true) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const full = path.join(ROOT, dir)
-  if (!(yield* fs.exists(full))) return false
-  return Array.some(
-    yield* fs.readDirectory(full, { recursive: true }),
-    (file) => String.endsWith(file, ".test.ts") && keep(file)
-  )
-})
-
 /** The stages vitest runs, as one run. */
 const VITEST = ["tests", "laws", "gone"] as const
 type VitestStage = (typeof VITEST)[number]
@@ -189,26 +178,20 @@ const decodeVitestReport = Schema.decodeEffect(VitestReport)
 
 /**
  * The vitest stages asked for, as one vitest run: each stage's part says how many of its files ran and which failed.
- * A failure outside every file (vitest's own, an unhandled error) fails every stage of the run.
+ * A failure outside every file (vitest's own, an unhandled error) fails every stage of the run, and a test file that no
+ * project took (`leftOut`) fails its stage.
  */
 const vitest = Effect.fnUntraced(function*(stages: Array.NonEmptyReadonlyArray<VitestStage>) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const empty: Record<VitestStage, boolean> = {
-    tests: !(yield* hasTests("packages/effect-diagram/test", (file) => !String.startsWith(file, "laws/"))),
-    laws: !(yield* hasTests("packages/effect-diagram/test/laws")),
-    gone: false
-  }
-  // Under --since a stage may have no file the changes reach.
-  const allowEmpty = since !== undefined || Array.every(stages, (stage) => empty[stage])
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: "ed-ready-" })
   const json = path.join(dir, "vitest.json")
   const ran = yield* run([
     path.join(ROOT, "node_modules/.bin/vitest"),
     "run",
     ...Array.flatMap(stages, (stage) => Array.flatMap(PROJECTS[stage], (project) => ["--project", project])),
-    ...(allowEmpty ? ["--passWithNoTests"] : []),
-    ...(since === undefined ? [] : ["--changed", since]),
+    // Under --since a stage may have no file the changes reach.
+    ...(since === undefined ? [] : ["--passWithNoTests", "--changed", since]),
     ...Option.match(yield* workers, { onNone: () => [], onSome: (n) => [`--maxWorkers=${n}`] }),
     "--reporter=default",
     "--reporter=json",
@@ -222,13 +205,16 @@ const vitest = Effect.fnUntraced(function*(stages: Array.NonEmptyReadonlyArray<V
     : []
   // A failed run with no failed file failed outside them all, and so fails every stage; else a stage fails by its own.
   const outside = !ran.ok && Array.every(files, (f) => f.passed)
+  // A whole run names every test file there is, so a project that took none of its own is a failure.
+  const left = since !== undefined || outside ? [] : yield* leftOut(Array.map(files, (f) => f.file))
   return Array.map(stages, (stage) => {
     const own = Array.filter(files, (f) => stageOf(f.file) === stage)
     const failed = Array.map(Array.filter(own, (f) => !f.passed), (f) => f.file)
-    const ok = !outside && failed.length === 0 && (own.length > 0 || allowEmpty || empty[stage])
+    const missed = Array.filter(left, (file) => stageOf(file) === stage)
+    const ok = !outside && failed.length === 0 && missed.length === 0 && (own.length > 0 || since !== undefined)
     const name = `vitest ${Array.join(PROJECTS[stage], ", ")}: ${own.length} files${
       failed.length === 0 ? "" : `, ${failed.length} failed (${Array.join(failed, ", ")})`
-    }`
+    }${missed.length === 0 ? "" : `, ${missed.length} in no project of vitest.config.ts (${Array.join(missed, ", ")})`}`
     return [stage, [{ name, ran: { ...ran, ok, text: ok ? "" : ran.text } }]] as const
   })
 }, Effect.scoped)

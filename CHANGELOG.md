@@ -68,6 +68,26 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.
 - A picture's request to another host carried trace headers.
+- **A drag's modifier acts where it is written.** `Drag.onDrop`, `during`, `withFloating`, `withSnapRadius` and
+  `withChaining` round one choice of a `closest`, a `custom`, a `whenFar` or a `between` also acted on the others: a
+  drop could land on a value nobody chose. Round the spec of a `whenFar`, one no longer holds over its background. In a
+  `between` it holds while its state is the heaviest, with a `join` while the state weighs anything.
+- After a rebase that makes a new spec, `Session.spec` was still the old one.
+- Words in a look's own monospace font were measured in another face, and so were all words of a model whose own `look`
+  names a font.
+- In a film, every scene after a camera move started zoomed in again.
+- A staggered `Motion.reveal` or `Motion.hide` says how long it plays: its `durationMs` left the stagger out. What is
+  placed by that length moves with it: `Position.percent("self", ...)` and `Motion.stagger(clips, { lagRatio })`.
+- A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
+  survive.
+- A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
+  and `salvage` and `drawUnknown` removed the part that had it.
+- Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
+  middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
+- A word of many thousand letters took time by the square of its length.
+- The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
+  Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
+- A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.
 
 ## 3.0.0 — 2026-12-19
 

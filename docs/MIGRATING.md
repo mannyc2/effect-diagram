@@ -46,6 +46,16 @@ library's own code.
 - **Gantt** gives up past 2,000,000 steps of work on one chart, where it took 4,000,000.
 - **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
   `Time.utc` is NaN past the dates JavaScript has.
+- **Chinese and Japanese text** breaks between any two characters and after an ideographic space, but not before a
+  closing mark or after an opening one, and takes no hyphen. Korean keeps its words whole. The room a chart or a narrow
+  graph makes for a label still counts a sentence as one word.
+- **A look's own fonts** are the ones its words are measured in: its monospace one (`metrics.mono`), and both of a
+  model's own `look`. Boxes round such words change their size. Only the label font of the look a draw is given was asked
+  for, and words in any other were measured in the bundled face.
+- **A staggered `Motion.reveal` or `Motion.hide`** is as long as it plays, its stagger with it. One placed by its own
+  length (`Position.percent("self", ...)`) starts by the new one, and `Motion.stagger(clips, { lagRatio })` sets such
+  clips further apart: for the old times give a smaller share, or `each` in ms. One on a selection (`{ role: "node" }`)
+  still says its length without the stagger, as how many it finds is not known before it is drawn.
 
 ### The drawings
 
@@ -141,6 +151,22 @@ says what the text does not keep:
 - **A stage** shows a drag's previews while a slow `setState` still draws.
 - **Less motion**, asked for in the middle of a character's drag, holds at once. It waited for the next drag.
 - `Session.rebase` on a drag that has ended lists the choices it held. The list was empty.
+- **A drag's modifier acts on what it is written round**, where `onDrop`, `during`, `withFloating`, `withSnapRadius` and
+  `withChaining` round one choice acted on every other too. Code that wrote one round the first choice of a `closest` or
+  a `custom` and relied on it for all writes it round the `closest` or the `custom`. In a `between` it holds while its
+  state is the heaviest, or with a `join` while that state weighs anything. The two transitions are still the whole
+  drag's, wherever the spec names them.
+
+  One round the spec of a `whenFar` no longer holds over its background, so a part that is to follow the pointer there
+  too floats round both:
+
+  ```ts
+  // 3.0
+  Drag.whenFar(Drag.withFloating(near), background, gaps)
+
+  // 4.0
+  Drag.withFloating(Drag.whenFar(near, background, gaps))
+  ```
 
 ### Checking your own types
 
@@ -166,6 +192,8 @@ functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationVali
 - `freezeOnP99` compares with the exact 99th percentile, worked out every 32 events. `onFreeze` may be given no entry.
 - A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 - `scene/overlaps` counts in `pairs` the marks behind each text whose boxes meet it.
+- The link from a drag's render to the pointer it answers is `ed.link: "drag.pointer"`, as other links are named. It was
+  `drag.link: "pointer"`: a saved query or a dashboard that reads it needs the new name.
 
 ### Fixed
 
@@ -181,6 +209,17 @@ functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationVali
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
 - The host of a picture's web address is sent no trace headers.
+- After a rebase that makes a new spec, `Session.spec` was still the old one.
+- In a film, every scene after a camera move started zoomed in again.
+- A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
+  survive.
+- A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
+  and `salvage` and `drawUnknown` removed the part that had it.
+- A word of many thousand letters took time by the square of its length.
+- The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
+  Most were taken for an `info` diagram, because a key that a type does not know is only a warning. Where two types know
+  the same keys and find as little wrong, the first served is taken, so a swimlane's model is read as a flowchart:
+  `--type swimlane` says what it is, and so does `{ "type": ..., "model": ... }`.
 
 ## 3.0: one Effect pipeline
 

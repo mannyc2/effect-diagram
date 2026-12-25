@@ -1,7 +1,8 @@
 /**
- * The stage's runtime (`Stage.make`, contract C4): the hand (`hand.ts`) over any state with a `Drag.Target`. One fiber
- * does the stage's work in the order it was asked: the inputs and the new states, each answered once handled. A drag's
- * previews show between them, from a fiber of the drag's own scope, so one read late never shows over what came after.
+ * The stage's runtime (`Stage.make`, contract C4): the hand (`hand.ts`) over any state with a `Drag.Target`. Its work,
+ * the inputs and the new states, is done one at a time in the order it was asked (`turns`), each answered once handled.
+ * A drag's previews show between them, from a fiber of the drag's own scope, so one read late never shows over what
+ * came after.
  * In each turn the interaction changes last, so a reader who sees it change sees the scene and state that go with it.
  * A clip plays in a fiber of its own, on the services the stage was made with; a press ends the clips and starts its
  * drag from the scene they left on screen, which is also what it hits. The drag owns the screen while it is in hand: a

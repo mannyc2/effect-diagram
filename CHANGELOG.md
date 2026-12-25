@@ -63,6 +63,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `Observe.nowOf`, `Observe.linkOf` and the type `Observe.Said` go with them.
 - In a recording, the `ms` of a drawing and of a live line planned anew is by the fiber's clock, also where the
   recorder has a clock of its own (`now`).
+- `Observe.cache` makes an `effect/Cache` that tells an observer its hits and misses, by a name and a key you choose.
+  The layout solvers' cache and the pictures' use it. A picture's hit is now told once its lookup ends, as a solver's
+  was; it was told as the lookup began.
+- `Png.layerNative` reads each font given to it once for a PNG, not twice, and not at all when it is given the same
+  arrays again. So a font's bytes must not be changed in place once a rasterizer has them: it draws with the first ones.
 - Reading a text takes about as long as in 3.0. Writing one takes about three times as long, under a millisecond for
   each sample.
 - `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,

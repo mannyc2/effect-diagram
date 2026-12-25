@@ -39,7 +39,8 @@ export const facesOf = (
 
 /**
  * Some faces, equal to others by their bytes: the key `layerNative` keeps their files under. Hashed by their lengths
- * alone, enough to tell apart the few sets a layer keeps: only a set as long is read byte by byte.
+ * alone, enough to tell apart the few sets a layer keeps: only a set as long is read byte by byte, and one of the very
+ * same arrays not at all, so bytes changed in place are not seen (`RasterizeOptions.fonts`).
  */
 export class FontSet implements Equal.Equal {
   readonly fonts: ReadonlyArray<Uint8Array>

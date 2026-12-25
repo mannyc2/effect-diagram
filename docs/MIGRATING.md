@@ -63,6 +63,8 @@ library's own code.
   `the patch makes the model too large: parts past 2000`, for an actor `past the parts limit`. The command's line for a
   story past it begins like every other refusal, `story.json: 1 error, the first too-large at /: 2001 parts, …`. It was
   `story.json: 2001 parts, …`.
+- **A font's bytes changed in place** after `Png.layerNative` was given them (`fonts` of `rasterize` and of a session)
+  are not seen: it draws with the first ones. It read them anew for each PNG. Give another font as an array of its own.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
 - **A live cut** leaves one frame sooner.
 - **A label beside a clipped shape** keeps its colour. The part of a shape that its clip, or its group's, cuts away was

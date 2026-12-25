@@ -96,12 +96,11 @@ const painted = <M>(t: TestBoard.TestBoard<M>) => {
 }
 
 /** Over the state behind it: some mark is held, and every mark painted after the first held one is held too. */
-const onTop = (order: ReadonlyArray<{ readonly held: boolean }>) => {
-  return Option.match(Array.findFirstIndex(order, (m) => m.held), {
-    onNone: () => false,
-    onSome: (first) => Array.every(Array.drop(order, first), (m) => m.held)
-  })
-}
+const onTop = (order: ReadonlyArray<{ readonly held: boolean }>) =>
+  Option.exists(
+    Array.findFirstIndex(order, (m) => m.held),
+    (first) => Array.every(Array.drop(order, first), (m) => m.held)
+  )
 
 /**
  * Share link (192 x 36 at (32, 76), its middle (128, 94)) is pressed at its middle and carried 24 px down in four moves:

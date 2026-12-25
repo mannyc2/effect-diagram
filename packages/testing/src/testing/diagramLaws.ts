@@ -323,10 +323,11 @@ const isDrawError = /*#__PURE__*/ Schema.is(Diagram.DrawError)
 
 /** Whether a draw's exit is a typed `DrawError` past the budget, with no defect. */
 const overBudget = (exit: Exit.Exit<unknown, unknown>): boolean =>
-  Exit.isFailure(exit) && !Cause.hasDies(exit.cause) && Option.match(Option.fromUndefinedOr(Cause.squash(exit.cause)), {
-    onNone: () => false,
-    onSome: (e) => isDrawError(e) && e.reason === "BudgetExceeded"
-  })
+  Exit.isFailure(exit) && !Cause.hasDies(exit.cause) &&
+  Option.exists(
+    Option.fromUndefinedOr(Cause.squash(exit.cause)),
+    (e) => isDrawError(e) && e.reason === "BudgetExceeded"
+  )
 
 /** What draws a model: `Diagram.draw`, unless a law is given another to show it failing. */
 export type Draw = <M>(

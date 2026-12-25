@@ -185,10 +185,15 @@ as before, but for a `Text.Measure` of your own and code that reads a `Text.Tabl
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FontFiles.layer({ Inter: "Inter.ttf" })`, which measured bold and italic words with that file too | The same, or `{ Inter: ["Inter.ttf", "Inter-Bold.ttf", "Inter-Italic.ttf"] }`: a label is measured and drawn with the file CSS would pick                           |
 | A label of one font and one colour                                                                 | `text` is a string, or a list of `Text.Span`s: `{ text, font?, fill?, pad? }`, each with what it changes of the label's font, its colour, and room at both its ends |
-| A pen of your own, for a drawing that is no type                                                   | `effect-diagram/Pen`: `Scene.modify(Scene.empty(width, height), pen.drawn)` is its scene                                                                            |
+| A pen of your own, for a drawing that is no type                                                   | `effect-diagram/Pen`: `Scene.repaint(Scene.modify(Scene.empty(width, height), pen.drawn), look)` is its scene, in the look's colours                                |
 | A `Text.Measure` written by hand                                                                   | Is also told `wrap`, `keep` and `ellipsis`, and `text` may be a list: `Predicate.isString(text) ? text : Array.join(Array.map(text, (span) => span.text), "")`      |
 | `table.kern(left, right)` of a `Text.Table`                                                        | `table.kern?.(left, right) ?? 0`                                                                                                                                    |
-| Code that reads a text mark's `lines` for its look                                                 | A text mark set in spans has `pieces` beside them: each line's stretches, with their width, font and colour                                                         |
+| `{ ...Text.builtin, advance }`, a `Text.Table` made of another                                     | The same. A table can also say which characters its family has (`has`), for `fallback`, and give a face for each weight and slant (`cut`)                           |
+| Code that reads a text mark's `lines` for its look                                                 | A text mark set in spans has `pieces` beside them: each line's stretches, with width, font and colour; larger words make a line taller (`Scene.overLeading`)        |
+
+A font's `fallback` is written into the SVG's `font-family` too, so a browser draws with the same families, and
+`Text.layerCanvas` measures with them. The words of a line with Hebrew or Arabic in it are ordered by the browser: there
+a span's `pad` is room in the line, not beside the span.
 
 The library's own types draw as they did, but for these four things:
 
@@ -200,7 +205,8 @@ The library's own types draw as they did, but for these four things:
 - **Characters that show nothing** (a variation selector, a joiner, a soft hyphen) take no room. With a font given as a
   file they had that of a missing glyph.
 - **Chinese and Japanese names** in a pie, a quadrant, radar, Sankey, Venn or XY chart break between characters, as in
-  every other type. The chart made room for the whole name on one line.
+  every other type. The chart made room for the whole name on one line. Half-width katakana break so in every type, with
+  no hyphen. A Korean word stays whole, as a Latin one does.
 
 ### Drawing a type of your own
 

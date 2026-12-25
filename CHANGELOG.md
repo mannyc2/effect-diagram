@@ -76,13 +76,15 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
 - **The words of a label can each be set their own way.** `Text.Run`'s `text` takes a list of spans, each with what it
-  changes of the label's font, its colour and room beside it, and a blend mixes each one's colour. A font's `fallback`
-  names the families that draw what it has no glyph for, and `FontFiles.layer` takes a file for each weight and slant of
-  a family. `wrap: "fill"` breaks a paragraph as a browser does, `wrap: "none"` cuts one line, and `keep` says what is
-  never cut.
+  changes of the label's font, its colour and room beside it. A line is as tall as the tallest of its words, a blend
+  mixes each one's colour, and the lint reads each one's colour and size. A font's `fallback` names the families that
+  draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer` takes a file for each weight and
+  slant of a family. `wrap: "fill"` breaks a paragraph as a browser does, `wrap: "none"` cuts one line, and `keep` says
+  what is never cut.
 - **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
-  each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together. Beside it
-  are `Geometry.arc`, `Geometry.boxOutline` and `Scene.fontsOf`.
+  each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
+  `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one
+  scene. Beside it are `Geometry.arc`, `Geometry.boxOutline`, `Scene.fontsOf`, `Scene.overLeading` and `Scene.piecesAt`.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
@@ -189,7 +191,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - With a font given as a file, characters that show nothing (a variation selector, a joiner, a soft hyphen) took the
   room of a missing glyph.
 - A Chinese or Japanese name in a pie, a quadrant, radar, Sankey, Venn or XY chart was kept on one line, and the chart
-  was laid out round it.
+  was laid out round it. A word of half-width katakana was cut with hyphens.
 - An xychart's longest axis label was cut at the drawing's edge.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.

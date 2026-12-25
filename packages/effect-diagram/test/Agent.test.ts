@@ -18,6 +18,7 @@ import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Pie } from "effect-diagram/types/pie"
 import { mermaid as pie } from "effect-diagram/types/pie/mermaid"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
+import { Sequence } from "effect-diagram/types/sequence"
 import { mermaid as timeline } from "effect-diagram/types/timeline/mermaid"
 import * as McpTest from "effect/ai/McpTest"
 import * as Skill from "effect/ai/Skill"
@@ -37,6 +38,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import agentPackage from "../../agent/package.json" with { type: "json" }
+import { once } from "../../agent/src/internal/agent/read.ts"
 import { boards, host, isPng, sizeOf } from "./host.ts"
 import * as Toy from "./toy.ts"
 
@@ -573,6 +575,55 @@ layer(host)("Agent.mcp via McpTest", (it) => {
       expect(answer.problems).toHaveLength(52)
       expect(Result.getOrThrow(Agent.check.sent(answer)).json["problems"]).toHaveLength(3)
     }).pipe(Effect.provide(host)))
+
+  it.effect("a mistake's one fix lands whole where a mend renames the parts after it", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      /** What `edit` answers to the fix of the one problem that `check` tells of these steps. */
+      const mended = (steps: ReadonlyArray<Schema.Json>) =>
+        Effect.gen(function*() {
+          const diagram = { type: "sequence", model: { participants: [{ id: "client" }, { id: "db" }], steps } }
+          const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram }))
+          const { problems } = yield* readProblems(checked?.result)
+          expect(problems).toHaveLength(1)
+          const ops = Problem.fixes(problems)
+          const [edited] = yield* Stream.runCollect(yield* tools.handle("edit", { diagram, ops, reply: "json" }))
+          return edited?.result
+        })
+      const message = (to: string, text: string) => ({ type: "message", from: "client", to, text })
+      const note = (text: string) => ({ type: "note", side: "over", at: "warehouse", text })
+      // Three messages to dbb, a misspelt db: with the first mended, the second is the first to dbb, and #3 is none.
+      const misspelt = [message("dbb", "one"), message("dbb", "two"), message("dbb", "three")]
+      expect(yield* mended(misspelt)).toMatchObject({
+        ok: true,
+        problems: [],
+        diagram: { steps: [message("db", "one"), message("db", "two"), message("db", "three")] }
+      })
+      // A note is named by its place, and warehouse is far from any name: with the first gone, every step is one up.
+      const lost = [note("wrong"), message("db", "right"), note("wrong too"), message("db", "right too")]
+      expect(yield* mended(lost)).toMatchObject({
+        ok: true,
+        problems: [],
+        diagram: { steps: [message("db", "right"), message("db", "right too")] }
+      })
+    }).pipe(Effect.provide([host, Diagram.register([Sequence])])))
+
+  it.effect("reads each place a few times to tell a mistake once, however many there are", () =>
+    Effect.sync(() => {
+      const places = 2_000
+      let reads = 0
+      const wrong = Array.makeBy(places, (i): Problem.Problem => ({
+        ...Problem.make("wrong-value", "", "expected a number"),
+        get at() {
+          reads++
+          return `/values/${i}`
+        }
+      }))
+      const [told, ...more] = once(wrong)
+      expect([told?.at, told?.related?.length, more]).toEqual(["/values/0", places - 1, []])
+      // Looked for in a list of those before it, each would be read some two thousand times.
+      expect(reads).toBeLessThanOrEqual(5 * places)
+    }))
 
   it.effect("lists default and requested verbs and runs draw/check/moves in memory", () =>
     Effect.scoped(Effect.gen(function*() {

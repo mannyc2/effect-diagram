@@ -56,10 +56,13 @@ const isSame = (a: Problem.Problem, b: Problem.Problem): boolean =>
   a.code === b.code && a.severity === b.severity &&
   (a.code === "dangling-ref" || Equal.equals(a.expected, b.expected))
 
-/** One problem for a mistake made at each of these places: at the first, the others in `related`, with every fix. */
+/**
+ * One problem for a mistake made at each of these places: at the first, the others in `related`, with every fix. The
+ * last place is mended first: a part with no id is named after those like it before it, which a mend may rename.
+ */
 const merged = ([first, ...others]: Array.NonEmptyReadonlyArray<Problem.Problem>): Problem.Problem => {
   if (others.length === 0) return first
-  const fix = Problem.fixes([first, ...others])
+  const fix = Problem.fixes(Array.reverse([first, ...others]))
   return {
     ...first,
     message: `${first.message}; the same at ${others.length} more ${others.length === 1 ? "place" : "places"}`,
@@ -74,17 +77,20 @@ const merged = ([first, ...others]: Array.NonEmptyReadonlyArray<Problem.Problem>
  */
 export const once = (problems: ReadonlyArray<Problem.Problem>): ReadonlyArray<Problem.Problem> => {
   const all: Array<Array.NonEmptyArray<Problem.Problem>> = []
-  const byMessage = new Map<string, Array.NonEmptyArray<Problem.Problem>>()
+  /** The mistake last told with each message, and the places it has, so that no place is looked for in a list. */
+  const byMessage = new Map<string, { readonly same: Array.NonEmptyArray<Problem.Problem>; readonly at: Set<string> }>()
   for (const problem of problems) {
     const isOwn = problem.span !== undefined || problem.related !== undefined
-    const same = isOwn ? undefined : byMessage.get(problem.message)
-    if (same !== undefined && isSame(same[0], problem)) {
-      if (Array.every(same, (p) => p.at !== problem.at)) same.push(problem)
+    const last = isOwn ? undefined : byMessage.get(problem.message)
+    if (last !== undefined && isSame(last.same[0], problem)) {
+      if (last.at.has(problem.at)) continue
+      last.at.add(problem.at)
+      last.same.push(problem)
       continue
     }
-    const places: Array.NonEmptyArray<Problem.Problem> = [problem]
-    all.push(places)
-    if (!isOwn) byMessage.set(problem.message, places)
+    const same: Array.NonEmptyArray<Problem.Problem> = [problem]
+    all.push(same)
+    if (!isOwn) byMessage.set(problem.message, { same, at: new Set([problem.at]) })
   }
   return Array.map(all, merged)
 }

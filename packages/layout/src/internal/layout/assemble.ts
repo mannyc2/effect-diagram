@@ -79,6 +79,10 @@ const assemble = (k: K, kept: boolean): Out => {
       if (why === undefined) out.unmet.push(r)
       else k.problems.push(why)
     }
+    // What the level's engine, or the solver in its stead, says of its own accord: once, though two levels say it.
+    for (const q of p.problems ?? []) {
+      if (!Array.some(k.problems, (o) => o.code === q.code && o.at === q.at)) k.problems.push(q)
+    }
     Array.forEach(l.graph.nodes, (node, i) => {
       const cx = P.v(p.x, i) + dx
       const cy = P.v(p.y, i) + dy

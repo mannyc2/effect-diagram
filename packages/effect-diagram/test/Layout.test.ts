@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Observe from "effect-diagram/Observe"
+import * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -430,6 +431,20 @@ describe("layout freedom: a custom engine", () => {
     Effect.gen(function*() {
       const rule: Layout.Rule = { _tag: "Pin", part: "c", x: 10 }
       expect((yield* place(diagonal, fan, [rule])).unmet).toEqual([rule])
+    }))
+
+  it.effect("is heard for what it says of its own accord, as a drawing's engine and as one group's", () =>
+    Effect.gen(function*() {
+      const said = Problem.make("unhonored", "/edges/xy", "drawn as short as its ends allow")
+      const telling = Layout.engine({
+        name: "telling",
+        honors: [],
+        run: (graph) => Effect.map(place(Layout.grid, graph), (placed) => ({ ...placed, problems: [said] }))
+      })
+      expect((yield* place(telling, fan)).problems).toEqual([said])
+      const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Group", group: "g", engine: "telling" }]
+      const placed = yield* Layout.layered.run({ ...grouped, rules }, SPACING, { engines: [telling] })
+      expect(placed.problems).toEqual([said])
     }))
 
   it.effect("reads an Align by the parts' centres, starts or ends, at the sizes the rules give", () =>

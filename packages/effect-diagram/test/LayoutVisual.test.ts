@@ -12,6 +12,25 @@ import { isPath, isRect, isText } from "./tags.ts"
 
 const box = (id: string, width: number, height: number) => Visual.rect({ width, height }).pipe(Visual.withId(id))
 
+/** A solver that gives every graph these places (the middles of its nodes) and ways, in a frame of 300 by 150. */
+const placing = (x: ReadonlyArray<number>, y: ReadonlyArray<number>, routes: ReadonlyArray<Float64Array> = []) =>
+  Layer.succeed(
+    Solver.Solver,
+    Solver.Solver.of({
+      capabilities: { honours: new Set(["Port"]), interactive: false, incremental: false, deterministic: true },
+      solve: () =>
+        Effect.succeed({
+          width: 300,
+          height: 150,
+          x: Float64Array.from(x),
+          y: Float64Array.from(y),
+          routes,
+          groups: new Float64Array(0),
+          unmet: []
+        })
+    })
+  )
+
 describe("Layout's visual bridges", () => {
   it.effect("visualGraph lays measured nodes out with an engine, labels at their edges", () =>
     Effect.gen(function*() {
@@ -62,6 +81,8 @@ describe("Layout's visual bridges", () => {
       const rect = (id: string) => Array.findFirst(scene.marks, (m) => m.id === id && isRect(m))
       expect(Option.map(rect("a"), (m) => (isRect(m) ? [m.x, m.y] : []))).toEqual(Option.some([10, 20]))
       expect(Option.map(rect("b"), (m) => (isRect(m) ? [m.x, m.y] : []))).toEqual(Option.some([200, 90]))
+      // Its line was given no way, so there is none to draw.
+      expect(Array.some(scene.marks, isPath)).toBe(false)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualGraph's ports are anchors of their own, on the sides they name", () =>
@@ -83,6 +104,58 @@ describe("Layout's visual bridges", () => {
       expect(box_("b.in").x).toBeCloseTo(b.x, 6)
       // A port no line uses sits in the middle of its side.
       expect(box_("b.spare").y).toBeCloseTo(b.y, 6)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("visualGraph fails by the name of a node that its solver gives no place", () =>
+    Effect.gen(function*() {
+      const graph = Layout.visualGraph({
+        key: "short",
+        version: 1,
+        nodes: [{ id: "a", visual: box("a", 100, 50) }, { id: "b", visual: box("b", 60, 30) }],
+        edges: [{ id: "ab", from: "a", to: "b" }]
+      })
+      for (const x of [[60], [60, NaN]]) {
+        const error = yield* Effect.flip(Visual.compile(graph).pipe(Effect.provide(placing(x, [45, 105]))))
+        expect([error.reason, error.node]).toEqual(["Unresolved", "b"])
+      }
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  // b, 100 by 60, from 200, 0 to 300, 60, and a line into the middle of its left side, 200, 30. Of that side's three
+  // ports the middle one in order is the line's; the others share what is left of it, 30 px over the line and 30 under.
+  // Two alone on the top split its 100 px in thirds, and one with an offset is there: 20 px along the bottom.
+  it.effect("visualGraph spreads the ports no line uses along their side, among those that lines use", () =>
+    Effect.gen(function*() {
+      const graph = Layout.visualGraph({
+        key: "spare",
+        version: 1,
+        nodes: [{ id: "a", visual: box("a", 100, 50) }, {
+          id: "b",
+          visual: box("b", 100, 60),
+          ports: [
+            { id: "below", side: "left", order: 2 },
+            { id: "in", side: "left", order: 1 },
+            { id: "above", side: "left", order: 0 },
+            { id: "first", side: "top" },
+            { id: "second", side: "top" },
+            { id: "tap", side: "bottom", offset: 20 }
+          ]
+        }],
+        edges: [{ id: "ab", from: "a", to: "b", toPort: "in" }]
+      })
+      const straight = Float64Array.of(100, 30, 130, 30, 170, 30, 200, 30)
+      const prepared = yield* Visual.prepare(graph).pipe(Effect.provide(placing([50, 250], [30, 30], [straight])))
+      const at = (port: string) => {
+        const { x, y } = Option.getOrThrow(prepared.boxOf(`b.${port}`))
+        return [Math.round(x), Math.round(y)]
+      }
+      expect(Array.map(["above", "in", "below", "first", "second", "tap"], at)).toEqual([
+        [200, 15],
+        [200, 30],
+        [200, 45],
+        [233, 0],
+        [267, 0],
+        [220, 60]
+      ])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualTrack puts measured items on named lines", () =>

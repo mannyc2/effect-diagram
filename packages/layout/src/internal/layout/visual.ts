@@ -7,6 +7,7 @@ import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Solver from "../../Solver.ts"
 import * as Tracks from "../../Track.ts"
 import { layered } from "./compose.ts"
@@ -27,7 +28,7 @@ export interface PortOptions {
   readonly side?: Side
   /** Its place among the ports on that side; absent, the engine's to choose. */
   readonly order?: number
-  /** How far along the side it is, in px from its top or left, for an engine that keeps one (ELK). */
+  /** How far along the side it is, in px from its top or left, for an engine that keeps one (ELK) or a port unused. */
   readonly offset?: number
 }
 
@@ -42,7 +43,8 @@ export interface GraphOptions {
   /**
    * The nodes, each a visual measured before placement, with the ports it shows. Each port is an anchor of its own
    * once placed: a point bound to `node.port` (`Visual.ref("a.out")`, its `center`), where the port's first line meets
-   * the node, or on its side at its offset when none does.
+   * the node. One that no line uses is on its side at its offset, or without one spread along the side among the ports
+   * there, in their order.
    */
   readonly nodes: ReadonlyArray<
     { readonly id: string; readonly visual: Visual.Visual; readonly ports?: ReadonlyArray<PortOptions> | undefined }
@@ -62,6 +64,15 @@ export interface GraphOptions {
   readonly rules?: ReadonlyArray<Rule> | undefined
   /** The engine that places it; absent, the `Solver` in context, else `Layout.layered`. */
   readonly engine?: Engine | undefined
+}
+
+/** How far along a side its `i`th port is: at its own place, else spread evenly between the nearest two with one. */
+const along = (places: ReadonlyArray<number | undefined>, i: number, length: number): number => {
+  const before = Option.getOrElse(Array.findLastIndex(places, (p, j) => j < i && p !== undefined), () => -1)
+  const after = Option.getOrElse(Array.findFirstIndex(places, (p, j) => j > i && p !== undefined), () => places.length)
+  const from = places[before] ?? 0
+  const to = places[after] ?? length
+  return places[i] ?? from + ((to - from) * (i - before)) / (after - before)
 }
 
 /**
@@ -127,13 +138,42 @@ export const visualGraph = (options: GraphOptions): Visual.Visual => {
           const { height, width } = size(id)
           positions.set(id, { x: x - width / 2 - ox, y: y - height / 2 - oy })
         }
-        Array.forEach(nodes, ({ id }, i) => put(id, P.v(x, i), P.v(y, i)))
-        for (const { at: { offset, side = "right" }, ends: [first], id, node } of ports) {
+        // A node the solver gave no place gets none here either: the visual's compiler then says which one it is.
+        Array.forEach(nodes, ({ id }, i) => {
+          if (Number.isFinite(x[i] ?? NaN) && Number.isFinite(y[i] ?? NaN)) put(id, P.v(x, i), P.v(y, i))
+        })
+        /** Where each port's first line meets its node. */
+        const met = Array.map(ports, ({ ends: [first] }) => {
           const route = routes[first?.k ?? -1] ?? []
+          return first?.end === "from" ? route[0] : route.at(-1)
+        })
+        /** Where a port that no line meets is: on its side, among the ports there. */
+        const spare = (port: (typeof ports)[number]): Scene.Point => {
+          const { at: { side = "right" }, node } = port
           const { height, width } = size(nodes[node]?.id ?? "")
-          const [px, py] = P.sidePoint([P.v(x, node), P.v(y, node), width, height], side, direction, offset)
-          positions.set(id, (first?.end === "from" ? route[0] : route.at(-1)) ?? { x: px - ox, y: py - oy })
+          const box = [P.v(x, node) - ox, P.v(y, node) - oy, width, height] as const
+          const [sx, sy] = P.sidePoint(box, side, direction)
+          const [vx, vy] = P.sideVector(side, direction)
+          const there = Array.flatMap(ports, (p, j) => {
+            const end = met[j]
+            const [ux, uy] = P.sideVector(p.at.side ?? "right", direction)
+            const on = end === undefined
+              ? ux === vx && uy === vy
+              : Math.abs(vx === 0 ? end.y - sy : end.x - sx) < 0.5
+            const place = end === undefined
+              ? p.at.offset
+              : vx === 0
+              ? end.x - sx + width / 2
+              : end.y - sy + height / 2
+            return p.node === node && on ? [{ p, place }] : []
+          })
+          const listed = Array.sortWith(there, ({ p }) => p.at.order ?? Infinity, Order.Number)
+          const i = Option.getOrElse(Array.findFirstIndex(listed, ({ p }) => p === port), () => 0)
+          const offset = along(Array.map(listed, ({ place }) => place), i, vx === 0 ? width : height)
+          const [px, py] = P.sidePoint(box, side, direction, offset)
+          return { x: px, y: py }
         }
+        Array.forEach(ports, (port, j) => positions.set(port.id, met[j] ?? spare(port)))
         Array.forEach(edges, ({ id, label }, k) => {
           const middle = routes[k]?.[Math.floor(routes[k].length / 2)]
           const lx = mid[k * 2] ?? NaN
@@ -141,11 +181,11 @@ export const visualGraph = (options: GraphOptions): Visual.Visual => {
           if (!Number.isNaN(lx)) put(labelId(id), lx, P.v(mid, k * 2 + 1))
           else if (middle !== undefined) put(labelId(id), middle.x + ox, middle.y + oy)
         })
-        return {
-          size: { width: width - ox, height: height - oy },
-          positions,
-          routes: new Map(Array.map(edges, ({ id }, k) => [id, routes[k] ?? []]))
-        }
+        const drawn = Array.flatMap(edges, ({ id }, k) => {
+          const route = routes[k] ?? []
+          return route.length === 0 ? [] : [[id, route] as const]
+        })
+        return { size: { width: width - ox, height: height - oy }, positions, routes: new Map(drawn) }
       })
     }
   })

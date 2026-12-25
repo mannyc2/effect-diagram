@@ -28,7 +28,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A layout solver is handed the graph an engine gets, and answers as an engine does.** `Solver.Request` is a
   `Layout.Graph` with a `kind` and its `spacing`, and `Solver.Placed` is `Layout.Placed`, for `LayoutRequest`, `LayoutNode`,
   `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
-  `@effect-diagram/layout/Solver` now. Drawings under ELK change.
+  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours.
+  Drawings under ELK change.
 - `Svg.elements(scene)` is the drawing as a tree of SVG elements, for `Svg.describeMark`, `writeNode` and eight names
   beside them.
 - The command's failures are one, `CliFailure { code, message, cause }`, for `Cli.ConfigFileError`, `Cli.RenderError`

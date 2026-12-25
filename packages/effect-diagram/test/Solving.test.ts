@@ -8,6 +8,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
 import * as Solver from "effect-diagram/Solver"
+import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import { BlockDiagram } from "effect-diagram/types/block"
 import { ClassDiagram } from "effect-diagram/types/class"
 import * as Flowchart from "effect-diagram/types/flowchart"
@@ -216,5 +217,108 @@ describe("Solving", () => {
       expect(yield* said([])).toEqual([])
       expect(yield* said([{ _tag: "Align", targets: ["b", "c"], axis: "y" }])).toEqual([["unmet", "/layout/rules/0"]])
       expect(seen.length).toBeGreaterThan(0)
+    }))
+})
+
+/**
+ * A solver of one's own that puts the parts one under another, or side by side where `down` says no. It honours the
+ * rules named, and says of the others what `unmet` gives.
+ */
+const lining = (
+  honours: ReadonlyArray<Layout.Tag>,
+  { down = () => true, unmet = () => [] }: {
+    readonly down?: (request: Solver.Request) => boolean
+    readonly unmet?: (request: Solver.Request) => ReadonlyArray<Layout.Asked>
+  } = {}
+): Layer.Layer<Solver.Solver> =>
+  Layer.succeed(
+    Solver.Solver,
+    Solver.Solver.of({
+      capabilities: { honours: new Set(honours), interactive: false, incremental: false, deterministic: true },
+      solve: (request) =>
+        Effect.sync(() => {
+          const column = down(request)
+          const x: Array<number> = []
+          const y: Array<number> = []
+          let along = 0
+          let across = 0
+          for (const { height, width } of request.nodes) {
+            x.push((column ? 0 : along) + width / 2)
+            y.push((column ? along : 0) + height / 2)
+            along += (column ? height : width) + request.spacing.node
+            across = Math.max(across, column ? width : height)
+          }
+          return {
+            width: column ? across : along,
+            height: column ? along : across,
+            x: Float64Array.from(x),
+            y: Float64Array.from(y),
+            routes: Array.map(request.edges, () => new Float64Array(0)),
+            groups: new Float64Array(request.groups.length * 4),
+            unmet: unmet(request)
+          }
+        })
+    })
+  )
+
+/** What a drawing says of layout rules it does not keep. */
+const missed = (problems: ReadonlyArray<{ readonly code: string; readonly at: string }>) =>
+  Array.flatMap(problems, ({ at, code }) => (code === "unhonored" || code === "unmet" ? [[code, at]] : []))
+
+describe("Rules under a solver of one's own", () => {
+  it.effect("a rule the solver does not honour is said to the author, once, though the solver says nothing", () =>
+    Effect.gen(function*() {
+      const model: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
+        edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }],
+        layout: {
+          rules: [
+            { _tag: "Rank", targets: ["c"], rank: "first" },
+            { _tag: "Order", targets: ["c", "a"] },
+            { _tag: "Size", targets: ["a"], minWidth: 120 }
+          ]
+        }
+      }
+      const under = (solver: Layer.Layer<Solver.Solver>) =>
+        Effect.map(
+          Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(Effect.provide([Layers.headless, solver])),
+          (d) => missed(d.problems)
+        )
+      // The size is in the boxes the solver is handed, so there is nothing of it to honour.
+      expect(yield* under(lining([]))).toEqual([["unhonored", "/layout/rules/0"], ["unhonored", "/layout/rules/1"]])
+      expect(yield* under(lining(["Rank"]))).toEqual([["unhonored", "/layout/rules/1"]])
+      // One that says itself what it missed is taken at its word, and the rest is said for it.
+      const saying = lining([], { unmet: ({ rules }) => Array.filter(rules, (r) => r.pointer === "/layout/rules/0") })
+      expect(yield* under(saying)).toEqual([["unhonored", "/layout/rules/1"], ["unmet", "/layout/rules/0"]])
+    }))
+
+  it.effect("a rule the author did not write is not said to be missed: the library's own, or one of the type's", () =>
+    Effect.gen(function*() {
+      // Eight classes side by side pass 390 px, so the form that stacks them is drawn, by two rules of the library.
+      const names = Array.map(
+        ["Account", "Ledger", "Journal", "Posting", "Customer", "Statement", "Transfer", "Standing"],
+        (name) => `${name}OfTheHolder`
+      )
+      const seen: Array<Layout.Asked> = []
+      const stacking = lining([], {
+        down: ({ rules }) => Array.some(rules, (r) => r.pointer === Layout.OWN),
+        unmet: (request) => {
+          seen.push(...request.rules)
+          return request.rules
+        }
+      })
+      const classes = yield* Diagram.draw(ClassDiagram, {
+        classes: Array.map(names, (id) => ({ id })),
+        relations: Array.map(Array.drop(names, 1), (to) => ({ from: names[0] ?? "", to }))
+      }, { width: 390 }).pipe(Effect.provide([Layers.headless, stacking]))
+      expect(classes.scene.fit.form).toBe("stacked")
+      expect(Array.dedupe(Array.map(seen, (r) => r.pointer))).toEqual([Layout.OWN])
+      expect(missed(classes.problems)).toEqual([])
+      // An architecture diagram's sides are `Port` rules that its type writes from the model's lines.
+      const sided = { ...ArchitectureDiagram.guide.example, layout: { engine: "layered" } }
+      const services = yield* Diagram.draw(ArchitectureDiagram, sided, { width: 900 }).pipe(
+        Effect.provide([Layers.headless, lining([], { unmet: ({ rules }) => rules })])
+      )
+      expect(missed(services.problems)).toEqual([])
     }))
 })

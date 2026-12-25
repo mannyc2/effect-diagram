@@ -76,7 +76,16 @@ export {
   matchMark
 } from "./internal/scene/guards.ts"
 export type { Placed } from "./internal/scene/image.ts"
-export { fillOf, inkOf, leading, type Numbers, numbersOf, type Redrawn } from "./internal/scene/kinds.ts"
+export {
+  fillOf,
+  inkOf,
+  leading,
+  type Numbers,
+  numbersOf,
+  overLeading,
+  piecesAt,
+  type Redrawn
+} from "./internal/scene/kinds.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
 export type { Manifest } from "./internal/scene/manifest.ts"
 export type { PlacementOptions, PlaceOptions, Spanning } from "./internal/scene/place.ts"

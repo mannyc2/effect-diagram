@@ -13,7 +13,7 @@ import { bernstein, boxOutline, closeExplicitly, evalAt, KAPPA, lineTo, segments
 import { rayRings } from "../geometry/ray.ts"
 import { deg, type Vec } from "../geometry/vec.ts"
 import { isBoxed, isEllipse, isPath, isText, matchClip } from "./guards.ts"
-import { drawnBy, leading, numbersOf } from "./kinds.ts"
+import { drawnBy, leading, numbersOf, overLeading } from "./kinds.ts"
 import type * as Scene from "./sceneTypes.ts"
 
 export { applyXY as apply, ID, times } from "../geometry/affine.ts"
@@ -77,7 +77,10 @@ export const textBox = (m: Scene.Text): Box => {
   const w = m.widths.length === 1 ? Math.max(0, m.widths[0] ?? 0) : Math.max(0, Number.ReducerMax.combineAll(m.widths))
   const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
   const h = m.lines.length === 0 ? 0 : leading(m.font) * (m.lines.length - 1) + m.font.size * 1.2
-  return { x, y: m.y - m.font.size * 0.95, width: w, height: Math.max(0, h) }
+  const box = { x, y: m.y - m.font.size * 0.95, width: w, height: Math.max(0, h) }
+  if (m.pieces === undefined) return box
+  const over = overLeading(m)
+  return { ...box, y: box.y - (over[0] ?? 0), height: box.height + Number.sumAll(over) }
 }
 
 /** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */

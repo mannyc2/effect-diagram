@@ -17,6 +17,40 @@ const LINE_HEIGHT = 1.25
 /** How far each line of a text is below the last, in px. */
 export const leading = (font: Text.Font): number => (font.lineHeight ?? LINE_HEIGHT) * font.size
 
+const NONE: ReadonlyArray<number> = []
+
+/**
+ * How much farther each line of a text is below the last than its font has it (`leading`), in px, for what is set larger
+ * in it; the first line's is room above it. None for a text all set one way.
+ */
+export const overLeading = (m: Scene.Text): ReadonlyArray<number> => {
+  const { font: own, pieces } = m
+  if (pieces === undefined) return NONE
+  const plain = leading(own)
+  return Array.map(
+    pieces,
+    (line) => Array.reduce(line, plain, (most, { font }) => Math.max(most, leading({ ...own, ...font }))) - plain
+  )
+}
+
+/**
+ * A text's pieces where it is drawn at another size and its lines at other widths: each as large beside the text's own
+ * words as it was, and as wide in its line.
+ */
+export const piecesAt = (m: Scene.Text, size: number, widths: ReadonlyArray<number>): Scene.Text["pieces"] => {
+  const by = m.font.size > 0 ? size / m.font.size : 1
+  return m.pieces && Array.map(m.pieces, (line, i) => {
+    const was = m.widths[i] ?? 0
+    const across = was > 0 ? (widths[i] ?? 0) / was : 1
+    return Array.map(line, (piece): Text.Piece => ({
+      ...piece,
+      width: piece.width * across,
+      ...(piece.pad && { pad: [piece.pad[0] * across, piece.pad[1] * across] as const }),
+      ...(piece.font?.size !== undefined && { font: { ...piece.font, size: piece.font.size * by } })
+    }))
+  })
+}
+
 /** The numbers a mark is drawn by in its own coordinates, its transform and pose apart. */
 export interface Numbers {
   /** Where it is, as flat points: a box's corner, an ellipse's centre, a text's anchor, or each contour of a path. */
@@ -67,7 +101,8 @@ export const drawnBy = (m: Mark, { places, sizes }: Redrawn): Mark => {
     const lineHeight = a > 0 ? b / a : m.font.lineHeight ?? LINE_HEIGHT
     const plain = Math.abs(lineHeight - LINE_HEIGHT) < 1e-9
     const font = { ...m.font, size: a, ...kept(m.font.lineHeight, plain, { lineHeight }) }
-    return { ...m, x, y, widths: Array.map(sizes.slice(2), (w) => Math.max(0, w)), font }
+    const widths = Array.map(sizes.slice(2), (w) => Math.max(0, w))
+    return { ...m, x, y, widths, font, ...(m.pieces && { pieces: piecesAt(m, a, widths) }) }
   }
   const radius = size(2)
   const box = { ...m, x, y, width: a, height: b, ...kept(m.radius, radius === 0, { radius }) }

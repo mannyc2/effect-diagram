@@ -69,12 +69,19 @@ const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<stri
   }
 }
 
-/** Each font a text is set in: its own, and what its pieces change of it. */
+/** Each font a text is set in: its own, and what its pieces change of it, whose family has a file of its own. */
 const readFonts = (fonts: Map<string, Text.Font>, m: Words): void => {
-  fonts.set(fontKey(m.font), m.font)
+  const read = (font: Text.Font) => {
+    const key = fontKey(font)
+    // One that names its face's file is not lost to one that does not.
+    if (font.src !== undefined || fonts.get(key)?.src === undefined) fonts.set(key, font)
+  }
+  read(m.font)
   for (const line of m.pieces ?? []) {
     for (const { font } of line) {
-      if (font !== undefined) fonts.set(fontKey({ ...m.font, ...font }), { ...m.font, ...font })
+      if (font === undefined) continue
+      const { family = m.font.family, src = family === m.font.family ? m.font.src : undefined } = font
+      read({ ...m.font, ...font, src })
     }
   }
 }

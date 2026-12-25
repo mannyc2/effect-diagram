@@ -38,11 +38,13 @@ const describe = ({ branches, commits, title }: Model.GitGraph): string => {
 }
 
 /** Each commit's time: its place, or with `parallel` the one after its latest parent's. */
-const timesOf = (parents: ReadonlyArray<ReadonlyArray<number>>, parallel: boolean) =>
-  Array.reduce(parents, Array.empty<number>(), (time, from, i) => [
-    ...time,
-    parallel ? 1 + Math.max(-1, ...Array.map(from, (q) => time[q] ?? -1)) : i
-  ])
+const timesOf = (parents: ReadonlyArray<ReadonlyArray<number>>, parallel: boolean) => {
+  const time: Array<number> = []
+  Array.forEach(parents, (from, i) => {
+    time.push(parallel ? 1 + Math.max(-1, ...Array.map(from, (q) => time[q] ?? -1)) : i)
+  })
+  return time
+}
 
 /** The graph as it is drawn: its times, its lanes (those with their names, unless hidden), and each commit on both. */
 const graphOf = (model: Model.GitGraph, parallel: boolean) => {

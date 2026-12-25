@@ -116,8 +116,9 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
     Effect.gen(function*() {
       const m = read(docs[9] ?? "")
       for (const engine of ["layered", "manual"]) {
-        const { problems } = yield* draw({ ...m, layout: Struct.assign(m.layout ?? {}, { engine }) })
-        expect(Array.filter(problems, (p) => String.startsWith("/layout/rules")(p.at))).toEqual([])
+        const { scene } = yield* draw({ ...m, layout: Struct.assign(m.layout ?? {}, { engine }) })
+        // One of its own would be said at `/layout`, one of the author's under `/layout/rules`.
+        expect(Array.filter(scene.layout, (p) => String.startsWith("/layout")(p.at))).toEqual([])
       }
     }))
 

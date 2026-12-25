@@ -225,12 +225,14 @@ export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
   })
   const missed = ({ pointer = Layout.RULES }: Layout.Asked, message: string) =>
     Layout.refused("unmet", pointer, message)
+  // A rule the library asks for itself, as a stacked form does, is not the author's to mend: nothing is said of it.
+  const unmet = Array.filter(placed.unmet, (r) => r.pointer !== Layout.OWN)
   // A nudge moves nodes and line labels: a group it names stays where it is, said.
   const still = Array.filter(p.nudges, ({ keys }) => Array.some(p.groups, (g) => keys.includes(g.key)))
   const layout = Array.dedupeWith([
     ...p.picked.problems,
     ...(placed.problems ?? []),
-    ...Array.map(placed.unmet, (r) => missed(r, `the engine could not meet a ${r._tag} rule`)),
+    ...Array.map(unmet, (r) => missed(r, `the engine could not meet a ${r._tag} rule`)),
     ...Array.map(still, ({ rule }) => missed(rule, "a nudge moves no group"))
   ], sameKind)
   const base = Scene.empty(width, bottom + margin)

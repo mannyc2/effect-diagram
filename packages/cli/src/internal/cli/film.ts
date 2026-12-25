@@ -12,10 +12,10 @@
  * - `--to rgba`: raw RGBA on stdout for the user's own pipe; the answer then goes to stderr;
  * - `--to mp4|webm|mov`: through ffmpeg, as `render` writes video.
  *
- * The answer is JSON: the film's problems, each at its place in the film (what its frames show among them, as
- * `Motion.audit` finds it, a made film's too), how many frames at what size and rate, and where they went. When no
- * line of the cast could be planned, nothing is filmed: the answer lists the problems, and the command exits 1 with
- * the first error.
+ * The answer is JSON: the film's problems, each at its place in the film (a key that a film does not have; what its
+ * frames show, as `Motion.audit` finds it, a made film's too), how many frames at what size and rate, and where they
+ * went. When no line of the cast could be planned, nothing is filmed: the answer lists the problems, and the command
+ * exits 1 with the first error.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -41,7 +41,7 @@ import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { pretty } from "./files.ts"
+import { parse, pretty, strangeKeys } from "./files.ts"
 import {
   defaultExport,
   deliver,
@@ -58,10 +58,10 @@ import {
 } from "./frames.ts"
 import { refuse, sayAt, wrong } from "./said.ts"
 
-/** A film file's text, decoded with the Schema `film_plan` reads: JSON in, a film as data out. */
-const fromJson = /*#__PURE__*/ Schema.decodeUnknownEffect(
-  /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.toCodecJson(Agent.FilmInput))
-)
+/** A film as a file holds it: the JSON that `film_plan` reads. */
+const FilmJson = /*#__PURE__*/ Schema.toCodecJson(Agent.FilmInput)
+/** A film file's JSON as a film as data. */
+const fromJson = /*#__PURE__*/ Schema.decodeUnknownEffect(FilmJson)
 /** A module's film as data. */
 const fromData = /*#__PURE__*/ Schema.decodeUnknownEffect(Agent.FilmInput)
 
@@ -81,17 +81,20 @@ const isFilm = (u: unknown): u is Film.Film<Text.TextMetrics> =>
   Predicate.hasProperty(u, "cast") && Array.isArray(u.cast) &&
   Predicate.hasProperty(u, "cues") && Array.isArray(u.cues)
 
-/** A film written as data, planned, and whether any line of its cast was. */
-const planned = /*#__PURE__*/ Effect.fnUntraced(function*(input: Agent.FilmInput) {
+/** A film written as data, planned, with what was `found` in reading it, and whether any line of its cast was. */
+const planned = /*#__PURE__*/ Effect.fnUntraced(function*(
+  input: Agent.FilmInput,
+  found: ReadonlyArray<Problem.Problem>
+) {
   const p = yield* Agent.film(input)
   const cast = Array.some(p.lines, (line) => String.startsWith(line.at, "/cast/"))
-  return { film: p.film, problems: p.problems, cast } satisfies Filming
+  return { film: p.film, problems: [...found, ...p.problems], cast } satisfies Filming
 })
 
 /** A JSON film file's film, planned. */
 const fromFile = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
-  const text = yield* (yield* FileSystem.FileSystem).readFileString(file)
-  return yield* planned(yield* fromJson(text))
+  const json = yield* parse(yield* (yield* FileSystem.FileSystem).readFileString(file))
+  return yield* planned(yield* fromJson(json), strangeKeys(FilmJson, json))
 })
 
 /** A module's film: one made with `Film.make`, filmed as it is and its frames audited, or one as data, planned. */
@@ -106,7 +109,7 @@ const fromModule = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
     fromData(value),
     (e) => notAnimation(file, `its default export is no film, made with Film.make or as data: ${e.message}`)
   )
-  return yield* planned(input)
+  return yield* planned(input, strangeKeys(Agent.FilmInput, value))
 })
 
 const UTF8 = /*#__PURE__*/ new TextEncoder()

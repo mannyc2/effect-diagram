@@ -331,6 +331,13 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
         true,
         false
       ])
+      // A key that a story does not have is said first, and the story is filmed as it was without it.
+      const titled = yield* put("titled.json", yield* toJson({ ...Story.toSpec(story), title: "Growth" }))
+      const { problems } = yield* answer((yield* run("render", titled, ...SMALL)).printed)
+      expect(problems).toMatchObject([
+        { code: "unknown-field", severity: "warning", at: "/title", message: "title is not a field" },
+        ...answered.problems
+      ])
       // A story of a type that is not served is refused at /type, and nothing is written.
       const other = yield* put("other.json", yield* toJson({ ...Story.toSpec(story), type: "nope" }))
       const refused = yield* run("render", other, ...SMALL)

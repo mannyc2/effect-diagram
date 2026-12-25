@@ -31,6 +31,10 @@ export const pretty = /*#__PURE__*/ Schema.encodeEffect(
   /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown, { space: 2 })
 )
 
+/** The keys in data that its Schema does not have, a warning at each: reading the data passes over them. */
+export const strangeKeys = <M, E>(schema: Schema.Codec<M, E>, data: unknown): ReadonlyArray<Problem.Problem> =>
+  Array.filter(Data.problems(schema, data).problems, (p) => p.code === "unknown-field")
+
 /** Whether text is JSON rather than Mermaid or the line form. */
 export const isJsonText = (text: string): boolean => /^\s*[[{]/.test(text)
 

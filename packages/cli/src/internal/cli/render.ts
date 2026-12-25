@@ -32,7 +32,7 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { isJsonText, parse, pretty, readDiagram } from "./files.ts"
+import { isJsonText, parse, pretty, readDiagram, strangeKeys } from "./files.ts"
 import {
   defaultExport,
   deliver,
@@ -95,8 +95,8 @@ const frameOf = (scenes: ReadonlyArray<Scene.Scene>): Viewport.Viewport | undefi
 
 /**
  * A story file's timeline: the story read as `Story.fromSpec` reads one, for the type it names among those served, and
- * compiled (`Story.compile`), every entry drawn and played in order, in one frame (`frameOf`). Its problems are what
- * adding and drawing the entries found, then what the timeline's audit finds.
+ * compiled (`Story.compile`), every entry drawn and played in order, in one frame (`frameOf`). Its problems are the keys
+ * that a story does not have, what adding and drawing the entries found, then what the timeline's audit finds.
  */
 const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
   const spec = yield* Effect.mapError(
@@ -114,7 +114,11 @@ const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
   const frame = frameOf(compiled.scenes)
   return {
     timeline: frame === undefined ? compiled.timeline : Motion.inViewport(compiled.timeline, frame),
-    problems: [...compiled.problems, ...Array.map(compiled.audit, (found) => found.problem)]
+    problems: [
+      ...strangeKeys(Story.SpecSchema, json),
+      ...compiled.problems,
+      ...Array.map(compiled.audit, (found) => found.problem)
+    ]
   }
 })
 

@@ -61,6 +61,11 @@ library's own code.
 - **A tool's request** (`Agent.draw` and the other verbs, as an MCP server takes them) is answered with a warning for
   each key it does not know, with the nearest name. The key was dropped with no word. A request that does not read is
   refused with a problem at each wrong place, where it was one text for the whole.
+- **A film's or a story's file** (`effect-diagram film` and `render`) is answered with a warning for each key that a film
+  or a story does not have. The key was dropped with no word.
+- **A value that may be of several kinds with no `_tag`,** in a type of your own, may hold a key that its kind does not
+  have: `check` and `problems` warn of it, as of one in any other object, and give the model without it. They refused
+  the value ("matches none of the 3 kinds here"). The library's own types take and refuse the models they did.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.

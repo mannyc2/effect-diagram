@@ -122,6 +122,29 @@ layer(Layer.mergeAll(host, served, environment(imports.importer)))("Cli film", (
       ]])
     }))
 
+  it.effect("a key that a film does not have is said, from a file and from a module, and the film is filmed", () =>
+    Effect.gen(function*() {
+      const { at, put } = yield* folder("cli-film-")
+      const misspelt = { ...film, widht: 300 }
+      const file = yield* put("misspelt.json", yield* toJson(misspelt))
+      const data = yield* imports.add(at("data.ts"), () => Promise.resolve({ default: misspelt }))
+      for (const input of [file, data]) {
+        const { exit, printed } = yield* run("film", input, "--to", "svg")
+        expect(exit._tag).toBe("Success")
+        // The film keeps the page's width: 400, not 300.
+        expect(yield* answer(printed)).toMatchObject({
+          problems: [{
+            code: "unknown-field",
+            severity: "warning",
+            at: "/widht",
+            message: "widht is not a field; did you mean width?"
+          }],
+          frames: 49,
+          width: 400
+        })
+      }
+    }))
+
   it.effect("a module's default export is filmed: a film as data, or one made with Film.make", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem

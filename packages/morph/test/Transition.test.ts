@@ -311,6 +311,20 @@ describe("Transition: pairing, splits, stagger, cross-fade fallbacks, clash rena
     expect(markOf(midSplit, "merged~1")).toBeDefined()
   })
 
+  it("draws a whole that is one of its own pieces once for each piece, as it splits and as it merges back", () => {
+    const half = (id: string) => rect(id, { paint: { opacity: 0.5 } })
+    const one = scene([half("a")])
+    const two = scene([half("a"), half("b")])
+    const splits = [{ whole: "a", pieces: ["a", "b"] }]
+    const drawn = (from: Scene.Scene, to: Scene.Scene) =>
+      Array.map(
+        Transition.between(from, to, { ...linear, splits }).sample(50).marks,
+        (m) => [m.id, m.paint?.opacity]
+      )
+    expect(drawn(one, two)).toEqual([["a", 0.5], ["b", 0.5]])
+    expect(drawn(two, one)).toEqual([["a", 0.5], ["a~1", 0.5]])
+  })
+
   it("prefers matching identical text words when pairing by key", () => {
     const kMid = Transition.between(
       scene([text("t1", ["Stay"], { key: "k", x: 0 }), text("t2", ["Swap"], { key: "k", x: 100 })]),
@@ -398,6 +412,16 @@ describe("Transition: what cannot be blended", () => {
     const filled = (fill: string) => scene([rect("r", { paint: { fill } })])
     const mid = Transition.between(filled("none"), filled("#ff0000"), linear).sample(25)
     expect(Array.map(mid.marks, (m) => [m.id, m.paint])).toEqual([["r", { fill: "rgba(255, 0, 0, 0.25)" }]])
+  })
+
+  it("draws none of a fill that appears while its curve stands at 0 or runs under it", () => {
+    const [none, red] = Array.map(["none", "#ff0000"], (fill) => scene([rect("r", { paint: { fill } })]))
+    const fillAt = (curve: Curve.Curve, ms: number) =>
+      markOf(Transition.between(none!, red!, { duration: 100, curve }).sample(ms), "r")?.paint?.fill
+    // Four steps, each at its end: 0 up to 25 ms, then a quarter. The other curve starts downwards.
+    expect(fillAt(Curve.steps(4), 10)).toBe("none")
+    expect(fillAt(Curve.steps(4), 30)).toBe("rgba(255, 0, 0, 0.25)")
+    expect(fillAt(Curve.bezier(0.36, 0, 0.66, -0.56), 40)).toBe("none")
   })
 
   it("takes a key written as undefined like one that is left out", () => {

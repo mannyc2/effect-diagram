@@ -208,7 +208,7 @@ const sampleOf = (
         of.length === 0 ? [[[m, 1]]] : Array.map(of, (a) => [[a, 0], [m, 1]])
     )
   ]
-  const reading = { anchor, resample, guarded: contrast !== undefined, presence: false }
+  const reading = { anchor, resample, guarded: contrast !== undefined, settled: true }
   const lineup = lineUp([earlier, to], keys, [1, 0], [1, 0], reading)
   const enterAt = entry(entering, plan)
   if (watched !== undefined && (watched.mask & Observe.WIDE) !== 0) {
@@ -230,7 +230,7 @@ const sampleOf = (
     if (!(t < durationMs)) return to
     if (t <= 0) return from
     const p = plan.ease(t / durationMs)
-    return frameAt(lineup, [1 - p, p], { ...plan, settled: true, enter: enterAt?.(t) })
+    return frameAt(lineup, [1 - p, p], { ...plan, enter: enterAt?.(t) })
   }
 }
 

@@ -12,6 +12,8 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import { type Holding, holdingOf, type TransformOptions } from "./held.ts"
 import { type Geometry, geometryOf, identity, sameCounts, type Shape, tidy } from "./marks.ts"
 import { meanAt, type Means, meansOf } from "./mean.ts"
@@ -56,7 +58,8 @@ interface Colour {
 /**
  * A paint some states draw and some draw none of, mixed with clear where none is drawn, each by its weight: the paint
  * fades in and out as premultiplied OKLab mixes `transparent` (spec 02 §3.3), never whole at the heavier side's turn.
- * Where one state alone weighs, that end's paint is drawn as it is; none where no state that draws it weighs anything.
+ * Where one state alone weighs, that end's paint is drawn as it is; `none` where no state that draws it weighs, as
+ * while a transition's curve stands at 0 or runs under it.
  */
 const fadedPaint = (
   values: ReadonlyArray<string | undefined>,
@@ -69,7 +72,7 @@ const fadedPaint = (
     const weighing = Array.filter(states, (i) => (frame.ws[i] ?? 0) > 0)
     const drawn = Array.filter(weighing, (i) => !drawsNone(values[states.indexOf(i)]))
     const [only] = drawn
-    if (only === undefined) return undefined
+    if (only === undefined) return "none"
     return weighing.length > 1
       ? mix?.(heldBy(states, frame), frame.paints, "oklab")
       : drawnAs(frame.paints, only, values[states.indexOf(only)] ?? CLEAR)
@@ -85,8 +88,11 @@ export interface Shaping {
   readonly resample: number | undefined
   /** Whether the contrast guard will ask for the texts' own contrasts. */
   readonly guarded: boolean
-  /** Whether every mark's opacity is written at every frame, and not only one's that a state lacks. */
-  readonly presence: boolean
+  /**
+   * Whether the keys are a transition's pairs, and no blend's: the later mark's name and paint are drawn throughout, a
+   * line that is one in both keeps its direction, and an opacity is written only where it changes, not at every frame.
+   */
+  readonly settled: boolean
 }
 
 /** What reading marks needs: their states, heaviest first, how those read paint, the options, and the colours so far. */
@@ -130,7 +136,10 @@ const colourOf = (
       ? { own }
       : { own, mix: (frame) => drawnAs(frame.paints, state, value) }
   if (values.length < 2) return asRead(values[0])
-  const key = Array.join(Array.map([own, ...values, ...Array.map(states, String)], (v) => v ?? "\u0001"), "\u0000")
+  const key = Array.join(
+    Array.map([own, ...values, ...Array.map(states, (i) => `${i}`)], (v) => v ?? "\u0001"),
+    "\u0000"
+  )
   const known = colours.get(key)
   if (known !== undefined) return known
   const read = (): Colour => {
@@ -178,6 +187,8 @@ const colourAt = (colour: Colour, frame: Frame): string | undefined => {
 
 /** A key's paint, read once. */
 interface PaintSlot {
+  /** The base's paint, as the base draws it. */
+  readonly own: Scene.Paint | undefined
   /** The paint at a frame's weights (`weights`, of the states that hold the key): the base's own where none changes. */
   readonly at: (weights: ReadonlyArray<number>, frame: Frame) => Scene.Paint | undefined
   readonly shown: (weights: ReadonlyArray<number>) => number
@@ -208,11 +219,12 @@ const paintSlot = (
   const stroke = colourOf(own?.stroke, given((p) => p.stroke), states, undefined, reading)
   const width = number((p) => p.strokeWidth, 1)
   const offset = number((p) => p.dashOffset, 0)
-  const fades = reading.options.presence || marks.length < reading.ranked.length ||
+  const fades = !reading.options.settled || marks.length < reading.ranked.length ||
     number((p) => p.opacity, 1) !== undefined
   const still = !fades && !fill.mix && !stroke.mix && !width && !offset
   const shown = shownBy(given((p) => p.opacity ?? 1))
   return {
+    own,
     shown,
     at: (weights, frame) => {
       if (still) return own
@@ -262,33 +274,49 @@ const inOrder = (marks: ReadonlyArray<Mark>, anchor: number): boolean => {
     }))
 }
 
+/** Whether two marks are one line, of one id or part: its start answers to one part and its end to another. */
+const oneLine = (a: Mark, m: Mark): boolean => m.id === a.id || (m.part !== undefined && m.part === a.part)
+
+/** What a mark drawn at a line's end adds to the line's id: `e1.head0`, `edges/a->b#head`, `edges/a->b#tail1`. */
+const AT_END = /^[.#](?:head|tail)\d*$/
+
+/** Whether a line has a head or a tail, in its paint or as one of `marks`: turned round, it would come off it. */
+const hasEnds = (m: Mark, marks: ReadonlyArray<Mark>): boolean =>
+  Scene.isLine(m) &&
+  (m.paint?.head !== undefined || m.paint?.tail !== undefined ||
+    Array.some(marks, ({ id }) => String.startsWith(id, m.id) && AT_END.test(String.slice(id, m.id.length))))
+
 /**
- * `m` with its lines run to meet the anchor's, where it is another line than that (of no one id or part). One line
- * keeps its direction in every state, however it turns: its start answers to one part and its end to another.
+ * `m` with its lines run to meet the anchor's, where it is another line than that (`oneLine`) and neither is `fixed`.
+ * One line keeps its direction in every state, however it turns.
  */
-const asRunBy = (a: Mark | undefined, m: Shape): Shape =>
-  a === undefined || !Scene.isPath(a) || !Scene.isPath(m) || m.id === a.id ||
-    (m.part !== undefined && m.part === a.part)
+const asRunBy = (a: Mark, m: Shape, fixed: () => boolean): Shape =>
+  !Scene.isPath(a) || !Scene.isPath(m) || oneLine(a, m) || fixed()
     ? m
     : { ...m, outline: turnedTo(a.outline, m.outline) }
 
 /**
  * Shapes of different kinds or counts as paths of one outline, each fitted to the anchor's, none where they cannot be;
- * the marks as they are otherwise.
+ * the marks as they are otherwise. `drawnIn` is the state each is in. A blend turns no line that has a head or a tail
+ * (`hasEnds`); a transition turns each, and brings one line to as many points without turning it.
  */
 const shaped = (
   held: ReadonlyArray<Mark>,
+  drawnIn: ReadonlyArray<number>,
   anchor: number,
-  resample: number | undefined
+  { options, states }: Reading
 ): ReadonlyArray<Mark> | undefined => {
   const first = held[0]
   if (first === undefined || held.length < 2 || !Array.every(held, Scene.isShape)) return held
-  const marks = Array.map(held, (m) => asRunBy(held[anchor], m))
+  const lead = held[anchor] ?? first
+  const ended = (j: number) => hasEnds(held[j] ?? lead, states[drawnIn[j] ?? -1]?.marks ?? [])
+  const marks = Array.map(held, (m, j) => asRunBy(lead, m, () => !options.settled && (ended(anchor) || ended(j))))
   const alike = Array.every(marks, (m) => Predicate.isTagged(m, first._tag)) &&
     (!Scene.isPath(first) || Array.every(marks, (m) => Scene.isPath(m) && sameCounts(m.outline, first.outline))) &&
     inOrder(marks, anchor)
   if (alike) return marks
-  const outlines = alignMany(Array.map(marks, Scene.outline), anchor, resample)
+  const keeps = Array.map(marks, (m) => options.settled && oneLine(lead, m))
+  const outlines = alignMany(Array.map(marks, Scene.outline), anchor, options.resample, keeps)
   return outlines && Array.map(marks, (m, i) => ({
     ...identity(m),
     _tag: "Path",
@@ -298,20 +326,28 @@ const shaped = (
 
 // ── kinds ────────────────────────────────────────────────────────────────────────────────────────────
 
-/** What a paint says that no number mixes. */
+/** What a paint says that no number mixes, and what of one mixes beside its opacity. */
 const DISCRETE = ["head", "tail", "blend", "cap", "dash"] as const
+const MIXED = ["fill", "stroke", "strokeWidth", "dashOffset"] as const
 
-/**
- * Whether two marks are painted and cut in what a blend can mix: each colour one that reads or none, the rest alike.
- */
-const paintedAlike = (paints: Paints) => ([a, i]: Held, [b, j]: Held): boolean => {
-  if (a.paint === b.paint && a.clip === b.clip) return true
+/** Whether the colours of two marks mix: each one that reads or none, or one name in both. */
+const coloursMix = (paints: Paints) => ([a, i]: Held, [b, j]: Held): boolean => {
   const x = a.paint ?? {}
   const y = b.paint ?? {}
   // A gradient reads as no colour: it blends only with itself.
   const reads = (state: number, v: string | undefined) => v === undefined || drawsNone(v) || paints.swatchIn(state, v)
   const mixes = (v: string | undefined, w: string | undefined) => v === w || (reads(i, v) && reads(j, w))
-  return Boolean(mixes(x.fill, y.fill) && mixes(x.stroke, y.stroke)) &&
+  return Boolean(mixes(x.fill, y.fill) && mixes(x.stroke, y.stroke))
+}
+
+/** Whether two marks are painted and cut in what a blend can mix: their colours (`coloursMix`), the rest alike. */
+const paintedAlike = (paints: Paints) => (one: Held, other: Held): boolean => {
+  const [a] = one
+  const [b] = other
+  if (a.paint === b.paint && a.clip === b.clip) return true
+  const x = a.paint ?? {}
+  const y = b.paint ?? {}
+  return coloursMix(paints)(one, other) &&
     Array.every(DISCRETE, (k) => Patch.same(x[k], y[k])) &&
     Patch.same(Array.ensure(x.effect ?? []), Array.ensure(y.effect ?? [])) && Patch.same(a.clip, b.clip)
 }
@@ -339,7 +375,10 @@ export interface Slot {
   /** A key's kinds (`kindsOf`) where it has more than one, and its texts' boxes where their words differ. */
   readonly kinds: ReadonlyArray<Slot>
   readonly boxes: Means | undefined
-  /** Whether its kinds are drawn in the paint the key's marks mix to: texts that differ in their words alone. */
+  /**
+   * Whether its kinds are drawn in the colours and widths the key's marks mix to, as one mark is: in a blend, wherever
+   * those mix, so no colour goes over with the key's name; in a transition, texts that differ in their words alone.
+   */
   readonly mixes: boolean
   /** A guarded text's own contrast at each state, at its opacity, against the fill under it there. */
   readonly ends: Ends
@@ -379,13 +418,18 @@ const slotOf = (present: ReadonlyArray<Held>, reading: Reading): Slot | undefine
   const main = marks[at]
   if (main === undefined) return undefined
   const anchor = placeOf(states, options.anchor)
-  const shapes = shaped(marks, anchor, options.resample)
+  const shapes = shaped(marks, states, anchor, reading)
   const drawn = Array.map(shapes ?? marks, tidy)
   const base = drawn[at] ?? tidy(main)
   const painted = paintedAlike(paints)
   const kinds = kindsOf(present, (a, b) => drawAlike(a[0], b[0], shapes !== undefined) && painted(a, b))
   const crosses = kinds.length > 1
   const words = crosses && Array.every(marks, Scene.isText) && !Array.every(marks, (m) => drawAlike(main, m, false))
+  const lead: Held = [main, states[at] ?? -1]
+  const mixes = options.settled
+    ? words && Array.every(present, (held) => painted(lead, held))
+    : crosses &&
+      Array.every(present, (held) => Scene.inkOf(held[0]) === Scene.inkOf(main) && coloursMix(paints)(lead, held))
   // A kind stands where the whole key does; one of the key's words is laid in the box they all mix to instead.
   const standing = (kind: Slot): Slot =>
     words ? kind : { ...kind, geometry: geometryOf(drawn[marks.indexOf(kind.main)] ?? base, drawn) }
@@ -399,7 +443,7 @@ const slotOf = (present: ReadonlyArray<Held>, reading: Reading): Slot | undefine
     paint: paintSlot(drawn, states, base, reading),
     kinds: crosses ? Array.map(slotsIn(kinds, reading), standing) : [],
     boxes: words ? boxesOf(present) : undefined,
-    mixes: words && Array.every(present, (held) => painted([main, states[at] ?? -1], held)),
+    mixes,
     ends: options.guarded && Scene.isText(main) ? endsOf(present, reading) : []
   }
 }
@@ -466,20 +510,23 @@ export interface Drawn {
 }
 
 /**
- * A key's kinds, in the order each first comes: each at its own presence where the key stands, in its own paint; or,
- * texts that differ in their words alone, in the paint they mix to, laid in the box they mix to (`laidIn`). So the box
- * and its colour move through the mix as any mark's do, and either end is that end's mark alone.
+ * A key's kinds, in the order each first comes: each at its own presence where the key stands, with its own dash, ends,
+ * effect and clip, in the colours and widths the key's marks mix to (`Slot.mixes`) or its own; texts that differ in
+ * their words, laid in the box they mix to (`laidIn`). So the box and its colour move through the mix as any mark's do,
+ * and either end is that end's mark alone.
  */
 export const crossedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Frame): ReadonlyArray<Drawn> => {
   const box = slot.boxes && mixedBox(slot.boxes, weights)
   const held = slot.held?.(weights, frame.options)
   const paint = slot.mixes ? slot.paint.at(weights, frame) : undefined
+  const mixed = paint && Struct.pick(paint, MIXED)
   return Array.map(slot.kinds, (kind) => {
     const own = weightsOf(kind, frame)
     const m = kind.geometry(box === undefined ? weights : own)
+    const painted = mixed ? { ...kind.paint.own, ...mixed } : kind.paint.at(own, frame)
     const mark = {
       ...(box !== undefined && Scene.isText(m) ? laidIn(m, box) : m),
-      paint: { ...(paint ?? kind.paint.at(own, frame)), opacity: kind.paint.shown(own) },
+      paint: { ...painted, opacity: kind.paint.shown(own) },
       ...held
     }
     return { mark, presence: Number.sumAll(own), ...(slot.mixes ? { slot, weights } : { slot: kind, weights: own }) }

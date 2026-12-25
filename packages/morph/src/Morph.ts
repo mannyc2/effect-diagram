@@ -7,8 +7,9 @@
  * line widths and size) when its words and face are the same; where they differ, each is drawn, laid in the box the
  * two mix to, their opacities crossing: the one drawn most keeps the id, each other is a copy under a name no mark
  * has, `id~1` and on. A mark whose dash, head, effect, gradient, clip or picture changes crosses so too, each copy
- * where the mark stands. A blend of a scene that draws copies draws each as a mark of its own, fading where it was, so
- * every opacity is continuous, a fade begun over a fade included. Transforms blend in polar form (`R(θ)·S`,
+ * where the mark stands, in the colours the marks mix to (its own where one is a gradient, which mixes with none).
+ * A blend of a scene that draws copies draws each as a mark of its own, fading where it was, so every opacity is
+ * continuous, a fade begun over a fade included. Transforms blend in polar form (`R(θ)·S`,
  * turns unwrapped about an anchor's), so a half turn stays a turn instead of collapsing; a group is drawn once, its
  * transform and opacity mixed across the states that draw it, so what it places moves as a mark does; colours written
  * out blend in premultiplied OKLab, and palette tokens as their palettes read them, light and dark apart, under a token

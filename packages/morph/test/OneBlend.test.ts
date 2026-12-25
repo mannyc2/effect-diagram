@@ -47,6 +47,24 @@ describe("a change no blend makes", () => {
     })
   }
 
+  describe("on a mark that changes its colour too", () => {
+    const blue = scene([box({ paint: { fill: "#0000ff", dash: [2, 2] } })])
+    const red = scene([box({ paint: { fill: "#ff0000" } })])
+    const drawn = (s: Scene.Scene) => Array.map(s.marks, (m) => [m.id, m.paint?.dash, m.paint?.fill])
+
+    it("draws both copies of a blend in the colour the two mix to, so none jumps where they trade the name", () => {
+      // Half way is #8c53a2, CSS's `color-mix(in oklab, red, blue)`.
+      expect(drawn(Morph.between(blue, red, 0.49))).toEqual([["a", [2, 2], "#8a53a4"], ["a~1", undefined, "#8a53a4"]])
+      expect(drawn(Morph.between(blue, red, 0.51))).toEqual([["a~1", [2, 2], "#8f53a0"], ["a", undefined, "#8f53a0"]])
+    })
+
+    it("draws each copy of a transition in its own colour, under one name throughout", () => {
+      const copies = [["a~1", [2, 2], "#0000ff"], ["a", undefined, "#ff0000"]]
+      const tr = Transition.between(blue, red, linear)
+      expect([drawn(tr.sample(49)), drawn(tr.sample(51))]).toEqual([copies, copies])
+    })
+  })
+
   it("draws its copies under names no mark has", () => {
     const others = [box({ x: 50 }, "a~1"), box({ x: 100 }, "a~from")]
     const dashed = (...dash: ReadonlyArray<number>) => scene([box({ paint: { stroke: "#111111", dash } }), ...others])
@@ -114,9 +132,36 @@ describe("a line", () => {
     expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[25, 10], [25, 10]])
   })
 
+  it("keeps its direction in a transition that gives it another bend too", () => {
+    expect(startOf(both(from, line("e", [100, 40], [50, 60], [0, 40]), 0.25).transition)).toEqual([25, 10])
+  })
+
   it("that becomes another line runs the way round that moves it least, in a blend too", () => {
     const frames = both(from, line("f", [100, 40], [0, 40]), 0.25, { match: "row" })
     expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[0, 10], [0, 10]])
+  })
+
+  describe("with a head, that becomes another line in a blend", () => {
+    const endOf = (s: Scene.Scene) =>
+      Array.flatMap(s.marks, (m) => (isPath(m) ? Array.takeRight(m.outline.contours[0]?.points ?? [], 2) : []))
+
+    it("ends at the head drawn beside it all the way", () => {
+      const arrow = (id: string, start: readonly [number, number], [x, y]: readonly [number, number]) =>
+        scene([
+          ...line(id, start, [x, y]).marks,
+          box({ x: x - 2, y: y - 2, width: 4, height: 4, role: "edge", row: 1 }, `${id}#head0`)
+        ])
+      const mid = Morph.between(arrow("e", [0, 0], [100, 0]), arrow("f", [100, 40], [0, 40]), 0.25, { match: "row" })
+      expect(endOf(mid)).toEqual([75, 10])
+      expect(markOf(mid, "e#head0")).toMatchObject({ x: 73, y: 8 })
+    })
+
+    it("keeps the head its paint names at its end", () => {
+      const headed = (s: Scene.Scene) =>
+        scene(Array.map(s.marks, (m): Scene.Mark => ({ ...m, paint: { ...m.paint, head: "arrow" } })))
+      const mid = Morph.between(headed(from), headed(line("f", [100, 40], [0, 40])), 0.25, { match: "row" })
+      expect(endOf(mid)).toEqual([75, 10])
+    })
   })
 })
 

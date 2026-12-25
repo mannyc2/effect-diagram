@@ -315,14 +315,16 @@ const collapsed = (c: Scene.Contour): Scene.Contour => {
 }
 
 /**
- * One contour of each outline brought to one count of points, each fitted to the anchor's (`own[anchor]`); lines met
- * by a closed contour retraced (`retraced`), led by `own[lead]`, and every one of them closed. None when one fails.
+ * One contour of each outline brought to one count of points, each fitted to the anchor's (`own[anchor]`), but for a
+ * line that `keeps` its direction; lines met by a closed contour retraced (`retraced`), led by `own[lead]`, and every
+ * one of them closed. None when one fails.
  */
 const fitted = (
   own: ReadonlyArray<Scene.Contour>,
   anchor: number,
   lead: number,
-  resample = 2
+  resample = 2,
+  keeps: ReadonlyArray<boolean> = []
 ): ReadonlyArray<Scene.Contour> | undefined => {
   if (linesMeetLoops(own)) {
     const loops = retraced(own, lead, resample)
@@ -337,20 +339,22 @@ const fitted = (
   const from = subdivide(whole(head), n)
   const cut = Array.map(own, (c) => subdivide(whole(c), n))
   if (Array.some(cut, (p) => p.length !== from.length)) return undefined
-  return Array.map(own, ({ closed }, i) => ({
-    closed,
-    points: i === anchor ? from : fit(from, cut[i] ?? from, loops)
-  }))
+  return Array.map(own, ({ closed }, i) => {
+    const points = cut[i] ?? from
+    if (i === anchor) return { closed, points: from }
+    return { closed, points: !loops && keeps[i] === true ? points : fit(from, points, loops) }
+  })
 }
 /**
  * Any number of outlines brought to one shape of points, each fitted to the anchor's (index `anchor`): contour by
- * contour (`fitted`), a missing one a point at the anchor's (or the first present) contour's centroid. None when one
- * fails.
+ * contour (`fitted`), a missing one a point at the anchor's (or the first present) contour's centroid. A line of an
+ * outline that `keeps` its direction is cut to as many points and not turned round. None when one fails.
  */
 export const alignMany = (
   outlines: ReadonlyArray<Scene.Outline>,
   anchor: number,
-  resample?: number
+  resample?: number,
+  keeps?: ReadonlyArray<boolean>
 ): ReadonlyArray<Scene.Outline> | undefined => {
   const base = outlines[anchor]
   if (base === undefined) return undefined
@@ -364,7 +368,7 @@ export const alignMany = (
     const first = present[lead]
     if (first === undefined) return undefined
     const own = Array.map(present, (c) => c ?? collapsed(first))
-    const contours = fitted(own, anchor, lead, resample)
+    const contours = fitted(own, anchor, lead, resample, keeps)
     if (contours === undefined) return undefined
     for (const [i, c] of own.entries()) out[i]?.push(contours[i] ?? c)
   }

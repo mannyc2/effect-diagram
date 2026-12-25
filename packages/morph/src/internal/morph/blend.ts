@@ -183,6 +183,8 @@ interface Named {
 interface Lineup {
   readonly states: ReadonlyArray<Scene.Scene>
   readonly live: ReadonlyArray<number>
+  /** Whether it is a transition's (`Shaping.settled`). */
+  readonly settled: boolean
   /** The heaviest state, with every state's palette and defs, a heavier's over a lighter's. */
   readonly top: Scene.Scene
   readonly keys: ReadonlyArray<Named>
@@ -223,6 +225,7 @@ export const lineUp = (
   return {
     states,
     live,
+    settled: options.settled,
     top: defined({ ...top, palette, defs: mergeDefs(Array.map(lightest, (i) => states[i]?.defs)) }),
     keys: Array.map(slots, (slot) => {
       const { id } = slot.main
@@ -241,9 +244,10 @@ export const lineUp = (
 
 /**
  * A key's kinds of mark (`crossedAt`), named. The one drawn most (the earlier of two alike) takes the key's name and
- * what its heaviest mark draws (`asMain`), so two kinds trade names only where they are drawn alike; each other is a
- * copy that draws no part (`asCopy`). In a transition (`settled`) the later mark's kind has the name throughout, and a
- * copy draws the part it drew.
+ * what its heaviest mark draws (`asMain`), so two kinds trade names only where they are drawn as much, in one colour
+ * where their colours mix (`Slot.mixes`): what follows a mark by its id sees no jump. Each other is a copy that draws no
+ * part (`asCopy`). In a transition (`settled`) the later mark's kind has the name throughout, and a copy draws the part
+ * it drew.
  */
 const crossfaded = (
   { names, slot }: Named,
@@ -265,22 +269,18 @@ const crossfaded = (
   })
 }
 
-/**
- * How a lineup's frame is painted and named: in a transition, `settled`; and how far in a mark that enters one is,
- * where that is its own.
- */
+/** How a lineup's frame is painted, and how far in a mark that enters a transition is, where that is its own. */
 interface Drawing extends BlendOptions {
-  readonly settled?: boolean | undefined
   readonly enter?: ((slot: Slot) => number | undefined) | undefined
 }
 
 /** A frame of a lineup at weights `ws`. */
 export const frameAt = (
-  { camera, groups, keys, live, size, states, top }: Lineup,
+  { camera, groups, keys, live, settled, size, states, top }: Lineup,
   ws: ReadonlyArray<number>,
   options: Drawing
 ): Scene.Scene => {
-  const { contrast, enter, pinnedPoses, settled = false } = options
+  const { contrast, enter, pinnedPoses } = options
   const mixes = new Map<string, Scene.Swatch>()
   const frame = frameOf(ws, options, paintsOf(states, top.palette, mixes))
   const texts = new Map<string, Guarded>()
@@ -380,7 +380,7 @@ export const blendScene = (
   const { anchor, contrast, match, resample } = options
   const ranked = rankedBy(ws, states.length)
   const live = Array.filter(ranked, (i) => ws[i] !== 0)
-  const asked = { anchor, resample, guarded: contrast !== undefined, presence: true, match, ranked, live }
+  const asked = { anchor, resample, guarded: contrast !== undefined, settled: false, match, ranked, live }
   const read = (): Lineup => {
     const lists = keyed(states, keyOf(match))
     const keys = Array.map(

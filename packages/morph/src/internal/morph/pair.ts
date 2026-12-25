@@ -135,22 +135,23 @@ const nearest = (fits: Fits): Way => (from, to) => {
   })
 }
 
-/** A whole of either scene with each of its pieces in the other, a piece with one whole. */
+/** A whole of either scene with each of its pieces in the other, a piece with one whole: `a` may be a piece of `a`. */
 const bySplit = (splits: Splits, fits: Fits): Way => (from, to) => {
   const named = (marks: ReadonlyArray<At>, names: ReadonlyArray<string>) =>
     Array.filter(marks, ([m]) => names.includes(m.id) || (m.part !== undefined && names.includes(m.part)))
   const used = new Set<At>()
-  const once = (piece: At) => {
+  /** Whether a piece is still free, which a pair then takes, and its whole: that one is no other's piece. */
+  const takes = (piece: At, whole: At) => {
     const free = !used.has(piece)
-    used.add(piece)
+    if (free) used.add(piece).add(whole)
     return free
   }
   return Array.flatMap(splits, ({ pieces, whole }) => {
     const apart = Array.cartesian(Array.take(named(from, [whole]), 1), named(to, pieces))
     const together = Array.cartesian(named(from, pieces), Array.take(named(to, [whole]), 1))
     return [
-      ...Array.filter(apart, ([a, b]) => fits(a[0], b[0]) && once(b)),
-      ...Array.filter(together, ([a, b]) => fits(a[0], b[0]) && once(a))
+      ...Array.filter(apart, ([a, b]) => fits(a[0], b[0]) && takes(b, a)),
+      ...Array.filter(together, ([a, b]) => fits(a[0], b[0]) && takes(a, b))
     ]
   })
 }

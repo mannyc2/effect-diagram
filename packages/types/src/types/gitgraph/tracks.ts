@@ -1,14 +1,13 @@
 /**
  * Pieces on tracks. A piece is a measured thing that draws itself where it is put; `row` and `column` make one of
  * several. `tracks` puts pieces on named lines `along` a drawing's direction and `across` it, and turns both once, so a
- * type that runs across the page or down it is written one way. `solve` places every piece as the author's rules have
- * it; `draw` then draws them in the order they were put. And `drawable`: a type drawn on a sheet, said once.
+ * git graph, which runs across the page or down it, is written one way. `solve` places every piece as the author's
+ * rules have it; `draw` then draws them in the order they were put.
  */
+import * as S from "@effect-diagram/core/kit/Sheet"
 import type * as Track from "@effect-diagram/layout/Track"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import type * as Diagram from "../Diagram.ts"
-import * as S from "./Sheet.ts"
 
 /** A measured thing: its size, and what draws it in its box. */
 export interface Piece {
@@ -98,24 +97,3 @@ export const tracks = (s: S.Sheet, { across, along, down, gap }: Lines) => {
   }
 }
 export type Tracks = ReturnType<typeof tracks>
-
-type Own = Parameters<typeof S.sheet>[3]
-type Done = NonNullable<Parameters<S.Sheet["done"]>[1]>
-/** A type drawn on a sheet: its members, with what the sheet is told, and `draw` in place of a drawing. */
-export interface Drawn<M> extends Omit<Diagram.Drawable<M>, "drawing" | "engines" | "collections">, Own {
-  readonly describe: (model: M) => string
-  readonly draw: (s: S.Sheet, model: M, attempt: Diagram.DrawAttempt) => Done
-}
-
-/** A sheet type's Schema-free members. */
-export const drawable = <M extends { readonly title?: string; readonly description?: string }>(
-  { collections, compact, draw, engines, honors, names, ...type }: Drawn<M>
-): Diagram.Drawable<M> => ({
-  ...type,
-  collections,
-  engines: [],
-  drawing: (model, attempt) => {
-    const s = S.sheet(type.name, model, attempt, { collections, compact, engines, honors, names })
-    return s.done(type.describe(model), draw(s, model, attempt))
-  }
-})

@@ -110,8 +110,6 @@ dist/kit/Sheet.d.ts
 dist/kit/Sheet.js
 dist/kit/Table.d.ts
 dist/kit/Table.js
-dist/kit/Tracks.d.ts
-dist/kit/Tracks.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
 package.json

@@ -96,6 +96,8 @@ dist/types/gitgraph/model.d.ts
 dist/types/gitgraph/model.js
 dist/types/gitgraph/plan.d.ts
 dist/types/gitgraph/plan.js
+dist/types/gitgraph/tracks.d.ts
+dist/types/gitgraph/tracks.js
 dist/types/info/draw.d.ts
 dist/types/info/draw.js
 dist/types/info/index.d.ts

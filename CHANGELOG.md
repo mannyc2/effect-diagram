@@ -33,7 +33,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `@effect-diagram/layout/Solver` now. Drawings under ELK change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
   `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page
-  that only draws loads no drag, motion or morph.
+  that only draws loads no drag, motion or morph. `Diagram.Generated` has a new member, `valueSpec`, which one made whole
+  by hand needs.
 - `Svg.elements(scene)` is the drawing as a tree of SVG elements, for `Svg.describeMark`, `writeNode` and eight names
   beside them.
 - The command's failures are one, `CliFailure { code, message, cause }`, for `Cli.ConfigFileError`, `Cli.RenderError`

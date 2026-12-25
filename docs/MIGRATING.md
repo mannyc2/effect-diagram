@@ -32,6 +32,10 @@ library's own code.
 
 `Diagram.Ranged`, `Diagram.Widths` and `Diagram.Salvaged` are new types.
 
+`Diagram.Generated`, the drags that a type's or a page's `drag` is handed, has a new member that is always there,
+`valueSpec`. A `drag` that reads them, or spreads them (`{ ...generated, all }`), is written as before. A `Generated` you
+make whole, as a test of a `drag` does, needs it: `valueSpec: DragTarget.valueSpec`. `kit/Draw`'s `valueDrag` calls it.
+
 ### What is drawn or written differently
 
 - **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every

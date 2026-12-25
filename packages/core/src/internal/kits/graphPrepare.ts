@@ -227,7 +227,6 @@ export const prepare = (spec: Spec, context: DrawAttempt) => {
       ...(g.text === undefined ? {} : { label: { width: g.text.width + 12 + icon(g), height: g.text.height + 4 } })
     })),
     rules,
-    form: undefined,
     ...(previous !== undefined && { previous })
   }
   const gap = (v: number | undefined, or: number) => Number.clamp(v ?? or, { minimum: 0, maximum: 1000 })

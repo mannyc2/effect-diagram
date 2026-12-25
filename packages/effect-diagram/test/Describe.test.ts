@@ -104,6 +104,8 @@ describe("Diagram.describe", () => {
       .toBe("An Ishikawa diagram in 2 categories, for X.")
     const items = ["a", "b", "c", "d", "e", "f"]
     expect(D.says({ kind: "mind map", items })).toBe("A mind map: a; b; c; d and 2 more.")
+    expect(D.says({ kind: "mind map", items: ["", ...items] })).toBe("A mind map: a; b; c; d and 2 more.")
+    expect(D.says({ kind: "mind map", items: [""] })).toBe("A mind map.")
     expect(D.says({ kind: "pie chart", items, most: Infinity })).toBe("A pie chart: a; b; c; d; e; f.")
     expect(D.says({ kind: "packet", counts: [[1, "field", "fields"]], lines: ["- a: bits 0-7", "- b"] }))
       .toBe("A packet of 1 field.\n- a: bits 0-7\n- b")
@@ -131,6 +133,23 @@ describe("Diagram.describe", () => {
       "A toy diagram of 6 nodes and 1 edge: A; b; C; d and 2 more."
     )
     expect(Diagram.describe(Toy, { nodes: [], edges: [] })).toBe("A toy diagram with no parts.")
+  })
+
+  it("leaves a part whose label is empty out of the names, in a graph type and beside them", () => {
+    const parts = [{ id: "a", label: "" }, { id: "b", label: "B" }]
+    expect([
+      Diagram.describe(Flowchart, { nodes: parts, edges: [] }),
+      Diagram.describe(StateDiagram, { states: parts, transitions: [] }),
+      Diagram.describe(UseCaseDiagram, { actors: [], useCases: parts, relationships: [] }),
+      Diagram.describe(Mindmap, { nodes: [{ id: "r" }, ...Array.map(parts, (p) => ({ ...p, parent: "r" }))] }),
+      Diagram.describe(GitGraph, { branches: [{ id: "a", name: "" }, { id: "b", name: "B" }], commits: [] })
+    ]).toEqual([
+      "A flowchart of 2 steps and 0 lines: B.",
+      "A state diagram of 2 states and 0 transitions: B.",
+      "A use case diagram of 0 actors, 2 use cases and 0 relationships: B.",
+      "A mind map of 3 ideas, around r: B.",
+      "A git graph of 0 commits in 2 branches: B."
+    ])
   })
 
   it.effect("names a sequence's message ends by the participants' names, as the drawing shows them", () =>

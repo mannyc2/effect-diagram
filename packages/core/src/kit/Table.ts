@@ -84,7 +84,7 @@ const rows =
 const entry = <A extends Element>(list: ReadonlyArray<A>, words: Words | undefined) => ({
   list,
   words,
-  names: () => Array.filter(Array.map(list, (e) => e.label ?? e.id ?? ""), (name) => name !== "")
+  names: () => Array.map(list, (e) => e.label ?? e.id ?? "")
 })
 
 /**

@@ -36,6 +36,10 @@ library's own code.
   pin is met, and a drawing with a pin keeps its engine's own frame.
 - **A line between a part and its own group is drawn.** It was left out, with a problem. A drag offers to connect a part
   to the group around it, too. A `Port` on such a line is not kept.
+- **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
+  the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
+  It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,
+  Ishikawa, journey, mind map, requirement, state, swimlane, use case and xy chart; a block diagram did it before.
 - **A rule that is not kept is said, whatever the engine.** It is read off the finished drawing. A rule that names a part
   twice takes it once. Two pins on one part, one for each axis, are both held; of two for one axis the later is, and the
   other is said to clash.

@@ -2,9 +2,8 @@
  * Pictures from the web: `Assets.layerHttp`, over the program's `HttpClient`, in a module of its own so a page that
  * reads no web address loads no HTTP client. Every address passes six checks before its bytes reach a writer:
  *
- * 1. the caller's `allow` on the address, and again on every redirect, which is followed here
- *    (`HttpClient.followRedirects`), never by the client (fetch is asked for `redirect: "manual"`), at most
- *    `maxRedirects` times;
+ * 1. the caller's `allow` on the address, and again on every redirect, which is followed here, by a request of its own
+ *    for each address, never by the client (fetch is asked for `redirect: "manual"`), at most `maxRedirects` times;
  * 2. the host: an address written as an IP is refused when it is loopback, link-local, private (RFC 1918), unique-local,
  *    shared, multicast or reserved, in any form a socket reads (octal and hex IPv4, IPv4 carried in IPv6), as is
  *    `localhost`; with `resolveHost`, every address a name resolves to is checked the same way; and the addresses
@@ -12,8 +11,8 @@
  * 3. the bytes' own signature, never `Content-Type`: PNG, JPEG, GIF or WebP, and SVG or XML (anything that opens with
  *    `<`) refused whatever the label says;
  * 4. size, counted as the body streams in and cut past `maxBytes` (`Content-Length` is never trusted, only used to
- *    refuse early), and every response released as the load ends (`HttpClient.withScope`), a redirect's as it is
- *    followed: a refusal or a body cut short aborts its request, so no connection waits on a collector;
+ *    refuse early), and every response released as its hop ends (`HttpClient.withScope`): a redirect, a refusal or a
+ *    body cut short aborts its request, so no connection waits on a collector;
  * 5. pixels, read from the header (PNG IHDR, JPEG SOF, GIF, WebP) before any decoder sees the bytes: past `maxPixels`,
  *    refused;
  * 6. each refusal and each network failure an `AssetError` naming the address and why.
@@ -39,12 +38,12 @@ import * as Exit from "effect/Exit"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
@@ -124,7 +123,7 @@ const MOST_REDIRECTS = 10
 /** The kinds fetched: no AVIF, which no header check here reads before decoding. */
 const FETCHED: ReadonlySet<string> = /*#__PURE__*/ new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
 const ACCEPT = "image/png,image/jpeg,image/gif,image/webp"
-/** The statuses a `Location` is followed from, told apart from an answer that is no picture. */
+/** The statuses whose `Location` is followed, the five that fetch itself follows. */
 const REDIRECTS: ReadonlySet<number> = /*#__PURE__*/ new Set([301, 302, 303, 307, 308])
 /** The client is asked to leave redirects to this layer: fetch follows them itself unless told not to. */
 const MANUAL = /*#__PURE__*/ Effect.map(
@@ -147,63 +146,40 @@ const cameTo = (exit: Exit.Exit<HttpClientResponse.HttpClientResponse, HttpClien
 
 /**
  * `given`, each try of a request after its first told to `sink` as a wide event (`assets/http/retry`), as the try
- * starts: the address it asks for (`keyOf`: no query), which retry it is, the ms since the try before ended by the
- * fiber's monotonic clock, which no wall clock set back moves (the wait the retry schedule chose, or a
+ * starts: the address it asks for, `url` (`keyOf`: no query), which retry it is, the ms since the try before ended by
+ * the fiber's monotonic clock, which no wall clock set back moves (the wait the retry schedule chose, or a
  * `Retry-After`), and what the try before came to. Wrapped inside the retry, it runs each try; only one that does run
  * is told.
  */
-const retriesTold = (given: HttpClient.HttpClient, sink: Observe.Sink): HttpClient.HttpClient =>
-  HttpClient.makeWith((asked) => {
+const retriesTold = (given: HttpClient.HttpClient, sink: Observe.Sink, url: URL): HttpClient.HttpClient =>
+  HttpClient.transformResponse(given, (response) => {
     // This request's tries so far: how many, when the last ended, and what it came to.
     const tries = { count: 0, ended: 0n, came: "" }
-    return Effect.flatMap(asked, (request) =>
-      Effect.clockWith((clock) => {
-        const now = clock.monotonicTimeNanosUnsafe()
-        if (tries.count > 0) {
-          const delayMs = globalThis.Number(now - tries.ended) / 1_000_000
-          const fields = { url: keyOf(request.url), attempt: tries.count, delayMs, after: tries.came }
-          sink.emit({ _tag: "WideEvent", unit: "assets/http/retry", ok: true, fields })
-        }
-        tries.count++
-        return Effect.onExit(given.postprocess(Effect.succeed(request)), (exit) =>
-          Effect.sync(() => {
-            tries.ended = clock.monotonicTimeNanosUnsafe()
-            tries.came = cameTo(exit)
-          }))
-      }))
-  }, given.preprocess)
-
-/**
- * `given` for one load, each redirect followed told to `sink` as a wide event (`assets/http/redirect`) as the address
- * it leads to is asked: from and to (`keyOf`: no query), its status and which hop it is.
- */
-const redirectsTold = <E, R>(given: HttpClient.HttpClient.With<E, R>, sink: Observe.Sink) => {
-  const answered: Array<HttpClientResponse.HttpClientResponse> = []
-  return HttpClient.transform(given, (response, request) =>
-    Effect.suspend(() => {
-      const last = answered.at(-1)
-      if (last !== undefined) {
-        const fields = {
-          from: keyOf(last.request.url),
-          to: keyOf(request.url),
-          status: last.status,
-          hop: answered.length
-        }
-        sink.emit({ _tag: "WideEvent", unit: "assets/http/redirect", ok: true, fields })
+    return Effect.clockWith((clock) => {
+      const now = clock.monotonicTimeNanosUnsafe()
+      if (tries.count > 0) {
+        const delayMs = globalThis.Number(now - tries.ended) / 1_000_000
+        const fields = { url: keyOf(url.href), attempt: tries.count, delayMs, after: tries.came }
+        sink.emit({ _tag: "WideEvent", unit: "assets/http/retry", ok: true, fields })
       }
-      return Effect.tap(response, (r) => Effect.sync(() => answered.push(r)))
-    }))
-}
+      tries.count++
+      return Effect.onExit(response, (exit) =>
+        Effect.sync(() => {
+          tries.ended = clock.monotonicTimeNanosUnsafe()
+          tries.came = cameTo(exit)
+        }))
+    })
+  })
 
 // Checks --------------------------------------------------------------------------------------------------------------
 
 /** Why `url` is never asked, whatever its host resolves to; undefined when its host decides. */
-const barred = (url: URL, allow: HttpAssetsOptions["allow"]): string | undefined => {
+const barred = (url: URL, options: HttpAssetsOptions): string | undefined => {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     return `${url.protocol} is not fetched: only http and https are`
   }
   if (url.username !== "" || url.password !== "") return "it carries credentials"
-  if (!allow(url)) return `${url.host} is not allowed`
+  if (!options.allow(url)) return `${url.host} is not allowed`
   return isLocalName(url.hostname) ? `${url.hostname} is this machine` : undefined
 }
 
@@ -212,13 +188,13 @@ const barred = (url: URL, allow: HttpAssetsOptions["allow"]): string | undefined
  * `resolveHost` gives the name; none for a name nothing resolves here.
  */
 const vet = /*#__PURE__*/ Effect.fnUntraced(
-  function*(href: string, url: URL, { allow, resolveHost }: HttpAssetsOptions) {
+  function*(href: string, url: URL, options: HttpAssetsOptions) {
     const { hostname } = url
-    const why = barred(url, allow)
+    const why = barred(url, options)
     if (why !== undefined) return yield* refuse(href, why)
     const isIp = Option.isSome(readIp(hostname))
-    if (!isIp && resolveHost === undefined) return Option.none<Pinned>()
-    const given = isIp || resolveHost === undefined ? [hostname] : yield* resolveHost(hostname)
+    if (!isIp && options.resolveHost === undefined) return Option.none<Pinned>()
+    const given = isIp || options.resolveHost === undefined ? [hostname] : yield* options.resolveHost(hostname)
     if (given.length === 0) return yield* refuse(href, `${hostname} resolves to no address`)
     const addresses = yield* Effect.forEach(
       given,
@@ -234,20 +210,23 @@ const vet = /*#__PURE__*/ Effect.fnUntraced(
   }
 )
 
-/** Why the last answer holds no picture to read, from its status and headers; undefined when its body may be read. */
-const unread = (
-  { headers, request, status }: HttpClientResponse.HttpClientResponse,
-  maxRedirects: number,
-  maxBytes: number
-): string | undefined => {
+/**
+ * Where an answer redirects, read against the address `asked` for, or why that is nowhere; undefined when it is no
+ * redirect. Never read against the answer's own request: a client that connects to a checked IP (`PinnedHost`) has
+ * put the IP in it for the host's name.
+ */
+const redirectOf = (
+  { headers, status }: HttpClientResponse.HttpClientResponse,
+  asked: URL
+): Result.Result<URL, string> | undefined => {
+  if (!REDIRECTS.has(status)) return undefined
   const { location } = headers
-  if (REDIRECTS.has(status)) {
-    return location === undefined
-      ? `it answered ${status} with no Location`
-      : Result.isFailure(Url.fromString(location, request.url))
-      ? `its redirect ${location} does not read`
-      : `it redirects more than ${maxRedirects} times`
-  }
+  if (location === undefined) return Result.fail(`it answered ${status} with no Location`)
+  return Result.mapError(Url.fromString(location, asked), () => `its redirect ${location} does not read`)
+}
+
+/** Why an answer holds no picture to read, from its status and headers; undefined when its body may be read. */
+const unread = ({ headers, status }: HttpClientResponse.HttpClientResponse, maxBytes: number): string | undefined => {
   if (!Number.between(status, { minimum: 200, maximum: 299 })) return `it answered ${status}`
   const declared = globalThis.Number(headers["content-length"])
   return declared > maxBytes ? `it says it is ${declared} bytes, more than ${maxBytes}` : undefined
@@ -280,29 +259,32 @@ const vetted = (href: string, bytes: Uint8Array, maxPixels: number): Effect.Effe
 // Fetching ------------------------------------------------------------------------------------------------------------
 
 /**
- * `given` as a load of `href` asks with it: every address checked (`vet`) before it is asked and its checked
- * addresses handed to the client, a request tried again on a network failure or a 5xx, and redirects followed. Every
- * request it sends belongs to the load's scope, and is aborted when that closes: a response the load does not read to
- * its end (a refusal, a body past `maxBytes`) releases its connection then, not when a collector finds it.
+ * How a load of `href` asks for an address, its own or one it is redirected to: the address is checked (`vet`) and its
+ * checked addresses handed to the client, then the program's client prepares and sends a request made for this address
+ * alone, tried again on a network failure or a 5xx. Nothing of a request goes on to the next, so what the client adds
+ * for one host (a key, a signature) reaches no other. Every try belongs to the scope it is asked in, and is aborted
+ * when that closes: a response the load does not read to its end (a redirect, a refusal, a body past `maxBytes`)
+ * releases its connection then, not when a collector finds it.
  */
 const asking = (
   given: HttpClient.HttpClient,
   options: HttpAssetsOptions,
   href: string,
   sink: Observe.Sink | undefined
-) => {
-  const told = sink === undefined ? given : retriesTold(given, sink)
-  const tried = HttpClient.retryTransient(told, options.retry === undefined ? RETRY : { schedule: options.retry })
-  const checked = HttpClient.transform(HttpClient.withScope(tried), (response, request) =>
-    Effect.flatMap(
-      Effect.flatMap(
-        Effect.mapError(Effect.fromOption(HttpClientRequest.toUrl(request)), () => refuse(href, "it does not read")),
-        (url) => vet(href, url, options)
-      ),
-      Option.match({ onNone: () => response, onSome: (p) => Effect.provideService(response, PinnedHost, p) })
-    ))
-  return sink === undefined ? checked : redirectsTold(checked, sink)
-}
+) =>
+(url: URL) =>
+  Effect.flatMap(vet(href, url, options), (pinned) => {
+    const told = sink === undefined ? given : retriesTold(given, sink, url)
+    const tried = HttpClient.retryTransient(told, options.retry === undefined ? RETRY : { schedule: options.retry })
+    // As text: a `URL` has its query written anew, and a server that signs its addresses refuses that.
+    const sent = HttpClient.withScope(tried).get(url.href, { headers: { accept: ACCEPT } }).pipe(
+      Effect.provideServiceEffect(FetchHttpClient.RequestInit, MANUAL),
+      // A picture's host is a stranger: it is told nothing of the trace that asks.
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+      Effect.mapError((e) => refuse(href, `it did not load: ${e.message}`))
+    )
+    return Option.match(pinned, { onNone: () => sent, onSome: (p) => Effect.provideService(sent, PinnedHost, p) })
+  })
 
 /**
  * Pictures from web addresses over the program's `HttpClient`, each checked six ways before a writer sees it (the
@@ -317,25 +299,45 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
   const most = Number.clamp(Math.floor(maxBytes), { minimum: 0, maximum: globalThis.Number.MAX_SAFE_INTEGER })
   const tooLarge = (href: string) => refuse(href, `it is larger than ${maxBytes} bytes`)
 
-  /** The picture at `href`; the sink in effect read once, for its retries and redirects (`WIDE`). */
+  /** The bytes an answer that is no redirect holds, cut off as they stream in once they pass `maxBytes`. */
+  const bodyOf = (
+    href: string,
+    response: HttpClientResponse.HttpClientResponse
+  ): Effect.Effect<Uint8Array, AssetError> => {
+    const why = unread(response, maxBytes)
+    if (why !== undefined) return Effect.fail(refuse(href, why))
+    const body = Stream.mapError(response.stream, (e) => refuse(href, `its body did not arrive: ${e.message}`))
+    return Stream.mkUint8Array(Stream.limitBytes(body, most, () => Stream.fail(tooLarge(href))))
+  }
+
+  /** The picture at `href`, hop by hop; the sink in effect read once, for its retries and redirects (`WIDE`). */
   const load = (given: HttpClient.HttpClient, href: string): Effect.Effect<Uint8Array, AssetError> =>
     Effect.gen(function*() {
       const first = Url.fromString(href)
       if (Result.isFailure(first)) return yield* refuse(href, "it is not a web address")
-      const client = asking(given, options, href, yield* Observe.bound(Observe.WIDE))
-      const response = yield* HttpClient.followRedirects(client, maxRedirects).get(first.success.href, {
-        headers: { accept: ACCEPT }
-      })
-      const why = unread(response, maxRedirects, maxBytes)
-      if (why !== undefined) return yield* refuse(href, why)
-      const body = Stream.mapError(response.stream, (e) => refuse(href, `its body did not arrive: ${e.message}`))
-      return yield* Stream.mkUint8Array(Stream.limitBytes(body, most, () => Stream.fail(tooLarge(href))))
+      const sink = yield* Observe.bound(Observe.WIDE)
+      const ask = asking(given, options, href, sink)
+
+      /** One hop, `hops` redirects on: the picture's bytes, or the address to ask next, its request let go by then. */
+      const hop = (url: URL, hops: number): Effect.Effect<Uint8Array | URL, AssetError> =>
+        Effect.scoped(Effect.gen(function*() {
+          const response = yield* ask(url)
+          const next = redirectOf(response, url)
+          if (next === undefined) return yield* bodyOf(href, response)
+          if (Result.isFailure(next)) return yield* refuse(href, next.failure)
+          if (hops >= maxRedirects) return yield* refuse(href, `it redirects more than ${maxRedirects} times`)
+          sink?.emit({
+            _tag: "WideEvent",
+            unit: "assets/http/redirect",
+            ok: true,
+            fields: { from: keyOf(url.href), to: keyOf(next.success.href), status: response.status, hop: hops + 1 }
+          })
+          return next.success
+        }))
+      const from = (url: URL, hops: number): Effect.Effect<Uint8Array, AssetError> =>
+        Effect.filterOrElse(hop(url, hops), Predicate.isUint8Array, (next) => from(next, hops + 1))
+      return yield* from(first.success, 0)
     }).pipe(
-      Effect.scoped,
-      Effect.provideServiceEffect(FetchHttpClient.RequestInit, MANUAL),
-      // A picture's host is a stranger: it is told nothing of the trace that asks.
-      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-      Effect.catchTag("HttpClientError", (e) => refuse(href, `it did not load: ${e.message}`)),
       Effect.timeoutOrElse({
         duration: timeout,
         orElse: () => refuse(href, `it took longer than ${Duration.format(Duration.fromInputUnsafe(timeout))}`)

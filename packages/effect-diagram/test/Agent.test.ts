@@ -517,6 +517,14 @@ layer(host)("Agent.mcp via McpTest", (it) => {
       expect(guided?.result).toMatchObject({
         advice: expect.stringMatching(/^0 errors, 1 warning .*\/typ.*mean type\?/)
       })
+      // A summary counts what is listed beside it: the request's own problem too.
+      const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram: lines, rply: "json" }))
+      expect(checked?.result).toMatchObject({
+        ok: true,
+        problems: [{ code: "unknown-field", at: "/rply" }],
+        summary: "flowchart, 2 nodes, 1 edges, 0 groups: 0 errors, 1 warning " +
+          "(first: unknown-field at /rply: rply is not a field; did you mean reply?)"
+      })
     }).pipe(Effect.provide(host)))
 
   it.effect("lists default and requested verbs and runs draw/check/moves in memory", () =>

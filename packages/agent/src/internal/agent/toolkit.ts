@@ -21,6 +21,7 @@ import * as Result from "effect/Result"
 import * as Rpc from "effect/rpc/Rpc"
 import * as RpcGroup from "effect/rpc/RpcGroup"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { Refs, type Requirements, writeJson } from "./agentTypes.ts"
 import { animate, type Preview, previewed } from "./animate.ts"
@@ -37,11 +38,24 @@ type Handle<A> = (
 /** A request's problem as an answer says it, with no fix: a fix is a patch of a diagram, for `edit` to apply. */
 const unfixed: (problem: Problem.Problem) => Problem.Problem = /*#__PURE__*/ Struct.omit(["fix"])
 
+const hasSummary = /*#__PURE__*/ Schema.is(
+  /*#__PURE__*/ Schema.Struct({ problems: /*#__PURE__*/ Schema.Array(Problem.Problem), summary: Schema.String })
+)
+
+/** An answer whose `summary` ends in what its own problems come to: in what they and those `found` first come to. */
+const counted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A => {
+  if (!hasSummary(answer)) return answer
+  const own = Problem.summary(answer.problems)
+  if (!String.endsWith(answer.summary, own)) return answer
+  const all = Problem.summary([...found, ...answer.problems])
+  return { ...answer, summary: `${String.slice(answer.summary, 0, -own.length)}${all}` }
+}
+
 /** An answer that says first what was `found` in its request: among its problems, or in `guide`'s advice. */
 const noted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A => {
   if (found.length === 0) return answer
   if (Predicate.hasProperty(answer, "problems") && Array.isArray(answer.problems)) {
-    return { ...answer, problems: [...found, ...answer.problems] }
+    return { ...counted(answer, found), problems: [...found, ...answer.problems] }
   }
   return Predicate.hasProperty(answer, "advice") && Predicate.isString(answer.advice)
     ? { ...answer, advice: `${Problem.summary(found)}\n\n${answer.advice}` }

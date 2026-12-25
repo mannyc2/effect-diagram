@@ -145,7 +145,14 @@ export const animate = (
   target: Target,
   keyframes: ReadonlyArray<Motion.Keyframe>,
   options: Options<"Animate", "keyframes">
-): Clip => make({ _tag: "Animate", ...options, ...on(target, options.duration), keyframes })
+): Clip =>
+  make({
+    _tag: "Animate",
+    ...options,
+    ...on(target, options.duration),
+    keyframes,
+    composite: options.composite ?? "replace"
+  })
 
 /** Targets stressed and back (`amount`, 1 unless given). */
 export const emphasis = (

@@ -56,16 +56,18 @@ const Targets = /*#__PURE__*/ Schema.Union([/*#__PURE__*/ Schema.Array(Schema.St
 export type Targets = typeof Targets.Type
 
 /**
- * How a clip's value meets what earlier clips write to the same channel of the same target (WAAPI): `replace` wins
- * over them from its start, `add` and `accumulate` lay its change over theirs.
+ * How an `Animate`'s value meets what earlier ones write to the same channel of the same target (WAAPI): `replace` wins
+ * over them from its start (what `Motion.animate` says unless told), `add` and `accumulate` lay its change over theirs.
+ * A step that says neither this nor `overwrite` goes on from those that are over, and wins over one still playing (a
+ * problem the timeline then reports). On a `Reveal`, a `Hide` or an `Along` it only says that an overlap is meant.
  */
 const Composite = /*#__PURE__*/ Schema.Literals(["replace", "add", "accumulate"])
 export type Composite = typeof Composite.Type
 
 /**
- * What a clip does to earlier clips on its targets (GSAP): `none` leaves them (two `replace` clips overlapping on a
- * channel is then a problem the timeline reports), `auto` cuts the channels it writes from its start, `all` cuts
- * every channel they write.
+ * What an `Animate` does to earlier ones on its targets (GSAP): `none` leaves them (two that `replace` one channel at
+ * once are then a problem the timeline reports), `auto` cuts the channels it writes from its start, `all` cuts every
+ * channel they write. On a `Reveal`, a `Hide` or an `Along` it only says that an overlap is meant.
  */
 const Overwrite = /*#__PURE__*/ Schema.Literals(["none", "auto", "all"])
 export type Overwrite = typeof Overwrite.Type
@@ -112,7 +114,7 @@ export type EmphasisName = typeof EmphasisName.Type
 
 /** The fields of a step on targets, with its own. */
 const on = <const F extends Schema.Struct.Fields>(own: F) => ({ start, targets: Targets, duration: Ms, ...own })
-/** The fields of a step that writes a channel of its targets: it replaces earlier ones, and cuts nothing, unless told. */
+/** The fields of a step that writes a channel of its targets, with how it meets earlier ones. */
 const writing = <const F extends Schema.Struct.Fields>(own: F) =>
   on({ curve, stagger, composite: Schema.optional(Composite), overwrite: Schema.optional(Overwrite), ...own })
 const entering = /*#__PURE__*/ writing({ preset: /*#__PURE__*/ Schema.optional(Look.PresetSchema) })
@@ -146,8 +148,9 @@ const Leaves = /*#__PURE__*/ Schema.TaggedUnion({
   /** A reveal read backward: the targets leave by the preset, and stay gone. */
   Hide: entering,
   /**
-   * Targets moved, faded, blurred or drawn through keyframes from how they are drawn; the last holds after. `curve` goes
-   * between keyframes that give none (`ease-in-out` unless given).
+   * Targets moved, faded, blurred or drawn through keyframes from how they are drawn; the last holds after, and one
+   * that comes when it is over adds to it (`composite`). `curve` goes between keyframes that give none (`ease-in-out`
+   * unless given).
    */
   Animate: /*#__PURE__*/ writing({ keyframes: /*#__PURE__*/ Schema.Array(KeyframeSchema) }),
   /** Targets stressed and back (`amount` scales how much, 1 unless given). */

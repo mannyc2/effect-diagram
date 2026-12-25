@@ -264,7 +264,10 @@ A timeline has one language now, its steps. A clip is a step made by a construct
 
 - **Two steps that write one property of one mark at once** replace each other: the later one wins, and the timeline says
   `motion/overlap`. In a timeline of steps they added up. Say `composite: "add"` for that, or `overwrite: "auto"` when the
-  later one is meant to win.
+  later one is meant to win. One after the other they add up, as before: a move by 40 to the right, then one by 20 down,
+  ends 40 to the right and 20 down. Clips replace in turn too, as before: `Motion.animate` writes `composite: "replace"`
+  into its step unless told. An `Animate` in a stored spec of 3.0 did the same with no `composite`, so write
+  `composite: "replace"` into its step.
 - **A step placed `At` a time inside a `Parallel` or a `Sequence`** counts from the start of that group. It counted from the
   start of the timeline.
 - **`Motion.windows` and a player's `Started`** have an entry for each step, those inside a group too, under

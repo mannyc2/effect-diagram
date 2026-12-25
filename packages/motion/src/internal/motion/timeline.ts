@@ -21,7 +21,7 @@ import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { framed, intoOf, mapped, shoot, type View, whole, zoomOf } from "./camera.ts"
 import { clamp01, curveOf, nonNeg } from "./curve.ts"
-import { place, type Plan, type Spot, type Window } from "./place.ts"
+import { overlapping, place, type Plan, type Spot, type Window } from "./place.ts"
 import {
   BUILTIN,
   emphasis,
@@ -94,8 +94,8 @@ const startedBy = <W extends Window>(windows: ReadonlyArray<W>, time: number): W
 // ── What steps do to a scene ────────────────────────────────────────────────────────────────────────
 
 /**
- * A step acting on a target after the reveals: how the target looks over its window, whether that holds after, the
- * channels it cuts of earlier animations of its target from its start (`replace`, `overwrite`).
+ * A step acting on a target after the reveals: how the target looks over its window, whether that holds after, and how
+ * it meets the other animations of its target (`cutBy`).
  */
 interface Anim extends Window {
   readonly _tag: "Anim"
@@ -103,6 +103,13 @@ interface Anim extends Window {
   readonly id: string
   readonly at: (x: number) => State
   readonly hold: boolean
+  /** When its step plays, all its targets' turns: the step's own spot, so one for each step. */
+  readonly during: Window
+  /** Whether it replaces what it writes, as far as its step says. */
+  readonly replaces: boolean
+  /** Whether its step leaves that unsaid: it then replaces only what plays at the same time. */
+  readonly unsaid: boolean
+  /** The channels it cuts of earlier animations from its start. */
   readonly cuts: ReadonlyArray<KeyframeChannel>
 }
 
@@ -233,7 +240,8 @@ const actsOf = (
     const stress = (preset: Motion.EmphasisName, duration: number, amount: number) => {
       const f = emphasis(preset, nonNeg(duration, 0), amount)
       const at = (x: number) => ({ ...REST, pose: f(x).pose })
-      const posed = each((name, w) => Anim({ ...w, name, id: idOf(name, w.start), at, hold: false, cuts: [] }))
+      const how = { at, hold: false, during: spot, replaces: false, unsaid: false, cuts: [] }
+      const posed = each((name, w) => Anim({ ...w, ...how, name, id: idOf(name, w.start) }))
       return preset === "highlight" ? [...posed, Dim({ start, end, names, at: (x) => f(x).dim })] : posed
     }
     const over = (at: Over["at"], reduced: Over["at"] = () => []) => [Over({ start, end, at, reduced })]
@@ -247,12 +255,15 @@ const actsOf = (
       Sequence: nothing,
       Reveal: enter("reveal"),
       Hide: enter("hide"),
-      Animate: ({ composite = "replace", curve, keyframes: frames, overwrite }) => {
-        const replaces = composite === "replace" || overwrite === "auto"
-        const cuts = overwrite === "all" ? KEYFRAME_CHANNELS : replaces ? keyframeChannels(frames) : []
+      Animate: ({ composite, curve, keyframes: frames, overwrite = "none" }) => {
+        const replaces = (composite ?? "replace") === "replace"
+        const own = replaces || overwrite === "auto" ? keyframeChannels(frames) : []
+        const cuts = overwrite === "all" ? KEYFRAME_CHANNELS : own
+        const unsaid = composite === undefined && overwrite === "none"
+        const how = { hold: true, during: spot, replaces, unsaid, cuts }
         return each((name, w) => {
           const at = keyframes(frames, w.end - w.start, curve)
-          return Anim({ ...w, name, id: idOf(name, w.start), at, hold: true, cuts })
+          return Anim({ ...w, ...how, name, id: idOf(name, w.start), at })
         })
       },
       Emphasis: ({ amount, duration, preset }) => stress(preset, duration, nonNeg(amount, 1)),
@@ -291,14 +302,25 @@ const lessened = (fade: number): (act: Act) => ReadonlyArray<Act> =>
 /** What one layer of a frame makes of a scene at a time. */
 type Layer = (scene: Scene.Scene, time: number) => Scene.Scene
 
+/**
+ * The channels an animation loses to a later one of its target: those the later one cuts. One whose step does not say
+ * how it meets others cuts what another step replaces at the same time, which the timeline tells (`motion/overlap`),
+ * and adds to what is over: two moves in turn go on from each other.
+ */
+const cutBy = (later: Anim, a: Anim): ReadonlyArray<KeyframeChannel> => {
+  const told = a.replaces && a.during !== later.during && overlapping(a.during, later.during)
+  return later.unsaid && !told ? [] : later.cuts
+}
+
 /** How each animation holds its target at a time, less the channels a later one of that target cuts. */
 const movedAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyArray<Wrap> => {
   const on = Array.filter(anims, (a) => a.start <= time && (a.hold || time < a.end))
-  const cuts = new Map<string, ReadonlyArray<KeyframeChannel>>()
-  const lastFirst = Array.map(Array.reverse(on), ({ at, cuts: own, id, name, ...w }): Wrap => {
-    const cut = cuts.get(name) ?? []
-    cuts.set(name, [...cut, ...own])
-    return { name, id, state: { ...at(share(w, time)), ...Struct.pick(REST, cut) } }
+  const after = new Map<string, ReadonlyArray<Anim>>()
+  const lastFirst = Array.map(Array.reverse(on), (a): Wrap => {
+    const later = after.get(a.name) ?? []
+    after.set(a.name, [...later, a])
+    const cut = Array.flatMap(later, (b) => cutBy(b, a))
+    return { name: a.name, id: a.id, state: { ...a.at(share(a, time)), ...Struct.pick(REST, cut) } }
   })
   return Array.reverse(lastFirst)
 }

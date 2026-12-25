@@ -128,9 +128,11 @@ export const register = (presets: Readonly<Record<string, PosePreset>>): Layer.L
 /**
  * Steps on one time line, each after the one before it unless its `start` says otherwise. A camera frames the marks,
  * parts or groups it names (none: the whole scene) and keeps its frame until the next; a mark sent along a path stays
- * where it arrived; a target a reveal names is hidden until then, and one a hide names stays gone. With a `viewport`,
- * every scene is the viewport's size, a scene of another size takes it by the viewport's fit, and a camera frames into
- * the viewport's safe box.
+ * where it arrived; a target a reveal names is hidden until then, and one a hide names stays gone. Two `Animate`s of a
+ * mark add up in turn. At once, the later replaces the earlier and the timeline says so (`problems`), unless it says
+ * how they meet (`composite`, `overwrite`), as the clips of `animate` do. With a `viewport`, every scene is the
+ * viewport's size, a scene of another size takes it by the viewport's fit, and a camera frames into the viewport's safe
+ * box.
  */
 export const timeline = (steps: ReadonlyArray<Step>, options?: TimelineOptions): Timeline =>
   Timelines.timeline(steps, options ?? {})

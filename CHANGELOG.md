@@ -31,8 +31,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   and their twelve reasons.
 - **A timeline has one language, its steps.** A clip is a step made by a constructor, and `Motion.Spec` is
   `{ steps: [...] }`, for `{ clips: [{ clip, position }] }`. `easing` is `curve`, a position's tags are a step's `start`'s,
-  and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each other unless told
-  to add up.
+  and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each other, and the
+  timeline says so, unless told to add up; one after the other they add up, as before.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 

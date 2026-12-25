@@ -278,6 +278,54 @@ describe("A clip spec is its node", () => {
   })
 })
 
+describe("Two animations of one mark", () => {
+  /** Moves `a` over 100 ms: right by 40, then, or `more` says when and how, down by 20. */
+  const moves = (more: Partial<Extract<Motion.Step, { readonly _tag: "Animate" }>>) =>
+    Motion.timeline([
+      { _tag: "Show", scene: two },
+      { _tag: "Animate", targets: ["a"], keyframes: [{ pose: { x: 40 } }], duration: 100 },
+      { _tag: "Animate", targets: ["a"], keyframes: [{ pose: { y: 20 } }], duration: 100, ...more }
+    ])
+  /** Where the middle of `a` is drawn: its box is 10 by 10, from 0, 0. */
+  const middleAt = (tl: Motion.Timeline, time: number) => {
+    const { height, width, x, y } = Scene.boundsOf(tl.sample(time), ["a"], 0)
+    return [Math.round(x + width / 2), Math.round(y + height / 2)]
+  }
+  const codes = (tl: Motion.Timeline) => Array.map(tl.problems, (p) => p.code)
+
+  it("add up as steps, the second going on from where the first left the mark", () => {
+    const tl = moves({})
+    expect(Array.map([0, 100, 200], (t) => middleAt(tl, t))).toEqual([[5, 5], [45, 5], [45, 25]])
+    expect(codes(tl)).toEqual([])
+    // One that starts a little before the first is over does not go on from it.
+    const early = moves({ start: { _tag: "After", offset: -10 } })
+    expect([middleAt(early, 190), codes(early)]).toEqual([[5, 25], ["motion/overlap"]])
+    // One step that names the mark twice overlaps no other: it moves it twice, and nothing is told.
+    const twice = moves({ targets: ["a", "a"] })
+    expect([middleAt(twice, 200), codes(twice)]).toEqual([[45, 45], []])
+  })
+
+  it("replace each other at once, and the timeline says so, unless the steps say how they meet", () => {
+    const start = { _tag: "With" } as const
+    const at = (tl: Motion.Timeline) => [middleAt(tl, 100), codes(tl)]
+    expect(at(moves({ start }))).toEqual([[5, 25], ["motion/overlap"]])
+    expect(at(moves({ start, composite: "add" }))).toEqual([[45, 25], []])
+    expect(at(moves({ start, overwrite: "auto" }))).toEqual([[5, 25], []])
+  })
+
+  it("replace each other in turn where the second says so, as a clip does unless told", () => {
+    expect(middleAt(moves({ composite: "replace" }), 200)).toEqual([5, 25])
+    const clips = (options: { readonly duration: number; readonly composite?: Motion.Composite }) =>
+      Motion.empty.pipe(
+        Motion.add(Motion.show(two)),
+        Motion.add(Motion.animate("a", [{ pose: { x: 40 } }], { duration: 100 })),
+        Motion.add(Motion.animate("a", [{ pose: { y: 20 } }], options))
+      )
+    expect(middleAt(clips({ duration: 100 }), 200)).toEqual([5, 25])
+    expect(middleAt(clips({ duration: 100, composite: "add" }), 200)).toEqual([45, 25])
+  })
+})
+
 describe("Typed channels and copy ids", () => {
   it("names the channels two replacing clips both write", () => {
     const tl = Motion.empty.pipe(

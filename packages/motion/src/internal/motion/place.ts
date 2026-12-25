@@ -23,6 +23,9 @@ export interface Window {
   readonly end: number
 }
 
+/** Whether two windows share any time: one that starts as the other ends does not. */
+export const overlapping = (a: Window, b: Window): boolean => Math.min(a.end, b.end) > Math.max(a.start, b.start)
+
 /** A leaf or a named group where it is placed, what it names on the scene showing as it starts, where it is written. */
 export interface Spot<out S = Step> extends Window {
   readonly id: string
@@ -134,7 +137,7 @@ const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> =>
   })
   return Array.flatMap(replacing, (b, j) => {
     if (b.meant) return []
-    const during = Array.filter(Array.take(replacing, j), (a) => Math.min(a.end, b.end) > Math.max(a.start, b.start))
+    const during = Array.filter(Array.take(replacing, j), (a) => overlapping(a, b))
     return Array.flatMap(b.names, (name) =>
       Array.flatMap(during, (a) => {
         const shared = a.names.includes(name) ? Array.intersection(b.channels, a.channels) : []

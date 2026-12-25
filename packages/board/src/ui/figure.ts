@@ -70,20 +70,23 @@ interface Measured {
   readonly reduced: boolean
 }
 
-/** The figure's box: its width, and whether the reader asks for less motion. */
-const MeasureFigure = /*#__PURE__*/ Mount.makeStream(
-  "MeasureFigure",
-  {},
-  (node: unknown): Stream.Stream<Measured> =>
-    Stream.map(
-      Stream.filter(node instanceof HTMLElement ? HtmlMount.size(node) : Stream.empty, (box) =>
-        Math.round(box.width) > 0),
+/**
+ * What the box of a figure on `node` reports, once it is laid out and each time it changes. Nothing on a page with no
+ * `ResizeObserver`, nor where there is no page (a view run outside a browser): the figure stays as it was served.
+ */
+export const measured = (node: unknown): Stream.Stream<Measured> =>
+  typeof HTMLElement === "undefined" || !(node instanceof HTMLElement)
+    ? Stream.empty
+    : Stream.map(
+      Stream.filter(HtmlMount.size(node), ({ width }) => Math.round(width) > 0),
       ({ width }) => ({
         width: Math.round(width),
         reduced: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
       })
     )
-)
+
+/** The figure's box: its width, and whether the reader asks for less motion. */
+const MeasureFigure = /*#__PURE__*/ Mount.makeStream("MeasureFigure", {}, measured)
 
 const DiagramFigure = /*#__PURE__*/ Html.component({
   name: "DiagramFigure",

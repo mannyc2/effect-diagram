@@ -45,6 +45,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, as in
   `: ; B`, in agent flow, architecture, C4, class, ER, event model, flowchart, git graph, Ishikawa, journey, mind map,
   requirement, state, swimlane, use case and xy chart.
+- A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
+  the edge (`/edges/a->x/to`), as in the other graph types.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.

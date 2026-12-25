@@ -36,6 +36,9 @@ library's own code.
   pin is met, and a drawing with a pin keeps its engine's own frame.
 - **A line between a part and its own group is drawn.** It was left out, with a problem. A drag offers to connect a part
   to the group around it, too. A `Port` on such a line is not kept.
+- **A line to a part that is not there** is reported with that part's id: "the edge a->x names x, which is no part". A
+  block diagram's is at the end of the edge (`/edges/a->x/to`), as in the other graph types, where it was at the edge
+  (`/edges/a->x`).
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
   the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
   It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,

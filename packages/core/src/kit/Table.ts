@@ -198,7 +198,7 @@ const read = <M extends Titled>(t: Table<M>, model: M) => {
         const end = from ? b : a
         return undrawn.has(end)
           ? Kit.omit(problems, `/${key}`, `${what} ends at ${end}, which is not drawn`)
-          : Kit.omit(problems, `/${key}/${from ? "to" : "from"}`, `${what} names no part`)
+          : Kit.omit(problems, `/${key}/${from ? "to" : "from"}`, `${what} names ${end}, which is no part`)
       }
       const closed = hidden.get(a) ?? hidden.get(b)
       if (from === to && closed !== undefined) return Kit.omit(problems, `/${key}`, `${what} is inside ${closed.box}`)
@@ -210,7 +210,7 @@ const read = <M extends Titled>(t: Table<M>, model: M) => {
       const base = { key, id, element: e, label: e.label, line: "solid", head: "arrow", tail: "none", length } as const
       return [{ ...base, ...own, from, to }]
     })
-  edges.push(...Array.flatMap(entries, linesOf))
+  for (const line of Array.flatMap(entries, linesOf)) edges.push(line)
   for (const note of model.notes ?? []) {
     const key = `notes/${note.id}`
     const part = { key, id: note.id, element: note }

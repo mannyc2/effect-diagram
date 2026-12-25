@@ -262,7 +262,9 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram: a draft's groups in themse
         blocks: [{ id: "g", kind: "group", parent: "g" }, { id: "b", parent: "g" }, { id: "a" }],
         edges: []
       })
-      const [a, b, g] = [boxOf(scene, "blocks/a"), boxOf(scene, "blocks/b"), boxOf(scene, "blocks/g")]
+      const a = boxOf(scene, "blocks/a")
+      const b = boxOf(scene, "blocks/b")
+      const g = boxOf(scene, "blocks/g")
       expect(problems).toEqual([])
       // The frame, two blocks and their words; `a` in the next column of the one row.
       expect(scene.marks).toHaveLength(5)
@@ -281,8 +283,10 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram: a draft's groups in themse
         ],
         edges: []
       })
-      const [a, b] = [boxOf(scene, "blocks/a"), boxOf(scene, "blocks/b")]
-      const [inner, out] = [boxOf(scene, "blocks/in"), boxOf(scene, "blocks/out")]
+      const a = boxOf(scene, "blocks/a")
+      const b = boxOf(scene, "blocks/b")
+      const inner = boxOf(scene, "blocks/in")
+      const out = boxOf(scene, "blocks/out")
       expect(problems).toEqual([])
       expect([isIn(inner, out), isIn(b, inner)]).toEqual([true, true])
       expect(a.x).toBeGreaterThan(out.x + out.width)
@@ -312,5 +316,17 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram: what is not drawn", (it) =
         edges: [{ from: "a", to: "gap" }]
       })
       expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->gap"]])
+    }))
+
+  it.effect("leaves out an edge to a block that is not there, and says at its end which one", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        blocks: [{ id: "a" }],
+        edges: [{ from: "a", to: "x" }, { from: "y", to: "a" }]
+      })
+      expect(Array.map(problems, (p) => [p.code, p.at, p.message])).toEqual([
+        ["omitted", "/edges/a->x/to", "the edge a->x names x, which is no part"],
+        ["omitted", "/edges/y->a/from", "the edge y->a names y, which is no part"]
+      ])
     }))
 })

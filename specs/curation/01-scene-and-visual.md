@@ -5,7 +5,7 @@
   `Frame`, 43 `Look`, 79 `Scene`)
 - **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
   [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)
-- **Status:** Ready for Review & Type-First Stubbing (`packages/effect-diagram/test/types/scene-visual.type.test.ts`)
+- **Status:** Ready for Review & Type-First Stubbing (`packages/scene/test/scene-visual.type.test.ts`)
 
 ---
 
@@ -1946,7 +1946,7 @@ const scatter = Visual.marks({
 })
 ```
 
-### Compile-Time Bad-Usage Matrix (`packages/effect-diagram/test/types/scene-visual.type.test.ts`)
+### Compile-Time Bad-Usage Matrix (`packages/scene/test/scene-visual.type.test.ts`)
 
 | #       | Assertion (MUST Fail Compilation with `@ts-expect-error`)                                  | Proves                                                                                   |
 | ------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |

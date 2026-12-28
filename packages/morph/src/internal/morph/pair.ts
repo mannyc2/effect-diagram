@@ -82,7 +82,8 @@ const PLACES = ["clip", "pose", "transform"] as const
 
 /**
  * Whether two marks stand in one place and draw alike there, whatever their names and their paint: only where the
- * groups they are in place them alike (`grouped`), for a mark both scenes share stands elsewhere once its group moved.
+ * groups they are in place and draw them alike (`grouped`), for a mark both scenes share stands elsewhere once its
+ * group moved, and is drawn at once as its group is.
  */
 const staysPut = (grouped: Fits): Fits => (a, b) =>
   grouped(a, b) &&
@@ -168,7 +169,7 @@ const bySplit = (splits: Splits, fits: Fits): Way => (from, to) => {
 /**
  * Two scenes' marks paired: the sources each target pairs with, in order (none for one that enters, several for a whole
  * its pieces merge into), the sources left, and how many pairs each match made. Given `grouped`, whether the groups two
- * marks are in place them alike, the pairing is the reduced form's.
+ * marks are in place and draw them alike, the pairing is the reduced form's.
  */
 export const pair = (
   from: ReadonlyArray<Mark>,

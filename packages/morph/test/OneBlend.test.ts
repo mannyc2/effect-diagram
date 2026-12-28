@@ -170,6 +170,25 @@ describe("a transition for less motion", () => {
     expect(Array.map(marks, (m) => m.paint?.opacity)).toEqual([0.5, 0.5])
   })
 
+  const looks: ReadonlyArray<readonly [string, Partial<Scene.Group>]> = [
+    ["another opacity", { opacity: 0.2 }],
+    ["a clip", { clip: { _tag: "Rect", x: 0, y: 0, width: 10, height: 10 } }],
+    ["an effect", { effect: "soft" }],
+    ["a blend", { blend: "multiply" }]
+  ]
+  for (const [name, look] of looks) {
+    it(`cross-fades a mark that stays where its group gets ${name}, or loses it`, () => {
+      const plain = inGroup("g")
+      const other = scene([box({ group: "g" })], { groups: [{ id: "g", ...look }] })
+      const quarter = (from: Scene.Scene, to: Scene.Scene) => {
+        const frame = Transition.reduced(Transition.between(from, to, linear)).sample(25)
+        return Array.map(frame.marks, (m) => [groupOf(frame, m.group ?? ""), m.paint?.opacity])
+      }
+      expect(quarter(plain, other)).toEqual([[{ id: "g~1" }, 0.75], [{ id: "g", ...look }, 0.25]])
+      expect(quarter(other, plain)).toEqual([[{ id: "g~1", ...look }, 0.75], [{ id: "g" }, 0.25]])
+    })
+  }
+
   it("holds a pinned pose, on what fades out as on what fades in", () => {
     const pinnedPoses = new Map([["a", { x: 12 }]])
     const tr = Transition.between(scene([box()]), scene([box({ x: 60 })]), { ...linear, pinnedPoses })

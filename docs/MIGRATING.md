@@ -153,19 +153,21 @@ Every type but the graph types is drawn on one sheet (`kit/Sheet`). Colours, eng
 each width are the same. In the docs' 1,957 drawings, natural size and 320 to 1,440 px wide, these changed size; the
 types not named kept theirs.
 
-| Type              | Width                                                                | Height                                    |
-| ----------------- | -------------------------------------------------------------------- | ----------------------------------------- |
-| cynefin           | up to 0.4 px more                                                    | up to 0.7 px more                         |
-| eventmodeling     | up to 16 px less                                                     | 8 to 24 px less                           |
-| gantt             | the same                                                             | up to 5 px less, 32 px less with no tasks |
-| info              | 0.4 px more                                                          | 3 px less                                 |
-| ishikawa          | up to 0.4 px more                                                    | the same                                  |
-| journey, timeline | the same                                                             | 4 px less                                 |
-| packet, pie       | the same                                                             | up to 3 px, up to 1 px less               |
-| railroad          | 2 px less to 6 px more                                               | 1 px less                                 |
-| sequence          | up to 1 px less                                                      | 6 px less to 12 px more                   |
-| wardley           | up to 62 px less: words that reached past the room are inside it now | 15 px less to 27 px more                  |
-| xychart           | the same                                                             | up to 4 px more                           |
+| Type          | Width                                                                | Height                                                        |
+| ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| cynefin       | up to 0.4 px more                                                    | up to 0.7 px more                                             |
+| eventmodeling | up to 16 px less                                                     | 8 to 24 px less                                               |
+| gantt         | the same                                                             | up to 5 px less, 32 px less with no tasks                     |
+| info          | 0.4 px more                                                          | 3 px less                                                     |
+| ishikawa      | up to 0.4 px more                                                    | the same                                                      |
+| journey       | the same                                                             | 4 px less, or 20 px for each score under the lowest one drawn |
+| timeline      | the same                                                             | 4 px less                                                     |
+| packet        | the same                                                             | up to 3 px less                                               |
+| pie           | the same; elsewhere up to 41 px less, with many slices or long names | up to 1 px less                                               |
+| railroad      | 2 px less to 6 px more                                               | 1 px less                                                     |
+| sequence      | up to 1 px less                                                      | 6 px less to 12 px more                                       |
+| wardley       | up to 62 px less: words that reached past the room are inside it now | 15 px less to 27 px more                                      |
+| xychart       | the same                                                             | up to 4 px more                                               |
 
 - **A mark's id is its part, `#`, and what it is of the part**, in every type: `slices/a#rim`, `tasks/1#bar`,
   `points/a#label`, `steps/a->b#number#label`. It was `.` in the charts, sequence and quadrant, and `/` in gantt, gitgraph,
@@ -369,7 +371,9 @@ says what the text does not keep:
 - Items outside a section are written before the sections, and a title that a line cannot hold goes in front matter.
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
-- A `;` or a `%%` comment at a line's end is read as Mermaid reads it: it ends the line, and is no part of the last word.
+- A `;` ends a line in every type. In a timeline it is part of the words, as Mermaid has it, and as in a state's label and
+  a class's member. A `%%` comment may end a line where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
+  charts, git graph, kanban, packet, block, C4, architecture and radar.
 - An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
   left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
@@ -571,7 +575,8 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
   than once is one too, `script/ambiguous-word`, and `motion/ambiguous-cue` in a timeline: the cue is on the first, as
   before, and each use is listed. Say which one is meant: `m.onCue({ line: "intro", word: "order", nth: 2 }, clip)`, and the
   same for `Script.onWord` and a film's JSON, by the `line` that `Motion.withNarration` may give each word, by `nth`
-  (1 the first, whatever its case), or by both.
+  (1 the first, whatever its case), or by both. A bare word in code that is said in other letters alone (`order`, where
+  the narration has `Order`) is found now; it was `motion/unknown-cue`, and its clip came after the one before.
 - A fact told and taken back within one frame is not played, and every `tell` still waiting when its line ends gets an
   answer.
 - `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.

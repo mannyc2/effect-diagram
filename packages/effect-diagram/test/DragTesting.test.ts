@@ -12,7 +12,6 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as DragTesting from "effect-diagram/DragTesting"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { type Hand, PlainHand, tipAt, turned } from "./dial.ts"
@@ -44,25 +43,25 @@ describe("DragTesting.feel on a diagram's drags", () => {
    */
   it.effect("follow holds on a free layout's vary, past its reach and at rest there too", () =>
     Effect.gen(function*() {
-      const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Model>)
+      const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Flowchart>)
       const [result] = yield* DragTesting.feel(DragTarget.make(Flowchart), pinned, { laws: ["follow"] })
       holds(result)
     }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 
   it.effect("blend has nothing on a laid-out flowchart, and holds on a page's between over a free layout's moves", () =>
     Effect.gen(function*() {
-      const laid = yield* cases(Flowchart, [branching(6), nested(6)] as ReadonlyArray<Model>)
+      const laid = yield* cases(Flowchart, [branching(6), nested(6)] as ReadonlyArray<Flowchart>)
       const [plain] = yield* DragTesting.feel(DragTarget.make(Flowchart), laid, { laws: ["blend"] })
       expect(plain).toMatchObject({ ok: false, checked: 0, message: "blend checked nothing: no case reached it" })
       // Between where the node is and each place its free move nudges it to: no text changes, so every mark can glide.
-      const page: Diagram.Override<Model> = (generated) =>
+      const page: Diagram.Override<Flowchart> = (generated) =>
         generated.move === undefined
           ? generated.all
           : Drag.between([
             generated.stay,
-            ...Array.map(Drag.reach(generated.move), (choice) => Drag.fixed<Model, Diagram.Choice>(choice))
+            ...Array.map(Drag.reach(generated.move), (choice) => Drag.fixed<Flowchart, Diagram.Choice>(choice))
           ])
-      const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Model>)
+      const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Flowchart>)
       const [blended] = yield* DragTesting.feel(DragTarget.make(Flowchart, { drag: page }), pinned, {
         laws: ["blend"]
       })

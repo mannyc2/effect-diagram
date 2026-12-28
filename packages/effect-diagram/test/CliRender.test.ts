@@ -299,13 +299,13 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
       const { at, put, staged } = yield* folder("cli-render-story-")
-      const base: Flowchart.Model_ = {
+      const base: Flowchart.Flowchart = {
         nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
         edges: [{ id: "e1", from: "a", to: "b" }]
       }
       // The base is shown at 0 ms and rests 400; "more" moves in by the default 200 ms and rests 400: 1000 ms in all.
       const story = Story.make(Flowchart.Flowchart, base, { hold: 400 }).pipe(
-        Story.step("more", (m: Flowchart.Model_): Flowchart.Model_ => ({
+        Story.step("more", (m: Flowchart.Flowchart): Flowchart.Flowchart => ({
           ...m,
           nodes: [...m.nodes, { id: "c", label: "C" }],
           edges: [...m.edges, { id: "e2", from: "b", to: "c" }]
@@ -355,13 +355,13 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       // A one-letter node is drawn 38 by 40, 16 px in from the edges, 48 px from the next. Left to right (the
       // default), A → B is 16 + 38 + 48 + 38 + 16 = 156 wide and 16 + 40 + 16 = 72 tall, and A → B → C is 48 + 38
       // wider: 242 by 72. Top to bottom, A → B is 16 + 38 + 16 = 70 wide and 16 + 40 + 48 + 40 + 16 = 160 tall.
-      const base: Flowchart.Model_ = {
+      const base: Flowchart.Flowchart = {
         nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
         edges: [{ id: "e1", from: "a", to: "b" }]
       }
-      const tall: Flowchart.Model_ = { ...base, layout: { direction: "TB" } }
+      const tall: Flowchart.Flowchart = { ...base, layout: { direction: "TB" } }
       const story = Story.make(Flowchart.Flowchart, base, { hold: 400 }).pipe(
-        Story.step("more", (m: Flowchart.Model_): Flowchart.Model_ => ({
+        Story.step("more", (m: Flowchart.Flowchart): Flowchart.Flowchart => ({
           ...m,
           nodes: [...m.nodes, { id: "c", label: "C" }],
           edges: [...m.edges, { id: "e2", from: "b", to: "c" }]

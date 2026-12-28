@@ -12,9 +12,7 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -25,11 +23,10 @@ import * as String from "effect/String"
 import { free } from "./drag-models.ts"
 
 const { TestSession } = Testing
-const board = Kanban.guide.example as KanbanModel
+const board = Kanban.guide.example as Kanban
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
-const columnOf = (m: KanbanModel, id: string) =>
-  Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
+const columnOf = (m: Kanban, id: string) => Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
 const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 const dragOf = <M>(s: Board.State<M>) => (isDragging(s.interaction) ? s.interaction : undefined)
 /** What a drop lands on now, while a part is held. */
@@ -64,9 +61,9 @@ describe("a board's keys, driven by TestSession", () => {
         title: "Chain",
         nodes: Array.map(ids, (id) => ({ id, label: String.toUpperCase(id) })),
         edges: Array.map(ids.slice(1), (to, i) => ({ from: ids[i]!, to }))
-      } as FlowModel
+      } as Flowchart
       const asked: Array<string> = []
-      const drag: Diagram.Override<FlowModel> = (g, _, part) => {
+      const drag: Diagram.Override<Flowchart> = (g, _, part) => {
         asked.push(`${part.collection}/${part.id}`)
         return g.all
       }
@@ -111,7 +108,7 @@ describe("a board's keys, driven by TestSession", () => {
   // 16 and 40 px at zoom 1, the manual engine drawing at scale 1.
   it.effect("nudges a part that moves freely a step each arrow, five with Shift, from where the last left it", () =>
     scoped(Effect.gen(function*() {
-      const f = yield* TestSession.make(Flowchart)(free(4) as FlowModel, { animate: false })
+      const f = yield* TestSession.make(Flowchart)(free(4) as Flowchart, { animate: false })
       yield* f.board.select(["nodes/n1"])
       yield* f.key("Space")
       const at = dragOf(yield* f.state)?.preview.pointer

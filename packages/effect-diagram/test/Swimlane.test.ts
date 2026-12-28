@@ -3,7 +3,6 @@ import type * as Layout from "effect-diagram/Layout"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Swimlane } from "effect-diagram/types/swimlane"
-import type { Model_ as Model } from "effect-diagram/types/swimlane"
 import { mermaid } from "effect-diagram/types/swimlane/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,9 +16,9 @@ import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Swimlane, mermaid)
-const read = (text: string): Model => td.reading().succeed(text).model
+const read = (text: string): Swimlane => td.reading().succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const draw = (model: Swimlane, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 
 const decodeSwimlane = Schema.decodeEffect(Swimlane.schema)
@@ -54,7 +53,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
 
   it.effect("draws each lane a band across the drawing, its nodes in it, and reports what does not fit", () =>
     Effect.gen(function*() {
-      const across = (m: Model, axis: "x" | "y") =>
+      const across = (m: Swimlane, axis: "x" | "y") =>
         Effect.gen(function*() {
           const { scene, problems } = yield* draw(m)
           expect(problems).toEqual([])
@@ -254,7 +253,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
     "honours previous: keeps parallel steps in their lane order, nested groups near, and nearStill on the guide example",
     () =>
       Effect.gen(function*() {
-        const drawNear = (model: Model, width?: number, previous?: Scene.Scene) =>
+        const drawNear = (model: Swimlane, width?: number, previous?: Scene.Scene) =>
           td.drawing().succeedEffect(model, { width, previous })
         // nearStill on Swimlane's guide example at natural, narrow and wide widths.
         const guide = yield* decodeSwimlane(Swimlane.guide.example)
@@ -264,7 +263,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
           expect(again).toEqual(first)
         }
         // Two parallel steps in one lane: an edit that flips their fresh order keeps their previous order under `previous`.
-        const before: Model = {
+        const before: Swimlane = {
           nodes: [
             { id: "s", label: "Start", group: "l1" },
             { id: "a", label: "Step A", group: "l2" },
@@ -281,7 +280,7 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
           groups: [{ id: "l1", label: "Lane 1" }, { id: "l2", label: "Lane 2" }],
           layout: { direction: "TB" }
         }
-        const after: Model = {
+        const after: Swimlane = {
           ...before,
           edges: [
             { from: "s", to: "b" },
@@ -306,12 +305,12 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
           ["d", "e"],
           ["c", "f"]
         ]
-        const nestBefore: Model = {
+        const nestBefore: Swimlane = {
           nodes: Array.map(ids, (id) => ({ id, label: `Step ${id}`, group: "sub" })),
           edges: Array.map(pairs, ([from, to]) => ({ from, to })),
           groups: [{ id: "lane", label: "Lane" }, { id: "sub", label: "Sub", parent: "lane" }]
         }
-        const nestAfter: Model = {
+        const nestAfter: Swimlane = {
           ...nestBefore,
           nodes: [...nestBefore.nodes, { id: "y", label: "Step y", group: "sub" }],
           edges: [...nestBefore.edges, { from: "a", to: "y" }]

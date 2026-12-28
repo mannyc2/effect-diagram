@@ -17,12 +17,14 @@ import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { drawable } from "./draw.ts"
-import { type Kanban as Board, Model } from "./model.ts"
+import { Model } from "./model.ts"
 import { placesIn } from "./places.ts"
 
 export * from "./model.ts"
-export type { Kanban as Model_ } from "./model.ts"
 export { placesIn } from "./places.ts"
+
+/** The model `Kanban` draws. */
+export type Kanban = typeof Model.Type
 
 export const Kanban = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {
@@ -44,7 +46,7 @@ export interface MoveTo {
   readonly index: number
 }
 
-const moveWith = (model: Board, card: number, to: MoveTo): Board => {
+const moveWith = (model: Kanban, card: number, to: MoveTo): Kanban => {
   const others = Array.filter(placesIn(model.cards, to.column), (i) => i !== card)
   // A column whose keys do not say what it shows, a card unkeyed or two keyed alike (two moves at once to one place),
   // is keyed first, in the order it shows, so there is a key between any two neighbours.
@@ -79,9 +81,10 @@ const moveWith = (model: Board, card: number, to: MoveTo): Board => {
  * nothing.
  */
 export const move: {
-  (card: number, to: MoveTo): (model: Board) => Board
-  (model: Board, card: number, to: MoveTo): Board
+  (card: number, to: MoveTo): (model: Kanban) => Kanban
+  (model: Kanban, card: number, to: MoveTo): Kanban
 } = /*#__PURE__*/ dual(
   3,
-  (model: Board, card: number, to: MoveTo): Board => model.cards[card] === undefined ? model : moveWith(model, card, to)
+  (model: Kanban, card: number, to: MoveTo): Kanban =>
+    model.cards[card] === undefined ? model : moveWith(model, card, to)
 )

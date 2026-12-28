@@ -18,7 +18,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { ArchitectureDiagram as Model_ } from "./model.ts"
+
+/** The model `ArchitectureDiagram` draws. */
+export type ArchitectureDiagram = typeof Model.Type
 
 export const ArchitectureDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

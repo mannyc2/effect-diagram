@@ -2,12 +2,12 @@
 import * as Frames from "effect-diagram/Frames"
 import * as Motion from "effect-diagram/Motion"
 import * as Story from "effect-diagram/Story"
-import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Video from "effect-diagram/Video"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Effect from "effect/Effect"
 
-const base: Model_ = {
+const base: Flowchart = {
   layout: { direction: "LR" },
   nodes: [{ id: "web", label: "Web" }, { id: "api", label: "API" }, { id: "mail", label: "Mailer" }],
   edges: [{ id: "call", from: "web", to: "api", label: "POST" }, { id: "send", from: "api", to: "mail", label: "Send" }]
@@ -16,7 +16,7 @@ const base: Model_ = {
 // A story holds one diagram at several moments. A step is a change to the step before it (the first, to the base),
 // and its drawing starts from that step's, so what the change leaves alone stays where it was.
 export const story = Story.make(Flowchart, base).pipe(
-  Story.step("queue", (m: Model_): Model_ => ({
+  Story.step("queue", (m: Flowchart): Flowchart => ({
     ...m,
     nodes: [...m.nodes, { id: "queue", label: "Queue" }],
     edges: [...m.edges, { id: "defer", from: "api", to: "queue", label: "Later" }]

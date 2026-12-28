@@ -25,7 +25,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
 import * as Testing from "effect-diagram/testing"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
@@ -36,7 +36,7 @@ import * as Ref from "effect/Ref"
 
 const { TestSession } = Testing
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },

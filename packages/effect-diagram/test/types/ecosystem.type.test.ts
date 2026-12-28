@@ -34,10 +34,10 @@ describe("the ecosystem integrations, used wrongly", () => {
   })
 
   it("E2: a board's event log sync lives in a scope, so it does not run without one", () => {
-    const syncing = (board: Board.Board<Flowchart.Model_>) => BoardEventLog.sync(board, { documentId: "doc-1" })
+    const syncing = (board: Board.Board<Flowchart.Flowchart>) => BoardEventLog.sync(board, { documentId: "doc-1" })
     expectTypeOf(syncing).returns.toEqualTypeOf<Effect.Effect<void, never, Scope.Scope | EventLog.EventLog>>()
     // Never called, only read by the type checker: with the log provided, the sync runs in a scope and not without one.
-    const runs = (board: Board.Board<Flowchart.Model_>, log: Layer.Layer<EventLog.EventLog>) => [
+    const runs = (board: Board.Board<Flowchart.Flowchart>, log: Layer.Layer<EventLog.EventLog>) => [
       // @ts-expect-error TS2379 the sync needs a `Scope`: it keeps the board in step until the scope closes
       // @effect-diagnostics-next-line missingEffectContext:off -- the error this line is here to show
       ran(syncing(board).pipe(Effect.provide(log))),

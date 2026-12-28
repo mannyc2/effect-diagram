@@ -14,9 +14,7 @@ import * as DragTesting from "effect-diagram/DragTesting"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -60,7 +58,7 @@ const slide = Drag.vary<unknown, string>({
 
 const DOCS = "cards/docs"
 const docs = { collection: "cards", id: "docs" }
-const intoDone = (kb: KanbanModel, scene: Scene.Scene): Diagram.Choice => {
+const intoDone = (kb: Kanban, scene: Scene.Scene): Diagram.Choice => {
   const found = Array.findFirst(DragTarget.moves(Kanban, kb, scene, docs), (c) => c.key === "into:column:columns/done")
   expect(Option.isSome(found)).toBe(true)
   return Option.getOrThrow(found)
@@ -123,7 +121,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
 
   it.effect("targetOf: where the grabbed point sits once the state is drawn, as a drag reads it", () =>
     Effect.gen(function*() {
-      const kb = Kanban.guide.example as KanbanModel
+      const kb = Kanban.guide.example as Kanban
       const { scene } = yield* Diagram.draw(Kanban, kb)
       const target = DragTarget.make(Kanban)
       // Grabbed a little up and left of its middle: the same point of the card, in the done column.
@@ -186,11 +184,11 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
 
   it.effect("play gives the same previews for a path however long each render takes", () =>
     Effect.gen(function*() {
-      const model = nested(10) as Model
+      const model = nested(10) as Flowchart
       const { scene } = yield* Diagram.draw(Flowchart, model)
       const base = DragTarget.make(Flowchart)
       /** The target with each render held for a number of the kernel's slices, from a seed. */
-      const slowed = (seed: number): Diagram.DragTarget<Model> => {
+      const slowed = (seed: number): Diagram.DragTarget<Flowchart> => {
         let n = seed
         return {
           ...base,
@@ -206,7 +204,7 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       }
       const at = centre(scene, "nodes/n4")
       const path = [...walk(at, { x: at.x + 160, y: at.y + 90 }, 8), ...walk({ x: at.x + 160, y: at.y + 90 }, at, 8)]
-      const shown = (target: Diagram.DragTarget<Model>) =>
+      const shown = (target: Diagram.DragTarget<Flowchart>) =>
         Effect.map(
           Stream.runCollect(Drag.play(target, model, scene, "nodes/n4", path)),
           (previews) =>

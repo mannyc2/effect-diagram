@@ -20,11 +20,10 @@ import * as Array from "effect/Array"
 import * as String from "effect/String"
 import { drag } from "./drag.ts"
 import { drawable } from "./draw.ts"
-import { Model, type XyChart as Chart_ } from "./model.ts"
+import { Model } from "./model.ts"
 import { drawnOf, valueRange } from "./range.ts"
 
 export * from "./model.ts"
-export type { XyChart as Model_ } from "./model.ts"
 
 const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown => {
   const first = String.trim(header[0] ?? "")
@@ -44,6 +43,9 @@ const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<
     }))
   }
 }
+
+/** The model `XyChart` draws. */
+export type XyChart = typeof Model.Type
 
 export const XyChart = /*#__PURE__*/ Diagram.define(Model, drawable, {
   drag,
@@ -73,13 +75,13 @@ export const XyChart = /*#__PURE__*/ Diagram.define(Model, drawable, {
 const rangeOf = ([min, max]: Chart.Domain) => ({ min, max })
 
 /** A numeric category axis's domain: its `min` and `max`, both written, low first; none for categories by name. */
-const numericX = (model: Chart_): Chart.Domain | undefined =>
+const numericX = (model: XyChart): Chart.Domain | undefined =>
   model.x?.min !== undefined && model.x.max !== undefined
     ? [Math.min(model.x.min, model.x.max), Math.max(model.x.min, model.x.max)]
     : undefined
 
 /** The value axis's domain; none for a chart with no value and no range written, whose 0 to 1 is no data's. */
-const valueY = (model: Chart_): Chart.Domain | undefined => {
+const valueY = (model: XyChart): Chart.Domain | undefined => {
   const { hi, lo } = valueRange(model)
   const ranged = model.y?.min !== undefined || model.y?.max !== undefined
   return ranged || Array.some(model.rows, (r) => drawnOf(model, r).length > 0) ? [lo, hi] : undefined
@@ -91,9 +93,9 @@ const valueY = (model: Chart_): Chart.Domain | undefined => {
  * against one another; an axis `"independent"` keeps each chart's own. Charts by category name keep their categories.
  */
 export const resolve = (
-  charts: ReadonlyArray<Chart_>,
+  charts: ReadonlyArray<XyChart>,
   options?: Chart.Resolve
-): ReadonlyArray<Chart_> => {
+): ReadonlyArray<XyChart> => {
   const round = (d: Chart.Domain): Chart.Domain => {
     const [lo, hi] = Scale.make({ kind: "linear", domain: d, range: [0, 1], nice: true }).domain
     return [globalThis.Number(lo), globalThis.Number(hi)]

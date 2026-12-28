@@ -26,7 +26,6 @@ import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
@@ -56,7 +55,7 @@ const isPerform = /*#__PURE__*/ callIs("Perform")
 const isMove = /*#__PURE__*/ callIs("Move")
 
 const { TestSession } = Testing
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
@@ -70,7 +69,7 @@ const BOARDS = Rational.makeUnsafe(125n, 2n)
 const msAt = (rate: Rational.Rational, frame: number) =>
   (frame * 1000 * globalThis.Number(rate.denominator)) / globalThis.Number(rate.numerator)
 
-const columnOf = (m: KanbanModel) => Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === "docs"))?.column
+const columnOf = (m: Kanban) => Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === "docs"))?.column
 const middle = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 const along = (a: Scene.Point, b: Scene.Point, t: number): Scene.Point => {
   const k = Number.clamp(t, { minimum: 0, maximum: 1 })
@@ -81,7 +80,7 @@ const boxOf = (scene: Scene.Scene, part: string) => Scene.bounds(Scene.ofPart(sc
 const sameBox = (a: Scene.Box | undefined, b: Scene.Box | undefined) =>
   a !== undefined && b !== undefined && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 /** Where the card drops into a column: that column's lane, at the card's height. */
-const laneAt = (s: Testing.TestSession.TestSession<KanbanModel>, column: string) =>
+const laneAt = (s: Testing.TestSession.TestSession<Kanban>, column: string) =>
   Effect.gen(function*() {
     const scene = (yield* s.state).scene
     return { x: middle(boxOf(scene, column)).x, y: (yield* s.at(CARD)).y }

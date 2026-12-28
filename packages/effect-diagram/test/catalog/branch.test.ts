@@ -52,12 +52,12 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
-import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
-type Model = SequenceModel
+type Model = Sequence
 type Moves = (model: Model, scene: Scene.Scene, part: Part.Ref) => ReadonlyArray<Diagram.Choice>
 
 const MODEL: Model = Sequence.guide.example

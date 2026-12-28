@@ -20,9 +20,10 @@ const Model = Schema.Struct({
   stops: Part.collection(Stop, { role: "node", label: "name", order: true }),
   hops: Part.collection(Hop, { role: "edge" })
 })
-type Model = typeof Model.Type
+/** A line's model. The type and its model go by one name, as the built-in ones do. */
+export type Line = typeof Model.Type
 
-const drawing: Diagram.Drawing<Model> = (model, cx) => {
+const drawing: Diagram.Drawing<Line> = (model, cx) => {
   const gap = 110
   const y = 24
   const r = 7

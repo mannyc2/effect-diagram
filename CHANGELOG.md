@@ -17,6 +17,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
   text does not keep (`lossy`), and what Mermaid would refuse is an error. In 17 types it lays the text out otherwise, so
   a file written again differs in most of its lines the first time.
+- **A type and its model go by one name:** `import { Kanban } from "effect-diagram/types/kanban"` gives the diagram type
+  and the type of its model, `Board.Board<Kanban>`. `Model_` is gone, and each part's type has its Schema's name
+  ([docs/MIGRATING.md, "Names"](docs/MIGRATING.md#names)).
 - **Every type but the graph types is drawn on one sheet** (`kit/Sheet`), and a graph type is a table of what its
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.
@@ -53,7 +56,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 - **A range of `Diagram.responsive` is the drawing itself:** `range.scene`, where it was `range.drawn.scene`. The options
   of `responsive` and `Diagram.atWidths` take no `width`.
-- **A plugin of a board's view names the adapter it reads:** `BoardPlugin<Stage.ViewAdapter<Model_>>`, where it was
+- **A plugin of a board's view names the adapter it reads:** `BoardPlugin<Board.ViewAdapter<Flowchart>>`, where it was
   `BoardPlugin<Model_>`. One that reads no model has no type argument, nor do the six in `BoardView.plugins`.
 
 ### Added & Changed

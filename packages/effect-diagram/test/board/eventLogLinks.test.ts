@@ -36,9 +36,9 @@ const replica = (id: string) =>
   Board.make(Kanban.Kanban, initial, { animate: false, replica: id }).pipe(Effect.provide(BoardEventLog.layer))
 
 /** The card c renamed, and the wait till a board shows the name. */
-const renamed = (board: Board.Board<Kanban.Model_>, name: string) =>
+const renamed = (board: Board.Board<Kanban.Kanban>, name: string) =>
   board.edit([{ op: "replace", path: "/cards/c/name", value: name }])
-const shows = (board: Board.Board<Kanban.Model_>, name: string) =>
+const shows = (board: Board.Board<Kanban.Kanban>, name: string) =>
   Stream.runHead(
     Stream.filter(SubscriptionRef.changes(board.state), (s) => Array.some(s.model.cards, (c) => c.name === name))
   )

@@ -12,7 +12,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -41,7 +40,7 @@ const eventsOf = (kept: Observe.FlightRecorder) => Array.map(kept.snapshot(), (e
 const marksWhere = (scene: Scene.Scene, keep: (m: Scene.Mark) => boolean) => Array.filter(scene.marks, keep).length
 
 /** A small flowchart: a step that branches, one branch going on. */
-const model: FlowModel = {
+const model: Flowchart = {
   title: "Branching",
   nodes: Array.makeBy(4, (i) => ({ id: `n${i}`, label: `Step ${i}` })),
   edges: [{ from: "n0", to: "n1" }, { from: "n0", to: "n2" }, { from: "n1", to: "n3" }]

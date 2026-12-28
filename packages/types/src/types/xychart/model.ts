@@ -63,6 +63,7 @@ const _Model = /*#__PURE__*/ (() =>
   }))()
 
 export interface XyChart extends M.Of<typeof _Model> {}
+export type Axis = typeof Axis.Type
 export type Row = typeof Row.Type
 export type Series = typeof Series.Type
 export const Model: Schema.Codec<XyChart, unknown> = _Model

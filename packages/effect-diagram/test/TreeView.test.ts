@@ -3,7 +3,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { TreeView } from "effect-diagram/types/treeview"
-import type { Model_ as Model } from "effect-diagram/types/treeview"
 import { mermaid } from "effect-diagram/types/treeview/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,9 +14,9 @@ import { isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(TreeView, mermaid)
-const model = (text: string): Model => td.reading().succeed(text).model
+const model = (text: string): TreeView => td.reading().succeed(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width })
+const draw = (m: TreeView, width = 1440) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 
@@ -49,7 +48,7 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
   })
 
   it("writes the indented form Mermaid reads back, quoting a name the bare form would misread", () => {
-    const m: Model = {
+    const m: TreeView = {
       title: "Tree",
       entries: [
         { id: "src", kind: "directory" },
@@ -113,7 +112,7 @@ layer(Testing.TestTextMetrics.layer())("TreeView", (it) => {
         ["var", "tmp", "Temporary files preserved between system reboots"],
         ["var", "yp", "Network Information Service (NIS) database files (optional)"]
       ]
-      const m: Model = {
+      const m: TreeView = {
         entries: [
           { id: "top", name: "/", kind: "directory" },
           ...Array.map(fhs, ([dir, note]) => ({

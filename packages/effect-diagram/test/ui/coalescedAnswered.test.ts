@@ -14,7 +14,6 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
@@ -33,7 +32,7 @@ type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 
 /** What the view gives the board, as a planted mutant rewrites it on the way. */
 type Rewrite = (input: Board.Input) => ReadonlyArray<Board.Input>
@@ -44,7 +43,7 @@ const mounted = (rewrite: Rewrite = (input) => [input]) =>
     const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640 })
     const adapter = recorded.board.viewAdapter
     const given: Array<Board.Input> = []
-    const recording: Board.ViewAdapter<KanbanModel> = {
+    const recording: Board.ViewAdapter<Kanban> = {
       ...adapter,
       dispatch: (input) =>
         Effect.forEach(
@@ -60,7 +59,7 @@ const mounted = (rewrite: Rewrite = (input) => [input]) =>
 const d = { x: 128, y: 94 }
 
 /** The press, and the move with two points merged into it that the view takes 40 ms late, as worked above. */
-const merges = (m: { readonly t: TestBoard.TestBoard<KanbanModel>; readonly given: Array<Board.Input> }) =>
+const merges = (m: { readonly t: TestBoard.TestBoard<Kanban>; readonly given: Array<Board.Input> }) =>
   Effect.gen(function*() {
     const c = yield* Clock.currentTimeMillis
     yield* m.t.down(d)

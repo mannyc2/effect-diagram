@@ -5,7 +5,6 @@ import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
-import type { Model_ as Model } from "effect-diagram/types/architecture"
 import { mermaid } from "effect-diagram/types/architecture/mermaid"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -22,9 +21,9 @@ const isInvalid = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>(
 
 const td = new TestDiagram.Asserts(ArchitectureDiagram, mermaid)
 const reading = td.reading()
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): ArchitectureDiagram => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
+const draw = (model: ArchitectureDiagram, width = 1440, layout?: ArchitectureDiagram["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
 const centre = (scene: Scene.Scene, id: string) => {
@@ -139,7 +138,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       // and the manual engine's lines go round them too).
       const at = (y: number) =>
         Array.zipWith(["a", "b", "c"], [40, 160, 280], (part, x) => ({ _tag: "Pin" as const, part, x, y }))
-      const model = (b: number): Model => ({
+      const model = (b: number): ArchitectureDiagram => ({
         services: [
           { id: "a", icon: "server", label: "A" },
           { id: "b", icon: "database", label: "B" },
@@ -300,7 +299,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
   it.effect("leaves services joined to nothing in their ranks under a rule of lines or of a group, which names none", () =>
     Effect.gen(function*() {
       // A group of a service's id, and a selector that picks every part, for the lines of a port.
-      const model: Model = {
+      const model: ArchitectureDiagram = {
         services: [{ id: "a", group: "c" }, { id: "b", group: "c" }, { id: "c" }, { id: "d" }],
         groups: [{ id: "c" }],
         edges: [{ from: "a", fromSide: "right", to: "b", toSide: "left" }]
@@ -323,7 +322,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
   it.effect("says nothing of the order it gives services joined to nothing, where a group keeps one out of it", () =>
     Effect.gen(function*() {
       // b's rank is the group's too, so the three do not follow one another; and no rule was written.
-      const model: Model = {
+      const model: ArchitectureDiagram = {
         services: [{ id: "a", group: "g" }, { id: "b" }, { id: "c" }],
         groups: [{ id: "g" }],
         edges: []

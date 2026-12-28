@@ -1,7 +1,6 @@
 import { expect, layer } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing/text"
 import { AgentFlow } from "effect-diagram/types/agentflow"
-import type { Model_ as Model } from "effect-diagram/types/agentflow"
 import { mermaid } from "effect-diagram/types/agentflow/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -19,7 +18,7 @@ const read = (text: string) => {
   return { model, problems: Array.map(problems, (p) => p.message) }
 }
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const draw = (model: AgentFlow, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("AgentFlow", (it) => {

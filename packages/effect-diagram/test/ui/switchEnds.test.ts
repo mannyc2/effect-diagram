@@ -19,7 +19,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -37,7 +37,7 @@ const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
     Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Testing.fixedText()))
   )
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },

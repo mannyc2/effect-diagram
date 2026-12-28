@@ -15,23 +15,23 @@ import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type * as Flow from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
-import type { Model_ as SequenceModel } from "effect-diagram/types/sequence"
+import type { Sequence } from "effect-diagram/types/sequence"
 import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 
-const model: Flow.Model_ = Flowchart.guide.example
+const model: Flow.Flowchart = Flowchart.guide.example
 const raw: unknown = model
 const isFlowchart = /*#__PURE__*/ Schema.is(Flowchart.schema)
 
 describe("Diagram is a struct, its Schema is .schema (D1, T7)", () => {
   it("a diagram is not a Schema", () => {
     // @ts-expect-error TS2740 D1, T7: the diagram is not a codec; decode with `Flowchart.schema`
-    const asCodec: Schema.Codec<Flow.Model_, unknown> = Flowchart
-    expectTypeOf(Flowchart.schema).toEqualTypeOf<Schema.Codec<Flow.Model_, unknown>>()
+    const asCodec: Schema.Codec<Flow.Flowchart, unknown> = Flowchart
+    expectTypeOf(Flowchart.schema).toEqualTypeOf<Schema.Codec<Flow.Flowchart, unknown>>()
     expect([isFlowchart(raw), Schema.isSchema(asCodec), Schema.isSchema(Flowchart.schema)]).toEqual([true, false, true])
-    expectTypeOf(Flowchart).toExtend<Diagram.Diagram<Flow.Model_, unknown>>()
+    expectTypeOf(Flowchart).toExtend<Diagram.Diagram<Flow.Flowchart, unknown>>()
     expect(Diagram.isDiagram(Flowchart)).toBe(true)
   })
 
@@ -56,7 +56,7 @@ describe("select is typed by the collection's element (D2, T4)", () => {
     Flowchart.select("nodes", { where: { label: 123 } })
     // @ts-expect-error TS2345 T4: a collection the model does not have
     Flowchart.select("rows", {})
-    expectTypeOf<Part.ElementOf<Flow.Model_, "nodes">>().toEqualTypeOf<Flow.Model_["nodes"][number]>()
+    expectTypeOf<Part.ElementOf<Flow.Flowchart, "nodes">>().toEqualTypeOf<Flow.Flowchart["nodes"][number]>()
   })
 })
 
@@ -109,21 +109,21 @@ describe("draw says what it needs and how it fails (D4, T3)", () => {
     // D4 runs the draw with nothing provided; here it is an Effect that is to need nothing. The Effect language
     // service reports the same missing service, which the expected error stands for here.
     // @effect-diagnostics missingEffectContext:off
-    const unprovided = (): Effect.Effect<Diagram.Drawn<Flow.Model_>, Diagram.DrawError | Solver.LayoutError> =>
+    const unprovided = (): Effect.Effect<Diagram.Drawn<Flow.Flowchart>, Diagram.DrawError | Solver.LayoutError> =>
       // @ts-expect-error TS2375 D4, T3: no TextMetrics provided
       Diagram.draw(Flowchart, model)
     // @effect-diagnostics missingEffectContext:error
     expectTypeOf(Diagram.draw(Flowchart, model)).toEqualTypeOf<
-      Effect.Effect<Diagram.Drawn<Flow.Model_>, Diagram.DrawError | Solver.LayoutError, Text.TextMetrics>
+      Effect.Effect<Diagram.Drawn<Flow.Flowchart>, Diagram.DrawError | Solver.LayoutError, Text.TextMetrics>
     >()
     expectTypeOf(Diagram.drawTotal(Flowchart, model)).toEqualTypeOf<
-      Effect.Effect<Diagram.Drawn<Flow.Model_>, never, Text.TextMetrics>
+      Effect.Effect<Diagram.Drawn<Flow.Flowchart>, never, Text.TextMetrics>
     >()
     const provided = Diagram.draw(Flowchart, model).pipe(Effect.provide(Text.layerBuiltin))
     expectTypeOf(provided).toEqualTypeOf<
-      Effect.Effect<Diagram.Drawn<Flow.Model_>, Diagram.DrawError | Solver.LayoutError>
+      Effect.Effect<Diagram.Drawn<Flow.Flowchart>, Diagram.DrawError | Solver.LayoutError>
     >()
-    expectTypeOf<Diagram.Drawn<Flow.Model_>["model"]>().toEqualTypeOf<Flow.Model_>()
+    expectTypeOf<Diagram.Drawn<Flow.Flowchart>["model"]>().toEqualTypeOf<Flow.Flowchart>()
     return Effect.map(provided, (drawn) => expect([drawn.model, unprovided]).toEqual([model, expect.any(Function)]))
   })
 })
@@ -132,7 +132,7 @@ describe("what one part gives, the next takes (4.0)", () => {
   it("a text read by several codecs is one of their models, not unknown", () => {
     const read = Mermaid.read([flowchart, sequence])("flowchart LR\n  a --> b")
     expectTypeOf(read).toEqualTypeOf<
-      Result.Result<Mermaid.Read<Flow.Model_ | SequenceModel>, Problem.DiagramError>
+      Result.Result<Mermaid.Read<Flow.Flowchart | Sequence>, Problem.DiagramError>
     >()
     expect(Result.isSuccess(read)).toBe(true)
   })
@@ -140,13 +140,13 @@ describe("what one part gives, the next takes (4.0)", () => {
   it("a text read is drawn with the diagram it came with, whichever reader took it", () => {
     const read = Result.getOrThrow(Mermaid.read([flowchart, sequence])("sequenceDiagram\n  A->>B: hi"))
     const drawn = Diagram.draw(read.diagram, read.model)
-    expectTypeOf<Effect.Success<typeof drawn>>().toEqualTypeOf<Diagram.Drawn<Flow.Model_ | SequenceModel>>()
+    expectTypeOf<Effect.Success<typeof drawn>>().toEqualTypeOf<Diagram.Drawn<Flow.Flowchart | Sequence>>()
     expect(read.diagram).toBe(sequence.diagram)
   })
 
   it("a responsive range is a drawing, taken whole by the writer; its options name no width", () => {
     const ranges = Diagram.responsive(Flowchart, model, { min: 320, max: 640 })
-    expectTypeOf<Effect.Success<typeof ranges>[number]>().toExtend<Diagram.Drawn<Flow.Model_>>()
+    expectTypeOf<Effect.Success<typeof ranges>[number]>().toExtend<Diagram.Drawn<Flow.Flowchart>>()
     expectTypeOf<Effect.Success<typeof ranges>>().toExtend<Parameters<typeof Svg.responsive>[0]>()
     // @ts-expect-error TS2353: the widths are what it finds
     const _asked: Diagram.Widths = { min: 320, max: 640, width: 400 }

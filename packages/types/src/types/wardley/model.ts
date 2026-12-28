@@ -77,4 +77,7 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Wardley", title: "Wardley map" }).check(Part.acyclic("nodes", "pipeline")))()
 
 export interface Wardley extends M.Of<typeof _Model> {}
+export type Sourcing = typeof Sourcing.Type
+export type Node = typeof Node.Type
+export type Link = typeof Link.Type
 export const Model: Schema.Codec<Wardley, unknown> = _Model

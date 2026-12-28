@@ -13,11 +13,8 @@ import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Pie } from "effect-diagram/types/pie"
-import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -38,9 +35,9 @@ import { logged, mark } from "./log.ts"
 /** Whether a test host's node is an element. */
 const isElement = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Element")
 
-const kanban = Kanban.guide.example as KanbanModel
-const flow = Flowchart.guide.example as FlowModel
-const pie = Pie.guide.example as PieModel
+const kanban = Kanban.guide.example as Kanban
+const flow = Flowchart.guide.example as Flowchart
+const pie = Pie.guide.example as Pie
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
@@ -175,7 +172,7 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
   it.effect("pins a line that has an id of its own, and the two boxes it joins stay lit", () =>
     run(Effect.gen(function*() {
       const [first, second] = flow.edges
-      const named: FlowModel = { ...flow, edges: [{ ...first!, id: "review" }, second!] }
+      const named: Flowchart = { ...flow, edges: [{ ...first!, id: "review" }, second!] }
       const t = yield* TestBoard.make(Flowchart)(named, { width: 640, pin: true })
       const line = Option.getOrUndefined(Array.findFirst((yield* state(t)).scene.marks, (m) => m.id === "edges/review"))
       if (!isPath(line)) return expect.unreachable()
@@ -213,7 +210,7 @@ describe("the live region, in words", () => {
   it.effect("confirms a drop, and says a part Escape puts back", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
-      const column = (s: { readonly model: KanbanModel }) =>
+      const column = (s: { readonly model: Kanban }) =>
         Option.getOrUndefined(Array.findFirst(s.model.cards, (c) => c.id === "docs"))?.column
       const was = column(yield* state(t))
       yield* t.press(yield* middleOf(t, "cards/docs"))

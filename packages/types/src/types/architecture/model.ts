@@ -132,4 +132,9 @@ const _Model = /*#__PURE__*/ (() =>
   ))()
 
 export interface ArchitectureDiagram extends M.Of<typeof _Model> {}
+export type Side = typeof Side.Type
+export type Service = typeof Service.Type
+export type Junction = typeof Junction.Type
+export type Group = typeof Group.Type
+export type Edge = typeof Edge.Type
 export const Model: Schema.Codec<ArchitectureDiagram, unknown> = _Model

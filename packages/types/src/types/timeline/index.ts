@@ -15,10 +15,12 @@ import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { drawable } from "./draw.ts"
-import { Model, type Timeline as Line } from "./model.ts"
+import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Timeline as Model_ } from "./model.ts"
+
+/** The model `Timeline` draws. */
+export type Timeline = typeof Model.Type
 
 export const Timeline = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {
@@ -47,9 +49,9 @@ const numberOf = (name: string): number | undefined => {
  * the order they first appear, timeline by timeline. `scale.x: "independent"` keeps each timeline's own periods.
  */
 export const resolve = (
-  timelines: ReadonlyArray<Line>,
+  timelines: ReadonlyArray<Timeline>,
   options?: Chart.Resolve
-): ReadonlyArray<Line> => {
+): ReadonlyArray<Timeline> => {
   if (options?.scale?.x === "independent") return timelines
   const seen = Array.dedupe(Array.flatMap(timelines, (t) => Array.map(t.periods, (p) => p.name)))
   const numbers = Array.map(seen, numberOf)

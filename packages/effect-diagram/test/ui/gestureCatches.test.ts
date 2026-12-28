@@ -25,7 +25,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -50,7 +49,7 @@ const mounted = Effect.gen(function*() {
       throw new DOMException("refused", "NotFoundError")
     }
   })
-  const board = yield* Board.make(Kanban, Kanban.guide.example as KanbanModel, { width: 640 })
+  const board = yield* Board.make(Kanban, Kanban.guide.example as Kanban, { width: 640 })
   const { props, given } = inputsOf(board)
   yield* Effect.forkScoped(
     Mount.run(TakeInput, { node, args: props, send: () => Effect.void }),

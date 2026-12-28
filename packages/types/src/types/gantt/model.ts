@@ -91,6 +91,7 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Gantt", title: "Gantt chart" }))()
 
 export interface Gantt extends M.Of<typeof _Model> {}
+export type Duration = typeof Duration.Type
 export type Task = typeof Task.Type
 export type Section = typeof Section.Type
 export const Model: Schema.Codec<Gantt, unknown> = _Model

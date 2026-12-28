@@ -36,6 +36,26 @@ application on 4.2.0 or 4.2.1 raises Effect first.
 | `Diagram.dragTarget`, `Diagram.generate`, `Diagram.moves`, `Diagram.valueSpec`                                                                                                                                                     | `DragTarget.make`, `generate`, `moves`, `valueSpec`, from `effect-diagram/DragTarget`                                               |
 | `Diagram.actor`, `Diagram.thesis`                                                                                                                                                                                                  | `Actor.make`, `Actor.thesis`, from `effect-diagram/Actor`                                                                           |
 
+**A type and its model go by one name.** Import `Flowchart` once and use it for both: as a value it is the diagram type
+you hand to `Diagram.draw`, as a type it is the model. So it is in all 33 types, and with their parts: `Node` and `Edge`
+of `types/flowchart`, `Participant` of `types/sequence`. `Model_` is gone. The compiler suggests `Model` for it, which is
+the Schema: the type is `Flowchart`.
+
+```ts
+// 3.0
+import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
+const start: FlowModel = { nodes: [{ id: "a" }], edges: [] }
+
+// 4.0
+import type { Flowchart } from "effect-diagram/types/flowchart"
+const start: Flowchart = { nodes: [{ id: "a" }], edges: [] }
+```
+
+A file that draws it too writes `import { Flowchart }`. Nine names are not their path's: `types/architecture` has
+`ArchitectureDiagram`, and the others are `BlockDiagram`, `C4Diagram`, `ClassDiagram`, `ErDiagram`, `QuadrantChart`,
+`RequirementDiagram`, `StateDiagram` and `UseCaseDiagram`. `Block`, `Class`, `Requirement`, `State` and `UseCase` are
+one part of theirs.
+
 `Diagram.Ranged`, `Diagram.Widths`, `Diagram.Salvaged`, `Mermaid.Read` and `Mermaid.Written` are new types.
 
 A range of `Diagram.responsive` is a drawing with the width it starts from, which `Svg.responsive`, `Responsive` and
@@ -550,8 +570,8 @@ it is.
   A stage with no `A11y.Announcer` in context says its steps in its view's live region. It said nothing. `TestBoard`
   drives a board's view only: test a stage by its `input`.
 - **A plugin that reads no model has no type argument.** `BoardView.BoardPlugin` fits a board of any model and a stage,
-  and so do the six in `BoardView.plugins`. One of your own that reads what is drawn (`adapter.state.value.model`) names
-  the adapter it reads, and fits a board of that model and a stage of that state:
+  and so do the six in `BoardView.plugins`. One of your own that reads the model names the adapter it reads it from. Over
+  a board's, its body stays as it was:
 
   ```ts
   // 3.0
@@ -559,14 +579,14 @@ it is.
   BoardView.plugins.zoomHud<Model_>()
 
   // 4.0
-  const count: BoardView.BoardPlugin<Stage.ViewAdapter<Model_>> = { id: "count", toolbar: (h, adapter) => … }
+  const count: BoardView.BoardPlugin<Board.ViewAdapter<Flowchart>> = { id: "count", toolbar: (h, adapter) => … }
   BoardView.plugins.zoomHud()
   ```
 
-  A board's plugin over `Board.ViewAdapter<Model_>` keeps its body as it was. Over a stage's adapter it fits a stage too,
-  and there `adapter.state` is no `SubscriptionRef`: read `adapter.state.value`. `BoardView.Options<M>` is
-  `BoardView.Options<Board.ViewAdapter<M>>` likewise. An adapter written by hand can give `tied`, the parts that stay
-  lit beside a picked one; without it a pick dims nothing. It gives no `pin`, which nothing read.
+  Over `Stage.ViewAdapter<Flowchart>` it fits a stage of that state too. `adapter.state` is no `SubscriptionRef` there:
+  read `adapter.state.value`. `BoardView.Options<M>` is `BoardView.Options<Board.ViewAdapter<M>>` likewise. An adapter
+  written by hand can give `tied`, the parts that stay lit beside a picked one; without it a pick dims nothing. It gives
+  no `pin`, which nothing read.
 - **A picked part keeps lit all that the model ties to it.** A box keeps its lines and its group; a group all that is in
   it, with the lines between; a note what it is for; a topic its branch; a line its two ends. 3.0 went by the parts' keys
   and missed some, as the ends of a line with an id of its own. `GraphView.tied` gives the same to a page of yours.
@@ -1558,7 +1578,7 @@ sankey (nodes and links), quadrant and xychart's bars take a rule's `stroke` as 
 ## The lint plugin
 
 `effect-diagram/lint` (an oxlint plugin through `effect-oxlint` that checked a `Flowchart.make({...})` literal as you
-typed) is gone, with its peer. A model literal is typed by its Schema (`import type { Model_ } from
+typed) is gone, with its peer. A model literal is typed by its Schema (`import type { Flowchart } from
 "effect-diagram/types/flowchart"`), so TypeScript flags a wrong field as you type, and the checks the plugin ran are
 `Diagram.check(Flowchart)` in code and `effect-diagram check` on a file.
 

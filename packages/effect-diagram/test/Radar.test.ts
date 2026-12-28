@@ -5,7 +5,6 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Radar } from "effect-diagram/types/radar"
-import type { Model_ as Model } from "effect-diagram/types/radar"
 import { mermaid } from "effect-diagram/types/radar/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,11 +16,11 @@ const td = new TestDiagram.Asserts(Radar, mermaid)
 const reading = td.reading()
 const read = reading.succeed
 const write = td.writing().succeed
-const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const draw = (model: Radar, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
 const models = Array.map(docs, (text) => read(text).model)
-const three: Model = {
+const three: Radar = {
   axes: [{ id: "a" }, { id: "b" }, { id: "c" }],
   curves: [{ id: "x", values: [1, 2, 3] }, { id: "y", values: [3, 2, 1] }]
 }
@@ -67,7 +66,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
   })
 
   it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {
-    const model: Model = {
+    const model: Radar = {
       ...three,
       title: "A \"quoted\" title",
       axes: [{ id: "a", label: "A, \"one\"" }, { id: "b" }, { id: "c" }],
@@ -89,7 +88,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
 
   it.effect("checks the axes, the scale and each curve's values, a fix where one is safe", () =>
     Effect.gen(function*() {
-      const at = (m: Model) =>
+      const at = (m: Radar) =>
         draw(m).pipe(
           Effect.map((d) =>
             Array.filter(d.problems, (p) => String.startsWith(p.code, "radar/") || p.code === "omitted")
@@ -146,7 +145,7 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
 
   it.effect("sizes the circle, sets the legend's gap and nudges a name with layout rules", () =>
     Effect.gen(function*() {
-      const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) =>
+      const rules = (...r: NonNullable<NonNullable<Radar["layout"]>["rules"]>) =>
         draw({ ...three, layout: { rules: r } })
       expect(box((yield* rules({ _tag: "Size", targets: ["radar"], width: 100 })).scene, "ring.5").width).toBeCloseTo(
         100,

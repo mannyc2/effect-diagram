@@ -5,7 +5,7 @@
 // the board plays from the guess.
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import type { Model_ as Quadrant } from "effect-diagram/types/quadrant"
+import type { QuadrantChart } from "effect-diagram/types/quadrant"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -17,13 +17,13 @@ export const yours = "Your guess"
 const path = (field: "x" | "y") => `/points/${language}/${field}`
 
 /** The survey's chart with the language at the middle, where the reader picks it up. */
-export const unplaced = (survey: Quadrant): Quadrant => ({
+export const unplaced = (survey: QuadrantChart): QuadrantChart => ({
   ...survey,
   points: Array.map(survey.points, (p) => (p.label === language ? { ...p, x: 0.5, y: 0.5 } : p))
 })
 
 /** The page's drag: the quadrant's own for the language, until the survey's figure is shown; no other part moves. */
-export const guess = (survey: Quadrant): Diagram.Override<Quadrant> => (generated, model, part) => {
+export const guess = (survey: QuadrantChart): Diagram.Override<QuadrantChart> => (generated, model, part) => {
   const truth = Option.getOrUndefined(Array.findFirst(survey.points, (p) => p.label === language))
   const shown = Array.some(model.points, (p) => p.label === yours)
   if (part.collection !== "points" || part.id !== language || truth === undefined || shown) return generated.stay

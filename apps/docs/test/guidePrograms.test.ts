@@ -19,7 +19,7 @@ import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Solver from "effect-diagram/Solver"
 import * as Story from "effect-diagram/Story"
-import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -220,7 +220,7 @@ describe("Check and fix: an answer repaired", () => {
 })
 
 /** `n` steps in a chain. */
-const chain = (n: number): Model_ => ({
+const chain = (n: number): Flowchart => ({
   nodes: Array.makeBy(n, (i) => ({ id: `s${i}`, label: `Step ${i}` })),
   edges: Array.makeBy(n - 1, (i) => ({ from: `s${i}`, to: `s${i + 1}` }))
 })
@@ -428,14 +428,14 @@ describe("Dragging: state of your own", () => {
 
 describe("Boards in code: the board", () => {
   const prose = proseOf("boards")
-  const stateOf = (b: Board.Board<Model_>) => Effect.map(SubscriptionRef.get(b.state), (s) => s.model)
+  const stateOf = (b: Board.Board<Flowchart>) => Effect.map(SubscriptionRef.get(b.state), (s) => s.model)
   /** `initial` with api and queue renamed, as `rename` writes them. */
-  const renamed: Model_ = {
+  const renamed: Flowchart = {
     nodes: [{ id: "form", label: "Form" }, { id: "api", label: "Gateway" }, { id: "queue", label: "Jobs" }],
     edges: board.initial.edges
   }
   /** `initial` with queue gone, and `enqueue`, the edge that named it. */
-  const withoutQueue: Model_ = {
+  const withoutQueue: Flowchart = {
     nodes: [{ id: "form", label: "Form" }, { id: "api", label: "API" }],
     edges: [{ id: "submit", from: "form", to: "api" }]
   }

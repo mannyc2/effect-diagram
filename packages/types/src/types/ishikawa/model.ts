@@ -20,4 +20,5 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Ishikawa", title: "Ishikawa" }).check(Part.acyclic("causes", "parent")))()
 
 export interface Ishikawa extends M.Of<typeof _Model> {}
+export type Cause = typeof Cause.Type
 export const Model: Schema.Codec<Ishikawa, unknown> = _Model

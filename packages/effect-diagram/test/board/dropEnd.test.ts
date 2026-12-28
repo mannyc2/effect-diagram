@@ -20,7 +20,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
 import * as Board from "effect-diagram/Board"
 import * as Testing from "effect-diagram/testing"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
@@ -32,7 +32,7 @@ const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragg
 
 const { TestSession } = Testing
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },
@@ -60,13 +60,13 @@ const soon = <A, E, R>(wait: Effect.Effect<A, E, R>, never: string): Effect.Effe
   Effect.raceFirst(wait, Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 10_000 }), Effect.die(never)))
 
 /** C renamed Cee: an agent's change. */
-const renameC = (m: Model): Model => ({
+const renameC = (m: Sequence): Sequence => ({
   ...m,
   participants: Array.map(m.participants, (p) => (p.id === "c" ? { ...p, label: "Cee" } : p))
 })
 
 /** What the board shows of the model: the steps' texts, in order, and the participants' names. */
-const shown = (m: Model) => ({
+const shown = (m: Sequence) => ({
   steps: Array.map(m.steps, (s) => ("text" in s ? s.text : s.type)),
   names: Array.map(m.participants, (p) => p.label)
 })
@@ -76,7 +76,7 @@ describe("a drop's end is settled as landed or not", () => {
     Effect.gen(function*() {
       const entered = yield* Deferred.make<void>()
       const release = yield* Deferred.make<void>()
-      const accept = (change: Board.Change<Model>) =>
+      const accept = (change: Board.Change<Sequence>) =>
         change.by === "user"
           ? Effect.andThen(
             Deferred.succeed(entered, undefined),

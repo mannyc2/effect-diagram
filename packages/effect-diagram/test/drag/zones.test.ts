@@ -11,9 +11,9 @@ import * as Drag from "effect-diagram/Drag"
 import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import { Cynefin, type Model_ as CynefinModel } from "effect-diagram/types/cynefin"
-import { Flowchart, type Model_ as FlowchartModel } from "effect-diagram/types/flowchart"
-import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import { Cynefin } from "effect-diagram/types/cynefin"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -67,12 +67,12 @@ describe("a zone over a part drawn with no main mark: a Cynefin domain, by its r
    */
   it.effect("a zone over clear takes the item let go over clear's region (press.ts, land.ts; M2)", () =>
     Effect.gen(function*() {
-      const model: CynefinModel = Cynefin.guide.example
+      const model: Cynefin = Cynefin.guide.example
       const { scene } = yield* Diagram.drawTotal(Cynefin, model)
       const into = moveOf(Cynefin, model, scene, ["items", "probe"], "into:domain:domains/clear")
       const spec = Drag.closest([
-        Drag.fixed<CynefinModel, Diagram.Choice>(STAY, { guess: { x: 176, y: 203 } }),
-        Drag.dropTarget<CynefinModel, Diagram.Choice>("domains/clear", into, { in: "start" })
+        Drag.fixed<Cynefin, Diagram.Choice>(STAY, { guess: { x: 176, y: 203 } }),
+        Drag.dropTarget<Cynefin, Diagram.Choice>("domains/clear", into, { in: "start" })
       ])
       const path = stepsTo({ x: 176, y: 203 }, { x: 496, y: 443 }, 6)
       expect(yield* shownAlong(DragTarget.make(Cynefin), model, scene, "items/probe", spec, path)).toEqual([
@@ -84,7 +84,7 @@ describe("a zone over a part drawn with no main mark: a Cynefin domain, by its r
 
 describe("a zone also takes the pointer where its move draws the part, as a state there does", () => {
   /** `../interaction/keyboard.test.ts`'s first flowchart: a in g1, b in g2, c alone, no lines. */
-  const grouped: FlowchartModel = {
+  const grouped: Flowchart = {
     nodes: [{ id: "a", label: "Write", group: "g1" }, { id: "b", label: "Check", group: "g2" }, {
       id: "c",
       label: "Draw"
@@ -106,8 +106,8 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
       const { scene } = yield* Diagram.drawTotal(Flowchart, grouped)
       const into = moveOf(Flowchart, grouped, scene, ["nodes", "c"], "into:group:groups/g2")
       const spec = Drag.closest([
-        Drag.fixed<FlowchartModel, Diagram.Choice>(STAY, { guess: { x: 61.5, y: 36 } }),
-        Drag.dropTarget<FlowchartModel, Diagram.Choice>("groups/g2", into, { in: "start" })
+        Drag.fixed<Flowchart, Diagram.Choice>(STAY, { guess: { x: 61.5, y: 36 } }),
+        Drag.dropTarget<Flowchart, Diagram.Choice>("groups/g2", into, { in: "start" })
       ])
       const path = stepsTo({ x: 61.5, y: 36 }, { x: 61.5, y: 198 }, 6)
       expect(yield* shownAlong(DragTarget.make(Flowchart), grouped, scene, "nodes/c", spec, path)).toEqual([
@@ -128,12 +128,12 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
    */
   it.effect("carried to where the move into alt1 draws POST /orders, left of alt1's frame, the move shows (M2)", () =>
     Effect.gen(function*() {
-      const model: SequenceModel = Sequence.guide.example
+      const model: Sequence = Sequence.guide.example
       const { scene } = yield* Diagram.drawTotal(Sequence, model)
       const into = moveOf(Sequence, model, scene, ["steps", "web->api"], "into:in:steps/alt1")
       const spec = Drag.closest([
-        Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: { x: 129.95, y: 179 } }),
-        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/alt1", into, { in: "start" })
+        Drag.fixed<Sequence, Diagram.Choice>(STAY, { guess: { x: 129.95, y: 179 } }),
+        Drag.dropTarget<Sequence, Diagram.Choice>("steps/alt1", into, { in: "start" })
       ])
       const path = stepsTo({ x: 129.95, y: 179 }, { x: 129.95, y: 217 }, 6)
       expect(yield* shownAlong(DragTarget.make(Sequence), model, scene, "steps/web->api", spec, path)).toEqual([
@@ -144,7 +144,7 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
 })
 
 /** `./diagnosed.test.ts`'s NESTED_HOLDS: Hello in no block, then outer holding Pay, inner (holding Check), and Done. */
-const nested: SequenceModel = {
+const nested: Sequence = {
   participants: [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
   steps: [
     { type: "message", id: "hello", from: "web", to: "api", text: "Hello" },
@@ -177,9 +177,9 @@ describe("a zone shown gives the pointer up within the stickiness of where anoth
       const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
       const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
       const spec = Drag.closest([
-        Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: { x: 113.95, y: 121 } }),
-        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/outer", outer, { in: "start" }),
-        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/inner", inner, { in: "start" })
+        Drag.fixed<Sequence, Diagram.Choice>(STAY, { guess: { x: 113.95, y: 121 } }),
+        Drag.dropTarget<Sequence, Diagram.Choice>("steps/outer", outer, { in: "start" }),
+        Drag.dropTarget<Sequence, Diagram.Choice>("steps/inner", inner, { in: "start" })
       ])
       const path = stepsTo({ x: 113.95, y: 121 }, { x: 113.95, y: 244 }, 6)
       expect(yield* shownAlong(DragTarget.make(Sequence), nested, scene, "steps/hello", spec, path)).toEqual([
@@ -206,9 +206,9 @@ describe("the keys go where `Drag.targetOf` puts a zone's move, as a state's", (
       const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
       const press = { x: 113.95, y: 121 }
       const spec = Drag.closest([
-        Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: press }),
-        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/outer", outer, { in: "start" }),
-        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/inner", inner, { in: "start" })
+        Drag.fixed<Sequence, Diagram.Choice>(STAY, { guess: press }),
+        Drag.dropTarget<Sequence, Diagram.Choice>("steps/outer", outer, { in: "start" }),
+        Drag.dropTarget<Sequence, Diagram.Choice>("steps/inner", inner, { in: "start" })
       ])
       const pointer = Drag.sample(press, 0, 0)
       const s = yield* Drag.start(target, { state: nested, scene, part: "steps/hello", pointer, spec })

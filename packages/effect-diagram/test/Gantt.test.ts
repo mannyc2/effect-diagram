@@ -3,7 +3,6 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Gantt, plan, resolve } from "effect-diagram/types/gantt"
-import type { Model_ as Model } from "effect-diagram/types/gantt"
 import { drawable } from "effect-diagram/types/gantt/draw"
 import { mermaid } from "effect-diagram/types/gantt/mermaid"
 import * as Array from "effect/Array"
@@ -19,15 +18,15 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Gantt, mermaid)
 const reading = td.reading()
 const readAll = reading.all
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): Gantt => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+const draw = (model: Gantt, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const day = (
   t: number | undefined
 ) => (t === undefined ? undefined : String.slice(DateTime.formatIso(DateTime.makeUnsafe(t)), 0, 16))
-const dates = (m: Model) => Array.map(plan(m).tasks, (t) => [day(t.start), day(t.end)])
+const dates = (m: Gantt) => Array.map(plan(m).tasks, (t) => [day(t.start), day(t.end)])
 const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
 const { box, codes } = TestDiagram.Asserts
 
@@ -500,7 +499,7 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         // No task: today (the epoch here) is left out, not drawn from 1970.
         expect(ticks((yield* draw({ tasks: [], domain }, 768)).scene)).toEqual(fortnight)
       }
-      const filled: Model = { tasks: [{ id: "t", name: "T", start: "2024-01-05", end: "2024-01-10" }] }
+      const filled: Gantt = { tasks: [{ id: "t", name: "T", start: "2024-01-05", end: "2024-01-10" }] }
       const { scene } = yield* draw({ ...filled, domain: [jan20, jan1] }, 768)
       expect(ticks(scene)).toEqual(fortnight)
       // The bar from the 5th to the 10th: at the 5th's tick, five days long, a day half the ticks' step.

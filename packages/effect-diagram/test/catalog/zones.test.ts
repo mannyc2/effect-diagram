@@ -68,10 +68,9 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
-import { Flowchart, type Model_ as FlowchartModel } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -95,7 +94,7 @@ const along = (from: Scene.Point, to: Scene.Point, k: number, n: number): Scene.
 })
 
 /** A step as the answers name it: its text, else its id, else its type; and the block it is in. */
-const named = (step: Model["steps"][number]): string => {
+const named = (step: Sequence["steps"][number]): string => {
   const name = "text" in step ? step.text : ("id" in step ? step.id : undefined) ?? step.type
   return "in" in step && step.in !== undefined ? `${name} in ${step.in}` : name
 }
@@ -104,7 +103,7 @@ const named = (step: Model["steps"][number]): string => {
  * A pointer drag of `part` of `model` from its arrow's middle to `to` in six even steps, each landed: the key shown at
  * each step, what a drop there lands on, and the steps once it lands.
  */
-const walked = (model: Model, part: string, to: Scene.Point) =>
+const walked = (model: Sequence, part: string, to: Scene.Point) =>
   Effect.scoped(Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Sequence, model)
     const from = Option.getOrThrow(
@@ -125,7 +124,7 @@ const walked = (model: Model, part: string, to: Scene.Point) =>
     return [shown, Option.getOrElse(Option.map(dropped, (c) => c.key), () => "none"), steps]
   }))
 
-const GUIDE: Model = Sequence.guide.example
+const GUIDE: Sequence = Sequence.guide.example
 const INTO_ALT1 = "into:in:steps/alt1"
 
 describe("a step let go anywhere over a block's frame lands in the block", () => {
@@ -154,7 +153,7 @@ describe("a step let go anywhere over a block's frame lands in the block", () =>
 })
 
 /** Hello in no block, then outer holding Pay, inner (holding Check), the else and Done. */
-const NESTED: Model = {
+const NESTED: Sequence = {
   participants: [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
   steps: [
     { type: "message", id: "hello", from: "web", to: "api", text: "Hello" },
@@ -215,7 +214,7 @@ const release = {
     { id: "keys", name: "Keyboard drag", column: "doing" },
     { id: "import", name: "Mermaid import", column: "done" }
   ]
-} as KanbanModel
+} as Kanban
 
 /**
  * Share link pressed at (77, 94) on `TestBoard` at width 640, carried in six even steps to `to`, a frame after each,
@@ -268,7 +267,7 @@ describe("a Kanban card let go anywhere over a lane lands in it (TestBoard, widt
 })
 
 /** `keyboard.test.ts`'s first flowchart: a in g1, b in g2, c alone. */
-const GROUPED: FlowchartModel = {
+const GROUPED: Flowchart = {
   nodes: [{ id: "a", label: "Write", group: "g1" }, { id: "b", label: "Check", group: "g2" }, {
     id: "c",
     label: "Draw"

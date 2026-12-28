@@ -3,7 +3,6 @@ import * as Diagram from "effect-diagram/Diagram"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Mindmap } from "effect-diagram/types/mindmap"
-import type { Model_ as Model } from "effect-diagram/types/mindmap"
 import { mermaid } from "effect-diagram/types/mindmap/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,9 +16,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Mindmap, mermaid)
 const reading = td.reading()
 const read = reading.succeed
-const model = (text: string): Model => read(text).model
+const model = (text: string): Mindmap => read(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width })
+const draw = (m: Mindmap, width = 1440) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 const box = (scene: Scene.Scene, part: string) => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.part === part && m.role === "node"))
@@ -76,7 +75,7 @@ a second line\`"]`)
   })
 
   it("writes what Mermaid reads back: words for an unshaped node, id(-words-) when they would not give its id", () => {
-    const m: Model = {
+    const m: Mindmap = {
       title: "Plan",
       maxNodeWidth: 150,
       nodes: [
@@ -182,7 +181,10 @@ a second line\`"]`)
       Effect.gen(function*() {
         const m = model(docs[0] ?? "")
         let laid = 0
-        const counted = { ...Mindmap, drawing: (mm: Model, c: Diagram.DrawAttempt) => (laid++, Mindmap.drawing(mm, c)) }
+        const counted = {
+          ...Mindmap,
+          drawing: (mm: Mindmap, c: Diagram.DrawAttempt) => (laid++, Mindmap.drawing(mm, c))
+        }
         const bare = { ...counted, forms: Array.map(Mindmap.forms, ({ needs: _, ...f }) => f) }
         for (const width of [390, 816, 1440]) {
           laid = 0

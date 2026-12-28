@@ -4,19 +4,19 @@ import * as Board from "effect-diagram/Board"
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as BoardView from "effect-diagram/BoardView"
 import * as DragTarget from "effect-diagram/DragTarget"
-import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
-export const initial: Model_ = {
+export const initial: Flowchart = {
   nodes: [{ id: "form", label: "Form" }, { id: "api", label: "API" }, { id: "queue", label: "Queue" }],
   edges: [{ id: "submit", from: "form", to: "api" }, { id: "enqueue", from: "api", to: "queue" }]
 }
 
 // A binding keeps two kinds of part in step. After every edit the board asks `react` what else must change, and lands
 // the answer with the edit, as one commit and one undo step. Here: an edge whose node is gone goes with it.
-export const edgesFollowNodes: Board.Binding<Model_> = {
+export const edgesFollowNodes: Board.Binding<Flowchart> = {
   type: "edge-follows-node-delete",
   from: Flowchart.part("edges", "*"),
   to: Flowchart.part("nodes", "*"),
@@ -30,7 +30,7 @@ export const edgesFollowNodes: Board.Binding<Model_> = {
 }
 
 // A board lives as long as the scope it is made in, and asks for `Text.TextMetrics`.
-export const make = (model: Model_) =>
+export const make = (model: Flowchart) =>
   Board.make(Flowchart, model, {
     // The type's own drags, from its Schema's marks. This is also what a board runs given no target.
     target: DragTarget.make(Flowchart),
@@ -40,7 +40,7 @@ export const make = (model: Model_) =>
 
 // Two edits as one undo step. `Flowchart.at` is an optic to one part by its collection and id, and `modify` writes
 // through it; every edit is checked by the type before it lands, and fails with the problems when it does not check.
-export const rename = (board: Board.Board<Model_>) =>
+export const rename = (board: Board.Board<Flowchart>) =>
   board.pipe(
     Board.batch(
       Effect.andThen(
@@ -54,7 +54,7 @@ export const rename = (board: Board.Board<Model_>) =>
 // The board's view in Effect UI, for a parent's view to place with its own `h`: `view(h)`. A plugin is a value, so a
 // page loads only the ones it names. What a plugin draws over the board (the minimap, the guides) shows once the board
 // has a width: a browser's view measures its box, and anywhere else `board.resize(width)` says it.
-export const viewOf = (board: Board.Board<Model_>) =>
+export const viewOf = (board: Board.Board<Flowchart>) =>
   BoardView.make(board, {
     label: "Signup flow",
     plugins: [BoardView.plugins.zoomHud(), BoardView.plugins.minimap(), BoardView.plugins.snapGuides()]
@@ -63,7 +63,7 @@ export const viewOf = (board: Board.Board<Model_>) =>
 // Boards that edit one document together: each is made under `BoardEventLog.layer`, a store over the event log in
 // context, and `sync` keeps it in step with the document as long as the scope. The host provides both: the layer,
 // over the log itself (`effect/eventlog`'s `EventLog.layerEventLog` over a journal of its choosing).
-export const shared = (model: Model_, documentId: string) =>
+export const shared = (model: Flowchart, documentId: string) =>
   Effect.gen(function*() {
     const board = yield* make(model)
     yield* BoardEventLog.sync(board, { documentId })

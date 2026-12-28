@@ -17,7 +17,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Sequence as Model_ } from "./model.ts"
+
+/** The model `Sequence` draws. */
+export type Sequence = typeof Model.Type
 
 export const Sequence = /*#__PURE__*/ Diagram.define(Model, drawable, {
   lint: [lint],

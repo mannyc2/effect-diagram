@@ -141,6 +141,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Observe.cache` makes an `effect/Cache` that tells an observer its hits and misses, by a name and a key you choose.
   The layout solvers' cache and the pictures' use it. A picture's hit is now told once its lookup ends, as a solver's
   was; it was told as the lookup began.
+- **The `problems` a layout engine gives** with its places are among the drawing's, also when it places one group
+  alone. A draw left them out.
 - `Png.layerNative` reads each font given to it once for a PNG, not twice, and not at all when it is given the same
   arrays again. So a font's bytes must not be changed in place once a rasterizer has them: it draws with the first ones.
 - Developed and tested on Effect 4.2.2.

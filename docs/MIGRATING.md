@@ -201,7 +201,7 @@ A font's `fallback` is written into the SVG's `font-family` too, so a browser dr
 `Text.layerCanvas` measures with them. The words of a line with Hebrew or Arabic in it are ordered by the browser: there
 a span's `pad` is room in the line, not beside the span.
 
-The library's own types draw as they did, but for these four things:
+The library's own types draw as they did, but for these five things:
 
 - **Spaces.** An SVG shows several spaces as one, and none at a line's ends, though all were measured, so the letters
   were stretched to fill the line. They are written as no-break spaces now, which a text copied from the page keeps. A
@@ -210,6 +210,9 @@ The library's own types draw as they did, but for these four things:
   where it was `portrait of a fox in the…`.
 - **Characters that show nothing** (a variation selector, a joiner, a soft hyphen) take no room. With a font given as a
   file they had that of a missing glyph.
+- **An emoji of several code points** (a family, one with a skin tone) is as wide as one. It was as wide as all it is
+  made of. A word too long for its line is never cut inside one, inside a flag, or between a letter and its accents.
+  Hebrew's points take no room.
 - **Chinese and Japanese names** in a pie, a quadrant, radar, Sankey, Venn or XY chart break between characters, as in
   every other type. The chart made room for the whole name on one line. Half-width katakana break so in every type, with
   no hyphen. A Korean word stays whole, as a Latin one does.

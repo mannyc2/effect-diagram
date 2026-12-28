@@ -80,7 +80,7 @@ interface Known {
 // its first stop by a move). m2-diagnose found the rest: a landing's fade took each group whole from the heavier side
 // (`GROUP_SNAPS`, morph's, fixed), which cleared still on the box and the hands and small on the box; the engine's
 // `THIN_BLEND` and `GROUP_SHIFT`, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`; a glint, and behind it a pupil, Parcel showed
+// `../../../packages/drag/test/varySolves.test.ts` and `matchHolds.test.ts`; a glint, and behind it a pupil, Parcel showed
 // over narrow bands of the openness, now graded with it (`../src/internal/face.ts`), which cleared blend on the face;
 // and a side's fade before it goes edge-on that blend's rate, read at the press, did not count: read where the state is
 // too (feel/rate.ts), it holds, and the kernel's fade shows behind it. m2-feel-laws' `order`, which holds a drag's

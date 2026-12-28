@@ -3,18 +3,18 @@
  * graphs after every pass fails with `LayoutFailed` rather than painting them placed at nothing (B11); and a stream's
  * provisional scenes are painted in the look its drawing is, the type's own refinements too (B12).
  */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Solver from "@effect-diagram/layout/Solver"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
-import * as Layout from "effect-diagram/Layout"
-import * as Look from "effect-diagram/Look"
-import * as Scene from "effect-diagram/Scene"
-import * as Solver from "effect-diagram/Solver"
-import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { measured } from "./fixtures.ts"
 import { Model as ToyModel, options } from "./toy.ts"
 
 describe("Diagram.draw: an engine that waits", () => {
@@ -58,7 +58,7 @@ describe("Diagram.draw: an engine that waits", () => {
       )
       expect(drawn.scene.width).toBe(10)
       expect(ran).toEqual(["n0"])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 
   it.effect("fails the draw with its own LayoutError, which drawTotal says is omitted", () =>
     Effect.gen(function*() {
@@ -68,7 +68,7 @@ describe("Diagram.draw: an engine that waits", () => {
       expect(yield* Effect.flip(drawing(Diagram.draw(Asking, { nodes: [], edges: [] })))).toBe(error)
       const total = yield* drawing(Diagram.drawTotal(Asking, { nodes: [], edges: [] }))
       expect(Array.map(total.problems, (p) => [p.code, p.severity])).toEqual([["omitted", "error"]])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 })
 
 describe("Diagram.scenes: provisional scenes", () => {
@@ -100,5 +100,5 @@ describe("Diagram.scenes: provisional scenes", () => {
       const accents = Array.map(drawn, (d) => [d.scene.provisional, d.scene.palette["accent"]?.light])
       expect(accents.length).toBeGreaterThan(1)
       expect(Array.dedupe(Array.map(accents, ([, accent]) => accent))).toEqual(["#123456"])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 })

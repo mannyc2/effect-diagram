@@ -9,17 +9,17 @@
  *
  * Shown failing on `Patch.apply` as it was, which encoded the model for each patch: eight encodes.
  */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as DragTarget from "@effect-diagram/core/DragTarget"
+import * as Part from "@effect-diagram/doc/Part"
+import * as Patch from "@effect-diagram/doc/Patch"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as DragTarget from "effect-diagram/DragTarget"
-import * as Part from "effect-diagram/Part"
-import * as Patch from "effect-diagram/Patch"
-import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as String from "effect/String"
+import { measured } from "../fixtures.ts"
 import { fields, options } from "../toy.ts"
 
 /** How many times the model was encoded: its title's encode counts each. */
@@ -75,5 +75,5 @@ describe("a part's moves encode the model once", () => {
         "Move C after E"
       ])
       expect(n).toBe(1)
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 })

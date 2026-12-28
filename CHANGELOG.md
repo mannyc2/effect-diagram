@@ -30,7 +30,6 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
   `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours.
   Drawings under ELK change.
-  `@effect-diagram/layout/Solver` now. Drawings under ELK change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
   `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page
   that only draws loads no drag, motion or morph. `Diagram.Generated` has a new member, `valueSpec`, which one made whole

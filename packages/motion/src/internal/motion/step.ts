@@ -371,6 +371,14 @@ export const matchStep: Data.TaggedEnum.Constructor<Step>["$match"] = stepMatch
 /** Whether a step holds steps: a parallel or a sequence. */
 export const isGroup = (step: Step): step is Of<"Parallel" | "Sequence"> => "steps" in step
 
+/** A timeline given to another as one step, with what it was built with: its narration is said from where it starts. */
+export interface Given extends Parallel<Step, Stagger> {
+  readonly options: TimelineOptions
+}
+
+/** Whether a step is a timeline with presets or a narration of its own. */
+export const isGiven = (step: Step): step is Given => "options" in step
+
 // ── Timelines ───────────────────────────────────────────────────────────────────────────────────────
 
 /** The brand every timeline carries. */

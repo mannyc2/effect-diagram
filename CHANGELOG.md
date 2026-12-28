@@ -202,11 +202,14 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A step that selects marks (`{ role: "node" }`) finds them in the scene on screen where it starts, also when the shows
   are written in another order than they play in. It took the marks of the show written last.
 - **A player cut into (`interrupt`) goes on from what is on screen,** channel by channel, where an animation follows one of
-  the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started later than
-  0. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
+  the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started after the
+  timeline did. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
   both stayed as they were at the cut.
-- A player at its end plays back once its rate is negative; it stayed where it was. A timeline built a step at a time
-  keeps its labels in `append` and `interrupt`, so the player tells them.
+- **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it
+  starts, and its own presets and `reveal` are found. Its words were looked for in the player's narration, and a preset
+  only it knew was drawn as the default. One built a step at a time keeps its labels and its named groups, so the player
+  tells them.
+- A player at its end plays back once its rate is negative; it stayed where it was.
 - A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
   goes below 0 start with their group at the soonest, where they started before it.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.

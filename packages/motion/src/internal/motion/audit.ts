@@ -174,9 +174,8 @@ const behind = (
 
 /** What a step names that nothing has: a preset no timeline knows, a target or a cue word that is not there. */
 const missing = (
-  { names, path, step }: Spot,
-  scene: Scene.Scene,
-  { narration = [], presets }: Motion.TimelineOptions
+  { names, options: { narration = [], presets }, path, step }: Spot,
+  scene: Scene.Scene
 ): ReadonlyArray<Problem.Problem> => {
   const preset = isReveal(step) || isHide(step) ? step.preset : undefined
   const cue = step.start !== undefined && isCue(step.start) ? Cues.find(narration, step.start, Equivalence.String) : {}
@@ -224,7 +223,7 @@ export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): Re
     : []
   const unnamed = Array.flatMap(
     spots,
-    (s) => Array.map(missing(s, settled(s.start).scene, own), (problem) => finding(s.start, s.end, problem, s))
+    (s) => Array.map(missing(s, settled(s.start).scene), (problem) => finding(s.start, s.end, problem, s))
   )
   const edges = Array.flatMap(spots, (s) => [s.start, s.end])
   const looks = Array.map(

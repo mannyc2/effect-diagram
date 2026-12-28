@@ -90,7 +90,10 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly seek: (time: Duration.Input) => Effect.Effect<void>
   /** Plays `rate` times as fast (negative plays backward); a rate that isn't a number is ignored. */
   readonly setRate: (rate: number) => Effect.Effect<void>
-  /** Adds a clip or a timeline after what is queued; a settled player plays on into it. */
+  /**
+   * Adds a clip or a timeline after what is queued; a settled player plays on into it. A timeline plays by its own
+   * narration and presets, here as in `interrupt`.
+   */
   readonly append: (clip: Clip | Motion.Timeline) => Effect.Effect<void>
   /**
    * Cuts in: what plays next starts from the scene on screen, an animation from how the ones before have its target, each

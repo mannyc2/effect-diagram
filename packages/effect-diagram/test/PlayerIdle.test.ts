@@ -9,6 +9,7 @@ import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -123,6 +124,59 @@ describe("a player at its end", () => {
       // It starts where the 300 ms before it end, and its label is 20 on.
       expect(Array.filter(told, Predicate.isTagged("LabelReached"))).toEqual([
         { _tag: "LabelReached", label: "mid", timeMs: 320 }
+      ])
+    }))
+})
+
+describe("a timeline given to a player", () => {
+  const dot: Scene.Mark = { _tag: "Rect", id: "dot", role: "node", x: 0, y: 0, width: 10, height: 10 }
+  const base = Motion.seq([Motion.show(Scene.overlay(Scene.empty(100, 50), [dot])), Motion.hold(300)])
+  /** The dot comes from 40 right of its place over 200 ms, on a word said 500 ms into it. */
+  const more = Motion.timeline([{
+    _tag: "Parallel",
+    steps: [{ _tag: "Reveal", targets: ["dot"], duration: 200, preset: "aside", start: { _tag: "Cue", word: "go" } }]
+  }], {
+    narration: [{ word: "go", time: 500 }],
+    presets: { aside: { _tag: "Pose", from: { x: 40 }, easing: "linear" } }
+  })
+  const seen = (player: Motion.Player) =>
+    Effect.map(Stream.runHead(player.frames), (frame) => Scene.boundsOf(Option.getOrThrow(frame), ["dot"]).x)
+
+  it.effect("plays by its own presets and by its own words, said from where it starts", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(base)
+      yield* player.append(more)
+      // It starts at 300, so the word is at 800, and the dot is there at 1000.
+      expect((yield* SubscriptionRef.get(player.state)).durationMs).toBe(1000)
+      yield* over(900)
+      expect(yield* seen(player)).toBeCloseTo(20, 6)
+    }))
+
+  it.effect("does so when it cuts in too", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(base)
+      yield* over(100)
+      yield* player.interrupt(more)
+      expect((yield* SubscriptionRef.get(player.state)).durationMs).toBe(700)
+      yield* over(600)
+      expect(yield* seen(player)).toBeCloseTo(20, 6)
+    }))
+
+  it.effect("tells its named groups, one built a step at a time too", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(base)
+      const told: Array<unknown> = []
+      yield* Effect.forkScoped(Stream.runForEach(player.events, (event) => Effect.sync(() => told.push(event))))
+      yield* Effect.yieldNow
+      const holds: ReadonlyArray<Motion.StepSpec> = [{ _tag: "Hold", duration: 20 }, { _tag: "Hold", duration: 30 }]
+      const built = Motion.fromSpec({ steps: [{ _tag: "Sequence", name: "pair", steps: holds }] })
+      yield* over(400, player.append(built))
+      // The player's own two were told before anything listened.
+      expect(Array.filter(told, Predicate.isTagged("Started"))).toEqual([
+        { _tag: "Started", clipId: "2:timeline", timeMs: 300 },
+        { _tag: "Started", clipId: "3:pair", timeMs: 300 },
+        { _tag: "Started", clipId: "4:hold", timeMs: 300 },
+        { _tag: "Started", clipId: "5:hold", timeMs: 320 }
       ])
     }))
 })

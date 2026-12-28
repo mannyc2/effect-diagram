@@ -239,7 +239,7 @@ const actsOf = (
       Array.map(names, (name, i) => f(name, spot.turns[i] ?? spot, i))
     const enter = (kind: Vis["kind"]) => (step: Of<"Reveal" | "Hide">) =>
       each((name, w, i) => {
-        const made = entrance(ready(step.preset, options), w.end - w.start, i, step.curve)
+        const made = entrance(ready(step.preset, spot.options), w.end - w.start, i, step.curve)
         return Vis({ ...w, kind, name, order: order++, entrance: made })
       })
     const stress = (preset: Motion.EmphasisName, duration: number, amount: number) => {
@@ -680,7 +680,7 @@ export interface Score extends Plan {
 /** Steps placed and played: for less motion, with cuts and fades of `fade` ms. */
 const score = (steps: ReadonlyArray<Motion.Step>, options: Inside, fade: number | undefined): Score => {
   const { cut, viewport: frame } = options
-  const plan = place(steps, options.narration ?? [])
+  const plan = place(steps, options)
   // What reveals, hides and animates reads no scene, so it is known before the shows are.
   const before = cut === undefined ? [] : actsOf(plan.spots, options, () => cut.scene)
   const under = cut === undefined ? undefined : standing(cut, before)
@@ -847,7 +847,7 @@ export const insideOf = (tl: Motion.Timeline): Score & { readonly options: Insid
 }
 
 /** Steps as one, from where it is placed: what follows starts once all of them are over, not once the last is. */
-const asOne = (steps: ReadonlyArray<Motion.Step>, name?: string): Motion.Step => ({
+const asOne = (steps: ReadonlyArray<Motion.Step>, name?: string): Of<"Parallel"> => ({
   _tag: "Parallel",
   name,
   steps: [{ _tag: "Sequence", steps }]
@@ -869,19 +869,35 @@ export const extended = (
   return new TimelineImpl([...before, ...steps], on, false, own.fade)
 }
 
+/** Steps where they play in their timeline: its labels, then its leaves, those of a group with a name in that group. */
+const inPlace = (steps: ReadonlyArray<Motion.Step>, { labels, spots }: Score): ReadonlyArray<Motion.Step> => {
+  const spotAt = new Map(Array.map(spots, (s) => [s.path, s] as const))
+  const within = (list: ReadonlyArray<Motion.Step>, at: string, from: number): ReadonlyArray<Motion.Step> =>
+    Array.flatMap(list, (step, i): ReadonlyArray<Motion.Step> => {
+      const path = `${at}/steps/${i}`
+      const spot = spotAt.get(path)
+      const time = spot?.start ?? from
+      const start = { _tag: "At", time: time - from } as const
+      if (!isGroup(step)) return spot === undefined ? [] : [{ ...step, start }]
+      const own = within(step.steps, path, time)
+      return spot === undefined ? own : [{ ...step, steps: own, start }]
+    })
+  return [
+    ...Array.map([...labels], ([name, time]): Motion.Step => ({ _tag: "Label", name, start: { _tag: "At", time } })),
+    ...within(steps, "", 0)
+  ]
+}
+
 /**
- * A timeline as one step, named `timeline`: the steps of one written as a whole as they are written, those of one built
- * a step at a time where they play in it, with its labels.
+ * A timeline as one step, named `timeline`, with what it was built with: the steps of one written as a whole as they
+ * are written, those of one built a step at a time where they play in it.
  */
 export const stepOf = (tl: Motion.Timeline): Motion.Step => {
   const own = implOf(tl)
-  if (own.whole) return asOne(own.steps, "timeline")
-  const { labels, spots } = own.score
-  const leaves = Array.filter(spots, ({ step }) => !isGroup(step))
-  return asOne([
-    ...Array.map([...labels], ([name, time]): Motion.Step => ({ _tag: "Label", name, start: { _tag: "At", time } })),
-    ...Array.map(leaves, ({ start, step }): Motion.Step => ({ ...step, start: { _tag: "At", time: start } }))
-  ], "timeline")
+  const { narration, presets, reveal } = own.options
+  const step = asOne(own.whole ? own.steps : inPlace(own.steps, own.score), "timeline")
+  const given: Motion.Given = { ...step, options: { narration, presets, reveal } }
+  return (narration ?? presets ?? reveal) === undefined ? step : given
 }
 
 /** The timeline for less motion: its moves cuts, or fades of `fade` ms (`FADE` unless given). */

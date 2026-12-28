@@ -241,13 +241,9 @@ export interface Tool {
   readonly start: () => Running // Running: { id, path, step(input) }
 }
 
-// Reactive bindings (tldraw BindingUtil as data + pure reaction): arrow bound to node, label bound to edge
+// A rule the document keeps (tldraw's BindingUtil as a pure function): what else must change so that it holds, or none
 export interface Binding<M> {
-  readonly type: string
-  readonly from: Part.Ref // diagram.part(collection, id); "*" as the id is every part of it
-  readonly to: Part.Ref
-  readonly gap?: number | undefined
-  readonly react: (model: M, changed: Part.Ref) => Option.Option<Patch.Patch>
+  (model: M): Option.Option<Patch.Patch>
 }
 
 // History grouping & marks (tldraw, `S5` — `dual` on `board` instance so multi-board apps need zero `provideService` boilerplate).

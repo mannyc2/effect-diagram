@@ -234,10 +234,13 @@ export const write = /*#__PURE__*/ Effect.fnUntraced(function*(
   const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
   const note = as === "png" && Option.isNone(rasterizer) ? [said("unsupported", NO_RASTERIZER, "warning")] : []
   const written = as === "png" && Option.isSome(rasterizer)
-    ? Effect.match(Png.write(scene, { scheme: options.scheme, look: options.look }), {
-      onFailure: failed("PNG", []),
-      onSuccess: (png): Written => ({ _tag: "Png", png, problems: missing })
-    })
+    ? Png.write(scene, { scheme: options.scheme, look: options.look }).pipe(
+      Effect.provideService(Png.Rasterizer, rasterizer.value),
+      Effect.match({
+        onFailure: failed("PNG", []),
+        onSuccess: (png): Written => ({ _tag: "Png", png, problems: missing })
+      })
+    )
     : Effect.match(Svg.writeSelfContained(scene, { scheme: options.scheme ?? "light" }), {
       onFailure: failed("SVG", note),
       onSuccess: (svg): Written => ({ _tag: "Svg", svg, problems: [...missing, ...note] })

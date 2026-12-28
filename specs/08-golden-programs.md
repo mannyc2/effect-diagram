@@ -319,17 +319,12 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 
-const keepEdgesAttached: Board.Binding<Flowchart.Flowchart> = {
-  type: "edge-follows-node-delete",
-  from: Flowchart.Flowchart.part("edges", "*"),
-  to: Flowchart.Flowchart.part("nodes", "*"),
-  react: (model, _changed) => {
-    const validIds = new Set(Array.map(model.nodes, (n) => n.id))
-    const dangling = Array.filter(model.edges, (e) => !validIds.has(e.from) || !validIds.has(e.to))
-    if (dangling.length === 0) return Option.none()
-    const next = { ...model, edges: Array.filter(model.edges, (e) => validIds.has(e.from) && validIds.has(e.to)) }
-    return Option.some(Flowchart.Flowchart.differ.diff(model, next))
-  }
+const keepEdgesAttached: Board.Binding<Flowchart.Flowchart> = (model) => {
+  const validIds = new Set(Array.map(model.nodes, (n) => n.id))
+  const dangling = Array.filter(model.edges, (e) => !validIds.has(e.from) || !validIds.has(e.to))
+  if (dangling.length === 0) return Option.none()
+  const next = { ...model, edges: Array.filter(model.edges, (e) => validIds.has(e.from) && validIds.has(e.to)) }
+  return Option.some(Flowchart.Flowchart.differ.diff(model, next))
 }
 
 export const makeInteractiveBoard = (initial: Flowchart.Flowchart) =>

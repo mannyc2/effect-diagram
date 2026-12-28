@@ -20,6 +20,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A type and its model go by one name:** `import { Kanban } from "effect-diagram/types/kanban"` gives the diagram type
   and the type of its model, `Board.Board<Kanban>`. `Model_` is gone, and each part's type has its Schema's name
   ([docs/MIGRATING.md, "Names"](docs/MIGRATING.md#names)).
+- **An option asks for what is used, and a type for what is needed:** a board's `Binding` is a function of the model, where
+  it was a record whose other four fields did nothing, and `Png.write` asks for a `Png.Rasterizer` in its type, as
+  `Frames.stream` does, where a program without one compiled and always failed.
 - **Every type but the graph types is drawn on one sheet** (`kit/Sheet`), and a graph type is a table of what its
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.

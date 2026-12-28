@@ -11,8 +11,8 @@ import type { BoardPlugin } from "../definition.ts"
 
 /**
  * Copy as an image: Control or Command with C on the board puts its picture on the clipboard as the PNG `png` makes,
- * such as `Png.write` with the page's `Rasterizer` and `Text.Fonts` provided, at the screen's scale and in the board's
- * scheme; the live region says whether it was copied. A page that never copies loads no rasterizer.
+ * such as `Png.write` with a `Png.Rasterizer` of the page's own and its `Text.Fonts` provided, at the screen's scale and
+ * in the board's scheme; the live region says whether it was copied. A page that never copies loads no rasterizer.
  * @stability experimental
  */
 export const copy = (

@@ -85,6 +85,10 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 
 ### What is drawn or written differently
 
+- **`Png.write` asks for its rasterizer in its type,** as `Frames.stream` does. A program with none compiled, and failed at
+  its first PNG. Provide `Layers.render`, or `Png.layerWasm`, `Png.layerNative` or `Png.layerAuto`; a program that can go
+  on without looks first, with `Effect.serviceOption(Png.Rasterizer)`. All of these read files. A page provides one of its
+  own, `Layer.succeed(Png.Rasterizer, { rasterize: (svg, options) => … })`, as it had to before.
 - **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every
   pin is met, and a drawing with a pin keeps its engine's own frame.
 - **A line between a part and its own group is drawn.** It was left out, with a problem. A drag offers to connect a part
@@ -595,6 +599,24 @@ it is.
 - **A picked part keeps lit all that the model ties to it.** A box keeps its lines and its group; a group all that is in
   it, with the lines between; a note what it is for; a topic its branch; a line its two ends. 3.0 went by the parts' keys
   and missed some, as the ends of a line with an id of its own. `GraphView.tied` gives the same to a page of yours.
+- **A binding is a function.** `Board.Binding<M>` takes the model and answers with the patch that makes its rule hold, or
+  none. It was a record of five fields, of which the board used one, so keep the body of `react` and delete the rest. If
+  yours read `react`'s second argument, drop that too: it was `from` and then `to` after every edit, whatever had
+  changed.
+
+  ```ts
+  // 3.0
+  const edgesFollowNodes: Board.Binding<Model_> = {
+    type: "edges-follow-nodes",
+    from: Flowchart.part("edges", "*"),
+    to: Flowchart.part("nodes", "*"),
+    react: (model) => …
+  }
+
+  // 4.0
+  const edgesFollowNodes: Board.Binding<Flowchart> = (model) => …
+  ```
+
 - **A stage** shows a drag's previews while a slow `setState` still draws.
 - **A stage says where a drag would land.** `Drag.state(next, { label })` names a place, and the stage says it as the
   drag shows it. It said only the target's own `labelOf`, so a place's label went unheard. The words are on each preview
@@ -1599,7 +1621,7 @@ typed) is gone, with its peer. A model literal is typed by its Schema (`import t
 ## PNG
 
 PNGs go through a `Rasterizer` service: `Png.layerWasm` (resvg compiled to WASM, `@resvg/resvg-wasm`) in the bin and
-the MCP server, the browser's canvas in pages. `@resvg/resvg-wasm` is an optional peer; without it a PNG fails with
+the MCP server, one of your own in a page. `@resvg/resvg-wasm` is an optional peer; without it a PNG fails with
 `PngError`: "PNGs need @resvg/resvg-wasm, an optional peer dependency that did not load (...): install it beside
 effect-diagram, as `bun add @resvg/resvg-wasm`", and the bin's `draw` says so (`unsupported`, "no PNG: ..."), and
 `draw --png` exits 1. The native `@resvg/resvg-js` is no longer the default: `Png.layerNative` draws through it, an

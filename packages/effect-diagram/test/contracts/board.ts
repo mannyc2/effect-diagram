@@ -14,7 +14,6 @@
 import type * as Camera from "effect-diagram/Camera"
 import type * as Diagram from "effect-diagram/Diagram"
 import type * as Look from "effect-diagram/Look"
-import type * as Part from "effect-diagram/Part"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
@@ -119,16 +118,13 @@ export interface ViewAdapter<M> extends Stage.ViewAdapter<M> {
 }
 
 /**
- * A rule that keeps two parts in step: after an edit, `react` says what to change so it holds again, or none. The
- * board lands each reaction with the edit, in the same undo step. Why `Part.Ref` (the sheet's `Part.PartRef` does not
- * exist): it is what `diagram.part(collection, id)` gives, `"*"` as the id meaning every part of the collection.
+ * A rule the document keeps: what else must change so that it holds on `model`, or none where it does. The board lands
+ * each answer with the edit, in the same undo step, round by round until none asks for more. Why a function (4.0): it
+ * was a record of `type`, `from`, `to` and `gap` beside `react`, and the board read `react` alone, handing the two refs
+ * back to it.
  */
 export interface Binding<M> {
-  readonly type: string
-  readonly from: Part.Ref
-  readonly to: Part.Ref
-  readonly gap?: number | undefined
-  readonly react: (model: M, changed: Part.Ref) => Option.Option<Patch.Patch>
+  (model: M): Option.Option<Patch.Patch>
 }
 
 export interface Options<M, R = never> {

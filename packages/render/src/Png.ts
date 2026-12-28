@@ -1,6 +1,7 @@
 /**
- * PNG from a scene through a `Rasterizer` service: a WASM rasterizer in the CLI and the MCP server (so an agent can
- * look at what it drew), the browser's canvas in pages. `write` writes the SVG with literal colours and no faces
+ * PNG from a scene through a `Rasterizer` service. The library's own are resvg, compiled to WASM or native, on a host
+ * with files, as the CLI and the MCP server are (so an agent can look at what it drew); a page brings its own
+ * (`Layer.succeed(Png.Rasterizer, { rasterize })`). `write` writes the SVG with literal colours and no faces
  * (`Svg.write` with `colorMode: "literal"` and `font: "none"`, on the look's canvas colour, another colour, or nothing,
  * for an alpha channel), and hands the rasterizer the faces the text names (read through `Text.Fonts`) and the
  * pictures the scene names (read through `Assets` when the program has one; raster data URLs need none) as bytes
@@ -132,14 +133,18 @@ export const faces = (scene: Scene.Scene): Effect.Effect<ReadonlyArray<Uint8Arra
 /**
  * The scene as a PNG at `scale` (2), on its `background` (`WriteOptions`): written with literal colours and no faces,
  * its faces read through `Text.Fonts` and handed to the rasterizer as bytes, its pictures read through `Assets` when
- * the program has one and handed over the same way. A rasterizer is optional (PAT-03): a program without one fails
- * with a `PngError` that names the layers to provide. Its span says what it handed the rasterizer and what came back.
+ * the program has one and handed over the same way. Its rasterizer is `layerWasm`, `layerNative` or `layerAuto`, or
+ * `Layers.render`'s. A program that goes on without one asks first: `Effect.serviceOption(Png.Rasterizer)`. Its span
+ * says what it handed the rasterizer and what came back.
  */
 export const write: {
   (
     options?: WriteOptions
-  ): (scene: Scene.Scene) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
-  (scene: Scene.Scene, options?: WriteOptions): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
+  ): (scene: Scene.Scene) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts | Rasterizer>
+  (
+    scene: Scene.Scene,
+    options?: WriteOptions
+  ): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts | Rasterizer>
 } = /*#__PURE__*/ dual(
   (args) => Scene.isScene(args[0]),
   /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene: Scene.Scene, options?: WriteOptions) {
@@ -148,12 +153,7 @@ export const write: {
     yield* Effect.annotateCurrentSpan({ scale, sceneWidth, sceneHeight, marks: scene.marks.length })
     const invalid = badScale(scale)
     if (invalid !== undefined) return yield* invalid
-    const rasterizer = yield* Effect.serviceOption(Rasterizer).pipe(
-      Effect.flatMap(Effect.fromOption),
-      Effect.mapError(() =>
-        new PngError({ reason: "no rasterizer: provide Png.layerWasm, Png.layerNative or Png.layerAuto for PNGs" })
-      )
-    )
+    const rasterizer = yield* Rasterizer
     const pictures = yield* Assets.pictures(scene)
     const { images, named } = reserved(Array.map([...pictures], ([href, r]) => [href, r.bytes] as const))
     const fonts = yield* faces(scene)

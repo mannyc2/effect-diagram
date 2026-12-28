@@ -106,7 +106,7 @@ export const guide: Guide = {
         text(
           "bindings-what",
           "A flowchart's edge must name two nodes, so a patch that only removes a node is refused: its edges " +
-            "would dangle. A binding mends such an edit. The board asks `react` for the model the edit leaves, and " +
+            "would dangle. A binding mends such an edit. The board calls it with the model the edit leaves, and " +
             "lands its answer with the edit. Here `board.edit([{ op: \"remove\", path: \"/nodes/queue\" }])` removes " +
             "`queue`, the binding removes the edge `enqueue` in the same commit, and one `undo` gives back both. " +
             "`Patch.remove(type)(model, { collection, id })` builds the whole patch itself, the part and every " +

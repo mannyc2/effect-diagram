@@ -850,8 +850,13 @@ export declare namespace Png {
   }
   /** `dual` + `Effect.fn("effect-diagram/Png/write")`: literal SVG + geometry-baked non-scaling strokes (Appendix A #1). */
   export const write: {
-    (options?: WriteOptions): (self: Scene.Scene) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
-    (self: Scene.Scene, options?: WriteOptions): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
+    (
+      options?: WriteOptions
+    ): (self: Scene.Scene) => Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts | Rasterizer>
+    (
+      self: Scene.Scene,
+      options?: WriteOptions
+    ): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts | Rasterizer>
   }
   export const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
   /** 3.0: workers through `effect/workers` (`WorkerPlatform` + `Spawner`), speaking `effect/rpc`. */

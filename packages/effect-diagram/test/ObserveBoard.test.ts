@@ -97,16 +97,11 @@ const total = (all: ReadonlyArray<{ readonly entries: number }>): number =>
   Array.reduce(all, 0, (n, e) => n + e.entries)
 
 /** The card docs, once in Done, is assigned to "shipped" (`board/bindings.test.ts`'s binding). */
-const shipped: Board.Binding<Model> = {
-  type: "shipped",
-  from: { collection: "cards", id: "docs" },
-  to: { collection: "columns", id: "done" },
-  react: (model) => {
-    const { assigned, column } = named(model)
-    return column === "done" && assigned !== "shipped"
-      ? Option.some([{ op: "replace", path: "/cards/docs/assigned", value: "shipped" }])
-      : Option.none()
-  }
+const shipped: Board.Binding<Model> = (model) => {
+  const { assigned, column } = named(model)
+  return column === "done" && assigned !== "shipped"
+    ? Option.some([{ op: "replace", path: "/cards/docs/assigned", value: "shipped" }])
+    : Option.none()
 }
 
 /**

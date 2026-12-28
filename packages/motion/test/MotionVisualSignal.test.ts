@@ -3,16 +3,17 @@
  * `Visual` draws them with, and repaints them there; any other lays out what changed, so that every frame is drawn as
  * its visual draws it.
  */
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Signal from "@effect-diagram/motion/Signal"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import { isRect } from "./tags.ts"
+import * as Order from "effect/Order"
+import { isPath, isRect } from "./fixtures.ts"
 
 const prepared = (v: Visual.Visual) => Visual.prepare(v, { measure: Text.measureBuiltin })
 const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
@@ -162,5 +163,54 @@ describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", (
         }))
       const x = Option.flatMap(markOf(last(clip), "x"), (m) => (isRect(m) ? Option.some(m.x) : Option.none()))
       expect(x).toEqual(Option.some(60))
+    }))
+
+  it.effect("lays out a frame whose stroke width changes: an arrowhead's length follows it", () =>
+    Effect.gen(function*() {
+      // Two boxes in a row, centred, 50 apart: `a` 40 × 20 at 0, `b` 10 × 10 at 90. The line from `a`'s centre to `b`'s
+      // ends at `b`'s left side, x 90, its head reaching back 6 × max(1, 0.8 × width): 6 px at width 1, 48 at 10.
+      const width = Signal.number(1, 10, { duration: 1000 })
+      const clip = yield* Motion.visualSignal(width, (w) => {
+        const a = Visual.ref("a")
+        const b = Visual.ref("b")
+        return Visual.row([
+          Visual.rect({ width: 40, height: 20 }).pipe(Visual.bind(a)),
+          Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))
+        ], { gap: 50, align: "center" }).pipe(
+          Visual.withOverlay([Visual.connect(a.center, b.center, { id: "e", arrow: "end", strokeWidth: w })])
+        )
+      })
+      const timeline = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(Scene.empty(200, 100)), clip])))
+      const back = (t: number) => {
+        const head = Option.getOrUndefined(markOf(timeline.sample(t), "e.head0"))
+        const xs = isPath(head)
+          ? Array.filter(head.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
+          : []
+        return Array.isReadonlyArrayNonEmpty(xs) ? Array.min(xs, Order.Number) : undefined
+      }
+      expect([back(0), back(1000)]).toEqual([84, 42])
+      expect(timeline.manifest().dynamic).toBe(true)
+    }))
+
+  it.effect("draws a visual's group apart from a host's group of the same name", () =>
+    Effect.gen(function*() {
+      // The host draws `h` in its group `v` at 0.5; the visual's row at 0.75 draws as its own group `v`, renamed
+      // `v~o1` so its rects `v.0` and `v.1` are not drawn in the host's.
+      const host: Scene.Scene = {
+        ...Scene.empty(200, 100),
+        marks: [{ _tag: "Rect", id: "h", role: "node", x: 0, y: 0, width: 10, height: 10, group: "v" }],
+        groups: [{ id: "v", opacity: 0.5 }]
+      }
+      const row = yield* Motion.visualSignal(
+        Signal.constant(0, 1000),
+        () =>
+          Visual.withOpacity(
+            Visual.row([Visual.rect({ width: 10, height: 10 }), Visual.rect({ width: 10, height: 10 })]),
+            0.75
+          )
+      )
+      const scene = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(host), row]))).sample(500)
+      expect(scene.groups).toEqual([{ id: "v", opacity: 0.5 }, { id: "v~o1", opacity: 0.75 }])
+      expect(Array.map(scene.marks, (m) => [m.id, m.group])).toEqual([["h", "v"], ["v.0", "v~o1"], ["v.1", "v~o1"]])
     }))
 })

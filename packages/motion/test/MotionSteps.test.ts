@@ -2,14 +2,14 @@
  * Motion with character: curves, starts, presets held in groups made for the moment, hides, group targets, staggers,
  * keyframes, emphasis, the reduced form, fixed frames, cameras, audits and the preset registry.
  */
+import * as Curve from "@effect-diagram/morph/Curve"
+import * as Morph from "@effect-diagram/morph/Morph"
+import * as Transition from "@effect-diagram/morph/Transition"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import { describe, expect, it } from "@effect/vitest"
-import * as Curve from "effect-diagram/Curve"
-import * as Look from "effect-diagram/Look"
-import * as Morph from "effect-diagram/Morph"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Transition from "effect-diagram/Transition"
-import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -490,7 +490,7 @@ describe("Motion with character", () => {
     expect(Transition.between(base, base, { duration: 200 }).at(100).groups).toBeUndefined()
   })
 
-  it("a reduced transition keeps what stands alike and cross-fades what moves, in time in proportion to the marks", () => {
+  it("a reduced transition keeps what stands alike and cross-fades what moves, with work in proportion to the marks", () => {
     // Every mark is one part's, so each is looked up among all the others: once in time squared, 4.8 s for 5,663.
     const row = (prefix: string, n: number) =>
       Scene.overlay(
@@ -502,13 +502,26 @@ describe("Motion with character", () => {
     expect(Array.map(mid.marks, (m) => m.id).sort()).toEqual(["a1", "a3", "b0", "b1", "b2", "b3"])
     expect(markOf(mid, "b0")?.paint?.opacity).toBeUndefined()
     expect(markOf(mid, "b1")?.paint?.opacity).toBeCloseTo(0.5)
-    const n = 6000
-    const from = row("a", n)
-    const to = row("b", n)
-    const start = performance.now()
-    const many = Motion.reduced(Transition.between(from, to, { duration: 400 })).at(75)
-    expect(performance.now() - start).toBeLessThan(1500)
-    expect(many.marks.length).toBe(n + n / 2)
+    /** How many marks a frame of two rows of `n` draws, and how often it reads something of theirs. */
+    const work = (n: number) => {
+      const seen = { reads: 0 }
+      const get = (mark: Scene.Mark, key: string | symbol): unknown => {
+        seen.reads++
+        return Reflect.get(mark, key)
+      }
+      const watched = (scene: Scene.Scene) => ({
+        ...scene,
+        marks: Array.map(scene.marks, (m) => new Proxy(m, { get }))
+      })
+      const between = Transition.between(watched(row("a", n)), watched(row("b", n)), { duration: 400 })
+      return { drawn: Motion.reduced(between).at(75).marks.length, reads: seen.reads }
+    }
+    const few = work(500)
+    const many = work(1000)
+    expect([few.drawn, many.drawn]).toEqual([750, 1500])
+    // Twice the marks are read twice as often; looked up one by one, four times.
+    expect(few.reads).toBeGreaterThan(500)
+    expect(many.reads / few.reads).toBeLessThan(2.1)
   })
 
   it.effect("a registry adds presets over the outer ones, and a live timeline plays them", () =>

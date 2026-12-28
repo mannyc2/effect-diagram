@@ -15,6 +15,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import type { Choice } from "./catalogTypes.ts"
 import {
   type Axis,
@@ -200,12 +201,28 @@ interface Moves<M> {
   readonly places: ReadonlyArray<Spec<M>>
 }
 
+/**
+ * How the built-in engines' parts are moved, by name, as data, so none is loaded: a scene has only the name of the
+ * engine that drew it, and one the host offers (`Layout.register`) is not among the type's.
+ */
+const BUILT_IN: Record.ReadonlyRecord<string, Layout.EngineMeta["moves"]> = {
+  layered: "ranks",
+  grid: "sequence",
+  manual: "free"
+}
+
+/** How the parts of a drawing by the engine `name` are moved (`EngineMeta.moves`). */
+const movesOf = (name: string, engines: ReadonlyArray<Layout.Engine>): Layout.EngineMeta["moves"] => {
+  const { honors = [], meta } = Option.getOrUndefined(Array.findFirst(engines, (e) => e.name === name)) ?? {}
+  const kept = honors.includes("Order") && !honors.includes("Pin") ? "sequence" : undefined
+  return meta?.moves ?? Option.getOrElse(Record.get(BUILT_IN, name), () => kept)
+}
+
 export const moveSpecs = <M>(cx: Context, engines: ReadonlyArray<Layout.Engine>): Moves<M> => {
   const { home, own, scene: { engine } } = cx
   if (own.info.role !== "node" || home === undefined || isEnd(cx.grab)) return { places: [] }
-  if (engine === "manual") return { free: pinSpec<M>(cx, home), places: [] }
-  if (engine === "layered") return { places: layeredSpecs<M>(cx, home) }
-  const sequence = engine === "grid" ||
-    Array.some(engines, (e) => e.name === engine && !e.honors.includes("Pin") && e.honors.includes("Order"))
-  return { places: sequence ? sequenceSpecs<M>(cx, home, engine === "grid") : [] }
+  const moves = movesOf(engine, engines)
+  if (moves === "free") return { free: pinSpec<M>(cx, home), places: [] }
+  if (moves === "ranks") return { places: layeredSpecs<M>(cx, home) }
+  return { places: moves === "sequence" ? sequenceSpecs<M>(cx, home, engine === "grid") : [] }
 }

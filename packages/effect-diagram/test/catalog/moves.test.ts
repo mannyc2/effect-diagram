@@ -13,6 +13,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as DragTarget from "effect-diagram/DragTarget"
+import * as Layout from "effect-diagram/Layout"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -148,4 +149,37 @@ describe("DragTarget.moves leaves out the moves a type's drawing gives no place 
           "end:to:groups/l2"
         ])
     ))
+})
+
+/**
+ * By hand, B's moves on `flow.ts`'s drawing by each way of moving. Free: a pin a step (8 px) to each side of its middle,
+ * 36, 100. Along the ranks: the answers above. In sequence: A, C, B read row by row, so before A, or between A and C.
+ */
+const WAYS = {
+  free: ["move:pin:28:100", "move:pin:44:100", "move:pin:36:92", "move:pin:36:108"],
+  ranks: ["move:36.0:0", "move:124.0:0", "move:124.0:1"],
+  sequence: ["move:seq:0", "move:seq:1"]
+} as const
+
+/** What B is offered on the drawing said to be `engine`'s, by a type with these engines. */
+const offeredB = (engine: string, engines: ReadonlyArray<Layout.Engine>) =>
+  Array.map(DragTarget.moves({ ...Flowchart, engines }, model, { ...scene, engine }, b), (choice) => choice.key)
+
+describe("DragTarget.moves asks the engine that drew the scene how its parts move (EngineMeta.moves)", () => {
+  it("does as an engine of one's own says, whatever its name and the rules it honours", () => {
+    const mine = (moves: Layout.EngineMeta["moves"]) =>
+      offeredB("mine", [{ ...Layout.stress, name: "mine", meta: { ...Layout.stress.meta, moves } }])
+    expect(mine("free")).toEqual(WAYS.free)
+    expect(mine("ranks")).toEqual(WAYS.ranks)
+    expect(mine("sequence")).toEqual(WAYS.sequence)
+    expect(mine(undefined)).toEqual([])
+  })
+
+  it("does as the built-in of the name does where the engine says nothing or is the host's, not the type's", () => {
+    expect(offeredB("manual", [])).toEqual(WAYS.free)
+    expect(offeredB("layered", [])).toEqual(WAYS.ranks)
+    expect(offeredB("grid", [])).toEqual(WAYS.sequence)
+    expect(offeredB("tree", [Layout.tree])).toEqual(WAYS.sequence)
+    expect(offeredB("stress", [Layout.stress])).toEqual([])
+  })
 })

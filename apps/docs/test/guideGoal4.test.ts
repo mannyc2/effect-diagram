@@ -19,7 +19,7 @@ import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Solver from "effect-diagram/Solver"
 import * as Story from "effect-diagram/Story"
-import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
@@ -61,7 +61,7 @@ const proseOf = (id: string): string => {
 describe("Boards in code: waits, widths and paths", () => {
   const prose = proseOf("boards")
   /** `initial` with api and queue renamed, as `rename` writes them. */
-  const renamed: Model_ = {
+  const renamed: Flowchart = {
     nodes: [{ id: "form", label: "Form" }, { id: "api", label: "Gateway" }, { id: "queue", label: "Jobs" }],
     edges: board.initial.edges
   }
@@ -250,7 +250,7 @@ describe("Check and fix: a problem's fields, and a selection run", () => {
 })
 
 /** `n` steps in a chain. */
-const chain = (n: number): Model_ => ({
+const chain = (n: number): Flowchart => ({
   nodes: Array.makeBy(n, (i) => ({ id: `s${i}`, label: `Step ${i}` })),
   edges: Array.makeBy(n - 1, (i) => ({ from: `s${i}`, to: `s${i + 1}` }))
 })

@@ -17,7 +17,6 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -34,13 +33,13 @@ type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 
 /** Write the docs, Todo's first card (192 x 56 at (32, 76)): a point on it, its middle across, 18 px down. */
 const docs = { x: 128, y: 94 }
 
 /** A page with two views of one board: the first shown while its props say `both`, the second always. */
-const twoViews = (board: Board.Board<KanbanModel>) =>
+const twoViews = (board: Board.Board<Kanban>) =>
   Html.component({
     name: "TwoViews",
     props: Schema.Struct({ both: Schema.Boolean }),

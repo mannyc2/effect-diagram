@@ -6,7 +6,6 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Venn } from "effect-diagram/types/venn"
-import type { Model_ as Model } from "effect-diagram/types/venn"
 import { mermaid } from "effect-diagram/types/venn/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -20,11 +19,11 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Venn, mermaid)
 const read = td.reading().succeed
 const write = td.writing().succeed
-const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const draw = (model: Venn, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
 const models = Array.map(docs, (text) => read(text).model)
-const two: Model = { sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"], label: "both" }] }
+const two: Venn = { sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"], label: "both" }] }
 
 layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
   it.effect("passes every law, on its own models and the corpus's", () =>
@@ -74,7 +73,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
   it("writes what the model holds back as Mermaid and front matter, and refuses what Mermaid cannot read", () => {
     const seventh = models[7]
     assertDefined(seventh)
-    const model: Model = { ...seventh, title: "A; B", description: "two sets" }
+    const model: Venn = { ...seventh, title: "A; B", description: "two sets" }
     const { text, problems } = write(model)
     expect([problems, String.includes(text, "title: A; B"), String.includes(text, "text A A1[\"React\"]")]).toEqual([
       [],
@@ -82,7 +81,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       true
     ])
     expect(read(text).model).toEqual(model)
-    const odd: Model = {
+    const odd: Venn = {
       sets: [{ id: "set" }, { id: "title" }, { id: "1" }],
       overlaps: [{ sets: ["1", "set", "title"] }],
       styles: [{ on: ["set"], style: { "stroke-width": "2px", fill: "#ff" } }]
@@ -100,7 +99,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
 
   it.effect("checks for nothing to draw, sizes, overlaps too big, styles on nothing and colours", () =>
     Effect.gen(function*() {
-      const at = (m: Model) =>
+      const at = (m: Venn) =>
         draw(m).pipe(
           Effect.map((d) =>
             Array.map(Array.filter(d.problems, (p) => String.startsWith(p.code, "venn/")), (p) => [p.code, p.at])
@@ -230,7 +229,7 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
             { when: { collection: "texts" }, set: { hidden: true } }
           ]
         }
-        const model: Model = {
+        const model: Venn = {
           ...two,
           texts: [{ id: "t", in: ["A"] }],
           styles: [{ on: ["B"], style: { fill: "#336699" } }],

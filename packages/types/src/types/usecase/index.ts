@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { UseCaseDiagram as Model_ } from "./model.ts"
+
+/** The model `UseCaseDiagram` draws. */
+export type UseCaseDiagram = typeof Model.Type
 
 export const UseCaseDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

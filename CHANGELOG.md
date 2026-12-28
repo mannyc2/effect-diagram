@@ -17,6 +17,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
   text does not keep (`lossy`), and what Mermaid would refuse is an error. In 17 types it lays the text out otherwise, so
   a file written again differs in most of its lines the first time.
+- **A type and its model go by one name:** `import { Kanban } from "effect-diagram/types/kanban"` gives the diagram type
+  and the type of its model, `Board.Board<Kanban>`. `Model_` is gone, and each part's type has its Schema's name
+  ([docs/MIGRATING.md, "Names"](docs/MIGRATING.md#names)).
 - **Every type but the graph types is drawn on one sheet** (`kit/Sheet`), and a graph type is a table of what its
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.
@@ -51,7 +54,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   refuses a key no step has, so that a name of 3.0 left in a stored spec is refused, not left out.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
-- **A plugin of a board's view names the adapter it reads:** `BoardPlugin<Stage.ViewAdapter<Model_>>`, where it was
+- **A range of `Diagram.responsive` is the drawing itself:** `range.scene`, where it was `range.drawn.scene`. The options
+  of `responsive` and `Diagram.atWidths` take no `width`.
+- **A plugin of a board's view names the adapter it reads:** `BoardPlugin<Board.ViewAdapter<Flowchart>>`, where it was
   `BoardPlugin<Model_>`. One that reads no model has no type argument, nor do the six in `BoardView.plugins`.
 
 ### Added & Changed
@@ -86,6 +91,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   takes the mouse, touch, the wheel and the keys, says each step to a screen reader, and has the same plugins. A plugin
   that reads no model needs no type argument
   ([docs/MIGRATING.md, "Boards and drags"](docs/MIGRATING.md#boards-and-drags)).
+- **What one part gives, the next takes.** A range of `Diagram.responsive` is a drawing with the width it starts from,
+  and goes straight into `Svg.responsive`, `Responsive` and `Figure`. `Mermaid.read` keeps its model's type, and gives
+  the diagram that draws it.
+  `FontFiles.layer` measures words in the fonts it draws them in, and `FontFiles.layerBytes` takes fonts that are no file.
+- **A type says its words once.** Every drawing carries its model's title and its words, so a type of your own no longer
+  writes them into each scene, and a drawing that had none gets the general ones
+  ([docs/MIGRATING.md, "Drawing a type of your own"](docs/MIGRATING.md#drawing-a-type-of-your-own)).
 - **`GraphView.tied(type)(model)(part)`** is what stays lit when a reader picks a part: what it names in the model and
   what names it, as a box's lines and the boxes they lead to, its group, its notes; and of a group, all that is in it. A
   board dims the rest by it, and a page with its own picks can.

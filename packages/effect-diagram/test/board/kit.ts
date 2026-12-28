@@ -8,7 +8,6 @@ import * as Board from "effect-diagram/Board"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
@@ -33,7 +32,7 @@ interface OutcomeOf extends Data.TaggedEnum.WithGenerics<1> {
 /** Whether a commit landed. */
 const isLanded = /*#__PURE__*/ Data.taggedEnum<OutcomeOf>().$is("Landed")
 
-export type Model = Model_
+export type Model = Kanban
 
 /** The paths the named changes touch: the column Todo's name, the card docs's column and its name. */
 export const RENAME = "/columns/todo/name"

@@ -26,7 +26,7 @@ import * as A11y from "effect-diagram/A11y"
 import type * as Board from "effect-diagram/Board"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -34,7 +34,7 @@ import type * as Scope from "effect/Scope"
 
 const { TestSession } = Testing
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },
@@ -59,12 +59,15 @@ const said = Effect.flatMap(A11y.AnnouncementLog, (log) => log.said).pipe(
 )
 
 /** A board of the sequence, 640 px wide, with `options`. */
-const session = (options?: Board.Options<Model>) =>
+const session = (options?: Board.Options<Sequence>) =>
   TestSession.make(Sequence)(ABC, { animate: false, width: 640, ...options })
 
 /** Pointer 1 pressed at `at`, moved `dx` px right, and held. */
-const pressed = (s: Testing.TestSession.TestSession<Model>, at: { readonly x: number; readonly y: number }, dx = 0) =>
-  s.drag(at, { x: at.x + dx, y: at.y }, { steps: 1, release: false })
+const pressed = (
+  s: Testing.TestSession.TestSession<Sequence>,
+  at: { readonly x: number; readonly y: number },
+  dx = 0
+) => s.drag(at, { x: at.x + dx, y: at.y }, { steps: 1, release: false })
 
 type Needs = A11y.AnnouncementLog | A11y.Announcer | Text.TextMetrics | Scope.Scope
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>

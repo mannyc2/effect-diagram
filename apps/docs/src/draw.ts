@@ -88,13 +88,6 @@ export const alsoOf = (e: Example, p: Prepared, also: NonNullable<Example["also"
   return also.diagram === undefined ? q : alsoAs(q, also.diagram)
 }
 
-/**
- * A scene with a description: its own, as every built-in type writes `Diagram.describe`'s into it, else
- * `Diagram.describe`'s (a type of an example's own may write none), so each drawing has its alt text.
- */
-const described = (p: Prepared, scene: Scene.Scene): Scene.Scene =>
-  scene.description === "" ? { ...scene, description: Diagram.describe(p.diagram, p.checked) } : scene
-
 /** The most a gallery card's alt text holds, in characters: about what a screen reader says before it loses you. */
 export const altMost = 125
 
@@ -191,18 +184,14 @@ export const altOf = (p: Prepared): string => shortAlt(summary(Diagram.describe(
 /** One drawing at a width; given the last scene of the diagram (`DrawOptions.previous`), drawn near it. */
 export const at = (p: Prepared, width: number, previous?: Scene.Scene): Diagram.Drawn => {
   const look = p.look === undefined ? {} : { look: p.look }
-  const d = run(
+  return run(
     Diagram.drawTotal(p.diagram, p.checked, { width, ...look, ...(previous === undefined ? {} : { previous }) })
   )
-  return { ...d, scene: described(p, d.scene) }
 }
 
 /** Every form between 320 and 1440 px, each from the width it starts at, for `Responsive` and `Svg.responsive`. */
-export const forms = (p: Prepared): ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }> =>
-  Array.map(
-    run(Diagram.responsive(p.diagram, p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) })),
-    (f) => ({ from: f.from, scene: described(p, f.drawn.scene) })
-  )
+export const forms = (p: Prepared): ReadonlyArray<Diagram.Ranged<unknown>> =>
+  run(Diagram.responsive(p.diagram, p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) }))
 
 /** A drawing on a page: every form (re-forming with its box), or one scene at a fixed width. */
 export type Drawing =

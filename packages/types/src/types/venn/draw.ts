@@ -272,7 +272,7 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
   const beside = Math.max(0, s.titled - span * scale) / 2
   // A rule's opacity on a text or the title; a set's and an overlap's is in their paint.
   return Effect.map(
-    s.done(describe(model), {
+    s.done({
       plot: [left * scale - beside, top * scale, span * scale + 2 * beside, tall * scale]
     }),
     (scene) => ({

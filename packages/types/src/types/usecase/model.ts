@@ -90,4 +90,11 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "UseCaseDiagram", title: "Use case diagram" }))()
 
 export interface UseCaseDiagram extends M.Of<typeof _Model> {}
+export type End = typeof End.Type
+export type Actor = typeof Actor.Type
+export type UseCase = typeof UseCase.Type
+export type Boundary = typeof Boundary.Type
+export type Data = typeof Data.Type
+export type Note = typeof Note.Type
+export type Relationship = typeof Relationship.Type
 export const Model: Schema.Codec<UseCaseDiagram, unknown> = _Model

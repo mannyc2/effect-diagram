@@ -13,12 +13,14 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as Array from "effect/Array"
 import { drawable, timeSpan } from "./draw.ts"
-import { type Gantt as Chart_, Model } from "./model.ts"
+import { Model } from "./model.ts"
 
 export { timeSpan } from "./draw.ts"
 export * from "./model.ts"
-export type { Gantt as Model_ } from "./model.ts"
 export { plan } from "./plan.ts"
+
+/** The model `Gantt` draws. */
+export type Gantt = typeof Model.Type
 
 export const Gantt = /*#__PURE__*/ Diagram.define(Model, drawable, {
   // dprint-ignore: a table, one row per code
@@ -57,9 +59,9 @@ export const Gantt = /*#__PURE__*/ Diagram.define(Model, drawable, {
  * keeps each chart's own axis.
  */
 export const resolve = (
-  charts: ReadonlyArray<Chart_>,
+  charts: ReadonlyArray<Gantt>,
   options?: Chart.Resolve
-): ReadonlyArray<Chart_> => {
+): ReadonlyArray<Gantt> => {
   if (options?.scale?.x === "independent") return charts
   const resolved = Chart.resolveDomains(Array.map(charts, (c) => ({ x: timeSpan(c) })), options)
   return Array.map(charts, (c, i) => {

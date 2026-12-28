@@ -61,4 +61,9 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "RequirementDiagram", title: "Requirement diagram" }))()
 
 export interface RequirementDiagram extends M.Of<typeof _Model> {}
+export type Kind = typeof Kind.Type
+export type RelationType = typeof RelationType.Type
+export type Requirement = typeof Requirement.Type
+export type Element = typeof Element.Type
+export type Relation = typeof Relation.Type
 export const Model: Schema.Codec<RequirementDiagram, unknown> = _Model

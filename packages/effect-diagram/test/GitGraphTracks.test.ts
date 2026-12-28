@@ -25,7 +25,7 @@ const pair = (down: boolean): Diagram.Drawable<Model> => ({
       t.put(name, { width: 20, height: 10, draw }, { on: name }, { on: "line" })
     }
     t.solve().draw()
-    return s.done("a pair")
+    return s.done()
   }
 })
 

@@ -3,7 +3,7 @@
 // path. Pinned to the form as written (`layout.forms`), the words stay on one line and the drawing scrolls instead.
 import * as Diagram from "effect-diagram/Diagram"
 import * as Text from "effect-diagram/Text"
-import type { Model_ as Sequence } from "effect-diagram/types/sequence"
+import type { Sequence } from "effect-diagram/types/sequence"
 import { mermaid } from "effect-diagram/types/sequence/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"

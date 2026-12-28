@@ -20,9 +20,10 @@ const Model = Schema.Struct({
   stops: Part.collection(Stop, { role: "node", label: "name", order: true }),
   hops: Part.collection(Hop, { role: "edge" })
 })
-type Model = typeof Model.Type
+/** A line's model. The type and its model go by one name, as the built-in ones do. */
+export type Line = typeof Model.Type
 
-const drawing: Diagram.Drawing<Model> = (model, cx) => {
+const drawing: Diagram.Drawing<Line> = (model, cx) => {
   const gap = 110
   const y = 24
   const r = 7
@@ -72,7 +73,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     })
   }
   const width = 100 + Math.max(0, model.stops.length - 1) * gap
-  return Effect.succeed({ ...Scene.empty(width, 70), type: "line", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(width, 70), marks })
 }
 
 export const Line = Diagram.make(Model, {

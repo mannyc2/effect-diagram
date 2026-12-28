@@ -19,14 +19,14 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
-import { Kanban, type Model_ } from "effect-diagram/types/kanban"
+import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { rejects } from "../stage/kit.ts"
 import { isText } from "../tags.ts"
 
-type Model = Model_
+type Model = Kanban
 
 /** A press at a card's middle: a card has no ends. */
 const BODY: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }

@@ -17,7 +17,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { QuadrantChart as Model_ } from "./model.ts"
+
+/** The model `QuadrantChart` draws. */
+export type QuadrantChart = typeof Model.Type
 
 export const QuadrantChart = /*#__PURE__*/ Diagram.define(Model, drawable, {
   drag,

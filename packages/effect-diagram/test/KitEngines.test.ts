@@ -51,7 +51,7 @@ const check = <M, E>(type: Diagram.Diagram<M, E>) =>
 
       // Offered: grid draws it, the drawing a type that ships grid makes.
       const offered = yield* Diagram.draw(type, model).pipe(Effect.provide(Layout.register([Layout.grid])))
-      const ships = { name: type.name, drawing: type.drawing, forms: type.forms, lint: type.lint }
+      const ships = Struct.pick(type, ["name", "describe", "drawing", "forms", "lint"])
       const shipped = yield* Diagram.draw({ ...ships, engines: [...type.engines, Layout.grid] }, model)
       expect(unknown(offered)).toEqual([])
       expect(offered.scene.engine).toBe("grid")

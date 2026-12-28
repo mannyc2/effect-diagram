@@ -360,9 +360,9 @@ describe("Diagram.draw", () => {
   it.effect("draw one scene per form range for Svg.responsive", () =>
     Effect.gen(function*() {
       const ranges = yield* Diagram.responsive(Toy, chain, { min: 320, max: 1440 })
-      expect(Array.map(ranges, (r) => r.drawn.scene.fit.form)).toEqual(["tall", "wide"])
+      expect(Array.map(ranges, (r) => r.scene.fit.form)).toEqual(["tall", "wide"])
       expect(ranges[0]?.from).toBe(320)
-      const html = Svg.responsive(Array.map(ranges, (r) => ({ from: r.from, scene: r.drawn.scene })))
+      const html = Svg.responsive(ranges)
       expect(Array.fromIterable(String.matchAll(html, /<svg/g))).toHaveLength(2)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
@@ -378,12 +378,12 @@ describe("Diagram.draw", () => {
           const again = yield* Effect.forEach(got, (r) => Diagram.draw(Toy, chain, { ...extra, width: r.from }), {
             concurrency: 1
           })
-          expect(Array.map(got, (r) => [Svg.write(r.drawn.scene), r.drawn.problems])).toEqual(
+          expect(Array.map(got, (r) => [Svg.write(r.scene), r.problems])).toEqual(
             Array.map(again, (d) => [Svg.write(d.scene), d.problems])
           )
           return Array.map(
             got,
-            (r) => Array.filter(widths, (w) => w === r.from).length / r.drawn.scene.fit.tried.length
+            (r) => Array.filter(widths, (w) => w === r.from).length / r.scene.fit.tried.length
           )
         })
       expect(yield* ranges()).toEqual([1, 1])

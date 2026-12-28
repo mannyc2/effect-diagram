@@ -25,7 +25,6 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -46,7 +45,7 @@ type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 
 /** What the view gives the board, as a planted mutant rewrites it on the way. */
 type Rewrite = (input: Board.Input) => ReadonlyArray<Board.Input>
@@ -56,7 +55,7 @@ const mounted = (rewrite: Rewrite = (input) => [input]) =>
   Effect.gen(function*() {
     const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640 })
     const adapter = recorded.board.viewAdapter
-    const rewriting: Board.ViewAdapter<KanbanModel> = {
+    const rewriting: Board.ViewAdapter<Kanban> = {
       ...adapter,
       dispatch: (input) => Effect.forEach(rewrite(input), adapter.dispatch, { concurrency: 1, discard: true })
     }

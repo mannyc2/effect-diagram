@@ -33,7 +33,7 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -43,7 +43,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { KNOB, knobAt, sceneAt, type Slider, slider, STOPS } from "../drag/slider.ts"
 import { answered, down, key, move } from "./kit.ts"
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },

@@ -8,7 +8,6 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Sankey } from "effect-diagram/types/sankey"
-import type { Model_ as Model } from "effect-diagram/types/sankey"
 import { mermaid } from "effect-diagram/types/sankey/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -22,11 +21,11 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Sankey, mermaid)
 const read = td.reading().succeed
 const write = td.writing().succeed
-const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const draw = (model: Sankey, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
 const models = Array.map(docs, (text) => read(text).model)
-const flow: Model = {
+const flow: Sankey = {
   nodes: [{ name: "a" }, { name: "b" }, { name: "c" }],
   links: [{ source: "a", target: "b", value: 3 }, { source: "b", target: "c", value: 2 }]
 }
@@ -87,7 +86,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
   it("writes what the model holds back as Mermaid and config, and says what reads back otherwise", () => {
     const seventh = models[7]
     assertDefined(seventh)
-    const model: Model = {
+    const model: Sankey = {
       ...seventh,
       title: "Energy",
       width: 500,
@@ -106,7 +105,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         true
       ])
     expect(read(text).model).toEqual(model)
-    const quoted: Model = {
+    const quoted: Sankey = {
       nodes: [{ name: "Heat, \"homes\"" }, { name: "two\nlines" }],
       links: [{ source: "Heat, \"homes\"", target: "two\nlines", value: 1.5 }]
     }
@@ -127,7 +126,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
 
   it.effect("checks for nothing to draw, flows into themselves or round a loop, colours, and names", () =>
     Effect.gen(function*() {
-      const at = (m: Model) =>
+      const at = (m: Sankey) =>
         draw(m).pipe(
           Effect.map((d) =>
             Array.map(Array.filter(d.problems, (p) => String.startsWith(p.code, "sankey/")), (p) => [p.code, p.at])
@@ -245,7 +244,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
 
   it.effect("writes each node's flow with its prefix and suffix unless showValues is false, and outlines on asking", () =>
     Effect.gen(function*() {
-      const lines = (m: Model) =>
+      const lines = (m: Sankey) =>
         draw(m).pipe(
           Effect.map((d) => {
             const k = mark(d.scene, "nodes/b#label")
@@ -264,7 +263,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
   it.effect("colours a band by its source, its target or one colour, and a bar by its node's colour", () =>
     Effect.gen(function*() {
       const fill = (s: Scene.Scene, id: string) => mark(s, id).paint?.fill
-      const coloured: Model = { ...flow, nodes: [{ name: "a", color: "#e15759" }, { name: "b" }, { name: "c" }] }
+      const coloured: Sankey = { ...flow, nodes: [{ name: "a", color: "#e15759" }, { name: "b" }, { name: "c" }] }
       const source = (yield* draw(coloured)).scene
       expect([fill(source, "nodes/a"), fill(source, "links/a->b")]).toEqual(["#e15759", "#e15759"])
       expect(fill((yield* draw({ ...coloured, linkColor: "target" })).scene, "links/a->b")).toBe(
@@ -275,7 +274,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
 
   it.effect("sizes the chart and nudges a node or a band with layout rules", () =>
     Effect.gen(function*() {
-      const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) =>
+      const rules = (...r: NonNullable<NonNullable<Sankey["layout"]>["rules"]>) =>
         draw({ ...flow, layout: { rules: r } })
       const plain = (yield* draw(flow)).scene
       const sized = (yield* rules({ _tag: "Size", targets: ["sankey"], width: 300, height: 200 })).scene
@@ -303,7 +302,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
   it.effect("a press on a band holds the flow for a value drag, and a drop sets its value", () =>
     Effect.scoped(Effect.gen(function*() {
       // Two sources into one node: a's band, above b's, is the smaller, so its value moves it.
-      const model: Model = {
+      const model: Sankey = {
         nodes: [{ name: "a" }, { name: "b" }, { name: "c" }, { name: "d" }],
         links: [{ source: "a", target: "c", value: 3 }, { source: "b", target: "c", value: 5 }, {
           source: "c",

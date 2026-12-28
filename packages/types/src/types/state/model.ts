@@ -41,4 +41,8 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "StateDiagram", title: "State diagram" }).check(Part.acyclic("states", "parent")))()
 
 export interface StateDiagram extends M.Of<typeof _Model> {}
+export type Kind = typeof Kind.Type
+export type State = typeof State.Type
+export type Transition = typeof Transition.Type
+export type Note = typeof Note.Type
 export const Model: Schema.Codec<StateDiagram, unknown> = _Model

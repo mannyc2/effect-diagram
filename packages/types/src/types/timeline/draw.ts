@@ -84,7 +84,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, attempt) => {
     ? [[x + wide + gap.x / 2, 0], [x + wide + gap.x / 2, foot + 4 * g]]
     : [[0, y + tall + gap.y / 2], [right + 4 * g, y + tall + gap.y / 2]]
   if (items.length > 0) s.under.arrow(undefined, "axis", line)
-  return s.done(describe(model))
+  return s.done()
 }
 
 export const drawable: Diagram.Drawable<Timeline> = {

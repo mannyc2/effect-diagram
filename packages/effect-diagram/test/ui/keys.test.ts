@@ -11,7 +11,6 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
@@ -41,7 +40,7 @@ const pluginOf = (heard: Array<string>): BoardView.BoardPlugin => ({
 })
 
 const boardOf = (width: number) =>
-  Effect.map(Board.make(Kanban, Kanban.guide.example as KanbanModel, { width }), (board) => inputsOf(board))
+  Effect.map(Board.make(Kanban, Kanban.guide.example as Kanban, { width }), (board) => inputsOf(board))
 
 /**
  * The kanban's board in a page that listens for keys around it, with `within` over it: `press` gives what became of a

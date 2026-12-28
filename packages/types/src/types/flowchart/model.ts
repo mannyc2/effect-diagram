@@ -71,4 +71,8 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Flowchart", title: "Flowchart" }).check(Part.acyclic("groups", "parent")))()
 
 export interface Flowchart extends M.Of<typeof _Model> {}
+export type Shape = typeof Shape.Type
+export type Node = typeof Node.Type
+export type Edge = typeof Edge.Type
+export type Group = typeof Group.Type
 export const Model: Schema.Codec<Flowchart, unknown> = _Model

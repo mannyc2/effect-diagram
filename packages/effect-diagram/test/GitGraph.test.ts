@@ -4,7 +4,6 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { GitGraph, plan } from "effect-diagram/types/gitgraph"
-import type { Model_ as Model } from "effect-diagram/types/gitgraph"
 import { drawable } from "effect-diagram/types/gitgraph/draw"
 import { mermaid } from "effect-diagram/types/gitgraph/mermaid"
 import * as Array from "effect/Array"
@@ -19,9 +18,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(GitGraph, mermaid)
 const reading = td.reading()
 const readAll = reading.all
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): GitGraph => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+const draw = (model: GitGraph, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const mark = (scene: Scene.Scene, id: string) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
@@ -118,7 +117,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   })
 
   it("writes each branch right after the commit it starts from, quoting what Mermaid cannot hold bare", () => {
-    const m: Model = {
+    const m: GitGraph = {
       branches: [{ id: "trunk", order: 1 }, { id: "dev", from: "trunk", at: 1 }, {
         id: "feat-x",
         name: "feat x",
@@ -156,7 +155,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   })
 
   it("says what Mermaid refuses: nothing to merge, a pick on its own branch, a start after its own first commit", () => {
-    const m: Model = {
+    const m: GitGraph = {
       branches: [{ id: "main" }, { id: "b", from: "main", at: 2 }],
       commits: [
         { id: "a", branch: "main" },
@@ -248,7 +247,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     Effect.gen(function*() {
       const release = "release-1.2"
       const hotfix = "hotfix-1.2.1"
-      const flow: Model = {
+      const flow: GitGraph = {
         branches: [
           { id: "master", order: 0 },
           { id: hotfix, from: "master", order: 1 },
@@ -367,7 +366,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
 
   it("keeps branch declaration order past the 10th branch when order is omitted", () => {
     const names = ["main", ...globalThis.Array.from({ length: 12 }, (_, i) => `b${i + 1}`)]
-    const m: Model = {
+    const m: GitGraph = {
       branches: Array.map(names, (id, i) => (i === 0 ? { id } : { id, from: "main" })),
       commits: [{ id: "c0", branch: "main" }]
     }

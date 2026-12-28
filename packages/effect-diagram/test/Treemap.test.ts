@@ -4,7 +4,6 @@ import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Treemap } from "effect-diagram/types/treemap"
-import type { Model_ as Model } from "effect-diagram/types/treemap"
 import { mermaid } from "effect-diagram/types/treemap/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -18,9 +17,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Treemap, mermaid)
 const read = td.reading().succeed
-const model = (text: string): Model => read(text).model
+const model = (text: string): Treemap => read(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width })
+const draw = (m: Treemap, width = 1440) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 const rect = (scene: Scene.Scene, id: string) => {
   const m = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === `nodes/${id}`))
@@ -73,7 +72,7 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
   })
 
   it("writes the indented form and classDef lines Mermaid reads back, saying what it cannot hold", () => {
-    const m: Model = {
+    const m: Treemap = {
       title: "Spend",
       valueFormat: "$,",
       height: 300,
@@ -152,7 +151,7 @@ layer(Testing.TestTextMetrics.layer())("Treemap", (it) => {
           ["testing", 1382],
           ["ui", 1108]
         ]
-        const m: Model = {
+        const m: Treemap = {
           nodes: [
             { id: "types" },
             ...Array.map(leaves, ([name, value, parent]) => ({
@@ -190,7 +189,7 @@ layer(Testing.TestTextMetrics.layer())("Treemap", (it) => {
           "OrderedCollectionPage SchemaRepresentation HttpClientRequest observability persistence Homeland Wardley workflow",
           "layered.ts stress.ts radial.ts tree.ts grid.ts order.ts compact.ts packing.ts ui io fs os vm db id"
         ], (line) => String.split(line, " "))
-        const m: Model = {
+        const m: Treemap = {
           nodes: Array.flatMap(files, (names, s) => [
             { id: `s${s}`, name: ["src", "internal", "types", "engines"][s] ?? "" },
             ...Array.map(names, (name, i) => ({

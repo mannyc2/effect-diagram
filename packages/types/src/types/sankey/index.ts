@@ -19,7 +19,6 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Sankey as Model_ } from "./model.ts"
 
 const table = (_: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown => {
   const names = new Set<string>()
@@ -31,6 +30,9 @@ const table = (_: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<strin
   const links = Array.map(rows, (r) => ({ source: node(r[0]), target: node(r[1]), value: csvNumber(r[2]) }))
   return { nodes: Array.map([...names], (name) => ({ name })), links }
 }
+
+/** The model `Sankey` draws. */
+export type Sankey = typeof Model.Type
 
 export const Sankey = /*#__PURE__*/ Diagram.define(Model, drawable, {
   table,

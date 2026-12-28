@@ -5,7 +5,7 @@ import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
 import * as Png from "effect-diagram/Png"
 import * as Solver from "effect-diagram/Solver"
-import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
 import * as Layer from "effect/Layer"
@@ -63,7 +63,7 @@ export const layerElkBehind = (
 // The program names no provider. `Layers.headless` gives it the measure, the fonts and a solver; the plan's solver
 // stands in front of that one, and the rasterizer is the caller's.
 export const drawPng = <E, R>(
-  model: Model_,
+  model: Flowchart,
   solver: Layer.Layer<Solver.Solver, E, R>,
   rasterizer: Layer.Layer<Png.Rasterizer>
 ) =>

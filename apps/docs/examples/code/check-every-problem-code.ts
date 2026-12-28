@@ -11,7 +11,6 @@ import * as Scene from "effect-diagram/Scene"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
-import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import { type Case, checkOf, codecs, drawModel, measured, type Raised, raiseEach, read } from "./check-cases.ts"
 
@@ -23,9 +22,7 @@ const layOut = (model: unknown, width?: number) => drawModel(flowchart.diagram, 
 const drawn = (text: string, width: number, override?: Look.Override) => {
   const r = Mermaid.read(codecs)(text)
   if (Result.isFailure(r)) throw new Error(`${text} does not read`)
-  const codec = Array.findFirst(codecs, (c) => c.diagram.name === r.success.type)
-  if (Option.isNone(codec)) throw new Error(`no codec draws ${r.success.type}`)
-  const diagram = codec.value.diagram
+  const { diagram } = r.success
   const { model, problems } = Diagram.salvage(diagram, r.success.model)
   const out = measured(Diagram.draw(diagram, model, { width, look: Look.merge(Look.standard, override) }))
   return { problems: [...r.success.problems, ...problems, ...out.problems], scene: out.scene }

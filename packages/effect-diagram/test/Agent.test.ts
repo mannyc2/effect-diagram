@@ -14,7 +14,6 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import { mermaid as gitgraph } from "effect-diagram/types/gitgraph/mermaid"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Pie } from "effect-diagram/types/pie"
 import { mermaid as pie } from "effect-diagram/types/pie/mermaid"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
@@ -373,14 +372,13 @@ layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(bare, Diagram.register(
   }
 )
 
-const example = Kanban.guide.example as KanbanModel
+const example = Kanban.guide.example as Kanban
 const DOCS = {
   key: "into:column:columns/done",
   label: "Move Write the docs into Done",
   patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }]
 }
-const columnOf = (m: KanbanModel, id: string) =>
-  Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
+const columnOf = (m: Kanban, id: string) => Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
 
 layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAgent at a page", (it) => {
   it.effect("moves lists the states a drag of one part reaches, each with its key, label and patch", () =>
@@ -395,7 +393,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       ])
       // A choice's patch is an edit to send.
       const edited = yield* verbs.edit({ diagram, ops: byPointer.choices[0]?.patch ?? [], reply: "json" })
-      expect([edited.ok, columnOf(edited.diagram as KanbanModel, "docs")]).toEqual([true, "done"])
+      expect([edited.ok, columnOf(edited.diagram as Kanban, "docs")]).toEqual([true, "done"])
       // On a layered drawing a move stays in the part's rank, written as an order rule.
       const flow = "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d"
       const across = yield* verbs.moves({ diagram: flow, part: "b" })

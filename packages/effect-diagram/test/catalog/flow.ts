@@ -16,7 +16,7 @@
 import * as Scene from "effect-diagram/Scene"
 import type * as Flow from "effect-diagram/types/flowchart"
 
-export type Model = Flow.Model_
+export type Model = Flow.Flowchart
 
 export const model: Model = {
   nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],

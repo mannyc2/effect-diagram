@@ -157,7 +157,7 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
       if (found === undefined) return Result.fail([said("unsupported", `no docs page draws ${r.success.type}`)])
       return Result.succeed({
         key: found,
-        diagram: codec(found).diagram,
+        diagram: r.success.diagram,
         model: r.success.model,
         problems: r.success.problems,
         format

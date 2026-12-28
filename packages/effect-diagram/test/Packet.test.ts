@@ -2,7 +2,6 @@ import { expect, layer } from "@effect/vitest"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Packet } from "effect-diagram/types/packet"
-import type { Model_ as Model } from "effect-diagram/types/packet"
 import { mermaid } from "effect-diagram/types/packet/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,9 +14,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Packet, mermaid)
 const reading = td.reading()
-const model = (text: string): Model => reading.succeed(text).model
+const model = (text: string): Packet => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width?: number) => td.drawing().succeedEffect(m, { width })
+const draw = (m: Packet, width?: number) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("Packet", (it) => {
@@ -137,7 +136,7 @@ title UDP
     Effect.gen(function*() {
       // The one-bit field's label is under its row, and reaches past the grid's right edge.
       const fields = [{ id: "a", label: "Data", bits: 31 }, { id: "b", label: "Window", bits: 1 }]
-      const m: Model = { bitWidth: 14, fields }
+      const m: Packet = { bitWidth: 14, fields }
       const wide = (yield* draw(m, 1440)).scene.width
       const { scene } = yield* draw(m, wide - 0.3)
       expect([scene.fit.form, scene.width]).toEqual(["grid", wide - 0.3])

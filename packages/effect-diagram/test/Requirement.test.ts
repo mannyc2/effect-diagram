@@ -1,7 +1,6 @@
 import { expect, layer } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing/text"
 import { RequirementDiagram } from "effect-diagram/types/requirement"
-import type { Model_ as Model } from "effect-diagram/types/requirement"
 import { mermaid } from "effect-diagram/types/requirement/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -13,9 +12,9 @@ import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(RequirementDiagram, mermaid)
-const read = (text: string): Model => td.reading().succeed(text).model
+const read = (text: string): RequirementDiagram => td.reading().succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const draw = (model: RequirementDiagram, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("RequirementDiagram", (it) => {

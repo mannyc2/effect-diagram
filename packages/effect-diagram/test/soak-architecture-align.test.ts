@@ -16,7 +16,6 @@ import type * as Layout from "effect-diagram/Layout"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
-import type { Model_ as ArchitectureModel } from "effect-diagram/types/architecture"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 
@@ -27,7 +26,7 @@ const boxOf = (scene: Scene.Scene, part: string): Scene.Box =>
 describe("the fresh soak's architecture failures, each at its cause", () => {
   describe("layoutHonest: a junction is a dot in the middle of an icon's room", () => {
     // Seed 910009, shrunk: every part's right end aligned, one service and one junction.
-    const ends: ArchitectureModel = {
+    const ends: ArchitectureDiagram = {
       layout: { rules: [{ _tag: "Align", targets: {}, axis: "x", at: "end" }] },
       services: [{ id: "." }],
       junctions: [{ id: ".-2" }],
@@ -51,7 +50,7 @@ describe("the fresh soak's architecture failures, each at its cause", () => {
     it.effect("Mermaid's `align row` (tops) over a service and a junction is said unmet on every engine", () =>
       Effect.gen(function*() {
         for (const engine of ["grid", "layered", "stress"] as const) {
-          const row: ArchitectureModel = {
+          const row: ArchitectureDiagram = {
             layout: { engine, rules: [{ _tag: "Align", targets: ["a", "j"], axis: "y", at: "start" }] },
             services: [{ id: "a", label: "Alpha" }],
             junctions: [{ id: "j" }],
@@ -67,7 +66,7 @@ describe("the fresh soak's architecture failures, each at its cause", () => {
 
     it.effect("a name that is no part here hides neither the rule said unmet nor, from the law, one left unsaid", () =>
       Effect.gen(function*() {
-        const row: ArchitectureModel = {
+        const row: ArchitectureDiagram = {
           layout: { rules: [{ _tag: "Align", targets: ["a", "j", "nowhere"], axis: "y", at: "start" }] },
           services: [{ id: "a", label: "Alpha" }],
           junctions: [{ id: "j" }],

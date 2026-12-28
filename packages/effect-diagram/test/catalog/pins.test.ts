@@ -23,7 +23,7 @@ import * as Drag from "effect-diagram/Drag"
 import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
-import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -32,7 +32,7 @@ import * as Stream from "effect/Stream"
 import { rejects } from "../stage/kit.ts"
 import { isRect } from "../tags.ts"
 
-type Model = Model_
+type Model = Flowchart
 
 const FREE: Model = {
   nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],

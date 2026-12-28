@@ -13,7 +13,6 @@ import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
@@ -67,7 +66,7 @@ describe("the graph kit's Graph.previous", () => {
     edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "d" }],
     groups: [{ id: "g", label: "Group" }],
     layout: { rules: [{ _tag: "Nudge", targets: ["d"], dx: 1 }] }
-  } as unknown as FlowModel
+  } as unknown as Flowchart
 
   it.effect("holds each node's and group's centre in the last scene, in the engine's coordinates, but a nudged node's", () =>
     Effect.gen(function*() {
@@ -205,12 +204,12 @@ describe("a board's edit", () => {
       [["a", "b"], ["a", "c"], ["b", "d"], ["c", "d"], ["d", "e"], ["c", "f"]],
       ([from, to]) => ({ from, to })
     )
-  } as unknown as FlowModel
+  } as unknown as Flowchart
   const after = {
     ...before,
     nodes: [...before.nodes, { id: "y", label: "Step y" }],
     edges: [...before.edges, { from: "a", to: "y" }]
-  } as FlowModel
+  } as Flowchart
   const at = (scene: Scene.Scene) =>
     new Map(Array.map(nodes, (n) => [n.id, scene.points[`nodes/${n.id}`] ?? { x: 0, y: 0 }]))
 

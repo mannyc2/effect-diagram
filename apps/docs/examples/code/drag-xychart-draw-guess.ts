@@ -5,7 +5,7 @@
 // NOAA's measured series beside it.
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import type { Model_ as XyChart } from "effect-diagram/types/xychart"
+import type { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"

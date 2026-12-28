@@ -128,7 +128,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   })
   const length = margin * 2 + n * slot
   const [width, height] = across ? [length, extent + margin] : [extent + margin, length]
-  return Effect.succeed({ ...Scene.empty(width, height), type: "route", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(width, height), marks })
 }
 
 export const Route = Diagram.make(Model, {

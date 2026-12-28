@@ -464,24 +464,33 @@ export const describe: {
   <M>(model: M): <E>(self: Diagram<M, E>) => string
   <M, E>(self: Diagram<M, E>, model: M): string
 }
+/** The span of widths `responsive` covers, and how it draws at each. */
+export interface Widths extends Omit<DrawOptions, "width"> {
+  readonly min: number
+  readonly max: number
+}
+/** A range's drawing, and the width it is drawn from: as `Svg.responsive`, `Responsive` and `Figure` take it. */
+export interface Ranged<M> extends Drawn<M> {
+  readonly from: number
+}
 export const responsive: {
   <M>(
     model: M,
-    options: DrawOptions & { readonly min: number; readonly max: number }
+    options: Widths
   ): <E>(
     self: Diagram<M, E>
   ) => Effect.Effect<
-    ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>,
-    DrawError | Solver.LayoutError,
+    ReadonlyArray<Ranged<M>>,
+    never,
     Text.TextMetrics
   >
   <M, E>(
     self: Diagram<M, E>,
     model: M,
-    options: DrawOptions & { readonly min: number; readonly max: number }
+    options: Widths
   ): Effect.Effect<
-    ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>,
-    DrawError | Solver.LayoutError,
+    ReadonlyArray<Ranged<M>>,
+    never,
     Text.TextMetrics
   >
 }
@@ -489,14 +498,14 @@ export const atWidths: {
   <M, Err, R>(
     model: M,
     widths: Stream.Stream<number, Err, R>,
-    options?: DrawOptions
-  ): <E>(self: Diagram<M, E>) => Stream.Stream<Drawn<M>, Err | DrawError | Solver.LayoutError, R | Text.TextMetrics>
+    options?: Omit<DrawOptions, "width">
+  ): <E>(self: Diagram<M, E>) => Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics>
   <M, E, Err, R>(
     self: Diagram<M, E>,
     model: M,
     widths: Stream.Stream<number, Err, R>,
-    options?: DrawOptions
-  ): Stream.Stream<Drawn<M>, Err | DrawError | Solver.LayoutError, R | Text.TextMetrics>
+    options?: Omit<DrawOptions, "width">
+  ): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics>
 }
 export const toJsonSchema: <M, E>(self: Diagram<M, E>) => JsonSchema.Document<"draft-2020-12">
 export const register: (entries: ReadonlyArray<Any | Mermaid.Codec<any>>) => Layer.Layer<never>
@@ -1026,20 +1035,20 @@ row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is d
 none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
 stays a failure until it is built or the user strikes it.
 
-| Module          | Names                                                                                                                                                                                                        | Why                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `core/Diagram`  | `AnyCodec`, `Choice`, `DragTarget`, `Drawable`, `Members`, `Served`, `Types`, `fields`, `isCodec`, `network`, `prefixes`, `scenes`, `typeOf`, `types`                                                        | Named in the sheets outside the blocks                                                    |
-| `core/Diagram`  | `DragTargetOptions`, `Generated`, `Gesture`, `Join`, `Motion`, `Moving`, `Override`, `Placeless`, `Played`, `Ranged`, `Salvaged`, `SelectOptions`, `Unmarked`, `ValueAxis`, `Widths`, `isDrawable`, `moving` | In no sheet: as built (M0–M5), not reviewed                                               |
-| `core/Mermaid`  | `read`, `write`                                                                                                                                                                                              | Named in the sheets outside the blocks                                                    |
-| `layout/Elk`    | `capabilities`, `layerElkOrBuiltin`, `layerElkWorker`, `planElkThenBuiltin`                                                                                                                                  | Named in the sheets outside the blocks                                                    |
-| `layout/Elk`    | `Api`, `ElkWorker`, `Elk`, `layerBundled`, `layerElk`, `layerSolver`, `layerWorker`                                                                                                                          | In no sheet: as built (M0–M5), not reviewed                                               |
-| `layout/Layout` | `best`, `flowOrder`, `layerBuiltins`, `leastWidth`, `nodeIndex`, `pick`, `quality`, `route`, `ruleAt`, `sizes`, `targetIds`, `visualTrack`                                                                   | Named in the sheets outside the blocks                                                    |
-| `layout/Layout` | `Route`, `SolveAllOptions`, `VisualGraphOptions`, `VisualTrackOptions`, `answerOf`, `builtins`, `capabilitiesOf`, `isBuiltins`, `layerEngine`, `rounded`, `singlePass`, `solveAll`                           | In no sheet: as built (M0–M5), not reviewed                                               |
-| `layout/Layout` | `Asked`, `OWN`, `RULES`, `asked`, `isAlign`, `isGap`, `isGroup`, `isNudge`, `isPin`, `isPort`, `isSize`, `namesOf`, `pointerOf`, `refused`, `renamed`                                                        | A layout rule read in one place, for every package                                        |
-| `render/Assets` | `PinnedHost`, `Pinned`, `WebAddress`, `isPublicAddress`                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Frames` | `isSeekable`, `metrics`                                                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Png`    | `RasterizeOptions`, `faces`, `literalSvg`                                                                                                                                                                    | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Svg`    | `Colour`, `ElementOptions`, `Element`, `containerRules`, `cssVariable`, `elements`, `faceOf`, `fontStack`, `matrix`, `num`, `safeCssValue`, `safeText`                                                       | Named in the sheets outside the blocks                                                    |
-| `render/Video`  | `Format`                                                                                                                                                                                                     | Named in the sheets outside the blocks                                                    |
-| `render/Video`  | `durationOf`                                                                                                                                                                                                 | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Video`  | `makeFfmpeg`                                                                                                                                                                                                 | Internal cross-package encoder constructor used by `packages/cli` (`@stability unstable`) |
+| Module          | Names                                                                                                                                                                                    | Why                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `core/Diagram`  | `AnyCodec`, `Choice`, `DragTarget`, `Drawable`, `Members`, `Served`, `Types`, `fields`, `isCodec`, `network`, `prefixes`, `scenes`, `typeOf`, `types`                                    | Named in the sheets outside the blocks                                                    |
+| `core/Diagram`  | `DragTargetOptions`, `Generated`, `Gesture`, `Join`, `Motion`, `Moving`, `Override`, `Placeless`, `Played`, `Salvaged`, `SelectOptions`, `Unmarked`, `ValueAxis`, `isDrawable`, `moving` | In no sheet: as built (M0–M5), not reviewed                                               |
+| `core/Mermaid`  | `Read`, `Written`, `read`, `write`                                                                                                                                                       | Named in the sheets outside the blocks                                                    |
+| `layout/Elk`    | `capabilities`, `layerElkOrBuiltin`, `layerElkWorker`, `planElkThenBuiltin`                                                                                                              | Named in the sheets outside the blocks                                                    |
+| `layout/Elk`    | `Api`, `ElkWorker`, `Elk`, `layerBundled`, `layerElk`, `layerSolver`, `layerWorker`                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
+| `layout/Layout` | `best`, `flowOrder`, `layerBuiltins`, `leastWidth`, `nodeIndex`, `pick`, `quality`, `route`, `ruleAt`, `sizes`, `targetIds`, `visualTrack`                                               | Named in the sheets outside the blocks                                                    |
+| `layout/Layout` | `Route`, `SolveAllOptions`, `VisualGraphOptions`, `VisualTrackOptions`, `answerOf`, `builtins`, `capabilitiesOf`, `isBuiltins`, `layerEngine`, `rounded`, `singlePass`, `solveAll`       | In no sheet: as built (M0–M5), not reviewed                                               |
+| `layout/Layout` | `Asked`, `OWN`, `RULES`, `asked`, `isAlign`, `isGap`, `isGroup`, `isNudge`, `isPin`, `isPort`, `isSize`, `namesOf`, `pointerOf`, `refused`, `renamed`                                    | A layout rule read in one place, for every package                                        |
+| `render/Assets` | `PinnedHost`, `Pinned`, `WebAddress`, `isPublicAddress`                                                                                                                                  | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Frames` | `isSeekable`, `metrics`                                                                                                                                                                  | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Png`    | `RasterizeOptions`, `faces`, `literalSvg`                                                                                                                                                | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Svg`    | `Colour`, `ElementOptions`, `Element`, `containerRules`, `cssVariable`, `elements`, `faceOf`, `fontStack`, `matrix`, `num`, `safeCssValue`, `safeText`                                   | Named in the sheets outside the blocks                                                    |
+| `render/Video`  | `Format`                                                                                                                                                                                 | Named in the sheets outside the blocks                                                    |
+| `render/Video`  | `durationOf`                                                                                                                                                                             | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Video`  | `makeFfmpeg`                                                                                                                                                                             | Internal cross-package encoder constructor used by `packages/cli` (`@stability unstable`) |

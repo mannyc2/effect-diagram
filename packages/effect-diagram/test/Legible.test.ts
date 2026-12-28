@@ -20,15 +20,11 @@ import * as Scenes from "../../scene/src/internal/scene/scene.ts"
 import venn from "./corpus/venn-docs.json" with { type: "json" }
 import { isText } from "./tags.ts"
 
-const all: ReadonlyArray<Diagram.Any> = Array.map(types, (codec) => codec.diagram)
 const draw = (text: string, width?: number) => {
   const read = Mermaid.read(types)(text)
-  const diagram = Result.isSuccess(read)
-    ? Option.getOrUndefined(Array.findFirst(all, (d) => d.name === read.success.type))
-    : undefined
-  if (diagram === undefined || Result.isFailure(read)) throw new Error(`not read: ${text}`)
+  if (Result.isFailure(read)) throw new Error(`not read: ${text}`)
   return Effect.provideService(
-    Diagram.drawUnknown(diagram, read.success.model, { width }),
+    Diagram.drawUnknown(read.success.diagram, read.success.model, { width }),
     Text.TextMetrics,
     Text.metricsBuiltin
   )

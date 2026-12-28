@@ -31,4 +31,5 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "TreeView", title: "Tree view" }).check(Part.acyclic("entries", "parent")))()
 
 export interface TreeView extends M.Of<typeof _Model> {}
+export type Entry = typeof Entry.Type
 export const Model: Schema.Codec<TreeView, unknown> = _Model

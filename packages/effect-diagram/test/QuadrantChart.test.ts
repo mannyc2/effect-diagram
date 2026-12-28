@@ -9,7 +9,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
-import type { Model_ as Model } from "effect-diagram/types/quadrant"
 import { mermaid } from "effect-diagram/types/quadrant/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -23,11 +22,11 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(QuadrantChart, mermaid)
 const read = td.reading().succeed
 const write = td.writing().succeed
-const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const draw = (model: QuadrantChart, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
 const models = Array.map(docs, (text) => read(text).model)
-const two: Model = { points: [{ label: "a", x: 0.25, y: 0.75 }, { label: "b", x: 0.75, y: 0.25 }] }
+const two: QuadrantChart = { points: [{ label: "a", x: 0.25, y: 0.75 }, { label: "b", x: 0.75, y: 0.25 }] }
 
 layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
   it.effect("passes every law, on its own models and the corpus's", () =>
@@ -78,7 +77,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
   it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {
     const second = models[2]
     assertDefined(second)
-    const model: Model = {
+    const model: QuadrantChart = {
       ...second,
       title: "A \"quoted\" title",
       xAxis: { low: "title is a keyword", high: "x" },
@@ -116,7 +115,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
 
   it.effect("checks for nothing to draw, a class not defined (with the nearest as a fix) and colours", () =>
     Effect.gen(function*() {
-      const at = (m: Model) =>
+      const at = (m: QuadrantChart) =>
         draw(m).pipe(
           Effect.map((d) =>
             Array.map(
@@ -169,7 +168,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
     Effect.gen(function*() {
       // The docs' types by lines and documented examples: at 390 px the names wrap to two lines, and with every name at
       // its tile's top, Flowchart's label (a point on the top edge) and Git graph's met them.
-      const docs: Model = {
+      const docs: QuadrantChart = {
         title: "Lines of code against documented examples",
         xAxis: { low: "Fewer lines", high: "More lines" },
         yAxis: { low: "Fewer examples", high: "More examples" },
@@ -190,7 +189,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       }
       // The twelve most populous countries by GDP per head and life expectancy (quadrant-life-gdp): the bottom-left
       // tile has Nigeria on its bottom edge and India, Pakistan and Ethiopia near its top, so its name takes the middle.
-      const countries: Model = {
+      const countries: QuadrantChart = {
         title: "Life expectancy and GDP per head, 2022",
         xAxis: { low: "Lower GDP per head", high: "Higher" },
         yAxis: { low: "Shorter lives", high: "Longer lives" },
@@ -229,7 +228,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       // wider, Nigeria's label still meets that name at 390 px, and the overlap is said). No label covers a name; in the
       // docs' model no dot does either, and in the countries' the middle leaves only Pakistan's dot at its name's edge,
       // the best of the places (a dot on a word counts half what a word on a word does).
-      const builtin = (model: Model, width: number) =>
+      const builtin = (model: QuadrantChart, width: number) =>
         draw(model, width).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
       const cases = [
         [docs, draw, ["top", "bottom", "bottom", "top"], ["#label", ""]],
@@ -270,7 +269,8 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
 
   it.effect("sizes the chart and nudges a point with layout rules", () =>
     Effect.gen(function*() {
-      const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ ...two, layout: { rules: r } })
+      const rules = (...r: NonNullable<NonNullable<QuadrantChart["layout"]>["rules"]>) =>
+        draw({ ...two, layout: { rules: r } })
       const sized = (yield* rules({ _tag: "Size", targets: ["quadrantChart"], width: 300, height: 200 })).scene
       expect([sized.width, sized.height]).toEqual([300, 200])
       // A rule for each side is one rule for both.
@@ -325,7 +325,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
        * A drag of point a pressed at `from` on `model` drawn as `scene`, moved by `step` `n` times, every render
        * landed: the keys its spec reaches, and the numbers a drop sets, in the patch's order.
        */
-      const dragged = (model: Model, scene: Scene.Scene, from: Scene.Point, step: Scene.Point, n: number) =>
+      const dragged = (model: QuadrantChart, scene: Scene.Scene, from: Scene.Point, step: Scene.Point, n: number) =>
         Effect.scoped(Effect.gen(function*() {
           const session = yield* Drag.start(DragTarget.make(QuadrantChart), {
             state: model,
@@ -346,7 +346,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
           }
           return { keys, gesture: Option.map(dropped, (c) => c.gesture), x: of("x"), y: of("y") }
         }))
-      const model: Model = { points: [{ label: "a", x: 0.3, y: 0.4 }, { label: "b", x: 0.7, y: 0.6 }] }
+      const model: QuadrantChart = { points: [{ label: "a", x: 0.3, y: 0.4 }, { label: "b", x: 0.7, y: 0.6 }] }
       const { scene } = yield* draw(model, 768)
       const dot = box(scene, "points/a")
       const at = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
@@ -365,7 +365,7 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       const far = yield* dragged(model, scene, at, { x: 100, y: -100 }, 20)
       expect([far.x, far.y]).toEqual([1, 1])
       // A point at the corner reads its slopes nudged back into the chart, not past its edge where nothing moves.
-      const edged: Model = { points: [{ label: "a", x: 1, y: 1 }, { label: "b", x: 0.5, y: 0.5 }] }
+      const edged: QuadrantChart = { points: [{ label: "a", x: 1, y: 1 }, { label: "b", x: 0.5, y: 0.5 }] }
       const edgedScene = (yield* draw(edged, 768)).scene
       const ea = box(edgedScene, "points/a")
       const eb = box(edgedScene, "points/b")

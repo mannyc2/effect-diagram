@@ -22,9 +22,7 @@ import type * as Board from "effect-diagram/Board"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Mindmap } from "effect-diagram/types/mindmap"
-import type { Model_ as MindModel } from "effect-diagram/types/mindmap"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -60,7 +58,7 @@ const release = {
     { id: "keys", name: "Keyboard drag", column: "doing" },
     { id: "import", name: "Mermaid import", column: "done" }
   ]
-} as KanbanModel
+} as Kanban
 
 /** A press at `from`, then `steps` moves to `to`, a frame after each, as a hand drags: the part stays held. */
 const hold = <M>(t: TestBoard.TestBoard<M>, from: Scene.Point, to: Scene.Point, steps: number) =>
@@ -151,7 +149,7 @@ const launchPlan = {
     { id: "dates", label: "Dates", parent: "launch", shape: "rounded" },
     { id: "beta", label: "Beta in May", parent: "dates", shape: "rounded" }
   ]
-} as MindModel
+} as Mindmap
 
 const escaped = (s: string) =>
   String.replaceAll(String.replaceAll(String.replaceAll(s, "&", "&amp;"), "<", "&lt;"), "\"", "&quot;")

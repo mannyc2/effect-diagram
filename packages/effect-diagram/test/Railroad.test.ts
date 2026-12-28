@@ -4,7 +4,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { Railroad } from "effect-diagram/types/railroad"
-import type { Model_ as Model } from "effect-diagram/types/railroad"
 import { mermaid } from "effect-diagram/types/railroad/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,9 +16,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Railroad, mermaid)
 const reading = td.reading()
-const model = (text: string): Model => reading.succeed(text).model
+const model = (text: string): Railroad => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width?: number) => td.drawing().succeedEffect(m, { width })
+const draw = (m: Railroad, width?: number) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 const t = (value: string) => ({ type: "terminal", value })
 const nt = (name: string) => ({ type: "nonterminal", name })

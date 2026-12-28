@@ -27,7 +27,7 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
 /** One bar series on a value axis from 0 to 100: Q1 at 20, Q2 at 50. */
-const chart: Xy.Model_ = {
+const chart: Xy.XyChart = {
   series: [{ kind: "bar" }],
   rows: [{ label: "Q1", values: [20] }, { label: "Q2", values: [50] }],
   y: { min: 0, max: 100 }
@@ -59,7 +59,7 @@ const landedValues = <M>(
 
 /** A stand-in for the chart's own drag of Q1, from 20 a step of 5, broken as `broken` says. */
 const brokenQ1 =
-  (broken: { readonly precision?: number; readonly bounds: boolean }): Diagram.Override<Xy.Model_> => () =>
+  (broken: { readonly precision?: number; readonly bounds: boolean }): Diagram.Override<Xy.XyChart> => () =>
     DragTarget.valueSpec(
       [{ path: "/rows/Q1/values/0", value: 20, step: 5, ...(broken.bounds ? { min: 0, max: 100 } : {}) }],
       ([v = 20]) => `Set Q1 to ${v}`,
@@ -80,7 +80,7 @@ layer(Testing.TestTextMetrics.layer())("DragTarget.valueSpec", (it) => {
       expect(bar.y).toBeCloseTo(base - 20 * unit, 9)
       const top = { x: bar.x + bar.width / 2, y: bar.y }
       const path = walk(top, { x: top.x, y: base - 33.333 * unit })
-      const value = (target: Diagram.DragTarget<Xy.Model_>) =>
+      const value = (target: Diagram.DragTarget<Xy.XyChart>) =>
         Effect.map(landedValues(target, chart, scene, "rows/Q1", path), Option.map(([v]) => v))
       const ANSWER = Option.some(33.33)
       expect(yield* value(DragTarget.make(XyChart))).toEqual(ANSWER)
@@ -101,7 +101,7 @@ layer(Testing.TestTextMetrics.layer())("DragTarget.valueSpec", (it) => {
       const base = tall.y + tall.height
       const unit = tall.height / 50
       const top = { x: bar.x + bar.width / 2, y: bar.y }
-      const held = (drag?: Diagram.Override<Xy.Model_>) =>
+      const held = (drag?: Diagram.Override<Xy.XyChart>) =>
         Effect.gen(function*() {
           const target = DragTarget.make(XyChart, { drag })
           return {
@@ -122,13 +122,13 @@ layer(Testing.TestTextMetrics.layer())("DragTarget.valueSpec", (it) => {
 
   it.effect("a quadrant chart's point stays in [0, 1], a twentieth a key", () =>
     Effect.gen(function*() {
-      const points: Quadrant.Model_ = {
+      const points: Quadrant.QuadrantChart = {
         points: [{ label: "Docs", x: 0.2, y: 0.8 }, { label: "Corner", x: 1, y: 0 }]
       }
       const { scene } = yield* Diagram.draw(QuadrantChart, points, { width: 480 })
       const docs = boxOf(scene, "points/Docs")
       const from = { x: docs.x + docs.width / 2, y: docs.y + docs.height / 2 }
-      const held = (drag?: Diagram.Override<Quadrant.Model_>) =>
+      const held = (drag?: Diagram.Override<Quadrant.QuadrantChart>) =>
         Effect.gen(function*() {
           const keysOf = (id: string) =>
             Array.map(DragTarget.moves(QuadrantChart, points, scene, { collection: "points", id }, { drag }), (c) =>
@@ -153,7 +153,7 @@ layer(Testing.TestTextMetrics.layer())("DragTarget.valueSpec", (it) => {
       }
       expect(yield* held()).toEqual(ANSWER)
       // Broken: the point's drag with no bounds, which steps past the corner and leaves the plot.
-      const unbounded: Diagram.Override<Quadrant.Model_> = (_, model, part) => {
+      const unbounded: Diagram.Override<Quadrant.QuadrantChart> = (_, model, part) => {
         const p = Option.getOrElse(
           Array.findFirst(model.points, (q) =>
             q.label === part.id),
@@ -175,7 +175,7 @@ layer(Testing.TestTextMetrics.layer())("DragTarget.valueSpec", (it) => {
     Effect.gen(function*() {
       // A drop puts Docs, at 0.31234 across and 0.1234 up, on the quadrant's thousandths: 0.312 and 0.123. A key moves
       // it a twentieth from there: 0.262 or 0.362 across, 0.073 or 0.173 up, each offered as its drop lands it.
-      const points: Quadrant.Model_ = { points: [{ label: "Docs", x: 0.31234, y: 0.1234 }] }
+      const points: Quadrant.QuadrantChart = { points: [{ label: "Docs", x: 0.31234, y: 0.1234 }] }
       const quadrant = yield* Diagram.draw(QuadrantChart, points, { width: 480 })
       const docs = { collection: "points", id: "Docs" }
       const valued = (c: Diagram.Choice) => [c.key, ...Array.map(c.patch, (op) => ("value" in op ? op.value : op.op))]
@@ -196,7 +196,7 @@ layer(Testing.TestTextMetrics.layer())("DragTarget.valueSpec", (it) => {
       }))
       expect(landed).toEqual([[0.312, 0.173]])
       // Q1 at 20.123 drops to the chart's hundredths, 20.12; a key moves it a step of 5: 15.12 or 25.12.
-      const bar: Xy.Model_ = { ...chart, rows: [{ label: "Q1", values: [20.123] }, { label: "Q2", values: [50] }] }
+      const bar: Xy.XyChart = { ...chart, rows: [{ label: "Q1", values: [20.123] }, { label: "Q2", values: [50] }] }
       const xy = yield* Diagram.draw(XyChart, bar, { width: 480 })
       expect(Array.map(DragTarget.moves(XyChart, bar, xy.scene, q1), valued)).toEqual([
         ["value:15.12", 15.12],

@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Ishikawa as Model_ } from "./model.ts"
+
+/** The model `Ishikawa` draws. */
+export type Ishikawa = typeof Model.Type
 
 export const Ishikawa = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

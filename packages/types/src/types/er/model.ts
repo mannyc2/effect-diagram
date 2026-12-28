@@ -58,4 +58,9 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "ErDiagram", title: "Entity-relationship diagram" }).check(Part.acyclic("frames", "parent")))()
 
 export interface ErDiagram extends M.Of<typeof _Model> {}
+export type Cardinality = typeof Cardinality.Type
+export type Attribute = typeof Attribute.Type
+export type Entity = typeof Entity.Type
+export type Relationship = typeof Relationship.Type
+export type Frame = typeof Frame.Type
 export const Model: Schema.Codec<ErDiagram, unknown> = _Model

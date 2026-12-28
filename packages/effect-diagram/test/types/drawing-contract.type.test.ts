@@ -20,7 +20,7 @@ interface Slider {
   readonly value: number
 }
 
-type Model = Flow.Model_
+type Model = Flow.Flowchart
 
 /** A check compiles; it never runs. */
 const holds = (...checks: ReadonlyArray<(...args: never) => unknown>) =>

@@ -7,7 +7,6 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Pie } from "effect-diagram/types/pie"
-import type { Model_ as Model } from "effect-diagram/types/pie"
 import { mermaid } from "effect-diagram/types/pie/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -22,7 +21,7 @@ const td = new TestDiagram.Asserts(Pie, mermaid)
 const reading = td.reading()
 const read = reading.succeed
 const write = td.writing().succeed
-const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const draw = (model: Pie, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
 const corpus = [...docs, ...real]
@@ -93,7 +92,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
   })
 
   it("writes a ring, the shares' place and the legend's back as config", () => {
-    const model: Model = { ring: 0.5, labelAt: 0.6, legend: "bottom", slices: [{ label: "a \"b\"", value: 1 }] }
+    const model: Pie = { ring: 0.5, labelAt: 0.6, legend: "bottom", slices: [{ label: "a \"b\"", value: 1 }] }
     const { text } = write(model)
     expect(text).toContain("donutHole: 0.5")
     expect(read(text).model).toEqual(model)
@@ -187,7 +186,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
     Effect.gen(function*() {
       const slices = [{ label: "a", value: 3 }, { label: "b", value: 2 }]
       const plain = (yield* draw({ slices })).scene
-      const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ slices, layout: { rules: r } })
+      const rules = (...r: NonNullable<NonNullable<Pie["layout"]>["rules"]>) => draw({ slices, layout: { rules: r } })
       const sized = (yield* rules({ _tag: "Size", targets: ["pie"], width: 160 })).scene
       expect(2 * radius(sized, "slices/a")).toBeCloseTo(160, 6)
       expect(2 * radius(plain, "slices/a")).not.toBeCloseTo(160, 0)
@@ -298,7 +297,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
 
   it.effect("drags a slice's value: the drag solves it under the pointer, and a drop sets it", () =>
     Effect.gen(function*() {
-      const model: Model = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
+      const model: Pie = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
       const { scene } = yield* draw(model, 768)
       const part = { collection: "slices", id: "a" }
       const value = DragTarget.generate(Pie, model, scene, part).value
@@ -340,7 +339,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const less = Option.getOrThrow(yield* dropped({ x: -8, y: -8 }, 30))
       expect(less.value >= 0 && less.value < 30, `${less.value}`).toBe(true)
       // A value near the top of the doubles keeps its states finite: no hundredths to round to there.
-      const huge: Model = { slices: [{ label: "a", value: 1e307 }, { label: "b", value: 1 }] }
+      const huge: Pie = { slices: [{ label: "a", value: 1e307 }, { label: "b", value: 1 }] }
       const hugeScene = (yield* draw(huge, 768)).scene
       const hugeValue = DragTarget.generate(Pie, huge, hugeScene, part).value
       assertDefined(hugeValue)
@@ -353,7 +352,7 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
     Effect.gen(function*() {
       // The slices come to 30 + 70 = 100, so a drag sets one to 100 × 100 = 10,000 at most: 10,000 of 10,070 is 99.3%
       // of the pie. The Schema takes any value from 0 up, so it is the drag's target that refuses one past that.
-      const model: Model = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
+      const model: Pie = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
       const { scene } = yield* draw(model, 768)
       const target = DragTarget.make(Pie)
       const set = (value: number): Diagram.Choice => ({

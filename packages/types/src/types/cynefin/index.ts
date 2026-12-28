@@ -19,7 +19,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Cynefin as Model_ } from "./model.ts"
+
+/** The model `Cynefin` draws. */
+export type Cynefin = typeof Model.Type
 
 export const Cynefin = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

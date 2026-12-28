@@ -2,7 +2,6 @@ import { expect, layer } from "@effect/vitest"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { BlockDiagram } from "effect-diagram/types/block"
-import type { Model_ as Model } from "effect-diagram/types/block"
 import { mermaid } from "effect-diagram/types/block/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -14,9 +13,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(BlockDiagram, mermaid)
 const reading = td.reading()
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): BlockDiagram => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
+const draw = (model: BlockDiagram, width = 1440, layout?: BlockDiagram["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
 const boxOf = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
@@ -222,7 +221,7 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
 
 layer(Testing.TestTextMetrics.layer())("BlockDiagram: written as Mermaid", (it) => {
   it("writes a group with no id under one of its own, and says so", () => {
-    const nameless: Model = {
+    const nameless: BlockDiagram = {
       blocks: [{ id: "group-1" }, { kind: "group", label: "Work" }, { kind: "group" }],
       edges: []
     }
@@ -254,7 +253,7 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram: written as Mermaid", (it) 
   it("keeps an arrow's one space, which is no words, and names an arrow with no label by its id, as it is drawn", () => {
     const model = read("block\n  down<[\" \"]>(down)")
     expect(model.blocks).toEqual([{ id: "down", label: " ", points: ["down"] }])
-    const plain: Model = { blocks: [{ id: "down", points: ["down"] }], edges: [] }
+    const plain: BlockDiagram = { blocks: [{ id: "down", points: ["down"] }], edges: [] }
     expect(write(plain).text).toBe("block\n  down<[\"down\"]>(down)\n")
     expect(read(write(plain).text)).toEqual(plain)
   })
@@ -264,7 +263,7 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram: written as Mermaid", (it) 
     const written = write(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
-    const odd: Model = {
+    const odd: BlockDiagram = {
       blocks: [{ id: "a", label: "a&b \"q\"", shape: "trap-t", span: 2 }, { id: "b", points: [] }],
       edges: [{ from: "a", to: "b", head: "none", tail: "arrow", line: "thick", label: "both ways" }]
     }

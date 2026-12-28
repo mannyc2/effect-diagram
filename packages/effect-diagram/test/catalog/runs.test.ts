@@ -24,12 +24,12 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing/text"
-import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
-type Model = SequenceModel
+type Model = Sequence
 
 const MODEL: Model = Sequence.guide.example
 const ALT: Part.Ref = { collection: "steps", id: "alt1" }

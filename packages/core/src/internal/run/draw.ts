@@ -274,10 +274,49 @@ interface Painted<M> {
   readonly visual: Visual.Visual | undefined
 }
 
+/** A model's own words in a field every built-in model has, a blank being none (`Part` would bring a page its Schema). */
+const ownText = (model: unknown, field: "title" | "description"): string | undefined =>
+  Predicate.hasProperty(model, field) && typeof model[field] === "string" && /\S/.test(model[field])
+    ? model[field]
+    : undefined
+
+/** What a drawing of a model says of itself in words: the model's own `description`, else its type's (`describe`). */
+export const wordsOf = <M>(self: Pick<Drawable<M>, "describe">, model: M): string =>
+  ownText(model, "description") ?? self.describe?.(model) ?? ""
+
+/** What a throw said of itself. */
+const reasonOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown))
+
 /**
- * The fitted scene painted in the look, its text made to read on authors' colours (`legible`), what SVG cannot draw left
- * out (`inRange`), with every problem found on the way: the type's lint, the layout's, fitting's, the look's, each mark
- * left out, each label overlap the drawing leaves, and each text that does not read. The painting is told to `sink`.
+ * The scene with its type, its title and its words, each the drawing's own where it gave one: else the type's name, the
+ * model's `title` and `wordsOf`. So a type says its words once, in `describe`, and every drawing of it carries them. A
+ * `describe` that throws costs its drawing the words, with a problem that says so, and nothing else.
+ */
+export const named = <M>(
+  self: Drawable<M>,
+  model: M,
+  scene: Scene.Scene
+): readonly [Scene.Scene, ReadonlyArray<Problem.Problem>] => {
+  const words = scene.description === "" ? Result.try(() => wordsOf(self, model)) : Result.succeed(scene.description)
+  return [
+    {
+      ...scene,
+      type: scene.type === "" || scene.type === "empty" ? self.name : scene.type,
+      title: scene.title === "" ? ownText(model, "title") ?? "" : scene.title,
+      description: Result.getOrElse(words, () => "")
+    },
+    Result.match(words, {
+      onSuccess: () => [],
+      onFailure: (e) => [Problem.make("omitted", "", `the ${self.name} \`describe\` threw: ${reasonOf(e)}`)]
+    })
+  ]
+}
+
+/**
+ * The fitted scene named (`named`) and painted in the look, its text made to read on authors' colours (`legible`), what
+ * SVG cannot draw left out (`inRange`), with every problem found on the way: the type's lint, the layout's, fitting's,
+ * the look's, words that threw, each mark left out, each label overlap the drawing leaves, and each text that does not
+ * read. The painting is told to `sink`.
  *
  * A type's visual is prepared again under the painted scene emptied of marks, over the attempt's preparation (whose kept
  * subtrees it reuses). The type painted its marks as the draw paints them, so it prepares to the painted scene; where the
@@ -293,8 +332,9 @@ const painted = <M>(
   Effect.suspend(() => {
     const { look, measure, style } = p.attempt
     const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
+    const [whole, unsaid] = named(self, model, fitted)
     // The look's rules first: a width or dash they set can be past SVG's range too.
-    const [held, lost] = inRange(Look.paint(fitted, style, look, draws, sink))
+    const [held, lost] = inRange(Look.paint(whole, style, look, draws, sink))
     const [scene, legible] = Scene.legible(Scene.repaint(held, look), look, sink)
     const overlaps = Scene.overlaps(scene, sink)
     const problems = [
@@ -302,6 +342,7 @@ const painted = <M>(
       ...scene.layout,
       ...scene.fit.problems,
       ...Look.unhonored(style, self.name, draws, p.ownRules, p.scoped, fitted.marks),
+      ...unsaid,
       ...lost,
       ...overlaps
     ]
@@ -351,8 +392,7 @@ export const spanned = (type: string, width: number | undefined) => <M, E, R>(dr
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no caller fails. */
 const failed = <M>(name: string, model: M, width: number | undefined, code: Problem.Code, why: unknown): Drawn<M> => {
-  const said = why instanceof Error ? why.message : String(why)
-  const message = `the ${name} drawing ${code === "omitted" ? "threw" : "ran past its units of work"}: ${said}`
+  const message = `the ${name} drawing ${code === "omitted" ? "threw" : "ran past its units of work"}: ${reasonOf(why)}`
   const scene = { ...Scene.empty(width ?? 0, 0), type: name }
   return drawnOf(model, scene, [Problem.make(code, "", message, { severity: "error" })])
 }

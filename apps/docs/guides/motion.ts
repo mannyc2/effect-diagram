@@ -29,7 +29,7 @@ const reelSections = (read: (file: string) => string): ReadonlyArray<Page.Block>
       "`Story.drawAll(story)` draws every entry in order and gives an array of drawings, each with its " +
       "`model`, its `scene` and its `prepared` visual; `Story.compile(story)` plays them all on one timeline " +
       "with no script at all. A function given to `step` says the model type it returns " +
-      "(`(m: Model_): Model_ =>`), so the object it builds is checked as a model."
+      "(`(m: Flowchart): Flowchart =>`), so the object it builds is checked as a model."
   ),
   text(
     "reel-script",

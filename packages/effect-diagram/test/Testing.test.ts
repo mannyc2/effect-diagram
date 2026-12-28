@@ -11,9 +11,7 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import type { Flowchart as FlowchartModel } from "effect-diagram/types/flowchart/model"
 import { Pie } from "effect-diagram/types/pie"
-import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import { Sequence } from "effect-diagram/types/sequence"
-import type { Model_ as SequenceModel } from "effect-diagram/types/sequence"
 import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -42,9 +40,9 @@ const flow = read(
   flowchart as Mermaid.Codec<FlowchartModel>,
   "flowchart TD\n  a[Start] --> b{Ok?}\n  b -->|yes| c[Done]\n  b -->|no| a"
 )
-const pie: PieModel = { slices: [{ label: "a", value: 1 }, { label: "b", value: 2 }, { label: "c", value: 3 }] }
+const pie: Pie = { slices: [{ label: "a", value: 1 }, { label: "b", value: 2 }, { label: "c", value: 3 }] }
 const talk = read(
-  sequence as Mermaid.Codec<SequenceModel>,
+  sequence as Mermaid.Codec<Sequence>,
   "sequenceDiagram\n  Alice->>Bob: Hi\n  Bob-->>Alice: Hello\n  Note over Alice: thinks\n  Alice->>Bob: Bye"
 )
 

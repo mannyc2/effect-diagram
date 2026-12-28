@@ -202,15 +202,12 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   }
   return Effect.succeed({
     ...Scene.empty(Math.min(W, Math.max(extent, x) + margin), y + type.caption.line + margin),
-    type: "periodic",
-    title: model.title ?? "",
-    description: describe(model),
     marks,
     palette
   })
 }
 
-/** The table in words: the drawing's description, and what `Diagram.describe` says of a model (a card's alt). */
+/** The table in words, which its drawing carries as its description. */
 const describe = (model: Model): string => {
   const counts = Array.map(
     model.categories,

@@ -24,7 +24,6 @@ import * as BoardView from "effect-diagram/BoardView"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -44,7 +43,7 @@ const { $is: isEvent } = /*#__PURE__*/ Data.taggedEnum<Board.Event>()
 const isEdited = /*#__PURE__*/ isEvent("Edited")
 const isRefused = /*#__PURE__*/ isEvent("Refused")
 
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -78,13 +77,13 @@ interface Dropped {
  */
 const carried = (
   to: (card: Scene.Box, done: Scene.Box) => Scene.Point,
-  options?: Board.Options<KanbanModel>
+  options?: Board.Options<Kanban>
 ) =>
   Effect.gen(function*() {
     const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640, ...options })
     const adapter = recorded.board.viewAdapter
     const given: Array<string> = []
-    const recording: Board.ViewAdapter<KanbanModel> = {
+    const recording: Board.ViewAdapter<Kanban> = {
       ...adapter,
       dispatch: (input) => Effect.andThen(Effect.sync(() => given.push(input._tag)), adapter.dispatch(input))
     }

@@ -52,8 +52,8 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
-import { Flowchart, type Model_ as FlowModel } from "effect-diagram/types/flowchart"
-import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -61,7 +61,7 @@ import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { isText } from "../tags.ts"
 
-const FLOW: FlowModel = {
+const FLOW: Flowchart = {
   nodes: Array.map(["a", "b", "c", "d"], (id) => ({ id, label: String.toUpperCase(id) })),
   edges: [
     { from: "a", to: "b", label: "1" },
@@ -74,7 +74,7 @@ const FLOW: FlowModel = {
 }
 
 /** A sequence whose first and third messages join web to api. */
-const SEQ: SequenceModel = {
+const SEQ: Sequence = {
   participants: [{ id: "web", label: "Web" }, { id: "api", label: "API" }],
   steps: [
     { type: "message", from: "web", to: "api", text: "A" },
@@ -113,7 +113,7 @@ const ORDERS = [
 ] as const
 
 /** A move offered `part` in `model` drawn as `scene`, by its key. */
-const offered = (model: FlowModel, scene: Scene.Scene, part: string, key: string) =>
+const offered = (model: Flowchart, scene: Scene.Scene, part: string, key: string) =>
   Option.flatMap(
     Part.fromKey(part),
     (ref) => Array.findFirst(DragTarget.moves(Flowchart, model, scene, ref), (c) => c.key === key)
@@ -124,7 +124,7 @@ const offered = (model: FlowModel, scene: Scene.Scene, part: string, key: string
  * key the first gave it once drawn, the two chained from the start, the held key, its words in the chain's drawing,
  * and whether `Drag.targetOf` finds the grabbed end there.
  */
-const chains = (target: Diagram.DragTarget<FlowModel>) =>
+const chains = (target: Diagram.DragTarget<Flowchart>) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Flowchart, FLOW)
     return yield* Effect.forEach(CHAINS, ([part, first, then]) =>
@@ -159,7 +159,7 @@ const OTHER_FIRST: Diagram.Choice = {
 }
 
 /** The page's choice worked through `target`: the held key and its words in the choice's drawing. */
-const otherFirst = (target: Diagram.DragTarget<FlowModel>) =>
+const otherFirst = (target: Diagram.DragTarget<Flowchart>) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Flowchart, FLOW)
     const held = target.heldAfter?.("edges/c->a", OTHER_FIRST, endOf("end:to"), FLOW) ?? "edges/c->a"
@@ -168,7 +168,7 @@ const otherFirst = (target: Diagram.DragTarget<FlowModel>) =>
   })
 
 /** Each message pressed by its body, each order move it reaches that the model takes, worked through `target`. */
-const orders = (target: Diagram.DragTarget<SequenceModel>) =>
+const orders = (target: Diagram.DragTarget<Sequence>) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Sequence, SEQ)
     const rows: Array<ReadonlyArray<unknown>> = []

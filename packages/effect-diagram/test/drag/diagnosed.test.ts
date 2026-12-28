@@ -60,8 +60,7 @@ import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
-import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -637,7 +636,7 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
       { id: "keys", name: "Keyboard drag", column: "doing" },
       { id: "import", name: "Mermaid import", column: "done" }
     ]
-  } as KanbanModel
+  } as Kanban
   /**
    * Drawn at width 640, Done's lane runs from (436, 28) to (636, 160), its heading from (452, 39.3) to (480, 56.1).
    * Share link is pressed at (77, 94), inside its words (its main mark), so the pointer is the held point. Its drag, as
@@ -657,8 +656,8 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
       Effect.gen(function*() {
         const { scene } = yield* Diagram.drawTotal(Kanban, release, { width: 640 })
         const into = moveOf(Kanban, release, scene, ["cards", "share"], "into:column:columns/done")
-        const stay = Drag.fixed<KanbanModel, Diagram.Choice>(STAY, { guess: { x: 77, y: 94 } })
-        const zone = Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", into, { in: "start" })
+        const stay = Drag.fixed<Kanban, Diagram.Choice>(STAY, { guess: { x: 77, y: 94 } })
+        const zone = Drag.dropTarget<Kanban, Diagram.Choice>("columns/done", into, { in: "start" })
         const spec = Drag.whenFar(Drag.closest([stay, zone]), stay, { gapIn: 40, gapOut: 48 })
         const path = stepsTo({ x: 77, y: 94 }, { x: 536, y: 94 }, 6)
         expect(yield* shownAlong(DragTarget.make(Kanban), release, scene, "cards/share", spec, path)).toEqual([
@@ -671,7 +670,7 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
 
 describe("NESTED_HOLDS: of two drop zones that hold the pointer, one inside the other, the smaller takes it", () => {
   /** Hello in no block, then outer holding Pay, inner (holding Check), the else and Done. */
-  const nested: SequenceModel = {
+  const nested: Sequence = {
     participants: [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
     steps: [
       { type: "message", id: "hello", from: "web", to: "api", text: "Hello" },
@@ -702,9 +701,9 @@ describe("NESTED_HOLDS: of two drop zones that hold the pointer, one inside the 
         const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
         const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
         const spec = Drag.closest([
-          Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: { x: 113.95, y: 121 } }),
-          Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/outer", outer, { in: "start" }),
-          Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/inner", inner, { in: "start" })
+          Drag.fixed<Sequence, Diagram.Choice>(STAY, { guess: { x: 113.95, y: 121 } }),
+          Drag.dropTarget<Sequence, Diagram.Choice>("steps/outer", outer, { in: "start" }),
+          Drag.dropTarget<Sequence, Diagram.Choice>("steps/inner", inner, { in: "start" })
         ])
         const path = stepsTo({ x: 113.95, y: 121 }, { x: 200, y: 300 }, 6)
         expect(yield* shownAlong(target, nested, scene, "steps/hello", spec, path)).toEqual([

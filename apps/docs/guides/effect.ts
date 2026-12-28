@@ -97,10 +97,11 @@ export const guide: Guide = {
         section("layers", "Fonts and measurement are Layers"),
         text(
           "layers-what",
-          "A drawing asks for `TextMetrics` and never names a font. Whoever runs it provides one: Geist's own glyph " +
-            "tables (`Text.layerTables` over the fonts the package ships), the test font that gives every " +
-            "character one width (`Testing.fixedText`), or a browser's canvas on a page (`Text.layerCanvas`). The " +
-            "program is the same value whichever Layer runs it."
+          "A drawing asks for `TextMetrics` and never names a font file: its look names the family. Whoever runs it " +
+            "provides the measure: Geist's own glyph tables (`Text.layerTables` over the fonts the package ships), " +
+            "fonts of your own (`FontFiles.layer` reads their files, `FontFiles.layerBytes` takes their bytes), the " +
+            "test font that gives every character one width (`Testing.fixedText`), or a browser's canvas on a page " +
+            "(`Text.layerCanvas`). The program is the same value whichever Layer runs it."
         ),
         shows("fonts", "effect-layers-fonts"),
         section("spans", "Drawing in Effect's devtools"),

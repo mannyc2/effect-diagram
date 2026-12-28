@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { StateDiagram as Model_ } from "./model.ts"
+
+/** The model `StateDiagram` draws. */
+export type StateDiagram = typeof Model.Type
 
 export const StateDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

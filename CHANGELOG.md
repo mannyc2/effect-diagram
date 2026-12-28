@@ -33,7 +33,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours,
   and no longer of one that the solver honours where only the built-in engine of that name does not.
   An answer with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's
-  name.
+  name, and one that lacks a list (`{ error: "busy" }`) by that list's, so a plan goes on to its next solver.
   Drawings under ELK change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
   `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page

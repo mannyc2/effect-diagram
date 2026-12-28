@@ -249,6 +249,91 @@ const fitted = (s: S.Sheet, name: string, set: Setting, [width, height]: S.At, u
   return label && { ...label, valued: room > 0 }
 }
 
+/** What the cells are drawn with: `fmt` writes a value, and `side` is what a section keeps free at its sides. */
+interface Chart {
+  readonly s: S.Sheet
+  readonly model: Treemap
+  readonly attempt: Diagram.DrawAttempt
+  readonly fmt: (value: number) => string
+  readonly side: number
+}
+
+/** A cell's box: a leaf in its branch's wash, a section in the greys, by its depth, bare when it has no header. */
+const boxed = ({ attempt, s }: Chart, { box, branch, depth, head, kids, n }: Cell, own: Look.Style) => {
+  const [x, y, w, h] = box
+  const part = `nodes/${n.id}`
+  const { accent, categorical } = attempt.look.light
+  const wash = categorical[branch % categorical.length] ?? accent
+  const fill = kids.length === 0
+    ? s.tint(wash, "subtle", "")
+    : head === 0
+    ? "none"
+    : depth % 2 === 0
+    ? "subtle"
+    : "muted"
+  const paint = { fill, stroke: own.stroke ?? (head > 0 ? "border" : "none"), strokeWidth: s.m.stroke.border }
+  const role = kids.length > 0 ? "group" : "node"
+  s.put(part, [x + w / 2, y + h / 2])
+  s.rect(part, "", box, paint, { role, radius: Math.min(4, Math.min(w, h) / 4) })
+}
+
+/** A cell's words in its box, in this colour unless its own: its name, cut short or not, and its value or none. */
+const worded = (chart: Chart, { box: [, , w, h], head, kids, n, value }: Cell, own: Look.Style) => {
+  const { fmt, model, s, side } = chart
+  // On an author's fill, `ink`: the paint picks the look's text that reads there, in each scheme.
+  const ink = own.color ?? (own.fill === undefined ? undefined : "ink")
+  const amount = s.words(model.showValues ?? SHOW_VALUES ? fmt(value) : undefined, "caption", {
+    fill: ink ?? "text2"
+  })
+  const set = { weight: own.weight, fill: ink ?? "text" }
+  const name = n.name ?? n.id
+  if (kids.length === 0) {
+    const label = fitted(s, name, set, [w - 8, h], amount.given && amount.width <= w - 8 ? amount.height : h)
+    return label && { ...label, amount }
+  }
+  // A section's name at the start of its header, its value at the end where the name keeps three captions.
+  const across = w - 2 * side - 4
+  const left = across - amount.width - 12
+  const valued = amount.given && head === HEADER && left >= 3 * amount.font.size
+  const label = held(s, name, "caption", { ...set, weight: own.weight ?? 600 }, valued ? left : across, 1)
+  return label && { ...label, valued, amount }
+}
+type Label = NonNullable<ReturnType<typeof worded>>
+
+/** A section's words along its header, its value at the end; a leaf's in its middle, its value under its name. */
+const written = ({ s, side }: Chart, { box: [x, y, w, h], head, kids, n }: Cell, label: Label) => {
+  const { amount, valued, words } = label
+  const part = `nodes/${n.id}`
+  if (kids.length > 0) {
+    const middle = y + head / 2
+    s.text(part, "label", words, [x + side + 2, middle - words.height / 2])
+    if (valued) s.text(part, "value", amount, [x + w - side - 2, middle - amount.height / 2], { anchor: "end" })
+  } else {
+    const top = y + (h - words.height - (valued ? amount.height : 0)) / 2
+    s.text(part, "label", words, [x + w / 2, top], { anchor: "middle" })
+    if (valued) s.text(part, "value", amount, [x + w / 2, top + words.height], { anchor: "middle" })
+  }
+}
+
+const say = (s: S.Sheet, code: "omitted" | "overflow", n: Node, what: string) =>
+  s.say(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`)
+
+/** Draws a cell, and says what of it there is no room for. */
+const drawCell = (chart: Chart, cell: Cell) => {
+  const { attempt, s } = chart
+  const { box: [, , w, h], head, kids, n } = cell
+  if (w < 1 || h < 1) return say(s, "omitted", n, " has no room to be drawn")
+  const section = kids.length > 0
+  const own = attempt.style(`nodes/${n.id}`, section ? "group" : "node")
+  boxed(chart, cell, own)
+  const bare = section ? head === 0 : h - 4 < s.m.type.caption.line
+  const label = bare ? undefined : worded(chart, cell, own)
+  if (label === undefined) return say(s, "omitted", n, "'s name is not drawn: its box is too small")
+  written(chart, cell, label)
+  if (label.amount.given && !label.valued) say(s, "omitted", n, "'s value is not drawn: its box is too small")
+  if (label.short) say(s, "overflow", n, "'s name is cut short")
+}
+
 const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
   const ordered = attempt.settings.engine === "ordered"
   const s = S.sheet("treemap", model, attempt, {
@@ -257,93 +342,16 @@ const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
     engines: ordered ? ["ordered", "squarified"] : ["squarified", "ordered"],
     collections
   })
-  const { m } = s
-  const { categorical } = attempt.look.light
   const { height = HEIGHT, valueFormat = VALUE_FORMAT } = model
   const width = Number.clamp(s.room, { minimum: 200, maximum: model.width ?? WIDTH })
   const { leaves, roots } = grow(model)
   const crowd = Number.clamp(Math.log10((width * height) / Math.max(1, leaves) / 800), { minimum: 0, maximum: 1 })
   const side = Math.round(3 + 3 * crowd)
   const cells = place(roots, [0, 0, width, height], [Math.round(2 + 2 * crowd), side], ordered)
-  const fmt = formatter(valueFormat)
-  const said = new Set<Node>()
-  const say = (code: "omitted" | "overflow", n: Node, what: string) => {
-    said.add(n)
-    s.say(code, `/nodes/${n.id}`, `${n.name ?? n.id}${what}`)
-  }
-  /** A cell's box: a leaf in its branch's wash, a section in the greys, by its depth, bare when it has no header. */
-  const boxed = ({ box, branch, depth, head, kids, n }: Cell, own: Look.Style) => {
-    const [x, y, w, h] = box
-    const part = `nodes/${n.id}`
-    const wash = categorical[branch % categorical.length] ?? attempt.look.light.accent
-    const fill = kids.length === 0
-      ? s.tint(wash, "subtle", "")
-      : head === 0
-      ? "none"
-      : depth % 2 === 0
-      ? "subtle"
-      : "muted"
-    const paint = { fill, stroke: own.stroke ?? (head > 0 ? "border" : "none"), strokeWidth: m.stroke.border }
-    const role = kids.length > 0 ? "group" : "node"
-    s.put(part, [x + w / 2, y + h / 2])
-    s.rect(part, "", box, paint, { role, radius: Math.min(4, Math.min(w, h) / 4) })
-  }
-  /** A cell's words in its box, in this colour unless its own: its name, cut short or not, and its value or none. */
-  const worded = ({ box: [, , w, h], head, kids, n, value }: Cell, own: Look.Style) => {
-    // On an author's fill, `ink`: the paint picks the look's text that reads there, in each scheme.
-    const ink = own.color ?? (own.fill === undefined ? undefined : "ink")
-    const amount = s.words(model.showValues ?? SHOW_VALUES ? fmt(value) : undefined, "caption", {
-      fill: ink ?? "text2"
-    })
-    const set = { weight: own.weight, fill: ink ?? "text" }
-    const name = n.name ?? n.id
-    if (kids.length === 0) {
-      const label = fitted(s, name, set, [w - 8, h], amount.given && amount.width <= w - 8 ? amount.height : h)
-      return label && { ...label, amount }
-    }
-    // A section's name at the start of its header, its value at the end where the name keeps three captions.
-    const across = w - 2 * side - 4
-    const left = across - amount.width - 12
-    const valued = amount.given && head === HEADER && left >= 3 * amount.font.size
-    const label = held(s, name, "caption", { ...set, weight: own.weight ?? 600 }, valued ? left : across, 1)
-    return label && { ...label, valued, amount }
-  }
-  /** A section's words along its header, its value at the end; a leaf's in its middle, its value under its name. */
-  const written = ({ box: [x, y, w, h], head, kids, n }: Cell, label: NonNullable<ReturnType<typeof worded>>) => {
-    const { amount, valued, words } = label
-    const part = `nodes/${n.id}`
-    if (kids.length > 0) {
-      const middle = y + head / 2
-      s.text(part, "label", words, [x + side + 2, middle - words.height / 2])
-      if (valued) s.text(part, "value", amount, [x + w - side - 2, middle - amount.height / 2], { anchor: "end" })
-    } else {
-      const top = y + (h - words.height - (valued ? amount.height : 0)) / 2
-      s.text(part, "label", words, [x + w / 2, top], { anchor: "middle" })
-      if (valued) s.text(part, "value", amount, [x + w / 2, top + words.height], { anchor: "middle" })
-    }
-  }
-  for (const cell of cells) {
-    const { box: [, , w, h], head, kids, n } = cell
-    if (w < 1 || h < 1) {
-      say("omitted", n, " has no room to be drawn")
-      continue
-    }
-    const section = kids.length > 0
-    const own = attempt.style(`nodes/${n.id}`, section ? "group" : "node")
-    boxed(cell, own)
-    const bare = section ? head === 0 : h - 4 < m.type.caption.line
-    const label = bare ? undefined : worded(cell, own)
-    if (label === undefined) {
-      say("omitted", n, "'s name is not drawn: its box is too small")
-      continue
-    }
-    const { amount, short, valued } = label
-    written(cell, label)
-    if (amount.given && !valued) say("omitted", n, "'s value is not drawn: its box is too small")
-    if (short) say("overflow", n, "'s name is cut short")
-  }
-  for (const { n } of cells) said.add(n)
-  for (const n of model.nodes) if (!said.has(n)) say("omitted", n, " has no area")
+  const chart: Chart = { s, model, attempt, fmt: formatter(valueFormat), side }
+  Array.forEach(cells, (cell) => drawCell(chart, cell))
+  const sized = new Set(Array.map(cells, (c) => c.n))
+  for (const n of model.nodes) if (!sized.has(n)) say(s, "omitted", n, " has no area")
   return s.done({ plot: [0, 0, width, height] })
 }
 

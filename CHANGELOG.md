@@ -179,6 +179,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A camera goes on from where the one before it is,** when that one is still on its way or has followed its target. The
   picture jumped. A camera whose curve goes below 0 stays at the view it starts from, where the picture lost its camera
   for some frames.
+- A step that selects marks (`{ role: "node" }`) finds them in the scene on screen where it starts, also when the shows
+  are written in another order than they play in. It took the marks of the show written last.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.

@@ -168,6 +168,7 @@ const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> =>
  */
 export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Plan => {
   const spots: Array<Spot> = []
+  /** The shows placed so far, in the order they start. */
   const shows: Array<{ readonly start: number; readonly scene: Scene.Scene }> = []
   const labels = new Map<string, number>()
   const problems: Array<Problem.Problem> = []
@@ -213,7 +214,10 @@ export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Pl
     const names = targets === undefined ? [] : isMany(targets) ? targets : selected(targets, showing(start))
     // A timeline's first show lasts no time: there is nothing to come from.
     const turn = isShow(step) && !Array.some(shows, (s) => s.start <= start) ? 0 : turnOf(step)
-    if (isShow(step)) shows.push({ start, scene: step.scene })
+    if (isShow(step)) {
+      shows.push({ start, scene: step.scene })
+      shows.sort((a, b) => a.start - b.start)
+    }
     const turns = Array.map(waitsOf(step, names.length), (wait) => ({ start: start + wait, end: start + wait + turn }))
     const end = Math.max(start + turn, ...Array.map(turns, (t) => t.end))
     spots.push({ id: idOf(step), step, names, turns, path, start, end })

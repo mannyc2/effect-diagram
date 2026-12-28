@@ -438,6 +438,19 @@ describe("Two animations of one mark", () => {
   })
 })
 
+describe("A selection of marks", () => {
+  it("is made in the scene on screen where its step starts, in whatever order the shows are written", () => {
+    const three: Scene.Scene = { ...two, marks: [...two.marks, rect("late", 80)] }
+    const late = Motion.add(Motion.show(three), Position.at(1000))
+    const early = Motion.add(Motion.show(two), Position.at(0))
+    const nodes = Motion.add(Motion.reveal({ role: "node" }, { duration: 200 }), Position.at(1500))
+    // What a step reveals from 1,500 ms on is not seen at 1,400, where the scene with `late` in it shows.
+    const drawn = (tl: Motion.Timeline) => Array.map(tl.sample(1400).marks, (m) => m.id)
+    expect(drawn(Motion.empty.pipe(early, late, nodes))).toEqual([])
+    expect(drawn(Motion.empty.pipe(late, early, nodes))).toEqual([])
+  })
+})
+
 describe("An animation that replaces another", () => {
   type Options = Partial<Parameters<typeof Motion.animate>[2]>
   const to = (keyframe: Motion.Keyframe | ReadonlyArray<Motion.Keyframe>, options: Options = {}) =>

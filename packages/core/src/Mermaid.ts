@@ -156,104 +156,152 @@ const joined = (front: unknown, own: unknown): unknown => {
   return { ...front, ...own, ...(rules.length === 0 ? {} : { rules }) }
 }
 
-/** Pairs a diagram type with its form. */
-export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<M> => {
-  const lines = F.read(diagram, form)
-  const print = F.write(diagram, form)
-  const setting = K.setting(diagram, form)
-  const frontOf = K.front(form)
-  const core = (k: string) => CORE.includes(k) && Array.some(F.fieldsOf(diagram), (p) => p.name === k)
+/** A type and its form, ready to read and write texts by. */
+type Parts<M, E> = ReturnType<typeof partsOf<M, E>>
+const partsOf = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form) => ({
+  diagram,
+  form,
+  lines: F.read(diagram, form),
+  print: F.write(diagram, form),
+  setting: K.setting(diagram, form),
+  front: K.front(form),
+  /** The keys all types' front matter shares, but for those this type has no field for. */
+  core: Array.filter(CORE, (k) => Array.some(F.fieldsOf(diagram), (p) => p.name === k))
+})
 
-  /** Reads what a block says into the model: the core keys it keeps, what `setting` reads; the rest is lost. */
-  const settle = (model: F.Fields, { name, said, span }: Block, report: F.Reading["report"]): F.Fields => {
-    let out = model
-    const front = name === FRONT
-    const at = (p: Prob) => report(p.span ? p : { ...p, span })
-    const lost = (path: string) => {
-      const what = path === "config" || path === "config.wrap" ? name : `${name}'s ${String.slice(path, 7)}`
-      report(prob("lossy", `${front ? `front matter ${path}` : what} is not kept`, span))
-    }
-    /** Whether anything at `path` is read; a mapping some of which is has the rest of its keys lost apart. */
-    const walk = (v: unknown, path: string): boolean => {
-      if (!Predicate.isObject(v) || Record.isEmptyRecord(v)) {
-        const next = setting(out, path, v, at)
-        out = next ?? out
-        return next !== undefined
-      }
-      const not = Array.filter(Record.toEntries(v), ([k, c]) => !walk(c, `${path}.${k}`))
-      const kept = not.length < Record.size(v)
-      if (kept) Array.forEach(not, ([k]) => lost(`${path}.${k}`))
-      return kept
-    }
-    for (const [k, v] of Record.toEntries(said)) {
-      if (!core(k)) {
-        if (CORE.includes(k) || !walk(v, k)) lost(k)
-      } else if (k === "layout" || k === "look") out = { ...out, [k]: joined(v, out[k]) }
-      else out = { [k]: Predicate.isObject(v) || v === null ? v : globalThis.String(v), ...out }
-    }
-    return out
+/** What reads a block's keys, and what is told of them. */
+interface Settling {
+  readonly setting: ReturnType<typeof K.setting>
+  readonly report: F.Reading["report"]
+  readonly lost: (path: string) => void
+}
+/** The model with what is read at `path` of a block: none when nothing is. Of a mapping read in part, the rest is lost. */
+const walked = (m: F.Fields, path: string, v: unknown, to: Settling): F.Fields | undefined => {
+  if (!Predicate.isObject(v) || Record.isEmptyRecord(v)) return to.setting(m, path, v, to.report)
+  let model = m
+  const not = Array.filter(Record.toEntries(v), ([k, c]) => {
+    const next = walked(model, `${path}.${k}`, c, to)
+    model = next ?? model
+    return next === undefined
+  })
+  if (not.length === Record.size(v)) return undefined
+  Array.forEach(not, ([k]) => to.lost(`${path}.${k}`))
+  return model
+}
+
+/** The model with a core key as the front matter has it: its layout and look go under those the lines give. */
+const cored = (m: F.Fields, k: string, v: unknown): F.Fields =>
+  k === "layout" || k === "look"
+    ? { ...m, [k]: joined(v, m[k]) }
+    : { [k]: Predicate.isObject(v) || v === null ? v : globalThis.String(v), ...m }
+
+/** The model with what a block says: the core keys the type has, and what the form's settings read; the rest is lost. */
+const settle = <M, E>(
+  { core, setting }: Parts<M, E>,
+  model: F.Fields,
+  { name, said, span }: Block,
+  report: F.Reading["report"]
+): F.Fields => {
+  const lost = (path: string) => {
+    const own = path === "config" || path === "config.wrap" ? name : `${name}'s ${String.slice(path, 7)}`
+    report(prob("lossy", `${name === FRONT ? `front matter ${path}` : own} is not kept`, span))
   }
-  const read = (text: string, budget?: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
-    const long = tooLong(text, budget)
-    if (long) return long
-    const { blocks, lines: rest, problems } = cut(text)
-    const front = Array.filter(blocks, (b) => b.name === FRONT)[0]
-    const configs = Array.filter(Array.map(blocks, (b) => b.said["config"]), Predicate.isObject)
-    const body = lines(Array.join(rest, "\n"), { ...front?.said, config: Object.assign({}, ...configs) })
-    const doc = Array.reduce(blocks, body.model, (doc, block) => settle(doc, block, (p) => void problems.push(p)))
-    problems.push(...body.problems)
-    const unreadable = Array.some(problems, Problem.isError)
-    return Result.flatMap(Data.inspect(diagram.schema, doc, { budget }), (checked) => {
-      for (const p of checked.problems) {
-        const [key = "", id = ""] = Option.getOrElse(Part.tokens(p.at), () => [])
-        const i = Part.indexOf(diagram.collections, doc, key, id)
-        const span = p.span ?? body.spans.get(key)?.[i >= 0 ? i : /^\d+$/.test(id) ? Number(id) : -1] ??
-          (CORE.includes(key) ? front?.span : undefined)
-        problems.push(span ? { ...p, span } : p)
-      }
-      const [first, ...more] = Array.filter(problems, Problem.isError)
-      if (first === undefined && checked.model !== undefined) {
-        return Result.succeed({ type: diagram.name, diagram, model: checked.model, problems })
-      }
-      const of = first ?? Problem.make("wrong-value", "", "the model did not decode", { severity: "error" })
-      return failWith(new (unreadable ? Problem.Unreadable : Problem.Invalid)({ problems: [of, ...more] }))
-    })
-  }
-  const write = (model: M): Written => {
-    const own: F.Fields = Predicate.isObject(model) ? model : {}
-    const front = Record.filter(frontOf(own), Predicate.isNotUndefined)
-    // Front matter that YAML cannot say is left out, and reading the text back says what went with it.
-    const yaml = Record.isEmptyRecord(front) ? "" : Result.getOrElse(Yaml.stringify(front), () => "")
-    const said: Array<Prob> = []
-    const text = `${yaml === "" ? "" : `---\n${yaml}---\n`}${print(own, (p) => void said.push(p))}\n`
-    return { text, problems: [...said, ...K.refused(form, own), ...K.losses(diagram, read(text), model)] }
-  }
+  const to: Settling = { setting, lost, report: (p) => report(p.span ? p : { ...p, span }) }
+  return Array.reduce(Record.toEntries(said), model, (m, [k, v]) => {
+    if (core.includes(k)) return cored(m, k, v)
+    const next = CORE.includes(k) ? undefined : walked(m, k, v, to)
+    if (next === undefined) lost(k)
+    return next ?? m
+  })
+}
+
+/** Where a problem of the model `doc` is in its text: at its part's line, or in the front matter for a core key. */
+const spanOf = (
+  { at, span }: Prob,
+  collections: ReadonlyArray<Part.Keying>,
+  doc: F.Fields,
+  spans: ReturnType<ReturnType<typeof F.read>>["spans"],
+  front: Block | undefined
+): Span | undefined => {
+  const [key = "", id = ""] = Option.getOrElse(Part.tokens(at), () => [])
+  const i = Part.indexOf(collections, doc, key, id)
+  return span ?? spans.get(key)?.[i >= 0 ? i : /^\d+$/.test(id) ? Number(id) : -1] ??
+    (CORE.includes(key) ? front?.span : undefined)
+}
+
+const readIn = <M, E>(
+  parts: Parts<M, E>,
+  text: string,
+  budget?: Budget
+): Result.Result<Read<M>, Problem.DiagramError> => {
+  const long = tooLong(text, budget)
+  if (long) return long
+  const { diagram } = parts
+  const { blocks, lines, problems } = cut(text)
+  const front = Array.filter(blocks, (b) => b.name === FRONT)[0]
+  const configs = Array.filter(Array.map(blocks, (b) => b.said["config"]), Predicate.isObject)
+  const body = parts.lines(Array.join(lines, "\n"), { ...front?.said, config: Object.assign({}, ...configs) })
+  const doc = Array.reduce(blocks, body.model, (m, block) => settle(parts, m, block, (p) => void problems.push(p)))
+  problems.push(...body.problems)
+  const unreadable = Array.some(problems, Problem.isError)
+  return Result.flatMap(Data.inspect(diagram.schema, doc, { budget }), (checked) => {
+    for (const p of checked.problems) {
+      const span = spanOf(p, diagram.collections, doc, body.spans, front)
+      problems.push(span ? { ...p, span } : p)
+    }
+    const [first, ...more] = Array.filter(problems, Problem.isError)
+    if (first === undefined && checked.model !== undefined) {
+      return Result.succeed({ type: diagram.name, diagram, model: checked.model, problems })
+    }
+    const of = first ?? Problem.make("wrong-value", "", "the model did not decode", { severity: "error" })
+    return failWith(new (unreadable ? Problem.Unreadable : Problem.Invalid)({ problems: [of, ...more] }))
+  })
+}
+
+const writeIn = <M, E>(parts: Parts<M, E>, model: M): Written => {
+  const own: F.Fields = Predicate.isObject(model) ? model : {}
+  const front = Record.filter(parts.front(own), Predicate.isNotUndefined)
+  // Front matter that YAML cannot say is left out, and reading the text back says what went with it.
+  const yaml = Record.isEmptyRecord(front) ? "" : Result.getOrElse(Yaml.stringify(front), () => "")
+  const said: Array<Prob> = []
+  const text = `${yaml === "" ? "" : `---\n${yaml}---\n`}${parts.print(own, (p) => void said.push(p))}\n`
+  const lost = K.losses(parts.diagram, readIn(parts, text), model)
+  return { text, problems: [...said, ...K.refused(parts.form, own), ...lost] }
+}
+
+const schemaOf = <M, E>(parts: Parts<M, E>): Schema.Codec<M, string> => {
   const issue = (message: string, code: string, input: unknown) =>
     new SchemaIssue.InvalidValue({ message, "diagram/code": code }, input)
+  return Schema.String.pipe(Schema.decodeTo(Schema.toType(parts.diagram.schema), {
+    decode: SchemaGetter.transformEffect((text: string) =>
+      Effect.fromResult(Result.mapBoth(readIn(parts, text), {
+        onSuccess: ({ model }) => model,
+        onFailure: ({ problems }) =>
+          issue(Array.join(Array.map(problems, (p) => p.message), "; "), problems[0].code, text)
+      }))
+    ),
+    encode: SchemaGetter.transformEffect((model: M) => {
+      const { problems, text } = writeIn(parts, model)
+      return Option.match(Array.findFirst(problems, Problem.isError), {
+        onNone: () => Effect.succeed(text),
+        onSome: ({ code, message }) => Effect.fail(issue(message, code, model))
+      })
+    })
+  }))
+}
+
+/** Pairs a diagram type with its form. */
+export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<M> => {
+  const parts = partsOf(diagram, form)
   return {
     _tag: "MermaidCodec",
     keyword: form.keyword,
     keywords: [form.keyword, ...(form.aliases ?? [])],
     ignoreCase: form.ignoreCase === true,
-    codec: Schema.String.pipe(Schema.decodeTo(Schema.toType(diagram.schema), {
-      decode: SchemaGetter.transformEffect((text: string) =>
-        Effect.fromResult(Result.mapBoth(read(text), {
-          onSuccess: ({ model }) => model,
-          onFailure: ({ problems }) =>
-            issue(Array.join(Array.map(problems, (p) => p.message), "; "), problems[0].code, text)
-        }))
-      ),
-      encode: SchemaGetter.transformEffect((model: M) => {
-        const { problems, text } = write(model)
-        return Option.match(Array.findFirst(problems, Problem.isError), {
-          onNone: () => Effect.succeed(text),
-          onSome: ({ code, message }) => Effect.fail(issue(message, code, model))
-        })
-      })
-    })),
+    codec: schemaOf(parts),
     diagram,
-    parseBody: read,
-    printBody: write
+    parseBody: (text, budget) => readIn(parts, text, budget),
+    printBody: (model) => writeIn(parts, model)
   }
 }
 

@@ -5,6 +5,8 @@
  */
 import { expect, layer } from "@effect/vitest"
 import * as Host from "effect-diagram/Host"
+import * as Mix from "effect-diagram/Mix"
+import * as Move from "effect-diagram/Move"
 import * as Page from "effect-diagram/Page"
 import * as Problem from "effect-diagram/Problem"
 import * as Script from "effect-diagram/Script"
@@ -17,6 +19,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
@@ -208,6 +211,90 @@ layer(Page.layerOf(page))("Script.live", (it) => {
     })))
 })
 
+layer(Page.layerOf(page))("Script.live, planned again and at rest", (it) => {
+  it.effect("a body planned again mid-move goes on at the speed it had", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const mixer = Mix.fromSchema(State)
+      const join = Mix.spring(mixer, { frequency: 4, damping: 0.4 })
+      const springy: Script.Actor<State> = {
+        ...dot,
+        manner: (from, to) => Effect.succeed(Move.make(from, [Move.key(to, { name: "touchdown", length: 600, join })]))
+      }
+      const live = yield* Script.live(springy, rest)
+      const seen = yield* collect(live, 6)
+      const going = yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "play" })))
+      // Frame 3 is drawn at 50 ms and the new plan starts on frame 4, 700 px on the way to 925, at 216 px a frame.
+      yield* TestClock.adjust(50)
+      yield* Fiber.interrupt(going)
+      yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "headline" })))
+      yield* TestClock.adjust(1000)
+      const xs = Array.map(yield* Fiber.join(seen), (s) => s.x)
+      // Told to go back to 300 there, the spring lets it on 145 px first; from rest it would come back 35.
+      expect(xs[4]).toBeGreaterThan(650)
+      expect((xs[5] ?? 0) - (xs[4] ?? 0)).toBeGreaterThan(100)
+    })))
+
+  it.effect("the state is told only when it changes, though each frame is", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      const frames = yield* Ref.make<ReadonlyArray<State>>([])
+      const told = yield* Ref.make<ReadonlyArray<State>>([])
+      yield* Effect.forkChild(Stream.runForEach(live.frames, (s) => Ref.update(frames, Array.append(s))))
+      yield* Effect.forkChild(
+        Stream.runForEach(SubscriptionRef.changes(live.current), (s) => Ref.update(told, Array.append(s)))
+      )
+      yield* Effect.yieldNow
+      yield* Effect.forkChild(live.tell(press))
+      yield* TestClock.adjust(2000)
+      // The press holds its contact two frames, so one of its frames at least is the one before it again.
+      const drawn = yield* Ref.get(frames)
+      const changed = Array.dedupeAdjacentWith([rest, ...drawn], same)
+      expect(changed.length).toBeLessThan(drawn.length)
+      expect(yield* Ref.get(told)).toEqual(changed)
+    })))
+
+  it.effect("a fact taken back a frame before its moment is not landed", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      const landed = yield* Ref.make<ReadonlyArray<string>>([])
+      yield* Effect.forkChild(Stream.runForEach(live.moments, (m) => Ref.update(landed, Array.append(m.name))))
+      const going = yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "play" })))
+      // Its touchdown is at 480 ms, on frame 29 at 483: frame 28 is drawn at 467.
+      yield* TestClock.adjust(470)
+      yield* Fiber.interrupt(going)
+      yield* TestClock.adjust(1000)
+      expect(yield* Ref.get(landed)).toEqual(["takeoff"])
+    })))
+
+  it.effect("a fact taken back leaves the one after it to come, from the state before both", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      const going = yield* Effect.forkChild(live.tell(press))
+      const next = yield* Effect.forkChild(live.tell(press))
+      // Mid-windup of the first, its contact at 250 ms.
+      yield* TestClock.adjust(100)
+      yield* Fiber.interrupt(going)
+      yield* TestClock.adjust(2000)
+      expect((yield* Fiber.join(next)).name).toBe("contact")
+      expect((yield* SubscriptionRef.get(live.current)).presses).toBe(1)
+    })))
+
+  it.effect("a fact told after a rest starts on the frame due then: none of the rest's is drawn", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      const drawn = yield* Ref.make(0)
+      yield* Effect.forkChild(Stream.runForEach(live.frames, () => Ref.update(drawn, Number.increment)))
+      yield* Effect.yieldNow
+      // A hop takes 660 ms: frames 0 to 40 of its own.
+      yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "play" })))
+      yield* TestClock.adjust(2000)
+      expect(yield* Ref.get(drawn)).toBe(41)
+      yield* Effect.forkChild(live.tell(Script.Arrived.make({ on: "headline" })))
+      yield* TestClock.adjust(2000)
+      expect(yield* Ref.get(drawn)).toBe(82)
+    })))
+})
+
 layer(Page.layerOf(page))("Script.live, told against time, its host and its page", (it) => {
   it.effect("a fact told within more than its move takes lands as soon as it can, as one told without", () =>
     Effect.scoped(Effect.gen(function*() {
@@ -283,6 +370,18 @@ layer(Page.layerOf(page))("Script.live, told against time, its host and its page
       yield* Effect.forkChild(live.tell(press))
       yield* TestClock.adjust(1000)
       expect(yield* Ref.get(rooms)).toEqual([400, Infinity])
+    })))
+
+  it.effect("a page that fails says so to every fact not drawn yet", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const changes = Stream.fromEffect(
+        Effect.delay(Effect.fail(new Page.PageError({ reason: "it went away" })), 100)
+      )
+      const failing = Page.Page.of({ now: Effect.succeed(page), changes })
+      const live = yield* Script.live(dot, rest).pipe(Effect.provideService(Page.Page, failing))
+      const pressed = yield* Effect.forkChild(Effect.flip(live.tell(press)))
+      yield* TestClock.adjust(200)
+      expect((yield* Fiber.join(pressed)).reason).toBe("the page failed: it went away")
     })))
 
   it.effect("a fact told on a part the page has only just gained is planned on the new reading", () =>

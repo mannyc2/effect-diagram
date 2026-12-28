@@ -72,35 +72,46 @@ export const describe = (model: EventModeling): string => {
 const indexOf = <A>(all: ReadonlyArray<A>, is: (a: A, i: number) => boolean) =>
   Option.getOrElse(Array.findFirstIndex(all, is), () => -1)
 
-export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
-  const s = S.sheet("eventmodeling", model, attempt, { honors: ["Order", "Size", "Gap"], collections })
-  const { g, m } = s
-  const em = m.type.label.size
-  const narrow = attempt.settings.direction === "TB"
-  const { data = [], frames, notes = [], specifications = [] } = model
+/** What the frames are drawn from: the sheet, the lanes top down, and each frame's key and lane. */
+const boardOf = (s: S.Sheet, model: EventModeling, narrow: boolean) => {
   const lanes = lanesOf(model)
-  const keys = Part.keysOf(frames, collections[0])
-  const laneOf = Array.map(frames, (f) => lanes.indexOf(lane(f).name))
+  const keys = Part.keysOf(model.frames, collections[0])
+  const laneOf = Array.map(model.frames, (f) => lanes.indexOf(lane(f).name))
   const omit = (path: ReadonlyArray<string | number>, why: string) => s.say("omitted", Part.pointer(path), why)
-  // The arrows into each frame: from the sources it names, else from the last frame before it in another lane.
-  const arrows = Array.flatMap(frames, (f, i) => {
+  return { s, model, narrow, lanes, keys, laneOf, omit }
+}
+type Board = ReturnType<typeof boardOf>
+type Arrow = readonly [from: number, to: number]
+const NONE: D.Box = [0, 0, 0, 0]
+
+/** The arrows into each frame: from the sources it names, else from the last frame before it in another lane. */
+const arrowsOf = ({ keys, laneOf, model: { frames }, omit }: Board) =>
+  Array.flatMap(frames, (f, i) => {
     const from = Array.map(f.sources ?? [], (id) => indexOf(frames, (q) => q.id === id))
     const last = Option.getOrElse(Array.findLastIndex(Array.take(laneOf, i), (l) => l !== laneOf[i]), () => -1)
     Array.forEach(from, (j, k) => {
       if (j >= i) omit(["frames", keys[i] ?? "", "sources", k], `frame ${f.id} is fed by one not before it: no arrow`)
     })
     const all = from.length > 0 ? Array.dedupe(from) : f.reset === true ? [] : [last]
-    return Array.flatMap(all, (j) => (j >= 0 && j < i ? [[j, i] as const] : []))
+    return Array.flatMap(all, (j): ReadonlyArray<Arrow> => (j >= 0 && j < i ? [[j, i]] : []))
   })
-  const far = Array.filter(arrows, ([a, b]) => b - a > 1)
-  const rails = D.packLanes1D(far, 1)
-  const left = narrow && rails.count > 0 ? (rails.count + 1) * 2 * g : 0
+
+/** How far a lane steps its cards in, and how wide their words may be, right of `left` px for the rails. */
+const widthOf = ({ lanes, narrow, s }: Board, left: number) => {
+  const { g, m } = s
+  const em = m.type.label.size
   // Narrow, a lane steps its cards in by three grid steps, or by what a third of the room holds, none under a grid step.
   const room = (s.room < Infinity ? s.room : 22 * em) - left - 6 * g
   const third = room / 3 / Math.max(1, lanes.length - 1)
   const step = !narrow || third < g ? 0 : Math.min(3 * g, third)
   const most = Math.max(6 * em, narrow ? 2 * m.label.wrap * em : 12 * em)
-  const width = narrow ? D.clamp(room - step * (lanes.length - 1), 6 * em, most) : most
+  return { step, width: narrow ? D.clamp(room - step * (lanes.length - 1), 6 * em, most) : most }
+}
+
+/** Each frame's card, the cards of its notes, and how much these take under it. */
+const cardsOf = ({ keys, model, narrow, omit, s }: Board, width: number) => {
+  const { data = [], frames, notes = [], specifications = [] } = model
+  const { g, m } = s
   const small = (text: string | undefined) => s.words(text, "caption", { width, fill: "text2" })
   Array.forEach(data, (d) => {
     const shown = Array.some(frames, (f) => f.ref === d.id)
@@ -115,7 +126,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
       ["", s.words(name, "label", { weight: 600, width })],
       ["data", small(block?.value ?? f.data), block && { part: `data/${block.id}`, id: part }]
     ])
-    const w = narrow ? width + 6 * g : Math.max(6 * em + 6 * g, card.width)
+    const w = narrow ? width + 6 * g : Math.max(6 * m.type.label.size + 6 * g, card.width)
     return { part, tint: KINDS[f.kind][2], card, w, h: card.height }
   })
   const under = Array.map([
@@ -127,83 +138,108 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
     if (at < 0) omit(String.split(part, "/"), `${part} is on ${n.on}, no frame`)
     return { ...n, at, part, card: s.card([["", s.words(n.text, "caption", { width: (plain[at]?.w ?? 0) - 6 * g })]]) }
   })
-  const cards = Array.map(plain, (c, i) => ({ ...c, notes: Array.filter(under, (n) => n.at === i) }))
-  const deep = (c: (typeof cards)[number]) => Number.sumAll(Array.map(c.notes, (n) => n.card.height + g))
+  return Array.map(plain, (c, i) => {
+    const notes = Array.filter(under, (n) => n.at === i)
+    return { ...c, notes, deep: Number.sumAll(Array.map(notes, (n) => n.card.height + g)) }
+  })
+}
+type Cards = ReturnType<typeof cardsOf>
+
+const after = (on: string) => ({ on, side: "after" as const })
+
+/** Narrow: the lanes' names in a box of a size, then a card to a row, its notes with it. */
+const placeList = ({ s: { g, solve } }: Board, cards: Cards, [width, height]: S.At) =>
+  solve({ x: ["list"], y: ["lanes", ...Array.map(cards, (c) => c.part)], gap: { x: 0, y: 6 * g } }, [
+    { id: "lanes", x: after("list"), y: after("lanes"), width, height },
+    ...Array.map(cards, (c) => ({ id: c.part, x: after("list"), y: after(c.part), width: c.w, height: c.h + c.deep }))
+  ])
+
+/** Wide: the lanes' names in a column, then a card to a column in its lane, its notes under the lanes. */
+const placeLanes = ({ laneOf, lanes, s: { g, solve } }: Board, cards: Cards, names: Array<S.Words>, width: number) =>
+  solve({ x: ["lanes", ...Array.map(cards, (c) => c.part)], y: [...lanes, "notes"], gap: { x: 4 * g, y: 6 * g } }, [
+    ...Array.zipWith(
+      names,
+      lanes,
+      (n, id) => ({ id, x: { on: "lanes" }, y: after(id), width, height: n.height + 4 * g })
+    ),
+    ...Array.flatMap(cards, (c, i): Array<Track.Item> => [
+      { id: c.part, x: { on: c.part }, y: after(lanes[laneOf[i] ?? 0] ?? ""), width: c.w, height: c.h },
+      ...(c.notes.length === 0
+        ? []
+        : [{ id: `${c.part}/notes`, x: { on: c.part }, y: after("notes"), width: c.w, height: c.deep }])
+    ])
+  ])
+
+/** A lane wide: its band as far as the last card, as tall as its tallest, and its name in it. */
+const drawLane = ({ laneOf, s }: Board, cards: Cards, name: S.Words, k: number, [x, y, w, h]: D.Box) => {
+  const { g, m } = s
+  const tall = Array.reduce(cards, h, (most, c, i) => (laneOf[i] === k ? Math.max(most, c.h) : most))
+  const band: D.Box = [x - g, y - g, w + 2 * g, tall + 2 * g]
+  s.under.rect(undefined, `lanes/${k}`, band, { fill: "subtle" }, { role: "lane", radius: m.radius.group })
+  s.text(undefined, `lanes/${k}/name`, name, [x + 3 * g, y + 2 * g])
+}
+
+/** A frame's card, the stripe of its kind, and its notes from `below` down, or right under it. */
+const drawCard = (s: S.Sheet, { card, notes, part, tint }: Cards[number], [x, y, w, h] = NONE, below = y + h + s.g) => {
+  const { g, m } = s
+  const paper = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
+  card.draw(part, [x, y, w, h], paper)
+  s.rect(part, "kind", [x, y, g, h], { fill: `categorical.${tint}` }, { role: "decoration" })
+  let ny = below
+  for (const n of notes) {
+    n.card.draw(n.part, [x, ny, w, n.card.height], { ...paper, fill: n.fill }, { role: "note" })
+    ny += n.card.height + g
+  }
+}
+
+/** An arrow's way between two frames' cards; narrow, by the `rail` of one that passes a neighbour. */
+const wayOf = ({ laneOf, narrow, s }: Board, [a, b]: Arrow, A = NONE, B = NONE, rail?: number): ReadonlyArray<S.At> => {
+  const ax = A[0] + A[2] / 2
+  const ay = A[1] + A[3] / 2
+  const bx = B[0] + B[2] / 2
+  const by = B[1] + B[3] / 2
+  // The side each card turns to the other.
+  const [outX, inX] = bx > ax ? [A[0] + A[2], B[0]] : [A[0], B[0] + B[2]]
+  const [outY, inY] = by > ay ? [A[1] + A[3], B[1]] : [A[1], B[1] + B[3]]
+  if (rail !== undefined) return [[A[0], ay], [rail, ay], [rail, by], [B[0], by]]
+  const x = Math.max(A[0], B[0]) + 3 * s.g
+  if (narrow) return [[x, outY], [x, inY]]
+  if (laneOf[a] === laneOf[b]) return [[outX, ay], [inX, ay]]
+  const crowded = Array.some(laneOf, (l, j) => l === laneOf[a] && j > a && j < b)
+  return crowded ? [[ax, outY], [ax, by], [inX, by]] : [[outX, ay], [bx, ay], [bx, inY]]
+}
+
+export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
+  const s = S.sheet("eventmodeling", model, attempt, { honors: ["Order", "Size", "Gap"], collections })
+  const { g } = s
+  const board = boardOf(s, model, attempt.settings.direction === "TB")
+  const { keys, laneOf, lanes, narrow } = board
+  const arrows = arrowsOf(board)
+  const far = Array.filter(arrows, ([a, b]) => b - a > 1)
+  const rails = D.packLanes1D(far, 1)
+  const left = narrow && rails.count > 0 ? (rails.count + 1) * 2 * g : 0
+  const { step, width } = widthOf(board, left)
+  const cards = cardsOf(board, width)
   const names = Array.map(lanes, (l) => s.words(l, "caption", { weight: 600, width, fill: "text2" }))
   const lw = Array.reduce(names, 0, (most, n) => Math.max(most, n.width)) + 6 * g
-  const after = (on: string) => ({ on, side: "after" as const })
-  const ids = Array.map(cards, (c) => c.part)
   // Narrow, where each name starts under the ones before it, and last where they all end.
   const tops = Array.scan(names, 0, (y, n) => y + n.height)
-  const at = narrow
-    ? s.solve({ x: ["list"], y: ["lanes", ...ids], gap: { x: 0, y: 6 * g } }, [
-      { id: "lanes", x: after("list"), y: after("lanes"), width: lw, height: Array.lastNonEmpty(tops) },
-      ...Array.map(cards, (c) => ({
-        id: c.part,
-        x: after("list"),
-        y: after(c.part),
-        width: c.w,
-        height: c.h + deep(c)
-      }))
-    ])
-    : s.solve({ x: ["lanes", ...ids], y: [...lanes, "notes"], gap: { x: 4 * g, y: 6 * g } }, [
-      ...Array.map(names, (n, k): Track.Item => {
-        const name = lanes[k] ?? ""
-        return { id: name, x: { on: "lanes" }, y: after(name), width: lw, height: n.height + 4 * g }
-      }),
-      ...Array.flatMap(cards, (c, i): Array<Track.Item> => [
-        { id: c.part, x: { on: c.part }, y: after(lanes[laneOf[i] ?? 0] ?? ""), width: c.w, height: c.h },
-        ...(c.notes.length === 0
-          ? []
-          : [{ id: `${c.part}/notes`, x: { on: c.part }, y: after("notes"), width: c.w, height: deep(c) }])
-      ])
-    ])
-  const paper = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
-  const boxes = Array.map(cards, (c, i): D.Box => {
-    const [x, y, w] = at(c.part)
-    return [narrow ? x + left + (laneOf[i] ?? 0) * step : x, y, w, c.h]
+  const at = narrow ? placeList(board, cards, [lw, Array.lastNonEmpty(tops)]) : placeLanes(board, cards, names, lw)
+  const boxes = Array.map(cards, ({ h, part }, i): D.Box => {
+    const [x, y, w] = at(part)
+    return [x + left + (laneOf[i] ?? 0) * step, y, w, h]
   })
   const end = Array.reduce(boxes, 0, (most, [x, , w]) => Math.max(most, x + w))
   Array.forEach(names, (n, k) => {
     const [x, y, , h] = at(narrow ? "lanes" : lanes[k] ?? "")
-    if (narrow) return s.text(undefined, `lanes/${k}/name`, n, [left + k * step + 3 * g, y + (tops[k] ?? 0)])
-    const tall = Array.reduce(cards, h, (most, c, i) => (laneOf[i] === k ? Math.max(most, c.h) : most))
-    const band: D.Box = [x - g, y - g, end + 2 * g, tall + 2 * g]
-    s.under.rect(undefined, `lanes/${k}`, band, { fill: "subtle" }, { role: "lane", radius: m.radius.group })
-    s.text(undefined, `lanes/${k}/name`, n, [x + 3 * g, y + 2 * g])
+    if (!narrow) return drawLane(board, cards, n, k, [x, y, end, h])
+    s.text(undefined, `lanes/${k}/name`, n, [left + k * step + 3 * g, y + (tops[k] ?? 0)])
   })
-  Array.forEach(cards, (c, i) => {
-    const [x, y, w, h] = boxes[i] ?? [0, 0, 0, 0]
-    c.card.draw(c.part, [x, y, w, h], paper)
-    s.rect(c.part, "kind", [x, y, g, h], { fill: `categorical.${c.tint}` }, { role: "decoration" })
-    let ny = narrow ? y + h + g : at(`${c.part}/notes`)[1]
-    for (const n of c.notes) {
-      n.card.draw(n.part, [x, ny, w, n.card.height], { ...paper, fill: n.fill }, { role: "note" })
-      ny += n.card.height + g
-    }
-  })
+  Array.forEach(cards, (c, i) => drawCard(s, c, boxes[i], narrow ? undefined : at(`${c.part}/notes`)[1]))
   Array.forEach(arrows, ([a, b]) => {
-    const A = boxes[a] ?? [0, 0, 0, 0]
-    const B = boxes[b] ?? [0, 0, 0, 0]
-    const ax = A[0] + A[2] / 2
-    const ay = A[1] + A[3] / 2
-    const bx = B[0] + B[2] / 2
-    const by = B[1] + B[3] / 2
-    // The side each card turns to the other, and the rail of one that passes a neighbour.
-    const [outX, inX] = bx > ax ? [A[0] + A[2], B[0]] : [A[0], B[0] + B[2]]
-    const [outY, inY] = by > ay ? [A[1] + A[3], B[1]] : [A[1], B[1] + B[3]]
-    const k = indexOf(far, ([p, q]) => p === a && q === b)
-    const rail = left - ((rails.of[k] ?? 0) + 1) * 2 * g
-    const x = Math.max(A[0], B[0]) + 3 * g
-    const crowded = Array.some(laneOf, (l, j) => l === laneOf[a] && j > a && j < b)
-    const points: ReadonlyArray<S.At> = narrow
-      ? (k < 0 ? [[x, outY], [x, inY]] : [[A[0], ay], [rail, ay], [rail, by], [B[0], by]])
-      : laneOf[a] === laneOf[b]
-      ? [[outX, ay], [inX, ay]]
-      : crowded
-      ? [[ax, outY], [ax, by], [inX, by]]
-      : [[outX, ay], [bx, ay], [bx, inY]]
-    s.under.arrow(cards[b]?.part, `from/${keys[a]}`, points)
+    const k = narrow ? indexOf(far, ([p, q]) => p === a && q === b) : -1
+    const rail = k < 0 ? undefined : left - ((rails.of[k] ?? 0) + 1) * 2 * g
+    s.under.arrow(cards[b]?.part, `from/${keys[a]}`, wayOf(board, [a, b], boxes[a], boxes[b], rail))
   })
   return s.done()
 }

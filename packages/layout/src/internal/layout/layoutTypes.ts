@@ -221,6 +221,11 @@ export interface EngineMeta {
   readonly wholeGraph?: boolean | undefined
   /** It places along a flow, where a pin can fall before the lines into it (layered). */
   readonly flowOriented?: boolean | undefined
+  /**
+   * How a part of a drawing it made is moved by hand: to any place, along its ranks, or in its sequence. Absent, as the
+   * built-in engine of its name; else in its sequence, when it honours `Order` and not `Pin`; else not at all.
+   */
+  readonly moves?: "free" | "ranks" | "sequence" | undefined
   /** Its straight lines are routed round the parts they cross (manual). */
   readonly obstacleDetour?: boolean | undefined
   /**

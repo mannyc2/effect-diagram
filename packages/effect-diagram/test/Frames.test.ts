@@ -96,6 +96,109 @@ const planned = (frames: ReadonlyArray<Scene.Scene>, reuse: Layers.Reuse = "movi
 const pastesIn = (s: Scene.Scene) => Array.filter(s.marks, (m) => m.group === PASTES)
 const hrefOf = (m: Scene.Mark | undefined) => (isImage(m) ? m.href : undefined)
 
+/** A layer of one content drawn through `map`, as `wayOf` reads it, and a sprite of that content drawn at `map`. */
+const layerAt = (map: Scene.Matrix): Layers.Layer => ({
+  id: "card",
+  content: Scene.empty(10, 10),
+  key: "card",
+  map,
+  box: { x: 0, y: 0, width: 10, height: 10 },
+  opacity: 1,
+  blend: undefined,
+  first: 0,
+  count: 1
+})
+const spriteAt = (map: Scene.Matrix) => ({
+  address: "sprite",
+  key: "card",
+  map,
+  rect: { x: 0, y: 0, width: 10, height: 10 },
+  last: 0
+})
+const moved = (x: number, y = 0): Scene.Matrix => [1, 0, 0, 1, x, y]
+const scaled = (by: number): Scene.Matrix => [by, 0, 0, by, 0, 0]
+/** A square leaned over by half its height: it is stretched to 1.28 times its size one way, and pressed to 0.78 the other. */
+const leaned = (by: number): Scene.Matrix => [by, 0, by / 2, by, 0, 0]
+
+describe("Frames' layers: the way each is pasted", () => {
+  type Case = [
+    what: string,
+    way: string,
+    at: Scene.Matrix,
+    sprites: ReadonlyArray<Scene.Matrix>,
+    before: Scene.Matrix | undefined,
+    after: Scene.Matrix | undefined,
+    reuse?: Layers.Reuse
+  ]
+  const CASES: ReadonlyArray<Case> = [
+    ["alone, it is not drawn for one frame", "frame", moved(0), [], undefined, undefined],
+    ["it rests with the frame before", "drawn", moved(0), [], moved(0), undefined],
+    ["it rests with the frame after", "drawn", moved(0), [], undefined, moved(0)],
+    ["it moves on in the next frame", "drawn", moved(0), [], undefined, scaled(0.9)],
+    ["it was elsewhere, and is gone next", "frame", moved(0), [], scaled(0.9), undefined],
+    ["exact, it moves on by whole pixels", "drawn", moved(0), [], undefined, moved(3), "exact"],
+    ["exact, it moves on by half a pixel", "frame", moved(0), [], undefined, moved(0.5), "exact"],
+    ["a sprite some whole pixels off", "moved 7,-2", moved(7, -2), [moved(0)], undefined, undefined],
+    ["the same, where it rests, and exact", "moved 7,0", moved(7), [moved(0)], moved(7), moved(7), "exact"],
+    ["a sprite half a pixel off", "mapped 1", moved(0.5), [moved(0)], undefined, undefined],
+    ["the same, where it rests", "drawn", moved(0.5), [moved(0)], moved(0.5), undefined],
+    ["the same, exact", "frame", moved(0.5), [moved(0)], undefined, undefined, "exact"],
+    ["one scaled up by a hair", "mapped 1.05", scaled(1.05), [scaled(1)], undefined, undefined],
+    ["one scaled up by more", "frame", scaled(1.06), [scaled(1)], undefined, undefined],
+    ["one scaled down to 60%", "mapped 0.6", scaled(0.6), [scaled(1)], undefined, undefined],
+    ["one scaled down by more", "drawn", scaled(0.59), [scaled(1)], undefined, scaled(0.5)],
+    [
+      "the nearest in scale of three",
+      "mapped 0.9",
+      scaled(0.72),
+      [scaled(1), scaled(0.8), scaled(0.6)],
+      undefined,
+      undefined
+    ],
+    ["leaned, 62% where it is pressed", "mapped 0.8", leaned(0.8), [scaled(1)], undefined, undefined],
+    ["leaned, 59% where it is pressed", "frame", leaned(0.75), [scaled(1)], undefined, undefined],
+    ["a sprite pressed flat has no way back", "frame", moved(0), [[1, 0, 0, 0, 0, 0]], undefined, undefined]
+  ]
+  it.each(CASES)("%s: %s", (_, expected, at, sprites, before, after, reuse = "moving") => {
+    const way = Layers.wayOf(
+      layerAt(at),
+      Array.map(sprites, spriteAt),
+      before && layerAt(before),
+      after && layerAt(after),
+      reuse
+    )
+    const said = way === undefined
+      ? "frame"
+      : way.way === "drawn"
+      ? "drawn"
+      : way.way === "moved"
+      ? `moved ${way.by.x},${way.by.y}`
+      : `mapped ${Number.round(way.by[0], 3)}`
+    expect(said).toBe(expected)
+  })
+
+  it("draws a layer in each frame that would take more than four 4K frames' pixels as a sprite", () => {
+    /** The card at rest over two frames, its 90 by 70 or so units drawn at `scale` device pixels each. */
+    const drawn = (scale: number) => {
+      const p = Layers.planner({ scale, reuse: "moving", key: write })
+      const now = p.read(card())
+      return p.plan(card(), now, undefined, now)
+    }
+    expect(drawn(1).fresh).toHaveLength(1)
+    const { fresh, scene } = drawn(100)
+    expect(fresh).toEqual([])
+    expect(scene.marks).toEqual(card().marks)
+  })
+
+  it("leaves a scene as it is where its camera is on whole pixels, and moves it there otherwise", () => {
+    const at = (x: number): Scene.Scene => ({ ...card(), camera: [1, 0, 0, 1, x, 0] })
+    const whole = at(-3.5)
+    // Half a unit is a whole pixel at two pixels a unit, and none at one.
+    expect(Layers.snapped(whole, 2)).toBe(whole)
+    expect(Layers.snapped(whole, 1).camera).toEqual([1, 0, 0, 1, -3, 0])
+  })
+})
+
 describe("Frames' layers", () => {
   it("reads a top-level group drawn in one run that holds effects or pictures as a layer", () => {
     const p = Layers.planner({ scale: 1, reuse: "moving", key: write })
@@ -140,6 +243,18 @@ describe("Frames' layers", () => {
     expect(p.read(card({ blend: "multiply" }))).toHaveLength(1)
     // Without it, the photo mixes with the backdrop, which a sprite doesn't hold.
     expect(p.read(card({ loose: true, blend: "multiply" }))).toEqual([])
+  })
+
+  it("leaves out a group with a blend in a group inside it, unless one of the two has effects", () => {
+    const p = Layers.planner({ scale: 1, reuse: "moving", key: write })
+    const shown = card({ loose: true, blend: "multiply" })
+    const nested = (effect: string | undefined): Scene.Scene => ({
+      ...shown,
+      marks: Array.map(shown.marks, (m) => (m.id === "photo" ? { ...m, group: "inner" } : m)),
+      groups: [...(shown.groups ?? []), { id: "inner", parent: "card", ...(effect !== undefined && { effect }) }]
+    })
+    expect(p.read(nested(undefined))).toEqual([])
+    expect(p.read(nested("shadow"))).toHaveLength(1)
   })
 
   it("leaves out a group whose effects cover little of it", () => {
@@ -270,6 +385,61 @@ const collect = (timeline: Frames.Seekable, options?: Frames.Options) =>
   Stream.runCollect(Frames.stream(timeline, options))
 /** A stream's failure that is a PNG's. */
 const isPngError = /*#__PURE__*/ Data.taggedEnum<Png.PngError | Text.FontError>().$is("PngError")
+
+/** A rasterizer whose session draws nothing, two frames at once: `given` notes whether each was handed a buffer. */
+const drawsNothing = (given: Array<boolean>) =>
+  Layer.succeed(
+    Png.Rasterizer,
+    Png.Rasterizer.of({
+      rasterize: () => Effect.succeed(new Uint8Array(4)),
+      session: () =>
+        Effect.succeed({
+          concurrency: 2,
+          render: (_svg, _images, target) =>
+            Effect.sync(() => {
+              given.push(target !== undefined)
+              return { data: target ?? new Uint8Array(4), width: 1, height: 1, filled: target !== undefined }
+            })
+        })
+    })
+  )
+
+layer(Text.layerFontsBuiltin)("Frames: what a film keeps", (it) => {
+  it.effect("reads each scene once, and once more those past the first 1,024, which it does not keep", () =>
+    Effect.gen(function*() {
+      const still = Scene.empty(10, 10)
+      const read = { count: 0 }
+      const film = over(1099, () => {
+        read.count++
+        return still
+      })
+      expect(yield* collect(film, { fps: 1000 })).toHaveLength(1100)
+      // All 1,100 for what the frames need together, and the last 76 again to be drawn.
+      expect(read.count).toBe(1176)
+    }).pipe(Effect.provide(drawsNothing([]))))
+
+  it.effect("draws raw frames into the buffers of those let go, and PNG frames into none", () =>
+    Effect.gen(function*() {
+      const film = over(500, (t) => card({ pan: t }))
+      const reused = (options: Frames.Options, release: boolean) =>
+        Effect.gen(function*() {
+          const given: Array<boolean> = []
+          const frames = Stream.tap(Frames.stream(film, options), (f) => (release ? f.release : Effect.void))
+          yield* Stream.runDrain(frames).pipe(Effect.provide(drawsNothing(given)))
+          expect(given.length).toBeGreaterThanOrEqual(16)
+          return Array.some(given, (g) => g)
+        })
+      expect(yield* reused({ format: "rgba" }, true)).toBe(true)
+      expect(yield* reused({ format: "rgba" }, false)).toBe(false)
+      expect(yield* reused({ format: "png" }, true)).toBe(false)
+    }))
+
+  it("knows what can be filmed: a length in ms, and the scene at each", () => {
+    const sample = () => card()
+    const asked = [{ durationMs: 5, sample }, { sample }, { durationMs: 5 }, { durationMs: "5", sample }, null, 5]
+    expect(Array.map(asked, Frames.isSeekable)).toEqual([true, false, false, false, false, false])
+  })
+})
 
 layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
   it("times each frame at i / fps, and the end last", () => {

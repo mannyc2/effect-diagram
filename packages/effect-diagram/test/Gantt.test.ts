@@ -347,6 +347,39 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         .toEqual([])
     }))
 
+  it.effect("draws the ticks it would choose itself where tickInterval asks for over a thousand, and says so", () =>
+    Effect.gen(function*() {
+      const m = read("gantt\n  a :a, 2024-01-01, 10d")
+      const ticks = (s: Scene.Scene) => Array.filter(s.marks, (k) => k.role === "axis" || k.role === "grid")
+      const { problems, scene } = yield* draw({ ...m, tickInterval: "1minute" }, 640)
+      expect(Array.map(problems, (p) => [p.code, p.at, p.message])).toEqual([
+        [
+          "thinned-ticks",
+          "/tickInterval",
+          "tickInterval 1minute gives too many ticks for this chart; round steps are drawn"
+        ]
+      ])
+      expect(ticks(scene).length).toBeGreaterThan(4)
+      expect(ticks(scene)).toEqual(ticks((yield* draw(m, 640)).scene))
+    }))
+
+  it.effect("says a label has no room once a nudge brings the next bar on its row too near", () =>
+    Effect.gen(function*() {
+      const tasks = "  First task :a, 2024-01-01, 1d\n  B :b, 2024-01-16, 5d"
+      const m = read(`---\ndisplayMode: compact\n---\ngantt\n${tasks}`)
+      const right = (s: Scene.Scene, id: string) => box(s, id).x + box(s, id).width
+      const apart = yield* draw(m, 640)
+      expect(apart.problems).toEqual([])
+      expect(box(apart.scene, "tasks/b#bar").y).toBe(box(apart.scene, "tasks/a#bar").y)
+      // The label is 70 px long and 10 from its bar. The nudge leaves 42 px between the bars; left of a's are 50.
+      const { problems, scene } = yield* draw(m, 640, { rules: [{ _tag: "Nudge", targets: ["b"], dx: -24 }] })
+      expect(Array.map(problems, (p) => [p.code, p.at, p.message])).toEqual([
+        ["overlap", "/tasks/a/label", "tasks/a's label meets another on its row, with no room beside its bar"]
+      ])
+      expect(box(scene, "tasks/b#bar").x - right(scene, "tasks/a#bar")).toBe(42)
+      expect(box(scene, "tasks/a#label").x - right(scene, "tasks/a#bar")).toBe(10)
+    }))
+
   it.effect("lays under a task and under a line down a box with no paint, 24 px at least each way, to press", () =>
     Effect.gen(function*() {
       const m = read("gantt\n  a :a, 2024-01-01, 10d\n  b :b, 2024-01-02, 1h\n  v :vert, v, 2024-01-04, 1d")

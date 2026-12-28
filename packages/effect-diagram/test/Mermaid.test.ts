@@ -133,6 +133,9 @@ describe("Mermaid", () => {
       "the init directive must be a YAML mapping"
     ])
     expect(messages(ofFailure("---\n- a\n---\nnope\n"))).toEqual(["no reader here takes nope"])
+    expect(ofFailure("---\ntitle: T\n---")).toMatchObject([
+      { message: "the text names no diagram type", span: { line: 1, column: 1, endLine: 1, endColumn: 1 } }
+    ])
   })
 
   it("reads %%{init}%% and %%{wrap}%% after the front matter's config and blames directive unread keys on the directive", () => {
@@ -383,6 +386,10 @@ describe("Mermaid", () => {
     expect(reasonOf("toy\n  node a", { budget: { maxSource: 5 } })).toEqual(
       expect.objectContaining({ _tag: "TooLarge", limit: "source", max: 5, actual: 12 })
     )
+    // A type's own reader keeps the budget too, called without the dispatch.
+    expect(Result.getFailure(mermaid.parseBody("toy\n  node a", { maxSource: 5 }))).toMatchObject({
+      value: { reason: { _tag: "TooLarge", limit: "source", max: 5, actual: 12 } }
+    })
     expect(reasonOf("toy\n  node a\n  node b\n  a --> b", { budget: { maxParts: 2 } })).toEqual(
       expect.objectContaining({ _tag: "TooLarge", limit: "parts", max: 2, actual: 3 })
     )
@@ -457,5 +464,25 @@ describe("Mermaid", () => {
     expect(Result.isFailure(refused) && refused.failure.message).toContain(
       "Mermaid would not read this back: line 4: does not read: lines"
     )
+  })
+})
+
+describe("Mermaid: what no line of the text says", () => {
+  it("gives a check problem of a key all front matter has the front matter's span, and of another field none", () => {
+    expect(reasonOf("---\ntitle: { a: 1 }\n---\ntoy\n  node a")).toMatchObject({
+      _tag: "Invalid",
+      problems: [{ at: "/title", span: { line: 1, column: 1, endLine: 3, endColumn: 4 } }]
+    })
+    const extra: Grammar.Statement = { line: { re: "extra" }, read: (_, cx) => void (cx.model["extra"] = 1) }
+    const wider = Mermaid.make(Toy, { ...grammar, statements: [...grammar.statements, extra] })
+    expect(ok("---\ntitle: T\n---\ntoy\n  node a\n  extra", [wider]).problems).toEqual([
+      expect.not.objectContaining({ span: expect.anything() })
+    ])
+  })
+
+  it("writes what is no model as the type's first word alone, and says that it reads back as another", () => {
+    const { problems, text } = mermaid.printBody(JSON.parse("null"))
+    expect(text).toBe("toy\n")
+    expect(Array.map(problems, (p) => p.code)).toEqual(["lossy"])
   })
 })

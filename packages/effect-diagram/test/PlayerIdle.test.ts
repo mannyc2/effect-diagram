@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as FrameClock from "effect-diagram/FrameClock"
 import * as Motion from "effect-diagram/Motion"
+import * as Player from "effect-diagram/Player"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -113,6 +114,17 @@ describe("a player at its end", () => {
       expect(yield* now).toEqual(["settled", 0])
     }))
 
+  it.effect("is paused there by a seek back, and plays on from it", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(Motion.seq([shown, Motion.hold(300)]))
+      const now = Effect.map(SubscriptionRef.get(player.state), (s) => [s.status, s.timeMs])
+      yield* over(300)
+      yield* over(200, player.seek(100))
+      expect(yield* now).toEqual(["paused", 100])
+      yield* over(100, player.play)
+      expect(yield* now).toEqual(["playing", 200])
+    }))
+
   it.effect("tells the labels of a timeline it was given, one built a step at a time too", () =>
     Effect.gen(function*() {
       const { over, player } = yield* watched(Motion.seq([shown, Motion.hold(300)]))
@@ -211,6 +223,16 @@ describe("a player's state", () => {
       expect(yield* over(0, again)).toEqual({ ticks: 0, states: 0, frames: 1 })
     }))
 
+  it.effect("counts from when it is made, and stands still while its clock goes back", () =>
+    Effect.gen(function*() {
+      const player = yield* Motion.player(Motion.seq([shown, Motion.hold(1000)])).pipe(
+        Effect.provideService(FrameClock.FrameClock, { ticks: Stream.make(100, 50, 200) })
+      )
+      yield* TestClock.adjust(TEN_SECONDS)
+      // 100 ms to the first tick, none to the one before it, and 150 from there.
+      expect((yield* SubscriptionRef.get(player.state)).timeMs).toBe(250)
+    }))
+
   it.effect("stops reading a clock whose ticks end, rather than read them again", () =>
     Effect.gen(function*() {
       const reads = { count: 0 }
@@ -226,5 +248,15 @@ describe("a player's state", () => {
       yield* TestClock.adjust(TEN_SECONDS)
       expect(reads.count).toBe(1)
       expect((yield* SubscriptionRef.get(player.state)).timeMs).toBe(20)
+    }))
+})
+
+describe("isPlayer", () => {
+  it.effect("knows a player from what only has its fields or its key", () =>
+    Effect.gen(function*() {
+      const player = yield* Player.make()
+      expect(Array.map([player, { ...player }, { [Player.TypeId]: "another" }, undefined], Player.isPlayer)).toEqual(
+        [true, false, false, false]
+      )
     }))
 })

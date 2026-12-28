@@ -323,7 +323,7 @@ const StepSchema: Schema.Codec<StepSpec, unknown> = /*#__PURE__*/ Schema.Union([
 export interface Spec {
   readonly steps: ReadonlyArray<StepSpec>
   readonly viewport?: Viewport.Viewport | undefined
-  readonly narration?: Narration | undefined
+  readonly narration?: Cues.Narration | undefined
 }
 
 /**
@@ -406,7 +406,7 @@ export interface Timeline extends Pipeable.Pipeable, Inspectable.Inspectable {
 /** What a timeline is built with besides its steps. */
 export interface TimelineOptions {
   /** Words and when they are said, for steps that start on a cue. */
-  readonly narration?: Narration | undefined
+  readonly narration?: Cues.Narration | undefined
   /**
    * A fixed viewport: every scene takes its size, a shown scene of another size takes it by the viewport's fit, and
    * a camera frames what it names into the viewport's safe box.

@@ -99,7 +99,7 @@ const saidOf = <S, F, R>(st: Plan<S, F, R>, { at, word }: Entry<F>, i: number, o
   if (cue.wrong !== undefined) {
     const { expected, message } = cue.wrong
     const code = said === undefined ? "script/unknown-word" : "script/ambiguous-word"
-    st.problems.push(Problem.make(code, `/${i}`, `${String.capitalize(message)}.`, { expected }))
+    st.problems.push(Problem.make(code, `/${i}`, `${String.capitalize(message)}.`, expected && { expected }))
   }
   if (said === undefined || said >= st.lastPin) return said
   st.problems.push(

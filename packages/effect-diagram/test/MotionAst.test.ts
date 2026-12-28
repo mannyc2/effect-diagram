@@ -12,12 +12,17 @@ import * as Array from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
 import { isRect } from "./tags.ts"
 
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
 const strictly = Schema.decodeUnknownExit(Motion.SpecSchema, { onExcessProperty: "error" })
 const asField = Schema.decodeUnknownExit(Schema.Struct({ motion: Schema.optional(Motion.SpecSchema) }))
+const asText = Schema.decodeUnknownExit(Schema.fromJsonString(Motion.SpecSchema))
+/** As a request reads one, by itself. */
+const asJson = Schema.decodeUnknownExit(Schema.toCodecJson(Motion.SpecSchema))
+const written = Schema.encodeUnknownExit(Motion.SpecSchema)
 const rect = (id: string, x: number): Scene.Mark => ({ _tag: "Rect", id, role: "node", x, y: 0, width: 10, height: 10 })
 const two: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 0), rect("b", 40)] }
 
@@ -232,13 +237,11 @@ describe("A clip spec is its node", () => {
     const nested = { steps: [{ _tag: "Parallel", steps: [{ ...hold, easing: "linear" }] }] }
     const selected = { steps: [{ _tag: "Hide", targets: { ids: ["a"], where: { n: { is: 1 } } }, duration: 10 }] }
     const all = [right, early, nested, selected, { steps: [], clips: [{ clip: hold }] }]
-    const text = Schema.decodeUnknownExit(Schema.fromJsonString(Motion.SpecSchema))
     const readers: ReadonlyArray<(spec: unknown) => Exit.Exit<unknown, unknown>> = [
       decodeSpec,
       strictly,
-      (spec) => text(JSON.stringify(spec)),
-      // As a request reads one, by itself or as a field of its own.
-      Schema.decodeUnknownExit(Schema.toCodecJson(Motion.SpecSchema)),
+      (spec) => asText(JSON.stringify(spec)),
+      asJson,
       (spec) => asField({ motion: spec })
     ]
     for (const read of readers) {
@@ -249,12 +252,12 @@ describe("A clip spec is its node", () => {
     // A spec of 3.0 as a whole has no steps.
     expect(Exit.isSuccess(decodeSpec({ clips: [{ clip: hold }] }))).toBe(false)
     // What is written reads back.
-    expect(Schema.encodeUnknownExit(Motion.SpecSchema)(right)).toEqual(Exit.succeed(right))
+    expect(written(right)).toEqual(Exit.succeed(right))
   })
 
   it("writes each kind of step once in its JSON Schema, which an agent's tool sends", () => {
     const { definitions, schema } = Schema.toJsonSchemaDocument(Motion.SpecSchema)
-    expect(JSON.stringify([schema, definitions]).match(/"Sequence"/g)).toHaveLength(1)
+    expect(String.split(JSON.stringify([schema, definitions]), "\"Sequence\"")).toHaveLength(2)
   })
 
   it("refuses a selection that says nothing a scene can be asked, which would pick every mark", () => {

@@ -1,6 +1,6 @@
 /**
  * An app's own drag target, with no diagram: a knob whose state says which drag it has, its mode, and where it is, its
- * value. Drawn by m2-drag's slider (`../drag/slider.ts`), a 10 × 10 knob centred at (value, 50) on a 300 × 100 track,
+ * value. Drawn by m2-drag's slider (`../../drag/slider.ts`), a 10 × 10 knob centred at (value, 50) on a 300 × 100 track,
  * so where each state's knob sits is known without the engine. Each mode is a drag the feel laws reach: `stops`, the
  * nearest of three presets, each guessed where its knob is drawn; `continuous`, any value along the track, a `vary`
  * guessed exactly; and `blended`, the knob blended between the presets either side of the pointer (a `between`). Its
@@ -10,7 +10,7 @@ import * as Drag from "effect-diagram/Drag"
 import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { knobAt, sceneAt, STOPS } from "../drag/slider.ts"
+import { knobAt, sceneAt, STOPS } from "../../drag/slider.ts"
 
 /** Which drag the knob has. */
 export type Mode = "stops" | "continuous" | "blended"

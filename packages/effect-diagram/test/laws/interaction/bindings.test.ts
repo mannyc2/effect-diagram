@@ -19,7 +19,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import * as Boards from "../../../board/src/internal/board/board.ts"
+import * as Boards from "../../../../board/src/internal/board/board.ts"
 
 const { InteractionLaws } = Testing
 

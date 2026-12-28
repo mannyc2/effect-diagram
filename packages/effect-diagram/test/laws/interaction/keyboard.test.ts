@@ -16,7 +16,7 @@
  * end, or onto a component whose dot touches its other end's, a treemap's node moved out of its section where it has
  * less than a pixel of room, and a swimlane's line moved onto an empty lane. None of these has a place: the map draws
  * no loop and no link whose ends touch, the chart no box under a pixel, and the lanes' layout routes no line to an
- * empty lane. The drag refuses such a state as its render lands (PLACELESS, `../drag/diagnosed-places.test.ts`), and
+ * empty lane. The drag refuses such a state as its render lands (PLACELESS, `../../drag/diagnosed-places.test.ts`), and
  * the keys skip it, so neither makes the move. It holds on a quadrant's point and an XY chart's bar off the grid a drop
  * rounds to: the keys show a nudge as its drop lands it, and `DragTarget.moves` offers it so.
  */
@@ -43,8 +43,8 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
-import { free } from "../drag-models.ts"
+import type { ByTag } from "../../../../board/src/internal/stage/stageTypes.ts"
+import { free } from "../../drag-models.ts"
 
 /** Whether the board's pointer drags a part. */
 const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")

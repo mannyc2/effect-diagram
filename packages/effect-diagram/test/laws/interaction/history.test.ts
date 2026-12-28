@@ -21,7 +21,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
+import type { ByTag } from "../../../../board/src/internal/stage/stageTypes.ts"
 
 /** Whether the board's pointer drags a part. */
 const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")

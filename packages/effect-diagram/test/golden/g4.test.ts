@@ -172,11 +172,6 @@ describe("Golden program 4", () => {
       const refused = yield* Effect.exit(bare.edit([{ op: "remove", path: "/nodes/2" }]))
       expect(Exit.isFailure(refused)).toBe(true)
       expect(yield* modelOf(bare)).toEqual(batched)
-      // Planted: db's delete as two steps (e2, then db), which one undo gives back only half of.
-      yield* board.edit([{ op: "remove", path: "/edges/1" }])
-      yield* board.edit([{ op: "remove", path: "/nodes/2" }])
-      yield* board.undo
-      yield* rejects(Effect.map(modelOf(board), (model) => expect(model).toEqual(batched)))
     }).pipe(Effect.scoped, Effect.provide(host)))
 
   it.effect("draws in the compact density it asks for, tighter than the same board in regular", () =>

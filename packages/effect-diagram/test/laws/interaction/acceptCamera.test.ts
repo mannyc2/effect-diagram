@@ -24,12 +24,12 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Semaphore from "effect/Semaphore"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import * as Boards from "../../../board/src/internal/board/board.ts"
-import * as Commits from "../../../board/src/internal/board/commit.ts"
-import type { Commit } from "../../../board/src/internal/board/live.ts"
-import { amend } from "../../../board/src/internal/stage/hand.ts"
-import { sceneAt, slider, stops } from "../drag/slider.ts"
-import { rewriting } from "../stage/kit.ts"
+import * as Boards from "../../../../board/src/internal/board/board.ts"
+import * as Commits from "../../../../board/src/internal/board/commit.ts"
+import type { Commit } from "../../../../board/src/internal/board/live.ts"
+import { amend } from "../../../../board/src/internal/stage/hand.ts"
+import { sceneAt, slider, stops } from "../../drag/slider.ts"
+import { rewriting } from "../../stage/kit.ts"
 
 /** Whether the page refused a change. */
 const isRejected = /*#__PURE__*/ Data.taggedEnum<Board.AcceptResult>().$is("Reject")

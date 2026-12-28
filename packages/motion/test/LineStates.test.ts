@@ -39,7 +39,11 @@ layer(Page.layerOf(page))("the speed a stretch ends with", (it) => {
   it.effect("goes into the next fact's move, when that follows at once", () =>
     Effect.gen(function*() {
       const manner: Script.Manner<State> = (from, goal, room) =>
-        through([goal.x === 100 ? { share: 1, length: 500 } : { share: 1, length: 2000, join: spring }])(from, goal, room)
+        through([goal.x === 100 ? { share: 1, length: 500 } : { share: 1, length: 2000, join: spring }])(
+          from,
+          goal,
+          room
+        )
       const script = Script.make([Script.after(to("near")), Script.after(to("far"))])
       const line = yield* Script.plan(script, walker(manner), start)
       // (100, 20) in 500 ms is 200 and 40 px a second; `far` is (300, 200) from there.
@@ -97,8 +101,7 @@ layer(Page.layerOf(page))("a layer over the body's move", (it) => {
         move,
         Move.layer(
           lamp,
-          Array.map(keys, ([bright, length, name]) =>
-            Move.key({ ...goal, lamp: bright }, { length, join: even, name }))
+          Array.map(keys, ([bright, length, name]) => Move.key({ ...goal, lamp: bright }, { length, join: even, name }))
         )
       ))
   const far = Script.make([Script.at(1000, to("far"))])
@@ -224,8 +227,11 @@ layer(Page.layerOf(page))("contacts, moments and drawings", (it) => {
         }),
         start
       )
-      const sizes = yield* Effect.forEach([0, 700, 1000, 1500, 1900, 2000], (t) =>
-        Effect.map(line.scene(t), (s) => [s.width, s.height]), { concurrency: 1 })
-      expect(sizes).toEqual([[1000, 1], [1000, 200.25], [200, 1], [200, 1], [200, 420.75], [420, 1]])
+      const sizes = yield* Effect.forEach(
+        [0, 600, 700, 1000, 1500, 1900, 2000],
+        (t) => Effect.map(line.scene(t), (s) => [s.width, s.height]),
+        { concurrency: 1 }
+      )
+      expect(sizes).toEqual([[1000, 1], [1000, 200], [1000, 200.25], [200, 1], [200, 1], [200, 420.75], [420, 1]])
     }).pipe(at10))
 })

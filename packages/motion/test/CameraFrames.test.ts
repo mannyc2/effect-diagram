@@ -136,6 +136,17 @@ describe("into a viewport", () => {
     }
   })
 
+  it("holds a scene of no size as it is, from the middle on", () => {
+    const sizeless = Motion.show({ ...uneven, width: 0, height: 0 })
+    for (const fit of ["contain", "cover"] as const) {
+      const tl = Motion.inViewport(
+        Motion.add(Motion.empty, sizeless),
+        Viewport.make({ width: 800, height: 600, fit })
+      )
+      expect(drawnAs(tl.sample(0), "a"), fit).toEqual({ at: [430, 340], size: [40, 20], turn: 0, opacity: 1 })
+    }
+  })
+
   it("comes home to all of the scene in the frame", () => {
     const tl = pipe(
       Motion.inViewport(shown, Viewport.make({ width: 800, height: 800 })),

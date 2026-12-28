@@ -127,6 +127,7 @@ describe("a pose of one's own", () => {
     expect(blurAt(0)).toEqual([{ _tag: "Blur", radius: 10 }])
     // At 350 of 400 ms an eighth of it is left.
     expect(blurAt(350)).toEqual([{ _tag: "Blur", radius: 1.25 }])
+    expect(blurAt(390)).toEqual([{ _tag: "Blur", radius: 0.25 }])
     expect(blurAt(400)).toEqual([])
     // The rest of the drawing is sharp.
     expect(holderOf(tl.sample(0), "b")).toBeUndefined()

@@ -9,6 +9,7 @@ import * as Viewport from "@effect-diagram/scene/Viewport"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
 import * as String from "effect/String"
 
 const text = (id: string, x: number, size: number): Scene.Text => ({
@@ -72,6 +73,18 @@ describe("an audit tells a problem", () => {
       ["c", 500, 1000],
       ["a", 700, 1000]
     ])
+  })
+
+  it("as the camera's that brings it about, not as that of what is drawn round the text meanwhile", () => {
+    const start = { _tag: "With" } as const
+    const tl = played(
+      zoom(0.5, 1000),
+      { _tag: "PassingFlash", targets: ["words"], duration: 1000, start },
+      { _tag: "Circumscribe", targets: ["words"], duration: 1000, start }
+    )
+    const camera = Array.findFirst(Motion.windows(tl), (w) => String.includes("camera")(w.id))
+    expect(Option.isSome(camera)).toBe(true)
+    expect(Array.map(Motion.audit(tl), (f) => f.clipId)).toEqual(Array.map(Array.fromOption(camera), (w) => w.id))
   })
 
   it("at once for a timeline of no length", () => {

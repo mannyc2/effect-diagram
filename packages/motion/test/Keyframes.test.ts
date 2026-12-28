@@ -181,6 +181,22 @@ describe("a second animation of a target", () => {
     expect(lengthOf(drawn.sample(600), "line")).toBe(75)
   })
 
+  it("meets the first as it is told where it is added, over what it says itself, alone or in a clip of several", () => {
+    const own = { duration: 200, curve: "linear", composite: "replace", overwrite: "none" } as const
+    const second = Motion.animate("a", [{ pose: { x: 20 }, opacity: 0.8 }], own)
+    for (const clip of [second, Motion.all([Motion.hold(10), Motion.seq([second])])]) {
+      const added = (how: Parameters<typeof Motion.add>[3]) =>
+        Motion.add(animated([{ pose: { x: 100 }, opacity: 0.5 }]), clip, Position.at(200), how)
+      const adds = added({ composite: "add" })
+      expect([across(adds, 300, 400), opacities(adds, 400), adds.problems]).toEqual([[85, 120], [0.4], []])
+      // What it takes over it goes on from: at 300 half the way from 75 to 20.
+      const over = added({ composite: "add", overwrite: "all" })
+      expect([across(over, 300, 400), opacities(over, 400), over.problems]).toEqual([[47.5, 20], [0.8], []])
+      expect(added({ overwrite: "auto" }).problems).toEqual([])
+      expect(added({})).toMatchObject({ problems: [{ code: "motion/overlap" }] })
+    }
+  })
+
   it("takes from the first what it writes by `auto`, and all the first wrote by `all`", () => {
     const auto = meeting([{ opacity: 1 }], { composite: "add", overwrite: "auto" })
     expect([across(auto, 300, 400), opacities(auto, 400)]).toEqual([[75, 100], [1]])

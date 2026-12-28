@@ -35,17 +35,20 @@ layer(Page.layerOf(page))("a fact with a time", (it) => {
     ["touch", 600, [["lift", 0, 700, false], ["touch", 0, 1000, true]]],
     ["end", 400, [["lift", 0, 500, false], ["touch", 0, 800, false], ["end", 0, 1000, true]]]
   ]
-  it.effect.each(pins)("lands its move's `%s` on it, the rest of the move round it", ([name, leaves, moments]) =>
-    Effect.gen(function*() {
-      const line = yield* Script.plan(Script.make([Script.at(1000, to("far"))]), walker(walk, pinning(name)), start)
-      expect(told(line)).toEqual(moments)
-      expect(spansOf(line)).toEqual([[leaves, leaves + 600]])
-      expect(Duration.toMillis(line.duration)).toBe(leaves + 600)
-      expect(wrong(line)).toEqual([])
-      // It waits where it is until it leaves, and half-way from `lift` to `touch` it has gone 0.625 of (400, 220).
-      expect(yield* line.at(leaves - 1)).toEqual(start)
-      expect(yield* line.at(leaves + 250)).toEqual({ x: 250, y: 137.5, lamp: 0 })
-    }).pipe(at10))
+  it.effect.each(pins)(
+    "lands its move's `%s` on it, the rest of the move round it",
+    ([name, leaves, moments]) =>
+      Effect.gen(function*() {
+        const line = yield* Script.plan(Script.make([Script.at(1000, to("far"))]), walker(walk, pinning(name)), start)
+        expect(told(line)).toEqual(moments)
+        expect(spansOf(line)).toEqual([[leaves, leaves + 600]])
+        expect(Duration.toMillis(line.duration)).toBe(leaves + 600)
+        expect(wrong(line)).toEqual([])
+        // It waits where it is until it leaves, and half-way from `lift` to `touch` it has gone 0.625 of (400, 220).
+        expect(yield* line.at(leaves - 1)).toEqual(start)
+        expect(yield* line.at(leaves + 250)).toEqual({ x: 250, y: 137.5, lamp: 0 })
+      }).pipe(at10)
+  )
 
   it.effect("lands the end of its move when nothing says which moment, or no key has the one that is asked for", () =>
     Effect.gen(function*() {
@@ -98,21 +101,24 @@ layer(Page.layerOf(page))("a fact with a time", (it) => {
     [400, 100, 400, []],
     [300, 20, 320, [{ late: 20, keys: ["lift", "touch"] }]]
   ]
-  it.effect.each(short)("%i ms from the start, hurries what comes before its moment", ([time, lift, touch, late]) =>
-    Effect.gen(function*() {
-      const line = yield* Script.plan(
-        Script.make([Script.at(time, to("far"))]),
-        walker(hurried, pinning("touch")),
-        start
-      )
-      const [first, second] = line.moments
-      expect(first && Duration.toMillis(first.time)).toBeCloseTo(lift, 5)
-      expect(second && Duration.toMillis(second.time)).toBeCloseTo(touch, 5)
-      expect(second?.pinned).toBe(late.length === 0)
-      expect(Duration.toMillis(line.duration)).toBeCloseTo(touch + 100, 5)
-      expect(Array.map(line.problems, (p) => p.expected)).toEqual(late)
-      expect(wrong(line)).toEqual(Array.map(late, () => ["script/no-room", "/0"]))
-    }).pipe(at10))
+  it.effect.each(short)(
+    "%i ms from the start, hurries what comes before its moment",
+    ([time, lift, touch, late]) =>
+      Effect.gen(function*() {
+        const line = yield* Script.plan(
+          Script.make([Script.at(time, to("far"))]),
+          walker(hurried, pinning("touch")),
+          start
+        )
+        const [first, second] = line.moments
+        expect(first && Duration.toMillis(first.time)).toBeCloseTo(lift, 5)
+        expect(second && Duration.toMillis(second.time)).toBeCloseTo(touch, 5)
+        expect(second?.pinned).toBe(late.length === 0)
+        expect(Duration.toMillis(line.duration)).toBeCloseTo(touch + 100, 5)
+        expect(Array.map(line.problems, (p) => p.expected)).toEqual(late)
+        expect(wrong(line)).toEqual(Array.map(late, () => ["script/no-room", "/0"]))
+      }).pipe(at10)
+  )
 })
 
 layer(Page.layerOf(page))("facts one after another", (it) => {
@@ -124,6 +130,10 @@ layer(Page.layerOf(page))("facts one after another", (it) => {
       expect(spansOf(yield* Script.plan(script, lands, start))).toEqual([[400, 1000], [1000, 1600], [1600, 2200]])
       const holding = walker(walk, { hold: Duration.millis(250) })
       expect(spansOf(yield* Script.plan(script, holding, start))).toEqual([[400, 1000], [1250, 1850], [2100, 2700]])
+      // One with a time doesn't wait for that.
+      const timed = Script.make([Script.at(1000, to("near")), Script.at(1700, to("far"))])
+      const line = yield* Script.plan(timed, holding, start)
+      expect([spansOf(line), wrong(line)]).toEqual([[[400, 1000], [1100, 1700]], []])
     }).pipe(at10))
 
   it.effect("a fact said earlier than the one before it follows that one, and says so", () =>

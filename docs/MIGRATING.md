@@ -364,7 +364,11 @@ says what the text does not keep:
   left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
 
-A form is a list of statements, so what `kit/Mermaid` had for patterns, states and writers is said by them:
+A form is a list of statements. Tell it what they write, or front matter says it a second time: `titled: true` with
+`meta("line")`, `directed: true` with `heading` or `direction`, and `styled` with what `styles` is given. Without `styled`, a
+model that is written and read has each look rule twice.
+
+What `kit/Mermaid` had for patterns, states and writers is said by statements:
 
 | 3.0 `kit/Mermaid`                                                                                                 | 4.0                                                                                                                 |
 | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |

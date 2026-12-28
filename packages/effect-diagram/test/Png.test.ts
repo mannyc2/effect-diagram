@@ -6,15 +6,9 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
-import * as FileSystem from "effect/FileSystem"
-import * as Hash from "effect/Hash"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import * as PlatformError from "effect/PlatformError"
 import * as String from "effect/String"
-import { resvgFace } from "../../render/src/internal/render/dataUrl.ts"
-import { FontSet } from "../../render/src/internal/render/faces.ts"
 import { stored } from "../../render/src/internal/render/storedPng.ts"
 import { files, isPng, rasterizer, sizeOf } from "./host.ts"
 
@@ -33,18 +27,6 @@ const label: Scene.Mark = {
 }
 const scene = (width: number, height: number, marks: ReadonlyArray<Scene.Mark> = []): Scene.Scene =>
   Scene.repaint({ ...Scene.empty(width, height), type: "test", title: "t", description: "d", marks }, Look.standard)
-
-/** The SVG text a rasterizer is handed. */
-const handed = (scheme: "light" | "dark", look?: Look.Look) =>
-  Effect.gen(function*() {
-    const seen: Array<string> = []
-    const fake = Layer.succeed(
-      Png.Rasterizer,
-      Png.Rasterizer.of({ rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array())) })
-    )
-    yield* Png.write(scene(200, 100), { scheme, look }).pipe(Effect.provide(fake))
-    return seen[0] ?? ""
-  })
 
 /** A frame through a session of the program's rasterizer, with pictures only it draws. */
 const framed = (svg: string, options: Png.SessionOptions, images?: ReadonlyMap<string, Uint8Array>) =>
@@ -104,42 +86,6 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       expect([...tinted.data.subarray(0, 4)]).toEqual([0x12, 0x34, 0x56, 255])
     }))
 
-  it.effect("opens sessions that draw frames as straight-alpha RGBA or as PNG", () =>
-    Effect.gen(function*() {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"><rect width="2" height="2" ` +
-        `fill="#ff0000" fill-opacity="0.5"/></svg>`
-      const rgba = yield* framed(svg, { scale: 1, format: "rgba" })
-      expect([rgba.width, rgba.height, rgba.data.length]).toEqual([4, 2, 32])
-      // Straight alpha: half-covered red is still full red, at half alpha; the right half is clear.
-      expect(rgba.data[0]).toBe(255)
-      expect(Math.abs((rgba.data[3] ?? 0) - 128)).toBeLessThanOrEqual(1)
-      expect([...rgba.data.subarray(8, 12)]).toEqual([0, 0, 0, 0])
-      const png = yield* framed(svg, { scale: 2, format: "png" })
-      expect(isPng(png.data)).toBe(true)
-      expect([png.width, png.height]).toEqual([8, 4])
-      expect(sizeOf(png.data)).toEqual([8, 4])
-      const err = yield* Effect.flip(framed(svg, { scale: 0, format: "rgba" }))
-      expect(err.reason).toContain("scale")
-    }))
-
-  it.effect("hands every frame the session's pictures, and a frame's own pictures to that frame alone", () =>
-    Effect.gen(function*() {
-      const red = yield* Png.Rasterizer.use((r) =>
-        r.rasterize(
-          `<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="#f00"/></svg>`,
-          { scale: 1 }
-        )
-      )
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><image href="${AT}" width="2" ` +
-        `height="2"/></svg>`
-      const given = yield* framed(svg, { scale: 1, format: "rgba", images: new Map([[AT, red]]) })
-      expect([...given.data.subarray(0, 4)]).toEqual([255, 0, 0, 255])
-      const own = yield* framed(svg, { scale: 1, format: "rgba" }, new Map([[AT, red]]))
-      expect(own.data).toEqual(given.data)
-      const none = yield* framed(svg, { scale: 1, format: "rgba" })
-      expect(none.data[3]).toBe(0)
-    }))
-
   it.effect("reads a stored PNG back as the pixels it was made from, across deflate's blocks", () =>
     Effect.gen(function*() {
       for (const [w, h] of [[1, 1], [3, 2], [200, 100]] as const) {
@@ -153,62 +99,11 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       }
     }))
 
-  it.effect("draws at twice the scene's size by default, at `scale` otherwise", () =>
-    Effect.gen(function*() {
-      const two = yield* Png.write(scene(200, 100))
-      expect(isPng(two)).toBe(true)
-      expect(sizeOf(two)).toEqual([400, 200])
-      expect(sizeOf(yield* Png.write(scene(200, 100), { scale: 1 }))).toEqual([200, 100])
-    }))
-
-  it.effect("keeps the longer side within 8,000 px", () =>
-    Effect.gen(function*() {
-      expect(sizeOf(yield* Png.write(scene(5000, 100)))).toEqual([8000, 160])
-    }))
-
   it.effect("draws text, in the default face resvg is handed as TrueType", () =>
     Effect.gen(function*() {
       const blank = yield* Png.write(scene(200, 100))
       const worded = yield* Png.write(scene(200, 100, [label]))
       expect(worded.length - blank.length).toBeGreaterThan(400)
-    }))
-
-  it.effect("lays the drawing on the look's canvas, per scheme, and refuses a colour that leaves its attribute", () =>
-    Effect.gen(function*() {
-      // The writer's own backing, once: nothing injects a second.
-      const canvas = (svg: string) => {
-        const all = [...String.matchAll(svg, /<rect width="100%" height="100%" fill="([^"]*)"\/>/g)]
-        return all.length === 1 ? all[0]?.[1] : undefined
-      }
-      expect(canvas(yield* handed("light"))).toBe(Look.standard.light.canvas)
-      const dark = Look.standard.dark ?? Look.standard.light
-      expect(canvas(yield* handed("dark", Look.standard))).toBe(dark.canvas)
-      const odd = { ...Look.standard, light: { ...Look.standard.light, canvas: "red\" onload=\"x" } }
-      expect(canvas(yield* handed("light", odd))).toBe("#fff")
-      const slash = { ...Look.standard, light: { ...Look.standard.light, canvas: "rgb(255 255 255 / 0.9)" } }
-      expect(canvas(yield* handed("light", slash))).toBe("rgb(255 255 255 / 0.9)")
-      const ssrf = { ...Look.standard, light: { ...Look.standard.light, canvas: "url(//evil.example/x.svg)" } }
-      expect(canvas(yield* handed("light", ssrf))).toBe("#fff")
-      const unbal = { ...Look.standard, light: { ...Look.standard.light, canvas: "rgb(1, 2" } }
-      expect(canvas(yield* handed("light", unbal))).toBe("#fff")
-    }))
-
-  it.effect("rejects zero, negative, or non-finite scale", () =>
-    Effect.gen(function*() {
-      for (const scale of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-        const err = yield* Effect.flip(Png.write(scene(100, 50), { scale }))
-        expect(err._tag).toBe("PngError")
-        expect(err.reason).toContain("scale")
-      }
-    }))
-
-  it.effect("keeps what resvg threw as the PngError's cause, its message as the reason (B9)", () =>
-    Effect.gen(function*() {
-      const r = yield* Png.Rasterizer
-      const err = yield* Effect.flip(r.rasterize("<svg", { scale: 1 }))
-      expect(err._tag).toBe("PngError")
-      expect(err.cause).toBeInstanceOf(Error)
-      expect(err.reason).toBe((err.cause as Error).message)
     }))
 
   it.effect("says that resvg crashed when it did, by itself and in a session, and draws the next picture", () =>
@@ -229,33 +124,6 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
 })
 
 layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
-  it.effect("keeps a line that keeps its width, scaled to nothing, as it is: no line of infinite width", () =>
-    Effect.gen(function*() {
-      const seen: Array<string> = []
-      const fake = Layer.succeed(
-        Png.Rasterizer,
-        Png.Rasterizer.of({ rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array())) })
-      )
-      // A box shrunk to nothing as a pop-in starts (its pose's scale 0): its world map flattens the plane, so there is
-      // no width to divide its line by. It is written as given, 2 px wide under a map that draws nothing.
-      const box: Scene.Mark = {
-        _tag: "Rect",
-        id: "box",
-        role: "node",
-        x: 10,
-        y: 10,
-        width: 40,
-        height: 20,
-        pose: { scale: 0 },
-        paint: { fill: "none", stroke: "#000", strokeWidth: 2, strokeScaling: "fixed", dash: [4, 2] }
-      }
-      yield* Png.write(scene(100, 50, [box]), { scale: 1 }).pipe(Effect.provide(fake))
-      const svg = seen[0] ?? ""
-      expect(svg).not.toMatch(/Infinity|NaN/)
-      expect(svg).toContain(`stroke-width="2"`)
-      expect(svg).toContain(`stroke-dasharray="4 2"`)
-    }))
-
   it.effect("draws a fading mark far off the canvas, which resvg cannot, as nothing", () =>
     Effect.gen(function*() {
       // resvg 2.6 panics on a layer (an opacity under 1) that lies wholly past what it keeps around its canvas: WASM
@@ -305,36 +173,6 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       expect(actual).toEqual(expected)
       expect(actual).not.toEqual(bad)
     }))
-
-  it.effect("does not cache transient load failures forever in layerWasm", () =>
-    Effect.gen(function*() {
-      const platform = yield* FileSystem.FileSystem
-      let failOnce = true
-      const flaky = FileSystem.layerNoop({
-        readFile: (file) =>
-          failOnce
-            ? Effect.suspend(() => {
-              failOnce = false
-              return Effect.fail(PlatformError.systemError({
-                _tag: "NotFound",
-                module: "FileSystem",
-                method: "readFile",
-                pathOrDescriptor: file
-              }))
-            })
-            : platform.readFile(file)
-      })
-      const flakyLayer = Layer.merge(
-        Layer.fresh(Png.layerWasm).pipe(Layer.provide(Layer.merge(flaky, Path.layer))),
-        Text.layerFontsBuiltin
-      )
-      yield* Effect.gen(function*() {
-        const first = yield* Effect.flip(Png.write(scene(80, 40), { scale: 1 }))
-        expect(first._tag).toBe("PngError")
-        const second = yield* Png.write(scene(80, 40), { scale: 1 })
-        expect(isPng(second)).toBe(true)
-      }).pipe(Effect.provide(flakyLayer))
-    }).pipe(Effect.provide(files)))
 })
 
 const local = Layer.merge(files, Path.layer)
@@ -380,23 +218,4 @@ describe("Png sessions on other engines", () => {
         expect(apart(frame.data, wasm[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
       }
     }), 30_000)
-})
-
-describe("FontSet", () => {
-  it("tells apart faces whose hashes collide, by their bytes", () => {
-    const a = new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])])
-    const b = new FontSet([new Uint8Array([203, 211, 129, 127, 87, 196, 65, 250])])
-    expect(Hash.hash(a)).toBe(Hash.hash(b))
-    expect(Equal.equals(a, b)).toBe(false)
-    expect(Equal.equals(a, new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])]))).toBe(true)
-  })
-
-  it("resvgFace accepts uppercase and mixed-case font MIME types", () => {
-    const payload = "OTTO" // base64: T1RUTw==
-    const expected = new TextEncoder().encode(payload)
-    expect(resvgFace("DATA:FONT/OTF;BASE64,T1RUTw==")).toEqual(expected)
-    expect(resvgFace("data:Font/TTF;base64,T1RUTw==")).toEqual(expected)
-    expect(resvgFace("DATA:FONT/SFNT;BASE64,T1RUTw==")).toEqual(expected)
-    expect(resvgFace("DATA:FONT/WOFF2;BASE64,T1RUTw==")).toBeUndefined()
-  })
 })

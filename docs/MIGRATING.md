@@ -119,7 +119,8 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
 - **A path with no segment is reported**, `omitted` at its part: an outline is a start and then three points a segment,
   so one given a line's two ends draws nothing. `Scene.polyline` makes an outline through points.
 - **A drawing of a type of your own has an alt text** where it wrote none: its `describe`'s words, or general ones. So
-  its SVG has a `<desc>`, and a stored one changes.
+  its SVG has a `<desc>`, and a stored one changes. A type of `Diagram.network` is called by its own name there: "a
+  route diagram of 3 stops", where it was "a network diagram of 3 stops".
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
   the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
   It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,

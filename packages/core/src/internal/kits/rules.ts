@@ -54,11 +54,11 @@ export const misnamed = (
   const strange = Array.filter(given, (id) => !Array.some(parts, (p) => names(id, p)) && !besides(id))
   if (strange.length === 0 || strange.length === given.length) return []
   const ids = Array.map(parts, (p) => p[1])
-  const said = Array.map(
-    strange,
-    (id) =>
-      Option.match(Problem.suggest(id, ids), { onNone: () => id, onSome: (near) => `${id} (did you mean ${near}?)` })
-  )
+  const said = Array.map(Array.dedupe(strange), (id) =>
+    Option.match(Problem.suggest(id, ids), {
+      onNone: () => id || "\"\"",
+      onSome: (near) => `${id} (did you mean ${near}?)`
+    }))
   const message = `the ${rule._tag} rule names ${Array.join(said, ", ")}: no part here`
   return [Problem.make("dangling-ref", Layout.pointerOf(rule, -1), message, { severity: "warning" })]
 }

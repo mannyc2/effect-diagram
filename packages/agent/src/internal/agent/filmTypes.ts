@@ -5,6 +5,7 @@
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Page from "@effect-diagram/motion/Page"
+import * as Position from "@effect-diagram/motion/Position"
 import * as Script from "@effect-diagram/motion/Script"
 import * as View from "@effect-diagram/motion/View"
 import * as Look from "@effect-diagram/scene/Look"
@@ -22,7 +23,11 @@ const problems = /*#__PURE__*/ Schema.Array(Problem.Problem)
 /** One entry of a script: a fact on a time, on a narrated word, or (with neither) after the fact before it. */
 export const FilmEntry = /*#__PURE__*/ Schema.Struct({
   at: /*#__PURE__*/ field(Schema.Finite, "When the fact's moment lands, in ms from the film's start"),
-  word: /*#__PURE__*/ field(Schema.String, "A word of the narration: the fact's moment lands when it is said"),
+  word: /*#__PURE__*/ field(
+    Position.CueSchema,
+    "A word of the narration: the fact's moment lands when it is said. Of a word said more than once, which use: its " +
+      "line, its nth use there (1 the first), or both"
+  ),
   fact: /*#__PURE__*/ about(
     Schema.Unknown,
     "One of the facts the line's actor understands, by _tag: cast gives each type's, as its script's JSON Schema"
@@ -180,8 +185,15 @@ export const FilmInput = /*#__PURE__*/ Schema.Struct({
   ),
   rate: /*#__PURE__*/ field(FilmRate, "Frames a second: a number, or a ratio as text (30000/1001); 60 unless given"),
   narration: /*#__PURE__*/ field(
-    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Schema.Finite })),
-    "The narration's words on their times, in ms: what an entry's word lands on"
+    /*#__PURE__*/ Schema.Array(
+      /*#__PURE__*/ Schema.Struct({
+        line: /*#__PURE__*/ Schema.optional(Schema.String),
+        word: Schema.String,
+        time: Schema.Finite
+      })
+    ),
+    "The narration's words on their times, in ms, each with the name of its line if it has one: what an entry's word " +
+      "lands on"
   )
 })
 export type FilmInput = typeof FilmInput.Type

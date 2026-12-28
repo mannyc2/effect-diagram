@@ -39,6 +39,11 @@ library's own code.
 `valueSpec`. A `drag` that reads them, or spreads them (`{ ...generated, all }`), is written as before. A `Generated` you
 make whole, as a test of a `drag` does, needs it: `valueSpec: DragTarget.valueSpec`. `kit/Draw`'s `valueDrag` calls it.
 
+`ReturnType` and `Parameters` read the last of a function's calls. For `Diagram.draw`, `drawTotal`, `drawUnknown`,
+`check`, `problems` and `salvage` and for `Board.make` that was the call with the diagram first, and is now the one that
+waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Name the type itself: `Diagram.Drawn`,
+`Diagram.Salvaged`, `Diagram.DrawOptions`, `Data.Checking`, `Board.Board` or `Board.Options`.
+
 ### What is drawn or written differently
 
 - **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every
@@ -63,7 +68,6 @@ make whole, as a test of a `drag` does, needs it: `valueSpec: DragTarget.valueSp
   drops the `minWidth` before it, and a later `aspect` makes the height anew from the width. The last rule alone
   counted. To keep a drawing as it was, leave the others out.
 - **Lines round a part**: the ends on one side of a box spread about the middle of the side.
-  twice takes it once. Of two pins on one part, the last is taken and the other said to be unmet.
 - **A rule that names some parts and something that is none** says so, a `dangling-ref` warning with no fix: "the Size
   rule names reviw (did you mean review?): no part here". It is kept for the parts it names, as before, when it said
   nothing. What was said of a rule that is not kept for those (`unmet`, with its fix) is still said, beside it.
@@ -302,6 +306,7 @@ What to know when you write one:
 
 - `x` and `y` are the middles of the nodes, where a `box` had its corner. `groups` has four numbers for each group: its
   corner, its width and its height. The solver above gives its groups no box.
+- A node or a group with no place, or one that is no number, fails the draw with a `LayoutError`, `Unresolved` at its id.
 - A route of several stretches has six more numbers for each. One left empty is a line not drawn, and is said to be left out.
 - A label with no place of its own is `NaN`, twice, not 0: it is then put on its line. `labels` may be left out whole.
 - `honours` names the rules the solver keeps. A draw tells the author of each rule of theirs that is not in it, unless the
@@ -350,6 +355,8 @@ says what the text does not keep:
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
 - A `;` or a `%%` comment at a line's end is read as Mermaid reads it: it ends the line, and is no part of the last word.
+- An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
+  left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
 
 A form is a list of statements, so what `kit/Mermaid` had for patterns, states and writers is said by them:
@@ -477,10 +484,9 @@ const after = {
   its steps all play before the place it was given, the timeline is no longer kept open up to that place.
 - **`Timeline.steps`** are the steps as they were given. They were the steps a clip was compiled to. A clip added to a
   `Motion.timeline` comes after all of its steps, as before, so there they are one group before it.
-- **`Motion.fromSpec`** checks its spec against `Motion.SpecSchema` and throws for what isn't one, a key no step has too.
-  The Schema by itself refuses a spec of 3.0 (it has no `steps`), but leaves out a key of 3.0 in a step (`easing`,
-  `offsetMs`), as any Schema does, and the step plays without it. Read stored JSON so that it is refused by its name:
-  `Schema.decodeUnknownEffect(Motion.SpecSchema, { onExcessProperty: "error" })`.
+- **`Motion.fromSpec`** checks its spec against `Motion.SpecSchema` and throws for what isn't one. Both refuse a key no step
+  has, by its name and at any depth, whoever reads the spec: a spec of 3.0, and one with a key of 3.0 left in a step
+  (`easing`, `offsetMs`). 3.0 left such a key out, and the step played without it. The agent's `animate` refuses it too.
 - **A selection in a spec** (`targets: { role: "node" }`) picks marks by `ids`, `role`, `class` and `collection`, one of them
   at least. `where` and `type` need a model, which a timeline's scenes have not, so a step's selection has neither key.
 - **More mistakes are said** in a timeline of steps: two that overwrite each other, a label or a word that nothing has.
@@ -505,8 +511,8 @@ yield * Testing.laws(Parcel)
 functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
 
 A run of `layoutHonest` or `reducedCuts` (both are in `Testing.laws`) that checked nothing fails, where it passed: no
-model drawn had two parts with ids in one frame, or no edit changed the drawing. The message says so. With few `runs`,
-draw more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
+model drawn had two parts in one frame, or no edit changed the drawing. The message says so. With few `runs`, draw
+more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
 
 A law takes the options it reads. `LawOptions` holds all of them, for `laws` and each law of a type's drawing; a law that
 reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a story's, most of `InteractionLaws`) takes
@@ -533,8 +539,13 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - The `grid` engine never ended when a part had its group's name.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
 - `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
-- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A fact told and
-  taken back within one frame is not played, and every `tell` still waiting when its line ends gets an answer.
+- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A word it says more
+  than once is one too, `script/ambiguous-word`, and `motion/ambiguous-cue` in a timeline: the cue is on the first, as
+  before, and each use is listed. Say which one is meant: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
+  same for `Script.onWord` and a film's JSON, by the `line` that `Motion.withNarration` may give each word, by `nth`
+  (1 the first), or by both.
+- A fact told and taken back within one frame is not played, and every `tell` still waiting when its line ends gets an
+  answer.
 - `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.
 - A clip with a position of its own inside `Motion.all` or `Motion.stagger` is placed there, and a timeline used as a clip
   plays its steps at their own times. What a flash, a circle or a camera's reset acts on no longer depends on the order in
@@ -547,7 +558,7 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
   survive.
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
-  and `salvage` and `drawUnknown` removed the part that had it.
+  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
 - A word of many thousand letters took time by the square of its length.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning. Where two types know

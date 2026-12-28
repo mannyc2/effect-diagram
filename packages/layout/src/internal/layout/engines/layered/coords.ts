@@ -154,13 +154,14 @@ const aligns = (st: State, axis: "x" | "y") =>
 /** `Align` across the flow, each over the pins and aligns before it. */
 export const alignAcross = (st: State): void => {
   const { pinU, W, x } = st
-  /** The rule that says where each node is: its pin's place among the rules, or its last align's. */
+  const across = P.dirTransform(st.g.direction).tb ? "x" : "y"
+  /** The rule that says where each node is across the flow: its last pin's place among the rules, or its last align's. */
   const owner = new Int32Array(st.N).fill(-1)
   Array.forEach(st.g.rules, (r, i) => {
-    const u = P.isPin(r) ? st.index.get(r.part) : undefined
+    const u = P.isPin(r) && r[across] !== undefined ? st.index.get(r.part) : undefined
     if (u !== undefined && !globalThis.Number.isNaN(v(pinU, u))) owner[u] = i
   })
-  for (const { i, s, t } of aligns(st, P.dirTransform(st.g.direction).tb ? "x" : "y")) {
+  for (const { i, s, t } of aligns(st, across)) {
     if (t.length < 2) continue
     const held = Array.reduce(t, v(t, 0), (h, u) => v(owner, u) > v(owner, h) ? u : h)
     const edges = Array.map(t, (u) => v(x, u) + s * v(W, u))

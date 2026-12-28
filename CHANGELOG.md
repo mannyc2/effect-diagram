@@ -42,8 +42,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A timeline has one language, its steps.** A clip is a step made by a constructor, and `Motion.Spec` is
   `{ steps: [...] }`, for `{ clips: [{ clip, position }] }`. `easing` is `curve`, a position's tags are a step's `start`'s,
   and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each other, and the
-  timeline says so, unless told to add up; one after the other they add up, as before. Read stored specs with
-  `{ onExcessProperty: "error" }`, so that a name of 3.0 left in one is refused, not left out.
+  timeline says so, unless told to add up; one after the other they add up, as before. `Motion.SpecSchema`
+  refuses a key no step has, so that a name of 3.0 left in a stored spec is refused, not left out.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 
@@ -70,6 +70,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
   `Parallel` or a `Sequence` with a `name` has a window in `Motion.windows` and a `Started` event of its own.
+- A cue can say which use of a repeated word it means: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
+  same in `Script.onWord` and a film's JSON. `Motion.withNarration` takes the `line` a word is in. A word said more than
+  once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
@@ -116,6 +119,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   a `palette`; it holds `light` and `dark`. `effect-diagram film` and `render` say it of a film's and a story's file.
 - **A layout rule says which of its names is no part here,** with the nearest there is (a `dangling-ref` warning), and
   is kept for the others. Where it is not kept for them, that is said beside it, with its fix.
+- **An `Align` across the flow of a layered drawing** follows the last of its parts' pins that is across the flow too. A
+  pin along the flow counted, so one could move the whole line to another part's place.
+- An architecture drawn with the layered engine, as a narrow one is, said "the engine could not meet a Order rule" where
+  no rule was written: the order is its own, for services with no line, and nothing is said of it now. Nor does a mind
+  map with the manual engine say that `Port` is not honoured: the sides of its lines are its own too.
 - **A field gone wrong no longer takes its part out of the drawing.** A node whose `shape` is none was left out, and
   every line that names it, so a flowchart of such nodes was drawn empty. The field is left out alone, and the part only
   where the field must be there. Nor does a message go that ends an activation nobody began: a type's own fix is taken
@@ -127,10 +135,15 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A tool and the command tell a mistake made at many places once,** at the first, with the others in `related` and
   every fix in `fix`, one patch that applies whole. Fifty nodes with one shape that is none were 55,000 characters for a
   model to read, and are 2,800. An MCP server's instructions say what `related` is.
+- **An ER attribute with a type and no name is said not to read,** at its line, as Mermaid says it. It was left out with
+  no word, and `int "the age"` was read as an attribute `age` of the type `the`.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
+- **A field over a board keeps every key.** An `<input>`, `<textarea>`, `<select>` or `contenteditable` that a plugin
+  drew, with no key handler of its own, lost Space, Enter, the arrows, `0`, `+`, `=` and `-` to the board, and Control
+  or Command with a key to a plugin's `chord`.
 - **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
 - In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
   machine's time is set.
@@ -179,7 +192,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
   survive.
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
-  and `salvage` and `drawUnknown` removed the part that had it.
+  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
 - Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
   middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
 - A word of many thousand letters took time by the square of its length.

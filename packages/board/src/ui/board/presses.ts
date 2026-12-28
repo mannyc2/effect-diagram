@@ -13,9 +13,10 @@
  *
  * A mouse's or a pen's press is told at once. A finger's waits till it is known; a second finger's makes a pinch of the
  * two, the first's press unsent, or cancelled where the board has it; a third's is spent, and so is one that lands while
- * a mouse or a pen holds a press. A finger whose touch the page may take for its scroll waits through its moves. A
- * capture lost while its pointer is down is its cancel. A plugin's own part takes what a pointer does on it, but for the
- * end of a press begun off it.
+ * a mouse or a pen holds a press. A finger that comes onto the box from elsewhere hovers there, but is spent while two
+ * others pinch. A finger whose touch the page may take for its scroll waits through its moves. A capture lost while its
+ * pointer is down is its cancel. A plugin's own part takes what a pointer does on it, but for the end of a press begun
+ * off it.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -101,6 +102,16 @@ const cancelled = (pointer: number, heard: Pointed): Board.Input => ({
   sample: Drag.sample({ x: 0, y: 0 }, 0, heard.sample().t)
 })
 
+/** The fingers of a pinch: two while it goes on, and one once the other has lifted. */
+const pinching = (now: Presses) => Array.filter(HashMap.toValues(now.phases), isPhase("Pinching"))
+
+/** Where a pointer is: free where the box heard no press of it, but a finger is spent then while two others pinch. */
+const phaseOf = (now: Presses, { finger, pointer }: Pointed): Phase =>
+  Option.getOrElse(
+    HashMap.get(now.phases, pointer),
+    () => finger !== undefined && pinching(now).length === 2 ? SPENT : FREE
+  )
+
 const landed = (now: Presses, heard: Pointed): Step => {
   const { finger, pointer } = heard
   if (finger === undefined) return [as(now, pointer, Pressed({ finger })), [told(heard, "Down")]]
@@ -116,7 +127,7 @@ const landed = (now: Presses, heard: Pointed): Step => {
 
 /** How far apart a pinch's two fingers are on the screen, and the middle between them: NaN once one has lifted. */
 const spread = (now: Presses) => {
-  const fingers = Array.filter(HashMap.toValues(now.phases), isPhase("Pinching"))
+  const fingers = pinching(now)
   const [a = NaN, b = NaN] = Array.map(fingers, (phase) => phase.finger.x)
   const [c = NaN, d = NaN] = Array.map(fingers, (phase) => phase.finger.y)
   return { apart: Math.hypot(a - b, c - d), x: (a + b) / 2, y: (c + d) / 2 }
@@ -124,7 +135,7 @@ const spread = (now: Presses) => {
 
 const moved = (now: Presses, heard: Pointed, view: (screen: Point) => Point): Step => {
   const { at, finger, pointer } = heard
-  return matchPhase(Option.getOrElse(HashMap.get(now.phases, pointer), () => FREE), {
+  return matchPhase(phaseOf(now, heard), {
     Free: (): Step => [now, [told(heard, "Move")]],
     Waiting: (waiting): Step =>
       waiting.pageMay
@@ -144,7 +155,7 @@ const moved = (now: Presses, heard: Pointed, view: (screen: Point) => Point): St
 const ended = (now: Presses, heard: Pointed, end: "Up" | "Cancel"): Step => {
   const over = (...press: ReadonlyArray<Board.Input>): Step => [free(now, heard.pointer), [...press, told(heard, end)]]
   const spent = (): Step => [as(now, heard.pointer, SPENT), []]
-  return matchPhase(Option.getOrElse(HashMap.get(now.phases, heard.pointer), () => FREE), {
+  return matchPhase(phaseOf(now, heard), {
     Free: () => over(),
     Waiting: ({ press }) => (end === "Up" ? over(press) : spent()),
     Pressed: () => over(),

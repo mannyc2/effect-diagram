@@ -22,9 +22,9 @@ const NAME: F.Names = {
   },
   write: (id) => (/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(id) && !KEYWORD.test(id) ? id : `"${id}"`)
 }
-/** An attribute's type or name: in backticks when it is more than one plain word. */
+/** An attribute's type or name: a whole word, in backticks when it is more than one plain word. */
 const WORD: F.As = {
-  re: "`[^`]*`|[^\\s\"`]+",
+  re: "`[^`]*`|[^\\s\"`]+(?![^\\s\"`])",
   read: (raw) => K.clean(raw),
   write: (w) => (/^[\p{L}_*][\p{L}\p{N}_.,()[\]*-]*$/u.test(w) ? w : `\`${w}\``)
 }
@@ -57,7 +57,7 @@ const split = (text: string): ReadonlyArray<F.Line> => {
 
 export const grammar: K.Form = /*#__PURE__*/ (() => ({
   keyword: "erDiagram",
-  expects: "an entity, a relationship such as A ||--o{ B : has, or a subgraph",
+  expects: "an entity, an attribute such as string name, a relationship such as A ||--o{ B : has, or a subgraph",
   lines: split,
   ignoreCase: true,
   directed: true,

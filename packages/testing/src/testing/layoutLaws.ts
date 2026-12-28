@@ -34,14 +34,15 @@ const ruled = (model: unknown, rules: ReadonlyArray<Layout.Rule>): unknown => {
 
 /**
  * Rules of each kind the law measures, one kind at a time, on the first two parts of the model's first node
- * collection (else its first) that sit in one frame: two pins, an alignment, a gap and a nudge.
+ * collection (else its first) that sit in one frame: two pins, an alignment, a gap and a nudge. Nothing where no two
+ * parts share the first one's frame, and no rules where some do that none can name, as parts with no ids.
  */
-const probes = (cat: Part.Catalog, model: unknown): Array<ReadonlyArray<Layout.Rule>> => {
+const probes = (cat: Part.Catalog, model: unknown): ReadonlyArray<ReadonlyArray<Layout.Rule>> | undefined => {
   const lead = Option.orElse(
     Array.findFirst(cat.collections, (c) => c.role === "node"),
     () => Array.head(cat.collections)
   )
-  if (Option.isNone(lead)) return []
+  if (Option.isNone(lead)) return undefined
   const { key } = lead.value
   const up = Array.findFirst(cat.refs, (r) => r.from === key && r.parent)
   const elements = Part.elementsOf(model, key)
@@ -55,7 +56,7 @@ const probes = (cat: Part.Catalog, model: unknown): Array<ReadonlyArray<Layout.R
   const named = (id: string | undefined): id is string => id !== undefined && id !== "" && !String.startsWith(id, "#")
   const first = ids[0]
   const j = Array.findFirstIndex(ids, (id, i) => i > 0 && withFirst(i) && named(id))
-  if (Option.isNone(j) || !named(first)) return []
+  if (Option.isNone(j) || !named(first)) return Array.some(ids, (_, i) => i > 0 && withFirst(i)) ? [] : undefined
   // By key, as a rule names a part whose id another collection repeats.
   const a = `${key}/${first}`
   const b = `${key}/${ids[j.value] ?? ""}`
@@ -269,7 +270,7 @@ const dishonest = <M, E>(
 const isRules = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.Array(Layout.Rule))
 
 /** Why a run of `layoutHonest` that measured no rule checked nothing. */
-const UNASKED = "no model it drew has a rule, or two parts with ids in one frame to give one: draw more (`runs`)"
+const UNASKED = "no model it drew has a rule, or two parts in one frame to give one: draw more (`runs`)"
 
 /**
  * Every layout rule in a model is honoured, or reported `unhonored`, `unmet`, `clash` or `pin-against-flow` at its pointer
@@ -277,7 +278,7 @@ const UNASKED = "no model it drew has a rule, or two parts with ids in one frame
  * layout layer, one kind at a time, on the model without its own. Honoured is measured on the drawn parts' boxes for
  * `Pin`, `Align`, `Gap` and `Nudge` (its own nudge: how far a part moves is the type's, a pie pulling a slice out
  * along its bisector); the other kinds count as honoured unless reported. A run whose models gave it no two parts to
- * ask a rule of checked nothing, and fails.
+ * ask a rule of checked nothing, and fails; two parts with no ids are two that no rule can name, so they hold.
  */
 export const layoutHonest = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -303,11 +304,12 @@ export const layoutHonest = <M, E>(
           const bare = Data.check(diagram.schema, ruled(encode(diagram, model), []))
           if (Result.isFailure(bare)) return
           const sets = probes(diagram.catalog, bare.success)
+          if (sets === undefined) return
+          tally.checked += 1
           const plain = sets.length === 0 ? undefined : (yield* draw(bare.success)).scene
           for (const rules of sets) {
             const why = dishonest(diagram, bare.success, rules, yield* draw(bare.success, rules), plain)
             if (why !== undefined) return yield* broken({ model: bare.success, layout: { rules } }, why)
-            tally.checked += 1
           }
         }), options)
   )

@@ -1,6 +1,6 @@
 /**
- * What every type's Mermaid reader takes at the end of a line (a `;`, a comment, a character's code), small texts that
- * 3.0.0 read right, and the names that a writer says Mermaid refuses.
+ * What every type's Mermaid reader takes at the end of a line (a `;`, a comment, a character's code), words every object
+ * has a field of (`constructor`), small texts that 3.0.0 read right, and the names that a writer says Mermaid refuses.
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Mermaid from "effect-diagram/Mermaid"
@@ -52,6 +52,25 @@ describe("the end of a Mermaid line", () => {
   it("a character's code keeps its `;`", () => {
     expect(read("flowchart", "flowchart TD\n  A -- x --> B\n  accTitle: No #35;")).toMatchObject({ title: "No #35;" })
     expect(read("sequence", "sequenceDiagram\n  A->>B: No #35;")).toMatchObject({ steps: [{ text: "No #" }] })
+  })
+})
+
+describe("a word every object has a field of", () => {
+  /** What a text's reading says, with a model or with none. */
+  const said = (type: keyof typeof Types.byFolder, text: string): ReadonlyArray<string> => {
+    const { problems } = Result.merge(codecOf(type).parseBody(text))
+    return Array.map(problems, (p) => p.message)
+  }
+
+  it.each(["constructor", "toString", "valueOf"])("%s is one the reader does not know, and says so", (word) => {
+    const flowchart = (config: string) => `---\nconfig:\n  flowchart:\n    ${config}\n---\nflowchart TD\n  A`
+    expect(said("flowchart", `flowchart ${word}\n  A`)).toEqual([
+      `line 1: ${word} is not a direction (TB, TD, BT, LR or RL)`
+    ])
+    expect(said("flowchart", flowchart(`${word}: 1`))).toEqual(["front matter config is not kept"])
+    expect(said("flowchart", flowchart(`curve: ${word}`))).toEqual([`the curve ${word} is drawn curved`])
+    expect(said("c4", `C4Context\n  Person(a, "A", $${word}="x")`)).toEqual([`the ${word} "x" is not kept`])
+    expect(said("gitgraph", `gitGraph\n  commit type: ${word}`)).toEqual([`line 2: commit takes no type: ${word}`])
   })
 })
 

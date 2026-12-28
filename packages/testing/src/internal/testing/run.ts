@@ -10,6 +10,7 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
+import * as Layout from "@effect-diagram/layout/Layout"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -22,6 +23,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { arbitrary, type CheckOptions, LawError, type ModelOptions } from "../../testing/models.ts"
 import { isWideEvent } from "./tags.ts"
 
@@ -324,14 +326,18 @@ export const explain = (e: Problem.DiagramError): string =>
 
 /** What a door reports for a drawing that threw. */
 export const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
+/** A name in a layout rule that is no part, where the rule is kept for the others it names: the drawing lacks nothing. */
+const ruleName = (p: Problem.Problem) =>
+  p.code === "dangling-ref" && p.severity === "warning" && String.startsWith(p.at, Layout.RULES)
 const allowed = (p: Problem.Problem, writing: boolean) =>
-  threw(p) || (writing && p.code === "unsupported" && p.severity === "error")
+  threw(p) || ruleName(p) || (writing && p.code === "unsupported" && p.severity === "error")
 
 /**
  * The first problem whose code is neither one of the built-in codes nor one the type declares in its `codes`, or that
  * comes at another severity than its code's row: a type raises only codes the docs, the agent guide and `guide` can
- * list, each at its row's severity. Exempts only the two declared refusals that carry a warning code at `error`:
- * `unsupported` from a write refusal (`writing: true`, e.g. `Mermaid.write`) and `omitted` from a drawing that threw.
+ * list, each at its row's severity. Exempts only the two declared refusals that carry a warning code at `error`,
+ * `unsupported` from a write refusal (`writing: true`, e.g. `Mermaid.write`) and `omitted` from a drawing that threw,
+ * and `dangling-ref` at `warning` for a layout rule's name (`ruleName`).
  */
 export const undeclared = <M, E>(diagram: Diagram.Diagram<M, E>) => {
   const rows = new Map(Array.map([...Problem.codes, ...diagram.codes], (c) => [c.code, c.severity] as const))

@@ -17,8 +17,8 @@ import type { Prepared } from "./graphPrepare.ts"
 export interface Arranged {
   /** Sizes to grow nodes to, by part key; a node never shrinks. */
   readonly sizes?: ReadonlyMap<string, readonly [number, number]> | undefined
-  /** Layout rules by part key, ahead of the author's. */
-  readonly rules?: ReadonlyArray<Layout.Rule> | undefined
+  /** Layout rules by part key, ahead of the author's; of one with the pointer `Layout.OWN` nothing is ever said. */
+  readonly rules?: ReadonlyArray<Layout.Asked> | undefined
 }
 
 /** Each node grown to at least the size `a` gives it, and `a`'s rules ahead of the author's. */
@@ -31,7 +31,7 @@ export const arranged = (p: Prepared, a: Arranged): Prepared => {
     p.graph.nodes,
     (g, i) => ({ ...g, width: nodes[i]?.w ?? g.width, height: nodes[i]?.h ?? g.height })
   )
-  const own = Array.map(a.rules ?? [], (r) => ({ ...r, pointer: Layout.RULES }))
+  const own = Array.map(a.rules ?? [], (r) => ({ ...r, pointer: r.pointer ?? Layout.RULES }))
   return { ...p, nodes, graph: { ...p.graph, nodes: sized, rules: [...own, ...p.graph.rules] } }
 }
 

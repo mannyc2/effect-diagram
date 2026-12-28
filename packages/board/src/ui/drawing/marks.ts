@@ -13,7 +13,9 @@ import type { Html } from "effect/ui/html"
 import { defsOf, drawn, type Paints } from "./paint.ts"
 import { boxesOf } from "./parts.ts"
 
-export const titleOf = (scene: Scene.Scene, label?: string) => Svg.safeText(label ?? (scene.title || scene.type))
+/** What a scene is called: the label given, else its title, else its type's name, where it is a type's drawing. */
+export const titleOf = (scene: Scene.Scene, label?: string) =>
+  Svg.safeText(label ?? (scene.title || (scene.type === "empty" ? "drawing" : scene.type)))
 
 /** How the live board marks a part: faded by a pin, draggable, or in a presenter state. */
 export interface Marking {

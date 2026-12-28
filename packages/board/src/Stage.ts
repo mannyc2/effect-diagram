@@ -3,23 +3,27 @@
  * specs/curation/04 §3.2): any state `S` a `Drag.Target` draws, a camera, inputs handled in order, the page's tools
  * beside it, and a player for clips; no diagram. A press holds the part under it and starts its drag; the moves
  * show the drag's previews; a release lands the drop's action through `Target.apply`; a cancel or Escape puts the state
- * back. The board shares its input, its camera options, its tools and its interaction (`Board.Input` is `Input`).
+ * back. The board shares its input, its camera options, its tools, its interaction (`Board.Input` is `Input`) and its
+ * view: `BoardView.make(stage)` puts a stage on a page, reading it through its `viewAdapter` alone.
  *
  * A stage does one thing at a time, in the order it was asked: `input` and `setState` complete once handled. A press on
  * a part (the mark under the pointer, on the scene on screen) holds it and starts its drag (`Drag.start`) from that
  * scene, one at a time, in a scope forked from the stage's; its previews show on `frames`, `scene` and `interaction`
- * (`Dragging`). The
- * release lands the drop's action through `Target.apply` and draws it; `Cancel`, or Escape, puts the state's drawing
- * back exactly; a second pointer's events never touch the first one's drag. With nothing in hand, the pointer's moves
- * set `Hover` and `Idle`. `setState` with a drag in hand rebases the drag onto the new state, regenerating.
+ * (`Dragging`). A part whose drag can only end where it began, and has no `vary`, is picked up by no press, and the keys
+ * pass it by. The release lands the drop's action through `Target.apply` and draws it; `Cancel`, or Escape, puts the
+ * state's drawing back exactly; a second pointer's events never touch the first one's drag. With nothing in hand, the
+ * pointer's moves set `Hover` and `Idle`. `setState` with a drag in hand rebases the drag onto the new state,
+ * regenerating.
  *
  * The keys: with a drag in hand, the arrows move it to its nearest target that way (`Session.towards`, Shift for a
- * bigger step), Space or Enter drops it and Escape cancels it. With nothing in hand, Tab, Shift+Tab, the arrows, Home
- * and End walk the parts that move (as `Hover`, which then names the keys' part), Space or Enter picks the hovered
- * part up at its middle (with Shift, a line at its end `from`, and with Shift again, that end in hand, at its end
- * `to`), and Escape lets it go (`Idle`). `+`/`=`, `-` and `0` step the zoom. Through the page's `A11y.Announcer`, read
- * optionally as the stage is made, it says what the board says: the part the keys walk to, a part picked up, the place
- * its drag shows (`Target.labelOf`), its drop landed or put back, and each zoom; given none, it says nothing.
+ * bigger step), Space or Enter drops it and Escape cancels it; the part dropped stays the keys' own, under the key its
+ * drop gave it (`Target.heldAfter`), so Space picks it up again. With nothing in hand, Tab, Shift+Tab, the arrows, Home
+ * and End walk the parts they can move (as `Hover`, which then names the keys' part), Space or Enter picks the hovered
+ * part up at its middle (with Shift, a line at its end `from`, and with Shift again, that end in hand, at its end `to`),
+ * and Escape lets it go (`Idle`). `+`/`=`, `-` and
+ * `0` step the zoom. Through the page's `A11y.Announcer`, read optionally as the stage is made, it says what the board
+ * says: the part the keys walk to, a part picked up, the place its drag shows (`Preview.label`), its drop landed or put
+ * back, and each zoom; given none, its view's live region says it.
  *
  * The camera: the stage is given no viewport, so its camera is read as the drag reads `StartOptions.camera`. Its
  * `(x, y)` is the scene point at the view's `(0, 0)` and its zoom is view px per scene px: a view point `p` shows the
@@ -54,7 +58,18 @@ import * as Internal from "./internal/stage/stage.ts"
 import { type Options, type Stage, TypeId } from "./internal/stage/stageTypes.ts"
 
 export { TypeId } from "./internal/stage/stageTypes.ts"
-export type { CameraOptions, Input, Interaction, Options, Running, Stage, Tool } from "./internal/stage/stageTypes.ts"
+export type {
+  CameraOptions,
+  Input,
+  Interaction,
+  Options,
+  Running,
+  Size,
+  Stage,
+  Tool,
+  ViewAdapter,
+  Viewed
+} from "./internal/stage/stageTypes.ts"
 
 /** Whether a value is a stage: it carries the stage's brand. Total: any value may be asked. */
 export const isStage = (u: unknown): u is Stage<unknown, unknown> =>

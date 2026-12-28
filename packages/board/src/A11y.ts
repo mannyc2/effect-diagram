@@ -6,9 +6,9 @@
  *
  * Where the words land: a host provides an announcer, a page's live regions (`layerUi`, in `Layers.browser`), a ref a
  * view shows (`layerRef`), a test's recorder (`layerRecorder`), and the board and the stage say everything through it,
- * once. Given none, a board speaks through its own, `layerRef` over a ref of the board's, which reaches its view
- * through `ViewAdapter.changes`, and `BoardView`'s live region shows it; a stage given none says nothing, as nothing
- * is said through `announce` with no announcer in context. Announcements are throttled per key, as Zag's live region
+ * once. Given none, each speaks through its own, `layerRef` over a ref of its own, which reaches its view through
+ * `ViewAdapter.changes`, and `BoardView`'s live region shows it; `announce` itself, with no announcer in context, says
+ * nothing. Announcements are throttled per key, as Zag's live region
  * does: a key says at most one thing every 250 ms (`WINDOW_MS`), the latest of a burst said when its window ends, so a
  * keyboard drag over ten targets says where it is without a queue of stale words.
  *

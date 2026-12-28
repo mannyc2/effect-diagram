@@ -461,6 +461,7 @@ export const previewOf = <M, A>(
     ...stamp,
     matchId: matchIdOf(m),
     choice: Option.map(Option.fromUndefinedOr(choice), (c) => c.action),
+    label: choice?.label ?? "",
     shown: Option.map(Option.fromUndefinedOr(shown), (c) => c.action),
     continuous: continuous(m),
     scene,

@@ -34,6 +34,12 @@ describe("Stage holds to contract C4", () => {
     expectTypeOf<Stage.Interaction<Nudge>>().toEqualTypeOf<Contract.Interaction<Nudge>>()
   })
 
+  it("what a view reads of it", () => {
+    expectTypeOf<Stage.Size>().toEqualTypeOf<Contract.Size>()
+    expectTypeOf<Stage.Viewed>().toEqualTypeOf<Contract.Viewed>()
+    expectTypeOf<Stage.ViewAdapter>().toEqualTypeOf<Contract.ViewAdapter>()
+  })
+
   it("the stage and its options", () => {
     expectTypeOf<Stage.Stage<Slider>>().toEqualTypeOf<Contract.Stage<Slider>>()
     expectTypeOf<Stage.Stage<Slider, Nudge>>().toEqualTypeOf<Contract.Stage<Slider, Nudge>>()

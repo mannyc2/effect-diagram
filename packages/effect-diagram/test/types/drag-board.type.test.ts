@@ -63,7 +63,10 @@ declare const board: Board.Board<Flow.Model_>
 declare const measured: Drag.Target<Slider, Slider, Text.TextMetrics, Solver.LayoutError>
 declare const edit: Effect.Effect<number, Problem.DiagramError, Text.TextMetrics>
 declare const scoped: Effect.Effect<number, never, Scope.Scope>
-declare const sliderPlugin: BoardView.BoardPlugin<Slider>
+declare const sliderPlugin: BoardView.BoardPlugin<Board.ViewAdapter<Slider>>
+declare const drawnPlugin: BoardView.BoardPlugin<Stage.ViewAdapter<Slider>>
+declare const sliderBoard: Board.Board<Slider>
+declare const sliderStage: Stage.Stage<Slider>
 
 const widget = () =>
   Drag.target({
@@ -333,21 +336,46 @@ describe("a rebase answers what the drag held (Session.rebase)", () => {
 })
 
 describe("a board's view is a function of the parent's h", () => {
-  it("BoardView.make infers each plugin's model from the board", () => {
-    const view = () =>
-      expectTypeOf(
-        BoardView.make(board, {
-          plugins: [BoardView.plugins.minimap(), BoardView.plugins.snapGuides(), BoardView.plugins.zoomHud()]
-        })
-      ).toEqualTypeOf<ViewOf>()
-    const adapter = () => BoardView.make(board.viewAdapter)
-    holds(view, adapter)
+  it("BoardView.make is a board's of any model and a stage's, each with the library's plugins", () => {
+    const plugins = [BoardView.plugins.minimap(), BoardView.plugins.snapGuides(), BoardView.plugins.zoomHud()]
+    const ofBoard = () => expectTypeOf(BoardView.make(board, { plugins })).toEqualTypeOf<ViewOf>()
+    const ofStage = () => expectTypeOf(BoardView.make(sliderStage, { plugins })).toEqualTypeOf<ViewOf>()
+    const adapters = () => [BoardView.make(board.viewAdapter), BoardView.make(sliderStage.viewAdapter)]
+    holds(ofBoard, ofStage, adapters)
   })
 
-  it("a plugin for another model's board does not fit", () => {
+  it("a plugin that reads a model fits that model's board, beside the library's", () => {
+    const own = () =>
+      BoardView.make(sliderBoard, {
+        plugins: [sliderPlugin, BoardView.plugins.zoomHud()]
+      })
     const other = () =>
       // @ts-expect-error TS2322 the plugin reads a Slider's state
       BoardView.make(board, { plugins: [sliderPlugin] })
-    holds(other)
+    const ofStage = () =>
+      // @ts-expect-error TS2322 the plugin reads what only a board has
+      BoardView.make(sliderStage, { plugins: [sliderPlugin] })
+    holds(own, other, ofStage)
+  })
+
+  it("a plugin that reads what is drawn fits a board of that model and a stage of that state", () => {
+    const plugins = () => [drawnPlugin, BoardView.plugins.zoomHud()]
+    const ofBoard = () => BoardView.make(sliderBoard, { plugins: plugins() })
+    const ofStage = () => BoardView.make(sliderStage, { plugins: plugins() })
+    const other = () =>
+      // @ts-expect-error TS2322 the plugin reads a Slider's state
+      BoardView.make(board, { plugins: plugins() })
+    // One written in place reads the state of the stage given, beside plugins that read none.
+    const inPlace = () =>
+      BoardView.make(sliderStage, {
+        plugins: [BoardView.plugins.zoomHud(), {
+          id: "value",
+          toolbar: (h, { state }) => {
+            expectTypeOf(state.value.model).toEqualTypeOf<Slider>()
+            return h.output.children(`${state.value.model.value}`)
+          }
+        }]
+      })
+    holds(ofBoard, ofStage, other, inPlace)
   })
 })

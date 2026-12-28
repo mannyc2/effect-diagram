@@ -13,6 +13,7 @@ import * as Number from "effect/Number"
 import type { Choice, FeelConfig, Grab } from "./dragTypes.ts"
 import { type Zone, zoneRound } from "./hull.ts"
 import {
+  type BetweenNode,
   fitsConstraint,
   type Join,
   type Keyed,
@@ -522,12 +523,12 @@ export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): 
 
 /**
  * The state a `between`'s weights blend to by its join: the action from the start to the weighted members' models
- * mixed, keyed by the between and its members' weights to four places (a drop's own key, never a match id). Undefined
- * while a member's model is not known.
+ * mixed, keyed by the between and its members' weights to four places (a drop's own key, never a match id), in the
+ * target's words for that action. Undefined while a member's model is not known.
  */
 export const joinedChoice = <M, A>(
   m: Memory<M, A>,
-  id: string,
+  { id, labelOf }: Pick<BetweenNode<M, A, Choice<A>>, "id" | "labelOf">,
   join: Join<M, A>,
   weights: ReadonlyArray<readonly [Member<M, A>, number]>
 ): Choice<A> | undefined => {
@@ -538,9 +539,10 @@ export const joinedChoice = <M, A>(
   })
   if (models.length !== weights.length) return undefined
   const named = (member: Member<M, A>) => (isLeaf(member) ? member.key : member.id)
+  const action = join(m.model, Array.filter(models, ([, w]) => w > 0))
   return {
     key: `${id}@${Array.join(Array.map(shares, ([member, w]) => `${named(member)}:${w}`), "+")}`,
-    label: Array.join(Array.map(shares, ([member, w]) => `${member.choice.label} ${Number.round(w * 100, 0)}%`), ", "),
-    action: join(m.model, Array.filter(models, ([, w]) => w > 0))
+    label: labelOf?.(action) ?? "",
+    action
   }
 }

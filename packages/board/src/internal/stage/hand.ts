@@ -16,6 +16,7 @@ import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
@@ -134,7 +135,13 @@ export interface Holding<S, A> {
 interface Moving<S, A> {
   readonly target: Drag.Target<S, A, unknown, unknown>
   /** Whether an action changes the state. */
-  readonly counts: (action: A) => boolean
+  readonly counts: (action: A, state: S) => boolean
+}
+
+/** How a part moves, pressed at its middle: under a pointer, and by the keys, which reach only what its drag lists. */
+export interface Moves {
+  readonly pointer: boolean
+  readonly keys: boolean
 }
 
 /** What a board and a stage each do of their own as the hand works. */
@@ -144,11 +151,9 @@ export interface Host<S, A> extends Holding<S, A>, Moving<S, A> {
   readonly slop: number
   /** A press target's least size, in view px: a press beside a small mark or a line goes to it. */
   readonly plate: number
-  /** Whether a part none of whose actions counts is left alone: not held by a press, and not walked from. */
-  readonly strict: boolean
   readonly now: Effect.Effect<Now<S, A>>
-  /** Whether a part moves, pressed at its middle (`moves`). */
-  readonly movable: (drawn: Drawn<S>, part: string) => boolean
+  /** How a part moves (`moving`). */
+  readonly moves: (drawn: Drawn<S>, part: string) => Moves
   readonly say: (words: string, key: string) => Effect.Effect<void>
   readonly hover: (part: string | undefined) => Effect.Effect<void>
   /** The keys walk to a part, or let go of the one they are on. */
@@ -170,12 +175,22 @@ export interface Host<S, A> extends Holding<S, A>, Moving<S, A> {
     before: Drag.Preview<A> | undefined,
     saying: Effect.Effect<void>
   ) => Effect.Effect<void>
-  /** The drag is over: idle, but for a switch of ends, whose next pick-up goes on from the hold (`switched`). */
-  readonly over: (switching: boolean) => Effect.Effect<void>
+  /**
+   * The drag is over: idle, but for a switch of ends, whose next pick-up goes on from the hold (`switched`). `left`: the
+   * part it left, where it is still drawn.
+   */
+  readonly over: (switching: boolean, left?: Left) => Effect.Effect<void>
   /** Lands a drop's action: whether it did. */
   readonly land: (h: Held<S, A>, d: Dragging<S, A>, action: A, motion: Motion) => Effect.Effect<boolean>
   /** The way back from what a drag that landed nothing showed. */
   readonly back: (d: Dragging<S, A>, motion: Motion) => Effect.Effect<void>
+}
+
+/** The part a drag was of: its key as it was held and as a drop left it, and whether the keys held it. */
+export interface Left {
+  readonly was: string
+  readonly part: string
+  readonly keys: boolean
 }
 
 /** A hand with nothing in it: the tools each started once. */
@@ -233,16 +248,38 @@ export const middle = (scene: Scene.Scene, part: string): Scene.Point | undefine
   return { x: b.x + 0.5 * b.width, y: b.y + 0.5 * b.height }
 }
 
-/** The part's drag for a press at `at`, and how many actions it reaches; none where none of them counts. */
+/**
+ * The part's drag for a press at `at`, how many actions it reaches, and whether one of them counts, which is what the
+ * keys can do; none where it leads nowhere: none counts, and no `vary` takes the part through numbers between them.
+ */
 const pressed = <S, A>(host: Moving<S, A>, { scene, state }: Drawn<S>, part: string, at: Scene.Point) => {
   const spec = host.target.specAt(state, scene, part, at)
   const reached = Drag.reach(spec, host.target)
-  return Array.some(reached, host.counts) ? { spec, reached: reached.length } : undefined
+  const keys = Array.some(reached, (action) => host.counts(action, state))
+  return keys || Drag.varies(spec) ? { spec, reached: reached.length, keys } : undefined
 }
 
-/** Whether a part moves: its drag, pressed at its middle, reaches an action that counts. */
-export const moves = <S, A>(host: Moving<S, A>, drawn: Drawn<S>, part: string): boolean =>
-  pressed(host, drawn, part, middle(drawn.scene, part) ?? { x: 0, y: 0 }) !== undefined
+/**
+ * How a part moves. One that the state's drawing has not, as a view shows it under a drag or a clip, doesn't, and the
+ * target isn't asked of it. Kept while a state is drawn, so a view that asks of every mark it draws, or a walk, tests
+ * each part once.
+ */
+export const moving = <S, A>(host: Moving<S, A>): (drawn: Drawn<S>, part: string) => Moves => {
+  const kept = new WeakMap<Scene.Scene, { readonly state: S; readonly parts: Map<string, Moves> }>()
+  const tested = (drawn: Drawn<S>, part: string): Moves => {
+    const at = middle(drawn.scene, part)
+    const found = at === undefined ? undefined : pressed(host, drawn, part, at)
+    return { pointer: found !== undefined, keys: found?.keys === true }
+  }
+  return (drawn, part) => {
+    const was = kept.get(drawn.scene)
+    const known = was?.state === drawn.state ? was : { state: drawn.state, parts: new Map<string, Moves>() }
+    kept.set(drawn.scene, known)
+    const moves = known.parts.get(part) ?? tested(drawn, part)
+    known.parts.set(part, moves)
+    return moves
+  }
+}
 
 /** A press's part: the mark under it, else the nearest whose press plate, `plate` px at least, holds the point. */
 const pressedAt = (scene: Scene.Scene, at: Scene.Point, plate: number): string | undefined => {
@@ -264,15 +301,12 @@ const pressedAt = (scene: Scene.Scene, at: Scene.Point, plate: number): string |
 // ── A drag ──────────────────────────────────────────────────────────────────────
 
 /**
- * A preview shown, and its words said where they are new: the label of the action a drop would land (none where the
- * target names none), else how the part is held, by its body or by the end the keys took.
+ * A preview shown, and its words said where they are new: those of the place a drop would land on (none where nobody
+ * gave any), else how the part is held, by its body or by the end the keys took.
  */
 const show = <S, A>(host: Host<S, A>, h: Held<S, A>, d: Dragging<S, A>, preview: Drag.Preview<A>, first = false) =>
   Effect.gen(function*() {
-    const said = Option.match(preview.choice, {
-      onNone: () => holding(d.label, h.end),
-      onSome: (action) => host.target.labelOf?.(action) ?? ""
-    })
+    const said = Option.isNone(preview.choice) ? holding(d.label, h.end) : preview.label
     const was = yield* Ref.getAndUpdate(d.now, (now) => ({ ...now, shown: preview, said }))
     const saying = said === was.said ? Effect.void : host.say(said, "drag")
     yield* host.show(h, d, preview, first ? undefined : was.shown, saying)
@@ -321,9 +355,22 @@ const begin = <S, A>(host: Host<S, A>, h: Held<S, A>) =>
     })
   )
 
-/** A drag over: its end settled, its scope closed. */
-const over = <S, A>(host: Host<S, A>, switching = false) =>
-  Effect.andThen(amend(host, { ending: false }), Effect.andThen(closed(host), host.over(switching)))
+/** A drag over: its end settled, its scope closed, and its part, keyed `part` now, left where it is still drawn. */
+const over = <S, A>(host: Host<S, A>, h: Held<S, A>, part = h.part, switching = false) =>
+  Effect.gen(function*() {
+    yield* amend(host, { ending: false })
+    yield* closed(host)
+    const drawn = Drag.mainMarks((yield* host.now).drawn).has(part)
+    yield* host.over(switching, drawn ? { was: h.part, part, keys: h.pointer === undefined } : undefined)
+  })
+
+/** The held part's key once a drop has landed `action` on `state` (`Target.heldAfter`). */
+const keyAfter = <S, A>({ target }: Host<S, A>, h: Held<S, A>, action: A, state: S): string => {
+  const ends = target.hasEnds?.(h.part, state)
+  const body = target.hasBody?.(h.part, state)
+  const grab = Drag.grabOf(h.start, h.part, sceneAt(h.camera, h.from.at), ends, body)
+  return target.heldAfter?.(h.part, action, grab, state) ?? h.part
+}
 
 /**
  * Ends the drag, which shows till its end is settled (`Hand.ending`): a drop lands its action; a cancel, or a drop on
@@ -341,9 +388,14 @@ const end = <S, A>(host: Host<S, A>, how: "drop" | "cancel" | "switch") =>
     const decided = Effect.gen(function*() {
       const motion = Drag.transitions(yield* d.session.spec).drop
       const action = how === "drop" ? yield* d.session.drop : yield* Effect.as(d.session.cancel, Option.none<A>())
-      return [motion, Option.isSome(action) && (yield* host.land(h, d, action.value, motion))] as const
+      const { origin } = yield* Ref.get(d.now)
+      const landed = Option.isSome(action) && (yield* host.land(h, d, action.value, motion))
+      return { motion, landed, part: landed ? keyAfter(host, h, action.value, origin.state) : h.part }
     })
-    const [motion, landed] = yield* Effect.ensuring(decided, over(host, how === "switch"))
+    const { landed, motion } = yield* Effect.onExit(
+      decided,
+      (exit) => over(host, h, Exit.isSuccess(exit) ? exit.value.part : h.part, how === "switch")
+    )
     if (how !== "switch") yield* host.say(ended(d.label, landed), "drag")
     if (!landed) yield* host.back(d, motion)
   })
@@ -369,7 +421,7 @@ export const rebase = <S, A>(
     }
     yield* letGo(host)
     if (rebased === undefined) yield* Effect.ignore(d.session.cancel)
-    yield* over(host)
+    yield* over(host, h)
     yield* host.say(ended(d.label, false), "drag")
     yield* host.back(d, motion)
   })
@@ -401,15 +453,15 @@ const DIRS: Partial<Record<string, Scene.Point>> = {
 }
 
 /**
- * With nothing held, the keys walk the parts that move, in order: Tab, ArrowDown and ArrowRight to the next, Shift+Tab,
+ * With nothing held, the keys walk the parts they can move, in order: Tab, ArrowDown and ArrowRight to the next, Shift+Tab,
  * ArrowUp and ArrowLeft to the one before, Home to the first, End to the last; no wrap at either end.
  */
 const walk = <S, A>(host: Host<S, A>, { drawn: scene, on, state }: Now<S, A>, key: Key["key"], shift: boolean) => {
-  const movable = (part: string) => host.movable({ state, scene }, part)
+  const movable = (part: string) => host.moves({ state, scene }, part).keys
   const parts = partsOf(scene)
   const back = key === "ArrowUp" || key === "ArrowLeft" || key === "End" || (key === "Tab" && shift)
   const step = back ? -1 : 1
-  const from = on === undefined || key === "Home" || key === "End" || (host.strict && !movable(on))
+  const from = on === undefined || key === "Home" || key === "End" || !movable(on)
     ? -1
     : parts.indexOf(on)
   let i = from >= 0 ? from + step : back ? parts.length - 1 : 0
@@ -424,7 +476,7 @@ const walk = <S, A>(host: Host<S, A>, { drawn: scene, on, state }: Now<S, A>, ke
  */
 const pickUp = <S, A>(host: Host<S, A>, now: Now<S, A>, part: string | undefined, by: End | undefined) =>
   Effect.gen(function*() {
-    if (part === undefined || (host.strict && !host.movable(now, part))) return
+    if (part === undefined || !host.moves(now, part).keys) return
     const at = by === undefined ? middle(now.scene, part) : Drag.grabPoint(now.scene, part, { _tag: "End", end: by })
     if (at === undefined) return
     const from = Drag.sample(screenAt(now.camera, at), 0, yield* Clock.currentTimeMillis)
@@ -477,11 +529,19 @@ const keyed = <S, A>(host: Host<S, A>, now: Now<S, A>, h: Held<S, A> | undefined
 
 // ── Pointers ────────────────────────────────────────────────────────────────────
 
-/** The hover at a view point: the part under it, or none, where another is shown. */
-export const hover = <S, A>(host: Host<S, A>, now: Now<S, A>, at?: Scene.Point): Effect.Effect<void> => {
+/**
+ * The hover at a view point: the part under it, or none, where another is shown, or where the mouse takes over
+ * (`takes`) the part the keys were on.
+ */
+export const hover = <S, A>(
+  host: Host<S, A>,
+  now: Now<S, A>,
+  at?: Scene.Point,
+  takes = false
+): Effect.Effect<void> => {
   const hit = at === undefined ? Option.none() : Scene.hit(now.scene, sceneAt(now.camera, at))
   const part = Option.getOrUndefined(hit)?.part
-  return part === hoveredPart(now.interaction) ? Effect.void : host.hover(part)
+  return part === hoveredPart(now.interaction) && (part === undefined || !takes) ? Effect.void : host.hover(part)
 }
 
 /** A press: the part under it held where it moves, its drag begun at once where there is no slop. */
@@ -489,9 +549,7 @@ const down = <S, A>(host: Host<S, A>, now: Now<S, A>, input: Pointer) =>
   Effect.gen(function*() {
     const at = sceneAt(now.camera, input.sample.at)
     const part = pressedAt(now.scene, at, host.plate)
-    const found = part === undefined ? undefined : host.strict
-      ? pressed(host, now, part, at)
-      : { spec: host.target.specAt(now.state, now.scene, part, at), reached: 0 }
+    const found = part === undefined || !Drag.mainMarks(now.drawn).has(part) ? undefined : pressed(host, now, part, at)
     const held = part === undefined || found === undefined
       ? undefined
       : yield* hold(host, now, { part, pointer: input.pointer, end: undefined, from: input.sample, spec: found.spec })
@@ -513,14 +571,14 @@ const move = <S, A>(host: Host<S, A>, h: Held<S, A>, { sample }: Pointer) =>
  */
 const pointed = <S, A>(host: Host<S, A>, now: Now<S, A>, input: Pointer) =>
   Effect.gen(function*() {
-    const [h, mouse] = yield* Ref.modify(host.hand, (a) => {
+    const [h, mouse, takes] = yield* Ref.modify(host.hand, (a) => {
       const [pointers, ofMouse] = Pointers.track(a.pointers, input)
-      return [[a.held, ofMouse && a.held === undefined] as const, { ...a, pointers }]
+      return [[a.held, ofMouse && a.held === undefined, a.pointers.mouse === undefined] as const, { ...a, pointers }]
     })
     const own = h?.pointer === input.pointer ? h : undefined
     return yield* matchPointer(input, {
       Down: (press) => (h === undefined ? down(host, now, press) : Effect.void),
-      Move: ({ sample }) => mouse ? hover(host, now, sample.at) : own ? move(host, own, input) : Effect.void,
+      Move: ({ sample }) => mouse ? hover(host, now, sample.at, takes) : own ? move(host, own, input) : Effect.void,
       Up: ({ pointer }) =>
         own === undefined
           ? host.unpress(pointer, "lands")

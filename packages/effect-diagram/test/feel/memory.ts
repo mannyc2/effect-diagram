@@ -509,6 +509,7 @@ export const preview = (m: Mem, stamp: number, pending: number): Drag.Preview<Ac
     epoch: m.epoch,
     matchId: matchIdOf(m),
     choice,
+    label: "",
     shown: shownOf(m),
     continuous: continuous(m) && m.shown !== "" && m.ended !== "cancelled",
     scene,

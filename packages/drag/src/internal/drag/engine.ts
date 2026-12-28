@@ -520,6 +520,7 @@ const startPreview = <S, A, R, E>(d: Drag<S, A, R, E>, scene: Scene.Scene): Prev
   ...d.latest,
   matchId: "",
   choice: Option.none(),
+  label: "",
   shown: Option.none(),
   continuous: false,
   scene,

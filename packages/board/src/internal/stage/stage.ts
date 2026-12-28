@@ -16,6 +16,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FiberSet from "effect/FiberSet"
@@ -24,14 +25,25 @@ import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as PubSub from "effect/PubSub"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as A11y from "../board/a11y.ts"
 import { labelOf, percentOf, selected, zoomed } from "../board/words.ts"
+import { AT_ORIGIN } from "./camera.ts"
 import * as Hand from "./hand.ts"
-import { type CameraOptions, hoveredPart, type Interaction, type Options, type Stage, TypeId } from "./stageTypes.ts"
+import {
+  type CameraOptions,
+  hoveredPart,
+  type Interaction,
+  type Options,
+  type Stage,
+  TypeId,
+  type ViewAdapter,
+  type Viewed
+} from "./stageTypes.ts"
 
 const IDLE: Interaction<never> = { _tag: "Idle" }
 
@@ -46,15 +58,15 @@ interface Drawn<S> {
 }
 
 /** What a stage shows, and what its steps share. */
-interface Live<S, A, E> extends Hand.Holding<S, A>, Pick<Stage<S, A>, "state" | "scene" | "camera" | "interaction"> {
+interface Live<S, A, E>
+  extends Hand.Holding<S, A>, A11y.Voice, Pick<Stage<S, A>, "state" | "scene" | "camera" | "interaction">
+{
   readonly target: Drag.Target<S, A, never, E>
   readonly cameraOptions: CameraOptions | undefined
   readonly drawn: Ref.Ref<Drawn<S>>
   readonly frames: PubSub.PubSub<Scene.Scene>
   /** The clips playing. */
   readonly clips: FiberSet.FiberSet<void>
-  /** What the stage says aloud: the page's announcer, read optionally as it is made; none says nothing. */
-  readonly voice: Option.Option<A11y.Announcer["Service"]>
 }
 
 /** A scene on screen and on `frames`: each change once, the same scene shown twice in a row published once. */
@@ -80,35 +92,45 @@ const draw = <S, A, E>(live: Live<S, A, E>, next: S) =>
 
 /** The stage as the hand works it. */
 const hostOf = <S, A, E>(live: Live<S, A, E>): Hand.Host<S, A> => {
-  const say: Hand.Host<S, A>["say"] = (words, key) =>
-    Option.isNone(live.voice) || words === "" ? Effect.void : live.voice.value.announce(words, { key })
+  const say: Hand.Host<S, A>["say"] = (words, key) => words === "" ? Effect.void : live.voice.announce(words, { key })
   const interact = (next: Interaction<A>) => SubscriptionRef.set(live.interaction, next)
   const hover = (part: string | undefined) => interact(part === undefined ? IDLE : { _tag: "Hover", part })
-  const counts = () => true
+  /** The keys on a part: its hover is theirs till the mouse moves. */
+  const keysOn = (part: string) =>
+    Effect.andThen(
+      Ref.update(live.hand, (a) => ({ ...a, pointers: { ...a.pointers, mouse: undefined } })),
+      hover(part)
+    )
+  const parts = {
+    target: live.target,
+    // An action counts where it leads to another state than the one it is made from. One that `apply` throws on counts
+    // too: the drag it begins refuses it and logs why, and a view that only asks stays up.
+    counts: (action: A, state: S) =>
+      Result.match(Result.try(() => live.target.apply(state, action)), {
+        onFailure: () => true,
+        onSuccess: Option.exists((next) => !Equal.equals(next, state))
+      })
+  }
   const host: Hand.Host<S, A> = {
     hand: live.hand,
+    ...parts,
     drag: live.drag,
-    target: live.target,
     cameraOptions: live.cameraOptions,
     slop: 0,
     plate: 0,
-    counts,
-    strict: false,
     now: Effect.sync(() => {
       const { scene: drawn, state, version } = Ref.getUnsafe(live.drawn)
       const [scene, camera] = [SubscriptionRef.getUnsafe(live.scene), SubscriptionRef.getUnsafe(live.camera)]
       const interaction = SubscriptionRef.getUnsafe(live.interaction)
       return { state, scene, drawn, version, camera, interaction, on: hoveredPart(interaction) }
     }),
-    movable: (drawn, part) => Hand.moves({ target: live.target, counts }, drawn, part),
+    moves: Hand.moving(parts),
     say,
     hover,
     walk: (part) =>
       Effect.gen(function*() {
         if (part === undefined) return yield* hover(part)
-        // The hover is the keys' till the mouse moves.
-        yield* Ref.update(live.hand, (a) => ({ ...a, pointers: { ...a.pointers, mouse: undefined } }))
-        yield* hover(part)
+        yield* keysOn(part)
         yield* say(selected(labelOf((yield* Ref.get(live.drawn)).scene, part), false, true), "selection")
       }),
     look: (now, move) =>
@@ -131,7 +153,12 @@ const hostOf = <S, A, E>(live: Live<S, A, E>): Hand.Host<S, A> => {
         Effect.andThen(show(live, preview.scene), saying),
         interact({ _tag: "Dragging", part: h.part, preview })
       ),
-    over: (switching) => Effect.andThen(showDrawn(live), switching ? Effect.void : interact(IDLE)),
+    // The keys stay on the part they held.
+    over: (switching, left) =>
+      Effect.andThen(
+        showDrawn(live),
+        switching ? Effect.void : left?.keys === true ? keysOn(left.part) : hover(undefined)
+      ),
     land: (_h, _d, action) =>
       Effect.gen(function*() {
         const next = live.target.apply((yield* Ref.get(live.drawn)).state, action)
@@ -215,6 +242,54 @@ const closed = <S, A, R, E>(
   render: (state, from) => Effect.provideContext(target.render(state, from), services)
 })
 
+/**
+ * What a view reads of a stage. The part the keys are on, which is hovered while the mouse has not moved, is its
+ * selection, so a view rings it; the camera is a drag's, over a viewport of no size.
+ */
+const adapterOf = <S, A, E>(
+  live: Live<S, A, E>,
+  { moves }: Hand.Host<S, A>,
+  dispatch: ViewAdapter["dispatch"]
+): ViewAdapter<S> => {
+  const viewed = (): Viewed<S> => {
+    const { scene, state } = Ref.getUnsafe(live.drawn)
+    const interaction = SubscriptionRef.getUnsafe(live.interaction)
+    const walked = Ref.getUnsafe(live.hand).pointers.mouse === undefined ? hoveredPart(interaction) : undefined
+    return {
+      model: state,
+      scene,
+      camera: SubscriptionRef.getUnsafe(live.camera),
+      viewport: AT_ORIGIN,
+      interaction,
+      selection: walked === undefined ? [] : [walked],
+      width: scene.width
+    }
+  }
+  const changes: ReadonlyArray<Stream.Stream<unknown>> = [
+    SubscriptionRef.changes(live.state),
+    SubscriptionRef.changes(live.scene),
+    SubscriptionRef.changes(live.camera),
+    SubscriptionRef.changes(live.interaction),
+    ...A11y.heardOf(live)
+  ]
+  return {
+    state: {
+      get value() {
+        return viewed()
+      }
+    },
+    onScreen: () => SubscriptionRef.getUnsafe(live.scene),
+    dispatch,
+    resize: () => Effect.void,
+    moves: (part) => moves(Ref.getUnsafe(live.drawn), part).pointer,
+    shown: Option.none,
+    changes: Stream.mergeAll(changes, { concurrency: changes.length }),
+    forms: () => [],
+    camera: live.camera,
+    wheelBehavior: live.cameraOptions?.wheelBehavior
+  }
+}
+
 /** What every stage inherits: `pipe`. */
 class Piped extends /*#__PURE__*/ Pipeable.Class {}
 
@@ -235,10 +310,11 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
       interaction: yield* SubscriptionRef.make<Interaction<A>>(IDLE),
       frames: yield* Effect.acquireRelease(PubSub.unbounded<Scene.Scene>(), PubSub.shutdown),
       clips,
-      voice: yield* Effect.serviceOption(A11y.Announcer)
+      ...(yield* A11y.voiceOf)
     }
     const host = hostOf(live)
     const turn = yield* turns
+    const input: Stage<S, A>["input"] = (event) => turn(Hand.handle(host, event))
     const json = () => ({
       _id: "Stage",
       state: SubscriptionRef.getUnsafe(live.state),
@@ -252,7 +328,8 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
       camera: live.camera,
       interaction: live.interaction,
       frames: Stream.fromPubSub(live.frames),
-      input: (input) => turn(Hand.handle(host, input)),
+      viewAdapter: adapterOf(live, host, input),
+      input,
       setState: (next) => turn(setState(live, host, next)),
       play: play(live, yield* FiberSet.runtime(clips)()),
       toJSON: json,

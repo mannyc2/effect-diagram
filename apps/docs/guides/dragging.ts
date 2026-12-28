@@ -137,10 +137,20 @@ export const guide: Guide = {
           "own-state-stage",
           "**On a page.** `Stage.make({ state, target })` is the runtime: it holds the state " +
             "(`stage.state`, a `SubscriptionRef`), the scene on screen (`stage.scene`), what the pointer is doing " +
-            "(`stage.interaction`: `Idle`, `Hover` or `Dragging` with its preview) and a camera. A host sends it " +
-            "events with `stage.input`, each a plain value: `Down`, `Move`, `Up` and `Cancel` with a pointer " +
-            "and its sample, `Key` (`{ _tag: \"Key\", key: \"Escape\" }` puts a held part back), `Wheel` and " +
-            "`Pinch`. The entry point below is a whole drag, sent that way:"
+            "(`stage.interaction`: `Idle`, `Hover` or `Dragging` with its preview) and a camera. " +
+            "`BoardView.make(stage, options)` is its view in Effect UI, the one a [board](/guides/boards#view) has " +
+            "(the file's `viewOf`): it draws the stage and gives it the mouse, touch, the wheel and the keys. The " +
+            "arrow keys walk the books, Space picks one up and drops it, and a screen reader hears each step. The " +
+            "options are a board's view's: `label`, `scheme`, `key` and `plugins`, such as " +
+            "`BoardView.plugins.zoomHud()` or `minimap()`. To know what can be picked up, the view asks `specAt` of " +
+            "every part it shows, at each new state, so on a page of some hundred parts keep `specAt` cheap."
+        ),
+        text(
+          "own-state-events",
+          "**With no view.** A test, or a page that draws `stage.scene` some other way, sends the events itself " +
+            "with `stage.input`, each a plain value: `Down`, `Move`, `Up` and `Cancel` with a pointer and its " +
+            "sample, `Key` (`{ _tag: \"Key\", key: \"Escape\" }` puts a held part back), `Wheel` and `Pinch`. " +
+            "The entry point below is a whole drag, sent that way:"
         ),
         file("own-state-input", files.main, read),
         text(

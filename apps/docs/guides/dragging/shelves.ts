@@ -1,4 +1,5 @@
 // A drag over state of your own, with no diagram: books moved between two shelves.
+import * as BoardView from "effect-diagram/BoardView"
 import * as Drag from "effect-diagram/Drag"
 import * as DragTesting from "effect-diagram/DragTesting"
 import type * as Scene from "effect-diagram/Scene"
@@ -52,14 +53,19 @@ export const target = Drag.target({
     // A press anywhere but on a book moves nothing: the one state it reaches is the one it has.
     if (!String.startsWith(part, "book:")) return Drag.state(state)
     const book = String.slice(part, "book:".length)
-    // Every place the book can go: each slot of each shelf, a state of its own with a key that tells them apart. The
-    // slots are counted with the book taken out, so its own shelf has one fewer and no two keys name one state.
+    // Every place the book can go: each slot of each shelf, a state of its own with a key that tells them apart, and a
+    // label a screen reader says while the book is carried there. The slots are counted with the book taken out, so its
+    // own shelf has one fewer and no two keys name one state.
     const places = Array.flatMap(
       state.shelves,
       (shelf) =>
         Array.makeBy(
           Array.filter(shelf.books, (b) => b !== book).length + 1,
-          (i) => Drag.state(move(state, book, shelf.id, i), { key: `${shelf.id}:${i}` })
+          (i) =>
+            Drag.state(move(state, book, shelf.id, i), {
+              key: `${shelf.id}:${i}`,
+              label: `Place ${i + 1} on the ${shelf.id} shelf`
+            })
         )
     )
     return Drag.closest(places, { stickiness: 8 }).pipe(
@@ -96,7 +102,13 @@ export const dragged = (initial: Shelves, part: string, path: ReadonlyArray<Scen
     return Array.last(previews)
   })
 
-// On a page: a stage holds the state, takes the pointer's and the keyboard's events (`stage.input`), shows each
-// preview (`stage.scene`) and lands each drop in `stage.state`. It lives as long as the scope it is made in. A page
-// provides `Layers.browser`, and a test `Layers.test`.
+// Live: a stage holds the state, takes the pointer's and the keyboard's events (`stage.input`), shows each preview
+// (`stage.scene`) and lands each drop in `stage.state`. It lives as long as the scope it is made in. A page provides
+// `Layers.browser`, and a test `Layers.test`.
 export const stage = (initial: Shelves) => Stage.make({ state: initial, target })
+
+// On a page: the stage's view in Effect UI, for a parent's view to place with its own `h`: `view(h)`. It is a board's
+// view, so it takes the mouse, touch, the wheel and the keys, says each step to a screen reader, and has the same
+// plugins.
+export const viewOf = (stage: Stage.Stage<Shelves>) =>
+  BoardView.make(stage, { label: "Two shelves of books", scheme: "auto", plugins: [BoardView.plugins.zoomHud()] })

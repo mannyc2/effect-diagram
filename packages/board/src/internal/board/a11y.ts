@@ -2,8 +2,8 @@
  * What a board or a stage says aloud for a reader of assistive technology: an `Announcer` each tells when a part is
  * selected, picked up, moves to a target, lands or goes home, and when the camera zooms (`words.ts`). A host provides
  * one: a page's live regions (`Layers.browser`), a ref a view shows (`layerRef`), a test's recorder (`layerRecorder`).
- * Given none, a board speaks through its own, `layerRef` over a ref its view's live region shows, and a stage says
- * nothing. Announcements are throttled per key (Zag's live region): a key says at most one thing every 250 ms, the
+ * Given none, each speaks through its own, `layerRef` over a ref its view's live region shows (`voiceOf`).
+ * Announcements are throttled per key (Zag's live region): a key says at most one thing every 250 ms, the
  * latest of a burst said when its window ends, so a keyboard drag over ten targets says where it is without a queue of
  * stale words. Public as `A11y` (`../../A11y.ts`).
  */
@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
 /** How loud an announcement is: `polite` waits for the reader's pause, `assertive` interrupts. */
@@ -98,6 +99,28 @@ export const make = (
 /** An announcer that writes the latest announcement to `ref`: what a page's live region shows. */
 export const layerRef = (ref: SubscriptionRef.SubscriptionRef<Announcement | undefined>): Layer.Layer<Announcer> =>
   Layer.effect(Announcer, Effect.map(make((a) => SubscriptionRef.set(ref, a)), Announcer.of))
+
+/** What a board or a stage speaks through, and where its own words can be read. */
+export interface Voice {
+  readonly voice: Announcer["Service"]
+  /** What its own voice said last: its view's live region shows it. None where the page's announcer speaks. */
+  readonly heard: SubscriptionRef.SubscriptionRef<Announcement | undefined> | undefined
+}
+
+/**
+ * The voice of a board or a stage: the page's announcer, where it gives one (read optionally); else its own, `layerRef`
+ * over a ref of its own (`heard`). The waits of its windows run in the scope.
+ */
+export const voiceOf: Effect.Effect<Voice, never, Scope.Scope> = /*#__PURE__*/ Effect.gen(function*() {
+  const page = yield* Effect.serviceOption(Announcer)
+  if (Option.isSome(page)) return { voice: page.value, heard: undefined }
+  const heard = yield* SubscriptionRef.make<Announcement | undefined>(undefined)
+  return { voice: Context.get(yield* Layer.build(layerRef(heard)), Announcer), heard }
+})
+
+/** Each new announcement of a voice of its own, from when it is read: none said before, none where the page speaks. */
+export const heardOf = ({ heard }: Pick<Voice, "heard">): ReadonlyArray<Stream.Stream<Announcement | undefined>> =>
+  heard === undefined ? [] : [Stream.drop(SubscriptionRef.changes(heard), 1)]
 
 /** A test's recorder of announcements: everything said, in order, with the same throttle a page's has. */
 export class AnnouncementLog extends /*#__PURE__*/ Context.Service<AnnouncementLog, {

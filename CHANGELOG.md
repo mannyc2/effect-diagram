@@ -156,6 +156,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - An xychart's longest axis label was cut at the drawing's edge.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.
+- In `Layout.visualGraph` a label on a straight line, as the `grid`, `manual` and `stress` engines draw most, lay on the
+  border of the part its line goes to. It is at the middle of the line.
 - Under ELK a line's label was put in the drawing's corner, with no room for it between the parts, and ELK was not told
   how far apart lines go. A line that ends at a group, with a side asked for that end (as every line of an architecture
   diagram has), failed the whole drawing.

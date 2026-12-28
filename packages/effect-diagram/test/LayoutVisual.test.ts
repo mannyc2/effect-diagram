@@ -56,11 +56,16 @@ describe("Layout's visual bridges", () => {
 
   it.effect("visualGraph puts a label with half a place where one with none goes, in the middle of its line", () =>
     Effect.gen(function*() {
-      // Two curves, from a's right side at 60, 15 by 100, 15 to b's left side at 140, 15.
-      const line = Float64Array.of(60, 15, 70, 15, 90, 15, 100, 15, 110, 15, 130, 15, 140, 15)
-      for (const labels of [undefined, [NaN, NaN], [100, NaN], [NaN, 15]]) {
+      // From a's right side at 60, 15 to b's left side at 140, 15, in one curve and in two that meet at 100, 15.
+      const one = Float64Array.of(60, 15, 90, 15, 110, 15, 140, 15)
+      const two = Float64Array.of(60, 15, 70, 15, 90, 15, 100, 15, 110, 15, 130, 15, 140, 15)
+      const labelled = [[one, undefined], [two, undefined], [two, [NaN, NaN]], [two, [100, NaN]], [two, [
+        NaN,
+        15
+      ]]] as const
+      for (const [line, labels] of labelled) {
         const graph = Layout.visualGraph({
-          key: `labelled ${String(labels)}`,
+          key: `labelled ${line.length} ${String(labels)}`,
           version: 1,
           nodes: [{ id: "a", visual: box("a", 60, 30) }, { id: "b", visual: box("b", 60, 30) }],
           edges: [{ id: "ab", from: "a", to: "b", label: box("word", 20, 10) }]

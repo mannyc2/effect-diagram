@@ -108,7 +108,8 @@ const assemble = (k: K, kept: boolean): Out => {
       const moved = own ? r : new Float64Array(r)
       P.moveFlat(moved, dx, dy)
       out.routes[i] = moved
-      const [lx, ly] = [p.labels?.[j * 2] ?? NaN, p.labels?.[j * 2 + 1] ?? NaN]
+      const lx = p.labels?.[j * 2] ?? NaN
+      const ly = p.labels?.[j * 2 + 1] ?? NaN
       if (Number.isFinite(lx + ly)) out.labels.set([lx + dx, ly + dy], i * 2)
     })
     if (!k.recursive && p.groups.length === graph.groups.length * 4) {

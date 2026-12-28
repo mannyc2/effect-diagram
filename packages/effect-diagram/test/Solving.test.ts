@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
+import * as Scene from "effect-diagram/Scene"
 import * as Solver from "effect-diagram/Solver"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import { BlockDiagram } from "effect-diagram/types/block"
@@ -16,6 +17,7 @@ import * as Swimlane from "effect-diagram/types/swimlane"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Order from "effect/Order"
 
 /** A solver that answers as another does, the built-in engines if none is given, and keeps each request it is asked. */
 const spying = (seen: Array<Solver.Request>, on: Layer.Layer<Solver.Solver> = Layout.layerBuiltins) =>
@@ -326,7 +328,7 @@ describe("A solver's answer that is not whole", () => {
   it.effect("puts a label at its line when half its place is missing, as one that is given none", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw(() => ({ labels: undefined }))
-      expect(Array.some(scene.marks, (m) => m._tag === "Text" && m.part === "edges/a->b")).toBe(true)
+      expect(Array.some(scene.marks, (m) => Scene.isText(m) && m.part === "edges/a->b")).toBe(true)
       for (const labels of [[40, NaN], [NaN, 40], [40], [Infinity, 40]]) {
         expect((yield* draw(() => ({ labels: Float64Array.from(labels) }))).scene).toEqual(scene)
       }
@@ -389,7 +391,7 @@ describe("Rules under a solver of one's own", () => {
       const under = (solver: Layer.Layer<Solver.Solver>) =>
         Effect.map(
           Diagram.draw(Swimlane.Swimlane, model, { width: 900 }).pipe(Effect.provide([Layers.headless, solver])),
-          (d) => missed(d.problems).sort()
+          (d) => Array.sortWith(missed(d.problems), ([, at = ""]) => at, Order.String)
         )
       expect(yield* under(Layout.layerBuiltins)).toEqual([["unmet", "/layout/rules/0"], ["unmet", "/layout/rules/1"]])
       expect(yield* under(lining([]))).toEqual([["unhonored", "/layout/rules/0"], ["unhonored", "/layout/rules/1"]])

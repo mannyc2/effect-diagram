@@ -15,7 +15,17 @@ import type { Position } from "../../Position.ts"
 import * as Cues from "./cue.ts"
 import { nonNeg } from "./curve.ts"
 import { delays, type KeyframeChannel, keyframeChannels } from "./presets.ts"
-import { isGroup, isStep, type Leaf, type Of, type Step, type Targets } from "./step.ts"
+import {
+  type Given,
+  isGiven,
+  isGroup,
+  isStep,
+  type Leaf,
+  type Of,
+  type Step,
+  type Targets,
+  type TimelineOptions
+} from "./step.ts"
 import { durationOf } from "./tween.ts"
 
 export interface Window {
@@ -35,12 +45,22 @@ export interface Spot<out S = Step> extends Window {
   readonly turns: ReadonlyArray<Window>
   /** Where it is in the steps (`/steps/2/steps/0`). */
   readonly path: string
+  /** What the timeline it is written in was built with: the presets it names. */
+  readonly options: TimelineOptions
+}
+
+/** A step that starts on a word nothing says, a label or a group too: where it is written, and when it starts instead. */
+interface Unsaid {
+  readonly path: string
+  readonly start: number
+  readonly message: string
 }
 
 /** Steps placed: each leaf and named group once, the labels, and what placing them found. */
 export interface Plan {
   readonly spots: ReadonlyArray<Spot>
   readonly labels: ReadonlyMap<string, number>
+  readonly unsaid: ReadonlyArray<Unsaid>
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
@@ -56,6 +76,22 @@ interface Cursor {
   readonly end: number
   readonly origin: number
 }
+
+/** What the timeline that steps are written in was built with, and when its narration starts. */
+interface Written {
+  readonly options: TimelineOptions
+  readonly from: number
+}
+
+/** The same for a timeline given to that one: what it has of its own, and else what that one has. */
+const writtenIn = ({ from, options: outer }: Written, { options: own }: Given, start: number): Written => ({
+  options: {
+    narration: own.narration ?? outer.narration,
+    presets: { ...outer.presets, ...own.presets },
+    reveal: own.reveal ?? outer.reveal
+  },
+  from: own.narration === undefined ? from : start
+})
 
 const isShow = /*#__PURE__*/ isStep("Show")
 const isReveal = /*#__PURE__*/ isStep("Reveal")
@@ -165,12 +201,14 @@ const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> =>
  * Every leaf where it starts and ends, in the order the steps give them, with what placing them found. A named group has
  * only its start: it ends with its steps, some of which are shows, as long as their transitions turn out (`score`).
  */
-export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Plan => {
+export const place = (steps: ReadonlyArray<Step>, options: TimelineOptions): Plan => {
   const spots: Array<Spot> = []
   /** The shows placed so far, in the order they start. */
   const shows: Array<{ readonly start: number; readonly scene: Scene.Scene }> = []
   const labels = new Map<string, number>()
   const problems: Array<Problem.Problem> = []
+  const unsaid: Array<Unsaid> = []
+  let written: Written = { options, from: 0 }
   /** The next spot's id. */
   const idOf = (step: Step): string => `${spots.length}:${nameOf(step)}`
   /** The scene showing at a time, as placed so far. */
@@ -196,10 +234,12 @@ export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Pl
         return time === undefined ? end : time + finite(offset)
       },
       Cue: ({ offset, ...cue }) => {
-        const { time, wrong } = Cues.find(narration, cue, true)
+        const { time, wrong } = Cues.find(written.options.narration ?? [], cue, true)
         const code = time === undefined ? "motion/unknown-cue" : "motion/ambiguous-cue"
         if (wrong !== undefined) say(code, wrong.message, wrong.expected)
-        return time === undefined ? prev.tail : time + finite(offset)
+        if (time !== undefined) return written.from + time + finite(offset)
+        if (wrong !== undefined) unsaid.push({ path, start: prev.tail, message: wrong.message })
+        return prev.tail
       }
     })
   }
@@ -219,16 +259,20 @@ export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Pl
     }
     const turns = Array.map(waitsOf(step, names.length), (wait) => ({ start: start + wait, end: start + wait + turn }))
     const end = Math.max(start + turn, ...Array.map(turns, (t) => t.end))
-    spots.push({ id: idOf(step), step, names, turns, path, start, end })
+    spots.push({ id: idOf(step), step, names, turns, path, start, end, options: written.options })
     return { start, end, tail: end, label: false }
   }
 
   const group = (step: Of<"Parallel" | "Sequence">, start: number, path: string): Placed => {
     if (step.name !== undefined) {
-      spots.push({ id: idOf(step), step, names: [], turns: [], path, start, end: start })
+      spots.push({ id: idOf(step), step, names: [], turns: [], path, start, end: start, options: written.options })
     }
     const waits = isParallel(step) ? delays(step.steps.length, step.stagger) : undefined
-    return walk(step.steps, start, waits, `${path}/steps`)
+    const outer = written
+    if (isGiven(step)) written = writtenIn(outer, step, start)
+    const placed = walk(step.steps, start, waits, `${path}/steps`)
+    written = outer
+    return placed
   }
 
   /** Steps placed from `origin`: each after the one before, or, given `waits`, together, each `waits` ms on. */
@@ -246,5 +290,5 @@ export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Pl
     return { start: origin, end, tail: waits === undefined ? prev.tail : end, label: false }
   }
   walk(steps, 0, undefined, "/steps")
-  return { spots, labels, problems: [...problems, ...overlaps(spots)] }
+  return { spots, labels, unsaid, problems: [...problems, ...overlaps(spots)] }
 }

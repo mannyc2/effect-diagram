@@ -69,6 +69,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Patch.fromLines` turns edits in the line form into a patch: `ship "Ship"` puts a part in, `-ship` takes one away. Only
   an agent could apply such an edit.
 - `Data.partialJson` reads a JSON object while it streams in, and says how much of it is still open.
+- A keyframe of a stored spec (`Motion.SpecSchema`, an agent's `animate`) takes the whole pose, as code does: an
+  `origin`, so that a limb turns about its joint, a `skew`, and a `scale` across and down. It took `x`, `y`, `rotate`
+  and one `scale`.
 - `Diagram.prefixes` draws a text still being written as far as its last whole line, in a list too. It waited for the
   text's end.
 - Mermaid text is drawn while a model writes it, as JSON and the line form are.
@@ -97,8 +100,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
   `Parallel` or a `Sequence` with a `name` has a window in `Motion.windows` and a `Started` event of its own.
 - A cue can say which use of a repeated word it means: `m.onCue({ line: "intro", word: "order", nth: 2 }, clip)`, and the
-  same in `Script.onWord` and a film's JSON; `nth` counts a word's uses whatever their case. `Motion.withNarration` takes the `line` a word is in. A word said more than
-  once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
+  same in `Script.onWord` and a film's JSON; `nth` counts a word's uses whatever their case. `Motion.withNarration` takes
+  the `line` a word is in. A word said more than once with nothing to say which is a problem that lists each use; the clip
+  is on the first, as before.
 - `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
   through their numbers. So a look's own shapes and line ends may use them.
 - **An animation that replaces another goes on from where that one has the mark,** as in CSS: `Motion.seq([to(90),
@@ -234,8 +238,18 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   lost its camera for some frames.
 - A step that selects marks (`{ role: "node" }`) finds them in the scene on screen where it starts, also when the shows
   are written in another order than they play in. It took the marks of the show written last.
-- A player at its end plays back once its rate is negative; it stayed where it was. A timeline built a step at a time
-  keeps its labels in `append` and `interrupt`, so the player tells them.
+- **A player cut into (`interrupt`) goes on from what is on screen,** channel by channel, where an animation follows one of
+  the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started after the
+  timeline did. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
+  both stayed as they were at the cut.
+- **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it
+  starts, and its own presets and `reveal` are found. Its words were looked for in the player's narration, and a preset
+  only it knew was drawn as the default. One built a step at a time keeps its labels and its named groups, so the player
+  tells them. The timeline a player starts with keeps its own presets too where `Motion.register` offers any: those
+  took their place.
+- `Motion.audit` tells a word no narration says where a label or a group without a name starts on it, as
+  `timeline.problems` does; it told a step's and a named group's alone.
+- A player at its end plays back once its rate is negative; it stayed where it was.
 - A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
   goes below 0 start with their group at the soonest, where they started before it.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.

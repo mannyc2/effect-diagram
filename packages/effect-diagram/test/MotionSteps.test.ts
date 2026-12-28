@@ -426,6 +426,19 @@ describe("Motion with character", () => {
       ["dangling-ref", "/steps/4/targets/0", 800, 900],
       ["dangling-ref", "/steps/5/start/word", 900, 1000]
     ])
+    // A label and a group without a name start where the hold ends instead; the group is 30 ms long, and neither has an id.
+    const hold = (duration: number): Motion.Step => ({ _tag: "Hold", duration })
+    const words = Motion.timeline([
+      hold(100),
+      { _tag: "Label", name: "mid", start: { _tag: "Cue", word: "soon" } },
+      { _tag: "Parallel", steps: [hold(20), hold(30)], start: { _tag: "Cue", word: "later" } },
+      { _tag: "Sequence", name: "end", steps: [hold(40)], start: { _tag: "Cue", word: "last" } }
+    ])
+    expect(Array.map(Motion.audit(words), (f) => [f.problem.at, f.problem.message, f.start, f.end, f.clipId])).toEqual([
+      ["/steps/1/start/word", "the narration never says soon", 100, 100, undefined],
+      ["/steps/2/start/word", "the narration never says later", 100, 130, undefined],
+      ["/steps/3/start/word", "the narration never says last", 130, 170, "3:end"]
+    ])
     // The timeline's own presets are known; text outside the frame's safe box shows while it is there.
     const safe = Motion.timeline([{ _tag: "Show", scene: titled }, { _tag: "Hold", duration: 300 }, {
       _tag: "Reveal",

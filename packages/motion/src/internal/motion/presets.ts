@@ -78,7 +78,7 @@ export const presetOf = (
 }
 
 /** Whether a pose holds a target as it is drawn. */
-const still = ({ rotate, scale = 1, skew = [0, 0], x, y }: Scene.Pose): boolean =>
+export const still = ({ rotate, scale = 1, skew = [0, 0], x, y }: Scene.Pose): boolean =>
   Array.every([x, y, rotate, ...skew], (v) => (v ?? 0) === 0) && Array.every(Array.ensure(scale), (s) => s === 1)
 
 /** Every other target turned and moved the other way. */

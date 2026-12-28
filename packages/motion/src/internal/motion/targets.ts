@@ -75,7 +75,7 @@ const turnsOf = (events: ReadonlyArray<Vis>): ReadonlyArray<Vis> =>
   Array.filter(events, (ev, i) => ev.kind !== events[i - 1]?.kind)
 
 /** How a target is at `time`, by its turns: hidden before its first if that is a reveal. */
-const seen = (turns: ReadonlyArray<Vis>, time: number): Seen => {
+export const seen = (turns: ReadonlyArray<Vis>, time: number): Seen => {
   const g = turns[countWhile(turns, (v) => !(v.start > time)) - 1]
   if (g === undefined) return turns[0]?.kind !== "reveal"
   if (time >= g.end) return g.kind === "reveal"
@@ -171,8 +171,8 @@ export const visible = (
   return { scene: { ...scene, marks }, wraps: wraps === undefined ? NONE : [...wraps.values()] }
 }
 
-/** Whether a state leaves a target as it is drawn. */
-const plain = (s: State): boolean =>
+/** Whether a state leaves a target as it is drawn, but for how much of its lines is. */
+export const plain = (s: State): boolean =>
   s.pose === undefined && s.opacity >= 1 && s.blur <= 0 && (s.wipe === undefined || s.wipe.share >= 1)
 
 const blurName = (radius: number) => copyId("", `blur-${radius}`)

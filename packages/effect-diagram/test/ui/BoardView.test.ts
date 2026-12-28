@@ -204,6 +204,89 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
     })))
 })
 
+describe("a card that was dropped", () => {
+  /** A card pressed, all it isn't tied to faint, and then dropped in Done. */
+  const dropped = (pin = false) =>
+    Effect.gen(function*() {
+      const t = yield* TestBoard.make(Kanban)(kanban, { width: 640, pin })
+      const card = yield* middleOf(t, "cards/docs")
+      yield* t.press(card)
+      expect([opacity(t, "cards/#1#box"), opacity(t, "columns/done#lane")]).toEqual([0.2, 0.2])
+      yield* t.drag(card, { x: (yield* middleOf(t, "columns/done")).x, y: card.y })
+      yield* frames(t, 30)
+      return t
+    })
+  /** What is selected, and how strong a card that is not tied to it is drawn. */
+  const seen = <M>(t: TestBoard.TestBoard<M>) =>
+    Effect.map(state(t), ({ selection }) => [selection, opacity(t, "cards/#1#box")])
+
+  it.effect("stays selected and ringed, and nothing is faint any more", () =>
+    run(Effect.gen(function*() {
+      const t = yield* dropped()
+      expect(yield* seen(t)).toEqual([["cards/docs"], 1])
+      expect(t.marks().get("cards/docs#box")?.["data-state"]).toBe("selected")
+      expect(Array.dedupe(Array.map([...t.marks().keys()], (id) => opacity(t, id)))).toEqual([1])
+    })))
+
+  it.effect("is as it was where the drag was put back", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
+      yield* t.press(yield* middleOf(t, "cards/docs"))
+      yield* t.key("Space")
+      yield* t.key("ArrowRight")
+      yield* t.key("Escape")
+      yield* frames(t, 30)
+      expect(yield* seen(t)).toEqual([["cards/docs"], 1])
+    })))
+
+  it.effect("is picked by the next press on it, which draws the rest faint again", () =>
+    run(Effect.gen(function*() {
+      const t = yield* dropped()
+      yield* t.press(yield* middleOf(t, "cards/docs"))
+      expect(yield* seen(t)).toEqual([["cards/docs"], 0.2])
+    })))
+
+  it.effect("is where the keys go on from, and what they come to is picked: here its column", () =>
+    run(Effect.gen(function*() {
+      const t = yield* dropped()
+      yield* t.key("ArrowUp")
+      expect([(yield* state(t)).selection, opacity(t, "columns/todo#lane")]).toEqual([["columns/done"], 0.2])
+    })))
+
+  it.effect("is left as it was by a press that goes: a pinch's first finger, or a touch that scrolls the page", () =>
+    run(Effect.gen(function*() {
+      const t = yield* dropped()
+      const press = { pointer: 7, sample: Drag.sample(yield* middleOf(t, "cards/#1"), 1, 0) }
+      yield* t.board.input({ _tag: "Down", ...press })
+      yield* t.frame()
+      expect((yield* state(t)).selection).toEqual(["cards/#1"])
+      yield* t.board.input({ _tag: "Cancel", ...press })
+      yield* t.frame()
+      expect(yield* seen(t)).toEqual([["cards/docs"], 1])
+    })))
+
+  it.effect("is pinned by a press where presses pin, and let go by the one after", () =>
+    run(Effect.gen(function*() {
+      const t = yield* dropped(true)
+      expect([yield* seen(t), t.said()]).toEqual([[["cards/docs"], 1], "Write the docs dropped."])
+      const card = yield* middleOf(t, "cards/docs")
+      yield* t.press(card)
+      expect([yield* seen(t), t.said()]).toEqual([[["cards/docs"], 0.2], "Write the docs, pinned."])
+      yield* t.frame(A11y.WINDOW_MS)
+      yield* t.press(card)
+      expect([yield* seen(t), t.said()]).toEqual([[[], 1], "Write the docs, unpinned."])
+      expect((yield* state(t)).picked).toBe(false)
+    })))
+
+  it.effect("is let go by the ground with nothing said of a pin, where presses pin", () =>
+    run(Effect.gen(function*() {
+      const t = yield* dropped(true)
+      yield* t.press({ x: 1, y: 1 })
+      yield* t.frame(A11y.WINDOW_MS)
+      expect([yield* seen(t), t.said()]).toEqual([[[], 1], "Write the docs dropped."])
+    })))
+})
+
 // Lane ex-features' findings on flowchart and kanban boards: a drop went unconfirmed (the region still said the card
 // was selected), an unlabeled line was read as its key ("edges/s9->s10, pinned."), Tab and a zoom said nothing.
 describe("the live region, in words", () => {

@@ -94,6 +94,11 @@ export interface State<M> {
   /** Mutually exclusive hover / drag / idle state. */
   readonly interaction: Interaction
   readonly selection: ReadonlyArray<string>
+  /**
+   * Whether the selection was picked, by a press, a key or `select`: a view then draws what it isn't tied to faint. A
+   * drag of it ends that: what it leaves selected keeps its ring, and all the rest shows, till the next pick.
+   */
+  readonly picked: boolean
   readonly problems: ReadonlyArray<Problem.Problem>
   readonly version: number
   readonly hlc: Hlc
@@ -168,7 +173,8 @@ export interface Options<M, R = never> {
   readonly animate?: boolean | undefined
   /**
    * A press pins any part, as the selection, a part that does not move too; a second press, Escape or the ground
-   * lets it go. Off by default: a press selects only a part that moves.
+   * lets it go, and so does a drag of it, which leaves it selected (`State.picked`). Off by default: a press selects
+   * only a part that moves.
    */
   readonly pin?: boolean | undefined
   /** This replica's id on the clock (`Hlc`); a fresh one when absent. */

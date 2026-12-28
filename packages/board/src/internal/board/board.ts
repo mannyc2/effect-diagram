@@ -174,6 +174,7 @@ const liveFor = <M, E, R>(
       camera,
       interaction: IDLE,
       selection: [],
+      picked: false,
       problems: first.problems,
       version: 0,
       hlc: doc.hlc,

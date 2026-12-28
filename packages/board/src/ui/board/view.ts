@@ -70,16 +70,17 @@ const scrolls = (scene: Scene.Scene) =>
   scene.fit.given !== undefined && scene.width * scene.fit.scale > scene.fit.given + 0.5
 
 /**
- * How the board marks its parts: the selection pinned and what it ties, the part held, the parts that move. While a
- * part is held, the pointer can carry it past the scene's edge (`Drag.withFloating`: it never leaves the pointer), so
- * nothing cuts what leaves the drawing (`uncut`) where the drawing fits its box and its camera is at home; a zoomed or
- * panned drawing is a window onto the scene, and one wider than its box scrolls in it, each cut at its edge.
+ * How the board marks its parts: the selection ringed, and while it is picked what it isn't tied to faint; the part
+ * held, the parts that move. While a part is held, the pointer can carry it past the scene's edge (`Drag.withFloating`:
+ * it never leaves the pointer), so nothing cuts what leaves the drawing (`uncut`) where the drawing fits its box and its
+ * camera is at home; a zoomed or panned drawing is a window onto the scene, and one wider than its box scrolls in it,
+ * each cut at its edge.
  */
 const optionsOf = (v: ViewAdapter, seen: Seen, label: string | undefined, scheme: Look.Scheme | undefined): Options => {
   const s = seen.state
   const drag = isDragging(s.interaction) ? s.interaction : undefined
   const pinned = drag ? [] : s.selection
-  const lit = litBy(v, s.scene, pinned)
+  const lit = litBy(v, s.scene, s.picked === false ? [] : pinned)
   const parts = new Map(Array.map(s.selection, (part) => [part, "selected"]))
   if (drag) parts.set(drag.part, "dragging")
   const marking: Marking = {

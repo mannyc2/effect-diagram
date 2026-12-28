@@ -320,6 +320,17 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       expect([ranks(port), ranks(group)]).toEqual([free, free])
     }))
 
+  it.effect("says nothing of the order it gives services joined to nothing, where a group keeps one out of it", () =>
+    Effect.gen(function*() {
+      // b's rank is the group's too, so the three do not follow one another; and no rule was written.
+      const model: Model = {
+        services: [{ id: "a", group: "g" }, { id: "b" }, { id: "c" }],
+        groups: [{ id: "g" }],
+        edges: []
+      }
+      expect((yield* draw(model, 1440, { engine: "layered" })).problems).toEqual([])
+    }))
+
   it.effect("draws with each of its engines, the sides handed only to those that read them", () =>
     Effect.gen(function*() {
       const model = read(docs[1] ?? "")

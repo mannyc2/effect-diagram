@@ -179,7 +179,8 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt
   )
   const joined = new Set(Array.flatMap(model.edges, (e) => [e.from, e.to]))
   const alone = Array.filter(model.services, (s) => !joined.has(s.id) && !named.has(`services/${s.id}`))
-  const order: Layout.Rule = { _tag: "Order", targets: Array.map(alone, (s) => `services/${s.id}`), axis: "flow" }
+  const targets = Array.map(alone, (s) => `services/${s.id}`)
+  const order: Layout.Asked = { _tag: "Order", targets, axis: "flow", pointer: Layout.OWN }
   return Kit.draw(spec, context, () => ({ rules: [...along, ...(alone.length > 1 ? [order] : [])] }))
 }
 

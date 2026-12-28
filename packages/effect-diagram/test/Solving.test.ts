@@ -374,6 +374,32 @@ describe("Rules under a solver of one's own", () => {
       }
     }))
 
+  it.effect("whoever places a drawing is the one that honours a rule or not, and no other engine is offered for it", () =>
+    Effect.gen(function*() {
+      const gap: Layout.Rule = { _tag: "Gap", from: "a", to: "b", axis: "x", min: 40 }
+      const said = (solver: Layer.Layer<Solver.Solver>, engine: string, rule: Layout.Rule) =>
+        Effect.map(
+          Diagram.draw(Flowchart.Flowchart, {
+            nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+            edges: [{ from: "a", to: "b" }],
+            layout: { engine, rules: [rule] }
+          }, { width: 900 }).pipe(Effect.provide([Layers.headless, solver])),
+          ({ scene }) => Array.map(scene.layout, ({ fix = [], message }) => [message, fix[0]?.path])
+        )
+      // The layered engine keeps no Gap, and stress does. A solver in the stead of both keeps it or not, whichever is named.
+      expect(yield* said(Layout.layerBuiltins, "layered", gap)).toEqual([
+        ["the layered engine does not honour Gap", "/layout/engine"]
+      ])
+      expect(yield* said(lining(["Gap"]), "layered", gap)).toEqual([])
+      expect(yield* said(lining([]), "layered", gap)).toEqual([
+        ["the solver does not honour Gap", "/layout/rules/0"]
+      ])
+      // A free layout is not for a solver that keeps no pins: its own engine draws it, and answers for itself.
+      expect(yield* said(lining(["Gap"]), "manual", gap)).toEqual([
+        ["the manual engine does not honour Gap", "/layout/engine"]
+      ])
+    }))
+
   it.effect("a rule that is not honoured is said to be that alone, though a swimlane's lanes leave it unmet as well", () =>
     Effect.gen(function*() {
       // Parts of two lanes are never level across them, and a rule on lanes names no part of the flow.

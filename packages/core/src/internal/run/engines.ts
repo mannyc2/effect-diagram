@@ -100,7 +100,9 @@ const unplaced = ({ edges, groups, kind, nodes }: Solver.Request, placed: Layout
  * solver and the answer read as `answered` says, unless the solver would send the graph to the built-ins anyway or lose
  * its pins (`losesPins`): then the engine runs itself. An answer that no picture can be drawn from (`unplaced`) fails by
  * the name of what it does not place. An engine of any other name runs itself always. Each graph the solver or such an
- * engine places is told to `placed`, and timed as a span; a built-in's own run is part of the layout's.
+ * engine places is told to `placed`, and timed as a span; a built-in's own run is part of the layout's. Which rules are
+ * honoured is said by the one that places a graph (`EngineMeta.solved`), but under a route by the engine named as well,
+ * since it may be the one.
  */
 export const engineIn = (
   solver: Shape | undefined,
@@ -115,23 +117,30 @@ export const engineIn = (
     }
     if (solver === undefined) return engine
     if (engine.meta?.over !== undefined) return engine.meta.over(meet)
+    const solved = solver.solve.builtin === undefined
     return {
       name: engine.name,
       honors: engine.honors,
+      meta: { solved },
       run: (graph, spacing, options) => {
         const request = { ...graph, kind: engine.name, spacing }
         const honoured = solver.solve.honours?.(request) ?? solver.capabilities.honours
-        return Layout.isBuiltins(solver, request) || losesPins(honoured, engine, graph)
-          ? engine.run(graph, spacing, options)
-          : Effect.flatMap(
-            timed(() => solver.solve(request), placed, "solver"),
-            (it) =>
-              Option.match(unplaced(request, it), {
-                onNone: () => Effect.succeed(answered(honoured, graph, it)),
-                onSome: (why) =>
-                  Effect.fail(new Solver.LayoutError({ reason: "Unresolved", dimensions: [], owners: [], ...why }))
-              })
-          )
+        if (Layout.isBuiltins(solver, request) || losesPins(honoured, engine, graph)) {
+          const ran = engine.run(graph, spacing, options)
+          if (!solved) return ran
+          const rules = Array.filter(graph.rules, isAuthors)
+          const { problems } = Layout.pick(options?.engines ?? [], { rules }, engine)
+          return Effect.map(ran, (it) => ({ ...it, problems: [...problems, ...(it.problems ?? [])] }))
+        }
+        return Effect.flatMap(
+          timed(() => solver.solve(request), placed, "solver"),
+          (it) =>
+            Option.match(unplaced(request, it), {
+              onNone: () => Effect.succeed(answered(honoured, graph, it)),
+              onSome: (why) =>
+                Effect.fail(new Solver.LayoutError({ reason: "Unresolved", dimensions: [], owners: [], ...why }))
+            })
+        )
       }
     }
   }

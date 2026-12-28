@@ -156,6 +156,34 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       expect((yield* draw(model(200))).problems).toEqual([])
     }))
 
+  it.effect("says how far apart a rule's parts are drawn where it lines up their rooms and not what is seen", () =>
+    Effect.gen(function*() {
+      // A junction's dot is 10 px wide in the middle of a room of 48, an icon's: 19 px in from either side of it.
+      const model: ArchitectureDiagram = {
+        services: [{ id: "a", icon: "server" }, { id: "b", icon: "disk" }],
+        junctions: [{ id: "j" }],
+        edges: [{ from: "a", fromSide: "bottom", to: "j", toSide: "top" }]
+      }
+      const said = (targets: ReadonlyArray<string>, at?: "start" | "center" | "end") =>
+        Effect.map(
+          draw(model, 390, { rules: [{ _tag: "Align", targets, axis: "x", ...(at && { at }) }] }),
+          ({ problems }) => Array.map(problems, (p) => [p.code, p.at, p.message, p.fix])
+        )
+      const apart = (ends: string) => [[
+        "unmet",
+        "/layout/rules/0",
+        `the engine lined up the parts' rooms, but drawn their ${ends} are 19.0 px apart on x`,
+        [{ op: "remove", path: "/layout/rules/0" }]
+      ]]
+      expect(yield* said(["a", "j"], "start")).toEqual(apart("starts"))
+      expect(yield* said(["a", "j"], "end")).toEqual(apart("ends"))
+      // Their middles are in line, as are the sides of two icons; and one part is in line with itself.
+      expect(yield* said(["a", "j"], "center")).toEqual([])
+      expect(yield* said(["a", "j"])).toEqual([])
+      expect(yield* said(["a", "b"], "start")).toEqual([])
+      expect(yield* said(["j"], "start")).toEqual([])
+    }))
+
   it.effect("places parts by their edges' sides and groups whole, and its lines cross no labels at 390, 768 or 1440", () =>
     Effect.gen(function*() {
       // #0: db:L -- R:server puts the server left of the database, disk1:T -- B:server the disk under the server.

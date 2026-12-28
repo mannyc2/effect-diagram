@@ -76,11 +76,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
 - **The words of a label can each be set their own way.** `Text.Run`'s `text` takes a list of spans, each with what it
-  changes of the label's font, its colour and room beside it. A line is as tall as the tallest of its words, a blend
-  mixes each one's colour, and the lint reads each one's colour and size. A font's `fallback` names the families that
-  draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer` takes a file for each weight and
-  slant of a family. `wrap: "fill"` breaks a paragraph as a browser does, `wrap: "none"` cuts one line, and `keep` says
-  what is never cut.
+  changes of the label's font, its colour and room beside it. A line is as tall as the tallest of its words, over their
+  baseline and under it, a blend mixes each one's colour, and the lint reads each one's colour and size. A font's
+  `fallback` names the families that draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer`
+  takes a file for each weight and slant of a family. `wrap: "fill"` breaks a paragraph as a browser does,
+  `wrap: "none"` cuts one line, and `keep` says what is never cut.
 - **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
   each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
   `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one

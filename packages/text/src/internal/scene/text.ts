@@ -489,6 +489,20 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
 /** How tall a line of a font is. */
 const leading = ({ lineHeight = 1.25, size }: Text.Font): number => lineHeight * size
 
+/** How far something reaches over a line's baseline, and under it. */
+type Reach = readonly [over: number, under: number]
+const LEVEL: Reach = [0, 0]
+
+/**
+ * A line of a font about its baseline: the middle of its letters is the middle of the line. That is 0.35 of their size
+ * up in most faces, and what the writers go by too, who know a mark's fonts and no face (`Scene.overLeading`).
+ */
+const reachOf = (font: Text.Font): Reach => {
+  const half = leading(font) / 2
+  const middle = 0.35 * font.size
+  return [half + middle, half - middle]
+}
+
 /** A `Measure` from a width function: wraps, cuts to `maxLines` with an ellipsis, and boxes the lines. */
 const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Table): Text.Measure => (run) => {
   const c = copyOf(run, textWidth, tableOf)
@@ -503,19 +517,20 @@ const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Tab
     pieces.push(own)
     return c.along(from, to, tail, (piece) => void own.push(piece))
   })
-  /** How much taller than the label's own lines each is, for what is set larger in it. */
-  const over = Array.map(
-    pieces,
-    (own) => Array.reduce(own, lh, (most, { font }) => Math.max(most, leading({ ...run.font, ...font }))) - lh
-  )
+  const [above, below] = reachOf(run.font)
+  /** How much farther than the label's own words each line reaches, for what is set larger in it. */
+  const more = Array.map(pieces, (own) =>
+    Array.reduce(own, LEVEL, ([over, under], { font }): Reach => {
+      const [a, b] = reachOf({ ...run.font, ...font })
+      return [Math.max(over, a - above), Math.max(under, b - below)]
+    }))
   const oneWay = Predicate.isString(run.text) &&
     Array.every(pieces, (own) => Array.every(own, ({ font }) => font === undefined))
   const content = ((t.ascent - t.descent) * size) / t.unitsPerEm
   return {
     width: Math.max(0, Number.ReducerMax.combineAll(widths)),
-    height: lines.length * lh + Number.sumAll(over),
-    // What is taller stands on the line's baseline, so its room is above it.
-    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm + (over[0] ?? 0),
+    height: lines.length * lh + Number.sumAll(Array.flatten(more)),
+    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm + (more[0]?.[0] ?? 0),
     lines: Array.map(lines, (line) => said(c, line)),
     widths,
     ...(oneWay ? {} : { pieces }),

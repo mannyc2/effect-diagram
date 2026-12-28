@@ -224,7 +224,7 @@ describe("words set their own way", () => {
     expect(box.widths).toEqual([35 + 4 + 30, 40 + 4])
   })
 
-  it("makes a line as tall as the tallest of its words, the room above them", () => {
+  it("makes a line as tall as the tallest of its words, as much over and under them as their own size has", () => {
     const text = [{ text: "aaa " }, { text: "BB", font: { size: 20 } }, { text: " cc" }]
     // A line of 10 px is 15 tall, its baseline 10.5 down; one of 20 px is 30. In 45 px each word has its own.
     expect(measure({ text, font, maxWidth: 45, wrap: "fill" })).toMatchObject({
@@ -232,7 +232,13 @@ describe("words set their own way", () => {
       height: 15 + 30 + 15,
       ascent: 10.5
     })
-    expect(measure({ text, font })).toMatchObject({ height: 30, ascent: 10.5 + 15 })
+    // Letters have their middle 0.35 of their size up: 15 px reach 11 over the baseline and 4 under it, 30 px 22 and 8.
+    expect(measure({ text, font })).toMatchObject({ height: 30, ascent: 10.5 + 11 })
+    // A word whose own lines are 14 px tall reaches 14 over and none under: the 4 of the small ones stay, 18 in all.
+    const close = [{ text: "aaa " }, { text: "BB", font: { size: 20, lineHeight: 0.7 } }]
+    const box = measure({ text: close, font })
+    expect(box.height).toBeCloseTo(18, 10)
+    expect(box.ascent).toBeCloseTo(10.5 + 3, 10)
     // What is set smaller changes nothing.
     expect(measure({ text: [{ text: "a", font: { size: 5 } }], font })).toMatchObject({ height: 15, ascent: 10.5 })
   })
@@ -378,15 +384,15 @@ describe("a text mark of several pieces", () => {
 
   it("stands under the line above it by the height its own line was measured to have", () => {
     const text = [{ text: "aaa " }, { text: "BB", font: { size: 20 } }, { text: " cc" }]
-    // 15 px a line, and 15 more over the second, set at 20 px.
+    // 15 px a line, and for the second, set at 20 px, 11 more over it and 4 more under it.
     const three = drawn(text, "start", font, { maxWidth: 45, wrap: "fill" })
-    expect(Array.map(rows(three), (e) => e.attrs["y"])).toEqual([50, 80, 95])
+    expect(Array.map(rows(three), (e) => e.attrs["y"])).toEqual([50, 76, 95])
     // A text's box is 0.95 of its size over its first baseline, and 1.2 of it tall a line: with those 15 px, 57.
     expect(Scene.bounds(three.marks)).toEqual({ x: 100, y: 40.5, width: 40, height: 57 })
-    // Over a first line that room is above the baseline the text is drawn at.
+    // Over a first line that room is above the baseline the text is drawn at, and under a last one below it.
     const one = drawn([{ text: "BB", font: { size: 20 } }, { text: " cc" }])
     expect(Array.map(rows(one), (e) => e.attrs["y"])).toEqual([50, 50])
-    expect(Scene.bounds(one.marks)).toEqual({ x: 100, y: 25.5, width: 65, height: 27 })
+    expect(Scene.bounds(one.marks)).toEqual({ x: 100, y: 29.5, width: 65, height: 27 })
   })
 
   it("writes a piece's size as it is, however wide its line is drawn", () => {

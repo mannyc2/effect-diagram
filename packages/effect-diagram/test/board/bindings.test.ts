@@ -10,6 +10,7 @@ import * as Board from "effect-diagram/Board"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing/text"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -99,4 +100,37 @@ describe("a binding's reaction", () => {
         undone: { column: "todo", assigned: "knsv" }
       })
     }))
+
+  it.effect("lands whole, where it repeats an op: two lines of one key taken away, twelve parts appended", () =>
+    Effect.gen(function*() {
+      /** A line goes with the box at either of its ends. */
+      const follows: Board.Binding<Flowchart> = (model) => {
+        const boxes = Array.map(model.nodes, (n) => n.id)
+        const edges = Array.filter(model.edges, (e) => boxes.includes(e.from) && boxes.includes(e.to))
+        return edges.length === model.edges.length
+          ? Option.none()
+          : Option.some(Flowchart.differ.diff(model, { ...model, edges }))
+      }
+      // Neither line has an id, so both go by `edges/a->b`, the second once the first is gone.
+      const twice: Flowchart = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+        edges: [{ from: "a", to: "b", label: "yes" }, { from: "a", to: "b", label: "no" }]
+      }
+      const board = yield* Board.make(Flowchart, twice, { animate: false, bindings: [follows] })
+      yield* board.edit([{ op: "remove", path: "/nodes/a" }])
+      const left = board.state.value.model
+      expect([Array.map(left.nodes, (n) => n.id), left.edges]).toEqual([["b"], []])
+
+      /** The first box leads to every other. */
+      const leads: Board.Binding<Flowchart> = (model) => {
+        const missing = Array.filter(model.nodes.slice(1), (n) => !Array.some(model.edges, (e) => e.to === n.id))
+        const edges = [...model.edges, ...Array.map(missing, (n) => ({ from: "n0", to: n.id }))]
+        return missing.length === 0 ? Option.none() : Option.some(Flowchart.differ.diff(model, { ...model, edges }))
+      }
+      // More than the eight rounds bindings are asked in.
+      const nodes = Array.makeBy(13, (i) => ({ id: `n${i}`, label: `${i}` }))
+      const star = yield* Board.make(Flowchart, { nodes, edges: [] }, { animate: false, bindings: [leads] })
+      yield* star.edit([{ op: "replace", path: "/nodes/n0/label", value: "First" }])
+      expect(star.state.value.model.edges).toHaveLength(12)
+    }).pipe(Effect.scoped, Effect.provide(Testing.fixedText())))
 })

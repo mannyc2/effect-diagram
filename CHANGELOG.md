@@ -154,6 +154,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 - A path with no segment draws nothing, and is reported now, `omitted` at its part. The guide to a type of your own and
   the transit line example made theirs so: their lines are drawn, through `Scene.polyline`.
+- **A binding's patch lands whole.** A board left out an op that repeated another's kind and path. So a rule that takes a
+  box's lines away with it had the box's delete refused where two of them had one key, and one that adds twelve lines
+  got eight of them.
+- `Agent.draw` of a type whose `describe` throws gives the drawing without words, as `Diagram.draw` does. It died.
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails

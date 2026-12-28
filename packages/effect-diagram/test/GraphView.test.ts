@@ -54,6 +54,7 @@ it.effect("tied keeps a part's lines and what they lead to, a line's own id or n
     // The lines from it first, then the lines to it.
     expect(tied("nodes/b")).toEqual(["nodes/b", "edges/b->c", "nodes/c", "edges/call", "nodes/a"])
     expect(tied("nodes/gone")).toEqual(["nodes/gone"])
+    expect(tied("constructor")).toEqual(["constructor"])
   }))
 
 it.effect("tied keeps what a part names and what names it: a group and its boxes, a note, a topic's own", () =>

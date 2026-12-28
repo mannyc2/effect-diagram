@@ -264,7 +264,8 @@ inside the margin. `kit/Table` writes a graph type as what each of its collectio
 A drawing leaves its type, its title and its words to the draw, which takes them from the model's `title` and
 `description`, else the type's `describe`, else the model's parts. So `s.done` takes no alt text, a `kit/Graph` spec has
 no `description`, and a scene made by hand can leave all three blank. What a drawing does write is kept. `Type.drawing`
-called by itself gives no title, no words and the type `"empty"`. A blank `description` in a model counts as none.
+called by itself gives no words: the draw adds them. A blank `description` in a model counts as none, and so does a
+blank answer from `describe`.
 
 A diagram always has a `describe`, its own or the general one, so `Type.describe?.(model)` is `Type.describe(model)`:
 the type's words, where `Diagram.describe(Type, model)` takes the model's own first. Every draw now calls `describe`
@@ -429,7 +430,8 @@ says what the text does not keep:
 - `Mermaid.read(codecs)(text)` answers with the diagram that read the text, so `Diagram.draw(read.diagram, read.model)`
   draws it, whichever of the types it was. Code looked the codec up again by the read's `type`. The model has its type,
   one of those the codecs read. It was `unknown`. To tell which one it is, look at the model (`"nodes" in read.model`):
-  the read's `type` is any string to the compiler.
+  the read's `type` is any string to the compiler. Write the codecs out to have it, as in `Mermaid.read([flowchart,
+  kanban])`: `Types.all` names no models, so its reads still give `unknown`.
 - An option out of its range is refused with a warning, not capped. A line that does not read says "does not read: …;
   expected …".
 - `title` beats `accTitle`. `er` is read in any case. Every type that reads `#…;` codes takes the names and the

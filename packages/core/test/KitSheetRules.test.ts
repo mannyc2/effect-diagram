@@ -65,6 +65,11 @@ describe("a Nudge", () => {
         ["unmet", "/layout/rules/1", "the Nudge rule is not met: -50.5 is held to -50"]
       ])
     }))
+
+  it("goes 50 em at most to the left and down as well", () => {
+    const s = sheet(model, { rules: [nudge({ dx: -60, dy: 60 }), nudge({ dx: -50, dy: 50 }, "b")] })
+    expect(Array.map(["items/a", "items/b"], (part) => s.nudge(part))).toEqual([[-700, 700], [-700, 700]])
+  })
 })
 
 describe("a Size", () => {
@@ -108,6 +113,11 @@ describe("a Size", () => {
       [20, 400],
       [100, 20]
     ])
+  })
+
+  it("is held to 4000 where the drawing says no most", () => {
+    const s = sheet(model, { honors: ["Size"], rules: [size({ width: 5000, height: 4000 })] })
+    expect(s.size("items/a", [100, 50])).toEqual([4000, 4000])
   })
 
   it("makes a height by an aspect of the width that is drawn, not of the one asked", () => {
@@ -169,10 +179,11 @@ describe("a Gap", () => {
 })
 
 describe("an Order", () => {
+  // By value it is c, b, a, and by label b, c, a.
   const list = [
     { part: "items/a", label: "pear", value: 2 },
-    { part: "items/b", label: "Apple", value: 9 },
-    { part: "items/c", label: "fig", value: 5 }
+    { part: "items/b", label: "Apple", value: 5 },
+    { part: "items/c", label: "fig", value: 9 }
   ]
   const ordered = (...rules: Rules) =>
     Array.map(sheet(model, { honors: ["Order"], rules }).order(list), (a) => String.takeRight(a.part, 1))
@@ -182,13 +193,11 @@ describe("an Order", () => {
   })
 
   it("sorts by value, the largest first", () => {
-    expect(ordered({ _tag: "Order", targets: ["a"], by: "value" })).toEqual(["b", "c", "a"])
+    expect(ordered({ _tag: "Order", targets: ["a"], by: "value" })).toEqual(["c", "b", "a"])
   })
 
   it("sorts by label as a reader would", () => {
     expect(ordered({ _tag: "Order", targets: ["a"], by: "label" })).toEqual(["b", "c", "a"])
-    expect(ordered({ _tag: "Order", targets: ["a"], by: "label" }, { _tag: "Order", targets: ["a"], by: "value" }))
-      .toEqual(["b", "c", "a"])
   })
 
   it("puts those it names first, as it names them, and the rest after as they were", () => {
@@ -196,11 +205,16 @@ describe("an Order", () => {
     expect(ordered({ _tag: "Order", targets: ["c", "b"] })).toEqual(["c", "b", "a"])
   })
 
+  it("is over the one before it", () => {
+    expect(ordered({ _tag: "Order", targets: ["a"], by: "label" }, { _tag: "Order", targets: ["a"], by: "value" }))
+      .toEqual(["c", "b", "a"])
+  })
+
   it("follows the one before it", () => {
     expect(ordered({ _tag: "Order", targets: ["a"], by: "value" }, { _tag: "Order", targets: ["a"] })).toEqual([
       "a",
-      "b",
-      "c"
+      "c",
+      "b"
     ])
   })
 })

@@ -1,6 +1,10 @@
-/** `kit/Chart` beside its scales: words and numbers as people write them, arcs, boxes spread along an axis, warnings. */
+/**
+ * `kit/Chart`: words and numbers as people write them, arcs, boxes spread along an axis, warnings, and sibling charts on
+ * one domain an axis, as Vega-Lite's `resolve` (an axis `"independent"` keeps each chart's own).
+ */
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as Geometry from "@effect-diagram/scene/Geometry"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -27,6 +31,23 @@ describe("Chart.widest", () => {
   it("splits a word where wrapping would", () => {
     expect(Array.map(["-", "/", "–", "—", "_", ".", ":", ",", ";", "|"], (mark) => widest(`abc${mark}de`)))
       .toEqual(Array.replicate(4, 10))
+  })
+
+  it("is by how wide each piece is, not how long, where a name is cut at its full stops alone", () => {
+    // An m is 20 px wide and any other character 10: `v2.` is 30 and `mmmm` 80.
+    const wide = Text.fromTables(
+      new Map([["Geist ED", { unitsPerEm: 14, ascent: 12, descent: -2, advance: (cp) => (cp === 0x6d ? 20 : 10) }]])
+    )
+    expect(Chart.widest(wide, { family: "Geist ED", size: 14 }, "v2.mmmm")).toBe(80)
+  })
+
+  it("takes any measure, one that knows nothing of words among them", () => {
+    const plain: Text.Measure = ({ text }) => {
+      const width = 10 * text.length
+      const lines = [typeof text === "string" ? text : ""]
+      return { width, height: 14, ascent: 12, lines, widths: [width], truncated: false }
+    }
+    expect(Chart.widest(plain, font, "a well-known b")).toBe(50)
   })
 })
 
@@ -63,6 +84,44 @@ describe("the numbers of kit/Chart", () => {
       expect(Chart.percent(share)).toBe(expected)
     })
   }
+
+  it("formats extreme, scientific, negative-zero, and fractional numbers identically to en-US ICU", () => {
+    const cases = [
+      0,
+      -0,
+      1,
+      -1,
+      12.345,
+      1.005,
+      -1.005,
+      999.999,
+      1_234_567.891,
+      1e-7,
+      -1e-7,
+      5e-7,
+      4.999e-7,
+      1e-20,
+      5e-324,
+      1e21,
+      1.5e21,
+      1.23e21,
+      1.234e21,
+      -1.23456789e25,
+      1e100,
+      globalThis.Number.MAX_VALUE,
+      -globalThis.Number.MAX_VALUE
+    ]
+    for (const digits of [0, 1, 2, 6, 8]) {
+      for (const v of cases) {
+        expect(Chart.formatNumber(v, digits), `${v} (${digits})`).toBe(
+          v.toLocaleString("en-US", { maximumFractionDigits: digits })
+        )
+      }
+    }
+    expect(Chart.formatNumber(NaN)).toBe("NaN")
+    expect(Chart.formatNumber(Infinity)).toBe("Infinity")
+    expect(Chart.formatNumber(-Infinity)).toBe("-Infinity")
+  })
 })
 
 describe("the warnings of kit/Chart", () => {
@@ -100,6 +159,10 @@ describe("the warnings of kit/Chart", () => {
 })
 
 describe("Chart.arc", () => {
+  it("is Geometry's own", () => {
+    expect(Chart.arc).toBe(Geometry.arc)
+  })
+
   const right = Math.PI / 2
   /** An arc round (100, 200), 50 from it, from one quarter to another, and what is asked of its points. */
   const arc = (from: number, to: number) => {
@@ -191,5 +254,33 @@ describe("Chart.spread", () => {
     })
     expect(runs).toHaveLength(3)
     Array.forEach(runs, (moved) => expect(Number.sumAll(moved)).toBeCloseTo(0, 9))
+  })
+})
+
+describe("Chart.resolveDomains", () => {
+  it("resolves siblings' domains: shared is the union on every sibling with one, independent keeps each", () => {
+    const siblings: ReadonlyArray<Chart.Domains> = [{ x: [0, 10], y: [0, 5] }, { y: [-2, 3] }, { x: [5, 20] }]
+    expect(Chart.resolveDomains(siblings)).toEqual([
+      { x: [0, 20], y: [-2, 5] },
+      { x: undefined, y: [-2, 5] },
+      { x: [0, 20], y: undefined }
+    ])
+    expect(Chart.resolveDomains(siblings, { scale: { y: "independent" } })).toEqual([
+      { x: [0, 20], y: [0, 5] },
+      { x: undefined, y: [-2, 3] },
+      { x: [0, 20], y: undefined }
+    ])
+  })
+
+  it("resolves an axis no sibling has a domain on to none", () => {
+    expect(Chart.resolveDomains([{ y: [1, 2] }, { y: [4, 7] }], { scale: { x: "shared", y: "shared" } })).toEqual([
+      { x: undefined, y: [1, 7] },
+      { x: undefined, y: [1, 7] }
+    ])
+  })
+
+  it("keeps each sibling's own across when that axis is the independent one", () => {
+    expect(Chart.resolveDomains([{ x: [3, 4], y: [1, 2] }, { x: [0, 9], y: [5, 6] }], { scale: { x: "independent" } }))
+      .toEqual([{ x: [3, 4], y: [1, 6] }, { x: [0, 9], y: [1, 6] }])
   })
 })

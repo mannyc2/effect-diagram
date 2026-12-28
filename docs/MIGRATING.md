@@ -378,9 +378,11 @@ says what the text does not keep:
 - Items outside a section are written before the sections, and a title that a line cannot hold goes in front matter.
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
-- A `;` ends a line in every type. In a timeline it is part of the words, as Mermaid has it, and as in a state's label and
-  a class's member. A `%%` comment may end a line where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
+- A `;` may end a line in most types. It is part of the words in a timeline, a tree view and an Ishikawa diagram, in the
+  title of a pie, a radar, a cynefin or a Wardley map, in a state's label and in a class's member. A `%%` comment may end
+  the first line of any type, and a later one where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
   charts, git graph, kanban, packet, block, C4, architecture and radar.
+- A flowchart may stand on one line, `graph TD; a --> b; b --> c`, and a directive (`%%{init: ...}%%`) after a line's words.
 - An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
   left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.

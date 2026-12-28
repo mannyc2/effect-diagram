@@ -8,6 +8,7 @@ import * as FrameClock from "effect-diagram/FrameClock"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Signal from "effect-diagram/Signal"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -195,7 +196,7 @@ describe("A player cut into", () => {
       expect(yield* camera(undefined, 50, reset)).toEqual(none)
       expect(yield* camera(undefined, 200, near, reset)).toEqual(none)
       // A frame of 400 by 100 holds the scene, 200 by 40, at twice its size and 10 down.
-      expect(yield* camera({ width: 400, height: 100 }, 200, near, reset)).toEqual([2, 0, 0, 2, 0, 10])
+      expect(yield* camera(Viewport.make({ width: 400, height: 100 }), 200, near, reset)).toEqual([2, 0, 0, 2, 0, 10])
     }))
 
   it.effect("goes on from what an animation has on screen, channel by channel", () =>

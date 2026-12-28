@@ -386,6 +386,61 @@ const collect = (timeline: Frames.Seekable, options?: Frames.Options) =>
 /** A stream's failure that is a PNG's. */
 const isPngError = /*#__PURE__*/ Data.taggedEnum<Png.PngError | Text.FontError>().$is("PngError")
 
+/** A rasterizer whose session draws nothing, two frames at once: `given` notes whether each was handed a buffer. */
+const drawsNothing = (given: Array<boolean>) =>
+  Layer.succeed(
+    Png.Rasterizer,
+    Png.Rasterizer.of({
+      rasterize: () => Effect.succeed(new Uint8Array(4)),
+      session: () =>
+        Effect.succeed({
+          concurrency: 2,
+          render: (_svg, _images, target) =>
+            Effect.sync(() => {
+              given.push(target !== undefined)
+              return { data: target ?? new Uint8Array(4), width: 1, height: 1, filled: target !== undefined }
+            })
+        })
+    })
+  )
+
+layer(Text.layerFontsBuiltin)("Frames: what a film keeps", (it) => {
+  it.effect("reads each scene once, and once more those past the first 1,024, which it does not keep", () =>
+    Effect.gen(function*() {
+      const still = Scene.empty(10, 10)
+      const read = { count: 0 }
+      const film = over(1099, () => {
+        read.count++
+        return still
+      })
+      expect(yield* collect(film, { fps: 1000 })).toHaveLength(1100)
+      // All 1,100 for what the frames need together, and the last 76 again to be drawn.
+      expect(read.count).toBe(1176)
+    }).pipe(Effect.provide(drawsNothing([]))))
+
+  it.effect("draws raw frames into the buffers of those let go, and PNG frames into none", () =>
+    Effect.gen(function*() {
+      const film = over(500, (t) => card({ pan: t }))
+      const reused = (options: Frames.Options, release: boolean) =>
+        Effect.gen(function*() {
+          const given: Array<boolean> = []
+          const frames = Stream.tap(Frames.stream(film, options), (f) => (release ? f.release : Effect.void))
+          yield* Stream.runDrain(frames).pipe(Effect.provide(drawsNothing(given)))
+          expect(given.length).toBeGreaterThanOrEqual(16)
+          return Array.some(given, (g) => g)
+        })
+      expect(yield* reused({ format: "rgba" }, true)).toBe(true)
+      expect(yield* reused({ format: "rgba" }, false)).toBe(false)
+      expect(yield* reused({ format: "png" }, true)).toBe(false)
+    }))
+
+  it("knows what can be filmed: a length in ms, and the scene at each", () => {
+    const sample = () => card()
+    const asked = [{ durationMs: 5, sample }, { sample }, { durationMs: 5 }, { durationMs: "5", sample }, null, 5]
+    expect(Array.map(asked, Frames.isSeekable)).toEqual([true, false, false, false, false, false])
+  })
+})
+
 layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
   it("times each frame at i / fps, and the end last", () => {
     const still = () => card()

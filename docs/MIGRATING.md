@@ -212,6 +212,8 @@ says what the text does not keep:
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
 - A `;` or a `%%` comment at a line's end is read as Mermaid reads it: it ends the line, and is no part of the last word.
+- An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
+  left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
 
 ### Boards and drags

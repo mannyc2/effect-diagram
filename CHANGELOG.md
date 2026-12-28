@@ -112,10 +112,15 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A tool and the command tell a mistake made at many places once,** at the first, with the others in `related` and
   every fix in `fix`, one patch that applies whole. Fifty nodes with one shape that is none were 55,000 characters for a
   model to read, and are 2,800. An MCP server's instructions say what `related` is.
+- **An ER attribute with a type and no name is said not to read,** at its line, as Mermaid says it. It was left out with
+  no word, and `int "the age"` was read as an attribute `age` of the type `the`.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
+- **A field over a board keeps every key.** An `<input>`, `<textarea>`, `<select>` or `contenteditable` that a plugin
+  drew, with no key handler of its own, lost Space, Enter, the arrows, `0`, `+`, `=` and `-` to the board, and Control
+  or Command with a key to a plugin's `chord`.
 - **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
 - In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
   machine's time is set.

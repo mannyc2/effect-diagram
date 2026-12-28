@@ -68,6 +68,26 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
     expect(m.look).toEqual({ rules: [{ when: { class: "warm" }, set: { fill: "#f96" } }] })
   })
 
+  it.each(["float", "varchar(255)", "string[]", "PK", "int \"the age\"", "\"the car's age\""])(
+    "says that an attribute's line with no type and name does not read, and cuts no word of it: %s",
+    (line) => {
+      const problems = td.reading().fail(`erDiagram\n  CAR {\n    string make\n    ${line}\n  }`)
+      expect(Array.map(problems, (p) => [p.code, p.span?.line])).toEqual([["syntax", 4]])
+      expect(problems[0]?.message).toContain(`does not read: ${line}; expected`)
+    }
+  )
+
+  it("reads every attribute of a line, and passes over a word that is of none", () => {
+    const attributes = (line: string) => read(`erDiagram\n  CAR {\n    ${line}\n  }`).entities[0]?.attributes
+    const make = { type: "string", name: "make" }
+    const age = { type: "int", name: "age" }
+    expect(attributes("string make PK \"a b c\" int age")).toEqual([{ ...make, keys: ["PK"], comment: "a b c" }, age])
+    expect(attributes("string make int age float")).toEqual([make, age])
+    expect(attributes("string make PKx")).toEqual([make])
+    expect(attributes("string make \"a\" \"b c\" int age")).toEqual([{ ...make, comment: "a" }, age])
+    expect(attributes("`5\" pipe` size int age")).toEqual([{ type: "5\" pipe", name: "size" }, age])
+  })
+
   it("puts an entity or a frame in the first frame to close whose lines name it, and keeps frames' directions", () => {
     const m = read(`erDiagram
   direction LR

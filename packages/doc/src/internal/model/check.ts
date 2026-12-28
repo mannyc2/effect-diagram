@@ -517,7 +517,8 @@ const isSure = ({ code, fix }: Problem.Problem): boolean =>
 
 /**
  * What goes from a document for one error: the value itself, or where there is none (a field that must be there) what
- * holds it; for a check's on the whole model, the smallest array entry that holds its place.
+ * holds it; for a check's on the whole model, the field that closes a loop, else the smallest array entry that holds
+ * its place.
  */
 const goes = (doc: unknown, error: Problem.Problem): Path => {
   const tokens = Keys.tokens(error.at)
@@ -525,24 +526,30 @@ const goes = (doc: unknown, error: Problem.Problem): Path => {
     tokens,
     (t, i) => (Array.isArray(Keys.valueAt(doc, Array.take(tokens, i))) ? globalThis.Number(t) : t)
   )
-  if (isValue(error)) return Keys.valueAt(doc, path) === undefined ? Array.dropRight(path, 1) : path
+  if (isValue(error) || error.code === "cycle") {
+    return Keys.valueAt(doc, path) === undefined ? Array.dropRight(path, 1) : path
+  }
   return Array.take(path, 1 + Option.getOrElse(Array.findLastIndex(path, Predicate.isNumber), () => 0))
 }
 
-/** The rounds in which a check's own fix is taken; one that did not help by then is not tried again. */
-const FIXED = 10
+/** The rounds that mend a check's errors with care: its own fixes are taken, and its parts go one at a time. */
+const CAREFUL = 10
 
 /**
  * One round of repairs of a document that fails its Schema. Every wrong value goes, so a field that may be left out
  * goes alone, and one that may not takes what holds it the round after; a top field that must be there takes its value
  * in `empty`. Checks on the whole model run once every value is right: each error's own fix is taken where it is sure
- * (`isSure`), and where none applies the part goes. Whether anything changed.
+ * (`isSure`), and where none applies the first error's part goes, as that may be all another part lacked: of two that
+ * can't both be, one stays. After `CAREFUL` rounds half of the parts left go in each, so a model full of such errors
+ * takes few rounds. Whether anything changed.
  */
 const repair = (w: Writer, issue: SchemaIssue.Issue, empty: Keys.Rec, round: number): boolean => {
   const doc = w.doc()
   const errors = fromIssue(issue, doc, [], ALL)
-  const fixes = Problem.fixes(Array.filter(errors, (p) => round < FIXED && !isValue(p) && isSure(p)))
+  const [checks, values] = [Array.filter(errors, (p) => !isValue(p)), Array.filter(errors, isValue)]
+  const fixes = Problem.fixes(Array.filter(checks, (p) => round < CAREFUL && isSure(p)))
   if (Array.filter(fixes, (op) => w.push(op)).length > 0) return true
+  const due = [...values, ...Array.take(checks, round < CAREFUL ? 1 : Math.ceil(checks.length / 2))]
   // Each once: a type whose list may not be empty finds that value wrong too, and the example is all there is for it.
   const given = Array.map(w.out, ({ op, path }) => `${op} ${path}`)
   const lacking = Array.filter(Record.keys(empty), (key) => {
@@ -552,7 +559,7 @@ const repair = (w: Writer, issue: SchemaIssue.Issue, empty: Keys.Rec, round: num
   })
   const ops = [
     ...Array.map(
-      Array.filter(prunePaths(Array.map(errors, (p) => goes(doc, p))), (path) => path.length > 0),
+      Array.filter(prunePaths(Array.map(due, (p) => goes(doc, p))), (path) => path.length > 0),
       (path) => ({ op: "remove" as const, path })
     ),
     ...Array.map(lacking, (key) => ({ op: "add" as const, path: [key], value: Keys.toJson(empty[key]) }))

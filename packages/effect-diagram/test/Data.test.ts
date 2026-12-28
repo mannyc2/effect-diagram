@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
 import * as Lines from "../../doc/src/internal/formats/lines.ts"
 import * as Json from "../../doc/src/internal/formats/prefix.ts"
@@ -267,6 +268,35 @@ describe("Data.salvage", () => {
         "replace "
       ])
     }
+  })
+
+  it("takes no more than a type's own checks need: the field that closes a loop, and of parts that clash all but one", () => {
+    const Row = Schema.Struct({
+      id: Part.Id,
+      after: Schema.optionalKey(Schema.String),
+      seat: Schema.optionalKey(Schema.Finite)
+    })
+    const check = Schema.makeFilter(({ rows }: { readonly rows: ReadonlyArray<typeof Row.Type> }) => {
+      const said = (i: number, field: string, code: string) => ({
+        path: ["rows", i, field],
+        issue: new SchemaIssue.InvalidValue({ message: code, "diagram/code": code })
+      })
+      const issues = Array.flatMap(rows, ({ after, id, seat }, i) => [
+        ...(after === id ? [said(i, "after", "cycle")] : []),
+        ...(seat !== undefined && Array.some(rows, (o, j) => j !== i && o.seat === seat)
+          ? [said(i, "seat", "rows/taken")]
+          : [])
+      ])
+      return issues.length === 0 ? undefined : issues
+    })
+    const schema = Schema.Struct({ rows: Part.collection(Row, { role: "node" }) }).check(check)
+    const kept = (rows: ReadonlyArray<typeof Row.Type>) => Data.salvage(schema, { rows }, { rows: [] }).model.rows
+    expect(kept([{ id: "a", after: "a", seat: 1 }, { id: "b" }])).toEqual([{ id: "a", seat: 1 }, { id: "b" }])
+    // Each pair keeps its second: with the first gone nothing is wrong with it.
+    const pairs = [{ id: "a", seat: 1 }, { id: "b", seat: 1 }, { id: "c", seat: 2 }, { id: "d", seat: 2 }]
+    expect(kept(pairs)).toEqual([{ id: "b", seat: 1 }, { id: "d", seat: 2 }])
+    // Forty in one seat: ten go one by one, then 15 of 30, 8 of 15, 4 of 7, 2 of 3.
+    expect(kept(Array.makeBy(40, (i) => ({ id: `r${i}`, seat: 1 })))).toEqual([{ id: "r39", seat: 1 }])
   })
 })
 

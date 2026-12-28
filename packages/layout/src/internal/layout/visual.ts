@@ -177,8 +177,9 @@ export const visualGraph = (options: GraphOptions): Visual.Visual => {
         Array.forEach(edges, ({ id, label }, k) => {
           const middle = routes[k]?.[Math.floor(routes[k].length / 2)]
           const lx = mid[k * 2] ?? NaN
+          const ly = mid[k * 2 + 1] ?? NaN
           if (label === undefined) return
-          if (!Number.isNaN(lx)) put(labelId(id), lx, P.v(mid, k * 2 + 1))
+          if (Number.isFinite(lx + ly)) put(labelId(id), lx, ly)
           else if (middle !== undefined) put(labelId(id), middle.x + ox, middle.y + oy)
         })
         const drawn = Array.flatMap(edges, ({ id }, k) => {

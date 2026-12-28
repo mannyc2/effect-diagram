@@ -678,3 +678,15 @@ layer(host)("Agent.mcp via McpTest", (it) => {
       })
     })))
 })
+
+layer(live)("Agent, on a type of its own", (it) => {
+  it.effect("check gives a type's own warnings: a checkout of a branch never made, a commit id used twice", () =>
+    Effect.gen(function*() {
+      const unmade = "gitGraph\n  commit\n  checkout zz\n  checkout main\n  commit"
+      const twice = "gitGraph\n  commit id: \"a\"\n  branch b\n  commit id: \"a\""
+      for (const [diagram, code] of [[unmade, "gitGraph/refused"], [twice, "gitGraph/same-id"]] as const) {
+        const checked = yield* Agent.check({ diagram })
+        expect([checked.ok, Array.map(checked.problems, (p) => p.code)]).toEqual([true, [code]])
+      }
+    }).pipe(Effect.provide(Layer.merge(Agent.refs(), Diagram.register([gitgraph])))))
+})

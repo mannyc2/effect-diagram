@@ -127,7 +127,10 @@ export const Settings: Schema.Codec<Settings, Settings> = /*#__PURE__*/ Schema.S
     })
   ),
   routes: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["curved", "orthogonal", "straight"])),
-  /** On the line, beside it, or as numbered notes under the drawing (narrow forms choose notes). */
+  /**
+   * On the line, beside it (in a sequence diagram: a graph still sets them on the line), or as numbered notes under
+   * the drawing (narrow forms choose notes).
+   */
   edgeLabels: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(["inline", "beside", "notes"])),
   /** The author's order of forms, before the type's; `["as-written"]` keeps these settings at every width. */
   forms: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String)),

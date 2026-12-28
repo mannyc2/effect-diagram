@@ -307,10 +307,10 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   - **Layer 2, and nothing sideways (§1.6, §2):** [`architecture/layers.test.ts`](../packages/effect-diagram/test/architecture/layers.test.ts)
     holds `morph` to doc, text and scene, `motion` to those and `morph`, and `drag` to scene and `morph` alone. Since M6
     drag's clock helpers fail with drag's own `Drag.Unreachable` ([`DragClock.test.ts`](../packages/effect-diagram/test/DragClock.test.ts)),
-    and `@effect-diagram/drag` no longer lists motion. [`types/motion.type.test.ts`](../packages/effect-diagram/test/types/motion.type.test.ts)
+    and `@effect-diagram/drag` no longer lists motion. [`motion.type.test.ts`](../packages/motion/test/motion.type.test.ts)
     holds that motion keeps none of v1's blending helpers.
   - **`Curve` (§3.1):** `curveStartVelocityLaw` (the smoothstep residual: `y'(0) = T·v0`, `y(1) === 1`);
-    [`MotionSteps.test.ts`](../packages/effect-diagram/test/MotionSteps.test.ts) (names, Beziers, steps, springs, and
+    [`MotionSteps.test.ts`](../packages/motion/test/MotionSteps.test.ts) (names, Beziers, steps, springs, and
     `SpecSchema`); [`Curve.test.ts`](../packages/morph/test/Curve.test.ts) (the four `Extrapolate` modes either side, and a spring as
     physics read as the same spring in Hz).
   - **`Spring` (§3.2):** `stepSemigroupLaw`, `retargetC1Law`; [`Spring.test.ts`](../packages/morph/test/Spring.test.ts)
@@ -327,29 +327,32 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   - **Proved (M6).** The laws are `MotionLaws` (`packages/testing/src/testing/motionLaws.ts`), run by
     [`laws/motion.test.ts`](../packages/effect-diagram/test/laws/motion.test.ts).
   - **`Signal` (§3.4):** `frameExactBoundaries` (`atFrame`, whole frames at an exact rate), `extrapolationModes` (the
-    functor and reverse laws, the four modes, combinators carried on); [`MotionM5.test.ts`](../packages/effect-diagram/test/MotionM5.test.ts)
-    (curved signals carried on, loops); [`MotionM6.test.ts`](../packages/effect-diagram/test/MotionM6.test.ts) (`at`,
-    `sample`, `atFrame`; `constant`, `colorRamp`, `wave`, `zip`, `zipWith`, `delay`, `stretch`, `slice`, `computed`
-    and its `SignalError("Cycle")`; a `Curve` itself wherever a signal takes a curve).
+    functor and reverse laws, the four modes, combinators carried on); [`Signal.test.ts`](../packages/motion/test/Signal.test.ts)
+    (curved signals carried on, loops; `at`, `sample`, `atFrame`; `constant`, `colorRamp`, `wave`, `zip`, `zipWith`,
+    `delay`, `stretch`, `slice`, `computed` and its `SignalError("Cycle")`);
+    [`MotionCurves.test.ts`](../packages/motion/test/MotionCurves.test.ts) (a `Curve` itself wherever a signal takes a curve).
   - **`Position`, `composite`, `overwrite` (§3.5):** `afterPreviousAssociative`, `noSilentOverlap`,
-    `concurrentTargetClip` (unique clip ids); `MotionM6.test.ts` (each of `after`, `withPrev`, `atEnd`, `atLabel`, `at`
-    and `percent`, a label nothing has, and a clip on a narrated word).
+    `concurrentTargetClip` (unique clip ids); [`Position.test.ts`](../packages/motion/test/Position.test.ts) (each of
+    `after`, `withPrev`, `atEnd`, `atLabel`, `at` and `percent`, a label nothing has, and a clip on a narrated word).
   - **Clips and `Motion.gen` (§3.5):** `cameraScopeAndFollow` (a fresh camera per `show`, `preserveCamera`, `follow`),
     `paintOnlySignalsPrepareOnce` (prop-classified `visualSignal`), `specSchemaRoundTrip` (`Motion.SpecSchema`);
-    [`Motion.test.ts`](../packages/effect-diagram/test/Motion.test.ts), [`MotionSteps.test.ts`](../packages/effect-diagram/test/MotionSteps.test.ts)
-    and [`MotionFaults.test.ts`](../packages/effect-diagram/test/MotionFaults.test.ts) (show, morph, reveal, hide,
-    animate, emphasis, stagger, camera, along, overlay, `visualSignal`, audit); [`types/motion.type.test.ts`](../packages/effect-diagram/test/types/motion.type.test.ts)
-    (`lagRatio` or `each`, never both); `MotionM6.test.ts` (`passingFlash`, `circumscribe`, `spotlight`, the `emphasis`,
-    `along` and `fromSignal` clips, a `Curve` itself in every clip that takes one, the manifest's picture at the most px a
-    camera shows it, and `Motion.gen` taking `yield*` with `m.label`, `m.at`, `m.withPrev`, `m.onCue`, `m.all`, `m.seq`);
+    [`Motion.test.ts`](../packages/motion/test/Motion.test.ts), [`MotionSteps.test.ts`](../packages/motion/test/MotionSteps.test.ts),
+    [`MotionFaults.test.ts`](../packages/motion/test/MotionFaults.test.ts) and, for whole diagrams,
+    [`MotionOfDiagrams.test.ts`](../packages/effect-diagram/test/MotionOfDiagrams.test.ts) (show, morph, reveal, hide,
+    animate, emphasis, stagger, camera, along, overlay, `visualSignal`, audit); [`motion.type.test.ts`](../packages/motion/test/motion.type.test.ts)
+    (`lagRatio` or `each`, never both); [`MotionClips.test.ts`](../packages/motion/test/MotionClips.test.ts) (`passingFlash`,
+    `circumscribe`, `spotlight`, the `emphasis` and `fromSignal` clips, the manifest's picture at the most px a camera
+    shows it); [`MotionAlong.test.ts`](../packages/motion/test/MotionAlong.test.ts) (`along`); `MotionCurves.test.ts` (a
+    `Curve` itself in every clip that takes one); [`MotionGen.test.ts`](../packages/motion/test/MotionGen.test.ts)
+    (`Motion.gen` taking `yield*` with `m.label`, `m.at`, `m.withPrev`, `m.onCue`, `m.all`, `m.seq`);
     `afterPreviousAssociative` reads `m.overlap`. G2 ([`golden/g2.test.ts`](../packages/effect-diagram/test/golden/g2.test.ts))
     runs the whole of it.
   - **`FrameClock`, `Preferences`, `Player` (§3.6):** `playerLifecycleAndZeroLeak` (two subscribers, `play`, `pause`,
     `seek`, `setRate`, `append`, reduced motion turned on and off, an interrupt with reduced motion off whose carried
     velocity is asserted, `awaitSettled` ended by its scope's close, no fiber left); `Motion.test.ts` (events, an
-    interrupt from the scene on screen); `MotionFaults.test.ts` and `MotionM5.test.ts` (position and opacity carried
-    through holder groups, at a rate); `MotionM6.test.ts` (turn, scale and colour carried);
-    [`stage/browser.test.ts`](../packages/effect-diagram/test/stage/browser.test.ts) (`Preferences` fed by a media
+    interrupt from the scene on screen); `MotionFaults.test.ts` and [`PlayerInterrupt.test.ts`](../packages/motion/test/PlayerInterrupt.test.ts)
+    (position and opacity carried through holder groups, at a rate; turn, scale and colour carried);
+    [`stage/browser.test.ts`](../packages/board/test/stage/browser.test.ts) (`Preferences` fed by a media
     query, a `FrameClock` on animation frames).
   - **Deferred to v2.1:** what "Landed" below records as differing (`composite: "accumulate"` as `"add"`,
     `props: "local-geometry"` as `"layout"`, a `Part.Select`'s `where` and `type` in clips, `along` with no `curve`),
@@ -389,7 +392,7 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
 - Closed in 3.0: motion blends partial poses (`Pose.blend`, its fields read off the Schema once): a field one pose
   leaves unset goes from or to the rest's, an additive one from or to adding nothing. A clip's keyframes and
   `Signal.pose` move the origin too, where it changed at once
-  ([`motion/pose.test.ts`](../packages/effect-diagram/test/motion/pose.test.ts)). An `animate` that replaces an earlier
+  ([`PoseBlend.test.ts`](../packages/motion/test/PoseBlend.test.ts)). An `animate` that replaces an earlier
   one's pose still starts from the target as drawn, as documented.
 - Closed in 3.0: `"crossfade"` draws its texts one over another at shares that stand at the floor together, as opaque as
   the one text is, where it could reach 1:1 before. `"hold"` takes a text toward the extreme on its own side of the
@@ -413,12 +416,12 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   1, from its start till the next camera, or till a show's fresh camera has eased it home. The subject's own text (it
   answers to a name, or sits in a named group) is still checked. So is every text for `small-text`, and every text
   under a camera at home, framing a box (a reset's), framing `"all"`, or framing names at a zoom of 1 or less
-  ([`MotionFocusAudit.test.ts`](../packages/effect-diagram/test/MotionFocusAudit.test.ts)).
+  ([`MotionFocusAudit.test.ts`](../packages/motion/test/MotionFocusAudit.test.ts)).
 - Found 2026-12-17, deferred to v2.1: a camera's ease home after a show is not continuous. A second show while the
   first is still easing home starts again from the subject's framing. G2's camera scale is 2.69 at 990 ms and jumps
   to 4.13 at 1000 ms (home is 2.50). The ease is also held to the pin's zoom only at its start, so it first zooms in
   past the pin (4.76 at 1100 ms) before it leaves. Both are in `timeline.ts`'s `seek` (`resetIn`/`shoot`).
-- Closed in 3.0 ([`motion/signals.test.ts`](../packages/effect-diagram/test/motion/signals.test.ts)): a curve carried on
+- Closed in 3.0 ([`signals.test.ts`](../packages/motion/test/signals.test.ts)): a curve carried on
   (`extend`) goes at its own end slopes: a Bezier's and a line's exactly, flat past a step, where a step's last jump
   was read as a slope and sent a signal off by a million. A loop, a loop of a loop and `wrap` start each pass on its
   first frame at every rate, where a frame's time a float short of the pass read the end of the one before; a counted
@@ -428,7 +431,7 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   that nothing has is the clip's whose step names it. A problem the frames show spans a run of them, and is the clip's
   at work as it first shows: of the clips acting on the mark or drawing it then, the last to start; else the camera's,
   which moves every mark; else the show's. The timeline's own default preset is no clip's, and a film's findings name
-  their line (`/cast/<i>`), so both leave it out ([`MotionFinding.test.ts`](../packages/effect-diagram/test/MotionFinding.test.ts)).
+  their line (`/cast/<i>`), so both leave it out ([`MotionFinding.test.ts`](../packages/motion/test/MotionFinding.test.ts)).
 - Fixed in M4 (`v2/m4-motion`): `Player.interrupt` reads each mark's velocity as drawn, through the holder groups
   that `animate`, emphasis, reveal and hide clips move, and lays it back in the mark's own space. `visualSignal` lays
   out any frame that changes more than paint (`auto` checks every frame at 60 a second for its manifest), repaints a

@@ -28,9 +28,9 @@ export interface TraceOptions {
    */
   readonly origin?: "anchor" | "polylabel" | Point | undefined
   /**
-   * Where the ray stops: on the outline's centre line (`"path"`, the default) or past the stroke's outer edge
-   * (`"outer"`: half the stroke's width over the cosine of the angle the ray meets the outline at, no more than 4 times
-   * it, as a mitre is).
+   * Where the ray stops: on the outline's centre line (`"path"`, the default) or past the stroke, at its outer edge for
+   * a ray from inside (`"outer"`: half the stroke's width over the cosine of the angle the ray meets the outline at, no
+   * more than 4 times it, as a mitre is).
    */
   readonly stroke?: "path" | "outer" | undefined
   /** How much farther along the ray to stop, in px of the space the mark is drawn in: room for an arrowhead. */

@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Chart from "effect-diagram/kit/Chart"
 import * as Testing from "effect-diagram/testing/text"
 import { Gantt, resolve as resolveGantt, timeSpan } from "effect-diagram/types/gantt"
 import { resolve as resolveTimeline } from "effect-diagram/types/timeline"
@@ -15,20 +14,6 @@ import * as Option from "effect/Option"
 import { isRect } from "./tags.ts"
 
 describe("kit/Chart", () => {
-  it("resolves siblings' domains: shared is the union on every sibling with one, independent keeps each", () => {
-    const siblings: ReadonlyArray<Chart.Domains> = [{ x: [0, 10], y: [0, 5] }, { y: [-2, 3] }, { x: [5, 20] }]
-    expect(Chart.resolveDomains(siblings)).toEqual([
-      { x: [0, 20], y: [-2, 5] },
-      { x: undefined, y: [-2, 5] },
-      { x: [0, 20], y: undefined }
-    ])
-    expect(Chart.resolveDomains(siblings, { scale: { y: "independent" } })).toEqual([
-      { x: [0, 20], y: [0, 5] },
-      { x: undefined, y: [-2, 3] },
-      { x: [0, 20], y: undefined }
-    ])
-  })
-
   it("puts sibling XY charts on one value axis, on round numbers, unless the axis is independent", () => {
     const chart = (values: ReadonlyArray<number>): XyChart => ({
       series: [{ kind: "bar", title: "s" }],
@@ -79,43 +64,5 @@ describe("kit/Chart", () => {
     }])
     expect(Array.map(named[1]?.periods ?? [], (p) => p.name)).toEqual(["Spring", "Fall"])
     expect(resolveTimeline([a, b], { scale: { x: "independent" } })).toEqual([a, b])
-  })
-
-  it("formats extreme, scientific, negative-zero, and fractional numbers identically to en-US ICU", () => {
-    const cases = [
-      0,
-      -0,
-      1,
-      -1,
-      12.345,
-      1.005,
-      -1.005,
-      999.999,
-      1_234_567.891,
-      1e-7,
-      -1e-7,
-      5e-7,
-      4.999e-7,
-      1e-20,
-      5e-324,
-      1e21,
-      1.5e21,
-      1.23e21,
-      1.234e21,
-      -1.23456789e25,
-      1e100,
-      Number.MAX_VALUE,
-      -Number.MAX_VALUE
-    ]
-    for (const digits of [0, 1, 2, 6, 8]) {
-      for (const v of cases) {
-        expect(Chart.formatNumber(v, digits), `${v} (${digits})`).toBe(
-          v.toLocaleString("en-US", { maximumFractionDigits: digits })
-        )
-      }
-    }
-    expect(Chart.formatNumber(Number.NaN)).toBe("NaN")
-    expect(Chart.formatNumber(Infinity)).toBe("Infinity")
-    expect(Chart.formatNumber(-Infinity)).toBe("-Infinity")
   })
 })

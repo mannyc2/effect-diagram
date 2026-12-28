@@ -175,7 +175,7 @@ export const audit: (look: Look) => ReadonlyArray<Problem.Problem> = Audit.audit
  * region an author colours goes through it. It reads any CSS colour: 148 names, `transparent`, hex of 3, 4, 6 or 8
  * digits, `rgb[a]()`, `hsl[a]()`. Per scheme it returns the strongest wash on which the look's line tokens keep 3:1
  * and its text tokens 4.5:1 (alpha from 0.3, or the colour's own, down by 0.01). A colour that does not read is
- * `wrong-value` (a warning) and gets the look's `subtle`. A type puts the swatch in the scene's palette under a
+ * `wrong-value` (an error) and gets the look's `subtle`. A type puts the swatch in the scene's palette under a
  * token named by a short hash of the colour (`tint-1x2y3z`), so it travels as a custom property like any token. A
  * shape's own `fill` is not tinted: it keeps the author's colour, and `audit` reports the contrast of its text. Plain.
  */

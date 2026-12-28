@@ -375,9 +375,9 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const top = (gap: number) => margin + (title.height === 0 ? 0 : title.height + gap)
   const laid = () => [...layers.under, ...layers.marks, ...layers.over]
   /** Whether a mark counts for the box what is drawn takes: a halo or an empty press target may reach into the margin. */
-  const counts = ({ id, paint }: Scene.Mark) => {
-    const { fill, stroke = "none" } = paint ?? {}
-    return !String.endsWith(id, "#back") && (fill !== "none" || stroke !== "none")
+  const counts = (mark: Scene.Mark) => {
+    const { fill = Scene.isRect(mark) ? "none" : undefined, stroke = "none" } = mark.paint ?? {}
+    return !String.endsWith(mark.id, "#back") && (fill !== "none" || stroke !== "none")
   }
   return {
     ...answers,
@@ -406,12 +406,15 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     ...painter(m, layers.marks),
     under: painter(m, layers.under),
     over: painter(m, layers.over),
-    /** What a pointer finds of a part besides its marks: an empty box over `box`, 24 px at least each way. */
-    press: (of: Of, [x, y, w, h]: Box, role: Scene.Role = "node") => {
-      const wide = Math.max(24, w)
-      const tall = Math.max(24, h)
-      const pen = painter(m, layers.under)
-      pen.rect(of, "", [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall], { fill: "none" }, { role })
+    /**
+     * What a pointer finds of a part besides its marks: an empty box over `box`, 24 px at least each way, with no paint
+     * or with a `paint` that says so.
+     */
+    press: (of: Of, [x, y, w, h]: Box, role: Scene.Role = "node", paint?: Scene.Paint) => {
+      const width = Math.max(24, w)
+      const height = Math.max(24, h)
+      const at = { x: x + (w - width) / 2, y: y + (h - height) / 2, width, height }
+      layers.under.push({ _tag: "Rect", ...base(of, "", role, {}), ...at, ...(paint && { paint }) })
     },
     /** Words one under another in a padded box: its size, and what draws it in a box of at least that. */
     card: (lines: ReadonlyArray<readonly [name: string, words: Words, of?: Of]>, [px, py]: At = [3 * g, 2 * g]) => {

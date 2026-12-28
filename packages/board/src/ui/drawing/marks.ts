@@ -71,7 +71,8 @@ const markedBy = (o: Options) => (m: Scene.Mark, attrs: Record<string, string | 
   const k = o.live?.marking
   // Only a draggable mark takes the touch: a swipe anywhere else scrolls the page (feature 62).
   const grab = k?.grab(m.part) === true
-  const hand = `cursor:${k?.held === m.part ? "grabbing" : "grab"};touch-action:none`
+  // Nor does a press on one start a selection of the words around it, which would show once the drag is over.
+  const hand = `cursor:${k?.held === m.part ? "grabbing" : "grab"};touch-action:none;user-select:none`
   const fade = k?.fade(m.part) ?? 1
   return {
     ...attrs,

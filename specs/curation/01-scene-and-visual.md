@@ -16,8 +16,7 @@
 `@effect-diagram/scene` alone with zero dependency on diagrams, graph solvers, animation timelines, or drag engines.
 
 - **What it owns:**
-  - **Layer 0 (Value & Contract Foundation):** `Solver` (layout solver service contract + `Capabilities` +
-    `LayoutError`), `Color` (perceptual premultiplied OKLab / OKLCH + CSS Color 4 gamut mapping), `Viewport`
+  - **Layer 0 (Value & Contract Foundation):** `Color` (perceptual premultiplied OKLab / OKLCH + CSS Color 4 gamut mapping), `Viewport`
     (aspect/safe-area/fit framing), `Camera` (anchored zoom, van Wijk–Nuij / log-zoom flight, projection), `Look`
     (composable theme IR, rules, `Look.Current` reference, `Look.ThemeService`), and `Scene` (own-field `TypeId` vector
     IR, multi-contour cubic Bézier `Outline`, `Scene.trace`, `Scene.index`, `Scene.lint`).
@@ -89,8 +88,8 @@ against cross-repo usage.
 
 ### 2.5 New Modules in `@effect-diagram/scene` (Zero v1 Exports)
 
-- **`@effect-diagram/scene/Solver`** (Layer 0): `Capabilities`, `PortSpec`, `LayoutNode`, `LayoutEdge`, `LayoutRule`,
-  `LayoutRequest`, `PlacedNode`, `PlacedEdge`, `Placed`, `LayoutError`, `Solver` (`Context.Service`), `solve`
+- **`@effect-diagram/layout/Solver`** (Layer 1b; in `scene`, with a request and an answer of its own, until 4.0): `Size`,
+  `Capabilities`, `Request`, `Placed`, `Solve`, `LayoutError`, `isLayoutError`, `Solver` (`Context.Service`), `solve`
   (module-level accessor).
 - **`@effect-diagram/scene/Camera`** (Layer 0): `TypeId`, `Camera`, `FitCameraOptions`, `InterpolateOptions`, `Schema`,
   `isCamera`, `identity`, `make`, `fitBox`, `panBy`, `zoomAt`, `compose`, `interpolate`, `project`, `unproject`,
@@ -103,143 +102,53 @@ against cross-repo usage.
 
 Every signature below is normative and ready to copy directly into type-first `.ts` stubs.
 
-### 3.1 `@effect-diagram/scene/Solver` (Layer 0)
+### 3.1 `@effect-diagram/layout/Solver` (Layer 1b; in `scene` until 4.0)
 
 ```ts
 import type * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
-import type * as Option from "effect/Option"
 import type * as Schema from "effect/Schema"
-import type * as Scene from "./Scene.ts"
+import type * as Layout from "./Layout.ts"
 
 // ── 1. Model, Capabilities & Errors ──────────────────────────────────────────
 
-/** Honest declaration of what a layout solver supports (`PAT-20`). */
+/** A width and a height in world px (`Scene.Size`). */
+export interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+/** What a solver supports, said honestly (`PAT-20`). */
 export interface Capabilities {
-  /** `LayoutRule` `_tag` names this solver genuinely respects (e.g., `"Pin"`, `"Order"`, `"Rank"`, `"PortConstraint"`). */
-  readonly honours: ReadonlySet<string>
-  /** True when the solver seeds layering/placement from `request.previous` for mental-map stability. */
+  /** The rules it keeps to the letter, by tag. */
+  readonly honours: ReadonlySet<Layout.Tag>
+  /** Whether it starts from `Graph.previous`, so an edit moves only what it must. */
   readonly interactive: boolean
-  /** True when the solver reuses partial results across small graph edits. */
+  /** Whether it reuses work across small edits. */
   readonly incremental: boolean
-  /** True when identical requests always yield `Equal` placements. */
+  /** Whether equal requests always give equal placements. */
   readonly deterministic: boolean
-  /** Optional node-count ceiling above which routers should select another solver. */
+  /** The most nodes it takes, above which a router should choose another. */
   readonly maxNodes?: number | undefined
 }
 
-/** Port attachment specification on a graph node. */
-export interface PortSpec {
-  /** Stable port identifier unique within its owning node. */
-  readonly id: string
-  /** Preferred side of the node box (`"auto"` lets the solver pick). */
-  readonly side?: "top" | "right" | "bottom" | "left" | "auto" | undefined
-  /** Fixed offset along the chosen side in world px (used with `"FIXED_POS"` port constraints). */
-  readonly offset?: number | undefined
-}
-
-/** Input node for a `LayoutRequest`. */
-export interface LayoutNode {
-  /** Stable node identifier. */
-  readonly id: string
-  /** Measured outer box width in world px. */
-  readonly width: number
-  /** Measured outer box height in world px. */
-  readonly height: number
-  /** Optional enclosing compound-node parent id. */
-  readonly parent?: string | undefined
-  /** Optional ports exposed on this node's boundary. */
-  readonly ports?: ReadonlyArray<PortSpec> | undefined
-}
-
-/** Input directed edge for a `LayoutRequest`. */
-export interface LayoutEdge {
-  /** Stable edge identifier. */
-  readonly id: string
-  /** Source node identifier. */
-  readonly from: string
-  /** Target node identifier. */
-  readonly to: string
-  /** Optional source port identifier on `from`. */
-  readonly fromPort?: string | undefined
-  /** Optional target port identifier on `to`. */
-  readonly toPort?: string | undefined
-  /** Optional measured edge label size in world px. */
-  readonly labelSize?: Scene.Size | undefined
-  /** Edge weight influencing ranking/crossing priority (default `1`). */
-  readonly weight?: number | undefined
-}
-
-/** Declarative layout constraint honored by capable solvers or reported as `unhonored`. */
-export type LayoutRule =
-  | { readonly _tag: "Pin"; readonly node: string; readonly at: Scene.Point }
-  | { readonly _tag: "Order"; readonly nodes: ReadonlyArray<string> }
-  | { readonly _tag: "Rank"; readonly nodes: ReadonlyArray<string>; readonly relation: "same" | "min" | "max" }
-  | {
-    readonly _tag: "PortConstraint"
-    readonly node: string
-    readonly mode: "FREE" | "FIXED_SIDE" | "FIXED_ORDER" | "FIXED_RATIO" | "FIXED_POS"
-  }
-
-/** Normalized layout problem passed to any `Solver` implementation. */
-export interface LayoutRequest {
-  /** Layout family hint (e.g., `"layered"`, `"stress"`, `"tree"`, `"track"`, `"grid"`). */
+/** An engine's run as one value: the graph, the engine the drawing named (`"layered"`) and its spacing. */
+export interface Request extends Layout.Graph {
   readonly kind: string
-  /** Primary flow direction (default `"TB"`). */
-  readonly direction?: "TB" | "BT" | "LR" | "RL" | undefined
-  /** Nodes to place. */
-  readonly nodes: ReadonlyArray<LayoutNode>
-  /** Edges to route. */
-  readonly edges: ReadonlyArray<LayoutEdge>
-  /** Optional declarative constraints checked against `capabilities.honours`. */
-  readonly rules?: ReadonlyArray<LayoutRule> | undefined
-  /** Minimum spacing between nodes in world px (default `32`). */
-  readonly nodeSpacing?: number | undefined
-  /** Minimum spacing between ranks/layers in world px (default `48`). */
-  readonly rankSpacing?: number | undefined
-  /** Previous placement for interactive seeding and mental-map stability. */
-  readonly previous?: Option.Option<Placed> | undefined
+  readonly spacing: Layout.Spacing
 }
 
-/** Solved bounding box of a single node in world coordinates. */
-export interface PlacedNode {
-  /** Node identifier matching `LayoutNode.id`. */
-  readonly id: string
-  /** Placed bounding box in world coordinates. */
-  readonly box: Scene.Box
-  /** Resolved world positions of declared ports keyed by `PortSpec.id`. */
-  readonly ports?: Readonly<Record<string, Scene.Point>> | undefined
+/** What an engine answers: middles and routes in the request's order, typed arrays inside. */
+export type Placed = Layout.Placed
+
+/** Places a request as an engine places a graph. */
+export interface Solve {
+  (request: Request): Effect.Effect<Placed, LayoutError>
+  /** Which requests the built-in engines in process place here (`true`, all): a draw runs those engines itself. */
+  readonly builtin?: true | ((request: Request) => boolean) | undefined
 }
 
-/** Solved polyline route of a single edge in world coordinates. */
-export interface PlacedEdge {
-  /** Edge identifier matching `LayoutEdge.id`. */
-  readonly id: string
-  /** Ordered polyline vertices from source boundary to target boundary. */
-  readonly points: ReadonlyArray<Scene.Point>
-  /** Optional solved center point for the edge label. */
-  readonly labelAt?: Scene.Point | undefined
-}
-
-/** Complete output of a `Solver.solve` run. */
-export interface Placed {
-  /** Placed nodes keyed by node id. */
-  readonly nodes: Readonly<Record<string, PlacedNode>>
-  /** Routed edges keyed by edge id. */
-  readonly edges: Readonly<Record<string, PlacedEdge>>
-  /** The content's far edges in world px, from 0, 0: its size when nothing passes the top or left edge (`frame`). */
-  readonly size: Scene.Size
-  /**
-   * The content's box in world px: from its near edges (0, unless something placed passes the top or left edge and
-   * stays there, as a box pinned there does under a solver that honours `Pin`) to its far ones, `size`'s. Absent, the
-   * box from 0, 0 to `size` (M2).
-   */
-  readonly frame?: Scene.Box | undefined
-  /** Rule `_tag` values from `request.rules` that this solver could not honor. */
-  readonly unhonored: ReadonlyArray<string>
-}
-
-/** Typed failure emitted by `Visual.prepare` or any `Solver` implementation. */
+/** Typed failure emitted by `Visual.prepare` or any `Solver` implementation (`Visual.LayoutError`, passed on). */
 export class LayoutError extends /*#__PURE__*/ Schema.TaggedError<LayoutError>()("LayoutError", {
   /** Machine-readable failure reason. */
   reason: /*#__PURE__*/ Schema.Literals(["Overconstrained", "Cycle", "Unresolved", "NotConverged", "SolverFailed"]),
@@ -253,16 +162,19 @@ export class LayoutError extends /*#__PURE__*/ Schema.TaggedError<LayoutError>()
   detail: /*#__PURE__*/ Schema.optionalKey(Schema.String)
 }) {}
 
+/** Whether a value is a `LayoutError`. */
+export const isLayoutError: (u: unknown) => u is LayoutError
+
 // ── 6. Service & Module Accessor ─────────────────────────────────────────────
 
-/** Swappable layout solver contract (`PAT-20`, lives in Layer 0 to keep `scene` and `layout` acyclic). */
+/** Swappable layout solver contract (`PAT-20`), beside the engines it stands in for. */
 export class Solver extends /*#__PURE__*/ Context.Service<Solver, {
   readonly capabilities: Capabilities
-  readonly solve: (request: LayoutRequest) => Effect.Effect<Placed, LayoutError>
-}>()("~effect-diagram/scene/Solver") {}
+  readonly solve: Solve
+}>()("~effect-diagram/layout/Solver") {}
 
 /** Module-level convenience accessor invoking the active `Solver` from Context (`API-06`). */
-export const solve: (request: LayoutRequest) => Effect.Effect<Placed, LayoutError, Solver>
+export const solve: (request: Request) => Effect.Effect<Placed, LayoutError, Solver>
 ```
 
 ---
@@ -2082,10 +1994,9 @@ stays a failure until it is built or the user strikes it.
 | `scene/Scene`  | `Manifest`, `manifestOf`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Named in the sheets outside the blocks                                             |
 | `scene/Scene`  | `PlaceOptions`, `PlacementOptions`, `Spanning`, `extent`, `isMark`, `matrixOf`, `place`, `placementOf`, `surfaceUnder`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | In no sheet: as built (M0–M5), not reviewed                                        |
 | `scene/Scene`  | `Numbers`, `Redrawn`, `alike`, `drawnBy`, `fillOf`, `inkOf`, `isEllipse`, `isIcon`, `isImage`, `isLine`, `isPath`, `isRect`, `isShape`, `isText`, `leading`, `matchClip`, `matchEffect`, `matchFill`, `matchMark`, `numbersOf`, `placed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | What a mark is, where it is drawn and in which colour, said once for every package |
-| `scene/Solver` | `Size`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Named in the sheets outside the blocks                                             |
-| `scene/Solver` | `isLayoutError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | In no sheet: as built (M0–M5), not reviewed                                        |
 | `scene/Visual` | `audit`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Named in the sheets outside the blocks                                             |
 | `scene/Visual` | `Audit`, `BesideOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | In no sheet: as built (M0–M5), not reviewed                                        |
+| `scene/Visual` | `LayoutError`, `isLayoutError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Engines and solvers read one graph                                                 |
 | `doc/Observe`  | `ALL`, `assertTrace`, `Attrs`, `bind`, `bound`, `boundIn`, `Box`, `bucketOf`, `BundleLineJson`, `bundleOfLines`, `CACHE`, `CacheRow`, `CAPACITY`, `captureClock`, `Captures`, `CARDINALITY`, `CardinalityGuard`, `cardinalityGuard`, `CATEGORIES`, `CATEGORY_OF`, `CategoryName`, `CausalIndex`, `CausalSlice`, `clockOf`, `correlatedJson`, `correlatedLogFmt`, `correlatedLogger`, `correlatedPretty`, `count`, `Current`, `emit`, `enabled`, `ENTRIES`, `Entry`, `EntryJson`, `Event`, `Exemplar`, `ExemplarHistogram`, `exemplarHistogram`, `ExemplarRow`, `ExportOptions`, `FIBER`, `FLIGHT`, `FlightRecorder`, `flightRecorderErrorReporter`, `fromSpanEvent`, `INTERACTIVE`, `KERNEL`, `labelKey`, `Labels`, `lanesOf`, `layer`, `layerCapture`, `layerRecorder`, `linesOf`, `Link`, `LOG`, `make`, `makeCapture`, `maskOf`, `MATCH`, `MatchStats`, `matchStats`, `metricName`, `Moved`, `namesOf`, `narrow`, `NONE`, `openMetrics`, `OpenScope`, `openScopes`, `OTHER`, `OtlpAttribute`, `otlpJson`, `PASS`, `PassFrame`, `passFrames`, `PatchOp`, `PerfettoEvent`, `PerfettoTrace`, `Recorder`, `recordLogs`, `RecordOptions`, `ringBuffer`, `Route`, `RuleRow`, `select`, `SLICE_STEPS`, `SliceEdge`, `SOLVER`, `SPAN_EVENT_PREFIX`, `SpanEvent`, `SpanEventForm`, `SPANS`, `SpeedscopeFile`, `Step`, `Tag`, `tee`, `toSpanEvent`, `toSpeedscope`, `TraceBundleJson`, `TraceRule`, `trackScope`, `WIDE`, `wide`, `withMask`, `without`, `withSink` | Built in Phase 3: `docs/observability-adr.md` §3                                   |
 | `doc/Observe`  | `Said`, `linkOf`, `nowOf`, `taking`, `told`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | One way to tell and time work                                                      |
 | `doc/Observe`  | `cache`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A cache that tells its hits and misses                                             |

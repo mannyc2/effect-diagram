@@ -17,11 +17,11 @@ const kept = () => true
 
 /**
  * The rules among `checked`'s tags that a placement does not keep, within half a pixel. A rule that says no place (a
- * port, a size, a pull) is not checked.
+ * port with no offset, a size, a pull) is not checked.
  */
 export const unkept = (
   graph: Layout.Graph,
-  { x, y }: Pick<Layout.Placed, "x" | "y">,
+  { routes, x, y }: Pick<Layout.Placed, "x" | "y" | "routes">,
   checked: ReadonlyArray<Layout.Tag>
 ): ReadonlyArray<Layout.Rule> => {
   const rules = Array.filter(graph.rules, (r) => checked.includes(r._tag))
@@ -43,7 +43,20 @@ export const unkept = (
   const level = (these: Layout.Targets, those: Layout.Targets) =>
     max(along(these, -0.5)) <= min(along(those, 0.5)) + 0.5
   const all = Array.map(graph.nodes, (n) => n.id)
-  const keeps: (r: Layout.Rule) => boolean = P.matchRule({
+  /** Whether the line `k` meets the part at its `end` as far along the side as `r` asks. */
+  const meets = (r: Pick<P.Port, "side"> & Partial<P.Port>, k: number, end: "from" | "to") => {
+    const i = index.get(graph.edges[k]?.[end] ?? "") ?? -1
+    const [px, py] = P.sidePoint(
+      [P.v(x, i), P.v(y, i), P.v(size.w, i), P.v(size.h, i)],
+      r.side,
+      graph.direction,
+      r.offset
+    )
+    const route = routes[k] ?? P.NONE
+    const j = end === "from" ? 0 : route.length - 2
+    return Math.hypot(P.v(route, j) - px, P.v(route, j + 1) - py) <= 0.5
+  }
+  const keeps: (r: Layout.Asked) => boolean = P.matchRule({
     Pin: (r) => at(r.part, "x", r.x) && at(r.part, "y", r.y),
     Align: (r) => spread(on(r.targets, r.axis, SIDE[r.at ?? "center"])) <= 0.5,
     Distribute: (r) => spread(steps(Array.sort(on(r.targets, r.axis), Number.Order))) <= 1,
@@ -51,8 +64,12 @@ export const unkept = (
     Order: (r) =>
       Array.every(steps(r.axis === "flow" ? along(r.targets) : on(r.targets, tb ? "x" : "y")), (d) => d > 0),
     Rank: (r) => (r.rank === "last" ? level(all, r.targets) : level(r.targets, r.rank === "same" ? r.targets : all)),
+    Port: (r) =>
+      r.offset === undefined || r.free === true ||
+      Array.every(graph.edges, (e, k) =>
+        !P.targetIds(r.lines).includes(e.id) ||
+        ((r.end === "to" || meets(r, k, "from")) && (r.end === "from" || meets(r, k, "to")))),
     Near: kept,
-    Port: kept,
     Group: kept,
     Size: kept,
     Nudge: kept

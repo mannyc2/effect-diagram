@@ -49,12 +49,14 @@ import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
 import * as Audits from "./internal/motion/audit.ts"
 import * as Clips from "./internal/motion/clip.ts"
 import * as ClipSignals from "./internal/motion/clipSignal.ts"
-import * as Compiled from "./internal/motion/compile.ts"
+import * as Cues from "./internal/motion/cue.ts"
 import * as Films from "./internal/motion/film.ts"
 import { auditFilm } from "./internal/motion/film.ts"
 import type { Film } from "./internal/motion/filmTypes.ts"
@@ -63,11 +65,12 @@ import { Presets } from "./internal/motion/presets.ts"
 import {
   type Clip,
   type Composite,
-  type Entry,
   type Finding,
   ms,
   type Overwrite,
   type Preset,
+  type Spec,
+  SpecSchema,
   type Step,
   type Timeline,
   type TimelineOptions,
@@ -79,21 +82,25 @@ import * as Positions from "./Position.ts"
 import type * as Position from "./Position.ts"
 export type { AuditOptions } from "./internal/motion/audit.ts"
 export type { StaggerOptions } from "./internal/motion/clip.ts"
-export type { ClipSpec, KeyframeSpec, Spec, TargetSpec } from "./internal/motion/clip.ts"
 export type { Registry } from "./internal/motion/presets.ts"
-export type { Anchor, Clip, Target } from "./internal/motion/step.ts"
 export { ClipTypeId } from "./internal/motion/step.ts"
+export { SpecSchema }
 export type {
+  Clip,
   Composite,
   Curve,
   EmphasisName,
   Finding,
   Keyframe,
+  KeyframeSpec,
   Overwrite,
   Preset,
+  Spec,
   Stagger,
   Start,
   Step,
+  StepSpec,
+  Target,
   Timeline,
   TimelineOptions
 } from "./internal/motion/step.ts"
@@ -122,9 +129,11 @@ export const register = (presets: Readonly<Record<string, PosePreset>>): Layer.L
 /**
  * Steps on one time line, each after the one before it unless its `start` says otherwise. A camera frames the marks,
  * parts or groups it names (none: the whole scene) and keeps its frame until the next; a mark sent along a path stays
- * where it arrived; a target a reveal names is hidden until then, and one a hide names stays gone. With a `viewport`,
- * every scene is the viewport's size, a scene of another size takes it by the viewport's fit, and a camera frames into
- * the viewport's safe box.
+ * where it arrived; a target a reveal names is hidden until then, and one a hide names stays gone. Two `Animate`s of a
+ * mark add up in turn. At once, the later replaces the earlier and the timeline says so (`problems`), unless it says
+ * how they meet (`composite`, `overwrite`), as the clips of `animate` do. With a `viewport`, every scene is the
+ * viewport's size, a scene of another size takes it by the viewport's fit, and a camera frames into the viewport's safe
+ * box.
  */
 export const timeline = (steps: ReadonlyArray<Step>, options?: TimelineOptions): Timeline =>
   Timelines.timeline(steps, options ?? {})
@@ -173,10 +182,7 @@ export const build: {
     const scene = Scene.isScene(self) ? self : self.scene
     const duration = options?.step === undefined ? 400 : ms(options.step)
     const preset = options?.preset
-    const reveal = (part: string): Step =>
-      preset === undefined
-        ? { _tag: "Reveal", targets: [part], duration }
-        : { _tag: "Reveal", targets: [part], duration, preset }
+    const reveal = (part: string): Step => ({ _tag: "Reveal", targets: [part], duration, preset })
     const parts = options?.order ?? Array.map(Scene.parts(scene), (p) => p.part)
     return Timelines.timeline([{ _tag: "Show", scene }, ...Array.map(parts, reveal)])
   }
@@ -244,9 +250,6 @@ export interface FramesOptions {
 /** A reduced form's fade: a `Duration.Input`, parsed once here (`ms`), milliseconds inside. */
 type Fade = { readonly fade?: Duration.Input | undefined }
 
-const fadeMs = (options: Fade | undefined): { readonly fade?: number | undefined } | undefined =>
-  options?.fade === undefined ? undefined : { fade: ms(options.fade) }
-
 /**
  * The same motion for readers who ask for less (R-CHAR-36): end states unchanged; movement, large scaling and
  * camera moves become cuts or cross-fades of `fade` (a `Duration.Input`; a number is ms; default 150 ms); opacity and
@@ -262,9 +265,8 @@ export const reduced: {
 } = /*#__PURE__*/ dual(
   (args) => isSeekable(args[0]),
   (self: Transition | Timeline, options?: Fade) => {
-    const fade = fadeMs(options)
-    // One call per overload of `Timelines.reduced`: a union matches neither.
-    return isTimeline(self) ? Timelines.reduced(self, fade) : Timelines.reduced(self, fade)
+    const fade = options?.fade === undefined ? undefined : ms(options.fade)
+    return isTimeline(self) ? Timelines.reduced(self, fade) : Transitions.reduced(self, { fade })
   }
 )
 
@@ -282,17 +284,22 @@ export const PlayerTypeId: Players.TypeId = Players.TypeId
 /** Whether a value is a clip. Total: any value may be asked. */
 export const isClip: (u: unknown) => u is Clip = Clips.isClip
 
-/**
- * A timeline as data, checked on decode: its clips by kind with their places, its viewport and narration (for a model
- * to write, a file to keep, a test to round-trip). `fromSpec` compiles one.
- */
-export const SpecSchema = Clips.SpecSchema
-
-/** A timeline from its spec (`SpecSchema`), compiled as the clip constructors compile. */
-export const fromSpec = Compiled.fromSpec
+const specOf = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.toType(SpecSchema), {
+  errors: "all",
+  onExcessProperty: "error"
+})
 
 /** The timeline with nothing on it: what clips are added to. */
-export const empty: Timeline = /*#__PURE__*/ Compiled.compile({ entries: [], options: {} })
+export const empty: Timeline = Timelines.empty
+
+/**
+ * A timeline from its spec, checked against `SpecSchema`: what isn't one throws, as a constructor's options do, a key no
+ * step has too (a misspelt one would be left out without a word).
+ */
+export const fromSpec = (spec: Spec): Timeline => {
+  Result.getOrThrow(specOf(spec))
+  return Timelines.extended(empty, spec.steps, { narration: spec.narration, viewport: spec.viewport })
+}
 
 /** A scene (or a prepared visual's) shown, by `transition` from the scene before; a fresh camera unless `preserveCamera`. */
 export const show = Clips.show
@@ -372,27 +379,39 @@ interface AddOptions {
   readonly overwrite?: Overwrite | undefined
 }
 
+/** A step, and every one in it, told how it meets earlier ones, over what it says itself. */
+const meeting = (step: Step, how: AddOptions): Step =>
+  "steps" in step ? { ...step, steps: Array.map(step.steps, (s) => meeting(s, how)) } : {
+    ...step,
+    ...(how.composite !== undefined && { composite: how.composite }),
+    ...(how.overwrite !== undefined && { overwrite: how.overwrite })
+  }
+
 /**
- * A clip added to a timeline at `position` (after the clip added before it unless given); `composite` and `overwrite`
- * override how its animations meet earlier ones. The timeline is compiled once, when it is first read: adding n clips
- * one at a time compiles once, not n times.
+ * A clip added to a timeline at `position` (after the clip added before it unless given, or the clip has a place of its
+ * own); `composite` and `overwrite` override how its animations meet earlier ones. A timeline written as a whole
+ * (`timeline`, `build`) is one clip before it: the first added starts once all its steps are over. The timeline is
+ * played when it is first read: adding n clips one at a time places them once, not n times.
  */
 export const add: {
   (clip: Clip, position?: Position.Position, options?: AddOptions): (self: Timeline) => Timeline
   (self: Timeline, clip: Clip, position?: Position.Position, options?: AddOptions): Timeline
 } = /*#__PURE__*/ dual(
   isTimelineArg,
-  (self: Timeline, clip: Clip, position?: Position.Position, options?: AddOptions): Timeline =>
-    Compiled.append(self, { clip, position, composite: options?.composite, overwrite: options?.overwrite })
+  (self: Timeline, clip: Clip, position?: Position.Position, options?: AddOptions): Timeline => {
+    const step = options === undefined ? clip.step : meeting(clip.step, options)
+    return Timelines.extended(self, [{ ...step, start: step.start ?? position }])
+  }
 )
 
 /**
- * Where each clip of a timeline was placed: its id (`<n>:<name>`, numbered in the order it was compiled) and the ms
- * it starts and ends at, in that order. A timeline of steps gives one window a step.
+ * Where each step of a timeline was placed: its id (`<n>:<name>`, in order) and the ms it starts and ends at. A parallel
+ * or a sequence with a `name` has a window too, before its steps'; a label's time is in `Timeline.labels`.
  */
 export const windows = (
   timeline: Timeline
-): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> => Timelines.clipsOf(timeline)
+): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> =>
+  Array.map(Timelines.insideOf(timeline).spots, ({ end, id, start }) => ({ id, start, end }))
 
 /** A label at `at` (the end unless given): a time `Position.atLabel` names. */
 export const label: {
@@ -401,7 +420,7 @@ export const label: {
 } = /*#__PURE__*/ dual(
   isTimelineArg,
   (self: Timeline, name: string, at?: Position.Position): Timeline =>
-    add(self, Clips.labelClip(name), at ?? Positions.atEnd())
+    add(self, Clips.label(name), at ?? Positions.atEnd())
 )
 
 /** The timeline in a fixed viewport: every scene takes its size, a camera frames into its safe box. */
@@ -410,11 +429,13 @@ export const inViewport: {
   (self: Timeline, viewport: TimelineOptions["viewport"] & {}): Timeline
 } = /*#__PURE__*/ dual(
   2,
-  (self: Timeline, viewport: TimelineOptions["viewport"] & {}): Timeline => Compiled.withOptions(self, { viewport })
+  (self: Timeline, viewport: TimelineOptions["viewport"] & {}): Timeline => Timelines.extended(self, [], { viewport })
 )
 
 /** Words and when they are said, for clips placed on a cue (`m.onCue`). */
 export interface NarrationCue {
+  /** The line the word is in, by a name of its own, for a cue that says which use of a word it means. */
+  readonly line?: string | undefined
   readonly word: string
   readonly at: Duration.Input
 }
@@ -426,7 +447,9 @@ export const withNarration: {
 } = /*#__PURE__*/ dual(
   2,
   (self: Timeline, cues: ReadonlyArray<NarrationCue>): Timeline =>
-    Compiled.withOptions(self, { narration: Array.map(cues, (c) => ({ word: c.word, time: ms(c.at, "offset") })) })
+    Timelines.extended(self, [], {
+      narration: Array.map(cues, ({ at, ...said }) => ({ ...said, time: ms(at, "offset") }))
+    })
 )
 
 /** What a `gen` body places clips with: labels, places of their own, cues and groups. */
@@ -439,8 +462,11 @@ export interface GenCursor {
   readonly withPrev: (clip: Clip, offset?: Duration.Input) => Clip
   /** A clip overlapping the end of the one before by `offset`. */
   readonly overlap: (offset: Duration.Input, clip: Clip) => Clip
-  /** A clip on a narrated word (`withNarration`), `offset` after it. */
-  readonly onCue: (word: string, clip: Clip, offset?: Duration.Input) => Clip
+  /**
+   * A clip on a narrated word (`withNarration`), `offset` after it. Of a word said more than once, say which use:
+   * `{ line: "L06", word: "barcode", nth: 2 }`, by its line, its place among its uses there (1 the first), or both.
+   */
+  readonly onCue: (word: Positions.Cue, clip: Clip, offset?: Duration.Input) => Clip
   readonly all: (clips: ReadonlyArray<Clip>) => Clip
   readonly seq: (clips: ReadonlyArray<Clip>) => Clip
   readonly stagger: typeof stagger
@@ -448,13 +474,13 @@ export interface GenCursor {
 
 const offsetMs = (o: Duration.Input | undefined): number => (o === undefined ? 0 : ms(o, "offset"))
 
-/** The cursor's places are `Position`'s, and a cue: one grammar, resolved once as a timeline compiles. */
+/** The cursor's places are `Position`'s. */
 const cursor: GenCursor = {
-  label: Clips.labelClip,
+  label: Clips.label,
   at: (name, offset, clip) => Clips.anchored(clip, Positions.atLabel(name, offset)),
   withPrev: (clip, offset) => Clips.anchored(clip, Positions.withPrev(offset)),
   overlap: (offset, clip) => Clips.anchored(clip, Positions.after(-offsetMs(offset))),
-  onCue: (word, clip, offset) => Clips.anchored(clip, { _tag: "Cue", word, offsetMs: offsetMs(offset) }),
+  onCue: (word, clip, offset) => Clips.anchored(clip, { _tag: "Cue", ...Cues.useOf(word), offset: offsetMs(offset) }),
   all: Clips.all,
   seq: Clips.seq,
   stagger: Clips.stagger
@@ -463,14 +489,13 @@ const cursor: GenCursor = {
 /**
  * A timeline written as a generator: each clip yielded goes after the one before, unless the cursor gave it a place
  * of its own (`m.withPrev`, `m.overlap`, `m.at`, `m.onCue`). A clip is yielded as an Effect is in `Effect.gen`,
- * with `yield*` (a clip is iterable and gives itself once); a plain `yield` places it the same. Plain: it compiles
- * straight to a timeline.
+ * with `yield*` (a clip is iterable and gives itself once); a plain `yield` places it the same. Plain.
  */
 export const gen = (body: (m: GenCursor) => Generator<Clip, void, unknown>): Timeline => {
-  const entries: Array<Entry> = []
+  const steps: Array<Step> = []
   const it = body(cursor)
-  for (let r = it.next(); r.done !== true; r = it.next()) entries.push({ clip: r.value, position: undefined })
-  return Compiled.compile({ entries, options: {} })
+  for (let r = it.next(); r.done !== true; r = it.next()) steps.push(r.value.step)
+  return Timelines.extended(empty, steps)
 }
 
 /**

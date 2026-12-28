@@ -16,6 +16,7 @@ type Group = Scene.Group
 
 /** A target entering or leaving from `start` to `end`. */
 export interface Vis {
+  readonly _tag: "Vis"
   readonly kind: "reveal" | "hide"
   readonly start: number
   readonly end: number
@@ -78,7 +79,8 @@ const seen = (turns: ReadonlyArray<Vis>, time: number): Seen => {
   return { vis: g, x: g.kind === "reveal" ? h : 1 - h }
 }
 
-const byStart = (a: Vis, b: Vis) => a.start - b.start || a.order - b.order
+/** In order of start, two at one time in the order given. */
+export const byTurn = (a: Vis, b: Vis): number => a.start - b.start || a.order - b.order
 
 /** The groups a mark sits in, innermost first, a loop cut where it closes. */
 const chainOf = (byId: ReadonlyMap<string, Group>, m: Mark): ReadonlyArray<string> => {
@@ -107,7 +109,7 @@ const marksTurns = (
   for (const p of m.parts ?? []) add(p)
   for (const g of chain ?? []) add(g)
   const first = lists[0]
-  return first === undefined ? undefined : turnsOf(lists.length < 2 ? first : Array.flatten(lists).sort(byStart))
+  return first === undefined ? undefined : turnsOf(lists.length < 2 ? first : Array.flatten(lists).sort(byTurn))
 }
 
 /** What a scene's marks are to the reveals and hides: each mark's turns, by its place; and the groups they name. */

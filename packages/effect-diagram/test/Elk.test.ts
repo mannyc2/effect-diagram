@@ -5,36 +5,36 @@ import * as Solver from "effect-diagram/Solver"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
-import * as Order from "effect/Order"
-import * as Record from "effect/Record"
+import { box, end } from "./layout-graphs.ts"
 
-const request: Solver.LayoutRequest = {
+const request: Solver.Request = {
   kind: "layered",
+  spacing: { node: 32, rank: 48, edge: 16 },
   direction: "TB",
   nodes: [
-    { id: "a", width: 100, height: 50, ports: [{ id: "out", side: "bottom" }] },
-    { id: "g", width: 0, height: 0 },
-    { id: "b", width: 60, height: 30, parent: "g", ports: [{ id: "in", side: "top" }] },
-    { id: "c", width: 60, height: 30, parent: "g" }
+    { id: "a", width: 100, height: 50 },
+    { id: "b", width: 60, height: 30, group: "g" },
+    { id: "c", width: 60, height: 30, group: "g" }
   ],
   edges: [
-    { id: "ab", from: "a", to: "b", fromPort: "out", toPort: "in", labelSize: { width: 20, height: 10 } },
+    { id: "ab", from: "a", to: "b", label: { width: 20, height: 10 } },
     { id: "bc", from: "b", to: "c" }
   ],
+  groups: [{ id: "g", padding: 16, label: { width: 150, height: 14 } }],
   rules: [
-    { _tag: "PortConstraint", node: "a", mode: "FIXED_SIDE" },
-    { _tag: "Rank", nodes: ["b", "c"], relation: "same" }
+    { _tag: "Port", lines: ["ab"], end: "from", side: "after" },
+    { _tag: "Rank", targets: ["b", "c"], rank: "same" }
   ]
 }
 
-const inside = (inner: Solver.PlacedNode | undefined, outer: Solver.PlacedNode | undefined): boolean =>
-  inner !== undefined && outer !== undefined && inner.box.x >= outer.box.x - 0.5 &&
-  inner.box.y >= outer.box.y - 0.5 &&
-  inner.box.x + inner.box.width <= outer.box.x + outer.box.width + 0.5 &&
-  inner.box.y + inner.box.height <= outer.box.y + outer.box.height + 0.5
+type Box = ReturnType<typeof box>
+const inside = (inner: Box, outer: Box): boolean =>
+  inner.x >= outer.x - 0.5 && inner.y >= outer.y - 0.5 &&
+  inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+  inner.y + inner.height <= outer.y + outer.height + 0.5
 
-const ids = (placed: Solver.Placed): ReadonlyArray<string> => Array.sort(Record.keys(placed.nodes), Order.String)
+const placedAll = (placed: Solver.Placed): boolean =>
+  Array.every([...placed.x, ...placed.y, ...placed.groups], Number.isFinite)
 
 /** elkjs's API over its in-thread worker, as a host would hand over a real one (the fake has no `terminate`). */
 const worker = Elk.ElkWorker.of({
@@ -54,32 +54,41 @@ const missing = Layer.effect(
 )
 
 describe("Elk", () => {
-  it.effect("lays a compound graph out in the root's frame, ports on their sides", () =>
+  it.effect("lays a compound graph out in the root's frame, ports on their sides, a caption's room in its group", () =>
     Effect.gen(function*() {
       const placed = yield* Solver.solve(request)
-      const a = placed.nodes["a"]
-      const g = placed.nodes["g"]
-      expect(inside(placed.nodes["b"], g)).toBe(true)
-      expect(inside(placed.nodes["c"], g)).toBe(true)
-      const out = a?.ports?.["out"]
-      expect(out).toBeDefined()
-      expect(Math.abs((out?.y ?? 0) - ((a?.box.y ?? 0) + (a?.box.height ?? 0)))).toBeLessThan(1)
-      expect(placed.edges["ab"]?.points.length ?? 0).toBeGreaterThanOrEqual(2)
-      expect(placed.edges["ab"]?.labelAt).toBeDefined()
-      expect(placed.unhonored).toEqual(["Rank"])
-      expect(placed.size.width).toBeGreaterThan(0)
+      const a = box(request, placed, "a")
+      const g = box(request, placed, "g")
+      const b = box(request, placed, "b")
+      expect(inside(b, g)).toBe(true)
+      expect(inside(box(request, placed, "c"), g)).toBe(true)
+      // The caption, 150 by 14 with 4 px under it, is inside the padding of 16 on every side, above what the group holds.
+      expect(g.width).toBeGreaterThanOrEqual(150 + 2 * 16)
+      expect(b.y - g.y).toBeGreaterThanOrEqual(16 + 14 + 4)
+      expect(Math.abs(end(placed, request, "ab")[1] - (a.y + a.height))).toBeLessThan(1)
+      expect(placed.routes[0]?.length ?? 0).toBeGreaterThanOrEqual(8)
+      expect(placed.labels?.[0]).toBeGreaterThan(0)
+      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/1"]])
+      expect(placed.width).toBeGreaterThan(0)
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("says a line it cannot draw as long as it is asked", () =>
+    Effect.gen(function*() {
+      const long = { ...request, rules: [], edges: [{ id: "lines/ab", from: "a", to: "b", minlen: 3 }] }
+      const { problems = [] } = yield* Solver.solve(long)
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["unhonored", "/lines/ab"]])
     }).pipe(Effect.provide(Elk.layerElk)))
 
   it.effect("behind a worker the host hands over", () =>
     Effect.gen(function*() {
-      expect(ids(yield* Solver.solve(request))).toEqual(["a", "b", "c", "g"])
+      expect(placedAll(yield* Solver.solve(request))).toBe(true)
     }).pipe(Effect.provide(Layer.provide(Elk.layerElkWorker, Layer.succeed(Elk.ElkWorker, worker)))))
 
   it.effect("falls back to the built-in engines when ELK does not load", () =>
     Effect.gen(function*() {
       const solver = yield* Solver.Solver
-      expect(solver.capabilities.honours.has("PortConstraint")).toBe(false)
-      expect(ids(yield* Solver.solve({ ...request, rules: [] }))).toEqual(["a", "b", "c", "g"])
+      expect(solver.capabilities.honours.has("Port")).toBe(false)
+      expect(placedAll(yield* Solver.solve({ ...request, rules: [] }))).toBe(true)
     }).pipe(
       Effect.provide(Layer.provide(Elk.layerSolver, missing).pipe(Layer.catchCause(() => Layout.layerBuiltins)))
     ))
@@ -87,130 +96,285 @@ describe("Elk", () => {
   it.effect("the plan tries ELK, then the built-in engines", () =>
     Effect.gen(function*() {
       const placed = yield* Solver.solve(request).pipe(Effect.withExecutionPlan(Elk.planElkThenBuiltin))
-      expect(placed.nodes["b"]).toBeDefined()
+      expect(placedAll(placed)).toBe(true)
     }))
 
   it.effect("seeds from a previous placement, flat and compound", () =>
     Effect.gen(function*() {
-      const flat: Solver.LayoutRequest = {
+      const flat: Solver.Request = {
         ...request,
-        nodes: Array.map(Array.filter(request.nodes, (n) => n.id !== "g"), ({ parent: _, ...n }) => n)
+        nodes: Array.map(request.nodes, ({ group: _, ...n }) => n),
+        groups: []
       }
       for (const r of [flat, request]) {
         const first = yield* Solver.solve(r)
-        expect(ids(yield* Solver.solve({ ...r, previous: Option.some(first) }))).toEqual(ids(first))
+        const previous = new Map(Array.map(r.nodes, (n, i) => [n.id, { x: first.x[i] ?? 0, y: first.y[i] ?? 0 }]))
+        expect(placedAll(yield* Solver.solve({ ...r, previous }))).toBe(true)
       }
       expect((yield* Solver.Solver).capabilities.interactive).toBe(true)
     }).pipe(Effect.provide(Elk.layerElkOrBuiltin)))
 })
 
-/** A port's place from its node's top-left corner. */
-const local = (placed: Solver.Placed, node: string, port: string) => {
-  const n = placed.nodes[node]
-  const p = n?.ports?.[port]
-  return [(p?.x ?? NaN) - (n?.box.x ?? NaN), (p?.y ?? NaN) - (n?.box.y ?? NaN)]
-}
-
-const box = (id: string, extra: Partial<Solver.LayoutNode> = {}): Solver.LayoutNode => ({
+const square = (id: string, group?: string) => ({
   id,
   width: 80,
   height: 80,
-  ...extra
+  ...(group === undefined ? {} : { group })
 })
 
-describe("Elk's ports and parents", () => {
-  it.effect("FIXED_ORDER keeps a side's ports in the order listed, left to right and top to bottom", () =>
+/** A request of squares and lines, with rules. */
+const asking = (
+  direction: Layout.Direction,
+  nodes: Solver.Request["nodes"],
+  edges: Solver.Request["edges"],
+  rules: ReadonlyArray<Layout.Asked>
+): Solver.Request => ({
+  kind: "layered",
+  spacing: { node: 32, rank: 48, edge: 16 },
+  direction,
+  nodes,
+  edges,
+  groups: [],
+  rules
+})
+
+/** Where a line meets one of its nodes, from the node's top-left corner. */
+const local = (request: Solver.Request, placed: Solver.Placed, line: string, node: string, last = false) => {
+  const [x, y] = end(placed, request, line, last)
+  const at = box(request, placed, node)
+  return [x - at.x, y - at.y]
+}
+
+describe("Elk's ports and groups", () => {
+  it.effect("brings the lines that share a port to one place, on the side it likes when the port is free", () =>
     Effect.gen(function*() {
-      for (const direction of ["TB", "LR"] as const) {
-        const placed = yield* Solver.solve({
-          kind: "layered",
-          direction,
-          nodes: [
-            box("a", {
-              ports: [{ id: "p1", side: "bottom" }, { id: "p2", side: "bottom" }, { id: "p3", side: "right" }, {
-                id: "p4",
-                side: "right"
-              }]
-            }),
-            box("b", {
-              ports: [{ id: "q1", side: "top" }, { id: "q2", side: "top" }, { id: "q3", side: "left" }, {
-                id: "q4",
-                side: "left"
-              }]
-            })
-          ],
-          edges: Array.map(["1", "2", "3", "4"], (k) => ({
-            id: `e${k}`,
-            from: "a",
-            to: "b",
-            fromPort: `p${k}`,
-            toPort: `q${k}`
-          })),
-          rules: [{ _tag: "PortConstraint", node: "a", mode: "FIXED_ORDER" }, {
-            _tag: "PortConstraint",
-            node: "b",
-            mode: "FIXED_ORDER"
-          }]
+      const nodes = [square("a"), square("b"), square("c")]
+      const edges = [{ id: "ab", from: "a", to: "b" }, { id: "ac", from: "a", to: "c" }]
+      const starts = (rules: ReadonlyArray<Layout.Asked>) => {
+        const asked = asking("TB", nodes, edges, rules)
+        return Effect.map(Solver.solve(asked), (placed) => {
+          expect([placed.unmet, placed.problems]).toEqual([[], []])
+          return [local(asked, placed, "ab", "a"), local(asked, placed, "ac", "a")] as const
         })
-        // Two ports split an 80 px side in thirds: 80 / 3 and 160 / 3 along it, the first listed first.
+      }
+      const port = { _tag: "Port", lines: ["ab", "ac"], end: "from", side: "left", port: "out" } as const
+      // Free, below, where both lines go; not free, on the left; and with no port, each line in a place of its own.
+      const [free, too] = yield* starts([{ ...port, free: true }])
+      expect(free).toEqual(too)
+      expect(free[1]).toBeCloseTo(80, 6)
+      const [left, same] = yield* starts([port])
+      expect(left).toEqual(same)
+      expect(left[0]).toBeCloseTo(0, 6)
+      const [own, other] = yield* starts([])
+      expect(own).not.toEqual(other)
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("keeps a side's lines in the order asked, left to right and top to bottom", () =>
+    Effect.gen(function*() {
+      const port = (line: string, end: "from" | "to", side: Layout.Side, order: number): Layout.Asked => ({
+        _tag: "Port",
+        lines: [line],
+        end,
+        side,
+        order
+      })
+      for (const direction of ["TB", "LR"] as const) {
+        const request = asking(
+          direction,
+          [square("a"), square("b")],
+          Array.map(["e1", "e2", "e3", "e4"], (id) => ({ id, from: "a", to: "b" })),
+          [
+            port("e1", "from", "bottom", 0),
+            port("e2", "from", "bottom", 1),
+            port("e3", "from", "right", 0),
+            port("e4", "from", "right", 1),
+            port("e1", "to", "top", 0),
+            port("e2", "to", "top", 1),
+            port("e3", "to", "left", 0),
+            port("e4", "to", "left", 1)
+          ]
+        )
+        const placed = yield* Solver.solve(request)
+        // Two ports split an 80 px side in thirds: 80 / 3 and 160 / 3 along it, the first in order first.
         const third = 80 / 3
         const twoThirds = 160 / 3
         const near = (got: ReadonlyArray<number>, want: ReadonlyArray<number>) => {
           expect(got[0]).toBeCloseTo(want[0] ?? NaN, 6)
           expect(got[1]).toBeCloseTo(want[1] ?? NaN, 6)
         }
-        near(local(placed, "a", "p1"), [third, 80])
-        near(local(placed, "a", "p2"), [twoThirds, 80])
-        near(local(placed, "a", "p3"), [80, third])
-        near(local(placed, "a", "p4"), [80, twoThirds])
-        near(local(placed, "b", "q1"), [third, 0])
-        near(local(placed, "b", "q2"), [twoThirds, 0])
-        near(local(placed, "b", "q3"), [0, third])
-        near(local(placed, "b", "q4"), [0, twoThirds])
+        near(local(request, placed, "e1", "a"), [third, 80])
+        near(local(request, placed, "e2", "a"), [twoThirds, 80])
+        near(local(request, placed, "e3", "a"), [80, third])
+        near(local(request, placed, "e4", "a"), [80, twoThirds])
+        near(local(request, placed, "e1", "b", true), [third, 0])
+        near(local(request, placed, "e2", "b", true), [twoThirds, 0])
+        near(local(request, placed, "e3", "b", true), [0, third])
+        near(local(request, placed, "e4", "b", true), [0, twoThirds])
       }
     }).pipe(Effect.provide(Elk.layerElk)))
 
-  it.effect("FIXED_POS puts a port at its offset, and one without an offset at its side's middle", () =>
+  it.effect("puts a line's end at its offset, and one with none on that node at its side's middle", () =>
     Effect.gen(function*() {
-      for (const mode of ["FIXED_POS", "FIXED_RATIO"] as const) {
-        const placed = yield* Solver.solve({
-          kind: "layered",
-          nodes: [
-            box("a", { height: 40, ports: [{ id: "s", side: "bottom", offset: 10 }, { id: "m", side: "left" }] }),
-            box("b", { ports: [{ id: "t", side: "top" }, { id: "free" }] })
-          ],
-          edges: [{ id: "ab", from: "a", to: "b", fromPort: "s", toPort: "t" }],
-          rules: [{ _tag: "PortConstraint", node: "a", mode }, { _tag: "PortConstraint", node: "b", mode }]
+      const request = asking(
+        "TB",
+        [{ id: "a", width: 80, height: 40 }, square("b"), square("c")],
+        [{ id: "ab", from: "a", to: "b" }, { id: "ac", from: "a", to: "c" }],
+        [
+          { _tag: "Port", lines: ["ab"], end: "from", side: "bottom", offset: 10 },
+          { _tag: "Port", lines: ["ac"], end: "from", side: "left" }
+        ]
+      )
+      const placed = yield* Solver.solve(request)
+      // a is 80 × 40: 10 along the bottom; the left side's middle at 40 / 2.
+      expect(local(request, placed, "ab", "a")).toEqual([10, 40])
+      expect(local(request, placed, "ac", "a")).toEqual([0, 20])
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("brings lines that name one port to one point, and lines that name none to points of their own", () =>
+    Effect.gen(function*() {
+      const lines = [{ id: "ab", from: "a", to: "b" }, { id: "ac", from: "a", to: "c" }]
+      const meet = (port?: string) =>
+        Effect.gen(function*() {
+          const request = asking("TB", [square("a"), square("b"), square("c")], lines, [
+            { _tag: "Port", lines: ["ab", "ac"], end: "from", side: "bottom", ...(port === undefined ? {} : { port }) }
+          ])
+          const placed = yield* Solver.solve(request)
+          return [local(request, placed, "ab", "a"), local(request, placed, "ac", "a")] as const
         })
-        // a is 80 × 40: 10 along the bottom; the left side's middle at 40 / 2. b is 80 × 80: the top's middle at 40,
-        // and a port with no side at the right side's middle, as the built-in solver places one.
-        expect(local(placed, "a", "s")).toEqual([10, 40])
-        expect(local(placed, "a", "m")).toEqual([0, 20])
-        expect(local(placed, "b", "t")).toEqual([40, 0])
-        expect(local(placed, "b", "free")).toEqual([80, 40])
+      const [ab, ac] = yield* meet("out")
+      expect(ab).toEqual(ac)
+      const [own, other] = yield* meet()
+      expect(own).not.toEqual(other)
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("a node whose group is absent is laid out at the root", () =>
+    Effect.gen(function*() {
+      const edges = [{ id: "ab", from: "a", to: "b" }]
+      const placed = yield* Solver.solve(
+        asking("TB", [square("a"), square("b", "gone"), square("c", "gone")], edges, [])
+      )
+      expect(placedAll(placed)).toBe(true)
+      expect(placed.routes[0]?.length ?? 0).toBeGreaterThanOrEqual(8)
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("groups inside one another fail as a Cycle naming them", () =>
+    Effect.gen(function*() {
+      const grouped = (groups: Solver.Request["groups"]) => ({ ...asking("TB", [square("a", "b")], [], []), groups })
+      const cycle = yield* Effect.flip(Solver.solve(grouped([
+        { id: "b", parent: "c", padding: 16 },
+        { id: "c", parent: "b", padding: 16 },
+        { id: "d", parent: "b", padding: 16 }
+      ])))
+      expect([cycle.reason, cycle.node, cycle.owners]).toEqual(["Cycle", "b", ["b", "c"]])
+      const own = yield* Effect.flip(Solver.solve(grouped([{ id: "b", parent: "b", padding: 16 }])))
+      expect([own.reason, own.node, own.owners]).toEqual(["Cycle", "b", ["b"]])
+    }).pipe(Effect.provide(Elk.layerElk)))
+})
+
+/** ELK as a solver over an answer written by hand, each graph it is handed kept in `told`. */
+const answering = (answer: unknown, told: Array<unknown> = []): Layer.Layer<Solver.Solver> =>
+  Layer.provide(
+    Elk.layerSolver,
+    Layer.succeed(
+      Elk.Elk,
+      Elk.Elk.of({
+        layout: (graph) => {
+          told.push(graph)
+          return Promise.resolve(answer)
+        }
+      })
+    )
+  )
+
+describe("Elk's labels, room between lines, and lines to a group", () => {
+  it.effect("gives a line's label room between its parts, and no place where the algorithm finds it none", () =>
+    Effect.gen(function*() {
+      const label = { width: 40, height: 14 }
+      const flow = asking(
+        "TB",
+        [square("r"), square("a"), square("b")],
+        [{ id: "ra", from: "r", to: "a", label }, { id: "rb", from: "r", to: "b", label }],
+        []
+      )
+      const placed = yield* Solver.solve(flow)
+      const r = box(flow, placed, "r")
+      for (const [middle, to] of [[placed.labels?.[1], "a"], [placed.labels?.[3], "b"]] as const) {
+        // 14 px high, so 7 over its middle and 7 under: past r, and before the part its line goes to.
+        expect((middle ?? NaN) - 7).toBeGreaterThanOrEqual(r.y + r.height)
+        expect((middle ?? NaN) + 7).toBeLessThanOrEqual(box(flow, placed, to).y)
+      }
+      // ELK's tree, radial and packing algorithms place no label: a label given no place is drawn on its line.
+      for (const kind of ["tree", "radial", "grid"]) {
+        const { labels = [] } = yield* Solver.solve({ ...flow, kind })
+        expect([...labels]).toEqual([NaN, NaN, NaN, NaN])
       }
     }).pipe(Effect.provide(Elk.layerElk)))
 
-  it.effect("a node whose parent is absent is laid out at the root", () =>
+  it.effect("gives an empty group the size its caption and padding ask, whichever way the drawing runs", () =>
     Effect.gen(function*() {
-      const placed = yield* Solver.solve({
-        kind: "layered",
-        nodes: [box("a"), box("b", { parent: "gone" }), box("c", { parent: "gone" })],
-        edges: [{ id: "ab", from: "a", to: "b" }]
-      })
-      expect(ids(placed)).toEqual(["a", "b", "c"])
-      expect(placed.edges["ab"]?.points.length ?? 0).toBeGreaterThanOrEqual(2)
+      for (const direction of ["TB", "LR"] as const) {
+        const { groups } = yield* Solver.solve({
+          ...asking(direction, [square("a")], [], []),
+          groups: [{ id: "g", padding: 16, label: { width: 150, height: 14 } }]
+        })
+        // 150 and 16 on either side; 16, the caption's 14 with 4 under it, 24 for what it would hold, and 16.
+        expect([groups[2], groups[3]]).toEqual([182, 74])
+      }
     }).pipe(Effect.provide(Elk.layerElk)))
 
-  it.effect("a parent cycle fails as a Cycle naming its nodes, a node inside it or not", () =>
+  it.effect("is asked to keep the lines apart as the spacing says, side by side and between two ranks", () => {
+    const told: Array<unknown> = []
+    return Effect.gen(function*() {
+      yield* Solver.solve(asking("TB", [square("a")], [], []))
+      expect(told).toMatchObject([{
+        layoutOptions: {
+          "elk.spacing.nodeNode": "32",
+          "elk.layered.spacing.nodeNodeBetweenLayers": "48",
+          "elk.spacing.edgeEdge": "16",
+          "elk.layered.spacing.edgeEdgeBetweenLayers": "16"
+        }
+      }])
+    }).pipe(Effect.provide(answering({ id: "~root" }, told)))
+  })
+
+  it.effect("draws a line to a group that ELK gave no way, between the two boxes", () =>
     Effect.gen(function*() {
-      const cycle = yield* Effect.flip(Solver.solve({
-        kind: "layered",
-        nodes: [box("a"), box("b", { parent: "c" }), box("c", { parent: "b" }), box("d", { parent: "b" })],
-        edges: []
-      }))
-      expect([cycle.reason, cycle.node, cycle.owners]).toEqual(["Cycle", "b", ["b", "c"]])
-      const own = yield* Effect.flip(Solver.solve({ kind: "layered", nodes: [box("a", { parent: "a" })], edges: [] }))
-      expect([own.reason, own.node, own.owners]).toEqual(["Cycle", "a", ["a"]])
+      const request: Solver.Request = {
+        ...asking("LR", [square("a"), square("b", "g")], [{ id: "ag", from: "a", to: "g" }], []),
+        kind: "grid",
+        groups: [{ id: "g", padding: 16 }]
+      }
+      const placed = yield* Solver.solve(request)
+      // a, 80 by 80 at 0, 16, and g, 112 by 112 at 200, 0: from a's right middle to g's left middle.
+      expect([end(placed, request, "ag"), end(placed, request, "ag", true)]).toEqual([[80, 56], [200, 56]])
+    }).pipe(Effect.provide(answering({
+      id: "~root",
+      width: 312,
+      height: 112,
+      children: [
+        { id: "a", x: 0, y: 16, width: 80, height: 80 },
+        {
+          id: "g",
+          x: 200,
+          y: 0,
+          width: 112,
+          height: 112,
+          children: [{ id: "b", x: 216, y: 16, width: 80, height: 80 }]
+        }
+      ]
+    }))))
+
+  it.effect("brings a line with a port rule to a group all the same, and says the rule is not kept", () =>
+    Effect.gen(function*() {
+      const request: Solver.Request = {
+        ...asking("TB", [square("a"), square("b", "g")], [{ id: "ag", from: "a", to: "g" }], [
+          { _tag: "Port", lines: ["ag"], end: "to", side: "left" }
+        ]),
+        groups: [{ id: "g", padding: 16 }]
+      }
+      const placed = yield* Solver.solve(request)
+      // Down from a into g, so through g's top, not its left side.
+      expect(end(placed, request, "ag", true)[1]).toBeCloseTo(box(request, placed, "g").y, 6)
+      expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/0"]])
     }).pipe(Effect.provide(Elk.layerElk)))
 })

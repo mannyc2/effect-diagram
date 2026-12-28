@@ -16,14 +16,15 @@ import * as TestClock from "effect/testing/TestClock"
 import { edge, node, SPACING } from "./layout-graphs.ts"
 
 /** A request told apart from the others by its edges; made anew each time, so equal ones are not one object. */
-const request = (k: number): Solver.LayoutRequest =>
-  Layout.requestOf("layered", {
-    direction: "TB",
-    nodes: Array.map(Array.range(0, 41), (i) => node(`n${i}`)),
-    edges: Array.map(Array.range(0, k), (i) => edge(`n${i}`, `n${i + 1}`)),
-    groups: [],
-    rules: []
-  }, SPACING)
+const request = (k: number): Solver.Request => ({
+  kind: "layered",
+  spacing: SPACING,
+  direction: "TB",
+  nodes: Array.map(Array.range(0, 41), (i) => node(`n${i}`)),
+  edges: Array.map(Array.range(0, k), (i) => edge(`n${i}`, `n${i + 1}`)),
+  groups: [],
+  rules: []
+})
 
 /** A solver that takes 10 ms to place a request as wide as it has edges (and `more`), and what it was asked. */
 const counting = (more = 0) => {
@@ -36,7 +37,8 @@ const counting = (more = 0) => {
         seen.most = Math.max(seen.most, ++seen.now)
         yield* Effect.sleep(10)
         seen.now--
-        return { nodes: {}, edges: {}, size: { width: r.edges.length + more, height: 0 }, unhonored: [] }
+        const none = new Float64Array(0)
+        return { width: r.edges.length + more, height: 0, x: none, y: none, routes: [], groups: none, unmet: [] }
       })
   })
   return { seen, solver }
@@ -45,7 +47,7 @@ const counting = (more = 0) => {
 /** `solveAll` over a solver, run to its end. */
 const solved = (
   solver: ReturnType<typeof counting>["solver"],
-  requests: ReadonlyArray<Solver.LayoutRequest>,
+  requests: ReadonlyArray<Solver.Request>,
   options?: Layout.SolveAllOptions
 ) =>
   Effect.gen(function*() {
@@ -53,7 +55,7 @@ const solved = (
       Effect.provideService(Layout.solveAll(requests, options), Solver.Solver, solver)
     )
     yield* TestClock.adjust(10_000)
-    return Array.map(yield* Fiber.join(fiber), (p) => p.size.width)
+    return Array.map(yield* Fiber.join(fiber), (p) => p.width)
   })
 
 describe("solveAll", () => {

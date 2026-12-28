@@ -57,3 +57,16 @@ export const end = (
   )
   return last ? [r[r.length - 2] ?? NaN, r[r.length - 1] ?? NaN] : [r[0] ?? NaN, r[1] ?? NaN]
 }
+
+/** A node's box, or a group's, in a placement. */
+export const box = (graph: Layout.Graph, placed: Layout.Placed, id: string) => {
+  const i = Array.findFirstIndex(graph.nodes, (n) => n.id === id).pipe(Option.getOrElse(() => -1))
+  const n = graph.nodes[i]
+  if (n !== undefined) {
+    const { height, width } = n
+    return { x: (placed.x[i] ?? NaN) - width / 2, y: (placed.y[i] ?? NaN) - height / 2, width, height }
+  }
+  const g = Array.findFirstIndex(graph.groups, (g) => g.id === id).pipe(Option.getOrElse(() => -1))
+  const [x = NaN, y = NaN, width = NaN, height = NaN] = placed.groups.subarray(g * 4, g * 4 + 4)
+  return { x, y, width, height }
+}

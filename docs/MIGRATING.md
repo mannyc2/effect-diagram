@@ -99,6 +99,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 - **A font's bytes changed in place** after `Png.layerNative` was given them (`fonts` of `rasterize` and of a session)
   are not seen: it draws with the first ones. It read them anew for each PNG. Give another font as an array of its own.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
+- **A look's own shape or line end** (`shapes`, `markers`) may use every command of SVG path data. `S`, `Q`, `T` and `A`
+  were read as straight lines through their numbers, so a round corner written with `Q` was a point; now it is round.
 - **A live cut** leaves one frame sooner.
 - **A label beside a clipped shape** keeps its colour. The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground, so white words were painted on a white canvas. `Scene.overlaps` reads a shape's own
@@ -196,6 +198,138 @@ New beside them: `kit/Sectioned` (cards in runs of sections, across or down), `k
 that names one is not told that it is no part; `kit/Table` says it by itself. `kit/Draw`'s `misnamed` is that check of a
 rule's names, for a drawing that answers its rules on its own.
 
+### Layout solvers
+
+A program that provides `Layout.layerBuiltins`, `Layout.route` or one of `effect-diagram/Elk`'s layers is written as before.
+A solver of your own is now handed the very graph an engine gets, and answers as an engine does: nothing is lost on the way.
+Its module is `@effect-diagram/layout/Solver`, not `@effect-diagram/scene/Solver`; `effect-diagram/Solver` is as before.
+
+| 3.0                                                                                                | 4.0                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Solver.LayoutRequest`                                                                             | `Solver.Request`: a `Layout.Graph` with `kind` and `spacing`                                                                                    |
+| `direction` may be left out, `nodeSpacing`, `rankSpacing`                                          | `direction`, `spacing: { node, rank, edge }`, always there                                                                                      |
+| A group is a node that another names as its `parent`                                               | `groups`, with their `padding` and `label`; a node's `group`                                                                                    |
+| An edge's `labelSize`                                                                              | Its `label`, and `minlen` beside it                                                                                                             |
+| A node's `ports`, an edge's `fromPort` and `toPort`, a `PortConstraint` rule                       | A `Port` rule for the lines' end: `side`, `order`, `offset`, a `port` that lines share by name, `free` where the side is the solver's to choose |
+| `Solver.LayoutRule`: a `Pin` of a box's corner, `at`; `Order` with `nodes`; `Rank` with `relation` | `Layout.Rule`, every one the author wrote: a `Pin` is of a part's middle, `x` and `y`; `Order` and `Rank` have `targets`, and `Rank` a `rank`   |
+| `previous`: an `Option` of a placement                                                             | A map from an id to its middle, absent when there is none                                                                                       |
+| `Solver.Placed`: `nodes` and `edges` by id, `size`, `frame`                                        | `x` and `y` (middles), `routes` (each a line's cubics, flat), `labels` and `groups` in the request's order, `width`, `height`, `origin`         |
+| `unhonored`: rule tags                                                                             | `unmet`: the rules it could not meet; `problems`: anything else it has to say                                                                   |
+| `capabilities.honours` with `PortConstraint`                                                       | The tags of `Layout.Rule`: `Port`                                                                                                               |
+| `Layout.requestOf`, `Layout.placementOf`, `Layout.honoursOf`                                       | Nothing to translate                                                                                                                            |
+| `Layout.visualGraph`'s `rules`; a port's `side: "auto"`                                            | `Layout.Rule`; a port without a `side`, and one may say its `order`                                                                             |
+
+A solver whole, in 3.0 and in 4.0. It puts the parts one under another, draws each line straight from the foot of one part
+to the head of the next, and keeps no rule:
+
+```ts
+// 3.0
+const column = Layer.succeed(
+  Solver.Solver,
+  Solver.Solver.of({
+    capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
+    solve: ({ edges, nodes, rankSpacing = 48, rules = [] }) =>
+      Effect.sync(() => {
+        const width = Math.max(0, ...nodes.map((n) => n.width))
+        const placed: Record<string, Solver.PlacedNode> = {}
+        const lines: Record<string, Solver.PlacedEdge> = {}
+        const head = new Map<string, number>()
+        const foot = new Map<string, number>()
+        let top = 0
+        for (const { height, id, width: w } of nodes) {
+          placed[id] = { id, box: { x: (width - w) / 2, y: top, width: w, height } }
+          head.set(id, top)
+          foot.set(id, top + height)
+          top += height + rankSpacing
+        }
+        for (const { from, id, to } of edges) {
+          const points = [{ x: width / 2, y: foot.get(from) ?? 0 }, { x: width / 2, y: head.get(to) ?? 0 }]
+          lines[id] = { id, points }
+        }
+        const size = { width, height: Math.max(0, top - rankSpacing) }
+        return { nodes: placed, edges: lines, size, unhonored: rules.map((r) => r._tag) }
+      })
+  })
+)
+```
+
+```ts
+// 4.0
+const column = Layer.succeed(
+  Solver.Solver,
+  Solver.Solver.of({
+    capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
+    solve: ({ edges, groups, nodes, spacing }) =>
+      Effect.sync(() => {
+        const width = Math.max(0, ...nodes.map((n) => n.width))
+        const x = new Float64Array(nodes.length).fill(width / 2)
+        const y = new Float64Array(nodes.length)
+        const head = new Map<string, number>()
+        const foot = new Map<string, number>()
+        let top = 0
+        nodes.forEach(({ height, id }, i) => {
+          y[i] = top + height / 2
+          head.set(id, top)
+          foot.set(id, top + height)
+          top += height + spacing.rank
+        })
+        // Where the line starts, then six numbers: two control points, a third and two thirds of the way, and its end.
+        const down = (from: number, to: number) => {
+          const third = (to - from) / 3
+          return Float64Array.of(width / 2, from, width / 2, from + third, width / 2, to - third, width / 2, to)
+        }
+        return {
+          width,
+          height: Math.max(0, top - spacing.rank),
+          x,
+          y,
+          routes: edges.map(({ from, to }) => down(foot.get(from) ?? 0, head.get(to) ?? 0)),
+          labels: new Float64Array(edges.length * 2).fill(NaN),
+          groups: new Float64Array(groups.length * 4),
+          unmet: []
+        }
+      })
+  })
+)
+```
+
+What to know when you write one:
+
+- `x` and `y` are the middles of the nodes, where a `box` had its corner. `groups` has four numbers for each group: its
+  corner, its width and its height. The solver above gives its groups no box.
+- A node or a group with no place, or one that is no number, fails the draw with a `LayoutError`, `Unresolved` at its id.
+- A route of several stretches has six more numbers for each. One left empty is a line not drawn, and is said to be left out.
+- A label with no place of its own is `NaN`, twice, not 0: it is then put on its line. `labels` may be left out whole.
+- `honours` names the rules the solver keeps. A draw tells the author of each rule of theirs that is not in it, unless the
+  solver says something of that rule itself. `unmet` is for a rule that is in it and could not be kept this time.
+- A solver without `Pin` in `honours` is not asked for a drawing made of pins: a free layout, a block or a C4 diagram. The
+  built-in engine draws it. In 3.0 the solver was asked, and the places were lost.
+- A `Size` rule is in the sizes of the nodes already, and a `Nudge` is applied to the answer: leave both alone.
+- A rule whose `pointer` is `Layout.OWN` is one the library asks for itself, such as those that stack the boxes on a narrow
+  page, and `Layout.RULES` is one a type writes from its model. Keep them as you would the author's. The author is not told
+  of one that `honours` does not name.
+- Give every node a place. `Layout.visualGraph` fails with the name of a node that has none.
+
+In `Layout.visualGraph`, a port's `side` is kept. In 3.0 it was a wish, unless a `PortConstraint` held it: leave `side` out
+where the engine may choose. A solver is told of a port only by the lines that use it, in `Port` rules, and answers with
+their ends: `Placed` has no `ports`. A port that no line uses is put on its side by `visualGraph`: at its `offset`, or
+spread evenly among the others there.
+
+A solver that knows only where the parts go is easiest written as an engine: its `run` answers as `solve` does above, with
+`routes: []`, and the lines are routed for it:
+
+```ts
+const mine: Layer.Layer<Solver.Solver> = Layout.layerEngine(Layout.engine({ name: "mine", honors: ["Rank"], run }))
+```
+
+**Drawings under ELK change.** A group has its padding and its caption's room. A line that ELK gives no way (in a tree, a
+stress layout or a grid) is drawn all the same, and one that ends at a group with a side asked for no longer fails the whole
+drawing: ELK brings it to the group by the side it likes, and that is said. A line's label has room between the parts, and
+ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block
+or a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than
+`Port`, `Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one
+part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.
+
 ### Mermaid
 
 Mermaid itself reads everything written from the library's 522 sample texts. The writer reads its own text back, and
@@ -250,6 +384,86 @@ says what the text does not keep:
   Drag.withFloating(Drag.whenFar(near, background, gaps))
   ```
 
+### Timelines
+
+A timeline has one language now, its steps. A clip is a step made by a constructor, and a spec is a list of steps as data.
+`Motion.show`, `reveal`, `animate`, `all`, `seq` and the other constructors, `Motion.gen`, `Motion.add` and the functions of
+`Position` are called as before. What code or stored JSON spells out itself changes:
+
+| 3.0                                                                         | 4.0                                                                       |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `easing` in a step, a stagger or a keyframe                                 | `curve` (a preset given as an object keeps its `easing`)                  |
+| `{ _tag: "Along", mark: "dot", … }`                                         | `{ _tag: "Along", targets: ["dot"], … }`                                  |
+| An `Overlay` step's `scene: (t) => Scene`                                   | `at`, which gives marks or a scene                                        |
+| `Motion.Spec`: `{ clips: [{ clip, position }] }`                            | `{ steps: [step] }`, the position in the step as its `start`              |
+| A spec's `target: "a"` or `target: ["a", "b"]`                              | `targets: ["a"]`, `targets: ["a", "b"]`                                   |
+| A spec's `All`, `Seq`, `Stagger` with `each` and `clips`                    | `Parallel`, `Sequence`, `Parallel` with `stagger` and `steps`             |
+| A spec's `Animate` with no `composite`                                      | `composite: "replace"`, unless its moves are to add up in turn            |
+| A spec's `Show` with `duration`                                             | `transition: { duration }`                                                |
+| A spec's camera: `focus: "a"`, `zoom: 2`                                    | `frame: ["a"]`, `minZoom: 2` and `maxZoom: 2`                             |
+| A spec's camera with no `focus`, `focus: []` or `focus: "all"`              | `frame: "all"` (`frame: "home"` is what `Motion.camera("reset")` goes to) |
+| A position as data: `AfterPrevious`, `WithPrevious`                         | `After`, `With`                                                           |
+| `offsetMs` in a position, `AtEnd` and `AtLabel` too                         | `offset`                                                                  |
+| `{ _tag: "Absolute", atMs: 100 }`                                           | `{ _tag: "At", time: 100 }`                                               |
+| `Motion.ClipSpec`, `Motion.TargetSpec`, `Motion.Anchor`                     | `Motion.StepSpec`, its `targets`, `Position.Position`                     |
+| `Clip.id` of `all`, `seq` (and `morph`), `stagger`: `all`, `seq`, `stagger` | `parallel`, `sequence`, `parallel`                                        |
+| A problem's `at`: `/clips/2`, `/clips/2:animate`                            | `/steps/2/start` for where it starts, `/steps/2` for what it writes       |
+| `body` in a clip's JSON                                                     | `clip.step._tag`                                                          |
+
+The same timeline as data, in both:
+
+```ts
+// 3.0
+const before = {
+  clips: [
+    { clip: { _tag: "Reveal", target: "a", duration: 300 } },
+    {
+      clip: { _tag: "Animate", target: "a", keyframes: [{ pose: { x: 40 } }], duration: 200 },
+      position: { _tag: "AtEnd", offsetMs: 500 }
+    },
+    { clip: { _tag: "Camera", focus: "a", zoom: 2, duration: 400 }, position: { _tag: "WithPrevious", offsetMs: 0 } }
+  ]
+}
+
+// 4.0
+const after = {
+  steps: [
+    { _tag: "Reveal", targets: ["a"], duration: 300 },
+    {
+      _tag: "Animate",
+      targets: ["a"],
+      keyframes: [{ pose: { x: 40 } }],
+      duration: 200,
+      composite: "replace",
+      start: { _tag: "AtEnd", offset: 500 }
+    },
+    { _tag: "Camera", frame: ["a"], minZoom: 2, maxZoom: 2, duration: 400, start: { _tag: "With" } }
+  ]
+}
+```
+
+- **Two steps that write one property of one mark at once** replace each other: the later one wins, and the timeline says
+  `motion/overlap`. In a timeline of steps they added up. Say `composite: "add"` for that, or `overwrite: "auto"` when the
+  later one is meant to win. One after the other they add up, as before: a move by 40 to the right, then one by 20 down,
+  ends 40 to the right and 20 down. Clips replace in turn too, as before: `Motion.animate` writes `composite: "replace"`
+  into its step unless told. An `Animate` in a stored spec of 3.0 did the same with no `composite`, so write
+  `composite: "replace"` into its step.
+- **A step placed `At` a time inside a `Parallel` or a `Sequence`** counts from the start of that group. It counted from the
+  start of the timeline.
+- **`Motion.windows` and a player's `Started`** have an entry for each step, those inside a group too, under
+  `<n>:<name>` as a clip always had (`1:reveal`; a step was `1:Reveal`). A group has an entry of its own when it has a
+  `name`: `{ _tag: "Sequence", name: "intro", steps }`. One without a name counts for nothing itself: when it is empty, or
+  its steps all play before the place it was given, the timeline is no longer kept open up to that place.
+- **`Timeline.steps`** are the steps as they were given. They were the steps a clip was compiled to. A clip added to a
+  `Motion.timeline` comes after all of its steps, as before, so there they are one group before it.
+- **`Motion.fromSpec`** checks its spec against `Motion.SpecSchema` and throws for what isn't one. Both refuse a key no step
+  has, by its name and at any depth, whoever reads the spec: a spec of 3.0, and one with a key of 3.0 left in a step
+  (`easing`, `offsetMs`). 3.0 left such a key out, and the step played without it. The agent's `animate` refuses it too.
+- **A selection in a spec** (`targets: { role: "node" }`) picks marks by `ids`, `role`, `class` and `collection`, one of them
+  at least. `where` and `type` need a model, which a timeline's scenes have not, so a step's selection has neither key.
+- **More mistakes are said** in a timeline of steps: two that overwrite each other, a label or a word that nothing has.
+- Under less motion a moving target's group keeps the id it has in the full form.
+
 ### Checking your own types
 
 **A law that does not hold fails**, with a `LawError`: the law, why, the smallest model that breaks it, and the token
@@ -297,9 +511,17 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - The `grid` engine never ended when a part had its group's name.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
 - `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
-- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A fact told and
-  taken back within one frame is not played, and every `tell` still waiting when its line ends gets an answer.
+- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A word it says more
+  than once is one too, `script/ambiguous-word`, and `motion/ambiguous-cue` in a timeline: the cue is on the first, as
+  before, and each use is listed. Say which one is meant: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
+  same for `Script.onWord` and a film's JSON, by the `line` that `Motion.withNarration` may give each word, by `nth`
+  (1 the first), or by both.
+- A fact told and taken back within one frame is not played, and every `tell` still waiting when its line ends gets an
+  answer.
 - `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.
+- A clip with a position of its own inside `Motion.all` or `Motion.stagger` is placed there, and a timeline used as a clip
+  plays its steps at their own times. What a flash, a circle or a camera's reset acts on no longer depends on the order in
+  which clips are written.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
 - The host of a picture's web address is sent no trace headers.

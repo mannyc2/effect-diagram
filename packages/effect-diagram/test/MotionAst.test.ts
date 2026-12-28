@@ -6,15 +6,23 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Motion from "effect-diagram/Motion"
 import * as Position from "effect-diagram/Position"
 import * as Scene from "effect-diagram/Scene"
+import * as Signal from "effect-diagram/Signal"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
 import { isRect } from "./tags.ts"
 
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
+const strictly = Schema.decodeUnknownExit(Motion.SpecSchema, { onExcessProperty: "error" })
+const asField = Schema.decodeUnknownExit(Schema.Struct({ motion: Schema.optional(Motion.SpecSchema) }))
+const asText = Schema.decodeUnknownExit(Schema.fromJsonString(Motion.SpecSchema))
+/** As a request reads one, by itself. */
+const asJson = Schema.decodeUnknownExit(Schema.toCodecJson(Motion.SpecSchema))
+const written = Schema.encodeUnknownExit(Motion.SpecSchema)
 const rect = (id: string, x: number): Scene.Mark => ({ _tag: "Rect", id, role: "node", x, y: 0, width: 10, height: 10 })
 const two: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 0), rect("b", 40)] }
 
@@ -45,6 +53,19 @@ describe("A clip's length", () => {
       Motion.empty.pipe(Motion.add(Motion.show(two)), Motion.add(Motion.reveal(["a", "b"], stagger)))
     )
     expect(Array.map(windows, (w) => w.end - w.start)).toEqual([0, 400])
+  })
+})
+
+describe("A clip with no end", () => {
+  const endless = Motion.fromSignal(Signal.loop(Signal.computed(100, () => two)))
+
+  it("says so by its length, in a group too, and takes no time on a timeline", () => {
+    expect([endless.durationMs, Motion.all([endless, Motion.hold(10)]).durationMs]).toEqual([Infinity, Infinity])
+    const tl = Motion.empty.pipe(Motion.add(endless), Motion.add(Motion.hold(10)))
+    expect(tl.durationMs).toBe(10)
+    // Half of no length is none: it starts where the hold ends.
+    const half = Motion.empty.pipe(Motion.add(Motion.hold(10)), Motion.add(endless, Position.percent("self", 50)))
+    expect(Array.map(Motion.windows(half), (w) => [w.start, w.end])).toEqual([[0, 10], [10, 10]])
   })
 })
 
@@ -85,14 +106,105 @@ describe("Building a timeline clip by clip", () => {
   })
 })
 
+describe("A timeline of steps", () => {
+  it("is of the steps it was given: a list that grows later changes nothing", () => {
+    const steps: Array<Motion.Step> = [{ _tag: "Hold", duration: 100 }]
+    const tl = Motion.timeline(steps)
+    steps.push({ _tag: "Hold", duration: 900 })
+    expect([tl.durationMs, tl.steps.length]).toEqual([100, 1])
+  })
+})
+
+describe("A clip added to a timeline", () => {
+  const vp = Viewport.make({ width: 200, height: 100 })
+  /** From when to when the last clip plays. */
+  const last = (tl: Motion.Timeline) => Array.map(Array.takeRight(Motion.windows(tl), 1), (w) => [w.start, w.end])
+
+  it("comes after all of one written as steps, which count as one clip before it", () => {
+    // 1000 ms and 100 ms from one start: over at 1000, though the last of the two is over at 100.
+    const both = Motion.timeline([
+      { _tag: "Hold", duration: 1000 },
+      { _tag: "Hold", duration: 100, start: { _tag: "With" } }
+    ])
+    expect(last(both.pipe(Motion.add(Motion.hold(50))))).toEqual([[1000, 1050]])
+    // 1000 ms, then 500: it starts at 0, is half over at 750, and stays one with a viewport over it.
+    const row = Motion.timeline([{ _tag: "Hold", duration: 1000 }, { _tag: "Hold", duration: 500 }])
+    for (const tl of [row, Motion.inViewport(row, vp), Motion.reduced(row)]) {
+      expect(last(tl.pipe(Motion.add(Motion.hold(10), Position.withPrev())))).toEqual([[0, 10]])
+      expect(last(tl.pipe(Motion.add(Motion.hold(10), Position.percent("previous", 50))))).toEqual([[750, 760]])
+    }
+    // A clip after that one is placed from it, not from the steps again.
+    const more = row.pipe(Motion.add(Motion.hold(50)), Motion.add(Motion.hold(20), Position.withPrev()))
+    expect(last(more)).toEqual([[1500, 1520]])
+  })
+
+  it("goes on from the last clip of one built of clips, a generator or a spec", () => {
+    const built = Motion.empty.pipe(Motion.add(Motion.hold(1000)), Motion.add(Motion.hold(100), Position.withPrev()))
+    const generated = Motion.gen(function*(m) {
+      yield* Motion.hold(1000)
+      yield* m.withPrev(Motion.hold(100))
+    })
+    const read = Motion.fromSpec({
+      steps: [{ _tag: "Hold", duration: 1000 }, { _tag: "Hold", duration: 100, start: { _tag: "With" } }]
+    })
+    for (const tl of [built, generated, read]) {
+      const added = tl.pipe(Motion.add(Motion.hold(50)))
+      expect([last(added), added.durationMs]).toEqual([[[100, 150]], 1000])
+    }
+  })
+})
+
+describe("A group with a name", () => {
+  const steps: ReadonlyArray<Motion.StepSpec> = [
+    { _tag: "Show", scene: two },
+    {
+      _tag: "Sequence",
+      name: "intro",
+      start: Position.after(50),
+      steps: [
+        { _tag: "Hold", duration: 100 },
+        { _tag: "Parallel", steps: [{ _tag: "Hold", duration: 30 }, { _tag: "Hold", duration: 70 }] }
+      ]
+    },
+    { _tag: "Hold", duration: 10 }
+  ]
+
+  it("has a window of its own, from where it is placed to its last step's end; one without a name has none", () => {
+    expect(Motion.windows(Motion.timeline(steps))).toEqual([
+      { id: "0:show", start: 0, end: 0 },
+      { id: "1:intro", start: 50, end: 220 },
+      { id: "2:hold", start: 50, end: 150 },
+      { id: "3:hold", start: 150, end: 180 },
+      { id: "4:hold", start: 150, end: 220 },
+      { id: "5:hold", start: 220, end: 230 }
+    ])
+    expect(Motion.windows(Motion.fromSpec({ steps }))).toEqual(Motion.windows(Motion.timeline(steps)))
+  })
+
+  it("ends when its show has: one written before the scene it comes from takes its whole transition", () => {
+    const later: Motion.Step = {
+      _tag: "Parallel",
+      name: "later",
+      start: Position.at(100),
+      steps: [{ _tag: "Show", scene: two, transition: { duration: 400 } }]
+    }
+    const tl = Motion.timeline([later, { _tag: "Show", scene: Scene.empty(100, 40), start: Position.at(0) }])
+    expect(Motion.windows(tl)).toEqual([
+      { id: "0:later", start: 100, end: 500 },
+      { id: "1:show", start: 100, end: 500 },
+      { id: "2:show", start: 0, end: 0 }
+    ])
+  })
+})
+
 describe("A clip spec is its node", () => {
   it("draws a decoded spec as the constructors draw the same clips", () => {
     const spec: Motion.Spec = {
-      clips: [
-        { clip: { _tag: "Show", scene: two } },
-        { clip: { _tag: "Reveal", target: "a", duration: 200, stagger: 20 } },
-        { clip: { _tag: "Spotlight", target: "b", duration: 100 }, position: { _tag: "WithPrevious", offsetMs: 50 } },
-        { clip: { _tag: "Stagger", each: 30, clips: [{ _tag: "Hide", target: "a", duration: 60 }] } }
+      steps: [
+        { _tag: "Show", scene: two },
+        { _tag: "Reveal", targets: ["a"], duration: 200, stagger: 20 },
+        { _tag: "Spotlight", targets: ["b"], duration: 100, start: { _tag: "With", offset: 50 } },
+        { _tag: "Parallel", stagger: 30, steps: [{ _tag: "Hide", targets: ["a"], duration: 60 }] }
       ]
     }
     const built = Motion.empty.pipe(
@@ -106,22 +218,80 @@ describe("A clip spec is its node", () => {
     for (const t of [0, 60, 120, 260, 330]) expect(decoded.sample(t)).toEqual(built.sample(t))
   })
 
+  it("refuses a key no step has, by its name, where leaving it out would play something else", () => {
+    const old = {
+      steps: [{ _tag: "Animate", targets: ["a"], keyframes: [{ blur: 2 }], duration: 100, easing: "linear" }]
+    }
+    expect(() => Motion.fromSpec(old as unknown as Motion.Spec)).toThrow(/easing/)
+    // The same steps with the key as it is named play.
+    const renamed: Motion.Spec = {
+      steps: [{ _tag: "Animate", targets: ["a"], keyframes: [{ blur: 2 }], duration: 100, curve: "linear" }]
+    }
+    expect(Motion.fromSpec(renamed).durationMs).toBe(100)
+  })
+
+  it("refuses a key no step has at any depth, whoever reads the spec: left out, the hold would start 500 ms early", () => {
+    const hold = { _tag: "Hold", duration: 100 }
+    const right = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offset: 500 } }] }
+    const early = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offsetMs: 500 } }] }
+    const nested = { steps: [{ _tag: "Parallel", steps: [{ ...hold, easing: "linear" }] }] }
+    const selected = { steps: [{ _tag: "Hide", targets: { ids: ["a"], where: { n: { is: 1 } } }, duration: 10 }] }
+    const all = [right, early, nested, selected, { steps: [], clips: [{ clip: hold }] }]
+    const readers: ReadonlyArray<(spec: unknown) => Exit.Exit<unknown, unknown>> = [
+      decodeSpec,
+      strictly,
+      (spec) => asText(JSON.stringify(spec)),
+      asJson,
+      (spec) => asField({ motion: spec })
+    ]
+    for (const read of readers) {
+      expect(Array.map(all, (spec) => Exit.isSuccess(read(spec)))).toEqual([true, false, false, false, false])
+    }
+    expect(globalThis.String(decodeSpec(early))).toMatch(/\["steps"\]\[1\]\["start"\]\["offsetMs"\]/)
+    expect(() => Motion.fromSpec(early as unknown as Motion.Spec)).toThrow(/offsetMs/)
+    // A spec of 3.0 as a whole has no steps.
+    expect(Exit.isSuccess(decodeSpec({ clips: [{ clip: hold }] }))).toBe(false)
+    // What is written reads back.
+    expect(written(right)).toEqual(Exit.succeed(right))
+  })
+
+  it("writes each kind of step once in its JSON Schema, which an agent's tool sends", () => {
+    const { definitions, schema } = Schema.toJsonSchemaDocument(Motion.SpecSchema)
+    expect(String.split(JSON.stringify([schema, definitions]), "\"Sequence\"")).toHaveLength(2)
+  })
+
+  it("refuses a selection that says nothing a scene can be asked, which would pick every mark", () => {
+    const read = (targets: unknown) => Exit.isSuccess(decodeSpec({ steps: [{ _tag: "Hide", targets, duration: 10 }] }))
+    const right = [["a"], { ids: ["a"] }, { role: "node" }, { class: "hot", collection: "nodes" }]
+    expect(Array.map(right, read)).toEqual([true, true, true, true])
+    const wrong = [{}, { id: "a" }, { type: "flowchart" }, { where: { n: { is: 1 } } }, { role: "box" }]
+    expect(Array.map(wrong, read)).toEqual([false, false, false, false, false])
+    const framing = (frame: unknown) => Exit.isSuccess(decodeSpec({ steps: [{ _tag: "Camera", frame, duration: 10 }] }))
+    const box = { x: 0, y: 0, width: 20, height: 10 }
+    expect(Array.map(["all", ["a"], box, { x: 0, y: 0, w: 20, h: 10 }], framing)).toEqual([true, true, true, false])
+    // What it picks: marks by id, and only those.
+    const hidden = Motion.fromSpec({
+      steps: [{ _tag: "Show", scene: two }, { _tag: "Hide", targets: { ids: ["a"] }, duration: 10 }]
+    })
+    expect(Array.map(hidden.sample(20).marks, (m) => m.id)).toEqual(["b"])
+  })
+
   it("checks a spec's times as a constructor checks them", () => {
-    expect(() => Motion.fromSpec({ clips: [{ clip: { _tag: "Hold", duration: -1 } }] })).toThrow()
-    expect(Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Hold", duration: -1 } }] }))).toBe(true)
+    expect(() => Motion.fromSpec({ steps: [{ _tag: "Hold", duration: -1 }] })).toThrow()
+    expect(Exit.isFailure(decodeSpec({ steps: [{ _tag: "Hold", duration: -1 }] }))).toBe(true)
     expect(
-      Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Reveal", target: "a", duration: 100, stagger: -5 } }] }))
+      Exit.isFailure(decodeSpec({ steps: [{ _tag: "Reveal", targets: ["a"], duration: 100, stagger: -5 }] }))
     ).toBe(true)
-    expect(Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Stagger", each: -1, clips: [] } }] }))).toBe(true)
-    expect(Exit.isFailure(decodeSpec({ clips: [], narration: [{ word: "x", time: -1 }] }))).toBe(true)
+    expect(Exit.isFailure(decodeSpec({ steps: [{ _tag: "Parallel", stagger: -1, steps: [] }] }))).toBe(true)
+    expect(Exit.isFailure(decodeSpec({ steps: [], narration: [{ word: "x", time: -1 }] }))).toBe(true)
     expect(
       Exit.isFailure(
-        decodeSpec({ clips: [{ clip: { _tag: "Hold", duration: 10 }, position: { _tag: "Absolute", atMs: -1 } }] })
+        decodeSpec({ steps: [{ _tag: "Hold", duration: 10, start: { _tag: "At", time: -1 } }] })
       )
     ).toBe(true)
   })
 
-  it("measures nested Show transitions inside a timeline clip (Steps)", () => {
+  it("measures the shows of a timeline built on", () => {
     const shifted: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 50), rect("b", 80)] }
     const inner = Motion.timeline([
       { _tag: "Show", scene: two },
@@ -130,7 +300,7 @@ describe("A clip spec is its node", () => {
     expect(inner.durationMs).toBe(400)
     const outer = inner.pipe(Motion.add(Motion.hold(200)))
     expect(outer.durationMs).toBe(600)
-    expect(Array.map(Motion.windows(outer), (w) => [w.start, w.end])).toEqual([[0, 400], [400, 600]])
+    expect(Array.map(Motion.windows(outer), (w) => [w.start, w.end])).toEqual([[0, 0], [0, 400], [400, 600]])
   })
 
   it("preserves reduced motion fade when chaining add, inViewport and withNarration", () => {
@@ -172,6 +342,54 @@ describe("A clip spec is its node", () => {
     for (const t of [0, 50, 100, 150, 200, 300, 400]) {
       expect(stepsChained.sample(t)).toEqual(stepsAfter.sample(t))
     }
+  })
+})
+
+describe("Two animations of one mark", () => {
+  /** Moves `a` over 100 ms: right by 40, then, or `more` says when and how, down by 20. */
+  const moves = (more: Partial<Extract<Motion.Step, { readonly _tag: "Animate" }>>) =>
+    Motion.timeline([
+      { _tag: "Show", scene: two },
+      { _tag: "Animate", targets: ["a"], keyframes: [{ pose: { x: 40 } }], duration: 100 },
+      { _tag: "Animate", targets: ["a"], keyframes: [{ pose: { y: 20 } }], duration: 100, ...more }
+    ])
+  /** Where the middle of `a` is drawn: its box is 10 by 10, from 0, 0. */
+  const middleAt = (tl: Motion.Timeline, time: number) => {
+    const { height, width, x, y } = Scene.boundsOf(tl.sample(time), ["a"], 0)
+    return [Math.round(x + width / 2), Math.round(y + height / 2)]
+  }
+  const codes = (tl: Motion.Timeline) => Array.map(tl.problems, (p) => p.code)
+
+  it("add up as steps, the second going on from where the first left the mark", () => {
+    const tl = moves({})
+    expect(Array.map([0, 100, 200], (t) => middleAt(tl, t))).toEqual([[5, 5], [45, 5], [45, 25]])
+    expect(codes(tl)).toEqual([])
+    // One that starts a little before the first is over does not go on from it.
+    const early = moves({ start: { _tag: "After", offset: -10 } })
+    expect([middleAt(early, 190), codes(early)]).toEqual([[5, 25], ["motion/overlap"]])
+    // One step that names the mark twice overlaps no other: it moves it twice, and nothing is told.
+    const twice = moves({ targets: ["a", "a"] })
+    expect([middleAt(twice, 200), codes(twice)]).toEqual([[45, 45], []])
+  })
+
+  it("replace each other at once, and the timeline says so, unless the steps say how they meet", () => {
+    const start = { _tag: "With" } as const
+    const at = (tl: Motion.Timeline) => [middleAt(tl, 100), codes(tl)]
+    expect(at(moves({ start }))).toEqual([[5, 25], ["motion/overlap"]])
+    expect(at(moves({ start, composite: "add" }))).toEqual([[45, 25], []])
+    expect(at(moves({ start, overwrite: "auto" }))).toEqual([[5, 25], []])
+  })
+
+  it("replace each other in turn where the second says so, as a clip does unless told", () => {
+    expect(middleAt(moves({ composite: "replace" }), 200)).toEqual([5, 25])
+    const clips = (options: { readonly duration: number; readonly composite?: Motion.Composite }) =>
+      Motion.empty.pipe(
+        Motion.add(Motion.show(two)),
+        Motion.add(Motion.animate("a", [{ pose: { x: 40 } }], { duration: 100 })),
+        Motion.add(Motion.animate("a", [{ pose: { y: 20 } }], options))
+      )
+    expect(middleAt(clips({ duration: 100 }), 200)).toEqual([5, 25])
+    expect(middleAt(clips({ duration: 100, composite: "add" }), 200)).toEqual([45, 25])
   })
 })
 

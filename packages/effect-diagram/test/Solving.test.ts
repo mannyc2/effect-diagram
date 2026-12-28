@@ -1,34 +1,24 @@
 /**
- * A drawing's graphs as the solver contract's requests (`Layout.requestOf`): what a request can carry travels (a `Port` rule
- * as ports fixed to their sides, the nodes' previous places as a seed), and an engine a solver stands in for keeps
- * its name's meaning (the layered engine's needs before layout).
+ * A drawing under a solver: the solver is handed the graph the engine would be, and an engine it stands in for keeps its
+ * name's meaning (the layered engine's needs before layout). One over the built-in engines draws what they draw, asked
+ * through its `solve` or passed over for the engines themselves.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
 import * as Solver from "effect-diagram/Solver"
+import { ArchitectureDiagram } from "effect-diagram/types/architecture"
+import { BlockDiagram } from "effect-diagram/types/block"
 import { ClassDiagram } from "effect-diagram/types/class"
 import * as Flowchart from "effect-diagram/types/flowchart"
+import * as Swimlane from "effect-diagram/types/swimlane"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
-
-const graph: Layout.Graph = {
-  direction: "TB",
-  nodes: [{ id: "a", width: 40, height: 20 }, { id: "b", width: 60, height: 30 }],
-  edges: [{ id: "e", from: "a", to: "b" }],
-  groups: [],
-  rules: [
-    { _tag: "Port", lines: ["e"], end: "from", side: "after" },
-    { _tag: "Port", lines: ["e"], end: "to", side: "start", order: 0 }
-  ],
-  previous: new Map([["a", { x: 20, y: 10 }], ["b", { x: 100, y: 50 }]])
-}
 
 /** A solver that answers as the built-in engines do, and keeps each request it is asked. */
-const spying = (seen: Array<Solver.LayoutRequest>) =>
+const spying = (seen: Array<Solver.Request>) =>
   Layer.effect(
     Solver.Solver,
     Effect.map(Effect.service(Solver.Solver), (inner) =>
@@ -39,40 +29,34 @@ const spying = (seen: Array<Solver.LayoutRequest>) =>
   ).pipe(Layer.provide(Layout.layerBuiltins))
 
 describe("Solving", () => {
-  it("carries a Port rule as ports fixed to their sides, and the previous places as boxes", () => {
-    const request = Layout.requestOf("layered", graph, { node: 32, rank: 48, edge: 16 })
-    // TB: `after` is the bottom, `start` the left. b's port has an order, so its ports keep the order listed.
-    expect(request.nodes).toEqual([
-      { id: "a", width: 40, height: 20, parent: undefined, ports: [{ id: "e:from", side: "bottom" }] },
-      { id: "b", width: 60, height: 30, parent: undefined, ports: [{ id: "e:to", side: "left" }] }
-    ])
-    expect(request.edges).toEqual([
-      { id: "e", from: "a", to: "b", labelSize: undefined, fromPort: "e:from", toPort: "e:to" }
-    ])
-    expect(request.rules).toEqual([
-      { _tag: "PortConstraint", node: "a", mode: "FIXED_SIDE" },
-      { _tag: "PortConstraint", node: "b", mode: "FIXED_ORDER" }
-    ])
-    // a's centre (20, 10) less half of 40 × 20; b's (100, 50) less half of 60 × 30; the far edges 130 and 65.
-    expect(request.previous).toEqual(Option.some({
-      nodes: {
-        a: { id: "a", box: { x: 0, y: 0, width: 40, height: 20 } },
-        b: { id: "b", box: { x: 70, y: 35, width: 60, height: 30 } }
-      },
-      edges: {},
-      size: { width: 130, height: 65 },
-      unhonored: []
+  it.effect("a solver is handed the graph the engine would be, with every rule and where the parts were", () =>
+    Effect.gen(function*() {
+      const model: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
+        edges: [{ from: "a", to: "b" }],
+        groups: [{ id: "g", label: "A caption" }],
+        layout: {
+          rules: [
+            { _tag: "Port", lines: ["edges/a->b"], end: "from", side: "start", order: 1 },
+            { _tag: "Rank", targets: ["a"], rank: "first" }
+          ]
+        }
+      }
+      const seen: Array<Solver.Request> = []
+      const draw = (options: Diagram.DrawOptions) =>
+        Diagram.draw(Flowchart.Flowchart, model, options).pipe(Effect.provide([Layers.headless, spying(seen)]))
+      const last = yield* draw({ width: 900 })
+      yield* draw({ width: 900, previous: last.scene })
+      const [first, again] = seen
+      expect(first?.kind).toBe("layered")
+      expect(Array.map(first?.rules ?? [], (r) => [r._tag, r.pointer])).toEqual([
+        ["Port", "/layout/rules/0"],
+        ["Rank", "/layout/rules/1"]
+      ])
+      expect(first?.groups[0]?.label?.width).toBeGreaterThan(0)
+      expect(first?.previous).toBeUndefined()
+      expect([...(again?.previous?.keys() ?? [])]).toEqual(["nodes/a", "nodes/b", "groups/g"])
     }))
-  })
-
-  it("an engine honours Port under a solver that honours PortConstraint, and its unmet Port is the solver's", () => {
-    const caps = { honours: new Set(["PortConstraint"]), interactive: false, incremental: false, deterministic: true }
-    expect(Layout.honoursOf(Layout.layered, caps)).toEqual(["Port"])
-    const placed: Solver.Placed = { nodes: {}, edges: {}, size: { width: 0, height: 0 }, unhonored: ["PortConstraint"] }
-    expect(Array.map(Layout.placementOf(graph, placed, ["Port"]).unmet, (r) => r._tag)).toEqual(["Port", "Port"])
-    const kept = Layout.placementOf(graph, { ...placed, unhonored: [] }, ["Port"])
-    expect(kept.unmet).toEqual([])
-  })
 
   it.effect("under a solver, a form that cannot fit is still left out before layout, as the layered engine's", () =>
     Effect.gen(function*() {
@@ -81,7 +65,7 @@ describe("Solving", () => {
         nodes: Array.makeBy(8, (i) => ({ id: `n${i}`, label: `n${i}` })),
         edges: Array.makeBy(7, (i) => ({ from: `n${i}`, to: `n${i + 1}` }))
       }
-      const seen: Array<Solver.LayoutRequest> = []
+      const seen: Array<Solver.Request> = []
       yield* Diagram.draw(Flowchart.Flowchart, model, { width: 320 }).pipe(
         Effect.provide([Layers.headless, spying(seen)])
       )
@@ -89,7 +73,42 @@ describe("Solving", () => {
       expect(Array.dedupe(Array.map(seen, (r) => r.direction))).toEqual(["TB"])
     }))
 
-  it.effect("a built-in solver wrapped by singlePass or route keeps the native path, not the lossy round trip", () =>
+  it.effect("a solver places a swimlane's flow, and the lanes are the ones drawn without it", () =>
+    Effect.gen(function*() {
+      const { example } = Swimlane.Swimlane.guide
+      const seen: Array<Solver.Request> = []
+      const draw = (layer: Layer.Layer<Solver.Solver>) =>
+        Effect.map(
+          Diagram.draw(Swimlane.Swimlane, example, { width: 900 }).pipe(Effect.provide([Layers.headless, layer])),
+          (d) => d.scene
+        )
+      expect(yield* draw(spying(seen))).toEqual(yield* draw(Layout.layerBuiltins))
+      // It is asked for the flow, never for the lanes: no request holds one.
+      expect(seen.length).toBeGreaterThan(0)
+      expect(Array.flatMap(seen, (r) => r.groups)).toEqual([])
+    }))
+
+  it.effect("a solver that keeps no pins is not asked for a drawing made of them: a free layout's, or a grid's cells", () =>
+    Effect.gen(function*() {
+      const blind = Layer.succeed(
+        Solver.Solver,
+        Solver.Solver.of({
+          capabilities: { honours: new Set(["Port"]), interactive: false, incremental: false, deterministic: true },
+          solve: (request) => Effect.die(`asked for ${request.kind}`)
+        })
+      )
+      const free = { ...Flowchart.Flowchart.guide.example, layout: { engine: "manual" } }
+      for (const layer of [blind, Layout.layerBuiltins]) {
+        const { scene } = yield* Diagram.draw(Flowchart.Flowchart, free).pipe(Effect.provide([Layers.headless, layer]))
+        expect(scene.engine).toBe("manual")
+        const cells = yield* Diagram.draw(BlockDiagram, BlockDiagram.guide.example).pipe(
+          Effect.provide([Layers.headless, layer])
+        )
+        expect(Array.filter(cells.problems, (p) => p.code === "overlap" || p.code === "unhonored")).toEqual([])
+      }
+    }))
+
+  it.effect("a built-in solver wrapped by singlePass or route keeps the native path", () =>
     Effect.gen(function*() {
       const built = (layer: Layer.Layer<Solver.Solver>) => Effect.provide(Effect.service(Solver.Solver), layer)
       const native = (layer: Layer.Layer<Solver.Solver>) => Effect.map(built(layer), Layout.isBuiltins)
@@ -124,7 +143,7 @@ describe("Solving", () => {
         own
       )
       // A copy of it is the built-in engines too. One of one's own spread from it, with its own `solve`, does not inherit
-      // the mark: it takes the round trip, its routes straight.
+      // the mark: it is asked, and answers as they do.
       const made = (of: (s: Solver.Solver["Service"]) => Solver.Solver["Service"]) =>
         Layer.effect(Solver.Solver, Effect.map(built(Layout.layerBuiltins), (s) => Solver.Solver.of(of(s))))
       const copied = made((s) => ({ ...s }))
@@ -132,21 +151,24 @@ describe("Solving", () => {
       expect(yield* draw(copied)).toEqual(own)
       const mine = made((s) => ({ ...s, solve: (request) => s.solve(request) }))
       expect(Layout.isBuiltins(yield* built(mine))).toBe(false)
-      expect(yield* draw(mine)).not.toEqual(own)
+      expect(yield* draw(mine)).toEqual(own)
     }))
 
   it.effect("hybrid Layout.route keeps small graphs on the native built-in path while routing large graphs to the foreign solver", () =>
     Effect.gen(function*() {
-      const seen: Array<Solver.LayoutRequest> = []
+      const seen: Array<Solver.Request> = []
       const foreign = spying(seen)
       const hybrid = Layout.route([{ when: (r) => r.nodes.length > 40, layer: foreign }], Layout.layerBuiltins)
       const cachedHybrid = Layout.singlePass(hybrid)
       const built = (layer: Layer.Layer<Solver.Solver>) => Effect.provide(Effect.service(Solver.Solver), layer)
-      const makeReq = (n: number): Solver.LayoutRequest => ({
+      const makeReq = (n: number): Solver.Request => ({
         kind: "layered",
+        spacing: { node: 32, rank: 48, edge: 16 },
         direction: "TB",
         nodes: Array.makeBy(n, (i) => ({ id: `n${i}`, width: 40, height: 20 })),
-        edges: []
+        edges: [],
+        groups: [],
+        rules: []
       })
       for (const layer of [hybrid, cachedHybrid]) {
         const s = yield* built(layer)
@@ -180,7 +202,7 @@ describe("Solving", () => {
     Effect.gen(function*() {
       // A stacked form asks for an Order along the flow and an Align of its own. A request carries neither, nor the
       // author's Align, so the solver behind the route meets none of the three.
-      const seen: Array<Solver.LayoutRequest> = []
+      const seen: Array<Solver.Request> = []
       const hybrid = Layout.route([{ when: (r) => r.kind === "layered", layer: spying(seen) }], Layout.layerBuiltins)
       const said = (rules: ReadonlyArray<Layout.Rule>) =>
         Effect.gen(function*() {
@@ -195,5 +217,151 @@ describe("Solving", () => {
       expect(yield* said([])).toEqual([])
       expect(yield* said([{ _tag: "Align", targets: ["b", "c"], axis: "y" }])).toEqual([["unmet", "/layout/rules/0"]])
       expect(seen.length).toBeGreaterThan(0)
+    }))
+})
+
+/**
+ * A solver of one's own that puts the parts one under another, or side by side where `down` says no. It honours the
+ * rules named, and says of the others what `unmet` gives.
+ */
+const lining = (
+  honours: ReadonlyArray<Layout.Tag>,
+  { down = () => true, unmet = () => [] }: {
+    readonly down?: (request: Solver.Request) => boolean
+    readonly unmet?: (request: Solver.Request) => ReadonlyArray<Layout.Asked>
+  } = {}
+): Layer.Layer<Solver.Solver> =>
+  Layer.succeed(
+    Solver.Solver,
+    Solver.Solver.of({
+      capabilities: { honours: new Set(honours), interactive: false, incremental: false, deterministic: true },
+      solve: (request) =>
+        Effect.sync(() => {
+          const column = down(request)
+          const x: Array<number> = []
+          const y: Array<number> = []
+          let along = 0
+          let across = 0
+          for (const { height, width } of request.nodes) {
+            x.push((column ? 0 : along) + width / 2)
+            y.push((column ? along : 0) + height / 2)
+            along += (column ? height : width) + request.spacing.node
+            across = Math.max(across, column ? width : height)
+          }
+          return {
+            width: column ? across : along,
+            height: column ? along : across,
+            x: Float64Array.from(x),
+            y: Float64Array.from(y),
+            routes: Array.map(request.edges, () => new Float64Array(0)),
+            groups: new Float64Array(request.groups.length * 4),
+            unmet: unmet(request)
+          }
+        })
+    })
+  )
+
+/** What a drawing says of layout rules it does not keep. */
+const missed = (problems: ReadonlyArray<{ readonly code: string; readonly at: string }>) =>
+  Array.flatMap(problems, ({ at, code }) => (code === "unhonored" || code === "unmet" ? [[code, at]] : []))
+
+describe("A solver's answer that no picture can be drawn from", () => {
+  it.effect("fails the draw by the name of the part or line it gives no place, or a place that is no number", () =>
+    Effect.gen(function*() {
+      const model: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
+        edges: [{ from: "a", to: "b" }],
+        groups: [{ id: "g", label: "G" }]
+      }
+      /** The built-in engines' answer with one field spoilt. */
+      const spoiling = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
+        Layer.effect(
+          Solver.Solver,
+          Effect.map(Effect.service(Solver.Solver), (inner) =>
+            Solver.Solver.of({
+              capabilities: inner.capabilities,
+              solve: (request) => Effect.map(inner.solve(request), (placed) => ({ ...placed, ...spoil(placed) }))
+            }))
+        ).pipe(Layer.provide(Layout.layerBuiltins))
+      const draw = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
+        Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(
+          Effect.provide([Layers.headless, spoiling(spoil)])
+        )
+      const spoils: ReadonlyArray<readonly [string, (placed: Solver.Placed) => Partial<Solver.Placed>]> = [
+        ["nodes/b", ({ x }) => ({ x: x.slice(0, 1) })],
+        ["nodes/a", ({ y }) => ({ y: y.map(() => NaN) })],
+        ["nodes/b", ({ x }) => ({ x: x.map((at, i) => (i === 1 ? Infinity : at)) })],
+        ["groups/g", ({ groups }) => ({ groups: groups.slice(0, 3) })],
+        ["edges/a->b", ({ routes }) => ({ routes: Array.map(routes, (r) => r.map(() => NaN)) })]
+      ]
+      for (const [node, spoil] of spoils) {
+        const error = yield* Effect.flip(draw(spoil))
+        expect(error).toMatchObject({ _tag: "LayoutError", reason: "Unresolved", node })
+        expect(error.message).toContain("the solver gave it no place")
+      }
+      // Left as it is, the same answer draws; a line with an empty route is left out, and said to be.
+      expect((yield* draw(() => ({}))).problems).toEqual([])
+      const { problems } = yield* draw(() => ({ routes: [new Float64Array(0)] }))
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->b"]])
+    }))
+})
+
+describe("Rules under a solver of one's own", () => {
+  it.effect("a rule the solver does not honour is said to the author, once, though the solver says nothing", () =>
+    Effect.gen(function*() {
+      const model: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
+        edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }],
+        layout: {
+          rules: [
+            { _tag: "Rank", targets: ["c"], rank: "first" },
+            { _tag: "Order", targets: ["c", "a"] },
+            { _tag: "Size", targets: ["a"], minWidth: 120 }
+          ]
+        }
+      }
+      const under = (solver: Layer.Layer<Solver.Solver>) =>
+        Effect.map(
+          Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(Effect.provide([Layers.headless, solver])),
+          (d) => missed(d.problems)
+        )
+      // The size is in the boxes the solver is handed, so there is nothing of it to honour.
+      expect(yield* under(lining([]))).toEqual([["unhonored", "/layout/rules/0"], ["unhonored", "/layout/rules/1"]])
+      expect(yield* under(lining(["Rank"]))).toEqual([["unhonored", "/layout/rules/1"]])
+      // One that says itself what it missed is taken at its word, and the rest is said for it.
+      const saying = lining([], { unmet: ({ rules }) => Array.filter(rules, (r) => r.pointer === "/layout/rules/0") })
+      expect(yield* under(saying)).toEqual([["unhonored", "/layout/rules/1"], ["unmet", "/layout/rules/0"]])
+      const all = lining([], { unmet: ({ rules }) => rules })
+      expect(yield* under(all)).toEqual([["unmet", "/layout/rules/0"], ["unmet", "/layout/rules/1"]])
+    }))
+
+  it.effect("a rule the author did not write is not said to be missed: the library's own, or one of the type's", () =>
+    Effect.gen(function*() {
+      // Eight classes side by side pass 390 px, so the form that stacks them is drawn, by two rules of the library.
+      const names = Array.map(
+        ["Account", "Ledger", "Journal", "Posting", "Customer", "Statement", "Transfer", "Standing"],
+        (name) => `${name}OfTheHolder`
+      )
+      const seen: Array<Layout.Asked> = []
+      const stacking = lining([], {
+        down: ({ rules }) => Array.some(rules, (r) => r.pointer === Layout.OWN),
+        unmet: (request) => {
+          seen.push(...request.rules)
+          return request.rules
+        }
+      })
+      const classes = yield* Diagram.draw(ClassDiagram, {
+        classes: Array.map(names, (id) => ({ id })),
+        relations: Array.map(Array.drop(names, 1), (to) => ({ from: names[0] ?? "", to }))
+      }, { width: 390 }).pipe(Effect.provide([Layers.headless, stacking]))
+      expect(classes.scene.fit.form).toBe("stacked")
+      expect(Array.dedupe(Array.map(seen, (r) => r.pointer))).toEqual([Layout.OWN])
+      expect(missed(classes.problems)).toEqual([])
+      // An architecture diagram's sides are `Port` rules that its type writes from the model's lines.
+      const sided = { ...ArchitectureDiagram.guide.example, layout: { engine: "layered" } }
+      const services = yield* Diagram.draw(ArchitectureDiagram, sided, { width: 900 }).pipe(
+        Effect.provide([Layers.headless, lining([], { unmet: ({ rules }) => rules })])
+      )
+      expect(missed(services.problems)).toEqual([])
     }))
 })

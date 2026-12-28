@@ -16,6 +16,14 @@ import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+/** A width and a height, in world px. */
+export interface Size {
+  /** How wide. */
+  readonly width: number
+  /** How high. */
+  readonly height: number
+}
+
 /** The decoded type of a Schema, for `export interface X extends Of<typeof _x> {}`. */
 export type Of<S extends Schema.Top> = S["Type"]
 

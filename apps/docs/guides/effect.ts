@@ -68,8 +68,9 @@ export const guide: Guide = {
           "- **A rasterizer.** `Png.Rasterizer` is one function, `rasterize(svg, { scale })`, to PNG bytes. " +
             "`Png.write` calls whichever is in context, here at `scale: 2`, and hands back exactly the bytes it " +
             "returned. A failure is a `PngError` with a `reason` and the `cause`.\n" +
-            "- **A solver.** `Solver.Solver` places a layout request (`nodes`, `edges`, a `direction`) and says " +
-            "what it supports in `capabilities`. `Diagram.draw` reads it from context for every graph it lays out. " +
+            "- **A solver.** `Solver.Solver` is handed the graph a layout engine gets, with the engine's name " +
+            "(`kind`) and its `spacing`, answers as an engine does, and says what it supports in `capabilities`. " +
+            "`Diagram.draw` reads it from context for every graph it lays out. " +
             "`effect-diagram/Elk` has ELK's (`Elk.layerElk`, `Elk.layerElkWorker`), with `elkjs` an optional peer.\n" +
             "- **ELK.** `Elk.layerElk` runs ELK in process and asks for nothing. `Elk.layerElkWorker` runs it " +
             "behind a worker and leaves `Elk.ElkWorker` in the program's requirements: the host's side, one " +

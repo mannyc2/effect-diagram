@@ -9,6 +9,7 @@ import * as Mix from "effect-diagram/Mix"
 import * as Move from "effect-diagram/Move"
 import * as Page from "effect-diagram/Page"
 import * as Pose from "effect-diagram/Pose"
+import type * as Position from "effect-diagram/Position"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
 import * as View from "effect-diagram/View"
@@ -127,6 +128,34 @@ layer(Page.layerOf(page))("Script.plan", (it) => {
       expect(codes(line)).toEqual(["script/unknown-word"])
       expect(line.problems[0]?.at).toBe("/1")
       expect(line.problems[0]?.message).toContain("happily")
+    }))
+
+  it.effect("a fact on a word said more than once lands on the use it names, by line or by place", () =>
+    Effect.gen(function*() {
+      const narration = [
+        { line: "L01", word: "copy", time: 3000 },
+        { line: "L02", word: "Copy", time: 6000 },
+        { line: "L02", word: "copy", time: 9000 }
+      ]
+      const press = Script.Pressed.make({ part: "copy" })
+      const on = (cue: Position.Cue) => Script.plan(Script.make([Script.onWord(cue, press)]), dot, rest, { narration })
+      const landed = (line: Effect.Success<ReturnType<typeof on>>) =>
+        Array.map(line.contacts, (c) => Duration.toMillis(c.time))
+      const second = yield* on({ line: "L02", word: "copy" })
+      // Case aside, line L02 says it twice: the first of them, and a Problem.
+      expect([landed(second), codes(second)]).toEqual([[6000], ["script/ambiguous-word"]])
+      expect(second.problems[0]?.expected).toEqual(["line L02, nth 1, at 6000 ms", "line L02, nth 2, at 9000 ms"])
+      const third = yield* on({ line: "L02", word: "copy", nth: 2 })
+      expect([landed(third), codes(third)]).toEqual([[9000], []])
+      const none = yield* on({ word: "copy", nth: 4 })
+      expect(codes(none)).toEqual(["script/unknown-word"])
+      expect(none.problems[0]?.message).toBe("The narration says copy 3 times, not 4.")
+      // The same as JSON, which an agent writes.
+      const read = Script.decode(Script.Fact)({
+        entries: [{ word: { line: "L01", word: "copy" }, fact: { _tag: "Pressed", part: "copy" } }]
+      })
+      const first = yield* Script.plan(Result.getOrThrow(read), dot, rest, { narration })
+      expect([landed(first), codes(first)]).toEqual([[3000], []])
     }))
 
   it.effect("a line seeks by replay: the same state at a time, whichever order it is asked", () =>

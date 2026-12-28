@@ -12,11 +12,14 @@ import * as Scope from "effect/Scope"
 import Bundled from "elkjs/lib/elk.bundled.js"
 import { vi } from "vitest"
 
-const request: Solver.LayoutRequest = {
+const request: Solver.Request = {
   kind: "layered",
+  spacing: { node: 32, rank: 48, edge: 16 },
   direction: "TB",
   nodes: [{ id: "a", width: 100, height: 50 }, { id: "b", width: 60, height: 30 }],
-  edges: [{ id: "ab", from: "a", to: "b" }]
+  edges: [{ id: "ab", from: "a", to: "b" }],
+  groups: [],
+  rules: []
 }
 
 /** What every in-process ELK inherits `terminateWorker` from. */
@@ -27,8 +30,8 @@ const spied = Effect.acquireRelease(
   (spy) => Effect.sync(() => spy.mockRestore())
 )
 
-/** Whether a solver is ELK's: only it keeps `PortConstraint`. */
-const isElk = (solver: typeof Solver.Solver.Service) => solver.capabilities.honours.has("PortConstraint")
+/** Whether a solver is ELK's: only it keeps `Port`, which some built-in engines do not. */
+const isElk = (solver: typeof Solver.Solver.Service) => solver.capabilities.honours.has("Port")
 
 /** A program ELK never suits: it fails under ELK and lays out under any other solver; `seen` is each solver it ran with. */
 const withoutElk = (seen: Array<typeof Solver.Solver.Service>) =>
@@ -53,7 +56,7 @@ describe("ELK's lifecycle", () => {
       const ended = yield* spied
       const scope = yield* Scope.make()
       const solver = yield* Effect.provide(Solver.Solver, yield* Layer.buildWithScope(Elk.layerElk, scope))
-      expect((yield* solver.solve(request)).nodes["b"]).toBeDefined()
+      expect((yield* solver.solve(request)).x[1]).toBeGreaterThan(0)
       expect(ended).not.toHaveBeenCalled()
       expect(Exit.isSuccess(yield* Effect.exit(Scope.close(scope, Exit.void)))).toBe(true)
       expect(ended).toHaveBeenCalledTimes(1)
@@ -85,7 +88,7 @@ describe("ELK's lifecycle", () => {
       const ended = yield* spied
       const seen: Array<typeof Solver.Solver.Service> = []
       const placed = yield* withoutElk(seen).pipe(Effect.withExecutionPlan(Elk.planElkThenBuiltin))
-      expect(placed.nodes["b"]).toBeDefined()
+      expect(placed.x[1]).toBeGreaterThan(0)
       expect(Array.map(seen, isElk)).toEqual([true, true, false])
       expect(seen[1]).not.toBe(seen[0])
       expect(ended).toHaveBeenCalledTimes(2)

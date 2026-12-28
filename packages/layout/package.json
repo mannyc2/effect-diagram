@@ -33,6 +33,11 @@
       "types": "./dist/Layout.d.ts",
       "default": "./dist/Layout.js"
     },
+    "./Solver": {
+      "@effect-diagram/source": "./src/Solver.ts",
+      "types": "./dist/Solver.d.ts",
+      "default": "./dist/Solver.js"
+    },
     "./Track": {
       "@effect-diagram/source": "./src/Track.ts",
       "types": "./dist/Track.d.ts",

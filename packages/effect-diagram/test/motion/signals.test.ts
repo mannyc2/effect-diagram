@@ -217,7 +217,7 @@ describe("A flight at deep zoom", () => {
         frame: { x: 349.95, y: 209.97, width: 0.1, height: 0.06 },
         padding: 0,
         duration: 1000,
-        easing: "linear",
+        curve: "linear",
         mode: "van-wijk-nuij"
       }
     ])

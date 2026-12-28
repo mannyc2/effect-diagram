@@ -186,7 +186,7 @@ describe("Motion with character", () => {
       targets: ["b"],
       duration: 100,
       preset: "wipe",
-      easing: "linear"
+      curve: "linear"
     }]).at(25)
     expect(holderOf(wiped, "b")?.clip).toEqual({ _tag: "Rect", x: 176, y: 76, width: 12, height: 48 })
     // The default draws a line from its start.
@@ -274,7 +274,7 @@ describe("Motion with character", () => {
       _tag: "Animate",
       targets: ["b"],
       duration: 200,
-      easing: "linear",
+      curve: "linear",
       keyframes: [{ pose: { x: 40 } }, { pose: { y: -20 }, opacity: 0.5 }]
     }])
     expect(holderOf(tl.at(50), "b")).toMatchObject({ id: "b~a0", pose: { x: 20 } })
@@ -288,7 +288,7 @@ describe("Motion with character", () => {
       _tag: "Animate",
       targets: ["line"],
       duration: 100,
-      easing: "linear",
+      curve: "linear",
       keyframes: [{ at: 0, trim: 0 }, { trim: 1 }]
     }])
     const half = markOf(drawn.at(50), "line")

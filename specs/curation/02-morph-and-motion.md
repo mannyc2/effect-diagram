@@ -515,12 +515,13 @@ export type Overwrite = "none" | "auto" | "all"
  */
 export declare namespace Position {
   export type Position =
-    | { readonly _tag: "AfterPrevious"; readonly offsetMs: number }
-    | { readonly _tag: "WithPrevious"; readonly offsetMs: number }
-    | { readonly _tag: "AtEnd"; readonly offsetMs: number }
-    | { readonly _tag: "AtLabel"; readonly label: string; readonly offsetMs: number }
-    | { readonly _tag: "Absolute"; readonly atMs: number }
+    | { readonly _tag: "After"; readonly offset?: number | undefined }
+    | { readonly _tag: "With"; readonly offset?: number | undefined }
+    | { readonly _tag: "AtEnd"; readonly offset?: number | undefined }
+    | { readonly _tag: "AtLabel"; readonly label: string; readonly offset?: number | undefined }
+    | { readonly _tag: "At"; readonly time: number }
     | { readonly _tag: "Percent"; readonly of: "previous" | "self"; readonly percent: number }
+    | { readonly _tag: "Cue"; readonly word: string; readonly offset?: number | undefined }
   export const after: (offset?: Duration.Input) => Position
   export const withPrev: (offset?: Duration.Input) => Position
   export const atEnd: (offset?: Duration.Input) => Position
@@ -529,6 +530,10 @@ export declare namespace Position {
   export const percent: (of: "previous" | "self", percent: number) => Position
   export const isPosition: (u: unknown) => u is Position
   export const PositionSchema: Schema.Codec<Position>
+  export type Cue =
+    | string
+    | { readonly line?: string | undefined; readonly word: string; readonly nth?: number | undefined }
+  export const CueSchema: Schema.Codec<Cue>
 }
 
 export interface Keyframe {
@@ -541,6 +546,7 @@ export interface Keyframe {
 }
 
 export interface NarrationCue {
+  readonly line?: string | undefined
   readonly word: string
   readonly at: Duration.Input
 }
@@ -738,7 +744,7 @@ export interface GenCursor {
   readonly at: (label: string, offset: Duration.Input, clip: Clip) => Clip
   readonly withPrev: (clip: Clip, offset?: Duration.Input) => Clip
   readonly overlap: (offset: Duration.Input, clip: Clip) => Clip
-  readonly onCue: (word: string, clip: Clip, offset?: Duration.Input) => Clip
+  readonly onCue: (word: Position.Cue, clip: Clip, offset?: Duration.Input) => Clip
   readonly all: (clips: ReadonlyArray<Clip>) => Clip
   readonly seq: (clips: ReadonlyArray<Clip>) => Clip
   readonly stagger: typeof stagger
@@ -948,7 +954,8 @@ stays a failure until it is built or the user strikes it.
 | `morph/Morph`   | `Match`                                                                                                                          | Named in the sheets outside the blocks      |
 | `morph/Morph`   | `BlendOptions`, `State`, `blendTransforms`, `poses`                                                                              | In no sheet: as built (M0–M5), not reviewed |
 | `motion/Motion` | `Curve`, `PosePreset`, `Preset`, `PresetName`, `Stagger`, `Start`, `Step`, `TimelineOptions`, `parallel`, `sequence`, `timeline` | Named in the sheets outside the blocks      |
-| `motion/Motion` | `Anchor`, `ClipSpec`, `KeyframeSpec`, `Spec`, `StaggerOptions`, `TargetSpec`, `fromSpec`, `windows`                              | In no sheet: as built (M0–M5), not reviewed |
+| `motion/Motion` | `KeyframeSpec`, `Spec`, `StaggerOptions`, `fromSpec`, `windows`                                                                  | In no sheet: as built (M0–M5), not reviewed |
+| `motion/Motion` | `StepSpec`                                                                                                                       | One language for timelines                  |
 | `motion/Player` | `TypeId`, `make`                                                                                                                 | Named in the sheets outside the blocks      |
 | `motion/Player` | `isPlayer`                                                                                                                       | In no sheet: as built (M0–M5), not reviewed |
 | `motion/Signal` | `Extrapolate`                                                                                                                    | Named in the sheets outside the blocks      |

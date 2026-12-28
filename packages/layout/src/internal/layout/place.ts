@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
+import * as Number from "effect/Number"
 import type * as Layout from "./layoutTypes.ts"
 
 type Graph = Layout.Graph
@@ -17,7 +18,7 @@ export type Pin = Extract<Rule, { readonly _tag: "Pin" }>
 export type GroupRule = Extract<Rule, { readonly _tag: "Group" }>
 
 /** A rule's variants, matched by tag (exhaustive); taken from the proxy once, here. */
-const { $match: matchRule } = /*#__PURE__*/ Data.taggedEnum<Rule>()
+const { $match: matchRule } = /*#__PURE__*/ Data.taggedEnum<Layout.Asked>()
 export { matchRule }
 
 /** The rule of one tag. */
@@ -267,20 +268,37 @@ export const portEnd = (box: Box, other: Box, side: Layout.Side | undefined, dir
   return [cx + (vx * w) / 2, cy + (vy * h) / 2, vx, vy]
 }
 
-/** What `Port` rules ask of a line's end: its side, and its place among the ends on that side. */
-interface Port {
-  readonly side: Layout.Side
-  readonly order: number | undefined
+/** The point `offset` px along a side of a box from its top or left, held to the side; its middle without one. */
+export const sidePoint = (
+  [cx, cy, w, h]: Box,
+  side: Layout.Side,
+  dir: Layout.Direction,
+  offset?: number
+): readonly [number, number] => {
+  const [vx, vy] = sideVector(side, dir)
+  const along = (length: number) =>
+    offset === undefined ? 0 : Number.clamp(offset, { minimum: 0, maximum: length }) - length / 2
+  return vx === 0 ? [cx + along(w), cy + (vy * h) / 2] : [cx + (vx * w) / 2, cy + along(h)]
 }
 
-/** What the graph's `Port` rules ask of each line's end, the last rule winning. */
-export const portsOf = (graph: Graph): (line: string, end: "from" | "to") => Port | undefined => {
+/** What `Port` rules ask of a line's end: its side, its place among the ends there, how far along, the port it shares. */
+export interface Port {
+  readonly side: Layout.Side
+  readonly order: number | undefined
+  readonly offset: number | undefined
+  readonly port: string | undefined
+  readonly free: boolean | undefined
+}
+
+/** What the graph's `Port` rules ask of each line's end, the last rule winning; a `free` one's too, when asked `all`. */
+export const portsOf = (graph: Graph, all = false): (line: string, end: "from" | "to") => Port | undefined => {
   const out = { from: new Map<string, Port>(), to: new Map<string, Port>() }
   for (const r of graph.rules) {
-    if (!isPort(r)) continue
+    if (!isPort(r) || (r.free === true && !all)) continue
     for (const id of targetIds(r.lines)) {
       for (const end of r.end === "both" ? ["from", "to"] as const : [r.end]) {
-        out[end].set(id, { side: r.side, order: r.order ?? out[end].get(id)?.order })
+        const { free, offset, order = out[end].get(id)?.order, port, side } = r
+        out[end].set(id, { side, order, offset, port, free })
       }
     }
   }

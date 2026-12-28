@@ -79,6 +79,10 @@ const assemble = (k: K, kept: boolean): Out => {
       if (why === undefined) out.unmet.push(r)
       else k.problems.push(why)
     }
+    // What the level's engine, or the solver in its stead, says of its own accord: once, though two levels say it.
+    for (const q of p.problems ?? []) {
+      if (!Array.some(k.problems, (o) => o.code === q.code && o.at === q.at)) k.problems.push(q)
+    }
     Array.forEach(l.graph.nodes, (node, i) => {
       const cx = P.v(p.x, i) + dx
       const cy = P.v(p.y, i) + dy
@@ -123,7 +127,7 @@ const assemble = (k: K, kept: boolean): Out => {
  * The whole moved to start at zero, unless it keeps its engine's frame (`keepsFrame`): a pin is in px from that
  * engine's origin, so nothing past the top or left edge (a box pinned there, a neighbour of one, a line's loop, a label)
  * moves what it placed; the placement says where it starts (`origin`). The drawing's frame takes what passes the edge
- * (`points.origin`), and a visual's graph its own (`Solver.Placed.frame`).
+ * (`points.origin`), and so does a visual's (`visualGraph`).
  */
 const normalise = (k: K, out: Out, kept: boolean): Placed & { readonly labels: Float64Array } => {
   const { G, X, Y, labels, routes } = out

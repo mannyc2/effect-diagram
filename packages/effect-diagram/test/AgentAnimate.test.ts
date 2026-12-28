@@ -52,7 +52,7 @@ layer(live)("Agent's animate verb", (it) => {
       const verbs = yield* client
       const answer = yield* verbs.animate({
         diagram,
-        motion: { clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }] },
+        motion: { steps: [{ _tag: "Emphasis", targets: ["nodes/check"], preset: "pulse", duration: 400 }] },
         as: "frames"
       })
       expect(answer.durationMs).toBeGreaterThanOrEqual(400)
@@ -88,24 +88,56 @@ layer(live)("Agent's animate verb", (it) => {
   it.effect("refuses both at once, a spec that is no Motion.SpecSchema, and a story whose patch is no patch", () =>
     Effect.gen(function*() {
       const verbs = yield* client
-      const both = yield* verbs.animate({ diagram, story: [], motion: { clips: [] } })
+      const both = yield* verbs.animate({ diagram, story: [], motion: { steps: [] } })
       expect(both.ok).toBe(false)
       expect(both.problems[0]?.code).toBe("wrong-value")
       // The spec is typed (Motion.SpecSchema): a request whose spec does not read is refused as it is read, and the
       // tool's answer says where.
-      expect(Exit.isFailure(decode({ diagram, motion: { clips: "no" } }))).toBe(true)
+      expect(Exit.isFailure(decode({ diagram, motion: { steps: "no" } }))).toBe(true)
       const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
       const lines = "flowchart\ncheck \"Check\""
       const [bad] = yield* Stream.runCollect(
-        yield* tools.handle("animate", { diagram: lines, motion: { clips: "no" } })
+        yield* tools.handle("animate", { diagram: lines, motion: { steps: "no" } })
       )
       expect(bad?.result).toMatchObject({
         ok: false,
-        problems: [{ code: "wrong-value", at: "/motion/clips" }]
+        problems: [{ code: "wrong-value", at: "/motion/steps" }]
       })
       const layer = yield* verbs.animate({ diagram, story: [{ _tag: "Layer", id: "x", model: { nodes: 1 } }] })
       expect(layer.ok).toBe(false)
       expect(layer.problems[0]?.at).toBe("/story")
+    }))
+
+  it.effect("refuses a spec with a key no step has, and names it as the error; one of the request's own is said beside", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      const animated = (request: object) =>
+        tools.handle("animate", { diagram: "flowchart\ncheck \"Check\"", ...request }).pipe(
+          Effect.flatMap(Stream.runCollect),
+          Effect.map((answers) => answers[0]?.result)
+        )
+      const hold = { _tag: "Hold", duration: 100 }
+      const late = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offsetMs: 500 } }] }
+      expect(yield* animated({ motion: late, fsp: 10 })).toMatchObject({
+        ok: false,
+        problems: [
+          { code: "unknown-field", severity: "warning", at: "/fsp" },
+          {
+            code: "unknown-field",
+            severity: "error",
+            at: "/motion/steps/1/start/offsetMs",
+            expected: ["_tag", "offset"]
+          }
+        ],
+        summary: expect.stringMatching(
+          /^nothing animated: 1 error, 1 warning \(first: unknown-field at \/motion\/steps/
+        )
+      })
+      expect(yield* animated({ motion: { steps: [hold] }, fsp: 10 })).toMatchObject({
+        ok: true,
+        durationMs: 100,
+        problems: [{ code: "unknown-field", severity: "warning", at: "/fsp" }]
+      })
     }))
 
   it.effect("a pulse previews mid-way too: keyframes at each clip's end and the middle of each that moves", () =>
@@ -113,7 +145,7 @@ layer(live)("Agent's animate verb", (it) => {
       const verbs = yield* client
       const answer = yield* verbs.animate({
         diagram,
-        motion: { clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }] },
+        motion: { steps: [{ _tag: "Emphasis", targets: ["nodes/check"], preset: "pulse", duration: 400 }] },
         as: "frames"
       })
       // The diagram shown at 0 (a window of no length), then the pulse from 0 to 400: its middle, 200, and its end.
@@ -128,7 +160,7 @@ layer(live)("Agent's animate verb", (it) => {
       expect(Array.map([120, 1e9, 0], (fps) => Exit.isSuccess(decode({ diagram, fps })))).toEqual([true, false, false])
       // Called with no request to read, a rate past the cap samples at 120: 49 looks over 400 ms, not 4 × 10⁸.
       const motion: Agent.AnimateParams["motion"] = {
-        clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }]
+        steps: [{ _tag: "Emphasis", targets: ["nodes/check"], preset: "pulse", duration: 400 }]
       }
       const capped = yield* Agent.animate({ diagram, motion, fps: 1e9 })
       expect(capped).toEqual({ ...(yield* Agent.animate({ diagram, motion, fps: 120 })), ref: capped.ref })
@@ -137,18 +169,10 @@ layer(live)("Agent's animate verb", (it) => {
   it.effect("refuses negative durations and delays cleanly without defecting", () =>
     Effect.gen(function*() {
       const badSpecs = [
-        { clips: [{ clip: { _tag: "Hold" as const, duration: -100 } }] },
-        { clips: [{ clip: { _tag: "Reveal" as const, target: "nodes/check", duration: 200, stagger: -50 } }] },
-        {
-          clips: [{
-            clip: {
-              _tag: "Stagger" as const,
-              each: -20,
-              clips: [{ _tag: "Hold" as const, duration: 100 }]
-            }
-          }]
-        },
-        { clips: [], narration: [{ word: "go", time: -10 }] }
+        { steps: [{ _tag: "Hold" as const, duration: -100 }] },
+        { steps: [{ _tag: "Reveal" as const, targets: ["nodes/check"], duration: 200, stagger: -50 }] },
+        { steps: [{ _tag: "Parallel" as const, stagger: -20, steps: [{ _tag: "Hold" as const, duration: 100 }] }] },
+        { steps: [], narration: [{ word: "go", time: -10 }] }
       ]
       for (const motion of badSpecs) {
         // Schema decode rejects negative durations/delays cleanly.
@@ -157,14 +181,14 @@ layer(live)("Agent's animate verb", (it) => {
       // Calling Agent.animate directly (bypassing schema decode) returns a refused AnimateResult, never a defect.
       const negDuration = yield* Agent.animate({
         diagram,
-        motion: { clips: [{ clip: { _tag: "Hold", duration: -100 } }] }
+        motion: { steps: [{ _tag: "Hold", duration: -100 }] }
       })
       expect(negDuration.ok).toBe(false)
       expect(negDuration.problems.length).toBeGreaterThan(0)
       expect(negDuration.problems[0]?.code).toBe("wrong-value")
       const negStagger = yield* Agent.animate({
         diagram,
-        motion: { clips: [{ clip: { _tag: "Reveal", target: "nodes/check", duration: 200, stagger: -50 } }] }
+        motion: { steps: [{ _tag: "Reveal", targets: ["nodes/check"], duration: 200, stagger: -50 }] }
       })
       expect(negStagger.ok).toBe(false)
       expect(negStagger.problems[0]?.code).toBe("wrong-value")

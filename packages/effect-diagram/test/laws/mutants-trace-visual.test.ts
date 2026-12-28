@@ -68,11 +68,10 @@ vi.mock(import("@effect-diagram/scene/Visual"), async (importOriginal) => {
   const Effect = await import("effect/Effect")
   const Order = await import("effect/Order")
   const String = await import("effect/String")
-  const { LayoutError } = await import("@effect-diagram/scene/Solver")
   const Scene = await import("@effect-diagram/scene/Scene")
   type Prepared = Visual.PreparedVisual
   const relabel = (e: Solver.LayoutError, change: Partial<Pick<typeof e, "reason" | "owners">>) =>
-    new LayoutError({
+    new real.LayoutError({
       reason: change.reason ?? e.reason,
       node: e.node,
       dimensions: e.dimensions,

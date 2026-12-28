@@ -25,10 +25,20 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A board's view sends one message, `Said`.** A press, a move, a key, a wheel or a pinch goes from the page straight
   to the board, so Effect UI's log and a replay of it no longer hold them. `Board.makeRecorded` keeps what a board was
   told and showed.
+- **A layout solver is handed the graph an engine gets, and answers as an engine does.** `Solver.Request` is a
+  `Layout.Graph` with a `kind` and its `spacing`, and `Solver.Placed` is `Layout.Placed`, for `LayoutRequest`, `LayoutNode`,
+  `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
+  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours.
+  Drawings under ELK change.
 - `Svg.elements(scene)` is the drawing as a tree of SVG elements, for `Svg.describeMark`, `writeNode` and eight names
   beside them.
 - The command's failures are one, `CliFailure { code, message, cause }`, for `Cli.ConfigFileError`, `Cli.RenderError`
   and their twelve reasons.
+- **A timeline has one language, its steps.** A clip is a step made by a constructor, and `Motion.Spec` is
+  `{ steps: [...] }`, for `{ clips: [{ clip, position }] }`. `easing` is `curve`, a position's tags are a step's `start`'s,
+  and `Along`'s `mark` is `targets`. Two steps that write one property of one mark at once replace each other, and the
+  timeline says so, unless told to add up; one after the other they add up, as before. `Motion.SpecSchema`
+  refuses a key no step has, so that a name of 3.0 left in a stored spec is refused, not left out.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 
@@ -50,6 +60,14 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
+- A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
+  every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
+  `Parallel` or a `Sequence` with a `name` has a window in `Motion.windows` and a `Started` event of its own.
+- A cue can say which use of a repeated word it means: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
+  same in `Script.onWord` and a film's JSON. `Motion.withNarration` takes the `line` a word is in. A word said more than
+  once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
+- `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
+  through their numbers. So a look's own shapes and line ends may use them.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
@@ -135,6 +153,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - Of two `Gap` rules between the same two things, the larger holds on a pie as on a kanban.
 - The `grid` engine never ended when a part had its group's name.
 - An xychart's longest axis label was cut at the drawing's edge.
+- Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
+  its places, and a group had no room for its caption.
+- Under ELK a line's label was put in the drawing's corner, with no room for it between the parts, and ELK was not told
+  how far apart lines go. A line that ends at a group, with a side asked for that end (as every line of an architecture
+  diagram has), failed the whole drawing.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
 - **A label beside a clipped shape keeps its colour.** The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground: `Scene.legible` painted white words on a white canvas, and `Scene.lint` said they
@@ -145,6 +168,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
 - A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once.
 - `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.
+- In a timeline, a clip with a position of its own inside `Motion.all` or `Motion.stagger` was placed as if it had none,
+  and what a flash, a circle or a camera's reset acts on depended on the order in which clips were written.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.
 - A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.

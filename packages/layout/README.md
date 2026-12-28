@@ -18,6 +18,7 @@ bun add @effect-diagram/layout@beta effect
 ## Entries
 
 - `@effect-diagram/layout/Layout`
+- `@effect-diagram/layout/Solver`: the interface of a layout solver, and the errors one fails with
 - `@effect-diagram/layout/Track`
 - `@effect-diagram/layout/Elk`: ELK (elkjs) as a layout solver, in process or behind a worker the host makes
 

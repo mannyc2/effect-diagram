@@ -207,7 +207,7 @@ describe("AgUi's animate", () => {
 
   it.effect("a failing animate: refused, with no animation; the model breaking next ends the run with RUN_ERROR", () =>
     Effect.gen(function*() {
-      const params = { diagram, story: [], motion: { clips: [] } }
+      const params = { diagram, story: [], motion: { steps: [] } }
       const events = yield* runOver([
         [{ type: "tool-call", id: "call-1", name: "animate", params }, finish("tool-calls")],
         [{ type: "error", error: "the model broke" }]

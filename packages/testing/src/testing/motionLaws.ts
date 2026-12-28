@@ -1,7 +1,7 @@
 /**
  * The motion laws: a camera that shrinks a type's text past reading is reported (`cameraText`), and with less motion
  * asked for, an edit's transition cuts or cross-fades and slides nothing (`reducedCuts`), played on the TestClock.
- * And the temporal algebra's own (spec 03 §4), over values drawn from a Schema with no diagram: `AfterPrevious` is
+ * And the temporal algebra's own (spec 03 §4), over values drawn from a Schema with no diagram: `After` is
  * associative (`afterPreviousAssociative`), frames are exact and half-open at every rate (`frameExactBoundaries`),
  * overlapping clips on one channel say so (`noSilentOverlap`), signals map and extrapolate as their modes say
  * (`extrapolationModes`), a paint-only signal is laid out once (`paintOnlySignalsPrepareOnce`), a player plays,
@@ -303,7 +303,7 @@ const said = (windows: ReadonlyArray<Window>): string => Array.join(Array.map(wi
 const HopsArbitrary = /*#__PURE__*/ Arbitrary.schema(Hops)
 
 /**
- * `AfterPrevious` is associative, negative offsets too: three holds, the second and third each `o` and `p` ms into
+ * `After` is associative, negative offsets too: three holds, the second and third each `o` and `p` ms into
  * the end of the one before (`m.overlap`; a negative overlap is a gap), are placed alike grouped to the left
  * (`seq([seq([a, b]), c])`), to the right (`seq([a, seq([b, c])])`) or not at all.
  */

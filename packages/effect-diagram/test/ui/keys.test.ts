@@ -22,7 +22,7 @@ import { TestHost } from "effect/ui/testing"
 import { inputsOf } from "./inputs.ts"
 
 /** A plugin that takes Control or Command with `c`, and lays over the board fields and what is none. */
-const pluginOf = (heard: Array<string>): BoardView.BoardPlugin<KanbanModel> => ({
+const pluginOf = (heard: Array<string>): BoardView.BoardPlugin => ({
   id: "says",
   chord: (key) => key === "c" ? Effect.succeed("Said.") : undefined,
   overlay: (h) =>
@@ -47,7 +47,7 @@ const boardOf = (width: number) =>
  * The kanban's board in a page that listens for keys around it, with `within` over it: `press` gives what became of a
  * key, and who heard it.
  */
-const shown = Effect.fnUntraced(function*(within?: BoardView.BoardPlugin<KanbanModel>["overlay"]) {
+const shown = Effect.fnUntraced(function*(within?: BoardView.BoardPlugin["overlay"]) {
   const { adapter, given } = yield* boardOf(640)
   const heard: Array<string> = []
   const plugins = [pluginOf(heard), { id: "within", overlay: within }]

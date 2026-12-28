@@ -9,10 +9,10 @@ import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { Html } from "effect/ui/html"
-import { isDragging } from "../../../internal/stage/stageTypes.ts"
+import { isDragging, type ViewAdapter } from "../../../internal/stage/stageTypes.ts"
 import { boxesOf } from "../../drawing/parts.ts"
 import type { BoardPlugin } from "../definition.ts"
-import { seenOf, type Viewed } from "../seen.ts"
+import { seenOf } from "../seen.ts"
 import { isBoxed, overScene } from "./layer.ts"
 
 /**
@@ -73,7 +73,7 @@ const GUIDE = "stroke:var(--ed-accent,#3764cd);stroke-width:1;vector-effect:non-
 
 // One for every call, so `snapGuides()` again is the same plugin to `BoardView.make`'s memo. The board's view draws it
 // again at each change of the board, so it reads the board as it stands.
-const overlay = <Msg>(h: Html.H<Msg>, adapter: Viewed) => {
+const overlay = <Msg>(h: Html.H<Msg>, adapter: ViewAdapter) => {
   const seen = seenOf(adapter)
   const drag = seen.state.interaction
   const guides = isDragging(drag) ? guidesOf(drag.preview.scene, drag.part, seen.state.camera.zoom) : []
@@ -95,4 +95,4 @@ const overlay = <Msg>(h: Html.H<Msg>, adapter: Viewed) => {
  * Guide lines over the board while a drag's preview lines the held part up with another part.
  * @stability experimental
  */
-export const snapGuides = <M>(): BoardPlugin<M> => ({ id: "snapGuides", overlay })
+export const snapGuides = (): BoardPlugin => ({ id: "snapGuides", overlay })

@@ -37,9 +37,9 @@ import { Locator, TestHost } from "effect/ui/testing"
 import * as Board from "../Board.ts"
 import * as BoardView from "../BoardView.ts"
 import { toScene, viewportOf } from "../internal/board/space.ts"
+import type { ViewAdapter } from "../internal/stage/stageTypes.ts"
 import { BoardViewMessage, BoardViewProps } from "./board/definition.ts"
 import { TakeInput, telling } from "./board/gestures.ts"
-import type { Viewed } from "./board/seen.ts"
 import * as Hands from "./hands.ts"
 import { memo } from "./memo.ts"
 
@@ -191,8 +191,8 @@ const styleAt = <M>(page: Page, s: Board.State<M>, at: Scene.Point): string | un
   })
 
 /** Adapters that hear what a view tells them as late as `late` says then, ms on the TestClock: one for each given. */
-const hearingLate = (late: () => number): (adapter: Viewed) => Viewed => {
-  const known = new WeakMap<Viewed, Viewed>()
+const hearingLate = (late: () => number): (adapter: ViewAdapter) => ViewAdapter => {
+  const known = new WeakMap<ViewAdapter, ViewAdapter>()
   return (adapter) =>
     memo(known, adapter, () => ({
       ...adapter,
@@ -209,7 +209,7 @@ const hearingLate = (late: () => number): (adapter: Viewed) => Viewed => {
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
 (
   model: M,
-  options?: Board.Options<M> & BoardView.Options<M>
+  options?: Board.Options<M> & BoardView.Options<Board.ViewAdapter<M>>
 ): Effect.Effect<
   TestBoard<M>,
   Play.StepError,

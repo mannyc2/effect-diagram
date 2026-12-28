@@ -224,6 +224,8 @@ export interface Preview<A> {
   readonly epoch: number
   readonly matchId: string
   readonly choice: Option.Option<A>
+  /** What a drop lands on in words: its place's own (`Words.label`), else the target's `labelOf`; `""` for none. */
+  readonly label: string
   /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */
   readonly shown: Option.Option<A>
   /** The shown state follows the pointer (a `vary`, a `between`'s blend): no branch transition. */
@@ -299,7 +301,7 @@ export const target: <S, R = never, E = never>(options: {
   readonly labelOf?: ((action: S) => string) | undefined
 }) => Target<S, S, R, E>
 
-/** The words a state goes by, where the target's own (`keyOf`, `labelOf`) would not do. */
+/** The words a state goes by: a key where the target gives none (`keyOf`), and a label said before its `labelOf`. */
 export interface Words {
   readonly key?: string | undefined
   readonly label?: string | undefined
@@ -389,6 +391,8 @@ export const start: {
   ): Effect.Effect<Session<S, A>, never, Scope.Scope | R>
 }
 export const reach: <S, A>(spec: Spec<S, A>, target?: Pick<Target<S, A>, "keyOf">) => ReadonlyArray<A>
+/** Whether a spec holds a `vary`: its numbers between the steps `reach` lists lead somewhere too. */
+export const varies: <S, A>(spec: Spec<S, A>) => boolean
 export const transitions: <S, A>(
   spec: Spec<S, A>
 ) => {
@@ -598,8 +602,8 @@ export type AcceptResult = { readonly _tag: "Accept" } | { readonly _tag: "Rejec
 
 /**
  * What a board and a stage say aloud (M2, spec 04 §3.3): each reads the page's optionally as it is made, under the
- * keys `"selection"`, `"drag"` and `"zoom"`. Given none, a board speaks through its own (`layerRef`), which its view's
- * live region shows (`ViewAdapter.changes`), and a stage says nothing.
+ * keys `"selection"`, `"drag"` and `"zoom"`. Given none, each speaks through its own (`layerRef`), which its view's
+ * live region shows (`ViewAdapter.changes`).
  */
 export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
   readonly announce: (
@@ -644,6 +648,8 @@ export declare namespace Stage {
     /** Where `A` is used: a view draws a drag's preview from it. */
     readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
     readonly frames: Stream.Stream<Scene.Scene>
+    /** What `BoardView.make(stage)` reads (4.0): a stage goes on a page as a board does. */
+    readonly viewAdapter: ViewAdapter<S>
     readonly input: (event: Input) => Effect.Effect<void>
     /** A drag in hand is rebased onto the new state (`Session.rebase`, regenerating). */
     readonly setState: (next: S) => Effect.Effect<void>
@@ -660,6 +666,52 @@ export declare namespace Stage {
      * it: spec 04 §3.3 gives no rule by which a tool's active path changes what the stage does, so none does.
      */
     readonly tools?: ReadonlyArray<Tool> | undefined
+  }
+  /** A part's size as the page measured it, in CSS px. */
+  export type Size = Partial<Scene.Size>
+  /** A live drawing as its view draws it at a moment: a `Board.State` is one. */
+  export interface Viewed<out M = unknown> {
+    /** A board's model, or a stage's state: one drawn as the last can still move other parts. */
+    readonly model: M
+    readonly scene: Scene.Scene
+    readonly camera: Camera.Camera
+    /** What the camera centres: the scene's box unless given. A stage's is of no size (its camera's own reading). */
+    readonly viewport?: Scene.Size | undefined
+    readonly interaction: Interaction<unknown>
+    /** The parts ringed: a board's selection, the part a stage's keys are on. */
+    readonly selection: ReadonlyArray<string>
+    readonly width: number | undefined
+    readonly look?: Look.Look | undefined
+  }
+  /**
+   * The view's contract, a board's and a stage's alike (`PAT-19`: no `WeakMap`s; passes the Wrapping Law): all that
+   * `BoardView` and its plugins read, and what is drawn (`M`), for a plugin that reads it. `Board.ViewAdapter<M>` adds
+   * what only a board has (4.0; before, it was the board's alone, with a `pin` no view read, and a page wrote its
+   * stage's pointer, touch, wheel, keys, focus and live region itself).
+   */
+  export interface ViewAdapter<out M = unknown> {
+    readonly state: { readonly value: Viewed<M> }
+    readonly onScreen: () => Scene.Scene
+    readonly dispatch: (input: Input) => Effect.Effect<void>
+    readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>
+    readonly moves: (part: string) => boolean
+    /**
+     * What stays lit while a part is picked, by key, the rest drawn faint: what a board's model ties to it
+     * (`GraphView.tied`). Absent, a pick dims nothing, as on a stage.
+     */
+    readonly tied?: ((part: string) => ReadonlyArray<string>) | undefined
+    readonly shown: () => Option.Option<Scene.Scene>
+    /**
+     * Every change of the state, every frame and every picture a film shows, from when it is read: a view redraws.
+     * Where the page gives no `A11y.Announcer`, the words too: `BoardView` hears them through `Heard` (M2).
+     */
+    readonly changes: Stream.Stream<unknown>
+    /** Every form it stands at, each from its width: what a view given no width draws. */
+    readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+    /** The camera, which a view's plugin reads and sets, as a minimap's press does. */
+    readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+    /** `CameraOptions.wheelBehavior` as given, `undefined` where none was: which wheels a view forwards. */
+    readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
   }
   export const isStage: (u: unknown) => u is Stage<unknown, unknown>
   /**
@@ -730,33 +782,11 @@ export interface Snapshot<M> {
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
-/**
- * Public view contract (`PAT-19` — eliminates `board.ts:64-66,113` `WeakMap`s; passes Wrapping Law!). Beyond the
- * first five members, what `BoardView` already reads: the scene on screen, whether a part moves, `pin`, a film's
- * picture. M2 may add members a view needs; it added `changes`, `forms`, `camera` and `wheelBehavior`, which name no
- * model.
- */
-export interface ViewAdapter<M> {
+/** The view's contract of a board: what every live drawing's view reads (`Stage.ViewAdapter`), and what only a board has. */
+export interface ViewAdapter<M> extends Stage.ViewAdapter<M> {
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
   readonly frames: Stream.Stream<Scene.Scene>
-  readonly onScreen: () => Scene.Scene
-  readonly dispatch: (input: Input) => Effect.Effect<void>
-  readonly resize: (width: number, sizes?: Readonly<Record<string, Partial<Scene.Size>>>) => Effect.Effect<void>
   readonly snapshot: Effect.Effect<Snapshot<M>>
-  readonly moves: (part: string) => boolean
-  readonly pin: boolean
-  readonly shown: () => Option.Option<Scene.Scene>
-  /**
-   * Every change of the state, every frame and every picture a film shows, from when it is read: a view redraws. Where
-   * the page gives no `A11y.Announcer`, the board's words too: `BoardView` hears them through `Heard` (M2).
-   */
-  readonly changes: Stream.Stream<unknown>
-  /** Every form for the model and look the board stands at, each from its width: what a view given no width draws. */
-  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
-  /** The board's camera (`Board.camera`), which a view's plugin reads and sets, as a minimap's press does. */
-  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
-  /** `Options.camera.wheelBehavior` as given, `undefined` where none was: which wheels a view forwards to the board. */
-  readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
 }
 
 export interface Options<M, R = never> {
@@ -879,26 +909,31 @@ interface BoardDoc<M> {
 // ── Open Tree-Shakeable `effect/ui` Plugins (`@effect-diagram/board/BoardView`, experimental) ──
 
 /**
- * Generic in `M` with generic makers: the adapter's state is invariant, so a `BoardPlugin<unknown>` fits no board.
- * `chord` (M2, for `copy`): what Control or Command with a key does on the board, the words the live region says once
- * it is done, or none where the plugin leaves that key; the first plugin that takes a key runs it.
+ * Generic in the adapter it reads (4.0; before, in the board's model, with generic makers): one that reads no model is
+ * a plain `BoardPlugin`, which fits a board of any model and a stage; a page's own that reads what is drawn is a
+ * `BoardPlugin<Stage.ViewAdapter<M>>`, over a board of that model or a stage of that state. `chord` (M2, for `copy`): what Control or Command with a key does on the board,
+ * the words the live region says once it is done, or none where the plugin leaves that key; the first plugin that takes
+ * a key runs it.
  */
-export interface BoardPlugin<M> {
+export interface BoardPlugin<A extends Stage.ViewAdapter = Stage.ViewAdapter> {
   readonly id: string
-  readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
-  readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: ViewAdapter<M>) => View.Content<Msg>) | undefined
+  readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: A) => View.Content<Msg>) | undefined
+  readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: A) => View.Content<Msg>) | undefined
   readonly chord?:
-    | ((key: string, adapter: ViewAdapter<M>, scheme: Look.Scheme | undefined) => Effect.Effect<string> | undefined)
+    | ((key: string, adapter: A, scheme: Look.Scheme | undefined) => Effect.Effect<string> | undefined)
     | undefined
 }
 export declare namespace BoardView {
-  /** A function of the parent's `h`: an Effect UI component is declared from it (`Component.Call`). */
-  export const make: <M>(
-    board: Board<M> | ViewAdapter<M>,
+  /**
+   * A function of the parent's `h`: an Effect UI component is declared from it (`Component.Call`). A board or a stage
+   * is read as its `viewAdapter`.
+   */
+  export const make: <A extends Stage.ViewAdapter>(
+    board: { readonly viewAdapter: A } | A,
     options?: {
       readonly scheme?: Look.Scheme | undefined
       readonly label?: string | undefined
-      readonly plugins?: ReadonlyArray<BoardPlugin<M>> | undefined
+      readonly plugins?: ReadonlyArray<BoardPlugin<A>> | undefined
       readonly key?: string | undefined
     }
   ) => <Msg>(h: Html.H<Msg>) => View.Content<Msg>
@@ -913,7 +948,7 @@ export declare namespace BoardView {
      * view's middle, or goes back to 1, and the board says each zoom (`A11y`: the page's announcer, else the view's
      * live region).
      */
-    readonly zoomHud: <M>() => BoardPlugin<M>
+    readonly zoomHud: () => BoardPlugin
     /**
      * The whole scene on screen small in the board's corner, each part that is a box drawn as one (no line and none of
      * the scene's furniture), with the rectangle of the scene the board's camera shows: the view's corners read back
@@ -921,25 +956,25 @@ export declare namespace BoardView {
      * on that point, its zoom and turn kept (`ViewAdapter.camera`, M2's member); it takes its own pointer, so the
      * board takes none of it, and leaves the camera still while a part is held, as the board's own camera input does.
      */
-    readonly minimap: <M>() => BoardPlugin<M>
+    readonly minimap: () => BoardPlugin
     /**
      * While a drag's preview lines the held part up with another part, a guide line over the board where they line
      * up, read from the preview's scene alone: the held part's box against each other part's that is a box and not
      * inside it. An alignment is an edge or a centre of each, across or down, equal within 0.5 screen px (0.5 / zoom
      * in the scene's units). Each line once, at the other part's line, running over every box that lines up on it.
      */
-    readonly snapGuides: <M>() => BoardPlugin<M>
+    readonly snapGuides: () => BoardPlugin
     /**
      * `Motion.build` played from mount, `hold` ms (M2) between parts; a reader's press, or a change of what the board
      * selects or holds, ends it.
      */
-    readonly build: <M>(options?: Motion.BuildOptions & { readonly hold?: number | undefined }) => BoardPlugin<M>
-    readonly cards: <M>(
+    readonly build: (options?: Motion.BuildOptions & { readonly hold?: number | undefined }) => BoardPlugin
+    readonly cards: (
       render: <Msg>(part: string, h: Html.H<Msg>) => Option.Option<View.Content<Msg>>
-    ) => BoardPlugin<M>
-    readonly copy: <M>(
+    ) => BoardPlugin
+    readonly copy: (
       png: (scene: Scene.Scene, options: Png.WriteOptions) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
-    ) => BoardPlugin<M>
+    ) => BoardPlugin
   }
 }
 

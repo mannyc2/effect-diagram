@@ -138,7 +138,8 @@ export const guide: Guide = {
             "- `cards(card)`: a page's own component drawn over a part, and measured so the layout makes room.\n" +
             "- `copy(png)`: Control or Command with C copies the picture, as the PNG the function given makes.\n\n" +
             "A plugin of your own is a `BoardView.BoardPlugin`: what it draws over the board, what it adds to the " +
-            "toolbar, and what Control or Command with a key does."
+            "toolbar, and what Control or Command with a key does. One that reads the model says which, " +
+            "`BoardView.BoardPlugin<Board.ViewAdapter<Flowchart>>`, and reads it at `adapter.state.value.model`."
         ),
         note(
           "view-width",

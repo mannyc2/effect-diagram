@@ -3,16 +3,18 @@
  * `S` a `Drag.Target` draws, a camera, a mailbox of inputs read in order, the page's tools beside it, and a player for
  * clips; no diagram. A press holds the part under it and starts its drag; the moves show the drag's previews; a release
  * lands the drop's action through `Target.apply`; a cancel or Escape puts the state back. Declarations only (see
- * `./drag.ts`). The board (`./board.ts`) shares its input, its camera options, its tools and its interaction.
+ * `./drag.ts`). The board (`./board.ts`) shares its input, its camera options, its tools, its interaction and its view.
  *
  * Not frozen here, kept as `v2/p4-board` has it: the `ToolState` module (the chart, `stay`/`enter`/`exit`, the board's
  * `pointer` chart), whose `tool(root, context)` makes the `Tool` these options take.
  */
 import type * as Camera from "effect-diagram/Camera"
+import type * as Look from "effect-diagram/Look"
 import type * as Motion from "effect-diagram/Motion"
 import type * as Scene from "effect-diagram/Scene"
 import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
+import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
@@ -93,6 +95,74 @@ export type Interaction<A> =
   | { readonly _tag: "Hover"; readonly part: string }
   | { readonly _tag: "Dragging"; readonly part: string; readonly preview: Drag.Preview<A> }
 
+/** A part's size as the page measured it, in CSS px. */
+export type Size = Partial<Scene.Size>
+
+/** A live drawing as its view draws it at a moment: a board's `State` is one. */
+export interface Viewed<out M = unknown> {
+  /**
+   * What it draws: a board's model, or a stage's state. Why (4.0): a state drawn as the one before it was can still move
+   * other parts, and a view compares what it saw with what it sees.
+   */
+  readonly model: M
+  /** The drawing at rest: a drag's previews and a change's frames show over it. */
+  readonly scene: Scene.Scene
+  readonly camera: Camera.Camera
+  /** The viewport the camera centres: the scene's box unless given. Why (4.0): a stage's camera is read over none. */
+  readonly viewport?: Scene.Size | undefined
+  readonly interaction: Interaction<unknown>
+  /** The parts ringed as chosen: a board's selection, or the part a stage's keys are on. */
+  readonly selection: ReadonlyArray<string>
+  /** The room it is drawn in, in CSS px; none until its view has measured one. */
+  readonly width: number | undefined
+  readonly look?: Look.Look | undefined
+}
+
+/**
+ * What a view reads of a live drawing and tells it, as a public field (no `WeakMap`, no door into its internals). Why
+ * the stage's and not the board's alone (4.0): nothing in it names a model but a board's own additions (`./board.ts`),
+ * and with it `BoardView` puts a stage on a page, where each page over its own state wrote the pointer, the touch, the
+ * wheel, the keys, the focus and the live region itself.
+ */
+export interface ViewAdapter<out M = unknown> {
+  readonly state: { readonly value: Viewed<M> }
+  /** The scene on screen: the last frame shown. Plain, for a view's render. */
+  readonly onScreen: () => Scene.Scene
+  readonly dispatch: (input: Input) => Effect.Effect<void>
+  readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>
+  /** Whether the part keyed `part` moves, pressed at its centre. Plain. */
+  readonly moves: (part: string) => boolean
+  /**
+   * What stays lit while a part is picked, by key, the rest drawn faint: what a board's model ties to it
+   * (`GraphView.tied`). Absent, a pick dims nothing, as on a stage.
+   */
+  readonly tied?: ((part: string) => ReadonlyArray<string>) | undefined
+  /** The picture a film shows over the drawing (`Board.host`); none until one is shown. Plain. */
+  readonly shown: () => Option.Option<Scene.Scene>
+  /**
+   * Every change of the state, every frame, and every picture a film shows over it, from when it is read. Why (M2):
+   * `BoardView`'s `UiAtom` family reads it again at each, in place of v1's change counter. Where the page gives no
+   * `A11y.Announcer`, its words come on it too, each `A11y.Announcement` its own voice makes: `BoardView` hears them
+   * through `Heard`, and its live region shows them (M2, spec 04 §3.3's one voice).
+   */
+  readonly changes: Stream.Stream<unknown>
+  /**
+   * Its every form, each from the width it starts at: what a view given no width draws until it measures its box
+   * (M2). Drawn where the document changes, not on the read; none once it has a width. Why (M2): a draw may wait (a
+   * text measure that suspends), which a plain read cannot, and a board with a width draws the one form its scene is.
+   * Plain, for a view's render.
+   */
+  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+  /** The camera: where a view looks, read and set by a plugin, as a minimap's press does (M2). */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  /**
+   * What a wheel does as the page gave it (`CameraOptions.wheelBehavior`), `undefined` where it gave none. Why (M2): a
+   * view gives it only the wheels the page meant for it: every wheel where "zoom" or "pan", none where "none", and
+   * where it is not given only Control or Command with the wheel, so an embedded drawing never takes the page's scroll.
+   */
+  readonly wheelBehavior: CameraOptions["wheelBehavior"]
+}
+
 /** A live stage; it lives as long as the scope it was made in. */
 export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: TypeId
@@ -105,6 +175,8 @@ export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspecta
   readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
   /** Every scene shown from when it is read: the drag's previews, the drawn states, a clip's frames. */
   readonly frames: Stream.Stream<Scene.Scene>
+  /** What `BoardView.make(stage)` reads: a stage goes on a page as a board does (4.0). */
+  readonly viewAdapter: ViewAdapter<S>
   /** An input, handled after those before it; it completes once handled. */
   readonly input: (event: Input) => Effect.Effect<void>
   /** A new state, drawn and shown; a drag in hand is rebased onto it (`Session.rebase`, regenerating). */

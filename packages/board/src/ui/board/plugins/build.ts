@@ -13,13 +13,12 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import { Component, UiSchema, View } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
-import type * as Board from "../../../Board.ts"
-import { isDragging } from "../../../internal/stage/stageTypes.ts"
+import { isDragging, type Viewed } from "../../../internal/stage/stageTypes.ts"
 import { svgOf, UNMARKED } from "../../drawing/marks.ts"
 import { memo } from "../../memo.ts"
 import type { BoardPlugin } from "../definition.ts"
 import { transformOf } from "../plane.ts"
-import { Seen, ViewedSchema } from "../seen.ts"
+import { AdapterSchema, Seen } from "../seen.ts"
 
 /**
  * How a build plays: `Motion.build`'s order, step and preset, and a rest between parts.
@@ -33,7 +32,7 @@ export interface BuildOptions extends Motion.BuildOptions {
 type Walk = (scene: Scene.Scene) => Motion.Timeline
 
 /** What the board selects or holds, as the build last read it: a change of it ends the build. */
-const heldOf = (s: Board.State<unknown>): string =>
+const heldOf = (s: Viewed): string =>
   isDragging(s.interaction) ? `held:${s.interaction.part}` : `selected:${Array.join(s.selection, "\u0000")}`
 
 /** While the build plays, the board's own drawing under it hides: a cover stands in its plane. */
@@ -56,7 +55,7 @@ const isWalk = (u: unknown): u is Walk => Predicate.isFunction(u)
 const BuildDef = /*#__PURE__*/ Html.component({
   name: "BoardBuild",
   props: /*#__PURE__*/ Schema.Struct({
-    adapter: ViewedSchema,
+    adapter: AdapterSchema,
     walk: /*#__PURE__*/ Schema.declare(isWalk, { expected: "a build's timeline" })
   }),
   /**
@@ -136,7 +135,7 @@ export const Build = /*#__PURE__*/ Component.provide(
  * given) in `order`, held `hold` ms between parts; a reader's press, or a key that selects or picks up, ends it.
  * @stability experimental
  */
-export const build = <M>(options?: BuildOptions): BoardPlugin<M> => {
+export const build = (options?: BuildOptions): BoardPlugin => {
   // Benign memo (PAT-19): a pure function of its key, the scene, for this build's options.
   const walks = new WeakMap<Scene.Scene, Motion.Timeline>()
   const hold = options?.hold ?? 0

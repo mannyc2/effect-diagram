@@ -503,7 +503,52 @@ it is.
 - **A `Figure`** asks the window of its own element for a `ResizeObserver`. In a browser that is the global one, as
   before. A test that gives a simulated page an observer of its own puts it on `document.defaultView`, which there need
   not be `globalThis`.
+- **A stage goes on a page as a board does**: `BoardView.make(stage, options)`. Before, a page over its own state turned
+  each pointer, touch, wheel and key into a `Stage.Input` itself, and drew the scene, the ring and the live region.
+
+  ```ts
+  // `stage` is what `Stage.make({ state, target })` gives; `view(h)` places it in a parent's view.
+  const view = BoardView.make(stage, { label: "Two shelves of books", plugins: [BoardView.plugins.zoomHud()] })
+  ```
+
+  A stage with no `A11y.Announcer` in context says its steps in its view's live region. It said nothing. `TestBoard`
+  drives a board's view only: test a stage by its `input`.
+- **A plugin that reads no model has no type argument.** `BoardView.BoardPlugin` fits a board of any model and a stage,
+  and so do the six in `BoardView.plugins`. One of your own that reads what is drawn (`adapter.state.value.model`) names
+  the adapter it reads, and fits a board of that model and a stage of that state:
+
+  ```ts
+  // 3.0
+  const count: BoardView.BoardPlugin<Model_> = { id: "count", toolbar: (h, adapter) => … }
+  BoardView.plugins.zoomHud<Model_>()
+
+  // 4.0
+  const count: BoardView.BoardPlugin<Stage.ViewAdapter<Model_>> = { id: "count", toolbar: (h, adapter) => … }
+  BoardView.plugins.zoomHud()
+  ```
+
+  A board's plugin over `Board.ViewAdapter<Model_>` keeps its body as it was. Over a stage's adapter it fits a stage too,
+  and there `adapter.state` is no `SubscriptionRef`: read `adapter.state.value`. `BoardView.Options<M>` is
+  `BoardView.Options<Board.ViewAdapter<M>>` likewise. An adapter written by hand can give `tied`, the parts that stay
+  lit beside a picked one; without it a pick dims nothing. It gives no `pin`, which nothing read.
+- **A picked part keeps lit all that the model ties to it.** A box keeps its lines and its group; a group all that is in
+  it, with the lines between; a note what it is for; a topic its branch; a line its two ends. 3.0 went by the parts' keys
+  and missed some, as the ends of a line with an id of its own. `GraphView.tied` gives the same to a page of yours.
 - **A stage** shows a drag's previews while a slow `setState` still draws.
+- **A stage says where a drag would land.** `Drag.state(next, { label })` names a place, and the stage says it as the
+  drag shows it. It said only the target's own `labelOf`, so a place's label went unheard. The words are on each preview
+  as `Drag.Preview.label`, `""` for none. A preview built by hand gives one. Where a place and its target both have
+  words, the place's own are said; they were the target's. A place with neither is said in none, where its key was read.
+- **A part with nowhere to go is left alone.** On a stage, a part whose drag can only end where it began is picked up by
+  no press, and the keys pass it by, as on a board. Before, it was picked up and put back. The keys also pass a `vary` by
+  whose `step` (8 unless you give one) is past its constraints, since they can't move it. `Drag.varies(spec)` and
+  `Drag.reach(spec, target)` ask the same of a drag of your own.
+- **After a drop with the keys, the part dropped stays the keys' own**, so Space picks it up again. A stage forgot it.
+  Where the drop changes the part's key, as a move to another place in a list does, a stage's keys and a board's
+  selection are on its new key, the rest of the selection as it was. A board's stayed on the old one, which was by then
+  another part's.
+- **A `between`'s blend is said in the target's words** (`labelOf`), or in none. It was said as its states and their
+  shares.
 - **Less motion**, asked for in the middle of a character's drag, holds at once. It waited for the next drag.
 - `Session.rebase` on a drag that has ended lists the choices it held. The list was empty.
 - **A drag's modifier acts on what it is written round**, where `onDrop`, `during`, `withFloating`, `withSnapRadius` and
@@ -653,6 +698,8 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - `Diagram.draw(type, model)` with a model typed `any`, as `JSON.parse` gives it, was taken for the call that waits for
   its diagram: its type was a function. So were `check`, `problems`, `salvage`, `drawTotal`, `drawUnknown` and
   `Board.make`.
+- A line with an id of its own, picked or pinned on a board, was drawn with its two boxes faint, and a box with its line
+  faint. So was a sequence's participant with its messages.
 - `Mermaid.write` never ended on a block diagram with a group that has no id. Six of the docs' own texts were written in
   a form Mermaid refuses.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.

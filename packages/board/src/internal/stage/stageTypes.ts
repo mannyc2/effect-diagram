@@ -6,10 +6,12 @@
 import type * as Drag from "@effect-diagram/drag/Drag"
 import type * as Motion from "@effect-diagram/motion/Motion"
 import type * as Camera from "@effect-diagram/scene/Camera"
+import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
+import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Stream from "effect/Stream"
 import type * as SubscriptionRef from "effect/SubscriptionRef"
@@ -120,6 +122,71 @@ const { $is: inputIs, $match: inputMatch } = /*#__PURE__*/ Data.taggedEnum<ByTag
 export const isInput: Data.TaggedEnum.Constructor<ByTag<Input>>["$is"] = inputIs
 export const matchInput: Data.TaggedEnum.Constructor<ByTag<Input>>["$match"] = inputMatch
 
+/** A part's size as the page measured it (a card's own content), in CSS px. */
+export type Size = Partial<Scene.Size>
+
+/** A live drawing as its view draws it at a moment (`ViewAdapter.state`): a board's `State` is one. */
+export interface Viewed<out M = unknown> {
+  /** What it draws: a board's model, or a stage's state, which may move other parts than one drawn the same. */
+  readonly model: M
+  /** The drawing at rest: a drag's previews and a change's frames show over it (`ViewAdapter.onScreen`). */
+  readonly scene: Scene.Scene
+  readonly camera: Camera.Camera
+  /**
+   * The viewport the camera centres: the scene's own box unless given. A stage's is no size, so the point its camera
+   * names shows at the view's `(0, 0)`.
+   */
+  readonly viewport?: Scene.Size | undefined
+  readonly interaction: Interaction<unknown>
+  /** The parts ringed as chosen: a board's selection, or the part a stage's keys are on. */
+  readonly selection: ReadonlyArray<string>
+  /** The room it is drawn in, in CSS px; none until its view has measured one, and the view then draws `forms`. */
+  readonly width: number | undefined
+  readonly look?: Look.Look | undefined
+}
+
+/**
+ * What a view reads of a live drawing and tells it: all that `BoardView` and its plugins need, so they draw a stage
+ * (`Stage.viewAdapter`) as they do a board, whose own (`Board.ViewAdapter`) adds what only a board has. `M` is what it
+ * draws, for a plugin that reads it. A copy of one, or a wrapper that forwards its fields, is viewed the same.
+ */
+export interface ViewAdapter<out M = unknown> {
+  readonly state: { readonly value: Viewed<M> }
+  /** The scene on screen: the last frame shown. Plain, for a view's render. */
+  readonly onScreen: () => Scene.Scene
+  readonly dispatch: (input: Input) => Effect.Effect<void>
+  /** The view's box is `width` px wide, and each card (by part key) as big as it measured: a stage lays nothing out. */
+  readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>
+  /** Whether the part keyed `part` moves, pressed at its centre. Plain. */
+  readonly moves: (part: string) => boolean
+  /**
+   * What stays lit while a part is picked, by key, the rest drawn faint: what a board's model ties to it
+   * (`GraphView.tied`). Absent, a pick dims nothing, as on a stage.
+   */
+  readonly tied?: ((part: string) => ReadonlyArray<string>) | undefined
+  /** The picture a film shows over the drawing (`Board.host`); none until one is shown. Plain. */
+  readonly shown: () => Option.Option<Scene.Scene>
+  /**
+   * Every change of what a view draws, from when it is read: the state's, each frame's, and each picture a film shows
+   * over it; and, where the page gave no announcer, each `A11y.Announcement` of the drawing's own voice from then on:
+   * `BoardView` hears them, and its live region shows them.
+   */
+  readonly changes: Stream.Stream<unknown>
+  /**
+   * Its every form, each from the width it starts at: what a view given no width draws until it measures its box.
+   * Drawn where the document changes, not on the read; none once it has a width. Plain, for a view's render.
+   */
+  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+  /** The camera: what a view's plugin reads of where it looks and sets to look elsewhere, as a minimap's press does. */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  /**
+   * What a wheel does as the page gave it (`CameraOptions.wheelBehavior`), `undefined` where it gave none: which wheels
+   * a view gives it. Where it is "zoom" or "pan", every wheel, a plain one too; where it is "none", none; where it is
+   * not given, only Control or Command with the wheel, so an embedded drawing never takes the page's scroll.
+   */
+  readonly wheelBehavior: CameraOptions["wheelBehavior"]
+}
+
 /** A live stage; it lives as long as the scope it was made in. */
 export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: TypeId
@@ -132,6 +199,8 @@ export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspecta
   readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
   /** Every scene shown from when it is read: the drag's previews, the drawn states, a clip's frames. */
   readonly frames: Stream.Stream<Scene.Scene>
+  /** What a view reads of the stage: `BoardView.make(stage)` puts it on a page. */
+  readonly viewAdapter: ViewAdapter<S>
   /** An input, handled after those before it; it completes once handled. */
   readonly input: (event: Input) => Effect.Effect<void>
   /** A new state, drawn and shown; a drag in hand is rebased onto it (`Session.rebase`, regenerating). */

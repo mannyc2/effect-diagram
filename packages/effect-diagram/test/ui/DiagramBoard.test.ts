@@ -68,6 +68,7 @@ const holding = (seen: Read, part: string, choice?: string): Read => {
     epoch: 0,
     matchId: "",
     choice: lands,
+    label: choice ?? "",
     shown: lands,
     continuous: false,
     scene: seen.state.scene,
@@ -262,7 +263,7 @@ describe("what the view tells its board (`telling`)", () => {
   it.effect("runs a chord only through a plugin that takes it, with the scheme it is drawn in, and says how it went", () =>
     play(Effect.gen(function*() {
       const { adapter, props } = yield* kanbanBoard()
-      const plugin: BoardView.BoardPlugin<KanbanModel> = {
+      const plugin: BoardView.BoardPlugin = {
         id: "says",
         chord: (key, _, scheme) => key === "c" ? Effect.succeed(`${key} in ${scheme}`) : undefined
       }

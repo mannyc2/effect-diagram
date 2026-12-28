@@ -49,10 +49,10 @@ interface Viewing {
 
 // The copy finds no clipboard on the test host, so it never asks for its PNG.
 const plugins = [
-  BoardView.plugins.zoomHud<KanbanModel>(),
-  BoardView.plugins.minimap<KanbanModel>(),
-  BoardView.plugins.snapGuides<KanbanModel>(),
-  BoardView.plugins.copy<KanbanModel>(() => Effect.succeed(new Uint8Array()))
+  BoardView.plugins.zoomHud(),
+  BoardView.plugins.minimap(),
+  BoardView.plugins.snapGuides(),
+  BoardView.plugins.copy(() => Effect.succeed(new Uint8Array()))
 ]
 const real: Viewing = { view: (adapter) => BoardView.make(adapter, { label: "Releases", plugins }) }
 

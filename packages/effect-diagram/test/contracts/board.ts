@@ -109,48 +109,13 @@ export interface Snapshot<M> {
 }
 
 /**
- * What a view reads of a board, as a public field (no `WeakMap`, no `hosted` door into the board's internals). Why
- * more than the sheet's five members: `BoardView` already reads the scene on screen, whether a part moves (its
- * `touch-action`), whether presses pin, and a film's picture over the board. M2 may add members a view needs; it
- * added four: `changes`, `forms`, `camera` and `wheelBehavior`.
+ * What a view reads of a board: what every live drawing's view reads (`Stage.ViewAdapter`), with the whole state it
+ * stands at, its own frames and what an agent sees. A page's own plugin that reads those is over this.
  */
-export interface ViewAdapter<M> {
+export interface ViewAdapter<M> extends Stage.ViewAdapter<M> {
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
   readonly frames: Stream.Stream<Scene.Scene>
-  /** The scene on screen: the last frame shown. Plain, for a view's render. */
-  readonly onScreen: () => Scene.Scene
-  readonly dispatch: (input: Input) => Effect.Effect<void>
-  readonly resize: (width: number, sizes?: Readonly<Record<string, Partial<Scene.Size>>>) => Effect.Effect<void>
   readonly snapshot: Effect.Effect<Snapshot<M>>
-  /** Whether the part keyed `part` moves, pressed at its centre. Plain. */
-  readonly moves: (part: string) => boolean
-  /** Whether a press pins any part (`Options.pin`). */
-  readonly pin: boolean
-  /** The picture a film shows over the board (`host`); none until one is shown. Plain. */
-  readonly shown: () => Option.Option<Scene.Scene>
-  /**
-   * Every change of the state, every frame, and every picture a film shows over the board, from when it is read. Why
-   * (M2): `BoardView`'s `UiAtom` family reads the board again at each, in place of v1's change counter. Where the page
-   * gives the board no `A11y.Announcer`, the board's words come on it too, each `A11y.Announcement` its own voice
-   * makes: `BoardView` hears them through `Heard`, and its live region shows them (M2, spec 04 §3.3's one voice).
-   */
-  readonly changes: Stream.Stream<unknown>
-  /**
-   * The board's every form for the model and look it stands at, each from the width it starts at: what a view given
-   * no width draws until it measures its box (M2). Drawn where the document changes, not on the read; none once the
-   * board has a width. Why (M2): a draw may wait (a text measure that suspends), which a plain read cannot, and a
-   * board with a width draws the one form its scene is. Plain, for a view's render.
-   */
-  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
-  /** The board's camera (`Board.camera`): where a view looks, read and set by a plugin, as a minimap's press does (M2). */
-  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
-  /**
-   * What a wheel does on the board as the page gave it (`Options.camera.wheelBehavior`), `undefined` where it gave
-   * none. Why (M2): a view gives the board only the wheels the page meant for it: every wheel where "zoom" or "pan",
-   * none where "none", and where it is not given only Control or Command with the wheel, so an embedded board never
-   * takes the page's scroll.
-   */
-  readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
 }
 
 /**

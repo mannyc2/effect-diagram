@@ -193,6 +193,7 @@ describe("a timeline is asked", () => {
         )
       // Every 100 ms: 0, 100, 200, 300. Every 125: the last, at 375, is the first past its end.
       expect(yield* pulled({ fps: 10 })).toEqual([30, 130, 230, 330])
+      expect(yield* pulled({ fps: [5, 0.5] })).toEqual([30, 130, 230, 330])
       expect(yield* pulled({ fps: 8 })).toEqual([30, 155, 280, 330])
       // Sixty a second unless told: 18 of them in 300 ms, and the first.
       expect((yield* pulled({})).length).toBe(19)

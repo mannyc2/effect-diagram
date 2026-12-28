@@ -85,6 +85,12 @@ describe("an audit tells a problem", () => {
     const camera = Array.findFirst(Motion.windows(tl), (w) => String.includes("camera")(w.id))
     expect(Option.isSome(camera)).toBe(true)
     expect(Array.map(Motion.audit(tl), (f) => f.clipId)).toEqual(Array.map(Array.fromOption(camera), (w) => w.id))
+    // Nor as a camera's that frames the text, as large as it is, while an animation makes it small.
+    const shrunk = played(
+      { _tag: "Animate", targets: ["words"], duration: 1000, keyframes: [{ pose: { scale: 0.5 } }], curve: "linear" },
+      { _tag: "Camera", frame: ["words"], minZoom: 1, maxZoom: 1, duration: 1000, start }
+    )
+    expect(Array.map(Motion.audit(shrunk), (f) => [f.problem.code, f.clipId])).toEqual([["small-text", "1:animate"]])
   })
 
   it("at once for a timeline of no length", () => {

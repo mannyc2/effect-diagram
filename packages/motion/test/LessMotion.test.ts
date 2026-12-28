@@ -38,6 +38,10 @@ describe("for less motion a target", () => {
     expect(shown(rise(400, "0.2 seconds"), "a", 50, 200)).toEqual([0.25, 1])
     expect(shown(rise(100), "a", 25, 100)).toEqual([0.25, 1])
     expect(shown(rise(400, 0), "a", 0)).toEqual([1])
+    // One that starts at 300 ms and has 100.
+    const reveal = Motion.reveal("a", { duration: 100, preset: "rise" })
+    const late = Motion.reduced(Motion.add(Motion.add(Motion.empty, Motion.show(scene)), reveal, Position.at(300)))
+    expect(shown(late, "a", 325, 400)).toEqual([0.25, 1])
   })
 
   it("that would leave moving fades out where it stands", () => {

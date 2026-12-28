@@ -163,6 +163,13 @@ describe("a player added to", () => {
       expect(more).toEqual({ drawn: [100, 140, 180], told: ["3:animate 1000"], now: ["playing", 1200, 1500, 1] })
     }))
 
+  it.effect("loses no time when that is done between two frames", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched()
+      yield* over(250, player.play)
+      expect((yield* over(50, player.append(Motion.hold(500)))).now).toEqual(["playing", 300, 1500, 1])
+    }))
+
   it.effect("plays on from its end by itself, and waits or stays paused where it did", () =>
     Effect.gen(function*() {
       const { over, player } = yield* watched()

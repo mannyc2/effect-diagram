@@ -11,7 +11,7 @@ import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import { pipe } from "effect/Function"
 import * as Struct from "effect/Struct"
-import { box, markOf, middleOf, uneven } from "./boxes.ts"
+import { box, markOf, middleOf, opacityOf, uneven } from "./boxes.ts"
 
 const windows = (tl: Motion.Timeline) => Array.map(Motion.windows(tl), (w) => [w.start, w.end])
 const ids = (tl: Motion.Timeline) => Array.map(Motion.windows(tl), (w) => w.id)
@@ -183,6 +183,42 @@ describe("a clip alone", () => {
     for (const none of [NaN, Infinity]) expect(() => Position.after(none)).toThrow(`not a offset duration: ${none}`)
     expect(Position.after(-20)).toEqual({ _tag: "After", offset: -20 })
     expect(Position.at(Duration.seconds(2))).toEqual({ _tag: "At", time: 2000 })
+  })
+})
+
+describe("steps of one target", () => {
+  const from = (time: number, duration: number) => ({ targets: ["a"], duration, start: Position.at(time) })
+  const reveal = (time: number, duration: number): Motion.Step => ({
+    _tag: "Reveal",
+    preset: "fade",
+    ...from(time, duration)
+  })
+  const hide = (time: number, duration: number): Motion.Step => ({
+    _tag: "Hide",
+    preset: "fade",
+    ...from(time, duration)
+  })
+  const along = (time: number, duration: number): Motion.Step => ({
+    _tag: "Along",
+    through: ["b", "c"],
+    ...from(time, duration)
+  })
+  const shown = (...steps: ReadonlyArray<Motion.Step>) => Motion.timeline([{ _tag: "Show", scene: uneven }, ...steps])
+
+  it("reveal and hide it by their times, whatever order they are written in", () => {
+    const tl = shown(hide(500, 100), reveal(0, 100))
+    expect(Array.map([50, 300, 550, 600], (t) => opacityOf(tl.sample(t), "a"))).toEqual([0.5, 1, 0.5, undefined])
+  })
+
+  it("are a problem at the later one where both would show it, or both place it, at one time", () => {
+    const told = (...steps: ReadonlyArray<Motion.Step>) =>
+      Array.map(shown(...steps).problems, (p) => [p.code, p.at, p.message])
+    const both = (what: string) => [
+      ["motion/overlap", "/steps/2", expect.stringContaining(`both replace the ${what} of a from 300 to 400 ms`)]
+    ]
+    expect(told(reveal(0, 400), hide(300, 200))).toEqual(both("visibility"))
+    expect(told(along(0, 400), along(300, 200))).toEqual(both("position"))
+    expect(told(reveal(0, 400), hide(400, 200), along(0, 400), along(400, 200))).toEqual([])
   })
 })
 

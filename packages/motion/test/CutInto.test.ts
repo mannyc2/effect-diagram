@@ -82,6 +82,19 @@ describe("a mark that was not there a moment before a cut", () => {
     }))
 })
 
+describe("two scenes shown one after the other where a clip is cut", () => {
+  it.effect("the second comes from the first, not from what was cut", () =>
+    Effect.gen(function*() {
+      const at = (x: number) => Scene.overlay(Scene.empty(400, 200), [box("a", x, 30, 40, 20)])
+      const next = Motion.seq([
+        Motion.show(at(110), { transition: { duration: 0 } }),
+        Motion.show(at(310), { transition: { duration: 400, ...even } })
+      ])
+      const seen = yield* cutInto([{ _tag: "Show", scene: at(10) }, { _tag: "Hold", duration: 1000 }], 100, next)
+      expect(Array.map(seen, (s) => drawnAs(s, "a")?.at[0])).toEqual([130, 180, 230, 280, 330])
+    }))
+})
+
 describe("a line drawn in part when it is cut into", () => {
   // Of its 300 px half are left by 400 ms, and it is still from then on.
   const halved: ReadonlyArray<Motion.Step> = [

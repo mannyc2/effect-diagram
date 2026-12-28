@@ -97,6 +97,18 @@ describe("a speed given at a cut", () => {
       expect(drawnAs(now, "a")?.at[0]).toBeCloseTo(30 + 1000 * share(100, 400), 2)
     }))
 
+  it.effect("fades a group in where its mark is whole already, and no other group", () =>
+    Effect.gen(function*() {
+      const faint: Scene.Scene = {
+        ...uneven,
+        groups: [{ id: "g", opacity: 0.5 }, { id: "h", opacity: 0.8 }],
+        marks: Array.map(uneven.marks, (m) => (m.id === "c" ? m : { ...m, group: m.id === "a" ? "g" : "h" }))
+      }
+      const now = at(yield* cut(faint, [["a", [0, 0, 20]]]), 1)
+      expect(opacityOf(now, "a")).toBeCloseTo(0.5 + 20 * share(100, 400), 2)
+      expect(Array.map(["b", "c"], (id) => opacityOf(now, id))).toEqual([0.8, 1])
+    }))
+
   it.effect("colours it on in OKLab: lightness and both axes, each by its own", () =>
     Effect.gen(function*() {
       const grey = Color.fromOklab(0.5, 0.02, 0.03, 1)

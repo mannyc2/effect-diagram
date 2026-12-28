@@ -102,7 +102,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   baseline and under it, a blend mixes each one's colour, and the lint reads each one's colour and size. A font's
   `fallback` names the families that draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer`
   takes a file for each weight and slant of a family. `wrap: "fill"` breaks a paragraph as a browser does,
-  `wrap: "none"` cuts one line, and `keep` says what is never cut.
+  `wrap: "none"` breaks no line and cuts each that is too wide, and `keep` says what is never cut.
 - **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
   each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
   `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one

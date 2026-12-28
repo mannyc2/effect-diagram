@@ -50,7 +50,8 @@ export interface Run {
   readonly maxLines?: number | undefined
   /**
    * How lines fill: a label's as even as they go, its long words hyphenated ("balance", unless given); a paragraph's as a
-   * browser has them, each as full as it goes and a long word cut anywhere ("fill"); or one line, cut ("none").
+   * browser has them, each as full as it goes and a long word cut anywhere ("fill"); or none broken, and each cut where
+   * it is too wide ("none").
    */
   readonly wrap?: "balance" | "fill" | "none" | undefined
   /** What is never cut, whole words or the pieces a line may end after: the widest is the least `maxWidth`. */

@@ -31,7 +31,6 @@ import * as Text from "@effect-diagram/text/Text"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as A11y from "./A11y.ts"
 import * as Browser from "./ui/browser.ts"
 
@@ -66,13 +65,7 @@ export const render: Layer.Layer<
  * board's view reads through. It needs a window to build.
  */
 export const browser: Layer.Layer<
-  | Text.TextMetrics
-  | Text.Fonts
-  | Solver.Solver
-  | Drag.VarySolver
-  | Preferences.Preferences
-  | A11y.Announcer
-  | AtomRegistry.AtomRegistry
+  Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences | A11y.Announcer
 > = /*#__PURE__*/ Layer.merge(shared, Browser.layer)
 
 /**

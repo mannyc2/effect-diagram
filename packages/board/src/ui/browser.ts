@@ -6,6 +6,7 @@
  *
  * With them an `AtomRegistry`: a board's view brings its own, but a page that has used up its slice of time as it mounts
  * the view (`HtmlScheduler`) builds that a turn later, and the view's first read fails where nothing above it has one.
+ * The type doesn't name it, as it is unstable in Effect and a page's preset is not.
  */
 import { FrameClock } from "@effect-diagram/motion/FrameClock"
 import * as Preferences from "@effect-diagram/motion/Preferences"
@@ -68,13 +69,12 @@ const preferences = (window: Window): Layer.Layer<Preferences.Preferences> =>
   )
 
 /** The page's frame clock, motion preferences and announcer, on the window the layer is built in, and its registry. */
-export const layer: Layer.Layer<Preferences.Preferences | A11y.Announcer | AtomRegistry.AtomRegistry> =
-  /*#__PURE__*/ Layer.unwrap(
-    /*#__PURE__*/ Effect.suspend(() => {
-      const window = globalThis.window
-      if (window === undefined) return Effect.die("Layers.browser is a page's preset: it needs a window")
-      return Effect.succeed(
-        Layer.mergeAll(frames(window), preferences(window), Announcer.layerOn(window.document), AtomRegistry.layer)
-      )
-    })
-  )
+export const layer: Layer.Layer<Preferences.Preferences | A11y.Announcer> = /*#__PURE__*/ Layer.unwrap(
+  /*#__PURE__*/ Effect.suspend(() => {
+    const window = globalThis.window
+    if (window === undefined) return Effect.die("Layers.browser is a page's preset: it needs a window")
+    return Effect.succeed(
+      Layer.mergeAll(frames(window), preferences(window), Announcer.layerOn(window.document), AtomRegistry.layer)
+    )
+  })
+)

@@ -20,7 +20,6 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
 /** What `headless` and `test` provide, `render` beside its rasterizer, and `browser` beside its announcer. */
@@ -72,8 +71,8 @@ describe("Layers", () => {
     expect(ran(png)).toBe(true)
   })
 
-  it("browser provides what headless does, an announcer and a registry, its frame clock and preferences the page's own", () => {
-    expectTypeOf(Layers.browser).toEqualTypeOf<Layer.Layer<Pure | A11y.Announcer | AtomRegistry.AtomRegistry>>()
+  it("browser provides what headless does and an announcer, its frame clock and preferences the page's own", () => {
+    expectTypeOf(Layers.browser).toEqualTypeOf<Layer.Layer<Pure | A11y.Announcer>>()
     // @ts-expect-error TS2379 a worker is the host's to make and hand over (`Elk.ElkWorker`); no preset makes one
     // @effect-diagnostics-next-line missingEffectContext:off -- the error this line is here to show
     expect(ran(connects.pipe(Effect.provide(Layers.browser)))).toBe(true)

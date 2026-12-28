@@ -2,8 +2,8 @@
 
 - **Governs:** Phase 4 ([specs/04-interaction-and-board.md](../04-interaction-and-board.md)) — Layer 3b & Layer 4/5
   interactive public API contracts
-- **Audits:** [packages/drag/etc/drag.api.md](../../packages/drag/etc/drag.api.md) (38 v1 exports: 34 `Drag` + 4
-  `DragTesting`) and [packages/board/etc/board.api.md](../../packages/board/etc/board.api.md) (24 v1 exports: 13
+- **Audits:** `packages/drag/etc/drag.api.md` (38 v1 exports: 34 `Drag` + 4
+  `DragTesting`) and `packages/board/etc/board.api.md` (24 v1 exports: 13
   `Board` + 9 `ui` + 2 `ui/testing`)
 - **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
   [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)

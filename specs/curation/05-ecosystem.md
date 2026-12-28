@@ -2,7 +2,7 @@
 
 - **Governs:** Phase 5 ([specs/07-ecosystem-integrations.md](../07-ecosystem-integrations.md)) — Layer 5 opt-in
   integrations & host runtime boundaries
-- **Audits:** [packages/agent/etc/agent.api.md](../../packages/agent/etc/agent.api.md) (43 v1 exports) plus new
+- **Audits:** `packages/agent/etc/agent.api.md` (43 v1 exports) plus new
   subpaths (`Agent/AgUi`, `Assets.layerHttp`, `Board/EventLog`, `apps/cli` host layers)
 - **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
   [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)

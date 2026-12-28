@@ -2,9 +2,9 @@
 
 - **Governs:** Phase 3 ([specs/05-diagram-and-story.md](../05-diagram-and-story.md) &
   [specs/06-render-and-frames.md](../06-render-and-frames.md)) — Layer 1b & Layer 4 public API contracts
-- **Audits:** [packages/layout/etc/layout.api.md](../../packages/layout/etc/layout.api.md) (42 v1 exports),
-  [packages/core/etc/core.api.md](../../packages/core/etc/core.api.md) (`Diagram` 35, `Fit` 5, `Mermaid` 4, `kit/*` 196),
-  and [packages/render/etc/render.api.md](../../packages/render/etc/render.api.md) (51 v1 exports)
+- **Audits:** `packages/layout/etc/layout.api.md` (42 v1 exports),
+  `packages/core/etc/core.api.md` (`Diagram` 35, `Fit` 5, `Mermaid` 4, `kit/*` 196),
+  and `packages/render/etc/render.api.md` (51 v1 exports)
 - **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
   [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)
 - **Status:** Ready for Review & Type-First Stubbing (`packages/effect-diagram/test/types/diagram-layout-render.type.test.ts`)

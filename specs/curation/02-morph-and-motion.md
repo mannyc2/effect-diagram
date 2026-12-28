@@ -1,7 +1,7 @@
 # Module Curation Sheet 02: Layer 2 `@effect-diagram/morph` (`Curve`, `Spring`, `Morph`, `Transition`) & Layer 3a `@effect-diagram/motion` (`Signal`, `Target`, `Motion`, `FrameClock`, `Preferences`, `Player`)
 
 - **Governs:** Phase 2 ([specs/03-motion-algebra.md](../03-motion-algebra.md)) — Layer 2 & Layer 3a public API contract
-- **Audits:** [packages/motion/etc/motion.api.md](../../packages/motion/etc/motion.api.md) (all 40 v1 exports)
+- **Audits:** `packages/motion/etc/motion.api.md` (all 40 v1 exports)
 - **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
   [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)
 - **Status:** Ready for Review & Type-First Stubbing (`packages/effect-diagram/test/types/morph-motion.type.test.ts`)
@@ -36,7 +36,7 @@ Phase 2 splits v1's monolithic `@effect-diagram/motion` cleanly into two strictl
 
 ## 2. Complete Diff Audit Against `packages/motion/etc/motion.api.md` (40 v1 Exports)
 
-Every single symbol in [packages/motion/etc/motion.api.md](../../packages/motion/etc/motion.api.md) is classified below:
+Every single symbol in `packages/motion/etc/motion.api.md` is classified below:
 
 | v1 Export (`Motion.*`)                                                                                                                                                         | Cross-Repo Usage                                     | Disposition                                                       | v2 Module & Contract                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

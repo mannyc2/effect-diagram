@@ -1,7 +1,7 @@
 # Module Curation Sheet 01: `@effect-diagram/scene` (`Solver`, `Color`, `Viewport`, `Camera`, `Look`, `Scene`, `Visual`)
 
 - **Governs:** Phase 1 (`specs/02-scene-and-graphics.md`) — Layer 0–1a public API contract
-- **Audits:** [packages/scene/etc/scene.api.md](../../packages/scene/etc/scene.api.md) (all 139 v1 exports: 10 `Color`, 7
+- **Audits:** `packages/scene/etc/scene.api.md` (all 139 v1 exports: 10 `Color`, 7
   `Frame`, 43 `Look`, 79 `Scene`)
 - **Conforms to:** [docs/api-design.md](../../docs/api-design.md) (`API-01`–`API-10`) &
   [docs/patterns.md](../../docs/patterns.md) (`PAT-01`–`PAT-20`)
@@ -35,7 +35,7 @@
 
 ## 2. Complete Diff Audit Against `packages/scene/etc/scene.api.md` (139 v1 Exports)
 
-Every single symbol in [packages/scene/etc/scene.api.md](../../packages/scene/etc/scene.api.md) is accounted for below
+Every single symbol in `packages/scene/etc/scene.api.md` is accounted for below
 against cross-repo usage.
 
 ### 2.1 `Color` (10 v1 exports → 14 curated exports)

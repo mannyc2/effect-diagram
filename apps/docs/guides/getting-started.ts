@@ -60,7 +60,8 @@ export const guide: Guide = {
           "draw-how",
           "Here the model comes from Mermaid text. The type's Mermaid codec is a Schema from text to model, so one " +
             "decode reads the text and checks it. `Diagram.draw` draws the model 390 px wide, and `Svg.write` " +
-            "writes the SVG."
+            "writes the SVG. `Text.metricsBuiltin` is what `Text.layerBuiltin` holds: the measure as the service " +
+            "itself, for a program that needs no layer."
         ),
         file("draw-code", files.draw, read),
         drawing("draw-drawn", { format: "mermaid", text: drawText }, "That text, drawn."),

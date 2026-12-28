@@ -36,7 +36,7 @@ const every = (at: unknown, value: number, sign: number, key = ""): unknown => {
 const at = (place: Camera.Placement, mittens = true): Parcel.State => ({ ...rest, place, mittens })
 
 /** The box of the marks a test picks, on the page: each mark through its group's map. */
-const boxOf = (scene: Scene.Scene, keep: (mark: Scene.Mark) => boolean) => Scene.extent(Scene.filter(scene, keep))
+const boxOf = (scene: Scene.Scene, keep: (mark: Scene.Mark) => boolean) => Scene.boundsOf(Scene.filter(scene, keep))
 
 const middleOf = (
   box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }

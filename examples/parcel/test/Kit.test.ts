@@ -72,7 +72,7 @@ describe("Parcel against the kit", () => {
       for (const [id, [x0, y0, x1, y1]] of Record.toEntries(frame.marks)) {
         const mine = Scene.filter(scene, draws(id))
         expect(mine.marks.length, id).toBeGreaterThan(0)
-        const box = Scene.extent(mine)
+        const box = Scene.boundsOf(mine)
         const off = Math.max(
           Math.abs(box.x - x0),
           Math.abs(box.y - y0),

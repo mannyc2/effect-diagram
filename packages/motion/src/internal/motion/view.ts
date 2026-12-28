@@ -165,7 +165,7 @@ interface Watched<R> extends Pick<CameraOptions<R>, "scroll"> {
 /** What an actor draws at a time, as a box of the page: nothing, or one. */
 const drawnAt = <R>(cast: Cast<R>, t: number): Effect.Effect<ReadonlyArray<Box>, never, R> =>
   Effect.map(cast.scene(Math.max(0, t)), (scene) => {
-    const b = Scene.extent(scene)
+    const b = Scene.boundsOf(scene)
     return b.width === 0 && b.height === 0 && b.x === 0 && b.y === 0 ? [] : [b]
   })
 

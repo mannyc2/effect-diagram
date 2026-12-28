@@ -3,8 +3,9 @@
  *
  * - `layer(id, model)`: a fresh board that inherits nothing.
  * - `scenario(id, override)`: a variant of the base, inheriting from the base only, never from another scenario.
- * - `step(id, change)` and `stepAt(id, optic, f)`: the next beat, inheriting from the step before it (the first step
- *   from the base), its drawing starting from that step's, so what a change leaves alone stays where it was.
+ * - `step(id, change)`: the next beat, inheriting from the step before it (the first step from the base), its drawing
+ *   starting from that step's, so what a change leaves alone stays where it was. A change of one part is its optic's:
+ *   `step("rename", Flowchart.at("nodes", "api").modify(f))`.
  *
  * A change is a `Patch` or a function of the model it starts from; each entry's model is worked out as it is added,
  * and its patch kept (a function's diffed by the diagram's `differ`), so a story is data too (`toSpec`, `SpecSchema`)
@@ -31,7 +32,6 @@ import type * as Solver from "@effect-diagram/layout/Solver"
 import type * as Text from "@effect-diagram/text/Text"
 import type * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import type * as Optic from "effect/Optic"
 import type * as Option from "effect/Option"
 import type * as Result from "effect/Result"
 import type { Diagram, Drawn } from "./internal/run/diagramTypes.ts"
@@ -87,26 +87,6 @@ export const step: {
   <M>(id: string, change: (previous: M) => M, options?: EntryOptions): <E>(self: Story<M, E>) => Story<M, E>
   <M, E>(self: Story<M, E>, id: string, change: Change<M>, options?: EntryOptions): Story<M, E>
 } = /*#__PURE__*/ dual(first, Stories.step)
-
-/**
- * The next beat as a change of one part (`optic`, as `diagram.at` gives one) of the model the step before it holds;
- * a part the optic does not find leaves the model as it was.
- */
-export const stepAt: {
-  <M, A>(
-    id: string,
-    optic: Optic.Optional<M, A>,
-    f: (a: A) => A,
-    options?: EntryOptions
-  ): <E>(self: Story<M, E>) => Story<M, E>
-  <M, E, A>(
-    self: Story<M, E>,
-    id: string,
-    optic: Optic.Optional<M, A>,
-    f: (a: A) => A,
-    options?: EntryOptions
-  ): Story<M, E>
-} = /*#__PURE__*/ dual(first, Stories.stepAt)
 
 /** An entry by its id. */
 export const entry: {

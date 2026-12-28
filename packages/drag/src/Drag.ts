@@ -7,9 +7,9 @@
  * - primitives: `state` and `fixed` (one action), `vary` (a continuous family the pointer solves for), `dropTarget`
  *   (one action over a part, and near where its state draws the held part);
  * - combinators: `closest`, `between`, `whenFar`, `switchToStateAndFollow`, and `custom`, an operator of one's own;
- * - modifiers: `withFloating`, `withSnapRadius`, `onDrop`, `onDropModel`, `during`, `withChaining`,
- *   `withDropTransition`, `withBranchTransition`. Each holds while a state of the spec it is written round is shown,
- *   and nowhere else; the two transitions are the whole drag's, the first of each its spec names.
+ * - modifiers: `withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`, `withDropTransition`,
+ *   `withBranchTransition`. Each holds while a state of the spec it is written round is shown, and nowhere else; the two
+ *   transitions are the whole drag's, the first of each its spec names.
  *
  * Distance is read from rendered states, as in the paper: an action's target is where the grabbed point sits when the
  * state it makes is drawn. A press off the grabbed point (a line pressed along it holds its nearer end, a small mark
@@ -289,7 +289,10 @@ export const withSnapRadius: {
   <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A> => modified(self, { floating: true, snap: radiusPx })
 )
 
-/** Maps the action a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. */
+/**
+ * Maps the action a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. `state` is what the
+ * drag goes on from: the press's, or the last one a switch or a rebase gave it.
+ */
 export const onDrop: {
   <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A>
@@ -298,12 +301,6 @@ export const onDrop: {
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A> =>
     modified(self, { onDrop: [(w, s) => ({ action: f(w.action, s) })] })
 )
-
-/** Maps the state a drop makes, from the state the drag started on, where a drag's actions are its states. */
-export const onDropModel: {
-  <S>(f: (next: S, prev: S) => S): (self: Spec<S, S>) => Spec<S, S>
-  <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S>
-} = /*#__PURE__*/ dual(2, <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S> => onDrop(self, f))
 
 /** Maps what the drag shows (a highlighted target, a measuring line), never what a drop does. */
 export const during: {

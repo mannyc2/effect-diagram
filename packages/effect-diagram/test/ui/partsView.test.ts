@@ -16,7 +16,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
 import { DiagramView, partsOf, PartsView } from "effect-diagram/ui"
-import type { Parts } from "effect-diagram/ui"
+import type { Parts, PartsOptions } from "effect-diagram/ui"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -210,8 +210,29 @@ describe("partsOf", () => {
   it("names what a reader may press: the parts with words of their own, or those `press` names", () => {
     const named = (parts: Parts) => Array.map(Record.toEntries(parts.pressed), ([part, { name }]) => [part, name])
     expect(named(partsOf(sceneOf()))).toEqual([[A, "Draft"], [B, "Check"], [LINE, "then"], [DOT, "Note"]])
-    const press = (part: string, label: string) => part === A ? `Step: ${label}` : part === B ? " " : undefined
+    const press = (part: string, label: string | undefined) =>
+      part === A ? `Step: ${label}` : part === B ? " " : undefined
     expect(named(partsOf(sceneOf(), { press }))).toEqual([[A, "Step: Draft"]])
+  })
+
+  it("tells `press` a part's own words, though they be its key, and none where it has none or blank ones", () => {
+    const scene = sceneOf()
+    const line = (part: string, label?: string): Scene.Mark => ({
+      _tag: "Path",
+      id: part,
+      part,
+      role: "edge",
+      outline: Scene.polyline([{ x: 10, y: 10 }, { x: 40, y: 10 }]),
+      paint: { stroke: "#333" },
+      label
+    })
+    const marks = [...scene.marks, line("edges/bare"), line("edges/blank", " "), words("apple", 165, "apple")]
+    const named = (options?: PartsOptions) =>
+      Record.map(partsOf({ ...scene, marks }, options).pressed, ({ name }) => name)
+    const own = { [A]: "Draft", [B]: "Check", [LINE]: "then", [DOT]: "Note", apple: "apple" }
+    expect(named()).toEqual(own)
+    expect(named({ press: (_, label) => label ?? "Pays for" }))
+      .toEqual({ ...own, "edges/bare": "Pays for", "edges/blank": "Pays for" })
   })
 
   it("ties a part to what its model does and what is drawn round it, and to nothing the drawing leaves out", () => {

@@ -58,8 +58,8 @@ describe("A camera and the shows after it", () => {
       { _tag: "Hold", duration: 200 },
       { _tag: "Show", scene, transition: { duration: 200 } }
     ])
-    const across = (time: number) => Scene.extent(timeline.sample(time)).width
-    const home = Scene.extent(scene).width
+    const across = (time: number) => Scene.boundsOf(timeline.sample(time)).width
+    const home = Scene.boundsOf(scene).width
     expect(across(100)).toBeGreaterThan(home)
     for (const time of [500, 699, 701, 800, 900]) expect(across(time), `at ${time}`).toBeCloseTo(home, 6)
   })

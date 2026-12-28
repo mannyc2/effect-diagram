@@ -174,6 +174,22 @@ layer(Page.layerOf(page))("Script.live", (it) => {
       expect(answer).toEqual(Exit.succeed(new Script.LiveError({ reason: "the line closed" })))
     }))
 
+  it.effect("facts told together that can't happen each say why", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const live = yield* Script.live(dot, rest)
+      const told = yield* Effect.forEach(
+        ["nowhere", "gone"],
+        (on) => Effect.forkChild(Effect.flip(live.tell(Script.Arrived.make({ on })))),
+        { concurrency: 1 }
+      )
+      yield* TestClock.adjust(1000)
+      const why = yield* Effect.forEach(told, Fiber.join, { concurrency: 1 })
+      expect(Array.map(why, (error) => error.message)).toEqual([
+        "The page has no part \"nowhere\".",
+        "The page has no part \"gone\"."
+      ])
+    })))
+
   it.effect("a line whose actor died says why to every fact, waiting, waiting for room, or told later", () =>
     Effect.scoped(Effect.gen(function*() {
       const live = yield* Script.live({ ...dot, manner: () => Effect.die("no such hop") }, rest)

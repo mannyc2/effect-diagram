@@ -6,10 +6,46 @@
  * test/guideGoal4.test.ts runs the waits, the view's overlays and a patch's paths.
  */
 import { json } from "../src/Example.ts"
+import type * as Page from "../src/Page.ts"
 import { initial } from "./boards/board.ts"
 import { code, drawing, file, type Guide, note, page, section, text } from "./guide.ts"
 
 export const files = { board: "guides/boards/board.ts", main: "examples/code/guide-boards.ts" } as const
+
+/** What a board shared over an event log is, with the entry point's code. */
+const shared = (read: (file: string) => string): ReadonlyArray<Page.Block> => [
+  section("shared", "Share a board"),
+  text(
+    "shared-what",
+    "`effect-diagram/Board/EventLog` keeps boards on several machines in step. A board made under " +
+      "`BoardEventLog.layer` writes each commit to the event log in context as its document's event, stamped " +
+      "with a hybrid logical clock, and `BoardEventLog.sync(board, { documentId })` replays the document's " +
+      "events in time order for as long as its scope lives. Two people who edit at once end at the same " +
+      "model, an edit the page's `accept` refuses is a no-op on every replica, and a drag in hand survives " +
+      "a pull that leaves its part alone."
+  ),
+  text(
+    "shared-entry",
+    "The entry point of this page's board, whole: first one board renamed and undone beside another, then " +
+      "an input waited for, then the host's side of boards that share a document, the event log and the " +
+      "boards' store over it."
+  ),
+  file("shared-host", files.main, read),
+  text(
+    "shared-more",
+    "Boards that share a document start from the same model. `BoardEventLog.events(documentId)` lists the " +
+      "document's events as the log holds them, two after `rename`'s two edits, and `BoardEventLog.compact` " +
+      "keeps the newest snapshot and what came after it. The module is experimental, as Effect's event log is."
+  ),
+  note(
+    "shared-wait",
+    "A commit reaches the log after the edit returns: a fiber of the board's writes it. `events` read " +
+      "straight after an edit may hold fewer than were made, so wait before reading it. Closing the scope " +
+      "needs no wait: it writes what is left before it ends. `sharedMain` waits for the other board, which the log moves, and `soloMain`, with " +
+      "one board, asks the log until it holds both events: the two patches `rename` made, " +
+      "`/nodes/api/label` and `/nodes/queue/label`, each naming its node by id."
+  )
+]
 
 export const guide: Guide = {
   group: "Drawing",
@@ -124,7 +160,8 @@ export const guide: Guide = {
             "parent's `h`, so a component places it like any child: `view(h)`. It sends every press, key, wheel and " +
             "resize to the board and draws what the board shows; given no `width`, the server writes every form and " +
             "the live board starts in the one that fits. Its options are `scheme`, `label`, `key` (two boards in " +
-            "one parent each need one) and `plugins`."
+            "one parent each need one) and `plugins`. The page needs an `AtomRegistry`, which `Layers.browser` " +
+            "holds: beside layers of your own, provide `AtomRegistry.layer` to the program that mounts the view."
         ),
         text(
           "view-plugins",
@@ -163,37 +200,36 @@ export const guide: Guide = {
             "Effect UI's test host and drives it as a hand would (`key`, `drag`, `wheel`, `said`), with no browser. " +
             "[Testing](/guides/testing#drag-states) and [With Effect](/guides/effect#board) show it."
         ),
-        section("shared", "Share a board"),
+        section("press", "Press a part, with no board"),
         text(
-          "shared-what",
-          "`effect-diagram/Board/EventLog` keeps boards on several machines in step. A board made under " +
-            "`BoardEventLog.layer` writes each commit to the event log in context as its document's event, stamped " +
-            "with a hybrid logical clock, and `BoardEventLog.sync(board, { documentId })` replays the document's " +
-            "events in time order for as long as its scope lives. Two people who edit at once end at the same " +
-            "model, an edit the page's `accept` refuses is a no-op on every replica, and a drag in hand survives " +
-            "a pull that leaves its part alone."
+          "press-what",
+          "A page whose reader presses a part to read about it, and moves nothing, needs no board and none of the " +
+            "library. `partsOf` makes plain JSON of a scene, in the build or on the server, and `PartsView` draws " +
+            "it. The part pressed is pinned: what the model ties to it stays lit, and the rest is faint."
+        ),
+        code(
+          "press-code",
+          "ts",
+          "import * as GraphView from \"effect-diagram/GraphView\"\n" +
+            "import { partsOf, PartsView } from \"effect-diagram/ui\"\n\n" +
+            "// In the build, or on the server: data for the page.\n" +
+            "const drawing = partsOf(scene, { tied: GraphView.tied(Flowchart)(model) })\n\n" +
+            "// In the page's view, with the part pinned in the page's own state.\n" +
+            "PartsView(h, drawing, {\n  pinned: model.pinned,\n" +
+            "  onPress: (part) => Message.Pressed({ part })\n})"
         ),
         text(
-          "shared-entry",
-          "The entry point of this page's board, whole: first one board renamed and undone beside another, then " +
-            "an input waited for, then the host's side of boards that share a document, the event log and the " +
-            "boards' store over it."
+          "press-more",
+          "Each part with words of its own is a button, to a mouse, a finger, the keys and a screen reader. " +
+            "`partsOf`'s `press` names others, such as a line with no words, and leaves out what is not to be " +
+            "pressed. A thin line and a small dot take a press from beside them too, as a finger is wide.",
+          "While a part is pinned, a press beside the parts, or Escape on one, tells `onPress` `undefined`, to let " +
+            "the pin go, and `onPoint` says which part a mouse is over. Each part is drawn in a `<g data-part>` " +
+            "whose `data-state` is `pinned` or `faded`, for the page's own CSS. A drawing's colours are CSS " +
+            "variables, so `[data-state=pinned] { --ed-border: teal }` gives the pinned part a border of its own, " +
+            "and the same variable on the page's root gives every part one."
         ),
-        file("shared-host", files.main, read),
-        text(
-          "shared-more",
-          "Boards that share a document start from the same model. `BoardEventLog.events(documentId)` lists the " +
-            "document's events as the log holds them, two after `rename`'s two edits, and `BoardEventLog.compact` " +
-            "keeps the newest snapshot and what came after it. The module is experimental, as Effect's event log is."
-        ),
-        note(
-          "shared-wait",
-          "A commit reaches the log after the edit returns: a fiber of the board's writes it. `events` read " +
-            "straight after an edit may hold fewer than were made, so wait before reading it. Closing the scope " +
-            "needs no wait: it writes what is left before it ends. `sharedMain` waits for the other board, which the log moves, and `soloMain`, with " +
-            "one board, asks the log until it holds both events: the two patches `rename` made, " +
-            "`/nodes/api/label` and `/nodes/queue/label`, each naming its node by id."
-        )
+        ...shared(read)
       ]
     })
 }

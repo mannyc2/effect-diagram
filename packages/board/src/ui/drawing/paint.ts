@@ -56,8 +56,11 @@ const insetOf = ({ clip, rect }: Scene.Placed): string | undefined => {
   return `clip-path:inset(${Array.join(edges, " ")}${clip.radius > 0 ? ` round ${Svg.num(clip.radius)}px` : ""})`
 }
 
-/** An element's attributes: numbers in the writer's format, colours as style, and what it names by its id. */
-const attributes = (p: Paints, n: Svg.Element): Record<string, string | undefined> => {
+/**
+ * An element's attributes: numbers in the writer's format, colours as style, and what it names by its id.
+ * @stability experimental
+ */
+export const attributes = (p: Paints, n: Svg.Element): Record<string, string | undefined> => {
   const out: Record<string, string | undefined> = {}
   for (const [k, v] of Record.toEntries(n.attrs)) {
     out[k] = typeof v === "number" ? Svg.num(v) : v === undefined ? v : Svg.safeText(v)

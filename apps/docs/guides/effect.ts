@@ -33,8 +33,8 @@ export const guide: Guide = {
             "resvg where it is installed, else the WASM one). It asks the host for `FileSystem` and `Path`, " +
             "which `@effect/platform-bun`'s `BunServices.layer` or Node's provides.\n" +
             "- `Layers.browser`: a page's. `headless`'s measure and solvers, so server and browser draw alike, with " +
-            "the window's animation frames, the reader's `prefers-reduced-motion`, and an `A11y.Announcer` that " +
-            "speaks through live regions.\n" +
+            "the window's animation frames, the reader's `prefers-reduced-motion`, an `A11y.Announcer` that " +
+            "speaks through live regions, and the `AtomRegistry` a board's view reads through.\n" +
             "- `Layers.test`: `headless`, whose measure is the same on every machine and whose clock a `TestClock` " +
             "steps."
         ),

@@ -264,9 +264,12 @@ export const draw = /*#__PURE__*/ verb({
       concurrency: 1
     })
     const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
-    // A drawing that failed is an empty scene, which says nothing: the words are the model's all the same.
-    const words = scene.description ||
-      Diagram.describe(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
+    // A drawing that failed is an empty scene, which says nothing: the words are the model's all the same, and none
+    // where the type's `describe` throws, as the draw has said.
+    const words = scene.description || Result.getOrElse(
+      Result.try(() => Diagram.describe(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)),
+      () => ""
+    )
     const base = { problems: dedupeProblems([...r.problems, ...Array.flatMap(drawn, (d) => d.problems)]), words, ref }
     const as = params.as ?? "png"
     if (as === "words") return { _tag: "Words", ...base }

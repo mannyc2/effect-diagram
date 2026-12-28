@@ -412,15 +412,32 @@ export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Budget): Opt
 export const encode = <M>(schema: Codec<M>, value: unknown): unknown =>
   Result.getOrElse(Schema.encodeUnknownResult(schema)(value), () => value)
 
+/** Where a model holds a value its Schema refuses: in a union, by every kind the value may be. */
+const places = (node: SchemaIssue.Issue, path: PropPath = []): ReadonlyArray<PropPath> => {
+  if (node._tag === "MissingKey") return []
+  const at = node._tag === "Pointer" ? [...path, ...node.path] : path
+  const inner = "issues" in node ? node.issues : "issue" in node ? [node.issue] : []
+  return inner.length === 0 ? [at] : Array.flatMap(inner, (i) => places(i, at))
+}
+
+/**
+ * A model as its Schema reads it, by what the Schema says is wrong with it: a key that holds `undefined` where the
+ * Schema refuses that is a key left out, as the models' types allow and as JSON writes it. One that may hold it stays.
+ */
+const written = (doc: unknown, issue: SchemaIssue.Issue): unknown => {
+  const refused = Array.filter(places(issue), (path) => Keys.valueAt(doc, path) === undefined)
+  return refused.length === 0 ? doc : Keys.unset(doc, refused)
+}
+
 /**
  * Decodes and checks: every problem, warnings included, and the model when it has no errors. A key that holds
- * `undefined` is a key left out, as the models' types allow and as JSON writes it.
+ * `undefined` where none may be is a key left out (`written`).
  */
 export const inspect = <M>(schema: Codec<M>, input: unknown, reach?: number) => {
   const cat = Part.catalog(schema)
   const decode = Schema.decodeUnknownResult(schema, STRICT)
   const first = decode(input)
-  const doc = Result.isFailure(first) ? Keys.written(input) : input
+  const doc = Result.isFailure(first) ? written(input, first.failure.issue) : input
   const strict = doc === input ? first : decode(doc)
   const all = keyed(cat, doc)
   const problems = [
@@ -553,7 +570,8 @@ const whole = (value: unknown): PlainPatch.Operation => ({ op: "replace", path: 
  * left out, as `check` has it. `example` is the type's guide example.
  */
 export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, example: unknown) => {
-  const given = Keys.written(input)
+  const first = Schema.decodeUnknownResult(schema, ALL)(input)
+  const given = Result.isFailure(first) ? written(input, first.failure.issue) : input
   const cat = Part.catalog(schema)
   const decodes = elementTests(schema)
   const fallback = encode(schema, example)

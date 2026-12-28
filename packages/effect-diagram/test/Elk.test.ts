@@ -72,6 +72,14 @@ describe("Elk", () => {
       expect(placed.width).toBeGreaterThan(0)
     }).pipe(Effect.provide(Elk.layerElk)))
 
+  it.effect("says a rule of the author's that it does not keep, and none that a type or the library wrote", () =>
+    Effect.gen(function*() {
+      const ranked = (pointer?: string): Layout.Asked => ({ _tag: "Rank", targets: ["b", "c"], rank: "same", pointer })
+      const rules = [ranked(Layout.RULES), ranked(Layout.OWN), ranked()]
+      const { problems = [] } = yield* Solver.solve({ ...request, rules })
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/2"]])
+    }).pipe(Effect.provide(Elk.layerElk)))
+
   it.effect("says a line it cannot draw as long as it is asked", () =>
     Effect.gen(function*() {
       const long = { ...request, rules: [], edges: [{ id: "lines/ab", from: "a", to: "b", minlen: 3 }] }

@@ -17,7 +17,7 @@ import * as Solver from "../../Solver.ts"
 import { straight } from "./geom.ts"
 import { around, inset, isAlways, unhonored } from "./groups.ts"
 import * as P from "./place.ts"
-import { OWN, pointerOf, refused } from "./rules.ts"
+import { OWN, pointerOf, refused, RULES } from "./rules.ts"
 import { cycleIn, failure } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
@@ -207,8 +207,8 @@ export const graphOf = (request: Solver.Request): unknown => {
 }
 
 /**
- * What ELK has no word for, said: any rule but a `Port`, a `Port` where ELK itself brought a line to a group (`drew`
- * says which lines it did), and a line asked to span more than one rank.
+ * What ELK has no word for, said: any rule of the author's but a `Port`, a `Port` where ELK itself brought a line to a
+ * group (`drew` says which lines it did), and a line asked to span more than one rank.
  */
 const unsaid = (
   { edges, groups, rules }: Solver.Request,
@@ -223,7 +223,7 @@ const unsaid = (
     ...Array.flatMap(rules, (r, i) => {
       if (isAlways(r) || r.pointer === OWN) return []
       const at = pointerOf(r, i)
-      if (!P.isPort(r)) return [unhonored(r, at, { name: "elk" }, [])]
+      if (!P.isPort(r)) return at === RULES ? [] : [unhonored(r, at, { name: "elk" }, [])]
       return atGroup(r) ? [refused("unhonored", at, "ELK brings a line to a group by the side it likes")] : []
     }),
     ...Array.flatMap(

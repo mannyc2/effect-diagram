@@ -61,29 +61,46 @@ const names = (list: string, { pkg, subpath }: Entry): boolean =>
     (name) => String.includes(list, `\`${name}\``)
   )
 
-// A package's README lists every entry its `exports` have, so none is forgotten there, and the repository's README those
-// of `effect-diagram`. The types are one entry of a list.
+/** The entries a README's list names one by one, in full or as `kit/Chart`; a path with a `*` or a `<` is many. */
+const paths = (list: string): ReadonlyArray<string> =>
+  Array.map(
+    Array.fromIterable(String.matchAll(list, /`((?:@?effect-diagram|kit)\/[\w/-]+)`/g)),
+    ([, name = ""]) => name
+  )
+
+// A package's README lists every entry its `exports` have, so none is forgotten there, and no other, so none stays that
+// is gone; and the repository's README those of `effect-diagram`. The types are one entry of a list.
 layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the packages' READMEs", (it) => {
-  it.effect("list every entry", () =>
+  it.effect("list every entry, and none that is gone", () =>
     Effect.gen(function*() {
       const path = yield* Path.Path
+      const all = yield* entries()
+      const there = Array.flatMap(all, ({ pkg, subpath }) => [
+        `${pkg.name}${String.slice(subpath, 1)}`,
+        String.slice(subpath, 2)
+      ])
       const library = Array.filter(
-        yield* entries(),
+        all,
         ({ pkg, subpath }) =>
           subpath !== "." && !String.startsWith(subpath, "./types/") &&
           path.basename(path.dirname(pkg.dir)) === "packages"
       )
       const own = Array.groupBy(library, ({ pkg }) => path.join(path.relative(ROOT, pkg.dir), "README.md"))
-      const missing = yield* Effect.forEach(
+      const wrong = yield* Effect.forEach(
         Record.toEntries({ ...own, "README.md": own["packages/effect-diagram/README.md"] ?? [] }),
         ([file, of]) =>
-          Effect.map(read(file), (readme) =>
-            Array.map(
+          Effect.map(read(file), (readme) => [
+            ...Array.map(
               Array.filter(of, (entry) => !names(listed(readme), entry)),
-              ({ subpath }) => `${file}: ${subpath}`
-            )),
+              ({ subpath }) => `${file}: no ${subpath}`
+            ),
+            ...Array.map(
+              Array.filter(paths(listed(readme)), (name) => !Array.contains(there, name)),
+              (name) => `${file}: ${name} is gone`
+            )
+          ]),
         { concurrency: 1 }
       )
-      expect(Array.flatten(missing)).toEqual([])
+      expect(Array.flatten(wrong)).toEqual([])
     }))
 })

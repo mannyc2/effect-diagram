@@ -82,13 +82,13 @@ const _Metrics = /*#__PURE__*/ (() =>
       /** A drawing's title. */
       title: TypeStepSchema
     }),
-    /** A 4 px grid; padding and margins are multiples of it. */
+    /** A drawing's spacing: its grid, and the room inside boxes and around the drawing. */
     space: Schema.Struct({
       /** The grid step, in px: 1 to 16. */
       grid: within(1, 16),
       /** A node's padding, in px: top and bottom, then left and right. */
       nodePadding: Schema.Tuple([pad, pad]),
-      /** A group's padding, in px. */
+      /** A group's padding, in px: a graph draws half of it and 4 more between a group's box and what is in it. */
       groupPadding: pad,
       /** The room around a drawing, in px: on a wide page and on a narrow one. */
       margin: Schema.Struct({
@@ -208,8 +208,9 @@ const _Palette = /*#__PURE__*/ (() =>
   }))()
 
 /**
- * The half of a look that only paints: colours named by the contrast job they do. Every text pair passes 4.5:1 and APCA
- * |Lc| >= 60, every line that identifies something 3:1, in light and dark.
+ * The half of a look that only paints: colours named by the contrast job they do. Every text pair passes 4.5:1, every
+ * line that identifies something 3:1, in light and dark (`audit` says where a look of one's own does not). The text of
+ * the built-in looks passes APCA |Lc| >= 60 too, but for `mermaid`, whose colours are Mermaid's.
  */
 export interface Palette extends Of<typeof _Palette> {}
 

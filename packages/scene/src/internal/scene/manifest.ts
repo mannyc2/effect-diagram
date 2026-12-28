@@ -1,8 +1,8 @@
 /**
  * What every frame of some scenes needs before the first is drawn: the faces their text names, each picture's address
- * with the most CSS px across and down any of them draws its box at (through every map, the camera's zoom included),
- * and each grain's size and seed. A timeline gives one so a film reads no frame twice; a film reads its frames for one
- * when it is not given.
+ * with the most CSS px any of them draws its box at (through every map, the camera's zoom included, and by the larger
+ * scale where one way is stretched more), and each grain's size and seed. A timeline gives one so a film reads no frame
+ * twice; a film reads its frames for one when it is not given.
  */
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"

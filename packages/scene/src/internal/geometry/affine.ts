@@ -90,7 +90,7 @@ export const fromPolar = (p: Polar, tx: number, ty: number): Matrix => {
   return [c * p.sx, s * p.sx, c * p.sx * p.sh - s * p.sy, s * p.sx * p.sh + c * p.sy, tx, ty]
 }
 
-/** A turn `d` (radians) taken the shortest way round: in (−π, π]. */
+/** A turn `d` (radians) of up to one round, either way, taken the shortest way: from −π to π, half a round as it is. */
 export const shortestTurn = (d: number): number => d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d
 
 /** How two maps blend: in polar form unless `"matrix"` (each entry), turns the shortest way round unless `"literal"`. */

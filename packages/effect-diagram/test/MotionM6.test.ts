@@ -598,13 +598,15 @@ describe("A camera and the one before it", () => {
       ...options
     })
 
-  it("stays at the view it starts from while its curve is behind it", () => {
-    // The curve is under 0 over the first fifth of its time: a box that shrinks from 100 by 50 would pass 0.
-    const curve = { _tag: "Bezier", points: [0.68, -2, 0.265, 1] } as const
-    const back = played(onto(0, 0), Motion.camera({ focus: "all", duration: 1000, padding: 0, curve }))
-    expect(Array.map([1000, 1100, 1200], (t) => camera(back, t))).toEqual(
-      Array.makeBy(3, () => [4, 0, 0, 4, 0, 0])
-    )
+  it("goes back as far as its curve does, but not to where nothing is left to see", () => {
+    // Halfway in time the curve is a quarter of the way back.
+    const curve = { _tag: "Bezier", points: [1 / 3, -1, 2 / 3, 0] } as const
+    // From 400 wide to 100 that is 475 wide, and 400 / 475 is 0.8421.
+    const inward = played(onto(0, 0, { curve }))
+    expect(camera(inward, 500)).toEqual([0.8421, 0, 0, 0.8421, 0, 0])
+    // From 100 wide to 400 it would be 25: the camera stops at 50, 8 times the size.
+    const outward = played(onto(0, 0), onto(0, 0, { focus: { x: 0, y: 0, width: 400, height: 200 }, curve }))
+    expect([camera(outward, 1000)[0], camera(outward, 1500)[0]]).toEqual([4, 8])
   })
 
   it("goes on from where that one is, on its way or where it followed its target to", () => {

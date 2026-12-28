@@ -10,7 +10,6 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import { clamp01 } from "./curve.ts"
 
 type Box = Scene.Box
 
@@ -77,8 +76,11 @@ export const zoomOf = (view: View, into: Box | undefined, scene: Scene.Scene): n
  * frame's width.
  */
 const between = (a: View, b: View, p: number, into: Box, flight?: Camera.InterpolateOptions): Camera.Camera => {
-  // Past either view, a box a curve takes there would shrink to nothing, or turn inside out.
-  const t = clamp01(p)
+  // A curve that first goes back takes the camera back too. A view that grows from its start would shrink to nothing
+  // there, and stops at half its size.
+  const grows = Math.max(b.box.width / a.box.width, b.box.height / a.box.height)
+  const least = flight === undefined && grows > 1 ? -0.5 / (grows - 1) : -Infinity
+  const t = Number.clamp(p, { minimum: least, maximum: 1 })
   const side = (k: keyof Box) => Geometry.lerp(a.box[k], b.box[k], t)
   const lerped = () => {
     const box = { x: side("x"), y: side("y"), width: side("width"), height: side("height") }

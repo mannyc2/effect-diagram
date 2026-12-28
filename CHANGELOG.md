@@ -197,8 +197,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - Of two animations of a mark, the one that starts later wins, in whatever order they are written. One written last and
   played first erased the other.
 - **A camera goes on from where the one before it is,** when that one is still on its way or has followed its target. The
-  picture jumped. A camera whose curve goes below 0 stays at the view it starts from, where the picture lost its camera
-  for some frames.
+  picture jumped. A camera that goes out on a curve that first goes back goes in to twice its zoom at most; the picture
+  lost its camera for some frames.
 - A step that selects marks (`{ role: "node" }`) finds them in the scene on screen where it starts, also when the shows
   are written in another order than they play in. It took the marks of the show written last.
 - A player at its end plays back once its rate is negative; it stayed where it was. A timeline built a step at a time

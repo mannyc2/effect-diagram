@@ -67,11 +67,8 @@ it.effect("the face has every character the guide examples and the corpus draw, 
       const texts = yield* decodeJson(yield* fs.readFileString(path.join(corpus, file)))
       for (const [i, text] of (Array.isArray(texts) ? texts : []).entries()) {
         const read = typeof text === "string" ? Mermaid.read(types)(text) : undefined
-        const diagram = read && Result.isSuccess(read)
-          ? Option.getOrUndefined(Array.findFirst(all, (d) => d.name === read.success.type))
-          : undefined
-        if (read === undefined || Result.isFailure(read) || diagram === undefined) continue
-        look(`${file} #${i}`, yield* scene(Diagram.drawUnknown(diagram, read.success.model)))
+        if (read === undefined || Result.isFailure(read)) continue
+        look(`${file} #${i}`, yield* scene(Diagram.drawUnknown(read.success.diagram, read.success.model)))
         inputs++
       }
     }

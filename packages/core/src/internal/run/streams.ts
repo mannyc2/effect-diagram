@@ -12,13 +12,13 @@ import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
-import { lookOf, totalWith } from "./draw.ts"
+import { lookOf, named, totalWith } from "./draw.ts"
 import { drawnOf } from "./drawn.ts"
 
 /**
  * One model's drawing as a stream: each better scene the drawing shows on its way (`Kernel.Provisional`: what a
- * `Kernel.cooperative` run's `peek` gives after a slice), that scene, painted and `provisional`;
- * then the drawing. `found` goes ahead of the problems of each.
+ * `Kernel.cooperative` run's `peek` gives after a slice), that scene, named as the drawing is, painted and
+ * `provisional`; then the drawing. `found` goes ahead of the problems of each.
  */
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn<M>, never, Text.TextMetrics>((queue) =>
@@ -28,7 +28,8 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
       // A drawing that ends in a visual shows scenes; anything else shown is not yet the drawing.
       const shown = (seen: unknown) => {
         if (!Scene.isScene(seen)) return
-        Queue.offerUnsafe(queue, drawnOf(model, { ...Scene.repaint(seen, look), provisional: true }, found))
+        const [scene] = named(self, model, Scene.repaint(seen, look))
+        Queue.offerUnsafe(queue, drawnOf(model, { ...scene, provisional: true }, found))
       }
       return Effect.map(Effect.provideService(totalWith(self, model, options), Kernel.Provisional, shown), (drawn) => {
         Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })

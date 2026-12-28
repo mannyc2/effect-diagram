@@ -59,15 +59,12 @@ const namesOf = (types: Readonly<Record<Key, { readonly name: string }>>): Reado
 
 /** Every form of a model between 320 and 1440 px, as the docs draw them (draw.ts), measured with the bundled tables. */
 const formsOf = (diagram: Diagram.Any, model: unknown) =>
-  Array.map(
-    Effect.runSync(
-      Effect.provideService(
-        Diagram.responsive(diagram, model, { min: 320, max: 1440 }),
-        Text.TextMetrics,
-        Text.metricsBuiltin
-      )
-    ),
-    (f) => ({ from: f.from, scene: f.drawn.scene })
+  Effect.runSync(
+    Effect.provideService(
+      Diagram.responsive(diagram, model, { min: 320, max: 1440 }),
+      Text.TextMetrics,
+      Text.metricsBuiltin
+    )
   )
 
 /** The text read and drawn: its problems, and its forms when it reads. */

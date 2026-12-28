@@ -1,4 +1,4 @@
-empty 400x320
+docs-character 400x320
 accent #3764cd #94b7fe
 accentText #1c45ab #acc4f6
 canvas #ffffff #111418

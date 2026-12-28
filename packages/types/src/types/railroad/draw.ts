@@ -293,7 +293,7 @@ export const drawing: Diagram.Drawing<Railroad> = (model, attempt) => {
     s.press(part, [x0, y0, x + b.w + 16 - x0, y + b.down - y0], "group", { fill: "none" })
     top += name.height + 6 + b.up + b.down + 20
   }
-  return s.done(describe(model), { gap: 16 })
+  return s.done({ gap: 16 })
 }
 
 export const drawable: Diagram.Drawable<Railroad> = {

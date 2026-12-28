@@ -267,14 +267,13 @@ export const formed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
     if (drawn.width !== undefined) return yield* amend(live, { forms: undefined })
     const was = (yield* Ref.get(live.actor)).forms
     if (was !== undefined && was.model === doc.model && was.look === doc.look) return
-    const all = yield* Effect.provideContext(
+    const forms = yield* Effect.provideContext(
       Diagram.responsive(live.diagram, doc.model, { look: doc.look, min: 320, max: 1440 }),
       live.services
     )
     const now = yield* baseOf(live)
     const moved = now.doc.model !== doc.model || now.doc.look !== doc.look
     if (now.drawn.width !== undefined || moved) return yield* formed(live)
-    const forms = Array.map(all, (d) => ({ from: d.from, scene: d.drawn.scene }))
     yield* amend(live, { forms: { model: doc.model, look: doc.look, forms } })
   })
 

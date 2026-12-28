@@ -52,11 +52,7 @@ const parse = (html: string) => new DOMParser().parseFromString(`<body>${html}</
 const drawn = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, width?: number) =>
   Effect.map(Diagram.draw(diagram, model, { width }), (d) => d.scene)
 /** A flowchart's forms from 320 to 1440 px, drawn by the host under its own measure: what a `Figure` is handed. */
-const formsOf = (model: FlowModel) =>
-  Effect.map(
-    Diagram.responsive(Flowchart, model, { min: 320, max: 1440 }),
-    Array.map((f) => ({ from: f.from, scene: f.drawn.scene }))
-  )
+const formsOf = (model: FlowModel) => Diagram.responsive(Flowchart, model, { min: 320, max: 1440 })
 
 describe("BoardView on the server and in hydration", () => {
   // Feature 64 (today's Presenters:257, s1 board-ssr.test.ts:34).
@@ -250,8 +246,7 @@ describe("DiagramView, Responsive and Figure", () => {
 
   it.effect("ships every form of a drawing under container queries, with no script", () =>
     run(Effect.gen(function*() {
-      const forms = yield* Diagram.responsive(Flowchart, branching(12), { min: 320, max: 1440 })
-      const drawings = Array.map(forms, (f) => ({ from: f.from, scene: f.drawn.scene }))
+      const drawings = yield* Diagram.responsive(Flowchart, branching(12), { min: 320, max: 1440 })
       const result = yield* ssr(page((h) => Responsive(h, drawings)), {})
       const doc = parse(result.html)
       expect(doc.querySelectorAll(".ed-responsive svg").length).toBe(drawings.length)

@@ -36,7 +36,6 @@ describe("the Visual laws", () => {
 
 /** A corpus file: a list of Mermaid texts. */
 const decodeCorpusFile = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))
-const byName = new Map(Array.map(Types.all, (codec) => [codec.diagram.name, codec.diagram] as const))
 
 /** Each Mermaid text of the corpus that reads, drawn, named by its file and index. */
 const corpus = Effect.gen(function*() {
@@ -55,10 +54,12 @@ const corpus = Effect.gen(function*() {
   )
   const drawn = yield* Effect.forEach(Array.flatten(texts), ([name, text]) => {
     const read = Mermaid.read(Types.all)(text)
-    const diagram = Result.isSuccess(read) ? byName.get(read.success.type) : undefined
-    return diagram === undefined || Result.isFailure(read)
+    return Result.isFailure(read)
       ? Effect.succeed([])
-      : Effect.map(Diagram.drawUnknown(diagram, read.success.model), (d) => [[name, d.scene] as const])
+      : Effect.map(
+        Diagram.drawUnknown(read.success.diagram, read.success.model),
+        (d) => [[name, d.scene] as const]
+      )
   }, { concurrency: 1 })
   return Array.flatten(drawn)
 }).pipe(

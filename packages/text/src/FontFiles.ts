@@ -1,9 +1,14 @@
 /**
- * Font files read with `FileSystem`, which no page can: a host's own faces for measuring and for embedding in the SVG
- * and PNG files the bins write. Each family's file is read once, when the layer is built; its tables come from the
- * file itself (TrueType or OpenType: `head`, `hhea`, `hmtx` and a Unicode `cmap`; no kerning). A family the files do
- * not name measures as the bundled default face and embeds Geist only when its family matches Geist. Paths come from
- * flags or options, never the environment.
+ * A host's own faces, for measuring and for embedding in the SVG and PNG files it writes: from font files (`layer`),
+ * read with `FileSystem`, or from their bytes (`layerBytes`), wherever they came from. Each family's file is read once,
+ * when the layer is built; its tables come from the file itself (TrueType or OpenType: `head`, `hhea`, `hmtx` and a
+ * Unicode `cmap`; no kerning). A family the files do not name measures as the bundled default face and embeds Geist
+ * only when its family matches Geist. Paths come from flags or options, never the environment.
+ *
+ * Both give the faces and the measure that reads them, so text is measured in the face it is drawn in:
+ * `Layer.merge(Layers.render, FontFiles.layer({ Inter: "Inter.ttf" }))`. Text is drawn in the family its look names, so
+ * the look names yours: `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`. Of two such layers the
+ * later one's faces are taken, so give all your families in one call.
  *
  * @stability unstable
  * @since 1.0.0
@@ -207,13 +212,6 @@ const parse = (bytes: Uint8Array): Parse<Text.Table> =>
     }
   })
 
-/** A face's tables, or a `FontError` that names the file and the table that does not read. */
-const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect<Text.Table, Text.FontError> =>
-  Effect.mapError(
-    Effect.fromResult(parse(bytes)),
-    (reason) => new Text.FontError({ family, reason: `${file}: ${reason}` })
-  )
-
 /** Font MIME type from container magic bytes rather than filename extension. */
 const mimeOf = (bytes: Uint8Array): string => {
   if (bytes.length < 4) return "font/ttf"
@@ -227,42 +225,75 @@ const mimeOf = (bytes: Uint8Array): string => {
     : "font/ttf"
 }
 
+/** A family's face: its tables, and its file as a data URL. */
+interface Face {
+  readonly table: Text.Table
+  readonly src: string
+}
+
+/** A family's face from its file's bytes, or why they do not read; `file` says which file, where it has a name. */
+const faceFrom = (family: string, bytes: Uint8Array, file?: string): Effect.Effect<Face, Text.FontError> =>
+  Effect.fromResult(Result.mapBoth(parse(bytes), {
+    onSuccess: (table) => ({ table, src: `data:${mimeOf(bytes)};base64,${Base64.encode(bytes)}` }),
+    onFailure: (reason) => new Text.FontError({ family, reason: file === undefined ? reason : `${file}: ${reason}` })
+  }))
+
 const loadFace =
   /*#__PURE__*/ (() =>
-    Effect.fn("effect-diagram/FontFiles/loadFace")(function*(fs: FileSystem.FileSystem, family: string, file: string) {
+    Effect.fn("effect-diagram/FontFiles/loadFace")(function*(family: string, file: string) {
+      const fs = yield* FileSystem.FileSystem
       const bytes = yield* Effect.mapError(fs.readFile(file), (e) => new Text.FontError({ family, reason: e.message }))
-      const table = yield* tableOf(family, file, bytes)
-      return { table, src: `data:${mimeOf(bytes)};base64,${Base64.encode(bytes)}` }
+      return yield* faceFrom(family, bytes, file)
     }))()
 
 /**
- * The `Fonts` service from font files by family; other families measure as the bundled default face.
+ * The face of each family, read by `load` as the layer is built, and the measure that reads their tables: a measure of
+ * its own (`Layer.fresh`), as another one in the same build reads other fonts.
+ */
+const layerOf = <F, R>(
+  files: Readonly<Record<string, F>>,
+  load: (family: string, file: F) => Effect.Effect<Face, Text.FontError, R>
+): Layer.Layer<Text.Fonts | Text.TextMetrics, Text.FontError, R> =>
+  Layer.provideMerge(
+    Layer.fresh(Text.layerTables),
+    Layer.effect(
+      Text.Fonts,
+      Effect.gen(function*() {
+        const loaded = yield* Effect.forEach(
+          Record.toEntries(files),
+          ([family, file]) => Effect.map(load(family, file), (face) => [family, face] as const),
+          { concurrency: 8 }
+        )
+        const faces = Record.fromEntries(loaded)
+        return Text.Fonts.of({
+          table: (font) =>
+            Option.match(Record.get(faces, font.family), {
+              onNone: () => Text.fontsBuiltin.table(font),
+              onSome: (face) => Effect.succeed(face.table)
+            }),
+          inline: (font) =>
+            Option.match(Record.get(faces, font.family), {
+              onNone: () => Text.fontsBuiltin.inline(font),
+              onSome: (face) => Effect.succeed({ ...font, src: face.src })
+            })
+        })
+      })
+    )
+  )
+
+/**
+ * The faces in font files by family, and text measured in them; other families are the bundled default face.
  * @stability unstable
  */
 export const layer = (
   files: Readonly<Record<string, string>>
-): Layer.Layer<Text.Fonts, Text.FontError, FileSystem.FileSystem> =>
-  Layer.effect(
-    Text.Fonts,
-    Effect.gen(function*() {
-      const fs = yield* FileSystem.FileSystem
-      const loaded = yield* Effect.forEach(
-        Record.toEntries(files),
-        ([family, file]) => Effect.map(loadFace(fs, family, file), (face) => [family, face] as const),
-        { concurrency: 8 }
-      )
-      const faces = Record.fromEntries(loaded)
-      return Text.Fonts.of({
-        table: (font) =>
-          Option.match(Record.get(faces, font.family), {
-            onNone: () => Text.fontsBuiltin.table(font),
-            onSome: (face) => Effect.succeed(face.table)
-          }),
-        inline: (font) =>
-          Option.match(Record.get(faces, font.family), {
-            onNone: () => Text.fontsBuiltin.inline(font),
-            onSome: (face) => Effect.succeed({ ...font, src: face.src })
-          })
-      })
-    })
-  )
+): Layer.Layer<Text.Fonts | Text.TextMetrics, Text.FontError, FileSystem.FileSystem> => layerOf(files, loadFace)
+
+/**
+ * `layer` from the files' bytes, TrueType or OpenType: fonts fetched, bundled or made, with no file system.
+ * @stability unstable
+ */
+export const layerBytes = (
+  files: Readonly<Record<string, Uint8Array>>
+): Layer.Layer<Text.Fonts | Text.TextMetrics, Text.FontError> =>
+  layerOf(files, (family, bytes) => faceFrom(family, bytes))

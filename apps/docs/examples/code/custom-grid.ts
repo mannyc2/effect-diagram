@@ -180,7 +180,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     }
   }
   const height = y + type.caption.line + margin
-  return Effect.succeed({ ...Scene.empty(extent + margin, height), type: "grid", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(extent + margin, height), marks })
 }
 
 const example: Model = {

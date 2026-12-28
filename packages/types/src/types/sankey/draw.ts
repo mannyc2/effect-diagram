@@ -267,7 +267,7 @@ const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {
     }
     s.over.text(of, "label", label.words, [label.box[0] + dx, label.box[1] + dy], { halo: model.outlined ?? false })
   })
-  return s.done(describe(model), { plot: box })
+  return s.done({ plot: box })
 }
 
 export const drawable: Diagram.Drawable<Sankey> = {

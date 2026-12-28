@@ -1,11 +1,13 @@
 /**
  * `Diagram.describe`: the model's own description, else the type's hook, else words from the catalog and the labels.
- * Every built-in type's scene says what `describe` says of its guide example, and a board's snapshot says what its
- * scene says.
+ * Every drawing's scene says what `describe` says of its model, a type's of one's own as a built-in one's, and a
+ * board's snapshot says what its scene says.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
 import * as D from "effect-diagram/kit/Draw"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { AgentFlow } from "effect-diagram/types/agentflow"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
@@ -46,6 +48,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 
@@ -114,7 +117,6 @@ describe("Diagram.describe", () => {
   })
 
   it("says a type with no hook from its catalog: the title, each collection's count, the first labels", () => {
-    expect(Toy.describe).toBeUndefined()
     expect(Diagram.describe(Toy, example)).toBe(
       "Review: a toy diagram of 3 nodes, 2 edges, 1 group and 1 note: Draft; Review; done."
     )
@@ -173,6 +175,11 @@ describe("Diagram.describe", () => {
     const said = { ...example, description: "Said by its author." }
     expect(Diagram.describe(Hooked, said)).toBe("Said by its author.")
     expect(Diagram.describe(Toy, said)).toBe("Said by its author.")
+    // A blank is no words: a reader who can't see the drawing would be told nothing.
+    for (const description of ["", "  ", "\n"]) {
+      const blank = { ...example, description }
+      expect(Diagram.describe(Hooked, blank)).toBe("3 steps")
+    }
   })
 
   it.effect(
@@ -252,4 +259,80 @@ describe("Diagram.describe", () => {
         said
       ])
     }).pipe(Effect.scoped, Effect.provide(Testing.fixedText())))
+})
+
+describe("the words a drawing carries", () => {
+  it.effect("names what a drawing that names nothing drew: the type, the model's title and the type's words", () =>
+    Effect.gen(function*() {
+      const saysOf = <M, E>(d: Diagram.Diagram<M, E>, model: M) =>
+        Effect.map(Diagram.draw(d, model), ({ prepared, scene }) => {
+          expect([prepared.scene.type, prepared.scene.title, prepared.scene.description]).toEqual(
+            [scene.type, scene.title, scene.description]
+          )
+          return [scene.type, scene.title, scene.description]
+        })
+      const bare: Diagram.Drawing<typeof example> = () => Effect.succeed(Scene.empty(100, 50))
+      const Bare = Diagram.make(Model, { ...options, name: "bare", drawing: bare })
+      const words = "Review: a bare diagram of 3 nodes, 2 edges, 1 group and 1 note: Draft; Review; done."
+      expect(yield* saysOf(Bare, example)).toEqual(["bare", "Review", words])
+      const Hooked = Diagram.make(Model, { ...options, name: "bare", drawing: bare, describe: () => "Three steps." })
+      expect(yield* saysOf(Hooked, example)).toEqual(["bare", "Review", "Three steps."])
+      const { title: _, ...untitled } = example
+      const said = { ...untitled, description: "Said by its author." }
+      expect(yield* saysOf(Hooked, said)).toEqual(["bare", "", "Said by its author."])
+      // What the drawing says itself stands.
+      const own = { type: "mine", title: "My title", description: "My words." }
+      const Own = Diagram.make(Model, {
+        ...options,
+        name: "bare",
+        drawing: () => Effect.succeed({ ...Scene.empty(100, 50), ...own })
+      })
+      expect(yield* saysOf(Own, example)).toEqual(["mine", "My title", "My words."])
+      // A type left blank is no name.
+      const blank = { ...Scene.empty(100, 50), type: "" }
+      const Blank = Diagram.make(Model, { ...options, name: "bare", drawing: () => Effect.succeed(blank) })
+      expect(yield* saysOf(Blank, example)).toEqual(["bare", "Review", words])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("draws without the words of a `describe` that throws, and says so", () =>
+    Effect.gen(function*() {
+      const Failing = Diagram.make(Model, {
+        ...options,
+        name: "bare",
+        drawing: () => Effect.succeed(Scene.empty(100, 50)),
+        describe: () => {
+          throw new Error("no first node")
+        }
+      })
+      const { problems, scene } = yield* Diagram.draw(Failing, example)
+      expect([scene.type, scene.title, scene.description, scene.width]).toEqual(["bare", "Review", "", 100])
+      expect(problems).toEqual([
+        { code: "omitted", severity: "warning", at: "", message: "the bare `describe` threw: no first node" }
+      ])
+      // A model that says its own words never asks for them.
+      const own = { ...example, description: "Said by its author." }
+      const said = yield* Diagram.draw(Failing, own)
+      expect([said.scene.description, said.problems]).toEqual(["Said by its author.", []])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("names the scenes a drawing shows on its way as it names the drawing", () =>
+    Effect.gen(function*() {
+      const Showing = Diagram.make(Model, {
+        ...options,
+        name: "bare",
+        drawing: () =>
+          Effect.map(Kernel.Provisional, (show) => {
+            show?.(Scene.empty(100, 20))
+            return Scene.empty(100, 50)
+          }),
+        describe: () => "Three steps."
+      })
+      const drawn = yield* Stream.runCollect(Diagram.scenes(Showing)(Stream.make(example)))
+      expect(
+        Array.map(drawn, ({ scene }) => [scene.height, scene.provisional, scene.type, scene.title, scene.description])
+      ).toEqual([
+        [20, true, "bare", "Review", "Three steps."],
+        [50, false, "bare", "Review", "Three steps."]
+      ])
+    }).pipe(Effect.provide(Testing.fixedText())))
 })

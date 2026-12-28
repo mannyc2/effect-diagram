@@ -344,7 +344,7 @@ const drawing: Diagram.Drawing<Treemap> = (model, attempt) => {
   }
   for (const { n } of cells) said.add(n)
   for (const n of model.nodes) if (!said.has(n)) say("omitted", n, " has no area")
-  return s.done(describe(model), { plot: [0, 0, width, height] })
+  return s.done({ plot: [0, 0, width, height] })
 }
 
 export const drawable: Diagram.Drawable<Treemap> = {

@@ -64,7 +64,7 @@ import {
   TypeId,
   type Unmarked
 } from "./internal/run/diagramTypes.ts"
-import { totalWith, visualWith } from "./internal/run/draw.ts"
+import { totalWith, visualWith, wordsOf } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Parts from "./internal/run/parts.ts"
 import { type Ranged, responsiveWith, type Widths } from "./internal/run/responsive.ts"
@@ -203,19 +203,20 @@ export const make: {
   <M, E>(schema: Schema.Codec<M, E>, options: Options<NoInfer<M>>): Diagram<M, E>
 } = /*#__PURE__*/ dual(2, <M, E>(schema: Schema.Codec<M, E>, options: Options<M>): Diagram<M, E> => {
   const catalog = Part.catalog(schema)
+  const collections = Part.keyings(catalog)
   return build(schema, {
     ...options,
     forms: options.forms ?? [],
     engines: options.engines ?? [],
     lint: options.lint ?? [],
     codes: options.codes ?? [],
-    describe: options.describe,
+    describe: options.describe ?? ((model) => said(catalog, collections, options.name, model)),
     placeless: options.placeless,
     unmarked: options.unmarked,
     table: Option.fromUndefinedOr(options.table),
     drag: Option.fromUndefinedOr(options.drag),
     catalog,
-    collections: Part.keyings(catalog)
+    collections
   })
 })
 
@@ -328,10 +329,9 @@ const singular = (word: string): string =>
     ? word
     : String.replace(word, /s$/, "")
 
-/** What `describe` says with no hook: the model's own `description`, else words from the catalog and the labels. */
+/** A type's words with no `describe` of its own: from its catalog and the labels. */
 const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: string, model: unknown): string => {
   const doc: Readonly<Record<string, unknown>> = Predicate.isObject(model) ? model : {}
-  if (typeof doc["description"] === "string") return doc["description"]
   const counts = Array.flatMap(colls, ({ key }) => {
     const n = Part.elementsOf(doc, key).length
     const one = singular(key)
@@ -363,19 +363,16 @@ const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: st
 }
 
 /**
- * Plain-language description (alt text, an agent's summary): the model's own `description`, as each built-in drawing
- * writes it, else the type's hook, else one from the catalog and the labels: the title, each collection's count, and
- * the labels of the first four parts of its first node collection.
+ * Plain-language description (alt text, an agent's summary), which a drawing of the model carries as its scene's: the
+ * model's own `description`, else the type's `describe`, else one from the catalog and the labels: the title, each
+ * collection's count, and the labels of the first four parts of its first node collection.
  */
 export const describe: {
   <M>(model: M): <E>(self: Diagram<M, E>) => string
   <M, E>(self: Diagram<M, E>, model: M): string
 } = /*#__PURE__*/ dual(
   2,
-  <M, E>(self: Diagram<M, E>, model: M): string =>
-    self.describe === undefined || typeof Part.valueAt(model, ["description"]) === "string"
-      ? said(self.catalog, self.collections, self.name, model)
-      : self.describe(model)
+  <M, E>(self: Diagram<M, E>, model: M): string => wordsOf(self, model)
 )
 
 const drawUnknownWith = <M, E>(
@@ -413,13 +410,13 @@ export const atWidths: {
   <M, Err, R>(
     model: M,
     widths: Stream.Stream<number, Err, R>,
-    options?: DrawOptions
+    options?: Omit<DrawOptions, "width">
   ): <E>(self: Diagram<M, E>) => Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics>
   <M, E, Err, R>(
     self: Diagram<M, E>,
     model: M,
     widths: Stream.Stream<number, Err, R>,
-    options?: DrawOptions
+    options?: Omit<DrawOptions, "width">
   ): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics>
 } = /*#__PURE__*/ dual(
   first,
@@ -427,7 +424,7 @@ export const atWidths: {
     self: Diagram<M, E>,
     model: M,
     widths: Stream.Stream<number, Err, R>,
-    options?: DrawOptions
+    options?: Omit<DrawOptions, "width">
   ): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
     Stream.mapEffect(widths, (width) => totalWith(self, model, { ...options, width }))
 )
@@ -460,13 +457,10 @@ export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"dr
  * guide })`: a part of an edge collection with both ends is a line between the parts they name, every other part a box
  * with its label, and a part whose `parent` ref names another sits inside it, framed with a caption. The graph kit
  * draws it, as it draws flowcharts: the type's engines and the author's layout rules, the look's cards, heads and
- * halos. A line whose end names no part, and a parent that names none, are `omitted`. Its scene says what `describe`
- * says of a type named `network`.
+ * halos. A line whose end names no part, and a parent that names none, are `omitted`.
  */
-export const network = (catalog: Part.Catalog): Drawing<unknown> => {
-  const colls = Part.keyings(catalog)
-  return (model, attempt) => Network.draw(catalog, model, attempt, said(catalog, colls, "network", model))
-}
+export const network = (catalog: Part.Catalog): Drawing<unknown> => (model, attempt) =>
+  Network.draw(catalog, model, attempt)
 
 /** What `toVisual` draws with, in place of the services a draw reads. */
 type VisualEnv =

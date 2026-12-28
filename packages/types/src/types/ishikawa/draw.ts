@@ -139,7 +139,7 @@ const fish = (model: Ishikawa, attempt: Diagram.DrawAttempt, kids: Kids) => {
   const paint = { fill: "accentTint", stroke: "accentLine", strokeWidth: stroke.border }
   s.rect(undefined, "effect", [0, -tall / 2, wide, tall], paint, { radius: tall / 2 })
   s.text(undefined, "effect#label", head, [wide / 2, -head.height / 2], { anchor: "middle" })
-  return s.done(describe(model))
+  return s.done()
 }
 
 const list = (model: Ishikawa, attempt: Diagram.DrawAttempt) => {
@@ -152,7 +152,6 @@ const list = (model: Ishikawa, attempt: Diagram.DrawAttempt) => {
   const spec = {
     type: "ishikawa",
     title: model.title,
-    description: model.description ?? describe(model),
     nodes: top === undefined ? nodes : [effect, ...nodes],
     edges,
     groups: []

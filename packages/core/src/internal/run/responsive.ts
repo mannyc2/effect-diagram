@@ -9,16 +9,15 @@ import type { Diagram, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Draw from "./draw.ts"
 import { observing, tallied, type Tally } from "./told.ts"
 
-/** The span of widths `responsive` covers, and how it draws. */
-export interface Widths extends DrawOptions {
+/** The span of widths `responsive` covers, and how it draws at each: the width is what it finds. */
+export interface Widths extends Omit<DrawOptions, "width"> {
   readonly min: number
   readonly max: number
 }
 
-/** A range's drawing, and the width it is drawn from. */
-export interface Ranged<M> {
+/** A range's drawing, and the width it is drawn from: as `Svg.responsive`, `Responsive` and `Figure` take it. */
+export interface Ranged<M> extends Drawn<M> {
   readonly from: number
-  readonly drawn: Drawn<M>
 }
 
 /**
@@ -53,6 +52,6 @@ export const responsiveWith = <M, E>(
           (sink, tally) => Draw.total(self, model, from, tally)(Draw.painting(self, model, p, found[0], sink)),
           () => found[1]
         ).pipe(Draw.spanned(self.name, from))
-      return Effect.map(drawn, (drawn) => ({ from, drawn }))
+      return Effect.map(drawn, (drawn): Ranged<M> => ({ ...drawn, from }))
     }, { concurrency: 1 })
   })

@@ -25,10 +25,19 @@ import type * as Diagram from "./internal/run/diagramTypes.ts"
 
 type Span = Problem.Span
 type Prob = Problem.Problem
-/** A text read as a type: the type's name, the model, and what reading found on the way. */
-type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
+/** A text read as a type: the type and its name, the model, and what reading found on the way. */
+export interface Read<M> {
+  readonly type: string
+  // oxlint-disable-next-line typescript/no-explicit-any -- declared: a read is drawn with its type, whatever it encodes to
+  readonly diagram: Diagram.Diagram<M, any>
+  readonly model: M
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
 /** A model written as Mermaid text, and what could not be written. */
-type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
+export interface Written {
+  readonly text: string
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
 type Budget = Partial<Kernel.Limits> | undefined
 
 /**
@@ -192,7 +201,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
       }
       const [first, ...more] = Array.filter(problems, Problem.isError)
       if (first === undefined && checked.model !== undefined) {
-        return Result.succeed({ type: diagram.name, model: checked.model, problems })
+        return Result.succeed({ type: diagram.name, diagram, model: checked.model, problems })
       }
       const of = first ?? Problem.make("wrong-value", "", "the model did not decode", { severity: "error" })
       return failWith(new (unreadable ? Problem.Unreadable : Problem.Invalid)({ problems: [of, ...more] }))
@@ -236,19 +245,20 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
   }
 }
 
+/** The model a codec reads: unknown for one that says none (`Codec<any>`). */
+type ModelOf<C> = C extends Codec<infer M> ? 0 extends 1 & M ? unknown : M : never
+
 /**
- * Reads any supported Mermaid text: its first word picks the first codec that has it as a keyword. The codecs are taken
- * as they are when `read` is given them.
+ * Reads any supported Mermaid text: its first word picks the first codec that has it as a keyword, and the model is one
+ * of those the codecs read. The codecs are taken as they are when `read` is given them.
  */
-export const read = (
-  // oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
-  codecs: ReadonlyArray<Codec<any>>
-) => {
+// oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
+export const read = <const C extends Codec<any>>(codecs: ReadonlyArray<C>) => {
   const held = [...codecs]
   return (
     text: string,
     options?: { readonly budget?: Budget }
-  ): Result.Result<Read<unknown>, Problem.DiagramError> => {
+  ): Result.Result<Read<ModelOf<C>>, Problem.DiagramError> => {
     const long = tooLong(text, options?.budget)
     if (long) return long
     const { lines, problems } = cut(text)

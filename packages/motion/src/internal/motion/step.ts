@@ -19,7 +19,9 @@ import * as Data from "effect/Data"
 import type * as Duration from "effect/Duration"
 import * as Inspectable from "effect/Inspectable"
 import * as Pipeable from "effect/Pipeable"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import { type Position, PositionSchema } from "../../Position.ts"
 
 /**
@@ -327,17 +329,39 @@ export interface Spec {
 }
 
 /**
- * A timeline as data, checked on decode: its steps, its viewport and narration (for a model to write, a file to keep, a
- * test to round-trip). `Motion.fromSpec` plays one. A key no step has is left out without a word, as by any Schema: read
- * a spec that may hold one (a person's, an older version's) with `{ onExcessProperty: "error" }`, which refuses it.
+ * An object's Schema that refuses a key it has no field for, at any depth, whoever reads it. For Effect that is an
+ * option of the reader's, and a key it drops is gone before a check sees it: so this check is of the input, read again
+ * with that option. The fields stay the nodes they are, so a JSON Schema writes a recursive one once.
  */
-export const SpecSchema: Schema.Codec<Spec, unknown> = /*#__PURE__*/ Schema.Struct({
-  steps: /*#__PURE__*/ Schema.Array(StepSchema),
-  viewport: /*#__PURE__*/ Schema.optional(Viewport.Schema),
-  narration: /*#__PURE__*/ Schema.optional(
-    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Ms }))
+const closed = <A>(
+  schema: Schema.Codec<A, unknown> & { readonly ast: SchemaAST.Objects }
+): Schema.Codec<A, unknown> => {
+  const { annotations, checks, context, encoding, indexSignatures, propertySignatures } = schema.ast
+  const read = Schema.decodeUnknownResult(schema)
+  const noOther = Schema.makeFilter((input: unknown, _, options) => {
+    if (options.onExcessProperty === "error") return undefined
+    const strict = read(input, { ...options, onExcessProperty: "error" })
+    return Result.isFailure(strict) ? strict.failure.issue : undefined
+  })
+  return Schema.make(
+    new SchemaAST.Objects(propertySignatures, indexSignatures, annotations, checks, encoding, context, [noOther])
   )
-})
+}
+
+/**
+ * A timeline as data, checked on decode: its steps, its viewport and narration (for a model to write, a file to keep, a
+ * test to round-trip). `Motion.fromSpec` plays one. A key no step has is refused by its name, whoever reads the spec: a
+ * misspelt one, or an older version's, would else be left out and the step play without it.
+ */
+export const SpecSchema: Schema.Codec<Spec, unknown> = /*#__PURE__*/ closed(
+  /*#__PURE__*/ Schema.Struct({
+    steps: /*#__PURE__*/ Schema.Array(StepSchema),
+    viewport: /*#__PURE__*/ Schema.optional(Viewport.Schema),
+    narration: /*#__PURE__*/ Schema.optional(
+      /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Ms }))
+    )
+  })
+)
 
 /** The steps, told apart by tag: take a guard once, where it is used (`isStep("Show")`). */
 const { $is: stepIs, $match: stepMatch } = /*#__PURE__*/ Data.taggedEnum<Step>()

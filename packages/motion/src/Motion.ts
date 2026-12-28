@@ -292,8 +292,8 @@ const specOf = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.toT
 export const empty: Timeline = Timelines.empty
 
 /**
- * A timeline from its spec, checked against `SpecSchema`: what isn't one throws, as a constructor's options do, and so
- * does a key no step has (a misspelt one would be left out without a word).
+ * A timeline from its spec, checked against `SpecSchema`: what isn't one throws, as a constructor's options do, a key no
+ * step has too (a misspelt one would be left out without a word).
  */
 export const fromSpec = (spec: Spec): Timeline => {
   Result.getOrThrow(specOf(spec))

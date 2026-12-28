@@ -429,8 +429,12 @@ export const inspect = <M>(schema: Codec<M>, input: unknown, reach?: number) => 
     ...dangling(cat, doc, all, elementTests(schema), reach)
   ]
   if (Array.some(problems, Problem.isError)) return { model: undefined, problems }
-  const model = Result.isSuccess(strict) ? strict : Schema.decodeUnknownResult(schema)(doc)
-  return { model: Result.getOrUndefined(model), problems }
+  const model = Result.isSuccess(strict) ? strict : Schema.decodeUnknownResult(schema, ALL)(doc)
+  if (Result.isSuccess(model)) return { model: model.success, problems }
+  // A part of the Schema refuses a key it doesn't know (`Motion.SpecSchema`): there an unknown field is the error.
+  const refused = Array.map(fromIssue(model.failure.issue, doc, Keys.collsOf(cat), STRICT), (p) => p.at)
+  const said = Array.map(problems, (p) => (refused.includes(p.at) ? { ...p, severity: "error" as const } : p))
+  return { model: undefined, problems: said }
 }
 
 /** The check: the model, or every error at once; past `maxParts`, `too-large`. */

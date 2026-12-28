@@ -1,59 +1,24 @@
 /**
- * M5's motion and morph faults: a signal carried on past its end (a curved one, a combinator), a loop of a loop, and
- * an interrupt's carry at a rate other than 1. And what an interrupt goes on from.
- * Every expected number is worked by hand.
+ * A player cut into: what plays next goes on from the scene on screen, each mark's velocity carried at the rate it was
+ * seen at, channel by channel (spec 03 §3.6). Every expected number is worked by hand.
  */
+import * as FrameClock from "@effect-diagram/motion/FrameClock"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import { describe, expect, it } from "@effect/vitest"
-import * as FrameClock from "effect-diagram/FrameClock"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
-import * as Viewport from "effect-diagram/Viewport"
-import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Order from "effect/Order"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
-import { isPath, isRect } from "./tags.ts"
+import { base, holderOf, markOf, rect } from "./boxes.ts"
+import { isRect } from "./fixtures.ts"
 
 const box: Scene.Mark = { _tag: "Rect", id: "b", role: "node", x: 0, y: 0, width: 10, height: 10 }
-const markOf = (scene: Scene.Scene | undefined, id: string) =>
-  Option.getOrUndefined(Array.findFirst(scene?.marks ?? [], (m) => m.id === id))
-
-describe("Signal carried on and looped (M5)", () => {
-  const line = Signal.number(0, 100, { duration: 100 })
-  const extend = <A>(s: Signal.Signal<A>) => Signal.extrapolate(s, { right: "extend" })
-
-  it("carries a curved signal on along its end's slope, not held at its end", () => {
-    // ease-in is cubic-bezier(0.42, 0, 1, 1): its last handle sits on its end, so its end's slope is the limit of
-    // y′/x′ there, 1 / (1 − 0.42) = 1.7241. 100 ms past the end of a 100 ms run of 0 to 100: 100 + 100 × 1.7241.
-    const eased = Signal.number(0, 100, { duration: 100, curve: "ease-in" })
-    expect(extend(eased).sample(200)).toBeCloseTo(272.41, 1)
-    expect(eased.sample(200)).toBe(100)
-  })
-
-  it("carries a combinator on as what it is built over carried on", () => {
-    // The line at 150 ms carried on is 150: mapped ×2, 300 (a map held at its source's end read 200).
-    expect(extend(Signal.map(line, (x) => x * 2)).sample(150)).toBe(300)
-    // Reversed, 150 ms reads the line at 100 − 150 = −50 ms, carried on: −50.
-    expect(Signal.extrapolate(Signal.reverse(line), { right: "extend" }).sample(150)).toBe(-50)
-    // Left as they are, they read through their source, which holds its end.
-    expect(Signal.map(line, (x) => x * 2).sample(150)).toBe(200)
-  })
-
-  it("loops an endless loop as itself, and a loop of a loop as one of the product", () => {
-    // 250 ms into a 100 ms line looped is 50 ms in: 50 (`ms mod ∞` read the line at NaN, so 0).
-    expect(Signal.loop(Signal.loop(line)).sample(250)).toBe(50)
-    // Twice looped three times is six runs, 600 ms: 450 ms is 50 ms into the fifth; past 600 ms the end, 100.
-    const six = Signal.loop(Signal.loop(line, 2), 3)
-    expect([six.durationMs, six.sample(450), six.sample(700)]).toEqual([600, 50, 100])
-  })
-})
 
 describe("Player carry at a rate (M5)", () => {
   it.effect("carries a fade-in on in the group that holds the mark, past the mark's own 1", () =>
@@ -253,52 +218,50 @@ describe("A player cut into", () => {
     }))
 })
 
-describe("visualSignal (M5)", () => {
-  it.effect("lays out a frame whose stroke width changes: an arrowhead's length follows it", () =>
+describe("Player.interrupt carries every channel (spec 03 §3.6, M6)", () => {
+  // An interrupt's velocity is laid over what plays next as `v · t · e^(−9t / settle)`, t in seconds: 100 ms after the
+  // cut, with a hold's 1000 ms settle held to 400, that is 0.1 · e^(−2.25) = 0.0105399 seconds of it.
+  const K = 0.1 * Math.exp(-2.25)
+  /** The frames a player draws on a 10 fps clock, cut at `cutMs` by a hold and read 100 ms on. */
+  const cut = (clip: Motion.Clip, cutMs: number, velocity?: ReadonlyMap<string, ReadonlyArray<number>>) =>
     Effect.gen(function*() {
-      // Two boxes in a row, centred, 50 apart: `a` 40 × 20 at 0, `b` 10 × 10 at 90. The line from `a`'s centre to `b`'s
-      // ends at `b`'s left side, x 90, its head reaching back 6 × max(1, 0.8 × width): 6 px at width 1, 48 at 10.
-      const width = Signal.number(1, 10, { duration: 1000 })
-      const clip = yield* Motion.visualSignal(width, (w) => {
-        const a = Visual.ref("a")
-        const b = Visual.ref("b")
-        return Visual.row([
-          Visual.rect({ width: 40, height: 20 }).pipe(Visual.bind(a)),
-          Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))
-        ], { gap: 50, align: "center" }).pipe(
-          Visual.withOverlay([Visual.connect(a.center, b.center, { id: "e", arrow: "end", strokeWidth: w })])
-        )
+      const scope = yield* Scope.make()
+      const player = yield* Motion.player(clip).pipe(Scope.provide(scope), Effect.provide(FrameClock.layerFixed(10)))
+      const frames: Array<Scene.Scene> = []
+      yield* Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => frames.push(s))))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(cutMs)
+      yield* player.interrupt(Motion.hold(1000), velocity === undefined ? undefined : { initialVelocity: velocity })
+      yield* TestClock.adjust(100)
+      yield* Scope.close(scope, Exit.void)
+      return frames.at(-1) ?? Scene.empty(0, 0)
+    })
+
+  it.effect("a mark turning and growing in its holder goes on turning and growing as fast as it was seen to", () =>
+    Effect.gen(function*() {
+      // `b` turned to 90° and grown to twice its size over 1000 ms, evenly: cut at 500 ms its holder stands at 45° and
+      // 1.5, turning 90° and growing 1 a second as drawn.
+      const spin = Motion.animate("b", [{ pose: { rotate: 90, scale: 2 } }], { duration: 1000, curve: "linear" })
+      const last = yield* cut(Motion.seq([Motion.show(base), spin]), 500)
+      expect(holderOf(last, "b")?.pose).toMatchObject({ rotate: 45, scale: 1.5 })
+      // The holder stays where the cut found it and the mark takes the carry on: 90 K degrees more, and, inside a
+      // holder at 1.5, (1 / 1.5) K of its own size more, so it is drawn 1 · K larger.
+      const pose = markOf(last, "b")?.pose
+      expect(pose?.rotate).toBeCloseTo(90 * K, 6)
+      expect(pose?.scale).toBeCloseTo(1 + K / 1.5, 6)
+      // It turns about its own middle, so it goes nowhere.
+      expect(Scene.bounds([{ ...rect("b", 180), ...markOf(last, "b"), pose: undefined }])).toMatchObject({
+        x: 180,
+        y: 80
       })
-      const timeline = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(Scene.empty(200, 100)), clip])))
-      const back = (t: number) => {
-        const head = markOf(timeline.sample(t), "e.head0")
-        const xs = isPath(head)
-          ? Array.filter(head.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
-          : []
-        return Array.isReadonlyArrayNonEmpty(xs) ? Array.min(xs, Order.Number) : undefined
-      }
-      expect([back(0), back(1000)]).toEqual([84, 42])
-      expect(timeline.manifest().dynamic).toBe(true)
     }))
 
-  it.effect("draws a visual's group apart from a host's group of the same name", () =>
+  it.effect("a colour's velocity is carried in OKLab", () =>
     Effect.gen(function*() {
-      // The host draws `h` in its group `v` at 0.5; the visual's row at 0.75 draws as its own group `v`, renamed
-      // `v~o1` so its rects `v.0` and `v.1` are not drawn in the host's.
-      const host = {
-        ...Scene.overlay(Scene.empty(200, 100), [{ ...box, id: "h", group: "v" }]),
-        groups: [{ id: "v", opacity: 0.5 }]
-      }
-      const row = yield* Motion.visualSignal(
-        Signal.constant(0, 1000),
-        () =>
-          Visual.withOpacity(
-            Visual.row([Visual.rect({ width: 10, height: 10 }), Visual.rect({ width: 10, height: 10 })]),
-            0.75
-          )
-      )
-      const scene = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(host), row]))).sample(500)
-      expect(scene.groups).toEqual([{ id: "v", opacity: 0.5 }, { id: "v~o1", opacity: 0.75 }])
-      expect(Array.map(scene.marks, (m) => [m.id, m.group])).toEqual([["h", "v"], ["v.0", "v~o1"], ["v.1", "v~o1"]])
+      // Black lightening at 0.5 / K a second of OKLab's L: 100 ms after the cut it stands at L 0.5, linear 0.125, which
+      // sRGB writes #636363. Its channels are x, y, opacity, turn, scale, then L, a and b.
+      const black = Scene.overlay(Scene.empty(400, 200), [{ ...rect("b", 180), paint: { fill: "#000000" } }])
+      const last = yield* cut(Motion.show(black), 100, new Map([["b", [0, 0, 0, 0, 0, 0.5 / K, 0, 0]]]))
+      expect(markOf(last, "b")?.paint?.fill).toBe("#636363")
     }))
 })

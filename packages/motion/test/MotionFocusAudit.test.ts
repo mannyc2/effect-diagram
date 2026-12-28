@@ -10,9 +10,9 @@
  * 2·(x − 200) + 200: the label at 80..320 runs past the safe area, and `near` at −20..60 is cut by the frame's edge
  * and runs past it too. At home the label at 140..260 runs past it, and `near` at 90..130 lies wholly outside it.
  */
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 
 const text = (id: string, x: number, width: number, part?: string): Scene.Mark => ({

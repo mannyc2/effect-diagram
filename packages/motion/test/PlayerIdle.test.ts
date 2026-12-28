@@ -3,11 +3,11 @@
  * however long its scope stays open, and plays on as it should when it is played, sought or added to. Its state is told
  * only what changed. Counted on a TestClock over 600 frames, 10 seconds at 60 a second.
  */
+import * as FrameClock from "@effect-diagram/motion/FrameClock"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Player from "@effect-diagram/motion/Player"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
-import * as FrameClock from "effect-diagram/FrameClock"
-import * as Motion from "effect-diagram/Motion"
-import * as Player from "effect-diagram/Player"
-import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"

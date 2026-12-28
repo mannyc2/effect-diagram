@@ -466,6 +466,11 @@ What `kit/Mermaid` had for patterns, states and writers is said by statements:
 | `splitComma`, `csvRow`                                                                                            | `Grammar.list`, or a pattern of the line's own, as sankey's cells have                                              |
 | `Mut`, `opt`, `arr`, `groupBy`, `tail`                                                                            | Gone: a form keeps no state while it reads                                                                          |
 
+Five helpers of `kit/Mermaid` keep their names and are called in another way. `direction(groups)` is a statement.
+`lossy(message, at)` gives the problem and no longer reports it: `cx.report(lossy(…))`. `ruleLine(model, styled)` gives the
+function that writes one rule. `metaOf` and `unquote` read double quotes only, and `unquote(text, true)` leaves each `\` as
+it is.
+
 ### Boards and drags
 
 - **A board's view sends one message**, `Said`, with the words of its live region. A press, a move, a key, a wheel or a

@@ -42,7 +42,7 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as SynchronizedRef from "effect/SynchronizedRef"
-import { FrameClock } from "./FrameClock.ts"
+import { FrameClock, type FrameClockService } from "./FrameClock.ts"
 import * as Carry from "./internal/motion/carry.ts"
 import * as Clips from "./internal/motion/clip.ts"
 import * as Meter from "./internal/motion/meter.ts"
@@ -73,6 +73,7 @@ export type PlayerEvent =
 /** A timeline playing live, in a scope. */
 export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: TypeId
+  /** Where it is, told as it changes. It is there to be read: the player sets it from what it plays. */
   readonly state: SubscriptionRef.SubscriptionRef<PlaybackState>
   /**
    * Every frame drawn from when it is read (the last one first), to every reader; it ends with the scope. A reader that
@@ -158,8 +159,11 @@ const reached = (m: Model, t: number, strict: boolean): readonly [ReadonlySet<st
 
 const atEnd = (m: Model, t: number): boolean => (m.rate >= 0 ? t >= m.timeline.durationMs : t <= 0)
 
+/** What a tick or a command makes of the model, what that tells, and whether it draws a frame. */
+type Change = readonly [Model, ReadonlyArray<PlayerEvent>, boolean]
+
 /** One frame's worth of play to clock time `now`. */
-const advance = (m: Model, now: number): readonly [Model, ReadonlyArray<PlayerEvent>, boolean] => {
+const advance = (m: Model, now: number): Change => {
   if (m.status !== "playing") return [m, [], false]
   const dt = m.last === undefined ? 0 : Math.max(0, now - m.last)
   const t = Number.clamp(m.timeMs + dt * m.rate, { minimum: 0, maximum: m.timeline.durationMs })
@@ -168,6 +172,129 @@ const advance = (m: Model, now: number): readonly [Model, ReadonlyArray<PlayerEv
   const next: Model = { ...m, timeMs: t, last: now, told, status: done ? "settled" : "playing" }
   return [next, done ? [...events, { _tag: "Settled", timeMs: t }] : events, true]
 }
+
+/** Plays on from clock time `now`. */
+const played = (m: Model, now: number): Change => {
+  const ended = atEnd(m, m.timeMs)
+  if (m.status === "playing" || (m.status === "settled" && ended)) return [m, [], false]
+  if (!ended) return [{ ...m, status: "playing", last: now }, [], false]
+  // Nothing left to play: what starts here is told, then that it settled.
+  const [told, out] = reached(m, m.timeMs, false)
+  return [{ ...m, told, status: "settled" }, [...out, { _tag: "Settled", timeMs: m.timeMs }], false]
+}
+
+const paused = (m: Model): Change => [
+  m.status === "playing" ? { ...m, status: "paused", last: undefined } : m,
+  [],
+  false
+]
+
+/** Stands at `to` ms, all that starts before it taken as told. */
+const sought = (m: Model, now: number, to: number): Change => {
+  const t = Number.clamp(to, { minimum: 0, maximum: m.timeline.durationMs })
+  const [told] = reached({ ...m, told: new Set() }, t, true)
+  const status: Status = m.status === "settled" && !atEnd(m, t) ? "paused" : m.status
+  return [{ ...m, timeMs: t, told, status, last: now }, [], true]
+}
+
+const rated = (m: Model, rate: number): Change => [globalThis.Number.isFinite(rate) ? { ...m, rate } : m, [], false]
+
+const added = (m: Model, now: number, more: Clip | Motion.Timeline): Change => {
+  // Once settled, what follows starts where the player stands, not back at the last group's tail.
+  const { step } = Clips.clipOf(more)
+  const start = step.start ?? (m.status === "settled" ? { _tag: "At" as const, time: m.timeMs } : undefined)
+  const next: Model = { ...m, timeline: Timelines.extended(m.timeline, [{ ...step, start }]) }
+  const status: Status = m.status === "settled" ? (atEnd(next, m.timeMs) ? "settled" : "playing") : m.status
+  return [{ ...next, status, last: status === "playing" && m.status !== "playing" ? now : m.last }, [], false]
+}
+
+/** The timeline a model is drawn from, whole or in its form with less motion. */
+interface Shown {
+  readonly timeline: Motion.Timeline
+  readonly reduced: boolean
+}
+const reducedOf = /*#__PURE__*/ new WeakMap<Motion.Timeline, Motion.Timeline>()
+const shownOf = ({ timeline }: Model, reduced: boolean): Shown => {
+  if (!reduced) return { timeline, reduced }
+  const known = reducedOf.get(timeline)
+  const less = known ?? Timelines.reduced(timeline)
+  if (known === undefined) reducedOf.set(timeline, less)
+  return { timeline: less, reduced }
+}
+
+/** A scene of the model's with the velocity its marks carry, which less motion leaves out. */
+const carriedIn = (m: Model, scene: Scene.Scene, { reduced }: Shown): Scene.Scene =>
+  m.carry === undefined || reduced ? scene : Carry.carried(scene, m.carry.velocity, m.timeMs, m.carry.settleMs)
+const draw = (m: Model, shown: Shown): Scene.Scene => carriedIn(m, shown.timeline.sample(m.timeMs), shown)
+
+type Velocity = ReadonlyMap<string, Carry.Channels>
+
+/**
+ * How fast each mark of `now`, the scene on screen, moves as it is drawn. What plays next runs at `rate` and is carried
+ * over its own time: a velocity per second of the timeline that played at `m.rate` is taken per second of the next one,
+ * so the screen sees it go on as fast.
+ */
+const velocityOf = (m: Model, shown: Shown, now: Scene.Scene, rate: number): Velocity => {
+  const h = 4
+  if (m.status !== "playing" || m.timeMs < h || shown.reduced) return new Map()
+  const per = Option.getOrElse(Number.divide(m.rate, rate), () => 0)
+  const measured = Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, shown), now, h)
+  return new Map(Array.map([...measured], ([id, v]) => [id, Array.map(v, (x) => x * per)] as const))
+}
+
+/** Plays `more` from the scene on screen, each mark carried on at its velocity, or at the one `given`. */
+const cut = (m: Model, at: number, more: Clip | Motion.Timeline, shown: Shown, given: Velocity | undefined): Change => {
+  const now = draw(m, shown)
+  const rate = m.rate < 0 ? 1 : m.rate
+  // Measured as drawn (through the groups a step made), laid back on each mark in its own space.
+  const velocity = Carry.ownVelocities(now, given ?? velocityOf(m, shown, now, rate))
+  const { cutAt, options } = Timelines.insideOf(shown.timeline)
+  const held = cutAt(m.timeMs)
+  const next: Model = {
+    timeline: Timelines.extended(Timelines.empty, [Clips.show(now).step, Clips.clipOf(more).step], {
+      ...options,
+      cut: { ...held, scene: carriedIn(m, held.scene, shown) }
+    }),
+    timeMs: 0,
+    rate,
+    status: "playing",
+    last: at,
+    told: new Set(),
+    carry: velocity.size === 0
+      ? undefined
+      : { velocity, settleMs: Number.clamp(more.durationMs, { minimum: 150, maximum: 400 }) }
+  }
+  return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
+}
+
+/**
+ * Takes a clock's ticks while `playing` is open, and lets the clock go at the first that finds it closed. Opened again,
+ * the clock is read afresh, from the first tick past the time play went on from (a paced clock's first is that time
+ * itself: nothing has moved by then).
+ */
+const ticking = Effect.fnUntraced(function*(
+  { ticks }: FrameClockService,
+  playing: Latch.Latch,
+  tick: (now: number) => Effect.Effect<void>,
+  playedFrom: Effect.Effect<number>
+) {
+  for (let from = -Infinity;;) {
+    let stopped = false
+    yield* ticks.pipe(
+      Stream.dropWhile((now) => now <= from),
+      Stream.runForEachWhile((now) =>
+        Effect.map(tick(now), () => {
+          stopped = !Latch.isOpen(playing)
+          return !stopped
+        })
+      )
+    )
+    // A clock whose ticks end of themselves has no more to give.
+    if (!stopped) return
+    yield* Latch.await(playing)
+    from = yield* playedFrom
+  }
+})
 
 const json = (p: { readonly state: SubscriptionRef.SubscriptionRef<PlaybackState> }) => ({
   _id: "Player",
@@ -184,6 +311,44 @@ const timelineFor = (u: Clip | Motion.Timeline | undefined, options: Motion.Time
     ? Timelines.extended(u, [], options)
     : Timelines.extended(Timelines.empty, u === undefined ? [] : [u.step], options)
 
+/** Where a player tells what happens, and the latch its ticks wait on, open while it plays. */
+interface Outlets {
+  readonly state: SubscriptionRef.SubscriptionRef<PlaybackState>
+  readonly frames: PubSub.PubSub<Scene.Scene>
+  readonly events: PubSub.PubSub<PlayerEvent>
+  readonly playing: Latch.Latch
+  /** Whether less motion is asked for now. */
+  readonly reduced: Effect.Effect<boolean>
+}
+
+/** Tells a change, and gives the model it makes. */
+const tell = Effect.fnUntraced(function*(to: Outlets, [next, out, drawn]: Change) {
+  const said = stateOf(next)
+  if (!sameState(SubscriptionRef.getUnsafe(to.state), said)) yield* SubscriptionRef.set(to.state, said)
+  if (drawn) yield* PubSub.publish(to.frames, draw(next, shownOf(next, yield* to.reduced)))
+  if (out.length > 0) yield* PubSub.publishAll(to.events, out)
+  yield* next.status === "playing" ? Latch.open(to.playing) : Latch.close(to.playing)
+  return next
+})
+
+/** The model a player starts with, before its first tick. */
+const firstOf = (
+  initial: Clip | Motion.Timeline | undefined,
+  { autoplay = true, viewport }: NonNullable<Parameters<typeof make>[1]>,
+  presets: NonNullable<Motion.TimelineOptions["presets"]>
+): Model => ({
+  timeline: timelineFor(initial, {
+    ...(Record.isEmptyRecord(presets) ? {} : { presets }),
+    ...(viewport === undefined ? {} : { viewport })
+  }),
+  timeMs: 0,
+  rate: 1,
+  status: autoplay ? "playing" : "idle",
+  last: undefined,
+  told: new Set(),
+  carry: undefined
+})
+
 /**
  * A player for `initial` (nothing unless given), in the scope: playing from its start unless `autoplay` is false,
  * every scene in `viewport` when given, with the presets `Motion.register` offers.
@@ -198,25 +363,12 @@ export const make: (
     const meter = sink === undefined ? undefined : Meter.playMeter(sink, Observe.nowOf(yield* Clock.Clock), clock.fps)
     const preferences = yield* Effect.serviceOption(Preferences)
     const { presets } = yield* Presets
-    const extra: Motion.TimelineOptions = {
-      ...(Record.isEmptyRecord(presets) ? {} : { presets }),
-      ...(options?.viewport === undefined ? {} : { viewport: options.viewport })
-    }
-    const first: Model = {
-      timeline: timelineFor(initial, extra),
-      timeMs: 0,
-      rate: 1,
-      status: options?.autoplay === false ? "idle" : "playing",
-      last: undefined,
-      told: new Set(),
-      carry: undefined
-    }
+    const first = firstOf(initial, options ?? {}, presets)
     const frames = yield* PubSub.sliding<Scene.Scene>({ capacity: FRAMES, replay: 1 })
     const events = yield* PubSub.sliding<PlayerEvent>(EVENTS)
     const state = yield* SubscriptionRef.make(stateOf(first))
     const model = yield* SynchronizedRef.make(first)
     const closed = yield* Deferred.make<void>()
-    // Open while it plays: what its ticks wait on.
     const playing = yield* Latch.make(first.status === "playing")
     yield* Effect.addFinalizer(() =>
       Effect.andThen(
@@ -228,144 +380,49 @@ export const make: (
     if (meter !== undefined) {
       yield* Effect.addFinalizer(() => Effect.sync(() => Meter.end(meter, meter.now(), "closed")))
     }
-    const reducedNow = Option.match(preferences, {
+    const reduced = Option.match(preferences, {
       onNone: () => Effect.succeed(false),
       onSome: (p) => SubscriptionRef.get(p.reducedMotion)
     })
-    const reducedOf = new WeakMap<Motion.Timeline, Motion.Timeline>()
-    const playedOf = ({ timeline }: Model, reduced: boolean): Motion.Timeline => {
-      if (!reduced) return timeline
-      const known = reducedOf.get(timeline)
-      const r = known ?? Timelines.reduced(timeline)
-      if (known === undefined) reducedOf.set(timeline, r)
-      return r
-    }
-    /** A scene of the model's with the velocity its marks carry, which less motion leaves out. */
-    const carriedIn = (m: Model, scene: Scene.Scene, reduced: boolean): Scene.Scene =>
-      m.carry === undefined || reduced
-        ? scene
-        : Carry.carried(scene, m.carry.velocity, m.timeMs, m.carry.settleMs)
-    const draw = (m: Model, reduced: boolean): Scene.Scene =>
-      carriedIn(m, playedOf(m, reduced).sample(m.timeMs), reduced)
+    const outlets = { state, frames, events, playing, reduced }
     /** Applies `f` to the model, `kind` what drew a frame. */
-    const update = (f: (m: Model) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean], kind?: Meter.Kind) =>
+    const update = (f: (m: Model) => Change, kind?: Meter.Kind) =>
       SynchronizedRef.updateEffect(model, (m) => {
-        const [next, out, drawn] = f(m)
-        if (meter !== undefined) Meter.saw(meter, m.status, next, drawn, kind)
-        return Effect.gen(function*() {
-          const said = stateOf(next)
-          if (!sameState(SubscriptionRef.getUnsafe(state), said)) yield* SubscriptionRef.set(state, said)
-          if (drawn) yield* PubSub.publish(frames, draw(next, yield* reducedNow))
-          if (out.length > 0) yield* PubSub.publishAll(events, out)
-          yield* next.status === "playing" ? Latch.open(playing) : Latch.close(playing)
-          return next
-        })
+        const change = f(m)
+        if (meter !== undefined) Meter.saw(meter, m.status, change[0], change[2], kind)
+        return tell(outlets, change)
       })
     /** As `update`, told the clock's time: a command that starts play counts from now, not from the next tick. */
-    const updateNow = (
-      f: (m: Model, now: number) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean],
-      kind?: Meter.Kind
-    ) => Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now), kind))
+    const updateNow = (f: (m: Model, now: number) => Change, kind?: Meter.Kind) =>
+      Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now), kind))
     const started = yield* Clock.currentTimeMillis
-    if (first.status === "playing") yield* SynchronizedRef.set(model, { ...first, last: started })
-    if (meter !== undefined && first.status === "playing") Meter.begin(meter, meter.now())
-    yield* PubSub.publish(frames, draw(first, yield* reducedNow))
-    // The timeline plays to each tick's own time (when it was due); the meter times the frame as it is drawn. The clock is
-    // read while it plays and let go at the first tick that finds it stopped; played on, it is read afresh, from the
-    // first tick past the time play went on from (a paced clock's first is that time itself: nothing has moved by then).
-    yield* Effect.gen(function*() {
-      for (let from = -Infinity;;) {
-        let stopped = false
-        yield* clock.ticks.pipe(
-          Stream.dropWhile((now) => now <= from),
-          Stream.runForEachWhile((now) =>
-            Effect.map(update((m) => advance(m, now), "tick"), () => {
-              stopped = !Latch.isOpen(playing)
-              return !stopped
-            })
-          )
-        )
-        // A clock whose ticks end of themselves has no more to give.
-        if (!stopped) return
-        yield* Latch.await(playing)
-        from = yield* SynchronizedRef.modify(model, (m) => [m.last ?? -Infinity, m])
-      }
-    }).pipe(Effect.forkScoped)
+    if (first.status === "playing") {
+      yield* SynchronizedRef.set(model, { ...first, last: started })
+      if (meter !== undefined) Meter.begin(meter, meter.now())
+    }
+    yield* PubSub.publish(frames, draw(first, shownOf(first, yield* reduced)))
+    // The timeline plays to each tick's own time (when it was due); the meter times the frame as it is drawn.
+    yield* ticking(
+      clock,
+      playing,
+      (now) => update((m) => advance(m, now), "tick"),
+      // Asked by way of the model's lock, so once the command that opened the latch is done.
+      SynchronizedRef.modify(model, (m) => [m.last ?? -Infinity, m])
+    ).pipe(Effect.forkScoped)
     const fields = {
       state,
       frames: Stream.fromPubSub(frames),
       events: Stream.fromPubSub(events),
-      play: updateNow((m, now) => {
-        const ended = atEnd(m, m.timeMs)
-        if (m.status === "playing" || (m.status === "settled" && ended)) return [m, [], false]
-        if (!ended) return [{ ...m, status: "playing", last: now }, [], false]
-        // Nothing left to play: what starts here is told, then that it settled.
-        const [told, out] = reached(m, m.timeMs, false)
-        return [{ ...m, told, status: "settled" }, [...out, { _tag: "Settled", timeMs: m.timeMs }], false]
-      }),
-      pause: update((m) =>
-        m.status === "playing" ? [{ ...m, status: "paused", last: undefined }, [], false] : [m, [], false]
-      ),
-      seek: (time: Duration.Input) =>
-        updateNow((m, now) => {
-          const t = Number.clamp(ms(time, "offset"), { minimum: 0, maximum: m.timeline.durationMs })
-          const [told] = reached({ ...m, told: new Set() }, t, true)
-          const status: Status = m.status === "settled" && !atEnd(m, t) ? "paused" : m.status
-          return [{ ...m, timeMs: t, told, status, last: now }, [], true]
-        }),
-      setRate: (rate: number) =>
-        update((m) => (globalThis.Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
-      append: (more: Clip | Motion.Timeline) =>
-        updateNow((m, now) => {
-          // Once settled, what follows starts where the player stands, not back at the last group's tail.
-          const { step } = Clips.clipOf(more)
-          const start = step.start ?? (m.status === "settled" ? { _tag: "At" as const, time: m.timeMs } : undefined)
-          const next: Model = { ...m, timeline: Timelines.extended(m.timeline, [{ ...step, start }]) }
-          const status: Status = m.status === "settled" ? (atEnd(next, m.timeMs) ? "settled" : "playing") : m.status
-          return [{ ...next, status, last: status === "playing" && m.status !== "playing" ? now : m.last }, [], false]
-        }),
-      interrupt: (
-        more: Clip | Motion.Timeline,
-        o?: { readonly initialVelocity?: ReadonlyMap<string, ReadonlyArray<number>> | undefined }
-      ) =>
-        Effect.flatMap(reducedNow, (reduced) =>
-          updateNow((m, at) => {
-            const now = draw(m, reduced)
-            const h = 4
-            // What plays next runs at `rate` and is carried over its own time: a velocity per second of the timeline
-            // that played at `m.rate` is taken per second of the next one, so the screen sees it go on as fast.
-            const rate = m.rate < 0 ? 1 : m.rate
-            const per = Option.getOrElse(Number.divide(m.rate, rate), () => 0)
-            // Measured as drawn (through the groups a step made), laid back on each mark in its own space.
-            const velocity = Carry.ownVelocities(
-              now,
-              o?.initialVelocity ??
-                (m.status === "playing" && m.timeMs >= h && !reduced
-                  ? Array.reduce(
-                    [...Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, false), now, h)],
-                    new Map<string, Carry.Channels>(),
-                    (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * per))
-                  )
-                  : new Map<string, Carry.Channels>())
-            )
-            const { cutAt, options: on } = Timelines.insideOf(playedOf(m, reduced))
-            const cut = cutAt(m.timeMs)
-            const next: Model = {
-              timeline: Timelines.extended(Timelines.empty, [Clips.show(now).step, Clips.clipOf(more).step], {
-                ...on,
-                cut: { ...cut, scene: carriedIn(m, cut.scene, reduced) }
-              }),
-              timeMs: 0,
-              rate,
-              status: "playing",
-              last: at,
-              told: new Set(),
-              carry: velocity.size === 0
-                ? undefined
-                : { velocity, settleMs: Number.clamp(more.durationMs, { minimum: 150, maximum: 400 }) }
-            }
-            return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
-          }, "cut")),
+      play: updateNow(played),
+      pause: update(paused),
+      seek: (time: Duration.Input) => updateNow((m, now) => sought(m, now, ms(time, "offset"))),
+      setRate: (rate: number) => update((m) => rated(m, rate)),
+      append: (more: Clip | Motion.Timeline) => updateNow((m, now) => added(m, now, more)),
+      interrupt: (more: Clip | Motion.Timeline, o?: { readonly initialVelocity?: Velocity | undefined }) =>
+        Effect.flatMap(
+          reduced,
+          (less) => updateNow((m, now) => cut(m, now, more, shownOf(m, less), o?.initialVelocity), "cut")
+        ),
       awaitSettled: Effect.raceFirst(
         Effect.asVoid(Stream.runHead(Stream.filter(SubscriptionRef.changes(state), (s) => s.status === "settled"))),
         Deferred.await(closed)

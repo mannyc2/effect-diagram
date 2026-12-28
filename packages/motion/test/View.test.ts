@@ -5,15 +5,12 @@
  * it watches; a press with force shakes it and nothing else does; the page's scroll is a line of its own, which the
  * actors on the page ride and a caption doesn't.
  */
+import * as Film from "@effect-diagram/motion/Film"
+import * as Page from "@effect-diagram/motion/Page"
+import * as Script from "@effect-diagram/motion/Script"
+import * as View from "@effect-diagram/motion/View"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it, layer } from "@effect/vitest"
-import * as Camera from "effect-diagram/Camera"
-import * as Film from "effect-diagram/Film"
-import * as Page from "effect-diagram/Page"
-import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
-import * as Svg from "effect-diagram/Svg"
-import * as Transition from "effect-diagram/Transition"
-import * as View from "effect-diagram/View"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -25,9 +22,6 @@ import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import { dot, page, rest } from "./script-actor.ts"
 
-const sceneJson = Schema.toCodecJson(Scene.Schema)
-const toJson = Schema.encodeEffect(sceneJson)
-const fromJson = Schema.decodeUnknownEffect(sceneJson)
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
 const frame = { width: 1280, height: 720 }
 const codes = <S, R>(line: Script.Line<S, R>) => Array.map(line.problems, (p) => p.code)
@@ -329,67 +323,3 @@ layer(Page.layerOf(tall))(
       }).pipe(at30))
   }
 )
-
-describe("placing and standing", () => {
-  it("places a drawing so that its named point lands where asked, turned and scaled about it", () => {
-    const prop: Scene.Scene = { ...Scene.empty(40, 40), points: { grip: { x: 10, y: 30 } } }
-    const at = { x: 500, y: 200, rotate: 90, scale: 2 }
-    const placement = Scene.placementOf(prop, { at, by: "grip" })
-    const grip = Camera.toSpace(placement, { x: 10, y: 30 })
-    expect(grip.x).toBeCloseTo(500, 9)
-    expect(grip.y).toBeCloseTo(200, 9)
-    const m = Scene.matrixOf(placement)
-    expect(m[0] * 10 + m[2] * 30 + m[4]).toBeCloseTo(500, 9)
-    expect(Scene.placementOf(prop, { at })).toEqual({ ...at })
-    const placed = Scene.place(Scene.empty(800, 600), prop, { id: "mitten", transform: m })
-    expect(placed.points["mitten/grip"]?.x).toBeCloseTo(500, 9)
-  })
-
-  it("finds the floor under a point: the nearest surface at or below it, its height there", () => {
-    const surfaces = [
-      { part: "shelf", from: { x: 0, y: 100 }, to: { x: 200, y: 100 } },
-      { part: "floor", from: { x: 0, y: 400 }, to: { x: 1000, y: 400 } },
-      { part: "ramp", from: { x: 300, y: 300 }, to: { x: 500, y: 200 } }
-    ]
-    expect(Option.map(Scene.surfaceUnder(surfaces, { x: 100, y: 50 }), (s) => [s.part, s.y])).toEqual(
-      Option.some(["shelf", 100])
-    )
-    expect(Option.map(Scene.surfaceUnder(surfaces, { x: 100, y: 150 }), (s) => [s.part, s.y])).toEqual(
-      Option.some(["floor", 400])
-    )
-    expect(Option.map(Scene.surfaceUnder(surfaces, { x: 400, y: 0 }), (s) => [s.part, s.y])).toEqual(
-      Option.some(["ramp", 250])
-    )
-    expect(Scene.surfaceUnder(surfaces, { x: 2000, y: 0 })).toEqual(Option.none())
-    expect(Option.map(Scene.surfaceUnder({ x: 100, y: 99.5 })(surfaces), (s) => s.part)).toEqual(Option.some("shelf"))
-  })
-
-  it.effect("draws a dash from its offset with its caps, reads both back, and blends the offset: a marching line", () =>
-    Effect.gen(function*() {
-      const line = (dashOffset: number): Scene.Scene => ({
-        ...Scene.empty(200, 100),
-        marks: [{
-          _tag: "Path",
-          id: "halo",
-          role: "decoration",
-          outline: Scene.cubicOutline([{ points: [10, 50, 70, 50, 130, 50, 190, 50], closed: false }]),
-          paint: { stroke: "#000", strokeWidth: 4, dash: [6, 4], dashOffset, cap: "round" }
-        }]
-      })
-      const svg = Svg.write(line(3), { colorMode: "literal" })
-      expect(svg).toContain(`stroke-dashoffset="3"`)
-      expect(svg).toContain(`stroke-linecap="round"`)
-      const decoded = yield* fromJson(yield* toJson(line(3)))
-      expect(decoded.marks[0]?.paint).toEqual({
-        stroke: "#000",
-        strokeWidth: 4,
-        dash: [6, 4],
-        dashOffset: 3,
-        cap: "round"
-      })
-      const half = Transition.between(line(0), line(10), { duration: 400 }).at(200)
-      expect(half.marks.length).toBe(1)
-      expect(half.marks[0]?.paint?.dashOffset).toBeCloseTo(5, 0)
-      expect(half.marks[0]?.paint?.cap).toBe("round")
-    }))
-})

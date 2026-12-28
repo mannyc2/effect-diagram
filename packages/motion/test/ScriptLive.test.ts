@@ -3,13 +3,13 @@
  * told a script's facts, each before its move leaves, draws the film's frames (the law "live is film"); and a fact
  * taken back, its `tell` interrupted mid-move, is planned again from the frame drawn next, which is the film's own.
  */
+import * as Problem from "@effect-diagram/doc/Problem"
+import * as Host from "@effect-diagram/motion/Host"
+import * as Mix from "@effect-diagram/motion/Mix"
+import * as Move from "@effect-diagram/motion/Move"
+import * as Page from "@effect-diagram/motion/Page"
+import * as Script from "@effect-diagram/motion/Script"
 import { expect, layer } from "@effect/vitest"
-import * as Host from "effect-diagram/Host"
-import * as Mix from "effect-diagram/Mix"
-import * as Move from "effect-diagram/Move"
-import * as Page from "effect-diagram/Page"
-import * as Problem from "effect-diagram/Problem"
-import * as Script from "effect-diagram/Script"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"

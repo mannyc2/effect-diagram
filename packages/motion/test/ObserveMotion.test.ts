@@ -3,13 +3,13 @@
  * the `TestClock` with a flight recorder in effect, each number worked by hand from the clock's schedule; and with no
  * sink in effect, the same frames.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
+import * as FrameClock from "@effect-diagram/motion/FrameClock"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Page from "@effect-diagram/motion/Page"
+import * as Script from "@effect-diagram/motion/Script"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it, layer } from "@effect/vitest"
-import * as FrameClock from "effect-diagram/FrameClock"
-import * as Motion from "effect-diagram/Motion"
-import * as Observe from "effect-diagram/Observe"
-import * as Page from "effect-diagram/Page"
-import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"

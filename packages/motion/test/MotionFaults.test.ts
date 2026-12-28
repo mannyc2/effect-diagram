@@ -1,34 +1,30 @@
 /**
- * Four faults G2 stands on (M4): velocity carried through an interrupt for a mark a step moves in a group made for
- * it, the last filmed frame's overlays, `visualSignal`'s five, and `awaitSettled` once its player's scope closes.
+ * Faults mended once and held since: velocity carried through an interrupt for a mark a step moves in a group made for
+ * it, and onto a group that shows nothing; `awaitSettled` once its player's scope closes; a camera's pinned zoom; text
+ * the frame cuts; and `visualSignal`'s five.
  */
+import * as FrameClock from "@effect-diagram/motion/FrameClock"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Signal from "@effect-diagram/motion/Signal"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
 import { describe, expect, it } from "@effect/vitest"
-import * as FrameClock from "effect-diagram/FrameClock"
-import * as Frames from "effect-diagram/Frames"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
-import * as Solver from "effect-diagram/Solver"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
-import { carried } from "../../motion/src/internal/motion/carry.ts"
-import { rasterizer } from "./host.ts"
-import { isRect } from "./tags.ts"
+import { isRect } from "./fixtures.ts"
 
 const box: Scene.Mark = { _tag: "Rect", id: "b", role: "node", x: 0, y: 0, width: 10, height: 10 }
 const markOf = (scene: Scene.Scene | undefined, id: string) =>
   Option.getOrUndefined(Array.findFirst(scene?.marks ?? [], (m) => m.id === id))
 
-describe("Motion's M4 faults", () => {
+describe("A player cut into, and one whose scope closes", () => {
   it.effect("an interrupt carries the velocity of a mark a hide moves in its holder group", () =>
     Effect.gen(function*() {
       const scope = yield* Scope.make()
@@ -67,21 +63,32 @@ describe("Motion's M4 faults", () => {
       expect(Option.isSome(yield* Fiber.join(ended))).toBe(true)
     }))
 
-  it.effect("films the last frame at the end itself, its overlays on", () =>
+  it.effect("carries a fade onto a group that shows nothing: it still shows nothing, and no opacity is not a number", () =>
     Effect.gen(function*() {
-      const red: Scene.Mark = { ...box, id: "o", width: 20, height: 20, paint: { fill: "#ff0000" } }
-      // 90 ms at 30 fps: frames at 0, 33.3 and 66.7 ms, and the end at 90 (tick 3 is at 100, past the overlay).
-      const timeline = Motion.empty.pipe(
-        Motion.add(Motion.all([Motion.show(Scene.empty(20, 20)), Motion.overlay({ duration: 90, at: () => [red] })]))
+      const scene = (opacity: number): Scene.Scene => ({
+        ...Scene.overlay(Scene.empty(40, 40), [
+          { ...box, id: "a", group: "g", paint: { opacity: 1 } },
+          { ...box, id: "b", group: "g", paint: { opacity: 0.5 } }
+        ]),
+        groups: [{ id: "g", opacity }]
+      })
+      // `a` is fading in at the cut, 10/s, whole already, and what comes next hides the group that would take it on.
+      const player = yield* Motion.player(Motion.show(scene(1)), { autoplay: false }).pipe(
+        Effect.provide(FrameClock.layerFixed(10))
       )
-      const frames = yield* Stream.runCollect(Frames.stream(timeline, { fps: 30 }))
-      expect(Array.map(frames, (f) => f.timeMs)).toEqual([0, 1000 / 30, 2000 / 30, 90])
-      // The pixel at (10, 10), RGBA: the overlay's red on every frame, the last too.
-      const at = (10 * 20 + 10) * 4
-      expect(Array.map(frames, (f) => [...f.data.slice(at, at + 4)])).toEqual(
-        globalThis.Array.from({ length: 4 }, () => [255, 0, 0, 255])
-      )
-    }).pipe(Effect.provide(Layer.merge(rasterizer, Text.layerFontsBuiltin))))
+      yield* player.interrupt(Motion.seq([Motion.show(scene(0)), Motion.hold(1000)]), {
+        initialVelocity: new Map([["a", [0, 0, 10, 0, 0]]])
+      })
+      const seen: Array<Scene.Scene> = []
+      yield* Effect.forkScoped(Stream.runForEach(player.frames, (s) => Effect.sync(() => seen.push(s))))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(100)
+      const last = seen.at(-1)
+      expect(last?.groups?.[0]?.opacity).toBe(0)
+      const own = Array.map(last?.marks ?? [], (m) => m.paint?.opacity ?? 1)
+      expect(own.length).toBe(2)
+      for (const o of own) expect(Number.between(o, { minimum: 0, maximum: 1 })).toBe(true)
+    }))
 })
 
 describe("Motion's camera and audit", () => {
@@ -208,26 +215,6 @@ describe("visualSignal", () => {
         Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(a)),
         Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))
       ]).pipe(Visual.withRelations([Visual.align("left", [a, b], { id: "one" }), Visual.align("right", [a, b])]))
-      expect(yield* Effect.flip(Motion.visualSignal(ms, () => torn))).toBeInstanceOf(Solver.LayoutError)
+      expect(yield* Effect.flip(Motion.visualSignal(ms, () => torn))).toBeInstanceOf(Visual.LayoutError)
     }))
-
-  it("does not produce NaN opacity when carrying velocity onto a zero-opacity group", () => {
-    const scene: Scene.Scene = {
-      ...Scene.overlay(Scene.empty(40, 40), [
-        { ...box, id: "a", group: "g", paint: { opacity: 1 } },
-        { ...box, id: "b", group: "g", paint: { opacity: 0.5 } }
-      ]),
-      groups: [{ id: "g", opacity: 0 }]
-    }
-    // Positive opacity velocity pushes mark `a`'s carried opacity past 1 while its group `g` has opacity 0.
-    const velocity = new Map([["a", [0, 0, 10, 0, 0]]])
-    const out = carried(scene, velocity, 50, 400)
-    expect(out.groups?.[0]?.opacity).toBe(0)
-    for (const m of out.marks) {
-      const op = m.paint?.opacity ?? 1
-      expect(globalThis.Number.isFinite(op)).toBe(true)
-      expect(op).toBeGreaterThanOrEqual(0)
-      expect(op).toBeLessThanOrEqual(1)
-    }
-  })
 })

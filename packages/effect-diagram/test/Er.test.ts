@@ -113,7 +113,9 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
     expect(Array.map(m.relationships, (r) => [r.from, r.to])).toEqual([["A", "B"], ["outer", "later"]])
     expect(m.layout).toEqual({ direction: "LR", rules: [{ _tag: "Group", group: "outer", direction: "TB" }] })
   })
+})
 
+layer(Testing.TestTextMetrics.layer())("ErDiagram: drawn and written", (it) => {
   it.effect("draws crow's feet at the ends, and reports nothing on the docs' examples but one scroll", () =>
     Effect.gen(function*() {
       const { scene, problems } = yield* draw(read(docs[11] ?? ""))

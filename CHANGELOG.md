@@ -217,6 +217,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   under less motion too.
 - Under less motion a mark that stays in its place took its group's new opacity, clip, effect or blend on the first
   frame. It cross-fades.
+- `Transition.reduced` dropped the transition's `contrast`, so a text could pass through the colour of what it stands on.
 - `Morph.blend`, `blendInto` and `between` took `splits` and did nothing with it. A whole now turns into its pieces
   there, and they into it, as in a transition, among any number of drawings.
 - Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.

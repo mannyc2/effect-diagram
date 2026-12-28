@@ -354,8 +354,8 @@ export const between = (
 /**
  * A transition's form for `prefers-reduced-motion`: marks that stay where they stood and draw alike, in groups that do,
  * stay, everything else cross-fades evenly over `fade` (150 ms unless given, the whole transition when it is shorter),
- * keeping how its marks pair and the poses pinned in it. Its length is the transition's. Subject first, or piped. Given
- * `sink`, how its marks paired is told as it is built (`MATCH`, `WIDE`).
+ * keeping how its marks pair, the poses pinned in it and its texts' contrast. Its length is the transition's. Subject
+ * first, or piped. Given `sink`, how its marks paired is told as it is built (`MATCH`, `WIDE`).
  */
 export const reduced: {
   (options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): (self: Transition) => Transition
@@ -363,8 +363,8 @@ export const reduced: {
 } = /*#__PURE__*/ dual(
   (args) => isTransition(args[0]),
   (self: Transition, options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): Transition => {
-    const { match, pinnedPoses, splits }: TransitionOptions = isMade(self) ? self.options : {}
-    const kept = { match, pinnedPoses, splits, duration: self.durationMs }
+    const { contrast, match, pinnedPoses, splits }: TransitionOptions = isMade(self) ? self.options : {}
+    const kept = { contrast, match, pinnedPoses, splits, duration: self.durationMs }
     return new TransitionImpl(self.from, self.to, kept, msOf(options?.fade, FADE), sink)
   }
 )

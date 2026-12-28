@@ -10,7 +10,23 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Record from "effect/Record"
-import { groupOf, image, isPath, isRect, isText, markOf, poly, rect, round6, scene, text, turnDeg } from "./fixtures.ts"
+import {
+  contrastCard,
+  groupOf,
+  image,
+  isPath,
+  isRect,
+  isText,
+  markOf,
+  poly,
+  rect,
+  resolveRgb,
+  round6,
+  scene,
+  text,
+  turnDeg,
+  wcagContrast
+} from "./fixtures.ts"
 
 const linear = { duration: 100, curve: "linear" } as const
 
@@ -193,6 +209,19 @@ describe("a transition for less motion", () => {
     const pinnedPoses = new Map([["a", { x: 12 }]])
     const tr = Transition.between(scene([box()]), scene([box({ x: 60 })]), { ...linear, pinnedPoses })
     expect(Array.map(Transition.reduced(tr).sample(50).marks, (m) => m.pose)).toEqual([{ x: 12 }, { x: 12 }])
+  })
+
+  it("keeps a text legible, as the transition it is made from does", () => {
+    // Half way from black on white to white on black both are one grey, #636363: the guard alone tells them apart. Its
+    // search stops within a byte of 4.5, which is 0.06 there.
+    const tr = Transition.between(contrastCard("#ffffff", "#000000"), contrastCard("#000000", "#ffffff"), {
+      ...linear,
+      contrast: { min: 4.5, policy: "hold" }
+    })
+    const frame = Transition.reduced(tr).sample(50)
+    const read = (id: string) => resolveRgb(frame, markOf(frame, id)?.paint?.fill) ?? [0, 0, 0]
+    expect(read("card")).toEqual([0x63, 0x63, 0x63])
+    expect(wcagContrast(read("lbl"), read("card"))).toBeGreaterThan(4.44)
   })
 
   it("pairs as the transition it is made from does, and as a copy of one does, which keeps its length", () => {

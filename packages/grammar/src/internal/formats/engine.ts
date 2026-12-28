@@ -328,20 +328,20 @@ const finish = ({ cx, open, parts, ready, told }: Text): void => {
 /** Reads a text into the fields of a model, with each part's span; what no line reads is a `syntax` problem. */
 export const read = (kind: Kind, form: Form) => {
   const ready = prepared(kind, form)
-  return (source: string, front: Fields = {}) => {
-    const text = textOf(ready, front)
-    const { cx, parts, told } = text
+  return (text: string, front: Fields = {}) => {
+    const reading = textOf(ready, front)
+    const { cx, parts, told } = reading
     let headed = false
-    for (const l of form.lines(source)) {
+    for (const l of form.lines(text)) {
       const t = String.trim(form.comments ? unnoted(l.text) : l.text)
       if (unended(t) === "" || String.startsWith(t, "%%")) continue
       told.span = spanOf(l)
       const got = headed ? null : ready.regex(form, ready.header.re).exec(unended(unnoted(t)))
       headed = true
       if (got) ready.header.read(cx.model, got.slice(1), cx)
-      else step(text, t)
+      else step(reading, t)
     }
-    finish(text)
+    finish(reading)
     const spanned = ({ key }: Part.Keying) =>
       [key, Array.map(partsOf(cx.model, key), (p) => parts.spanOf(p) ?? told.span)] as const
     return { model: cx.model, problems: told.problems, spans: new Map(Array.map(kind.collections, spanned)) }

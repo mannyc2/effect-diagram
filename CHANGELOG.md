@@ -112,7 +112,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **An `Align` across the flow of a layered drawing** follows the last of its parts' pins that is across the flow too. A
   pin along the flow counted, so one could move the whole line to another part's place.
 - An architecture drawn with the layered engine, as a narrow one is, said "the engine could not meet a Order rule" where
-  no rule was written: the order is its own, for services with no line, and nothing is said of it now.
+  no rule was written: the order is its own, for services with no line, and nothing is said of it now. Nor does a mind
+  map with the manual engine say that `Port` is not honoured: the sides of its lines are its own too.
 - **A field gone wrong no longer takes its part out of the drawing.** A node whose `shape` is none was left out, and
   every line that names it, so a flowchart of such nodes was drawn empty. The field is left out alone, and the part only
   where the field must be there. Nor does a message go that ends an activation nobody began: a type's own fix is taken

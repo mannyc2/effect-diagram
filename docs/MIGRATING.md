@@ -111,6 +111,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
   `story.json: 2001 parts, …`.
 - **A font's bytes changed in place** after `Png.layerNative` was given them (`fonts` of `rasterize` and of a session)
   are not seen: it draws with the first ones. It read them anew for each PNG. Give another font as an array of its own.
+- **PNGs that 3.0.0 drew** may differ in single pixels of what is faded, clipped, filtered or blended: since 3.0.1 such
+  layers are written near the canvas. To compare pictures pixel by pixel, draw the old ones with 3.0.1.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
 - **A look's own shape or line end** (`shapes`, `markers`) may use every command of SVG path data. `S`, `Q`, `T` and `A`
   were read as straight lines through their numbers, so a round corner written with `Q` was a point; now it is round.

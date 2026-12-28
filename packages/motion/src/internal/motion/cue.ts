@@ -3,11 +3,12 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
 /** The line of a narration that a word is in, by the name its author gives it. */
 export const Line = /*#__PURE__*/ Schema.optional(Schema.String)
 
-/** Which of a word's uses is meant, 1 the first: of those in the line, where one is named, else of all. */
+/** Which of a word's uses is meant, 1 the first, whatever their case: of those in the line, where one is named, else of all. */
 export const Nth = /*#__PURE__*/ Schema.optional(
   /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(1))
 )
@@ -34,20 +35,28 @@ export interface Found {
 }
 
 /**
- * When a narration says a cue's word. One it doesn't say, or says fewer times than the use asked for, has no time. One
- * said more than once, where the cue doesn't say which use it means, is on the first, and each use is told.
+ * When a narration says a cue's word, whatever its case. One it doesn't say, or says fewer times than the use asked for,
+ * has no time. One said more than once, where the cue doesn't say which use it means, is on the first, and each use is
+ * told. With `letters`, a word with no use named means its uses in those very letters, where there are any.
  */
-export const find = (narration: Narration, cue: Cue, same: (a: string, b: string) => boolean): Found => {
+export const find = (narration: Narration, cue: Cue, letters = false): Found => {
   const { line, nth, word } = useOf(cue)
   const where = line === undefined ? "" : ` in line ${line}`
-  const said = Array.filter(narration, (w) => same(w.word, word) && (line === undefined || w.line === line))
+  const uses = Array.filter(
+    narration,
+    (w) => String.toLowerCase(w.word) === String.toLowerCase(word) && (line === undefined || w.line === line)
+  )
+  const written = Array.filter(uses, (w) => w.word === word)
+  const said = letters && nth === undefined && written.length > 0 ? written : uses
   if (said.length === 0) return { wrong: { message: `the narration never says ${word}${where}` } }
   const times = said.length === 1 ? "once" : `${said.length} times`
   const found = Option.getOrUndefined(Array.get(said, (nth ?? 1) - 1))
   if (found === undefined) return { wrong: { message: `the narration says ${word}${where} ${times}, not ${nth}` } }
   if (nth !== undefined || said.length === 1) return { time: found.time }
-  const expected = Array.map(said, (w, i) => {
-    const before = Array.filter(Array.take(said, i), (other) => other.line === w.line)
+  const expected = Array.map(said, (w) => {
+    // Without a line, `nth` counts every use, those in lines too.
+    const counts = (other: Narration[number]) => w.line === undefined || other.line === w.line
+    const before = Array.filter(Array.takeWhile(uses, (other) => other !== w), counts)
     return `${w.line === undefined ? "" : `line ${w.line}, `}nth ${before.length + 1}, at ${w.time} ms`
   })
   return {

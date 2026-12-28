@@ -30,7 +30,6 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./Scene",
     "./Visual",
     "./Look",
-    "./Pen",
     "./Color",
     "./Geometry",
     "./Camera",

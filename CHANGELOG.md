@@ -15,7 +15,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   checksum, in half the time.
 - **A type's text is written once and read both ways:** `Grammar.of(Schema)` with `line`, `text` and the pieces beside
   them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
-  text does not keep (`lossy`), and what Mermaid would refuse is an error.
+  text does not keep (`lossy`), and what Mermaid would refuse is an error. In 17 types it lays the text out otherwise, so
+  a file written again differs in most of its lines the first time.
 - **Every type but the graph types is drawn on one sheet** (`kit/Sheet`), and a graph type is a table of what its
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.
@@ -23,7 +24,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A pin is held by every engine,** a line between a part and its own group is drawn, and a rule that is not kept is
   always said.
 - **A law that does not hold fails** with a `LawError`: `yield* Testing.laws(Type)` is the whole test. In 3.0 it gave
-  results to read.
+  results to read, as `ScriptTesting.laws` and `DragTesting.feel` still do.
 - **A board's view sends one message, `Said`.** A press, a move, a key, a wheel or a pinch goes from the page straight
   to the board, so Effect UI's log and a replay of it no longer hold them. `Board.makeRecorded` keeps what a board was
   told and showed.
@@ -33,7 +34,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours,
   and no longer of one that the solver honours where only the built-in engine of that name does not.
   An answer with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's
-  name.
+  name, and one that lacks a list (`{ error: "busy" }`) by that list's, so a plan goes on to its next solver.
   Drawings under ELK change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
   `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page
@@ -59,13 +60,20 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Patch.fromLines` turns edits in the line form into a patch: `ship "Ship"` puts a part in, `-ship` takes one away. Only
   an agent could apply such an edit.
 - `Data.partialJson` reads a JSON object while it streams in, and says how much of it is still open.
+- A keyframe of a stored spec (`Motion.SpecSchema`, an agent's `animate`) takes the whole pose, as code does: an
+  `origin`, so that a limb turns about its joint, a `skew`, and a `scale` across and down. It took `x`, `y`, `rotate`
+  and one `scale`.
 - `Diagram.prefixes` draws a text still being written as far as its last whole line, in a list too. It waited for the
   text's end.
 - Mermaid text is drawn while a model writes it, as JSON and the line form are.
+- Mermaid text may have a `%%` comment at a line's end wherever Mermaid takes one. It was refused in eleven types, such as
+  pie, class, git graph and C4. A `;` ends a line in every type but a timeline.
 - `Agent.read`, `Agent.mcpVerbs`, and the types `Agent.Read`, `Agent.VerbOf` and `Agent.Request`.
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, as in
   `: ; B`, in agent flow, architecture, C4, class, ER, event model, flowchart, git graph, Ishikawa, journey, mind map,
   requirement, state, swimlane, use case and xy chart.
+- A value that its field refuses is told what the field takes: `Expected a number from 0`, for
+  `Expected a valid value`.
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
@@ -74,9 +82,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
   `Parallel` or a `Sequence` with a `name` has a window in `Motion.windows` and a `Started` event of its own.
-- A cue can say which use of a repeated word it means: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
-  same in `Script.onWord` and a film's JSON. `Motion.withNarration` takes the `line` a word is in. A word said more than
-  once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
+- A cue can say which use of a repeated word it means: `m.onCue({ line: "intro", word: "order", nth: 2 }, clip)`, and the
+  same in `Script.onWord` and a film's JSON; `nth` counts a word's uses whatever their case. `Motion.withNarration` takes
+  the `line` a word is in. A word said more than once with nothing to say which is a problem that lists each use; the clip
+  is on the first, as before.
 - `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
   through their numbers. So a look's own shapes and line ends may use them.
 - **An animation that replaces another goes on from where that one has the mark,** as in CSS: `Motion.seq([to(90),
@@ -158,7 +167,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
 - **A field over a board keeps every key.** An `<input>`, `<textarea>`, `<select>` or `contenteditable` that a plugin
   drew, with no key handler of its own, lost Space, Enter, the arrows, `0`, `+`, `=` and `-` to the board, and Control
-  or Command with a key to a plugin's `chord`.
+  or Command with a key to a plugin's `chord`. A `<button>` there keeps Space and Enter, which press it.
 - **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
 - In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
   machine's time is set.
@@ -201,8 +210,18 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   lost its camera for some frames.
 - A step that selects marks (`{ role: "node" }`) finds them in the scene on screen where it starts, also when the shows
   are written in another order than they play in. It took the marks of the show written last.
-- A player at its end plays back once its rate is negative; it stayed where it was. A timeline built a step at a time
-  keeps its labels in `append` and `interrupt`, so the player tells them.
+- **A player cut into (`interrupt`) goes on from what is on screen,** channel by channel, where an animation follows one of
+  the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started after the
+  timeline did. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
+  both stayed as they were at the cut.
+- **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it
+  starts, and its own presets and `reveal` are found. Its words were looked for in the player's narration, and a preset
+  only it knew was drawn as the default. One built a step at a time keeps its labels and its named groups, so the player
+  tells them. The timeline a player starts with keeps its own presets too where `Motion.register` offers any: those
+  took their place.
+- `Motion.audit` tells a word no narration says where a label or a group without a name starts on it, as
+  `timeline.problems` does; it told a step's and a named group's alone.
+- A player at its end plays back once its rate is negative; it stayed where it was.
 - A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
   goes below 0 start with their group at the soonest, where they started before it.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.

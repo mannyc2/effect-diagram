@@ -218,6 +218,33 @@ describe("A clip spec is its node", () => {
     for (const t of [0, 60, 120, 260, 330]) expect(decoded.sample(t)).toEqual(built.sample(t))
   })
 
+  it("poses a target as code does: about any origin, scaled each way by its own, and skewed", () => {
+    const posed = (pose: Motion.KeyframeSpec["pose"]): Motion.Spec => ({
+      steps: [
+        { _tag: "Show", scene: two },
+        { _tag: "Animate", targets: ["b"], keyframes: [{ pose }], duration: 100 }
+      ]
+    })
+    // The box of b, which is drawn from (40, 0) to (50, 10), once it is posed.
+    const box = (pose: Motion.KeyframeSpec["pose"]) => {
+      const { height, width, x, y } = Scene.boundsOf(Motion.fromSpec(posed(pose)).sample(100), ["b"])
+      return [x, y, width, height]
+    }
+    const near = (...sides: ReadonlyArray<number>) => Array.map(sides, (side) => expect.closeTo(side, 6))
+    expect(box({ rotate: 90, origin: "top-left" })).toEqual(near(30, 0, 10, 10))
+    expect(box({ scale: 2, origin: [0, 1] })).toEqual(near(40, -10, 20, 20))
+    expect(box({ rotate: 180, origin: { x: 0, y: 0 } })).toEqual(near(-50, -10, 10, 10))
+    expect(box({ scale: [3, 1] })).toEqual(near(30, 0, 30, 10))
+    expect(box({ skew: [45, 0] })).toEqual(near(35, 0, 20, 10))
+    // As a file keeps it, and what is no pose is refused.
+    const step = { _tag: "Animate", targets: ["b"], duration: 100 }
+    const read = (pose: unknown) => fromText(JSON.stringify({ steps: [{ ...step, keyframes: [{ pose }] }] }))
+    const whole = { x: 1, y: 2, rotate: 3, scale: [1, 2], skew: [4, 5], origin: "bottom" }
+    expect(read(whole)).toEqual(Exit.succeed({ steps: [{ ...step, keyframes: [{ pose: whole }] }] }))
+    const wrong = [{ origin: "middle" }, { scale: [1, 2, 3] }, { skew: 45 }, { scaleX: 2 }]
+    expect(Array.map(wrong, (pose) => Exit.isSuccess(read(pose)))).toEqual([false, false, false, false])
+  })
+
   it("refuses a key no step has, by its name, where leaving it out would play something else", () => {
     const old = {
       steps: [{ _tag: "Animate", targets: ["a"], keyframes: [{ blur: 2 }], duration: 100, easing: "linear" }]

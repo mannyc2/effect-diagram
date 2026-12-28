@@ -146,6 +146,16 @@ describe("Layout's visual bridges", () => {
         const error = yield* Effect.flip(Visual.compile(graph).pipe(Effect.provide(placing(x, [45, 105]))))
         expect([error.reason, error.node]).toEqual(["Unresolved", "b"])
       }
+      // What a service that is busy answers, for a placement.
+      const busy = Layer.succeed(
+        Solver.Solver,
+        Solver.Solver.of({
+          capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
+          solve: () => Effect.succeed(JSON.parse(`{ "error": "busy" }`))
+        })
+      )
+      const error = yield* Effect.flip(Visual.compile(graph).pipe(Effect.provide(busy)))
+      expect([error.reason, error.node]).toEqual(["Unresolved", "layered"])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   // b, 100 by 60, from 200, 0 to 300, 60, and a line into the middle of its left side, 200, 30. Of that side's three

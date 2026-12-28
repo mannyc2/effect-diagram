@@ -2,7 +2,8 @@
 /**
  * The keys on the board's box as a browser fires them, on the view hydrated over the server's markup, so its input mount
  * listens on a real box. A key the board takes has its default prevented and goes to the board; Tab, a key the board
- * has no use for, a chord no plugin takes, and Enter on a link in the drawing are the browser's. A field a plugin lays
+ * has no use for, a chord no plugin takes, Enter on a link in the drawing, and Enter and Space on a button are the
+ * browser's. A field a plugin lays
  * over the board keeps every key, and the page's handlers around the board hear none.
  */
 import { expect, it } from "@effect/vitest"
@@ -74,7 +75,7 @@ const shown = Effect.fnUntraced(function*(within?: BoardView.BoardPlugin<KanbanM
 
 const play = Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin))
 
-it.effect("the board's keys are its own, their default prevented; Tab, other chords and a link's Enter the browser's", () =>
+it.effect("the board's keys are its own, their default prevented; Tab, other chords and what presses a link or a button the browser's", () =>
   Effect.gen(function*() {
     const { box, container, press } = yield* shown()
     const browser = { prevented: false, given: [], heard: [] }
@@ -101,7 +102,12 @@ it.effect("the board's keys are its own, their default prevented; Tab, other cho
     document.body.append(container)
     link.focus()
     expect(yield* press("Enter", {}, link)).toEqual(browser)
-    link.blur()
+    const button = box.appendChild(document.createElement("button"))
+    button.focus()
+    expect(yield* press("Enter", {}, button)).toEqual(browser)
+    expect(yield* press(" ", {}, button)).toEqual(browser)
+    expect(yield* press("ArrowLeft", {}, button)).toMatchObject({ prevented: true, given: [{ key: "ArrowLeft" }] })
+    button.blur()
     expect(yield* press("Enter")).toEqual({
       prevented: true,
       given: [{ _tag: "Key", key: "Enter", shift: false }],

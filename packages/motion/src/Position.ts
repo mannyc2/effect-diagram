@@ -41,8 +41,9 @@ export const PositionSchema = /*#__PURE__*/ Schema.TaggedUnion({
   /** A percent of a length: of the step before, from its start; of the step itself, from where that one ends. */
   Percent: { of: /*#__PURE__*/ Schema.Literals(["previous", "self"]), percent: Schema.Finite },
   /**
-   * On a word of the narration, the use of it that `line` and `nth` (1 the first) say; after the step before, with a
-   * problem, when nobody says it. A word said more than once that has neither is on the first, with a problem.
+   * On a word of the narration, the use of it that `line` and `nth` (1 the first, whatever their case) say; after the
+   * step before, with a problem, when nobody says it. A word said more than once in these letters that has neither is on
+   * the first, with a problem.
    */
   Cue: { line: Cues.Line, word: Schema.String, nth: Cues.Nth, offset: Offset }
 })

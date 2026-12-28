@@ -159,7 +159,10 @@ const list = (model: Ishikawa, attempt: Diagram.DrawAttempt) => {
   }
   return Effect.map(Kit.draw(spec, { ...attempt, look: { ...look, metrics: tight } }), (scene) => ({
     ...scene,
-    marks: Array.map(scene.marks, (k) => (k.part === "effect" ? { ...k, part: undefined } : k))
+    marks: Array.map(scene.marks, (mark) => {
+      const { part, ...rest } = mark
+      return part === "effect" ? rest : mark
+    })
   }))
 }
 

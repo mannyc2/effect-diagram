@@ -187,6 +187,7 @@ export const grammar: K.Form = {
   header,
   expects: "commit, branch, checkout, switch, merge or cherry-pick",
   lines: K.lines,
+  comments: true,
   directed: ["LR", "TB", "BT"],
   statements: [
     /*#__PURE__*/ K.meta("front"),

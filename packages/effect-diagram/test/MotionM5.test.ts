@@ -1,6 +1,6 @@
 /**
  * M5's motion and morph faults: a signal carried on past its end (a curved one, a combinator), a loop of a loop, and
- * an interrupt's carry at a rate other than 1.
+ * an interrupt's carry at a rate other than 1. And what an interrupt goes on from.
  * Every expected number is worked by hand.
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -12,6 +12,7 @@ import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Scope from "effect/Scope"
@@ -110,6 +111,115 @@ describe("Player carry at a rate (M5)", () => {
       expect(last?.groups).toEqual([{ id: "b~0", pose: { x: -60 }, opacity: 0.4 }])
       expect(isRect(b) ? b.x : undefined).toBeCloseTo(-1.0539922, 6)
       expect(b?.paint?.opacity).toBeCloseTo(0.9736502, 6)
+    }))
+})
+
+describe("A player cut into", () => {
+  const line: Scene.Mark = {
+    _tag: "Path",
+    id: "l",
+    role: "edge",
+    outline: Scene.polyline([{ x: 0, y: 30 }, { x: 100, y: 30 }])
+  }
+  const shown = Motion.show(Scene.overlay(Scene.empty(200, 40), [box, line]))
+  const linear = { duration: 100, curve: "linear" } as const
+  const move = (keyframe: Motion.Keyframe, options: Partial<Parameters<typeof Motion.animate>[2]> = {}) =>
+    Motion.animate("b", [keyframe], { ...linear, ...options })
+  /** A mark as drawn: how far right its box starts, how wide it is, and its opacity; none when it isn't there. */
+  const drawn = (scene: Scene.Scene, id: string) =>
+    Option.map(Array.findFirst(scene.marks, (m) => m.id === id), (mark) => {
+      const { width, x } = Scene.boundsOf(scene, [id])
+      return Array.map([x, width, Scene.effectiveOpacity(scene, mark)], Number.round(6))
+    }).pipe(Option.getOrElse(() => "gone"))
+  /**
+   * A mark as `clips` play on a 20 fps clock, the one after cutting in at each time: before and after each cut, then 50
+   * and 100 ms on. No velocity is carried, so each number is the clips' own.
+   */
+  const cut = (id: string, clips: Array.NonEmptyReadonlyArray<Motion.Clip>, ...times: ReadonlyArray<number>) =>
+    Effect.scoped(Effect.gen(function*() {
+      const player = yield* Motion.player(Motion.seq([shown, Array.headNonEmpty(clips)])).pipe(
+        Effect.provide(FrameClock.layerFixed(20))
+      )
+      const now = Effect.map(Stream.runHead(player.frames), Option.map((scene) => drawn(scene, id)))
+      const seen: Array<unknown> = []
+      const look = Effect.map(now, (mark) => seen.push(Option.getOrThrow(mark)))
+      for (const [clip, time] of Array.zip(Array.tailNonEmpty(clips), times)) {
+        yield* TestClock.adjust(time)
+        yield* look
+        yield* player.interrupt(clip, { initialVelocity: new Map() })
+        yield* look
+      }
+      yield* Effect.andThen(TestClock.adjust(50), look)
+      yield* Effect.andThen(TestClock.adjust(50), look)
+      return seen
+    }))
+
+  it.effect("holds what was added by each cut as one, so the tenth costs no more than the second", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const player = yield* Motion.player(shown).pipe(Effect.provide(FrameClock.layerFixed(20)))
+      const nudge = move({ pose: { x: 5 } }, { composite: "add" })
+      const seen = yield* Effect.forEach(Array.range(1, 10), () =>
+        Effect.gen(function*() {
+          yield* player.interrupt(nudge, { initialVelocity: new Map() })
+          yield* TestClock.adjust(100)
+          const scene = Option.getOrThrow(yield* Stream.runHead(player.frames))
+          return [Scene.boundsOf(scene, ["b"]).x, (scene.groups ?? []).length]
+        }), { concurrency: 1 })
+      // 5 more to the right each time, held in one group for all that came before and one for its own.
+      expect(seen).toEqual(Array.makeBy(10, (i) => [5 * (i + 1), i === 0 ? 1 : 2]))
+    })))
+
+  it.effect("goes on from what an animation has on screen, channel by channel", () =>
+    Effect.gen(function*() {
+      // On its way to 20 it is at 10 and half seen, and is sent to 60: that says nothing of its opacity.
+      const first = move({ pose: { x: 20 }, opacity: 0 })
+      const half = [10, 10, 0.5]
+      expect(yield* cut("b", [first, move({ pose: { x: 60 } })], 50)).toEqual([half, half, [35, 10, 0.5], [
+        60,
+        10,
+        0.5
+      ]])
+      // One that adds lies over it: 10 and all of 60.
+      const more = move({ pose: { x: 60 } }, { composite: "add" })
+      expect(yield* cut("b", [first, more], 50)).toEqual([half, half, [40, 10, 0.5], [70, 10, 0.5]])
+      // Cut twice, from where the second has it, 35, back to 0.
+      expect(yield* cut("b", [first, move({ pose: { x: 60 } }), move({ pose: { x: 0 }, opacity: 1 })], 50, 50)).toEqual(
+        [half, half, [35, 10, 0.5], [35, 10, 0.5], [17.5, 10, 0.75], [0, 10, 1]]
+      )
+      // A line drawn halfway is drawn on from there, to its whole length.
+      const draws = (from: number) => Motion.animate("l", [{ at: 0, trim: from }, { trim: 1 }], linear)
+      const on = Motion.animate("l", [{ trim: 1 }], linear)
+      expect(yield* cut("l", [draws(0), on], 50)).toEqual([[0, 50, 1], [0, 50, 1], [0, 75, 1], [0, 100, 1]])
+    }))
+
+  it.effect("ends with a mark as it is drawn where it is revealed anew, and gone where it is hidden", () =>
+    Effect.gen(function*() {
+      const slide = { ...linear, preset: { _tag: "Pose", from: { x: -40 }, easing: "linear" } } as const
+      const enter = Motion.reveal("b", slide)
+      const leave = Motion.hide("b", slide)
+      const half = [-20, 10, 0.5]
+      expect(yield* cut("b", [leave, enter], 50)).toEqual([half, [-40, 10, 0], half, [0, 10, 1]])
+      // Hidden while it comes in, it goes out from where it is: 20 more to the left and half as much seen, halfway.
+      expect(yield* cut("b", [enter, leave], 50)).toEqual([half, half, [-40, 10, 0.25], "gone"])
+      // It comes back whole after another cut between, and when it had gone.
+      const other = Motion.animate("l", [{ opacity: 0.5 }], linear)
+      expect(yield* cut("b", [leave, other, enter], 50, 50)).toEqual([half, half, half, [-40, 10, 0], half, [0, 10, 1]])
+      expect(yield* cut("b", [leave, enter], 150)).toEqual(["gone", [-40, 10, 0], half, [0, 10, 1]])
+      const draw = { ...linear, preset: "draw" } as const
+      expect(yield* cut("l", [Motion.reveal("l", draw), Motion.reveal("l", draw)], 50)).toEqual(
+        [[0, 50, 1], [0, 0, 1], [0, 50, 1], [0, 100, 1]]
+      )
+    }))
+
+  it.effect("lets go of what it left as another scene is shown", () =>
+    Effect.gen(function*() {
+      const next = Motion.show(Scene.overlay(Scene.empty(200, 40), [box, line]), { transition: { duration: 100 } })
+      const first = move({ pose: { x: 20 } })
+      const straight = yield* cut("b", [first, next], 50)
+      expect([straight[1], straight[3]]).toEqual([[10, 10, 1], [0, 10, 1]])
+      // What it has moved itself by then stays there, as in any timeline, and does not jump as the scene comes.
+      const moved = Motion.seq([move({ pose: { x: 60 } }, { duration: 50 }), next])
+      expect(yield* cut("b", [first, moved], 50)).toEqual([[10, 10, 1], [10, 10, 1], [60, 10, 1], [60, 10, 1]])
     }))
 })
 

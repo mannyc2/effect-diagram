@@ -86,15 +86,12 @@ const textOf = (fact: unknown, field: string): string | undefined => {
  */
 const PART_FIELDS = ["into", "over", "near", "on", "to", "part", "toward"] as const
 
-/** Whether two words are one, whatever their case. */
-const sameWord = (a: string, b: string): boolean => String.toLowerCase(a) === String.toLowerCase(b)
-
 /**
  * When a fact is said: its time, or its word's; none, after the one before it, as is one on a word never said, or out
  * of order (each a Problem, as is a word said more than once with no word of which: it is on the first).
  */
 const saidOf = <S, F, R>(st: Plan<S, F, R>, { at, word }: Entry<F>, i: number, options: PlanOptions | undefined) => {
-  const cue = at !== undefined || word === undefined ? {} : Cues.find(options?.narration ?? [], word, sameWord)
+  const cue = at !== undefined || word === undefined ? {} : Cues.find(options?.narration ?? [], word)
   const said = at === undefined ? cue.time : Duration.toMillis(at)
   if (cue.wrong !== undefined) {
     const { expected, message } = cue.wrong

@@ -7,13 +7,10 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
-import * as Equivalence from "effect/Equivalence"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import * as Cues from "./cue.ts"
 import type { Spot } from "./place.ts"
 import { presetOf } from "./presets.ts"
 import type * as Motion from "./step.ts"
@@ -28,7 +25,6 @@ const isCamera = /*#__PURE__*/ isStep("Camera")
 const isOverlay = /*#__PURE__*/ isStep("Overlay")
 const isFlash = /*#__PURE__*/ isStep("PassingFlash")
 const isCircle = /*#__PURE__*/ isStep("Circumscribe")
-const isCue = /*#__PURE__*/ Data.taggedEnum<Motion.Start>().$is("Cue")
 
 /** What `audit` checks against: how often it looks, the least text size, and the box text keeps to. */
 export interface AuditOptions {
@@ -172,16 +168,11 @@ const behind = (
   )
 }
 
-/** What a step names that nothing has: a preset no timeline knows, a target or a cue word that is not there. */
-const missing = (
-  { names, path, step }: Spot,
-  scene: Scene.Scene,
-  { narration = [], presets }: Motion.TimelineOptions
-): ReadonlyArray<Problem.Problem> => {
+/** What a step names that nothing has: a preset no timeline knows, or a target that is not there. */
+const missing = ({ names, options, path, step }: Spot, scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
   const preset = isReveal(step) || isHide(step) ? step.preset : undefined
-  const cue = step.start !== undefined && isCue(step.start) ? Cues.find(narration, step.start, Equivalence.String) : {}
   return [
-    ...(typeof preset === "string" && presetOf(preset, presets) === undefined
+    ...(typeof preset === "string" && presetOf(preset, options.presets) === undefined
       ? [Problem.make("unknown-preset", `${path}/preset`, `no preset is named ${preset}`)]
       : []),
     // A selection's names are of marks that are there.
@@ -194,21 +185,18 @@ const missing = (
             `${path}/${isCamera(step) ? "frame" : "targets"}/${i}`,
             `nothing is named ${name}`
           )
-        ]),
-    ...(cue.wrong !== undefined && cue.time === undefined
-      ? [Problem.make("dangling-ref", `${path}/start/word`, cue.wrong.message)]
-      : [])
+        ])
   ]
 }
 
 /**
  * A timeline's problems with the times they show: text the camera shrinks under `minText`, text outside the safe
  * area (text wholly outside the frame is not checked, nor, while the camera zooms in on a subject, text off it),
- * presets, targets and cue words that name nothing; each at the step behind it (the timeline's own default preset is
- * no step's); in order of when they start.
+ * presets, targets and cue words that name nothing (a label's and a group's too); each at the step behind it (the
+ * timeline's own default preset is no step's); in order of when they start.
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
-  const { focus, options: own, settled, spots } = insideOf(timeline)
+  const { focus, options: own, settled, spots, unsaid } = insideOf(timeline)
   const frame = timeline.viewport ?? own.viewport
   const safeArea = options.safeArea ?? (frame === undefined ? undefined : Viewport.safeBox(frame))
   const lint: Scene.LintOptions = { minText: options.minText, safeArea }
@@ -224,8 +212,15 @@ export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): Re
     : []
   const unnamed = Array.flatMap(
     spots,
-    (s) => Array.map(missing(s, settled(s.start).scene, own), (problem) => finding(s.start, s.end, problem, s))
+    (s) => Array.map(missing(s, settled(s.start).scene), (problem) => finding(s.start, s.end, problem, s))
   )
+  const unheard = Array.map(unsaid, ({ message, path, start }) => {
+    // A label takes no time, and a group without a name is as long as what is in it.
+    const inIt = Array.filter(spots, (s) => String.startsWith(`${path}/`)(`${s.path}/`))
+    const end = Math.max(start, ...Array.map(inIt, (s) => s.end))
+    const problem = Problem.make("dangling-ref", `${path}/start/word`, message)
+    return finding(start, end, problem, Array.findFirst(inIt, (s) => s.path === path).pipe(Option.getOrUndefined))
+  })
   const edges = Array.flatMap(spots, (s) => [s.start, s.end])
   const looks = Array.map(
     timesOf(timeline.durationMs, fpsOf(options.fps), edges),
@@ -237,5 +232,5 @@ export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): Re
     ({ first, last, problem }) =>
       finding(first, last, problem, Option.getOrUndefined(behind(timeline.at(first), inOrder, first, problem)))
   )
-  return Array.sort([...fallback, ...unnamed, ...shown], byStart)
+  return Array.sort([...fallback, ...unnamed, ...unheard, ...shown], byStart)
 }

@@ -312,7 +312,14 @@ describe("A solver's answer that is not whole", () => {
         ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(0, -1)) })],
         ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(2)) })],
         ["layered", size, () => ({ width: NaN })],
-        ["layered", size, () => ({ height: Infinity })]
+        ["layered", size, () => ({ height: Infinity })],
+        ["layered", size, () => JSON.parse(`{ "width": "100" }`)],
+        // A service's answer, as JSON has it: without one of its lists, and with none for a line.
+        ...Array.map(
+          ["x", "y", "routes", "groups", "unmet"],
+          (name) => ["layered", `no list \`${name}\``, () => JSON.parse(`{ "${name}": null }`)] as const
+        ),
+        ["edges/a->b", "no list of numbers", () => JSON.parse(`{ "routes": [null] }`)]
       ]
       for (const [node, why, spoil] of spoils) {
         const error = yield* Effect.flip(draw(spoil))
@@ -321,6 +328,10 @@ describe("A solver's answer that is not whole", () => {
       }
       // Left as it is, the same answer draws; a line with an empty route is left out, and said to be.
       expect((yield* draw(() => ({}))).problems).toEqual([])
+      // JSON has `null` for a size that is no number, which a draw works out itself, and for what is left out.
+      expect((yield* draw(() => JSON.parse(`{ "width": null, "problems": null, "labels": null }`))).problems).toEqual(
+        []
+      )
       const { problems } = yield* draw(() => ({ routes: [new Float64Array(0)] }))
       expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->b"]])
     }))

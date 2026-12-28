@@ -3,8 +3,8 @@
  * left out, a span that ended taking no more events, the span ring frozen with its
  * recorder, and a span's length never negative. On the `TestClock`, every number worked by hand.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import { describe, expect, it } from "@effect/vitest"
-import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"

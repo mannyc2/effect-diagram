@@ -3,8 +3,8 @@
  * it, and the recorder says why (`triggerReason`, `onFreeze`). The 99th percentile is worked by hand from its window.
  * And the native tracer's guard: what `isNativeTracer` and `isTraced` say where a host keeps spans, and where none does.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import { describe, expect, it } from "@effect/vitest"
-import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"

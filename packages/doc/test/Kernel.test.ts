@@ -1,6 +1,6 @@
 /** Kernel: plain work done in time slices under `Budget`, capped by `maxUnits`, showing its best output so far. */
+import * as Kernel from "@effect-diagram/doc/Kernel"
 import { describe, expect, it } from "@effect/vitest"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"

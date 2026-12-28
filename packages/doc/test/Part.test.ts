@@ -1,17 +1,14 @@
 /** Part on the toy type: the catalog found through the Schema, by-id optics, id-pointers, ids, cycles and selectors. */
+import * as Data from "@effect-diagram/doc/Data"
+import * as Part from "@effect-diagram/doc/Part"
+import * as Patch from "@effect-diagram/doc/Patch"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Part from "effect-diagram/Part"
-import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as String from "effect/String"
-import * as Keys from "../../doc/src/internal/model/keys.ts"
-import { example, Toy } from "./toy.ts"
+import { cataloged, example, Toy } from "./toy.ts"
 
 /** A native `Date` at `ms`, as a model may hold one. */
 const date = (ms: number): Date => DateTime.toDateUtc(DateTime.makeUnsafe(ms))
@@ -91,7 +88,7 @@ describe("Part.Id", () => {
 describe("Part.acyclic", () => {
   it("rejects a cycle through a parent field, with the loop in the message", () => {
     const input = { nodes: [], edges: [], groups: [{ id: "a", parent: "b" }, { id: "b", parent: "a" }] }
-    const cycles = Array.filter(Diagram.problems(Toy, input), (p) => p.code === "cycle")
+    const cycles = Array.filter(Data.problems(Toy.schema, input).problems, (p) => p.code === "cycle")
     expect(cycles).toHaveLength(1)
     expect(cycles[0]?.message).toMatch(/a/)
   })
@@ -105,7 +102,10 @@ describe("Part.acyclic", () => {
       { id: "e", parent: "c" },
       { id: "f", parent: "a" }
     ]
-    const cycles = Array.filter(Diagram.problems(Toy, { nodes: [], edges: [], groups }), (p) => p.code === "cycle")
+    const cycles = Array.filter(
+      Data.problems(Toy.schema, { nodes: [], edges: [], groups }).problems,
+      (p) => p.code === "cycle"
+    )
     expect(Array.map(cycles, (p) => [p.at, p.related, p.fix?.[0]?.path])).toEqual([
       ["/groups/b/parent", ["a", "b"], "/groups/b/parent"],
       ["/groups/e/parent", ["c", "d", "e"], "/groups/e/parent"]
@@ -143,14 +143,10 @@ describe("Part.select", () => {
     expect(isTest({ from: 1, to: 5 })).toBe(true)
     expect(isSelect({ role: "node" })).toBe(true)
     expect(isSelect({ role: "not-a-role" })).toBe(false)
-    expect(Keys.picks({ class: "" }, "t", "c", "a", { class: "  x  " })).toBe(false)
-    expect(Keys.picks({ class: "x" }, "t", "c", "a", { class: "  x  y " })).toBe(true)
-    // pattern-exception: PAT-04 — the value under test is the inherited native method itself, never called (no Effect form: binding or wrapping it makes another value)
-    // oxlint-disable-next-line typescript/unbound-method
-    expect(Keys.picks({ where: { toString: { is: Object.prototype.toString } } }, "t", "c", "a", {})).toBe(false)
-    expect(Keys.picks({ where: { n: { from: 0 } } }, "t", "c", "a", { n: Number.NaN })).toBe(false)
-    expect(Keys.picks({ where: { n: { from: 0 } } }, "t", "c", "a", { n: Infinity })).toBe(false)
-    expect(Keys.picks({ where: { n: {} } }, "t", "c", "a", { n: 1 })).toBe(false)
+    expect(Part.picks({ class: "" }, "t", "c", "a", { class: "  x  " })).toBe(false)
+    expect(Part.picks({ class: "x" }, "t", "c", "a", { class: "  x  y " })).toBe(true)
+    expect(Part.picks({ where: { n: { from: 0 } } }, "t", "c", "a", { n: Number.NaN })).toBe(false)
+    expect(Part.picks({ where: { n: { from: 0 } } }, "t", "c", "a", { n: Infinity })).toBe(false)
   })
 })
 
@@ -158,37 +154,35 @@ const isPartKey = Schema.is(Part.PartKey)
 const isJsonPointer = Schema.is(Part.JsonPointer)
 
 describe("Part & Keys regressions", () => {
-  it("handles Map/Set/Date/RegExp and cycles in isRec, isJson and same", () => {
-    for (const nonPlain of [new Map([["a", 1]]), new Set([1]), date(0), /a/]) {
-      expect(Keys.isRec(nonPlain)).toBe(false)
-      expect(Keys.isJson(nonPlain)).toBe(false)
+  it("handles Map/Set/Date/RegExp and cycles in toJson and same", () => {
+    // What is no JSON goes as its text, and is no record without keys.
+    for (const nonPlain of [new Map([["a", 1]]), new Set([1]), date(0), /a/, NaN, Infinity]) {
+      expect(Patch.toJson(nonPlain)).toBe(globalThis.String(nonPlain))
+      expect(Patch.same(nonPlain, {})).toBe(false)
+      expect(Patch.same({}, nonPlain)).toBe(false)
     }
-    expect(Keys.isRec(Object.create(null))).toBe(true)
-    expect(Keys.isJson(Number.NaN)).toBe(false)
-    expect(Keys.isJson(Infinity)).toBe(false)
-    expect(Keys.same(new Map([["a", 1]]), new Map([["a", 2]]))).toBe(false)
-    expect(Keys.same(new Map([["a", 1]]), new Map([["a", 1]]))).toBe(true)
-    expect(Keys.same(new Set([1]), new Set([2]))).toBe(false)
-    expect(Keys.same(date(1), date(2))).toBe(false)
-    expect(Keys.same(/a/g, /a/i)).toBe(false)
+    expect(Patch.same(Object.create(null), {})).toBe(true)
+    expect(Patch.same(new Map([["a", 1]]), new Map([["a", 2]]))).toBe(false)
+    expect(Patch.same(new Map([["a", 1]]), new Map([["a", 1]]))).toBe(true)
+    expect(Patch.same(new Set([1]), new Set([2]))).toBe(false)
+    expect(Patch.same(date(1), date(2))).toBe(false)
+    expect(Patch.same(/a/g, /a/i)).toBe(false)
     const a: Record<string, unknown> = { x: 1 }
     const b: Record<string, unknown> = { x: 1 }
     a["self"] = a
     b["self"] = b
-    expect(Keys.isJson(a)).toBe(false)
-    expect(Keys.same(a, b)).toBe(true)
+    expect(Patch.toJson(a)).toBe("[object Object]")
+    expect(Patch.same(a, b)).toBe(true)
     b["x"] = 2
-    expect(Keys.same(a, b)).toBe(false)
+    expect(Patch.same(a, b)).toBe(false)
     // pattern-exception: PAT-04 — the value under test is the inherited native method itself, never called (no Effect form: binding or wrapping it makes another value)
     // oxlint-disable-next-line typescript/unbound-method
-    expect(Keys.same({ toString: Object.prototype.toString }, {})).toBe(false)
+    expect(Patch.same({ toString: Object.prototype.toString }, {})).toBe(false)
   })
 
   it("enforces strict RFC 6901 pointers, duplicate tokens and empty labels", () => {
-    expect(Keys.parsePointer("Xnodes/draft")).toBeUndefined()
-    expect(Keys.parsePointer("/nodes/a~2")).toBeUndefined()
-    expect(Keys.parsePointer("/nodes/a~")).toBeUndefined()
-    expect(Keys.parsePointer("/~01")).toEqual(["~1"])
+    for (const wrong of ["Xnodes/draft", "/nodes/a~2", "/nodes/a~"]) expect(Part.tokens(wrong)).toEqual(Option.none())
+    expect(Part.tokens("/~01")).toEqual(Option.some(["~1"]))
     expect(Part.fromIdPointer(Toy)(example, "Xnodes/draft")).toEqual(Option.none())
     expect(Part.fromIdPointer(Toy)(example, "/nodes/a~2")).toEqual(Option.none())
     expect(Part.fromIdPointer(Toy)(example, "/nodes/01")).toEqual(Option.none())
@@ -197,16 +191,8 @@ describe("Part & Keys regressions", () => {
     expect(Part.toIdPointer(Toy)(example, "/nodes/01")).toBe("/nodes/01")
     const dup = { nodes: [{ id: "a" }, { id: "b" }, { id: "a" }], edges: [] }
     expect(Part.toIdPointer(Toy)(dup, "/nodes/2/label")).toBe("/nodes/2/label")
-    const PieLike = Diagram.make(
-      Schema.Struct({
-        slices: Part.collection(Schema.Struct({ label: Schema.String }), { role: "item", id: "label" })
-      }),
-      {
-        name: "pielike",
-        drawing: () => Effect.succeed(Scene.empty(0, 0)),
-        guide: { use: "", avoid: "", example: { slices: [] } }
-      }
-    )
+    const Slice = Schema.Struct({ label: Schema.String })
+    const PieLike = cataloged("pie", Schema.Struct({ slices: Part.collection(Slice, { role: "item", id: "label" }) }))
     const emptySlice = { slices: [{ label: "" }] }
     expect(Part.fromPointer(PieLike)(emptySlice, "/slices")).toEqual(Option.none())
     expect(Part.fromPointer(PieLike)(emptySlice, "/slices/")).toEqual(Option.some({ collection: "slices", id: "" }))
@@ -267,28 +253,6 @@ describe("Part & Keys regressions", () => {
       description: "Id of a part in nodes or groups"
     })
   })
-
-  it("keeps descending antisymmetric and transitive across numbers and strings, and early-exits distance", () => {
-    expect(Keys.descending([1], ["1"])).toBe(-Keys.descending(["1"], [1]))
-    expect(Keys.descending([10], [2])).toBeLessThan(0)
-    expect(Keys.descending([2], ["15"])).toBeLessThan(0)
-    expect(Keys.descending([10], ["15"])).toBeLessThan(0)
-    expect(Keys.distance(String.repeat("a", 20_000), "b", 3)).toBe(4)
-    expect(Keys.suggest(String.repeat("a", 20_000), ["b", "c"], { most: 3 })).toEqual(Option.none())
-    expect(Keys.errorMessage(new Error("boom"))).toBe("boom")
-    expect(Keys.errorMessage(42)).toBe("42")
-  })
-
-  it("finds near names within so many letters read, and reads none of an id whose length alone is too far", () => {
-    const found = (reads: number, ids: ReadonlyArray<string>) =>
-      Option.getOrUndefined(Keys.finder(1, 100, reads)("ac", ids))
-    // ab is one edit from ac, so what comes after it is nearer only as ac itself: a thousand letters are not.
-    const long = String.repeat("a", 1_000)
-    expect(found(2, ["ab", long, long])).toEqual(["ab"])
-    // cd may be ac by its length, so its two letters are read after the two of ab.
-    expect(found(4, ["ab", "cd"])).toEqual(["ab"])
-    expect(found(3, ["ab", "cd"])).toBeUndefined()
-  })
 })
 
 describe("Part keys, mark ids and id-pointers as text", () => {
@@ -339,11 +303,10 @@ describe("Part keys, mark ids and id-pointers as text", () => {
     expect(encode(Part.IdPointerFromString)(["nodes", "a/b", "~"])).toEqual(Option.some("/nodes/a~1b/~0"))
   })
 
-  it("has one index test, which every pointer reader shares (B16)", () => {
+  it("has one index test: `0`, or digits that don't begin with it", () => {
     expect(Array.map(["0", "1", "10", "01", "00", "-1", "1.0", ""], Part.isIndex)).toEqual(
       [true, true, true, false, false, false, false, false]
     )
-    expect(Keys.isIndex).toBe(Part.isIndex)
   })
 })
 

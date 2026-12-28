@@ -1,6 +1,6 @@
 /** Problem: the codes table is the single source, and a type's own codes are namespaced. */
+import * as Problem from "@effect-diagram/doc/Problem"
 import { describe, expect, it } from "@effect/vitest"
-import * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"

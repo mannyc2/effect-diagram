@@ -6,8 +6,8 @@
  * `__proto__` key; `freeze` reaches a flight recorder through any wrapper; the live clock reads the wall clock at most
  * once a second and times work by the monotonic one. Every number worked by hand.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import { assert, describe, expect, it, vi } from "@effect/vitest"
-import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"

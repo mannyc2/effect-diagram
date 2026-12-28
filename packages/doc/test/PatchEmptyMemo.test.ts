@@ -1,11 +1,11 @@
+import * as Patch from "@effect-diagram/doc/Patch"
 import { describe, expect, it } from "@effect/vitest"
-import * as Patch from "effect-diagram/Patch"
-import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Result from "effect/Result"
+import { Toy } from "./toy.ts"
 
 describe("Patch.apply empty-patch memo", () => {
   it("returns identical checked results across repeated empty patches without breaking non-empty patches", () => {
-    const apply = Patch.apply(Flowchart)
+    const apply = Patch.apply(Toy)
     const model = {
       nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }],
       edges: [{ from: "a", to: "b" }]
@@ -23,7 +23,7 @@ describe("Patch.apply empty-patch memo", () => {
   })
 
   it("still rejects invalid models on empty patch", () => {
-    const apply = Patch.apply(Flowchart)
+    const apply = Patch.apply(Toy)
     const broken = {
       nodes: [{ id: "a", label: "Alpha" }],
       edges: [{ from: "a", to: "missing" }]

@@ -3,8 +3,8 @@
  * the span ends; a host's metric readings kept beside them; both through the bundle's lines and back, and bundles
  * written without them read as they were. And the part of the library a span and a log line are of.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import { describe, expect, it } from "@effect/vitest"
-import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -96,6 +96,14 @@ describe("metric records", () => {
       expect(capture.bundle().metrics).toEqual([reading(4), reading(5)])
       capture.clear()
       expect(capture.metrics()).toEqual([])
+    }))
+
+  it.effect("4096 of them unless told", () =>
+    Effect.gen(function*() {
+      const capture = yield* Observe.makeCapture({ service: "test" })
+      for (let value = 1; value <= 4098; value++) capture.recordMetric(reading(value))
+      const kept = capture.metrics()
+      expect([kept.length, kept[0]?.value, kept.at(-1)?.value]).toEqual([4096, 3, 4098])
     }))
 })
 

@@ -13,7 +13,7 @@ import * as Tracks from "../../Track.ts"
 import { layered } from "./compose.ts"
 import type { Asked, Direction, Engine, Rule, Side, Spacing } from "./layoutTypes.ts"
 import * as P from "./place.ts"
-import { solverOf } from "./solver.ts"
+import { answerOf, solverOf } from "./solver.ts"
 
 /** The spacing of a graph inside a visual. */
 const SPACING: Spacing = { node: 32, rank: 48, edge: 16 }
@@ -124,7 +124,7 @@ export const visualGraph = (options: GraphOptions): Visual.Visual => {
         groups: [],
         rules: [...asked, ...(options.rules ?? [])]
       }
-      return Effect.map(Effect.flatMap(solver, (s) => s.solve(request)), (placed) => {
+      return Effect.map(Effect.flatMap(solver, (s) => answerOf(s, request)), (placed) => {
         const { height, labels: mid = P.NONE, origin: { x: ox, y: oy } = { x: 0, y: 0 }, width, x, y } = placed
         /** A line's points: its start, then where each of its curves ends. */
         const routes = Array.map(

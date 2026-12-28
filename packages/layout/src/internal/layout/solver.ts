@@ -18,6 +18,7 @@ import * as Hash from "effect/Hash"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Request from "effect/Request"
 import * as RequestResolver from "effect/RequestResolver"
 import * as Tracer from "effect/Tracer"
@@ -145,6 +146,32 @@ export const route = <E1, R1, E2, R2>(
       return Solver.Solver.of({ capabilities: meet(Array.map(all, (s) => s.capabilities)), solve })
     })
   )
+
+/** What an answer gives as lists, whatever it places. */
+const LISTS = ["x", "y", "routes", "groups", "unmet"] as const
+
+const isList = (u: unknown): boolean => Array.isArray(u) || ArrayBuffer.isView(u)
+
+/**
+ * What `solver` answers to `request`. The answer of a service, or of a solver in plain JavaScript, may be none
+ * (`{ error: "busy" }`): one without its lists fails by the first it lacks, and one with a line that is no list by that
+ * line, so that a plan goes on to its next solver.
+ */
+export const answerOf = (
+  solver: Shape,
+  request: Solver.Request
+): Effect.Effect<Solver.Placed, Solver.LayoutError> =>
+  Effect.flatMap(solver.solve(request), (placed) => {
+    const lacks = Array.findFirst(LISTS, (name) => !Predicate.isObject(placed) || !isList(placed[name]))
+    if (Option.isSome(lacks)) {
+      return Effect.fail(failure(request.kind, `the solver's answer has no list \`${lacks.value}\``, "Unresolved"))
+    }
+    return Option.match(Array.findFirst(request.edges, (_, i) => i in placed.routes && !isList(placed.routes[i])), {
+      onNone: () => Effect.succeed(placed),
+      onSome: ({ id }) =>
+        Effect.fail(failure(id, "the solver's answer has no list of numbers for its line", "Unresolved"))
+    })
+  })
 
 /**
  * A solve the solver cache (`by` `"cache"`) or a batch's resolver (`"batch"`) hands to `solver`: in a span of its own,

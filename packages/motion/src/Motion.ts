@@ -463,7 +463,8 @@ export interface GenCursor {
   readonly overlap: (offset: Duration.Input, clip: Clip) => Clip
   /**
    * A clip on a narrated word (`withNarration`), `offset` after it. Of a word said more than once, say which use:
-   * `{ line: "L06", word: "barcode", nth: 2 }`, by its line, its place among its uses there (1 the first), or both.
+   * `{ line: "intro", word: "order", nth: 2 }`, by its line, its place among its uses there (1 the first, whatever
+   * their case), or both.
    */
   readonly onCue: (word: Positions.Cue, clip: Clip, offset?: Duration.Input) => Clip
   readonly all: (clips: ReadonlyArray<Clip>) => Clip

@@ -15,7 +15,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   checksum, in half the time.
 - **A type's text is written once and read both ways:** `Grammar.of(Schema)` with `line`, `text` and the pieces beside
   them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
-  text does not keep (`lossy`), and what Mermaid would refuse is an error.
+  text does not keep (`lossy`), and what Mermaid would refuse is an error. In 17 types it lays the text out otherwise, so
+  a file written again differs in most of its lines the first time.
 - **Every type but the graph types is drawn on one sheet** (`kit/Sheet`), and a graph type is a table of what its
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.
@@ -33,7 +34,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours,
   and no longer of one that the solver honours where only the built-in engine of that name does not.
   An answer with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's
-  name.
+  name, and one that lacks a list (`{ error: "busy" }`) by that list's, so a plan goes on to its next solver.
   Drawings under ELK change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
   `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page
@@ -66,6 +67,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, as in
   `: ; B`, in agent flow, architecture, C4, class, ER, event model, flowchart, git graph, Ishikawa, journey, mind map,
   requirement, state, swimlane, use case and xy chart.
+- A value that its field refuses is told what the field takes: `Expected a number from 0`, for
+  `Expected a valid value`.
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
@@ -74,8 +77,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
   `Parallel` or a `Sequence` with a `name` has a window in `Motion.windows` and a `Started` event of its own.
-- A cue can say which use of a repeated word it means: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
-  same in `Script.onWord` and a film's JSON. `Motion.withNarration` takes the `line` a word is in. A word said more than
+- A cue can say which use of a repeated word it means: `m.onCue({ line: "intro", word: "order", nth: 2 }, clip)`, and the
+  same in `Script.onWord` and a film's JSON; `nth` counts a word's uses whatever their case. `Motion.withNarration` takes the `line` a word is in. A word said more than
   once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
 - `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
   through their numbers. So a look's own shapes and line ends may use them.
@@ -158,7 +161,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
 - **A field over a board keeps every key.** An `<input>`, `<textarea>`, `<select>` or `contenteditable` that a plugin
   drew, with no key handler of its own, lost Space, Enter, the arrows, `0`, `+`, `=` and `-` to the board, and Control
-  or Command with a key to a plugin's `chord`.
+  or Command with a key to a plugin's `chord`. A `<button>` there keeps Space and Enter, which press it.
 - **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
 - In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
   machine's time is set.

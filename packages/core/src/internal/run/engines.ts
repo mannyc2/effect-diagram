@@ -136,7 +136,7 @@ export const engineIn = (
           return Effect.map(ran, (it) => ({ ...it, problems: [...problems, ...(it.problems ?? [])] }))
         }
         return Effect.flatMap(
-          timed(() => solver.solve(request), placed, "solver"),
+          timed(() => Layout.answerOf(solver, request), placed, "solver"),
           (it) =>
             Option.match(unplaced(request, it), {
               onNone: () => Effect.succeed(answered(honoured, graph, it)),

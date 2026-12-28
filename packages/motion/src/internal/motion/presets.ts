@@ -9,6 +9,7 @@ import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
+import { constant } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -196,7 +197,7 @@ export const keyframes = (
   frames: ReadonlyArray<Motion.Keyframe>,
   duration: number,
   curve: Motion.Curve | undefined
-): (x: number, from?: State) => State => {
+): (x: number, from?: () => State) => State => {
   const n = frames.length
   const first = frames[0]?.at === 0
   const spread = (i: number) => (first ? (n > 1 ? i / (n - 1) : 1) : (i + 1) / n)
@@ -226,17 +227,19 @@ export const keyframes = (
     (before: number | undefined, k) => k.trim ?? before,
     (a, b) => (p) => a === 1 && b === 1 ? undefined : clamp01(lerp(a, b, p))
   )
-  return (x, from = REST) => {
+  return (x, from = constant(REST)) => {
     const i = Option.getOrElse(Array.findFirstIndex(ats, (at, j) => j > (first ? 1 : 0) && at >= x), () => n)
     const start = ats[i - 1] ?? 0
     const end = ats[i] ?? 0
     const p = end > start && x <= end ? (eases[i - 1] ?? clamp01)(clamp01((x - start) / (end - start))) : 1
+    // At its last keyframe it is what that says, wherever it came from.
+    const was = i === n && p === 1 ? REST : from()
     return {
       ...REST,
-      pose: pose(i, p, from.pose ?? STILL),
-      opacity: opacity(i, p, from.opacity),
-      blur: blur(i, p, from.blur),
-      trim: trim(i, p, from.trim ?? 1)
+      pose: pose(i, p, was.pose ?? STILL),
+      opacity: opacity(i, p, was.opacity),
+      blur: blur(i, p, was.blur),
+      trim: trim(i, p, was.trim ?? 1)
     }
   }
 }

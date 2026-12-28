@@ -173,19 +173,22 @@ const refuse = <M, E>(
 /** The most rounds bindings react in after one edit: a rule set that never settles stops there. */
 export const ROUNDS = 8
 
-/** What the bindings change so they hold again on `model`: none when they all hold. */
+/**
+ * What the bindings change so they hold again on `model`: none when they all hold. A binding's patch lands whole, an op
+ * it repeats too (a second line of one key taken away, a second part appended); what an earlier binding has changed is
+ * left out of a later one's, which is asked again next round.
+ */
 const reactions = <M>(bindings: ReadonlyArray<Binding<M>>, model: M): Option.Option<Patch.Patch> => {
   const seen = new Set<string>()
   const ops: Array<Patch.Patch[number]> = []
   for (const rule of bindings) {
-    for (const op of Option.getOrElse(rule(model), (): Patch.Patch => [])) {
-      const key = `${op.op} ${op.path}`
-      if (!seen.has(key)) ops.push(op)
-      seen.add(key)
-    }
+    const own = Array.filter(Option.getOrElse(rule(model), (): Patch.Patch => []), (op) => !seen.has(placeOf(op)))
+    ops.push(...own)
+    for (const op of own) seen.add(placeOf(op))
   }
   return ops.length === 0 ? Option.none() : Option.some(ops)
 }
+const placeOf = ({ op, path }: Patch.Patch[number]) => `${op} ${path}`
 
 type Reacted<M> = Applied<M> & { readonly patch: Patch.Patch }
 

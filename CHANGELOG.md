@@ -124,6 +124,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **`GraphView.tied(type)(model)(part)`** is what stays lit when a reader picks a part: what it names in the model and
   what names it, as a box's lines and the boxes they lead to, its group, its notes; and of a group, all that is in it. A
   board dims the rest by it, and a page with its own picks can.
+- **A drawing whose parts a reader presses, and none of the library on the page.** `partsOf(scene)` makes plain JSON of a
+  drawing, and `PartsView` draws it with each part a button, the one pressed pinned and the rest faint
+  ([the guide](apps/docs/guides/boards.ts)).
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
@@ -178,6 +181,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 - A path with no segment draws nothing, and is reported now, `omitted` at its part. The guide to a type of your own and
   the transit line example made theirs so: their lines are drawn, through `Scene.polyline`.
+- **A binding's patch lands whole.** A board left out an op that repeated another's kind and path. So a rule that takes a
+  box's lines away with it had the box's delete refused where two of them had one key, and one that adds twelve lines
+  got eight of them.
+- `Agent.draw` of a type whose `describe` throws gives the drawing without words, as `Diagram.draw` does. It died.
+- **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
+  the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
+  `AtomRegistry.layer`.
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails

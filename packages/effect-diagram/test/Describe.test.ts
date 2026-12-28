@@ -4,11 +4,13 @@
  * board's snapshot says what its scene says.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as D from "effect-diagram/kit/Draw"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { AgentFlow } from "effect-diagram/types/agentflow"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import { BlockDiagram } from "effect-diagram/types/block"
@@ -44,6 +46,7 @@ import { Wardley } from "effect-diagram/types/wardley"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
@@ -313,6 +316,23 @@ describe("the words a drawing carries", () => {
       const own = { ...example, description: "Said by its author." }
       const said = yield* Diagram.draw(Failing, own)
       expect([said.scene.description, said.problems]).toEqual(["Said by its author.", []])
+      // An agent's draw asks for the words again, where a drawing has none.
+      const drawn = yield* Agent.draw({ diagram: { type: "bare", model: example }, as: "words" }).pipe(
+        Effect.provide(Layer.mergeAll(Agent.refs(), Diagram.register([Failing]), Text.layerFontsBuiltin))
+      )
+      expect(drawn).toMatchObject({ _tag: "Words", words: "", problems: [{ code: "omitted" }] })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("takes a blank from `describe` for no words", () =>
+    Effect.gen(function*() {
+      const Silent = Diagram.make(Model, {
+        ...options,
+        name: "bare",
+        drawing: () => Effect.succeed(Scene.empty(100, 50)),
+        describe: () => "  "
+      })
+      const { problems, scene } = yield* Diagram.draw(Silent, example)
+      expect([scene.description, problems]).toEqual(["", []])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("names the scenes a drawing shows on its way as it names the drawing", () =>

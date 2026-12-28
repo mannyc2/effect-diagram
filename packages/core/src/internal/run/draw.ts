@@ -280,9 +280,14 @@ const ownText = (model: unknown, field: "title" | "description"): string | undef
     ? model[field]
     : undefined
 
-/** What a drawing of a model says of itself in words: the model's own `description`, else its type's (`describe`). */
-export const wordsOf = <M>(self: Pick<Drawable<M>, "describe">, model: M): string =>
-  ownText(model, "description") ?? self.describe?.(model) ?? ""
+/**
+ * What a drawing of a model says of itself in words: the model's own `description`, else its type's (`describe`). A
+ * blank from either is none.
+ */
+export const wordsOf = <M>(self: Pick<Drawable<M>, "describe">, model: M): string => {
+  const words = ownText(model, "description") ?? self.describe?.(model) ?? ""
+  return /\S/.test(words) ? words : ""
+}
 
 /** What a throw said of itself. */
 const reasonOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown))

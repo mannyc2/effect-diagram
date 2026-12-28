@@ -122,6 +122,8 @@ dist/ui/drawing/paint.d.ts
 dist/ui/drawing/paint.js
 dist/ui/drawing/parts.d.ts
 dist/ui/drawing/parts.js
+dist/ui/drawing/pieces.d.ts
+dist/ui/drawing/pieces.js
 dist/ui/drawing/said.d.ts
 dist/ui/drawing/said.js
 dist/ui/figure.d.ts
@@ -130,6 +132,8 @@ dist/ui/hands.d.ts
 dist/ui/hands.js
 dist/ui/memo.d.ts
 dist/ui/memo.js
+dist/ui/partsView.d.ts
+dist/ui/partsView.js
 dist/ui/testing.d.ts
 dist/ui/testing.js
 package.json

@@ -11,6 +11,7 @@ import * as Array from "effect/Array"
 import * as Graph from "effect/Graph"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Keys from "./internal/model/keys.ts"
 import * as PartRef from "./internal/model/ref.ts"
 import type * as Part from "./Part.ts"
@@ -113,6 +114,10 @@ const namingsOf = /*#__PURE__*/ perModel((self, model) => {
   return { by: Array.groupBy(all, (n) => n.by), of: Array.groupBy(all, (n) => n.names) }
 })
 
+/** The namings held under a key, none for one no part has (`constructor` too). */
+const heldBy = (all: Readonly<Record<string, ReadonlyArray<Naming>>>, key: string): ReadonlyArray<Naming> =>
+  Option.getOrElse(Record.get(all, key), () => [])
+
 /**
  * What a picked part is tied to, by key, the part itself first: each part it names (its group, its parent, what a note
  * is for, a line's two ends), each part that names it, and where that is a line, the part at its other end; then all
@@ -129,8 +134,8 @@ export const tied = <M, E>(self: Part.Cataloged<M, E>): (model: M) => (part: str
   const read = namingsOf(self)
   return (model) => (part) => {
     const { by, of } = read(model)
-    const namers = (key: string): ReadonlyArray<Naming> => of[key] ?? []
-    const ends = (line: string) => Array.flatMap(by[line] ?? [], (n) => n.end ? [n.names] : [])
+    const namers = (key: string) => heldBy(of, key)
+    const ends = (line: string) => Array.flatMap(heldBy(by, line), (n) => n.end ? [n.names] : [])
     // Walked while it grows, so it holds every depth, and a part inside itself ends it.
     const inside = new Set([part])
     for (const at of inside) for (const n of namers(at)) if (n.inside) inside.add(n.by)
@@ -139,7 +144,7 @@ export const tied = <M, E>(self: Part.Cataloged<M, E>): (model: M) => (part: str
     return [
       ...new Set([
         part,
-        ...Array.map(by[part] ?? [], (n) => n.names),
+        ...Array.map(heldBy(by, part), (n) => n.names),
         ...Array.flatMap(namers(part), (n) => n.end ? [n.by, ...ends(n.by)] : [n.by]),
         ...Array.flatMap(within, (at) => [at, ...ends(at)]),
         ...Array.flatMap(into, (n) => n.end && Array.every(ends(n.by), (end) => inside.has(end)) ? [n.by] : [])

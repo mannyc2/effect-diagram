@@ -28,7 +28,7 @@ import * as String from "effect/String"
 import { AUDIT_CHECKS, type AuditOptions, byStart, fpsOf, type Run, runsOf, timesOf } from "./audit.ts"
 import { type Cast, type Cue, type Film, type Frame, TypeId } from "./filmTypes.ts"
 import { frameAt, frameAtOrAfter, frameMillis, frameNanos, onNanos, paced, rateOf, SIXTY } from "./frames.ts"
-import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
+import { Capture, carriedTo, Input, PageClock, Screen } from "./hostTypes.ts"
 import type { Point } from "./pageTypes.ts"
 import { Frame as FrameNumber, isFact, type Line } from "./scriptTypes.ts"
 import { copyId, type Finding, type Timeline, type Transition } from "./step.ts"
@@ -292,10 +292,9 @@ export const inputsOn = /*#__PURE__*/ Effect.fn("effect-diagram/Film/inputsOn")(
     const last = Array.findLast(film.cues, (c) => c.frame < index && (isHeld(c.fact) || isDropped(c.fact)))
     const held = Option.getOrUndefined(Option.filter(last, (c) => isHeld(c.fact)))
     const holder = Option.getOrUndefined(Array.findFirst(film.cast, (c) => c.name === held?.line))
-    const named = holder === undefined || held?.with === undefined
+    const move = held === undefined
       ? Option.none()
-      : yield* holder.point(frameMillis(film.rate, index), held.with)
-    const move = Option.orElse(named, () => Option.fromUndefinedOr(held?.point))
+      : yield* carriedTo(holder, held, frameMillis(film.rate, index))
     const due: Inputs = { move, cues: cuesOn(film, index) }
     return due
   }

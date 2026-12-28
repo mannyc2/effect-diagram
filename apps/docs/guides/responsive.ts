@@ -10,7 +10,7 @@ export const guide: Guide = {
     page({
       id: "responsive",
       title: "Drawings that fit",
-      lede: "A drawing takes another form where it has less room, so its words never shrink, and an edit moves " +
+      lede: "A drawing takes another form where it has less room, before its words shrink, and an edit moves " +
         "only what it must.",
       blocks: [
         section("forms", "Forms, not shrinking"),
@@ -18,7 +18,8 @@ export const guide: Guide = {
           "forms-what",
           "`Diagram.responsive` draws one model across a range of widths and finds each width where its form " +
             "changes. Each form is drawn from the width it starts at; the view ships them all, and shows the one " +
-            "its box fits. So a narrower screen gets another form of the drawing, at the same size of words. This " +
+            "its box fits. So a narrower screen gets another form of the drawing, not a smaller picture of it: a " +
+            "form a little too wide is scaled to its room, with no words under 12 px. This " +
             "flow is wide where there is width, and on a phone one column down a rail."
         ),
         shows("phone-desktop", "room-phone-desktop"),
@@ -32,7 +33,8 @@ export const guide: Guide = {
           "scripts-what",
           "Every label is measured in the look's font before layout, so each box is sized for its own words, " +
             "whatever their script. Arabic runs right to left. Where the font has no letters for a script, as " +
-            "Geist has none for Arabic or Han, the built-in tables give their widths."
+            "Geist has none for Arabic or Han, the built-in tables give their widths, and the reader's own fonts " +
+            "draw them. A PNG has Geist alone, so it needs a font for such a script: `FontFiles.layer`."
         ),
         shows("six-scripts", "layout-scripts"),
         section("long", "Longer than the screen"),

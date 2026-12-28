@@ -2,6 +2,7 @@
 import { expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Png from "effect-diagram/Png"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { all as types } from "effect-diagram/Types"
@@ -17,9 +18,9 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-// The subset's character map, as packages/text/scripts/fonts.py writes it from fonts/geist-sub.woff2: the face every PNG draws in.
+// The subset's character map, as packages/text/scripts/fonts.py writes it from fonts/geist-sub.woff2: the face a page embeds.
 import { chars } from "../../text/src/internal/scene/geist.ts"
-import { files as platformFiles } from "./host.ts"
+import { files as platformFiles, rasterizer } from "./host.ts"
 import { isText } from "./tags.ts"
 
 /** The files the tests read, on the platform's file system. */
@@ -179,3 +180,26 @@ it.effect("the face has every character a type writes of its own: its catalog wo
     const words = Array.join(Array.map(all, (d) => Diagram.describe(d, d.guide.example)), "")
     expect(Array.filter([...new Set(words)], (c) => !have.has(c) && !ignored(c) && c !== "\n")).toEqual([])
   }).pipe(Effect.provide(disk)))
+
+/** A letter as a picture of its own, in the face a PNG draws in. */
+const pictured = (letter: string, weight: number) =>
+  Effect.flatMap(Png.Rasterizer, (png) =>
+    png.rasterize(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><text x="8" y="28" font-family="Geist ED" ` +
+        `font-size="24" font-weight="${weight}">${letter}</text></svg>`,
+      { scale: 1 }
+    ))
+
+// A page has other fonts for a letter the embedded face lacks. A PNG has none, and leaves the letter out.
+it.effect("a PNG has the letters of Latin and Cyrillic writing, at each weight", () =>
+  Effect.gen(function*() {
+    for (const weight of [400, 500, 600]) {
+      const blank = yield* pictured(" ", weight)
+      const left = yield* Effect.filter(
+        Array.fromIterable("aäßéñøœłčěğİűșЖяїґ€•"),
+        (letter) => Effect.map(pictured(letter, weight), (png) => Array.every(blank, (byte, i) => byte === png[i])),
+        { concurrency: 1 }
+      )
+      expect([weight, left]).toEqual([weight, []])
+    }
+  }).pipe(Effect.provide(rasterizer)))

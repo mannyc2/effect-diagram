@@ -216,6 +216,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started after the
   timeline did. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
   both stayed as they were at the cut.
+- **A PNG and a film have the letters of Latin and Cyrillic writing.** `ä`, `ß`, `é`, `ł`, `Ж` and `€` were left out of
+  them without a word. The faces `Png.layerWasm` reads hold all 728 characters of Geist, 57 kB each where they were 18 kB.
+  A letter they lack, of another script or an emoji, still needs a font of your own (`FontFiles.layer`).
+- `guide` with a need matches a word's singular and plural, and a word that a type's two sentences share: "project plan
+  with dates" finds `gantt`.
 - A camera's `reset` that cuts into a player goes home to the whole scene as the frame holds it, unturned. In a `viewport`
   it went to the scene's own size in the frame's corner, and a turned view stayed turned.
 - **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it

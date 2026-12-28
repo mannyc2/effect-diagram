@@ -6,8 +6,8 @@
  * Laws:
  * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input (`Diagram.prefixes`),
  *   and every problem on the way has a built-in code or one the type lists in its `codes`, at its code's severity
- *   (exempting only the two declared refusals: `omitted` at `error` from a drawing that threw, and `unsupported` at
- *   `error` from a write refusal).
+ *   (exempting only the two declared refusals, `omitted` at `error` from a drawing that threw and `unsupported` at
+ *   `error` from a write refusal, and the `dangling-ref` warning of a layout rule's name that is no part).
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
  * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the

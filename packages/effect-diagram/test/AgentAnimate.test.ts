@@ -108,6 +108,38 @@ layer(live)("Agent's animate verb", (it) => {
       expect(layer.problems[0]?.at).toBe("/story")
     }))
 
+  it.effect("refuses a spec with a key no step has, and names it as the error; one of the request's own is said beside", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      const animated = (request: object) =>
+        tools.handle("animate", { diagram: "flowchart\ncheck \"Check\"", ...request }).pipe(
+          Effect.flatMap(Stream.runCollect),
+          Effect.map((answers) => answers[0]?.result)
+        )
+      const hold = { _tag: "Hold", duration: 100 }
+      const late = { steps: [hold, { ...hold, start: { _tag: "AtEnd", offsetMs: 500 } }] }
+      expect(yield* animated({ motion: late, fsp: 10 })).toMatchObject({
+        ok: false,
+        problems: [
+          { code: "unknown-field", severity: "warning", at: "/fsp" },
+          {
+            code: "unknown-field",
+            severity: "error",
+            at: "/motion/steps/1/start/offsetMs",
+            expected: ["_tag", "offset"]
+          }
+        ],
+        summary: expect.stringMatching(
+          /^nothing animated: 1 error, 1 warning \(first: unknown-field at \/motion\/steps/
+        )
+      })
+      expect(yield* animated({ motion: { steps: [hold] }, fsp: 10 })).toMatchObject({
+        ok: true,
+        durationMs: 100,
+        problems: [{ code: "unknown-field", severity: "warning", at: "/fsp" }]
+      })
+    }))
+
   it.effect("a pulse previews mid-way too: keyframes at each clip's end and the middle of each that moves", () =>
     Effect.gen(function*() {
       const verbs = yield* client

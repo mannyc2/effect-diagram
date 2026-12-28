@@ -13,7 +13,7 @@
  *
  * @since 1.0.0
  */
-import type * as Layout from "@effect-diagram/layout/Layout"
+import * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type { Arranged, Prepared } from "./Graph.ts"
@@ -143,7 +143,7 @@ export const arrange = (
     return { cells, widths, heights, w, h: Number.sumAll(heights) + Math.max(0, heights.length - 1) * down }
   }
   const sizes = new Map<string, readonly [number, number]>()
-  const rules: Array<Layout.Rule> = []
+  const rules: Array<Layout.Asked> = []
   const place = (g: Grid, x0: number, y0: number, W: number, H: number) => {
     /** Stretched, tracks each take an even share of the room past the grid's own. */
     const grown = (lengths: ReadonlyArray<number>, spare: number) =>
@@ -160,7 +160,7 @@ export const arrange = (
         place(inner, x + pad, y + pad + cap, w - 2 * pad, h - 2 * pad - cap)
       } else if (size.has(key)) {
         if (fill) sizes.set(key, [w, h])
-        rules.push({ _tag: "Pin", part: key, x: x + w / 2, y: y + h / 2 })
+        rules.push({ _tag: "Pin", part: key, x: x + w / 2, y: y + h / 2, pointer: Layout.OWN })
       }
     }
   }

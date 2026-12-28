@@ -38,7 +38,7 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Mount } from "effect/ui"
 import type { BoardViewMessage, BoardViewProps } from "./board/definition.ts"
-import { TakeInput, takesKey, type Told } from "./board/gestures.ts"
+import { claimKey, TakeInput, takesKey, type Told } from "./board/gestures.ts"
 import * as Presses from "./board/presses.ts"
 
 /**
@@ -305,6 +305,8 @@ export const make = (
       Effect.sync(() => document.body.appendChild(document.createElement("div"))),
       (box) => Effect.sync(() => box.remove())
     )
+    // A key is given to the box's own handler before its listeners hear it, as Effect UI gives it to the view's box.
+    node.addEventListener("keydown", claimKey, { capture: true })
     const given = yield* SubscriptionRef.make(props())
     yield* Effect.forkScoped(
       Mount.run(TakeInput, {

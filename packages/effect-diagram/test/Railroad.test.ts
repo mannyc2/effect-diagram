@@ -47,6 +47,27 @@ layer(Testing.TestTextMetrics.layer())("Railroad", (it) => {
     }
   })
 
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty"])(
+    "reads a rule named %s in each notation",
+    (name) => {
+      const texts = [
+        `railroad-ebnf-beta\nx = "a" , [ ${name} ] ;\n${name} = "c" ;`,
+        `railroad-abnf-beta\nx = "a" [ ${name} ] ;\n${name} = "c" ;`,
+        `railroad-peg-beta\nx <- "a" ${name}? ;\n${name} <- "c" ;`
+      ]
+      for (const text of texts) {
+        expect(model(text).rules, text).toEqual([
+          {
+            id: "x",
+            name: "x",
+            definition: { type: "sequence", elements: [t("a"), { type: "optional", element: nt(name) }] }
+          },
+          { id: name, name, definition: t("c") }
+        ])
+      }
+    }
+  )
+
   it("reads ABNF's counts, EBNF's exceptions and PEG's predicates, and says what a notation cannot hold", () => {
     expect(model("railroad-abnf-beta\nx = 2*5DIGIT / 3\"a\" / *1b ;").rules[0]?.definition).toEqual({
       type: "choice",

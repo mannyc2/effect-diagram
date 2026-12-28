@@ -253,6 +253,8 @@ describe("Transition: what its build tells a sink", () => {
         Transition.between(from, to, { duration: 100 }, r)
         expect(statsOf(r)).toHaveLength(wantStats)
         expect(buildsOf(r)).toHaveLength(wantBuilds)
+        // And no event of any other kind.
+        expect(r.written).toBe(wantStats + wantBuilds)
       }))
   }
 })

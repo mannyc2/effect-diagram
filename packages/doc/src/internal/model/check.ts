@@ -412,15 +412,32 @@ export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Budget): Opt
 export const encode = <M>(schema: Codec<M>, value: unknown): unknown =>
   Result.getOrElse(Schema.encodeUnknownResult(schema)(value), () => value)
 
+/** Where a model holds a value its Schema refuses: in a union, by every kind the value may be. */
+const places = (node: SchemaIssue.Issue, path: PropPath = []): ReadonlyArray<PropPath> => {
+  if (node._tag === "MissingKey") return []
+  const at = node._tag === "Pointer" ? [...path, ...node.path] : path
+  const inner = "issues" in node ? node.issues : "issue" in node ? [node.issue] : []
+  return inner.length === 0 ? [at] : Array.flatMap(inner, (i) => places(i, at))
+}
+
+/**
+ * A model as its Schema reads it, by what the Schema says is wrong with it: a key that holds `undefined` where the
+ * Schema refuses that is a key left out, as the models' types allow and as JSON writes it. One that may hold it stays.
+ */
+const written = (doc: unknown, issue: SchemaIssue.Issue): unknown => {
+  const refused = Array.filter(places(issue), (path) => Keys.valueAt(doc, path) === undefined)
+  return refused.length === 0 ? doc : Keys.unset(doc, refused)
+}
+
 /**
  * Decodes and checks: every problem, warnings included, and the model when it has no errors. A key that holds
- * `undefined` is a key left out, as the models' types allow and as JSON writes it.
+ * `undefined` where none may be is a key left out (`written`).
  */
 export const inspect = <M>(schema: Codec<M>, input: unknown, reach?: number) => {
   const cat = Part.catalog(schema)
   const decode = Schema.decodeUnknownResult(schema, STRICT)
   const first = decode(input)
-  const doc = Result.isFailure(first) ? Keys.written(input) : input
+  const doc = Result.isFailure(first) ? written(input, first.failure.issue) : input
   const strict = doc === input ? first : decode(doc)
   const all = keyed(cat, doc)
   const problems = [
@@ -429,8 +446,12 @@ export const inspect = <M>(schema: Codec<M>, input: unknown, reach?: number) => 
     ...dangling(cat, doc, all, elementTests(schema), reach)
   ]
   if (Array.some(problems, Problem.isError)) return { model: undefined, problems }
-  const model = Result.isSuccess(strict) ? strict : Schema.decodeUnknownResult(schema)(doc)
-  return { model: Result.getOrUndefined(model), problems }
+  const model = Result.isSuccess(strict) ? strict : Schema.decodeUnknownResult(schema, ALL)(doc)
+  if (Result.isSuccess(model)) return { model: model.success, problems }
+  // A part of the Schema refuses a key it doesn't know (`Motion.SpecSchema`): there an unknown field is the error.
+  const refused = Array.map(fromIssue(model.failure.issue, doc, Keys.collsOf(cat), STRICT), (p) => p.at)
+  const said = Array.map(problems, (p) => (refused.includes(p.at) ? { ...p, severity: "error" as const } : p))
+  return { model: undefined, problems: said }
 }
 
 /** The check: the model, or every error at once; past `maxParts`, `too-large`. */
@@ -500,7 +521,8 @@ const isSure = ({ code, fix }: Problem.Problem): boolean =>
 
 /**
  * What goes from a document for one error: the value itself, or where there is none (a field that must be there) what
- * holds it; for a check's on the whole model, the smallest array entry that holds its place.
+ * holds it; for a check's on the whole model, the field that closes a loop, else the smallest array entry that holds
+ * its place.
  */
 const goes = (doc: unknown, error: Problem.Problem): Path => {
   const tokens = Keys.tokens(error.at)
@@ -508,24 +530,30 @@ const goes = (doc: unknown, error: Problem.Problem): Path => {
     tokens,
     (t, i) => (Array.isArray(Keys.valueAt(doc, Array.take(tokens, i))) ? globalThis.Number(t) : t)
   )
-  if (isValue(error)) return Keys.valueAt(doc, path) === undefined ? Array.dropRight(path, 1) : path
+  if (isValue(error) || error.code === "cycle") {
+    return Keys.valueAt(doc, path) === undefined ? Array.dropRight(path, 1) : path
+  }
   return Array.take(path, 1 + Option.getOrElse(Array.findLastIndex(path, Predicate.isNumber), () => 0))
 }
 
-/** The rounds in which a check's own fix is taken; one that did not help by then is not tried again. */
-const FIXED = 10
+/** The rounds that mend a check's errors with care: its own fixes are taken, and its parts go one at a time. */
+const CAREFUL = 10
 
 /**
  * One round of repairs of a document that fails its Schema. Every wrong value goes, so a field that may be left out
  * goes alone, and one that may not takes what holds it the round after; a top field that must be there takes its value
  * in `empty`. Checks on the whole model run once every value is right: each error's own fix is taken where it is sure
- * (`isSure`), and where none applies the part goes. Whether anything changed.
+ * (`isSure`), and where none applies the first error's part goes, as that may be all another part lacked: of two that
+ * can't both be, one stays. After `CAREFUL` rounds half of the parts left go in each, so a model full of such errors
+ * takes few rounds. Whether anything changed.
  */
 const repair = (w: Writer, issue: SchemaIssue.Issue, empty: Keys.Rec, round: number): boolean => {
   const doc = w.doc()
   const errors = fromIssue(issue, doc, [], ALL)
-  const fixes = Problem.fixes(Array.filter(errors, (p) => round < FIXED && !isValue(p) && isSure(p)))
+  const [checks, values] = [Array.filter(errors, (p) => !isValue(p)), Array.filter(errors, isValue)]
+  const fixes = Problem.fixes(Array.filter(checks, (p) => round < CAREFUL && isSure(p)))
   if (Array.filter(fixes, (op) => w.push(op)).length > 0) return true
+  const due = [...values, ...Array.take(checks, round < CAREFUL ? 1 : Math.ceil(checks.length / 2))]
   // Each once: a type whose list may not be empty finds that value wrong too, and the example is all there is for it.
   const given = Array.map(w.out, ({ op, path }) => `${op} ${path}`)
   const lacking = Array.filter(Record.keys(empty), (key) => {
@@ -535,7 +563,7 @@ const repair = (w: Writer, issue: SchemaIssue.Issue, empty: Keys.Rec, round: num
   })
   const ops = [
     ...Array.map(
-      Array.filter(prunePaths(Array.map(errors, (p) => goes(doc, p))), (path) => path.length > 0),
+      Array.filter(prunePaths(Array.map(due, (p) => goes(doc, p))), (path) => path.length > 0),
       (path) => ({ op: "remove" as const, path })
     ),
     ...Array.map(lacking, (key) => ({ op: "add" as const, path: [key], value: Keys.toJson(empty[key]) }))
@@ -553,7 +581,8 @@ const whole = (value: unknown): PlainPatch.Operation => ({ op: "replace", path: 
  * left out, as `check` has it. `example` is the type's guide example.
  */
 export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, example: unknown) => {
-  const given = Keys.written(input)
+  const first = Schema.decodeUnknownResult(schema, ALL)(input)
+  const given = Result.isFailure(first) ? written(input, first.failure.issue) : input
   const cat = Part.catalog(schema)
   const decodes = elementTests(schema)
   const fallback = encode(schema, example)

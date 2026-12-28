@@ -5,6 +5,7 @@
  * box's width and the measured copies of the page's cards; the wheels the board takes, and two fingers. An event's time
  * is on the Effect `Clock`: the Clock's now as the mount hears it, less the event's age on the page's clock
  * (`performance.now() - timeStamp`), so a sample the board is given late keeps it.
+ * A key is the board's where nothing in the box has a handler for it (`claimKey`), and never where it goes into a field.
  * Which wheels are the board's follows the page's `wheelBehavior` (`ViewAdapter.wheelBehavior`): every wheel where it
  * is "zoom" or "pan", none where it is "none", and where it is not given only Control or Command with the wheel (a
  * trackpad's pinch comes so), so an embedded board never takes the page's scroll.
@@ -137,6 +138,24 @@ export const takesKey = (
   if (Option.isSome(key)) told.input({ _tag: "Key", key: key.value, shift: e.shiftKey })
   return Option.isSome(key)
 }
+
+/** Whether the key on its way through the page is a box's own, which no board has taken yet. */
+let claimed = false
+
+/**
+ * The box's handler of a key, which sends nothing and says that the key is the box's own. Effect UI gives a key to the
+ * innermost element with a handler for it, before the box's listeners hear it: so a plugin's part with a handler keeps
+ * its keys, and a page's handler around the board hears none.
+ * @stability unstable
+ */
+export const claimKey = (): undefined => {
+  claimed = true
+  return undefined
+}
+
+/** Whether a key pressed on `target` goes into it: a field, or a text that can be edited. */
+const isField = (target: EventTarget | undefined): boolean =>
+  target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))
 
 /**
  * The board's input, on its box: what the box hears goes to the board's adapter (`telling`), by the view's props as they
@@ -363,10 +382,14 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, told: Told, cl
     told.input({ _tag: "Wheel", at: view(at), deltaX, deltaY, ctrl: e.ctrlKey, ...meta })
   }
   node.addEventListener("wheel", wheel, { passive: false, signal })
-  // Enter on a link in the drawing is the link's.
+  // A key enters the page as no box's, then is claimed or not, and the innermost box hears it first on its way up.
+  page.addEventListener("keydown", () => (claimed = false), { capture: true, signal })
   node.addEventListener("keydown", (e) => {
+    const own = claimed && !isField(e.composedPath()[0])
+    claimed = false
+    // Enter on a link in the drawing is the link's.
     const linked = e.key === "Enter" && !e.ctrlKey && !e.metaKey && document.activeElement?.closest("a[href]") != null
-    if (!linked && takesKey(told, e)) e.preventDefault()
+    if (own && !linked && takesKey(told, e)) e.preventDefault()
   }, { signal })
   return () => listening.abort()
 }

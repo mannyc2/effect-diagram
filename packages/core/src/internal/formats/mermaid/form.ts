@@ -90,7 +90,7 @@ export const heading = (...words: Array.NonEmptyReadonlyArray<string>): F.Piece<
   re: `(${Array.join(words, "|")})(?:\\s+(\\S.*?))?`,
   read: (model, [, d], cx) => {
     if (d === undefined) return
-    if (DIRECTIONS[d] === undefined) return cx.fail(`${d} is not a direction (TB, TD, BT, LR or RL)`)
+    if (!Record.has(DIRECTIONS, d)) return cx.fail(`${d} is not a direction (TB, TD, BT, LR or RL)`)
     model["layout"] = { ...layoutOf(model), direction: DIRECTIONS[d] }
   },
   write: (model) => Array.join([words[0], ...Array.fromNullishOr(layoutOf(model).direction)], " ")
@@ -407,7 +407,9 @@ export const setting = (kind: F.Kind, { config }: Form) => {
   return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
     const [, section, key = "", ...rest] = String.split(path, ".")
     const own = section !== undefined && (section === config?.section || section === config?.also)
-    const as = own ? config?.keys[key] : config?.top?.[section ?? path]
+    const as = Option.getOrUndefined(
+      Record.get((own ? config?.keys : config?.top) ?? {}, own ? key : section ?? path)
+    )
     if (as === undefined) return undefined
     if (typeof as === "object" && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
     const { field, line } = keyed(as)

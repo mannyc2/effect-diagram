@@ -192,6 +192,21 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       ])
     }))
 
+  it.effect("puts a pinned block where its pin says, and says nothing of the cell it leaves", () =>
+    Effect.gen(function*() {
+      const model = read("block\n  columns 3\n  a b c")
+      const centers = ({ points }: Scene.Scene) => Array.map(["a", "b", "c"], (id) => points[`blocks/${id}`])
+      const still = centers((yield* draw(model)).scene)
+      const both = yield* draw(model, 1440, { rules: [{ _tag: "Pin", part: "b", x: 200, y: 150 }] })
+      expect(both.problems).toEqual([])
+      // From the grid's corner, which is 16 px in from the drawing's.
+      expect(centers(both.scene)).toEqual([still[0], { x: 216, y: 166 }, still[2]])
+      // On one axis, the block keeps its cell's place on the other.
+      const down = yield* draw(model, 1440, { rules: [{ _tag: "Pin", part: "b", y: 150 }] })
+      expect(down.problems).toEqual([])
+      expect(centers(down.scene)).toEqual([still[0], { x: still[1]?.x, y: 166 }, still[2]])
+    }))
+
   it.effect("draws with each of its engines", () =>
     Effect.gen(function*() {
       const model = read(docs[0] ?? "")

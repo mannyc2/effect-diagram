@@ -249,7 +249,11 @@ layer(live)("Agent", (it) => {
       expect(diff.words).toMatch(/ship/)
       expect(isPng(diff.png)).toBe(true)
       expect((yield* verbs.diff({ before: example, after: example })).words).toBe("no change")
-      expect((yield* verbs.diff({ before: example, after: PIE })).problems[0]?.code).toBe("wrong-value")
+      const other = yield* verbs.diff({ before: example, after: PIE })
+      expect([other.problems[0]?.code, other.words]).toEqual([
+        "wrong-value",
+        "before is a flowchart and after a pie: diff takes one type"
+      ])
       const salvaged = yield* verbs.diff({ before: BAD, after: example })
       expect(Array.some(salvaged.problems, (p) => p.code === "dangling-ref")).toBe(true)
     }))

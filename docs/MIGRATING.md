@@ -19,7 +19,7 @@ application on 4.2.0 or 4.2.1 raises Effect first.
 
 | 3.0                                                                                                                                                                                                                                | 4.0                                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `Grammar.make`, `Grammar.Pattern`, `Grammar.Values`, `Grammar.isGrammar`                                                                                                                                                           | A form is written once and read both ways: `Grammar.of(Schema)` with `line`, `text` and the pieces beside them (below)              |
+| `Grammar.make`, `Grammar.Pattern`, `Grammar.Values`, `Grammar.isGrammar`                                                                                                                                                           | A form is written once and read both ways: `Grammar.of(Type)` with `line` and its pieces. An example is under [Mermaid](#mermaid)   |
 | `Grammar.Grammar`, `Spec`, `BaseSpec`, `ModelSpec`, `StateSpec`, `Slot`, `Value`, `Open`, `Scoped`, `NoScope`, `Context`, `Report`, `FailOptions`, `Writer`, `TypeId`                                                              | `Grammar.Form`: plain data with no brand, made of `Statement`s and `Piece`s, which read into a `Reading` and write from a `Writing` |
 | `Grammar.print`, `ReadOptions`, `ReadOut`, `PrintOut`; `Grammar.withKeyword(grammar, word)`                                                                                                                                        | `Grammar.read(type, form)` and `Grammar.write(type, form)`; `{ ...form, keyword: word }`                                            |
 | `Grammar.FrontSpec`, `FrontField`                                                                                                                                                                                                  | `config` of `kit/Mermaid`'s `Form`                                                                                                  |
@@ -372,6 +372,80 @@ says what the text does not keep:
 A form is a list of statements. Tell it what they write, or front matter says it a second time: `titled: true` with
 `meta("line")`, `directed: true` with `heading` or `direction`, and `styled` with what `styles` is given. Without `styled`, a
 model that is written and read has each look rule twice.
+
+A format of your own, in 3.0 and in 4.0. Its text begins with `arrows`; then `a -> b` is an edge of a flowchart and
+`a = Start` a node's label. Either `grammar` goes to `Mermaid.make(Flowchart, grammar)`:
+
+```ts
+// 3.0
+import * as Grammar from "effect-diagram/Grammar"
+import type { Model_ } from "effect-diagram/types/flowchart"
+
+const node = (m: Model_, id: string): Model_ =>
+  m.nodes.some((n) => n.id === id) ? m : { ...m, nodes: [...m.nodes, { id }] }
+
+const grammar = Grammar.make<Model_>({
+  keyword: "arrows",
+  empty: () => ({ nodes: [], edges: [] }),
+  patterns: [
+    { pattern: "arrows", slots: {}, read: (m) => m },
+    {
+      pattern: "{id:Id} = {label:Rest}",
+      slots: {},
+      read: (m, v) => {
+        const [id, label] = [String(v["id"]), String(v["label"]).trim()]
+        return { ...m, nodes: node(m, id).nodes.map((n) => (n.id === id ? { ...n, label } : n)) }
+      }
+    },
+    {
+      pattern: "{from:Id} -> {to:Id}",
+      slots: {},
+      read: (m, v) => {
+        const [from, to] = [String(v["from"]), String(v["to"])]
+        const both = node(node(m, from), to)
+        return { ...both, edges: [...both.edges, { from, to }] }
+      }
+    }
+  ],
+  write: (m, w) => {
+    w.line("arrows")
+    for (const n of m.nodes) if (n.label !== undefined) w.line(`${n.id} = ${n.label}`)
+    for (const e of m.edges) w.line(`${e.from} -> ${e.to}`)
+  }
+})
+```
+
+```ts
+// 4.0
+import * as Grammar from "effect-diagram/Grammar"
+import { type Form, lines } from "effect-diagram/kit/Mermaid"
+import { Flowchart } from "effect-diagram/types/flowchart"
+
+// How an id and a label look in a line, how each is read, and how each is written.
+const ID: Grammar.Names = { re: "[\\w.-]+", read: (id) => ({ id }), write: (id) => id }
+const REST: Grammar.As = { re: ".+", read: (s) => s.trim(), write: (s) => s }
+const { add, on } = Grammar.of(Flowchart)
+
+const grammar: Form = {
+  keyword: "arrows",
+  expects: "an arrow such as a -> b, or a name such as a = Start",
+  lines,
+  statements: [
+    on("nodes", Grammar.line`${Grammar.name(ID)} = ${Grammar.text("label", REST)}`),
+    add("edges", Grammar.line`${Grammar.ref("from", ID, "nodes")} -> ${Grammar.ref("to", ID, "nodes")}`)
+  ]
+}
+```
+
+- `Grammar.of(Type)` makes the statements, and the compiler checks each against the type's fields: `add` for a line that
+  is a new part, `part` for a part by its id, `on` for one more line of a part, `group` for a line that opens a group,
+  `chain` for `a --> b --> c`, and `own` for fields of the model.
+- In a `line` a piece stands for a field: `name` for the part's own id, `ref` for another part's, which it makes in the
+  collection you name when no line has named it before, and `text`, `num`, `words`, `choice` or `list` for the others. What
+  stands in an `opt` may be left out.
+- The first line is the `keyword` and needs no pattern. `expects` ends what is said of a line that does not read.
+- The lines are written in the order of the statements, with two spaces before each but the first, and two more in a group.
+  3.0 wrote what `write` said, so a text you keep or compare may change by its spaces.
 
 What `kit/Mermaid` had for patterns, states and writers is said by statements:
 

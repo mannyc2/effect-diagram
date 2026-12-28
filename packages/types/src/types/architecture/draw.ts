@@ -170,8 +170,12 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt
   const tb = dir === undefined || dir === "TB" || dir === "BT"
   const along = Array.filter(ports, (r) => Layout.isPort(r) && (r.side === "top" || r.side === "bottom") === tb)
   const services = Array.map(model.services, (s) => ["services", s.id, s, `services/${s.id}`] as const)
+  // A rule of lines or of a group names no service, whatever else its ids or its selector would pick.
   const named = new Set(
-    Array.flatMap(context.settings.rules ?? [], (r) => Layout.namesOf(r, (t) => targetsOf(t, services, "architecture")))
+    Array.flatMap(context.settings.rules ?? [], (r) =>
+      Layout.isPort(r) || Layout.isGroup(r)
+        ? []
+        : Layout.namesOf(r, (t) => targetsOf(t, services, "architecture")))
   )
   const joined = new Set(Array.flatMap(model.edges, (e) => [e.from, e.to]))
   const alone = Array.filter(model.services, (s) => !joined.has(s.id) && !named.has(`services/${s.id}`))

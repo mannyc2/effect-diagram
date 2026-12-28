@@ -262,8 +262,8 @@ yield * Testing.laws(Parcel)
 functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
 
 A run of `layoutHonest` or `reducedCuts` (both are in `Testing.laws`) that checked nothing fails, where it passed: no
-model drawn had two parts with ids in one frame, or no edit changed the drawing. The message says so. With few `runs`,
-draw more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
+model drawn had two parts in one frame, or no edit changed the drawing. The message says so. With few `runs`, draw
+more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
 
 A law takes the options it reads. `LawOptions` holds all of them, for `laws` and each law of a type's drawing; a law that
 reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a story's, most of `InteractionLaws`) takes

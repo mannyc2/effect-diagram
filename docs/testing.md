@@ -22,6 +22,9 @@ And it is written so that a failure explains itself:
 - Fixtures shared by a few tests stand above them. A fixture that every test of a package needs is in its `fixtures.ts`.
 - A fix comes with a test that fails without it.
 - A law that checked nothing fails. Zero cases, zero edits or zero moves is a failure, not a pass.
+- A law is shown to fail on what is not a number too: `!(d < bound)` refuses `NaN`, `d > bound` lets it pass.
+- A generator is asked for ordinary values. `Schema.Finite` between two bounds that hold 0 between them draws numbers near
+  0, or a bound itself, nearly always: draw a whole number and scale it, as `between` in morph's `laws.test.ts` does.
 - A spec box is ticked only with a link to the law or golden test that proves it.
 
 ## Where a test lives
@@ -42,7 +45,8 @@ bun run test --project packages packages/morph/test/
 
 They import the group and the groups under it by name, mock no module, and carry no milestone in a file's name. The layer
 check (`packages/effect-diagram/test/architecture/layers.test.ts`) holds them to that, so a rewrite that changes no
-behaviour changes no test.
+behaviour changes no test. The folder has a `tsconfig.json` like morph's: without one nothing type-checks it, and the
+layer check says so.
 
 ## How a drawing is tested
 
@@ -72,6 +76,9 @@ caught. All of them is no aim: about one in six can't be noticed from outside (a
 hash's seed). Read the list, and write a test for each one a caller could notice. The same `--seed` plants the same faults,
 so the lists of two sets of tests (`results` in the file `--out` names) can be compared one by one.
 
+Run it on a quiet machine. A test that reads a clock, or takes longer than it is given, fails for the machine's sake, and
+counts as a catch: a busy one gives a higher number than the tests deserve.
+
 ## Moving a group's tests
 
 A group's tests move out of `packages/effect-diagram/test` one group at a time:
@@ -83,7 +90,8 @@ A group's tests move out of `packages/effect-diagram/test` one group at a time:
 3. Fill the gaps a caller could notice.
 4. Delete the old files when no fault is caught by them alone.
 
-`packages/morph/test` is the first that moved, and the one to copy.
+`packages/morph/test` is the first that moved, and the one to copy: `Options.test.ts` for tests of what a caller chooses,
+`laws.test.ts` for laws that are shown to fail.
 
 ## What is not a test here
 

@@ -8,6 +8,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as EcosystemLaws from "effect-diagram/testing/Ecosystem"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -266,10 +267,28 @@ describe("a law that checks nothing fails", () => {
       const alone: Model = { nodes: [{ id: "alone" }], edges: [] }
       const Alone = Diagram.make(Model, { ...options, guide: { ...options.guide, example: alone } })
       const result = yield* Effect.flip(Testing.layoutHonest(Alone, { runs: 0 }))
-      expect(result.message).toContain("checked nothing: no model it drew has a rule, or two parts with ids")
+      expect(result.message).toContain("checked nothing: no model it drew has a rule, or two parts in one frame")
       yield* Testing.layoutHonest(Alone, { models: [alone] })
       // The toy's own example has two nodes in one group, which is enough to ask.
       yield* Testing.layoutHonest(Diagram.make(Model, options), { runs: 0 })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("layoutHonest holds for a type whose parts have no ids, once a model has two of them", () =>
+    Effect.gen(function*() {
+      const Rows = Schema.Struct({
+        rows: Part.collection(Schema.Struct({ name: Schema.String }), { role: "node", label: "name" })
+      })
+      const listing = (...names: ReadonlyArray<string>) =>
+        Diagram.make(Rows, {
+          name: "listing",
+          drawing: () => Effect.succeed({ ...Scene.empty(100, 100), type: "listing", title: "Rows" }),
+          guide: { use: "Rows.", avoid: "Else.", example: { rows: Array.map(names, (name) => ({ name })) } }
+        })
+      yield* Testing.layoutHonest(listing("one", "two"), { runs: 0 })
+      const result = yield* Effect.flip(Testing.layoutHonest(listing("one"), { runs: 0 }))
+      expect(result.message).toContain("checked nothing")
+      // Of the 50 it draws by itself some have two rows.
+      yield* Testing.layoutHonest(listing("one"))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("reducedCuts fails on a drawing that no edit changes, and needs the guide example alone to see one", () =>

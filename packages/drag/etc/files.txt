@@ -10,6 +10,8 @@ dist/internal/drag/clock.d.ts
 dist/internal/drag/clock.js
 dist/internal/drag/cobyla.d.ts
 dist/internal/drag/cobyla.js
+dist/internal/drag/copies.d.ts
+dist/internal/drag/copies.js
 dist/internal/drag/dragTypes.d.ts
 dist/internal/drag/dragTypes.js
 dist/internal/drag/engine.d.ts

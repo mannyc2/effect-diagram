@@ -32,138 +32,164 @@ const PUSH_LIMIT = 10_000
 const hasRefs = (refs: ReadonlyArray<string> | undefined): refs is ReadonlyArray<string> =>
   refs !== undefined && refs.length > 0
 
-const compute = (model: Gantt): Plan => {
-  const tasks = model.tasks
-  const template = String.trim(model.dateFormat ?? "YYYY-MM-DD")
-  const keys = Part.keysOf(tasks, { key: "tasks", id: "id" })
-  const at = (i: number, ...rest: ReadonlyArray<string>) =>
-    Part.pointer(["tasks", keys[i] ?? globalThis.String(i), ...rest])
-  const problems: Array<Problem.Problem> = []
-  let work = 0
-  const read = (
-    text: string,
-    ref: number
-  ) => ((work += text.length + template.length), Dates.parse(String.trim(text), template, ref))
-  const dated = (text: string, ref: number) => read(text, ref) ?? Dates.loose(text)
-  const bad = (path: string, what: string, tail = "") =>
-    Problem.make("gantt/date", path, `${what} is no date in the "${template}" format${tail}`, {
-      expected: template
-    })
-  const given = model.today === undefined ? undefined : read(model.today, 0)
+/** A task, and its times as far as they are known. */
+type Timed = { readonly t: Task; readonly key: string; readonly at: string } & Record<keyof Planned, number | undefined>
+/** What the times are worked out from, the work it took so far, and what this round has to say. */
+interface Schedule {
+  readonly model: Gantt
+  readonly template: string
+  readonly excluded: ReturnType<typeof Dates.excluder>
+  readonly tasks: ReadonlyArray<Timed>
+  readonly byKey: ReadonlyMap<string, Timed>
+  readonly report: Map<string, Problem.Problem>
+  /** The epoch until it is known. */
+  today: number
+  work: number
+}
+
+const read = (x: Schedule, text: string) => {
+  x.work += text.length + x.template.length
+  return Dates.parse(String.trim(text), x.template, x.today)
+}
+const dated = (x: Schedule, text: string) => read(x, text) ?? Dates.loose(text)
+
+const note = ({ report }: Schedule, p: Problem.Problem) => report.set(`${p.at} ${p.code}`, p)
+const bad = ({ template }: Schedule, path: string, what: string, tail = "") =>
+  Problem.make("gantt/date", path, `${what} is no date in the "${template}" format${tail}`, { expected: template })
+
+/** The model's `today`, else the earliest start written, else the epoch. */
+const todayOf = (x: Schedule, problems: Array<Problem.Problem>) => {
+  const { today } = x.model
+  const given = today === undefined ? undefined : read(x, today)
   const first = Array.reduce(
-    tasks,
+    x.tasks,
     Infinity,
-    (a, t) => (t.start === undefined || hasRefs(t.after) ? a : Math.min(a, dated(t.start, 0) ?? a))
+    (a, { t }) => (t.start === undefined || hasRefs(t.after) ? a : Math.min(a, dated(x, t.start) ?? a))
   )
-  const today = given ?? (Number.isFinite(first) ? first : 0)
-  if (model.today !== undefined && given === undefined) {
-    problems.push(bad("/today", `today "${model.today}"`, "; the earliest start is used"))
+  if (today !== undefined && given === undefined) {
+    problems.push(bad(x, "/today", `today "${today}"`, "; the earliest start is used"))
   }
-  const byKey = new Map(Array.map(keys, (k, i) => [k, i]))
-  const start: Array<number | undefined> = []
-  const end: Array<number | undefined> = []
-  const shown: Array<number | undefined> = []
-  const excluded = Dates.excluder(model, template)
-  const report = new Map<string, Problem.Problem>()
-  const note = (p: Problem.Problem) => report.set(`${p.at} ${p.code}`, p)
-  /** The latest end (after) or earliest start (until) of the tasks named: undefined while one is unknown. */
-  const bound = (ids: ReadonlyArray<string>, of: Array<number | undefined>, pick: (a: number, b: number) => number) => {
-    let out: number | undefined
-    for (const id of ids) {
-      const j = byKey.get(id)
-      if (j === undefined) continue
-      const v = of[j]
-      if (v === undefined) return undefined
-      out = out === undefined ? v : pick(out, v)
+  return given ?? (Number.isFinite(first) ? first : 0)
+}
+
+/** The latest end (after) or earliest start (until) of the tasks named: undefined while one is unknown. */
+const bound = ({ byKey, today }: Schedule, ids: ReadonlyArray<string>, of: "end" | "start") => {
+  const pick = of === "end" ? Math.max : Math.min
+  let out: number | undefined
+  for (const id of ids) {
+    const named = byKey.get(id)
+    if (named === undefined) continue
+    const v = named[of]
+    if (v === undefined) return undefined
+    out = out === undefined ? v : pick(out, v)
+  }
+  return out ?? today
+}
+
+const startOf = (x: Schedule, { at, t }: Timed, before: Timed | undefined): number | undefined => {
+  if (hasRefs(t.after)) return bound(x, t.after, "end")
+  if (t.start === undefined) return before === undefined ? x.today : before.end
+  const v = dated(x, t.start)
+  if (v === undefined) note(x, bad(x, `${at}/start`, `start "${t.start}"`))
+  return v
+}
+
+const endOf = (x: Schedule, { at, key, t }: Timed, from: number): number | undefined => {
+  if (hasRefs(t.until)) return bound(x, t.until, "start")
+  if (t.end !== undefined) {
+    const v = read(x, t.end)
+    if (v === undefined) {
+      note(x, bad(x, `${at}/end`, `end "${t.end}"`, " and no duration such as 3d; the task ends where it starts"))
     }
-    return out ?? today
+    return v === undefined ? from : x.model.inclusiveEndDates === true ? v + DAY : v
   }
-  const startOf = (t: Task, i: number): number | undefined => {
-    if (hasRefs(t.after)) return bound(t.after, end, Math.max)
-    if (t.start === undefined) return i === 0 ? today : end[i - 1]
-    const v = dated(t.start, today)
-    if (v === undefined) note(bad(at(i, "start"), `start "${t.start}"`))
-    return v
+  const d = t.duration === undefined ? null : Dates.DURATION.exec(t.duration)
+  if (d !== null) return Dates.add(from, Number.parseFloat(d[1] ?? "0"), d[2] ?? "d") ?? from
+  if (t.duration === undefined) {
+    const fix = [{ op: "add" as const, path: `${at}/duration`, value: "1d", description: "gives it one day" }]
+    note(
+      x,
+      Problem.make("gantt/no-end", at, `task ${key} has no end, duration or until; it ends where it starts`, { fix })
+    )
   }
-  const endOf = (t: Task, i: number, from: number): number | undefined => {
-    if (hasRefs(t.until)) return bound(t.until, start, Math.min)
-    if (t.end !== undefined) {
-      const v = read(t.end, today)
-      if (v === undefined) {
-        note(bad(at(i, "end"), `end "${t.end}"`, " and no duration such as 3d; the task ends where it starts"))
-      }
-      return v === undefined ? from : model.inclusiveEndDates === true ? v + DAY : v
+  return from
+}
+
+/** Mermaid's fixTaskDates: each excluded day after the start, up to the end, pushes the end a day. */
+const push = (x: Schedule, q: Timed) => {
+  const { excluded, template, today } = x
+  const { at, key, start, t } = q
+  let end = q.end
+  const dateEnd = t.end !== undefined && Dates.parse(String.trim(t.end), template, today) !== undefined
+  if (excluded === undefined || start === undefined || end === undefined || dateEnd) return
+  let last: number | undefined
+  let invalid = false
+  let pushed = 0
+  for (let day = start + DAY; day <= end; day += DAY) {
+    if (++x.work > WORK_LIMIT) return
+    if (!invalid) last = end
+    invalid = excluded(day)
+    if (invalid) end += DAY
+    if (invalid && ++pushed > PUSH_LIMIT) {
+      const fix = [{ op: "remove" as const, path: "/excludes" }]
+      const message = `every day after task ${key} starts is excluded, so it never ends`
+      return void note(x, Problem.make("gantt/excluded-always", at, message, { fix }))
     }
-    const d = t.duration === undefined ? null : Dates.DURATION.exec(t.duration)
-    if (d !== null) return Dates.add(from, Number.parseFloat(d[1] ?? "0"), d[2] ?? "d") ?? from
-    if (t.duration === undefined) {
-      const fix = [{ op: "add" as const, path: at(i, "duration"), value: "1d", description: "gives it one day" }]
-      note(
-        Problem.make("gantt/no-end", at(i), `task ${keys[i]} has no end, duration or until; it ends where it starts`, {
-          fix
-        })
-      )
-    }
-    return from
   }
-  // Mermaid's fixTaskDates: each excluded day after the start, up to the end, pushes the end a day.
-  const push = (t: Task, i: number) => {
-    const s = start[i]
-    let e = end[i]
-    const dateEnd = t.end !== undefined && Dates.parse(String.trim(t.end), template, today) !== undefined
-    if (excluded === undefined || s === undefined || e === undefined || dateEnd) return
-    let last: number | undefined
-    let invalid = false
-    let pushed = 0
-    for (let day = s + DAY; day <= e; day += DAY) {
-      if (++work > WORK_LIMIT) return
-      if (!invalid) last = e
-      invalid = excluded(day)
-      if (invalid) e += DAY
-      if (invalid && ++pushed > PUSH_LIMIT) {
-        return void note(
-          Problem.make(
-            "gantt/excluded-always",
-            at(i),
-            `every day after task ${keys[i]} starts is excluded, so it never ends`,
-            { fix: [{ op: "remove" as const, path: "/excludes" }] }
-          )
-        )
-      }
-    }
-    end[i] = e
-    shown[i] = last
-  }
+  q.end = end
+  q.shownEnd = last
+}
+
+/** Every task's times, a round at a time while one waits on a task written after it. */
+const rounds = (x: Schedule) => {
   let resolved = false
-  for (let round = 0; round < 11 && !resolved && work <= WORK_LIMIT; round++) {
+  for (let round = 0; round < 11 && !resolved && x.work <= WORK_LIMIT; round++) {
     resolved = true
-    report.clear()
-    Array.forEach(tasks, (t, i) => {
-      if (work > WORK_LIMIT) return
-      const s = (start[i] = startOf(t, i))
-      const e = s === undefined ? undefined : endOf(t, i, s)
-      if (e === undefined) return void (resolved = false)
-      end[i] = e
-      push(t, i)
+    x.report.clear()
+    Array.forEach(x.tasks, (q, i) => {
+      if (x.work > WORK_LIMIT) return
+      const start = (q.start = startOf(x, q, x.tasks[i - 1]))
+      const end = start === undefined ? undefined : endOf(x, q, start)
+      if (end === undefined) return void (resolved = false)
+      q.end = end
+      push(x, q)
     })
   }
-  problems.push(...report.values())
-  if (work > WORK_LIMIT) {
+}
+
+/** Why a task has no start or no end. */
+const unscheduled = ({ at, end, key, start, t }: Timed): ReadonlyArray<Problem.Problem> => {
+  if (start !== undefined && end !== undefined) return []
+  const why = hasRefs(t.after) && start === undefined
+    ? "waits on a task that never ends"
+    : hasRefs(t.until)
+    ? "ends at a task that never starts"
+    : "has no start"
+  return [Problem.make("gantt/never-starts", at, `task ${key} ${why}; it is drawn unscheduled`)]
+}
+
+const compute = (model: Gantt): Plan => {
+  const template = String.trim(model.dateFormat ?? "YYYY-MM-DD")
+  const keys = Part.keysOf(model.tasks, { key: "tasks", id: "id" })
+  const tasks = Array.map(model.tasks, (t, i): Timed => {
+    const key = keys[i] ?? globalThis.String(i)
+    return { t, key, at: Part.pointer(["tasks", key]), start: undefined, end: undefined, shownEnd: undefined }
+  })
+  const byKey = new Map(Array.map(tasks, (q) => [q.key, q]))
+  const excluded = Dates.excluder(model, template)
+  const x: Schedule = { model, template, excluded, tasks, byKey, report: new Map(), today: 0, work: 0 }
+  const problems: Array<Problem.Problem> = []
+  x.today = todayOf(x, problems)
+  rounds(x)
+  problems.push(...x.report.values())
+  if (x.work > WORK_LIMIT) {
     const message =
       `the chart takes more than ${WORK_LIMIT} units of work to schedule; the tasks left are drawn unscheduled`
     problems.push(Problem.make("gantt/too-much-work", "/tasks", message))
   }
-  Array.forEach(tasks, (t, i) => {
-    if (start[i] !== undefined && end[i] !== undefined) return
-    const why = hasRefs(t.after) && start[i] === undefined
-      ? "waits on a task that never ends"
-      : hasRefs(t.until)
-      ? "ends at a task that never starts"
-      : "has no start"
-    problems.push(Problem.make("gantt/never-starts", at(i), `task ${keys[i]} ${why}; it is drawn unscheduled`))
-  })
-  const planned = Array.map(tasks, (_, i) => ({ start: start[i], end: end[i], shownEnd: shown[i] }))
-  return { keys, template, today, problems, tasks: planned }
+  problems.push(...Array.flatMap(tasks, unscheduled))
+  const planned = Array.map(tasks, ({ end, shownEnd, start }) => ({ start, end, shownEnd }))
+  return { keys, template, today: x.today, problems, tasks: planned }
 }
 
 export const plan: (model: Gantt) => Plan = /*#__PURE__*/ memoize(compute)

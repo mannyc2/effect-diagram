@@ -1,14 +1,13 @@
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing/text"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 import * as Option from "effect/Option"
-import { isPath, isRect, isText } from "./tags.ts"
+import { isPath, isRect, isText } from "./fixtures.ts"
 
 const measure = Text.measureBuiltin
 
@@ -57,7 +56,7 @@ describe("Visual", () => {
       const edges = Array.filter(scene.marks, (m) => m.role === "edge" && !/\.(head|tail)\d+$/.test(m.id))
       expect(edges.length).toBe(2)
       expect(Array.some(scene.marks, (m) => isText(m) && Array.join(m.lines, " ") === "Private VPC")).toBe(true)
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it("compares and hashes by structure, whatever order the modifiers were given in", () => {
     const base = Visual.rect({ width: 10, height: 10 })
@@ -255,7 +254,7 @@ describe("Visual", () => {
       const prepared = yield* Visual.prepare(sealed)
       expect(prepared.boxOf("p.a")).toEqual(Option.none())
       expect(prepared.boxOf("a")).toEqual(Option.none())
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("keeps strokeScaling on the marks it draws", () =>
     Effect.gen(function*() {
@@ -327,7 +326,7 @@ describe("Visual", () => {
       const end = (m: Scene.Mark) => (isPath(m) ? Array.takeRight(m.outline.contours[0]?.points ?? [], 2) : [])
       expect(end(mark(prepared.scene, "e"))).toEqual([100, 20])
       expect(end(mark(Visual.evaluate(prepared, { poses: new Map([["b", { y: 30 }]]) }), "e"))).toEqual([100, 50])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("keeps a scene's groups once under a visual drawn behind it, and taken apart in front of itself emptied", () =>
     Effect.gen(function*() {
@@ -504,7 +503,7 @@ describe("Visual: boxOf and a link (the layout gives a connector, a callout and 
       expect(Scene.boundsOf(prepared.scene, ["line"])).toEqual({ x: 80, y: 50, width: 60, height: 0 })
       expect(Scene.boundsOf(prepared.scene, ["tag"])).toEqual({ x: 145, y: 10, width: 30, height: 10 })
       expect(Scene.boundsOf(prepared.scene, ["note"])).toEqual({ x: 160, y: 20, width: 0, height: 20 })
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
 describe("a customLayout whose solve is an Effect", () => {

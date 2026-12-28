@@ -4,12 +4,12 @@
  * typed differently, and the names that moved or were renamed (`Frame`, `Scene.toSpace`, `Look.schema`). Each
  * `@ts-expect-error` fails the types gate if the line it covers compiles.
  */
+import * as Camera from "@effect-diagram/scene/Camera"
+import * as Color from "@effect-diagram/scene/Color"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
-import * as Camera from "effect-diagram/Camera"
-import * as Color from "effect-diagram/Color"
-import * as Look from "effect-diagram/Look"
-import * as Scene from "effect-diagram/Scene"
-import * as Viewport from "effect-diagram/Viewport"
 import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 

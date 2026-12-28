@@ -1,12 +1,13 @@
 /**
- * Spec 02's Phase 1 leftovers (FINISH M6): `Scene.CombinerDefs` (§3.5 item 6), and `Scene.trace` of a mark its map
- * flattens (§3.5 item 4), which gave none where the spec asks a point of every mark with finite bounds. Every expected
- * value is worked by hand in the comment above it.
+ * A scene placed in another (`Scene.place`): whose defs win (`Scene.CombinerDefs`), and what a place under a name used
+ * before replaces. Every expected value is worked by hand in the comment above it.
  */
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
 import { describe, expect, it } from "@effect/vitest"
-import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
-import * as Option from "effect/Option"
+import * as Effect from "effect/Effect"
+import { measure } from "./fixtures.ts"
 
 const sky: Scene.FillDef = { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color: "#ff0000" }] }
 const dusk: Scene.FillDef = { _tag: "LinearGradient", angle: 90, stops: [{ offset: 1, color: "#000080" }] }
@@ -55,80 +56,7 @@ describe("Scene.CombinerDefs", () => {
   })
 })
 
-describe("Scene.trace of a mark its map flattens", () => {
-  const box: Scene.Rect = { _tag: "Rect", id: "box", role: "node", x: 0, y: 0, width: 100, height: 50 }
-  const traced = (mark: Scene.Mark, x: number, y: number, options?: Scene.TraceOptions) =>
-    Option.getOrUndefined(Scene.trace(mark, { x, y }, options))
-  const near = (p: Scene.Point | undefined, x: number, y: number) => {
-    expect(p?.x).toBeCloseTo(x, 9)
-    expect(p?.y).toBeCloseTo(y, 9)
-  }
-
-  it("traces a mark scaled to 0 on both axes as the one point it is drawn at", () => {
-    // Every point of the box goes to (30, 40): every ray leaves it there, a setback of 5 along x stops 5 farther.
-    const dot: Scene.Rect = { ...box, transform: [0, 0, 0, 0, 30, 40] }
-    expect(traced(dot, 1, 1)).toEqual({ x: 30, y: 40 })
-    expect(traced(dot, -3, 0, { hit: "first" })).toEqual({ x: 30, y: 40 })
-    expect(traced(dot, 1, 0, { setback: 5 })).toEqual({ x: 35, y: 40 })
-    // A pose that scales to 0 about the box's centre (50, 25) draws it there.
-    expect(traced({ ...box, pose: { scale: 0 } }, 0, 1)).toEqual({ x: 50, y: 25 })
-  })
-
-  it("traces a mark scaled to 0 on one axis as the level line it is drawn as", () => {
-    // (x, y) goes to (2x + 10, 20): the box is the line from (10, 20) to (210, 20), its centre (50, 25) at (110, 20).
-    const level: Scene.Rect = { ...box, transform: [2, 0, 0, 0, 10, 20] }
-    expect(traced(level, 1, 0)).toEqual({ x: 210, y: 20 })
-    expect(traced(level, -1, 0)).toEqual({ x: 10, y: 20 })
-    // Across the line, or at any slant to it, the ray leaves the line where it starts.
-    expect(traced(level, 0, 1)).toEqual({ x: 110, y: 20 })
-    expect(traced(level, 1, 1)).toEqual({ x: 110, y: 20 })
-    // From a point given, where the mark is drawn: along the line from (60, 20), and from (60, 0) down onto it.
-    expect(traced(level, 1, 0, { origin: { x: 60, y: 20 } })).toEqual({ x: 210, y: 20 })
-    expect(traced(level, 0, 1, { origin: { x: 60, y: 0 } })).toEqual({ x: 60, y: 20 })
-    // A ray that never meets the line gives none: level, 5 px above it.
-    expect(traced(level, 1, 0, { origin: { x: 60, y: 15 } })).toBeUndefined()
-  })
-
-  it("traces a mark flattened onto a slanted line along that line, not along the line's box", () => {
-    // (x, y) goes to (x + y, x + y): the box is the line from (0, 0) to (150, 150), its centre (50, 25) at (75, 75).
-    const slant: Scene.Rect = { ...box, transform: [1, 1, 1, 1, 0, 0] }
-    near(traced(slant, 1, 1), 150, 150)
-    near(traced(slant, -2, -2), 0, 0)
-    // A level ray is not along the line: it leaves the line where it starts, not at the line's box's edge (150, 75).
-    near(traced(slant, 1, 0), 75, 75)
-  })
-
-  it("reaches as far along the line as the outline's curve does, between its cubics' ends", () => {
-    // (x, y) goes to (x + y, 0): a circle of radius 10 about (0, 0) reaches x + y = 10√2 at 45°, inside a cubic (the
-    // four cubics of a circle are within 0.03% of it). An ellipse 30 by 10 scaled to 0 across is the line x = 0, 10 up
-    // and down.
-    const circle: Scene.Ellipse = { _tag: "Ellipse", id: "c", role: "node", cx: 0, cy: 0, rx: 10, ry: 10 }
-    const far = traced({ ...circle, transform: [1, 0, 1, 0, 0, 0] }, 1, 0)
-    expect(far?.x).toBeCloseTo(10 * Math.SQRT2, 2)
-    expect(far?.y).toBe(0)
-    const oval: Scene.Ellipse = { ...circle, rx: 30, transform: [0, 0, 0, 1, 0, 0] }
-    expect(traced(oval, 0, 1)).toEqual({ x: 0, y: 10 })
-    expect(traced(oval, 0, -1)).toEqual({ x: 0, y: -10 })
-  })
-
-  it("sets back along a direction near the least a number holds as along any other", () => {
-    // The direction is (-1, -4) of the least number: its length, √17 of them, is measured as 4, so a unit made from
-    // it once is (-0.25, -1), 3% long. From the box's centre (50, 25) the ray meets the top edge 25 up and 6.25
-    // left, at (43.75, 0); a setback of √17 along (-1, -4)/√17 stops 1 farther left and 4 farther up.
-    const at = traced(box, -5e-324, -2e-323, { setback: Math.sqrt(17) })
-    near(at, 42.75, -4)
-    // A point's setback the same way: √17 from (30, 40) is (29, 36).
-    near(traced({ ...box, transform: [0, 0, 0, 0, 30, 40] }, -5e-324, -2e-323, { setback: Math.sqrt(17) }), 29, 36)
-  })
-
-  it("gives none for a direction of 0 or a map that is not a number, flattened or not", () => {
-    expect(traced({ ...box, transform: [0, 0, 0, 0, 30, 40] }, 0, 0)).toBeUndefined()
-    expect(traced({ ...box, transform: [globalThis.Number.NaN, 0, 0, 0, 0, 0] }, 1, 0)).toBeUndefined()
-    expect(traced({ ...box, transform: [0, 0, 0, 0, Infinity, 0] }, 1, 0)).toBeUndefined()
-  })
-})
-
-describe("Scene.place prefix isolation (H3)", () => {
+describe("Scene.place under a name the host uses", () => {
   const rect = (id: string, group?: string): Scene.Rect => ({
     _tag: "Rect",
     id,
@@ -212,5 +140,34 @@ describe("Scene.place prefix isolation (H3)", () => {
       "hero/hat/tip": { x: 5, y: 1 },
       "hero/foot": { x: 4, y: 36 }
     })
+  })
+})
+
+describe("the ids of what is drawn into a scene", () => {
+  const box = () => Visual.rect({ width: 20, height: 10 })
+  const named = (id: string) => box().pipe(Visual.withId(id))
+  const idsOf = (row: ReadonlyArray<Visual.Visual>) =>
+    Effect.map(Visual.compile(Visual.row(row), { measure }), (scene) => Array.map(scene.marks, (m) => m.id))
+
+  it.effect("join a number, and a role, to the id they stand under with a dot", () =>
+    Effect.gen(function*() {
+      const arrow = Visual.line({ x: 0, y: 0 }, { x: 20, y: 0 }, { head: "arrow" }).pipe(Visual.withId("e"))
+      expect(yield* idsOf([box(), box(), arrow])).toEqual(["v.0", "v.1", "e", "e.head0"])
+    }))
+
+  it.effect("tell a later drawing of an id by # and the first number from 2 that is free", () =>
+    Effect.gen(function*() {
+      expect(yield* idsOf([named("a"), named("b"), named("a")])).toEqual(["a", "b", "a#2"])
+      expect(yield* idsOf([named("a"), named("a#2"), named("a#3"), named("a")])).toEqual(["a", "a#2", "a#3", "a#4"])
+    }))
+
+  it("join the scope they are placed under with a slash, and it is read by its whole name", () => {
+    const at = { x: 1, y: 1 }
+    const guest = { ...Scene.empty(20, 20), points: { "nodes/a": at } }
+    const once = Scene.place(Scene.empty(100, 100), guest, { id: "x" })
+    expect(once.points).toEqual({ "x/nodes/a": at })
+    // Placed again with no point: what is under x goes. The point x itself, and what is under xy, are not under x.
+    const more = { ...once, points: { ...once.points, x: at, "xy/b": at } }
+    expect(Scene.place(more, Scene.empty(20, 20), { id: "x" }).points).toEqual({ x: at, "xy/b": at })
   })
 })

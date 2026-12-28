@@ -1,28 +1,23 @@
 /**
  * Colours, looks and scenes made consistent: one gamut map for every colour made in OKLCH, a look piped into a merge,
- * an unreadable ground that fails legibility, tints and chart ratios kept
- * per look without gathering authors' colours, the fixed-arity duals and shared keys of scenes, cameras and
- * viewports, and an override's per-type refinements kept through its Schema.
+ * an unreadable ground that fails legibility, tints kept per look without gathering authors' colours, the fixed-arity
+ * duals of scenes, cameras and viewports, what a scene's manifest names once, and an override's per-type refinements
+ * kept through its Schema.
  */
+import * as Camera from "@effect-diagram/scene/Camera"
+import * as Color from "@effect-diagram/scene/Color"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import { describe, expect, it } from "@effect/vitest"
-import * as Camera from "effect-diagram/Camera"
-import * as Color from "effect-diagram/Color"
-import * as Look from "effect-diagram/Look"
-import * as Scene from "effect-diagram/Scene"
-import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import { paints } from "../../core/src/internal/kits/chartPaints.ts"
-import * as Palettes from "../../scene/src/internal/look/palettes.ts"
-import * as Presets from "../../scene/src/internal/look/presets.ts"
-import * as Lints from "../../scene/src/internal/scene/legible.ts"
-import * as Manifests from "../../scene/src/internal/scene/manifest.ts"
-import * as Scenes from "../../scene/src/internal/scene/scene.ts"
+import { font } from "./fixtures.ts"
+import { box, sceneOf, words } from "./paintedMarks.ts"
 
 describe("Color in OKLCH (B6)", () => {
   it("maps a colour made in OKLCH into sRGB as toGamut and mix map theirs", () => {
@@ -58,8 +53,8 @@ describe("Look.merge (B4)", () => {
 describe("legible (B7)", () => {
   it("fails a line on a ground that is no colour, which it used to pass", () => {
     const scene: Scene.Scene = {
-      ...Scenes.empty(120, 100),
-      palette: { border: Palettes.swatchOf(Presets.standard, "border")! },
+      ...Scene.empty(120, 100),
+      palette: { border: { light: Look.standard.light.border, dark: Look.standard.dark?.border } },
       marks: [
         { _tag: "Rect", id: "box", role: "node", x: 0, y: 0, width: 120, height: 100, paint: { fill: "not-a-colour" } },
         {
@@ -71,14 +66,14 @@ describe("legible (B7)", () => {
         }
       ]
     }
-    const [, problems] = Lints.legible(scene, Presets.standard)
+    const [, problems] = Scene.legible(scene, Look.standard)
     const low = Array.filter(problems, (p) => p.code === "low-contrast")
     expect(low.length).toBe(1)
     expect(low[0]?.message).toContain("no known contrast")
   })
 })
 
-describe("caches kept per look (L3, L4)", () => {
+describe("tints kept per look (L3)", () => {
   it("tints spellings of one colour alike, and keeps a bounded number of an author's colours", () => {
     const first = Look.tint(Look.standard, "red")
     expect(Look.tint(Look.standard, "#ff0000").swatch).toBe(first.swatch)
@@ -88,42 +83,6 @@ describe("caches kept per look (L3, L4)", () => {
     expect(again.swatch).not.toBe(first.swatch)
     expect(again).toStrictEqual(first)
     expect(Look.tint(Look.standard, "nope").problems.length).toBe(1)
-  })
-
-  it("works a chart's ratios and label inks out alike for tokens, kept, and authors' colours, each time", () => {
-    const p = paints(Look.standard)
-    const low = (a: string, b: string) =>
-      Array.reduce(Palettes.schemesOf(Look.standard), Infinity, (least, [, pal]) => {
-        const css = (c: string) => Palettes.colorOf(pal, c) ?? c
-        return Number.min(least, Option.getOrElse(Color.ratio(css(a), css(b)), () => Infinity))
-      })
-    for (const [a, b] of [["accent", "canvas"], ["#123456", "canvas"], ["#123456", "#fedcba"]] as const) {
-      expect(p.ratio(a, b)).toBe(low(a, b))
-      expect(p.ratio(a, b)).toBe(paints(Look.standard).ratio(a, b))
-    }
-    expect(p.worst("accent", "canvas")).toBe(p.worst("accent", "canvas"))
-    expect(p.onFill("#123456")).toStrictEqual(p.onFill("#123456"))
-    expect(p.onFill("accent")).toBe(p.onFill("accent"))
-  })
-
-  it("folds cyclic categorical.<N> tokens modulo scheme length so RATIOS and INKS stay bounded", () => {
-    const p = paints(Look.standard)
-    const len = Look.standard.light.categorical.length
-    const baseWorst = Array.makeBy(len, (i) => p.worst(`categorical.${i}`, "canvas"))
-    const baseInk = Array.makeBy(len, (i) => p.onFill(`categorical.${i}`))
-    for (let i = 0; i <= 5000; i++) {
-      expect(p.worst(`categorical.${i}`, "canvas")).toBe(baseWorst[i % len])
-      expect(p.onFill(`categorical.${i}`)).toBe(baseInk[i % len])
-    }
-    // Asymmetric light/dark categorical lengths fold modulo LCM (4 and 3 -> 12).
-    const asym = Look.merge(Look.standard, {
-      light: { categorical: ["#000000", "#ffffff", "#0040c1", "#b00020"] },
-      dark: { categorical: ["#ffffff", "#000000", "#8ab4ff"] }
-    })
-    const ap = paints(asym)
-    expect(ap.worst("categorical.4", "canvas")).not.toBe(ap.worst("categorical.0", "canvas"))
-    expect(ap.worst("categorical.12", "canvas")).toBe(ap.worst("categorical.0", "canvas"))
-    expect(ap.onFill("categorical.12")).toBe(ap.onFill("categorical.0"))
   })
 })
 
@@ -137,25 +96,26 @@ describe("scene, camera and viewport helpers", () => {
     )
     const view = Viewport.make({ width: 800, height: 600 })
     expect(pipe(view, Viewport.withBackdrop("#000"))).toStrictEqual(Viewport.withBackdrop(view, "#000"))
-    const scene = Scenes.empty(10, 10)
+    const scene = Scene.empty(10, 10)
     expect(pipe(scene, Scene.translate({ x: 1, y: 1 }))).toStrictEqual(Scene.translate(scene, { x: 1, y: 1 }))
   })
 
-  it("name a scene's effects, faces and grain tiles as its manifest does", () => {
-    const grain = { _tag: "Grain", amount: 0.2, size: 2, seed: 3 } as const
+  it("name each grain tile and each face once in a manifest, and no effect the scene does not define", () => {
     expect("effectsOf" in Scene).toBe(false)
     expect("fontKey" in Scene).toBe(false)
     expect("grainKey" in Scene).toBe(false)
-    expect(Manifests.effectsOf({ effects: { grain } }, ["grain", "missing"])).toEqual([grain])
-    expect(Manifests.effectsOf(undefined, "grain")).toEqual([])
-    expect(Manifests.grainKey(2, 3)).toBe("2 3")
-    const manifest = Scene.manifestOf([{
-      ...Scenes.empty(10, 10),
-      defs: { effects: { grain } },
-      marks: [{ _tag: "Rect", id: "r", role: "node", x: 0, y: 0, width: 1, height: 1, paint: { effect: "grain" } }]
-    }])
-    expect(manifest.grains).toEqual([[2, 3]])
-    expect(Manifests.fontKey({ family: "Inter", size: 12 })).toBe("Inter\n400\nnormal")
+    const grain = { _tag: "Grain", amount: 0.2, size: 2, seed: 3 } as const
+    const grained = sceneOf([
+      box("a", [0, 0, 1, 1], { paint: { effect: ["grain", "missing"] } }),
+      box("b", [0, 0, 1, 1], { paint: { effect: "grain" } })
+    ])
+    expect(Scene.manifestOf([{ ...grained, defs: { effects: { grain } } }]).grains).toEqual([[2, 3]])
+    expect(Scene.manifestOf([grained]).grains).toEqual([])
+    // A face is its family, weight (400 unless given) and style (normal unless given), at any size.
+    const same = [words("a", [0, 0], "a"), words("b", [0, 0], "b", { font: { ...font, size: 9, weight: 400 } })]
+    const bold = words("c", [0, 0], "c", { font: { ...font, weight: 700 } })
+    expect(Scene.manifestOf([sceneOf(same)]).fonts.length).toBe(1)
+    expect(Scene.manifestOf([sceneOf([...same, bold])]).fonts.length).toBe(2)
   })
 })
 

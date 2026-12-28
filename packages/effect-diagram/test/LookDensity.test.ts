@@ -42,12 +42,6 @@ const tighter = (a: Scene.Scene, b: Scene.Scene) => {
 }
 
 describe("Look.metrics.density", () => {
-  it("takes layout work when only the density changes", () => {
-    expect(Look.affects(Look.standard, inDensity("compact"))).toBe("layout")
-    expect(Look.affects(inDensity("airy"), Look.standard)).toBe("layout")
-    expect(Look.affects(Look.standard, inDensity("regular"))).toBe("none")
-  })
-
   it("spaces a regular look as itself, and scales the others' space in whole px", () => {
     expect(spaced(Look.standard)).toBe(Look.standard)
     expect(spaced(inDensity("compact")).metrics.space).toEqual({

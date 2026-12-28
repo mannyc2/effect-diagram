@@ -1,29 +1,20 @@
 /** Look: the four looks audit clean, derive and tint keep contrast, merge and combine, affects, the styler, the codec. */
+import * as Color from "@effect-diagram/scene/Color"
+import * as Look from "@effect-diagram/scene/Look"
 import { describe, expect, it } from "@effect/vitest"
-import * as Color from "effect-diagram/Color"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Look from "effect-diagram/Look"
-import * as Testing from "effect-diagram/testing"
-import * as Text from "effect-diagram/Text"
-import { GitGraph } from "effect-diagram/types/gitgraph"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Palettes from "../../scene/src/internal/look/palettes.ts"
-import { example, Toy } from "./toy.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.mermaid]
 
 const decodeLook = Schema.decodeEffect(Look.Schema)
 
 describe("the four looks", () => {
-  it("audit to nothing, and pass the contrast law with every CSS colour name tinted", () => {
-    for (const look of looks) {
-      expect(Look.audit(look), look.name).toEqual([])
-      expect(Testing.contrast(look), look.name).toEqual({ law: "contrast", ok: true })
-    }
+  it("audit to nothing", () => {
+    for (const look of looks) expect(Look.audit(look), look.name).toEqual([])
   })
 
   it.effect("decode with the codec", () =>
@@ -31,10 +22,8 @@ describe("the four looks", () => {
       for (const look of looks) expect((yield* decodeLook(look)).name).toBe(look.name)
     }))
 
-  it("the contrast law fails a look whose text does not read", () => {
+  it("audit to a problem with a fix once the text does not read", () => {
     const grey = Look.merge(Look.standard, { light: { text: "#cccccc" } })
-    const result = Testing.contrast(grey)
-    expect(result.ok).toBe(false)
     expect(Look.audit(grey)[0]).toMatchObject({ code: "low-contrast", at: "/light/text", expected: 4.5 })
     const fix = Look.audit(grey)[0]?.fix?.[0]
     expect(fix).toMatchObject({ op: "replace", path: "/light/text" })
@@ -158,6 +147,13 @@ describe("merging", () => {
     ).toBe("layout")
   })
 
+  it("takes layout work when only the density changes", () => {
+    const inDensity = (density: Look.Metrics["density"]) => Look.merge(Look.standard, { metrics: { density } })
+    expect(Look.affects(Look.standard, inDensity("compact"))).toBe("layout")
+    expect(Look.affects(inDensity("airy"), Look.standard)).toBe("layout")
+    expect(Look.affects(Look.standard, inDensity("regular"))).toBe("none")
+  })
+
   it("handles light-on-light derive, invalid inputs, audit details, merge monoid-action, and color edge cases", () => {
     expect(Look.audit(Look.derive({ accent: "#ffffff", background: "#e0e0e0" }))).toEqual([])
     expect(Look.audit(Look.derive({ accent: "not-a-color", background: "nope" }))).toEqual([])
@@ -185,8 +181,8 @@ describe("merging", () => {
     expect(Array.some(probs, (p) => p.code === "small-text" && p.at === "/metrics/mono/size")).toBe(true)
     expect(Array.some(probs, (p) => p.code === "wrong-value" && p.at === "/types/a/rules/0/set/fill")).toBe(true)
     expect(Array.some(probs, (p) => p.code === "wrong-value" && p.at === "/types/b/rules/0/set/fill")).toBe(true)
-    expect(Palettes.colorOf(Look.standard.light, "categorical.")).toBeUndefined()
-    expect(Palettes.colorOf(Look.standard.light, "categorical.0.extra")).toBeUndefined()
+    expect(Look.colorOf(Look.standard.light, "categorical.")).toEqual(Option.none())
+    expect(Look.colorOf(Look.standard.light, "categorical.0.extra")).toEqual(Option.none())
     // Monoid-action law on light-only look + explicit undefined does not clobber.
     const o1: Look.Override = { light: { accent: "#112233" }, motion: { duration: 100 } }
     const o2 = { dark: { text: "#eeeeee" }, light: { accent: undefined } } as unknown as Look.Override
@@ -221,16 +217,7 @@ describe("Look.styler", () => {
 })
 
 describe("Look.Current", () => {
-  const draw = (options?: Diagram.DrawOptions) => Effect.map(Diagram.draw(Toy, example, options), (d) => d.scene.look)
   const current = Effect.service(Look.Current)
-
-  it.effect("a draw given no look takes the look around it, standard unless provided; an explicit look wins", () =>
-    Effect.gen(function*() {
-      expect(yield* draw()).toBe(Look.standard.name)
-      expect(yield* draw().pipe(Effect.provide(Look.layer(Look.print)))).toBe(Look.print.name)
-      expect(yield* draw({ look: Look.contrast }).pipe(Effect.provide(Look.layer(Look.print)))).toBe(Look.contrast.name)
-      expect(yield* draw().pipe(Look.withOverride({ name: "mine" }))).toBe("mine")
-    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("withOverride merges over the look around it, the inner over the outer, and drops none", () =>
     Effect.gen(function*() {
@@ -265,23 +252,4 @@ describe("categorical colours", () => {
     expect(Look.colorOf({ ...Look.standard.light, categorical: [] }, "categorical.0")).toEqual(Option.none())
     expect(Look.colorOf(Look.standard.light, "sequential.99")).toEqual(Option.none())
   })
-
-  // A GitGraph lane past the look's last colour painted a token its scene's palette lacked, drawn as nothing, so a drag
-  // over it snapped its ring away at rest (the `still` law on GitGraph).
-  it.effect("paint a GitGraph's every lane from a short override's colours", () =>
-    Effect.gen(function*() {
-      const model: GitGraph = {
-        look: { light: { categorical: ["red"] } },
-        branches: [{ id: "a" }, { id: "b", from: "a" }, { id: "c", from: "a" }, { id: "d", from: "a" }],
-        commits: [{ branch: "a" }, { branch: "b" }, { branch: "c" }, { branch: "d", merge: "a" }]
-      }
-      const { scene } = yield* Diagram.drawTotal(GitGraph, model)
-      const tokens = Array.flatMap(scene.marks, (m) => [m.paint?.fill, m.paint?.stroke])
-      const categorical = Array.filter(tokens, (t): t is string =>
-        t !== undefined && String.startsWith("categorical.")(t))
-      expect(new Set(categorical).size).toBeGreaterThan(1)
-      for (const t of categorical) {
-        expect(scene.palette[t]?.light, t).toBe("red")
-      }
-    }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 })

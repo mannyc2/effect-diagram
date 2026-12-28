@@ -409,7 +409,7 @@ describe("Rules under a solver of one's own", () => {
         groups: [{ id: "l1" }, { id: "l2" }],
         layout: {
           rules: [
-            { _tag: "Align", targets: ["a", "b"], axis: "across" },
+            { _tag: "Align", targets: ["a", "b"], axis: "y" },
             { _tag: "Order", targets: ["l2", "l1"] }
           ]
         }

@@ -78,7 +78,7 @@ export const after = Scripts.after
 
 /**
  * A fact on a word of the narration: when the narration says it. A word it never says is a Problem that names the word,
- * and so is one said more than once, unless the use is named: `{ line: "L04", word: "ask", nth: 2 }`.
+ * and so is one said more than once, unless the use is named: `{ line: "intro", word: "ask", nth: 2 }`.
  * @stability unstable
  */
 export const onWord = Scripts.onWord

@@ -59,7 +59,7 @@ const PROTOCOLS = [
 export const mcpVerbs: ReadonlyArray<Verb> = ["guide", "check", "draw", "edit"]
 
 /** The package's version, what the server says it is (`serverInfo`); a test holds it to package.json's. */
-export const VERSION = "3.0.0"
+export const VERSION = "4.0.0"
 
 /**
  * The MCP server registrations and protocol configuration, ready for `effect/ai/McpTest.makeClient` or custom transports.

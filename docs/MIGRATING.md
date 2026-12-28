@@ -110,26 +110,12 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
 
 ### What is drawn or written differently
 
-- **`Png.write` asks for its rasterizer in its type,** as `Frames.stream` does. A program with none compiled, and failed at
-  its first PNG. Provide `Layers.render`, or `Png.layerWasm`, `Png.layerNative` or `Png.layerAuto`; a program that can go
-  on without looks first, with `Effect.serviceOption(Png.Rasterizer)`. All of these read files. A page provides one of its
-  own, `Layer.succeed(Png.Rasterizer, { rasterize: (svg, options) => … })`, as it had to before.
+#### Rules and lines
+
 - **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every
   pin is met, and a drawing with a pin keeps its engine's own frame.
 - **A line between a part and its own group is drawn.** It was left out, with a problem. A drag offers to connect a part
   to the group around it, too. A `Port` on such a line is not kept.
-- **A line to a part that is not there** is reported with that part's id: "the edge a->x names x, which is no part". A
-  block diagram's is at the end of the edge (`/edges/a->x/to`), as in the other graph types, where it was at the edge
-  (`/edges/a->x`).
-- **A path with no segment is reported**, `omitted` at its part: an outline is a start and then three points a segment,
-  so one given a line's two ends draws nothing. `Scene.polyline` makes an outline through points.
-- **A drawing of a type of your own has an alt text** where it wrote none: its `describe`'s words, or general ones. So
-  its SVG has a `<desc>`, and a stored one changes. A type of `Diagram.network` is called by its own name there: "a
-  route diagram of 3 stops", where it was "a network diagram of 3 stops".
-- **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
-  the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
-  It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,
-  Ishikawa, journey, mind map, requirement, state, swimlane, use case and xy chart; a block diagram did it before.
 - **A rule that is not kept is said, whatever the engine.** It is read off the finished drawing. A rule that names a part
   twice takes it once. Two pins on one part, one for each axis, are both held; of two for one axis the later is, and the
   other is said to clash.
@@ -144,11 +130,14 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
 - **A rule that names some parts and something that is none** says so, a `dangling-ref` warning with no fix: "the Size
   rule names reviw (did you mean review?): no part here". It is kept for the parts it names, as before, when it said
   nothing. What was said of a rule that is not kept for those (`unmet`, with its fix) is still said, beside it.
-- **A tool's request** (`Agent.draw` and the other verbs, as an MCP server takes them) is answered with a warning for
-  each key it does not know, with the nearest name. The key was dropped with no word. A request that does not read is
-  refused with a problem at each wrong place, where it was one text for the whole.
-- **A film's or a story's file** (`effect-diagram film` and `render`) is answered with a warning for each key that a film
-  or a story does not have. The key was dropped with no word.
+
+#### What a check says
+
+- **A line to a part that is not there** is reported with that part's id: "the edge a->x names x, which is no part". A
+  block diagram's is at the end of the edge (`/edges/a->x/to`), as in the other graph types, where it was at the edge
+  (`/edges/a->x`).
+- **A path with no segment is reported**, `omitted` at its part: an outline is a start and then three points a segment,
+  so one given a line's two ends draws nothing. `Scene.polyline` makes an outline through points.
 - **A value that may be of several kinds with no `_tag`,** in a type of your own, may hold a key that its kind does not
   have: `check` and `problems` warn of it, as of one in any other object, and give the model without it. They refused
   the value ("matches none of the 3 kinds here"). The library's own types take and refuse the models they did.
@@ -164,38 +153,36 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
   none of the choices by its first 80 characters, and names eight of more than 16 choices, as `expected` holds them all.
   Where a model has so many long names that are none, or so many long ids to look for them in, that finding the nearest
   would take seconds, the last of them have neither `expected` nor `fix`, and get them once the others are mended.
-- **A tool's answer and the command's** tell a mistake made at many places once. Its problem is at the first of them,
-  says how many more there are, and holds their places in `related` and all their fixes in `fix`, the last place
-  first, so that they apply as one patch. A script that marks each `at` reads `related` too. `Agent.check` and the other
-  verbs as functions, the RPCs and `Diagram.problems` give one problem a place, as before, and `summary` counts every
-  one.
-- **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
-  names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
-  groups and effects of each. A mark filled with a gradient or a pattern says so in its `fill` attribute, where it had a
-  class, so a page's own CSS that sets `fill` now wins over it. A gradient or pattern that no mark uses is left out.
 - **The words for a diagram past its budget** are the same wherever it is refused: read from a text, in a story, in an
   actor's `InvalidState`, on a board or by the command. They are `2001 parts, past the budget of 2000`. For JSON and the
   line form they were `the model has 2001 parts, past the budget's 2000`, in a story
   `the patch makes the model too large: parts past 2000`, for an actor `past the parts limit`. The command's line for a
   story past it begins like every other refusal, `story.json: 1 error, the first too-large at /: 2001 parts, …`. It was
   `story.json: 2001 parts, …`.
+- **Gantt** gives up past 2,000,000 steps of work on one chart, where it took 4,000,000.
+
+#### Words, fonts and shapes
+
+- **A drawing of a type of your own has an alt text** where it wrote none: its `describe`'s words, or general ones. So
+  its SVG has a `<desc>`, and a stored one changes. A type of `Diagram.network` is called by its own name there: "a
+  route diagram of 3 stops", where it was "a network diagram of 3 stops".
+- **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
+  the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
+  It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,
+  Ishikawa, journey, mind map, requirement, state, swimlane, use case and xy chart; a block diagram did it before.
+- **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
+  names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
+  groups and effects of each. A mark filled with a gradient or a pattern says so in its `fill` attribute, where it had a
+  class, so a page's own CSS that sets `fill` now wins over it. A gradient or pattern that no mark uses is left out.
 - **A font's bytes changed in place** after `Png.layerNative` was given them (`fonts` of `rasterize` and of a session)
   are not seen: it draws with the first ones. It read them anew for each PNG. Give another font as an array of its own.
 - **PNGs that 3.0.0 drew** may differ in single pixels of what is faded, clipped, filtered or blended: since 3.0.1 such
   layers are written near the canvas. To compare pictures pixel by pixel, draw the old ones with 3.0.1.
-- **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
 - **A look's own shape or line end** (`shapes`, `markers`) may use every command of SVG path data. `S`, `Q`, `T` and `A`
   were read as straight lines through their numbers, so a round corner written with `Q` was a point; now it is round.
-- **A live cut** leaves one frame sooner.
 - **A label beside a clipped shape** keeps its colour. The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground, so white words were painted on a white canvas. `Scene.overlaps` reads a shape's own
   clip too, and may say of such a drawing that words lie over a line, or no longer say that they lie over the shape.
-- **`Testing.snapshot`** has a `def` line for a gradient or pattern that only a line is drawn in: store such a snapshot
-  anew.
-- **A law's complaint about a `Nudge`** names the part's key where the rule names its bare id.
-- **Gantt** gives up past 2,000,000 steps of work on one chart, where it took 4,000,000.
-- **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
-  `Time.utc` is NaN past the dates JavaScript has.
 - **Chinese and Japanese text** breaks between any two characters and after an ideographic space, but not before a
   closing mark or after an opening one, and takes no hyphen. Korean keeps its words whole. The room a chart or a narrow
   graph makes for a label still counts a sentence as one word.
@@ -210,6 +197,11 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
   before, text is drawn in the family its look names, so name yours there too:
   `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`. For a PNG the name is the family inside the
   file: under any other, its text is drawn in the default face.
+
+#### Films, transitions and drags
+
+- **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
+- **A live cut** leaves one frame sooner.
 - **A staggered `Motion.reveal` or `Motion.hide`** is as long as it plays, its stagger with it. One placed by its own
   length (`Position.percent("self", ...)`) starts by the new one, and `Motion.stagger(clips, { lagRatio })` sets such
   clips further apart: for the old times give a smaller share, or `each` in ms. One on a selection (`{ role: "node" }`)
@@ -218,6 +210,23 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
   showed the new one at once.
 - **`Drag.mainMarks`** gives each mark as it is drawn: its groups' maps and opacity are in its own, and no `group` is
   left on it. The scene's own mark is `Scene.find(scene, mark.id)`.
+
+#### Agents, the command and pictures
+
+- **`Png.write` asks for its rasterizer in its type,** as `Frames.stream` does. A program with none compiled, and failed at
+  its first PNG. Provide `Layers.render`, or `Png.layerWasm`, `Png.layerNative` or `Png.layerAuto`; a program that can go
+  on without looks first, with `Effect.serviceOption(Png.Rasterizer)`. All of these read files. A page provides one of its
+  own, `Layer.succeed(Png.Rasterizer, { rasterize: (svg, options) => … })`, as it had to before.
+- **A tool's request** (`Agent.draw` and the other verbs, as an MCP server takes them) is answered with a warning for
+  each key it does not know, with the nearest name. The key was dropped with no word. A request that does not read is
+  refused with a problem at each wrong place, where it was one text for the whole.
+- **A film's or a story's file** (`effect-diagram film` and `render`) is answered with a warning for each key that a film
+  or a story does not have. The key was dropped with no word.
+- **A tool's answer and the command's** tell a mistake made at many places once. Its problem is at the first of them,
+  says how many more there are, and holds their places in `related` and all their fixes in `fix`, the last place
+  first, so that they apply as one patch. A script that marks each `at` reads `related` too. `Agent.check` and the other
+  verbs as functions, the RPCs and `Diagram.problems` give one problem a place, as before, and `summary` counts every
+  one.
 - **`Diagram.prefixes`** draws a text still being written as far as its last whole line: `{"title":"One\nTw` has the
   title `One` and its line end, where it had none until the text closed. A text in a list is an element of it from its
   first whole line on. The drawing of the whole text is the same.
@@ -227,6 +236,14 @@ for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).
   result back as text, the result has no `png`, and the image follows the results of its round in a user message.
 - **A `PROVISIONAL` event of a diagram written as text** has the `omitted` warning until the text closes, as one of a
   `{ type, model }` had. The warning counts the characters of the call's arguments, not of the model alone.
+
+#### Tests and time
+
+- **`Testing.snapshot`** has a `def` line for a gradient or pattern that only a line is drawn in: store such a snapshot
+  anew.
+- **A law's complaint about a `Nudge`** names the part's key where the rule names its bare id.
+- **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
+  `Time.utc` is NaN past the dates JavaScript has.
 
 ### The drawings
 

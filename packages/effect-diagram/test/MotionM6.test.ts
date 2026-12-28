@@ -514,6 +514,24 @@ describe("Positions and clips (spec 03 §3.5)", () => {
     expect(box(100)).toBeUndefined()
   })
 
+  it("flashes and frames all a group holds, in the groups inside it too", () => {
+    // `b`, 40 px square at (180, 80), is in a group in the group named: a frame 8 px round it is 56 px square.
+    const deep: Scene.Scene = {
+      ...base,
+      groups: [{ id: "outer" }, { id: "inner", parent: "outer" }],
+      marks: Array.map(base.marks, (m) => (m.id === "b" ? { ...m, group: "inner" } : m))
+    }
+    const at50 = (clip: Motion.Clip) => Motion.empty.pipe(Motion.add(Motion.show(deep)), Motion.add(clip)).sample(50)
+    const circle = drawn(at50(Motion.circumscribe("outer", { duration: 100 })), "~circle")
+    expect(circle === undefined ? undefined : Scene.bounds([circle])).toMatchObject({
+      x: 172,
+      y: 72,
+      width: 56,
+      height: 56
+    })
+    expect(drawn(at50(Motion.passingFlash("outer", { duration: 100 })), "~flash0")).toBeDefined()
+  })
+
   it("stresses with an emphasis clip, moves a mark along an outline, and draws a signal's scenes", () => {
     // A pulse is a beat of scale, 1.1 at its middle.
     const pulse = holderOf(played(Motion.emphasis("b", "pulse", { duration: 600 })).sample(300), "b")

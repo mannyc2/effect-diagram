@@ -37,7 +37,6 @@ import {
 import { frameTime } from "./signal.ts"
 import type * as Motion from "./step.ts"
 import {
-  answers,
   copyId,
   type Drawn,
   freshCopyId,
@@ -155,8 +154,10 @@ const line = (id: string, outline: Scene.Outline, color: string | undefined, wid
 })
 
 /** The marks a step's names pick on a scene, by mark id, part or group. */
-const picked = (scene: Scene.Scene, names: ReadonlyArray<string>): ReadonlyArray<Scene.Mark> =>
-  Array.filter(scene.marks, (m) => Array.some(names, (name) => answers(m, name) || m.group === name))
+const picked = (scene: Scene.Scene, names: ReadonlyArray<string>): ReadonlyArray<Scene.Mark> => {
+  const picks = Array.map(names, (name) => picker(scene, name))
+  return Array.filter(scene.marks, (m) => Array.some(picks, (picksOne) => picksOne(m)))
+}
 
 /** A flash along each target's outline: at `x` of the way, its head `width` of the outline ahead of its tail. */
 const flashOf = (step: Of<"PassingFlash">, { id, names }: Spot, scene: Scene.Scene): Over["at"] => {

@@ -185,7 +185,7 @@ interface CameraOptions extends Options<"Camera", "frame" | "minZoom" | "maxZoom
 }
 
 /**
- * A camera onto `focus` (targets, a box, or `"all"` drawn; the whole scene unless given), following `follow`'s
+ * A camera onto `focus` (targets, a box, or `"all"` that is drawn, as it is unless given), following `follow`'s
  * targets as they move, at `zoom`, turned `rotate`, flying by `mode` (van Wijk–Nuij with its `rho`, or log-zoom; the
  * boxes mixed when none); `"reset"` back to the whole scene.
  */

@@ -297,8 +297,9 @@ export const fromSpec = (spec: Spec): Timeline => {
 export const show = Clips.show
 
 /**
- * One scene morphing into another: `from` is shown for 200 ms, then `to` comes by a transition. Where `from` is there
- * already, as at a cue, `show(to)` starts the change at once.
+ * One scene morphing into another: `from` is shown, a change of 200 ms from the scene before it and at once as the
+ * first, then `to` comes by a transition. Where `from` is there already, as at a cue, `show(to)` starts the change
+ * at once.
  */
 export const morph = Clips.morph
 
@@ -332,9 +333,10 @@ export const circumscribe = Clips.circumscribe
 export const spotlight = Clips.spotlight
 
 /**
- * A camera onto `focus` (following `follow`'s targets as they move), or `"reset"` to the whole scene. With a `mode` it
- * flies along `Camera.interpolate`'s path: van Wijk–Nuij's (zooming out to pan; `rho`, 1.42, says how far) or
- * log-zoom's; with none it mixes the boxes.
+ * A camera onto `focus` (following `follow`'s targets as they move), 24 px round it unless `padding` says, or
+ * `"reset"` to the whole scene. With neither `focus` nor `follow` it frames all that is drawn. With a `mode` it flies
+ * along `Camera.interpolate`'s path: van Wijk–Nuij's (zooming out to pan; `rho`, 1.42, says how far) or log-zoom's;
+ * with none it mixes the boxes.
  */
 export const camera = Clips.camera
 

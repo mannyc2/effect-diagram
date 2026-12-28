@@ -104,6 +104,9 @@ const unended = (t: string): string =>
 
 type Open = { readonly part: Fields; readonly block: Block; readonly at: Span; readonly seen: Array<[string, Fields]> }
 
+/** Where an item of a line of many may start: inside no quotes or backticks, whose words are another item's. */
+const UNQUOTED = "(?<=^(?:[^\"`]|\"[^\"]*\"|`[^`]*`)*)"
+
 /** Reads a text into the fields of a model, with each part's span; what no line reads is a `syntax` problem. */
 export const read = (kind: Kind, form: Form) => {
   const holderOf = holdersOf(kind, form)
@@ -111,7 +114,7 @@ export const read = (kind: Kind, form: Form) => {
   const compiled = new Map<Body | Statement | Form, globalThis.RegExp>()
   const regex = (of: Body | Statement | Form, re: string): globalThis.RegExp => {
     const many = "many" in of && of.many === true
-    const known = compiled.get(of) ?? new RegExp.RegExp(many ? re : `^${re}$`, many ? `${flags}g` : flags)
+    const known = compiled.get(of) ?? new RegExp.RegExp(many ? UNQUOTED + re : `^${re}$`, many ? `${flags}g` : flags)
     compiled.set(of, known)
     return known
   }

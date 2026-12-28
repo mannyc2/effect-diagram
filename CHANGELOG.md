@@ -122,6 +122,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A tool and the command tell a mistake made at many places once,** at the first, with the others in `related` and
   every fix in `fix`, one patch that applies whole. Fifty nodes with one shape that is none were 55,000 characters for a
   model to read, and are 2,800. An MCP server's instructions say what `related` is.
+- **An ER attribute with a type and no name is said not to read,** at its line, as Mermaid says it. It was left out with
+  no word, and `int "the age"` was read as an attribute `age` of the type `the`.
 - `Mermaid.write` never ended on a block diagram with a group that has no id.
 - A draft with two groups in each other, which the checks refuse, drew nothing in the types whose groups nest. The first
   is drawn round the other.

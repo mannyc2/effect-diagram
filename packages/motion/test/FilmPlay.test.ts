@@ -4,14 +4,14 @@
  * timeline (a build, a camera move, a transition) plays in it beside its lines, sought by the same times; a fact and
  * a timeline's step on the same narrated word come out at the same time; and `Motion.audit` checks its frames.
  */
+import * as Transition from "@effect-diagram/morph/Transition"
+import * as Film from "@effect-diagram/motion/Film"
+import * as HostTesting from "@effect-diagram/motion/HostTesting"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Page from "@effect-diagram/motion/Page"
+import * as Script from "@effect-diagram/motion/Script"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { expect, layer } from "@effect/vitest"
-import * as Film from "effect-diagram/Film"
-import * as HostTesting from "effect-diagram/HostTesting"
-import * as Motion from "effect-diagram/Motion"
-import * as Page from "effect-diagram/Page"
-import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
-import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"

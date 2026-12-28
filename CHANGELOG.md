@@ -102,6 +102,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **`GraphView.tied(type)(model)(part)`** is what stays lit when a reader picks a part: what it names in the model and
   what names it, as a box's lines and the boxes they lead to, its group, its notes; and of a group, all that is in it. A
   board dims the rest by it, and a page with its own picks can.
+- **A drawing whose parts a reader presses, and none of the library on the page.** `partsOf(scene)` makes plain JSON of a
+  drawing, and `PartsView` draws it with each part a button, the one pressed pinned and the rest faint
+  ([the guide](apps/docs/guides/boards.ts)).
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A

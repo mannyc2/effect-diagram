@@ -12,7 +12,8 @@ import type { Html } from "effect/ui/html"
 import { type Options, SCHEME_VARIABLE, svgOf } from "./marks.ts"
 import { said } from "./said.ts"
 
-const ATTR_DARK_CSS = `[data-theme="dark"] .ed-root,.ed-root[data-theme="dark"],` +
+/** The views' rule for a dark `data-theme`. */
+export const ATTR_DARK_CSS = `[data-theme="dark"] .ed-root,.ed-root[data-theme="dark"],` +
   `[data-theme="dark"] .ed-board,.ed-board[data-theme="dark"]{${SCHEME_VARIABLE}:dark}`
 /**
  * The style that darkens a drawing under a dark `data-theme`, on an ancestor or on the drawing or board itself, for

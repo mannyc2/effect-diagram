@@ -6,7 +6,6 @@
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Svg from "@effect-diagram/render/Svg"
-import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -18,7 +17,7 @@ import { PICKED } from "../../internal/board/words.ts"
 import { isDragging, type ViewAdapter } from "../../internal/stage/stageTypes.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { ATTRIBUTE_SCHEME, type Marking, type Options, svgOf, titleOf, UNMARKED } from "../drawing/marks.ts"
-import { boxesOf } from "../drawing/parts.ts"
+import { drawnWith } from "../drawing/parts.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
 import { memo } from "../memo.ts"
 import { BoardViewDef, BoardViewMessage, type Placed } from "./definition.ts"
@@ -27,18 +26,6 @@ import { transformOf } from "./plane.ts"
 import type { Seen } from "./seen.ts"
 
 const FADED = 0.2
-
-/** What a drawing ties to a part, beside its model: the groups and lanes round it, and the marks drawn for it too. */
-const drawnWith = (scene: Scene.Scene, part: string): ReadonlyArray<string> => {
-  const all = boxesOf(scene)
-  const box = all.get(part)?.box
-  const holds = (role: Scene.Role, b: Scene.Box) =>
-    (role === "group" || role === "lane") && box !== undefined && Geometry.contains(b, box)
-  return [
-    ...Array.flatMap([...all], ([key, p]) => holds(p.role, p.box) ? [key] : []),
-    ...Array.flatMap(scene.marks, (m) => m.part !== undefined && m.parts?.includes(part) ? [m.part] : [])
-  ]
-}
 
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const drawn = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, ReadonlyArray<string>>>()

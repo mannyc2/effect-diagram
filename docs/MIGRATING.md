@@ -267,7 +267,8 @@ inside the margin. `kit/Table` writes a graph type as what each of its collectio
 A drawing leaves its type, its title and its words to the draw, which takes them from the model's `title` and
 `description`, else the type's `describe`, else the model's parts. So `s.done` takes no alt text, a `kit/Graph` spec has
 no `description`, and a scene made by hand can leave all three blank. What a drawing does write is kept. `Type.drawing`
-called by itself gives no title, no words and the type `"empty"`. A blank `description` in a model counts as none.
+called by itself gives no words: the draw adds them. A blank `description` in a model counts as none, and so does a
+blank answer from `describe`.
 
 A diagram always has a `describe`, its own or the general one, so `Type.describe?.(model)` is `Type.describe(model)`:
 the type's words, where `Diagram.describe(Type, model)` takes the model's own first. Every draw now calls `describe`
@@ -432,7 +433,8 @@ says what the text does not keep:
 - `Mermaid.read(codecs)(text)` answers with the diagram that read the text, so `Diagram.draw(read.diagram, read.model)`
   draws it, whichever of the types it was. Code looked the codec up again by the read's `type`. The model has its type,
   one of those the codecs read. It was `unknown`. To tell which one it is, look at the model (`"nodes" in read.model`):
-  the read's `type` is any string to the compiler.
+  the read's `type` is any string to the compiler. Write the codecs out to have it, as in `Mermaid.read([flowchart,
+  kanban])`: `Types.all` names no models, so its reads still give `unknown`.
 - An option out of its range is refused with a warning, not capped. A line that does not read says "does not read: …;
   expected …".
 - `title` beats `accTitle`. `er` is read in any case. Every type that reads `#…;` codes takes the names and the
@@ -578,6 +580,9 @@ it is.
 
   A stage with no `A11y.Announcer` in context says its steps in its view's live region. It said nothing. `TestBoard`
   drives a board's view only: test a stage by its `input`.
+- **A page that mounts a board on layers of its own provides an `AtomRegistry`.** `Layers.browser` holds one now. Without
+  it, a board mounted while the page is busy stays empty, the second of two nearly always. Add `AtomRegistry.layer`, from
+  `effect/reactivity/AtomRegistry`, to what the program that mounts the view runs on.
 - **A plugin that reads no model has no type argument.** `BoardView.BoardPlugin` fits a board of any model and a stage,
   and so do the six in `BoardView.plugins`. One of your own that reads the model names the adapter it reads it from. Over
   a board's, its body stays as it was:

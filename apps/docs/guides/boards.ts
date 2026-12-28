@@ -160,7 +160,8 @@ export const guide: Guide = {
             "parent's `h`, so a component places it like any child: `view(h)`. It sends every press, key, wheel and " +
             "resize to the board and draws what the board shows; given no `width`, the server writes every form and " +
             "the live board starts in the one that fits. Its options are `scheme`, `label`, `key` (two boards in " +
-            "one parent each need one) and `plugins`."
+            "one parent each need one) and `plugins`. The page needs an `AtomRegistry`, which `Layers.browser` " +
+            "holds: beside layers of your own, provide `AtomRegistry.layer` to the program that mounts the view."
         ),
         text(
           "view-plugins",

@@ -1,17 +1,17 @@
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Story from "@effect-diagram/core/Story"
+import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Visual from "@effect-diagram/scene/Visual"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Motion from "effect-diagram/Motion"
-import type * as Problem from "effect-diagram/Problem"
-import * as Scene from "effect-diagram/Scene"
-import * as Story from "effect-diagram/Story"
-import * as Testing from "effect-diagram/testing/text"
-import type * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { measured } from "./fixtures.ts"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 
 /** A failure past a size limit, the one reason that holds no problems. */
@@ -91,7 +91,7 @@ describe("Story", () => {
       const said = s.entries[1]?.problems ?? []
       expect(said.length).toBeGreaterThan(0)
       expect((yield* Story.compile(back)).problems).toEqual(expect.arrayContaining([...said]))
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 
   it("step changes one part of the step before by its optic", () => {
     const s = Story.make(Toy, example).pipe(
@@ -155,7 +155,7 @@ describe("Story", () => {
       expect(compiled.audit).toEqual(Motion.audit(compiled.timeline))
       const piped = yield* story.pipe(Story.compile({ hold: 100 }))
       expect(piped.timeline.labels.get("one")).toBe(100)
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 
   it.effect("a step's drawing starts from the step before's, a scenario's from the base's, a layer's from none", () =>
     Effect.gen(function*() {
@@ -189,11 +189,11 @@ describe("Story", () => {
         ["two", ["one"]],
         ["legend", []]
       ])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 
   it.effect("drawAll draws each entry once, in order", () =>
     Effect.gen(function*() {
       const drawn = yield* Story.drawAll(story)
       expect(Array.map(drawn, (d) => d.model)).toEqual(Array.map(story.entries, (e) => e.model))
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 })

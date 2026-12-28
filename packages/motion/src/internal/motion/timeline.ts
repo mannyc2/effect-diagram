@@ -33,7 +33,8 @@ import {
   keyframes,
   presetOf,
   REST,
-  type State
+  type State,
+  still
 } from "./presets.ts"
 import { frameTime } from "./signal.ts"
 import type * as Motion from "./step.ts"
@@ -89,6 +90,9 @@ const atOnce = <W extends Window>(w: W): W => ({ ...w, end: w.start })
 
 /** The share of a window a time has reached, 1 for a window with no length. */
 const share = (w: Window, time: number) => (w.end > w.start ? Math.min(1, (time - w.start) / (w.end - w.start)) : 1)
+
+/** A window counted from a time. */
+const since = <W extends Window>(w: W, time: number): W => ({ ...w, start: w.start - time, end: w.end - time })
 
 /** The last to have started by a time, of windows in order of start. */
 const startedBy = <W extends Window>(windows: ReadonlyArray<W>, time: number): W | undefined =>
@@ -349,6 +353,32 @@ const statesAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyMap<Anim, S
     states.set(b, b.at(share(b, time), () => Array.reduce(lost, REST, (inner, outer) => heldIn(outer, inner))))
   }
   return states
+}
+
+/**
+ * The animations that last at a time, each held for good as it is then. One that only moves what the one before it has,
+ * and that nothing later tells from it (it adds, or is over), is one with it: moves added cut after cut cost what one does.
+ */
+const heldAt = (
+  anims: ReadonlyArray<Anim>,
+  states: ReadonlyMap<Anim, State>,
+  time: number
+): ReadonlyArray<Anim> => {
+  const held: Array<{ readonly anim: Anim; readonly state: State }> = []
+  const last = new Map<string, number>()
+  for (const anim of anims) {
+    const state = states.get(anim)
+    if (state === undefined || (plain(state) && state.trim === undefined)) continue
+    const i = last.get(anim.name) ?? held.length
+    const on = held[i]
+    const pose: Scene.Pose = state.pose ?? {}
+    const moves = pose.origin === undefined && still({ ...pose, x: 0, y: 0 })
+    const one = on !== undefined && moves && Array.every([on.anim, anim], (a) => !a.replaces || a.end <= time)
+    const at = one ? i : held.length
+    held[at] = one ? { anim: on.anim, state: heldIn(state, on.state) } : { anim, state }
+    last.set(anim.name, at)
+  }
+  return Array.map(held, ({ anim, state }) => ({ ...since(anim, time), at: () => state, hold: true, by: "" }))
 }
 
 /** The scene with the lines some animations draw drawn as far, and what holds their targets. */
@@ -746,16 +776,10 @@ const score = (steps: ReadonlyArray<Motion.Step>, options: Inside, fade: number 
     const lasting = (v: Vis) => seen(turns.get(v.name) ?? [], time) !== false
     const own = Array.filter(acts, isAct("Anim"))
     const states = statesAt([...(under?.anims ?? []), ...own].sort(byStart), time)
-    const since = <W extends Window>(w: W): W => ({ ...w, start: w.start - time, end: w.end - time })
     return {
       scene: { ...bare(time), ...(camera !== undefined && { camera }) },
-      vis: [...Array.map(was?.vis ?? [], (list) => Array.filter(list, lasting)), Array.map(vis, since)],
-      anims: Array.flatMap([...(was?.anims ?? []), ...own], (a): ReadonlyArray<Anim> => {
-        const state = states.get(a)
-        return state === undefined || (plain(state) && state.trim === undefined)
-          ? []
-          : [{ ...since(a), at: () => state, hold: true, by: "" }]
-      })
+      vis: [...Array.map(was?.vis ?? [], (list) => Array.filter(list, lasting)), Array.map(vis, (v) => since(v, time))],
+      anims: heldAt([...(was?.anims ?? []), ...own], states, time)
     }
   }
   return {

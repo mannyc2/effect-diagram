@@ -154,6 +154,21 @@ describe("A player cut into", () => {
       return seen
     }))
 
+  it.effect("holds what was added by each cut as one, so the tenth costs no more than the second", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const player = yield* Motion.player(shown).pipe(Effect.provide(FrameClock.layerFixed(20)))
+      const nudge = move({ pose: { x: 5 } }, { composite: "add" })
+      const seen = yield* Effect.forEach(Array.range(1, 10), () =>
+        Effect.gen(function*() {
+          yield* player.interrupt(nudge, { initialVelocity: new Map() })
+          yield* TestClock.adjust(100)
+          const scene = Option.getOrThrow(yield* Stream.runHead(player.frames))
+          return [Scene.boundsOf(scene, ["b"]).x, scene.groups.length]
+        }), { concurrency: 1 })
+      // 5 more to the right each time, held in one group for all that came before and one for its own.
+      expect(seen).toEqual(Array.makeBy(10, (i) => [5 * (i + 1), i === 0 ? 1 : 2]))
+    })))
+
   it.effect("goes on from what an animation has on screen, channel by channel", () =>
     Effect.gen(function*() {
       // On its way to 20 it is at 10 and half seen, and is sent to 60: that says nothing of its opacity.

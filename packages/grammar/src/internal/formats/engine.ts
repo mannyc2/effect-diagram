@@ -96,11 +96,20 @@ const ordered = (
 
 /** A character's code that ends a line, `#35;`, and not a colour, `fill:#333;`. */
 const CODE = /(?:(?<!(?:fill|color|stroke|background)\s*:\s*)#|&)\w+;$/i
-/** What stands before a `%%` comment, outside quotes, that ends a line. */
-const NOTED = /^((?:"[^"]*"|[^"])*?)\s+%%[^\n]*$/
-/** A line without the `;` that ends it. */
-const unended = (t: string): string =>
-  String.endsWith(t, ";") && !CODE.test(t) ? String.trimEnd(String.slice(t, 0, -1)) : t
+/** A line without the `%%` comment that ends it, if one does outside quotes. */
+const unnoted = (t: string): string => {
+  const [said = ""] = [...String.matchAll(t, /"[^"]*(?:"|$)|\s%%[^\n]*/g)].at(-1) ?? []
+  const noted = !String.startsWith(said, "\"") && String.endsWith(t, said)
+  return noted ? String.trimEnd(String.slice(t, 0, t.length - said.length)) : t
+}
+/** A line without the `;` it ends in, all but that of a character's code. */
+const unended = (t: string): string => {
+  if (!String.endsWith(t, ";")) return t
+  let end = t.length
+  while (/[\s;]/.test(t[end - 1] ?? "")) end--
+  const bare = String.slice(t, 0, end)
+  return CODE.test(`${bare};`) ? `${bare};` : bare
+}
 
 type Open = { readonly part: Fields; readonly block: Block; readonly at: Span; readonly seen: Array<[string, Fields]> }
 
@@ -230,8 +239,8 @@ export const read = (kind: Kind, form: Form) => {
         const got = regex(s, s.line.re).exec(lineOf(s))
         if (got && s.read(got.slice(1), cx) !== false) return
       }
-      // Where no statement holds the `;` or the comment a line ends in, the line is read without them.
-      const bare = String.replace(said, NOTED, "$1")
+      // Where no statement holds the comment a line ends in or the `;` round it, the line is read without them.
+      const bare = String.replace(unnoted(said), /^[;\s]+/, "")
       if (bare !== t) return step(bare, line)
       cx.fail(
         Array.some(form.statements, (s) => s.close === said)
@@ -241,10 +250,10 @@ export const read = (kind: Kind, form: Form) => {
     }
     let headed = false
     for (const l of form.lines(text)) {
-      const t = String.trim(form.comments ? String.replace(l.text, NOTED, "$1") : l.text)
-      if (t === "" || String.startsWith(t, "%%")) continue
+      const t = String.trim(form.comments ? unnoted(l.text) : l.text)
+      if (unended(t) === "" || String.startsWith(t, "%%")) continue
       span = spanOf(l)
-      const got = headed ? null : regex(form, header.re).exec(unended(t))
+      const got = headed ? null : regex(form, header.re).exec(unended(unnoted(t)))
       headed = true
       if (got) header.read(model, got.slice(1), cx)
       else step(t)

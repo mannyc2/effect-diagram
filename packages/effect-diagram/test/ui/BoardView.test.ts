@@ -402,7 +402,7 @@ describe("draggable markup (feature 62, today's BoardElements:361)", () => {
         .toEqual([])
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
       const card = t.marks().get("cards/docs#box")
-      expect(card?.["style"]).toContain("cursor:grab;touch-action:none")
+      expect(card?.["style"]).toContain("cursor:grab;touch-action:none;user-select:none")
       expect(card?.["data-drag"]).toBe("")
       expect(t.svg()["style"]).not.toContain("touch-action")
       // Pressed and carried 40 px, not let go: the view's pointer events, sampled where its box shows the points.

@@ -76,8 +76,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Diagram.prefixes` draws a text still being written as far as its last whole line, in a list too. It waited for the
   text's end.
 - Mermaid text is drawn while a model writes it, as JSON and the line form are.
-- Mermaid text may have a `%%` comment at a line's end wherever Mermaid takes one. It was refused in eleven types, such as
-  pie, class, git graph and C4. A `;` ends a line in every type but a timeline.
+- Mermaid text may have a `%%` comment at a line's end wherever Mermaid takes one, and at the end of every type's first
+  line. It was refused in eleven types, such as pie, class, git graph and C4. A `;` may end a line in most types.
+- Mermaid text of a flowchart may stand on one line, `graph TD; a --> b; b --> c`, and a directive (`%%{init: ...}%%`)
+  after a line's words. Both were refused.
 - `Agent.read`, `Agent.mcpVerbs`, and the types `Agent.Read`, `Agent.VerbOf` and `Agent.Request`.
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, as in
   `: ; B`, in agent flow, architecture, C4, class, ER, event model, flowchart, git graph, Ishikawa, journey, mind map,
@@ -242,6 +244,16 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started after the
   timeline did. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
   both stayed as they were at the cut.
+- **A PNG and a film have the letters of Latin and Cyrillic writing.** `ä`, `ß`, `é`, `ł`, `Ж` and `€` were left out of
+  them without a word. The faces `Png.layerWasm` reads hold all 728 characters of Geist, 57 kB each where they were 18 kB.
+  A letter they lack, of another script or an emoji, still needs a font of your own (`FontFiles.layer`).
+- `guide` with a need matches a word's singular and plural, and a word that a type's two sentences share: "project plan
+  with dates" finds `gantt`.
+- A field that other tools name otherwise has a fix, where one here says the same and is not set: `text` for `label`,
+  `source` and `target` for `from` and `to`. A choice too: `rectangle` is `box`, and `decision` is `diamond`.
+- A drag on a page leaves no words selected. A press on a part began a selection, which showed once the part was dropped.
+- A camera's `reset` that cuts into a player goes home to the whole scene as the frame holds it, unturned. In a `viewport`
+  it went to the scene's own size in the frame's corner, and a turned view stayed turned.
 - **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it
   starts, and its own presets and `reveal` are found. Its words were looked for in the player's narration, and a preset
   only it knew was drawn as the default. One built a step at a time keeps its labels and its named groups, so the player

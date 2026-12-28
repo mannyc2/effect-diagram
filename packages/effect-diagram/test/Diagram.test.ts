@@ -296,6 +296,23 @@ describe("Diagram.check and Diagram.problems", () => {
       ])
     }))
 
+  it("moves a field that other tools name otherwise to the one here, and a choice, where one says the same", () => {
+    const input = (node: object, edge: object = { from: "a", to: "b" }) => ({
+      nodes: [{ id: "a" }, { id: "b", ...node }],
+      edges: [edge]
+    })
+    const mended = (given: object) =>
+      Result.getOrThrow(Patch.applyUnknown(Flowchart)(given, Problem.fixes(Diagram.problems(Flowchart, given))))
+    expect(mended(input({ text: "Pay" })).nodes[1]).toEqual({ id: "b", label: "Pay" })
+    expect(mended(input({ shape: "rectangle" })).nodes[1]).toEqual({ id: "b", shape: "box" })
+    expect(mended(input({ shape: "decision" })).nodes[1]).toEqual({ id: "b", shape: "diamond" })
+    expect(mended(input({}, { source: "a", target: "b" })).edges).toEqual([{ from: "a", to: "b" }])
+    // Not over a field that is set, nor for a word that names nothing here.
+    const fixes = (node: object) => Array.map(Diagram.problems(Flowchart, input(node)), (p) => p.fix)
+    expect(fixes({ label: "Pay", text: "Ship" })).toEqual([undefined])
+    expect(fixes({ shape: "banana" })).toEqual([undefined])
+  })
+
   it("lists the twenty ids nearest a name that is none, the nearest first; all in turn when there are no more", () => {
     const nodes = Array.map(["db", ...Array.makeBy(40, (i) => `worker-${i}`), "authentication"], (id) => ({ id }))
     const expectedOf = (nodes: ReadonlyArray<{ readonly id: string }>) =>
@@ -382,10 +399,10 @@ describe("Diagram.check and Diagram.problems", () => {
     const [legend] = Diagram.problems(Pie, { slices: [{ label: "a", value: 1 }], legend: "lft" })
     expect(fixOf(legend)).toEqual([["/legend", "left"]])
     // Of many choices the message names eight, as `expected` holds them all, and of a long value its first letters.
-    const shapes = [{ id: "a", shape: "rectangle" }, { id: "b", shape: String.repeat("x", 500) }]
+    const shapes = [{ id: "a", shape: "banana" }, { id: "b", shape: String.repeat("x", 500) }]
     const [far, long] = Diagram.problems(Flowchart, { nodes: shapes, edges: [] })
     const eight = "box, round, stadium, diamond, hexagon, circle, cylinder, parallelogram and 46 more"
-    expect(far?.message).toBe(`"rectangle" is not one of ${eight}`)
+    expect(far?.message).toBe(`"banana" is not one of ${eight}`)
     expect(long?.message).toBe(`"${String.repeat("x", 78)}… is not one of ${eight}`)
     expect(far?.expected).toHaveLength(54)
   })

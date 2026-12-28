@@ -190,7 +190,8 @@ export const guide: Guide = {
         text(
           "png-what",
           "`effect-diagram draw tcp.mmd --png tcp.png --width 390` writes a PNG. Its words are set in the font files " +
-            "the layout measured them in, Geist, which ships in the package, so a PNG needs no font installed. " +
+            "the layout measured them in, Geist, which ships in the package, so a PNG needs no font installed. Geist " +
+            "has the letters of Latin and Cyrillic writing; those of another script, and emoji, are left out. " +
             "`@resvg/resvg-wasm`, the package's optional peer, draws the pixels. To write many from a program of " +
             "your own, see [With Effect](/guides/effect#repo)."
         ),

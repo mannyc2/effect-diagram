@@ -141,7 +141,10 @@ export type DrawResult = typeof DrawResult.Type
 export const EditParams = /*#__PURE__*/ Schema.Struct({
   diagram: Input,
   ops: /*#__PURE__*/ field(Patch.Patch, "JSON Patch: add, remove, replace; id-pointers welcome"),
-  lines: /*#__PURE__*/ field(Schema.String, "Line-form lines: each upserts one part by its key, and -key removes one"),
+  lines: /*#__PURE__*/ field(
+    Schema.String,
+    "Line-form lines: each is the whole of one part and takes the place of the one with its key; -key removes one"
+  ),
   reply
 })
 export type EditParams = typeof EditParams.Type

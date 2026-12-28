@@ -1,10 +1,13 @@
-# Migrating from 0.1.0-beta.0
+# Migrating
 
-0.1.0-beta.0 is the release before the rewrite (`main` at 9fed63dc, not on npm). The rewrite keeps its 33 diagram types
-and their Mermaid, and changes nearly everything around them: one package with an entry per module and per type, Effect
-4.2, models as Effect Schemas with parts and references, a look instead of themes, problems with 36 shared codes, and a
-command line whose verbs are the MCP server's. Each section below says what you wrote against 0.1.0-beta.0 and what you
-write now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this branch); the commands were run.
+What you wrote for an earlier version, and what to write now, the newest version first. Start at the one you have:
+
+| You have                     | Read                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| 3.0                          | ["4.0: a smaller library"](#40-a-smaller-library)                                       |
+| 2.0                          | ["3.0: one Effect pipeline"](#30-one-effect-pipeline), then 4.0                         |
+| 0.1.0-beta.1 or 0.1.0-beta.2 | ["2.0 release notes"](#20-release-notes), then 3.0 and 4.0                              |
+| 0.1.0-beta.0                 | ["From 0.1.0-beta.0"](#from-010-beta0) and what follows it to the end, then 3.0 and 4.0 |
 
 ## 4.0: a smaller library
 
@@ -437,9 +440,11 @@ says what the text does not keep:
 - Items outside a section are written before the sections, and a title that a line cannot hold goes in front matter.
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
-- A `;` ends a line in every type. In a timeline it is part of the words, as Mermaid has it, and as in a state's label and
-  a class's member. A `%%` comment may end a line where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
+- A `;` may end a line in most types. It is part of the words in a timeline, a tree view and an Ishikawa diagram, in the
+  title of a pie, a radar, a cynefin or a Wardley map, in a state's label and in a class's member. A `%%` comment may end
+  the first line of any type, and a later one where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
   charts, git graph, kanban, packet, block, C4, architecture and radar.
+- A flowchart may stand on one line, `graph TD; a --> b; b --> c`, and a directive (`%%{init: ...}%%`) after a line's words.
 - An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
   left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
@@ -887,10 +892,10 @@ id. A worker that fails as a thread is still dropped and replaced. `PoolSample`'
 
 ## 2.0 release notes
 
-2.0 is the rewrite's first release. The rest of this file maps 0.1.0-beta.0 onto it; this section is what the betas of
-the rewrite (0.1.0-beta.1 and 0.1.0-beta.2) did not have, and what changed since them. The guides show each piece
-whole, in code that the repository's tests run (`apps/docs/guides`, built into the docs site), and each guide's
-entry point, which provides its services, is `apps/docs/examples/code/guide-<guide>.ts`.
+2.0 is the rewrite's first release. ["From 0.1.0-beta.0"](#from-010-beta0) maps the release before it onto it; this
+section is what the betas of the rewrite (0.1.0-beta.1 and 0.1.0-beta.2) did not have, and what changed since them. The
+guides show each piece whole, in code that the repository's tests run (`apps/docs/guides`, built into the docs site),
+and each guide's entry point, which provides its services, is `apps/docs/examples/code/guide-<guide>.ts`.
 
 **Breaking changes are in one place:** ["Breaking changes"](#breaking-changes) below, two tables. The root
 [CHANGELOG.md](../CHANGELOG.md) is this section in short.
@@ -1009,6 +1014,15 @@ const view = BoardView(h, board, { label: "Signup flow", zoom })
 import * as BoardView from "effect-diagram/BoardView"
 const view = BoardView.make(board, { label: "Signup flow", plugins: [BoardView.plugins.zoomHud()] })(h)
 ```
+
+## From 0.1.0-beta.0
+
+0.1.0-beta.0 is the release before the rewrite (`main` at 9fed63dc, not on npm). The rewrite keeps its 33 diagram types
+and their Mermaid, and changes nearly everything around them: one package with an entry per module and per type, Effect
+4.2, models as Effect Schemas with parts and references, a look instead of themes, problems with 36 shared codes, and a
+command line whose verbs are the MCP server's. Each section from here to the end says what you wrote against
+0.1.0-beta.0 and what you write now. Every claim was checked in both trees when the rewrite was done, and the commands
+were run.
 
 ## Install and support
 

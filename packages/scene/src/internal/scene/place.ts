@@ -36,9 +36,14 @@ export const combineDefs = (first: Defs, second: Defs): Defs => ({
     { effects: { ...first.effects, ...second.effects } })
 })
 
-/** What of a drawing's definitions goes by another name beside those `there`: the first `#n` that is no other's. */
-const renamed = <D>(there: Readonly<Record<string, D>> = {}, own: Readonly<Record<string, D>> = {}) => {
-  const taken = (name: string, def: D) => Record.has(there, name) && !Equal.equals(there[name], def)
+/** What of a scene's definitions goes by another name beside those `there`: the first `#n` that is no other's. */
+const renamed = <D>(
+  there: Readonly<Record<string, D>> = {},
+  own: Readonly<Record<string, D>> = {},
+  look: Readonly<Record<string, D>> = {}
+) => {
+  const taken = (name: string, def: D) =>
+    Record.has(there, name) && !Record.has(look, name) && !Equal.equals(there[name], def)
   return new Map(
     Array.flatMap(Record.toEntries(own), ([name, def]) =>
       taken(name, def)
@@ -57,12 +62,13 @@ type Painted = Pick<Scene, "marks" | "groups" | "defs">
 
 /**
  * What a scene draws, to go into a drawing that has definitions already: a gradient, a pattern or an effect of its own
- * that goes by the name of another there takes a name of its own, in the marks and groups that name it too.
+ * that goes by the name of another there takes a name of its own, in the marks and groups that name it too. A name of
+ * the drawing's look is the look's (`repaint`), and stays.
  */
-export const defsApart = (there: Defs, scene: Painted): Painted => {
+export const defsApart = (there: Defs, scene: Painted, look: Defs = {}): Painted => {
   const { defs = {}, groups, marks } = scene
-  const fills = renamed(there.fills, defs.fills)
-  const effects = renamed(there.effects, defs.effects)
+  const fills = renamed(there.fills, defs.fills, look.fills)
+  const effects = renamed(there.effects, defs.effects, look.effects)
   if (fills.size + effects.size === 0) return scene
   const fill = (name: string) => fills.get(name) ?? name
   const worn = (names: string | ReadonlyArray<string>) =>

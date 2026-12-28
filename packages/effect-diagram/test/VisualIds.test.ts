@@ -4,6 +4,7 @@
  * `Visual` does.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Look from "effect-diagram/Look"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Signal from "effect-diagram/Signal"
@@ -327,6 +328,16 @@ describe("Visual: what a scene brought in is drawn with", () => {
       )
       const inked = (again: string) => [[`paint-0${again}`, `paint-0${again}`, [`soft${again}`]], `paint-0${again}`]
       expect(inks).toEqual([...inked(""), ...inked("#2"), ...inked("")])
+      // One of the look's own name is the look's in every scene.
+      const lifted = (radius: number) =>
+        Visual.fromScene({
+          ...Scene.empty(10, 10),
+          marks: [{ ...square, paint: { effect: "shadow-md" } }],
+          defs: { effects: { "shadow-md": soft(radius) } }
+        })
+      const shadows = yield* sync(Visual.row([lifted(1), lifted(2)], { gap: 8 }))
+      expect(Array.map(shadows.marks, (m) => m.paint?.effect)).toEqual(["shadow-md", "shadow-md"])
+      expect(shadows.defs?.effects?.["shadow-md"]).toEqual(Look.standard.defs?.effects?.["shadow-md"])
       // Behind a whole scene, whose own fields the drawing keeps.
       expect((yield* sync(Visual.withBackdrop(blue, red))).defs).toEqual(both)
     }))

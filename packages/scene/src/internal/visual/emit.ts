@@ -83,7 +83,7 @@ const leafMarks = (l: Laid, box: Scene.Box, under: string | undefined, out: Out)
   const { drawnAs, id, leaf } = l
   if (isMarkLeaf(leaf)) return withEnds(inBox(leaf.mark, id, box), out)
   if (!isMarksLeaf(leaf)) return []
-  const { defs = {}, groups = [], marks } = leaf.defs === undefined ? leaf : defsApart(out.defs, leaf)
+  const { defs = {}, groups = [], marks } = leaf.defs === undefined ? leaf : defsApart(out.defs, leaf, out.look.defs)
   out.defs = combineDefs(out.defs, defs)
   const still = box.x === 0 && box.y === 0
   const own = new Set(Array.map(groups, (g) => g.id))

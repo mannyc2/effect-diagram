@@ -350,6 +350,15 @@ describe("a table made by hand", () => {
     }
   })
 
+  it("gives the marks over and under a letter no width, and a vowel beside it its own", () => {
+    const widthOf = (text: string) => measure({ text, font }).width
+    // Thai: a letter with a vowel and a tone over it.
+    expect(widthOf("\u{e17}\u{e35}\u{e48}")).toBe(10)
+    // Hindi: four letters, the third joined to the fourth and that with a vowel over it; then one with a vowel after it.
+    expect(widthOf("\u{928}\u{92e}\u{938}\u{94d}\u{924}\u{947}")).toBe(40)
+    expect(widthOf("\u{915}\u{93e}")).toBe(20)
+  })
+
   it("gives an emoji of several code points the width of one, and a sign that stands alone its own", () => {
     const widthOf = (text: string) => measure({ text, font }).width
     // A family of four, a doctor, a thumb and a raised hand with a skin's tone.

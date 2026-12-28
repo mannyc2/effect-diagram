@@ -74,6 +74,8 @@ export const builtin: Text.Table = /*#__PURE__*/ cuts(
   /*#__PURE__*/ bundled(G.w600)
 )
 
+/** A mark over or under a letter, as Thai and Hindi write vowels; those before Devanagari are in `ZERO`. */
+const MARK = /\p{Mn}/u
 const TONED = /\p{Emoji_Modifier_Base}\ufe0f?$/u
 
 /** Whether the sign at an offset is drawn as one with the emoji before it: what a joiner adds to that, or its skin's tone. */
@@ -94,7 +96,8 @@ const widthOf = (family: Text.Table, text: string, { size, style = "normal", wei
       const at = i
       if (cp >= 0xd800) cp = text.codePointAt(i) ?? cp
       if (cp > 0xffff) i++
-      const nothing = inRanges(cp, ZERO) || (cp >= 0x2190 && joined(text, at, cp))
+      const nothing = inRanges(cp, ZERO) ||
+        (cp >= 0x2190 ? joined(text, at, cp) : cp >= 0x900 && MARK.test(text.charAt(at)))
       units += cp === 9 ? 4 * table.advance(32, weight) : nothing ? 0 : table.advance(cp, weight)
     } else units += quick
     if (kern !== undefined) {

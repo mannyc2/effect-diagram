@@ -239,8 +239,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
 - A word of many thousand letters took time by the square of its length.
 - A word too long for its line is no longer cut inside a letter with its accents, an emoji of several code points or a
-  flag. Such an emoji (a family, one with a skin tone) is as wide as one, not as all it is made of, and Hebrew's points
-  take no room.
+  flag. Such an emoji (a family, one with a skin tone) is as wide as one, not as all it is made of, and marks over and
+  under letters take no room: Hebrew's points, and vowels in Thai and Hindi.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
 - A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.

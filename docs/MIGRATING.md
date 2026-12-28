@@ -212,7 +212,7 @@ The library's own types draw as they did, but for these five things:
   file they had that of a missing glyph.
 - **An emoji of several code points** (a family, one with a skin tone) is as wide as one. It was as wide as all it is
   made of. A word too long for its line is never cut inside one, inside a flag, or between a letter and its accents.
-  Hebrew's points take no room.
+  Marks over and under letters take no room: Hebrew's points, and vowels in Thai and Hindi.
 - **Chinese and Japanese names** in a pie, a quadrant, radar, Sankey, Venn or XY chart break between characters, as in
   every other type. The chart made room for the whole name on one line. Half-width katakana break so in every type, with
   no hyphen. A Korean word stays whole, as a Latin one does.

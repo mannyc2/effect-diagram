@@ -317,6 +317,43 @@ describe("legible lines", () => {
     expect(problems).toEqual([])
   })
 
+  it("words of fill 'ink' read on the look's own fill too, when the palette has a colour of that name", () => {
+    const palette = {
+      canvas: { light: "#ffffff" },
+      text: { light: "#111111" },
+      textOnAccent: { light: "#ffffff" },
+      accent: { light: "#1d2b8f" },
+      ink: { light: "#111111" }
+    }
+    const box = (id: string, x: number, fill: string): Scene.Rect => ({
+      _tag: "Rect",
+      id,
+      role: "node",
+      x,
+      y: 0,
+      width: 60,
+      height: 40,
+      paint: { fill }
+    })
+    const words: Scene.Text = {
+      _tag: "Text",
+      id: "words",
+      role: "label",
+      x: 30,
+      y: 20,
+      lines: ["Words"],
+      widths: [30],
+      font: { family: "sans-serif", size: 12 },
+      anchor: "middle",
+      paint: { fill: "ink" }
+    }
+    // The pass runs where an author chose a colour: here on a box with no words. The text's #111111 reads 1.6:1 on the
+    // accent, and white 11.7:1.
+    const marks = [box("accent", 0, "accent"), words, box("own", 70, "#ffee00")]
+    const [scene, problems] = Lints.legible({ ...Scenes.empty(130, 40), palette, marks }, Presets.standard)
+    expect([ink(scene, "words"), problems]).toEqual([{ light: "#ffffff" }, []])
+  })
+
   it("never leaks the fill: 'ink' sentinel over gradients, patterns, images or empty text", () => {
     const palette = Record.fromEntries(
       Array.map(["canvas", "text", "textOnAccent", "edge"], (t) => [t, Palettes.swatchOf(Presets.standard, t)!])

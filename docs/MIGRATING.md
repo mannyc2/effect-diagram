@@ -301,7 +301,7 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
   survive.
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
-  and `salvage` and `drawUnknown` removed the part that had it.
+  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
 - A word of many thousand letters took time by the square of its length.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning. Where two types know

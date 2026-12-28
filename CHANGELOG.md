@@ -157,7 +157,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
   survive.
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
-  and `salvage` and `drawUnknown` removed the part that had it.
+  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
 - Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
   middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
 - A word of many thousand letters took time by the square of its length.

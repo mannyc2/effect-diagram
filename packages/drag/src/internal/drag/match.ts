@@ -434,7 +434,8 @@ const joined = <M, A>(
 
 /**
  * The modifiers over a blend: those of each child that is in what a drop on it lands (`landed`), their maps in the
- * spec's order. A joined state is made of every member that weighs; with no join, a drop lands the heaviest alone.
+ * spec's order and the first snap radius of any. A joined state is made of every member that weighs; with no join, a
+ * drop lands the heaviest alone.
  */
 const modsOver = <M, A>(
   children: ReadonlyArray<Weighable<M, A>>,
@@ -444,7 +445,8 @@ const modsOver = <M, A>(
   return Array.reduce(
     children,
     none,
-    (all, { member, mods }) => (member !== undefined && landed.includes(member) ? over(mods, all) : all)
+    (all, { member, mods }) =>
+      member !== undefined && landed.includes(member) ? { ...over(mods, all), snap: all.snap ?? mods.snap } : all
   )
 }
 

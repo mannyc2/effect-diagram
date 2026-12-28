@@ -48,6 +48,7 @@ export type Leaf =
     readonly _tag: "Marks"
     readonly marks: ReadonlyArray<Scene.Mark>
     readonly groups: ReadonlyArray<Scene.Group>
+    readonly defs?: Scene.Defs | undefined
     readonly scope?: boolean | undefined
   }
 

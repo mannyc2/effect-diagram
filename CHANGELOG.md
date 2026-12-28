@@ -244,6 +244,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A row of a table that is not as long as its header is evened out in the description a screen reader reads, as GitHub
   and Effect's own Markdown do: a short row gains empty cells, and cells past the header's last are left out. Only a
   description you write yourself can hold a table.
+- A scene brought into a visual (`Visual.fromScene`) keeps its gradients, patterns and effects: laid beside anything else
+  or given an id, it lost them, and what they filled was black. Two scenes that name different ones alike each keep
+  their own. Its groups are laid with what is in them: one that is scaled, turned about a point or cut to a clip drew
+  its marks elsewhere, or not at all. `Scene.translate` and `Scene.move` move the point a pose turns about, and a mark's
+  clip.
 - A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
   same outline closed.
 

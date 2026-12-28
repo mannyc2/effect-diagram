@@ -4,13 +4,16 @@
  * one root group with the guest's map, and its named points come along, mapped into the host.
  */
 import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import { apply } from "../geometry/affine.ts"
+import { isText } from "./guards.ts"
 import * as Ids from "./ids.ts"
 import { matrixOf } from "./outline.ts"
-import type { Defs, Group, Matrix, Placement, Point, Scene } from "./sceneTypes.ts"
+import type { Defs, Group, Matrix, Paint, Placement, Point, Scene } from "./sceneTypes.ts"
 import { chainOf } from "./space.ts"
 
 /** Where a guest goes in its host: the map from its space into the host's, and how opaque it is drawn. */
@@ -32,6 +35,57 @@ export const combineDefs = (first: Defs, second: Defs): Defs => ({
   ...((first.effects !== undefined || second.effects !== undefined) &&
     { effects: { ...first.effects, ...second.effects } })
 })
+
+/** What of a drawing's definitions goes by another name beside those `there`: the first `#n` that is no other's. */
+const renamed = <D>(there: Readonly<Record<string, D>> = {}, own: Readonly<Record<string, D>> = {}) => {
+  const taken = (name: string, def: D) => Record.has(there, name) && !Equal.equals(there[name], def)
+  return new Map(
+    Array.flatMap(Record.toEntries(own), ([name, def]) =>
+      taken(name, def)
+        ? [
+          [
+            name,
+            Ids.again(name, (n) => Record.has(own, n) || taken(n, def))
+          ] as const
+        ]
+        : [])
+  )
+}
+
+/** What a scene draws, and the definitions its marks and groups name. */
+type Painted = Pick<Scene, "marks" | "groups" | "defs">
+
+/**
+ * What a scene draws, to go into a drawing that has definitions already: a gradient, a pattern or an effect of its own
+ * that goes by the name of another there takes a name of its own, in the marks and groups that name it too.
+ */
+export const defsApart = (there: Defs, scene: Painted): Painted => {
+  const { defs = {}, groups, marks } = scene
+  const fills = renamed(there.fills, defs.fills)
+  const effects = renamed(there.effects, defs.effects)
+  if (fills.size + effects.size === 0) return scene
+  const fill = (name: string) => fills.get(name) ?? name
+  const worn = (names: string | ReadonlyArray<string>) =>
+    Predicate.isString(names) ? effects.get(names) ?? names : Array.map(names, (n) => effects.get(n) ?? n)
+  const painted = <P extends Pick<Paint, "effect" | "fill" | "stroke">>(paint: P): P => ({
+    ...paint,
+    ...(paint.fill !== undefined && { fill: fill(paint.fill) }),
+    ...(paint.stroke !== undefined && { stroke: fill(paint.stroke) }),
+    ...(paint.effect !== undefined && { effect: worn(paint.effect) })
+  })
+  return {
+    marks: Array.map(marks, (m) => ({
+      ...m,
+      ...(m.paint && { paint: painted(m.paint) }),
+      ...(isText(m) && m.pieces && { pieces: Array.map(m.pieces, (line) => Array.map(line, painted)) })
+    })),
+    groups: groups && Array.map(groups, painted),
+    defs: {
+      ...(defs.fills && { fills: Record.mapKeys(defs.fills, (name) => fills.get(name) ?? name) }),
+      ...(defs.effects && { effects: Record.mapKeys(defs.effects, (name) => effects.get(name) ?? name) })
+    }
+  }
+}
 
 /** The host with the guest placed in it; a guest placed before under the same id is replaced. */
 export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene => {

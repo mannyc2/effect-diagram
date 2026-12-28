@@ -251,3 +251,83 @@ describe("Motion.visualSignal: the ids it repaints by are Visual's", () => {
       expect(fills(timeline.durationMs)).toEqual([["v.0#2", "#3050d0"], ["v#2", "#3050d0"], ["v.0", "#000000"]])
     }))
 })
+
+describe("Visual: what a scene brought in is drawn with", () => {
+  it.effect("keeps what a scene's groups do to its marks where it is laid: their maps, clips and the points they turn about", () =>
+    Effect.gen(function*() {
+      const mark = (id: string, x: number, y: number, width: number, height: number, group?: string): Scene.Rect => ({
+        _tag: "Rect",
+        id,
+        part: id,
+        role: "node",
+        x,
+        y,
+        width,
+        height,
+        ...(group !== undefined && { group })
+      })
+      const clip: Scene.ClipShape = { _tag: "Rect", x: 0, y: 0, width: 8, height: 8 }
+      const arm: Scene.Group = { id: "arm", parent: "large", pose: { rotate: 90, origin: { x: 4, y: 4 } } }
+      const scene: Scene.Scene = {
+        ...Scene.empty(100, 60),
+        groups: [{ id: "large", transform: [2, 0, 0, 2, 0, 0], clip }, arm],
+        marks: [mark("body", 0, 0, 10, 10, "large"), mark("hand", 4, 4, 3, 1, "arm"), mark("loose", 50, 10, 10, 10)]
+      }
+      // After a box 20 px wide and a gap of 8: all of it 28 px to the right.
+      const row = yield* sync(Visual.row([Visual.rect({ width: 20, height: 10 }), Visual.fromScene(scene)], { gap: 8 }))
+      expect(row.groups).toEqual([{ id: "large", transform: [2, 0, 0, 2, 28, 0], clip }, arm])
+      // The hand turned about 4, 4 is 1 by 3 from 3, 4 there, and all in the group twice as large.
+      expect(Array.map(["body", "hand", "loose"], (part) => Scene.boundsOf(row, [part]))).toEqual([
+        { x: 28, y: 0, width: 20, height: 20 },
+        { x: 34, y: 8, width: 2, height: 6 },
+        { x: 78, y: 10, width: 10, height: 10 }
+      ])
+    }))
+
+  it.effect("brings a scene's gradients and effects, one another scene names alike apart, and one they share once", () =>
+    Effect.gen(function*() {
+      const fading = (color: string): Scene.FillDef => ({
+        _tag: "LinearGradient",
+        angle: 90,
+        stops: [{ offset: 0, color }, { offset: 1, color: "#ffffff" }]
+      })
+      const soft = (radius: number): Scene.EffectDef => ({ _tag: "Blur", radius })
+      const square: Scene.Rect = { _tag: "Rect", id: "m", role: "node", x: 0, y: 0, width: 10, height: 10, group: "g" }
+      const letter: Scene.Text = {
+        _tag: "Text",
+        id: "t",
+        role: "label",
+        x: 0,
+        y: 9,
+        lines: ["a"],
+        widths: [5],
+        pieces: [[{ text: "a", width: 5, span: 0, fill: "paint-0" }]],
+        font: { family: "Geist ED", size: 9 },
+        anchor: "start"
+      }
+      /** A square and a letter in a gradient of the name a pen gives its first. */
+      const drawn = (color: string, radius: number): Scene.Scene => ({
+        ...Scene.empty(10, 10),
+        groups: [{ id: "g", effect: "soft" }],
+        marks: [{ ...square, paint: { fill: "paint-0", stroke: "paint-0", effect: ["soft"] } }, letter],
+        defs: { fills: { "paint-0": fading(color) }, effects: { soft: soft(radius) } }
+      })
+      const red = Visual.fromScene(drawn("#ff0000", 1))
+      const blue = Visual.fromScene(drawn("#0000ff", 2))
+      const { defs, groups = [], marks } = yield* sync(Visual.row([red, blue, red], { gap: 8 }))
+      const both = {
+        fills: { "paint-0": fading("#ff0000"), "paint-0#2": fading("#0000ff") },
+        effects: { soft: soft(1), "soft#2": soft(2) }
+      }
+      expect(defs).toEqual(both)
+      expect(Array.map(groups, (g) => g.effect)).toEqual(["soft", "soft#2", "soft"])
+      const inks = Array.map(
+        marks,
+        (m) => Scene.isText(m) ? m.pieces?.[0]?.[0]?.fill : [m.paint?.fill, m.paint?.stroke, m.paint?.effect]
+      )
+      const inked = (again: string) => [[`paint-0${again}`, `paint-0${again}`, [`soft${again}`]], `paint-0${again}`]
+      expect(inks).toEqual([...inked(""), ...inked("#2"), ...inked("")])
+      // Behind a whole scene, whose own fields the drawing keeps.
+      expect((yield* sync(Visual.withBackdrop(blue, red))).defs).toEqual(both)
+    }))
+})

@@ -9,9 +9,11 @@
  * named anew, so each mark keeps the id Stage 1 gave it.
  */
 import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import type * as Look from "../look/lookTypes.ts"
 import { isPath } from "../scene/guards.ts"
-import { ID, move, times } from "../scene/outline.ts"
+import { ID, move, moveGroup, times } from "../scene/outline.ts"
+import { combineDefs, defsApart } from "../scene/place.ts"
 import * as Plain from "../scene/scene.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { originIn, poseMatrix } from "../scene/space.ts"
@@ -76,15 +78,26 @@ const broughtGroup = (g: Scene.Group, as: DrawnAs | undefined, under: string | u
 /** What a leaf's marks are drawn with: the look, and the ids the tree gives. */
 type Drew = Pick<Out, "look" | "taken">
 
-const leafMarks = (l: Laid, box: Scene.Box, out: Drew): ReadonlyArray<Scene.Mark> => {
+/** A leaf's marks laid at `box`; what else a scene leaf brings, its definitions and its groups, hung from `under`, is added. */
+const leafMarks = (l: Laid, box: Scene.Box, under: string | undefined, out: Out): ReadonlyArray<Scene.Mark> => {
   const { drawnAs, id, leaf } = l
   if (isMarkLeaf(leaf)) return withEnds(inBox(leaf.mark, id, box), out)
   if (!isMarksLeaf(leaf)) return []
+  const { defs = {}, groups = [], marks } = leaf.defs === undefined ? leaf : defsApart(out.defs, leaf)
+  out.defs = combineDefs(out.defs, defs)
+  const still = box.x === 0 && box.y === 0
+  const own = new Set(Array.map(groups, (g) => g.id))
+  // What is in a group moves with it, its clip and the point it turns about too.
+  const stays = (group: string | undefined) => still || (group !== undefined && own.has(group))
+  for (const g of groups) {
+    out.groups.push(broughtGroup(stays(g.parent) ? g : moveGroup(g, box.x, box.y), drawnAs, under))
+  }
   // Marks laid where they were drawn, under their own ids, are the same marks: scenes are immutable, so they're
   // shared, not copied.
-  return box.x === 0 && box.y === 0 && drawnAs === undefined
-    ? leaf.marks
-    : Array.map(leaf.marks, (m) => move(drawnAs === undefined ? m : drawnWith(m, drawnAs), box.x, box.y))
+  return still && drawnAs === undefined ? marks : Array.map(marks, (m) => {
+    const drawn = drawnAs === undefined ? m : drawnWith(m, drawnAs)
+    return stays(m.group) ? drawn : move(drawn, box.x, box.y)
+  })
 }
 
 /** The pose a node is drawn with (an override first), its origin made a point of its box at rest. */
@@ -97,6 +110,8 @@ interface Out extends Sink {
   readonly look: Look.Look
   readonly groups: Array<Scene.Group>
   readonly links: Array<Drawn>
+  /** The gradients, patterns and effects of the scenes brought in. */
+  defs: Scene.Defs
 }
 
 const leafOut = (
@@ -111,7 +126,7 @@ const leafOut = (
 ) => {
   const paint = lookup(o.paints, l)
   const bulk = isMarksLeaf(l.leaf)
-  for (const drawnMark of leafMarks(l, box, out)) {
+  for (const drawnMark of leafMarks(l, box, group, out)) {
     const m = part === undefined || bulk || drawnMark.part !== undefined ? drawnMark : { ...drawnMark, part }
     const painted = paint === undefined ? m.paint : { ...m.paint, ...paint }
     const drawn = withOpacity(painted, bulk ? undefined : opacity)
@@ -150,9 +165,6 @@ const groupOf = (
     ...(pose === undefined ? {} : { pose }),
     ...(opacity === undefined ? {} : { opacity })
   })
-  if (isMarksLeaf(l.leaf)) {
-    for (const g of l.leaf.groups) out.groups.push(broughtGroup(g, l.drawnAs, l.id))
-  }
   return true
 }
 
@@ -178,10 +190,6 @@ const visit = (
   const own = pose === undefined ? matrix : times(matrix ?? ID, poseMatrix(pose, box))
   if (own !== undefined) out.live.matrices.set(l, own)
   const grouped = groupOf(l, group, pose, opacity, out)
-  // A scene leaf drawn as no group of its own still brings its groups, hung from the group it sits in.
-  if (!grouped && isMarksLeaf(l.leaf)) {
-    for (const g of l.leaf.groups) out.groups.push(broughtGroup(g, l.drawnAs, group))
-  }
   const inner = grouped ? l.id : group
   if (l.leaf._tag !== "None") {
     leafOut(l, o, box, inner, grouped ? undefined : pose, grouped ? undefined : opacity, out, named)
@@ -245,6 +253,7 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
     marks: [],
     groups: [],
     links: [],
+    defs: {},
     look: p.look,
     taken: p.taken,
     live: { boxes: new Map(), matrices: new Map() }
@@ -252,15 +261,18 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
   visit(p.root, p.root.x, p.root.y, undefined, undefined, o, out)
   for (const d of out.links) drawLink(d, p.look, o, out, visitAt)
   const under = underScene(p, o)
-  if (under !== undefined) {
-    return { ...under, marks: out.marks, ...(out.groups.length === 0 ? {} : { groups: out.groups }) }
+  const { effects = {}, fills = {} } = out.defs
+  const drawn = {
+    marks: out.marks,
+    ...(out.groups.length === 0 ? {} : { groups: out.groups }),
+    ...(Record.isEmptyRecord(fills) && Record.isEmptyRecord(effects) ? {} : { defs: out.defs })
   }
+  if (under !== undefined) return { ...under, ...drawn }
   const scene: Scene.Scene = {
     ...Plain.empty(p.width, p.height),
     type: "visual",
     engine: "visual",
-    marks: out.marks,
-    ...(out.groups.length === 0 ? {} : { groups: out.groups }),
+    ...drawn,
     ...(o.camera === undefined ? {} : { camera: o.camera })
   }
   return Plain.repaint(scene, p.look)

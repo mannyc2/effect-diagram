@@ -1,7 +1,7 @@
 /** Track: lines as far apart as their items need, and the rules a track type honours (Order, Size, Gap, Nudge). */
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Track from "@effect-diagram/layout/Track"
 import { describe, expect, it } from "@effect/vitest"
-import * as Layout from "effect-diagram/Layout"
-import * as Track from "effect-diagram/Track"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 
@@ -171,5 +171,192 @@ describe("Size: one precedence for the engines and Track.solve", () => {
       const box = Track.solve(tracks, tracked, rules).boxes.get("bob")
       expect([name, box?.width, box?.height]).toEqual([name, want.width, want.height])
     }
+  })
+})
+
+describe("where an item sits, and how far apart that puts the lines", () => {
+  /** Three lines 20 px apart at the least, one item `length` long on them. */
+  const solve = (span: Track.Span, length: number, along: "x" | "y") => {
+    const names = ["a", "b", "c"]
+    const other = { on: "r" }
+    const solved = along === "x"
+      ? Track.solve({ x: names, y: ["r"], gap: { x: 20, y: 0 } }, [{
+        id: "it",
+        x: span,
+        y: other,
+        width: length,
+        height: 10
+      }])
+      : Track.solve({ x: ["r"], y: names, gap: { x: 0, y: 20 } }, [{
+        id: "it",
+        x: other,
+        y: span,
+        width: 10,
+        height: length
+      }])
+    const { height = NaN, width = NaN, x = NaN, y = NaN } = solved.boxes.get("it") ?? {}
+    return {
+      lines: [...solved.lines[along].values()],
+      box: along === "x" ? [x, width] : [y, height],
+      reach: along === "x" ? solved.width : solved.height
+    }
+  }
+  const cases: ReadonlyArray<readonly [string, Track.Span, number, ReturnType<typeof solve>]> = [
+    ["on a line, its middle there", { on: "b" }, 40, { lines: [0, 40, 80], box: [20, 40], reach: 80 }],
+    ["after a line, starting there", { on: "a", side: "after" }, 40, { lines: [0, 60, 80], box: [0, 40], reach: 80 }],
+    ["after a line, by a gap", { on: "a", side: "after", gap: 5 }, 40, { lines: [0, 65, 85], box: [5, 40], reach: 85 }],
+    ["after the last line", { on: "c", side: "after" }, 40, { lines: [0, 20, 40], box: [40, 40], reach: 80 }],
+    ["before a line, ending there", { on: "c", side: "before" }, 40, { lines: [0, 20, 80], box: [40, 40], reach: 80 }],
+    ["before the first line, by a gap", { on: "a", side: "before", gap: 5 }, 40, {
+      lines: [45, 65, 85],
+      box: [0, 40],
+      reach: 85
+    }],
+    ["from the first of two lines", { from: "a", to: "c" }, 10, { lines: [0, 20, 40], box: [0, 10], reach: 40 }],
+    ["at the start of two lines", { from: "a", to: "c", align: "start" }, 10, {
+      lines: [0, 20, 40],
+      box: [0, 10],
+      reach: 40
+    }],
+    ["midway between two lines", { from: "a", to: "c", align: "center" }, 10, {
+      lines: [0, 20, 40],
+      box: [15, 10],
+      reach: 40
+    }],
+    ["at the end of two lines", { from: "a", to: "c", align: "end" }, 10, {
+      lines: [0, 20, 40],
+      box: [30, 10],
+      reach: 40
+    }],
+    ["stretched from one line to another", { from: "a", to: "c", align: "stretch" }, 10, {
+      lines: [0, 20, 40],
+      box: [0, 40],
+      reach: 40
+    }],
+    ["between two lines named the later first", { from: "c", to: "a", align: "end" }, 10, {
+      lines: [0, 20, 40],
+      box: [30, 10],
+      reach: 40
+    }],
+    // 60 px short over two steps, 30 each; and 30 short over one, which moves the line after it on by as much.
+    ["between two lines too near for it, which widen evenly", { from: "a", to: "c" }, 100, {
+      lines: [0, 50, 100],
+      box: [0, 100],
+      reach: 100
+    }],
+    ["between the first two, too near for it", { from: "a", to: "b" }, 50, {
+      lines: [0, 50, 70],
+      box: [0, 50],
+      reach: 70
+    }],
+    ["from a line to itself as on it", { from: "b", to: "b" }, 40, { lines: [0, 40, 80], box: [20, 40], reach: 80 }]
+  ]
+  for (const [name, span, length, want] of cases) {
+    it(`puts one ${name}`, () => {
+      expect(solve(span, length, "x")).toEqual(want)
+      expect(solve(span, length, "y"), "down").toEqual(want)
+    })
+  }
+
+  it("takes the most that two items on neighbouring lines need, not their sum", () => {
+    const { lines } = Track.solve({ x: ["a", "b"], y: ["r", "s"], gap: { x: 20, y: 0 } }, [
+      { id: "wide", x: { on: "a" }, y: { on: "r" }, width: 100, height: 10 },
+      { id: "small", x: { on: "a" }, y: { on: "s" }, width: 40, height: 10 },
+      { id: "next", x: { on: "b" }, y: { on: "r" }, width: 60, height: 10 }
+    ])
+    // Half of 100, the gap, half of 60.
+    expect([...lines.x.values()]).toEqual([50, 50 + 50 + 20 + 30])
+  })
+
+  it("leaves an item out that names a line which is not there, and keeps the rest", () => {
+    const item = (id: string, x: Track.Span, y: Track.Span): Track.Item => ({ id, x, y, width: 40, height: 10 })
+    const { boxes, width } = Track.solve({ x: ["a", "b"], y: ["r"], gap: { x: 20, y: 0 } }, [
+      item("one", { on: "a" }, { on: "r" }),
+      item("across", { on: "none" }, { on: "r" }),
+      item("down", { on: "a" }, { on: "none" }),
+      item("from", { from: "none", to: "b" }, { on: "r" }),
+      item("to", { from: "a", to: "none" }, { on: "r" })
+    ])
+    expect([...boxes.keys()]).toEqual(["one"])
+    expect(width).toBe(20 + 20 + 20)
+  })
+
+  it("is nothing without a line, and has each line once", () => {
+    const none = Track.solve({ x: [], y: [], gap: { x: 20, y: 10 } }, [])
+    expect([none.width, none.height, none.lines.x.size, none.boxes.size]).toEqual([0, 0, 0, 0])
+    const twice = Track.solve({ x: ["a", "b", "a"], y: ["r"], gap: { x: 20, y: 10 } }, [])
+    expect([...twice.lines.x.entries()]).toEqual([["a", 0], ["b", 20]])
+  })
+})
+
+describe("the rules of a track, one by one", () => {
+  // Lines at 0, 20 and 40 across and at 0 and 10 down, and one item of 10 by 6 on the first of each.
+  const plain: Track.Tracks = { x: ["a", "b", "c"], y: ["r", "s"], gap: { x: 20, y: 10 } }
+  const one: Track.Item = {
+    id: "it",
+    x: { on: "a", side: "after" },
+    y: { on: "r", side: "after" },
+    width: 10,
+    height: 6
+  }
+  const solve = (rules: ReadonlyArray<Layout.Rule>, options?: Track.Options) =>
+    Track.solve(plain, [one], rules, options)
+  const across = (solved: Track.Solved) => [...solved.lines.x.entries()]
+
+  it("moves by 16 px an em unless told, along the axis named alone, and adds up two moves", () => {
+    const move = (dx?: number, dy?: number): Layout.Rule => ({
+      _tag: "Nudge",
+      targets: ["it"],
+      ...(dx !== undefined && { dx }),
+      ...(dy !== undefined && { dy })
+    })
+    const box = (rules: ReadonlyArray<Layout.Rule>, em?: number) => {
+      const { x, y } = solve(rules, { em }).boxes.get("it") ?? {}
+      return [x, y]
+    }
+    expect(box([move(1)])).toEqual([16, 0])
+    expect(box([move(undefined, 2)])).toEqual([0, 32])
+    expect(box([move(1), move(2, 1)])).toEqual([48, 16])
+    // An em that is no number is as none given.
+    expect(box([move(1)], NaN)).toEqual([16, 0])
+    expect(box([move(1)], 10)).toEqual([10, 0])
+  })
+
+  it("reaches as far as its lines and items do once something moved, on either axis", () => {
+    const far = solve([{ _tag: "Nudge", targets: ["it"], dx: 10, dy: 5 }], { em: 10 })
+    expect([far.width, far.height]).toEqual([100 + 10, 50 + 6])
+    // The first item needs 10 px, so the lines are at 0, 30 and 50; the last moves back to 40.
+    const back = solve([{ _tag: "Nudge", targets: ["c"], dx: -1 }], { em: 10 })
+    expect([across(back), back.width]).toEqual([[["a", 0], ["b", 30], ["c", 40]], 40])
+  })
+
+  it("keeps a Gap between any two lines, evenly over the lines between, and one it already has", () => {
+    const gap = (from: string, to: string, min: number): Layout.Rule => ({ _tag: "Gap", from, to, axis: "x", min })
+    expect(across(solve([gap("a", "c", 150)]))).toEqual([["a", 0], ["b", 80], ["c", 150]])
+    const kept = solve([gap("a", "b", 30), gap("b", "c", 0)])
+    expect([across(kept), kept.unmet]).toEqual([[["a", 0], ["b", 30], ["c", 50]], []])
+  })
+
+  it("orders the lines of the axis asked for, and of both when none is", () => {
+    const both: Track.Tracks = { x: ["a", "b"], y: ["a", "b"], gap: { x: 20, y: 10 } }
+    const order = (axis?: "flow" | "across"): Layout.Rule => ({
+      _tag: "Order",
+      targets: ["b", "a"],
+      ...(axis && { axis })
+    })
+    const lines = (rule: Layout.Rule, options?: Track.Options) => {
+      const { lines } = Track.solve(both, [], [rule], options)
+      return [Array.join(lines.x.keys(), ""), Array.join(lines.y.keys(), "")]
+    }
+    expect(lines(order("flow"))).toEqual(["ba", "ab"])
+    expect(lines(order("across"))).toEqual(["ab", "ba"])
+    expect(lines(order())).toEqual(["ba", "ba"])
+    expect(lines(order("flow"), { flow: "y" })).toEqual(["ab", "ba"])
+  })
+
+  it("says an Order that names fewer than two lines is not met, and a line it is not told of keeps its place", () => {
+    const order = (targets: ReadonlyArray<string>): Layout.Rule => ({ _tag: "Order", targets, axis: "flow" })
+    expect(Array.map(solve([order(["a", "nobody"]), order(["a", "a"])]).unmet, (u) => u.index)).toEqual([0, 1])
+    expect(Array.map(across(solve([order(["c", "a"])])), ([name]) => name)).toEqual(["c", "b", "a"])
   })
 })

@@ -4,16 +4,16 @@
  * otherwise, a batch that is larger still filled; and its callers, though they share a resolver, each answered by their
  * own solver.
  */
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Solver from "@effect-diagram/layout/Solver"
 import { describe, expect, it } from "@effect/vitest"
-import * as Layout from "effect-diagram/Layout"
-import * as Solver from "effect-diagram/Solver"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
 import * as TestClock from "effect/testing/TestClock"
-import { edge, node, SPACING } from "./layout-graphs.ts"
+import { edge, node, SPACING } from "./fixtures.ts"
 
 /** A request told apart from the others by its edges; made anew each time, so equal ones are not one object. */
 const request = (k: number): Solver.Request => ({

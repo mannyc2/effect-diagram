@@ -3,17 +3,17 @@
  * before, after, start and end; per-group direction and engine; a custom engine), and the layered engine's Align and
  * Rank. Picking an engine and the small helpers are in LayoutHelpers.test.ts.
  */
+import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
+import * as Problem from "@effect-diagram/doc/Problem"
+import * as Layout from "@effect-diagram/layout/Layout"
 import { describe, expect, it } from "@effect/vitest"
-import * as Kernel from "effect-diagram/Kernel"
-import * as Layout from "effect-diagram/Layout"
-import * as Observe from "effect-diagram/Observe"
-import * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Random from "effect/Random"
-import { at, edge, end, fan, grouped, H, node, place, SPACING, W } from "./layout-graphs.ts"
+import { at, edge, end, fan, grouped, H, node, place, SPACING, W } from "./fixtures.ts"
 
 const isKernelSlice = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("KernelSlice")
 

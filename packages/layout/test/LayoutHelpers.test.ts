@@ -2,19 +2,15 @@
  * Layout beside the freedoms: picking an engine (`pick`, its unhonored and unknown-engine problems) and the small
  * helpers (`combiner`, `register` and `provide`, `best`, `quality`), on the graph fixtures Layout.test.ts places.
  */
+import * as Layout from "@effect-diagram/layout/Layout"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Layout from "effect-diagram/Layout"
-import * as Scene from "effect-diagram/Scene"
-import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Record from "effect/Record"
-import * as Place from "../../layout/src/internal/layout/place.ts"
-import { at, edge, end, fan, grouped, place, SPACING, W } from "./layout-graphs.ts"
-import { Toy } from "./toy.ts"
+import { at, edge, end, fan, grouped, node, place, W } from "./fixtures.ts"
 
 describe("Layout.pick", () => {
   it("returns a rule the engine does not honour as unhonored, with a fix naming one that does", () => {
@@ -143,92 +139,102 @@ describe("Layout helpers", () => {
       expect(Layout.quality(graph, yield* place(best, graph)).crossings).toBe(0)
     }))
 
-  it.effect("supports builtin tree/radial/stress & provided custom engines in Group.engine, merges provide, exports ReducerSettings", () =>
-    Effect.gen(function*() {
-      // #5: tree, radial, stress registered as builtins for Group.engine.
-      for (const eng of ["tree", "radial", "stress"] as const) {
-        const placed = yield* place(Layout.layered, grouped, [{ _tag: "Group", group: "g", engine: eng }])
+  for (const engine of ["tree", "radial", "stress"]) {
+    it.effect(`knows the built-in ${engine} engine by name in a Group rule`, () =>
+      Effect.gen(function*() {
+        const placed = yield* place(Layout.layered, grouped, [{ _tag: "Group", group: "g", engine }])
         expect(Array.some(placed.problems ?? [], (p) => p.code === "unknown-engine")).toBe(false)
+      }))
+  }
+
+  it.effect("puts a part new to a drawing between those its lines come from, and one that hangs on it too", () =>
+    Effect.gen(function*() {
+      // p and q over x, n and y, each of them joined to both, so that no order has fewer lines cross; and n over v, m
+      // and u. n is new: half way between p's 100 and q's 300. m hangs on n alone, and is new too.
+      const graph: Layout.Graph = {
+        ...fan,
+        nodes: Array.map(["p", "q", "x", "n", "y", "v", "m", "u"], (id) => node(id)),
+        edges: [
+          ...Array.flatMap(["x", "n", "y"], (to) => [edge("p", to), edge("q", to)]),
+          ...Array.map(["v", "m", "u"], (to) => edge("n", to))
+        ],
+        previous: new Map(
+          Array.map(
+            [["p", 100], ["q", 300], ["x", 300], ["y", 100], ["v", 300], ["u", 100]] as const,
+            ([id, x]) => [id, { x, y: 0 }]
+          )
+        )
       }
-      // Nested Layout.register merges outer engines; ReducerSettings combines with initialValue {}.
-      const merged = yield* Effect.provide(
-        Layout.Engines,
-        Layout.register([Layout.grid]).pipe(Layer.provide(Layout.register([Layout.rail])))
-      )
-      expect(Record.keys(merged.engines).sort()).toEqual(["grid", "rail"])
-      expect(Layout.ReducerSettings.initialValue).toEqual({})
-      expect(Layout.ReducerSettings.combineAll([{ direction: "TB" }, { engine: "grid" }])).toEqual({
-        direction: "TB",
-        engine: "grid"
-      })
-      // #6: custom provided engine is picked up inside Group.engine during Diagram.draw.
-      let used = false
-      const custom = Layout.engine({
-        name: "custom-group",
-        honors: [],
-        run: (g, sp) => {
-          used = true
-          return Layout.grid.run(g, sp)
-        }
-      })
-      const drawn = yield* Diagram.draw(
-        {
-          ...Toy,
-          drawing: (_, ctx) => {
-            const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
-            const graph = { ...grouped, rules: ctx.settings.rules ?? [] }
-            return Effect.map(
-              picked.engine.run(graph, SPACING, { engines: ctx.engines }),
-              (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
-            )
-          }
-        },
-        { nodes: [], edges: [] },
-        { width: 900, layout: { rules: [{ _tag: "Group", group: "g", engine: "custom-group" }] } }
-      ).pipe(Effect.provide(Layer.merge(Text.layerBuiltin, Layout.register([custom]))))
-      expect(used).toBe(true)
-      expect(Array.some(drawn.problems, (p) => p.code === "unknown-engine")).toBe(false)
-      // #7: narrowed rule pointers refer to the original rule index, not narrowed slice index.
-      const pinClash = yield* place(Layout.layered, grouped, [
+      const placed = yield* place(Layout.layered, graph)
+      const across = (ids: ReadonlyArray<string>) => Array.sortWith(ids, (id) => at(graph, placed, id)[0], Order.Number)
+      expect(across(["x", "n", "y"])).toEqual(["y", "n", "x"])
+      expect(across(["v", "m", "u"])).toEqual(["u", "m", "v"])
+    }))
+
+  it("folds settings from none", () => {
+    expect(Layout.ReducerSettings.initialValue).toEqual({})
+    expect(Layout.ReducerSettings.combineAll([{ direction: "TB" }, { engine: "grid" }])).toEqual({
+      direction: "TB",
+      engine: "grid"
+    })
+  })
+
+  it.effect("points at a rule by its place among all the rules, not among those of its group", () =>
+    Effect.gen(function*() {
+      const placed = yield* place(Layout.layered, grouped, [
         { _tag: "Pin", part: "s", x: 10 },
         { _tag: "Pin", part: "x", y: 0 },
         { _tag: "Pin", part: "z", y: 0 }
       ])
-      expect(
-        Option.getOrUndefined(Array.findFirst(pinClash.problems ?? [], (p) => p.code === "pin-against-flow"))?.at
-      ).toBe("/layout/rules/2")
-      // #8: Place.withRoutes respects Size rules when routing fallback edges.
-      const sizedGraph: Layout.Graph = { ...fan, rules: [{ _tag: "Size", targets: ["a"], width: 120, height: 60 }] }
-      const routed = Place.withRoutes(sizedGraph, {
-        width: 300,
-        height: 300,
-        x: Float64Array.of(60, 240, 240, 240),
-        y: Float64Array.of(60, 60, 160, 260),
-        routes: [],
-        groups: new Float64Array(0),
-        unmet: []
+      const against = Array.findFirst(placed.problems ?? [], (p) => p.code === "pin-against-flow")
+      expect(Option.getOrUndefined(against)?.at).toBe("/layout/rules/2")
+    }))
+
+  it.effect("starts a line it routes for an engine at the edge of a part whose size a rule changed", () =>
+    Effect.gen(function*() {
+      // b is to the right of a, which is 120 wide by its rule: the line leaves a 60 px from its middle.
+      const unrouted = Layout.engine({
+        name: "unrouted",
+        honors: [],
+        run: () =>
+          Effect.succeed({
+            width: 300,
+            height: 300,
+            x: Float64Array.of(60, 240, 240, 240),
+            y: Float64Array.of(60, 60, 160, 260),
+            routes: [],
+            groups: new Float64Array(0),
+            unmet: []
+          })
       })
-      expect(routed.routes[0]?.[0]).toBeCloseTo(120)
-      // #12: grid honors nested Group.direction for flow-relative port vectors.
-      const gridPlaced = yield* place(Layout.grid, grouped, [
+      const placed = yield* place(unrouted, fan, [{ _tag: "Size", targets: ["a"], width: 120, height: 60 }])
+      expect(end(placed, fan, "ab")[0] - at(fan, placed, "a")[0]).toBeCloseTo(60)
+    }))
+
+  it.effect("turns a line's side with the direction a rule gives its group, under grid too", () =>
+    Effect.gen(function*() {
+      const placed = yield* place(Layout.grid, grouped, [
         { _tag: "Group", group: "g", direction: "LR" },
         { _tag: "Port", lines: ["xy"], end: "from", side: "after" }
       ])
-      const [xx] = at(grouped, gridPlaced, "x")
-      expect(end(gridPlaced, grouped, "xy")[0]).toBeCloseTo(xx + W / 2)
-      // Layout.engine forwards spacing and does not falsely flag Group as unhonored.
-      let gotSpacing: Layout.Spacing | undefined
-      const eff = Layout.engine({
-        name: "eff-sp",
+      const [x] = at(grouped, placed, "x")
+      expect(end(placed, grouped, "xy")[0]).toBeCloseTo(x + W / 2)
+    }))
+
+  it.effect("hands an engine of one's own its spacing, and takes its word that it honours Group", () =>
+    Effect.gen(function*() {
+      let got: Layout.Spacing | undefined
+      const own = Layout.engine({
+        name: "own",
         honors: ["Group"],
-        run: (g, sp) => {
-          gotSpacing = sp
-          return place(Layout.grid, g)
+        run: (graph, spacing) => {
+          got = spacing
+          return place(Layout.grid, graph)
         }
       })
-      const sp: Layout.Spacing = { node: 33, rank: 66, edge: 11 }
-      const effOut = yield* eff.run({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, sp)
-      expect(gotSpacing).toEqual(sp)
-      expect(Array.some(effOut.problems ?? [], (p) => p.code === "unhonored")).toBe(false)
+      const spacing: Layout.Spacing = { node: 33, rank: 66, edge: 11 }
+      const placed = yield* own.run({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, spacing)
+      expect(got).toEqual(spacing)
+      expect(Array.some(placed.problems ?? [], (p) => p.code === "unhonored")).toBe(false)
     }))
 })

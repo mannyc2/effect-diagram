@@ -3,12 +3,15 @@
  * are, children turned toward their parents, `Order` around a ring, `Rank` last and same, parts no line reaches on a
  * ring outside, and groups through the composer.
  */
+import * as Layout from "@effect-diagram/layout/Layout"
 import { describe, expect, it } from "@effect/vitest"
-import * as Layout from "effect-diagram/Layout"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
+import { graph, type Pair, places } from "./smallGraphs.ts"
 
 const SPACING: Layout.Spacing = { node: 10, rank: 30, edge: 12 }
 const node = (id: string, width = 60, group?: string) => ({ id, width, height: 20, ...(group && { group }) })
@@ -142,5 +145,139 @@ describe("the radial engine", () => {
       expect(s.x + 30 <= gx || s.x - 30 >= gx + gw || s.y + 10 <= gy || s.y - 10 >= gy + gh).toBe(true)
       const none = yield* place({ direction: "TB", nodes: [], edges: [], groups: [], rules: [] })
       expect([none.width, none.height, none.x.length]).toEqual([0, 0, 0])
+    }))
+})
+
+// Below, parts are 40 by 30, so 50 from corner to corner, 20 px apart; a ring is 40 px and half of each ring's largest
+// diagonal past the one inside it: 90 from the middle, then 90 more.
+describe("where the radial engine puts parts", () => {
+  const ids = (parts: string) => Array.filter(String.split(parts, " "), String.isNonEmpty)
+  const star = (parts: string, lines: string, rules: ReadonlyArray<Layout.Rule> = []) =>
+    graph("TB", parts, lines, {
+      sizes: Record.fromEntries(Array.map(ids(parts), (id): [string, Pair] => [id, [40, 30]])),
+      rules
+    })
+  /** A part's distance from another and its turn from a third, in degrees, clockwise. */
+  const seen = (at: Record.ReadonlyRecord<string, Pair>, middle: string, first: string) => (id: string) => {
+    const [cx, cy] = at[middle] ?? [NaN, NaN]
+    const way = ([x, y]: Pair) => Math.atan2(y - cy, x - cx)
+    const [x, y] = at[id] ?? [NaN, NaN]
+    const turned = turn(way(at[first] ?? [NaN, NaN]), way([x, y])) * 180 / Math.PI
+    return [Number.round(Math.hypot(x - cx, y - cy), 3), Number.round(turned, 3) % 360]
+  }
+
+  const cases: ReadonlyArray<readonly [string, Layout.Graph, Record.ReadonlyRecord<string, Pair>]> = [
+    ["one part alone at the start", star("a", ""), { a: [20, 15] }],
+    ["four parts round a fifth a quarter turn apart, clockwise from the top", star("h a b c d", "h>a h>b h>c h>d"), {
+      h: [110, 105],
+      a: [110, 15],
+      b: [200, 105],
+      c: [110, 195],
+      d: [20, 105]
+    }],
+    ["a chain straight up, one ring a line", star("h a b", "h>a a>b"), { h: [20, 195], a: [20, 105], b: [20, 15] }],
+    ["the same for lines that lead to the middle", star("h a b", "a>h b>a"), {
+      h: [20, 195],
+      a: [20, 105],
+      b: [20, 15]
+    }],
+    ["a loop of lines as the ways round it", star("h a b", "h>a a>b b>h"), { h: [20, 105], a: [20, 15], b: [20, 195] }],
+    // h's diagonal is 100: 50 + 25 + 40 from its middle.
+    ["a ring further out round a larger middle", {
+      ...star("h a", "h>a"),
+      nodes: [
+        { id: "h", width: 80, height: 60 },
+        { id: "a", width: 40, height: 30 }
+      ]
+    }, { h: [40, 130], a: [40, 15] }],
+    [
+      "two parts asked first round the middle, a gap apart",
+      star("a b", "", [
+        { _tag: "Rank", targets: ["a", "b"], rank: "first" }
+      ]),
+      { a: [20, 15], b: [20, 85] }
+    ],
+    ["a part no line leads to on a ring outside the rest", star("h a z", "h>a"), {
+      h: [20, 105],
+      a: [20, 15],
+      z: [20, 285]
+    }],
+    ["parts as if a line to itself, or to none, were not there", star("h a", "h>h h>nobody h>a"), {
+      h: [20, 105],
+      a: [20, 15]
+    }]
+  ]
+  for (const [name, star, want] of cases) {
+    it.effect(`puts ${name}`, () =>
+      Effect.map(places(Layout.radial, star), (got) => {
+        expect(got).toEqual(want)
+      }))
+  }
+
+  it.effect("gives a part as much of the turn as what grows from it needs", () =>
+    Effect.gen(function*() {
+      // a has three parts past it, so three shares of the turn to b's one and c's one: 216 degrees, then 72 and 72.
+      const at = yield* places(Layout.radial, star("h a a1 a2 a3 b c", "h>a h>b h>c a>a1 a>a2 a>a3"))
+      expect(Array.map(["a", "b", "c", "a1", "a2", "a3"], seen(at, "h", "a"))).toEqual([
+        [90, 0],
+        [90, 144],
+        [90, 216],
+        [180, 288],
+        [180, 0],
+        [180, 72]
+      ])
+    }))
+
+  it.effect("makes a full ring just as wide as sets its neighbours a gap apart", () =>
+    Effect.gen(function*() {
+      // Twelve parts, 30 degrees apart: two of them are 50 + 20 px apart when the ring is 35 / sin 15° out.
+      const leaves = Array.makeBy(12, (i) => `n${i}`)
+      const at = yield* places(
+        Layout.radial,
+        star(Array.join(["h", ...leaves], " "), Array.join(Array.map(leaves, (id) => `h>${id}`), " "))
+      )
+      const out = Number.round(35 / Math.sin(Math.PI / 12), 3)
+      expect(Array.map(leaves, seen(at, "h", "n0"))).toEqual(Array.map(leaves, (_, i) => [out, 30 * i]))
+    }))
+
+  it.effect("puts a part asked last on the outermost ring, and parts asked the same on the outer one of theirs", () =>
+    Effect.gen(function*() {
+      const lines = "h>a h>b b>b1 b1>b2 h>c"
+      const rings = (rule: Layout.Rule) =>
+        Effect.map(
+          places(Layout.radial, star("h a b b1 b2 c", lines, [rule])),
+          (at) => Array.map(["a", "b", "b1", "b2", "c"], (id) => seen(at, "h", "b")(id)[0])
+        )
+      expect(yield* rings({ _tag: "Rank", targets: ["a"], rank: "last" })).toEqual([270, 90, 180, 270, 90])
+      expect(yield* rings({ _tag: "Rank", targets: ["a", "b1"], rank: "same" })).toEqual([180, 90, 180, 270, 90])
+    }))
+
+  it.effect("gives a part whose parent was moved out to its own ring a share of the whole turn", () =>
+    Effect.gen(function*() {
+      // h, for a and b, needs 140 px of the turn and a1 the other 70: h's two have 120 degrees each, b first since it is
+      // on the ring inside, and a1 the last 120.
+      const rule: Layout.Rule = { _tag: "Rank", targets: ["a"], rank: "last" }
+      const at = yield* places(Layout.radial, star("h a a1 b", "h>a h>b a>a1", [rule]))
+      expect(Array.map(["b", "a", "a1"], seen(at, "h", "b"))).toEqual([[90, 0], [180, 120], [180, 240]])
+    }))
+
+  it.effect("puts a part that two on the ring inside lead to past the first of them, in the order a rule asks for", () =>
+    Effect.gen(function*() {
+      const shared = (rules: ReadonlyArray<Layout.Rule>) =>
+        places(Layout.radial, star("h a b x", "h>a h>b a>x b>x", rules))
+      expect(Array.map(["a", "b", "x"], seen(yield* shared([]), "h", "a"))).toEqual([[90, 0], [90, 180], [180, 0]])
+      const turned = yield* shared([{ _tag: "Order", targets: ["b", "a"] }])
+      expect(Array.map(["b", "a", "x"], seen(turned, "h", "b"))).toEqual([[90, 0], [90, 180], [180, 0]])
+    }))
+
+  it.effect("goes clockwise in the order a rule asks for, from the top", () =>
+    Effect.gen(function*() {
+      const at = yield* places(
+        Layout.radial,
+        star("h a b c d", "h>a h>b h>c h>d", [
+          { _tag: "Order", targets: ["d", "b", "a", "c"] }
+        ])
+      )
+      expect(at).toEqual({ h: [110, 105], d: [110, 15], b: [200, 105], a: [110, 195], c: [20, 105] })
     }))
 })

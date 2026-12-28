@@ -1,11 +1,11 @@
+import * as Elk from "@effect-diagram/layout/Elk"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Solver from "@effect-diagram/layout/Solver"
 import { describe, expect, it } from "@effect/vitest"
-import * as Elk from "effect-diagram/Elk"
-import * as Layout from "effect-diagram/Layout"
-import * as Solver from "effect-diagram/Solver"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { box, end } from "./layout-graphs.ts"
+import { box, end } from "./fixtures.ts"
 
 const request: Solver.Request = {
   kind: "layered",
@@ -35,18 +35,6 @@ const inside = (inner: Box, outer: Box): boolean =>
 
 const placedAll = (placed: Solver.Placed): boolean =>
   Array.every([...placed.x, ...placed.y, ...placed.groups], Number.isFinite)
-
-/** elkjs's API over its in-thread worker, as a host would hand over a real one (the fake has no `terminate`). */
-const worker = Elk.ElkWorker.of({
-  connect: Effect.acquireRelease(
-    Effect.map(
-      Effect.promise(() => Promise.all([import("elkjs/lib/elk-api.js"), import("elkjs/lib/elk-worker.min.js")])),
-      ([api, fake]) =>
-        new api.default({ workerFactory: (url) => Object.assign(new fake.Worker(url), { terminate: () => undefined }) })
-    ),
-    (elk) => Effect.sync(() => elk.terminateWorker())
-  )
-})
 
 const missing = Layer.effect(
   Elk.Elk,
@@ -86,11 +74,6 @@ describe("Elk", () => {
       const { problems = [] } = yield* Solver.solve(long)
       expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["unhonored", "/lines/ab"]])
     }).pipe(Effect.provide(Elk.layerElk)))
-
-  it.effect("behind a worker the host hands over", () =>
-    Effect.gen(function*() {
-      expect(placedAll(yield* Solver.solve(request))).toBe(true)
-    }).pipe(Effect.provide(Layer.provide(Elk.layerElkWorker, Layer.succeed(Elk.ElkWorker, worker)))))
 
   it.effect("falls back to the built-in engines when ELK does not load", () =>
     Effect.gen(function*() {

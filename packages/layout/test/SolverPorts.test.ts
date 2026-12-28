@@ -1,9 +1,9 @@
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Solver from "@effect-diagram/layout/Solver"
 import { describe, expect, it } from "@effect/vitest"
-import * as Layout from "effect-diagram/Layout"
-import * as Solver from "effect-diagram/Solver"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { box, end } from "./layout-graphs.ts"
+import { box, end } from "./fixtures.ts"
 
 /** a above b, the line between them asked to leave by a's right side and to arrive at b's left. */
 const request = (rules: ReadonlyArray<Layout.Asked>, kind = "layered"): Solver.Request => ({

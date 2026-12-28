@@ -134,27 +134,31 @@ const writesOf = (step: Step) => {
     : undefined
 }
 
-/** The steps that replace what an earlier one replaces of the same target at the same time, and don't say they mean to. */
+/**
+ * The steps that replace what an earlier one replaces of the same target at the same time, and don't say they mean to:
+ * the time of a target is its own turn, not all of its step's.
+ */
 const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> => {
   const replacing = Array.flatMap(spots, (spot) => {
     const writes = writesOf(spot.step)
-    return writes?.replaces === true ? [{ ...spot, ...writes }] : []
+    if (writes?.replaces !== true) return []
+    return Array.map(spot.names, (name, i) => ({ ...spot, ...spot.turns[i], ...writes, name }))
   })
-  return Array.flatMap(replacing, (b, j) => {
-    if (b.meant) return []
-    const during = Array.filter(Array.take(replacing, j), (a) => overlapping(a, b))
-    return Array.flatMap(b.names, (name) =>
-      Array.flatMap(during, (a) => {
-        const shared = a.names.includes(name) ? Array.intersection(b.channels, a.channels) : []
-        const from = Math.max(a.start, b.start)
-        const to = Math.min(a.end, b.end)
-        return shared.length === 0 ? [] : [Problem.make(
-          "motion/overlap",
-          b.path,
-          `${b.id} and ${a.id} both replace the ${Array.join(shared, " and ")} of ${name} from ${from} to ${to} ms: ` +
-            `give the later one overwrite "auto" or "all", or composite "add"`
-        )]
-      }))
+  const before = new Map<string, typeof replacing>()
+  return Array.flatMap(replacing, (b) => {
+    const earlier = before.get(b.name) ?? []
+    before.set(b.name, [...earlier, b])
+    return Array.flatMap(b.meant ? [] : earlier, (a) => {
+      const shared = a.id !== b.id && overlapping(a, b) ? Array.intersection(b.channels, a.channels) : []
+      const from = Math.max(a.start, b.start)
+      const to = Math.min(a.end, b.end)
+      return shared.length === 0 ? [] : [Problem.make(
+        "motion/overlap",
+        b.path,
+        `${b.id} and ${a.id} both replace the ${Array.join(shared, " and ")} of ${b.name} from ${from} to ${to} ms: ` +
+          `give the later one overwrite "auto" or "all", or composite "add"`
+      )]
+    })
   })
 }
 

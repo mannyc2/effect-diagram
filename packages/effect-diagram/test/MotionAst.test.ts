@@ -377,6 +377,28 @@ describe("Two animations of one mark", () => {
     expect(at(moves({ start, overwrite: "auto" }))).toEqual([[5, 25], []])
   })
 
+  it("meet only while the mark itself moves, not while its step waits for another's turn", () => {
+    // `a` moves from 0 to 100 ms and `b`, its turn, from 300 to 400.
+    const after = (name: string, time: number) =>
+      Motion.timeline([
+        { _tag: "Show", scene: two },
+        { _tag: "Animate", targets: ["a", "b"], keyframes: [{ pose: { x: 40 } }], duration: 100, stagger: 300 },
+        {
+          _tag: "Animate",
+          targets: [name],
+          keyframes: [{ pose: { y: 20 } }],
+          duration: 100,
+          start: { _tag: "At", time }
+        }
+      ])
+    const apart = after("a", 150)
+    expect([middleAt(apart, 300), codes(apart)]).toEqual([[45, 25], []])
+    expect(Array.map(after("b", 350).problems, (p) => p.message)).toEqual([
+      "2:animate and 1:animate both replace the pose of b from 350 to 400 ms: " +
+      `give the later one overwrite "auto" or "all", or composite "add"`
+    ])
+  })
+
   it("replace each other in turn where the second says so, as a clip does unless told", () => {
     expect(middleAt(moves({ composite: "replace" }), 200)).toEqual([5, 25])
     const clips = (options: { readonly duration: number; readonly composite?: Motion.Composite }) =>

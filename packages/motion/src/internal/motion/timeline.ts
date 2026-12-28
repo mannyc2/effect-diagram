@@ -103,8 +103,8 @@ interface Anim extends Window {
   readonly id: string
   readonly at: (x: number) => State
   readonly hold: boolean
-  /** When its step plays, all its targets' turns: the step's own spot, so one for each step. */
-  readonly during: Window
+  /** Its step, by its spot's id. */
+  readonly by: string
   /** Whether it replaces what it writes, as far as its step says. */
   readonly replaces: boolean
   /** Whether its step leaves that unsaid: it then replaces only what plays at the same time. */
@@ -240,7 +240,7 @@ const actsOf = (
     const stress = (preset: Motion.EmphasisName, duration: number, amount: number) => {
       const f = emphasis(preset, nonNeg(duration, 0), amount)
       const at = (x: number) => ({ ...REST, pose: f(x).pose })
-      const how = { at, hold: false, during: spot, replaces: false, unsaid: false, cuts: [] }
+      const how = { at, hold: false, by: spot.id, replaces: false, unsaid: false, cuts: [] }
       const posed = each((name, w) => Anim({ ...w, ...how, name, id: idOf(name, w.start) }))
       return preset === "highlight" ? [...posed, Dim({ start, end, names, at: (x) => f(x).dim })] : posed
     }
@@ -260,7 +260,7 @@ const actsOf = (
         const own = replaces || overwrite === "auto" ? keyframeChannels(frames) : []
         const cuts = overwrite === "all" ? KEYFRAME_CHANNELS : own
         const unsaid = composite === undefined && overwrite === "none"
-        const how = { hold: true, during: spot, replaces, unsaid, cuts }
+        const how = { hold: true, by: spot.id, replaces, unsaid, cuts }
         return each((name, w) => {
           const at = keyframes(frames, w.end - w.start, curve)
           return Anim({ ...w, ...how, name, id: idOf(name, w.start), at })
@@ -308,7 +308,7 @@ type Layer = (scene: Scene.Scene, time: number) => Scene.Scene
  * and adds to what is over: two moves in turn go on from each other.
  */
 const cutBy = (later: Anim, a: Anim): ReadonlyArray<KeyframeChannel> => {
-  const told = a.replaces && a.during !== later.during && overlapping(a.during, later.during)
+  const told = a.replaces && a.by !== later.by && overlapping(a, later)
   return later.unsaid && !told ? [] : later.cuts
 }
 

@@ -76,111 +76,128 @@ export const describe = (model: ArchitectureDiagram): string =>
     items: namesOf(model.services)
   })
 
-export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt): ReturnType<typeof Kit.draw> => {
-  const problems: Array<Problem.Problem> = []
-  const own = shapes(GLYPHS)
+/** What the parts' specs share: the icons drawn here, which groups there are, and what is said on the way. */
+const planOf = (model: ArchitectureDiagram, context: Diagram.DrawAttempt) => {
   const spaces = new Set(Array.map(model.groups ?? [], (g) => g.id))
+  const problems: Array<Problem.Problem> = []
   const group = (g: string | undefined) => (g !== undefined && spaces.has(g) ? `groups/${g}` : undefined)
-  /** An icon's shape: Mermaid's five, else the look's by its name (a pack's), else a card, reported. */
-  const icon = (name: string | undefined, at: string): string | undefined => {
-    if (name !== undefined && Record.has(own, `icon-${name}`)) return `icon-${name}`
-    if (name === undefined || Record.has(context.look.shapes, name)) return name
-    problems.push(Problem.make("unknown-shape", at, `the icon ${name} is not in the look; a card`))
-    return "icon-card"
-  }
-  const parts = new Map<string, { readonly key: string; readonly group?: string | undefined }>()
-  const nodes = Array.map(model.services, (s): Kit.NodeSpec => {
-    const part = { key: `services/${s.id}`, id: s.id, element: s, group: group(s.group) }
-    parts.set(s.id, part)
-    const ruleIcon = context.style(part.key, "node").icon
-    const shape = icon(ruleIcon ?? s.icon, ruleIcon === undefined ? `/services/${s.id}/icon` : `/services/${s.id}`)
+  return { model, context, own: shapes(GLYPHS), group, problems }
+}
+type Plan = ReturnType<typeof planOf>
+
+/** A part's icon, a look rule's before its own: Mermaid's five, the look's by its name (a pack's), else a card, said. */
+const iconOf = ({ context, own, problems }: Plan, key: string, role: "node" | "group", icon: string | undefined) => {
+  const ruled = context.style(key, role).icon
+  const name = ruled ?? icon
+  if (name !== undefined && Record.has(own, `icon-${name}`)) return `icon-${name}`
+  if (name === undefined || Record.has(context.look.shapes, name)) return name
+  const at = ruled === undefined ? `/${key}/icon` : `/${key}`
+  problems.push(Problem.make("unknown-shape", at, `the icon ${name} is not in the look; a card`))
+  return "icon-card"
+}
+
+/** The services, each its icon over its title or a box of its words over it, then the junctions, each a dot. */
+const nodesOf = (plan: Plan): Array<Kit.NodeSpec> => [
+  ...Array.map(plan.model.services, (s): Kit.NodeSpec => {
+    const part = { key: `services/${s.id}`, id: s.id, element: s, group: plan.group(s.group) }
+    const shape = iconOf(plan, part.key, "node", s.icon)
     if (shape === undefined && s.text !== undefined) {
       return { ...part, label: s.label === undefined ? s.text : `${s.text}\n${s.label}`, shape: "box" }
     }
     return { ...part, label: s.label ?? "", shape: shape ?? "box", figure: [ICON, ICON] }
+  }),
+  ...Array.map(plan.model.junctions ?? [], (j): Kit.NodeSpec => {
+    const part = { key: `junctions/${j.id}`, id: j.id, element: j, group: plan.group(j.group) }
+    return { ...part, label: "", shape: "icon-dot", figure: [ICON, ICON] }
   })
-  for (const j of model.junctions ?? []) {
-    const part = { key: `junctions/${j.id}`, id: j.id, element: j, group: group(j.group) }
-    parts.set(j.id, part)
-    nodes.push({ ...part, label: "", shape: "icon-dot", figure: [ICON, ICON] })
-  }
+]
+
+/** The edges, and the sides they name as `Port` rules; an edge that has no part at an end is left out, and said. */
+const edgesOf = ({ model, problems }: Plan, nodes: ReadonlyArray<Kit.NodeSpec>) => {
+  const parts = new Map(Array.map(nodes, (n) => [n.id, n] as const))
   const keys = Part.keysOf(model.edges, Kit.EDGES)
   const ports: Array<Layout.Rule> = []
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
-    const key = `edges/${keys[i] ?? ""}`
+    const id = keys[i] ?? ""
+    const key = `edges/${id}`
     const a = parts.get(e.from)
     const b = parts.get(e.to)
     if (a === undefined || b === undefined) {
-      problems.push(
-        Problem.make("omitted", `/${key}`, `the edge's end ${a === undefined ? e.from : e.to} is no service`)
-      )
+      const end = a === undefined ? e.from : e.to
+      problems.push(Problem.make("omitted", `/${key}`, `the edge's end ${end} is no service`))
       return []
     }
     ports.push({ _tag: "Port", lines: [key], end: "from", side: e.fromSide })
     ports.push({ _tag: "Port", lines: [key], end: "to", side: e.toSide })
-    const head = e.arrow === "to" || e.arrow === "both"
-    const tail = e.arrow === "from" || e.arrow === "both"
+    const tip = (end: "from" | "to") => (e.arrow === end || e.arrow === "both" ? "arrow" : "none")
     return [{
       key,
-      id: keys[i] ?? "",
+      id,
       element: e,
       from: (e.fromGroup === true ? a.group : undefined) ?? a.key,
       to: (e.toGroup === true ? b.group : undefined) ?? b.key,
       label: e.label,
       line: "solid",
-      head: head ? "arrow" : "none",
-      tail: tail ? "arrow" : "none"
+      head: tip("to"),
+      tail: tip("from")
     }]
   })
-  const spec: Kit.Spec = {
-    type: "architecture",
-    title: model.title,
-    nodes,
-    edges,
-    groups: Array.map(model.groups ?? [], (g) => {
-      const ruleIcon = context.style(`groups/${g.id}`, "group").icon
-      const named = ruleIcon ?? g.icon
-      const label = g.label ?? (named === undefined ? undefined : "")
-      return {
-        key: `groups/${g.id}`,
-        id: g.id,
-        element: g,
-        label,
-        parent: group(g.parent),
-        icon: icon(named, ruleIcon === undefined ? `/groups/${g.id}/icon` : `/groups/${g.id}`)
-      }
-    }),
-    shapes: own,
-    problems
-  }
-  // The sides as `Port` rules, for an engine that reads them; another draws its lines its own way, unreported. The
-  // layered engine gets the sides along its flow only: a line leaving across it (a left side, top to bottom) turns
-  // back through its own service and title. Services joined to nothing, and named by no rule of the author's, follow
-  // one another down its flow, a rank each, rather than all sharing its first. They go ahead of the author's rules,
-  // which win, and whose problems keep their pointers.
-  const engine = Option.getOrElse(
-    Array.findFirst(context.engines, (e) => e.name === context.settings.engine),
-    () => Layout.grid
-  )
-  if (engine.name !== "layered") {
-    return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
-  }
-  const dir = context.settings.direction
-  const tb = dir === undefined || dir === "TB" || dir === "BT"
-  const along = Array.filter(ports, (r) => Layout.isPort(r) && (r.side === "top" || r.side === "bottom") === tb)
-  const services = Array.map(model.services, (s) => ["services", s.id, s, `services/${s.id}`] as const)
+  return { edges, ports }
+}
+
+const groupsOf = (plan: Plan): Array<Kit.GroupSpec> =>
+  Array.map(plan.model.groups ?? [], (g) => {
+    const key = `groups/${g.id}`
+    const icon = iconOf(plan, key, "group", g.icon)
+    const label = g.label ?? (icon === undefined ? undefined : "")
+    return { key, id: g.id, element: g, label, parent: plan.group(g.parent), icon }
+  })
+
+/** A collection's parts, as a layout rule names them. */
+const partsIn = (collection: string, parts: ReadonlyArray<{ readonly id: string }> = []): Array<Named> =>
+  Array.map(parts, (p) => [collection, p.id, p, `${collection}/${p.id}`])
+
+/** The services joined to nothing, and named by no rule of the author's. */
+const aloneIn = (model: ArchitectureDiagram, rules: ReadonlyArray<Layout.Rule>): Array<string> => {
+  const services = partsIn("services", model.services)
   // A rule of lines or of a group names no service, whatever else its ids or its selector would pick.
   const named = new Set(
-    Array.flatMap(context.settings.rules ?? [], (r) =>
+    Array.flatMap(rules, (r) =>
       Layout.isPort(r) || Layout.isGroup(r)
         ? []
         : Layout.namesOf(r, (t) => targetsOf(t, services, "architecture")))
   )
   const joined = new Set(Array.flatMap(model.edges, (e) => [e.from, e.to]))
-  const alone = Array.filter(model.services, (s) => !joined.has(s.id) && !named.has(`services/${s.id}`))
-  const targets = Array.map(alone, (s) => `services/${s.id}`)
+  return Array.flatMap(services, ([, id, , part]) => (joined.has(id) || named.has(part) ? [] : [part]))
+}
+
+/**
+ * The sides as `Port` rules, for an engine that reads them; another draws its lines its own way, unreported. The
+ * layered engine gets the sides along its flow only: a line leaving across it (a left side, top to bottom) turns
+ * back through its own service and title. Services joined to nothing, and named by no rule of the author's, follow
+ * one another down its flow, a rank each, rather than all sharing its first. They go ahead of the author's rules,
+ * which win, and whose problems keep their pointers.
+ */
+const rulesFor = ({ context: { engines, settings }, model }: Plan, ports: ReadonlyArray<Layout.Rule>) => {
+  const engine = Option.getOrElse(Array.findFirst(engines, (e) => e.name === settings.engine), () => Layout.grid)
+  if (engine.name !== "layered") return engine.honors.includes("Port") ? ports : []
+  const dir = settings.direction
+  const tb = dir === undefined || dir === "TB" || dir === "BT"
+  const along = Array.filter(ports, (r) => Layout.isPort(r) && (r.side === "top" || r.side === "bottom") === tb)
+  const targets = aloneIn(model, settings.rules ?? [])
   const order: Layout.Asked = { _tag: "Order", targets, axis: "flow", pointer: Layout.OWN }
-  return Kit.draw(spec, context, () => ({ rules: [...along, ...(alone.length > 1 ? [order] : [])] }))
+  return [...along, ...(targets.length > 1 ? [order] : [])]
+}
+
+export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt): ReturnType<typeof Kit.draw> => {
+  const plan = planOf(model, context)
+  const nodes = nodesOf(plan)
+  const { edges, ports } = edgesOf(plan, nodes)
+  const groups = groupsOf(plan)
+  const { own, problems } = plan
+  const rules = rulesFor(plan, ports)
+  const spec = { type: "architecture", title: model.title, nodes, edges, groups, shapes: own, problems }
+  return Kit.draw(spec, context, () => ({ rules }))
 }
 
 export const forms: ReadonlyArray<Fit.Form<ArchitectureDiagram>> = [
@@ -210,6 +227,25 @@ const corners = (q: ReadonlyArray<number>) => {
   ] as const
 }
 
+const v = (q: ReadonlyArray<number>, i: number): number => q[i] ?? 0
+
+/** Whether a line's curves come more than a pixel inside a box, looked at in ten steps along each. */
+const crosses = (q: ReadonlyArray<number>, [x0, y0, x1, y1]: ReturnType<typeof corners>): boolean => {
+  for (let i = 0; i + 7 < q.length; i += 6) {
+    for (let k = 0; k <= 10; k++) {
+      const t = k / 10
+      const u = 1 - t
+      const at = (j: number) =>
+        u ** 3 * v(q, i + j) + 3 * u * u * t * v(q, i + j + 2) +
+        3 * u * t * t * v(q, i + j + 4) + t ** 3 * v(q, i + j + 6)
+      const x = at(0)
+      const y = at(1)
+      if (x > x0 + 1 && x < x1 - 1 && y > y0 + 1 && y < y1 - 1) return true
+    }
+  }
+  return false
+}
+
 /**
  * Each line that runs through a service or junction it does not join, said as an `overlap`: square lines between a
  * dense diagram's cells can cross a part in their way, and the reader would take the part for a stop on the line.
@@ -223,41 +259,23 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
     Scene.isPath(m) && m.role === "node" && m.part !== undefined
       ? [{ part: m.part, box: corners(m.outline.contours[0]?.points ?? []) }]
       : [])
-  const crosses = (q: ReadonlyArray<number>, a: number, b: number, c: number, d: number): boolean => {
-    for (let i = 0; i + 7 < q.length; i += 6) {
-      for (let k = 0; k <= 10; k++) {
-        const t = k / 10
-        const u = 1 - t
-        const at = (j: number) =>
-          u ** 3 * v(q, i + j) + 3 * u * u * t * v(q, i + j + 2) +
-          3 * u * t * t * v(q, i + j + 4) + t ** 3 * v(q, i + j + 6)
-        const x = at(0)
-        const y = at(1)
-        if (x > a + 1 && x < c - 1 && y > b + 1 && y < d - 1) return true
-      }
-    }
-    return false
-  }
-  const said: Array<Problem.Problem> = []
-  for (const line of scene.marks) {
+  const said = Array.flatMap(scene.marks, (line) => {
     const joins = line.part === undefined ? undefined : ends.get(line.part)
-    if (!Scene.isPath(line) || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
+    if (!Scene.isPath(line) || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) return []
     const q = line.outline.contours[0]?.points ?? []
     const [x0, y0, x1, y1] = corners(q)
-    for (const { part, box: [a, b, c, d] } of parts) {
-      if (
-        Array.some(joins, (id) => String.endsWith(part, `/${id}`)) || c < x0 || a > x1 || d < y0 || b > y1 ||
-        !crosses(q, a, b, c, d)
-      ) {
-        continue
-      }
+    const near = Array.filter(parts, ({ box: [a, b, c, d] }) => c >= x0 && a <= x1 && d >= y0 && b <= y1)
+    const met = Array.filter(
+      near,
+      ({ box, part }) => !Array.some(joins, (id) => String.endsWith(part, `/${id}`)) && crosses(q, box)
+    )
+    return Array.map(met, ({ part }) => {
       const message = `the line ${line.part} runs through ${part}, which it does not join`
-      said.push(Problem.make("overlap", `/${line.part}`, message, { related: [part] }))
-    }
-  }
+      return Problem.make("overlap", `/${line.part}`, message, { related: [part] })
+    })
+  })
   return said.length === 0 ? scene : { ...scene, fit: { ...scene.fit, problems: [...scene.fit.problems, ...said] } }
 }
-const v = (q: ReadonlyArray<number>, i: number): number => q[i] ?? 0
 
 /** The codes that say a layout rule was not kept as asked. */
 const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-against-flow"]
@@ -270,36 +288,24 @@ const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-agai
  * marks but lines); a rule already said is left as it is.
  */
 const inset = (model: ArchitectureDiagram, rules: ReadonlyArray<Layout.Rule>, scene: Scene.Scene): Scene.Scene => {
-  const parts: ReadonlyArray<Named> = [
-    ...Array.map(model.services, (s): Named => ["services", s.id, s, `services/${s.id}`]),
-    ...Array.map(model.junctions ?? [], (j): Named => ["junctions", j.id, j, `junctions/${j.id}`])
-  ]
+  const parts = [...partsIn("services", model.services), ...partsIn("junctions", model.junctions)]
   const nodes = new Set(Array.map(parts, ([, , , n]) => n))
-  const boxOf = (k: string): Scene.Box | undefined => {
-    const own = Array.filter(scene.marks, (m) => m.part === k && m.role !== "edge")
-    return own.length === 0 ? undefined : Scene.bounds(own)
+  const boxOf = (k: string): Array<Scene.Box> => {
+    const own = nodes.has(k) ? Array.filter(scene.marks, (m) => m.part === k && m.role !== "edge") : []
+    return own.length === 0 ? [] : [Scene.bounds(own)]
   }
-  const said = (at: string) =>
-    Array.some(
-      [...scene.layout, ...scene.fit.problems],
-      (p) => REPORTS.includes(p.code) && (p.at === at || String.startsWith(p.at, `${at}/`))
-    )
-  const missed = Array.flatMap(rules, (r, i): Array<Problem.Problem> => {
+  const reports = Array.filter([...scene.layout, ...scene.fit.problems], (p) => REPORTS.includes(p.code))
+  const missed = Array.flatMap(rules, (r, i) => {
     const at = Layout.pointerOf(r, i)
-    if (!Layout.isAlign(r) || r.at === undefined || r.at === "center" || said(at)) return []
+    const said = Array.some(reports, (p) => p.at === at || String.startsWith(p.at, `${at}/`))
+    if (!Layout.isAlign(r) || r.at === undefined || r.at === "center" || said) return []
     const [lo, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
-    const ends = Array.flatMap(targetsOf(r.targets, parts, "architecture"), (k) => {
-      const b = nodes.has(k) ? boxOf(k) : undefined
-      return b === undefined ? [] : [b[lo] + (r.at === "end" ? b[size] : 0)]
-    })
-    if (ends.length < 2) return []
+    const boxes = Array.flatMap(targetsOf(r.targets, parts, "architecture"), boxOf)
+    const ends = Array.map(boxes, (b) => b[lo] + (r.at === "end" ? b[size] : 0))
     const spread = Number.ReducerMax.combineAll(ends) - Number.ReducerMin.combineAll(ends)
+    const drawn = `drawn their ${r.at}s are ${spread.toFixed(1)} px apart on ${r.axis}`
     return spread > 0.5
-      ? [Problem.removable(
-        "unmet",
-        at,
-        `the engine lined up the parts' rooms, but drawn their ${r.at}s are ${spread.toFixed(1)} px apart on ${r.axis}`
-      )]
+      ? [Problem.removable("unmet", at, `the engine lined up the parts' rooms, but ${drawn}`)]
       : []
   })
   return missed.length === 0 ? scene : { ...scene, layout: [...scene.layout, ...missed] }

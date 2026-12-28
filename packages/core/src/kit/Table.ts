@@ -148,16 +148,16 @@ export interface Table<M> {
   readonly visual?: boolean
 }
 
-/** A model's spec for the kit, and its parts' own paint. */
-const read = <M extends Titled>(t: Table<M>, model: M) => {
+/** What the entries' parts come to: those that are drawn, what each id is drawn by, and what is said on the way. */
+const knownOf = (entries: ReadonlyArray<readonly [collection: string, Entry<unknown>]>) => {
   const problems: Array<Problem.Problem> = []
+  /** The key each id is drawn by: of a part inside one drawn closed, that one's. */
   const at = new Map<string | undefined, string>()
   const groups = new Map<string | undefined, string>()
+  /** The parts inside one drawn closed, with its id. */
   const hidden = new Map<string | undefined, { readonly key: string; readonly box: string }>()
   const undrawn = new Set<string | undefined>()
-  const entries = Record.toEntries<string, Entry<unknown>>(t.draws(model))
-  const all = Array.flatMap(entries, ([key, e]) => e.parts?.(key) ?? [])
-  const shown = Array.flatMap(all, ({ own, ...part }: Row<Drawn | string | undefined>): Array<Row<Drawn>> => {
+  const drawn = ({ own, ...part }: Row<Drawn | string | undefined>): ReadonlyArray<Row<Drawn>> => {
     if (Predicate.isString(own)) hidden.set(part.id, { key: part.key, box: own })
     if (Predicate.isString(own)) return []
     if (own === undefined || own.undrawn !== undefined) {
@@ -167,11 +167,18 @@ const read = <M extends Titled>(t: Table<M>, model: M) => {
     if (!at.has(part.id)) at.set(part.id, part.key)
     if (own.holds === true) groups.set(part.id, part.key)
     return [{ ...part, own }]
-  })
+  }
+  const shown = Array.flatMap(entries, ([key, e]) => Array.flatMap(e.parts?.(key) ?? [], drawn))
   for (const [id, { box, key }] of hidden) {
     Kit.omit(problems, `/${key}`, `${id} is inside ${box}, drawn closed; it is not drawn`)
     at.set(id, at.get(box) ?? "")
   }
+  return { shown, at, groups, hidden, undrawn, problems }
+}
+type Known = ReturnType<typeof knownOf>
+
+/** The parts as nodes and boxes with their own paint, and a plain line to each from the part it hangs from. */
+const partsOf = ({ at, groups, problems, shown }: Known) => {
   const nodes: Array<Kit.NodeSpec> = []
   const boxes: Array<Kit.GroupSpec> = []
   const edges: Array<Kit.EdgeSpec> = []
@@ -186,46 +193,76 @@ const read = <M extends Titled>(t: Table<M>, model: M) => {
     const plain = { line: "solid", head: "none", tail: "none" } as const
     if (from !== undefined) edges.push({ ...plain, key: `lines/${id}`, part: key, id, element, from, to: key })
   }
-  const linesOf = ([collection, { lines, words }]: readonly [string, Entry<unknown>]) =>
-    Array.flatMap(lines?.(collection) ?? [], ({ element: e, id, key, own }): Array<Kit.EdgeSpec> => {
-      const what = `the ${words?.[0] ?? "line"} ${id}`
-      const a = own.from ?? e.from
-      const b = own.to ?? e.to
-      const from = at.get(a)
-      const to = at.get(b)
-      if (!from || !to) {
-        const end = from ? b : a
-        return undrawn.has(end)
-          ? Kit.omit(problems, `/${key}`, `${what} ends at ${end}, which is not drawn`)
-          : Kit.omit(problems, `/${key}/${from ? "to" : "from"}`, `${what} names ${end}, which is no part`)
-      }
-      const closed = hidden.get(a) ?? hidden.get(b)
-      if (from === to && closed !== undefined) return Kit.omit(problems, `/${key}`, `${what} is inside ${closed.box}`)
-      // A line spans 1 to 16 ranks; more (or fewer) is drawn at the nearest and said.
-      const length = e.length === undefined ? undefined : Number.clamp(e.length, { minimum: 1, maximum: 16 })
-      if (length !== e.length) {
-        problems.push(Problem.make("unhonored", `/${key}/length`, `${what} spans ${length} ranks, not ${e.length}`))
-      }
-      const base = { key, id, element: e, label: e.label, line: "solid", head: "arrow", tail: "none", length } as const
-      return [{ ...base, ...own, from, to }]
-    })
-  for (const line of Array.flatMap(entries, linesOf)) edges.push(line)
-  for (const note of model.notes ?? []) {
+  return { nodes, boxes, edges, styles }
+}
+
+/** The parts a line goes between: none, and said why, when one is not drawn or both are inside one drawn closed. */
+const endsOf = ({ at, hidden, problems, undrawn }: Known, what: string, { element, key, own }: Row<Line>) => {
+  const a = own.from ?? element.from
+  const b = own.to ?? element.to
+  const from = at.get(a)
+  const to = at.get(b)
+  if (!from || !to) {
+    const end = from ? b : a
+    return undrawn.has(end)
+      ? Kit.omit(problems, `/${key}`, `${what} ends at ${end}, which is not drawn`)
+      : Kit.omit(problems, `/${key}/${from ? "to" : "from"}`, `${what} names ${end}, which is no part`)
+  }
+  const closed = hidden.get(a) ?? hidden.get(b)
+  if (from === to && closed !== undefined) return Kit.omit(problems, `/${key}`, `${what} is inside ${closed.box}`)
+  return [{ from, to }]
+}
+
+/** How many ranks a line spans, 1 to 16: more (or fewer) is drawn at the nearest and said. */
+const ranksOf = ({ problems }: Known, what: string, { element: { length }, key }: Row<Line>) => {
+  const ranks = length === undefined ? undefined : Number.clamp(length, { minimum: 1, maximum: 16 })
+  if (ranks !== length) {
+    problems.push(Problem.make("unhonored", `/${key}/length`, `${what} spans ${ranks} ranks, not ${length}`))
+  }
+  return ranks
+}
+
+const lineOf = (known: Known, words: Words | undefined) => (row: Row<Line>): ReadonlyArray<Kit.EdgeSpec> => {
+  const { element, id, key, own } = row
+  const what = `the ${words?.[0] ?? "line"} ${id}`
+  return Array.map(endsOf(known, what, row), (ends) => {
+    const length = ranksOf(known, what, row)
+    const base = { key, id, element, label: element.label, line: "solid", head: "arrow", tail: "none", length } as const
+    return { ...base, ...own, ...ends }
+  })
+}
+
+/** Each note as a node, in its part's group when notes stand `inside`, and a dotted line from it to its part. */
+const notesOf = ({ at, groups }: Known, notes: Titled["notes"] = [], inside = false) => {
+  const nodes: Array<Kit.NodeSpec> = []
+  const edges: Array<Kit.EdgeSpec> = []
+  for (const note of notes) {
     const key = `notes/${note.id}`
     const part = { key, id: note.id, element: note }
     const to = note.for === undefined ? undefined : at.get(note.for)
-    nodes.push({ ...part, label: note.text, shape: "note", group: t.notesInside ? groups.get(note.for) : undefined })
-    if (to) {
-      edges.push({ ...part, key: `${key}#for`, part: key, from: key, to, line: "dotted", head: "none", tail: "none" })
-    }
+    nodes.push({ ...part, label: note.text, shape: "note", group: inside ? groups.get(note.for) : undefined })
+    const lead = { key: `${key}#for`, part: key, from: key, line: "dotted", head: "none", tail: "none" } as const
+    if (to) edges.push({ ...part, ...lead, to })
   }
+  return { nodes, edges }
+}
+
+/** A model's spec for the kit, and its parts' own paint. */
+const read = <M extends Titled>(t: Table<M>, model: M) => {
+  const entries = Record.toEntries<string, Entry<unknown>>(t.draws(model))
+  const known = knownOf(entries)
+  const parts = partsOf(known)
+  const lines = Array.flatMap(entries, ([key, e]) => Array.flatMap(e.lines?.(key) ?? [], lineOf(known, e.words)))
+  const notes = notesOf(known, model.notes, t.notesInside)
   const leaves = (id: string) =>
     Array.some(
       entries,
       ([key, e]) =>
         Array.some([...(e.parts?.(key) ?? []), ...(e.lines?.(key) ?? [])], (r) => r.id === id || r.key === id)
     )
-  return { spec: { nodes, edges, groups: boxes, problems, leaves }, styles }
+  const nodes = [...parts.nodes, ...notes.nodes]
+  const edges = [...parts.edges, ...lines, ...notes.edges]
+  return { spec: { nodes, edges, groups: parts.boxes, problems: known.problems, leaves }, styles: parts.styles }
 }
 
 /** The alt text from the entries: what each counts, what they are in, and the first parts' names. */

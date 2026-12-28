@@ -4,33 +4,33 @@ canvas #ffffff #111418
 strong #202730 #dadee5
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
-hops/ANTC->PCTR Path 41.1 124.3 91.4 124.3 fill=none stroke=accent strokeWidth=6
-hops/PCTR->PITT Path 91.4 124.3 141.7 124.3 fill=none stroke=accent strokeWidth=6
-hops/PITT->NCON Path 141.7 124.3 192 124.3 fill=none stroke=accent strokeWidth=6
-hops/NCON->CONC Path 192 124.3 242.3 124.3 fill=none stroke=accent strokeWidth=6
-hops/CONC->PHIL Path 242.3 124.3 292.6 124.3 fill=none stroke=accent strokeWidth=6
-hops/PHIL->WCRK Path 292.6 124.3 342.9 124.3 fill=none stroke=accent strokeWidth=6
-hops/WCRK->LAFY Path 342.9 124.3 393.1 124.3 fill=none stroke=accent strokeWidth=6
-hops/LAFY->ORIN Path 393.1 124.3 443.4 124.3 fill=none stroke=accent strokeWidth=6
-hops/ORIN->ROCK Path 443.4 124.3 493.7 124.3 fill=none stroke=accent strokeWidth=6
-hops/ROCK->MCAR Path 493.7 124.3 544 124.3 fill=none stroke=accent strokeWidth=6
-hops/MCAR->19TH Path 544 124.3 594.3 124.3 fill=none stroke=accent strokeWidth=6
-hops/19TH->12TH Path 594.3 124.3 644.6 124.3 fill=none stroke=accent strokeWidth=6
-hops/12TH->WOAK Path 644.6 124.3 694.9 124.3 fill=none stroke=accent strokeWidth=6
-hops/WOAK->EMBR Path 694.9 124.3 745.1 124.3 fill=none stroke=accent strokeWidth=6
-hops/EMBR->MONT Path 745.1 124.3 795.4 124.3 fill=none stroke=accent strokeWidth=6
-hops/MONT->POWL Path 795.4 124.3 845.7 124.3 fill=none stroke=accent strokeWidth=6
-hops/POWL->CIVC Path 845.7 124.3 896 124.3 fill=none stroke=accent strokeWidth=6
-hops/CIVC->16TH Path 896 124.3 946.3 124.3 fill=none stroke=accent strokeWidth=6
-hops/16TH->24TH Path 946.3 124.3 996.6 124.3 fill=none stroke=accent strokeWidth=6
-hops/24TH->GLEN Path 996.6 124.3 1046.9 124.3 fill=none stroke=accent strokeWidth=6
-hops/GLEN->BALB Path 1046.9 124.3 1097.1 124.3 fill=none stroke=accent strokeWidth=6
-hops/BALB->DALY Path 1097.1 124.3 1147.4 124.3 fill=none stroke=accent strokeWidth=6
-hops/DALY->COLM Path 1147.4 124.3 1197.7 124.3 fill=none stroke=accent strokeWidth=6
-hops/COLM->SSAN Path 1197.7 124.3 1248 124.3 fill=none stroke=accent strokeWidth=6
-hops/SSAN->SBRN Path 1248 124.3 1298.3 124.3 fill=none stroke=accent strokeWidth=6
-hops/SBRN->SFIA Path 1298.3 124.3 1348.6 124.3 fill=none stroke=accent strokeWidth=6
-hops/SFIA->MLBR Path 1348.6 124.3 1398.9 124.3 fill=none stroke=accent strokeWidth=6
+hops/ANTC->PCTR Path 41.1 124.3 57.9 124.3 74.7 124.3 91.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/PCTR->PITT Path 91.4 124.3 108.2 124.3 125 124.3 141.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/PITT->NCON Path 141.7 124.3 158.5 124.3 175.2 124.3 192 124.3 fill=none stroke=accent strokeWidth=6
+hops/NCON->CONC Path 192 124.3 208.8 124.3 225.5 124.3 242.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/CONC->PHIL Path 242.3 124.3 259 124.3 275.8 124.3 292.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/PHIL->WCRK Path 292.6 124.3 309.3 124.3 326.1 124.3 342.9 124.3 fill=none stroke=accent strokeWidth=6
+hops/WCRK->LAFY Path 342.9 124.3 359.6 124.3 376.4 124.3 393.1 124.3 fill=none stroke=accent strokeWidth=6
+hops/LAFY->ORIN Path 393.1 124.3 409.9 124.3 426.7 124.3 443.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/ORIN->ROCK Path 443.4 124.3 460.2 124.3 477 124.3 493.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/ROCK->MCAR Path 493.7 124.3 510.5 124.3 527.2 124.3 544 124.3 fill=none stroke=accent strokeWidth=6
+hops/MCAR->19TH Path 544 124.3 560.8 124.3 577.5 124.3 594.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/19TH->12TH Path 594.3 124.3 611 124.3 627.8 124.3 644.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/12TH->WOAK Path 644.6 124.3 661.3 124.3 678.1 124.3 694.9 124.3 fill=none stroke=accent strokeWidth=6
+hops/WOAK->EMBR Path 694.9 124.3 711.6 124.3 728.4 124.3 745.1 124.3 fill=none stroke=accent strokeWidth=6
+hops/EMBR->MONT Path 745.1 124.3 761.9 124.3 778.7 124.3 795.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/MONT->POWL Path 795.4 124.3 812.2 124.3 829 124.3 845.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/POWL->CIVC Path 845.7 124.3 862.5 124.3 879.2 124.3 896 124.3 fill=none stroke=accent strokeWidth=6
+hops/CIVC->16TH Path 896 124.3 912.8 124.3 929.5 124.3 946.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/16TH->24TH Path 946.3 124.3 963 124.3 979.8 124.3 996.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/24TH->GLEN Path 996.6 124.3 1013.3 124.3 1030.1 124.3 1046.9 124.3 fill=none stroke=accent strokeWidth=6
+hops/GLEN->BALB Path 1046.9 124.3 1063.6 124.3 1080.4 124.3 1097.1 124.3 fill=none stroke=accent strokeWidth=6
+hops/BALB->DALY Path 1097.1 124.3 1113.9 124.3 1130.7 124.3 1147.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/DALY->COLM Path 1147.4 124.3 1164.2 124.3 1181 124.3 1197.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/COLM->SSAN Path 1197.7 124.3 1214.5 124.3 1231.2 124.3 1248 124.3 fill=none stroke=accent strokeWidth=6
+hops/SSAN->SBRN Path 1248 124.3 1264.8 124.3 1281.5 124.3 1298.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/SBRN->SFIA Path 1298.3 124.3 1315 124.3 1331.8 124.3 1348.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/SFIA->MLBR Path 1348.6 124.3 1365.3 124.3 1382.1 124.3 1398.9 124.3 fill=none stroke=accent strokeWidth=6
 stops/ANTC Ellipse 41.1 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
 stops/ANTC:name Text 41.1 105.3 middle "Antioch" widths=50.2 font=14/400 "Geist ED" fill=text
 stops/PCTR Ellipse 91.4 124.3 6 6 fill=canvas stroke=accent strokeWidth=3

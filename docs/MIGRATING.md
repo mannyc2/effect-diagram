@@ -56,6 +56,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 - **A line to a part that is not there** is reported with that part's id: "the edge a->x names x, which is no part". A
   block diagram's is at the end of the edge (`/edges/a->x/to`), as in the other graph types, where it was at the edge
   (`/edges/a->x`).
+- **A path with no segment is reported**, `omitted` at its part: an outline is a start and then three points a segment,
+  so one given a line's two ends draws nothing. `Scene.polyline` makes an outline through points.
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
   the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
   It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,

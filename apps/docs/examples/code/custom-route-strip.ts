@@ -76,7 +76,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
       id: part,
       part,
       role: "edge",
-      outline: Scene.cubicOutline([{ points: across ? [a, axis, b, axis] : [axis, a, axis, b], closed: false }]),
+      outline: Scene.polyline(Array.map([a, b], (c) => (across ? { x: c, y: axis } : { x: axis, y: c }))),
       paint: { stroke: "accent", strokeWidth: 6 }
     })
   }

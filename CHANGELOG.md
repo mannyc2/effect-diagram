@@ -30,7 +30,10 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A layout solver is handed the graph an engine gets, and answers as an engine does.** `Solver.Request` is a
   `Layout.Graph` with a `kind` and its `spacing`, and `Solver.Placed` is `Layout.Placed`, for `LayoutRequest`, `LayoutNode`,
   `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
-  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours.
+  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours,
+  and no longer of one that the solver honours where only the built-in engine of that name does not.
+  An answer with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's
+  name.
   Drawings under ELK change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
   `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page
@@ -172,9 +175,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - An xychart's longest axis label was cut at the drawing's edge.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.
+- In `Layout.visualGraph` a label on a straight line, as the `grid`, `manual` and `stress` engines draw most, lay on the
+  border of the part its line goes to. It is at the middle of the line.
 - Under ELK a line's label was put in the drawing's corner, with no room for it between the parts, and ELK was not told
   how far apart lines go. A line that ends at a group, with a side asked for that end (as every line of an architecture
   diagram has), failed the whole drawing.
+- Under ELK the `width` and `height` that a solve of a tree gives reach as far as its groups do. They could end short of
+  one. A draw took its size from what it drew, as it does now.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
 - **A label beside a clipped shape keeps its colour.** The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground: `Scene.legible` painted white words on a white canvas, and `Scene.lint` said they

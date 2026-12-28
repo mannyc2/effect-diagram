@@ -312,6 +312,7 @@ What to know when you write one:
 - `x` and `y` are the middles of the nodes, where a `box` had its corner. `groups` has four numbers for each group: its
   corner, its width and its height. The solver above gives its groups no box.
 - A node or a group with no place, or one that is no number, fails the draw with a `LayoutError`, `Unresolved` at its id.
+  So does a route of another length than the next point says, and a `width` or a `height` that is no number.
 - A route of several stretches has six more numbers for each. One left empty is a line not drawn, and is said to be left out.
 - A label with no place of its own is `NaN`, twice, not 0: it is then put on its line. `labels` may be left out whole.
 - `honours` names the rules the solver keeps. A draw tells the author of each rule of theirs that is not in it, unless the
@@ -338,11 +339,13 @@ const mine: Layer.Layer<Solver.Solver> = Layout.layerEngine(Layout.engine({ name
 
 **Drawings under ELK change.** A group has its padding and its caption's room. A line that ELK gives no way (in a tree, a
 stress layout or a grid) is drawn all the same, and one that ends at a group with a side asked for no longer fails the whole
-drawing: ELK brings it to the group by the side it likes, and that is said. A line's label has room between the parts, and
-ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block
-or a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than
-`Port`, `Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one
-part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.
+drawing: ELK brings it to the group by the side it likes, and that is said. Nor does a line between a part and a group round
+it, which ELK takes in no layout but a layered one: it goes straight to the near border. A line's label has room between the
+parts, and ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block or
+a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than `Port`,
+`Size` and `Nudge`, a `Port` whose side a line does not take, and a line asked to be longer than its ends need. Among 836
+drawings of all types, those with one part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28
+to none.
 
 ### Mermaid
 

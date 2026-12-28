@@ -238,6 +238,11 @@ export interface EngineMeta {
    * other placing the parts. So a solver stands in for the engine inside, never for what is made over it.
    */
   readonly over?: ((meet: (inner: Engine) => Engine) => Engine) | undefined
+  /**
+   * A solver stands in for it, so which rules are honoured is known once a graph is placed, and said then by whoever
+   * placed it: `Layout.pick` says nothing of them.
+   */
+  readonly solved?: boolean | undefined
 }
 
 /** What every engine says of itself. */
@@ -282,6 +287,8 @@ export interface Solve {
   (request: Request): Effect.Effect<Placed, LayoutError>
   /** Which requests the built-in engines in process place here (`true`, all): a draw runs those engines itself. */
   readonly builtin?: true | ((request: Request) => boolean) | undefined
+  /** The rules honoured for a request, where that depends on it (`Layout.route`); absent, `Capabilities.honours`. */
+  readonly honours?: ((request: Request) => ReadonlySet<Tag>) | undefined
 }
 
 /**

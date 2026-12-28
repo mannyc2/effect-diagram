@@ -70,7 +70,8 @@ export const quality = (graph: Layout.Graph, placed: Placed) => {
 
 /**
  * The engine to run, from the settings, then the type's default. Unknown names and rules the chosen engine does
- * not honour come back as problems whose fix names an engine that does; a group's own engine is chosen the same way.
+ * not honour come back as problems whose fix names an engine that does, unless a solver stands in for it
+ * (`EngineMeta.solved`); a group's own engine is chosen the same way.
  */
 export const pick = (
   available: ReadonlyArray<Engine>,
@@ -93,7 +94,8 @@ export const pick = (
       const msg = `no engine named ${r.engine} is available for group ${r.group}`
       problems.push(unknownEngine(`${at}/engine`, msg, names, engine.name))
     }
-    if (!engine.honors.includes(r._tag) && !isAlways(r)) problems.push(unhonored(r, at, engine, available))
+    const known = engine.meta?.solved !== true
+    if (known && !engine.honors.includes(r._tag) && !isAlways(r)) problems.push(unhonored(r, at, engine, available))
   })
   return { engine, problems }
 }

@@ -15,7 +15,6 @@ import type * as Patch from "effect-diagram/Patch"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -25,17 +24,17 @@ import * as Boards from "../../../board/src/internal/board/board.ts"
 const { InteractionLaws } = Testing
 
 /** The patch that makes `model` into `next`: none when they are the same. */
-const towards = (model: FlowModel, next: FlowModel): Option.Option<Patch.Patch> =>
+const towards = (model: Flowchart, next: Flowchart): Option.Option<Patch.Patch> =>
   Option.liftPredicate(Flowchart.differ.diff(model, next), Array.isReadonlyArrayNonEmpty)
 
 /** The first node's label, where it has one. */
-const firstLabel = (model: FlowModel) => Option.flatMap(Array.head(model.nodes), (n) => Option.fromUndefinedOr(n.label))
+const firstLabel = (model: Flowchart) => Option.flatMap(Array.head(model.nodes), (n) => Option.fromUndefinedOr(n.label))
 
 const FIRST = { collection: "nodes", id: "write" }
 const TITLE = { collection: "model", id: "title" }
 
 /** The first node's label is written in capitals. */
-const capitals: Board.Binding<FlowModel> = {
+const capitals: Board.Binding<Flowchart> = {
   type: "capitals",
   from: FIRST,
   to: FIRST,
@@ -48,7 +47,7 @@ const capitals: Board.Binding<FlowModel> = {
 }
 
 /** The title is the first node's label. */
-const titled: Board.Binding<FlowModel> = {
+const titled: Board.Binding<Flowchart> = {
   type: "titled",
   from: FIRST,
   to: TITLE,
@@ -57,11 +56,11 @@ const titled: Board.Binding<FlowModel> = {
 
 const bindings = [capitals, titled]
 
-const board: Testing.InteractionLaws.BoardMaker<FlowModel, Text.TextMetrics> = (model, options) =>
+const board: Testing.InteractionLaws.BoardMaker<Flowchart, Text.TextMetrics> = (model, options) =>
   Board.makeRecorded(Flowchart)(model, options)
 
 /** Broken: a board whose bindings react one round after an edit, not to a fixpoint. */
-const onceOnly: Testing.InteractionLaws.BoardMaker<FlowModel, Text.TextMetrics> = (model, options) =>
+const onceOnly: Testing.InteractionLaws.BoardMaker<Flowchart, Text.TextMetrics> = (model, options) =>
   Boards.makeRecorded(Flowchart, model, options, { rounds: 1 })
 
 /** Broken: at the list's end, the key below itself. */

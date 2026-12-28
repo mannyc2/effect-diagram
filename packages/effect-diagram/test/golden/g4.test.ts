@@ -47,7 +47,7 @@ import { TestHost } from "effect/ui/testing"
 
 // ── The program, as spec 08 writes it ─────────────────────────────────────────
 
-const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
+const keepEdgesAttached: Board.Binding<Flowchart.Flowchart> = {
   type: "edge-follows-node-delete",
   from: Flowchart.Flowchart.part("edges", "*"),
   to: Flowchart.Flowchart.part("nodes", "*"),
@@ -60,7 +60,7 @@ const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
   }
 }
 
-export const makeInteractiveBoard = (initial: Flowchart.Model_) =>
+export const makeInteractiveBoard = (initial: Flowchart.Flowchart) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Flowchart.Flowchart, initial, {
       target: DragTarget.make(Flowchart.Flowchart),
@@ -89,19 +89,19 @@ export const makeInteractiveBoard = (initial: Flowchart.Model_) =>
 
 // ── Its assertions ────────────────────────────────────────────────────────────
 
-const input: Flowchart.Model_ = {
+const input: Flowchart.Flowchart = {
   nodes: [{ id: "web", label: "Web" }, { id: "api", label: "API" }, { id: "db", label: "Postgres" }],
   edges: [{ id: "e1", from: "web", to: "api" }, { id: "e2", from: "api", to: "db" }]
 }
 
 /** The input with api's label "Gateway v2": what the program's batch leaves. */
-const batched: Flowchart.Model_ = {
+const batched: Flowchart.Flowchart = {
   ...input,
   nodes: [{ id: "web", label: "Web" }, { id: "api", label: "Gateway v2" }, { id: "db", label: "Postgres" }]
 }
 
 /** `batched` with db gone, and e2, which named it. */
-const withoutDb: Flowchart.Model_ = {
+const withoutDb: Flowchart.Flowchart = {
   nodes: [{ id: "web", label: "Web" }, { id: "api", label: "Gateway v2" }],
   edges: [{ id: "e1", from: "web", to: "api" }]
 }
@@ -122,7 +122,8 @@ const host = Layer.mergeAll(
   Text.layerBuiltin
 )
 
-const modelOf = (board: Board.Board<Flowchart.Model_>) => Effect.map(SubscriptionRef.get(board.state), (s) => s.model)
+const modelOf = (board: Board.Board<Flowchart.Flowchart>) =>
+  Effect.map(SubscriptionRef.get(board.state), (s) => s.model)
 
 /** A page with nothing in it but a view. */
 const page = (view: (h: Html.H<never>) => View.Content<never>) =>
@@ -137,7 +138,7 @@ const rejects = <A, E, R>(check: Effect.Effect<A, E, R>) =>
   Effect.map(Effect.exit(check), (exit) => expect(Exit.isFailure(exit)).toBe(true))
 
 /** The batch's check: api reads "Gateway v2" and nothing else moved; one undo gives back `start` exactly. */
-const batchThenUndo = (board: Board.Board<Flowchart.Model_>, start: Flowchart.Model_) =>
+const batchThenUndo = (board: Board.Board<Flowchart.Flowchart>, start: Flowchart.Flowchart) =>
   Effect.gen(function*() {
     expect(yield* modelOf(board)).toEqual(batched)
     yield* board.undo

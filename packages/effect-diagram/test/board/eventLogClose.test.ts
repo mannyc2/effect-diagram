@@ -47,7 +47,7 @@ const inMemory = Layer.merge(Layer.unwrap(Effect.map(EventJournal.makeMemory, lo
 
 const made = (replica: string) => Board.makeRecorded(Kanban.Kanban)(initial, { animate: false, replica })
 
-const named = (id: string, name: string) => (model: Kanban.Model_): Kanban.Model_ => ({
+const named = (id: string, name: string) => (model: Kanban.Kanban): Kanban.Kanban => ({
   ...model,
   cards: Array.map(model.cards, (c) => (c.id === id ? { ...c, name } : c))
 })
@@ -57,7 +57,7 @@ const EDITS = [named("a", "Draft the spec, twice"), named("d", "Ship v2")] as co
 const key = (s: string): Ordered.OrderKey => Ordered.OrderKey.make(s)
 
 /** `initial` with the two names, by hand: every other field as it was. */
-const renamed: Kanban.Model_ = {
+const renamed: Kanban.Kanban = {
   columns: [{ id: "todo", name: "Todo" }, { id: "doing", name: "Doing" }, { id: "done", name: "Done" }],
   cards: [
     { id: "a", name: "Draft the spec, twice", column: "todo", order: key("V") },

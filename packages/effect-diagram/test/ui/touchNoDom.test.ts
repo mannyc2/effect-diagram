@@ -18,7 +18,6 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
@@ -40,7 +39,7 @@ const corner = { x: 6, y: 166 }
 
 /** The kanban board in its view, the inputs the view gives it as `Down 2`, and what it holds. */
 const mounted = Effect.gen(function*() {
-  const recorded = yield* Board.makeRecorded(Kanban)(Kanban.guide.example as KanbanModel, { width: 640 })
+  const recorded = yield* Board.makeRecorded(Kanban)(Kanban.guide.example as Kanban, { width: 640 })
   const { adapter, given } = inputsOf(recorded.board)
   const t = yield* TestBoard.mount(recorded, BoardView.make(adapter))
   const told = () => Array.map(given, (g) => "pointer" in g ? `${g._tag} ${g.pointer}` : g._tag)

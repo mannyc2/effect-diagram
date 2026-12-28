@@ -62,6 +62,7 @@ const previewOf = (m: Memory, pointerSeq: number, epoch: number, scene: Scene.Sc
   epoch,
   matchId: m.shown === undefined ? "" : keyOf({ value: m.shown }),
   choice: shownOf(m),
+  label: "",
   shown: shownOf(m),
   continuous: false,
   scene,

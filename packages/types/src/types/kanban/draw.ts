@@ -100,7 +100,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, attempt) => {
     })
   })
   // The lanes reach into the margin.
-  return s.done(describe(model), { plot: [0, 0, right + 2 * g, bottom + 2 * g] })
+  return s.done({ plot: [0, 0, right + 2 * g, bottom + 2 * g] })
 }
 
 export const drawable: Diagram.Drawable<Kanban> = {

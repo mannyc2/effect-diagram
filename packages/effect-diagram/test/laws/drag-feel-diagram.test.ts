@@ -174,6 +174,7 @@ describe("a law reads the held line where the preview draws it", () => {
     epoch,
     matchId: shown.key,
     choice: Option.some(shown),
+    label: shown.label,
     shown: Option.some(shown),
     continuous: false,
     scene,

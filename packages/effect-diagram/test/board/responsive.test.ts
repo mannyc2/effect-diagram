@@ -21,14 +21,13 @@ import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { isText } from "../tags.ts"
 
-const model = Flowchart.guide.example as FlowModel
+const model = Flowchart.guide.example as Flowchart
 
 /** Write the model renamed, longer. */
 const RENAMED: Patch.Patch = [{ op: "replace", path: "/nodes/write/label", value: "Write the model down in full" }]
@@ -55,11 +54,10 @@ const read = (forms: ReadonlyArray<{ readonly from: number; readonly scene: Scen
 const sizes = (forms: ReturnType<typeof read>) => Array.map(forms, ([from, width, height]) => [from, width, height])
 
 /** The forms `Diagram.responsive` draws for a model in the board's look, as the answers read them. */
-const responsive = (board: Board.Board<FlowModel>, m: FlowModel) =>
+const responsive = (board: Board.Board<Flowchart>, m: Flowchart) =>
   Effect.gen(function*() {
     const { look } = yield* SubscriptionRef.get(board.state)
-    const all = yield* Diagram.responsive(Flowchart, m, { look, min: 320, max: 1440 })
-    return read(Array.map(all, (d) => ({ from: d.from, scene: d.drawn.scene })))
+    return read(yield* Diagram.responsive(Flowchart, m, { look, min: 320, max: 1440 }))
   })
 
 describe("a board given no width keeps its forms, drawn where its document changes", () => {

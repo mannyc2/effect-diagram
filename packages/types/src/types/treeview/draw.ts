@@ -60,8 +60,7 @@ const drawing: Diagram.Drawing<TreeView> = (model, attempt) => {
     model.entries,
     (e) => ({ label: e.name ?? e.id, shape: lit(e) ? "round" : "text" })
   )
-  const description = model.description ?? describe(model)
-  const spec = { type: "treeView", title: model.title, description, nodes, edges, groups: [] }
+  const spec = { type: "treeView", title: model.title, nodes, edges, groups: [] }
   const tight = { ...look, metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] as const } } }
   // Each entry's note as the room lays it out: wrapped after the widest name, no narrower than 8 em. A row is as tall
   // as its note, and at least 24 px across, to press (WCAG 2.5.8).

@@ -1,10 +1,13 @@
-# Migrating from 0.1.0-beta.0
+# Migrating
 
-0.1.0-beta.0 is the release before the rewrite (`main` at 9fed63dc, not on npm). The rewrite keeps its 33 diagram types
-and their Mermaid, and changes nearly everything around them: one package with an entry per module and per type, Effect
-4.2, models as Effect Schemas with parts and references, a look instead of themes, problems with 36 shared codes, and a
-command line whose verbs are the MCP server's. Each section below says what you wrote against 0.1.0-beta.0 and what you
-write now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this branch); the commands were run.
+What you wrote for an earlier version, and what to write now, the newest version first. Start at the one you have:
+
+| You have                     | Read                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| 3.0                          | ["4.0: a smaller library"](#40-a-smaller-library)                                       |
+| 2.0                          | ["3.0: one Effect pipeline"](#30-one-effect-pipeline), then 4.0                         |
+| 0.1.0-beta.1 or 0.1.0-beta.2 | ["2.0 release notes"](#20-release-notes), then 3.0 and 4.0                              |
+| 0.1.0-beta.0                 | ["From 0.1.0-beta.0"](#from-010-beta0) and what follows it to the end, then 3.0 and 4.0 |
 
 ## 4.0: a smaller library
 
@@ -36,7 +39,40 @@ application on 4.2.0 or 4.2.1 raises Effect first.
 | `Diagram.dragTarget`, `Diagram.generate`, `Diagram.moves`, `Diagram.valueSpec`                                                                                                                                                     | `DragTarget.make`, `generate`, `moves`, `valueSpec`, from `effect-diagram/DragTarget`                                               |
 | `Diagram.actor`, `Diagram.thesis`                                                                                                                                                                                                  | `Actor.make`, `Actor.thesis`, from `effect-diagram/Actor`                                                                           |
 
-`Diagram.Ranged`, `Diagram.Widths` and `Diagram.Salvaged` are new types.
+**A type and its model go by one name.** Import `Flowchart` once and use it for both: as a value it is the diagram type
+you hand to `Diagram.draw`, as a type it is the model. So it is in all 33 types, and with their parts: `Node` and `Edge`
+of `types/flowchart`, `Participant` of `types/sequence`. `Model_` is gone. The compiler suggests `Model` for it, which is
+the Schema: the type is `Flowchart`.
+
+```ts
+// 3.0
+import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
+const start: FlowModel = { nodes: [{ id: "a" }], edges: [] }
+
+// 4.0
+import type { Flowchart } from "effect-diagram/types/flowchart"
+const start: Flowchart = { nodes: [{ id: "a" }], edges: [] }
+```
+
+A file that draws it too writes `import { Flowchart }`. Nine names are not their path's: `types/architecture` has
+`ArchitectureDiagram`, and the others are `BlockDiagram`, `C4Diagram`, `ClassDiagram`, `ErDiagram`, `QuadrantChart`,
+`RequirementDiagram`, `StateDiagram` and `UseCaseDiagram`. `Block`, `Class`, `Requirement`, `State` and `UseCase` are
+one part of theirs.
+
+`Diagram.Ranged`, `Diagram.Widths`, `Diagram.Salvaged`, `Mermaid.Read` and `Mermaid.Written` are new types.
+
+A range of `Diagram.responsive` is a drawing with the width it starts from, which `Svg.responsive`, `Responsive` and
+`Figure` take as it is. Where code read `range.drawn.scene`, it reads `range.scene`. The options of `responsive` and of
+`Diagram.atWidths` take no `width`, since each draws at several.
+
+```ts
+// 3.0
+const ranges = yield * Diagram.responsive(Flowchart, model, { min: 320, max: 1200 })
+const svg = Svg.responsive(ranges.map((r) => ({ from: r.from, scene: r.drawn.scene })))
+
+// 4.0
+const svg = Svg.responsive(yield * Diagram.responsive(Flowchart, model, { min: 320, max: 1200 }))
+```
 
 `Diagram.Generated`, the drags that a type's or a page's `drag` is handed, has a new member that is always there,
 `valueSpec`. A `drag` that reads them, or spreads them (`{ ...generated, all }`), is written as before. A `Generated` you
@@ -56,6 +92,10 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 - **A line to a part that is not there** is reported with that part's id: "the edge a->x names x, which is no part". A
   block diagram's is at the end of the edge (`/edges/a->x/to`), as in the other graph types, where it was at the edge
   (`/edges/a->x`).
+- **A path with no segment is reported**, `omitted` at its part: an outline is a start and then three points a segment,
+  so one given a line's two ends draws nothing. `Scene.polyline` makes an outline through points.
+- **A drawing of a type of your own has an alt text** where it wrote none: its `describe`'s words, or general ones. So
+  its SVG has a `<desc>`, and a stored one changes.
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
   the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
   It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,
@@ -132,6 +172,13 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 - **A look's own fonts** are the ones its words are measured in: its monospace one (`metrics.mono`), and both of a
   model's own `look`. Boxes round such words change their size. Only the label font of the look a draw is given was asked
   for, and words in any other were measured in the bundled face.
+- **`FontFiles.layer(files)`** also gives `Text.TextMetrics`, so words are measured in the fonts they are drawn in:
+  `Layer.merge(Layers.render, FontFiles.layer(files))`. That took
+  `Layer.provideMerge(Text.layerTables, FontFiles.layer(files))`, which works as it did. Where you measure otherwise
+  (`Text.layerCanvas`), merge yours after it, since the later of two is taken. So give all your families in one call.
+  For TrueType or OpenType fonts that are no file, `FontFiles.layerBytes({ Inter: bytes })` needs no `FileSystem`. As
+  before, text is drawn in the family its look names, so name yours there too:
+  `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`.
 - **A staggered `Motion.reveal` or `Motion.hide`** is as long as it plays, its stagger with it. One placed by its own
   length (`Position.percent("self", ...)`) starts by the new one, and `Motion.stagger(clips, { lagRatio })` sets such
   clips further apart: for the old times give a smaller share, or `each` in ms. One on a selection (`{ role: "node" }`)
@@ -227,14 +274,14 @@ The library's own types draw as they did, but for these five things:
 ### Drawing a type of your own
 
 `kit/Sheet` holds what `kit/Order` and most of `kit/Chart` and `kit/Draw` did, once: `sheet(type, model, attempt, own)`
-measures words, gives pens for three layers, answers the author's rules, and `done(alt)` puts it all under the title and
+measures words, gives pens for three layers, answers the author's rules, and `done()` puts it all under the title and
 inside the margin. `kit/Table` writes a graph type as what each of its collections draws. The old helpers are gone.
 
 | 3.0                                                                                                                                            | 4.0                                                                                                                                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kit/Order`: `measurer`, `Measured`, `lineHeight`, `text`, `heading`                                                                           | `s.words(text, step, …)`, drawn by `s.text`; the title is the sheet's                                                                                                                                                               |
 | `kit/Order`: `boxOf`, `solve`, `boxesOf`, `Boxes`, `arrow`, `namer`                                                                            | `s.card`, `s.solve`, `s.arrow`, `s.keyed`                                                                                                                                                                                           |
-| `kit/Order`: `compose`, `scene`, `finish`; `kit/Chart`: `finish`; `kit/Draw`: `frameScene`, `heading`                                          | `s.done(alt, …)`, which sets the title over the drawing                                                                                                                                                                             |
+| `kit/Order`: `compose`, `scene`, `finish`; `kit/Chart`: `finish`; `kit/Draw`: `frameScene`, `heading`                                          | `s.done(…)`, which sets the title over the drawing                                                                                                                                                                                  |
 | `kit/Order`: `wideNarrow`, `runs`, `unused`, `pieces`                                                                                          | The same names in `kit/Sheet`                                                                                                                                                                                                       |
 | `kit/Chart`: `text`, `path`, `rect`, `line`, `circle`, `halo`, `Tags`, `At`; `kit/Draw`: `text`, `rect`, `path`, `circle`, `halo`, `arrowHead` | The sheet's pens: `s.rect`, `s.path`, `s.paths`, `s.circle`, `s.text` (`halo`), `s.arrow`                                                                                                                                           |
 | `kit/Draw`: `board`, `layered`, `Board`                                                                                                        | `s.under`, `s` itself and `s.over`                                                                                                                                                                                                  |
@@ -248,6 +295,16 @@ inside the margin. `kit/Table` writes a graph type as what each of its collectio
 | `kit/Graph`: `PreparedNode`, `PreparedEdge`, `PreparedGroup`, `PreparedPicture`, `PreparedNudge`                                               | Read off `Prepared`: `Prepared["nodes"][number]`, `Prepared["edges"][number]` and so on; a node's picture is its `picture`, `{ at, box, image }`, with `box` as `[x, y, width, height]` from the node's `spot` and none for a badge |
 | A type's `draw` module: `describe`, `drawing`, `forms`, `engines`, `lint`                                                                      | `drawable`, which every type has, holds them; a few types still give one apart                                                                                                                                                      |
 | packet's `rows` and pie's `wedge`, in their `draw` modules                                                                                     | Parts of their own drawing now. `kit/Chart`'s `arc` draws a wedge's rim                                                                                                                                                             |
+
+A drawing leaves its type, its title and its words to the draw, which takes them from the model's `title` and
+`description`, else the type's `describe`, else the model's parts. So `s.done` takes no alt text, a `kit/Graph` spec has
+no `description`, and a scene made by hand can leave all three blank. What a drawing does write is kept. `Type.drawing`
+called by itself gives no title, no words and the type `"empty"`. A blank `description` in a model counts as none.
+
+A diagram always has a `describe`, its own or the general one, so `Type.describe?.(model)` is `Type.describe(model)`:
+the type's words, where `Diagram.describe(Type, model)` takes the model's own first. Every draw now calls `describe`
+where the model has no `description`, an empty model included, so keep it quick. If it throws, the drawing has no words
+and says so (`omitted`, "the steps `describe` threw: …").
 
 New beside them: `kit/Sectioned` (cards in runs of sections, across or down), `kit/Tree`'s `engines` and `spec`, and
 `Layout.rounded`. A `kit/Graph` spec says with `leaves` which parts of the model its drawing leaves out, so that a rule
@@ -404,6 +461,10 @@ says what the text does not keep:
 - A difference is a `lossy` problem at the model's own path, and more of them are said. What Mermaid would refuse is an
   error: a class member with a brace, a state note with no text, a name that is a word of the grammar and takes no
   quotes.
+- `Mermaid.read(codecs)(text)` answers with the diagram that read the text, so `Diagram.draw(read.diagram, read.model)`
+  draws it, whichever of the types it was. Code looked the codec up again by the read's `type`. The model has its type,
+  one of those the codecs read. It was `unknown`. To tell which one it is, look at the model (`"nodes" in read.model`):
+  the read's `type` is any string to the compiler.
 - An option out of its range is refused with a warning, not capped. A line that does not read says "does not read: …;
   expected …".
 - `title` beats `accTitle`. `er` is read in any case. Every type that reads `#…;` codes takes the names and the
@@ -411,9 +472,11 @@ says what the text does not keep:
 - Items outside a section are written before the sections, and a title that a line cannot hold goes in front matter.
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
-- A `;` ends a line in every type. In a timeline it is part of the words, as Mermaid has it, and as in a state's label and
-  a class's member. A `%%` comment may end a line where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
+- A `;` may end a line in most types. It is part of the words in a timeline, a tree view and an Ishikawa diagram, in the
+  title of a pie, a radar, a cynefin or a Wardley map, in a state's label and in a class's member. A `%%` comment may end
+  the first line of any type, and a later one where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
   charts, git graph, kanban, packet, block, C4, architecture and radar.
+- A flowchart may stand on one line, `graph TD; a --> b; b --> c`, and a directive (`%%{init: ...}%%`) after a line's words.
 - An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
   left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
@@ -576,7 +639,52 @@ Code or styles that look for a copy by its name have to change:
 - **A `Figure`** asks the window of its own element for a `ResizeObserver`. In a browser that is the global one, as
   before. A test that gives a simulated page an observer of its own puts it on `document.defaultView`, which there need
   not be `globalThis`.
+- **A stage goes on a page as a board does**: `BoardView.make(stage, options)`. Before, a page over its own state turned
+  each pointer, touch, wheel and key into a `Stage.Input` itself, and drew the scene, the ring and the live region.
+
+  ```ts
+  // `stage` is what `Stage.make({ state, target })` gives; `view(h)` places it in a parent's view.
+  const view = BoardView.make(stage, { label: "Two shelves of books", plugins: [BoardView.plugins.zoomHud()] })
+  ```
+
+  A stage with no `A11y.Announcer` in context says its steps in its view's live region. It said nothing. `TestBoard`
+  drives a board's view only: test a stage by its `input`.
+- **A plugin that reads no model has no type argument.** `BoardView.BoardPlugin` fits a board of any model and a stage,
+  and so do the six in `BoardView.plugins`. One of your own that reads the model names the adapter it reads it from. Over
+  a board's, its body stays as it was:
+
+  ```ts
+  // 3.0
+  const count: BoardView.BoardPlugin<Model_> = { id: "count", toolbar: (h, adapter) => … }
+  BoardView.plugins.zoomHud<Model_>()
+
+  // 4.0
+  const count: BoardView.BoardPlugin<Board.ViewAdapter<Flowchart>> = { id: "count", toolbar: (h, adapter) => … }
+  BoardView.plugins.zoomHud()
+  ```
+
+  Over `Stage.ViewAdapter<Flowchart>` it fits a stage of that state too. `adapter.state` is no `SubscriptionRef` there:
+  read `adapter.state.value`. `BoardView.Options<M>` is `BoardView.Options<Board.ViewAdapter<M>>` likewise. An adapter
+  written by hand can give `tied`, the parts that stay lit beside a picked one; without it a pick dims nothing. It gives
+  no `pin`, which nothing read.
+- **A picked part keeps lit all that the model ties to it.** A box keeps its lines and its group; a group all that is in
+  it, with the lines between; a note what it is for; a topic its branch; a line its two ends. 3.0 went by the parts' keys
+  and missed some, as the ends of a line with an id of its own. `GraphView.tied` gives the same to a page of yours.
 - **A stage** shows a drag's previews while a slow `setState` still draws.
+- **A stage says where a drag would land.** `Drag.state(next, { label })` names a place, and the stage says it as the
+  drag shows it. It said only the target's own `labelOf`, so a place's label went unheard. The words are on each preview
+  as `Drag.Preview.label`, `""` for none. A preview built by hand gives one. Where a place and its target both have
+  words, the place's own are said; they were the target's. A place with neither is said in none, where its key was read.
+- **A part with nowhere to go is left alone.** On a stage, a part whose drag can only end where it began is picked up by
+  no press, and the keys pass it by, as on a board. Before, it was picked up and put back. The keys also pass a `vary` by
+  whose `step` (8 unless you give one) is past its constraints, since they can't move it. `Drag.varies(spec)` and
+  `Drag.reach(spec, target)` ask the same of a drag of your own.
+- **After a drop with the keys, the part dropped stays the keys' own**, so Space picks it up again. A stage forgot it.
+  Where the drop changes the part's key, as a move to another place in a list does, a stage's keys and a board's
+  selection are on its new key, the rest of the selection as it was. A board's stayed on the old one, which was by then
+  another part's.
+- **A `between`'s blend is said in the target's words** (`labelOf`), or in none. It was said as its states and their
+  shares.
 - **Less motion**, asked for in the middle of a character's drag, holds at once. It waited for the next drag.
 - `Session.rebase` on a drag that has ended lists the choices it held. The list was empty.
 - **A drag's modifier acts on what it is written round**, where `onDrop`, `during`, `withFloating`, `withSnapRadius` and
@@ -726,6 +834,8 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - `Diagram.draw(type, model)` with a model typed `any`, as `JSON.parse` gives it, was taken for the call that waits for
   its diagram: its type was a function. So were `check`, `problems`, `salvage`, `drawTotal`, `drawUnknown` and
   `Board.make`.
+- A line with an id of its own, picked or pinned on a board, was drawn with its two boxes faint, and a box with its line
+  faint. So was a sequence's participant with its messages.
 - `Mermaid.write` never ended on a block diagram with a group that has no id. Six of the docs' own texts were written in
   a form Mermaid refuses.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
@@ -835,10 +945,10 @@ id. A worker that fails as a thread is still dropped and replaced. `PoolSample`'
 
 ## 2.0 release notes
 
-2.0 is the rewrite's first release. The rest of this file maps 0.1.0-beta.0 onto it; this section is what the betas of
-the rewrite (0.1.0-beta.1 and 0.1.0-beta.2) did not have, and what changed since them. The guides show each piece
-whole, in code that the repository's tests run (`apps/docs/guides`, built into the docs site), and each guide's
-entry point, which provides its services, is `apps/docs/examples/code/guide-<guide>.ts`.
+2.0 is the rewrite's first release. ["From 0.1.0-beta.0"](#from-010-beta0) maps the release before it onto it; this
+section is what the betas of the rewrite (0.1.0-beta.1 and 0.1.0-beta.2) did not have, and what changed since them. The
+guides show each piece whole, in code that the repository's tests run (`apps/docs/guides`, built into the docs site),
+and each guide's entry point, which provides its services, is `apps/docs/examples/code/guide-<guide>.ts`.
 
 **Breaking changes are in one place:** ["Breaking changes"](#breaking-changes) below, two tables. The root
 [CHANGELOG.md](../CHANGELOG.md) is this section in short.
@@ -924,7 +1034,7 @@ earlier build of 2.0, or an earlier copy of these docs, has to change.
 | `PngError` with a `reason`                                                                                                                | `PngError` with a `reason` and the `cause`, which a rasterizer of one's own passes on                                                                                                                                                                                                                                                                    |
 | a program provides `Text.layerBuiltin`, a rasterizer and a solver apiece                                                                  | `Layers.headless` or `Layers.render` provides the set; each service is still its own layer to swap                                                                                                                                                                                                                                                       |
 | `Motion.between`, `Motion.curve`, `Motion.spring`, `Motion.lerp`, `Motion.mixMarks`                                                       | `Transition.between`, `Curve.fromSpec`, `Spring.channel`, `Morph.between` and `Morph.blend`, with no aliases left: the table under ["From 0.1.0-beta.2"](#from-010-beta2-curves-springs-blends-and-transitions-are-morphs)                                                                                                                               |
-| `Figure(h, diagram, model, options)` from `effect-diagram/ui`, which drew as it was read                                                  | `Figure(h, forms, options?)`: draw the forms in your own Effect (`Diagram.responsive(type, model, { min, max })`) and pass each as `{ from, scene }`; the view runs no Effect                                                                                                                                                                            |
+| `Figure(h, diagram, model, options)` from `effect-diagram/ui`, which drew as it was read                                                  | `Figure(h, forms, options?)`: draw the forms in your own Effect (`Diagram.responsive(type, model, { min, max })`) and pass them as they are; the view runs no Effect                                                                                                                                                                                     |
 | a negative or `NaN` duration given as a number, which morph and motion clamped                                                            | every duration is checked as its text form is: a clip is finite and at least 0, an offset finite, and only a loop lasts `Infinity`. The plain functions that take a `Duration.Input` (`Transition.between`, `Motion`'s clips and positions, a `Player`'s seek) throw `InvalidDuration` (`not a clip duration: -1`); `Units.millis` answers it as a value |
 | `Drag.solve` and `Drag.targetOf` failing with motion's `Script.Unreachable`; `@effect-diagram/drag` depending on `@effect-diagram/motion` | they fail with `Drag.Unreachable` (`{ reason }`); drag depends on scene and morph alone                                                                                                                                                                                                                                                                  |
 | `BoardView.plugins.copy(png)` in any browser with a clipboard                                                                             | it needs ES2024's `Promise.withResolvers` (Chrome 119, Firefox 121, Safari 17.4); in an older browser the live region says the picture could not be copied, and nothing throws                                                                                                                                                                           |
@@ -957,6 +1067,15 @@ const view = BoardView(h, board, { label: "Signup flow", zoom })
 import * as BoardView from "effect-diagram/BoardView"
 const view = BoardView.make(board, { label: "Signup flow", plugins: [BoardView.plugins.zoomHud()] })(h)
 ```
+
+## From 0.1.0-beta.0
+
+0.1.0-beta.0 is the release before the rewrite (`main` at 9fed63dc, not on npm). The rewrite keeps its 33 diagram types
+and their Mermaid, and changes nearly everything around them: one package with an entry per module and per type, Effect
+4.2, models as Effect Schemas with parts and references, a look instead of themes, problems with 36 shared codes, and a
+command line whose verbs are the MCP server's. Each section from here to the end says what you wrote against
+0.1.0-beta.0 and what you write now. Every claim was checked in both trees when the rewrite was done, and the commands
+were run.
 
 ## Install and support
 
@@ -1548,7 +1667,7 @@ sankey (nodes and links), quadrant and xychart's bars take a rule's `stroke` as 
 ## The lint plugin
 
 `effect-diagram/lint` (an oxlint plugin through `effect-oxlint` that checked a `Flowchart.make({...})` literal as you
-typed) is gone, with its peer. A model literal is typed by its Schema (`import type { Model_ } from
+typed) is gone, with its peer. A model literal is typed by its Schema (`import type { Flowchart } from
 "effect-diagram/types/flowchart"`), so TypeScript flags a wrong field as you type, and the checks the plugin ran are
 `Diagram.check(Flowchart)` in code and `effect-diagram check` on a file.
 

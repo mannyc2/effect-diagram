@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Pie as Model_ } from "./model.ts"
+
+/** The model `Pie` draws. */
+export type Pie = typeof Model.Type
 
 export const Pie = /*#__PURE__*/ Diagram.define(Model, drawable, {
   codes: [

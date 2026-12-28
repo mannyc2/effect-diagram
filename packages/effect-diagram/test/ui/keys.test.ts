@@ -11,7 +11,6 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
@@ -22,7 +21,7 @@ import { TestHost } from "effect/ui/testing"
 import { inputsOf } from "./inputs.ts"
 
 /** A plugin that takes Control or Command with `c`, and lays over the board fields and what is none. */
-const pluginOf = (heard: Array<string>): BoardView.BoardPlugin<KanbanModel> => ({
+const pluginOf = (heard: Array<string>): BoardView.BoardPlugin => ({
   id: "says",
   chord: (key) => key === "c" ? Effect.succeed("Said.") : undefined,
   overlay: (h) =>
@@ -41,13 +40,13 @@ const pluginOf = (heard: Array<string>): BoardView.BoardPlugin<KanbanModel> => (
 })
 
 const boardOf = (width: number) =>
-  Effect.map(Board.make(Kanban, Kanban.guide.example as KanbanModel, { width }), (board) => inputsOf(board))
+  Effect.map(Board.make(Kanban, Kanban.guide.example as Kanban, { width }), (board) => inputsOf(board))
 
 /**
  * The kanban's board in a page that listens for keys around it, with `within` over it: `press` gives what became of a
  * key, and who heard it.
  */
-const shown = Effect.fnUntraced(function*(within?: BoardView.BoardPlugin<KanbanModel>["overlay"]) {
+const shown = Effect.fnUntraced(function*(within?: BoardView.BoardPlugin["overlay"]) {
   const { adapter, given } = yield* boardOf(640)
   const heard: Array<string> = []
   const plugins = [pluginOf(heard), { id: "within", overlay: within }]

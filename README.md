@@ -8,8 +8,8 @@ The same verbs answer on the command line and as an MCP server.
 ## Install
 
 ```sh
-bun add effect-diagram@beta effect
-bun add @resvg/resvg-wasm          # only to write PNGs
+bun add effect-diagram effect
+bun add @resvg/resvg-wasm @effect/platform-bun   # only to write PNGs (on Node, @effect/platform-node)
 ```
 
 `effect` (~4.2.2) is a peer dependency. `effect-diagram` re-exports the `@effect-diagram/*` packages, one per part
@@ -42,14 +42,39 @@ export const pets = Diagram.draw(Pie, {
 // Effect.runPromise(pets).then(({ svg }) => console.log(svg))
 ```
 
-`bench/test/readme.test.ts` runs this file in the repository's tests.
+A PNG needs a rasterizer, and the host's files for its fonts:
+
+<!-- first PNG: bench/fixtures/first-png.ts -->
+
+```ts
+import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Layers from "effect-diagram/Layers"
+import * as Png from "effect-diagram/Png"
+import { Pie } from "effect-diagram/types/pie"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+
+// A pie as a PNG: `Layers.render` measures it and rasterizes it, and reads its fonts through the host's files.
+export const petsPng = Diagram.draw(Pie, {
+  title: "Pets adopted",
+  slices: [{ label: "Dogs", value: 386 }, { label: "Cats", value: 85 }, { label: "Rats", value: 15 }]
+}).pipe(
+  Effect.flatMap(({ scene }) => Png.write(scene)),
+  Effect.provide(Layer.provide(Layers.render, BunServices.layer))
+)
+
+// Effect.runPromise(petsPng).then((png) => Bun.write("pets.png", png))
+```
+
+`bench/test/readme.test.ts` runs both files in the repository's tests.
 
 A drawing is an Effect, and what it needs is in its type. `Text.layerBuiltin` above is the one service a draw asks
 for. `effect-diagram/Layers` provides the usual sets in one line: `Effect.provide(Layers.headless)` for the measure,
 the fonts and the layout engines anywhere, `Layers.render` with a PNG rasterizer on a host, `Layers.browser` on a
 page and `Layers.test` in a test.
 
-## What is in 2.0
+## Beyond diagrams
 
 Beyond the 33 types, the same pieces build things that are no diagram:
 
@@ -89,7 +114,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Video`             | `Video.encode` over a swappable `Video.Encoder` service, plus `layerFfmpeg`, `layerFfmpegAt`, and `layerFfmpegFirst` (spawning `ffmpeg` via Effect's `ChildProcessSpawner`)     |
 | `effect-diagram/Assets`            | pictures for the writers that carry them: an `Assets` service from files (`layerFiles`), memory (`layerMemory`) or the web (`layerHttp`)                                        |
 | `effect-diagram/Text`              | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                                                                     |
-| `effect-diagram/FontFiles`         | a host's font files read with `FileSystem`, for measuring and for embedding                                                                                                     |
+| `effect-diagram/FontFiles`         | a host's own fonts, from files or bytes, for measuring and for embedding                                                                                                        |
 | `effect-diagram/Look`              | palette, metrics and rules: `standard`, `print`, `contrast`, `mermaid`, `merge`, `audit`                                                                                        |
 | `effect-diagram/Color`             | colours as CSS writes them: read, compared by WCAG contrast, made in OKLCH, washed onto a canvas                                                                                |
 | `effect-diagram/Geometry`          | plain 2D geometry: affine maps, cubic chains, SVG path data, boxes, rays and line-end markers, for hot loops                                                                    |
@@ -119,17 +144,17 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/kit/Tree`          | items that name their parent, as a tree's children by parent (`kidsOf`)                                                                                                         |
 | `effect-diagram/kit/Grid`          | parts in rows and columns for the manual engine, as block and C4 place them                                                                                                     |
 | `effect-diagram/Data`              | JSON, JSON5, JSONC, YAML and TOML models, CSV rows, the line form, and checks of any model                                                                                      |
-| `effect-diagram/GraphView`         | any model as an `effect/Graph`, for graph algorithms over its parts                                                                                                             |
+| `effect-diagram/GraphView`         | any model as an `effect/Graph`, for graph algorithms over its parts, and what a part is tied to                                                                                 |
 | `effect-diagram/Digest`            | short stable names for strings: an SVG's class names and id prefix, an agent's references                                                                                       |
 | `effect-diagram/Observe`           | what the library says of its own work, when asked: events, spans and metrics, kept, read and exported                                                                           |
 | `effect-diagram/Drag`              | one drag algebra over any state: `target`, the states a drag reaches and how the pointer is matched to them                                                                     |
 | `effect-diagram/DragTarget`        | any type as the target of a drag or a board: `make`, `generate`, `moves`, `valueSpec`                                                                                           |
-| `effect-diagram/Stage`             | the runtime of a drag target on a page: its state, scene, camera and inputs                                                                                                     |
+| `effect-diagram/Stage`             | the runtime of a drag target on a page: its state, scene, camera and inputs; `BoardView.make` shows it                                                                          |
 | `effect-diagram/ToolState`         | a tool as a statechart, run beside a stage's or a board's own input (`tools`)                                                                                                   |
 | `effect-diagram/DragTesting`       | the feel laws over any drag target, with no browser: `feel`                                                                                                                     |
 | `effect-diagram/Board`             | a live diagram session, headless: inputs, edits, undo, batches, bindings, events and frames                                                                                     |
 | `effect-diagram/Board/EventLog`    | boards on several machines kept in step over Effect's event log: `layer`, `sync`, `events`, `compact`                                                                           |
-| `effect-diagram/BoardView`         | a live board's Effect UI view, `make`, with open `plugins`: a zoom HUD, a minimap, snap guides, a build, cards, copy                                                            |
+| `effect-diagram/BoardView`         | the Effect UI view of a live board or a stage, `make`, with open `plugins`: a zoom HUD, a minimap, snap guides, a build, cards, copy                                            |
 | `effect-diagram/A11y`              | what a board or a stage says aloud: an `Announcer` a host provides, a page's live regions or a test's recorder                                                                  |
 | `effect-diagram/Motion`            | seekable timelines, as steps or a generator (`gen`): presets, staggers, cameras, fixed frames and their audit                                                                   |
 | `effect-diagram/Signal`            | values over time, pure and seekable: numbers, points, colours, keyframes and paths, each taking a curve by name, as data or as a `Curve`                                        |
@@ -161,12 +186,12 @@ The `effect-diagram` command is the package `effect-diagram-cli`, on Bun. A diag
 (`{ "type": ..., "model": ... }`), Mermaid or the line form.
 
 ```sh
-bun add -d effect-diagram-cli@beta effect                  # or, not installed: bunx -p effect-diagram-cli effect-diagram
-bunx effect-diagram guide --need "who approves a refund"   # which type fits
+bun add -d effect-diagram-cli effect                       # or, not installed: bunx -p effect-diagram-cli effect-diagram
+bunx effect-diagram guide --need "the steps of a refund"   # which type fits
 bunx effect-diagram guide --type flowchart                 # its JSON Schema, an example and its codes
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error
 bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as scene, parts or words, --width, --widths
-bunx effect-diagram edit flow.mmd --lines 'b "Ship it"' --write
+bunx effect-diagram edit flow.mmd --lines 'b "Ship it"' --write   # the line is all of part b, its shape too
 bunx effect-diagram diff before.mmd after.mmd
 bunx effect-diagram moves board.mmd --part t1              # a kanban card: into each other column
 bunx effect-diagram types --skill .claude/skills/diagrams  # the Agent Skill for the types served
@@ -196,7 +221,7 @@ checks against the built package drops both.) Most option and model types (`Scen
 name; those files ship, so an editor's go-to-definition lands on their fields there (`Scene`'s:
 `node_modules/@effect-diagram/scene/dist/internal/scene/sceneTypes.d.ts`).
 
-The 2.0 release notes, and moving from the betas or from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md), in
+The release notes, and what to change when you move from an earlier version: [docs/MIGRATING.md](docs/MIGRATING.md), in
 short in [CHANGELOG.md](CHANGELOG.md). Releasing: [RELEASING.md](RELEASING.md).
 
 ## Developing

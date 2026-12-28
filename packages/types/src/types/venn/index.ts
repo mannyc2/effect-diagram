@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Venn as Model_ } from "./model.ts"
+
+/** The model `Venn` draws. */
+export type Venn = typeof Model.Type
 
 export const Venn = /*#__PURE__*/ Diagram.define(Model, drawable, {
   // dprint-ignore: a table, one row per code

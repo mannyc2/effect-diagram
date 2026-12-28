@@ -224,7 +224,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, attempt) => {
     const where = `${off.length === 1 ? "its slice" : "their slices"}; it is in the legend`
     s.say("moved-label", "/slices", `the share of ${Array.join(off, ", ")} does not fit on ${where}`, { related: off })
   }
-  return s.done(describe(model), { gap: s.gap("pie", "title", 6 * g), least, points: { center: { x: cx, y: cy } } })
+  return s.done({ gap: s.gap("pie", "title", 6 * g), least, points: { center: { x: cx, y: cy } } })
 }
 
 export const drawable: Diagram.Drawable<Pie> = {

@@ -101,8 +101,6 @@ export interface Spec {
   readonly type: string
   /** The title, drawn above. */
   readonly title: string | undefined
-  /** The drawing's description, for those who cannot see it. */
-  readonly description: string
   /** The nodes. */
   readonly nodes: ReadonlyArray<NodeSpec>
   /** The lines. */

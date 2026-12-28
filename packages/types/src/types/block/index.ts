@@ -19,7 +19,9 @@ import { drawable, unmarked } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { BlockDiagram as Model_ } from "./model.ts"
+
+/** The model `BlockDiagram` draws. */
+export type BlockDiagram = typeof Model.Type
 
 export const BlockDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
   unmarked,

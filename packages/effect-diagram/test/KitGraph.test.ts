@@ -41,7 +41,6 @@ const Album: Diagram.Drawable<Album> = {
     Kit.draw({
       type: "album",
       title: undefined,
-      description: "People and their photos.",
       nodes: Array.map(album.people, (p) => ({
         key: `people/${p.id}`,
         id: p.id,

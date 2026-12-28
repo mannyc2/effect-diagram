@@ -29,10 +29,8 @@ import { Cynefin } from "effect-diagram/types/cynefin"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Journey } from "effect-diagram/types/journey"
 import { Pie } from "effect-diagram/types/pie"
-import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import { RequirementDiagram } from "effect-diagram/types/requirement"
-import type { Model_ as RequirementModel } from "effect-diagram/types/requirement"
 import { Swimlane } from "effect-diagram/types/swimlane"
 import { Venn } from "effect-diagram/types/venn"
 import { Wardley } from "effect-diagram/types/wardley"
@@ -169,7 +167,7 @@ describe("the soak's first failures, each at its cause", () => {
         const model = { showData: true, slices: [{ label: "a", value: 1e100 }, { label: "b", value: 2e102 }] }
         const nudge: Layout.Rule = { _tag: "Nudge", targets: ["slices/a"], dx: 2, dy: 1 }
         const plain = (yield* Diagram.drawTotal(Pie, model)).scene
-        const ruled: PieModel = { ...model, layout: { rules: [nudge] } }
+        const ruled: Pie = { ...model, layout: { rules: [nudge] } }
         const nudged = (yield* Diagram.drawTotal(Pie, ruled)).scene
         const at = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
         const moved = (id: string) => [at(nudged, id).x - at(plain, id).x, at(nudged, id).y - at(plain, id).y] as const
@@ -211,7 +209,7 @@ describe("the soak's first failures, each at its cause", () => {
         // the 16 px margin, so it ends at 16 + 154 = 170. The rank's band is the wider card's.
         const xs = (at: "start" | "center" | "end") =>
           Effect.gen(function*() {
-            const model: RequirementModel = {
+            const model: RequirementDiagram = {
               layout: {
                 direction: "RL",
                 rules: [{ _tag: "Align", targets: {}, axis: "x", at }]

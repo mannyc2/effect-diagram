@@ -92,7 +92,7 @@ const times = (events: ReadonlyArray<BoardEventLog.DiagramEvent>) =>
   Array.map(events, (e) => `${e.payload.hlc.replicaId}${e.payload.hlc.logical}`)
 
 /** Waits, at most 200 turns, till both boards' models are `model`. */
-const both = (a: Board.Recorded<Kanban.Model_>, b: Board.Recorded<Kanban.Model_>, model: Kanban.Model_) =>
+const both = (a: Board.Recorded<Kanban.Kanban>, b: Board.Recorded<Kanban.Kanban>, model: Kanban.Kanban) =>
   Effect.gen(function*() {
     const models = Effect.all([SubscriptionRef.get(a.board.state), SubscriptionRef.get(b.board.state)], {
       concurrency: 1
@@ -122,7 +122,7 @@ const edited = Effect.gen(function*() {
   return { a, b }
 })
 
-const indexOf = (model: Kanban.Model_, id: string): number =>
+const indexOf = (model: Kanban.Kanban, id: string): number =>
   Option.getOrElse(Array.findFirstIndex(model.cards, (c) => c.id === id), () => -1)
 
 describe("Board/EventLog", () => {
@@ -152,7 +152,7 @@ describe("Board/EventLog", () => {
       yield* both(a, b, expected)
       // e into Done after d (keys between V and the end: l).
       yield* a.board.update((m) => Kanban.move(m, indexOf(m, "e"), { column: "done", index: 1 }))
-      const shipped: Kanban.Model_ = {
+      const shipped: Kanban.Kanban = {
         ...expected,
         cards: Array.map(
           expected.cards,
@@ -163,7 +163,7 @@ describe("Board/EventLog", () => {
       expect((yield* SubscriptionRef.get(b.board.state)).model).toEqual(shipped)
       // b's undo takes back its own last edit, the rename.
       yield* b.board.undo
-      const unnamed: Kanban.Model_ = {
+      const unnamed: Kanban.Kanban = {
         ...shipped,
         cards: Array.map(shipped.cards, (c) => (c.id === "c" ? { ...c, name: "Write the code" } : c))
       }
@@ -214,7 +214,7 @@ describe("Board/EventLog", () => {
       yield* both(a, b, initial)
       disk.refusing = false
       yield* b.board.update(rename)
-      const renamed: Kanban.Model_ = {
+      const renamed: Kanban.Kanban = {
         ...initial,
         cards: Array.map(initial.cards, (c) => (c.id === "c" ? { ...c, name: "Write the code, again" } : c))
       }
@@ -247,7 +247,7 @@ describe("Board/EventLog", () => {
       const before = [yield* SubscriptionRef.get(a.board.state), yield* SubscriptionRef.get(b.board.state)]
       expect(Array.map(before, (s) => s.model)).toEqual([initial, initial])
       yield* b.board.update(rename)
-      const renamed: Kanban.Model_ = {
+      const renamed: Kanban.Kanban = {
         ...initial,
         cards: Array.map(initial.cards, (c) => (c.id === "c" ? { ...c, name: "Write the code, again" } : c))
       }
@@ -354,7 +354,7 @@ describe("Board/EventLog", () => {
       expect(yield* defect(BoardEventLog.sync(second.board, { documentId: DOCUMENT }))).toContain(
         "replica a is another board's: each board on one event log needs its own replica id"
       )
-      const shipped: Kanban.Model_ = {
+      const shipped: Kanban.Kanban = {
         ...initial,
         cards: Array.map(initial.cards, (c) => (c.id === "d" ? { ...c, name: "Ship v2" } : c))
       }
@@ -442,7 +442,7 @@ describe("Board/EventLog clock bounds and optimistic pulls", () => {
       yield* a.board.update(moveA)
       // Resume a's replay: its stale diff against v0 must fail CAS and retry, preserving both edits!
       yield* Deferred.succeed(allowReplay, undefined)
-      const merged: Kanban.Model_ = {
+      const merged: Kanban.Kanban = {
         ...initial,
         cards: Array.map(initial.cards, (c) =>
           c.id === "c"

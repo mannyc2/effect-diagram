@@ -51,7 +51,6 @@ import * as Camera from "effect-diagram/Camera"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -75,8 +74,8 @@ type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-const kanban = Kanban.guide.example as KanbanModel
-type State = Board.State<KanbanModel>
+const kanban = Kanban.guide.example as Kanban
+type State = Board.State<Kanban>
 
 /** Write the docs' middle. */
 const p = { x: 128, y: 104 }
@@ -95,7 +94,7 @@ const mounted = Effect.gen(function*() {
 const hoverOf = (s: State) => (isHover(s.interaction) ? s.interaction.part : s.interaction._tag)
 
 /** Every state the board publishes from now on, the one now first. */
-const states = (t: TestBoard.TestBoard<KanbanModel>) =>
+const states = (t: TestBoard.TestBoard<Kanban>) =>
   Effect.gen(function*() {
     const seen: Array<State> = []
     yield* Effect.forkScoped(
@@ -106,7 +105,7 @@ const states = (t: TestBoard.TestBoard<KanbanModel>) =>
   })
 
 /** The parts the board's bus was told the mouse is over (`Hovered`), in order: none as "none". */
-const told = (recorded: Board.Recorded<KanbanModel>) =>
+const told = (recorded: Board.Recorded<Kanban>) =>
   Effect.map(
     recorded.events,
     Array.filterMap((e) => isHovered(e) ? Result.succeed(Option.getOrElse(e.part, () => "none")) : Result.failVoid)

@@ -252,8 +252,8 @@ export interface Live<M, E> extends Acting<M> {
    * before it wakes; the page's or a minimap's move re-hovers there, though it sets a camera the board made before.
    */
   readonly own: WeakSet<Camera.Camera>
-  /** Which parts move, in each scene asked about: a pure memo, as a part moves or not in a scene whatever asked before. */
-  readonly moves: WeakMap<Scene.Scene, Map<string, boolean>>
+  /** Whether a part of a drawn model moves (`Hand.moving`). */
+  readonly moves: ReturnType<typeof Hand.moving<M, Diagram.Choice>>
 }
 
 /**
@@ -267,14 +267,13 @@ export const formed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
     if (drawn.width !== undefined) return yield* amend(live, { forms: undefined })
     const was = (yield* Ref.get(live.actor)).forms
     if (was !== undefined && was.model === doc.model && was.look === doc.look) return
-    const all = yield* Effect.provideContext(
+    const forms = yield* Effect.provideContext(
       Diagram.responsive(live.diagram, doc.model, { look: doc.look, min: 320, max: 1440 }),
       live.services
     )
     const now = yield* baseOf(live)
     const moved = now.doc.model !== doc.model || now.doc.look !== doc.look
     if (now.drawn.width !== undefined || moved) return yield* formed(live)
-    const forms = Array.map(all, (d) => ({ from: d.from, scene: d.drawn.scene }))
     yield* amend(live, { forms: { model: doc.model, look: doc.look, forms } })
   })
 
@@ -323,18 +322,9 @@ export const draw = <M, E>(
 export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.andThen(Hand.abort(live), restatus(live, (s) => (s.shown === undefined ? s : { ...s, shown: undefined })))
 
-/** Whether a part moves, pressed at its centre; kept for the scene, so a walk tests each part once while drawn. */
-export const movable = <M, E>(
-  live: Live<M, E>,
-  s: Pick<State<M>, "model" | "scene">,
-  part: string
-): boolean => {
-  const known = live.moves.get(s.scene) ?? new Map<string, boolean>()
-  live.moves.set(s.scene, known)
-  const moves = known.get(part) ?? Hand.moves(live, { state: s.model, scene: s.scene }, part)
-  known.set(part, moves)
-  return moves
-}
+/** How a part of a board's state moves (`Hand.moving`). */
+export const movesOf = <M, E>(live: Live<M, E>, s: Pick<State<M>, "model" | "scene">, part: string): Hand.Moves =>
+  live.moves({ state: s.model, scene: s.scene }, part)
 
 /** Says `words` aloud under `key` (`drag`, `selection` or `zoom`, each throttled on its own); none says nothing. */
 export const say = <M, E>(live: Live<M, E>, words: string, key: string): Effect.Effect<void> =>
@@ -357,7 +347,7 @@ const told = <M, E>(live: Live<M, E>, before: State<M>, now: State<M>): Effect.E
   }
   return Effect.catchDefect(
     Effect.suspend(() =>
-      say(live, selected(labelOf(now.scene, part), pin, !pin && movable(live, now, part)), "selection")
+      say(live, selected(labelOf(now.scene, part), pin, !pin && movesOf(live, now, part).keys), "selection")
     ),
     (defect) => Effect.logError("A board's words for its selection died: they go unsaid", defect)
   )

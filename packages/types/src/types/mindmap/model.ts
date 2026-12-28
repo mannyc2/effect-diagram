@@ -29,4 +29,6 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Mindmap", title: "Mind map" }).check(Part.acyclic("nodes", "parent")))()
 
 export interface Mindmap extends M.Of<typeof _Model> {}
+export type Shape = typeof Shape.Type
+export type Node = typeof Node.Type
 export const Model: Schema.Codec<Mindmap, unknown> = _Model

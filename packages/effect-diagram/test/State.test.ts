@@ -3,7 +3,6 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { StateDiagram } from "effect-diagram/types/state"
-import type { Model_ as Model } from "effect-diagram/types/state"
 import { mermaid } from "effect-diagram/types/state/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -16,14 +15,14 @@ import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(StateDiagram, mermaid)
 const reading = td.reading()
-const read = (text: string, budget?: { readonly maxParts: number }): Model => {
+const read = (text: string, budget?: { readonly maxParts: number }): StateDiagram => {
   if (budget === undefined) return reading.succeed(text).model
   const r = Mermaid.read([mermaid])(text, { budget })
   if (Result.isFailure(r) || !td.isModel(r.success.model)) throw new Error("reads to a model the type refuses")
   return r.success.model
 }
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const draw = (model: StateDiagram, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {

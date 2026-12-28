@@ -22,7 +22,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { C4Diagram as Model_ } from "./model.ts"
+
+/** The model `C4Diagram` draws. */
+export type C4Diagram = typeof Model.Type
 
 export const C4Diagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

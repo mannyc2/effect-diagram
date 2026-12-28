@@ -54,6 +54,8 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "EventModeling", title: "Event model" }))()
 
 export interface EventModeling extends M.Of<typeof _Model> {}
+export type Data = typeof Data.Type
+export type Note = typeof Note.Type
 export type Frame = typeof Frame.Type
 export type Kind = typeof Kind.Type
 export type Specification = typeof Specification.Type

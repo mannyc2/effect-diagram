@@ -31,7 +31,6 @@ interface Element {
 }
 interface Titled {
   readonly title?: string
-  readonly description?: string
   readonly notes?: ReadonlyArray<{ readonly id: string; readonly text: string; readonly for?: string }>
 }
 
@@ -265,7 +264,7 @@ export const graph = <M extends Titled>(base: Table<M>, own: Partial<Table<M>> =
   /** Asked for by each form that says what it needs, and by the drawing and its styles. */
   const specOf = memoize((model: M) => read(t, model))
   const prepared = (model: M, attempt: Diagram.DrawAttempt): Kit.Prepared => {
-    const said = { type: name, title: model.title, description: model.description ?? describe(model) }
+    const said = { type: name, title: model.title }
     const words = attempt.settings.edgeLabels === "notes" ? narrow?.(model, attempt) : undefined
     const shapes = Predicate.isFunction(t.shapes) ? t.shapes(model) : t.shapes
     const { look } = attempt

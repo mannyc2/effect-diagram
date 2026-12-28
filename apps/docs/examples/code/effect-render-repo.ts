@@ -13,7 +13,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -26,9 +25,7 @@ const Texts = Schema.fromJsonString(Schema.Array(Schema.String))
 const one = Effect.fnUntraced(function*(text: string, file: string) {
   const read = Mermaid.read(all)(text)
   if (Result.isFailure(read)) return yield* read.failure
-  const codec = Array.findFirst(all, (c) => c.diagram.name === read.success.type)
-  if (Option.isNone(codec)) return yield* Effect.die(new Error(`no codec for ${read.success.type}`))
-  const { scene } = yield* Diagram.drawUnknown(codec.value.diagram, read.success.model, { width: 960 })
+  const { scene } = yield* Diagram.drawUnknown(read.success.diagram, read.success.model, { width: 960 })
   yield* (yield* FileSystem.FileSystem).writeFile(file, yield* Png.write(scene))
   return file
 })

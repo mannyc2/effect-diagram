@@ -16,7 +16,7 @@ import { Html } from "effect/ui/html"
 import { boxesOf } from "../../drawing/parts.ts"
 import type { BoardPlugin } from "../definition.ts"
 import { cssTransformOf } from "../plane.ts"
-import { Seen, ViewedSchema } from "../seen.ts"
+import { AdapterSchema, Seen } from "../seen.ts"
 
 /**
  * The page's card for a part, or none for a part with no card.
@@ -29,7 +29,7 @@ const isCard = (u: unknown): u is Card => Predicate.isFunction(u)
 const CardsDef = /*#__PURE__*/ Html.component({
   name: "BoardCards",
   props: /*#__PURE__*/ Schema.Struct({
-    adapter: ViewedSchema,
+    adapter: AdapterSchema,
     card: /*#__PURE__*/ Schema.declare(isCard, { expected: "the page's cards" })
   }),
   model: Schema.Null,
@@ -84,7 +84,7 @@ const Cards = /*#__PURE__*/ Component.provide(
  * width into `Board.resize`'s sizes.
  * @stability experimental
  */
-export const cards = <M>(card: Card): BoardPlugin<M> => ({
+export const cards = (card: Card): BoardPlugin => ({
   id: "cards",
   overlay: (h, adapter) => Cards(h, { props: { adapter, card } })
 })

@@ -22,20 +22,7 @@ import type { ByTag } from "../stage/stageTypes.ts"
 import { amend, drew, restatus, statusOf } from "./actor.ts"
 import { change } from "./commit.ts"
 import * as Conflict from "./conflict.ts"
-import {
-  baseOf,
-  emit,
-  IDLE,
-  type Live,
-  type Message,
-  movable,
-  rehover,
-  say,
-  saySelection,
-  set,
-  tell,
-  within
-} from "./live.ts"
+import { baseOf, emit, IDLE, type Live, type Message, rehover, say, saySelection, set, tell, within } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
 import { centred, dragCamera, PLATE, SLOP } from "./space.ts"
@@ -151,7 +138,6 @@ export const hostOf = <M, E>(live: Live<M, E>): Host<M> => ({
   cameraOptions: live.options.camera,
   slop: SLOP,
   plate: PLATE,
-  strict: true,
   now: Effect.map(SubscriptionRef.get(live.ref), ({ camera, interaction, model, scene, selection, version }) => ({
     state: model,
     scene,
@@ -161,7 +147,7 @@ export const hostOf = <M, E>(live: Live<M, E>): Host<M> => ({
     interaction,
     on: selection[0]
   })),
-  movable: ({ scene, state }, part) => movable(live, { model: state, scene }, part),
+  moves: live.moves,
   say: (words, key) => say(live, words, key),
   hover: (part) =>
     Effect.andThen(
@@ -182,7 +168,15 @@ export const hostOf = <M, E>(live: Live<M, E>): Host<M> => ({
   begins: amend(live, { press: undefined }),
   start: start(live),
   show: show(live),
-  over: (switching) => switching ? Effect.void : set(live, { interaction: IDLE }),
+  // The selection goes with a part whose key its drop changed, unsaid: the drag says its own words.
+  over: (switching, left) =>
+    switching ? Effect.void : left === undefined || left.part === left.was
+      ? set(live, { interaction: IDLE })
+      : Effect.flatMap(SubscriptionRef.get(live.ref), ({ selection }) =>
+        set(live, {
+          interaction: IDLE,
+          selection: Array.dedupe(Array.map(selection, (part) => (part === left.was ? left.part : part)))
+        }, true)),
   land: drop(live),
   back: back(live)
 })

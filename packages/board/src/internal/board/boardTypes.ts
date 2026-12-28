@@ -112,52 +112,18 @@ export interface Snapshot<M> {
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
-/** A part's size as the page measured it (a card's own content), in CSS px. */
-export type Size = Partial<Scene.Size>
+/** A part's size as the page measured it (`Stage.Size`). */
+export type Size = Stage.Size
 
 /**
- * What a view reads of a board, as a public field: a copy of a board, or a wrapper that forwards its fields, is viewed
- * as the board is. Contract C4's members, and two a view needs that name no model: `changes`, which it redraws on,
- * and `forms`, which it draws given no width.
+ * What a view reads of a board, as a public field: what it reads of any live drawing (`Stage.ViewAdapter`), and what
+ * only a board has (its whole state, its snapshot), for a page's own plugin. A copy of a board, or a wrapper that
+ * forwards its fields, is viewed as the board is.
  */
-export interface ViewAdapter<M> {
+export interface ViewAdapter<M> extends Stage.ViewAdapter<M> {
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
   readonly frames: Stream.Stream<Scene.Scene>
-  /** The scene on screen: the last frame shown. Plain, for a view's render. */
-  readonly onScreen: () => Scene.Scene
-  readonly dispatch: (input: Input) => Effect.Effect<void>
-  readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>
   readonly snapshot: Effect.Effect<Snapshot<M>>
-  /** Whether the part keyed `part` moves, pressed at its centre. Plain. */
-  readonly moves: (part: string) => boolean
-  /** Whether a press pins any part (`Options.pin`). */
-  readonly pin: boolean
-  /** The picture a film shows over the board (`host`); none until one is shown. Plain. */
-  readonly shown: () => Option.Option<Scene.Scene>
-  /**
-   * Every change of the state, every frame, and every picture a film shows over the board, from when it is read; and,
-   * where the page gave the board no announcer, each `A11y.Announcement` its own voice makes from then on: `BoardView`
-   * hears them through `Heard`, and its live region shows them.
-   */
-  readonly changes: Stream.Stream<unknown>
-  /**
-   * The board's every form for the model and look it stands at, each from the width it starts at: what a view given
-   * no width draws until it measures its box. Drawn where the document changes, not on the read; none once the board
-   * has a width. Plain, for a view's render.
-   */
-  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
-  /**
-   * The board's camera (`Board.camera`): what a view's plugin reads of where it looks and sets to look elsewhere, as a
-   * minimap's press does.
-   */
-  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
-  /**
-   * What a wheel does on the board as the page gave it (`Options.camera.wheelBehavior`), `undefined` where it gave
-   * none: which wheels over the board a view gives it. Where it is "zoom" or "pan", every wheel, a plain one too; where
-   * it is "none", none; where it is not given, only Control or Command with the wheel, so an embedded board never takes
-   * the page's scroll.
-   */
-  readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
 }
 
 /**

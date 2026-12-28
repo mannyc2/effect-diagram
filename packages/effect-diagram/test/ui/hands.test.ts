@@ -37,7 +37,6 @@ import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -52,7 +51,7 @@ type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 
 /** The board's zoom now, as its state holds it. */
 const zoomOf = <M>(t: TestBoard.TestBoard<M>) => Effect.map(SubscriptionRef.get(t.board.state), (s) => s.camera.zoom)
@@ -61,12 +60,12 @@ const zoomOf = <M>(t: TestBoard.TestBoard<M>) => Effect.map(SubscriptionRef.get(
 const docs = { x: 128, y: 94 }
 
 /** A board's view whose adapter records each input the view gives the board: its tag, and its pointer's id. */
-const recordedView = (options?: Board.Options<KanbanModel>) =>
+const recordedView = (options?: Board.Options<Kanban>) =>
   Effect.gen(function*() {
     const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640, ...options })
     const adapter = recorded.board.viewAdapter
     const given: Array<string> = []
-    const recording: Board.ViewAdapter<KanbanModel> = {
+    const recording: Board.ViewAdapter<Kanban> = {
       ...adapter,
       dispatch: (input) =>
         Effect.andThen(

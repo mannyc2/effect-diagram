@@ -7,7 +7,6 @@ import * as Grammar from "effect-diagram/Grammar"
 import { type Form, lines } from "effect-diagram/kit/Mermaid"
 import * as Mermaid from "effect-diagram/Mermaid"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
@@ -40,7 +39,7 @@ export const grammar: Form = {
 export const arrows = Mermaid.make(Flowchart, grammar)
 
 /** The page's table of extensions; a name it does not know is read by its first word. */
-const byExtension: Readonly<Record<string, Mermaid.Codec<Model_>>> = { ".arrows": arrows, ".mmd": flowchart }
+const byExtension: Readonly<Record<string, Mermaid.Codec<Flowchart>>> = { ".arrows": arrows, ".mmd": flowchart }
 
 /** Reads a file: the reader its extension names, else whichever takes the text's first word. */
 export const readFile = (name: string, text: string) => {

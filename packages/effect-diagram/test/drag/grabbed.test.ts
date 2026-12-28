@@ -14,7 +14,6 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -112,7 +111,7 @@ const carried = <S, A>(s: Drag.Session<S, A>, from: Scene.Point, to: Scene.Point
 const LONG = {
   nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   edges: [{ from: "a", to: "b", length: 3 }]
-} as unknown as Model
+} as unknown as Flowchart
 
 const toC = (c: Diagram.Choice) => c.key === "end:from:nodes/c"
 

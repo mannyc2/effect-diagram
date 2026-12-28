@@ -43,4 +43,5 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Treemap", title: "Treemap" }).check(Part.acyclic("nodes", "parent")))()
 
 export interface Treemap extends M.Of<typeof _Model> {}
+export type Node = typeof Node.Type
 export const Model: Schema.Codec<Treemap, unknown> = _Model

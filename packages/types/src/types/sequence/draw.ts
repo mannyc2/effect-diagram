@@ -768,7 +768,7 @@ const lanes = (
   })
   return again.size > 0
     ? lanes(model, attempt, again)
-    : s.done(describe(model), { gap: 16, least: t.narrow ? Math.max(s.room, taken) : 0 })
+    : s.done({ gap: 16, least: t.narrow ? Math.max(s.room, taken) : 0 })
 }
 
 /** One message per row: who sends to whom over its words, notes as cards, blocks as indented bands. */
@@ -884,7 +884,7 @@ const list = (model: Sequence, attempt: Diagram.DrawAttempt): Drawn => {
   if (model.options?.mirror === true) {
     s.say("omitted", "/options/mirror", "the list form does not repeat the heads at the foot")
   }
-  return s.done(describe(model), { gap: 16, least: room })
+  return s.done({ gap: 16, least: room })
 }
 
 export const drawing: Diagram.Drawing<Sequence> = (model, attempt) =>

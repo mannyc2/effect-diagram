@@ -25,10 +25,19 @@ import type * as Diagram from "./internal/run/diagramTypes.ts"
 
 type Span = Problem.Span
 type Prob = Problem.Problem
-/** A text read as a type: the type's name, the model, and what reading found on the way. */
-type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
+/** A text read as a type: the type and its name, the model, and what reading found on the way. */
+export interface Read<M> {
+  readonly type: string
+  // oxlint-disable-next-line typescript/no-explicit-any -- declared: a read is drawn with its type, whatever it encodes to
+  readonly diagram: Diagram.Diagram<M, any>
+  readonly model: M
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
 /** A model written as Mermaid text, and what could not be written. */
-type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
+export interface Written {
+  readonly text: string
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
 type Budget = Partial<Kernel.Limits> | undefined
 
 /**
@@ -96,6 +105,13 @@ const blockOf = (name: string, yaml: string, span: Span): Result.Result<Block, P
   if (!Predicate.isObject(said)) return Result.fail(prob("syntax", `${name} must be a YAML mapping`, span))
   return Result.succeed({ name, span, said: name === FRONT || Record.isEmptyRecord(said) ? said : { config: said } })
 }
+/** A line's words and the directive it ends in, which may stand anywhere in a text but in quotes or a comment. */
+const besideOf = (line: string): readonly [string, string] | undefined => {
+  if (!String.endsWith(String.trimEnd(line), "}%%")) return undefined
+  const [, words = "", directive] = /^(.*?\S)\s+(%%\{.*)$/.exec(line) ?? []
+  const open = String.includes(words, "%%") || String.split(words, "\"").length % 2 === 0
+  return directive === undefined || open ? undefined : [words, directive]
+}
 /** A text cut into its front matter and directives, read, and its lines, theirs left blank. */
 const cut = (text: string) => {
   const lines = String.split(text, /\r?\n/)
@@ -115,9 +131,14 @@ const cut = (text: string) => {
     add(FRONT, String.replace(said, /^.*\n?|\n?.*$/g, ""), span)
   }
   for (let i = 0; i < lines.length; i++) {
-    if (!/^\s*%%\{/.test(lines[i] ?? "")) continue
+    const line = lines[i] ?? ""
+    const [words = "", beside] = besideOf(line) ?? []
+    if (beside === undefined && !/^\s*%%\{/.test(line)) continue
     const end = Array.findFirstIndex(lines, (l, j) => j >= i && String.includes(l, "}%%"))
-    const [said, span] = take(i, Option.getOrElse(end, () => lines.length - 1))
+    const [whole, at] = take(i, Option.getOrElse(end, () => lines.length - 1))
+    const said = beside ?? whole
+    const span = beside === undefined ? at : { ...at, column: line.length - beside.length + 1 }
+    lines[i] = words
     const [, word = "", yaml = ""] = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(said) ?? []
     const name = `the ${String.toLowerCase(word)} directive`
     const why = Option.isNone(end) ? "is not closed" : "does not read"
@@ -192,7 +213,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
       }
       const [first, ...more] = Array.filter(problems, Problem.isError)
       if (first === undefined && checked.model !== undefined) {
-        return Result.succeed({ type: diagram.name, model: checked.model, problems })
+        return Result.succeed({ type: diagram.name, diagram, model: checked.model, problems })
       }
       const of = first ?? Problem.make("wrong-value", "", "the model did not decode", { severity: "error" })
       return failWith(new (unreadable ? Problem.Unreadable : Problem.Invalid)({ problems: [of, ...more] }))
@@ -236,19 +257,20 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, form: K.Form): Codec<
   }
 }
 
+/** The model a codec reads: unknown for one that says none (`Codec<any>`). */
+type ModelOf<C> = C extends Codec<infer M> ? 0 extends 1 & M ? unknown : M : never
+
 /**
- * Reads any supported Mermaid text: its first word picks the first codec that has it as a keyword. The codecs are taken
- * as they are when `read` is given them.
+ * Reads any supported Mermaid text: its first word picks the first codec that has it as a keyword, and the model is one
+ * of those the codecs read. The codecs are taken as they are when `read` is given them.
  */
-export const read = (
-  // oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
-  codecs: ReadonlyArray<Codec<any>>
-) => {
+// oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
+export const read = <const C extends Codec<any>>(codecs: ReadonlyArray<C>) => {
   const held = [...codecs]
   return (
     text: string,
     options?: { readonly budget?: Budget }
-  ): Result.Result<Read<unknown>, Problem.DiagramError> => {
+  ): Result.Result<Read<ModelOf<C>>, Problem.DiagramError> => {
     const long = tooLong(text, options?.budget)
     if (long) return long
     const { lines, problems } = cut(text)

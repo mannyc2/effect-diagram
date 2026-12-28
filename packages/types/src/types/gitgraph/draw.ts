@@ -209,7 +209,7 @@ const drawing: Diagram.Drawing<Model.GitGraph> = (model, attempt) => {
     Array.cartesian(ends, graph.lanes),
     ([a, lane]): S.Box => [...t.page([a, at.across(lane)]), 0, 0]
   )
-  return s.done(describe(model), { gap: 4 * g, plot: S.hull([[0, 0, 0, 0], ...reach, at.hull()]) })
+  return s.done({ gap: 4 * g, plot: S.hull([[0, 0, 0, 0], ...reach, at.hull()]) })
 }
 
 /** Names the branches that only commits name. */

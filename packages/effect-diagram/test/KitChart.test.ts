@@ -9,10 +9,8 @@ import * as Chart from "effect-diagram/kit/Chart"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { Gantt, resolve as resolveGantt, timeSpan } from "effect-diagram/types/gantt"
-import type { Model_ as GanttModel } from "effect-diagram/types/gantt"
 import { resolve as resolveTimeline } from "effect-diagram/types/timeline"
-import { resolve } from "effect-diagram/types/xychart"
-import type { Model_ as XyChart } from "effect-diagram/types/xychart"
+import { resolve, type XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -73,7 +71,7 @@ describe("kit/Chart", () => {
 
   it.effect("puts gantt charts side by side on one time scale: drawn at one width, a date sits at one x in each", () =>
     Effect.gen(function*() {
-      const chart = (start: string, days: number): GanttModel => ({
+      const chart = (start: string, days: number): Gantt => ({
         tasks: [{ id: "t", name: "Task", start, duration: `${days}d` }]
       })
       const a = chart("2024-01-01", 10)
@@ -83,7 +81,7 @@ describe("kit/Chart", () => {
       expect(ra?.domain).toEqual([timeSpan(a)?.[0], timeSpan(b)?.[1]])
       expect(resolveGantt([a, b], { scale: { x: "independent" } })).toEqual([a, b])
       // A task's bar starts where the shared axis puts its date: b's bar is right of a's start by the days between.
-      const left = (m: GanttModel) =>
+      const left = (m: Gantt) =>
         Diagram.draw(Gantt, m, { width: 800 }).pipe(
           Effect.map(({ scene }) => Array.findFirst(scene.marks, (k) => k.id === "tasks/t" && isRect(k)))
         )

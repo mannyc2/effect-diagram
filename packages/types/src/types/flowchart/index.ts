@@ -15,7 +15,9 @@ import { drawable, unmarked } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Flowchart as Model_ } from "./model.ts"
+
+/** The model `Flowchart` draws. */
+export type Flowchart = typeof Model.Type
 
 export const Flowchart = /*#__PURE__*/ Diagram.define(Model, drawable, {
   unmarked,

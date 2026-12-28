@@ -17,7 +17,7 @@ interface Slider {
   readonly value: number
 }
 
-type Flowchart = Flow.Model_
+type Flowchart = Flow.Flowchart
 
 describe("Diagram's drag bridge holds to contract C2", () => {
   it("the choice, its gestures and a join", () => {

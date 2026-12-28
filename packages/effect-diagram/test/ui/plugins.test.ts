@@ -15,7 +15,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -42,13 +41,13 @@ const isElement = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Elemen
 /** Whether the board's pointer drags a part. */
 const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const play = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-type Plugin = BoardView.BoardPlugin<KanbanModel>
-type State = Board.State<KanbanModel>
+type Plugin = BoardView.BoardPlugin<Board.ViewAdapter<Kanban>>
+type State = Board.State<Kanban>
 
 /** A page with nothing in it but a view. */
 const page = (view: (h: Html.H<never>) => View.Content<never>) =>
@@ -66,7 +65,7 @@ const showing = (plugin: Plugin, fields: Partial<State>) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Kanban, kanban, { width: 640 })
     const state: State = { ...(yield* SubscriptionRef.get(board.state)), ...fields }
-    const adapter: Board.ViewAdapter<KanbanModel> = {
+    const adapter: Board.ViewAdapter<Kanban> = {
       ...board.viewAdapter,
       state: yield* SubscriptionRef.make(state),
       onScreen: () => state.scene,
@@ -220,6 +219,7 @@ describe("plugins.snapGuides", () => {
       epoch: 0,
       matchId: "",
       choice: Option.none(),
+      label: "",
       shown: Option.none(),
       continuous: false,
       scene,

@@ -33,7 +33,7 @@ const spying = (seen: Array<Solver.Request>, on: Layer.Layer<Solver.Solver> = La
 describe("Solving", () => {
   it.effect("a solver is handed the graph the engine would be, with every rule and where the parts were", () =>
     Effect.gen(function*() {
-      const model: Flowchart.Model_ = {
+      const model: Flowchart.Flowchart = {
         nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
         edges: [{ from: "a", to: "b" }],
         groups: [{ id: "g", label: "A caption" }],
@@ -63,7 +63,7 @@ describe("Solving", () => {
   it.effect("under a solver, a form that cannot fit is still left out before layout, as the layered engine's", () =>
     Effect.gen(function*() {
       // Eight boxes in a row, side by side, are wider than 320 px: at least 8 × 40 + 7 × 32 = 544 px of boxes and gaps.
-      const model: Flowchart.Model_ = {
+      const model: Flowchart.Flowchart = {
         nodes: Array.makeBy(8, (i) => ({ id: `n${i}`, label: `n${i}` })),
         edges: Array.makeBy(7, (i) => ({ from: `n${i}`, to: `n${i + 1}` }))
       }
@@ -187,7 +187,7 @@ describe("Solving", () => {
         expect(Layout.isBuiltins(s, makeReq(41))).toBe(false)
       }
       // Small flowchart (with rules foreign might drop): stays on native built-in path, never hits foreign.
-      const smallModel: Flowchart.Model_ = {
+      const smallModel: Flowchart.Flowchart = {
         ...Flowchart.Flowchart.guide.example,
         layout: { rules: [{ _tag: "Align", targets: ["nodes/start", "nodes/end"], axis: "x" }] }
       }
@@ -199,7 +199,7 @@ describe("Solving", () => {
       expect(viaHybrid.scene).toEqual(own.scene)
       expect(viaHybrid.problems).toEqual(own.problems)
       // Large flowchart (> 40 nodes): routes through the foreign solver.
-      const largeModel: Flowchart.Model_ = {
+      const largeModel: Flowchart.Flowchart = {
         nodes: Array.makeBy(45, (i) => ({ id: `n${i}`, label: `N${i}` })),
         edges: Array.makeBy(44, (i) => ({ from: `n${i}`, to: `n${i + 1}` }))
       }
@@ -276,7 +276,7 @@ const missed = (problems: ReadonlyArray<{ readonly code: string; readonly at: st
   Array.flatMap(problems, ({ at, code }) => (code === "unhonored" || code === "unmet" ? [[code, at]] : []))
 
 describe("A solver's answer that is not whole", () => {
-  const model: Flowchart.Model_ = {
+  const model: Flowchart.Flowchart = {
     nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
     edges: [{ from: "a", to: "b", label: "to b" }],
     groups: [{ id: "g", label: "G" }]
@@ -349,7 +349,7 @@ describe("A solver's answer that is not whole", () => {
 describe("Rules under a solver of one's own", () => {
   it.effect("a rule the solver does not honour is said to the author, once, though the solver says nothing", () =>
     Effect.gen(function*() {
-      const model: Flowchart.Model_ = {
+      const model: Flowchart.Flowchart = {
         nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
         edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }],
         layout: {
@@ -414,7 +414,7 @@ describe("Rules under a solver of one's own", () => {
   it.effect("a rule that is not honoured is said to be that alone, though a swimlane's lanes leave it unmet as well", () =>
     Effect.gen(function*() {
       // Parts of two lanes are never level across them, and a rule on lanes names no part of the flow.
-      const model: Swimlane.Model_ = {
+      const model: Swimlane.Swimlane = {
         nodes: [{ id: "a", group: "l1" }, { id: "b", group: "l2" }],
         edges: [{ from: "a", to: "b" }],
         groups: [{ id: "l1" }, { id: "l2" }],

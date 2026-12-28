@@ -76,7 +76,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
       id: part,
       part,
       role: "edge",
-      outline: Scene.cubicOutline([{ points: across ? [a, axis, b, axis] : [axis, a, axis, b], closed: false }]),
+      outline: Scene.polyline(Array.map([a, b], (c) => (across ? { x: c, y: axis } : { x: axis, y: c }))),
       paint: { stroke: "accent", strokeWidth: 6 }
     })
   }
@@ -128,7 +128,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   })
   const length = margin * 2 + n * slot
   const [width, height] = across ? [length, extent + margin] : [extent + margin, length]
-  return Effect.succeed({ ...Scene.empty(width, height), type: "route", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(width, height), marks })
 }
 
 export const Route = Diagram.make(Model, {

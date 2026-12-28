@@ -42,14 +42,14 @@ import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
-import { Flowchart, type Model_ as FlowModel } from "effect-diagram/types/flowchart"
-import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
 /** A, B and C, and three messages: one (A to B), two (B to C), three (C to A). */
-const ABC: SequenceModel = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },
@@ -60,7 +60,7 @@ const ABC: SequenceModel = {
 const ONE = "steps/a->b"
 
 /** a, b and c, and the line a to b, its words "pays". */
-const PAYS: FlowModel = {
+const PAYS: Flowchart = {
   nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   edges: [{ from: "a", to: "b", label: "pays" }]
 }

@@ -12,11 +12,10 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import * as String from "effect/String"
 import { Component } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { baseId, PICKED } from "../../internal/board/words.ts"
-import { isDragging } from "../../internal/stage/stageTypes.ts"
+import { PICKED } from "../../internal/board/words.ts"
+import { isDragging, type ViewAdapter } from "../../internal/stage/stageTypes.ts"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
 import { ATTRIBUTE_SCHEME, type Marking, type Options, svgOf, titleOf, UNMARKED } from "../drawing/marks.ts"
 import { boxesOf } from "../drawing/parts.ts"
@@ -25,38 +24,33 @@ import { memo } from "../memo.ts"
 import { BoardViewDef, BoardViewMessage, type Placed } from "./definition.ts"
 import { claimKey, TakeInput } from "./gestures.ts"
 import { transformOf } from "./plane.ts"
-import type { Seen, Viewed } from "./seen.ts"
+import type { Seen } from "./seen.ts"
 
 const FADED = 0.2
 
-/** The parts a pin keeps lit: the part, the lines that touch it (stripping `#N` duplicate suffix, #18), its holders. */
-const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
-  const keep = new Set([part])
+/** What a drawing ties to a part, beside its model: the groups and lanes round it, and the marks drawn for it too. */
+const drawnWith = (scene: Scene.Scene, part: string): ReadonlyArray<string> => {
   const all = boxesOf(scene)
-  const partBase = baseId(part)
-  const partEnds = String.split(partBase, "->")
   const box = all.get(part)?.box
-  for (const [key, { role, box: b }] of all) {
-    const id = baseId(key)
-    const [from, to] = String.split(id, "->")
-    const touches = to !== undefined ? from === partBase || to === partBase : partEnds.includes(id)
-    const holds = (role === "group" || role === "lane") && box !== undefined && Geometry.contains(b, box)
-    if (touches || holds) keep.add(key)
-  }
-  for (const key of [...keep]) {
-    const [from, to] = String.split(baseId(key), "->")
-    if (to !== undefined && key !== part) {
-      for (const k of all.keys()) if (baseId(k) === from || baseId(k) === to) keep.add(k)
-    }
-  }
-  for (const m of scene.marks) if (m.part !== undefined && m.parts?.includes(part)) keep.add(m.part)
-  return keep
+  const holds = (role: Scene.Role, b: Scene.Box) =>
+    (role === "group" || role === "lane") && box !== undefined && Geometry.contains(b, box)
+  return [
+    ...Array.flatMap([...all], ([key, p]) => holds(p.role, p.box) ? [key] : []),
+    ...Array.flatMap(scene.marks, (m) => m.part !== undefined && m.parts?.includes(part) ? [m.part] : [])
+  ]
 }
 
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
-const ties = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, ReadonlySet<string>>>()
-const tied = (scene: Scene.Scene, part: string) =>
-  memo(memo(ties, scene, () => new Map()), part, () => tiesOf(scene, part))
+const drawn = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, ReadonlyArray<string>>>()
+
+/** The parts that stay lit while `picked` are; none where nothing is picked or a pick dims nothing. */
+const litBy = ({ tied }: ViewAdapter, scene: Scene.Scene, picked: ReadonlyArray<string>) =>
+  tied === undefined || picked.length === 0 ? undefined : new Set(
+    Array.flatMap(picked, (part) => [
+      ...tied(part),
+      ...memo(memo(drawn, scene, () => new Map()), part, () => drawnWith(scene, part))
+    ])
+  )
 
 /**
  * The picture a film shows over the board, on its host's screen (`Board.host`): in the drawing's space and under its
@@ -94,11 +88,11 @@ const scrolls = (scene: Scene.Scene) =>
  * nothing cuts what leaves the drawing (`uncut`) where the drawing fits its box and its camera is at home; a zoomed or
  * panned drawing is a window onto the scene, and one wider than its box scrolls in it, each cut at its edge.
  */
-const optionsOf = (v: Viewed, seen: Seen, label: string | undefined, scheme: Look.Scheme | undefined): Options => {
+const optionsOf = (v: ViewAdapter, seen: Seen, label: string | undefined, scheme: Look.Scheme | undefined): Options => {
   const s = seen.state
   const drag = isDragging(s.interaction) ? s.interaction : undefined
   const pinned = drag ? [] : s.selection
-  const lit = pinned.length ? new Set(Array.flatMap(pinned, (p) => [...tied(s.scene, p)])) : undefined
+  const lit = litBy(v, s.scene, pinned)
   const parts = new Map(Array.map(s.selection, (part) => [part, "selected"]))
   if (drag) parts.set(drag.part, "dragging")
   const marking: Marking = {
@@ -142,7 +136,7 @@ const toolbarOf = <Msg>(h: Html.H<Msg>, plugins: ReadonlyArray<Placed>) => {
 const COLOR_SCHEME = { light: "light", dark: "dark", attribute: ATTRIBUTE_SCHEME, auto: "light dark" } as const
 
 /** The drawing: the plane under the camera with the plugins' layers, or every form until the box is measured. */
-const drawingOf = <Msg>(h: Html.H<Msg>, v: Viewed, seen: Seen, o: Options, plugins: ReadonlyArray<Placed>) => {
+const drawingOf = <Msg>(h: Html.H<Msg>, v: ViewAdapter, seen: Seen, o: Options, plugins: ReadonlyArray<Placed>) => {
   const scene: Scene.Scene = seen.onScreen
   const naturalW = scene.width * scene.fit.scale
   const minW = scrolls(scene) ? `min-width:${Svg.num(naturalW)}px;` : ""
@@ -179,7 +173,7 @@ const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
     style,
     tabindex: "0",
     role: "application",
-    "aria-roledescription": "diagram board",
+    "aria-roledescription": seen.onScreen.type === "empty" ? "drawing board" : "diagram board",
     "aria-label": titleOf(seen.onScreen, label)
   })
     .on("keydown", () => claimKey(h.props.adapter))

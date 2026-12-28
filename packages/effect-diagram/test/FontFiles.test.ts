@@ -1,9 +1,11 @@
 /** FontFiles: a host's faces read from their files, measured from their own tables and inlined as data URLs. */
 import { expect, it } from "@effect/vitest"
 import * as FontFiles from "effect-diagram/FontFiles"
+import * as Layers from "effect-diagram/Layers"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Base64 from "effect/encoding/Base64"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
@@ -293,3 +295,39 @@ it.effect("reads a family of several files: each weight and slant from the file 
     expect(yield* src({ weight: 600 })).toBe(yield* src({ weight: 700 }))
     expect(yield* src({ weight: 700 })).not.toBe(yield* src({}))
   }).pipe(Effect.provide(local)))
+
+/** A font whose every character is `thousandths` of an em wide. */
+const even = (thousandths: number): Uint8Array => {
+  const hmtxBytes = new Uint8Array(4)
+  new DataView(hmtxBytes.buffer).setUint16(0, thousandths)
+  return makeSfnt({ numHMetrics: 1, hmtxBytes })
+}
+
+it.effect("measures in its own faces whatever other measure the same build makes", () => {
+  const two = FontFiles.layerBytes({ Two: even(700) })
+  const font = { family: "Two", size: 10 }
+  const wide = Effect.gen(function*() {
+    return (yield* (yield* Text.TextMetrics).prepare([font]))({ text: "aaaaaaaaaa", font }).width
+  })
+  return Effect.gen(function*() {
+    // Ten characters of 7 px, beside other files and beside the bundled face's own measure.
+    expect(yield* Effect.provide(wide, Layer.merge(FontFiles.layerBytes({ One: even(400) }), two))).toBeCloseTo(70)
+    const bundled = Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin))
+    expect(yield* Effect.provide(wide, Layer.merge(bundled, two))).toBeCloseTo(70)
+  })
+})
+
+it.effect("reads the faces from bytes with no file system, and measures text in them over a preset's own measure", () => {
+  const face = even(400)
+  const brand = FontFiles.layerBytes({ Brand: face })
+  return Effect.gen(function*() {
+    const font = { family: "Brand", size: 10 }
+    const measure = yield* (yield* Text.TextMetrics).prepare([font])
+    expect(measure({ text: "aaaaaaaaaa", font }).width).toBeCloseTo(40)
+    const inlined = yield* (yield* Text.Fonts).inline(font)
+    expect(inlined.src).toBe(`data:font/ttf;base64,${Base64.encode(face)}`)
+    // Bytes that are no font say so of their family, with no file to name.
+    const none = yield* Effect.flip(Effect.provide(Text.Fonts, FontFiles.layerBytes({ Brand: new Uint8Array(40) })))
+    expect(none.reason).toMatch(/^not a TrueType/)
+  }).pipe(Effect.provide(Layer.merge(Layers.headless, brand)))
+})

@@ -25,7 +25,7 @@ import * as Data from "effect/Data"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type * as Board from "../../Board.ts"
+import type { Input } from "../../internal/stage/stageTypes.ts"
 
 type Point = Scene.Point
 
@@ -33,7 +33,7 @@ type Point = Scene.Point
 type Phase = Data.TaggedEnum<{
   Free: { readonly finger: undefined }
   /** A finger's press not told yet, as it was heard, and whether the page may take the touch. */
-  Waiting: { readonly finger: Point; readonly press: Board.Input; readonly pageMay: boolean }
+  Waiting: { readonly finger: Point; readonly press: Input; readonly pageMay: boolean }
   Pressed: { readonly finger: Point | undefined }
   Pinching: { readonly finger: Point }
   /** The board is told nothing more of it till it leaves the box, as a finger does as it lifts, or presses again. */
@@ -72,7 +72,7 @@ export interface Presses {
 export const none: Presses = { phases: /*#__PURE__*/ HashMap.empty(), mouse: undefined }
 
 /** The pointers after a step, and what the board is told, in order. */
-type Step = readonly [Presses, ReadonlyArray<Board.Input>]
+type Step = readonly [Presses, ReadonlyArray<Input>]
 
 /** Whether a pointer is down. */
 export const isDown = ({ phases }: Presses, pointer: number): boolean =>
@@ -89,14 +89,14 @@ const as = (now: Presses, pointer: number, phase: Phase): Presses => ({
   phases: HashMap.set(now.phases, pointer, phase)
 })
 
-const told = ({ pointer, sample }: Pointed, _tag: "Down" | "Move" | "Up" | "Cancel"): Board.Input => ({
+const told = ({ pointer, sample }: Pointed, _tag: "Down" | "Move" | "Up" | "Cancel"): Input => ({
   _tag,
   pointer,
   sample: sample()
 })
 
 /** A pointer's end where it is on no point of the box, at the time of what was heard. */
-const cancelled = (pointer: number, heard: Pointed): Board.Input => ({
+const cancelled = (pointer: number, heard: Pointed): Input => ({
   _tag: "Cancel",
   pointer,
   sample: Drag.sample({ x: 0, y: 0 }, 0, heard.sample().t)
@@ -153,7 +153,7 @@ const moved = (now: Presses, heard: Pointed, view: (screen: Point) => Point): St
 }
 
 const ended = (now: Presses, heard: Pointed, end: "Up" | "Cancel"): Step => {
-  const over = (...press: ReadonlyArray<Board.Input>): Step => [free(now, heard.pointer), [...press, told(heard, end)]]
+  const over = (...press: ReadonlyArray<Input>): Step => [free(now, heard.pointer), [...press, told(heard, end)]]
   const spent = (): Step => [as(now, heard.pointer, SPENT), []]
   return matchPhase(phaseOf(now, heard), {
     Free: () => over(),

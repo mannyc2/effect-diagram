@@ -9,27 +9,25 @@ import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import type * as Board from "../../Board.ts"
+import type { ViewAdapter } from "../../internal/stage/stageTypes.ts"
 import { keyed, memoAll } from "../memo.ts"
-import { Heard, Seen, ViewedSchema } from "./seen.ts"
+import { AdapterSchema, Heard, Seen } from "./seen.ts"
 
 /**
- * A piece of a board's view: what it draws over the board (`overlay`, in the drawing's box) and beside it (`toolbar`),
- * from the board's view adapter alone, and what Control or Command with a key does on the board (`chord`): the words the
- * live region says once it is done, or none where the plugin leaves that key. Generic in `M` with generic makers
- * (`plugins.minimap<M>()`): the adapter's state is invariant, so a `BoardPlugin<unknown>` fits no board.
+ * A piece of a board's or a stage's view: what it draws over the drawing (`overlay`, in its box) and beside it
+ * (`toolbar`), from the view adapter alone, and what Control or Command with a key does there (`chord`): the words the
+ * live region says once it is done, or none where the plugin leaves that key. It names the adapter it reads: one that
+ * needs no more than every drawing gives (`Stage.ViewAdapter`, as the library's own do) fits every board and stage, one
+ * that reads what is drawn is a `BoardPlugin<Stage.ViewAdapter<M>>`, over a board of that model or a stage of that state,
+ * and one that reads what only a board has is a `BoardPlugin<Board.ViewAdapter<M>>`.
  * @stability experimental
  */
-export interface BoardPlugin<M> {
+export interface BoardPlugin<A extends ViewAdapter = ViewAdapter> {
   readonly id: string
-  readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: Board.ViewAdapter<M>) => View.Content<Msg>) | undefined
-  readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: Board.ViewAdapter<M>) => View.Content<Msg>) | undefined
+  readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: A) => View.Content<Msg>) | undefined
+  readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: A) => View.Content<Msg>) | undefined
   readonly chord?:
-    | ((
-      key: string,
-      adapter: Board.ViewAdapter<M>,
-      scheme: Look.Scheme | undefined
-    ) => Effect.Effect<string> | undefined)
+    | ((key: string, adapter: A, scheme: Look.Scheme | undefined) => Effect.Effect<string> | undefined)
     | undefined
 }
 
@@ -49,7 +47,7 @@ export interface Placed {
  * A plugin placed over `adapter`.
  * @stability experimental
  */
-export const placedOf = <M>(plugin: BoardPlugin<M>, adapter: Board.ViewAdapter<M>): Placed => {
+export const placedOf = <A extends ViewAdapter>(plugin: BoardPlugin<A>, adapter: A): Placed => {
   const { chord, overlay, toolbar } = plugin
   return {
     id: plugin.id,
@@ -69,7 +67,7 @@ const placings = /*#__PURE__*/ keyed<ReadonlyArray<Placed>>()
  * the page keeps it.
  * @stability experimental
  */
-export const placedAll = <M>(adapter: Board.ViewAdapter<M>, plugins: ReadonlyArray<BoardPlugin<M>>) =>
+export const placedAll = <A extends ViewAdapter>(adapter: A, plugins: ReadonlyArray<BoardPlugin<A>>) =>
   memoAll(
     placings,
     [adapter, ...Array.flatMap(plugins, (p) => [p.id, p.overlay, p.toolbar, p.chord])],
@@ -85,7 +83,7 @@ const isPlaced = (u: unknown): u is ReadonlyArray<Placed> => Array.isArray(u)
  * @stability experimental
  */
 export const BoardViewProps = /*#__PURE__*/ Schema.Struct({
-  adapter: ViewedSchema,
+  adapter: AdapterSchema,
   scheme: /*#__PURE__*/ Schema.optional(Scheme),
   label: /*#__PURE__*/ Schema.optional(Schema.String),
   plugins: /*#__PURE__*/ Schema.declare(isPlaced, { expected: "the board's plugins" })

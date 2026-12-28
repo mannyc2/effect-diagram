@@ -12,7 +12,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -37,9 +36,9 @@ const isTextNode = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Text"
 
 const { InteractionLaws } = Testing
 
-const kanban = Kanban.guide.example as KanbanModel
-type Adapter = Board.ViewAdapter<KanbanModel>
-type Driven = TestBoard.TestBoard<KanbanModel>
+const kanban = Kanban.guide.example as Kanban
+type Adapter = Board.ViewAdapter<Kanban>
+type Driven = TestBoard.TestBoard<Kanban>
 
 /** A view of the board, as a page makes one over the adapter it is given, and what its board does when made. */
 interface Viewing {
@@ -49,10 +48,10 @@ interface Viewing {
 
 // The copy finds no clipboard on the test host, so it never asks for its PNG.
 const plugins = [
-  BoardView.plugins.zoomHud<KanbanModel>(),
-  BoardView.plugins.minimap<KanbanModel>(),
-  BoardView.plugins.snapGuides<KanbanModel>(),
-  BoardView.plugins.copy<KanbanModel>(() => Effect.succeed(new Uint8Array()))
+  BoardView.plugins.zoomHud(),
+  BoardView.plugins.minimap(),
+  BoardView.plugins.snapGuides(),
+  BoardView.plugins.copy(() => Effect.succeed(new Uint8Array()))
 ]
 const real: Viewing = { view: (adapter) => BoardView.make(adapter, { label: "Releases", plugins }) }
 

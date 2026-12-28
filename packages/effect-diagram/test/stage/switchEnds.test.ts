@@ -7,7 +7,7 @@
  * one's middle, (87.95, 121), hovers it; Shift+Space takes it by its start, Shift+Space again by its end, at
  * (119.9, 121); ArrowRight shows the move to C, and Enter lands one from A to C. Each interaction the stage shows, a run
  * of the same read once: idle, then one hovered, then held from the first Shift+Space on, through the switch and the
- * arrow, then idle once the drop lands.
+ * arrow, then hovered again once the drop lands, since the keys stay on what they dropped.
  *
  * Shown failing on the stage before, idle between the two holds, and on a mutant planted in `stage.ts` for the check
  * (not kept): no end of a drag shown idle.
@@ -17,7 +17,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as DragTarget from "effect-diagram/DragTarget"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing/text"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -25,7 +25,7 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { answered, key, move } from "./kit.ts"
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },
@@ -52,7 +52,7 @@ describe("Stage: switching a held line's ends", () => {
       expect(Option.map((yield* answered(stage, 1)).choice, (c) => c.key)).toEqual(Option.some("end:to:participants/c"))
       yield* stage.input(key("Enter"))
       yield* Effect.yieldNow
-      expect(Array.dedupeAdjacent(seen)).toEqual(["Idle", "Hover", "Dragging", "Idle"])
+      expect(Array.dedupeAdjacent(seen)).toEqual(["Idle", "Hover", "Dragging", "Hover"])
       expect((yield* SubscriptionRef.get(stage.state)).steps[0]).toEqual({
         type: "message",
         from: "a",

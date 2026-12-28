@@ -15,9 +15,7 @@ import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import * as Transition from "effect-diagram/Transition"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -35,7 +33,7 @@ import { branching } from "./drag-models.ts"
 import { isRect } from "./tags.ts"
 
 const { TestSession } = Testing
-const board = Kanban.guide.example as KanbanModel
+const board = Kanban.guide.example as Kanban
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
@@ -49,14 +47,13 @@ const middle = (b: { x: number; y: number; width: number; height: number }) => (
   y: b.y + b.height / 2
 })
 /** Where the card `docs` drops into the column Done: that column's lane, at the card's height. */
-const doneAt = (s: Testing.TestSession.TestSession<KanbanModel>) =>
+const doneAt = (s: Testing.TestSession.TestSession<Kanban>) =>
   Effect.gen(function*() {
     const st = yield* s.state
     return { x: middle(box(st.scene, "columns/done#lane")).x, y: (yield* s.at("cards/docs")).y }
   })
 const tags = (events: ReadonlyArray<Board.Event>) => Array.map(events, (e) => e._tag)
-const columnOf = (m: KanbanModel, id: string) =>
-  Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
+const columnOf = (m: Kanban, id: string) => Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
 const { $is: interactionIs } = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>()
 const isDragging = /*#__PURE__*/ interactionIs("Dragging")
 const isHover = /*#__PURE__*/ interactionIs("Hover")
@@ -144,7 +141,7 @@ describe("a board, driven by TestSession", () => {
       const s = yield* TestSession.make(Kanban)(board, {
         animate: false,
         target: DragTarget.make(Kanban, {
-          drag: (g) => Drag.closest([g.all, Drag.fixed<KanbanModel, Diagram.Choice>(bad)])
+          drag: (g) => Drag.closest([g.all, Drag.fixed<Kanban, Diagram.Choice>(bad)])
         }),
         accept: () => Effect.succeed(Board.rejected("no column is named nowhere"))
       })
@@ -199,7 +196,7 @@ describe("a board, driven by TestSession", () => {
   // Feature 9 (today's BoardKept:43): what the board draws equals a fresh drawing, in any order.
   it.effect("draws each room and each set of measured sizes as a fresh board does, in any order", () =>
     scoped(Effect.gen(function*() {
-      const model = branching(9) as FlowModel
+      const model = branching(9) as Flowchart
       const sizes = { "nodes/n3": { width: 260, height: 90 } }
       const rooms: ReadonlyArray<readonly [number, typeof sizes | undefined]> = [
         [1400, undefined],
@@ -367,7 +364,7 @@ describe("a board, driven by TestSession", () => {
         title: "Three",
         nodes: Array.map(["a", "b", "c"], (id) => ({ id, label: String.toUpperCase(id) })),
         edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }]
-      } as FlowModel
+      } as Flowchart
       const s = yield* TestSession.make(Flowchart)(model, { animate: false })
       // Three writers read version 0: one adds a node in front, one renames the third by position, one by id.
       expect(yield* s.board.edit([{ op: "add", path: "/nodes/0", value: { id: "z", label: "Z" } }], { base: 0 })).toBe(
@@ -397,7 +394,7 @@ describe("a board, driven by TestSession", () => {
 
   it.effect("says why it refuses a change that goes past the budget of parts", () =>
     scoped(Effect.gen(function*() {
-      const model = { nodes: [{ id: "a", label: "A" }], edges: [] } as FlowModel
+      const model = { nodes: [{ id: "a", label: "A" }], edges: [] } as Flowchart
       const s = yield* TestSession.make(Flowchart)(model, { animate: false })
       const nodes = Array.makeBy(2_001, (i) => ({ id: `n${i}`, label: "N" }))
       yield* Effect.flip(s.board.edit([{ op: "replace", path: "/nodes", value: nodes }], { base: 0 }))
@@ -410,7 +407,7 @@ describe("a board, driven by TestSession", () => {
   // Feature 67 (today's BoardUpdate:450): each card at least as big as the page measured it.
   it.effect("draws each card at least as big as the page measured it", () =>
     scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(Flowchart)(branching(5) as FlowModel, { animate: false })
+      const s = yield* TestSession.make(Flowchart)(branching(5) as Flowchart, { animate: false })
       const before = box((yield* s.state).scene, "nodes/n2")
       yield* s.resize(900, { "nodes/n2": { height: before.height + 40, width: 10 } })
       const after = box((yield* s.state).scene, "nodes/n2")
@@ -420,9 +417,9 @@ describe("a board, driven by TestSession", () => {
 
   it.effect("prunes deleted selection & hover, passes next.look to accept, keeps undo on veto, guards re-entrancy & base", () =>
     scoped(Effect.gen(function*() {
-      const seenChanges: Array<Board.Change<KanbanModel>> = []
+      const seenChanges: Array<Board.Change<Kanban>> = []
       let allow = true
-      let handle: Board.Board<KanbanModel> | undefined
+      let handle: Board.Board<Kanban> | undefined
       let reenter: Exit.Exit<number, unknown> | undefined
       const s = yield* TestSession.make(Kanban)(board, {
         animate: false,
@@ -475,7 +472,7 @@ describe("a board, driven by TestSession", () => {
 
   it.effect("repaints a defs edit in the look the model is drawn in, and redraws a palette edit", () =>
     scoped(Effect.gen(function*() {
-      const own: KanbanModel = { ...board, look: { light: { text: "#7a1fa2" } } }
+      const own: Kanban = { ...board, look: { light: { text: "#7a1fa2" } } }
       const s = yield* TestSession.make(Kanban)(own, { animate: false })
       const text = (scene: Scene.Scene) => scene.palette["text"]?.light
       expect(text((yield* s.state).scene)).toBe("#7a1fa2")
@@ -502,12 +499,12 @@ describe("a board, driven by TestSession", () => {
       let drawsAfterClose = 0
       let closed = false
       const tracked: typeof Flowchart = Object.assign(Object.create(Object.getPrototypeOf(Flowchart)), Flowchart, {
-        drawing: (m: FlowModel, cx: Parameters<typeof Flowchart.drawing>[1]) => {
+        drawing: (m: Flowchart, cx: Parameters<typeof Flowchart.drawing>[1]) => {
           if (closed) drawsAfterClose++
           return Flowchart.drawing(m, cx)
         }
       })
-      const s = yield* TestSession.make(tracked)(branching(12) as FlowModel, { animate: false })
+      const s = yield* TestSession.make(tracked)(branching(12) as Flowchart, { animate: false })
         .pipe(Scope.provide(childScope))
       const st = yield* s.state
       const at = yield* s.at("nodes/n2")

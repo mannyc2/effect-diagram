@@ -58,4 +58,9 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "ClassDiagram", title: "Class diagram" }).check(Part.acyclic("namespaces", "parent")))()
 
 export interface ClassDiagram extends M.Of<typeof _Model> {}
+export type End = typeof End.Type
+export type Class = typeof Class.Type
+export type Relation = typeof Relation.Type
+export type Namespace = typeof Namespace.Type
+export type Note = typeof Note.Type
 export const Model: Schema.Codec<ClassDiagram, unknown> = _Model

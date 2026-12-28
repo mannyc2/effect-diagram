@@ -164,7 +164,7 @@ export const drawing: Diagram.Drawing<Packet> = (model, attempt) => {
     collections: [{ key: "fields", id: "id" }]
   })
   const form = attempt.settings.direction === "TB" ? list : grid
-  return s.done(describe(model), { least: form(s, model) })
+  return s.done({ least: form(s, model) })
 }
 
 export const drawable: Diagram.Drawable<Packet> = {

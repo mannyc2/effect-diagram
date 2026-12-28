@@ -5,7 +5,6 @@
  * it, and leaves the camera still while a part is held.
  */
 import * as Svg from "@effect-diagram/render/Svg"
-import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -16,13 +15,13 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Command, Component, Mount, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { isDragging } from "../../../internal/stage/stageTypes.ts"
+import { isDragging, type ViewAdapter } from "../../../internal/stage/stageTypes.ts"
 import { boxesOf } from "../../drawing/parts.ts"
 import { memo } from "../../memo.ts"
 import type { BoardPlugin } from "../definition.ts"
 import { inViewBox } from "../gestures.ts"
-import { shownBox } from "../plane.ts"
-import { Seen, type Viewed, ViewedSchema } from "../seen.ts"
+import { centredOn, shownBox } from "../plane.ts"
+import { AdapterSchema, Seen, seenOf } from "../seen.ts"
 import { isBoxed, sceneViewBox } from "./layer.ts"
 
 const AT = { x: Schema.Finite, y: Schema.Finite }
@@ -73,23 +72,23 @@ const TrackMinimap = /*#__PURE__*/ Mount.makeStream(
     })
 )
 
-const lookFor = (adapter: Viewed) =>
+const lookFor = (adapter: ViewAdapter) =>
   Command.make(
     "effect-diagram/BoardView/minimap/Look",
     { args: AT },
-    ({ x, y }) =>
+    (at) =>
       Effect.as(
-        SubscriptionRef.update(adapter.camera, (c) => Camera.make({ x, y, zoom: c.zoom, rotate: c.rotate })),
+        SubscriptionRef.update(adapter.camera, (camera) => centredOn({ ...seenOf(adapter).state, camera }, at)),
         Component.noop
       )
   )
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache and makes a
 // Command that moves the same board's camera.
-const looks = /*#__PURE__*/ new WeakMap<Viewed, ReturnType<typeof lookFor>>()
+const looks = /*#__PURE__*/ new WeakMap<ViewAdapter, ReturnType<typeof lookFor>>()
 
 const MinimapDef = /*#__PURE__*/ Html.component({
   name: "BoardMinimap",
-  props: /*#__PURE__*/ Schema.Struct({ adapter: ViewedSchema }),
+  props: /*#__PURE__*/ Schema.Struct({ adapter: AdapterSchema }),
   model: Schema.Null,
   message: Message,
   reads: { board: { provider: Seen, select: (_model, props) => props.adapter } }
@@ -143,11 +142,11 @@ const Minimap = /*#__PURE__*/ Component.provide(
 )
 
 // One for every call, so `minimap()` again is the same plugin to `BoardView.make`'s memo.
-const overlay = <Msg>(h: Html.H<Msg>, adapter: Viewed) => Minimap(h, { props: { adapter } })
+const overlay = <Msg>(h: Html.H<Msg>, adapter: ViewAdapter) => Minimap(h, { props: { adapter } })
 
 /**
  * The whole scene small in the board's corner, each part a box, with the rectangle the board's camera shows; a press
  * on it centres the camera there.
  * @stability experimental
  */
-export const minimap = <M>(): BoardPlugin<M> => ({ id: "minimap", overlay })
+export const minimap = (): BoardPlugin => ({ id: "minimap", overlay })

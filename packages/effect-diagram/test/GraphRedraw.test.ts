@@ -15,7 +15,6 @@ import { Model as ToyModel, options } from "./toy.ts"
 const spec: Kit.Spec = {
   type: "redrawToy",
   title: undefined,
-  description: "Two steps.",
   nodes: [
     { key: "nodes/a", id: "a", element: {}, label: "a", shape: "box" },
     { key: "nodes/b", id: "b", element: {}, label: "b", shape: "box" }

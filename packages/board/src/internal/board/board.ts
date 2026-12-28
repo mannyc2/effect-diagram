@@ -6,6 +6,7 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as DragTarget from "@effect-diagram/core/DragTarget"
+import * as GraphView from "@effect-diagram/doc/GraphView"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -24,7 +25,6 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberHandle from "effect/FiberHandle"
 import * as Inspectable from "effect/Inspectable"
-import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as PubSub from "effect/PubSub"
@@ -76,7 +76,7 @@ import {
   type Log,
   MAILBOX,
   type Message,
-  movable,
+  movesOf,
   offered,
   rehover,
   say,
@@ -147,22 +147,6 @@ const lookOf = (given: Look.Look | undefined, theme: Option.Option<Look.ThemeSer
     })
     : Effect.succeed(given)
 
-/**
- * The board's voice: the page's announcer, where it gives one (`A11y.Announcer`, read optionally); else the board's
- * own, `A11y.layerRef` over a ref of the board's (`heard`), whose words its view's live region shows. The waits of its
- * windows run in the board's scope.
- */
-const voiceOf: Effect.Effect<
-  { readonly voice: A11y.Announcer["Service"]; readonly heard: Live<unknown, unknown>["heard"] },
-  never,
-  Scope.Scope
-> = /*#__PURE__*/ Effect.gen(function*() {
-  const page = yield* Effect.serviceOption(A11y.Announcer)
-  if (Option.isSome(page)) return { voice: page.value, heard: undefined }
-  const heard = yield* SubscriptionRef.make<A11y.Announcement | undefined>(undefined)
-  return { voice: Context.get(yield* Layer.build(A11y.layerRef(heard)), A11y.Announcer), heard }
-})
-
 /** A board's live context, its first drawing made and its document at version 0. */
 const liveFor = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
@@ -180,7 +164,7 @@ const liveFor = <M, E, R>(
     const doc: BoardDoc<M> = { model, look, version: 0, hlc: Hlc.zero(replica), history: Histories.empty }
     const drawn: Drawn = { scene: first.scene, problems: first.problems, width: options.width }
     const preferences = yield* Effect.serviceOption(Preferences.Preferences)
-    const { voice, heard } = yield* voiceOf
+    const { voice, heard } = yield* A11y.voiceOf
     const accept = options.accept
     const camera = home(first.scene)
     const state: State<M> = {
@@ -197,12 +181,16 @@ const liveFor = <M, E, R>(
       canRedo: false,
       width: options.width
     }
+    const parts = {
+      target: options.target ?? DragTarget.make(diagram),
+      counts: (choice: Diagram.Choice) => choice.patch.length > 0
+    }
     const live: Live<M, E> = {
       ...(yield* Hand.make<M, Diagram.Choice>(options.tools)),
       diagram,
       options,
-      target: options.target ?? DragTarget.make(diagram),
-      counts: (choice) => choice.patch.length > 0,
+      ...parts,
+      moves: Hand.moving(parts),
       accept: accept === undefined ? undefined : closed(accept, yield* Effect.context<R>()),
       bindings: options.bindings ?? [],
       rounds: seams.rounds ?? Commits.ROUNDS,
@@ -231,7 +219,6 @@ const liveFor = <M, E, R>(
       frame: seams.frame ?? 16,
       reduced: seams.reduced ?? (() => Option.exists(preferences, (p) => SubscriptionRef.getUnsafe(p.reducedMotion))),
       own: new WeakSet(),
-      moves: new WeakMap(),
       actor: yield* Ref.make<ActorState<M>>({
         rebasing: false,
         press: undefined,
@@ -308,12 +295,12 @@ const adapterOf = <M, E>(
   resize: ViewAdapter<M>["resize"]
 ): ViewAdapter<M> => {
   const frames = Stream.fromPubSub(live.frames)
-  const heard = live.heard === undefined ? [] : [Stream.drop(SubscriptionRef.changes(live.heard), 1)]
+  const tied = GraphView.tied(live.diagram)
   const changes: ReadonlyArray<Stream.Stream<unknown>> = [
     SubscriptionRef.changes(live.ref),
     frames,
     Stream.fromPubSub(live.shows),
-    ...heard
+    ...A11y.heardOf(live)
   ]
   return {
     state: live.ref,
@@ -322,8 +309,8 @@ const adapterOf = <M, E>(
     dispatch,
     resize,
     snapshot: snapshotOf(live),
-    moves: (part) => movable(live, SubscriptionRef.getUnsafe(live.ref), part),
-    pin: live.options.pin === true,
+    moves: (part) => movesOf(live, SubscriptionRef.getUnsafe(live.ref), part).pointer,
+    tied: (part) => tied(SubscriptionRef.getUnsafe(live.ref).model)(part),
     shown: () => Option.fromUndefinedOr(Ref.getUnsafe(live.actor).shown),
     changes: Stream.mergeAll(changes, { concurrency: changes.length }),
     forms: formsOf(live),

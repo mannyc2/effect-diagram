@@ -3,7 +3,6 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { EventModeling } from "effect-diagram/types/eventmodeling"
-import type { Model_ as Model } from "effect-diagram/types/eventmodeling"
 import { drawable } from "effect-diagram/types/eventmodeling/draw"
 import { mermaid } from "effect-diagram/types/eventmodeling/mermaid"
 import * as Array from "effect/Array"
@@ -17,9 +16,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(EventModeling, mermaid)
 const reading = td.reading()
 const readAll = reading.all
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): EventModeling => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+const draw = (model: EventModeling, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const { box, codes, lines } = TestDiagram.Asserts
@@ -213,8 +212,8 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
           ["08", "event", "pull_request_review.submitted"],
           ["09", "command", "Maintainer.Merge"]
         ] as const
-        const pr: Model = { frames: Array.map(rows, ([id, kind, entity]) => ({ id, kind, entity })) }
-        const many: Model = {
+        const pr: EventModeling = { frames: Array.map(rows, ([id, kind, entity]) => ({ id, kind, entity })) }
+        const many: EventModeling = {
           frames: globalThis.Array.from(
             { length: 40 },
             (_, i) => ({ id: `f${i}`, kind: "event", entity: `stream_${i}.happened` })
@@ -240,7 +239,7 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
         ["event", "Warehouse and inventory management, all regions.ItemAdded"],
         ["event", "Billing.Invoiced"]
       ] as const
-      const m: Model = { frames: Array.map(rows, ([kind, entity], i) => ({ id: `${i}`, kind, entity })) }
+      const m: EventModeling = { frames: Array.map(rows, ([kind, entity], i) => ({ id: `${i}`, kind, entity })) }
       for (const width of [200, 260, 320]) {
         const { scene, problems } = yield* draw(m, width)
         const names = Array.filter(Array.filter(scene.marks, isText), (k) => /^lanes\/\d+\/name$/.test(k.id))

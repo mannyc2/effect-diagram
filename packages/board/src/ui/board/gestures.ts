@@ -27,11 +27,9 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { Mount } from "effect/ui"
-import type * as Board from "../../Board.ts"
-import { isInput } from "../../internal/stage/stageTypes.ts"
+import { type Input, isInput, type Size, type ViewAdapter } from "../../internal/stage/stageTypes.ts"
 import { BoardViewMessage, BoardViewProps } from "./definition.ts"
 import * as Presses from "./presses.ts"
-import type { Viewed } from "./seen.ts"
 
 /** The keys the board takes on its box: the walk, the pick and the drop, and the camera's. Tab stays the page's. */
 const KEYS = [
@@ -57,8 +55,8 @@ const KEYS = [
  * @stability unstable
  */
 export interface Told {
-  readonly input: (input: Board.Input) => void
-  readonly measured: (width: number, sizes: Readonly<Record<string, Board.Size>>) => void
+  readonly input: (input: Input) => void
+  readonly measured: (width: number, sizes: Readonly<Record<string, Size>>) => void
   readonly chord: (key: string) => boolean
 }
 
@@ -84,7 +82,7 @@ export const telling = (
     let seq = 0
     // Each pointer pressed, by the adapter its press went to: held from before the board takes the press till it has
     // taken the release, so none the board may hold is missed.
-    const pressed = new Map<number, Viewed>()
+    const pressed = new Map<number, ViewAdapter>()
     yield* Effect.addFinalizer(() =>
       Effect.flatMap(Clock.currentTimeMillis, (t) =>
         Effect.forEach(
@@ -140,7 +138,7 @@ export const takesKey = (
 }
 
 /** The board the key on its way through the page is for, until its box has heard it. */
-const claimed = /*#__PURE__*/ new WeakSet<Viewed>()
+const claimed = /*#__PURE__*/ new WeakSet<ViewAdapter>()
 
 /**
  * The handler of a key on the box of `adapter`'s board, which sends nothing and says that the key is that board's.
@@ -148,7 +146,7 @@ const claimed = /*#__PURE__*/ new WeakSet<Viewed>()
  * plugin's part with a handler keeps its keys, and a page's handler around the board hears none.
  * @stability unstable
  */
-export const claimKey = (adapter: Viewed): undefined => {
+export const claimKey = (adapter: ViewAdapter): undefined => {
   claimed.add(adapter)
   return undefined
 }
@@ -186,7 +184,7 @@ export const TakeInput = /*#__PURE__*/ Mount.makeStream(
 )
 
 /** What a wheel does on the board as the page gave it (`ViewAdapter.wheelBehavior`), `undefined` where it gave none. */
-type WheelBehavior = Viewed["wheelBehavior"]
+type WheelBehavior = ViewAdapter["wheelBehavior"]
 
 /**
  * Whether a wheel over the board is the board's, by its `wheelBehavior`: every wheel where it is "zoom" or "pan", none
@@ -215,7 +213,7 @@ const pxOf = (e: WheelEvent, node: HTMLElement) => {
   return { deltaX: e.deltaX * k, deltaY: e.deltaY * k }
 }
 
-const sameSizes = (a: Readonly<Record<string, Board.Size>>, b: Readonly<Record<string, Board.Size>>): boolean => {
+const sameSizes = (a: Readonly<Record<string, Size>>, b: Readonly<Record<string, Size>>): boolean => {
   const ka = Record.keys(a)
   if (ka.length !== Record.keys(b).length) return false
   return Array.every(ka, (k) => a[k]?.width === b[k]?.width && a[k]?.height === b[k]?.height)
@@ -254,7 +252,7 @@ const timesOf = (clock: Clock.Clock): (e: Event) => number => {
 /** Tells the box's width and its cards' hidden copies' sizes, now and as any of them changes, till `signal` aborts. */
 const measure = (node: HTMLElement, told: Told["measured"], signal: AbortSignal): void => {
   if (typeof ResizeObserver === "undefined") return
-  let last: { readonly width: number; readonly sizes: Readonly<Record<string, Board.Size>> } = { width: -1, sizes: {} }
+  let last: { readonly width: number; readonly sizes: Readonly<Record<string, Size>> } = { width: -1, sizes: {} }
   const observer = new ResizeObserver((entries) => {
     const width = Math.round(entries[0]?.contentRect.width ?? 0)
     const copies = Array.filter(node.querySelectorAll<HTMLElement>("[data-measure]"), (c) => !!c.dataset["measure"])
@@ -310,7 +308,7 @@ const pointed = (e: PointerEvent, view: (screen: Scene.Point) => Scene.Point, cl
  * The box's events, till the stop it answers: each pointer's read into what `presses.ts` hears, whose answer is told;
  * the wheels the board takes (`takes`, by `behavior` now); the keys; and the box's sizes.
  */
-const listen = (node: HTMLElement, adapter: () => Viewed, told: Told, clock: Clock.Clock) => {
+const listen = (node: HTMLElement, adapter: () => ViewAdapter, told: Told, clock: Clock.Clock) => {
   const page = node.ownerDocument
   const listening = new AbortController()
   const { signal } = listening

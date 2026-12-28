@@ -59,6 +59,7 @@ import type {
 import * as Engine from "./internal/drag/engine.ts"
 import * as Memory from "./internal/drag/memory.ts"
 import * as Nodes from "./internal/drag/nodes.ts"
+import { isVary } from "./internal/drag/tags.ts"
 
 export { Unreachable } from "./internal/drag/clock.ts"
 export { SpecTypeId, tolerance } from "./internal/drag/dragTypes.ts"
@@ -362,6 +363,10 @@ export const reach = <S, A>(spec: Spec<S, A>, target?: Pick<Target<S, A>, "keyOf
   const keys = target ?? {}
   return Array.map(Nodes.reach(Nodes.resolve(node(spec), keys), keys), (c) => c.action)
 }
+
+/** Whether a spec holds a `vary`, which takes its part through numbers that no list of actions (`reach`) holds. Plain. */
+export const varies = <S, A>(spec: Spec<S, A>): boolean =>
+  Array.some(Nodes.placedIn(node(spec)), (placed) => isVary(placed.node))
 
 /** The transitions a spec asks for: the first `withDropTransition` and `withBranchTransition` its tree names. Plain. */
 export const transitions = <S, A>(spec: Spec<S, A>): {

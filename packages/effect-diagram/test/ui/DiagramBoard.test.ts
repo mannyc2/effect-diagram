@@ -18,7 +18,6 @@ import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -36,7 +35,7 @@ import { Seen, type Seen as Read } from "../../../board/src/ui/board/seen.ts"
 import { BoardView as View } from "../../../board/src/ui/board/view.ts"
 import { inputsOf } from "./inputs.ts"
 
-const kanban = Kanban.guide.example as KanbanModel
+const kanban = Kanban.guide.example as Kanban
 const run = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Text.layerBuiltin))
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
@@ -44,7 +43,7 @@ const play = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
 /** A kanban board, 640 wide, its view adapter, the board as the view first reads it, and the inputs a view gives it. */
-const kanbanBoard = (options?: Board.Options<KanbanModel>) =>
+const kanbanBoard = (options?: Board.Options<Kanban>) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Kanban, kanban, { width: 640, ...options })
     const state = yield* SubscriptionRef.get(board.state)
@@ -53,7 +52,7 @@ const kanbanBoard = (options?: Board.Options<KanbanModel>) =>
   })
 
 /** The board as read with its state changed by `fields`. */
-const at = (seen: Read, fields: Partial<Board.State<KanbanModel>>): Read => ({
+const at = (seen: Read, fields: Partial<Board.State<Kanban>>): Read => ({
   ...seen,
   state: { ...seen.state, ...fields }
 })
@@ -68,6 +67,7 @@ const holding = (seen: Read, part: string, choice?: string): Read => {
     epoch: 0,
     matchId: "",
     choice: lands,
+    label: choice ?? "",
     shown: lands,
     continuous: false,
     scene: seen.state.scene,
@@ -262,7 +262,7 @@ describe("what the view tells its board (`telling`)", () => {
   it.effect("runs a chord only through a plugin that takes it, with the scheme it is drawn in, and says how it went", () =>
     play(Effect.gen(function*() {
       const { adapter, props } = yield* kanbanBoard()
-      const plugin: BoardView.BoardPlugin<KanbanModel> = {
+      const plugin: BoardView.BoardPlugin = {
         id: "says",
         chord: (key, _, scheme) => key === "c" ? Effect.succeed(`${key} in ${scheme}`) : undefined
       }

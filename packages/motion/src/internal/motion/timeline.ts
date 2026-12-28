@@ -18,7 +18,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { framed, intoOf, mapped, midway, shoot, type View, whole, zoomOf } from "./camera.ts"
+import { framed, type Held, homeFrom, intoOf, mapped, midway, onto, shoot, type View, whole, zoomOf } from "./camera.ts"
 import { clamp01, curveOf, nonNeg } from "./curve.ts"
 import { overlapping, place, type Plan, type Spot, type Window } from "./place.ts"
 import {
@@ -404,8 +404,7 @@ const turnsBy = (vis: ReadonlyArray<Vis>): ReadonlyMap<string, ReadonlyArray<Vis
  * hides and its animations, and these as they were, for good (reveals and hides are read at 0). So what comes goes on
  * from each as from an earlier step of its own, for as long as that scene shows.
  */
-export interface Cut {
-  readonly scene: Scene.Scene
+export interface Cut extends Held {
   /** What it reveals and hides, over what was left to it. */
   readonly vis: ReadonlyArray<ReadonlyArray<Vis>>
   readonly anims: ReadonlyArray<Anim>
@@ -537,33 +536,32 @@ const sending = (acts: ReadonlyArray<Act>): Layer => {
 // ── Shows and cameras ───────────────────────────────────────────────────────────────────────────────
 
 /** A show where it plays: its scene in the frame, the frame it left, and the transition from the show before it. */
-interface Shown extends Window {
-  readonly scene: Scene.Scene
-  readonly home: Box
+interface Shown extends Window, Held {
   readonly transition: Motion.Transition | undefined
   /** Whether it starts a fresh camera, unless it keeps the one before (`preserveCamera`). */
   readonly fresh: boolean
 }
 
 /**
- * Each show in order of start, by its spot's id, its end as its transition (for less motion, its cut) makes it. `left` is
- * the scene of a cut, the first, as a show after it finds it.
+ * Each show in order of start, by its spot's id, its end as its transition (for less motion, its cut) makes it. The first
+ * after a cut is its scene: `left` is the way home from it, and that scene as a show after it finds it.
  */
 const showsOf = (
   spots: ReadonlyArray<Spot>,
   frame: Motion.TimelineOptions["viewport"],
   fade: number | undefined,
-  left: ((time: number) => Scene.Scene) | undefined
+  left: { readonly home: View; readonly at: (time: number) => Scene.Scene } | undefined
 ): ReadonlyMap<string, Shown> => {
   const shows = new Map<string, Shown>()
   let last: Scene.Scene | undefined
   for (const { id, start, step } of spotsOf(spots, isShow)) {
-    const held = frame === undefined ? { scene: step.scene, home: whole(step.scene) } : framed(step.scene, frame)
-    const from = (shows.size === 1 ? left?.(start) : undefined) ?? last
+    const held = framed(step.scene, frame)
+    const home = (shows.size === 0 ? left?.home : undefined) ?? held.home
+    const from = (shows.size === 1 ? left?.at(start) : undefined) ?? last
     const full = from === undefined ? undefined : Transitions.between(from, held.scene, step.transition)
     const transition = full === undefined || fade === undefined ? full : Transitions.reduced(full, { fade })
     const fresh = last !== undefined && step.preserveCamera !== true
-    shows.set(id, { ...held, start, end: start + (transition?.durationMs ?? 0), transition, fresh })
+    shows.set(id, { scene: held.scene, home, start, end: start + (transition?.durationMs ?? 0), transition, fresh })
     last = held.scene
   }
   return shows
@@ -598,11 +596,11 @@ const anyIn = (scene: Scene.Scene, names: ReadonlyArray<string>): boolean =>
   Array.some(names, (name) => picksIn(scene, name))
 
 /** What a camera frames in the scene showing as it starts: `home` when it names nothing there. */
-const viewOf = ({ names, step }: Spot<Of<"Camera">>, scene: Scene.Scene, home: Box): View => {
+const viewOf = ({ names, step }: Spot<Of<"Camera">>, scene: Scene.Scene, home: View): View => {
   const pad = nonNeg(step.padding, PADDING)
   const f = step.frame
   const box = f === "home"
-    ? home
+    ? undefined
     // A selection that picks nothing frames everything.
     : f === "all" || (names.length === 0 && !isBox(f) && !Array.isArray(f))
     ? Scene.boundsOf(scene, undefined, pad)
@@ -610,13 +608,14 @@ const viewOf = ({ names, step }: Spot<Of<"Camera">>, scene: Scene.Scene, home: B
     ? mapped({ x: f.x - pad, y: f.y - pad, width: f.width + 2 * pad, height: f.height + 2 * pad }, scene.camera)
     : anyIn(scene, names)
     ? Scene.boundsOf(scene, names, pad)
-    : home
-  const max = step.maxZoom !== undefined && step.maxZoom > 0 ? step.maxZoom : Infinity
+    : undefined
+  const view = box !== undefined && box.width > 0 && box.height > 0 ? onto(box) : home
+  const maxZoom = Math.min(view.maxZoom, step.maxZoom !== undefined && step.maxZoom > 0 ? step.maxZoom : Infinity)
   return {
-    box: box.width > 0 && box.height > 0 ? box : home,
-    rotate: step.rotate !== undefined && globalThis.Number.isFinite(step.rotate) ? step.rotate : 0,
-    minZoom: Math.min(max, nonNeg(step.minZoom, 0)),
-    maxZoom: max
+    box: view.box,
+    rotate: step.rotate !== undefined && globalThis.Number.isFinite(step.rotate) ? step.rotate : view.rotate,
+    minZoom: Number.clamp(nonNeg(step.minZoom, 0), { minimum: view.minZoom, maximum: maxZoom }),
+    maxZoom
   }
 }
 
@@ -628,7 +627,7 @@ const shotsOf = (
   drawnAt: (time: number) => Scene.Scene,
   into: Box | undefined
 ): ReadonlyArray<Shot> => {
-  const still = (scene: Scene.Scene): View => ({ box: into ?? whole(scene), rotate: 0, minZoom: 0, maxZoom: Infinity })
+  const still = (scene: Scene.Scene): View => onto(into ?? whole(scene))
   /** Where a shot has the view as another takes it over: on its way, or where it went. */
   const left = (shot: Shot, time: number): View => {
     const to = shot.follows ? shot.aim(drawnAt(time)) : shot.to
@@ -693,8 +692,8 @@ const filming = (shots: ReadonlyArray<Shot>, into: Box | undefined): Layer => (s
 /** A timeline worked out: its steps placed, and what plays them. */
 export interface Score extends Plan {
   readonly durationMs: number
-  /** The scene showing when a time comes, settled, and where its own box lands in the frame. */
-  readonly settled: (time: number) => { readonly scene: Scene.Scene; readonly home: Box }
+  /** The scene showing when a time comes, settled. */
+  readonly settled: (time: number) => Held
   /**
    * The names the camera at a time focuses on, zoomed in past home (spec 03 §5), from its start till the next camera,
    * or till a show that starts a fresh camera has eased it home: none for a camera that frames a box, all or home, or
@@ -714,17 +713,19 @@ const score = (steps: ReadonlyArray<Motion.Step>, options: Inside, fade: number 
   // What reveals, hides and animates reads no scene, so it is known before the shows are.
   const before = cut === undefined ? [] : actsOf(plan.spots, options, () => cut.scene)
   const under = cut === undefined ? undefined : standing(cut, before)
-  const left = under && ((time: number): Scene.Scene => {
-    const inTime = [...under.anims, ...Array.filter(before, isAct("Anim"))].sort(byStart)
-    const { scene, wraps } = movedBy(under.seen, under.anims, statesAt(inTime, time))
-    return wrapAll(scene, [...wraps, ...under.wraps])
-  })
+  const left = under && {
+    home: under.home,
+    at: (time: number): Scene.Scene => {
+      const inTime = [...under.anims, ...Array.filter(before, isAct("Anim"))].sort(byStart)
+      const { scene, wraps } = movedBy(under.seen, under.anims, statesAt(inTime, time))
+      return wrapAll(scene, [...wraps, ...under.wraps])
+    }
+  }
   const byId = showsOf(plan.spots, frame, fade, left)
   const shows = Array.fromIterable(byId.values())
   const spots = ended(plan.spots, byId)
   const empty = Scene.empty(frame?.width ?? 0, frame?.height ?? 0)
-  const settled = (time: number): { readonly scene: Scene.Scene; readonly home: Box } =>
-    startedBy(shows, time) ?? shows[0] ?? { scene: empty, home: whole(empty) }
+  const settled = (time: number): Held => startedBy(shows, time) ?? shows[0] ?? framed(empty, undefined)
   /** The show at a time, on its way in; before the first, that one if it starts with the timeline, else nothing. */
   const showing = (time: number): Scene.Scene => {
     const show = startedBy(shows, time)
@@ -769,7 +770,7 @@ const score = (steps: ReadonlyArray<Motion.Step>, options: Inside, fade: number 
   )
   const cutAt = (time: number): Cut => {
     const was = underAt(showing(time))
-    const { camera } = sample(time)
+    const drawn = sample(time)
     const vis = Array.filter(acts, isAct("Vis"))
     const turns = turnsBy(vis)
     // What it has hidden by then is gone, however it was left.
@@ -777,7 +778,8 @@ const score = (steps: ReadonlyArray<Motion.Step>, options: Inside, fade: number 
     const own = Array.filter(acts, isAct("Anim"))
     const states = statesAt([...(under?.anims ?? []), ...own].sort(byStart), time)
     return {
-      scene: { ...bare(time), ...(camera !== undefined && { camera }) },
+      scene: { ...bare(time), ...(drawn.camera !== undefined && { camera: drawn.camera }) },
+      home: homeFrom(drawn, settled(time), into),
       vis: [...Array.map(was?.vis ?? [], (list) => Array.filter(list, lasting)), Array.map(vis, (v) => since(v, time))],
       anims: heldAt([...(was?.anims ?? []), ...own], states, time)
     }

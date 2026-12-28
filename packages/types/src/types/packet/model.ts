@@ -60,4 +60,5 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Packet", title: "Packet" }).check(rowLimit))()
 
 export interface Packet extends M.Of<typeof _Model> {}
+export type Field = typeof Field.Type
 export const Model: Schema.Codec<Packet, unknown> = _Model

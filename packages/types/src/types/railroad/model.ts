@@ -79,4 +79,6 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Railroad", title: "Railroad diagram" }))()
 
 export interface Railroad extends M.Of<typeof _Model> {}
+export type Notation = typeof Notation.Type
+export type Rule = typeof Rule.Type
 export const Model: Schema.Codec<Railroad, unknown> = _Model

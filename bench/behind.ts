@@ -36,7 +36,6 @@ import * as Diagram from "../packages/effect-diagram/src/Diagram.ts"
 import * as DragTarget from "../packages/effect-diagram/src/DragTarget.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
-import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import * as Json from "./lib/json.ts"
 import { modelOf } from "./probes/drag-algebra.ts"
 
@@ -46,16 +45,16 @@ const which = process.argv[4] ?? "node"
 const provide = <A, E>(e: Effect.Effect<A, E, Text.TextMetrics>) =>
   Effect.provideService(e, Text.TextMetrics, Text.metricsBuiltin)
 const run = <A, E>(e: Effect.Effect<A, E, Text.TextMetrics>): A => Effect.runSync(provide(e))
-const model: Model_ = modelOf(undefined, nodes, kind)
+const model: Flowchart = modelOf(undefined, nodes, kind)
 const scene = run(Diagram.draw(Flowchart, model)).scene
 const target = DragTarget.make(Flowchart)
 const at41 = Math.floor(nodes * 0.41)
 const key = which === "node" ? `nodes/n${at41}` : `edges/n${at41 - 1}->n${at41}`
-type Leaf = Memory.Leaf<Model_, Diagram.Choice>
+type Leaf = Memory.Leaf<Flowchart, Diagram.Choice>
 const { $is: geomIs } = /*#__PURE__*/ Data.taggedEnum<Memory.LeafTarget>()
 /** A leaf's target as a grabbed point (`fixed`, a switch), not a part's zone. */
 const isPoint = /*#__PURE__*/ geomIs("Point")
-const { $is: jobIs } = /*#__PURE__*/ Data.taggedEnum<Land.Job<Model_, Diagram.Choice>>()
+const { $is: jobIs } = /*#__PURE__*/ Data.taggedEnum<Land.Job<Flowchart, Diagram.Choice>>()
 /** A render job for a state's leaf. */
 const isLeafJob = /*#__PURE__*/ jobIs("Leaf")
 const leafTarget = (l: Leaf) => (isPoint(l.geom) ? l.geom.target : undefined)
@@ -69,7 +68,7 @@ const pct = (xs: ReadonlyArray<number>, f: number) => {
 }
 const distance = (l: Leaf) => Memory.hyp(leafTarget(l) ?? at, at)
 /** A state drawn as the engine draws it: the target's render, from the scene the drag started on. */
-const draw = (next: Model_) => run(target.render(next, scene))
+const draw = (next: Flowchart) => run(target.render(next, scene))
 /** What `Drag.start` builds before its actor runs: the grab, the catalog's spec for the press, the drag's memory. */
 const fresh = () =>
   Press.press({

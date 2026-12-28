@@ -299,7 +299,10 @@ export const fromSpec = (spec: Spec): Timeline => {
 /** A scene (or a prepared visual's) shown, by `transition` from the scene before; a fresh camera unless `preserveCamera`. */
 export const show = Clips.show
 
-/** One scene morphing into another: `from` shown, then `to` by a transition. */
+/**
+ * One scene morphing into another: `from` is shown for 200 ms, then `to` comes by a transition. Where `from` is there
+ * already, as at a cue, `show(to)` starts the change at once.
+ */
 export const morph = Clips.morph
 
 /** Nothing for a while. */

@@ -53,7 +53,6 @@ const corpus: Effect.Effect<ReadonlyArray<readonly [string, string]>> = Effect.g
   )
   return Array.flatten(each)
 }).pipe(Effect.orDie, Effect.provide(Layer.merge(files, Path.layer)))
-const byName = new Map(Array.map(Types.all, (codec) => [codec.diagram.name, codec.diagram] as const))
 const services = Layer.mergeAll(Layer.succeed(Text.TextMetrics, Text.metricsBuiltin), Text.layerFontsBuiltin)
 
 type Events = ReadonlyArray<Xml.Event>
@@ -145,9 +144,8 @@ const faults = (scene: Scene.Scene, idPrefix?: string) =>
 const checked = (name: string, text: string, options: Diagram.DrawOptions = {}) =>
   Effect.gen(function*() {
     const read = Mermaid.read(Types.all)(text)
-    const diagram = Result.isSuccess(read) ? byName.get(read.success.type) : undefined
-    if (diagram === undefined || Result.isFailure(read)) return [`${name}: not read`]
-    const { scene } = yield* Diagram.drawUnknown(diagram, read.success.model, options)
+    if (Result.isFailure(read)) return [`${name}: not read`]
+    const { scene } = yield* Diagram.drawUnknown(read.success.diagram, read.success.model, options)
     return Array.map(yield* faults(scene), (f) => `${name} ${f}`)
   })
 

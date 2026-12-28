@@ -14,7 +14,9 @@ import { Model } from "./model.ts"
 
 export { VERSION } from "./draw.ts"
 export * from "./model.ts"
-export type { Info as Model_ } from "./model.ts"
+
+/** The model `Info` draws. */
+export type Info = typeof Model.Type
 
 export const Info = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

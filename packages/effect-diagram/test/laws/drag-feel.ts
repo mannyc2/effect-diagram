@@ -20,7 +20,6 @@ import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Testing from "effect-diagram/testing"
 import { EventModeling } from "effect-diagram/types/eventmodeling"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { Gantt } from "effect-diagram/types/gantt"
 import { GitGraph } from "effect-diagram/types/gitgraph"
 import { Ishikawa } from "effect-diagram/types/ishikawa"
@@ -43,23 +42,23 @@ import * as Option from "effect/Option"
 import { branching, free, nested } from "../drag-models.ts"
 
 /** Ranks, groups in groups, the rail and the grid: every node and line a flowchart's catalog drags. */
-const LAID: ReadonlyArray<Model> = [
+const LAID: ReadonlyArray<Flowchart> = [
   branching(8),
   nested(9),
   { ...nested(9), layout: { engine: "rail" } },
   { ...branching(8), layout: { engine: "grid" } }
-] as ReadonlyArray<Model>
+] as ReadonlyArray<Flowchart>
 
 /** A free layout: each node's move is a vary. */
-const FREE: ReadonlyArray<Model> = [free(8)] as ReadonlyArray<Model>
+const FREE: ReadonlyArray<Flowchart> = [free(8)] as ReadonlyArray<Flowchart>
 
 /** Between where a node is and each place its move nudges it to, sharp and floating; any other part drags as it does. */
-const blending: Diagram.Override<Model> = (generated) =>
+const blending: Diagram.Override<Flowchart> = (generated) =>
   generated.move === undefined
     ? generated.all
     : Drag.between([
       generated.stay,
-      ...Array.map(Drag.reach(generated.move), (choice) => Drag.fixed<Model, Diagram.Choice>(choice))
+      ...Array.map(Drag.reach(generated.move), (choice) => Drag.fixed<Flowchart, Diagram.Choice>(choice))
     ], { sharpness: 2 }).pipe(Drag.withFloating)
 
 type Laws = ReadonlyArray<DragTesting.Law>
@@ -77,7 +76,7 @@ interface Target {
   readonly none?: Laws
 }
 
-const onModels = (models: ReadonlyArray<Model>, drag?: Diagram.Override<Model>) => (laws: Laws) =>
+const onModels = (models: ReadonlyArray<Flowchart>, drag?: Diagram.Override<Flowchart>) => (laws: Laws) =>
   Testing.dragFeel(Flowchart, { models, drag, laws, zoomLevels: [1] }).pipe(
     Effect.provide(Testing.TestTextMetrics.layer())
   )

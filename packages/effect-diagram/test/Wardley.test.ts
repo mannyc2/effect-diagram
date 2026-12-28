@@ -2,7 +2,6 @@ import { expect, layer } from "@effect/vitest"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Wardley } from "effect-diagram/types/wardley"
-import type { Model_ as Model } from "effect-diagram/types/wardley"
 import { mermaid } from "effect-diagram/types/wardley/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -16,9 +15,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Wardley, mermaid)
 const reading = td.reading()
 const read = reading.succeed
-const model = (text: string): Model => read(text).model
+const model = (text: string): Wardley => read(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width })
+const draw = (m: Wardley, width = 1440) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("Wardley", (it) => {

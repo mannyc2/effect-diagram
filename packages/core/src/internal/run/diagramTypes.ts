@@ -107,6 +107,10 @@ export interface Drawable<M> {
   readonly forms: ReadonlyArray<Form<M>>
   readonly engines: ReadonlyArray<Layout.Engine>
   readonly lint?: ReadonlyArray<Lint<M>> | undefined
+  /**
+   * The type's words for a model, for those who cannot see its drawing: each drawing carries them as its scene's
+   * `description`, where neither the model nor the drawing gives one.
+   */
   readonly describe?: ((model: M) => string) | undefined
   /**
    * How a page with no Schema keys its parts, for look rules to find a mark's: absent, as `Part.collection` does by
@@ -137,7 +141,8 @@ export interface Members<M> extends Drawable<M> {
   /** How its parts are keyed, from the catalog: each collection's id field and an edge's two ends. */
   readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
   readonly lint: ReadonlyArray<Lint<M>>
-  readonly describe: ((model: M) => string) | undefined
+  /** The type's words for a model: its own (`Options.describe`), else words from the catalog and the labels. */
+  readonly describe: (model: M) => string
   readonly guide: Guide<M>
   /** How a table maps onto the model; none: columns map onto the first collection's fields by header. */
   readonly table: Option.Option<Data.Table>

@@ -19,7 +19,7 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
-type Model = Flowchart.Model_
+type Model = Flowchart.Flowchart
 
 const DOCUMENT = "orders"
 

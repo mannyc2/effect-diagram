@@ -29,7 +29,6 @@ import * as BoardView from "effect-diagram/BoardView"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -43,9 +42,9 @@ import { Html } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 
-const kanban = Kanban.guide.example as KanbanModel
-type Adapter = Board.ViewAdapter<KanbanModel>
-type Behavior = NonNullable<Board.Options<KanbanModel>["camera"]>["wheelBehavior"]
+const kanban = Kanban.guide.example as Kanban
+type Adapter = Board.ViewAdapter<Kanban>
+type Behavior = NonNullable<Board.Options<Kanban>["camera"]>["wheelBehavior"]
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -98,7 +97,7 @@ type Step<A> = Effect.Effect<A, Effect.Error<typeof TestHost.settle>, TestHost.T
 
 /** A board to view: the kanban board, its adapter recording each input a view gives it, and its scene on screen's size. */
 interface Recording {
-  readonly recorded: Board.Recorded<KanbanModel>
+  readonly recorded: Board.Recorded<Kanban>
   readonly adapter: Adapter
   readonly given: Array<Board.Input>
   readonly w: number

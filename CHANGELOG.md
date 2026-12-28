@@ -263,6 +263,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Transition.reduced` dropped the transition's `contrast`, so a text could pass through the colour of what it stands on.
 - In a blend or a drag that gave a line more bends or fewer, a line whose ends changed places ran backwards, with its
   head at its start until it landed. It keeps its direction.
+- In a transition, an arrow turned round between parts that stay fades out one way and in the other. Its head slid along
+  it.
 - `Morph.blend`, `blendInto` and `between` took `splits` and did nothing with it. A whole now turns into its pieces
   there, and they into it, as in a transition, among any number of drawings.
 - Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.

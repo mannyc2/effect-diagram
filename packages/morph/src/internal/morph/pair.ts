@@ -3,6 +3,7 @@
  * (text by its words) and data row in the order `match` gives, and by nearness within a role when it asks. Each way
  * pairs what the ways before it left. A mark pairs only with one it can turn into: a shape with any shape, any other
  * mark with one of its own kind; in the reduced form, only with one that stands where it did and draws the same there.
+ * A line turned round between parts that stay pairs with none, nor do the marks at its ends (`turnedRound`).
  * Every way but nearness looks marks up by key, the reduced form's with their place in it, so pairing takes time in
  * proportion to the marks.
  *
@@ -19,6 +20,7 @@ import { memoize } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
+import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { tidy } from "./marks.ts"
 
@@ -103,6 +105,68 @@ const placed = (key: Key): Key => (m) => {
   return k === undefined ? undefined : `${k}\u0001${standing(m)}`
 }
 
+// ── a line turned round ──────────────────────────────────────────────────────────────────────────────
+
+/** What a mark drawn at a line's end adds to the line's id: `e1.head0`, `edges/a->b#head`, `edges/a->b#tail1`. */
+const AT_END = /^[.#](?:head|tail)\d*$/
+
+/** Whether a mark is drawn at a line's end, by its name. */
+export const isAtEndOf = (line: Mark) => ({ id }: Mark): boolean =>
+  String.startsWith(id, line.id) && AT_END.test(String.slice(id, line.id.length))
+
+/** How far (px) from a part a line that goes to it may end: the room its head takes. */
+const REACH = 16
+
+/** The points a line starts and ends at. */
+const endsOf = ({ outline }: Scene.Path): readonly [Scene.Point, Scene.Point] => {
+  const points = outline.contours[0]?.points ?? []
+  const at = (i: number): Scene.Point => ({ x: points.at(i) ?? 0, y: points.at(i + 1) ?? 0 })
+  return [at(0), at(-2)]
+}
+
+/** The end of a line, 0 or 1, that each part of its scene stands at; none for one that holds both, as a group does. */
+const endOfEach = (line: Scene.Path, marks: ReadonlyArray<Mark>): ReadonlyMap<string, number> => {
+  const others = Array.filter(marks, (m) => m.role !== line.role && m.role !== "label")
+  const at = Array.map(
+    endsOf(line),
+    (end) =>
+      new Set(
+        Array.flatMap(others, (m) =>
+          m.part !== undefined && Geometry.contains(Scene.bounds([m]), end, REACH) ? [m.part] : [])
+      )
+  )
+  return new Map(
+    Array.flatMap(
+      at,
+      (parts, i) => Array.flatMap([...parts], (part) => (at[1 - i]?.has(part) === true ? [] : [[part, i] as const]))
+    )
+  )
+}
+
+/**
+ * The lines that two scenes both have, but turned round between parts that stay: each part that an end stands at in
+ * both has the other end now. As one line it would shrink to a point on its way. Both copies of each, with the marks at
+ * their ends. Parts that trade places take the line's ends along, so that line is still one.
+ */
+const turnedRound = (from: ReadonlyArray<Mark>, to: ReadonlyArray<Mark>): ReadonlySet<Mark> => {
+  const lines = new Map(Array.map(Array.filter(from, Scene.isLine), (m) => [m.id, m] as const))
+  const apart = (p: Scene.Point, q: Scene.Point) => Math.hypot(p.x - q.x, p.y - q.y)
+  return new Set(Array.flatMap(Array.filter(to, Scene.isLine), (now) => {
+    const was = lines.get(now.id)
+    if (was === undefined) return []
+    const [a, b] = endsOf(was)
+    const [c, d] = endsOf(now)
+    // Only a line whose ends are nearer the other way round is worth a look at every mark.
+    if (apart(a, c) + apart(b, d) <= apart(a, d) + apart(b, c)) return []
+    const had = endOfEach(was, from)
+    const has = endOfEach(now, to)
+    const both = Array.filter([...had.keys()], (part) => has.has(part))
+    return both.length > 0 && Array.every(both, (part) => had.get(part) !== has.get(part))
+      ? [was, now, ...Array.filter(from, isAtEndOf(was)), ...Array.filter(to, isAtEndOf(now))]
+      : []
+  }))
+}
+
 // ── ways to pair ─────────────────────────────────────────────────────────────────────────────────────
 
 /** A mark and its place in its scene's order. */
@@ -178,7 +242,10 @@ export const pair = (
   grouped: Fits | undefined,
   sink?: Observe.Sink
 ) => {
-  const fits = grouped === undefined ? turnsInto : staysPut(grouped)
+  const turned = grouped === undefined ? turnedRound(from, to) : new Set<Mark>()
+  const fits: Fits = grouped === undefined
+    ? (a, b) => turnsInto(a, b) && !turned.has(a) && !turned.has(b)
+    : staysPut(grouped)
   const keyed = (key: Key) => byKey(grouped === undefined ? key : placed(key), fits)
   const ways: ReadonlyArray<readonly [rule: string, ways: ReadonlyArray<Way>]> = [
     ...(splits.length > 0 ? [["by-split", [bySplit(splits, fits)]] as const] : []),

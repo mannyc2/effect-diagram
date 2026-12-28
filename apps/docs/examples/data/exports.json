@@ -41,6 +41,7 @@
     "./Morph",
     "./Motion",
     "./FrameClock",
+    "./Pen",
     "./Player",
     "./Position",
     "./Preferences",

@@ -19,18 +19,32 @@ export const leading = (font: Text.Font): number => (font.lineHeight ?? LINE_HEI
 
 const NONE: ReadonlyArray<number> = []
 
+/** How far something reaches over a line's baseline, and under it. */
+type Reach = readonly [over: number, under: number]
+const LEVEL: Reach = [0, 0]
+
+/** A line of a font about its baseline: the middle of its letters, 0.35 of their size up, is the middle of the line. */
+const reachOf = (font: Text.Font): Reach => {
+  const half = leading(font) / 2
+  const middle = 0.35 * font.size
+  return [half + middle, half - middle]
+}
+
 /**
  * How much farther each line of a text is below the last than its font has it (`leading`), in px, for what is set larger
- * in it; the first line's is room above it. None for a text all set one way.
+ * in either; the first is room above the first line, and one more at the end is room under the last. None for a text all
+ * set one way.
  */
 export const overLeading = (m: Scene.Text): ReadonlyArray<number> => {
   const { font: own, pieces } = m
   if (pieces === undefined) return NONE
-  const plain = leading(own)
-  return Array.map(
-    pieces,
-    (line) => Array.reduce(line, plain, (most, { font }) => Math.max(most, leading({ ...own, ...font }))) - plain
-  )
+  const [above, below] = reachOf(own)
+  const more = Array.map(pieces, (line) =>
+    Array.reduce(line, LEVEL, ([over, under], { font }): Reach => {
+      const [a, b] = reachOf({ ...own, ...font })
+      return [Math.max(over, a - above), Math.max(under, b - below)]
+    }))
+  return Array.map([...more, LEVEL], ([over], i) => over + (more[i - 1]?.[1] ?? 0))
 }
 
 /**

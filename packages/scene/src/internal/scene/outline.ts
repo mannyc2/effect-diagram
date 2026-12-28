@@ -7,7 +7,7 @@ import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { applyXY, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
+import { applyXY, ID, mapFlat, similarity, times, translation } from "../geometry/affine.ts"
 import { boxOfAll, center, spot, union } from "../geometry/box.ts"
 import { bernstein, boxOutline, closeExplicitly, evalAt, KAPPA, lineTo, segmentsOf, split } from "../geometry/cubic.ts"
 import { rayRings } from "../geometry/ray.ts"
@@ -512,10 +512,30 @@ export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
   return applyXY(similarity(-rotate, 1), (point.x - x) / scale, (point.y - y) / scale)
 }
 
-/** A mark moved by dx, dy: through its transform when it has one, else its geometry. */
+/** What is posed about a point, posed about that point moved; about a share of its box, as it is. */
+const poseMoved = <A extends { readonly pose?: Scene.Pose | undefined }>(posed: A, by: Matrix): A => {
+  const { pose } = posed
+  return typeof pose?.origin === "object" && "x" in pose.origin
+    ? { ...posed, pose: { ...pose, origin: applyXY(by, pose.origin.x, pose.origin.y) } }
+    : posed
+}
+
+/**
+ * A mark moved by dx, dy: its geometry, or through its transform when it has one or is cut, as its clip is in its own
+ * coordinates.
+ */
 export const move = (m: Mark, dx: number, dy: number): Mark => {
   const by = translation(dx, dy)
-  return m.transform === undefined
-    ? drawnBy(m, { places: Array.map(numbersOf(m).places, (p) => mapFlat(by, p)) })
-    : { ...m, transform: times(by, m.transform) }
+  return poseMoved(
+    m.transform === undefined && m.clip === undefined
+      ? drawnBy(m, { places: Array.map(numbersOf(m).places, (p) => mapFlat(by, p)) })
+      : { ...m, transform: times(by, m.transform ?? ID) },
+    by
+  )
+}
+
+/** A group moved by dx, dy with all it holds: its marks, its clip and the groups in it, all in its own coordinates. */
+export const moveGroup = (g: Scene.Group, dx: number, dy: number): Scene.Group => {
+  const by = translation(dx, dy)
+  return poseMoved({ ...g, transform: times(by, g.transform ?? ID) }, by)
 }

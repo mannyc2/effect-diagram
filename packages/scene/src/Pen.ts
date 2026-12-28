@@ -11,7 +11,6 @@
  */
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import { constUndefined } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Geometry from "./Geometry.ts"
@@ -126,21 +125,42 @@ const given = <A extends object>(options: A): A => {
   return out
 }
 
+/** A group as it was asked for, and the one it is in. */
+interface Opened {
+  readonly group: Partial<Omit<Scene.Group, "parent">>
+  readonly parent: Opened | undefined
+}
+
 /**
  * A pen on a sheet of its own. What it names itself, a group with no id and a gradient, starts with `names`: give each
  * its own where two pens draw one scene.
  */
 export const make = (names = ""): Pen => {
   const marks: Array<Scene.Mark> = []
-  const groups: Array<Scene.Group> = []
+  const held = new Map<Scene.Mark, Opened>()
+  const groups = new Set<Opened>()
   const fills: Array<[name: string, def: Scene.FillDef]> = []
-  const taken = new Set<string>()
-  /** The name of a group given none: one that no group before it has. */
-  const unnamed = (n = groups.length): string => taken.has(`${names}g${n}`) ? unnamed(n + 1) : `${names}g${n}`
-  const within = (open: () => string | undefined): Pen => {
+  /** A group is there from its first mark on, after those it is in. */
+  const open = (group: Opened) => {
+    if (group.parent !== undefined) open(group.parent)
+    groups.add(group)
+  }
+  /** What each group is called: its own id, else a name no other has, also none that was opened after it. */
+  const called = (): ReadonlyMap<Opened | undefined, string> => {
+    const taken = new Set(Array.map(Array.fromIterable(groups), ({ group }) => group.id))
+    const unnamed = (n: number): string => taken.has(`${names}g${n}`) ? unnamed(n + 1) : `${names}g${n}`
+    return new Map<Opened | undefined, string>(Array.map(Array.fromIterable(groups), (g, i) => {
+      const id = g.group.id ?? unnamed(i)
+      taken.add(id)
+      return [g, id] as const
+    }))
+  }
+  const within = (inside: Opened | undefined): Pen => {
     const put = (mark: Scene.Mark) => {
-      const group = open()
-      marks.push(group === undefined ? mark : { ...mark, group })
+      marks.push(mark)
+      if (inside === undefined) return
+      open(inside)
+      held.set(mark, inside)
     }
     const paths: Pen["paths"] = (of, name, runs, paint, o) =>
       path(
@@ -182,25 +202,27 @@ export const make = (names = ""): Pen => {
       },
       image: (of, name, [x, y, width, height], picture) =>
         put({ _tag: "Image", ...named(of, name, "node"), x, y, width, height, ...given(picture) }),
-      group: (group = {}) => {
-        let id: string | undefined
-        return within(() => {
-          if (id === undefined) {
-            const parent = open()
-            id = group.id ?? unnamed()
-            taken.add(id)
-            groups.push({ ...given(group), id, ...(parent === undefined ? {} : { parent }) })
-          }
-          return id
-        })
-      },
+      group: (group = {}) => within({ group: given(group), parent: inside }),
       fill: (def) => {
         const name = `${names}paint-${fills.length}`
         fills.push([name, def])
         return name
       },
-      drawn: () => ({ marks: [...marks], groups: [...groups], defs: { fills: Record.fromEntries(fills) } })
+      drawn: () => {
+        const ids = called()
+        return {
+          marks: Array.map(marks, (mark) => {
+            const group = ids.get(held.get(mark))
+            return group === undefined ? mark : { ...mark, group }
+          }),
+          groups: Array.map(Array.fromIterable(ids), ([g, id]) => {
+            const parent = ids.get(g?.parent)
+            return { ...g?.group, id, ...(parent === undefined ? {} : { parent }) }
+          }),
+          defs: { fills: Record.fromEntries(fills) }
+        }
+      }
     }
   }
-  return within(constUndefined)
+  return within(undefined)
 }

@@ -32,7 +32,8 @@ export interface FontFace {
 
 /**
  * Words of a label set their own way: what they change of its font, their colour, and room at both their ends in px. A
- * line is as tall as the tallest of its words, and never less than the label's own font asks.
+ * line is as tall as the tallest of its words, over their baseline and under it, and never less than the label's own font
+ * asks.
  */
 export interface Span {
   readonly text: string

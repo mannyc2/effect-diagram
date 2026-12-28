@@ -105,6 +105,21 @@ describe("poses and groups", () => {
     nearBox(Scene.boundsOf(moved, ["loose"]), { x: 10, y: 105, width: 100, height: 50 })
   })
 
+  it("moves what turns about a point with that point, and what is cut with its clip", () => {
+    // A box of 100 by 50 from 0, 0, turned a quarter about that point, hangs left of it: 50 wide and 100 tall.
+    const turned: Scene.Pose = { rotate: 90, origin: { x: 0, y: 0 } }
+    const clip: Scene.ClipShape = { _tag: "Rect", x: 0, y: 0, width: 30, height: 20 }
+    const scene = make([
+      rect("held", 0, 0, { group: "g" }),
+      rect("own", 0, 0, { pose: turned }),
+      rect("cut", 0, 0, { clip })
+    ], { groups: [{ id: "g", pose: turned }] })
+    const moved = Scene.translate(scene, { x: 200, y: 10 })
+    nearBox(Scene.boundsOf(moved, ["held"]), { x: 150, y: 10, width: 50, height: 100 })
+    nearBox(Scene.boundsOf(moved, ["own"]), { x: 150, y: 10, width: 50, height: 100 })
+    nearBox(Scene.boundsOf(moved, ["cut"]), { x: 200, y: 10, width: 30, height: 20 })
+  })
+
   it("places a scene nothing but transforms place as itself, once", () => {
     const plain = make([rect("a", 0, 0, { transform: [1, 0, 0, 1, 5, 5] })])
     expect(placed(plain)).toBe(plain)

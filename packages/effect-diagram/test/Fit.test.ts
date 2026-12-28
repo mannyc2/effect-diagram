@@ -93,6 +93,22 @@ describe("Fit.run: the ladder", () => {
       expect(Array.map(loose.fit.tried, (t) => t.form)).toEqual(["wide", "tall"])
     }))
 
+  it.effect("goes by the size each word is in where a text is set in pieces, its spaces aside", () =>
+    Effect.gen(function*() {
+      // Set at 20 px, its last word at 12, on the floor, and the space before that at 4.
+      const pieces: Scene.Text["pieces"] = [[
+        { text: "Latency", width: 5, span: 0 },
+        { text: " ", width: 1, span: 1, font: { size: 4 } },
+        { text: "ms", width: 2, span: 2, font: { size: 12 } }
+      ]]
+      const inPieces = Scene.modify((s) => ({
+        marks: Array.map(s.marks, (m) => isText(m) ? { ...m, lines: ["Latency ms"], pieces } : m)
+      }))
+      const run = (model: unknown, s: Layout.Settings) => Effect.map(draw(20)(model, s), inPieces)
+      const drawn = yield* Fit.run(run, forms, {}, {}, { width: 650 })
+      expect(drawn.fit).toMatchObject({ form: "tall", scale: 1, smallestText: 12 })
+    }))
+
   it.effect("passes by unlaid a form whose need can neither fit nor scale within the floor, never the last held", () =>
     Effect.gen(function*() {
       const laid: Array<string> = []

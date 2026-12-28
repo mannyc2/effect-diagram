@@ -86,9 +86,9 @@ describe("where a line ends", () => {
 
   it("cuts a label's word three characters from its ends at least, an emoji of several code points among them", () => {
     const emoji = [
-      // A rainbow flag, a family of three, and three of one: 28, 42 and 42 px of the bundled face, which has none.
-      ["\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}", 24],
-      ["\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}", 30],
+      // A rainbow flag, a family of three, and three of one: 14, 14 and 42 px of the bundled face, which has none.
+      ["\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}", 10],
+      ["\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}", 10],
       ["\u{1f389}\u{1f389}\u{1f389}", 30]
     ] as const
     for (const [text, maxWidth] of emoji) {
@@ -97,6 +97,36 @@ describe("where a line ends", () => {
     // Six may be cut in the middle, and there alone.
     const three = "\u{1f389}\u{1f389}\u{1f389}"
     expect(linesOf(three + three, 45)).toEqual([`${three}-`, three])
+  })
+
+  it("cuts no character in two that is several code points: a letter and its marks, an emoji, a flag", () => {
+    const family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}"
+    const accented = "e\u{301}"
+    const french = "\u{1f1eb}\u{1f1f7}"
+    const german = "\u{1f1e9}\u{1f1ea}"
+    // Beside them a thumb with a skin's tone, and a heart told to be an emoji.
+    for (const one of [family, accented, french, "\u{1f44d}\u{1f3fd}", "\u{2764}\u{fe0f}"]) {
+      // A paragraph's line has one at least, however narrow.
+      expect(linesOf(one + one, 1, { wrap: "fill" })).toEqual([one, one])
+      // A label's has three on either side: six are cut in the middle where three and a hyphen fit, and five never.
+      const three = String.repeat(one, 3)
+      const { width } = measure({ text: `${three}-`, font })
+      expect(linesOf(three + three, width)).toEqual([`${three}-`, three])
+      expect(linesOf(String.repeat(one, 5), width)).toEqual([String.repeat(one, 5)])
+    }
+    expect(linesOf(french + german + french, 1, { wrap: "fill" })).toEqual([french, german, french])
+    // At 80 px, seven letters and a hyphen would fit; three stay on the second line.
+    expect(linesOf(`aaaaa${accented}bc`, 75)).toEqual(["aaaaa-", `${accented}bc`])
+  })
+
+  it("puts one character on each line of a paragraph that is narrower than any", () => {
+    expect(linesOf("ab c", 0, { wrap: "fill" })).toEqual(["a", "b", "c"])
+  })
+
+  it("makes no line of the spaces a paragraph starts with, and keeps them where a word fits beside them", () => {
+    // Two spaces are 10 px, and four letters 40.
+    expect(linesOf("  abcd", 45, { wrap: "fill" })).toEqual(["abcd"])
+    expect(linesOf("  abcd", 50, { wrap: "fill" })).toEqual(["  abcd"])
   })
 
   it("cuts a label of half-width katakana between any two, with no hyphen, and keeps a Korean word whole", () => {
@@ -174,6 +204,9 @@ describe("what is left out", () => {
     const pieces = measure({ text: "a well-known b", font, maxWidth: 20, keep: "pieces" })
     // The widest piece, well- or known, is 50: a line of 50 has no room for a word beside either.
     expect(pieces).toMatchObject({ lines: ["a", "well-", "known", "b"], width: 50 })
+    // Two words with a no-break space between them are one: seven characters of 10 px.
+    expect(measure({ text: "a one\u{a0}two", font, maxWidth: 45, keep: "words" }))
+      .toMatchObject({ lines: ["a", "one\u{a0}two"], width: 70 })
     // Neither is wider than the room: it changes nothing.
     expect(linesOf("aa bb cc", 45, { keep: "words" })).toEqual(linesOf("aa bb cc", 45))
   })
@@ -224,7 +257,7 @@ describe("words set their own way", () => {
     expect(box.widths).toEqual([35 + 4 + 30, 40 + 4])
   })
 
-  it("makes a line as tall as the tallest of its words, the room above them", () => {
+  it("makes a line as tall as the tallest of its words, as much over and under them as their own size has", () => {
     const text = [{ text: "aaa " }, { text: "BB", font: { size: 20 } }, { text: " cc" }]
     // A line of 10 px is 15 tall, its baseline 10.5 down; one of 20 px is 30. In 45 px each word has its own.
     expect(measure({ text, font, maxWidth: 45, wrap: "fill" })).toMatchObject({
@@ -232,7 +265,13 @@ describe("words set their own way", () => {
       height: 15 + 30 + 15,
       ascent: 10.5
     })
-    expect(measure({ text, font })).toMatchObject({ height: 30, ascent: 10.5 + 15 })
+    // Letters have their middle 0.35 of their size up: 15 px reach 11 over the baseline and 4 under it, 30 px 22 and 8.
+    expect(measure({ text, font })).toMatchObject({ height: 30, ascent: 10.5 + 11 })
+    // A word whose own lines are 14 px tall reaches 14 over and none under: the 4 of the small ones stay, 18 in all.
+    const close = [{ text: "aaa " }, { text: "BB", font: { size: 20, lineHeight: 0.7 } }]
+    const box = measure({ text: close, font })
+    expect(box.height).toBeCloseTo(18, 10)
+    expect(box.ascent).toBeCloseTo(10.5 + 3, 10)
     // What is set smaller changes nothing.
     expect(measure({ text: [{ text: "a", font: { size: 5 } }], font })).toMatchObject({ height: 15, ascent: 10.5 })
   })
@@ -305,9 +344,30 @@ describe("a table made by hand", () => {
   })
 
   it("gives characters that show nothing no width, whatever the face says of them", () => {
-    for (const nothing of ["\u{200d}", "\u{fe0f}", "\u{ad}", "\u{301}"]) {
+    // The last two are points of Hebrew, under a letter and in it.
+    for (const nothing of ["\u{200d}", "\u{fe0f}", "\u{ad}", "\u{301}", "\u{5b8}", "\u{5bc}"]) {
       expect(measure({ text: `a${nothing}b`, font }).width).toBe(20)
     }
+  })
+
+  it("gives the marks over and under a letter no width, and a vowel beside it its own", () => {
+    const widthOf = (text: string) => measure({ text, font }).width
+    // Thai: a letter with a vowel and a tone over it.
+    expect(widthOf("\u{e17}\u{e35}\u{e48}")).toBe(10)
+    // Hindi: four letters, the third joined to the fourth and that with a vowel over it; then one with a vowel after it.
+    expect(widthOf("\u{928}\u{92e}\u{938}\u{94d}\u{924}\u{947}")).toBe(40)
+    expect(widthOf("\u{915}\u{93e}")).toBe(20)
+  })
+
+  it("gives an emoji of several code points the width of one, and a sign that stands alone its own", () => {
+    const widthOf = (text: string) => measure({ text, font }).width
+    // A family of four, a doctor, a thumb and a raised hand with a skin's tone.
+    expect(widthOf("\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466}")).toBe(10)
+    expect(widthOf("\u{1f469}\u{200d}\u{2695}\u{fe0f}")).toBe(10)
+    expect(widthOf("\u{1f44d}\u{1f3fd}\u{270b}\u{1f3fd}")).toBe(20)
+    // The tones by themselves, as in a palette of them, and a letter told to join.
+    expect(widthOf("\u{1f3fb}\u{1f3fc}")).toBe(20)
+    expect(widthOf("a\u{200d}b")).toBe(20)
   })
 })
 
@@ -353,14 +413,14 @@ const spans = (scene: Scene.Scene) =>
 describe("a text mark of several pieces", () => {
   it("is drawn a piece a tspan, each where its words were measured, however the text is anchored", () => {
     // 35 and 48 px: 83 in all, a piece anchored as the text is.
-    expect(spans(drawn(words))).toEqual([[100, 35, undefined, undefined, "See\u{a0}"], [
+    expect(spans(drawn(words))).toEqual([[100, 35, undefined, undefined, "See "], [
       135,
       48,
       700,
       undefined,
       "bold"
     ]])
-    expect(spans(drawn(words, "end"))).toEqual([[52, 35, undefined, undefined, "See\u{a0}"], [
+    expect(spans(drawn(words, "end"))).toEqual([[52, 35, undefined, undefined, "See "], [
       100,
       48,
       700,
@@ -374,19 +434,24 @@ describe("a text mark of several pieces", () => {
   it("draws a run of spaces as wide as it was measured", () => {
     expect(spans(drawn("a  b"))).toEqual([[100, 30, undefined, undefined, "a\u{a0}\u{a0}b"]])
     expect(spans(drawn("a b"))).toEqual([[100, 25, undefined, undefined, "a b"]])
+    // As it is copied, a single space between two pieces is one; two, one on either side of their border, are kept.
+    const said = (...texts: ReadonlyArray<string>) =>
+      Array.map(spans(drawn(Array.map(texts, (text) => ({ text })))), (span) => span.at(-1))
+    expect(said("a ", "b", " c")).toEqual(["a ", "b", " c"])
+    expect(said("a ", " b\t", "c ")).toEqual(["a\u{a0}", "\u{a0}b\u{a0}\u{a0}\u{a0}\u{a0}", "c\u{a0}"])
   })
 
   it("stands under the line above it by the height its own line was measured to have", () => {
     const text = [{ text: "aaa " }, { text: "BB", font: { size: 20 } }, { text: " cc" }]
-    // 15 px a line, and 15 more over the second, set at 20 px.
+    // 15 px a line, and for the second, set at 20 px, 11 more over it and 4 more under it.
     const three = drawn(text, "start", font, { maxWidth: 45, wrap: "fill" })
-    expect(Array.map(rows(three), (e) => e.attrs["y"])).toEqual([50, 80, 95])
+    expect(Array.map(rows(three), (e) => e.attrs["y"])).toEqual([50, 76, 95])
     // A text's box is 0.95 of its size over its first baseline, and 1.2 of it tall a line: with those 15 px, 57.
     expect(Scene.bounds(three.marks)).toEqual({ x: 100, y: 40.5, width: 40, height: 57 })
-    // Over a first line that room is above the baseline the text is drawn at.
+    // Over a first line that room is above the baseline the text is drawn at, and under a last one below it.
     const one = drawn([{ text: "BB", font: { size: 20 } }, { text: " cc" }])
     expect(Array.map(rows(one), (e) => e.attrs["y"])).toEqual([50, 50])
-    expect(Scene.bounds(one.marks)).toEqual({ x: 100, y: 25.5, width: 65, height: 27 })
+    expect(Scene.bounds(one.marks)).toEqual({ x: 100, y: 29.5, width: 65, height: 27 })
   })
 
   it("writes a piece's size as it is, however wide its line is drawn", () => {
@@ -409,7 +474,7 @@ describe("a text mark of several pieces", () => {
     const hebrew = "font-family:'Hebrew', system-ui, sans-serif"
     expect(Array.map(held, ({ attrs, children }) => [attrs["x"], attrs["y"], attrs["style"], children])).toEqual([
       [undefined, undefined, hebrew, ["\u{5e9}\u{5dc}\u{5d5}\u{5dd}"]],
-      [undefined, undefined, undefined, ["\u{a0}"]],
+      [undefined, undefined, undefined, [" "]],
       [undefined, undefined, hebrew, ["\u{5e2}\u{5d5}\u{5dc}\u{5dd}"]]
     ])
   })

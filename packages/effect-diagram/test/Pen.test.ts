@@ -127,6 +127,30 @@ describe("a pen's groups", () => {
     const stops = [{ offset: 0, color: "surface" }, { offset: 1, color: "accent" }]
     expect(notes.fill({ _tag: "LinearGradient", angle: 90, stops })).toBe("note-paint-0")
   })
+
+  it("leave an id to the group it is given to, also where one with none was drawn in before it", () => {
+    const pen = Pen.make()
+    const faint = pen.group({ opacity: 0.25 })
+    const strong = pen.group({ id: "g0", opacity: 0.9 })
+    faint.rect("a", "", [0, 0, 1, 1], ink)
+    strong.rect("b", "", [0, 0, 1, 1], ink)
+    faint.group().rect("c", "", [0, 0, 1, 1], ink)
+    pen.group({ id: "g1", opacity: 0.5 }).rect("d", "", [0, 0, 1, 1], ink)
+    const scene = Scene.modify(Scene.empty(10, 10), pen.drawn)
+    // The first is past g0 and g1, and the third, whose own number is 2, past the first's.
+    expect(scene.groups).toStrictEqual([
+      { id: "g2", opacity: 0.25 },
+      { id: "g0", opacity: 0.9 },
+      { id: "g3", parent: "g2" },
+      { id: "g1", opacity: 0.5 }
+    ])
+    expect(Array.map(scene.marks, (m) => [m.id, m.group, Scene.effectiveOpacity(scene, m)])).toEqual([
+      ["a", "g2", 0.25],
+      ["b", "g0", 0.9],
+      ["c", "g3", 0.25],
+      ["d", "g1", 0.5]
+    ])
+  })
 })
 
 it("gives all that is on its sheet so far, to which nothing drawn later is added", () => {

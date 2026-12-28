@@ -114,11 +114,16 @@ const pictureOf = (d: Drawing, m: Scene.Image): Shape => {
 const familyOf = (family: string, fallback?: ReadonlyArray<string>): string =>
   `font-family:${String.replaceAll(fontStack(family, fallback), "\"", "'")}`
 
-/** A text's characters: SVG shows a run of spaces as one, and none at a line's ends; a tab is measured as four. */
-const spaced = (text: string): string =>
-  String.includes(text, "  ") || String.includes(text, "\t") || String.trim(text) !== text
-    ? String.replace(String.replaceAll(text, "\t", "    "), /^ | (?= )|(?<= ) | $/g, "\u00a0")
-    : text
+/**
+ * A text's characters, with those `before` and `after` it in its line: SVG shows a run of spaces as one, and none at a
+ * line's ends; a tab is measured as four.
+ */
+const spaced = (text: string, before = "", after = ""): string => {
+  if (!String.includes(text, "  ") && !String.includes(text, "\t") && String.trim(text) === text) return text
+  const shown = String.replaceAll(text, "\t", "    ")
+  const among = `${String.takeRight(before, 1) || " "}${shown}${String.takeLeft(after, 1) || " "}`
+  return String.slice(1, -1)(String.replace(among, / (?=[ \t])|(?<=[ \t]) /g, "\u00a0"))
+}
 
 const NONE = [0, 0] as const
 
@@ -126,13 +131,13 @@ const NONE = [0, 0] as const
 const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u
 
 /** A piece of a line of a text set in `font`: its characters, and what it changes of that font and of the colour. */
-const pieceOf = (d: Drawing, font: Text.Font, { fill, font: own = {}, text }: Text.Piece): Element => {
+const pieceOf = (d: Drawing, font: Text.Font, { fill, font: own = {} }: Text.Piece, text: string): Element => {
   const { fallback = font.fallback, family = font.family, size, style, weight } = own
   const face = own.family === undefined && own.fallback === undefined ? undefined : familyOf(family, fallback)
   return {
     tag: "tspan",
     attrs: { "font-size": size, "font-weight": weight, "font-style": style, style: face },
-    children: [spaced(text)],
+    children: [text],
     ...painted(d, fill)
   }
 }
@@ -158,7 +163,10 @@ const linesOf = (d: Drawing, m: Scene.Text): Array<Element> => {
     if (own === undefined || Array.join(Array.map(own, (p) => p.text), "") !== line) {
       return [{ tag: "tspan", attrs: placed(x, whole), children: [spaced(line)] }]
     }
-    const drawn = Array.map(own, (piece) => pieceOf(d, font, piece))
+    const drawn = Array.map(
+      own,
+      (piece, k) => pieceOf(d, font, piece, spaced(piece.text, own[k - 1]?.text, own[k + 1]?.text))
+    )
     // A browser orders words read from the right, and only those with no place of their own: the line alone has one.
     if (FROM_RIGHT.test(line)) return [{ tag: "tspan", attrs: placed(x, whole), children: drawn }]
     const measured = Array.reduce(own, 0, (sum, { pad: [a, b] = NONE, width }) => sum + a + width + b)

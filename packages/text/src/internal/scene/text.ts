@@ -17,7 +17,7 @@ const inRanges = (cp: number, rs: ReadonlyArray<number>): boolean => {
   return false
 }
 // dprint-ignore: zero-width controls/marks/ZWJ and East Asian Wide/Fullwidth/emoji fallback pairs
-const ZERO = [0, 8, 10, 31, 127, 127, 0xad, 0xad, 0x0300, 0x036f, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x206f, 0x3099, 0x309a, 0xfe00, 0xfe0f, 0xfeff, 0xfeff, 0xe0000, 0xe0fff]
+const ZERO = [0, 8, 10, 31, 127, 127, 0xad, 0xad, 0x0300, 0x036f, 0x0591, 0x05bd, 0x05bf, 0x05bf, 0x05c1, 0x05c2, 0x05c4, 0x05c5, 0x05c7, 0x05c7, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x206f, 0x3099, 0x309a, 0xfe00, 0xfe0f, 0xfeff, 0xfeff, 0xe0000, 0xe0fff]
 // dprint-ignore
 const WIDE = [0x1100, 0x115f, 0x2329, 0x232a, 0x2e80, 0x303e, 0x3040, 0xa4cf, 0xa960, 0xa97c, 0xac00, 0xd7a3, 0xf900, 0xfaff, 0xfe10, 0xfe19, 0xfe30, 0xfe6f, 0xff01, 0xff60, 0xffe0, 0xffe6, 0x1f300, 0x1faff, 0x20000, 0x3fffd]
 
@@ -74,6 +74,15 @@ export const builtin: Text.Table = /*#__PURE__*/ cuts(
   /*#__PURE__*/ bundled(G.w600)
 )
 
+/** A mark over or under a letter, as Thai and Hindi write vowels; those before Devanagari are in `ZERO`. */
+const MARK = /\p{Mn}/u
+const TONED = /\p{Emoji_Modifier_Base}\ufe0f?$/u
+
+/** Whether the sign at an offset is drawn as one with the emoji before it: what a joiner adds to that, or its skin's tone. */
+const joined = (text: string, at: number, cp: number): boolean =>
+  text.charCodeAt(at - 1) === 0x200d ||
+  (cp >= 0x1f3fb && cp <= 0x1f3ff && TONED.test(text.slice(Math.max(0, at - 3), at)))
+
 /** A string's width in px in a font, from its family's table. */
 const widthOf = (family: Text.Table, text: string, { size, style = "normal", weight = 400 }: Text.Font): number => {
   const table = family.cut?.(weight, style) ?? family
@@ -84,9 +93,12 @@ const widthOf = (family: Text.Table, text: string, { size, style = "normal", wei
     let cp = text.charCodeAt(i)
     const quick = ascii[cp]
     if (quick === undefined) {
+      const at = i
       if (cp >= 0xd800) cp = text.codePointAt(i) ?? cp
       if (cp > 0xffff) i++
-      units += cp === 9 ? 4 * table.advance(32, weight) : inRanges(cp, ZERO) ? 0 : table.advance(cp, weight)
+      const nothing = inRanges(cp, ZERO) ||
+        (cp >= 0x2190 ? joined(text, at, cp) : cp >= 0x900 && MARK.test(text.charAt(at)))
+      units += cp === 9 ? 4 * table.advance(32, weight) : nothing ? 0 : table.advance(cp, weight)
     } else units += quick
     if (kern !== undefined) {
       if (left > 31 && cp > 31) units += kern(left, cp)
@@ -100,6 +112,9 @@ const widthOf = (family: Text.Table, text: string, { size, style = "normal", wei
 
 /** A character, with what shapes it: marks, a joiner, a selector, a skin's tone. */
 const CLUSTER = /.[\p{M}\p{Default_Ignorable_Code_Point}\u{1f3fb}-\u{1f3ff}]*/gsu
+const GOES_ON = /^[\p{M}\p{Default_Ignorable_Code_Point}\u{1f3fb}-\u{1f3ff}]/u
+/** A text that ends in the first of the two letters a flag is made of. */
+const HALF_A_FLAG = /(?<!\p{RI})(?:\p{RI}{2})*\p{RI}$/u
 const EMOJI = /^(?:\p{Emoji_Presentation}|\p{Emoji}\u{fe0f})/u
 
 /** Whether a family has a glyph for all of a text with no emoji in it, the first of which past Latin-1 is U+203C. */
@@ -281,7 +296,8 @@ const PARAGRAPH = /*#__PURE__*/ ends(
   `(?<=[?–—…])(?=[^ ${CLOSES}—-])|(?<=[^ ${OPENS}—])(?=—)`,
   "(?<=[!\"#%&)*+,.:;=>\\\\\\]|}~-])(?=[(<\\[{])"
 )
-const SPACE = /(?<=\s)(?=\S)/u
+/** Where a word starts: after a space, and never after a no-break one. */
+const SPACE = /(?<=[^\S\u00a0\u202f\ufeff])(?=[\S\u00a0\u202f\ufeff])/u
 /**
  * Where a word too wide for its line breaks first: before a full stop or an opening bracket (`network` `.ts`,
  * `RejectPromise` `(reason)`), or before a capital after a small letter (`Ordered` `Collection`).
@@ -338,18 +354,29 @@ const lastFit = (lo: number, hi: number, ok: (n: number) => boolean): number | u
   return best
 }
 
-/** An offset that parts no surrogate pair. */
-const whole = (text: string, at: number): number => (/[\udc00-\udfff]/.test(text.charAt(at)) ? at - 1 : at)
+/** Whether an offset is inside a character: a letter and its marks, an emoji of several code points, a flag's two letters. */
+const inside = (text: string, at: number): boolean => {
+  const next = text.slice(at, at + 2)
+  return /^[\udc00-\udfff]/.test(next) || GOES_ON.test(next) || text.charAt(at - 1) === "\u200d" ||
+    (/^\p{RI}/u.test(next) && HALF_A_FLAG.test(text.slice(0, at)))
+}
+
+/** The offset a character after one (1), or before it (-1). */
+const step = (text: string, at: number, way: 1 | -1): number => {
+  let to = at + way
+  while (to > 0 && to < text.length && inside(text, to)) to += way
+  return to
+}
+
+/** An offset that parts no character: itself, or the last before it. */
+const whole = (text: string, at: number): number =>
+  at > 0 && at < text.length && inside(text, at) ? step(text, at, -1) : at
 
 /** A word's first line at `max`, none when it is not to be cut. */
 type Cut = (c: Copy, from: number, to: number, max: number) => Line | undefined
 
-/** The offset three characters after one, or before it: an emoji is one, though its surrogate pair is two units. */
-const three = (text: string, at: number, way: 1 | -1): number => {
-  let to = at
-  for (let i = 0; i < 3; i++) to += (text.codePointAt(way > 0 ? to : to - 2) ?? 0) > 0xffff ? 2 * way : way
-  return to
-}
+/** The offset three characters after one, or before it. */
+const three = (text: string, at: number, way: 1 | -1): number => step(text, step(text, step(text, at, way), way), way)
 
 /**
  * A label's: cut at the last natural boundary that fits, else after as many characters as fit, with a hyphen where the
@@ -371,10 +398,11 @@ const hyphenated: Cut = (c, from, to, max) => {
   return at === undefined ? undefined : { from, to: whole(c.text, at), tail: hyphen }
 }
 
-/** A paragraph's: after as many characters as fit. */
+/** A paragraph's: after as many characters as fit, one at least. */
 const anywhere: Cut = (c, from, to, max) => {
   const at = lastFit(from + 1, to - 1, (n) => c.along(from, whole(c.text, n)) <= max + SLACK)
-  return at === undefined ? undefined : { from, to: whole(c.text, at), tail: "" }
+  const end = Math.max(whole(c.text, at ?? from), step(c.text, from, 1))
+  return end < to ? { from, to: end, tail: "" } : undefined
 }
 
 /** Lines filled in turn at `max`, little more than `most` of them; a word too wide is cut, else has a line to itself. */
@@ -388,7 +416,8 @@ const filled = (c: Copy, words: ReadonlyArray<Word>, max: number, cut: Cut, most
     let start = word.from
     let w = word.w
     if (from >= 0 && x + w > max + SLACK) {
-      lines.push({ from, to, tail: "" })
+      // The spaces a text starts with are no line of their own.
+      if (to > from) lines.push({ from, to, tail: "" })
       from = -1
       x = 0
     }
@@ -489,6 +518,20 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
 /** How tall a line of a font is. */
 const leading = ({ lineHeight = 1.25, size }: Text.Font): number => lineHeight * size
 
+/** How far something reaches over a line's baseline, and under it. */
+type Reach = readonly [over: number, under: number]
+const LEVEL: Reach = [0, 0]
+
+/**
+ * A line of a font about its baseline: the middle of its letters is the middle of the line. That is 0.35 of their size
+ * up in most faces, and what the writers go by too, who know a mark's fonts and no face (`Scene.overLeading`).
+ */
+const reachOf = (font: Text.Font): Reach => {
+  const half = leading(font) / 2
+  const middle = 0.35 * font.size
+  return [half + middle, half - middle]
+}
+
 /** A `Measure` from a width function: wraps, cuts to `maxLines` with an ellipsis, and boxes the lines. */
 const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Table): Text.Measure => (run) => {
   const c = copyOf(run, textWidth, tableOf)
@@ -503,19 +546,20 @@ const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Tab
     pieces.push(own)
     return c.along(from, to, tail, (piece) => void own.push(piece))
   })
-  /** How much taller than the label's own lines each is, for what is set larger in it. */
-  const over = Array.map(
-    pieces,
-    (own) => Array.reduce(own, lh, (most, { font }) => Math.max(most, leading({ ...run.font, ...font }))) - lh
-  )
+  const [above, below] = reachOf(run.font)
+  /** How much farther than the label's own words each line reaches, for what is set larger in it. */
+  const more = Array.map(pieces, (own) =>
+    Array.reduce(own, LEVEL, ([over, under], { font }): Reach => {
+      const [a, b] = reachOf({ ...run.font, ...font })
+      return [Math.max(over, a - above), Math.max(under, b - below)]
+    }))
   const oneWay = Predicate.isString(run.text) &&
     Array.every(pieces, (own) => Array.every(own, ({ font }) => font === undefined))
   const content = ((t.ascent - t.descent) * size) / t.unitsPerEm
   return {
     width: Math.max(0, Number.ReducerMax.combineAll(widths)),
-    height: lines.length * lh + Number.sumAll(over),
-    // What is taller stands on the line's baseline, so its room is above it.
-    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm + (over[0] ?? 0),
+    height: lines.length * lh + Number.sumAll(Array.flatten(more)),
+    ascent: (lh - content) / 2 + (t.ascent * size) / t.unitsPerEm + (more[0]?.[0] ?? 0),
     lines: Array.map(lines, (line) => said(c, line)),
     widths,
     ...(oneWay ? {} : { pieces }),

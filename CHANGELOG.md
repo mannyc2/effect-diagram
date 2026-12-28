@@ -78,11 +78,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
 - **The words of a label can each be set their own way.** `Text.Run`'s `text` takes a list of spans, each with what it
-  changes of the label's font, its colour and room beside it. A line is as tall as the tallest of its words, a blend
-  mixes each one's colour, and the lint reads each one's colour and size. A font's `fallback` names the families that
-  draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer` takes a file for each weight and
-  slant of a family. `wrap: "fill"` breaks a paragraph as a browser does, `wrap: "none"` cuts one line, and `keep` says
-  what is never cut.
+  changes of the label's font, its colour and room beside it. A line is as tall as the tallest of its words, over their
+  baseline and under it, a blend mixes each one's colour, and the lint reads each one's colour and size. A font's
+  `fallback` names the families that draw what it has no glyph for, in the measure and in the SVG, and `FontFiles.layer`
+  takes a file for each weight and slant of a family. `wrap: "fill"` breaks a paragraph as a browser does,
+  `wrap: "none"` cuts one line, and `keep` says what is never cut.
 - **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
   each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
   `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one
@@ -269,12 +269,21 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
   middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
 - A word of many thousand letters took time by the square of its length.
+- A word too long for its line is no longer cut inside a letter with its accents, an emoji of several code points or a
+  flag. Such an emoji (a family, one with a skin tone) is as wide as one, not as all it is made of, and marks over and
+  under letters take no room: Hebrew's points, and vowels in Thai and Hindi.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
 - A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.
 - A row of a table that is not as long as its header is evened out in the description a screen reader reads, as GitHub
   and Effect's own Markdown do: a short row gains empty cells, and cells past the header's last are left out. Only a
   description you write yourself can hold a table.
+- A scene brought into a visual (`Visual.fromScene`) keeps its gradients, patterns and effects, and the colours it names
+  itself, such as those an author gave a chart: laid beside anything else or given an id, it lost them, and what they
+  filled was black. Two scenes that name different gradients or effects alike each keep their own.
+- Such a scene's groups are laid with what is in them: one that is scaled, turned about a point or cut to a clip drew its
+  marks elsewhere, or not at all. `Scene.translate` and `Scene.move` move the point a pose turns about, and a mark's
+  clip.
 - A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
   same outline closed.
 

@@ -122,7 +122,8 @@ const definition = (c: Cursor, notation: Notation): Node => {
   const { atoms, bar, before = [] } = NOTATIONS[notation]
   const atom = (): Node => {
     const k = c.take(...atoms)
-    const close = CLOSE[k]
+    // By the table's own keys: a rule may be named `constructor`.
+    const close = Option.getOrUndefined(Record.get(CLOSE, k))
     if (close !== undefined) {
       const inner = alternatives()
       c.take(close)

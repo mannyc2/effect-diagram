@@ -317,14 +317,15 @@ const cutBy = (later: Anim, a: Anim): ReadonlyArray<KeyframeChannel> => {
 }
 
 /**
- * How each animation holds its target at a time, less the channels a later one of that target cuts. That one goes on
- * from what it cuts, as it is at that very time, so a frame needs no other frame.
+ * How each animation that plays or holds at a time, of those in order of start, has its target: less the channels a
+ * later one of that target cuts. That one goes on from what it cuts, as it is at that very time, so a frame needs no
+ * other frame.
  */
-const movedAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyArray<Wrap> => {
-  const on = Array.filter(anims, (a) => a.start <= time && (a.hold || time < a.end))
+const statesAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyMap<Anim, State> => {
   const states = new Map<Anim, State>()
   const before = new Map<string, ReadonlyArray<Anim>>()
-  for (const b of on) {
+  for (const b of anims) {
+    if (b.start > time || (!b.hold && time >= b.end)) continue
     const earlier = before.get(b.name) ?? []
     let from = REST
     for (const a of earlier) {
@@ -337,13 +338,14 @@ const movedAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyArray<Wrap> 
     before.set(b.name, [...earlier, b])
     states.set(b, b.at(share(b, time), from))
   }
-  return Array.map(on, (a): Wrap => ({ name: a.name, id: a.id, state: states.get(a) ?? REST }))
+  return states
 }
 
 /** Reveals and hides, then what moves held in groups made for it, then dimming. */
 const acting = (acts: ReadonlyArray<Act>): Layer => {
   const vis = Array.filter(acts, isAct("Vis"))
-  const anims = Array.filter(acts, isAct("Anim")).sort(byStart)
+  const anims = Array.filter(acts, isAct("Anim"))
+  const inTime = Array.copy(anims).sort(byStart)
   const dims = Array.filter(acts, isAct("Dim"))
   const byName = Record.toEntries(Array.groupBy(Array.copy(vis).sort(byTurn), (v) => v.name))
   const turns = new Map<string, ReadonlyArray<Vis>>(byName)
@@ -364,7 +366,11 @@ const acting = (acts: ReadonlyArray<Act>): Layer => {
     if (time >= until && anims.length === 0 && dims.length === 0) return scene
     const shown = time < until ? visible(scene, namedOf(scene), time) : { scene, wraps: [] }
     let out = shown.scene
-    const moved = movedAt(anims, time)
+    const states = statesAt(inTime, time)
+    const moved = Array.flatMap(anims, (a): ReadonlyArray<Wrap> => {
+      const state = states.get(a)
+      return state === undefined ? [] : [{ name: a.name, id: a.id, state }]
+    })
     for (const { name, state } of moved) {
       if (state.trim !== undefined) out = touched(out, picker(out, name), state.trim, 0)
     }

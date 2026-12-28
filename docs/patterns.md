@@ -91,9 +91,10 @@ export default { types: Diagram.register([orgChart]) } satisfies Cli.Config
 
 ## PAT-03: Optional capabilities
 
-Where a feature works without some service (PNG output without a rasterizer, images without an asset store), the code
-MUST look the service up with `Effect.serviceOption` and fall back or report, not require it in its type and not catch
-a missing-service defect. Because `serviceOption` hides the requirement from the type, each host that offers optional
+Where a feature works without some service (an agent's picture without a rasterizer, a drawing without an asset store),
+the code MUST look the service up with `Effect.serviceOption` and fall back or report, not require it in its type and not
+catch a missing-service defect. Where it cannot do its work without one (`Png.write` and `Frames.stream` without a
+rasterizer), the service MUST be in its type. Because `serviceOption` hides the requirement from the type, each host that offers optional
 services (the agent, the command) MUST list which ones it found, and a test MUST fail if a capability it promises is
 missing.
 
@@ -320,10 +321,7 @@ under it), which the docs' tests read.
 
 ```ts
 export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(function*(scene, options) {
-  const rasterizer = yield* Effect.serviceOption(Rasterizer).pipe(
-    Effect.flatMap(Effect.fromOption),
-    Effect.mapError(() => new PngError({ reason: "no rasterizer: provide Png.layerWasm or Png.layerNative for PNGs" }))
-  )
+  const rasterizer = yield* Rasterizer
   // ...
 })
 ```

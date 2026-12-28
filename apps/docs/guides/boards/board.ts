@@ -14,19 +14,14 @@ export const initial: Flowchart = {
   edges: [{ id: "submit", from: "form", to: "api" }, { id: "enqueue", from: "api", to: "queue" }]
 }
 
-// A binding keeps two kinds of part in step. After every edit the board asks `react` what else must change, and lands
-// the answer with the edit, as one commit and one undo step. Here: an edge whose node is gone goes with it.
-export const edgesFollowNodes: Board.Binding<Flowchart> = {
-  type: "edge-follows-node-delete",
-  from: Flowchart.part("edges", "*"),
-  to: Flowchart.part("nodes", "*"),
-  react: (model) => {
-    const ids = new Set(Array.map(model.nodes, (n) => n.id))
-    const kept = Array.filter(model.edges, (e) => ids.has(e.from) && ids.has(e.to))
-    if (kept.length === model.edges.length) return Option.none()
-    // A type's `differ` gives the JSON Patch between two of its models.
-    return Option.some(Flowchart.differ.diff(model, { ...model, edges: kept }))
-  }
+// A binding is a rule the document keeps. After every edit the board asks it what else must change, and lands the
+// answer with the edit, as one commit and one undo step. Here: an edge whose node is gone goes with it.
+export const edgesFollowNodes: Board.Binding<Flowchart> = (model) => {
+  const ids = new Set(Array.map(model.nodes, (n) => n.id))
+  const kept = Array.filter(model.edges, (e) => ids.has(e.from) && ids.has(e.to))
+  if (kept.length === model.edges.length) return Option.none()
+  // A type's `differ` gives the JSON Patch between two of its models.
+  return Option.some(Flowchart.differ.diff(model, { ...model, edges: kept }))
 }
 
 // A board lives as long as the scope it is made in, and asks for `Text.TextMetrics`.

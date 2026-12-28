@@ -106,12 +106,11 @@ describe("Layers", () => {
       expect(built).toBe("Layers.browser is a page's preset: it needs a window")
     }))
 
-  it.effect("a PNG under headless alone compiles, its rasterizer being optional, and fails naming the layers to give", () =>
-    Effect.gen(function*() {
-      const error = yield* Effect.flip(Png.write(Scene.empty(16, 16)).pipe(Effect.provide(Layers.headless)))
-      expect(error).toMatchObject({
-        _tag: "PngError",
-        reason: "no rasterizer: provide Png.layerWasm, Png.layerNative or Png.layerAuto for PNGs"
-      })
-    }))
+  it("a PNG under headless alone does not compile: writing one takes a rasterizer, as filming frames does", () => {
+    const png = Png.write(Scene.empty(16, 16)).pipe(Effect.provide(Layers.headless))
+    expectTypeOf(png).toEqualTypeOf<Effect.Effect<Uint8Array, Png.PngError | Text.FontError, Png.Rasterizer>>()
+    // @ts-expect-error TS2379 headless has no rasterizer: `render`, or a `Png.Rasterizer` of the program's own
+    // @effect-diagnostics-next-line missingEffectContext:off -- the error this line is here to show
+    expect(ran(png)).toBe(true)
+  })
 })

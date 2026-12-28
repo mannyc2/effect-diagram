@@ -551,7 +551,7 @@ layer(host)("Agent.mcp via McpTest", (it) => {
     Effect.gen(function*() {
       const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
       // Fifty nodes of a shape that is none, half of them a misspelling, and two lines to a part that is not there.
-      const nodes = Array.makeBy(50, (i) => ({ id: `n${i}`, shape: i % 2 === 0 ? "rectangle" : "circl" }))
+      const nodes = Array.makeBy(50, (i) => ({ id: `n${i}`, shape: i % 2 === 0 ? "banana" : "circl" }))
       const edges = [{ from: "n0", to: "n1" }, { from: "n0", to: "zz" }, { from: "n1", to: "zz" }]
       const diagram = { type: "flowchart", model: { nodes, edges } }
       const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram }))
@@ -563,7 +563,7 @@ layer(host)("Agent.mcp via McpTest", (it) => {
           {
             code: "wrong-value",
             at: at(0),
-            message: expect.stringMatching(/^"rectangle" is not one of .*; the same at 24 more places$/),
+            message: expect.stringMatching(/^"banana" is not one of .*; the same at 24 more places$/),
             related: Array.makeBy(24, (i) => at(2 * i + 2))
           },
           {

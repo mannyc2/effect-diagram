@@ -119,11 +119,6 @@ layer(Agent.handlers.pipe(Layer.provideMerge(noPng)))("Agent without a rasterize
       expect(diff.png).toBeUndefined()
       expect(diff.svg).toMatch(/^<svg /)
       expect(Array.map(diff.problems, (p) => p.message)).toEqual([expect.stringMatching(/^PNG drawing unavailable/)])
-      // Png.write itself fails with a PngError that says what to provide.
-      expect(yield* Effect.flip(Png.write(Scene.empty(10, 10)))).toMatchObject({
-        _tag: "PngError",
-        reason: "no rasterizer: provide Png.layerWasm, Png.layerNative or Png.layerAuto for PNGs"
-      })
     }))
 
   it.effect("a picture nothing resolves is one missing-image problem, and the SVG draws a placeholder for it", () =>

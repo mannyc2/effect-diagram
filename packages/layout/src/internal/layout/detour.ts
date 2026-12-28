@@ -9,6 +9,7 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as G from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
@@ -594,6 +595,23 @@ export const around = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void 
 }
 
 /**
+ * The four straight ways from a box to the border of one round it, the shortest first: each its route, from the border
+ * in unless it `leaves` the box, and the strip it runs in.
+ */
+export const waysOut = ([x, y, w, h]: P.Box, wall: P.Box, leaves: boolean) =>
+  Array.map([[0, 1], [0, -1], [1, 0], [-1, 0]] as const, ([dx, dy]) => {
+    const x0 = x + (dx * w) / 2
+    const y0 = y + (dy * h) / 2
+    const x1 = dx === 0 ? x : wall[0] + (dx * wall[2]) / 2
+    const y1 = dy === 0 ? y : wall[1] + (dy * wall[3]) / 2
+    return {
+      strip: [x0, x1, y0, y1] as const,
+      length: Math.abs(x1 - x0) + Math.abs(y1 - y0),
+      route: leaves ? G.straight(x0, y0, x1, y1) : G.straight(x1, y1, x0, y0)
+    }
+  }).sort((p, q) => p.length - q.length)
+
+/**
  * Each line between a part and a group around it, which no level lays out: straight from the part to the group's
  * border, by the shortest of the four ways that meets no other part, else the shortest.
  */
@@ -606,22 +624,11 @@ export const outward = (k: DetourCtx, out: DetourOut): void => {
     const box = boxOf(k, out, part)
     const wall = boxOf(k, out, group)
     if (box === undefined || wall === undefined) return
-    const [x, y, w, h] = box
     ix ??= indexBoxes(k, out)
     const seen = seenBy(obstaclesFor(k, ix, part, group, true), true)
-    const ways = Array.map([[0, 1], [0, -1], [1, 0], [-1, 0]] as const, ([dx, dy]) => {
-      const x0 = x + (dx * w) / 2
-      const y0 = y + (dy * h) / 2
-      const x1 = dx === 0 ? x : wall[0] + (dx * wall[2]) / 2
-      const y1 = dy === 0 ? y : wall[1] + (dy * wall[3]) / 2
-      return {
-        met: globalThis.Number(seen(x0, x1, y0, y1).length > 0),
-        length: Math.abs(x1 - x0) + Math.abs(y1 - y0),
-        route: leaves ? G.straight(x0, y0, x1, y1) : G.straight(x1, y1, x0, y0)
-      }
-    })
-    const [best] = ways.sort((p, q) => p.met - q.met || p.length - q.length)
-    if (best !== undefined) out.routes[i] = best.route
+    const ways = waysOut(box, wall, leaves)
+    const best = Array.findFirst(ways, ({ strip }) => seen(...strip).length === 0)
+    out.routes[i] = Option.getOrElse(best, () => ways[0])?.route ?? P.NONE
   })
 }
 

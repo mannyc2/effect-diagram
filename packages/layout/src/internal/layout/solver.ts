@@ -114,7 +114,8 @@ const built = <E, R>(layer: Layer.Layer<Solver.Solver, E, R>) =>
 
 /**
  * Input routing: each route's layer built once, and every request sent to exactly one solver, the first route whose
- * `when` holds, else `otherwise`. Together they support what all of them do (`meet`).
+ * `when` holds, else `otherwise`. Together they support what all of them do (`meet`); for a request, the rules honoured
+ * are those of the solver it goes to (`Solve.honours`).
  */
 export const route = <E1, R1, E2, R2>(
   routes: ReadonlyArray<Route<E1, R1>>,
@@ -136,7 +137,11 @@ export const route = <E1, R1, E2, R2>(
       const all = [...Array.map(solvers, (r) => r.s), fallback]
       const builtin = Array.every(all, (s) => isBuiltins(s)) ||
         ((request: Solver.Request) => isBuiltins(to(request), request))
-      const solve = Object.assign((request: Solver.Request) => to(request).solve(request), { builtin })
+      const honours = (request: Solver.Request) => {
+        const { capabilities, solve } = to(request)
+        return solve.honours?.(request) ?? capabilities.honours
+      }
+      const solve = Object.assign((request: Solver.Request) => to(request).solve(request), { builtin, honours })
       return Solver.Solver.of({ capabilities: meet(Array.map(all, (s) => s.capabilities)), solve })
     })
   )
@@ -180,7 +185,7 @@ export const singlePass = <E, R>(
         told: (request) => `${Hash.hash(request)}`,
         failures: "kept"
       })
-      const solve = Object.assign(cached, { builtin: inner.solve.builtin })
+      const solve = Object.assign(cached, { builtin: inner.solve.builtin, honours: inner.solve.honours })
       return Solver.Solver.of({ capabilities: inner.capabilities, solve })
     })
   )

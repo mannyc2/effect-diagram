@@ -134,27 +134,31 @@ const writesOf = (step: Step) => {
     : undefined
 }
 
-/** The steps that replace what an earlier one replaces of the same target at the same time, and don't say they mean to. */
+/**
+ * The steps that replace what one that started before them replaces of the same target at the same time, and don't say
+ * they mean to: the time of a target is its own turn, not all of its step's.
+ */
 const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> => {
   const replacing = Array.flatMap(spots, (spot) => {
     const writes = writesOf(spot.step)
-    return writes?.replaces === true ? [{ ...spot, ...writes }] : []
-  })
-  return Array.flatMap(replacing, (b, j) => {
-    if (b.meant) return []
-    const during = Array.filter(Array.take(replacing, j), (a) => overlapping(a, b))
-    return Array.flatMap(b.names, (name) =>
-      Array.flatMap(during, (a) => {
-        const shared = a.names.includes(name) ? Array.intersection(b.channels, a.channels) : []
-        const from = Math.max(a.start, b.start)
-        const to = Math.min(a.end, b.end)
-        return shared.length === 0 ? [] : [Problem.make(
-          "motion/overlap",
-          b.path,
-          `${b.id} and ${a.id} both replace the ${Array.join(shared, " and ")} of ${name} from ${from} to ${to} ms: ` +
-            `give the later one overwrite "auto" or "all", or composite "add"`
-        )]
-      }))
+    if (writes?.replaces !== true) return []
+    return Array.map(spot.names, (name, i) => ({ ...spot, ...spot.turns[i], ...writes, name }))
+  }).sort((a, b) => a.start - b.start)
+  const before = new Map<string, typeof replacing>()
+  return Array.flatMap(replacing, (b) => {
+    const earlier = before.get(b.name) ?? []
+    before.set(b.name, [...earlier, b])
+    return Array.flatMap(b.meant ? [] : earlier, (a) => {
+      const shared = a.id !== b.id && overlapping(a, b) ? Array.intersection(b.channels, a.channels) : []
+      const from = Math.max(a.start, b.start)
+      const to = Math.min(a.end, b.end)
+      return shared.length === 0 ? [] : [Problem.make(
+        "motion/overlap",
+        b.path,
+        `${b.id} and ${a.id} both replace the ${Array.join(shared, " and ")} of ${b.name} from ${from} to ${to} ms: ` +
+          `give the later one overwrite "auto" or "all", or composite "add"`
+      )]
+    })
   })
 }
 
@@ -164,6 +168,7 @@ const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> =>
  */
 export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Plan => {
   const spots: Array<Spot> = []
+  /** The shows placed so far, in the order they start. */
   const shows: Array<{ readonly start: number; readonly scene: Scene.Scene }> = []
   const labels = new Map<string, number>()
   const problems: Array<Problem.Problem> = []
@@ -209,7 +214,10 @@ export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Pl
     const names = targets === undefined ? [] : isMany(targets) ? targets : selected(targets, showing(start))
     // A timeline's first show lasts no time: there is nothing to come from.
     const turn = isShow(step) && !Array.some(shows, (s) => s.start <= start) ? 0 : turnOf(step)
-    if (isShow(step)) shows.push({ start, scene: step.scene })
+    if (isShow(step)) {
+      shows.push({ start, scene: step.scene })
+      shows.sort((a, b) => a.start - b.start)
+    }
     const turns = Array.map(waitsOf(step, names.length), (wait) => ({ start: start + wait, end: start + wait + turn }))
     const end = Math.max(start + turn, ...Array.map(turns, (t) => t.end))
     spots.push({ id: idOf(step), step, names, turns, path, start, end })

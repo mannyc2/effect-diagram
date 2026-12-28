@@ -12,8 +12,13 @@ import { isPath, isRect, isText } from "./tags.ts"
 
 const box = (id: string, width: number, height: number) => Visual.rect({ width, height }).pipe(Visual.withId(id))
 
-/** A solver that gives every graph these places (the middles of its nodes) and ways, in a frame of 300 by 150. */
-const placing = (x: ReadonlyArray<number>, y: ReadonlyArray<number>, routes: ReadonlyArray<Float64Array> = []) =>
+/** A solver that gives every graph these places (the middles of its nodes), ways and labels, in a frame of 300 by 150. */
+const placing = (
+  x: ReadonlyArray<number>,
+  y: ReadonlyArray<number>,
+  routes: ReadonlyArray<Float64Array> = [],
+  labels?: ReadonlyArray<number>
+) =>
   Layer.succeed(
     Solver.Solver,
     Solver.Solver.of({
@@ -25,6 +30,7 @@ const placing = (x: ReadonlyArray<number>, y: ReadonlyArray<number>, routes: Rea
           x: Float64Array.from(x),
           y: Float64Array.from(y),
           routes,
+          labels: labels && Float64Array.from(labels),
           groups: new Float64Array(0),
           unmet: []
         })
@@ -46,6 +52,28 @@ describe("Layout's visual bridges", () => {
       expect(at("a")._tag).toBe("Some")
       expect(at("b")._tag).toBe("Some")
       expect(Array.some(scene.marks, (m) => isText(m) && Array.join(m.lines, " ") === "next")).toBe(true)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("visualGraph puts a label with half a place where one with none goes, in the middle of its line", () =>
+    Effect.gen(function*() {
+      // From a's right side at 60, 15 to b's left side at 140, 15, in one curve and in two that meet at 100, 15.
+      const one = Float64Array.of(60, 15, 90, 15, 110, 15, 140, 15)
+      const two = Float64Array.of(60, 15, 70, 15, 90, 15, 100, 15, 110, 15, 130, 15, 140, 15)
+      const labelled = [[one, undefined], [two, undefined], [two, [NaN, NaN]], [two, [100, NaN]], [two, [
+        NaN,
+        15
+      ]]] as const
+      for (const [line, labels] of labelled) {
+        const graph = Layout.visualGraph({
+          key: `labelled ${line.length} ${String(labels)}`,
+          version: 1,
+          nodes: [{ id: "a", visual: box("a", 60, 30) }, { id: "b", visual: box("b", 60, 30) }],
+          edges: [{ id: "ab", from: "a", to: "b", label: box("word", 20, 10) }]
+        })
+        const scene = yield* Visual.compile(graph).pipe(Effect.provide(placing([30, 170], [15, 15], [line], labels)))
+        const at = Array.map(Array.filter(scene.marks, isRect), ({ id, x, y }) => [id, x, y])
+        expect(at).toEqual([["a", 0, 0], ["b", 140, 0], ["word", 90, 10]])
+      }
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualGraph with no engine named is placed by the Solver in context", () =>

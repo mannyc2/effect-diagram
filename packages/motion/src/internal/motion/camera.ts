@@ -10,6 +10,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import { clamp01 } from "./curve.ts"
 
 type Box = Scene.Box
 
@@ -70,10 +71,32 @@ export const zoomOf = (view: View, into: Box | undefined, scene: Scene.Scene): n
   aimOf(view.box, view.rotate, into ?? whole(scene), view).zoom
 
 /**
+ * The camera `p` of the way from view `a` to view `b` that frames into `into`: as big as fits, held to `a`'s zoom limits
+ * where it starts and `b`'s where it ends, centred and turned about its middle. The box and the turn are lerped unless a
+ * `flight` is given: then the camera flies from one aim to the other along `Camera.interpolate`'s path, planned for the
+ * frame's width.
+ */
+const between = (a: View, b: View, p: number, into: Box, flight?: Camera.InterpolateOptions): Camera.Camera => {
+  // Past either view, a box a curve takes there would shrink to nothing, or turn inside out.
+  const t = clamp01(p)
+  const side = (k: keyof Box) => Geometry.lerp(a.box[k], b.box[k], t)
+  const lerped = () => {
+    const box = { x: side("x"), y: side("y"), width: side("width"), height: side("height") }
+    const end = aimOf(box, Geometry.lerp(a.rotate, b.rotate, t), into, b)
+    return { ...end, zoom: Geometry.lerp(aimOf(box, end.rotate, into, a).zoom, end.zoom, t) }
+  }
+  const from = aimOf(a.box, a.rotate, into, a)
+  const to = aimOf(b.box, b.rotate, into, b)
+  return flight !== undefined && from.zoom > 0 && to.zoom > 0
+    ? Camera.interpolate(from, to, t, { ...flight, span: into.width })
+    : lerped()
+}
+
+const films = ({ zoom }: Camera.Camera): boolean => globalThis.Number.isFinite(zoom) && zoom > 0
+
+/**
  * The scene through a camera `p` of the way from view `a` to view `b` that frames into `into` (the whole scene when
- * none): as big as fits, held to `a`'s zoom limits where it starts and `b`'s where it ends, centred and turned about its
- * middle; the scene itself when that moves nothing. The box and the turn are lerped unless a `flight` is given: then
- * the camera flies from one aim to the other along `Camera.interpolate`'s path, planned for the frame's width.
+ * none); the scene itself when that moves nothing.
  */
 export const shoot = (
   scene: Scene.Scene,
@@ -83,21 +106,20 @@ export const shoot = (
   into: Box = whole(scene),
   flight?: Camera.InterpolateOptions
 ): Scene.Scene => {
-  const t = Math.min(1, p)
-  const side = (k: keyof Box) => Geometry.lerp(a.box[k], b.box[k], t)
-  const lerped = () => {
-    const box = { x: side("x"), y: side("y"), width: side("width"), height: side("height") }
-    const end = aimOf(box, Geometry.lerp(a.rotate, b.rotate, t), into, b)
-    return { ...end, zoom: Geometry.lerp(aimOf(box, end.rotate, into, a).zoom, end.zoom, t) }
-  }
-  const from = aimOf(a.box, a.rotate, into, a)
-  const to = aimOf(b.box, b.rotate, into, b)
-  const aim = flight !== undefined && from.zoom > 0 && to.zoom > 0
-    ? Camera.interpolate(from, to, t, { ...flight, span: into.width })
-    : lerped()
-  if (!globalThis.Number.isFinite(aim.zoom) || aim.zoom <= 0) return scene
+  const aim = between(a, b, p, into, flight)
+  if (!films(aim)) return scene
   const m = Camera.toMatrix(aim, into)
   return through(scene, [m[0], m[1], m[2], m[3], m[4] + into.x, m[5] + into.y])
+}
+
+/** What a camera on its way sees, as a view another can start from: `shoot`'s, all it shows at the zoom it has. */
+export const midway = (a: View, b: View, p: number, into: Box, flight?: Camera.InterpolateOptions): View => {
+  const aim = between(a, b, p, into, flight)
+  if (!films(aim)) return b
+  const width = into.width / aim.zoom
+  const height = into.height / aim.zoom
+  const box = { x: aim.x - width / 2, y: aim.y - height / 2, width, height }
+  return { box, rotate: aim.rotate, minZoom: aim.zoom, maxZoom: aim.zoom }
 }
 
 /** A box through a map, as the box around its four corners. */

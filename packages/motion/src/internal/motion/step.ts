@@ -77,7 +77,8 @@ export type Targets = typeof Targets.Type
 
 /**
  * How an `Animate`'s value meets what earlier ones write to the same channel of the same target (WAAPI): `replace` wins
- * over them from its start (what `Motion.animate` says unless told), `add` and `accumulate` lay its change over theirs.
+ * over them from its start (what `Motion.animate` says unless told), and goes on from the value they give by then unless
+ * its first keyframe is at 0; `add` and `accumulate` lay its change over theirs.
  * A step that says neither this nor `overwrite` goes on from those that are over, and wins over one still playing (a
  * problem the timeline then reports). On a `Reveal`, a `Hide` or an `Along` it only says that an overlap is meant.
  */
@@ -168,8 +169,8 @@ const Leaves = /*#__PURE__*/ Schema.TaggedUnion({
   /** A reveal read backward: the targets leave by the preset, and stay gone. */
   Hide: entering,
   /**
-   * Targets moved, faded, blurred or drawn through keyframes from how they are drawn; the last holds after, and one
-   * that comes when it is over adds to it (`composite`). `curve` goes between keyframes that give none (`ease-in-out`
+   * Targets moved, faded, blurred or drawn through keyframes, from how they are drawn or how one it replaces has them;
+   * the last holds after, and one that comes when it is over adds to it unless told to replace it (`composite`). `curve` goes between keyframes that give none (`ease-in-out`
    * unless given).
    */
   Animate: /*#__PURE__*/ writing({ keyframes: /*#__PURE__*/ Schema.Array(KeyframeSchema) }),
@@ -241,8 +242,9 @@ interface Code {
 }
 
 /**
- * Marks (the character) moving at even speed through named scene points, along any outline (a drawn line's,
- * `Scene.outline`) or over `Scene.surfaces`; `from` and `to` trim the path to shares of its length.
+ * Targets (the character) moving at even speed through named scene points, along any outline (a drawn
+ * line's, `Scene.outline`) or over `Scene.surfaces`, each with its middle on the way, a part or a group as one thing;
+ * `from` and `to` trim the path to shares of its length.
  */
 interface Along extends Code {
   readonly _tag: "Along"

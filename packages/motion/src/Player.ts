@@ -84,6 +84,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
    * loses the oldest.
    */
   readonly events: Stream.Stream<PlayerEvent>
+  /** Plays on from where it stands; a settled player only once its rate is turned round. */
   readonly play: Effect.Effect<void>
   readonly pause: Effect.Effect<void>
   readonly seek: (time: Duration.Input) => Effect.Effect<void>
@@ -287,8 +288,9 @@ export const make: (
       frames: Stream.fromPubSub(frames),
       events: Stream.fromPubSub(events),
       play: updateNow((m, now) => {
-        if (m.status === "playing" || m.status === "settled") return [m, [], false]
-        if (!atEnd(m, m.timeMs)) return [{ ...m, status: "playing", last: now }, [], false]
+        const ended = atEnd(m, m.timeMs)
+        if (m.status === "playing" || (m.status === "settled" && ended)) return [m, [], false]
+        if (!ended) return [{ ...m, status: "playing", last: now }, [], false]
         // Nothing left to play: what starts here is told, then that it settled.
         const [told, out] = reached(m, m.timeMs, false)
         return [{ ...m, told, status: "settled" }, [...out, { _tag: "Settled", timeMs: m.timeMs }], false]

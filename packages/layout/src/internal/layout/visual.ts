@@ -175,11 +175,16 @@ export const visualGraph = (options: GraphOptions): Visual.Visual => {
         }
         Array.forEach(ports, (port, j) => positions.set(port.id, met[j] ?? spare(port)))
         Array.forEach(edges, ({ id, label }, k) => {
-          const middle = routes[k]?.[Math.floor(routes[k].length / 2)]
-          const lx = mid[k * 2] ?? NaN
           if (label === undefined) return
-          if (!Number.isNaN(lx)) put(labelId(id), lx, P.v(mid, k * 2 + 1))
-          else if (middle !== undefined) put(labelId(id), middle.x + ox, middle.y + oy)
+          const lx = mid[k * 2] ?? NaN
+          const ly = mid[k * 2 + 1] ?? NaN
+          if (Number.isFinite(lx + ly)) return put(labelId(id), lx, ly)
+          // It has no place of its own: the middle of its line's points, or half way between the two there.
+          const route = routes[k] ?? []
+          const before = route[Math.floor((route.length - 1) / 2)]
+          const after = route[Math.ceil((route.length - 1) / 2)]
+          if (before === undefined || after === undefined) return
+          put(labelId(id), (before.x + after.x) / 2 + ox, (before.y + after.y) / 2 + oy)
         })
         const drawn = Array.flatMap(edges, ({ id }, k) => {
           const route = routes[k] ?? []

@@ -14,10 +14,11 @@ import * as Exit from "effect/Exit"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Solver from "../../Solver.ts"
+import { waysOut } from "./detour.ts"
 import { straight } from "./geom.ts"
 import { around, inset, isAlways, unhonored } from "./groups.ts"
 import * as P from "./place.ts"
-import { OWN, pointerOf, refused } from "./rules.ts"
+import { OWN, pointerOf, refused, RULES } from "./rules.ts"
 import { cycleIn, failure } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
@@ -100,9 +101,24 @@ const clockwise = (ports: ReadonlyArray<readonly [string, P.Port]>, direction: S
   return [...on(), ...on("NORTH"), ...on("EAST"), ...Array.reverse(on("SOUTH")), ...Array.reverse(on("WEST"))]
 }
 
-/** A request as ELK's JSON graph: groups nested, every edge at the root, coordinates absolute. */
+/**
+ * The lines ELK is not given, those between a part and a group round it: any algorithm but layered lays each group out
+ * by itself, and refuses a graph with one. By id, whether each goes out, from the part to the group.
+ */
+const enclosed = (request: Solver.Request): ReadonlyMap<string, boolean> => {
+  const { chainOf } = P.groupTree(request, P.indexOf(request))
+  const lines = algorithmOf(request) === "layered" ? [] : request.edges
+  return new Map(Array.flatMap(lines, ({ from, id, to }) => {
+    const out = chainOf(from).includes(to)
+    return out || chainOf(to).includes(from) ? [[id, out] as const] : []
+  }))
+}
+
+/** A request as ELK's JSON graph: groups nested, every edge at the root but the `enclosed`, coordinates absolute. */
 export const graphOf = (request: Solver.Request): unknown => {
-  const { direction, edges, groups, nodes, previous, spacing } = request
+  const { direction, groups, nodes, previous, spacing } = request
+  const apart = enclosed(request)
+  const edges = Array.filter(request.edges, (e) => !apart.has(e.id))
   const algorithm = algorithmOf(request)
   const index = P.indexOf(request)
   const { h, w } = P.sizes(request, index)
@@ -207,24 +223,30 @@ export const graphOf = (request: Solver.Request): unknown => {
 }
 
 /**
- * What ELK has no word for, said: any rule but a `Port`, a `Port` where ELK itself brought a line to a group (`drew`
- * says which lines it did), and a line asked to span more than one rank.
+ * What ELK has no word for, said: any rule of the author's but a `Port`, a `Port` whose side a line's end `strays` from
+ * (at a group, or where the algorithm takes no ports), and a line asked to span more than one rank.
  */
 const unsaid = (
-  { edges, groups, rules }: Solver.Request,
-  drew: (line: string) => boolean
+  request: Solver.Request,
+  strays: (line: number, end: "from" | "to", side: P.Port["side"]) => boolean
 ): ReadonlyArray<Problem.Problem> => {
-  const grouped = new Set(Array.map(groups, (g) => g.id))
-  const atGroup = ({ end, lines }: P.RuleOf<"Port">) =>
-    Array.some(edges, ({ from, id, to }) =>
-      drew(id) && P.targetIds(lines).includes(id) &&
-      ((end !== "to" && grouped.has(from)) || (end !== "from" && grouped.has(to))))
+  const { edges, rules } = request
+  const portOf = P.portsOf(request)
+  const lost = ({ end, lines, side }: P.RuleOf<"Port">) => {
+    const named = P.targetIds(lines)
+    const ends = end === "both" ? ["from", "to"] as const : [end]
+    return Array.some(
+      edges,
+      ({ id }, k) =>
+        named.includes(id) && Array.some(ends, (at) => portOf(id, at)?.side === side && strays(k, at, side))
+    )
+  }
   return [
     ...Array.flatMap(rules, (r, i) => {
       if (isAlways(r) || r.pointer === OWN) return []
       const at = pointerOf(r, i)
-      if (!P.isPort(r)) return [unhonored(r, at, { name: "elk" }, [])]
-      return atGroup(r) ? [refused("unhonored", at, "ELK brings a line to a group by the side it likes")] : []
+      if (!P.isPort(r)) return at === RULES ? [] : [unhonored(r, at, { name: "elk" }, [])]
+      return lost(r) ? [refused("unhonored", at, "ELK brings a line to another side than the one asked for")] : []
     }),
     ...Array.flatMap(
       edges,
@@ -250,7 +272,7 @@ const routeOf = (line: Line | undefined): Float64Array => {
 /**
  * ELK's answer as the graph's placement: middles, group boxes, label middles (`NaN` for a line with none, or whose
  * label ELK did not place), and routes, its own or, from an algorithm that draws no lines (`rectpacking`, `fixed`),
- * between the parts and groups it placed.
+ * between the parts and groups it placed; a line it was not given (`enclosed`) goes straight to the near border.
  */
 export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
   const { edges, groups, nodes, rules } = request
@@ -271,11 +293,15 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
   const down = (of: ReadonlyArray<{ readonly id: string }>) =>
     Float64Array.from(of, ({ id }) => middle(shapes.get(id))[1])
   const drew = (id: string): boolean => (lines.get(id)?.sections ?? []).length > 0
+  const apart = enclosed(request)
   const labelling = LABELLING.has(algorithmOf(request))
   const boxes = Array.map(groups, (g) => shapes.get(g.id))
+  // As far as anything in it reaches: a tree's groups can lie past the size that ELK gives the drawing.
+  const reach = (at: "x" | "y", size: "width" | "height"): number =>
+    Array.reduce([...shapes.values()], 0, (most, s) => Math.max(most, (s[at] ?? 0) + (s[size] ?? 0)))
   const placed: Solver.Placed = {
-    width: out.width ?? 0,
-    height: out.height ?? 0,
+    width: reach("x", "width"),
+    height: reach("y", "height"),
     x: across(nodes),
     y: down(nodes),
     routes: Array.map(edges, (e) => routeOf(lines.get(e.id))),
@@ -283,8 +309,7 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
     labels: Float64Array.from(
       Array.flatMap(edges, ({ id }) => middle(labelling && drew(id) ? lines.get(id)?.labels?.[0] : undefined, NaN))
     ),
-    unmet: [],
-    problems: unsaid(request, drew)
+    unmet: []
   }
   // A line may end at a group: to draw the lines ELK gave no way, groups are parts too, each of the size ELK gave.
   const parts = Array.map([...nodes, ...groups], ({ id }) => {
@@ -292,7 +317,27 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
     return { id, width: shape?.width ?? 0, height: shape?.height ?? 0 }
   })
   const ends = { ...request, nodes: parts, groups: [], rules: Array.filter(rules, P.isPort) }
-  return { ...placed, routes: P.withRoutes(ends, { ...placed, x: across(parts), y: down(parts) }).routes }
+  const { routes } = P.withRoutes(ends, { ...placed, x: across(parts), y: down(parts) })
+  const boxOf = (id: string): P.Box => {
+    const shape = shapes.get(id)
+    return [...middle(shape), shape?.width ?? 0, shape?.height ?? 0]
+  }
+  const drawn = Array.map(edges, ({ from, id, to }, k) => {
+    const out = apart.get(id)
+    const route = out === undefined
+      ? routes[k]
+      : waysOut(boxOf(out ? from : to), boxOf(out ? to : from), out)[0]?.route
+    return route ?? P.NONE
+  })
+  const strays = (k: number, end: "from" | "to", side: P.Port["side"]) => {
+    const route = drawn[k] ?? P.NONE
+    const i = end === "from" ? 0 : route.length - 2
+    const [x, y, w, h] = boxOf(edges[k]?.[end] ?? "")
+    const [vx, vy] = P.sideVector(side, request.direction)
+    const past = vx === 0 ? P.v(route, i + 1) - y - (vy * h) / 2 : P.v(route, i) - x - (vx * w) / 2
+    return route.length > 2 && Math.abs(past) > 0.5
+  }
+  return { ...placed, routes: drawn, problems: unsaid(request, strays) }
 }
 
 /**

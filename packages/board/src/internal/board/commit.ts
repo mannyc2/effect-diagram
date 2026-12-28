@@ -173,17 +173,15 @@ const refuse = <M, E>(
 /** The most rounds bindings react in after one edit: a rule set that never settles stops there. */
 export const ROUNDS = 8
 
-/** What the bindings change so they hold again on `model` (`Binding.react`): none when they all hold. */
+/** What the bindings change so they hold again on `model`: none when they all hold. */
 const reactions = <M>(bindings: ReadonlyArray<Binding<M>>, model: M): Option.Option<Patch.Patch> => {
   const seen = new Set<string>()
   const ops: Array<Patch.Patch[number]> = []
-  for (const b of bindings) {
-    for (const fix of [b.react(model, b.from), b.react(model, b.to)]) {
-      for (const op of Option.getOrElse(fix, (): Patch.Patch => [])) {
-        const key = `${op.op} ${op.path}`
-        if (!seen.has(key)) ops.push(op)
-        seen.add(key)
-      }
+  for (const rule of bindings) {
+    for (const op of Option.getOrElse(rule(model), (): Patch.Patch => [])) {
+      const key = `${op.op} ${op.path}`
+      if (!seen.has(key)) ops.push(op)
+      seen.add(key)
     }
   }
   return ops.length === 0 ? Option.none() : Option.some(ops)

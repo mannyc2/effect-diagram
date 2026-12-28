@@ -22,15 +22,15 @@ import { isEdited } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { CheckOptions, LawError, ModelOptions } from "../models.ts"
 
-/** The first binding whose `react` on `model`, at either of its ends, still asks for a change: none when all hold. */
+/** The first binding that still asks for a change on `model`: none when all hold. */
 const unheld = <M>(bindings: ReadonlyArray<Board.Binding<M>>, model: M) =>
-  Array.findFirst(bindings, (b) => Option.isSome(b.react(model, b.from)) || Option.isSome(b.react(model, b.to)))
+  Array.findFirst(bindings, (rule) => Option.isSome(rule(model)))
 
 /**
  * A board keeps its bindings: a board made for a model with `bindings`, given each of a run of random valid edits
  * (`edits`, `count` of them at most, 6 unless given) as `update`s to the model the edit makes. After each edit that
- * lands, every binding's `react` answers none at both its ends on the model landed: the board landed the reactions to
- * a fixpoint. Each lands as one commit and one `Edited` event, and as one undo step: undoing once for each edit landed
+ * lands, no binding asks for more on the model landed: the board landed what they asked for, round by round. Each edit
+ * lands as one commit and one `Edited` event, and as one undo step: undoing once for each edit landed
  * puts back the model the board was made for, and leaves nothing to undo. The guide example and the models `arbitrary`
  * draws (those given in their place), each with edits drawn for it; a law whose edits never landed checked nothing.
  */
@@ -66,7 +66,7 @@ export const bindingHoldsLaw = <M, E, R>(
           if (Option.isSome(loose)) {
             return yield* broken(
               { model, edit: i, landed: after.model },
-              `after edit ${i} ${loose.value.type} still reacts`
+              `after edit ${i} ${loose.value.name || "a binding"} still reacts`
             )
           }
         }

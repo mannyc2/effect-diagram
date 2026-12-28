@@ -573,14 +573,9 @@ export interface Tool {
 }
 export const tool: <Ctx>(root: ToolState<Ctx>, context: Ctx) => Tool
 
-/** Reactive model invariant binding (arrow -> node, label -> edge) verified by `bindingHoldsLaw`. */
+/** A rule the document keeps, verified by `bindingHoldsLaw`: what else must change so that it holds, or none. */
 export interface Binding<M> {
-  readonly type: string
-  /** `diagram.part(collection, id)`; `"*"` as the id means every part of the collection. */
-  readonly from: Part.Ref
-  readonly to: Part.Ref
-  readonly gap?: number | undefined
-  readonly react: (model: M, changed: Part.Ref) => Option.Option<Patch.Patch>
+  (model: M): Option.Option<Patch.Patch>
 }
 
 export interface CameraOptions {

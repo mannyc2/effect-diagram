@@ -14,7 +14,6 @@ import type * as Part from "@effect-diagram/doc/Part"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Struct from "effect/Struct"
 import type { Ishikawa } from "./model.ts"
 
 type Cause = Ishikawa["causes"][number]
@@ -160,7 +159,10 @@ const list = (model: Ishikawa, attempt: Diagram.DrawAttempt) => {
   }
   return Effect.map(Kit.draw(spec, { ...attempt, look: { ...look, metrics: tight } }), (scene) => ({
     ...scene,
-    marks: Array.map(scene.marks, (k) => (k.part === "effect" ? Struct.omit(k, ["part"]) : k))
+    marks: Array.map(scene.marks, (mark) => {
+      const { part, ...rest } = mark
+      return part === "effect" ? rest : mark
+    })
   }))
 }
 

@@ -438,6 +438,25 @@ describe("Two animations of one mark", () => {
   })
 })
 
+describe("A frame at a time that is no number", () => {
+  it("is the one a timeline starts with: what it reveals later is not seen", () => {
+    const reveal = Motion.reveal("a", { duration: 100, start: Position.at(100) })
+    const tl = Motion.empty.pipe(Motion.add(Motion.show(two)), Motion.add(reveal))
+    expect(Array.map(tl.sample(NaN).marks, (m) => m.id)).toEqual(["b"])
+    expect(tl.sample(NaN)).toEqual(tl.sample(0))
+  })
+})
+
+describe("Clips taking turns by a curve that goes below 0", () => {
+  it("start with the first at the soonest", () => {
+    const holds = Array.makeBy(3, () => Motion.hold(50))
+    const back = Motion.stagger(holds, { each: 100, curve: { _tag: "Bezier", points: [0.36, 0, 0.66, -0.56] } })
+    const windows = Motion.windows(Motion.empty.pipe(Motion.add(Motion.hold(100)), Motion.add(back)))
+    // Halfway the curve is at about -0.09, 17 ms before the first of the three; the last waits for both turns.
+    expect(Array.map(windows, (w) => w.start)).toEqual([0, 100, 100, 300])
+  })
+})
+
 describe("A selection of marks", () => {
   it("is made in the scene on screen where its step starts, in whatever order the shows are written", () => {
     const three: Scene.Scene = { ...two, marks: [...two.marks, rect("late", 80)] }

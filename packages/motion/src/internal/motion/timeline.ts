@@ -635,7 +635,8 @@ const score = (
   }
   const full = actsOf(spots, options, (time) => settled(time).scene)
   const acts = fade === undefined ? full : Array.flatMap(full, lessened(fade))
-  const through = (layers: ReadonlyArray<Layer>) => (time: number) => {
+  const through = (layers: ReadonlyArray<Layer>) => (asked: number) => {
+    const time = globalThis.Number.isNaN(asked) ? 0 : asked
     const drawn = showing(time)
     return Array.reduce(layers, drawn, (scene, layer) => layer(scene, time, drawn))
   }

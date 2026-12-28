@@ -183,6 +183,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   are written in another order than they play in. It took the marks of the show written last.
 - A player at its end plays back once its rate is negative; it stayed where it was. A timeline built a step at a time
   keeps its labels in `append` and `interrupt`, so the player tells them.
+- A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
+  goes below 0 start with their group at the soonest, where they started before it.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.

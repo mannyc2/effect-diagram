@@ -318,7 +318,7 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
   const ranks = Array.map(raw, (r) => r - least)
   const most = Number.ReducerMax.combineAll(ranks)
   const spread = s.curve === undefined || most === 0 ? undefined : curveOf(s.curve, most * each)
-  return Array.map(ranks, (r) => (spread === undefined ? r : most * spread(r / most)) * each)
+  return Array.map(ranks, (r) => Math.max(0, spread === undefined ? r : most * spread(r / most)) * each)
 }
 
 // ── registry ─────────────────────────────────────────────────────────────────────────────────────────

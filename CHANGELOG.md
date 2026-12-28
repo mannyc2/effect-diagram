@@ -182,7 +182,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
 - **A field over a board keeps every key.** An `<input>`, `<textarea>`, `<select>` or `contenteditable` that a plugin
   drew, with no key handler of its own, lost Space, Enter, the arrows, `0`, `+`, `=` and `-` to the board, and Control
-  or Command with a key to a plugin's `chord`.
+  or Command with a key to a plugin's `chord`. A `<button>` there keeps Space and Enter, which press it.
 - **A board says why it refuses a change that goes past a limit.** Its `Refused` event had no problem to show.
 - In a recording, the `ms` of a board's change, of its event log's work and of a law's check no longer jumps when the
   machine's time is set.

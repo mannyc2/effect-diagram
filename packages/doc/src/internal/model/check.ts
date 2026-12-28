@@ -97,14 +97,35 @@ const listed = (names: ReadonlyArray<string>): string =>
     ? `${Array.join(Array.take(names, 8), ", ")} and ${names.length - 8} more`
     : Array.join(names, ", ")
 
+/** Words that name one thing, here or in Mermaid, Graphviz and the chart libraries. */
+const SAME: ReadonlyArray<ReadonlyArray<string>> = [
+  ["label", "text", "name", "title", "caption"],
+  ["from", "source", "src", "start"],
+  ["to", "target", "dst", "destination", "end"],
+  ["box", "rect", "rectangle", "square", "process"],
+  ["diamond", "decision", "rhombus"],
+  ["cylinder", "database", "db"],
+  ["doc", "document"]
+]
+
 /**
- * A value none of the choices: the choices, and as the fix the nearest within `Keys.suggest`'s reach (a misspelling);
- * past it no fix, as a dangling name has no retarget there: a far choice is a guess.
+ * The name that was meant: the nearest within `Keys.suggest`'s reach (a misspelling), else the only one that says the
+ * same in other words (`SAME`). None past that, as a dangling name has no retarget there: a far name is a guess.
  */
+const meant = (name: string, names: ReadonlyArray<string>, most?: number): Option.Option<string> =>
+  Option.orElse(Keys.suggest(name, names, { most }), () =>
+    pipe(
+      Array.findFirst(SAME, (words) => words.includes(name)),
+      Option.map((words) => Array.filter(names, (n) => words.includes(n))),
+      Option.filter((here) => here.length === 1),
+      Option.flatMap(Array.head)
+    ))
+
+/** A value none of the choices: the choices, and as the fix the one that was meant. */
 const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Problem.Problem => {
   const names = Array.map(choices, (c) => globalThis.String(c))
   const said = `${shown(value)} is not one of ${listed(names)}`
-  return Option.match(Predicate.isString(value) ? Keys.suggest(value, names) : Option.none(), {
+  return Option.match(Predicate.isString(value) ? meant(value, names) : Option.none(), {
     onNone: () => error("wrong-value", at, said, { expected: names }),
     onSome: (name) =>
       error("wrong-value", at, `${said}; the nearest is ${name}`, {
@@ -122,10 +143,7 @@ const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Pr
 const unexpectedKey = (ast: SchemaAST.AST, name: string, parent: unknown, at: string): Problem.Problem => {
   const known = fieldsOf(ast)
   // Within two edits, and not a field the parent sets already: the move would overwrite it.
-  const near = Option.filter(
-    Keys.suggest(name, known, { most: 2 }),
-    (n) => Keys.isRec(parent) && !Record.has(parent, n)
-  )
+  const near = Option.filter(meant(name, known, 2), (n) => Keys.isRec(parent) && !Record.has(parent, n))
   return Option.match(near, {
     onNone: () => Problem.make("unknown-field", at, `${name} is not a field`, { expected: known }),
     onSome: (n) =>

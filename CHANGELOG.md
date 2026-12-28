@@ -246,6 +246,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   A letter they lack, of another script or an emoji, still needs a font of your own (`FontFiles.layer`).
 - `guide` with a need matches a word's singular and plural, and a word that a type's two sentences share: "project plan
   with dates" finds `gantt`.
+- A field that other tools name otherwise has a fix, where one here says the same and is not set: `text` for `label`,
+  `source` and `target` for `from` and `to`. A choice too: `rectangle` is `box`, and `decision` is `diamond`.
+- A drag on a page leaves no words selected. A press on a part began a selection, which showed once the part was dropped.
 - A camera's `reset` that cuts into a player goes home to the whole scene as the frame holds it, unturned. In a `viewport`
   it went to the scene's own size in the frame's corner, and a turned view stayed turned.
 - **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it

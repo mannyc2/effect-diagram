@@ -194,7 +194,9 @@ it.effect("a PNG has the letters of Latin and Cyrillic writing, at each weight",
       const blank = yield* pictured(" ", weight)
       const left = yield* Effect.filter(
         Array.fromIterable("aäßéñøœłčěğİűșЖяїґ€•"),
-        (letter) => Effect.map(pictured(letter, weight), (png) => Array.every(blank, (byte, i) => byte === png[i])),
+        (letter) =>
+          Effect.map(pictured(letter, weight), (png) =>
+            Array.every(Array.fromIterable(blank), (byte, i) => byte === png[i])),
         { concurrency: 1 }
       )
       expect([weight, left]).toEqual([weight, []])

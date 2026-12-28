@@ -85,6 +85,24 @@ const outlinesOf = /*#__PURE__*/ memoize((scene: Scene.Scene): Outlines =>
 interface Listing {
   readonly at: Point
   readonly scene: Scene.Scene
+  /** Its scene with those marks alone that a blend of all it is listed with draws twice. */
+  readonly crossing: Scene.Scene
+}
+
+/** Which marks a blend of some scenes draws twice, by id. */
+const twiceIn = (scenes: ReadonlyArray<Scene.Scene>): ReadonlySet<string> =>
+  Array.every(scenes, (s) => s.marks.length === 0)
+    ? new Set()
+    : new Set(copiesOf(blendOf(scenes, Array.map(scenes, () => 1))).values())
+
+/** Listings of some renders. All are blended once, whole, so that each two are blended in the marks that cross alone. */
+const listingsOf = (drawn: ReadonlyArray<Omit<Listing, "crossing">>): ReadonlyArray<Listing> => {
+  const twice = twiceIn(Array.map(drawn, ({ scene }) => scene))
+  return Array.map(drawn, ({ at, scene }) => ({
+    at,
+    scene,
+    crossing: { ...scene, marks: Array.filter(scene.marks, ({ id }) => twice.has(id)) }
+  }))
 }
 
 /**
@@ -100,8 +118,7 @@ const pointsMoved = (a: Listing, b: Listing, id: string): number => {
 
 /** How much each mark two listings draw changes from one to the other, `per` px. */
 const changesBetween = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Listing, b: Listing, per = 1): Changes => {
-  // Those a blend half way draws twice, as each listing draws them.
-  const twice = new Set(copiesOf(blendOf([a.scene, b.scene], [0.5, 0.5])).values())
+  const twice = twiceIn([a.crossing, b.crossing])
   return new Map(Array.map(idsOf(a.scene, b.scene), (id) => {
     const p = drawnOf(a.scene).get(id)
     const q = drawnOf(b.scene).get(id)
@@ -153,7 +170,7 @@ export const leewayOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Leeway => {
   const key = `${ctx.zoom}:${ctx.diag}`
   const had = known.get(key)
   if (had !== undefined) return had
-  const listings = Array.map(screenAnchors(ctx), (a): Listing => ({ at: a.at, scene: a.listed.scene }))
+  const listings = listingsOf(Array.map(screenAnchors(ctx), (a) => ({ at: a.at, scene: a.listed.scene })))
   const twins = Array.map(
     Array.filter(pairsOf(listings), ([, , d]) => d < 1),
     ([a, b]): Twins => ({ at: [a.at, b.at], changes: changesBetween(ctx, a, b) })
@@ -224,10 +241,10 @@ const listingsAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.Effe
     if (Option.isNone(press)) return []
     const spec = ctx.target.specAt(at.state, at.scene, at.part, press.value)
     const reached = yield* listedFrom(ctx, spec, at)
-    return Array.getSomes(Array.map(
+    return listingsOf(Array.getSomes(Array.map(
       [{ anchor: press, scene: at.scene }, ...reached],
       ({ anchor, scene }) => Option.map(anchor, (p) => ({ at: toScreen(ctx.zoom, p), scene }))
-    ))
+    )))
   })
 
 /**

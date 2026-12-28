@@ -296,9 +296,12 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
   const apart = enclosed(request)
   const labelling = LABELLING.has(algorithmOf(request))
   const boxes = Array.map(groups, (g) => shapes.get(g.id))
+  // As far as anything in it reaches: a tree's groups can lie past the size that ELK gives the drawing.
+  const reach = (at: "x" | "y", size: "width" | "height"): number =>
+    Array.reduce([...shapes.values()], 0, (most, s) => Math.max(most, (s[at] ?? 0) + (s[size] ?? 0)))
   const placed: Solver.Placed = {
-    width: out.width ?? 0,
-    height: out.height ?? 0,
+    width: reach("x", "width"),
+    height: reach("y", "height"),
     x: across(nodes),
     y: down(nodes),
     routes: Array.map(edges, (e) => routeOf(lines.get(e.id))),

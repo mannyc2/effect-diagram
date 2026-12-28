@@ -409,6 +409,22 @@ describe("Elk's labels, room between lines, and lines to a group", () => {
       }
     }).pipe(Effect.provide(Elk.layerElk)))
 
+  it.effect("makes the drawing as large as its groups reach, where ELK's tree gives it a smaller size", () =>
+    Effect.gen(function*() {
+      const nodes = [square("a"), square("b"), square("c", "g"), square("d", "g")]
+      const edges = [{ id: "ab", from: "a", to: "b" }, { id: "ag", from: "a", to: "g" }]
+      const placed = yield* Solver.solve({
+        ...asking("TB", nodes, edges, []),
+        kind: "tree",
+        groups: [{ id: "g", padding: 16 }]
+      })
+      const [x = NaN, y = NaN, width = NaN, height = NaN] = placed.groups
+      // The group holds two squares of 80 px one below the other, and its padding.
+      expect(height).toBeGreaterThan(80 + 80 + 16 + 16)
+      expect(placed.height).toBeGreaterThanOrEqual(y + height)
+      expect(placed.width).toBeGreaterThanOrEqual(x + width)
+    }).pipe(Effect.provide(Elk.layerElk)))
+
   it.effect("brings a line with a port rule to a group all the same, and says the rule is not kept", () =>
     Effect.gen(function*() {
       const request: Solver.Request = {

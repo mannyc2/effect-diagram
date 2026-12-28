@@ -128,7 +128,7 @@ export const register = (presets: Readonly<Record<string, PosePreset>>): Layer.L
 
 /**
  * Steps on one time line, each after the one before it unless its `start` says otherwise. A camera frames the marks,
- * parts or groups it names (none: the whole scene) and keeps its frame until the next; a mark sent along a path stays
+ * parts or groups it names (none: the whole scene) and keeps its frame until the next; what is sent along a path stays
  * where it arrived; a target a reveal names is hidden until then, and one a hide names stays gone. Two `Animate`s of a
  * mark add up in turn. At once, the later replaces the earlier and the timeline says so (`problems`), unless it says
  * how they meet (`composite`, `overwrite`), as the clips of `animate` do. With a `viewport`, every scene is the
@@ -342,7 +342,10 @@ export const spotlight = Clips.spotlight
  */
 export const camera = Clips.camera
 
-/** Each target mark moved at even speed through named points or along an outline. */
+/**
+ * Each target moved at even speed through named points or along an outline, its middle on the way: a mark, or a part or
+ * a group (all it holds) as one thing. Several named one by one each go there.
+ */
 export const along = Clips.along
 
 /** Marks drawn over the scene, ms into the clip; `reduced` their form for less motion. */

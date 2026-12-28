@@ -214,7 +214,10 @@ export const camera = (
   })
 }
 
-/** Each target mark moved at even speed through named points or along an outline, `from` to `to` of its length. */
+/**
+ * Each target moved at even speed through named points or along an outline, `from` to `to` of its length, its middle on
+ * the way: a mark, or a part or a group (all it holds) as one thing. Several named one by one each go there.
+ */
 export const along = (
   target: Target,
   path: ReadonlyArray<string> | Scene.Outline,

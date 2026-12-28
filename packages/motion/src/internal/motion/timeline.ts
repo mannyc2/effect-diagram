@@ -5,7 +5,6 @@
  */
 import * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Camera from "@effect-diagram/scene/Camera"
-import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Units from "@effect-diagram/scene/Units"
@@ -53,9 +52,11 @@ import {
 import {
   byTurn,
   countWhile,
+  middleOf,
   type Named,
   namedIn,
   picker,
+  sentTo,
   touched,
   type Vis,
   visible,
@@ -127,10 +128,10 @@ interface Over extends Window {
   readonly reduced: (t: number) => Drawn
 }
 
-/** Marks sent along a path: where each is centred, by the share of the way. */
+/** A target sent along a path: where its middle is, by the share of the way. */
 interface Sent extends Window {
   readonly _tag: "Sent"
-  readonly names: ReadonlyArray<string>
+  readonly name: string
   readonly at: (x: number) => Scene.Point
 }
 
@@ -193,13 +194,11 @@ const circleOf = (step: Of<"Circumscribe">, { id, names }: Spot, scene: Scene.Sc
   }
 }
 
-/** The path a step sends marks along, through points and marks of a scene by name or along an outline, if it has one. */
+/** The path a step sends its targets along, through points and what a scene draws by name or along an outline, if any. */
 const wayOf = ({ from = 0, through, to = 1 }: Of<"Along">, scene: Scene.Scene): Sent["at"] | undefined => {
-  const stops = "contours" in through ? [] : Array.flatMap(through, (name) => {
-    const marks = Array.filter(scene.marks, (m) => answers(m, name))
-    const p = scene.points[name] ?? (marks.length === 0 ? undefined : Geometry.center(Scene.bounds(marks)))
-    return p === undefined ? [] : [p]
-  })
+  const stops = "contours" in through
+    ? []
+    : Array.flatMap(through, (name) => Array.fromNullishOr(scene.points[name] ?? middleOf(scene, name)))
   const whole = "contours" in through ? through : Scene.polyline(stops)
   if (stops.length === 0 && Array.every(whole.contours, (c) => c.points.length < 2)) return undefined
   const outline = from === 0 && to === 1 ? whole : Scene.trim(whole, Math.min(from, to), Math.max(from, to))
@@ -275,7 +274,7 @@ const actsOf = (
       Overlay: ({ at, reduced = at }) => over(at, reduced),
       Along: (step) => {
         const at = wayOf(step, sceneAt(start))
-        return at === undefined ? [] : [Sent({ start, end, names, at })]
+        return at === undefined ? [] : each((name, w) => Sent({ ...w, name, at }))
       }
     })
   })
@@ -299,8 +298,8 @@ const lessened = (fade: number): (act: Act) => ReadonlyArray<Act> =>
 
 // ── A frame's layers ────────────────────────────────────────────────────────────────────────────────
 
-/** What one layer of a frame makes of a scene at a time. */
-type Layer = (scene: Scene.Scene, time: number) => Scene.Scene
+/** What one layer of a frame makes of a scene at a time; `drawn` is the one that shows then, before any layer. */
+type Layer = (scene: Scene.Scene, time: number, drawn: Scene.Scene) => Scene.Scene
 
 /**
  * The channels an animation loses to a later one of its target: those the later one cuts. One whose step does not say
@@ -416,21 +415,14 @@ const drawing = (acts: ReadonlyArray<Act>): Layer => {
     )
 }
 
-/** Each mark sent along a path centred where it is by now, where it arrived after. */
+/** Each target sent along a path where it is by now, where it arrived after: of its ways, on the last to start. */
 const sending = (acts: ReadonlyArray<Act>): Layer => {
   const sent = Array.filter(acts, isAct("Sent")).sort(byStart)
-  return (scene, time) =>
-    Array.reduce(Array.filter(sent, (s) => s.start <= time), scene, (now, s) => {
-      const point = s.at(share(s, time))
-      return {
-        ...now,
-        marks: Array.map(now.marks, (m) => {
-          if (!s.names.includes(m.id)) return m
-          const c = Geometry.center(Scene.bounds([m]))
-          return Scene.move(m, { x: point.x - c.x, y: point.y - c.y })
-        })
-      }
-    })
+  return (scene, time, drawn) => {
+    const started = Array.filter(sent, (s) => s.start <= time)
+    const on = new Map(Array.map(started, (s) => [s.name, s] as const))
+    return Array.reduce(on.values(), scene, (now, s) => sentTo(now, drawn, s.name, s.at(share(s, time))))
+  }
 }
 
 // ── Shows and cameras ───────────────────────────────────────────────────────────────────────────────
@@ -616,8 +608,10 @@ const score = (
   const act = acting(acts)
   const send = sending(acts)
   const film = filming(shots, into)
-  const through = (layers: ReadonlyArray<Layer>) => (time: number) =>
-    Array.reduce(layers, showing(time), (scene, layer) => layer(scene, time))
+  const through = (layers: ReadonlyArray<Layer>) => (time: number) => {
+    const drawn = showing(time)
+    return Array.reduce(layers, drawn, (scene, layer) => layer(scene, time, drawn))
+  }
   // What its frames need: each shown scene, each camera's framing where it starts and where it rests (its zoom's
   // ends, so a picture is kept at the most pixels a camera shows it), and the scenes its overlays say they draw.
   const manifest = (): Scene.Manifest => {

@@ -241,8 +241,9 @@ interface Code {
 }
 
 /**
- * Marks (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
- * line's, `Scene.outline`) or over `Scene.surfaces`; `from` and `to` trim the path to shares of its length.
+ * Targets (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
+ * line's, `Scene.outline`) or over `Scene.surfaces`, each with its middle on the way, a part or a group as one thing;
+ * `from` and `to` trim the path to shares of its length.
  */
 interface Along extends Code {
   readonly _tag: "Along"

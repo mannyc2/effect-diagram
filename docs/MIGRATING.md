@@ -459,6 +459,8 @@ const after = {
   (`easing`, `offsetMs`). 3.0 left such a key out, and the step played without it. The agent's `animate` refuses it too.
 - **A selection in a spec** (`targets: { role: "node" }`) picks marks by `ids`, `role`, `class` and `collection`, one of them
   at least. `where` and `type` need a model, which a timeline's scenes have not, so a step's selection has neither key.
+- **`Motion.along` by a part's key** moves all of the part, as the other clips do. Where the part's key is also the id of
+  one of its marks, as a node's box has it, that mark went alone and left its label behind.
 - **More mistakes are said** in a timeline of steps: two that overwrite each other, a label or a word that nothing has.
 - Under less motion a moving target's group keeps the id it has in the full form.
 

@@ -5,8 +5,8 @@
  * response is released (its request aborted or its body read) whatever it answered, and a data URL is held to the same
  * caps as a picture from the web.
  */
+import * as Assets from "@effect-diagram/render/Assets"
 import { describe, expect, it } from "@effect/vitest"
-import * as Assets from "effect-diagram/Assets"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"

@@ -2,10 +2,10 @@
  * What a renderer of one's own (a DOM, a canvas, a virtual DOM) draws from: a scene as elements, and the formats and
  * checks of what `Svg.write` writes.
  */
+import * as Svg from "@effect-diagram/render/Svg"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
-import * as Look from "effect-diagram/Look"
-import * as Scene from "effect-diagram/Scene"
-import * as Svg from "effect-diagram/Svg"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 

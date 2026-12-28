@@ -105,6 +105,13 @@ const blockOf = (name: string, yaml: string, span: Span): Result.Result<Block, P
   if (!Predicate.isObject(said)) return Result.fail(prob("syntax", `${name} must be a YAML mapping`, span))
   return Result.succeed({ name, span, said: name === FRONT || Record.isEmptyRecord(said) ? said : { config: said } })
 }
+/** A line's words and the directive it ends in, which may stand anywhere in a text but in quotes or a comment. */
+const besideOf = (line: string): readonly [string, string] | undefined => {
+  if (!String.endsWith(String.trimEnd(line), "}%%")) return undefined
+  const [, words = "", directive] = /^(.*?\S)\s+(%%\{.*)$/.exec(line) ?? []
+  const open = String.includes(words, "%%") || String.split(words, "\"").length % 2 === 0
+  return directive === undefined || open ? undefined : [words, directive]
+}
 /** A text cut into its front matter and directives, read, and its lines, theirs left blank. */
 const cut = (text: string) => {
   const lines = String.split(text, /\r?\n/)
@@ -124,9 +131,14 @@ const cut = (text: string) => {
     add(FRONT, String.replace(said, /^.*\n?|\n?.*$/g, ""), span)
   }
   for (let i = 0; i < lines.length; i++) {
-    if (!/^\s*%%\{/.test(lines[i] ?? "")) continue
+    const line = lines[i] ?? ""
+    const [words = "", beside] = besideOf(line) ?? []
+    if (beside === undefined && !/^\s*%%\{/.test(line)) continue
     const end = Array.findFirstIndex(lines, (l, j) => j >= i && String.includes(l, "}%%"))
-    const [said, span] = take(i, Option.getOrElse(end, () => lines.length - 1))
+    const [whole, at] = take(i, Option.getOrElse(end, () => lines.length - 1))
+    const said = beside ?? whole
+    const span = beside === undefined ? at : { ...at, column: line.length - beside.length + 1 }
+    lines[i] = words
     const [, word = "", yaml = ""] = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(said) ?? []
     const name = `the ${String.toLowerCase(word)} directive`
     const why = Option.isNone(end) ? "is not closed" : "does not read"

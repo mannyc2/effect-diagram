@@ -330,6 +330,49 @@ describe("Mermaid", () => {
     }
   })
 
+  it.each([
+    ["erDiagram", "A ||--o{ B : has"],
+    ["kanban", "todo[Todo]"],
+    ["usecase-beta", "actor A"],
+    ["mindmap", "root"],
+    ["timeline LR", "2001 : a"],
+    ["stateDiagram-v2", "a --> b"],
+    ["pie title Pets", "\"a\" : 1"]
+  ])("reads the same with a comment, a `;` or both after its first line's words: %s", (first, line) => {
+    const plain = ok(`${first}\n  ${line}`, Types.all).model
+    for (const end of [" %% note", ";", "; %% note", ";;"]) {
+      expect(ok(`${first}${end}\n  ${line}`, Types.all).model).toEqual(plain)
+    }
+  })
+
+  it("reads a flowchart written on one line, and past a `;` with nothing before it", () => {
+    const plain = ok("graph TD\n  a --> b\n  b --> c", Types.all).model
+    for (
+      const same of ["graph TD; a --> b; b --> c;", "graph TD;a-->b;b-->c", "graph TD\n  a --> b;\n  ;\n  ;b --> c"]
+    ) {
+      expect(ok(same, Types.all).model).toEqual(plain)
+    }
+    // A fault on such a line is told where it stands, not at the line's start.
+    const refused = Mermaid.read(Types.all)("graph TD; a --> b; c --")
+    expect(Result.isFailure(refused) && refused.failure.problems[0]?.span).toMatchObject({ line: 1, column: 11 })
+  })
+
+  it("takes a directive after a line's words as one on its own line, but none in quotes or in a comment", () => {
+    const dark = "%%{init: {'theme': 'dark'}}%%"
+    const alone = ok(`${dark}\nstateDiagram-v2\n  a --> b`, Types.all)
+    const beside = ok(`stateDiagram-v2 ${dark}\n  a --> b`, Types.all)
+    expect([beside.model, messages(beside.problems)]).toEqual([alone.model, messages(alone.problems)])
+    expect(beside.problems[0]?.span).toMatchObject({ line: 1, column: 17 })
+    expect(ok(`pie\n  "a ${dark}" : 1`, Types.all).model).toMatchObject({ slices: [{ label: `a ${dark}` }] })
+    expect(ok(`pie\n  "a" : 1 %% not ${dark}`, Types.all).problems).toEqual([])
+  })
+
+  it("reads a line that ends in very many `;` as soon as any", () => {
+    const end = Array.join(Array.makeBy(50_000, () => " ;"), "")
+    const { model } = ok(`erDiagram\n  A ||--o{ B : has${end}`, Types.all)
+    expect(model).toMatchObject({ relationships: [{ label: "has" }] })
+  })
+
   it("keeps a `;` that is a word of the line, and quotes a line that does not read as it is written", () => {
     expect(ok("timeline\n  2002 : LinkedIn;", Types.all).model).toMatchObject({ periods: [{ events: ["LinkedIn;"] }] })
     const refused = Mermaid.read(Types.all)("pie\n  slices %% note;")

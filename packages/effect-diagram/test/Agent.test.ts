@@ -99,6 +99,18 @@ layer(live)("Agent", (it) => {
       expect(isTypes(c4) && c4.types[0]?.type).toBe("c4")
       const glue = yield* Agent.guide({ need: "the and with that from to be or" })
       expect(glue.advice).toMatch(/^No type fits/)
+      // One date or many, and a word that the type's other sentence has too.
+      for (
+        const [need, type] of [
+          ["a plan with a date for each task", "gantt"],
+          ["project plan with dates", "gantt"],
+          ["share of a budget", "pie"],
+          ["the steps of a refund", "flowchart"]
+        ] as const
+      ) {
+        const found = yield* Agent.guide({ need })
+        expect([need, isTypes(found) && found.types[0]?.type]).toEqual([need, type])
+      }
     }).pipe(Effect.provide(Types.layer)))
 
   it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>
@@ -539,7 +551,7 @@ layer(host)("Agent.mcp via McpTest", (it) => {
     Effect.gen(function*() {
       const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
       // Fifty nodes of a shape that is none, half of them a misspelling, and two lines to a part that is not there.
-      const nodes = Array.makeBy(50, (i) => ({ id: `n${i}`, shape: i % 2 === 0 ? "rectangle" : "circl" }))
+      const nodes = Array.makeBy(50, (i) => ({ id: `n${i}`, shape: i % 2 === 0 ? "banana" : "circl" }))
       const edges = [{ from: "n0", to: "n1" }, { from: "n0", to: "zz" }, { from: "n1", to: "zz" }]
       const diagram = { type: "flowchart", model: { nodes, edges } }
       const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram }))
@@ -551,7 +563,7 @@ layer(host)("Agent.mcp via McpTest", (it) => {
           {
             code: "wrong-value",
             at: at(0),
-            message: expect.stringMatching(/^"rectangle" is not one of .*; the same at 24 more places$/),
+            message: expect.stringMatching(/^"banana" is not one of .*; the same at 24 more places$/),
             related: Array.makeBy(24, (i) => at(2 * i + 2))
           },
           {

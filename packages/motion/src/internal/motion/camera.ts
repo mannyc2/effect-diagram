@@ -23,28 +23,36 @@ export interface View {
 
 export const whole = (scene: Scene.Scene): Box => ({ x: 0, y: 0, width: scene.width, height: scene.height })
 
+/** A view onto a box, unturned, as near as it fits. */
+export const onto = (box: Box): View => ({ box, rotate: 0, minZoom: 0, maxZoom: Infinity })
+
 /** The scene through a map laid over the one it has: the scene itself when the map moves nothing. */
 const through = (scene: Scene.Scene, m: Scene.Matrix): Scene.Scene =>
   Array.every(m, (v, i) => v === Geometry.ID[i])
     ? scene
     : { ...scene, camera: Geometry.times(m, scene.camera ?? Geometry.ID) }
 
+/** A scene as it is held, and the view of its own box there: where a camera that comes home goes. */
+export interface Held {
+  readonly scene: Scene.Scene
+  readonly home: View
+}
+
 /**
- * A scene held to a frame: the frame's size, the scene scaled by the frame's fit (whole inside it, filling it, or as
- * it is) and centred, through its camera. `home` is where the scene's own box lands.
+ * A scene held to a frame, if any: the frame's size, the scene scaled by the frame's fit (whole inside it, filling it,
+ * or as it is) and centred, through its camera.
  */
-export const framed = (
-  scene: Scene.Scene,
-  frame: Viewport.Viewport
-): { readonly scene: Scene.Scene; readonly home: Box } => {
+export const framed = (scene: Scene.Scene, frame: Viewport.Viewport | undefined): Held => {
+  if (frame === undefined) return { scene, home: onto(whole(scene)) }
   const sx = frame.width / scene.width
   const sy = frame.height / scene.height
   const raw = frame.fit === "none" ? 1 : frame.fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy)
   const k = globalThis.Number.isFinite(raw) && raw > 0 ? raw : 1
   const width = k * scene.width
   const height = k * scene.height
-  const home = { x: (frame.width - width) / 2, y: (frame.height - height) / 2, width, height }
-  return { scene: through({ ...scene, width: frame.width, height: frame.height }, [k, 0, 0, k, home.x, home.y]), home }
+  const box = { x: (frame.width - width) / 2, y: (frame.height - height) / 2, width, height }
+  const inFrame = { ...scene, width: frame.width, height: frame.height }
+  return { scene: through(inFrame, [k, 0, 0, k, box.x, box.y]), home: onto(box) }
 }
 
 /** Where a camera frames into: the frame's safe box; none without a frame, for the whole scene. */
@@ -114,14 +122,28 @@ export const shoot = (
   return through(scene, [m[0], m[1], m[2], m[3], m[4] + into.x, m[5] + into.y])
 }
 
+/** All that a camera shows in `into`, at the zoom it has. */
+const seenBy = ({ rotate, x, y, zoom }: Camera.Camera, into: Box): View => {
+  const width = into.width / zoom
+  const height = into.height / zoom
+  return { box: { x: x - width / 2, y: y - height / 2, width, height }, rotate, minZoom: zoom, maxZoom: zoom }
+}
+
 /** What a camera on its way sees, as a view another can start from: `shoot`'s, all it shows at the zoom it has. */
 export const midway = (a: View, b: View, p: number, into: Box, flight?: Camera.InterpolateOptions): View => {
   const aim = between(a, b, p, into, flight)
-  if (!films(aim)) return b
-  const width = into.width / aim.zoom
-  const height = into.height / aim.zoom
-  const box = { x: aim.x - width / 2, y: aim.y - height / 2, width, height }
-  return { box, rotate: aim.rotate, minZoom: aim.zoom, maxZoom: aim.zoom }
+  return films(aim) ? seenBy(aim, into) : b
+}
+
+/** The way home for a scene as `drawn` through the cameras that came after it was held: those are taken back. */
+export const homeFrom = (drawn: Scene.Scene, { home, scene }: Held, into: Box = whole(drawn)): View => {
+  const held = Geometry.invert(scene.camera ?? Geometry.ID) ?? Geometry.ID
+  const m = Geometry.times(drawn.camera ?? Geometry.ID, held)
+  const aim = aimOf(home.box, home.rotate, into, home)
+  const zoom = aim.zoom / Math.hypot(m[0], m[1])
+  const turned = Geometry.deg(Math.atan2(m[1], m[0]))
+  const back = Camera.make({ ...Geometry.apply(m, aim), zoom, rotate: aim.rotate - turned })
+  return films(back) ? seenBy(back, into) : home
 }
 
 /** A box through a map, as the box around its four corners. */

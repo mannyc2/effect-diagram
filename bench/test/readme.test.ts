@@ -9,6 +9,7 @@ import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { pets } from "../fixtures/first-drawing.ts"
+import { petsPng } from "../fixtures/first-png.ts"
 import { entries, type Entry, ROOT } from "../lib/workspace.ts"
 
 /** A file of the workspace, as text. */
@@ -19,26 +20,24 @@ const read = (file: string) =>
     return yield* fs.readFileString(path.join(ROOT, file))
   })
 
-/** The README's first drawing: the code block after its marker, trimmed. */
-const block = (readme: string) =>
+/** The code a README shows after the marker that names its file. */
+const block = (readme: string, file: string) =>
   Effect.map(read(readme), (text) =>
     Option.map(
-      Option.flatMap(
-        String.match(text, /<!-- first drawing: bench\/fixtures\/first-drawing\.ts -->\s*```ts\n([\s\S]*?)```/),
-        (found) => Option.fromNullishOr(found[1])
-      ),
-      String.trim
+      Array.get(String.split(text, `: ${file} -->\n\n\`\`\`ts\n`), 1),
+      (rest) => String.split(rest, "```")[0]
     ))
 
-// The READMEs' first drawing is bench/fixtures/first-drawing.ts, word for word, and it draws.
-layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the READMEs' first drawing", (it) => {
+// The READMEs' first drawings are the files under bench/fixtures, word for word, and they draw.
+layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the READMEs' first drawings", (it) => {
   Array.forEach(
     ["README.md", "packages/effect-diagram/README.md"],
     (readme) =>
-      it.effect(`${readme} shows bench/fixtures/first-drawing.ts`, () =>
+      it.effect(`${readme} shows bench/fixtures/first-drawing.ts and first-png.ts`, () =>
         Effect.gen(function*() {
-          const fixture = String.trim(yield* read("bench/fixtures/first-drawing.ts"))
-          expect(yield* block(readme)).toEqual(Option.some(fixture))
+          for (const file of ["bench/fixtures/first-drawing.ts", "bench/fixtures/first-png.ts"]) {
+            expect(yield* block(readme, file)).toEqual(Option.some(yield* read(file)))
+          }
         }))
   )
   it.effect("draws a pie with no error", () =>
@@ -47,6 +46,10 @@ layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the READMEs' first drawi
       expect(Array.filter(problems, (p) => p.severity === "error")).toEqual([])
       expect(String.startsWith(svg, "<svg")).toBe(true)
       expect(svg).toContain("Dogs")
+    }))
+  it.effect("writes the pie as a PNG, with the layers the lines name and no other", () =>
+    Effect.gen(function*() {
+      expect(Array.fromIterable((yield* petsPng).subarray(0, 4))).toEqual([137, 80, 78, 71])
     }))
 })
 
@@ -102,5 +105,23 @@ layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the packages' READMEs", 
         { concurrency: 1 }
       )
       expect(Array.flatten(wrong)).toEqual([])
+    }))
+
+  // A release goes to npm's `latest`, and `beta` stays on the last prerelease: an install that names a tag gets an old one.
+  it.effect("install the release, by no tag", () =>
+    Effect.gen(function*() {
+      const path = yield* Path.Path
+      const own = Array.map(yield* entries(), ({ pkg }) => path.join(path.relative(ROOT, pkg.dir), "README.md"))
+      const tagged = yield* Effect.forEach(
+        ["README.md", ...Array.dedupe(own)],
+        (file) =>
+          Effect.map(read(file), (readme) =>
+            Array.map(
+              Array.fromIterable(String.matchAll(readme, /^bun add .*\w@[a-z].*$/gm)),
+              ([line]) => `${file}: ${line}`
+            )),
+        { concurrency: 1 }
+      )
+      expect(Array.flatten(tagged)).toEqual([])
     }))
 })

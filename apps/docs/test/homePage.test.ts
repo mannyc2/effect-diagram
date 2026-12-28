@@ -46,7 +46,7 @@ const content: HomeContent = {
     forms,
     file: "/assets/forms-flowchart-format-render-0.json"
   },
-  install: "bun add effect-diagram@beta effect",
+  install: "bun add effect-diagram effect",
   first: { name: "first-drawing.ts", code: "export const pets = 1 < 2 && 3 > 2" },
   examples: [card("swimlane-a", "How an RFC is published", "swimlane"), card("packet-a", "The IPv4 header", "packet")]
 }

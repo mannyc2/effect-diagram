@@ -8,6 +8,7 @@ import * as FrameClock from "effect-diagram/FrameClock"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Signal from "effect-diagram/Signal"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -168,6 +169,35 @@ describe("A player cut into", () => {
       // 5 more to the right each time, held in one group for all that came before and one for its own.
       expect(seen).toEqual(Array.makeBy(10, (i) => [5 * (i + 1), i === 0 ? 1 : 2]))
     })))
+
+  it.effect("comes home by a camera's reset, whatever the cameras before the cut have done", () =>
+    Effect.gen(function*() {
+      const turned = Motion.camera({ focus: { x: 0, y: 0, width: 50, height: 10 }, rotate: 30, ...linear })
+      const near = Motion.camera({ focus: ["b"], ...linear })
+      const reset = Motion.camera("reset", linear)
+      /** The scene's camera once each of `clips` has cut in, `after` ms from the one before, and the last has played. */
+      const camera = (
+        viewport: Motion.TimelineOptions["viewport"],
+        after: number,
+        ...clips: ReadonlyArray<Motion.Clip>
+      ) =>
+        Effect.scoped(Effect.gen(function*() {
+          const player = yield* Motion.player(Motion.seq([shown, turned]), { viewport }).pipe(
+            Effect.provide(FrameClock.layerFixed(20))
+          )
+          for (const clip of clips) yield* Effect.andThen(TestClock.adjust(after), player.interrupt(clip))
+          yield* TestClock.adjust(200)
+          const scene = Option.getOrThrow(yield* Stream.runHead(player.frames))
+          return Array.map(scene.camera ?? [], (v) => Number.round(v, 6) + 0)
+        }))
+      const none = [1, 0, 0, 1, 0, 0]
+      // From where the camera rests, from half way there, and from a second one on a mark, cut in after the first.
+      expect(yield* camera(undefined, 200, reset)).toEqual(none)
+      expect(yield* camera(undefined, 50, reset)).toEqual(none)
+      expect(yield* camera(undefined, 200, near, reset)).toEqual(none)
+      // A frame of 400 by 100 holds the scene, 200 by 40, at twice its size and 10 down.
+      expect(yield* camera(Viewport.make({ width: 400, height: 100 }), 200, near, reset)).toEqual([2, 0, 0, 2, 0, 10])
+    }))
 
   it.effect("goes on from what an animation has on screen, channel by channel", () =>
     Effect.gen(function*() {

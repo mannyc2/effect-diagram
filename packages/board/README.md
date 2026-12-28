@@ -10,7 +10,7 @@ published on its own. `effect-diagram` re-exports it at the paths it always had,
 ## Install
 
 ```sh
-bun add @effect-diagram/board@beta effect
+bun add @effect-diagram/board effect
 ```
 
 `effect` (~4.2.2) is a peer dependency.

@@ -258,6 +258,19 @@ const props: F.Statement = /*#__PURE__*/ (() => ({
   }
 }))()
 
+/** Lines, the first of them ended by a `;` as by a break: `graph TD; a --> b`. */
+const split = (text: string): ReadonlyArray<F.Line> => {
+  let headed = false
+  return Array.flatMap(K.lines(text), (l) => {
+    const at = headed ? undefined : Option.getOrUndefined(String.indexOf(l.text, ";"))
+    headed ||= /^\s*(?!%%)\S/.test(l.text)
+    return at === undefined || !headed ? [l] : [
+      { ...l, text: String.slice(l.text, 0, at) },
+      { ...l, text: String.slice(l.text, at + 1), column: (l.column ?? 1) + at + 1 }
+    ]
+  })
+}
+
 const heading = /*#__PURE__*/ K.heading("flowchart", "graph", "flowchart-elk")
 const header: F.Piece<unknown> = /*#__PURE__*/ (() => ({
   ...heading,
@@ -272,7 +285,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   aliases: ["graph", "flowchart-elk"],
   header,
   expects: "a node, a link such as a --> b, or a subgraph",
-  lines: K.lines,
+  lines: split,
   directed: true,
   styled: STYLED,
   takes: {

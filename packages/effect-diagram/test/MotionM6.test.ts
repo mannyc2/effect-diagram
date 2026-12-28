@@ -584,6 +584,51 @@ describe("Positions and clips (spec 03 §3.5)", () => {
   })
 })
 
+describe("A camera and the one before it", () => {
+  const played = (...clips: ReadonlyArray<Motion.Clip>) =>
+    Array.reduce(clips, Motion.add(Motion.empty, Motion.show(base)), (tl, clip) => Motion.add(tl, clip))
+  const camera = (tl: Motion.Timeline, ms: number) => Array.map(tl.sample(ms).camera ?? [], Number.round(4))
+  /** A frame of 100 by 50 is seen at 4 times its size in the scene's 400 by 200, with no room round it. */
+  const onto = (x: number, y: number, options: object = {}) =>
+    Motion.camera({
+      focus: { x, y, width: 100, height: 50 },
+      padding: 0,
+      duration: 1000,
+      curve: "linear",
+      ...options
+    })
+
+  it("stays at the view it starts from while its curve is behind it", () => {
+    // The curve is under 0 over the first fifth of its time: a box that shrinks from 100 by 50 would pass 0.
+    const curve = { _tag: "Bezier", points: [0.68, -2, 0.265, 1] } as const
+    const back = played(onto(0, 0), Motion.camera({ focus: "all", duration: 1000, padding: 0, curve }))
+    expect(Array.map([1000, 1100, 1200], (t) => camera(back, t))).toEqual(
+      Array.makeBy(3, () => [4, 0, 0, 4, 0, 0])
+    )
+  })
+
+  it("goes on from where that one is, on its way or where it followed its target to", () => {
+    // Halfway from the whole, 400 by 200, to 100 by 50 in its corner, the camera is on the 250 by 125 there: 1.6 times
+    // the size. That is where the next one starts.
+    const cut = played(Motion.all([onto(0, 0), Motion.seq([Motion.hold(500), onto(200, 100)])]))
+    expect([camera(cut, 499.999999), camera(cut, 500), camera(cut, 1500)]).toEqual(
+      [[1.6, 0, 0, 1.6, 0, 0], [1.6, 0, 0, 1.6, 0, 0], [4, 0, 0, 4, -800, -400]]
+    )
+    // `a`, 40 square with 20 px round it, is seen at 2.5 times its size. It ends 100 to the right, and so the view.
+    const followed = played(
+      Motion.all([
+        Motion.animate("a", [{ pose: { x: 100 } }], { duration: 1000, curve: "linear" }),
+        Motion.camera({ follow: "a", padding: 20, duration: 1000, curve: "linear" })
+      ]),
+      onto(0, 0)
+    )
+    // The middle of `a`, (160, 100), in the middle of the view: 200 - 2.5 * 160 and 100 - 2.5 * 100.
+    expect([camera(followed, 999.999999), camera(followed, 1000)]).toEqual(
+      Array.makeBy(2, () => [2.5, 0, 0, 2.5, -200, -150])
+    )
+  })
+})
+
 describe("Motion.along sends a part or a group as one thing, its middle on the way", () => {
   const box = (id: string, x: number, y: number, width: number, height: number, more: object = {}): Scene.Rect => ({
     _tag: "Rect",

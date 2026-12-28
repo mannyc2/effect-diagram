@@ -18,7 +18,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { framed, intoOf, mapped, shoot, type View, whole, zoomOf } from "./camera.ts"
+import { framed, intoOf, mapped, midway, shoot, type View, whole, zoomOf } from "./camera.ts"
 import { clamp01, curveOf, nonNeg } from "./curve.ts"
 import { overlapping, place, type Plan, type Spot, type Window } from "./place.ts"
 import {
@@ -492,6 +492,7 @@ interface Shot extends Window {
   readonly to: View
   /** Where it goes in a scene as drawn: `to`, or for a camera that follows, where its targets are now. */
   readonly aim: (scene: Scene.Scene) => View
+  readonly follows: boolean
   readonly ease: (x: number) => number
   readonly flight: Camera.InterpolateOptions | undefined
   /** What it zooms in on past home (spec 03 §5), if it does: a view on its way home, what the one before did. */
@@ -532,20 +533,29 @@ const shotsOf = (
   spots: ReadonlyArray<Spot>,
   shows: ReadonlyArray<Shown>,
   settled: Score["settled"],
+  drawnAt: (time: number) => Scene.Scene,
   into: Box | undefined
 ): ReadonlyArray<Shot> => {
   const still = (scene: Scene.Scene): View => ({ box: into ?? whole(scene), rotate: 0, minZoom: 0, maxZoom: Infinity })
+  /** Where a shot has the view as another takes it over: on its way, or where it went. */
+  const left = (shot: Shot, time: number): View => {
+    const to = shot.follows ? shot.aim(drawnAt(time)) : shot.to
+    const p = share(shot, time)
+    return p === 1 ? to : midway(shot.from, to, shot.ease(p), into ?? whole(settled(time).scene), shot.flight)
+  }
   const film = (spot: Spot<Of<"Camera">>) => (before: Shot | undefined): Shot => {
     const { end, names, start, step } = spot
     const { home, scene } = settled(start)
     const to = viewOf(spot, scene, home)
+    const follows = step.follow === true
     return {
       start,
       end,
       home: false,
-      from: before === undefined || before.home ? still(scene) : before.to,
+      from: before === undefined || before.home ? still(scene) : left(before, start),
       to,
-      aim: step.follow === true ? (now) => viewOf(spot, now, home) : () => to,
+      aim: follows ? (now) => viewOf(spot, now, home) : () => to,
+      follows,
       ease: curveOf(step.curve, end - start),
       flight: step.mode === undefined ? undefined : { mode: step.mode, rho: step.rho },
       subject: anyIn(scene, names) && zoomOf(to, into, scene) > 1 ? names : undefined
@@ -556,9 +566,10 @@ const shotsOf = (
       start,
       end,
       home: true,
-      from: before.to,
+      from: left(before, start),
       to: still(scene),
       aim: still,
+      follows: false,
       ease: (x) => x,
       flight: undefined,
       subject: before.subject
@@ -624,16 +635,17 @@ const score = (
   }
   const full = actsOf(spots, options, (time) => settled(time).scene)
   const acts = fade === undefined ? full : Array.flatMap(full, lessened(fade))
-  const into = intoOf(frame)
-  const moves = shotsOf(spots, shows, settled, into)
-  const shots = fade === undefined ? moves : Array.map(moves, atOnce)
-  const act = acting(acts)
-  const send = sending(acts)
-  const film = filming(shots, into)
   const through = (layers: ReadonlyArray<Layer>) => (time: number) => {
     const drawn = showing(time)
     return Array.reduce(layers, drawn, (scene, layer) => layer(scene, time, drawn))
   }
+  const act = acting(acts)
+  const draw = drawing(acts)
+  const send = sending(acts)
+  const into = intoOf(frame)
+  const moves = shotsOf(spots, shows, settled, through([act, draw, send]), into)
+  const shots = fade === undefined ? moves : Array.map(moves, atOnce)
+  const film = filming(shots, into)
   // What its frames need: each shown scene, each camera's framing where it starts and where it rests (its zoom's
   // ends, so a picture is kept at the most pixels a camera shows it), and the scenes its overlays say they draw.
   const manifest = (): Scene.Manifest => {
@@ -657,7 +669,7 @@ const score = (
       const shot = startedBy(shots, time)
       return shot?.home === true && share(shot, time) === 1 ? undefined : shot?.subject
     },
-    sample: through([act, drawing(acts), send, film]),
+    sample: through([act, draw, send, film]),
     manifest
   }
 }

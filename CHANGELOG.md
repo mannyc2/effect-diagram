@@ -176,6 +176,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   and what a flash, a circle or a camera's reset acts on depended on the order in which clips were written.
 - Of two animations of a mark, the one that starts later wins, in whatever order they are written. One written last and
   played first erased the other.
+- **A camera goes on from where the one before it is,** when that one is still on its way or has followed its target. The
+  picture jumped. A camera whose curve goes below 0 stays at the view it starts from, where the picture lost its camera
+  for some frames.
 - `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.

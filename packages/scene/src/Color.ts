@@ -219,8 +219,9 @@ export const distance = (a: string, b: string): Option.Option<number> =>
 
 /**
  * The strongest wash of `color` over `canvas`, as #rrggbb, on which every colour of `lines` keeps 3:1 and every colour
- * of `words` 4.5:1: its opacity at most `most` (clamped to 0 to 1), stepping down by 0.01. `canvas` as given when no
- * wash keeps them or one of them does not read; a canvas that does not read is taken as white.
+ * of `words` 4.5:1: its opacity at most `most` (clamped to 0 to 1, and taken to the nearest 0.01), stepping down by
+ * 0.01. `canvas` as given when no wash keeps them or one of them does not read; a canvas that does not read is taken as
+ * white.
  */
 export const wash = (
   color: Rgba,
@@ -290,7 +291,8 @@ export const oklab = (c: Rgba): Oklab => {
 
 /**
  * An OKLab colour as CSS, mapped into sRGB as CSS Color 4 maps it (its chroma reduced until it shows): `#rrggbb`
- * when opaque (alpha 1 unless given), `rgba()` otherwise; `#000000` when an input is not finite.
+ * when opaque (alpha 1 unless given), `rgba()` otherwise. Black, at its alpha, when the lightness or an axis is not
+ * finite; an alpha that is not is 1.
  */
 export const fromOklab = (L: number, a: number, b: number, alpha = 1): string =>
   written([L, a, b, Number.clamp(finite(alpha) ? alpha : 1, { minimum: 0, maximum: 1 })], "srgb")

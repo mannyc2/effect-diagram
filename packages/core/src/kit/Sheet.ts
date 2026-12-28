@@ -490,7 +490,7 @@ export const SIDES_FIRST: ReadonlyArray<At> = [[0, 1], [0, -1], [1, 0], [-1, 0],
 // dprint-ignore: eight ways a list
 export const CORNERS_FIRST: ReadonlyArray<At> = [[1, -1], [1, 1], [-1, -1], [-1, 1], [1, 0], [-1, 0], [0, -1], [0, 1]]
 
-/** A label's spots round a box, `gap` from it, then a line further. */
+/** A label's spots round a box: `gap` from it, then a line and a gap further. */
 export const round = ([x, y, w, h]: Box, l: Words, gap: number, ways = SIDES_FIRST): Array<Box> =>
   Array.flatMap([gap, 2 * gap + l.height], (d) =>
     Array.map(ways, ([ux, uy]) => [

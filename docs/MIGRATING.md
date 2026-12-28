@@ -30,6 +30,11 @@ library's own code.
 
 `Diagram.Ranged`, `Diagram.Widths` and `Diagram.Salvaged` are new types.
 
+`ReturnType` and `Parameters` read the last of a function's calls. For `Diagram.draw`, `drawTotal`, `drawUnknown`,
+`check`, `problems` and `salvage` and for `Board.make` that was the call with the diagram first, and is now the one that
+waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Name the type itself: `Diagram.Drawn`,
+`Diagram.Salvaged`, `Diagram.DrawOptions`, `Data.Checking`, `Board.Board` or `Board.Options`.
+
 ### What is drawn or written differently
 
 - **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every

@@ -23,7 +23,7 @@ import { boxesOf } from "../drawing/parts.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
 import { memo } from "../memo.ts"
 import { BoardViewDef, BoardViewMessage, type Placed } from "./definition.ts"
-import { TakeInput } from "./gestures.ts"
+import { claimKey, TakeInput } from "./gestures.ts"
 import { transformOf } from "./plane.ts"
 import type { Seen, Viewed } from "./seen.ts"
 
@@ -181,11 +181,13 @@ const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
     role: "application",
     "aria-roledescription": "diagram board",
     "aria-label": titleOf(seen.onScreen, label)
-  }).on(
-    "focus",
-    ({ focusVisible }) =>
-      focusVisible && moves() ? BoardViewMessage.Said({ words: `Arrow keys choose a part. ${PICKED}` }) : undefined
-  )
+  })
+    .on("keydown", claimKey)
+    .on(
+      "focus",
+      ({ focusVisible }) =>
+        focusVisible && moves() ? BoardViewMessage.Said({ words: `Arrow keys choose a part. ${PICKED}` }) : undefined
+    )
     .onMount(TakeInput(h.props))
     .children(
       drawingOf(h, v, seen, o, plugins),

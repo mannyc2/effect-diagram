@@ -16,7 +16,7 @@ import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { files } from "./host.ts"
+import { files } from "../host.ts"
 
 /** For each type whose reader scans a line, a text it refuses part way through one. */
 const BROKEN: Readonly<Record<string, string>> = {
@@ -38,7 +38,7 @@ const decodeTexts = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schem
 const documented = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const dir = path.join(import.meta.dirname, "corpus")
+  const dir = path.join(import.meta.dirname, "..", "corpus")
   const names = Array.filter(yield* fs.readDirectory(dir), (name) => String.endsWith(name, "-docs.json"))
   const texts = yield* Effect.forEach(
     names,

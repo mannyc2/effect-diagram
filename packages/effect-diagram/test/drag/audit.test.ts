@@ -120,6 +120,17 @@ describe("audit", () => {
       expect((yield* rested(joined, 250)).dropped).toBeCloseTo(200, 6)
     }))
 
+  it.effect("F2: joined states with a snap radius each snap within the first one's", () =>
+    Effect.gen(function*() {
+      const joined = (first: number, last: number) =>
+        Drag.between([Drag.withSnapRadius(at(100), first), Drag.withSnapRadius(at(200), last)], {
+          join: (_, weighted) => ({ value: Number.sumAll(Array.map(weighted, ([s, w]) => s.value * w)) })
+        })
+      // The pointer is 20 px below the track: out of 4 px of the knob's place on it, within 1,000.
+      expect((yield* rested(joined(4, 1000), 150, 70)).knob?.y).toBeCloseTo(70, 6)
+      expect((yield* rested(joined(1000, 4), 150, 70)).knob?.y).toBeCloseTo(50, 6)
+    }))
+
   it.effect("G: a part every state floats is on the pointer before any of them is shown", () =>
     Effect.gen(function*() {
       // Neither state is guessed and no render lands, so nothing is matched at 120.

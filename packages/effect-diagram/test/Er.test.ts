@@ -86,6 +86,10 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
     expect(attributes("string make PKx")).toEqual([make])
     expect(attributes("string make \"a\" \"b c\" int age")).toEqual([{ ...make, comment: "a" }, age])
     expect(attributes("`5\" pipe` size int age")).toEqual([{ type: "5\" pipe", name: "size" }, age])
+    // A quote that nothing closes takes the rest of its line.
+    expect(attributes("string make \"a b int age")).toEqual([make])
+    // Each word is looked at once, so a line of thousands reads at once too.
+    expect(attributes(Array.join(Array.makeBy(2000, (i) => `string a${i}`), " "))?.length).toBe(2000)
   })
 
   it("puts an entity or a frame in the first frame to close whose lines name it, and keeps frames' directions", () => {

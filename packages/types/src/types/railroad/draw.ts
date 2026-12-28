@@ -266,7 +266,7 @@ export const drawing: Diagram.Drawing<Railroad> = (model, attempt) => {
     s.under.paths(part, "track", tracks, { stroke: "edge", strokeWidth: s.m.stroke.edge })
     s.circle(part, "start", [x0 + 4, y, 4], { fill: "edge" }, { role: "edge" })
     s.circle(part, "end", [end, foot, 4], { fill: "edge" }, { role: "edge" })
-    s.press(part, [x0, y0, x + b.w + 16 - x0, y + b.down - y0], "group")
+    s.press(part, [x0, y0, x + b.w + 16 - x0, y + b.down - y0], "group", { fill: "none" })
     top += name.height + 6 + b.up + b.down + 20
   }
   return s.done(describe(model), { gap: 16 })

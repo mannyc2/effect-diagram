@@ -273,7 +273,8 @@ export const icon = (node: N.IconNode, c: BoxConstraints, who: Named): Laid => {
 export const scene = (node: N.SceneNode, c: BoxConstraints, who: Named): Laid => {
   const s = node.scene
   const [w, h] = fit(c, s.width, s.height)
-  return leafOf(node, who, w, h, { _tag: "Marks", marks: s.marks, groups: s.groups ?? [], defs: s.defs })
+  const { defs, groups = [], marks, palette } = s
+  return leafOf(node, who, w, h, { _tag: "Marks", marks, groups, defs, palette })
 }
 
 /** A bulk leaf: its data encoded into marks under their own ids (`ids.ts` qualifies them), at its declared size. */

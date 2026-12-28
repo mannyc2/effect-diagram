@@ -285,6 +285,25 @@ describe("Visual: what a scene brought in is drawn with", () => {
       ])
     }))
 
+  it.effect("brings the colours a scene names itself, and paints those the look names as the look does", () =>
+    Effect.gen(function*() {
+      const mark: Scene.Rect = { _tag: "Rect", id: "m", role: "node", x: 0, y: 0, width: 10, height: 10 }
+      const scene: Scene.Scene = {
+        ...Scene.empty(10, 10),
+        palette: { mine: { light: "#ff0000" }, text: { light: "#00ff00" } },
+        marks: [{ ...mark, paint: { fill: "mine", stroke: "text" } }]
+      }
+      const { text } = Scene.repaint(Scene.empty(1, 1), Look.standard).palette
+      const beside = yield* sync(
+        Visual.row([Visual.fromScene(scene), Visual.rect({ width: 5, height: 5 })], { gap: 8 })
+      )
+      expect(beside.palette).toMatchObject({ mine: { light: "#ff0000" }, text })
+      // Behind a whole scene, whose own colours the drawing keeps.
+      const host: Scene.Scene = { ...Scene.empty(10, 10), palette: { text: { light: "#0000ff" } } }
+      expect((yield* sync(Visual.withBackdrop(Visual.fromScene(host), Visual.fromScene(scene)))).palette)
+        .toEqual({ mine: { light: "#ff0000" }, text: { light: "#0000ff" } })
+    }))
+
   it.effect("brings a scene's gradients and effects, one another scene names alike apart, and one they share once", () =>
     Effect.gen(function*() {
       const fading = (color: string): Scene.FillDef => ({

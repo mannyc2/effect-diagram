@@ -85,6 +85,7 @@ const leafMarks = (l: Laid, box: Scene.Box, under: string | undefined, out: Out)
   if (!isMarksLeaf(leaf)) return []
   const { defs = {}, groups = [], marks } = leaf.defs === undefined ? leaf : defsApart(out.defs, leaf, out.look.defs)
   out.defs = combineDefs(out.defs, defs)
+  if (leaf.palette !== undefined) out.palette = { ...leaf.palette, ...out.palette }
   const still = box.x === 0 && box.y === 0
   const own = new Set(Array.map(groups, (g) => g.id))
   // What is in a group moves with it, its clip and the point it turns about too.
@@ -110,8 +111,9 @@ interface Out extends Sink {
   readonly look: Look.Look
   readonly groups: Array<Scene.Group>
   readonly links: Array<Drawn>
-  /** The gradients, patterns and effects of the scenes brought in. */
+  /** The gradients, patterns and effects of the scenes brought in, and their colours by name, the first scene's first. */
   defs: Scene.Defs
+  palette: Scene.Scene["palette"]
 }
 
 const leafOut = (
@@ -254,6 +256,7 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
     groups: [],
     links: [],
     defs: {},
+    palette: {},
     look: p.look,
     taken: p.taken,
     live: { boxes: new Map(), matrices: new Map() }
@@ -267,11 +270,12 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
     ...(out.groups.length === 0 ? {} : { groups: out.groups }),
     ...(Record.isEmptyRecord(fills) && Record.isEmptyRecord(effects) ? {} : { defs: out.defs })
   }
-  if (under !== undefined) return { ...under, ...drawn }
+  if (under !== undefined) return { ...under, ...drawn, palette: { ...out.palette, ...under.palette } }
   const scene: Scene.Scene = {
     ...Plain.empty(p.width, p.height),
     type: "visual",
     engine: "visual",
+    palette: out.palette,
     ...drawn,
     ...(o.camera === undefined ? {} : { camera: o.camera })
   }

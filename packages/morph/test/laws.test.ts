@@ -125,8 +125,10 @@ const unionContinuity = (blend: Blend) =>
   law(unions, (u) => {
     const states = Array.map(u.holds, (row, i) =>
       scene(
-        Array.flatMap(IDS, (id, k) =>
-          row[k] ? [rect(id, { x: k * 40, paint: { fill: "#3366cc", opacity: u.opacity[i] } })] : [])
+        Array.flatMap(
+          IDS,
+          (id, k) => row[k] ? [rect(id, { x: k * 40, paint: { fill: "#3366cc", opacity: u.opacity[i] } })] : []
+        )
       ))
     const before = [...Array.drop(u.weights, u.first), ...Array.take(u.weights, u.first)]
     const after = Array.map(Array.zip(before, u.nudge), ([w, by]) => Math.max(0, w + by))
@@ -424,9 +426,11 @@ describe("the laws of a blend", () => {
     holds(contrastNeverBelow((from, to, share) => Morph.between(from, to, share, HOLD))))
 
   it.effect("contrastNeverBelow: a guarded text stays legible all through a transition", () =>
-    holds(contrastNeverBelow((from, to, share) =>
-      Transition.between(from, to, { duration: 1000, curve: "linear", ...HOLD }).sample(share * 1000)
-    )))
+    holds(
+      contrastNeverBelow((from, to, share) =>
+        Transition.between(from, to, { duration: 1000, curve: "linear", ...HOLD }).sample(share * 1000)
+      )
+    ))
 })
 
 describe("the laws of a spring", () => {

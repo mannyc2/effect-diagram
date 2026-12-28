@@ -807,8 +807,10 @@ describe("Morph: matching and colours", () => {
       scene([rect("c", { paint: { fill } })], {
         palette: { brand: { light: "var(--brand)" }, white: { light: "#ffffff" } }
       })
-    const fills = Array.map([0.25, 0.75], (share) =>
-      Morph.between(filled("brand"), filled("white"), share).marks[0]?.paint?.fill)
+    const fills = Array.map(
+      [0.25, 0.75],
+      (share) => Morph.between(filled("brand"), filled("white"), share).marks[0]?.paint?.fill
+    )
     expect(fills).toEqual(["brand", "white"])
   })
 

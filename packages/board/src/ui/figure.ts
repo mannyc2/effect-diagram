@@ -9,15 +9,13 @@ import * as Motion from "@effect-diagram/motion/Motion"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { Mount, UiSchema } from "effect/ui"
 import type { View } from "effect/ui"
-import { Html, HtmlSubscription } from "effect/ui/html"
+import { Html, HtmlMount, HtmlSubscription } from "effect/ui/html"
 import { attrThemeStyle, forms } from "./drawing/forms.ts"
 import { svgOf } from "./drawing/marks.ts"
 import { said } from "./drawing/said.ts"
@@ -72,24 +70,23 @@ interface Measured {
   readonly reduced: boolean
 }
 
-/** The figure's box: its width, and whether the reader asks for less motion. */
-const MeasureFigure = /*#__PURE__*/ Mount.makeStream(
-  "MeasureFigure",
-  {},
-  (node: unknown) =>
-    Stream.callback<Measured>((queue) => {
-      if (typeof ResizeObserver === "undefined" || !(node instanceof HTMLElement)) return Effect.void
-      const reduced = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-      const observer = new ResizeObserver((entries) => {
-        const width = Math.round(entries[0]?.contentRect.width ?? 0)
-        if (width > 0) Queue.offerUnsafe(queue, { width, reduced: reduced() })
+/**
+ * What the box of a figure on `node` reports, once it is laid out and each time it changes. Nothing on a page with no
+ * `ResizeObserver`, nor where there is no page (a view run outside a browser): the figure stays as it was served.
+ */
+export const measured = (node: unknown): Stream.Stream<Measured> =>
+  typeof HTMLElement === "undefined" || !(node instanceof HTMLElement)
+    ? Stream.empty
+    : Stream.map(
+      Stream.filter(HtmlMount.size(node), ({ width }) => Math.round(width) > 0),
+      ({ width }) => ({
+        width: Math.round(width),
+        reduced: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
       })
-      return Effect.acquireRelease(
-        Effect.sync(() => observer.observe(node)),
-        () => Effect.sync(() => observer.disconnect())
-      )
-    })
-)
+    )
+
+/** The figure's box: its width, and whether the reader asks for less motion. */
+const MeasureFigure = /*#__PURE__*/ Mount.makeStream("MeasureFigure", {}, measured)
 
 const DiagramFigure = /*#__PURE__*/ Html.component({
   name: "DiagramFigure",

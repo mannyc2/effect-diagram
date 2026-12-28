@@ -21,7 +21,7 @@
     "./hero/Take": "./src/hero/Take.ts"
   },
   "dependencies": {
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "effect-diagram": "workspace:*"
   }
 }

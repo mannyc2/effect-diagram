@@ -12,7 +12,7 @@ bun add effect-diagram@beta effect
 bun add @resvg/resvg-wasm          # only to write PNGs
 ```
 
-`effect` (~4.2.0) is a peer dependency. `effect-diagram` re-exports the `@effect-diagram/*` packages, one per part
+`effect` (~4.2.2) is a peer dependency. `effect-diagram` re-exports the `@effect-diagram/*` packages, one per part
 of the library (`@effect-diagram/scene`, `@effect-diagram/layout`, `@effect-diagram/types`, ...), so
 `effect-diagram/Scene` and `@effect-diagram/scene/Scene` are one module, and a project may install only the parts it
 uses. The command line is its own package, `effect-diagram-cli`, which brings `@effect/platform-bun`.
@@ -184,7 +184,7 @@ file, pictures by address and the command's environment variables.
 
 effect-diagram supports TypeScript 7. Its declarations are type-checked with TypeScript 7 alone, in a project that
 installs the packed package (bundler and nodenext resolution with `skipLibCheck: false`, and the core entries
-without DOM); earlier TypeScript versions are not supported. It is built for Effect ~4.2.0: Effect UI ships inside
+without DOM); earlier TypeScript versions are not supported. It is built for Effect ~4.2.2: Effect UI ships inside
 `effect` 4.2 (`effect/ui`, tagged experimental since 4.2.1, so `effect-diagram/ui` is too), and some of the
 other Effect modules it uses are marked unstable, so a minor release of Effect is checked before the range widens.
 

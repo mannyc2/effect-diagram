@@ -97,7 +97,9 @@ const blocks = <Msg>(h: Html.H<Msg>, raw: ReadonlyArray<string>): Array<View.Con
     } else if (aligns !== undefined) {
       flush()
       const row = (cells: ReadonlyArray<string>, th: boolean) =>
-        h.tr.children(Array.map(cells, (c, j) => (th ? h.th : h.td).style({ textAlign: aligns[j] }).children(c)))
+        h.tr.children(
+          Array.map(aligns, (textAlign, j) => (th ? h.th : h.td).style({ textAlign }).children(cells[j] ?? ""))
+        )
       const body = []
       for (i += 2; i < lines.length && lines[i] !== "" && !BLOCK.test(lines[i] ?? ""); i++) {
         body.push(row(cellsOf(lines[i] ?? ""), false))

@@ -53,6 +53,6 @@
     "prepack": "bun ../../bench/build.ts @effect-diagram/text"
   },
   "peerDependencies": {
-    "effect": "~4.2.0"
+    "effect": "~4.2.2"
   }
 }

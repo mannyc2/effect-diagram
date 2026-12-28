@@ -3,7 +3,6 @@
  * label once, sizes each node (`measureNodes`), expands the author's rules to part keys, and builds the engine's graph; and `needs`, what the measured graph needs before layout, for a form's `needs`
  * (`Fit.Form.needs`), against the layered engine's least width (`Layout.leastWidth`).
  */
-import type { Words } from "@effect-diagram/core/kit/Sheet"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Geometry from "@effect-diagram/scene/Geometry"
@@ -13,6 +12,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
+import type { Words } from "../../kit/Sheet.ts"
 import type { DrawAttempt } from "../run/diagramTypes.ts"
 import { dense } from "./density.ts"
 import { fontOf, marginOf } from "./draw.ts"

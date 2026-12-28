@@ -14,7 +14,7 @@ published on its own. `effect-diagram` re-exports it at the paths it always had,
 bun add @effect-diagram/render@beta effect
 ```
 
-`effect` (~4.2.0) is a peer dependency. `@resvg/resvg-js` and `@resvg/resvg-wasm` are optional peers: only a PNG needs
+`effect` (~4.2.2) is a peer dependency. `@resvg/resvg-js` and `@resvg/resvg-wasm` are optional peers: only a PNG needs
 one, and without it a PNG fails with an error that names it.
 
 ## Entries

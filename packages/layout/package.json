@@ -61,7 +61,7 @@
     "@effect-diagram/scene": "workspace:*"
   },
   "peerDependencies": {
-    "effect": "~4.2.0",
+    "effect": "~4.2.2",
     "elkjs": ">=0.10.0 <1"
   },
   "peerDependenciesMeta": {

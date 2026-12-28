@@ -229,11 +229,7 @@ const liveFor = <M, E, R>(
       commit: seams.commit ?? Commits.commit,
       decide: seams.decide ?? Conflict.decide,
       frame: seams.frame ?? 16,
-      reduced: seams.reduced ?? (() =>
-        Option.match(preferences, {
-          onNone: () => false,
-          onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
-        })),
+      reduced: seams.reduced ?? (() => Option.exists(preferences, (p) => SubscriptionRef.getUnsafe(p.reducedMotion))),
       own: new WeakSet(),
       moves: new WeakMap(),
       actor: yield* Ref.make<ActorState<M>>({

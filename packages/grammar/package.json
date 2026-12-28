@@ -44,6 +44,6 @@
     "@effect-diagram/doc": "workspace:*"
   },
   "peerDependencies": {
-    "effect": "~4.2.0"
+    "effect": "~4.2.2"
   }
 }

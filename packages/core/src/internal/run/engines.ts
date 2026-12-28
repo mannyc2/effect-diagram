@@ -1,9 +1,11 @@
 /** How a draw's drawing meets each engine it is offered: itself, or the solver in context by its name. */
 import * as Layout from "@effect-diagram/layout/Layout"
-import type * as Solver from "@effect-diagram/layout/Solver"
+import * as Solver from "@effect-diagram/layout/Solver"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Tracer from "effect/Tracer"
 
 /** The names a solver is asked by (a request's `kind`): the built-in engines', as data, so none is loaded. */
@@ -58,11 +60,28 @@ const answered = ({ capabilities, solve }: Shape, { rules }: Layout.Graph, place
 }
 
 /**
+ * The first part or line of a graph that an answer gives no place, or one that is no number: it would be drawn at the
+ * drawing's corner, or not at all, without a word. An empty route is a line left out, which the drawing says.
+ */
+const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed) => {
+  const at = (numbers: ArrayLike<number>, i: number) => globalThis.Number.isFinite(numbers[i])
+  return pipe(
+    Array.findFirst(nodes, (_, i) => !at(placed.x, i) || !at(placed.y, i)),
+    Option.orElse(() =>
+      Array.findFirst(groups, (_, i) => !Array.every([0, 1, 2, 3], (k) => at(placed.groups, 4 * i + k)))
+    ),
+    Option.orElse(() =>
+      Array.findFirst(edges, (_, i) => Array.some(placed.routes[i] ?? [], (n) => !globalThis.Number.isFinite(n)))
+    )
+  )
+}
+
+/**
  * An engine as a draw's drawing meets it. Under a `solver`, one of a built-in's name has its graphs placed by that
  * solver and the answer read as `answered` says, unless the solver would send the graph to the built-ins anyway or lose
- * its pins (`losesPins`): then the engine runs itself. An engine of any other name runs itself always. Each graph the
- * solver or such an engine places is told to `placed`, and timed as a span; a built-in's own run is part of the
- * layout's.
+ * its pins (`losesPins`): then the engine runs itself. An answer with a part it gives no place (`unplaced`) fails by that
+ * part's name. An engine of any other name runs itself always. Each graph the solver or such an engine places is told to
+ * `placed`, and timed as a span; a built-in's own run is part of the layout's.
  */
 export const engineIn = (
   solver: Shape | undefined,
@@ -84,7 +103,23 @@ export const engineIn = (
         const request = { ...graph, kind: engine.name, spacing }
         return Layout.isBuiltins(solver, request) || losesPins(solver, engine, graph)
           ? engine.run(graph, spacing, options)
-          : Effect.map(timed(() => solver.solve(request), placed, "solver"), (it) => answered(solver, graph, it))
+          : Effect.flatMap(
+            timed(() => solver.solve(request), placed, "solver"),
+            (it) =>
+              Option.match(unplaced(graph, it), {
+                onNone: () => Effect.succeed(answered(solver, graph, it)),
+                onSome: ({ id }) =>
+                  Effect.fail(
+                    new Solver.LayoutError({
+                      reason: "Unresolved",
+                      node: id,
+                      dimensions: [],
+                      owners: [],
+                      detail: "the solver gave it no place, or one that is no number"
+                    })
+                  )
+              })
+          )
       }
     }
   }

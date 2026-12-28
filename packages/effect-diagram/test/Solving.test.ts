@@ -265,6 +265,47 @@ const lining = (
 const missed = (problems: ReadonlyArray<{ readonly code: string; readonly at: string }>) =>
   Array.flatMap(problems, ({ at, code }) => (code === "unhonored" || code === "unmet" ? [[code, at]] : []))
 
+describe("A solver's answer that no picture can be drawn from", () => {
+  it.effect("fails the draw by the name of the part or line it gives no place, or a place that is no number", () =>
+    Effect.gen(function*() {
+      const model: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
+        edges: [{ from: "a", to: "b" }],
+        groups: [{ id: "g", label: "G" }]
+      }
+      /** The built-in engines' answer with one field spoilt. */
+      const spoiling = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
+        Layer.effect(
+          Solver.Solver,
+          Effect.map(Effect.service(Solver.Solver), (inner) =>
+            Solver.Solver.of({
+              capabilities: inner.capabilities,
+              solve: (request) => Effect.map(inner.solve(request), (placed) => ({ ...placed, ...spoil(placed) }))
+            }))
+        ).pipe(Layer.provide(Layout.layerBuiltins))
+      const draw = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
+        Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(
+          Effect.provide([Layers.headless, spoiling(spoil)])
+        )
+      const spoils: ReadonlyArray<readonly [string, (placed: Solver.Placed) => Partial<Solver.Placed>]> = [
+        ["nodes/b", ({ x }) => ({ x: x.slice(0, 1) })],
+        ["nodes/a", ({ y }) => ({ y: y.map(() => NaN) })],
+        ["nodes/b", ({ x }) => ({ x: x.map((at, i) => (i === 1 ? Infinity : at)) })],
+        ["groups/g", ({ groups }) => ({ groups: groups.slice(0, 3) })],
+        ["edges/a->b", ({ routes }) => ({ routes: Array.map(routes, (r) => r.map(() => NaN)) })]
+      ]
+      for (const [node, spoil] of spoils) {
+        const error = yield* Effect.flip(draw(spoil))
+        expect(error).toMatchObject({ _tag: "LayoutError", reason: "Unresolved", node })
+        expect(error.message).toContain("the solver gave it no place")
+      }
+      // Left as it is, the same answer draws; a line with an empty route is left out, and said to be.
+      expect((yield* draw(() => ({}))).problems).toEqual([])
+      const { problems } = yield* draw(() => ({ routes: [new Float64Array(0)] }))
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->b"]])
+    }))
+})
+
 describe("Rules under a solver of one's own", () => {
   it.effect("a rule the solver does not honour is said to the author, once, though the solver says nothing", () =>
     Effect.gen(function*() {

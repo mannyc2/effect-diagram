@@ -101,7 +101,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
   one.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
-  groups and effects of each.
+  groups and effects of each. A mark filled with a gradient or a pattern says so in its `fill` attribute, where it had a
+  class, so a page's own CSS that sets `fill` now wins over it. A gradient or pattern that no mark uses is left out.
 - **The words for a diagram past its budget** are the same wherever it is refused: read from a text, in a story, in an
   actor's `InvalidState`, on a board or by the command. They are `2001 parts, past the budget of 2000`. For JSON and the
   line form they were `the model has 2001 parts, past the budget's 2000`, in a story

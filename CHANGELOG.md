@@ -214,6 +214,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   the same mark. It jumped back to how the mark is drawn, or was added to the first where that one had started after the
   timeline did. A line half drawn is drawn on to its whole length, and a mark half hidden, then revealed, ends whole:
   both stayed as they were at the cut.
+- A camera's `reset` that cuts into a player goes home to the whole scene as the frame holds it, unturned. In a `viewport`
+  it went to the scene's own size in the frame's corner, and a turned view stayed turned.
 - **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it
   starts, and its own presets and `reveal` are found. Its words were looked for in the player's narration, and a preset
   only it knew was drawn as the default. One built a step at a time keeps its labels and its named groups, so the player

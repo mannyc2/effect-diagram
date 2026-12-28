@@ -2,22 +2,18 @@
  * Patch on the toy type, with two of the step-2 gates: an agent's operations are decoded before any of them applies,
  * and a deep remove unsets an optional reference while it removes the parts that must name the one that goes.
  */
+import * as Data from "@effect-diagram/doc/Data"
+import * as Part from "@effect-diagram/doc/Part"
+import * as Patch from "@effect-diagram/doc/Patch"
+import type * as Problem from "@effect-diagram/doc/Problem"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Part from "effect-diagram/Part"
-import * as Patch from "effect-diagram/Patch"
-import type * as Problem from "effect-diagram/Problem"
-import * as Scene from "effect-diagram/Scene"
-import { Mindmap } from "effect-diagram/types/mindmap"
+import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as PlainPatch from "../../doc/src/internal/model/patch.ts"
-import { example, type Model, Toy } from "./toy.ts"
-
-const blankDraw = () => Effect.succeed(Scene.empty(0, 0))
+import { cataloged, example, type Model, Toy } from "./toy.ts"
 
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
 
@@ -33,7 +29,16 @@ const problemsOf = (r: Result.Result<unknown, Problem.DiagramError>): ReadonlyAr
 
 const lines = (patch: Patch.Patch): ReadonlyArray<string> => Array.map(patch, (op) => `${op.op} ${op.path}`)
 
-const readMindmap = Schema.decodeResult(Schema.fromJsonString(Mindmap.schema))
+/** A record of records, whose keys may be any text. */
+const Styled = cataloged(
+  "styled",
+  Schema.Struct({
+    look: Schema.Struct({
+      types: Schema.Record(Schema.String, Schema.Struct({ class: Schema.optionalKey(Schema.String) }))
+    })
+  })
+)
+const readStyled = Schema.decodeResult(Schema.fromJsonString(Styled.schema))
 
 describe("Patch.apply", () => {
   // Well formed, so only applying it fails, at its own path: what a second, malformed operation must preempt.
@@ -84,15 +89,15 @@ describe("Patch.applyUnchecked", () => {
   it.effect("lands one fix on a document that does not check, and gives back one that need not check either", () =>
     Effect.gen(function*() {
       const broken = yield* encodedBroken
-      const [renamed, retargeted] = Diagram.problems(Toy, broken)
+      const [renamed, retargeted] = Data.problems(Toy.schema, broken).problems
       const once = Result.getOrThrow(Patch.applyUnchecked(Toy)(broken, renamed?.fix ?? []))
       expect(Part.valueAt(once, ["nodes", 3, "id"])).toBe("draft-2")
-      expect(Array.map(Diagram.problems(Toy, once), (p) => [p.code, p.at])).toEqual([[
+      expect(Array.map(Data.problems(Toy.schema, once).problems, (p) => [p.code, p.at])).toEqual([[
         "dangling-ref",
         "/edges/draft->reveiw/to"
       ]])
       const twice = Result.getOrThrow(Patch.applyUnchecked(Toy)(once, retargeted?.fix ?? []))
-      expect(Result.getOrThrow(Diagram.check(Toy, twice)).edges).toEqual([{ from: "draft", to: "review" }])
+      expect(Result.getOrThrow(Data.check(Toy.schema, twice)).edges).toEqual([{ from: "draft", to: "review" }])
       expect(broken.nodes).toHaveLength(4)
     }))
 
@@ -195,11 +200,7 @@ describe("Patch.remove", () => {
       id: Part.Id,
       pairs: Schema.optionalKey(Schema.Array(Schema.Struct({ from: Part.ref("nodes"), to: Part.ref("nodes") })))
     })
-    const D = Diagram.make(Schema.Struct({ nodes: Part.collection(Pair, { role: "node" }) }), {
-      name: "pair",
-      drawing: blankDraw,
-      guide: { use: "", avoid: "", example: { nodes: [] } }
-    })
+    const D = cataloged("pair", Schema.Struct({ nodes: Part.collection(Pair, { role: "node" }) }))
     const m = {
       nodes: [
         { id: "a" },
@@ -234,16 +235,62 @@ describe("Patch.diff and Patch.invert", () => {
     expect(Patch.diff(Toy)(example, example)).toEqual([])
   })
 
+  it("name each change by its part: a field, a part, a list and a record inside one", () => {
+    const before: Model = {
+      title: "T",
+      nodes: [{ id: "a", label: "A" }, { id: "b", after: ["a"] }, { id: "c" }],
+      edges: [{ from: "a", to: "b" }, { from: "a", to: "b", label: "again" }]
+    }
+    const diff = (after: Partial<Model>) => Patch.diff(Toy)(before, { ...before, ...after })
+    expect(diff({ nodes: [{ id: "a", label: "B" }, { id: "b", label: "new", after: ["a", "c"] }, { id: "c" }] }))
+      .toEqual([
+        { op: "replace", path: "/nodes/a/label", value: "B" },
+        { op: "add", path: "/nodes/b/label", value: "new" },
+        { op: "replace", path: "/nodes/b/after", value: ["a", "c"] }
+      ])
+    // The second line between two parts is named by its place among them.
+    expect(diff({ edges: [{ from: "a", to: "b" }, { from: "a", to: "b" }] })).toEqual([
+      { op: "remove", path: "/edges/a->b#2/label" }
+    ])
+    // A new part goes in before the one that is there, the last one at the end.
+    expect(diff({ nodes: [{ id: "b", after: ["a"] }, { id: "x" }, { id: "c" }, { id: "y" }] })).toEqual([
+      { op: "remove", path: "/nodes/a" },
+      { op: "add", path: "/nodes/c", value: { id: "x" } },
+      { op: "add", path: "/nodes/-", value: { id: "y" } }
+    ])
+    expect(diff({ groups: [{ id: "g" }] })).toEqual([{ op: "add", path: "/groups", value: [{ id: "g" }] }])
+    expect(Patch.diff(Toy)({ ...before, groups: [{ id: "g" }] }, { nodes: before.nodes, edges: before.edges })).toEqual(
+      [
+        { op: "remove", path: "/title" },
+        { op: "remove", path: "/groups" }
+      ]
+    )
+    expect(
+      Patch.diff(Styled)({ look: { types: { a: { class: "x" }, b: {} } } }, {
+        look: { types: { a: { class: "y" }, b: {} } }
+      })
+    ).toEqual([{ op: "replace", path: "/look/types/a/class", value: "y" }])
+  })
+
+  it("replace a part that is no record, and a document that is none, whole", () => {
+    const Words = cataloged("words", Schema.Struct({ words: Part.collection(Schema.String, { role: "item" }) }))
+    const words = (...words: ReadonlyArray<string>) => ({ words })
+    const patch = Patch.diff(Words)(words("one", "two"), words("one", "three"))
+    expect(patch).toEqual([{ op: "replace", path: "/words/#1", value: "three" }])
+    expect(Result.getOrThrow(Patch.apply(Words)(words("one", "two"), patch))).toEqual(words("one", "three"))
+    const Text = cataloged("text", Schema.String)
+    expect(Patch.diff(Text)("before", "after")).toEqual([{ op: "replace", path: "", value: "after" }])
+    expect(Patch.diff(Text)("same", "same")).toEqual([])
+  })
+
   it("tells a key every object inherits from one the model holds", () => {
     // As a file gives it: `__proto__` is a key of its own there.
-    const named = (...keys: ReadonlyArray<string>): typeof Mindmap.schema.Type =>
-      Result.getOrThrow(readMindmap(
-        `{"nodes":[],"look":{"types":{${Array.join(Array.map(keys, (k) => `"${k}":{}`), ",")}}}}`
-      ))
+    const named = (...keys: ReadonlyArray<string>) =>
+      Result.getOrThrow(readStyled(`{"look":{"types":{${Array.join(Array.map(keys, (k) => `"${k}":{}`), ",")}}}}`))
     for (const key of ["toString", "constructor", "__proto__"]) {
-      const patch = Patch.diff(Mindmap)(named("a"), named("a", key))
+      const patch = Patch.diff(Styled)(named("a"), named("a", key))
       expect(patch).toEqual([{ op: "add", path: `/look/types/${key}`, value: {} }])
-      const back = Patch.invert(Mindmap)(named("a", key), [{ op: "remove", path: `/look/types/${key}` }])
+      const back = Patch.invert(Styled)(named("a", key), [{ op: "remove", path: `/look/types/${key}` }])
       expect(back).toEqual(Result.succeed(patch))
     }
   })
@@ -254,34 +301,17 @@ describe("Patch.diff and Patch.invert", () => {
   })
 
   it("treats a valid string root document as success, not an error", () => {
-    expect(PlainPatch.apply([], "before", [{ op: "replace", path: "", value: "hello" }])).toMatchObject({
-      success: { doc: "hello" }
-    })
-    const Str = Diagram.make(Schema.String, {
-      name: "str",
-      drawing: blankDraw,
-      guide: { use: "", avoid: "", example: "init" }
-    })
+    const Str = cataloged("str", Schema.String)
     expect(Result.getOrThrow(Patch.apply(Str)("before", [{ op: "replace", path: "", value: "hello" }]))).toBe("hello")
   })
 
   it("appends safely when an element is literally keyed '-'", () => {
-    const D = Diagram.make(
-      Schema.Struct({ items: Part.collection(Schema.Struct({ label: Schema.String }), { role: "item", id: "label" }) }),
-      { name: "dash", drawing: blankDraw, guide: { use: "", avoid: "", example: { items: [] } } }
-    )
+    const Item = Schema.Struct({ label: Schema.String })
+    const D = cataloged("dash", Schema.Struct({ items: Part.collection(Item, { role: "item", id: "label" }) }))
     const before = { items: [{ label: "-" }, { label: "2" }] }
     const after = { items: [{ label: "-" }, { label: "2" }, { label: "end" }] }
     const patch = Patch.diff(D)(before, after)
     expect(Result.getOrThrow(Patch.apply(D)(before, patch))).toEqual(after)
-  })
-
-  it("writer keeps prior changes on a failed push instead of reverting doc", () => {
-    const w = PlainPatch.writer([], { a: 1, b: 2 })
-    expect(w.push({ op: "replace", path: ["a"], value: 9 })).toBe(true)
-    expect(w.push({ op: "remove", path: "/missing" })).toBe(false)
-    expect(w.doc()).toEqual({ a: 9, b: 2 })
-    expect(w.out).toEqual([{ op: "replace", path: "/a", value: 9 }])
   })
 })
 
@@ -293,6 +323,26 @@ describe("Patch.rename", () => {
     expect(renamed.nodes[1]?.after).toEqual(["start"])
     expect(renamed.edges[0]).toMatchObject({ from: "start", to: "review" })
     expect(renamed.notes?.[0]?.on).toBe("start")
+  })
+
+  it("gives a part known by its ends an id, and changes nothing for one that is not there", () => {
+    expect(Patch.rename(Toy)(example, { collection: "edges", id: "draft->review" }, "first")).toEqual([
+      { op: "add", path: "/edges/draft->review/id", value: "first", description: "renames draft->review to first" }
+    ])
+    expect(Patch.rename(Toy)(example, { collection: "nodes", id: "nobody" }, "x")).toEqual([])
+    expect(Patch.rename(Toy)(example, { collection: "nowhere", id: "draft" }, "x")).toEqual([])
+  })
+
+  it("leaves a part of another list that has the same name, and what names that one", () => {
+    const model: Model = { nodes: [{ id: "x", group: "x" }], edges: [], groups: [{ id: "x" }] }
+    const description = "renames x to y"
+    expect(Patch.rename(Toy)(model, { collection: "nodes", id: "x" }, "y")).toEqual([
+      { op: "replace", path: "/nodes/x/id", value: "y", description }
+    ])
+    expect(Patch.rename(Toy)(model, { collection: "groups", id: "x" }, "y")).toEqual([
+      { op: "replace", path: "/groups/x/id", value: "y", description },
+      { op: "replace", path: "/nodes/x/group", value: "y" }
+    ])
   })
 })
 
@@ -312,6 +362,20 @@ describe("Patch.resolve", () => {
         "/nodes/z"
       ]
     )
+  })
+})
+
+describe("Patch.toJson", () => {
+  it("is a value as a patch can hold it: JSON as it is, nothing as null, any other as its text", () => {
+    const value = { list: [1, "two", null], left: undefined }
+    expect(Patch.toJson(value)).toBe(value)
+    expect(Array.map([undefined, 12n, NaN, Infinity], Patch.toJson)).toEqual([null, "12", "NaN", "Infinity"])
+    const round: { self?: unknown } = {}
+    round.self = round
+    expect(Patch.toJson(round)).toBe("[object Object]")
+    // One value held twice is no circle.
+    const twice = [value, value]
+    expect(Patch.toJson(twice)).toBe(twice)
   })
 })
 
@@ -368,6 +432,63 @@ describe("Patch.rebase", () => {
       Option.none()
     )
   })
+
+  it("a key set twice is set last by the patch that comes last; one that went takes what is under it along", () => {
+    const set = (path: string): Patch.Operation => ({ op: "add", path, value: "L" })
+    expect(paths(Patch.rebase([label("/title")], [label("/title")]))).toEqual(Option.some(["/title"]))
+    expect(paths(Patch.rebase([label("/nodes/1/label")], [label("/nodes/1/label")]))).toEqual(
+      Option.some(["/nodes/1/label"])
+    )
+    expect(paths(Patch.rebase([label("/nodes/1/label")], [label("/edges")]))).toEqual(Option.some(["/nodes/1/label"]))
+    expect(Patch.rebase([label("/nodes/1/label")], [remove("/nodes/1/label")])).toEqual(Option.none())
+    expect(Patch.rebase([label("/nodes/1/label")], [remove("/nodes")])).toEqual(Option.none())
+    // Set anew, not changed: it needs nothing there.
+    expect(paths(Patch.rebase([set("/nodes/1/label")], [remove("/nodes/1/label")]))).toEqual(
+      Option.some(["/nodes/1/label"])
+    )
+  })
+
+  it("an insert where a part was taken away stays there, and no part is taken away twice", () => {
+    expect(paths(Patch.rebase([insert("/nodes/1")], [remove("/nodes/1")]))).toEqual(Option.some(["/nodes/1"]))
+    expect(Patch.rebase([remove("/nodes/1")], [remove("/nodes/1")])).toEqual(Option.none())
+  })
+
+  it("reads each operation as the ones before it, on both sides, leave the list", () => {
+    // An insert at 0 and a label for the part that was at 0, after another insert at 0: that one stays first.
+    expect(paths(Patch.rebase([insert("/nodes/0"), label("/nodes/1/label")], [insert("/nodes/0")]))).toEqual(
+      Option.some(["/nodes/1", "/nodes/2/label"])
+    )
+    // The part labelled is the one at 1 before the first is taken away.
+    const second = [remove("/nodes/0"), label("/nodes/0/label")]
+    expect(paths(Patch.rebase(second, [remove("/nodes/2")]))).toEqual(Option.some(["/nodes/0", "/nodes/0/label"]))
+    expect(Patch.rebase(second, [remove("/nodes/1")])).toEqual(Option.none())
+  })
+
+  it.effect("finds the part it was made for wherever the other patch has moved it, or says it is gone", () =>
+    Effect.gen(function*() {
+      const place = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9 }))
+      const both = Arbitrary.schema(Schema.Struct({
+        at: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 4 })),
+        over: Schema.Array(Schema.Struct({ add: Schema.Boolean, place })).check(Schema.isMaxLength(6))
+      }))
+      const result = yield* Arbitrary.checkEffect(both, ({ at, over }) => {
+        // The same changes on a plain list of names, which says where the part is after them.
+        const names = ["a", "b", "c", "d", "e"]
+        const mine = names[at] ?? ""
+        const landed: Array<Patch.Operation> = []
+        for (const [n, { add, place }] of over.entries()) {
+          const i = place % (names.length + (add ? 1 : 0))
+          if (!add && names.length === 0) continue
+          landed.push(add ? insert(`/nodes/${i}`) : remove(`/nodes/${i}`))
+          if (add) names.splice(i, 0, `new${n}`)
+          else names.splice(i, 1)
+        }
+        const now = names.indexOf(mine)
+        const moved = Option.getOrUndefined(paths(Patch.rebase([label(`/nodes/${at}/label`)], landed)))
+        return now < 0 ? moved === undefined : moved?.[0] === `/nodes/${now}/label`
+      }, { seed: 11, runs: 400 })
+      expect(result._tag).toBe("Passed")
+    }))
 
   it("keeps an operation `fixed` names as written, and is data-last too", () => {
     const fixed = { fixed: (path: ReadonlyArray<string>) => path[1] === "1" }

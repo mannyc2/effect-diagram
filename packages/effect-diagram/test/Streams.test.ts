@@ -1,7 +1,7 @@
 /**
  * Step 5: Diagram's streaming forms. `scenes` draws each model of a stream, cancels a stale layout within one slice
- * and shows provisional scenes in between; `prefixes` draws the complete parts of JSON text as it streams in, read
- * by internal/run/prefix.ts.
+ * and shows provisional scenes in between; `prefixes` draws the complete parts of JSON text as it streams in
+ * (`Data.partialJson` reads it; its own tests are in `doc`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -17,7 +17,6 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import * as Json from "../../doc/src/internal/formats/prefix.ts"
 import { example, type Model, Model as ToyModel, options, Toy } from "./toy.ts"
 
 /** Units a slow drawing counts before its scene: several slices. */
@@ -82,73 +81,7 @@ describe("Diagram.scenes", () => {
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
-const parse = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 const write = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
-/** What a reader answers to each chunk, the problems by code and severity. */
-const reads = (...chunks: ReadonlyArray<string>) => {
-  const read = Json.reader(parse)
-  return Array.map(
-    chunks,
-    (c) => Array.map(read(c), (r) => [r.value, Array.map(r.problems, (p) => `${p.code} ${p.severity}`)])
-  )
-}
-
-describe("the JSON reader prefixes reads with", () => {
-  it("leaves a part half written for a later chunk, and closes what is open", () => {
-    expect(reads("{\"nodes\":[{\"id\":\"a\"},{\"id\":\"b", "\"}],\"edges\":[]}")).toEqual([
-      [[{ nodes: [{ id: "a" }] }, ["omitted warning"]]],
-      [[{ nodes: [{ id: "a" }, { id: "b" }], edges: [] }, []]]
-    ])
-    // A brace, a bracket or a quote in a string is text; a number is whole only when something follows it.
-    expect(reads("{\"title\":\"a } ] \\\" {\",\"n\":12", "3,")).toEqual([
-      [[{ title: "a } ] \" {" }, ["omitted warning"]]],
-      [[{ title: "a } ] \" {", n: 123 }, ["omitted warning"]]]
-    ])
-  })
-
-  it.effect("answers only when the value or what it says changes, read chunk by chunk as at once", () =>
-    Effect.gen(function*() {
-      const text = yield* write(example)
-      const read = Json.reader(parse)
-      const answers = Array.flatMap(Array.fromIterable(text), (c) => read(c))
-      expect(answers.at(-1)).toEqual({ value: example, open: 0, problems: [] })
-      expect(
-        new Set(
-          yield* Effect.forEach(answers, (a) => Effect.map(write(a.value), (w) => `${w} ${a.problems.length}`), {
-            concurrency: 1
-          })
-        )
-          .size
-      ).toBe(answers.length)
-      expect(reads(text)).toEqual([[[example, []]]])
-    }))
-
-  it("says what of the text lies outside the JSON, and stops where the JSON does not read", () => {
-    expect(reads("Here:\n{\"a\":1}", "\n```", " ")).toEqual([[[{ a: 1 }, ["omitted warning"]]], [], []])
-    expect(reads("{\"a\":1}", "\n```")).toEqual([[[{ a: 1 }, []]], [[{ a: 1 }, ["omitted warning"]]]])
-    expect(reads("{\"a\":[1,", "2 3],\"b\":1}", "{")).toEqual([
-      [[{ a: [1] }, ["omitted warning"]]],
-      [[{ a: [1] }, ["syntax error"]]],
-      []
-    ])
-  })
-
-  it("gives a text still open by its whole lines, in a list too, and says how much is open", () => {
-    const opens = (text: string) => Array.map(Json.reader(parse)(text), (r) => [r.value, r.open])
-    // The text and the object round it; and a list between the two.
-    expect(opens("{\"title\":\"one\\ntwo")).toEqual([[{ title: "one\n" }, 2]])
-    expect(opens("{\"tags\":[\"one\\ntw")).toEqual([[{ tags: ["one\n"] }, 3]])
-    // No line has ended: none written yet, a backslash and then an n, and a key's.
-    expect(opens("{\"title\":\"one")).toEqual([[{}, 1]])
-    expect(opens("{\"title\":\"one\\\\ntwo")).toEqual([[{}, 1]])
-    expect(opens("{\"one\\ntwo")).toEqual([[{}, 1]])
-  })
-
-  it("reads the first object in the text, and nothing that is in none", () => {
-    expect(reads("[{\"a\":1}", ",{\"a\":2}]")).toEqual([[[{ a: 1 }, ["omitted warning"]]], []])
-    expect(reads("[1, 2]", " \"one\"", " 3")).toEqual([[], [], []])
-  })
-})
 
 describe("Diagram.prefixes", () => {
   it.effect("draws the complete parts of the text so far, salvaged, and the whole text as drawUnknown does", () =>

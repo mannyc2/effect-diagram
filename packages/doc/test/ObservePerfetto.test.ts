@@ -3,8 +3,8 @@
  * end reads past its parent's at the epoch's precision, flow arrows bound inside the span they leave, a span's own
  * events, spans of one id in two traces, and `meta` beside what the bundle holds. Every number worked by hand.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import { describe, expect, it } from "@effect/vitest"
-import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
@@ -71,6 +71,20 @@ describe("lanes", () => {
       expect(events[3]?.at).toBe(events[2]?.at)
     }))
 
+  it("a span that starts right when another ends takes its lane, one that starts before it ends another", () => {
+    const lanes = (...spans: ReadonlyArray<Observe.SpanData>) => {
+      const { laneOf } = Observe.lanesOf(spans)
+      return Array.map(spans, (s) => laneOf(s.trace, s.id))
+    }
+    expect(lanes(span("t", "a", 0, 10), span("t", "b", 10, 5))).toEqual([0, 0])
+    expect(lanes(span("t", "a", 0, 10), span("t", "b", 9, 5))).toEqual([0, 1])
+    // Two lanes are busy until 10 and 14: the next span takes the first that is free.
+    expect(lanes(span("t", "a", 0, 10), span("t", "b", 9, 5), span("t", "c", 12, 9))).toEqual([0, 1, 0])
+    // A child may read up to two microseconds past its parent's end, no more.
+    expect(lanes(span("t", "a", 0, 10), span("t", "b", 5, 5.0019))).toEqual([0, 0])
+    expect(lanes(span("t", "a", 0, 10), span("t", "b", 5, 5.0021))).toEqual([0, 1])
+  })
+
   it("spans of one id in two traces each have their own lane", () => {
     const placed = Observe.lanesOf([span("t1", "s", 1000, 10), span("t2", "s", 1002, 20)])
     expect(placed.lanes).toBe(2)
@@ -92,6 +106,17 @@ describe("perfetto", () => {
         ["s", 10_000, 2, 0],
         ["s", 13_999.999, 1, 0],
         ["f", 15_000, 1, 0]
+      ])
+    }))
+
+  it.effect("times are microseconds from the run's start, to the nanosecond, and no length is below nothing", () =>
+    Effect.gen(function*() {
+      const spans = [span("t", "a", 1000.001234, 2.000001), span("t", "b", 1003, 0), span("t", "c", 1004, -1)]
+      const trace = yield* decodePerfetto(Observe.toPerfetto(bundleOf(1000, spans)))
+      expect(Array.flatMap(trace.traceEvents, (e) => (e.ph === "X" ? [[e.name, e.ts, e.dur]] : []))).toEqual([
+        ["a", 1.234, 2000.001],
+        ["b", 3000, 0],
+        ["c", 4000, 0]
       ])
     }))
 

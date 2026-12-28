@@ -3,9 +3,9 @@
  * the quantum after it, whether the work finished with it), and with a sink that takes none, the same work gives the
  * same result and nothing is told.
  */
+import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import { describe, expect, it } from "@effect/vitest"
-import * as Kernel from "effect-diagram/Kernel"
-import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"

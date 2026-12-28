@@ -4,8 +4,8 @@
  * the Perfetto and speedscope exports, exemplar histograms under a cardinality guard, the correlated logger, the
  * error reporter and scope tracking: on the `TestClock`, every number worked by hand.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import { assert, describe, expect, it } from "@effect/vitest"
-import * as Observe from "effect-diagram/Observe"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -168,6 +168,8 @@ describe("FlightRecorder", () => {
     const both = Observe.tee([a, b])
     assert(both !== undefined)
     expect(both.mask).toBe(Observe.PASS | Observe.CACHE)
+    expect(Observe.tee([b, Observe.ringBuffer({ mask: Observe.LOG, now: () => 0 })])?.mask)
+      .toBe(Observe.CACHE | Observe.LOG)
     both.emit(pass0)
     both.emit(cacheHit)
     expect(Array.map(a.snapshot(), (e) => e.event._tag)).toEqual(["PassSnapshot"])

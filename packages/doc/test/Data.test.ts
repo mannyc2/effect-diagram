@@ -1,25 +1,19 @@
+import * as Data from "@effect-diagram/doc/Data"
+import * as Part from "@effect-diagram/doc/Part"
+import type * as Problem from "@effect-diagram/doc/Problem"
 import { describe, expect, it } from "@effect/vitest"
-import * as Data from "effect-diagram/Data"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Part from "effect-diagram/Part"
-import type * as Problem from "effect-diagram/Problem"
-import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
-import { ErDiagram } from "effect-diagram/types/er"
-import { mermaid as erMermaid } from "effect-diagram/types/er/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as EffectData from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
-import * as Lines from "../../doc/src/internal/formats/lines.ts"
-import * as Json from "../../doc/src/internal/formats/prefix.ts"
-import { example, fields, type Model, options, Toy } from "./toy.ts"
+import { cataloged, example, fields, type Model, Toy } from "./toy.ts"
 
 const isUnreadable = /*#__PURE__*/ EffectData.taggedEnum<Problem.DiagramError["reason"]>().$is("Unreadable")
 
@@ -27,18 +21,44 @@ const FORMATS: ReadonlyArray<Data.Format> = ["json", "json5", "jsonc", "yaml", "
 const write = (format: Data.Format, model: Model) => Schema.encodeUnknownResult(Data.codec(Toy, format))(model)
 const read = (format: Data.Format, text: string) => Schema.decodeResult(Data.codec(Toy, format))(text)
 
-/** The laws' models: the guide example and the arbitrary ones (`Testing.laws` draws 50 with seed 1). */
-const lawModels = (count: number) =>
-  Arbitrary.sampleEffect(Testing.arbitrary(Toy), { count, seed: 1, size: 8 }).pipe(
-    Effect.map((models) => [example, ...models])
-  )
+/**
+ * Models of any size whose texts are of any letters but half ones, which no format writes, and whose references name what is there: each part names others by
+ * their place, which is turned into an id once it is known how many there are.
+ */
+const text = Arbitrary.map(Arbitrary.schema(Schema.String), String.replace(/\p{Surrogate}/gu, "?"))
+const upTo = (most: number) => Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: most })))
+const drawn = Arbitrary.map(
+  Arbitrary.all({
+    title: text,
+    nodes: Arbitrary.array(Arbitrary.all({ label: text, has: upTo(3), of: upTo(9) }), { minLength: 1, maxLength: 5 }),
+    edges: Arbitrary.array(Arbitrary.all({ from: upTo(9), to: upTo(9), label: text, has: upTo(3) }), { maxLength: 5 })
+  }),
+  ({ edges, nodes, title }): Model => {
+    const id = (i: number) => `n${i % nodes.length}`
+    return {
+      title,
+      nodes: Array.map(nodes, ({ has, label, of }, i) => ({
+        id: id(i),
+        ...(has % 2 === 1 && { label }),
+        ...(has > 1 && { after: [id(of), id(of + 1)] })
+      })),
+      edges: Array.map(edges, ({ from, has, label, to }, i) => ({
+        ...(has > 1 && { id: `e${i}` }),
+        from: id(from),
+        to: id(to),
+        ...(has % 2 === 1 && { label })
+      })),
+      groups: []
+    }
+  }
+)
+const models = (count: number) =>
+  Effect.map(Arbitrary.sampleEffect(drawn, { count, seed: 1, size: 8 }), (all) => [example, ...all])
 
 const encodeToy = Schema.encodeEffect(Toy.schema)
-const decodeErMermaid = Schema.decodeEffect(erMermaid.codec)
-const decodeErDiagramYaml = Schema.decodeResult(Data.codec(ErDiagram, "yaml"))
-const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 
-const Rows = Diagram.make(
+const Rows = cataloged(
+  "rows",
   Schema.Struct({
     rows: Part.collection(
       Schema.Struct({
@@ -48,24 +68,17 @@ const Rows = Diagram.make(
       }),
       { role: "node", label: "label" }
     )
-  }),
-  {
-    name: "rows",
-    drawing: () => Effect.succeed({ ...Scene.empty(0, 0), type: "rows" }),
-    guide: { use: "Rows.", avoid: "Anything else.", example: { rows: [] } }
-  }
+  })
 )
 
 describe("Data", () => {
-  it.effect("the line form round-trips every law model, exactly", () =>
+  it.effect("the line form round-trips any model, exactly", () =>
     Effect.gen(function*() {
-      const models = yield* lawModels(200)
-      for (const model of models) {
+      for (const model of yield* models(200)) {
         const text = write("lines", model)
         expect(Result.isSuccess(text)).toBe(true)
         if (Result.isSuccess(text)) expect(read("lines", text.success)).toEqual(Result.succeed(model))
       }
-      yield* Testing.roundTrip(Data.codec(Toy, "lines"), Testing.arbitrary(Toy), { runs: 200 })
     }))
 
   it("prints the line form from the catalog: bare parts, edges with arrows, other collections by key", () => {
@@ -125,16 +138,15 @@ describe("Data", () => {
     )
   })
 
-  it.effect("JSON, JSON5, JSONC, YAML and TOML round-trip the law models", () =>
+  it.effect("JSON, JSON5, JSONC, YAML and TOML round-trip any model", () =>
     Effect.gen(function*() {
-      const models = yield* lawModels(50)
+      const drawn = yield* models(50)
       for (const format of FORMATS) {
-        for (const model of models) {
+        for (const model of drawn) {
           const text = write(format, model)
           expect(Result.isSuccess(text), format).toBe(true)
           if (Result.isSuccess(text)) expect(read(format, text.success), format).toEqual(Result.succeed(model))
         }
-        yield* Testing.roundTrip(Data.codec(Toy, format), Testing.arbitrary(Toy))
       }
       expect(write("toml", example)).toEqual(Result.succeed(
         "title = \"Review\"\n\n[[nodes]]\nid = \"draft\"\nlabel = \"Draft\"\ngroup = \"work\"\n\n[[nodes]]\nid = \"review\"\nlabel = \"Review\"\ngroup = \"work\"\nafter = [\"draft\"]\n\n[[nodes]]\nid = \"done\"\n\n[[edges]]\nfrom = \"draft\"\nto = \"review\"\nlabel = \"submit\"\n\n[[edges]]\nid = \"ship\"\nfrom = \"work\"\nto = \"done\"\n\n[[groups]]\nid = \"work\"\nlabel = \"Work\"\n\n[[notes]]\ntype = \"text\"\nid = \"n1\"\ntext = \"two steps\"\non = \"draft\"\n"
@@ -154,52 +166,36 @@ describe("Data", () => {
     expect(Result.isFailure(read("yaml", "nodes: [a, b]\nedges: []"))).toBe(true)
   })
 
-  it.effect("parses each format to the document unchecked, so a YAML model's field errors come at JSON's pointers", () =>
-    Effect.gen(function*() {
-      // er-osm-elements' model, lat's name misspelt nmae: the docs example effect-schema-problems, in JSON and YAML.
-      const osm = Array.join([
-        "erDiagram",
-        "  NODE {\n    int id PK\n    float lat\n    float lon\n  }",
-        "  WAY {\n    int id PK\n  }",
-        "  RELATION {\n    int id PK\n  }",
-        "  MEMBER {\n    string type\n    int ref\n    string role\n  }",
-        "  TAG {\n    string k\n    string v\n  }",
-        "  WAY }o--|{ NODE : \"lists in order\"",
-        "  RELATION ||--|{ MEMBER : has",
-        "  NODE ||--o{ TAG : carries",
-        "  WAY ||--o{ TAG : carries",
-        "  RELATION ||--o{ TAG : carries"
-      ], "\n")
-      const model = yield* decodeErMermaid(osm)
-      const misspelt = (format: "json" | "yaml", field: string) =>
-        Effect.map(Schema.encodeEffect(Data.codec(ErDiagram, format))(model), (text) => {
-          expect(String.split(text, field)).toHaveLength(2)
-          return String.replace(text, field, String.replace(field, "name", "nmae"))
-        })
-      const problems = (format: "json" | "yaml", text: string) =>
-        Result.map(Data.parse(ErDiagram, format)(text), (m) => Diagram.problems(ErDiagram, m))
-      const json = problems("json", yield* misspelt("json", `"name": "lat"`))
-      const yaml = yield* misspelt("yaml", "name: lat")
-      expect(Result.map(json, (ps) => Array.map(ps, (p) => [p.code, p.at]))).toEqual(Result.succeed([
-        ["unknown-field", "/entities/NODE/attributes/1/nmae"],
-        ["missing-field", "/entities/NODE/attributes/1/name"]
+  it("parses each format to the document unchecked, so a YAML model's field errors come at JSON's pointers", () => {
+    const misspelt = {
+      json: `{"nodes":[{"id":"a"},{"id":"b","lable":"B"}],"edges":[{"from":"a"}]}`,
+      yaml: "nodes:\n  - id: a\n  - id: b\n    lable: B\nedges:\n  - from: a\n"
+    }
+    for (const format of ["json", "yaml"] as const) {
+      const found = Result.map(Data.parse(Toy, format)(misspelt[format]), (m) => Data.problems(Toy.schema, m).problems)
+      expect(Result.map(found, Array.map((p) => [p.code, p.at])), format).toEqual(Result.succeed([
+        ["unknown-field", "/nodes/b/lable"],
+        ["missing-field", "/edges/#0/to"]
       ]))
-      expect(problems("yaml", yaml)).toEqual(json)
       // The codec checks as it reads: the Schema's first issue fails the whole text.
-      expect(Result.isFailure(decodeErDiagramYaml(yaml))).toBe(true)
-      const unread = Data.parse(ErDiagram, "yaml")("entities: [")
-      const reason = Result.isFailure(unread) ? unread.failure.reason : undefined
-      expect(isUnreadable(reason) && Array.map(reason.problems, (p) => [p.code, p.at])).toEqual([[
-        "syntax",
-        ""
-      ]])
-    }))
+      expect(Result.isFailure(read(format, misspelt[format])), format).toBe(true)
+    }
+    const unread = Data.parse(Toy, "yaml")("nodes: [")
+    const reason = Result.isFailure(unread) ? unread.failure.reason : undefined
+    expect(isUnreadable(reason) && Array.map(reason.problems, (p) => [p.code, p.at])).toEqual([["syntax", ""]])
+  })
+
+  it("writes JSON one part of it a line, two spaces deeper in each list and record", () => {
+    expect(write("json", { nodes: [{ id: "a" }], edges: [] })).toEqual(Result.succeed(
+      "{\n  \"nodes\": [\n    {\n      \"id\": \"a\"\n    }\n  ],\n  \"edges\": []\n}"
+    ))
+  })
 
   it("writes TOML numbers JSON cannot hold, and refuses a null", () => {
-    const Measured = Diagram.make(
+    const Measured = cataloged(
+      "measured",
       // @effect-diagnostics-next-line schemaNumber:off -- the test writes Infinity and NaN to TOML
-      Schema.Struct({ ...fields, weight: Schema.optionalKey(Schema.NullOr(Schema.Number)) }),
-      { ...options, name: "measured" }
+      Schema.Struct({ ...fields, weight: Schema.optionalKey(Schema.NullOr(Schema.Number)) })
     )
     const codec = Data.codec(Measured, "toml")
     const base = { nodes: [{ id: "a" }], edges: [] }
@@ -343,14 +339,10 @@ describe("Data", () => {
 
   it.effect("maps CSV through the type's table when it has one", () =>
     Effect.gen(function*() {
-      const Columns = Diagram.make(Rows.schema, {
-        name: "columns",
-        drawing: Rows.drawing,
-        guide: { use: "Columns.", avoid: "Anything else.", example: { rows: [] } },
-        table: (header, rows) => ({
-          rows: Array.map(header, (h, i) => ({ id: h, value: rows.length === 0 ? 0 : Number(rows[0]?.[i]) }))
-        })
+      const table: Data.Table = (header, rows) => ({
+        rows: Array.map(header, (h, i) => ({ id: h, value: rows.length === 0 ? 0 : Number(rows[0]?.[i]) }))
       })
+      const Columns = { ...cataloged("columns", Rows.schema), table: Option.some(table) }
       expect(yield* Data.csv(Columns)("a,b\n1,2")).toEqual(
         { rows: [{ id: "a", value: 1 }, { id: "b", value: 2 }] }
       )
@@ -376,32 +368,28 @@ describe("Data", () => {
 
   it("hardens line form: S3 __proto__, DEL/surrogates in quote, empty/comment input, nested JSON, edge targets, maxSource", () => {
     // S3: __proto__ creates an own data property without mutating prototype.
-    const proto = Lines.read(Toy.catalog, Toy.name)("toy __proto__={\"polluted\":true}\na\n")
-    expect(Result.isSuccess(proto)).toBe(true)
-    if (Result.isSuccess(proto)) {
-      expect(Object.getPrototypeOf(proto.success)).toBe(Object.prototype)
-      expect("polluted" in proto.success).toBe(false)
-      expect(Record.has(proto.success, "__proto__")).toBe(true)
-    }
+    const proto = Result.getOrThrow(Data.parse(Toy, "lines")("toy __proto__={\"polluted\":true}\na\n"))
+    expect(Object.getPrototypeOf(proto)).toBe(Object.prototype)
+    expect(Predicate.isObject(proto) && Record.keys(proto)).toEqual(["__proto__", "nodes"])
     // quote(): escapes \x7f (TOML round-trip), strips lone surrogates, preserves valid surrogate pairs.
-    expect(Lines.quote("a\x7fb")).toBe("\"a\\u007fb\"")
-    expect(Lines.quote("hi\uD800\uDC00there\uD800end\uDC00")).toBe("\"hi\uD800\uDC00thereend\"")
+    expect(Data.quote("a\x7fb")).toBe("\"a\\u007fb\"")
+    expect(Data.quote("hi\uD800\uDC00there\uD800end\uDC00")).toBe("\"hi\uD800\uDC00thereend\"")
     const delModel: Model = { title: "a\x7fb", nodes: [{ id: "a" }], edges: [] }
     const tomlDel = write("toml", delModel)
     expect(Result.isSuccess(tomlDel) && read("toml", tomlDel.success)).toEqual(Result.succeed(delModel))
     // Empty and comment-only input fail cleanly instead of returning {}.
-    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)(""))).toBe(true)
-    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("# comment\n  \n# another"))).toBe(true)
+    expect(Result.isFailure(Data.parse(Toy, "lines")(""))).toBe(true)
+    expect(Result.isFailure(Data.parse(Toy, "lines")("# comment\n  \n# another"))).toBe(true)
     // Nested JSON with spaces tokenizes accurately.
-    const nested = Lines.read(Toy.catalog, Toy.name)("toy meta={\"a\": [1, 2], \"b\": {\"c\": \"x y\"}}\na\n")
+    const nested = Data.parse(Toy, "lines")("toy meta={\"a\": [1, 2], \"b\": {\"c\": \"x y\"}}\na\n")
     expect(nested).toEqual(Result.succeed({ meta: { a: [1, 2], b: { c: "x y" } }, nodes: [{ id: "a" }] }))
     // Incomplete arrow edge fails cleanly.
-    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("toy\na ->\n"))).toBe(true)
-    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("toy\na -> \"label\"\n"))).toBe(true)
+    expect(Result.isFailure(Data.parse(Toy, "lines")("toy\na ->\n"))).toBe(true)
+    expect(Result.isFailure(Data.parse(Toy, "lines")("toy\na -> \"label\"\n"))).toBe(true)
     // headerName skips blank lines and # comments, and ignores Mermaid headers like `flowchart LR`.
-    expect(Lines.headerName("\n# comment\n  flowchart \"Title\"\na\n")).toEqual(Option.some("flowchart"))
-    expect(Lines.headerName("# comment\nflowchart LR\n  A --> B\n")).toEqual(Option.none())
-    expect(Lines.headerName("# only comment\n")).toEqual(Option.none())
+    expect(Data.linesType("\n# comment\n  flowchart \"Title\"\na\n")).toEqual(Option.some("flowchart"))
+    expect(Data.linesType("# comment\nflowchart LR\n  A --> B\n")).toEqual(Option.none())
+    expect(Data.linesType("# only comment\n")).toEqual(Option.none())
     // S10: optional maxSource cap.
     expect(Result.isFailure(Data.parse(Toy, "lines", { maxSource: 5 })("toy\na\nb\n"))).toBe(true)
   })
@@ -420,12 +408,8 @@ describe("Data", () => {
       })
       // S4: Object.prototype header names don't pull functions from options.columns.
       const seenHeaders: Array<ReadonlyArray<string>> = []
-      const Capture = Diagram.make(Rows.schema, {
-        name: "capture",
-        drawing: Rows.drawing,
-        guide: { use: "Capture.", avoid: "Anything else.", example: { rows: [] } },
-        table: (header) => (seenHeaders.push(header), { rows: [] })
-      })
+      const table: Data.Table = (header) => (seenHeaders.push(header), { rows: [] })
+      const Capture = { ...cataloged("capture", Rows.schema), table: Option.some(table) }
       expect(yield* Data.csv(Capture, { columns: { name: "id" } })("name,toString,constructor\na,x,y")).toEqual({
         rows: []
       })
@@ -459,7 +443,7 @@ describe("Data", () => {
       expect(Data.detect(undefined, "# comment\n[[nodes]]\nid = \"a\"")).toBe("toml")
       // Streaming JSON reader emits syntax error on mismatched `}` inside nested `[`.
       for (const bad of ["{\"nodes\": [[}]}", "{\"nodes\": [{\"a\": [}]}]}"]) {
-        const feed = Json.reader(parseJson)
+        const feed = Data.partialJson()
         const events = feed(bad)
         expect(Array.some(events, (e) => Array.some(e.problems, (p) => p.code === "syntax")), bad).toBe(true)
       }

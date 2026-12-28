@@ -392,14 +392,14 @@ const spans = (scene: Scene.Scene) =>
 describe("a text mark of several pieces", () => {
   it("is drawn a piece a tspan, each where its words were measured, however the text is anchored", () => {
     // 35 and 48 px: 83 in all, a piece anchored as the text is.
-    expect(spans(drawn(words))).toEqual([[100, 35, undefined, undefined, "See\u{a0}"], [
+    expect(spans(drawn(words))).toEqual([[100, 35, undefined, undefined, "See "], [
       135,
       48,
       700,
       undefined,
       "bold"
     ]])
-    expect(spans(drawn(words, "end"))).toEqual([[52, 35, undefined, undefined, "See\u{a0}"], [
+    expect(spans(drawn(words, "end"))).toEqual([[52, 35, undefined, undefined, "See "], [
       100,
       48,
       700,
@@ -413,6 +413,11 @@ describe("a text mark of several pieces", () => {
   it("draws a run of spaces as wide as it was measured", () => {
     expect(spans(drawn("a  b"))).toEqual([[100, 30, undefined, undefined, "a\u{a0}\u{a0}b"]])
     expect(spans(drawn("a b"))).toEqual([[100, 25, undefined, undefined, "a b"]])
+    // As it is copied, a single space between two pieces is one; two, one on either side of their border, are kept.
+    const said = (...texts: ReadonlyArray<string>) =>
+      Array.map(spans(drawn(Array.map(texts, (text) => ({ text })))), (span) => span.at(-1))
+    expect(said("a ", "b", " c")).toEqual(["a ", "b", " c"])
+    expect(said("a ", " b\t", "c ")).toEqual(["a\u{a0}", "\u{a0}b\u{a0}\u{a0}\u{a0}\u{a0}", "c\u{a0}"])
   })
 
   it("stands under the line above it by the height its own line was measured to have", () => {
@@ -448,7 +453,7 @@ describe("a text mark of several pieces", () => {
     const hebrew = "font-family:'Hebrew', system-ui, sans-serif"
     expect(Array.map(held, ({ attrs, children }) => [attrs["x"], attrs["y"], attrs["style"], children])).toEqual([
       [undefined, undefined, hebrew, ["\u{5e9}\u{5dc}\u{5d5}\u{5dd}"]],
-      [undefined, undefined, undefined, ["\u{a0}"]],
+      [undefined, undefined, undefined, [" "]],
       [undefined, undefined, hebrew, ["\u{5e2}\u{5d5}\u{5dc}\u{5dd}"]]
     ])
   })

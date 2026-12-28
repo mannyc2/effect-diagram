@@ -83,12 +83,12 @@ make whole, as a test of a `drag` does, needs it: `valueSpec: DragTarget.valueSp
 waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Name the type itself: `Diagram.Drawn`,
 `Diagram.Salvaged`, `Diagram.DrawOptions`, `Data.Checking`, `Board.Board` or `Board.Options`.
 
-`Svg.elements(scene)` takes the whole scene, where `Svg.describeMark` took one mark. It gives `{ backing, nodes }`: the
-ground behind the drawing, and a tree of `Svg.Element` in the order it is painted. An element that draws a mark has it as
-its `mark`. A group, a layer and the camera are each a `<g>` with its transform and opacity, and the marks are among its
-`children`. `attrs` holds the geometry and the paint's width, dash and opacity, numbers as numbers (`Svg.num` writes
-one). `colours` holds the fill and the stroke, each a token of the palette or a CSS colour. The lines of a text are its
-`children`, a `tspan` each.
+`Svg.elements(scene)` takes the whole scene, where `Svg.describeMark` took one mark. It gives an `Svg.Elements`: the
+`backing` behind the drawing, and its `nodes`, a tree of `Svg.Element` in the order it is painted. An element that draws
+a mark has it as its `mark`. A group, a layer and the camera are each a `<g>` with its transform and opacity, and the
+marks are among its `children`. `attrs` holds the geometry and the paint's width, dash and opacity, numbers as numbers
+(`Svg.num` writes one). `colours` holds the fill and the stroke, each a token of the palette or a CSS colour. The lines
+of a text are its `children`, a `tspan` each.
 
 ```ts
 // 3.0

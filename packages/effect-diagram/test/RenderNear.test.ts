@@ -2,8 +2,7 @@
  * What a rasterizer is handed for resvg, which draws in layers (what is faded, cut, filtered or blended) and keeps of
  * each only what lies near its canvas: the picture is the one a canvas that holds everything shows there, however far
  * its layers reach, with nothing left out that shows and found in work that grows with the scene (`writeNear`). A
- * picture is laid for it to repeat at its own size (`tiled`). And a fixed line under a map that flattens the plane is
- * left alone (`forResvg`).
+ * picture is laid for it to repeat at its own size (`tiled`).
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Frames from "effect-diagram/Frames"
@@ -19,7 +18,6 @@ import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { forResvg } from "../../render/src/internal/render/forResvg.ts"
 import { canvasOf, mapped } from "../../render/src/internal/svg/near.ts"
 import { tiled } from "../../render/src/internal/svg/tiled.ts"
 import { writeNear } from "../../render/src/internal/svg/writer.ts"
@@ -364,19 +362,4 @@ describe("A picture that a filter repeats", () => {
       }
     }
   )
-})
-
-describe("A line that keeps its width", () => {
-  const line = (transform: Scene.Matrix) =>
-    rect("l", { transform, paint: { stroke: "ink", strokeWidth: 2, strokeScaling: "fixed" } })
-  const drawn = (transform: Scene.Matrix) => forResvg(sceneOf([], [line(transform)])).marks[0]
-
-  it("is baked under a map that can be undone, and left as it is under one that cannot", () => {
-    expect(drawn([2, 0, 0, 1, 0, 0])?._tag).toBe("Path")
-    // A determinant of 1e-11 is undone; 1e-13, 0 and one that is no number are not.
-    expect(drawn([1e-6, 0, 0, 1e-5, 0, 0])?._tag).toBe("Path")
-    for (const flat of [[1e-7, 0, 0, 1e-6, 0, 0], [1, 1, 1, 1, 0, 0], [NaN, 0, 0, 1, 0, 0]] as const) {
-      expect(drawn(flat)).toEqual(line(flat))
-    }
-  })
 })

@@ -4,15 +4,15 @@
  * its visual draws it.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Signal from "@effect-diagram/motion/Signal"
+import * as Text from "@effect-diagram/text/Text"
+import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import { isRect } from "./tags.ts"
+import { isRect } from "./fixtures.ts"
 
 const prepared = (v: Visual.Visual) => Visual.prepare(v, { measure: Text.measureBuiltin })
 const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })

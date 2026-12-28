@@ -77,7 +77,7 @@ const column = ({ graph, index, size: { h, w }, spacing }: Ctx) => {
   const order: Array<number> = []
   const slots = new Float64Array(n)
   let cursor: number = 0
-  /** Lays stops of one group, `left` in by its padding and those around it, and says how far they reach each way. */
+  /** Lays stops of one group, `left` in by its padding and those around it, and says how far they and their cards reach. */
   const lay = (stops: ReadonlyArray<number>, level: number, left: number): readonly [number, number] => {
     let lo = Infinity
     let hi = 0
@@ -101,11 +101,11 @@ const column = ({ graph, index, size: { h, w }, spacing }: Ctx) => {
         const { label, padding } = card
         const top = cursor
         cursor += padding + (label === undefined ? 0 : label.height + 4)
-        ;[x0, x1] = lay(Array.filter(stops, (o) => chains[o]?.[level] === id), level + 1, left + padding)
+        const [from, to] = lay(Array.filter(stops, (o) => chains[o]?.[level] === id), level + 1, left + padding)
         cursor += padding - gap
-        const start = Math.max(0, x0 - padding)
-        const end = Math.max(x1, start + padding * 2 + (label?.width ?? 0)) + padding * (level + 1)
-        groups.set([start, top, end - start, cursor - top], i * 4)
+        x0 = from - padding
+        x1 = Math.max(to, x0 + padding * 2 + (label?.width ?? 0)) + padding
+        groups.set([x0, top, x1 - x0, cursor - top], i * 4)
         cursor += gap
       }
       lo = Math.min(lo, x0)

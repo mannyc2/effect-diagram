@@ -192,8 +192,8 @@ const missing = ({ names, options, path, step }: Spot, scene: Scene.Scene): Read
 /**
  * A timeline's problems with the times they show: text the camera shrinks under `minText`, text outside the safe
  * area (text wholly outside the frame is not checked, nor, while the camera zooms in on a subject, text off it),
- * presets, targets and cue words that name nothing (a label's and a group's too); each at the step behind it (the timeline's own default preset is
- * no step's); in order of when they start.
+ * presets, targets and cue words that name nothing (a label's and a group's too); each at the step behind it (the
+ * timeline's own default preset is no step's); in order of when they start.
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const { focus, options: own, settled, spots, unsaid } = insideOf(timeline)

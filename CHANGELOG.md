@@ -212,7 +212,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A timeline given to a player (`append`, `interrupt`) plays as it does alone:** its narration is said from where it
   starts, and its own presets and `reveal` are found. Its words were looked for in the player's narration, and a preset
   only it knew was drawn as the default. One built a step at a time keeps its labels and its named groups, so the player
-  tells them.
+  tells them. The timeline a player starts with keeps its own presets too where `Motion.register` offers any: those
+  took their place.
 - `Motion.audit` tells a word no narration says where a label or a group without a name starts on it, as
   `timeline.problems` does; it told a step's and a named group's alone.
 - A player at its end plays back once its rate is negative; it stayed where it was.

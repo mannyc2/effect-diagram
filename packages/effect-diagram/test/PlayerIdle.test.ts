@@ -130,7 +130,8 @@ describe("a player at its end", () => {
 
 describe("a timeline given to a player", () => {
   const dot: Scene.Mark = { _tag: "Rect", id: "dot", role: "node", x: 0, y: 0, width: 10, height: 10 }
-  const base = Motion.seq([Motion.show(Scene.overlay(Scene.empty(100, 50), [dot])), Motion.hold(300)])
+  const shot = Scene.overlay(Scene.empty(100, 50), [dot])
+  const base = Motion.seq([Motion.show(shot), Motion.hold(300)])
   /** The dot comes from 40 right of its place over 200 ms, on a word said 500 ms into it. */
   const more = Motion.timeline([{
     _tag: "Parallel",
@@ -160,6 +161,22 @@ describe("a timeline given to a player", () => {
       expect((yield* SubscriptionRef.get(player.state)).durationMs).toBe(700)
       yield* over(600)
       expect(yield* seen(player)).toBeCloseTo(20, 6)
+    }))
+
+  it.effect("finds its own presets before those registered, and those too, as the one a player starts with", () =>
+    Effect.gen(function*() {
+      const from = (x: number) => ({ _tag: "Pose", from: { x }, easing: "linear" }) as const
+      const reveal = (preset: string): Motion.Step => ({ _tag: "Reveal", targets: ["dot"], duration: 200, preset })
+      const at100 = (preset: string) =>
+        Effect.gen(function*() {
+          const first = Motion.timeline([Motion.show(shot).step, reveal(preset)], { presets: { aside: from(40) } })
+          const { over, player } = yield* watched(first)
+          yield* over(100)
+          return yield* seen(player)
+        }).pipe(Effect.provide(Motion.register({ aside: from(80), far: from(60) })))
+      // Halfway from 40 to the right, by its own; and from 60, by the one registered.
+      expect(yield* at100("aside")).toBeCloseTo(20, 6)
+      expect(yield* at100("far")).toBeCloseTo(30, 6)
     }))
 
   it.effect("tells its named groups, one built a step at a time too", () =>

@@ -854,8 +854,9 @@ const asOne = (steps: ReadonlyArray<Motion.Step>, name?: string): Of<"Parallel">
 })
 
 /**
- * A timeline with steps after its own, and options over its own. One written as a whole is one step before them, as a
- * clip is; one built a step at a time goes on from its last.
+ * A timeline with steps after its own, and options over its own, but for a preset of its own, which is found before
+ * another of that name. One written as a whole is one step before them, as a clip is; one built a step at a time goes on
+ * from its last.
  */
 export const extended = (
   tl: Motion.Timeline,
@@ -863,7 +864,8 @@ export const extended = (
   options?: Inside
 ): Motion.Timeline => {
   const own = implOf(tl)
-  const on = { ...own.options, ...options }
+  const presets = options?.presets && { ...options.presets, ...own.options.presets }
+  const on = { ...own.options, ...options, ...(presets && { presets }) }
   if (steps.length === 0) return new TimelineImpl(own.steps, on, own.whole, own.fade)
   const before = own.whole && own.steps.length > 0 ? [asOne(own.steps)] : own.steps
   return new TimelineImpl([...before, ...steps], on, false, own.fade)

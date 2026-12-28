@@ -282,6 +282,8 @@ export interface Solve {
   (request: Request): Effect.Effect<Placed, LayoutError>
   /** Which requests the built-in engines in process place here (`true`, all): a draw runs those engines itself. */
   readonly builtin?: true | ((request: Request) => boolean) | undefined
+  /** The rules honoured for a request, where that depends on it (`Layout.route`); absent, `Capabilities.honours`. */
+  readonly honours?: ((request: Request) => ReadonlySet<Tag>) | undefined
 }
 
 /**

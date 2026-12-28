@@ -17,8 +17,8 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
-/** A solver that answers as the built-in engines do, and keeps each request it is asked. */
-const spying = (seen: Array<Solver.Request>) =>
+/** A solver that answers as another does, the built-in engines if none is given, and keeps each request it is asked. */
+const spying = (seen: Array<Solver.Request>, on: Layer.Layer<Solver.Solver> = Layout.layerBuiltins) =>
   Layer.effect(
     Solver.Solver,
     Effect.map(Effect.service(Solver.Solver), (inner) =>
@@ -26,7 +26,7 @@ const spying = (seen: Array<Solver.Request>) =>
         capabilities: inner.capabilities,
         solve: (request) => Effect.andThen(Effect.sync(() => seen.push(request)), inner.solve(request))
       }))
-  ).pipe(Layer.provide(Layout.layerBuiltins))
+  ).pipe(Layer.provide(on))
 
 describe("Solving", () => {
   it.effect("a solver is handed the graph the engine would be, with every rule and where the parts were", () =>
@@ -106,6 +106,14 @@ describe("Solving", () => {
         )
         expect(Array.filter(cells.problems, (p) => p.code === "overlap" || p.code === "unhonored")).toEqual([])
       }
+      // A route asks the one of its solvers that keeps them, though another does not.
+      const seen: Array<Solver.Request> = []
+      const keeping = Layout.route(
+        [{ when: () => false, layer: blind }],
+        spying(seen, Layout.layerEngine(Layout.manual))
+      )
+      yield* Diagram.draw(Flowchart.Flowchart, free).pipe(Effect.provide([Layers.headless, keeping]))
+      expect(Array.dedupe(Array.map(seen, (r) => r.kind))).toEqual(["manual"])
     }))
 
   it.effect("a built-in solver wrapped by singlePass or route keeps the native path", () =>
@@ -333,6 +341,16 @@ describe("Rules under a solver of one's own", () => {
       expect(yield* under(saying)).toEqual([["unhonored", "/layout/rules/1"], ["unmet", "/layout/rules/0"]])
       const all = lining([], { unmet: ({ rules }) => rules })
       expect(yield* under(all)).toEqual([["unmet", "/layout/rules/0"], ["unmet", "/layout/rules/1"]])
+      // Under a route the word that counts is that of the solver the drawing goes to, whatever the others honour.
+      const ranking = (otherwise: Layer.Layer<Solver.Solver>) =>
+        Layout.route([{ when: () => true, layer: lining(["Rank"]) }], otherwise)
+      for (const otherwise of [Layout.layerBuiltins, lining([]), lining(["Rank", "Order"])]) {
+        const route = ranking(otherwise)
+        const outer = Layout.route([{ when: () => false, layer: lining([]) }], route)
+        for (const layer of [route, Layout.singlePass(route), outer]) {
+          expect(yield* under(layer)).toEqual([["unhonored", "/layout/rules/1"]])
+        }
+      }
     }))
 
   it.effect("a rule the author did not write is not said to be missed: the library's own, or one of the type's", () =>

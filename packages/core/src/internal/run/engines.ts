@@ -20,13 +20,15 @@ const SOLVED: ReadonlySet<string> = /*#__PURE__*/ new Set([
 ])
 
 type Shape = Context.Service.Shape<typeof Solver.Solver>
+/** The rules a solver honours for the graph at hand. */
+type Honoured = ReadonlySet<Layout.Tag>
 
 /**
  * Whether a solver keeps no pins and a graph is drawn by them: its engine meets each exactly (a free layout's, where a
  * part is where it is pinned), or its type writes them (a grid's cells).
  */
-const losesPins = ({ capabilities }: Shape, engine: Layout.Engine, { rules }: Layout.Graph): boolean =>
-  !capabilities.honours.has("Pin") && (engine.capabilities?.honours.has("Pin") === true ||
+const losesPins = (honoured: Honoured, engine: Layout.Engine, { rules }: Layout.Graph): boolean =>
+  !honoured.has("Pin") && (engine.capabilities?.honours.has("Pin") === true ||
     Array.some(rules, (r) => Layout.isPin(r) && r.pointer === Layout.RULES))
 
 /** Whether the author wrote a rule: not the type, from the model (`RULES`), nor the library for itself (`OWN`). */
@@ -37,12 +39,11 @@ const isAuthors = ({ pointer = Layout.RULES }: Layout.Asked): boolean =>
  * A solver's answer as the author is to read it. A rule of theirs that the solver neither says it honours nor says
  * anything of is `unhonored`; a rule they did not write is `unmet` only where the type wrote it and the solver says it
  * honours it. There is nothing to honour in a size, which is in the boxes already, a nudge, which comes after, and a
- * free port, which asks for no side: none is said. A route that sends some requests to the built-in engines says what
- * all its solvers honour, which is not what the one that answered does: that one's word is taken for it.
+ * free port, which asks for no side: none is said.
  */
-const answered = ({ capabilities, solve }: Shape, { rules }: Layout.Graph, placed: Layout.Placed): Layout.Placed => {
+const answered = (honoured: Honoured, { rules }: Layout.Graph, placed: Layout.Placed): Layout.Placed => {
   const { problems = [], unmet } = placed
-  const honours = (r: Layout.Asked) => solve.builtin !== undefined || capabilities.honours.has(r._tag)
+  const honours = (r: Layout.Asked) => honoured.has(r._tag)
   const asks = (r: Layout.Asked) => !Layout.isSize(r) && !Layout.isNudge(r) && r.free !== true
   const heard = new Set([...Array.map(unmet, (r) => r.pointer), ...Array.map(problems, (p) => p.at)])
   const silent = Array.filter(rules, (r) => asks(r) && isAuthors(r) && !honours(r) && !heard.has(r.pointer))
@@ -101,13 +102,14 @@ export const engineIn = (
       honors: engine.honors,
       run: (graph, spacing, options) => {
         const request = { ...graph, kind: engine.name, spacing }
-        return Layout.isBuiltins(solver, request) || losesPins(solver, engine, graph)
+        const honoured = solver.solve.honours?.(request) ?? solver.capabilities.honours
+        return Layout.isBuiltins(solver, request) || losesPins(honoured, engine, graph)
           ? engine.run(graph, spacing, options)
           : Effect.flatMap(
             timed(() => solver.solve(request), placed, "solver"),
             (it) =>
               Option.match(unplaced(graph, it), {
-                onNone: () => Effect.succeed(answered(solver, graph, it)),
+                onNone: () => Effect.succeed(answered(honoured, graph, it)),
                 onSome: ({ id }) =>
                   Effect.fail(
                     new Solver.LayoutError({

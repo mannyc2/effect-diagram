@@ -86,6 +86,13 @@ const clearAlong = (d: string, width: number, more: Readonly<Record<string, stri
   }
 })
 
+/** A part's own words, said by one of its marks: `Scene.parts` gives the key of a part that has none. */
+const wordsOf = (scene: Scene.Scene, { label, part }: { readonly label: string; readonly part: string }) => {
+  const says = (m: Scene.Mark) =>
+    m.label === label || (Predicate.isTagged(m, "Text") && Array.join(m.lines, " ") === label)
+  return /\S/.test(label) && Array.some(Scene.ofPart(scene, part), says) ? label : undefined
+}
+
 /** A line's clear shape, along it and mapped as it is; none for one as wide or on its own part's shape (`inside`). */
 const clearOf = (n: Svg.Element, width: number, inside: ReadonlySet<string>): ReadonlyArray<Shape> => {
   const { d, transform } = n.attrs
@@ -236,7 +243,7 @@ export const partsOf: {
         ? []
         : Array.map(Option.toArray(Svg.safeHref(link)), (href) => [part, href] as const)))
     const named: Record<string, Pressed> = Record.fromEntries(Array.flatMap(all, (a) => {
-      const own = a.label === a.part ? undefined : a.label
+      const own = wordsOf(scene, a)
       const name = press === undefined ? own : press(a.part, own)
       if (name === undefined || !/\S/.test(name)) return []
       const near = new Set([...(tied?.(a.part) ?? []), ...drawnWith(scene, a.part)])

@@ -227,9 +227,9 @@ export const guide: Guide = {
             "`partsOf`'s `press` names others, such as a line with no words, and leaves out what is not to be " +
             "pressed: `press: (part, label) => part === \"edges/a->b\" ? \"Pays for\" : label`. A thin line and a " +
             "small dot take a press from beside them too, as a finger is wide.",
-          "While a part is pinned, a press in the drawing beside its parts, or Escape, tells `onPress` `undefined`, to let " +
-            "the pin go, and `onPoint` says which part a mouse is over. Each part is drawn in a `<g data-part>` " +
-            "whose `data-state` is `pinned` or `faded`, for the page's own CSS. A drawing's colours are CSS " +
+          "While a part is pinned, a press in the drawing beside its parts, or Escape with the focus in it, tells " +
+            "`onPress` `undefined`, to let the pin go, and `onPoint` says which part a mouse is over. Each part is " +
+            "drawn in a `<g data-part>` whose `data-state` is `pinned` or `faded`, for the page's own CSS. A drawing's colours are CSS " +
             "variables, so `[data-state=pinned] { --ed-border: teal }` gives the pinned part a border of its own, " +
             "and the same variable on the page's root gives every part one."
         ),

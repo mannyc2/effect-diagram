@@ -290,8 +290,8 @@ export const withSnapRadius: {
 )
 
 /**
- * Maps the action a drop lands on (one more edit: a label, a tidy-up), from the state the drag started on; still checked
- * when it lands.
+ * Maps the action a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. `state` is what the
+ * drag goes on from: the press's, or the last one a switch or a rebase gave it.
  */
 export const onDrop: {
   <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>

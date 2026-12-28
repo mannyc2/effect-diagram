@@ -150,8 +150,9 @@ export const guide: Guide = {
           "own-state-events",
           "**With no view.** A test, or a page that draws `stage.scene` some other way, sends the events itself " +
             "with `stage.input`, each a plain value: `Down`, `Move`, `Up` and `Cancel` with a pointer and its " +
-            "sample, `Key` (`{ _tag: \"Key\", key: \"Space\" }` picks a part up and lands it, `\"Escape\"` puts it " +
-            "back, `\"ArrowRight\"` and the other arrows carry it), `Wheel` and `Pinch`. " +
+            "sample, `Key` (`{ _tag: \"Key\", key: \"Tab\" }` or an arrow such as `\"ArrowRight\"` goes to a part, " +
+            "`\"Space\"` picks it up, the arrows carry it, and `\"Space\"` lands it or `\"Escape\"` puts it back), " +
+            "`Wheel` and `Pinch`. " +
             "The entry point below is a whole drag, sent that way:"
         ),
         file("own-state-input", files.main, read),

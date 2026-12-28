@@ -314,6 +314,33 @@ describe("Scene.translate", () => {
     near(at("orphan"), [10, 20, 10, 10])
     expect(after.points).toEqual({ hand: { x: 11, y: 22 } })
   })
+
+  it("moves a mark and a group that turn about a point of the page, the point with them", () => {
+    // Half a turn about (0, 4) takes the box from (0, 0) to (10, 10) to the one from (-10, -2) to (0, 8).
+    const turned: Scene.Pose = { rotate: 180, origin: { x: 0, y: 4 } }
+    const s = sceneOf([
+      small("a", 0, 0, { pose: turned }),
+      small("mapped", 0, 0, { pose: turned, transform: moved(0) }),
+      small("held", 0, 0, { group: "g" }),
+      small("inner", 0, 0, { group: "in" })
+    ], { groups: [{ id: "g", pose: turned }, { id: "out" }, { id: "in", parent: "out", pose: turned }] })
+    const after = Scene.translate(s, { x: 100, y: 7 })
+    for (const id of ["a", "mapped", "held", "inner"]) {
+      near(Scene.boundsOf(s, [id]), [-10, -2, 10, 10], id)
+      near(Scene.boundsOf(after, [id]), [90, 5, 10, 10], id)
+    }
+  })
+
+  it("leaves a pose about a spot of its own box as it is, since the box moves", () => {
+    const corner: Scene.Pose = { rotate: 180, origin: "bottom-right" }
+    const after = Scene.translate(sceneOf([small("a", 0, 0, { pose: corner })]), { x: 100, y: 7 })
+    near(Scene.boundsOf(after, ["a"]), [110, 17, 10, 10])
+  })
+
+  it("takes along what a mark in no group is cut to", () => {
+    const cut = small("a", 0, 0, { clip: { _tag: "Rect", x: 2, y: 0, width: 3, height: 4 } })
+    near(Scene.boundsOf(Scene.translate(sceneOf([cut]), { x: 100, y: 7 }), ["a"]), [102, 7, 3, 4])
+  })
 })
 
 describe("where a scene is placed in another", () => {

@@ -52,22 +52,14 @@ const unmapped = (m: Scene.Matrix, d: Point): Point | undefined => {
   return Math.abs(det) > 1e-12 ? { x: (m[3] * d.x - m[2] * d.y) / det, y: (m[0] * d.y - m[1] * d.x) / det } : undefined
 }
 
-/** A scene with no camera: where a mark's own maps are read alone. */
-const BARE = /*#__PURE__*/ Scene.empty(0, 0)
-
 /**
- * A mark moved so it is drawn `d` further on in the scene's space. `Scene.move` moves its own points (or its
- * transform's place), which its groups' maps and the scene's camera then turn and scale, so `d` is taken back through
- * them first; a pose about its own box moves with the mark, and one about a fixed point turns the move too. Where a map
- * flattens the mark, no move draws it elsewhere, and it stays.
+ * A mark moved so it is drawn `d` further on in the scene's space. `Scene.move` moves it in its group, whose maps and
+ * the scene's camera then turn and scale it, so `d` is taken back through them first. Where a map flattens the mark, no
+ * move draws it elsewhere, and it stays.
  */
 const movedBy = (scene: Scene.Scene, mk: Mark, d: Point): Mark => {
-  const fixed = mk.pose?.origin !== undefined && typeof mk.pose.origin === "object" && "x" in mk.pose.origin
-  if (mk.group === undefined && scene.camera === undefined && !fixed) return Scene.move(mk, d)
-  const outer = unmapped(Scene.worldTransform(scene, { ...mk, transform: undefined, pose: undefined }), d)
-  const own = outer === undefined || !fixed
-    ? outer
-    : unmapped(Scene.worldTransform(BARE, { ...mk, group: undefined, transform: undefined }), outer)
+  if (mk.group === undefined && scene.camera === undefined) return Scene.move(mk, d)
+  const own = unmapped(Scene.worldTransform(scene, { ...mk, transform: undefined, pose: undefined }), d)
   return own === undefined ? mk : Scene.move(mk, own)
 }
 

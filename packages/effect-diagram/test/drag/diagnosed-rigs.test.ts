@@ -427,6 +427,18 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ta
         expect([plain, inGroup]).toEqual([500, 500])
       })
   )
+
+  it.effect("a vary's held part that turns about a point of the page lands under the pointer, the point with it", () =>
+    Effect.gen(function*() {
+      // Half a turn about its own centre at the start draws the knob where it was; moved without the point, it would
+      // be drawn as far to the other side, centred on 100.
+      const turned = (value: number): Scene.Scene => {
+        const drawn = sceneAt(value, 2)
+        const pose: Scene.Pose = { rotate: 180, origin: { x: 300, y: 100 } }
+        return { ...drawn, marks: Array.map(drawn.marks, (m) => (m.part === KNOB ? { ...m, pose } : m)) }
+      }
+      expect(yield* drag(turned)).toBe(500)
+    }))
 })
 
 describe("OPEN_INTO_CLOSED: an open line blended into a closed outline is retraced, its ends on the outline's corners", () => {

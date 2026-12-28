@@ -13,7 +13,7 @@ import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { isPattern, isText, matchEffect } from "./guards.ts"
 import { boxesOf, lookupOf } from "./marks.ts"
-import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
+import { bounds, finite, flat, ID, move, movedPose, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { TypeId } from "./sceneTypes.ts"
 import { placed } from "./space.ts"
@@ -193,7 +193,12 @@ export const translate = (scene: Scene.Scene, by: Point): Scene.Scene => {
     ...(scene.groups && {
       groups: Array.map(
         scene.groups,
-        (g) => held(g.parent) ? g : { ...g, transform: times(step, g.transform ?? ID) }
+        (g) =>
+          held(g.parent) ? g : {
+            ...g,
+            transform: times(step, g.transform ?? ID),
+            ...(g.pose && { pose: movedPose(g.pose, by.x, by.y) })
+          }
       )
     }),
     marks: Array.map(scene.marks, (m) => (held(m.group) ? m : move(m, by.x, by.y)))

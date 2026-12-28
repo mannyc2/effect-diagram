@@ -30,9 +30,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A layout solver is handed the graph an engine gets, and answers as an engine does.** `Solver.Request` is a
   `Layout.Graph` with a `kind` and its `spacing`, and `Solver.Placed` is `Layout.Placed`, for `LayoutRequest`, `LayoutNode`,
   `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
-  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours.
+  `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours,
+  and no longer of one that the solver honours where only the built-in engine of that name does not.
+  An answer with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's
+  name.
   Drawings under ELK change.
-  `@effect-diagram/layout/Solver` now. Drawings under ELK change.
 - **A drag's target and a script's actor are entries of their own**, `effect-diagram/DragTarget` (`make`, `generate`,
   `moves`, `valueSpec`) and `effect-diagram/Actor` (`make`, `thesis`), for the six names they had on `Diagram`. A page
   that only draws loads no drag, motion or morph. `Diagram.Generated` has a new member, `valueSpec`, which one made whole
@@ -77,6 +79,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
 - `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
   through their numbers. So a look's own shapes and line ends may use them.
+- **An animation that replaces another goes on from where that one has the mark,** as in CSS: `Motion.seq([to(90),
+  to(120)])` turns from 90 to 120. It jumped back to how the mark is drawn and turned from there. A first keyframe at 0
+  still says where it starts.
+- **`Motion.along` sends a group or a part as one thing,** its middle on the path. By a group's name it moved nothing, and
+  by a part's key nothing or one mark of it, and said nothing of it. Marks named one by one each go there, as before. A
+  path can go through a group by name too, and through what a posed group holds where it is drawn.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
@@ -167,9 +175,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - An xychart's longest axis label was cut at the drawing's edge.
 - Under ELK a line in a tree, a stress layout or a grid was not drawn, a swimlane lost its lanes, a block or C4 diagram
   its places, and a group had no room for its caption.
+- In `Layout.visualGraph` a label on a straight line, as the `grid`, `manual` and `stress` engines draw most, lay on the
+  border of the part its line goes to. It is at the middle of the line.
 - Under ELK a line's label was put in the drawing's corner, with no room for it between the parts, and ELK was not told
   how far apart lines go. A line that ends at a group, with a side asked for that end (as every line of an architecture
   diagram has), failed the whole drawing.
+- Under ELK the `width` and `height` that a solve of a tree gives reach as far as its groups do. They could end short of
+  one. A draw took its size from what it drew, as it does now.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
 - **A label beside a clipped shape keeps its colour.** The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground: `Scene.legible` painted white words on a white canvas, and `Scene.lint` said they
@@ -182,6 +194,18 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.
 - In a timeline, a clip with a position of its own inside `Motion.all` or `Motion.stagger` was placed as if it had none,
   and what a flash, a circle or a camera's reset acts on depended on the order in which clips were written.
+- Of two animations of a mark, the one that starts later wins, in whatever order they are written. One written last and
+  played first erased the other.
+- **A camera goes on from where the one before it is,** when that one is still on its way or has followed its target. The
+  picture jumped. A camera that goes out on a curve that first goes back goes in to twice its zoom at most; the picture
+  lost its camera for some frames.
+- A step that selects marks (`{ role: "node" }`) finds them in the scene on screen where it starts, also when the shows
+  are written in another order than they play in. It took the marks of the show written last.
+- A player at its end plays back once its rate is negative; it stayed where it was. A timeline built a step at a time
+  keeps its labels in `append` and `interrupt`, so the player tells them.
+- A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
+  goes below 0 start with their group at the soonest, where they started before it.
+- `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.
 - A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.

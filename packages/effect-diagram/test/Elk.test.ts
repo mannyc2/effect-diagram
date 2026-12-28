@@ -72,6 +72,14 @@ describe("Elk", () => {
       expect(placed.width).toBeGreaterThan(0)
     }).pipe(Effect.provide(Elk.layerElk)))
 
+  it.effect("says a rule of the author's that it does not keep, and none that a type or the library wrote", () =>
+    Effect.gen(function*() {
+      const ranked = (pointer?: string): Layout.Asked => ({ _tag: "Rank", targets: ["b", "c"], rank: "same", pointer })
+      const rules = [ranked(Layout.RULES), ranked(Layout.OWN), ranked()]
+      const { problems = [] } = yield* Solver.solve({ ...request, rules })
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/2"]])
+    }).pipe(Effect.provide(Elk.layerElk)))
+
   it.effect("says a line it cannot draw as long as it is asked", () =>
     Effect.gen(function*() {
       const long = { ...request, rules: [], edges: [{ id: "lines/ab", from: "a", to: "b", minlen: 3 }] }
@@ -363,6 +371,59 @@ describe("Elk's labels, room between lines, and lines to a group", () => {
         }
       ]
     }))))
+
+  it.effect("keeps the side a line is to leave by, or says that it does not, as in a tree, which takes no sides", () =>
+    Effect.gen(function*() {
+      const port: Layout.Asked = { _tag: "Port", lines: ["ab"], end: "from", side: "left" }
+      const flat = asking("TB", [square("a"), square("b")], [{ id: "ab", from: "a", to: "b" }], [port])
+      for (const kind of ["layered", "grid", "radial"]) {
+        const placed = yield* Solver.solve({ ...flat, kind })
+        expect(local(flat, placed, "ab", "a")).toEqual([0, 40])
+        expect(placed.problems).toEqual([])
+      }
+      // b is under a in a tree, and the line leaves a by its foot.
+      const tree = yield* Solver.solve({ ...flat, kind: "tree" })
+      expect(local(flat, tree, "ab", "a")).toEqual([40, 80])
+      expect(Array.map(tree.problems ?? [], (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/0"]])
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("draws a line between a part and a group round it under an algorithm that takes none, to the near border", () =>
+    Effect.gen(function*() {
+      // a, 80 by 80, is alone in h, 8 px from each border of it, and h alone in g, 16 px from each: all four ways are as
+      // long, and the one down is taken.
+      const lines = [{ id: "ag", from: "a", to: "g" }, { id: "ha", from: "h", to: "a" }]
+      const port: Layout.Asked = { _tag: "Port", lines: ["ag"], end: "to", side: "left" }
+      const groups = [{ id: "g", padding: 16 }, { id: "h", parent: "g", padding: 8 }]
+      for (const kind of ["tree", "grid", "radial", "stress"]) {
+        const request: Solver.Request = { ...asking("TB", [square("a", "h")], lines, [port]), kind, groups }
+        const placed = yield* Solver.solve(request)
+        expect([local(request, placed, "ag", "a"), local(request, placed, "ag", "g", true)]).toEqual([[40, 80], [
+          64,
+          128
+        ]])
+        expect([local(request, placed, "ha", "h"), local(request, placed, "ha", "a", true)]).toEqual([[48, 96], [
+          40,
+          80
+        ]])
+        expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/0"]])
+      }
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("makes the drawing as large as its groups reach, where ELK's tree gives it a smaller size", () =>
+    Effect.gen(function*() {
+      const nodes = [square("a"), square("b"), square("c", "g"), square("d", "g")]
+      const edges = [{ id: "ab", from: "a", to: "b" }, { id: "ag", from: "a", to: "g" }]
+      const placed = yield* Solver.solve({
+        ...asking("TB", nodes, edges, []),
+        kind: "tree",
+        groups: [{ id: "g", padding: 16 }]
+      })
+      const [x = NaN, y = NaN, width = NaN, height = NaN] = placed.groups
+      // The group holds two squares of 80 px one below the other, and its padding.
+      expect(height).toBeGreaterThan(80 + 80 + 16 + 16)
+      expect(placed.height).toBeGreaterThanOrEqual(y + height)
+      expect(placed.width).toBeGreaterThanOrEqual(x + width)
+    }).pipe(Effect.provide(Elk.layerElk)))
 
   it.effect("brings a line with a port rule to a group all the same, and says the rule is not kept", () =>
     Effect.gen(function*() {

@@ -20,13 +20,15 @@ const SOLVED: ReadonlySet<string> = /*#__PURE__*/ new Set([
 ])
 
 type Shape = Context.Service.Shape<typeof Solver.Solver>
+/** The rules a solver honours for the graph at hand. */
+type Honoured = ReadonlySet<Layout.Tag>
 
 /**
  * Whether a solver keeps no pins and a graph is drawn by them: its engine meets each exactly (a free layout's, where a
  * part is where it is pinned), or its type writes them (a grid's cells).
  */
-const losesPins = ({ capabilities }: Shape, engine: Layout.Engine, { rules }: Layout.Graph): boolean =>
-  !capabilities.honours.has("Pin") && (engine.capabilities?.honours.has("Pin") === true ||
+const losesPins = (honoured: Honoured, engine: Layout.Engine, { rules }: Layout.Graph): boolean =>
+  !honoured.has("Pin") && (engine.capabilities?.honours.has("Pin") === true ||
     Array.some(rules, (r) => Layout.isPin(r) && r.pointer === Layout.RULES))
 
 /** Whether the author wrote a rule: not the type, from the model (`RULES`), nor the library for itself (`OWN`). */
@@ -37,12 +39,11 @@ const isAuthors = ({ pointer = Layout.RULES }: Layout.Asked): boolean =>
  * A solver's answer as the author is to read it. A rule of theirs that the solver neither says it honours nor says
  * anything of is `unhonored`; a rule they did not write is `unmet` only where the type wrote it and the solver says it
  * honours it. There is nothing to honour in a size, which is in the boxes already, a nudge, which comes after, and a
- * free port, which asks for no side: none is said. A route that sends some requests to the built-in engines says what
- * all its solvers honour, which is not what the one that answered does: that one's word is taken for it.
+ * free port, which asks for no side: none is said.
  */
-const answered = ({ capabilities, solve }: Shape, { rules }: Layout.Graph, placed: Layout.Placed): Layout.Placed => {
+const answered = (honoured: Honoured, { rules }: Layout.Graph, placed: Layout.Placed): Layout.Placed => {
   const { problems = [], unmet } = placed
-  const honours = (r: Layout.Asked) => solve.builtin !== undefined || capabilities.honours.has(r._tag)
+  const honours = (r: Layout.Asked) => honoured.has(r._tag)
   const asks = (r: Layout.Asked) => !Layout.isSize(r) && !Layout.isNudge(r) && r.free !== true
   const heard = new Set([...Array.map(unmet, (r) => r.pointer), ...Array.map(problems, (p) => p.at)])
   const silent = Array.filter(rules, (r) => asks(r) && isAuthors(r) && !honours(r) && !heard.has(r.pointer))
@@ -60,11 +61,14 @@ const answered = ({ capabilities, solve }: Shape, { rules }: Layout.Graph, place
 }
 
 /**
- * The first part or line of a graph that an answer gives no place, or one that is no number: it would be drawn at the
- * drawing's corner, or not at all, without a word. An empty route is a line left out, which the drawing says.
+ * What an answer places by no number, and why it is none: the first part or line that has no place, or one that is no
+ * number; the first line whose route is no line; or the drawing, by its engine's name, where a side of it has no size or
+ * no end. It would be drawn at the drawing's corner, cut off, or not at all, without a word. An empty route is a line
+ * left out, which the drawing says.
  */
-const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed) => {
+const unplaced = ({ edges, groups, kind, nodes }: Solver.Request, placed: Layout.Placed) => {
   const at = (numbers: ArrayLike<number>, i: number) => globalThis.Number.isFinite(numbers[i])
+  const because = (detail: string) => Option.map(({ id }: { readonly id: string }) => ({ node: id, detail }))
   return pipe(
     Array.findFirst(nodes, (_, i) => !at(placed.x, i) || !at(placed.y, i)),
     Option.orElse(() =>
@@ -75,6 +79,21 @@ const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed)
         const route = placed.routes[i] ?? []
         return Array.some(Array.fromIterable<number>(route), (_, k) => !at(route, k))
       })
+    ),
+    because("the solver gave it no place, or one that is no number"),
+    Option.orElse(() =>
+      pipe(
+        Array.findFirst(edges, (_, i) => {
+          const { length } = placed.routes[i] ?? []
+          return length > 0 && length % 6 !== 2
+        }),
+        because("its route is not where it starts, x and y, and then six numbers for each curve")
+      )
+    ),
+    Option.orElse(() =>
+      placed.width < Infinity && placed.height < Infinity
+        ? Option.none()
+        : Option.some({ node: kind, detail: "the solver gave the drawing no size, or one that is no number" })
     )
   )
 }
@@ -82,9 +101,11 @@ const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed)
 /**
  * An engine as a draw's drawing meets it. Under a `solver`, one of a built-in's name has its graphs placed by that
  * solver and the answer read as `answered` says, unless the solver would send the graph to the built-ins anyway or lose
- * its pins (`losesPins`): then the engine runs itself. An answer with a part it gives no place (`unplaced`) fails by that
- * part's name. An engine of any other name runs itself always. Each graph the solver or such an engine places is told to
- * `placed`, and timed as a span; a built-in's own run is part of the layout's.
+ * its pins (`losesPins`): then the engine runs itself. An answer that no picture can be drawn from (`unplaced`) fails by
+ * the name of what it does not place. An engine of any other name runs itself always. Each graph the solver or such an
+ * engine places is told to `placed`, and timed as a span; a built-in's own run is part of the layout's. Which rules are
+ * honoured is said by the one that places a graph (`EngineMeta.solved`), but under a route by the engine named as well,
+ * since it may be the one.
  */
 export const engineIn = (
   solver: Shape | undefined,
@@ -99,30 +120,30 @@ export const engineIn = (
     }
     if (solver === undefined) return engine
     if (engine.meta?.over !== undefined) return engine.meta.over(meet)
+    const solved = solver.solve.builtin === undefined
     return {
       name: engine.name,
       honors: engine.honors,
+      meta: { solved },
       run: (graph, spacing, options) => {
         const request = { ...graph, kind: engine.name, spacing }
-        return Layout.isBuiltins(solver, request) || losesPins(solver, engine, graph)
-          ? engine.run(graph, spacing, options)
-          : Effect.flatMap(
-            timed(() => solver.solve(request), placed, "solver"),
-            (it) =>
-              Option.match(unplaced(graph, it), {
-                onNone: () => Effect.succeed(answered(solver, graph, it)),
-                onSome: ({ id }) =>
-                  Effect.fail(
-                    new Solver.LayoutError({
-                      reason: "Unresolved",
-                      node: id,
-                      dimensions: [],
-                      owners: [],
-                      detail: "the solver gave it no place, or one that is no number"
-                    })
-                  )
-              })
-          )
+        const honoured = solver.solve.honours?.(request) ?? solver.capabilities.honours
+        if (Layout.isBuiltins(solver, request) || losesPins(honoured, engine, graph)) {
+          const ran = engine.run(graph, spacing, options)
+          if (!solved) return ran
+          const rules = Array.filter(graph.rules, isAuthors)
+          const { problems } = Layout.pick(options?.engines ?? [], { rules }, engine)
+          return Effect.map(ran, (it) => ({ ...it, problems: [...problems, ...(it.problems ?? [])] }))
+        }
+        return Effect.flatMap(
+          timed(() => solver.solve(request), placed, "solver"),
+          (it) =>
+            Option.match(unplaced(request, it), {
+              onNone: () => Effect.succeed(answered(honoured, graph, it)),
+              onSome: (why) =>
+                Effect.fail(new Solver.LayoutError({ reason: "Unresolved", dimensions: [], owners: [], ...why }))
+            })
+        )
       }
     }
   }

@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
+import * as Scene from "effect-diagram/Scene"
 import * as Solver from "effect-diagram/Solver"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import { BlockDiagram } from "effect-diagram/types/block"
@@ -16,9 +17,10 @@ import * as Swimlane from "effect-diagram/types/swimlane"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Order from "effect/Order"
 
-/** A solver that answers as the built-in engines do, and keeps each request it is asked. */
-const spying = (seen: Array<Solver.Request>) =>
+/** A solver that answers as another does, the built-in engines if none is given, and keeps each request it is asked. */
+const spying = (seen: Array<Solver.Request>, on: Layer.Layer<Solver.Solver> = Layout.layerBuiltins) =>
   Layer.effect(
     Solver.Solver,
     Effect.map(Effect.service(Solver.Solver), (inner) =>
@@ -26,7 +28,7 @@ const spying = (seen: Array<Solver.Request>) =>
         capabilities: inner.capabilities,
         solve: (request) => Effect.andThen(Effect.sync(() => seen.push(request)), inner.solve(request))
       }))
-  ).pipe(Layer.provide(Layout.layerBuiltins))
+  ).pipe(Layer.provide(on))
 
 describe("Solving", () => {
   it.effect("a solver is handed the graph the engine would be, with every rule and where the parts were", () =>
@@ -106,6 +108,14 @@ describe("Solving", () => {
         )
         expect(Array.filter(cells.problems, (p) => p.code === "overlap" || p.code === "unhonored")).toEqual([])
       }
+      // A route asks the one of its solvers that keeps them, though another does not.
+      const seen: Array<Solver.Request> = []
+      const keeping = Layout.route(
+        [{ when: () => false, layer: blind }],
+        spying(seen, Layout.layerEngine(Layout.manual))
+      )
+      yield* Diagram.draw(Flowchart.Flowchart, free).pipe(Effect.provide([Layers.headless, keeping]))
+      expect(Array.dedupe(Array.map(seen, (r) => r.kind))).toEqual(["manual"])
     }))
 
   it.effect("a built-in solver wrapped by singlePass or route keeps the native path", () =>
@@ -265,44 +275,63 @@ const lining = (
 const missed = (problems: ReadonlyArray<{ readonly code: string; readonly at: string }>) =>
   Array.flatMap(problems, ({ at, code }) => (code === "unhonored" || code === "unmet" ? [[code, at]] : []))
 
-describe("A solver's answer that no picture can be drawn from", () => {
+describe("A solver's answer that is not whole", () => {
+  const model: Flowchart.Model_ = {
+    nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
+    edges: [{ from: "a", to: "b", label: "to b" }],
+    groups: [{ id: "g", label: "G" }]
+  }
+  type Spoil = (placed: Solver.Placed) => Partial<Solver.Placed>
+  /** The drawing under a solver that answers as the built-in engines do, with one field spoilt. */
+  const draw = (spoil: Spoil) =>
+    Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(Effect.provide([
+      Layers.headless,
+      Layer.effect(
+        Solver.Solver,
+        Effect.map(Effect.service(Solver.Solver), (inner) =>
+          Solver.Solver.of({
+            capabilities: inner.capabilities,
+            solve: (request) => Effect.map(inner.solve(request), (placed) => ({ ...placed, ...spoil(placed) }))
+          }))
+      ).pipe(Layer.provide(Layout.layerBuiltins))
+    ]))
+
   it.effect("fails the draw by the name of the part or line it gives no place, or a place that is no number", () =>
     Effect.gen(function*() {
-      const model: Flowchart.Model_ = {
-        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
-        edges: [{ from: "a", to: "b" }],
-        groups: [{ id: "g", label: "G" }]
-      }
-      /** The built-in engines' answer with one field spoilt. */
-      const spoiling = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
-        Layer.effect(
-          Solver.Solver,
-          Effect.map(Effect.service(Solver.Solver), (inner) =>
-            Solver.Solver.of({
-              capabilities: inner.capabilities,
-              solve: (request) => Effect.map(inner.solve(request), (placed) => ({ ...placed, ...spoil(placed) }))
-            }))
-        ).pipe(Layer.provide(Layout.layerBuiltins))
-      const draw = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
-        Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(
-          Effect.provide([Layers.headless, spoiling(spoil)])
-        )
-      const spoils: ReadonlyArray<readonly [string, (placed: Solver.Placed) => Partial<Solver.Placed>]> = [
-        ["nodes/b", ({ x }) => ({ x: x.slice(0, 1) })],
-        ["nodes/a", ({ y }) => ({ y: y.map(() => NaN) })],
-        ["nodes/b", ({ x }) => ({ x: x.map((at, i) => (i === 1 ? Infinity : at)) })],
-        ["groups/g", ({ groups }) => ({ groups: groups.slice(0, 3) })],
-        ["edges/a->b", ({ routes }) => ({ routes: Array.map(routes, (r) => r.map(() => NaN)) })]
+      const place = "the solver gave it no place"
+      const size = "the solver gave the drawing no size"
+      const curves = "six numbers for each curve"
+      const spoils: ReadonlyArray<readonly [node: string, why: string, Spoil]> = [
+        ["nodes/b", place, ({ x }) => ({ x: x.slice(0, 1) })],
+        ["nodes/a", place, ({ y }) => ({ y: y.map(() => NaN) })],
+        ["nodes/b", place, ({ x }) => ({ x: x.map((at, i) => (i === 1 ? Infinity : at)) })],
+        ["groups/g", place, ({ groups }) => ({ groups: groups.slice(0, 3) })],
+        ["edges/a->b", place, ({ routes }) => ({ routes: Array.map(routes, (r) => r.map(() => NaN)) })],
+        // A line written as the two points it joins, one a number short, and one that says not where it starts.
+        ["edges/a->b", curves, () => ({ routes: [Float64Array.of(0, 0, 0, 40)] })],
+        ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(0, -1)) })],
+        ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(2)) })],
+        ["layered", size, () => ({ width: NaN })],
+        ["layered", size, () => ({ height: Infinity })]
       ]
-      for (const [node, spoil] of spoils) {
+      for (const [node, why, spoil] of spoils) {
         const error = yield* Effect.flip(draw(spoil))
         expect(error).toMatchObject({ _tag: "LayoutError", reason: "Unresolved", node })
-        expect(error.message).toContain("the solver gave it no place")
+        expect(error.message).toContain(why)
       }
       // Left as it is, the same answer draws; a line with an empty route is left out, and said to be.
       expect((yield* draw(() => ({}))).problems).toEqual([])
       const { problems } = yield* draw(() => ({ routes: [new Float64Array(0)] }))
       expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->b"]])
+    }))
+
+  it.effect("puts a label at its line when half its place is missing, as one that is given none", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw(() => ({ labels: undefined }))
+      expect(Array.some(scene.marks, (m) => Scene.isText(m) && m.part === "edges/a->b")).toBe(true)
+      for (const labels of [[40, NaN], [NaN, 40], [40], [Infinity, 40]]) {
+        expect((yield* draw(() => ({ labels: Float64Array.from(labels) }))).scene).toEqual(scene)
+      }
     }))
 })
 
@@ -333,6 +362,65 @@ describe("Rules under a solver of one's own", () => {
       expect(yield* under(saying)).toEqual([["unhonored", "/layout/rules/1"], ["unmet", "/layout/rules/0"]])
       const all = lining([], { unmet: ({ rules }) => rules })
       expect(yield* under(all)).toEqual([["unmet", "/layout/rules/0"], ["unmet", "/layout/rules/1"]])
+      // Under a route the word that counts is that of the solver the drawing goes to, whatever the others honour.
+      const ranking = (otherwise: Layer.Layer<Solver.Solver>) =>
+        Layout.route([{ when: () => true, layer: lining(["Rank"]) }], otherwise)
+      for (const otherwise of [Layout.layerBuiltins, lining([]), lining(["Rank", "Order"])]) {
+        const route = ranking(otherwise)
+        const outer = Layout.route([{ when: () => false, layer: lining([]) }], route)
+        for (const layer of [route, Layout.singlePass(route), outer]) {
+          expect(yield* under(layer)).toEqual([["unhonored", "/layout/rules/1"]])
+        }
+      }
+    }))
+
+  it.effect("whoever places a drawing is the one that honours a rule or not, and no other engine is offered for it", () =>
+    Effect.gen(function*() {
+      const gap: Layout.Rule = { _tag: "Gap", from: "a", to: "b", axis: "x", min: 40 }
+      const said = (solver: Layer.Layer<Solver.Solver>, engine: string, rule: Layout.Rule) =>
+        Effect.map(
+          Diagram.draw(Flowchart.Flowchart, {
+            nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+            edges: [{ from: "a", to: "b" }],
+            layout: { engine, rules: [rule] }
+          }, { width: 900 }).pipe(Effect.provide([Layers.headless, solver])),
+          ({ scene }) => Array.map(scene.layout, ({ fix = [], message }) => [message, fix[0]?.path])
+        )
+      // The layered engine keeps no Gap, and stress does. A solver in the stead of both keeps it or not, whichever is named.
+      expect(yield* said(Layout.layerBuiltins, "layered", gap)).toEqual([
+        ["the layered engine does not honour Gap", "/layout/engine"]
+      ])
+      expect(yield* said(lining(["Gap"]), "layered", gap)).toEqual([])
+      expect(yield* said(lining([]), "layered", gap)).toEqual([
+        ["the solver does not honour Gap", "/layout/rules/0"]
+      ])
+      // A free layout is not for a solver that keeps no pins: its own engine draws it, and answers for itself.
+      expect(yield* said(lining(["Gap"]), "manual", gap)).toEqual([
+        ["the manual engine does not honour Gap", "/layout/engine"]
+      ])
+    }))
+
+  it.effect("a rule that is not honoured is said to be that alone, though a swimlane's lanes leave it unmet as well", () =>
+    Effect.gen(function*() {
+      // Parts of two lanes are never level across them, and a rule on lanes names no part of the flow.
+      const model: Swimlane.Model_ = {
+        nodes: [{ id: "a", group: "l1" }, { id: "b", group: "l2" }],
+        edges: [{ from: "a", to: "b" }],
+        groups: [{ id: "l1" }, { id: "l2" }],
+        layout: {
+          rules: [
+            { _tag: "Align", targets: ["a", "b"], axis: "y" },
+            { _tag: "Order", targets: ["l2", "l1"] }
+          ]
+        }
+      }
+      const under = (solver: Layer.Layer<Solver.Solver>) =>
+        Effect.map(
+          Diagram.draw(Swimlane.Swimlane, model, { width: 900 }).pipe(Effect.provide([Layers.headless, solver])),
+          (d) => Array.sortWith(missed(d.problems), ([, at = ""]) => at, Order.String)
+        )
+      expect(yield* under(Layout.layerBuiltins)).toEqual([["unmet", "/layout/rules/0"], ["unmet", "/layout/rules/1"]])
+      expect(yield* under(lining([]))).toEqual([["unhonored", "/layout/rules/0"], ["unhonored", "/layout/rules/1"]])
     }))
 
   it.effect("a rule the author did not write is not said to be missed: the library's own, or one of the type's", () =>

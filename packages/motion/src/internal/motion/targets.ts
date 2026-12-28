@@ -4,11 +4,15 @@
  * group made for it: posed about its box, faded once, blurred, cut by a wipe, outside any such group an earlier step
  * made. Pure.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import { memoize } from "effect/Function"
+import * as Option from "effect/Option"
+import * as Struct from "effect/Struct"
 import { clamp01 } from "./curve.ts"
-import { alphaOf, entering, type Entrance, type State } from "./presets.ts"
-import { answers, copyId } from "./step.ts"
+import { alphaOf, entering, type Entrance, REST, type State } from "./presets.ts"
+import { answers, copyId, freshCopyId } from "./step.ts"
 import { faded } from "./tween.ts"
 
 type Mark = Scene.Mark
@@ -304,4 +308,44 @@ export const picker = (scene: Scene.Scene, name: string): (m: Mark) => boolean =
   const isGroup = scene.groups !== undefined && Array.some(scene.groups, (g) => g.id === name)
   const byId = isGroup ? new Map(Array.map(scene.groups ?? [], (g) => [g.id, g] as const)) : undefined
   return (m) => answers(m, name) || (byId !== undefined && chainOf(byId, m).includes(name))
+}
+
+/** A scene with no camera: where its marks and points are among themselves. */
+const unfilmed = /*#__PURE__*/ memoize((scene: Scene.Scene): Scene.Scene =>
+  scene.camera === undefined ? scene : Struct.omit(scene, ["camera"])
+)
+
+/** The middle of what a name picks where it is drawn, the camera aside; none when nothing drawn answers to it. */
+export const middleOf = (scene: Scene.Scene, name: string): Scene.Point | undefined =>
+  Array.some(scene.marks, picker(scene, name))
+    ? Geometry.center(Scene.boundsOf(unfilmed(scene), [name]))
+    : undefined
+
+/** A mark that is nothing but in a group: its map is the group's. */
+const NOTHING: Mark = { _tag: "Rect", id: "", role: "decoration", x: 0, y: 0, width: 0, height: 0 }
+
+/**
+ * The scene with what a name picks moved so that its middle comes to a point: a mark itself, a group or a part of
+ * several marks as one, held in a group made for it. Its middle is that of `drawn`, the scene before any step acts on
+ * it (what only a step draws has its own), so what turns or is still hidden in it does not shift it.
+ */
+export const sentTo = (scene: Scene.Scene, drawn: Scene.Scene, name: string, to: Scene.Point): Scene.Scene => {
+  const asDrawn = middleOf(drawn, name)
+  const from = asDrawn ?? middleOf(scene, name)
+  if (from === undefined) return scene
+  const host = asDrawn === undefined ? scene : drawn
+  const named = (m: Mark) => answers(m, name)
+  const group = Option.getOrUndefined(Array.findFirst(host.groups ?? [], (g) => g.id === name))
+  const outer = group === undefined ? Array.filter(host.marks, named)[0]?.group : group.parent
+  // The group it sits in may be posed: how far it goes is told in there.
+  const back = Geometry.invert(Scene.worldTransform(unfilmed(host), { ...NOTHING, group: outer }))
+  const at = Geometry.apply(back, from)
+  const goal = Geometry.apply(back, to)
+  const by = { x: goal.x - at.x, y: goal.y - at.y }
+  const marks = group === undefined ? Array.filter(scene.marks, named) : []
+  if (marks.length === 1) {
+    return { ...scene, marks: Array.map(scene.marks, (m) => (m === marks[0] ? Scene.move(m, by) : m)) }
+  }
+  const taken = new Set(Array.map(scene.groups ?? [], (g) => g.id))
+  return wrapAll(scene, [{ name, id: freshCopyId(name, "path", taken), state: { ...REST, pose: by } }])
 }

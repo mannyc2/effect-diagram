@@ -312,6 +312,7 @@ What to know when you write one:
 - `x` and `y` are the middles of the nodes, where a `box` had its corner. `groups` has four numbers for each group: its
   corner, its width and its height. The solver above gives its groups no box.
 - A node or a group with no place, or one that is no number, fails the draw with a `LayoutError`, `Unresolved` at its id.
+  So does a route of another length than the next point says, and a `width` or a `height` that is no number.
 - A route of several stretches has six more numbers for each. One left empty is a line not drawn, and is said to be left out.
 - A label with no place of its own is `NaN`, twice, not 0: it is then put on its line. `labels` may be left out whole.
 - `honours` names the rules the solver keeps. A draw tells the author of each rule of theirs that is not in it, unless the
@@ -338,11 +339,13 @@ const mine: Layer.Layer<Solver.Solver> = Layout.layerEngine(Layout.engine({ name
 
 **Drawings under ELK change.** A group has its padding and its caption's room. A line that ELK gives no way (in a tree, a
 stress layout or a grid) is drawn all the same, and one that ends at a group with a side asked for no longer fails the whole
-drawing: ELK brings it to the group by the side it likes, and that is said. A line's label has room between the parts, and
-ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block
-or a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than
-`Port`, `Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one
-part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.
+drawing: ELK brings it to the group by the side it likes, and that is said. Nor does a line between a part and a group round
+it, which ELK takes in no layout but a layered one: it goes straight to the near border. A line's label has room between the
+parts, and ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block or
+a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than `Port`,
+`Size` and `Nudge`, a `Port` whose side a line does not take, and a line asked to be longer than its ends need. Among 836
+drawings of all types, those with one part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28
+to none.
 
 ### Mermaid
 
@@ -364,7 +367,11 @@ says what the text does not keep:
   left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
 
-A form is a list of statements, so what `kit/Mermaid` had for patterns, states and writers is said by them:
+A form is a list of statements. Tell it what they write, or front matter says it a second time: `titled: true` with
+`meta("line")`, `directed: true` with `heading` or `direction`, and `styled` with what `styles` is given. Without `styled`, a
+model that is written and read has each look rule twice.
+
+What `kit/Mermaid` had for patterns, states and writers is said by statements:
 
 | 3.0 `kit/Mermaid`                                                                                                 | 4.0                                                                                                                 |
 | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -484,6 +491,9 @@ const after = {
   ends 40 to the right and 20 down. Clips replace in turn too, as before: `Motion.animate` writes `composite: "replace"`
   into its step unless told. An `Animate` in a stored spec of 3.0 did the same with no `composite`, so write
   `composite: "replace"` into its step.
+- **An animation that replaces another** (each clip of `Motion.animate`, unless told) goes on from where that one has the mark
+  by then, and ends where it did. It started from how the mark is drawn, so a turn to 90 degrees and then one to 120 jumped
+  back to 0 first. To start from there, say so: `[{ at: 0, pose: {} }, { pose: { rotate: 120 } }]`.
 - **A step placed `At` a time inside a `Parallel` or a `Sequence`** counts from the start of that group. It counted from the
   start of the timeline.
 - **`Motion.windows` and a player's `Started`** have an entry for each step, those inside a group too, under
@@ -497,6 +507,8 @@ const after = {
   (`easing`, `offsetMs`). 3.0 left such a key out, and the step played without it. The agent's `animate` refuses it too.
 - **A selection in a spec** (`targets: { role: "node" }`) picks marks by `ids`, `role`, `class` and `collection`, one of them
   at least. `where` and `type` need a model, which a timeline's scenes have not, so a step's selection has neither key.
+- **`Motion.along` by a part's key** moves all of the part, as the other clips do. Where the part's key is also the id of
+  one of its marks, as a node's box has it, that mark went alone and left its label behind.
 - **More mistakes are said** in a timeline of steps: two that overwrite each other, a label or a word that nothing has.
 - Under less motion a moving target's group keeps the id it has in the full form.
 

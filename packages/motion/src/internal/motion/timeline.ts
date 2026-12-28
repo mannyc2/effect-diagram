@@ -5,7 +5,6 @@
  */
 import * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Camera from "@effect-diagram/scene/Camera"
-import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Units from "@effect-diagram/scene/Units"
@@ -19,13 +18,14 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { framed, intoOf, mapped, shoot, type View, whole, zoomOf } from "./camera.ts"
+import { framed, intoOf, mapped, midway, shoot, type View, whole, zoomOf } from "./camera.ts"
 import { clamp01, curveOf, nonNeg } from "./curve.ts"
 import { overlapping, place, type Plan, type Spot, type Window } from "./place.ts"
 import {
   BUILTIN,
   emphasis,
   entrance,
+  heldIn,
   HIGHLIGHT_DIM,
   KEYFRAME_CHANNELS,
   type KeyframeChannel,
@@ -38,7 +38,6 @@ import {
 import { frameTime } from "./signal.ts"
 import type * as Motion from "./step.ts"
 import {
-  answers,
   copyId,
   type Drawn,
   freshCopyId,
@@ -53,9 +52,11 @@ import {
 import {
   byTurn,
   countWhile,
+  middleOf,
   type Named,
   namedIn,
   picker,
+  sentTo,
   touched,
   type Vis,
   visible,
@@ -101,10 +102,11 @@ interface Anim extends Window {
   readonly _tag: "Anim"
   readonly name: string
   readonly id: string
-  readonly at: (x: number) => State
+  /** How it is at a share of its window, going on `from` how the ones it cuts have it. */
+  readonly at: (x: number, from: () => State) => State
   readonly hold: boolean
-  /** When its step plays, all its targets' turns: the step's own spot, so one for each step. */
-  readonly during: Window
+  /** Its step, by its spot's id. */
+  readonly by: string
   /** Whether it replaces what it writes, as far as its step says. */
   readonly replaces: boolean
   /** Whether its step leaves that unsaid: it then replaces only what plays at the same time. */
@@ -127,10 +129,10 @@ interface Over extends Window {
   readonly reduced: (t: number) => Drawn
 }
 
-/** Marks sent along a path: where each is centred, by the share of the way. */
+/** A target sent along a path: where its middle is, by the share of the way. */
 interface Sent extends Window {
   readonly _tag: "Sent"
-  readonly names: ReadonlyArray<string>
+  readonly name: string
   readonly at: (x: number) => Scene.Point
 }
 
@@ -154,8 +156,10 @@ const line = (id: string, outline: Scene.Outline, color: string | undefined, wid
 })
 
 /** The marks a step's names pick on a scene, by mark id, part or group. */
-const picked = (scene: Scene.Scene, names: ReadonlyArray<string>): ReadonlyArray<Scene.Mark> =>
-  Array.filter(scene.marks, (m) => Array.some(names, (name) => answers(m, name) || m.group === name))
+const picked = (scene: Scene.Scene, names: ReadonlyArray<string>): ReadonlyArray<Scene.Mark> => {
+  const picks = Array.map(names, (name) => picker(scene, name))
+  return Array.filter(scene.marks, (m) => Array.some(picks, (picksOne) => picksOne(m)))
+}
 
 /** A flash along each target's outline: at `x` of the way, its head `width` of the outline ahead of its tail. */
 const flashOf = (step: Of<"PassingFlash">, { id, names }: Spot, scene: Scene.Scene): Over["at"] => {
@@ -193,13 +197,11 @@ const circleOf = (step: Of<"Circumscribe">, { id, names }: Spot, scene: Scene.Sc
   }
 }
 
-/** The path a step sends marks along, through points and marks of a scene by name or along an outline, if it has one. */
+/** The path a step sends its targets along, through points and what a scene draws by name or along an outline, if any. */
 const wayOf = ({ from = 0, through, to = 1 }: Of<"Along">, scene: Scene.Scene): Sent["at"] | undefined => {
-  const stops = "contours" in through ? [] : Array.flatMap(through, (name) => {
-    const marks = Array.filter(scene.marks, (m) => answers(m, name))
-    const p = scene.points[name] ?? (marks.length === 0 ? undefined : Geometry.center(Scene.bounds(marks)))
-    return p === undefined ? [] : [p]
-  })
+  const stops = "contours" in through
+    ? []
+    : Array.flatMap(through, (name) => Array.fromNullishOr(scene.points[name] ?? middleOf(scene, name)))
   const whole = "contours" in through ? through : Scene.polyline(stops)
   if (stops.length === 0 && Array.every(whole.contours, (c) => c.points.length < 2)) return undefined
   const outline = from === 0 && to === 1 ? whole : Scene.trim(whole, Math.min(from, to), Math.max(from, to))
@@ -240,7 +242,7 @@ const actsOf = (
     const stress = (preset: Motion.EmphasisName, duration: number, amount: number) => {
       const f = emphasis(preset, nonNeg(duration, 0), amount)
       const at = (x: number) => ({ ...REST, pose: f(x).pose })
-      const how = { at, hold: false, during: spot, replaces: false, unsaid: false, cuts: [] }
+      const how = { at, hold: false, by: spot.id, replaces: false, unsaid: false, cuts: [] }
       const posed = each((name, w) => Anim({ ...w, ...how, name, id: idOf(name, w.start) }))
       return preset === "highlight" ? [...posed, Dim({ start, end, names, at: (x) => f(x).dim })] : posed
     }
@@ -260,7 +262,7 @@ const actsOf = (
         const own = replaces || overwrite === "auto" ? keyframeChannels(frames) : []
         const cuts = overwrite === "all" ? KEYFRAME_CHANNELS : own
         const unsaid = composite === undefined && overwrite === "none"
-        const how = { hold: true, during: spot, replaces, unsaid, cuts }
+        const how = { hold: true, by: spot.id, replaces, unsaid, cuts }
         return each((name, w) => {
           const at = keyframes(frames, w.end - w.start, curve)
           return Anim({ ...w, ...how, name, id: idOf(name, w.start), at })
@@ -275,7 +277,7 @@ const actsOf = (
       Overlay: ({ at, reduced = at }) => over(at, reduced),
       Along: (step) => {
         const at = wayOf(step, sceneAt(start))
-        return at === undefined ? [] : [Sent({ start, end, names, at })]
+        return at === undefined ? [] : each((name, w) => Sent({ ...w, name, at }))
       }
     })
   })
@@ -291,7 +293,9 @@ const lessened = (fade: number): (act: Act) => ReadonlyArray<Act> =>
         ? [{ ...v, end: v.start + Math.min(fade, dur), entrance: entrance(BUILTIN.fade, dur, 0, undefined) }]
         : [{ ...v, entrance: { ...v.entrance, draw: false } }]
     },
-    Anim: (a) => (a.hold ? [{ ...a, at: (x: number) => ({ ...a.at(1), opacity: a.at(x).opacity }) }] : []),
+    Anim: (a) => (a.hold
+      ? [{ ...a, at: (x: number, from: () => State) => ({ ...a.at(1, from), opacity: a.at(x, from).opacity }) }]
+      : []),
     Dim: (d) => [d],
     Over: (o) => [{ ...o, at: o.reduced }],
     Sent: (s) => [atOnce(s)]
@@ -299,8 +303,8 @@ const lessened = (fade: number): (act: Act) => ReadonlyArray<Act> =>
 
 // ── A frame's layers ────────────────────────────────────────────────────────────────────────────────
 
-/** What one layer of a frame makes of a scene at a time. */
-type Layer = (scene: Scene.Scene, time: number) => Scene.Scene
+/** What one layer of a frame makes of a scene at a time; `drawn` is the one that shows then, before any layer. */
+type Layer = (scene: Scene.Scene, time: number, drawn: Scene.Scene) => Scene.Scene
 
 /**
  * The channels an animation loses to a later one of its target: those the later one cuts. One whose step does not say
@@ -308,27 +312,47 @@ type Layer = (scene: Scene.Scene, time: number) => Scene.Scene
  * and adds to what is over: two moves in turn go on from each other.
  */
 const cutBy = (later: Anim, a: Anim): ReadonlyArray<KeyframeChannel> => {
-  const told = a.replaces && a.during !== later.during && overlapping(a.during, later.during)
+  const told = a.replaces && a.by !== later.by && overlapping(a, later)
   return later.unsaid && !told ? [] : later.cuts
 }
 
-/** How each animation holds its target at a time, less the channels a later one of that target cuts. */
-const movedAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyArray<Wrap> => {
-  const on = Array.filter(anims, (a) => a.start <= time && (a.hold || time < a.end))
-  const after = new Map<string, ReadonlyArray<Anim>>()
-  const lastFirst = Array.map(Array.reverse(on), (a): Wrap => {
-    const later = after.get(a.name) ?? []
-    after.set(a.name, [...later, a])
-    const cut = Array.flatMap(later, (b) => cutBy(b, a))
-    return { name: a.name, id: a.id, state: { ...a.at(share(a, time)), ...Struct.pick(REST, cut) } }
-  })
-  return Array.reverse(lastFirst)
+/** Whether an animation leaves its target as it is drawn. */
+const resting = (state: State): boolean => Array.every(KEYFRAME_CHANNELS, (c) => state[c] === REST[c])
+
+/**
+ * How each animation that plays or holds at a time, of those in order of start, has its target: less the channels a
+ * later one of that target cuts. That one goes on from what it cuts, as it is at that very time, so a frame needs no
+ * other frame. One that has lost all it wrote is past, so many moves in turn cost what one does.
+ */
+const statesAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyMap<Anim, State> => {
+  const states = new Map<Anim, State>()
+  const going = new Map<string, ReadonlyArray<Anim>>()
+  for (const b of anims) {
+    if (b.start > time || (!b.hold && time >= b.end)) continue
+    const on: Array<Anim> = []
+    const lost: Array<State> = []
+    for (const a of going.get(b.name) ?? []) {
+      const cut = cutBy(b, a)
+      const was = states.get(a) ?? REST
+      const now = cut.length === 0 ? was : { ...was, ...Struct.pick(REST, cut) }
+      if (now !== was) {
+        lost.push({ ...REST, ...Struct.pick(was, cut) })
+        states.set(a, now)
+      }
+      if (!resting(now)) on.push(a)
+    }
+    on.push(b)
+    going.set(b.name, on)
+    states.set(b, b.at(share(b, time), () => Array.reduce(lost, REST, (inner, outer) => heldIn(outer, inner))))
+  }
+  return states
 }
 
 /** Reveals and hides, then what moves held in groups made for it, then dimming. */
 const acting = (acts: ReadonlyArray<Act>): Layer => {
   const vis = Array.filter(acts, isAct("Vis"))
   const anims = Array.filter(acts, isAct("Anim"))
+  const inTime = Array.copy(anims).sort(byStart)
   const dims = Array.filter(acts, isAct("Dim"))
   const byName = Record.toEntries(Array.groupBy(Array.copy(vis).sort(byTurn), (v) => v.name))
   const turns = new Map<string, ReadonlyArray<Vis>>(byName)
@@ -349,7 +373,11 @@ const acting = (acts: ReadonlyArray<Act>): Layer => {
     if (time >= until && anims.length === 0 && dims.length === 0) return scene
     const shown = time < until ? visible(scene, namedOf(scene), time) : { scene, wraps: [] }
     let out = shown.scene
-    const moved = movedAt(anims, time)
+    const states = statesAt(inTime, time)
+    const moved = Array.flatMap(anims, (a): ReadonlyArray<Wrap> => {
+      const state = states.get(a)
+      return state === undefined ? [] : [{ name: a.name, id: a.id, state }]
+    })
     for (const { name, state } of moved) {
       if (state.trim !== undefined) out = touched(out, picker(out, name), state.trim, 0)
     }
@@ -416,21 +444,14 @@ const drawing = (acts: ReadonlyArray<Act>): Layer => {
     )
 }
 
-/** Each mark sent along a path centred where it is by now, where it arrived after. */
+/** Each target sent along a path where it is by now, where it arrived after: of its ways, on the last to start. */
 const sending = (acts: ReadonlyArray<Act>): Layer => {
   const sent = Array.filter(acts, isAct("Sent")).sort(byStart)
-  return (scene, time) =>
-    Array.reduce(Array.filter(sent, (s) => s.start <= time), scene, (now, s) => {
-      const point = s.at(share(s, time))
-      return {
-        ...now,
-        marks: Array.map(now.marks, (m) => {
-          if (!s.names.includes(m.id)) return m
-          const c = Geometry.center(Scene.bounds([m]))
-          return Scene.move(m, { x: point.x - c.x, y: point.y - c.y })
-        })
-      }
-    })
+  return (scene, time, drawn) => {
+    const started = Array.filter(sent, (s) => s.start <= time)
+    const on = new Map(Array.map(started, (s) => [s.name, s] as const))
+    return Array.reduce(on.values(), scene, (now, s) => sentTo(now, drawn, s.name, s.at(share(s, time))))
+  }
 }
 
 // ── Shows and cameras ───────────────────────────────────────────────────────────────────────────────
@@ -478,6 +499,7 @@ interface Shot extends Window {
   readonly to: View
   /** Where it goes in a scene as drawn: `to`, or for a camera that follows, where its targets are now. */
   readonly aim: (scene: Scene.Scene) => View
+  readonly follows: boolean
   readonly ease: (x: number) => number
   readonly flight: Camera.InterpolateOptions | undefined
   /** What it zooms in on past home (spec 03 §5), if it does: a view on its way home, what the one before did. */
@@ -518,20 +540,29 @@ const shotsOf = (
   spots: ReadonlyArray<Spot>,
   shows: ReadonlyArray<Shown>,
   settled: Score["settled"],
+  drawnAt: (time: number) => Scene.Scene,
   into: Box | undefined
 ): ReadonlyArray<Shot> => {
   const still = (scene: Scene.Scene): View => ({ box: into ?? whole(scene), rotate: 0, minZoom: 0, maxZoom: Infinity })
+  /** Where a shot has the view as another takes it over: on its way, or where it went. */
+  const left = (shot: Shot, time: number): View => {
+    const to = shot.follows ? shot.aim(drawnAt(time)) : shot.to
+    const p = share(shot, time)
+    return p === 1 ? to : midway(shot.from, to, shot.ease(p), into ?? whole(settled(time).scene), shot.flight)
+  }
   const film = (spot: Spot<Of<"Camera">>) => (before: Shot | undefined): Shot => {
     const { end, names, start, step } = spot
     const { home, scene } = settled(start)
     const to = viewOf(spot, scene, home)
+    const follows = step.follow === true
     return {
       start,
       end,
       home: false,
-      from: before === undefined || before.home ? still(scene) : before.to,
+      from: before === undefined || before.home ? still(scene) : left(before, start),
       to,
-      aim: step.follow === true ? (now) => viewOf(spot, now, home) : () => to,
+      aim: follows ? (now) => viewOf(spot, now, home) : () => to,
+      follows,
       ease: curveOf(step.curve, end - start),
       flight: step.mode === undefined ? undefined : { mode: step.mode, rho: step.rho },
       subject: anyIn(scene, names) && zoomOf(to, into, scene) > 1 ? names : undefined
@@ -542,9 +573,10 @@ const shotsOf = (
       start,
       end,
       home: true,
-      from: before.to,
+      from: left(before, start),
       to: still(scene),
       aim: still,
+      follows: false,
       ease: (x) => x,
       flight: undefined,
       subject: before.subject
@@ -610,14 +642,18 @@ const score = (
   }
   const full = actsOf(spots, options, (time) => settled(time).scene)
   const acts = fade === undefined ? full : Array.flatMap(full, lessened(fade))
-  const into = intoOf(frame)
-  const moves = shotsOf(spots, shows, settled, into)
-  const shots = fade === undefined ? moves : Array.map(moves, atOnce)
+  const through = (layers: ReadonlyArray<Layer>) => (asked: number) => {
+    const time = globalThis.Number.isNaN(asked) ? 0 : asked
+    const drawn = showing(time)
+    return Array.reduce(layers, drawn, (scene, layer) => layer(scene, time, drawn))
+  }
   const act = acting(acts)
+  const draw = drawing(acts)
   const send = sending(acts)
+  const into = intoOf(frame)
+  const moves = shotsOf(spots, shows, settled, through([act, draw, send]), into)
+  const shots = fade === undefined ? moves : Array.map(moves, atOnce)
   const film = filming(shots, into)
-  const through = (layers: ReadonlyArray<Layer>) => (time: number) =>
-    Array.reduce(layers, showing(time), (scene, layer) => layer(scene, time))
   // What its frames need: each shown scene, each camera's framing where it starts and where it rests (its zoom's
   // ends, so a picture is kept at the most pixels a camera shows it), and the scenes its overlays say they draw.
   const manifest = (): Scene.Manifest => {
@@ -641,7 +677,7 @@ const score = (
       const shot = startedBy(shots, time)
       return shot?.home === true && share(shot, time) === 1 ? undefined : shot?.subject
     },
-    sample: through([act, drawing(acts), send, film]),
+    sample: through([act, draw, send, film]),
     manifest
   }
 }
@@ -744,16 +780,17 @@ export const extended = (
 
 /**
  * A timeline as one step, named `timeline`: the steps of one written as a whole as they are written, those of one built
- * a step at a time where they play in it.
+ * a step at a time where they play in it, with its labels.
  */
 export const stepOf = (tl: Motion.Timeline): Motion.Step => {
   const own = implOf(tl)
   if (own.whole) return asOne(own.steps, "timeline")
-  const leaves = Array.filter(own.score.spots, ({ step }) => !isGroup(step))
-  return asOne(
-    Array.map(leaves, ({ start, step }): Motion.Step => ({ ...step, start: { _tag: "At", time: start } })),
-    "timeline"
-  )
+  const { labels, spots } = own.score
+  const leaves = Array.filter(spots, ({ step }) => !isGroup(step))
+  return asOne([
+    ...Array.map([...labels], ([name, time]): Motion.Step => ({ _tag: "Label", name, start: { _tag: "At", time } })),
+    ...Array.map(leaves, ({ start, step }): Motion.Step => ({ ...step, start: { _tag: "At", time: start } }))
+  ], "timeline")
 }
 
 /** The timeline for less motion: its moves cuts, or fades of `fade` ms (`FADE` unless given). */

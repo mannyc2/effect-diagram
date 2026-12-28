@@ -169,10 +169,11 @@ describe("a Gap", () => {
 })
 
 describe("an Order", () => {
+  // By value it is c, b, a, and by label b, c, a.
   const list = [
     { part: "items/a", label: "pear", value: 2 },
-    { part: "items/b", label: "Apple", value: 9 },
-    { part: "items/c", label: "fig", value: 5 }
+    { part: "items/b", label: "Apple", value: 5 },
+    { part: "items/c", label: "fig", value: 9 }
   ]
   const ordered = (...rules: Rules) =>
     Array.map(sheet(model, { honors: ["Order"], rules }).order(list), (a) => String.takeRight(a.part, 1))
@@ -182,13 +183,11 @@ describe("an Order", () => {
   })
 
   it("sorts by value, the largest first", () => {
-    expect(ordered({ _tag: "Order", targets: ["a"], by: "value" })).toEqual(["b", "c", "a"])
+    expect(ordered({ _tag: "Order", targets: ["a"], by: "value" })).toEqual(["c", "b", "a"])
   })
 
   it("sorts by label as a reader would", () => {
     expect(ordered({ _tag: "Order", targets: ["a"], by: "label" })).toEqual(["b", "c", "a"])
-    expect(ordered({ _tag: "Order", targets: ["a"], by: "label" }, { _tag: "Order", targets: ["a"], by: "value" }))
-      .toEqual(["b", "c", "a"])
   })
 
   it("puts those it names first, as it names them, and the rest after as they were", () => {
@@ -196,11 +195,16 @@ describe("an Order", () => {
     expect(ordered({ _tag: "Order", targets: ["c", "b"] })).toEqual(["c", "b", "a"])
   })
 
+  it("is over the one before it", () => {
+    expect(ordered({ _tag: "Order", targets: ["a"], by: "label" }, { _tag: "Order", targets: ["a"], by: "value" }))
+      .toEqual(["c", "b", "a"])
+  })
+
   it("follows the one before it", () => {
     expect(ordered({ _tag: "Order", targets: ["a"], by: "value" }, { _tag: "Order", targets: ["a"] })).toEqual([
       "a",
-      "b",
-      "c"
+      "c",
+      "b"
     ])
   })
 })

@@ -23,6 +23,9 @@
  * (`adapter.state.value.model`) is a `BoardPlugin<Stage.ViewAdapter<M>>`, over a board of that model or a stage of that
  * state.
  *
+ * A page's CSS or a test finds what is drawn by the mark's id, in `data-mark`, as in an `Svg` file; `data-part` is
+ * `PartsView`'s.
+ *
  * A stage's view is the board's: its drawing, its hands and keys, its camera and its live region. On a stage the part
  * the keys are on has a ring and nothing fades, as a stage has no selection. A stage keeps its own width: it is not laid
  * out again for its box.

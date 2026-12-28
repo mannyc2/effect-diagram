@@ -49,6 +49,3 @@ export const register = (types: ReadonlyArray<Served>): Layer.Layer<never> =>
       return [...Array.filter(outer, (t) => !names.has(typeOf(t).name)), ...types]
     })
   )
-
-/** `register` by its first name. */
-export const types: (types: ReadonlyArray<Served>) => Layer.Layer<never> = register

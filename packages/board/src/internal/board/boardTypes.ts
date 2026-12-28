@@ -213,7 +213,8 @@ export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
   ) => Effect.Effect<number, Problem.DiagramError>
   /** An input, handled after those before it: never dropped, never blocks. */
   readonly input: (event: Input) => Effect.Effect<void>
-  readonly select: (ids: ReadonlyArray<string>) => Effect.Effect<void>
+  /** Chooses parts, by their keys (`"nodes/api"`, not `"api"`); none with `[]`. */
+  readonly select: (parts: ReadonlyArray<string>) => Effect.Effect<void>
   /**
    * The box changed: re-forms for the new width, each card at least as big as the page measured it (by part key);
    * a newer size interrupts the stale layout.

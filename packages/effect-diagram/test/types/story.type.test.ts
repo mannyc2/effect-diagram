@@ -32,12 +32,12 @@ describe("a story, used wrongly", () => {
     expect(Story.isStory(wrong)).toBe(true)
   })
 
-  it("S3: stepAt's optic reaches into the story's own model", () => {
+  it("S3: a step's optic reaches into the story's own model", () => {
     const story = Story.make(Toy, example)
     const at = Toy.at("nodes", "draft")
-    expect(Story.isStory(Story.stepAt(story, "x", at, (n) => ({ ...n, label: "Sketch" })))).toBe(true)
-    // @ts-expect-error TS2769 the node's label is a string, not a number
-    const wrong = Story.stepAt(story, "x", at, (n) => ({ ...n, label: 1 }))
+    expect(Story.isStory(Story.step(story, "x", at.modify((n) => ({ ...n, label: "Sketch" }))))).toBe(true)
+    // @ts-expect-error TS2322 the node's label is a string, not a number
+    const wrong = Story.step(story, "x", at.modify((n) => ({ ...n, label: 1 })))
     expect(Story.isStory(wrong)).toBe(true)
   })
 

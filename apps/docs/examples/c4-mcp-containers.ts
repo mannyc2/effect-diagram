@@ -26,7 +26,7 @@ export default Example.make({
     Container_Boundary(serve, "Serving") {
       Container(server, "MCP server", "Agent.mcpStdio", "Serves guide, check, draw and edit; diff and moves on --verbs")
       Container(verbs, "Verbs", "Agent.Verbs, an RpcGroup", "Two Schemas each; problems are data, never tool errors")
-      Container(types, "Types", "Diagram.types", "The 33 types served")
+      Container(types, "Types", "Diagram.Types", "The 33 types served")
     }
     Container_Boundary(needs, "What every verb needs, which the bin provides") {
       ContainerDb(refs, "Refs", "Agent.refs, in memory", "Diagrams by ref; past 64, the least recently used goes")

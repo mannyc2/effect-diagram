@@ -494,8 +494,9 @@ export const ClipTypeId = "~effect-diagram/motion/Clip" as const
 export type ClipTypeId = typeof ClipTypeId
 export const TimelineTypeId = "~effect-diagram/motion/Timeline" as const
 export type TimelineTypeId = typeof TimelineTypeId
-export const PlayerTypeId = "~effect-diagram/motion/Player" as const
-export type PlayerTypeId = typeof PlayerTypeId
+/** `Player.TypeId`. */
+export const TypeId = "~effect-diagram/motion/Player" as const
+export type TypeId = typeof TypeId
 
 /** Universal target selector across `Visual`, `Diagram`, and raw `Scene` ids. */
 export type Target =
@@ -852,7 +853,7 @@ export type PlayerEvent =
 
 /** Scoped, multi-subscriber live animation player with per-channel $C^1$ velocity `interrupt` (`Spec 03 §3.6`). */
 export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
-  readonly [PlayerTypeId]: PlayerTypeId
+  readonly [TypeId]: TypeId
   readonly state: SubscriptionRef.SubscriptionRef<PlaybackState>
   readonly frames: Stream.Stream<Scene.Scene>
   readonly events: Stream.Stream<PlayerEvent>
@@ -956,7 +957,7 @@ stays a failure until it is built or the user strikes it.
 | `motion/Motion` | `Curve`, `PosePreset`, `Preset`, `PresetName`, `Stagger`, `Start`, `Step`, `TimelineOptions`, `parallel`, `sequence`, `timeline` | Named in the sheets outside the blocks      |
 | `motion/Motion` | `KeyframeSpec`, `Spec`, `StaggerOptions`, `fromSpec`, `windows`                                                                  | In no sheet: as built (M0–M5), not reviewed |
 | `motion/Motion` | `StepSpec`                                                                                                                       | One language for timelines                  |
-| `motion/Player` | `TypeId`, `make`                                                                                                                 | Named in the sheets outside the blocks      |
+| `motion/Player` | `make`                                                                                                                           | Named in the sheets outside the blocks      |
 | `motion/Player` | `isPlayer`                                                                                                                       | In no sheet: as built (M0–M5), not reviewed |
 | `motion/Signal` | `Extrapolate`                                                                                                                    | Named in the sheets outside the blocks      |
 | `motion/Signal` | `CurveInput`                                                                                                                     | In no sheet: as built (M0–M5), not reviewed |

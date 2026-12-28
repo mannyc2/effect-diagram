@@ -77,7 +77,6 @@ describe("Drag holds to contract C2", () => {
     expectTypeOf(Drag.withFloating).toEqualTypeOf<typeof Contract.withFloating>()
     expectTypeOf(Drag.withSnapRadius).toEqualTypeOf<typeof Contract.withSnapRadius>()
     expectTypeOf(Drag.onDrop).toEqualTypeOf<typeof Contract.onDrop>()
-    expectTypeOf(Drag.onDropModel).toEqualTypeOf<typeof Contract.onDropModel>()
     expectTypeOf(Drag.during).toEqualTypeOf<typeof Contract.during>()
     expectTypeOf(Drag.withDropTransition).toEqualTypeOf<typeof Contract.withDropTransition>()
     expectTypeOf(Drag.withBranchTransition).toEqualTypeOf<typeof Contract.withBranchTransition>()

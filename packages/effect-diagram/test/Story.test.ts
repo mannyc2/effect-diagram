@@ -93,9 +93,9 @@ describe("Story", () => {
       expect((yield* Story.compile(back)).problems).toEqual(expect.arrayContaining([...said]))
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it("stepAt changes one part of the step before", () => {
+  it("step changes one part of the step before by its optic", () => {
     const s = Story.make(Toy, example).pipe(
-      Story.stepAt("relabel", Toy.at("nodes", "draft"), (n) => ({ ...n, label: "Sketch" }))
+      Story.step("relabel", Toy.at("nodes", "draft").modify((n) => ({ ...n, label: "Sketch" })))
     )
     const e = Option.getOrThrow(Story.entry(s, "relabel"))
     expect(e.model.nodes[0]?.label).toBe("Sketch")

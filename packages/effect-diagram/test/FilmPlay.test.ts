@@ -219,7 +219,7 @@ layer(Page.layerOf(page))("A film played as a timeline", (it) => {
           onSome: (m) => Scene.effectiveOpacity(s, m)
         })
       const where = (s: Scene.Scene | undefined, id: string) =>
-        s === undefined ? undefined : Scene.extent(Scene.filter(s, (m) => m.id === id))
+        s === undefined ? undefined : Scene.boundsOf(Scene.filter(s, (m) => m.id === id))
       // On the word's frame the dot has landed, and the title's reveal starts: hidden until then, showing after.
       const landing = where(yield* line.scene(1000), "dot")
       expect(where(on, "dot/dot")).toEqual(landing)

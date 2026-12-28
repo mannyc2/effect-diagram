@@ -303,11 +303,6 @@ export declare const onDrop: {
   <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A>
 }
-/** Why only where actions are states (the sheet allowed any `A`): mapping states is meaningless when a drop commits A. */
-export declare const onDropModel: {
-  <S>(f: (next: S, prev: S) => S): (self: Spec<S, S>) => Spec<S, S>
-  <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S>
-}
 export declare const during: {
   <S, A>(f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): (self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): Spec<S, A>

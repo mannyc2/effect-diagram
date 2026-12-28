@@ -5,12 +5,12 @@
  *
  * The scene is 400 × 200, checked for text under 11 px and against a safe area of 20..380 × 10..190.
  */
-import { describe, expect, it, layer } from "@effect/vitest"
 import * as Film from "@effect-diagram/motion/Film"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Page from "@effect-diagram/motion/Page"
 import * as Position from "@effect-diagram/motion/Position"
 import * as Scene from "@effect-diagram/scene/Scene"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Rational from "effect/Rational"

@@ -2,13 +2,13 @@
  * Motion's signals and camera at their edges: a curved signal carried on (`extend`), a loop of a loop, and a flight
  * between zooms a ten-thousandth to ten thousand times apart, against van Wijk and Nuij's closed form.
  */
-import { describe, expect, it } from "@effect/vitest"
-import * as Camera from "@effect-diagram/scene/Camera"
 import * as Curve from "@effect-diagram/morph/Curve"
 import * as Motion from "@effect-diagram/motion/Motion"
-import * as Scene from "@effect-diagram/scene/Scene"
 import * as Signal from "@effect-diagram/motion/Signal"
+import * as Camera from "@effect-diagram/scene/Camera"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Units from "@effect-diagram/scene/Units"
+import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 
 const carried = <A>(s: Signal.Signal<A>): Signal.Signal<A> => Signal.extrapolate(s, { left: "extend", right: "extend" })

@@ -4,12 +4,12 @@
  * it fits any key's. A flight fitted into less room flies flatter, down to no clearance, and past that the moment is
  * late; its top is a moment of the line that a layer's key lands on.
  */
-import { describe, expect, it, layer } from "@effect/vitest"
 import * as Manner from "@effect-diagram/motion/Manner"
 import * as Mix from "@effect-diagram/motion/Mix"
 import * as Move from "@effect-diagram/motion/Move"
 import * as Page from "@effect-diagram/motion/Page"
 import * as Script from "@effect-diagram/motion/Script"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"

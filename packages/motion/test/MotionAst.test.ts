@@ -2,19 +2,18 @@
  * The clip AST (cleanup W3): a timeline built clip by clip compiles once, when first read; a clip spec is the node it
  * describes, so a decoded spec draws what the constructors draw; and overlapping writes name their typed channels.
  */
-import { describe, expect, it } from "@effect/vitest"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Position from "@effect-diagram/motion/Position"
-import * as Scene from "@effect-diagram/scene/Scene"
 import * as Signal from "@effect-diagram/motion/Signal"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
+import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
 import { isRect } from "./fixtures.ts"
 
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
@@ -585,12 +584,24 @@ describe("Typed channels and copy ids", () => {
     ])
   })
 
-  it("gives every copy one form, `<base>~<tag>`, the first free one when asked", () => {
-    expect([copyId("0:passingFlash", "flash0"), copyId("", "camera"), copyId("g", 2)]).toEqual([
-      "0:passingFlash~flash0",
-      "~camera",
-      "g~2"
+  it("gives every copy one form, `<base>~<tag>`, the first free one where some are taken", () => {
+    // What is drawn over has a group of the host's name, and the host has two of the names its copy would take.
+    const host: Scene.Scene = { ...two, groups: [{ id: "g" }, { id: "g~o1" }, { id: "g~o2" }] }
+    const over: Scene.Scene = {
+      ...Scene.empty(100, 40),
+      groups: [{ id: "g" }],
+      marks: [{ ...rect("dot", 5), group: "g" }]
+    }
+    const tl = Motion.empty.pipe(
+      Motion.add(Motion.show(host)),
+      Motion.add(Motion.overlay({ at: () => over, duration: 100 })),
+      Motion.add(Motion.passingFlash("a", { duration: 100 }), Position.withPrev())
+    )
+    expect(Array.map(tl.sample(50).marks, (m) => [m.id, m.group])).toEqual([
+      ["a", undefined],
+      ["b", undefined],
+      ["dot", "g~o3"],
+      ["2:passingFlash~flash0", undefined]
     ])
-    expect(freshCopyId("g", "o", new Set(["g~o1", "g~o2"]))).toBe("g~o3")
   })
 })

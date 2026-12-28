@@ -15,12 +15,12 @@
  * failing on the stage before, and on mutants planted in `stage.ts` for the check (not kept): a camera change that
  * moves no hover; the hover read through the camera before it moved.
  */
+import type * as Stage from "@effect-diagram/board/Stage"
 import { describe, expect, it } from "@effect/vitest"
-import type * as Stage from "effect-diagram/Stage"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { move, rejects, rewriting, stageOf, wheel } from "./kit.ts"
+import { move, rejects, rewriting, stageOf, wheel } from "../stage/kit.ts"
 
 /** The inputs' guards. */
 const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<Stage.Input>()

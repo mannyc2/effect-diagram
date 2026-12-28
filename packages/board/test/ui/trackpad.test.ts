@@ -20,12 +20,11 @@
  * the pinch's wheels without Control, which zoom at a plain wheel's 500 px per doubling, 1.058 in all; the notch as a
  * pinch of e at its point, an uncapped exp's zoom; and Command's wheels given to the board as Control's.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardView from "@effect-diagram/board/BoardView"
+import * as TestBoard from "@effect-diagram/board/ui/testing"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardView from "effect-diagram/BoardView"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
-import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -36,6 +35,7 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 import { TRACKPAD_PINCH } from "../stage/trackpad.ts"
 
 /** Whether an input is a wheel's. */

@@ -12,11 +12,10 @@
  * Planted for the check (not kept): the views sharing one set of pressed pointers, whose end waits for the
  * last view of the page to end, so the board stays Dragging under the view kept.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardView from "@effect-diagram/board/BoardView"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardView from "effect-diagram/BoardView"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -28,6 +27,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { Html } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>

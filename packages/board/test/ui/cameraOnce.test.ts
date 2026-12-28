@@ -17,12 +17,11 @@
  *   and below it, 36 px, and 8 px apart from the next: the drawing grows 44 px down with each, 172 to 216 to 260, and
  *   the camera follows it home, to its middle, 86 to 108 to 130 down, 234 across throughout.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardView from "@effect-diagram/board/BoardView"
+import * as TestBoard from "@effect-diagram/board/ui/testing"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardView from "effect-diagram/BoardView"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
-import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -32,6 +31,7 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 
 /** Whether the board's pointer hovers a part. */
 const isHover = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Hover")

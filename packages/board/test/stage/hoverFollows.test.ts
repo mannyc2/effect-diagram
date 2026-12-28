@@ -31,13 +31,13 @@
  * pointer's move hovering, or a pressed pointer's move taken for the mouse's (`pointers.ts`), the pressed pointer's; a
  * wheel whose point is not the mouse's, the wheel's; the mouse's cancel that keeps its point, the cancel's.
  */
+import type * as Stage from "@effect-diagram/board/Stage"
 import { describe, expect, it } from "@effect/vitest"
-import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { cancel, down, key, move, stageOf, wheel } from "./kit.ts"
+import { cancel, down, key, move, stageOf, wheel } from "../stage/kit.ts"
 
 type Slider = { readonly value: number }
 

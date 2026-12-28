@@ -8,11 +8,11 @@
  * Every check is also run on a planted mutant, the preset with that one service swapped for another, which it must
  * reject.
  */
+import * as A11y from "@effect-diagram/board/A11y"
+import * as Layers from "@effect-diagram/board/Layers"
+import * as FrameClock from "@effect-diagram/motion/FrameClock"
+import * as Preferences from "@effect-diagram/motion/Preferences"
 import { describe, expect, it, vi } from "@effect/vitest"
-import * as A11y from "effect-diagram/A11y"
-import * as FrameClock from "effect-diagram/FrameClock"
-import * as Layers from "effect-diagram/Layers"
-import * as Preferences from "effect-diagram/Preferences"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -22,7 +22,7 @@ import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import { rejects } from "./kit.ts"
+import { rejects } from "../stage/kit.ts"
 
 /** `effect`, waited for 2 s at most on the live clock: what never comes fails the check. */
 const within = <A, E, R>(effect: Effect.Effect<A, E, R>) => TestClock.withLive(Effect.timeout(effect, "2 seconds"))

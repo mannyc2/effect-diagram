@@ -28,12 +28,11 @@
  * taken for a pinch's, as before, the resting finger's (the mouse's press joins it, and its moves pinch); a mouse's
  * press never let go, the tap after it, ignored.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardView from "@effect-diagram/board/BoardView"
+import * as TestBoard from "@effect-diagram/board/ui/testing"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardView from "effect-diagram/BoardView"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
-import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -43,6 +42,7 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 
 /** Whether an event tells an edit. */
 const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")

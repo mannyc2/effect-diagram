@@ -18,12 +18,11 @@
  * `Refused`, version 0, the card in Todo, "Write the docs put back.". The words are what the board did, whatever the
  * last preview showed and whatever the browser fires after the release.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardView from "@effect-diagram/board/BoardView"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardView from "effect-diagram/BoardView"
-import * as Scene from "effect-diagram/Scene"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -37,6 +36,7 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 
 /** The events' guards. */
 const { $is: isEvent } = /*#__PURE__*/ Data.taggedEnum<Board.Event>()

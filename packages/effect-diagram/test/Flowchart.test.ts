@@ -338,6 +338,21 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       expect(widths).toMatchObject([{ width: 90 }, { width: 200 }, { width: 90 }])
     }))
 
+  it.effect("says an empty name of a rule in quotes and once, and holds drawTotal with it", () =>
+    Effect.gen(function*() {
+      const model = read("flowchart TB\n  review --> ship")
+      const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Nudge", targets: ["", "review", ""], dx: 1 }]
+      const ruled: Model = { ...model, layout: Struct.assign(model.layout ?? {}, { rules }) }
+      const { problems } = yield* draw(ruled)
+      expect(Array.filter(problems, (p) => String.startsWith(p.at, "/layout"))).toEqual([{
+        code: "dangling-ref",
+        severity: "warning",
+        at: "/layout/rules/0",
+        message: "the Nudge rule names \"\": no part here"
+      }])
+      yield* Testing.drawTotal(Flowchart, { models: [ruled] })
+    }))
+
   it.effect("says a rule it does not keep for the parts it names beside the name that is no part here", () =>
     Effect.gen(function*() {
       const model = read("flowchart TB\n  subgraph box\n    a\n  end\n  a --> b")

@@ -54,22 +54,6 @@ const isJsonIn = (u: unknown, inside: ReadonlyArray<unknown>): boolean => {
 /** A finite, acyclic JSON value as JsonPatch takes it; an object's undefined values count as absent keys. */
 export const isJson = (u: unknown): u is Schema.Json => isJsonIn(u, [])
 
-/**
- * A value with each object's keys that hold `undefined` left out, as JSON leaves them out; itself where there is none
- * to leave out, or where it holds itself.
- */
-export const written = (u: unknown, inside: ReadonlyArray<unknown> = []): unknown => {
-  if (inside.includes(u)) return u
-  const within = [...inside, u]
-  if (Array.isArray(u)) {
-    const next = Array.map(u, (v) => written(v, within))
-    return Array.some(next, (v, i) => v !== u[i]) ? next : u
-  }
-  if (!isRec(u)) return u
-  const next = Record.map(Record.filter(u, (v) => v !== undefined), (v) => written(v, within))
-  return Record.size(next) < Record.size(u) || Record.some(next, (v, key) => v !== u[key]) ? next : u
-}
-
 /** A value for a patch: itself when it is JSON, null for nothing, else its text (a bigint literal). */
 export const toJson = (u: unknown): Schema.Json => (isJson(u) ? u : u === undefined ? null : globalThis.String(u))
 
@@ -187,6 +171,22 @@ const child = (at: unknown, k: PropertyKey): unknown => {
 
 /** The value at a path of keys and indexes; undefined where the path leaves the model. */
 export const valueAt = (doc: unknown, path: PropPath): unknown => Array.reduce(path, doc, child)
+
+/**
+ * A model without the keys at these paths; an item of a list stays. Each list and record on the way is copied once,
+ * however many paths go through it, and what none goes through is kept as it is.
+ */
+export const unset = (doc: unknown, paths: ReadonlyArray<PropPath>): unknown => {
+  const under = Array.groupBy(paths, ([head]) => globalThis.String(head))
+  const at = (key: string | number) => Option.getOrElse(Record.get(under, `${key}`), () => [])
+  const inner = (v: unknown, key: string | number): unknown => {
+    const rest = Array.filter(Array.map(at(key), (path) => Array.drop(path, 1)), (path) => path.length > 0)
+    return rest.length === 0 ? v : unset(v, rest)
+  }
+  if (Array.isArray(doc)) return Array.map(doc, inner)
+  if (!isRec(doc)) return doc
+  return Record.map(Record.filter(doc, (_, key) => !Array.some(at(key), (path) => path.length === 1)), inner)
+}
 
 /** Whether every token that meets an array is a place in one: an index, or `-` for the end. */
 const placed = (doc: unknown, parts: ReadonlyArray<string>): boolean =>

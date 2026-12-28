@@ -10,6 +10,8 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as F from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as RegExp from "effect/RegExp"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
@@ -199,12 +201,14 @@ const STYLED: K.Styled = {
 const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> = {
   linear: "straight", step: "orthogonal", stepBefore: "orthogonal", stepAfter: "orthogonal"
 }
+/** The routes a curve's name stands for: any that is none of the table's is drawn curved. */
+const routesOf = (curve: string) => Option.getOrElse(Record.get(CURVES, curve), () => "curved" as const)
 const linkStyle: F.Statement = {
   line: { re: "linkStyle\\s+(\\S+)\\s+(?:interpolate\\s+(\\S+)\\s*)?(.*)" },
   read: ([names = "", curve, css = ""], cx) => {
     const set = K.styleOf(css, cx)
     if (names === "default" && curve !== undefined) {
-      cx.model["layout"] = { ...K.layoutOf(cx.model), routes: CURVES[curve] ?? "curved" }
+      cx.model["layout"] = { ...K.layoutOf(cx.model), routes: routesOf(curve) }
     } else if (curve !== undefined) cx.report(K.lossy(`the curve ${curve} of line ${names} is not kept`))
     for (const n of Struct.keys(set).length === 0 ? [] : String.split(names, ",")) {
       if (n !== "default" && cx.parts("edges")[globalThis.Number(n)] === undefined) {
@@ -293,8 +297,8 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
       curve: {
         read: (m, v, report) => {
           if (typeof v !== "string") return undefined
-          if (!(v in CURVES)) report(K.lossy(`the curve ${v} is drawn curved`))
-          return { ...m, layout: { ...K.layoutOf(m), routes: CURVES[v] ?? "curved" } }
+          if (!Record.has(CURVES, v)) report(K.lossy(`the curve ${v} is drawn curved`))
+          return { ...m, layout: { ...K.layoutOf(m), routes: routesOf(v) } }
         },
         write: (m) => {
           const { routes } = K.layoutOf(m)

@@ -232,6 +232,28 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
       })
   )
 
+  it.effect("narrow, names the lanes one under the other, each below every line of the name before it", () =>
+    Effect.gen(function*() {
+      const rows = [
+        ["ui", "CartUI"],
+        ["command", "AddItem"],
+        ["event", "Warehouse and inventory management, all regions.ItemAdded"],
+        ["event", "Billing.Invoiced"]
+      ] as const
+      const m: Model = { frames: Array.map(rows, ([kind, entity], i) => ({ id: `${i}`, kind, entity })) }
+      for (const width of [200, 260, 320]) {
+        const { scene, problems } = yield* draw(m, width)
+        const names = Array.filter(Array.filter(scene.marks, isText), (k) => /^lanes\/\d+\/name$/.test(k.id))
+        const [ui = 0, command = 0, warehouse = 0, billing = 0] = Array.map(names, (k) => k.lines.length)
+        expect([ui, billing, warehouse > 1]).toEqual([1, 1, true])
+        // A line is 16 px high, and the first card stands under the last name.
+        const y = (k: { readonly y: number }) => Math.round(k.y - (names[0]?.y ?? 0))
+        expect(Array.map(names, y)).toEqual([0, 16, 16 * (1 + command), 16 * (1 + command + warehouse)])
+        expect(y(box(scene, "frames/0#box"))).toBeGreaterThan(16 * (2 + command + warehouse))
+        expect(Array.filter(problems, (p) => p.code === "overlap")).toEqual([])
+      }
+    }))
+
   it.effect("sorts frames by an Order rule and reports a rule it does not honour", () =>
     Effect.gen(function*() {
       const m = inputs[0] ?? { frames: [] }

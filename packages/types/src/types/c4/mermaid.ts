@@ -9,6 +9,7 @@ import * as F from "@effect-diagram/grammar/Grammar"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { C4Diagram } from "./index.ts"
@@ -42,7 +43,7 @@ const args = (
   read: (to, [raw = ""], cx) => {
     const all = String.matchAll(raw, /\s*(?:"([^"]*)"\s*|\$(\w+)\s*=\s*"([^"]*)"\s*|([^,]*))(?:,|$)/g)
     Array.forEach([...all], ([, text, key, named, bare], i) => {
-      const name = key === undefined ? places[i] : NAMES[key] ?? key
+      const name = key === undefined ? places[i] : Option.getOrElse(Record.get(NAMES, key), () => key)
       const value = K.clean(text ?? named ?? bare ?? "")
       if (value === "") return
       if (name !== undefined && name !== "sprite" && [...places, ...keyed].includes(name)) to[name] = value

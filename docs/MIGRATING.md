@@ -30,6 +30,11 @@ library's own code.
 
 `Diagram.Ranged`, `Diagram.Widths` and `Diagram.Salvaged` are new types.
 
+`ReturnType` and `Parameters` read the last of a function's calls. For `Diagram.draw`, `drawTotal`, `drawUnknown`,
+`check`, `problems` and `salvage` and for `Board.make` that was the call with the diagram first, and is now the one that
+waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Name the type itself: `Diagram.Drawn`,
+`Diagram.Salvaged`, `Diagram.DrawOptions`, `Data.Checking`, `Board.Board` or `Board.Options`.
+
 ### What is drawn or written differently
 
 - **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every
@@ -54,7 +59,6 @@ library's own code.
   drops the `minWidth` before it, and a later `aspect` makes the height anew from the width. The last rule alone
   counted. To keep a drawing as it was, leave the others out.
 - **Lines round a part**: the ends on one side of a box spread about the middle of the side.
-  twice takes it once. Of two pins on one part, the last is taken and the other said to be unmet.
 - **A rule that names some parts and something that is none** says so, a `dangling-ref` warning with no fix: "the Size
   rule names reviw (did you mean review?): no part here". It is kept for the parts it names, as before, when it said
   nothing. What was said of a rule that is not kept for those (`unmet`, with its fix) is still said, beside it.
@@ -340,6 +344,8 @@ says what the text does not keep:
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
 - A `;` or a `%%` comment at a line's end is read as Mermaid reads it: it ends the line, and is no part of the last word.
+- An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
+  left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
 
 ### Boards and drags
@@ -475,8 +481,8 @@ yield * Testing.laws(Parcel)
 functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
 
 A run of `layoutHonest` or `reducedCuts` (both are in `Testing.laws`) that checked nothing fails, where it passed: no
-model drawn had two parts with ids in one frame, or no edit changed the drawing. The message says so. With few `runs`,
-draw more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
+model drawn had two parts in one frame, or no edit changed the drawing. The message says so. With few `runs`, draw
+more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
 
 A law takes the options it reads. `LawOptions` holds all of them, for `laws` and each law of a type's drawing; a law that
 reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a story's, most of `InteractionLaws`) takes
@@ -522,7 +528,7 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
   survive.
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
-  and `salvage` and `drawUnknown` removed the part that had it.
+  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
 - A word of many thousand letters took time by the square of its length.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning. Where two types know

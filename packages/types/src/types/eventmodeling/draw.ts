@@ -133,10 +133,11 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
   const lw = Array.reduce(names, 0, (most, n) => Math.max(most, n.width)) + 6 * g
   const after = (on: string) => ({ on, side: "after" as const })
   const ids = Array.map(cards, (c) => c.part)
-  const heads = Number.sumAll(Array.map(names, (n) => n.height))
+  // Narrow, where each name starts under the ones before it, and last where they all end.
+  const tops = Array.scan(names, 0, (y, n) => y + n.height)
   const at = narrow
     ? s.solve({ x: ["list"], y: ["lanes", ...ids], gap: { x: 0, y: 6 * g } }, [
-      { id: "lanes", x: after("list"), y: after("lanes"), width: lw, height: heads },
+      { id: "lanes", x: after("list"), y: after("lanes"), width: lw, height: Array.lastNonEmpty(tops) },
       ...Array.map(cards, (c) => ({
         id: c.part,
         x: after("list"),
@@ -165,7 +166,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
   const end = Array.reduce(boxes, 0, (most, [x, , w]) => Math.max(most, x + w))
   Array.forEach(names, (n, k) => {
     const [x, y, , h] = at(narrow ? "lanes" : lanes[k] ?? "")
-    if (narrow) return s.text(undefined, `lanes/${k}/name`, n, [left + k * step + 3 * g, y + k * n.height])
+    if (narrow) return s.text(undefined, `lanes/${k}/name`, n, [left + k * step + 3 * g, y + (tops[k] ?? 0)])
     const tall = Array.reduce(cards, h, (most, c, i) => (laneOf[i] === k ? Math.max(most, c.h) : most))
     const band: D.Box = [x - g, y - g, end + 2 * g, tall + 2 * g]
     s.under.rect(undefined, `lanes/${k}`, band, { fill: "subtle" }, { role: "lane", radius: m.radius.group })

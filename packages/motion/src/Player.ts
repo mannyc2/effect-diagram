@@ -93,8 +93,9 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   /** Adds a clip or a timeline after what is queued; a settled player plays on into it. */
   readonly append: (clip: Clip | Motion.Timeline) => Effect.Effect<void>
   /**
-   * Cuts in: what plays next starts from the scene on screen, each mark's velocity carried. `initialVelocity`, by mark
-   * id, sets it instead, per second: `[x, y, opacity, rotation, scale]`, then `[L, a, b]` of its fill.
+   * Cuts in: what plays next starts from the scene on screen, an animation from how the ones before have its target, each
+   * mark's velocity carried. `initialVelocity`, by mark id, sets it instead, per second: `[x, y, opacity, rotation,
+   * scale]`, then `[L, a, b]` of its fill.
    */
   readonly interrupt: (
     clip: Clip | Motion.Timeline,
@@ -229,16 +230,20 @@ export const make: (
       onSome: (p) => SubscriptionRef.get(p.reducedMotion)
     })
     const reducedOf = new WeakMap<Motion.Timeline, Motion.Timeline>()
-    const draw = (m: Model, reduced: boolean): Scene.Scene => {
-      if (reduced) {
-        const known = reducedOf.get(m.timeline)
-        const r = known ?? Timelines.reduced(m.timeline)
-        if (known === undefined) reducedOf.set(m.timeline, r)
-        return r.sample(m.timeMs)
-      }
-      const scene = m.timeline.sample(m.timeMs)
-      return m.carry === undefined ? scene : Carry.carried(scene, m.carry.velocity, m.timeMs, m.carry.settleMs)
+    const playedOf = ({ timeline }: Model, reduced: boolean): Motion.Timeline => {
+      if (!reduced) return timeline
+      const known = reducedOf.get(timeline)
+      const r = known ?? Timelines.reduced(timeline)
+      if (known === undefined) reducedOf.set(timeline, r)
+      return r
     }
+    /** A scene of the model's with the velocity its marks carry, which less motion leaves out. */
+    const carriedIn = (m: Model, scene: Scene.Scene, reduced: boolean): Scene.Scene =>
+      m.carry === undefined || reduced
+        ? scene
+        : Carry.carried(scene, m.carry.velocity, m.timeMs, m.carry.settleMs)
+    const draw = (m: Model, reduced: boolean): Scene.Scene =>
+      carriedIn(m, playedOf(m, reduced).sample(m.timeMs), reduced)
     /** Applies `f` to the model, `kind` what drew a frame. */
     const update = (f: (m: Model) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean], kind?: Meter.Kind) =>
       SynchronizedRef.updateEffect(model, (m) => {
@@ -340,12 +345,13 @@ export const make: (
                   )
                   : new Map<string, Carry.Channels>())
             )
+            const { cutAt, options: on } = Timelines.insideOf(playedOf(m, reduced))
+            const cut = cutAt(m.timeMs)
             const next: Model = {
-              timeline: Timelines.extended(
-                Timelines.empty,
-                [Clips.show(now).step, Clips.clipOf(more).step],
-                Timelines.insideOf(m.timeline).options
-              ),
+              timeline: Timelines.extended(Timelines.empty, [Clips.show(now).step, Clips.clipOf(more).step], {
+                ...on,
+                cut: { ...cut, scene: carriedIn(m, cut.scene, reduced) }
+              }),
               timeMs: 0,
               rate,
               status: "playing",

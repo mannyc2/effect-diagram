@@ -341,7 +341,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
   and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
 - Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
-  middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
+  middle of a sentence. The room a narrow graph makes for a label still counts a sentence as one word.
 - A word of many thousand letters took time by the square of its length.
 - A word too long for its line is no longer cut inside a letter with its accents, an emoji of several code points or a
   flag. Such an emoji (a family, one with a skin tone) is as wide as one, not as all it is made of, and marks over and

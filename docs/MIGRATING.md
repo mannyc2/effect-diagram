@@ -171,8 +171,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 - **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
   `Time.utc` is NaN past the dates JavaScript has.
 - **Chinese and Japanese text** breaks between any two characters and after an ideographic space, but not before a
-  closing mark or after an opening one, and takes no hyphen. Korean keeps its words whole. The room a chart or a narrow
-  graph makes for a label still counts a sentence as one word.
+  closing mark or after an opening one, and takes no hyphen. Korean keeps its words whole. The room a narrow graph
+  makes for a label still counts a sentence as one word.
 - **A look's own fonts** are the ones its words are measured in: its monospace one (`metrics.mono`), and both of a
   model's own `look`. Boxes round such words change their size. Only the label font of the look a draw is given was asked
   for, and words in any other were measured in the bundled face.

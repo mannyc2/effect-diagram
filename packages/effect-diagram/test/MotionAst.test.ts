@@ -10,6 +10,7 @@ import * as Signal from "effect-diagram/Signal"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Exit from "effect/Exit"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -19,10 +20,9 @@ import { isRect } from "./tags.ts"
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
 const strictly = Schema.decodeUnknownExit(Motion.SpecSchema, { onExcessProperty: "error" })
 const asField = Schema.decodeUnknownExit(Schema.Struct({ motion: Schema.optional(Motion.SpecSchema) }))
-const asText = Schema.decodeUnknownExit(Schema.fromJsonString(Motion.SpecSchema))
-/** As a request reads one, by itself. */
-const asJson = Schema.decodeUnknownExit(Schema.toCodecJson(Motion.SpecSchema))
-const written = Schema.encodeUnknownExit(Motion.SpecSchema)
+const fromText = Schema.decodeUnknownExit(Schema.fromJsonString(Motion.SpecSchema))
+const fromJson = Schema.decodeUnknownExit(Schema.toCodecJson(Motion.SpecSchema))
+const encodeSpec = Schema.encodeUnknownExit(Motion.SpecSchema)
 const rect = (id: string, x: number): Scene.Mark => ({ _tag: "Rect", id, role: "node", x, y: 0, width: 10, height: 10 })
 const two: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 0), rect("b", 40)] }
 
@@ -240,8 +240,9 @@ describe("A clip spec is its node", () => {
     const readers: ReadonlyArray<(spec: unknown) => Exit.Exit<unknown, unknown>> = [
       decodeSpec,
       strictly,
-      (spec) => asText(JSON.stringify(spec)),
-      asJson,
+      (spec) => fromText(JSON.stringify(spec)),
+      // As a request reads one, by itself or as a field of its own.
+      fromJson,
       (spec) => asField({ motion: spec })
     ]
     for (const read of readers) {
@@ -252,12 +253,13 @@ describe("A clip spec is its node", () => {
     // A spec of 3.0 as a whole has no steps.
     expect(Exit.isSuccess(decodeSpec({ clips: [{ clip: hold }] }))).toBe(false)
     // What is written reads back.
-    expect(written(right)).toEqual(Exit.succeed(right))
+    expect(encodeSpec(right)).toEqual(Exit.succeed(right))
   })
 
   it("writes each kind of step once in its JSON Schema, which an agent's tool sends", () => {
     const { definitions, schema } = Schema.toJsonSchemaDocument(Motion.SpecSchema)
-    expect(String.split(JSON.stringify([schema, definitions]), "\"Sequence\"")).toHaveLength(2)
+    const text = JSON.stringify([schema, definitions])
+    expect(Array.fromIterable(String.matchAll(/"Sequence"/g)(text))).toHaveLength(1)
   })
 
   it("refuses a selection that says nothing a scene can be asked, which would pick every mark", () => {
@@ -380,6 +382,49 @@ describe("Two animations of one mark", () => {
     expect(at(moves({ start, overwrite: "auto" }))).toEqual([[5, 25], []])
   })
 
+  it("meet only while the mark itself moves, not while its step waits for another's turn", () => {
+    // `a` moves from 0 to 100 ms and `b`, its turn, from 300 to 400.
+    const after = (name: string, time: number) =>
+      Motion.timeline([
+        { _tag: "Show", scene: two },
+        { _tag: "Animate", targets: ["a", "b"], keyframes: [{ pose: { x: 40 } }], duration: 100, stagger: 300 },
+        {
+          _tag: "Animate",
+          targets: [name],
+          keyframes: [{ pose: { y: 20 } }],
+          duration: 100,
+          start: { _tag: "At", time }
+        }
+      ])
+    const apart = after("a", 150)
+    expect([middleAt(apart, 300), codes(apart)]).toEqual([[45, 25], []])
+    expect(Array.map(after("b", 350).problems, (p) => p.message)).toEqual([
+      "2:animate and 1:animate both replace the pose of b from 350 to 400 ms: " +
+      `give the later one overwrite "auto" or "all", or composite "add"`
+    ])
+  })
+
+  it("follow each other in time, in whatever order they are written", () => {
+    // Written last, the move by 20 plays first, from 0 to 200 ms; the one by 100 from 500 to 700.
+    const move = (x: number, time: number, more: object = {}): Motion.Step => ({
+      _tag: "Animate",
+      targets: ["a"],
+      keyframes: [{ pose: { x } }],
+      duration: 200,
+      curve: "linear",
+      composite: "replace",
+      start: { _tag: "At", time },
+      ...more
+    })
+    const tl = Motion.timeline([{ _tag: "Show", scene: two }, move(100, 500), move(20, 0)])
+    expect(Array.map([100, 200, 499, 700], (t) => middleAt(tl, t)[0])).toEqual([15, 25, 25, 105])
+    // At once, it is the one that starts later that has to say it is meant to win.
+    const said = Motion.timeline([{ _tag: "Show", scene: two }, move(100, 100, { overwrite: "auto" }), move(20, 0)])
+    expect([middleAt(said, 300)[0], codes(said)]).toEqual([105, []])
+    const unsaid = Motion.timeline([{ _tag: "Show", scene: two }, move(100, 100), move(20, 0, { overwrite: "auto" })])
+    expect(Array.map(unsaid.problems, (p) => p.at)).toEqual(["/steps/1"])
+  })
+
   it("replace each other in turn where the second says so, as a clip does unless told", () => {
     expect(middleAt(moves({ composite: "replace" }), 200)).toEqual([5, 25])
     const clips = (options: { readonly duration: number; readonly composite?: Motion.Composite }) =>
@@ -390,6 +435,113 @@ describe("Two animations of one mark", () => {
       )
     expect(middleAt(clips({ duration: 100 }), 200)).toEqual([5, 25])
     expect(middleAt(clips({ duration: 100, composite: "add" }), 200)).toEqual([45, 25])
+  })
+})
+
+describe("A frame at a time that is no number", () => {
+  it("is the one a timeline starts with: what it reveals later is not seen", () => {
+    const reveal = Motion.add(Motion.reveal("a", { duration: 100 }), Position.at(100))
+    const tl = Motion.empty.pipe(Motion.add(Motion.show(two)), reveal)
+    expect(Array.map(tl.sample(NaN).marks, (m) => m.id)).toEqual(["b"])
+    expect(tl.sample(NaN)).toEqual(tl.sample(0))
+  })
+})
+
+describe("Clips taking turns by a curve that goes below 0", () => {
+  it("start with the first at the soonest", () => {
+    const holds = Array.makeBy(3, () => Motion.hold(50))
+    const back = Motion.stagger(holds, { each: 100, curve: { _tag: "Bezier", points: [0.36, 0, 0.66, -0.56] } })
+    const windows = Motion.windows(Motion.empty.pipe(Motion.add(Motion.hold(100)), Motion.add(back)))
+    // Halfway the curve is at about -0.09, 17 ms before the first of the three; the last waits for both turns.
+    expect(Array.map(windows, (w) => w.start)).toEqual([0, 100, 100, 300])
+  })
+})
+
+describe("A selection of marks", () => {
+  it("is made in the scene on screen where its step starts, in whatever order the shows are written", () => {
+    const three: Scene.Scene = { ...two, marks: [...two.marks, rect("late", 80)] }
+    const late = Motion.add(Motion.show(three), Position.at(1000))
+    const early = Motion.add(Motion.show(two), Position.at(0))
+    const nodes = Motion.add(Motion.reveal({ role: "node" }, { duration: 200 }), Position.at(1500))
+    // What a step reveals from 1,500 ms on is not seen at 1,400, where the scene with `late` in it shows.
+    const drawn = (tl: Motion.Timeline) => Array.map(tl.sample(1400).marks, (m) => m.id)
+    expect(drawn(Motion.empty.pipe(early, late, nodes))).toEqual([])
+    expect(drawn(Motion.empty.pipe(late, early, nodes))).toEqual([])
+  })
+})
+
+describe("An animation that replaces another", () => {
+  type Options = Partial<Parameters<typeof Motion.animate>[2]>
+  const to = (keyframe: Motion.Keyframe | ReadonlyArray<Motion.Keyframe>, options: Options = {}) =>
+    Motion.animate("a", Array.ensure(keyframe), { duration: 100, curve: "linear", ...options })
+  const played = (...clips: ReadonlyArray<Motion.Clip>) =>
+    Array.reduce(clips, Motion.add(Motion.empty, Motion.show(two)), (tl, clip) => Motion.add(tl, clip))
+  const rounded = Number.round(6)
+  /** How `a` is drawn: how far its middle is right of and below its own place, its turn, its size and its opacity. */
+  const drawnAt = (tl: Motion.Timeline, time: number) => {
+    const scene = tl.sample(time)
+    const mark = Option.getOrThrow(Array.findFirst(scene.marks, (m) => m.id === "a"))
+    const [a, b, c, d, e, f] = Scene.worldTransform(scene, mark)
+    return {
+      x: rounded(5 * a + 5 * c + e - 5),
+      y: rounded(5 * b + 5 * d + f - 5),
+      turn: rounded((Math.atan2(b, a) * 180) / Math.PI),
+      size: rounded(Math.hypot(a, b)),
+      opacity: rounded(Scene.effectiveOpacity(scene, mark))
+    }
+  }
+
+  it("goes on from where that one has the mark, and ends as its own last keyframe says", () => {
+    const turns = played(Motion.seq([to({ pose: { rotate: 90 } }), to({ pose: { rotate: 120 } })]))
+    expect(Array.map([50, 100, 150, 200, 900], (t) => drawnAt(turns, t).turn)).toEqual([45, 90, 105, 120, 120])
+    // A frame is of its time alone: sought back to, it is what it was.
+    expect([drawnAt(turns, 150).turn, drawnAt(turns, 50).turn]).toEqual([105, 45])
+    // A move that leaves out what the one before gave goes back from it, and does not drop it at once.
+    const corner = played(to({ pose: { x: 40 } }), to({ pose: { y: 20 } }))
+    expect(Array.map([100, 125, 200], (t) => [drawnAt(corner, t).x, drawnAt(corner, t).y])).toEqual(
+      [[40, 0], [30, 5], [0, 20]]
+    )
+    const fades = played(to({ opacity: 0.2 }), to({ opacity: 1 }))
+    expect(Array.map([100, 150, 200], (t) => drawnAt(fades, t).opacity)).toEqual([0.2, 0.6, 1])
+    // For less motion a move is a cut, and a fade still a fade.
+    const less = Motion.reduced(fades)
+    expect(Array.map([100, 150, 200], (t) => drawnAt(less, t).opacity)).toEqual([0.2, 0.6, 1])
+  })
+
+  it("starts where its first keyframe says when that is at 0", () => {
+    const again = played(to({ pose: { rotate: 90 } }), to([{ at: 0, pose: {} }, { pose: { rotate: 120 } }]))
+    expect(Array.map([99, 100, 150], (t) => drawnAt(again, t).turn)).toEqual([89.1, 0, 60])
+    // It says nothing of the opacity there, so that goes on.
+    const half = played(to({ opacity: 0.5 }), to([{ at: 0, pose: {} }, { pose: { x: 10 }, opacity: 1 }]))
+    expect([drawnAt(half, 150).x, drawnAt(half, 150).opacity]).toEqual([5, 0.75])
+  })
+
+  it("goes on from one still playing, as that one is by then, when it is meant to win", () => {
+    // The first goes right by 100 over 200 ms; halfway, the second takes it to 20: at 150 ms it is between 75 and 20.
+    const over = played(Motion.all([
+      to({ pose: { x: 100 } }, { duration: 200 }),
+      Motion.seq([Motion.hold(100), to({ pose: { x: 20 } }, { overwrite: "auto" })])
+    ]))
+    expect(Array.map([99, 100, 150, 200], (t) => drawnAt(over, t).x)).toEqual([49.5, 50, 47.5, 20])
+    // `all` cuts the others' channels too, and those are at rest from its start.
+    const all = played(to({ pose: { x: 40 } }), to({ opacity: 0.5 }, { overwrite: "all" }))
+    expect([drawnAt(all, 150).x, drawnAt(all, 150).opacity]).toEqual([0, 0.75])
+  })
+
+  it("goes on from all that hold the mark together; one that adds starts from none of them", () => {
+    const both = [
+      to({ pose: { x: 10, scale: 2 }, opacity: 0.5 }),
+      to({ pose: { x: 5, scale: 1.5, rotate: 90 }, opacity: 0.4 }, { composite: "add" })
+    ]
+    // Together: 15 to the right, three times the size, a quarter turn, at a fifth of its opacity.
+    const all = played(...both, to({ pose: { x: 25, scale: 1 }, opacity: 1 }))
+    expect(drawnAt(all, 200)).toEqual({ x: 15, y: 0, turn: 90, size: 3, opacity: 0.2 })
+    expect(drawnAt(all, 250)).toEqual({ x: 20, y: 0, turn: 45, size: 2, opacity: 0.6 })
+    expect(drawnAt(all, 300)).toEqual({ x: 25, y: 0, turn: 0, size: 1, opacity: 1 })
+    expect(
+      Array.map([200, 250, 300], (t) => drawnAt(played(...both, to({ pose: { x: 8 } }, { composite: "add" })), t).x)
+    )
+      .toEqual([15, 19, 23])
   })
 })
 

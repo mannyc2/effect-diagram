@@ -76,6 +76,12 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
 - `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
   through their numbers. So a look's own shapes and line ends may use them.
+- **An animation that replaces another goes on from where that one has the mark,** as in CSS: `Motion.seq([to(90),
+  to(120)])` turns from 90 to 120. It jumped back to how the mark is drawn and turned from there. A first keyframe at 0
+  still says where it starts.
+- **`Motion.along` sends a group or a part as one thing,** its middle on the path. By a group's name it moved nothing, and
+  by a part's key nothing or one mark of it, and said nothing of it. Marks named one by one each go there, as before. A
+  path can go through a group by name too, and through what a posed group holds where it is drawn.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,
@@ -181,6 +187,18 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Motion.frames` with a rate that is no rate threw. It falls back to 60 a second.
 - In a timeline, a clip with a position of its own inside `Motion.all` or `Motion.stagger` was placed as if it had none,
   and what a flash, a circle or a camera's reset acts on depended on the order in which clips were written.
+- Of two animations of a mark, the one that starts later wins, in whatever order they are written. One written last and
+  played first erased the other.
+- **A camera goes on from where the one before it is,** when that one is still on its way or has followed its target. The
+  picture jumped. A camera whose curve goes below 0 stays at the view it starts from, where the picture lost its camera
+  for some frames.
+- A step that selects marks (`{ role: "node" }`) finds them in the scene on screen where it starts, also when the shows
+  are written in another order than they play in. It took the marks of the show written last.
+- A player at its end plays back once its rate is negative; it stayed where it was. A timeline built a step at a time
+  keeps its labels in `append` and `interrupt`, so the player tells them.
+- A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
+  goes below 0 start with their group at the soonest, where they started before it.
+- `Motion.passingFlash` and `Motion.circumscribe` drew nothing for a group whose marks sit in groups of its own.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it.
 - A board kept its hover after the mouse had left it, while a third finger lay there, one put down beside a pinch.

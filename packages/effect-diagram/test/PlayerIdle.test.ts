@@ -7,7 +7,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as FrameClock from "effect-diagram/FrameClock"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
@@ -92,6 +94,36 @@ describe("a player that is not playing", () => {
       const { status, timeMs } = yield* SubscriptionRef.get(player.state)
       // The last tick is the one of 300 ms; all but the pause itself, no time, is played.
       expect([status, timeMs]).toEqual(["playing", 295])
+    }))
+})
+
+describe("a player at its end", () => {
+  it.effect("plays back from there once its rate is turned round", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(Motion.seq([shown, Motion.hold(300)]))
+      const now = Effect.map(SubscriptionRef.get(player.state), (s) => [s.status, Math.round(s.timeMs)])
+      yield* over(400)
+      expect(yield* now).toEqual(["settled", 300])
+      yield* player.setRate(-1)
+      // Played from 400 ms on, the last tick within 505 is the one of 500: 100 of its 300 ms are played back.
+      yield* over(105, player.play)
+      expect(yield* now).toEqual(["playing", 200])
+      yield* over(300)
+      expect(yield* now).toEqual(["settled", 0])
+    }))
+
+  it.effect("tells the labels of a timeline it was given, one built a step at a time too", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(Motion.seq([shown, Motion.hold(300)]))
+      const told: Array<unknown> = []
+      yield* Effect.forkScoped(Stream.runForEach(player.events, (event) => Effect.sync(() => told.push(event))))
+      yield* Effect.yieldNow
+      const more = Motion.empty.pipe(Motion.add(Motion.hold(20)), Motion.label("mid"), Motion.add(Motion.hold(30)))
+      yield* over(400, player.append(more))
+      // It starts where the 300 ms before it end, and its label is 20 on.
+      expect(Array.filter(told, Predicate.isTagged("LabelReached"))).toEqual([
+        { _tag: "LabelReached", label: "mid", timeMs: 320 }
+      ])
     }))
 })
 

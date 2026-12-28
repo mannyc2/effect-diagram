@@ -141,8 +141,9 @@ export const hide = (target: Target, options: Entering): Clip => make({ _tag: "H
 
 /**
  * Targets moved, faded, blurred or drawn through keyframes; the last holds after. It replaces what earlier clips write
- * to the same channels from its start (`composite: "replace"`, the default) or lays over it (`add`, `accumulate`);
- * `overwrite` says it cuts them, so overlapping is meant (else overlapping `replace` clips are a problem).
+ * to the same channels from its start (`composite: "replace"`, the default), going on from how they have the target by
+ * then unless its first keyframe is `at` 0, or lays over it (`add`, `accumulate`); `overwrite` says it cuts them, so
+ * overlapping is meant (else overlapping `replace` clips are a problem).
  */
 export const animate = (
   target: Target,
@@ -214,7 +215,10 @@ export const camera = (
   })
 }
 
-/** Each target mark moved at even speed through named points or along an outline, `from` to `to` of its length. */
+/**
+ * Each target moved at even speed through named points or along an outline, `from` to `to` of its length, its middle on
+ * the way: a mark, or a part or a group (all it holds) as one thing. Several named one by one each go there.
+ */
 export const along = (
   target: Target,
   path: ReadonlyArray<string> | Scene.Outline,

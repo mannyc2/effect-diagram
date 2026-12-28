@@ -488,6 +488,9 @@ const after = {
   ends 40 to the right and 20 down. Clips replace in turn too, as before: `Motion.animate` writes `composite: "replace"`
   into its step unless told. An `Animate` in a stored spec of 3.0 did the same with no `composite`, so write
   `composite: "replace"` into its step.
+- **An animation that replaces another** (each clip of `Motion.animate`, unless told) goes on from where that one has the mark
+  by then, and ends where it did. It started from how the mark is drawn, so a turn to 90 degrees and then one to 120 jumped
+  back to 0 first. To start from there, say so: `[{ at: 0, pose: {} }, { pose: { rotate: 120 } }]`.
 - **A step placed `At` a time inside a `Parallel` or a `Sequence`** counts from the start of that group. It counted from the
   start of the timeline.
 - **`Motion.windows` and a player's `Started`** have an entry for each step, those inside a group too, under
@@ -501,6 +504,8 @@ const after = {
   (`easing`, `offsetMs`). 3.0 left such a key out, and the step played without it. The agent's `animate` refuses it too.
 - **A selection in a spec** (`targets: { role: "node" }`) picks marks by `ids`, `role`, `class` and `collection`, one of them
   at least. `where` and `type` need a model, which a timeline's scenes have not, so a step's selection has neither key.
+- **`Motion.along` by a part's key** moves all of the part, as the other clips do. Where the part's key is also the id of
+  one of its marks, as a node's box has it, that mark went alone and left its label behind.
 - **More mistakes are said** in a timeline of steps: two that overwrite each other, a label or a word that nothing has.
 - Under less motion a moving target's group keeps the id it has in the full form.
 

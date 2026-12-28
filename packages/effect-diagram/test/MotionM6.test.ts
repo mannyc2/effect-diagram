@@ -16,10 +16,12 @@ import * as Motion from "effect-diagram/Motion"
 import * as Position from "effect-diagram/Position"
 import * as Scene from "effect-diagram/Scene"
 import * as Signal from "effect-diagram/Signal"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -513,6 +515,24 @@ describe("Positions and clips (spec 03 §3.5)", () => {
     expect(box(100)).toBeUndefined()
   })
 
+  it("flashes and frames all a group holds, in the groups inside it too", () => {
+    // `b`, 40 px square at (180, 80), is in a group in the group named: a frame 8 px round it is 56 px square.
+    const deep: Scene.Scene = {
+      ...base,
+      groups: [{ id: "outer" }, { id: "inner", parent: "outer" }],
+      marks: Array.map(base.marks, (m) => (m.id === "b" ? { ...m, group: "inner" } : m))
+    }
+    const at50 = (clip: Motion.Clip) => Motion.empty.pipe(Motion.add(Motion.show(deep)), Motion.add(clip)).sample(50)
+    const circle = drawn(at50(Motion.circumscribe("outer", { duration: 100 })), "~circle")
+    expect(circle === undefined ? undefined : Scene.bounds([circle])).toMatchObject({
+      x: 172,
+      y: 72,
+      width: 56,
+      height: 56
+    })
+    expect(drawn(at50(Motion.passingFlash("outer", { duration: 100 })), "~flash0")).toBeDefined()
+  })
+
   it("stresses with an emphasis clip, moves a mark along an outline, and draws a signal's scenes", () => {
     // A pulse is a beat of scale, 1.1 at its middle.
     const pulse = holderOf(played(Motion.emphasis("b", "pulse", { duration: 600 })).sample(300), "b")
@@ -561,5 +581,140 @@ describe("Positions and clips (spec 03 §3.5)", () => {
     expect(needs?.width).toBeCloseTo(80, 9)
     expect(needs?.height).toBeCloseTo(40, 9)
     expect(zoomed.manifest().dynamic).toBe(false)
+  })
+})
+
+describe("A camera and the one before it", () => {
+  const played = (...clips: ReadonlyArray<Motion.Clip>) =>
+    Array.reduce(clips, Motion.add(Motion.empty, Motion.show(base)), (tl, clip) => Motion.add(tl, clip))
+  const camera = (tl: Motion.Timeline, ms: number) => Array.map(tl.sample(ms).camera ?? [], Number.round(4))
+  /** A frame of 100 by 50 is seen at 4 times its size in the scene's 400 by 200, with no room round it. */
+  const onto = (x: number, y: number, options: object = {}) =>
+    Motion.camera({
+      focus: { x, y, width: 100, height: 50 },
+      padding: 0,
+      duration: 1000,
+      curve: "linear",
+      ...options
+    })
+
+  it("stays at the view it starts from while its curve is behind it", () => {
+    // The curve is under 0 over the first fifth of its time: a box that shrinks from 100 by 50 would pass 0.
+    const curve = { _tag: "Bezier", points: [0.68, -2, 0.265, 1] } as const
+    const back = played(onto(0, 0), Motion.camera({ focus: "all", duration: 1000, padding: 0, curve }))
+    expect(Array.map([1000, 1100, 1200], (t) => camera(back, t))).toEqual(
+      Array.makeBy(3, () => [4, 0, 0, 4, 0, 0])
+    )
+  })
+
+  it("goes on from where that one is, on its way or where it followed its target to", () => {
+    // Halfway from the whole, 400 by 200, to 100 by 50 in its corner, the camera is on the 250 by 125 there: 1.6 times
+    // the size. That is where the next one starts.
+    const cut = played(Motion.all([onto(0, 0), Motion.seq([Motion.hold(500), onto(200, 100)])]))
+    expect([camera(cut, 499.999999), camera(cut, 500), camera(cut, 1500)]).toEqual(
+      [[1.6, 0, 0, 1.6, 0, 0], [1.6, 0, 0, 1.6, 0, 0], [4, 0, 0, 4, -800, -400]]
+    )
+    // `a`, 40 square with 20 px round it, is seen at 2.5 times its size. It ends 100 to the right, and so the view.
+    const followed = played(
+      Motion.all([
+        Motion.animate("a", [{ pose: { x: 100 } }], { duration: 1000, curve: "linear" }),
+        Motion.camera({ follow: "a", padding: 20, duration: 1000, curve: "linear" })
+      ]),
+      onto(0, 0)
+    )
+    // The middle of `a`, (160, 100), in the middle of the view: 200 - 2.5 * 160 and 100 - 2.5 * 100.
+    expect([camera(followed, 999.999999), camera(followed, 1000)]).toEqual(
+      Array.makeBy(2, () => [2.5, 0, 0, 2.5, -200, -150])
+    )
+  })
+})
+
+describe("Motion.along sends a part or a group as one thing, its middle on the way", () => {
+  const box = (id: string, x: number, y: number, width: number, height: number, more: object = {}): Scene.Rect => ({
+    _tag: "Rect",
+    id,
+    role: "node",
+    x,
+    y,
+    width,
+    height,
+    ...more
+  })
+  // A truck, a body and a wheel under it: 40 by 25 at 0, 0, so its middle is (20, 12.5). A sign, 40 by 10 at
+  // 200, 100: a post and its words, one part.
+  const marks = [
+    box("body", 0, 0, 40, 20, { group: "truck" }),
+    box("wheel", 5, 15, 10, 10, { group: "truck" }),
+    box("sign#post", 200, 100, 20, 10, { part: "sign" }),
+    box("sign#words", 220, 100, 20, 10, { part: "sign" })
+  ]
+  const street = { ...Scene.empty(400, 200), groups: [{ id: "truck" }], marks }
+  const road = Scene.polyline([{ x: 0, y: 40 }, { x: 300, y: 40 }])
+  const played = (scene: Scene.Scene, ...clips: ReadonlyArray<Motion.Clip>) =>
+    Array.reduce(clips, Motion.add(Motion.empty, Motion.show(scene)), (tl, clip) => Motion.add(tl, clip))
+  /** The middle of what a name picks, as drawn, to a millionth of a px. */
+  const middle = (tl: Motion.Timeline, ms: number, name: string) => {
+    const b = Scene.boundsOf(tl.sample(ms), [name])
+    return Array.map([b.x + b.width / 2, b.y + b.height / 2], Number.round(6))
+  }
+
+  it("by a group's name or a part's key, each mark of it as far; marks named one by one each go there", () => {
+    // The body's middle is 2.5 above the truck's, the wheel's 10 left of it and 7.5 below.
+    const truck = played(street, Motion.along("truck", road, { duration: 1000 }))
+    expect(Array.map([0, 500, 1000, 1200], (t) => middle(truck, t, "truck"))).toEqual(
+      [[0, 40], [150, 40], [300, 40], [300, 40]]
+    )
+    expect([middle(truck, 500, "body"), middle(truck, 500, "wheel")]).toEqual([[150, 37.5], [140, 47.5]])
+    expect(middle(truck, 500, "sign")).toEqual([220, 105])
+    const sign = played(street, Motion.along("sign", road, { duration: 1000 }))
+    expect([middle(sign, 500, "sign#post"), middle(sign, 500, "sign#words")]).toEqual([[140, 40], [160, 40]])
+    const each = played(street, Motion.along(["body", "wheel"], road, { duration: 1000 }))
+    expect([middle(each, 500, "body"), middle(each, 500, "wheel")]).toEqual([[150, 40], [150, 40]])
+    // A name nothing has is told as any other step's.
+    const lost = Motion.audit(played(street, Motion.along("van", road, { duration: 1000 })))
+    expect(Array.map(lost, (f) => [f.problem.at, f.problem.message])).toEqual(
+      [["/steps/1/targets/0", "nothing is named van"]]
+    )
+  })
+
+  it("as it is drawn, whatever other steps do in it or to it", () => {
+    // The body comes when the truck is halfway: the wheel is where it is in the whole truck before that too.
+    const late = played(
+      street,
+      Motion.all([
+        Motion.along("truck", road, { duration: 1000 }),
+        Motion.seq([Motion.hold(500), Motion.reveal("body", { duration: 100, preset: "fade" })])
+      ])
+    )
+    expect(Array.map([400, 800], (t) => middle(late, t, "wheel"))).toEqual([[110, 47.5], [230, 47.5]])
+    // A move of its own lies over the way, and its last way is the one that counts.
+    const lifted = played(
+      street,
+      Motion.along("truck", road, { duration: 100 }),
+      Motion.animate("truck", [{ pose: { y: -30 } }], { duration: 100 }),
+      Motion.along("truck", road, { duration: 100, from: 1, to: 0 })
+    )
+    expect(Array.map([200, 300], (t) => middle(lifted, t, "truck"))).toEqual([[300, 10], [0, 10]])
+  })
+
+  it("where the path is drawn, from inside a posed group and through a viewport, by the names of groups too", () => {
+    // The street is drawn twice its size from (100, 0): the truck, 80 by 50 there, still comes to the road's end.
+    const posed: Scene.Scene = {
+      ...street,
+      groups: [
+        { id: "street", pose: { x: 100, scale: 2, origin: { x: 0, y: 0 } } },
+        { id: "truck", parent: "street" },
+        { id: "depot", pose: { x: 50 } }
+      ],
+      marks: [...marks, box("shed", 300, 90, 20, 20, { group: "depot" })]
+    }
+    const along = played(posed, Motion.along("truck", road, { duration: 100 }))
+    expect([middle(along, 0, "truck"), middle(along, 100, "truck")]).toEqual([[0, 40], [300, 40]])
+    // The shed is drawn 50 to the right of where it says, its middle at (360, 100).
+    const home = played(posed, Motion.along("truck", ["sign", "depot"], { duration: 100 }))
+    expect([middle(home, 0, "truck"), middle(home, 100, "truck")]).toEqual([[220, 105], [360, 100]])
+    // A frame of twice the size shows all of it at twice the size.
+    const framed = Motion.inViewport(along, Viewport.make({ width: 800, height: 400 }))
+    expect(middle(framed, 100, "truck")).toEqual([600, 80])
   })
 })

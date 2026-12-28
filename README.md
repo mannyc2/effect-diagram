@@ -8,7 +8,7 @@ The same verbs answer on the command line and as an MCP server.
 ## Install
 
 ```sh
-bun add effect-diagram@beta effect
+bun add effect-diagram effect
 bun add @resvg/resvg-wasm          # only to write PNGs
 ```
 
@@ -49,7 +49,7 @@ for. `effect-diagram/Layers` provides the usual sets in one line: `Effect.provid
 the fonts and the layout engines anywhere, `Layers.render` with a PNG rasterizer on a host, `Layers.browser` on a
 page and `Layers.test` in a test.
 
-## What is in 2.0
+## Beyond diagrams
 
 Beyond the 33 types, the same pieces build things that are no diagram:
 
@@ -160,7 +160,7 @@ The `effect-diagram` command is the package `effect-diagram-cli`, on Bun. A diag
 (`{ "type": ..., "model": ... }`), Mermaid or the line form.
 
 ```sh
-bun add -d effect-diagram-cli@beta effect                  # or, not installed: bunx -p effect-diagram-cli effect-diagram
+bun add -d effect-diagram-cli effect                       # or, not installed: bunx -p effect-diagram-cli effect-diagram
 bunx effect-diagram guide --need "who approves a refund"   # which type fits
 bunx effect-diagram guide --type flowchart                 # its JSON Schema, an example and its codes
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error
@@ -195,7 +195,7 @@ checks against the built package drops both.) Most option and model types (`Scen
 name; those files ship, so an editor's go-to-definition lands on their fields there (`Scene`'s:
 `node_modules/@effect-diagram/scene/dist/internal/scene/sceneTypes.d.ts`).
 
-The 2.0 release notes, and moving from the betas or from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md), in
+The release notes, and what to change when you move from an earlier version: [docs/MIGRATING.md](docs/MIGRATING.md), in
 short in [CHANGELOG.md](CHANGELOG.md). Releasing: [RELEASING.md](RELEASING.md).
 
 ## Developing

@@ -4,7 +4,7 @@ The `effect-diagram` command on Bun: [effect-diagram](https://github.com/mannyc2
 over its 33 diagram types, in a terminal and as an MCP server.
 
 ```sh
-bun add -d effect-diagram-cli@beta effect
+bun add -d effect-diagram-cli effect
 bun add -d @resvg/resvg-wasm                               # only to write PNGs, and to render
 bunx effect-diagram guide --need "who approves a refund"   # which type fits
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error

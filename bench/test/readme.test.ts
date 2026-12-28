@@ -103,4 +103,22 @@ layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("the packages' READMEs", 
       )
       expect(Array.flatten(wrong)).toEqual([])
     }))
+
+  // A release goes to npm's `latest`, and `beta` stays on the last prerelease: an install that names a tag gets an old one.
+  it.effect("install the release, by no tag", () =>
+    Effect.gen(function*() {
+      const path = yield* Path.Path
+      const own = Array.map(yield* entries(), ({ pkg }) => path.join(path.relative(ROOT, pkg.dir), "README.md"))
+      const tagged = yield* Effect.forEach(
+        ["README.md", ...Array.dedupe(own)],
+        (file) =>
+          Effect.map(read(file), (readme) =>
+            Array.map(
+              Array.fromIterable(String.matchAll(readme, /^bun add .*\w@[a-z].*$/gm)),
+              ([line]) => `${file}: ${line}`
+            )),
+        { concurrency: 1 }
+      )
+      expect(Array.flatten(tagged)).toEqual([])
+    }))
 })

@@ -1,4 +1,4 @@
-/** The audit's own checks: what a modifier under one branch does to another, and what a session's `spec` reads after a rebase. */
+/** What a modifier under one branch does to another, and what a session's `spec` reads after a rebase. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import * as Array from "effect/Array"

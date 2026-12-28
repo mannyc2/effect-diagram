@@ -27,7 +27,7 @@ const drawn = (draw: (s: Sheet.Sheet) => void) => {
     drawing: (model, attempt) => {
       const s = Sheet.sheet("sheetToy", model, attempt, { collections: [], honors: "it has no parts" })
       draw(s)
-      return s.done("two boxes")
+      return s.done()
     }
   })
   return Effect.map(Diagram.draw(Drawn, { nodes: [], edges: [] }, { width: 400 }), (d) => d.scene).pipe(

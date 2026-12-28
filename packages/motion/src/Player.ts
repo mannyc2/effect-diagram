@@ -272,7 +272,7 @@ const cut = (m: Model, at: number, more: Clip | Motion.Timeline, shown: Shown, g
  * the clock is read afresh, from the first tick past the time play went on from (a paced clock's first is that time
  * itself: nothing has moved by then).
  */
-const ticking = Effect.fnUntraced(function*(
+const ticking = /*#__PURE__*/ Effect.fnUntraced(function*(
   { ticks }: FrameClockService,
   playing: Latch.Latch,
   tick: (now: number) => Effect.Effect<void>,
@@ -322,7 +322,7 @@ interface Outlets {
 }
 
 /** Tells a change, and gives the model it makes. */
-const tell = Effect.fnUntraced(function*(to: Outlets, [next, out, drawn]: Change) {
+const tell = /*#__PURE__*/ Effect.fnUntraced(function*(to: Outlets, [next, out, drawn]: Change) {
   const said = stateOf(next)
   if (!sameState(SubscriptionRef.getUnsafe(to.state), said)) yield* SubscriptionRef.set(to.state, said)
   if (drawn) yield* PubSub.publish(to.frames, draw(next, shownOf(next, yield* to.reduced)))

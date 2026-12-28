@@ -51,6 +51,17 @@ const WrongSeverity = Diagram.make(Model, {
   codes: [...(options.codes ?? []), { code: "toy/unlisted", severity: "warning", summary: "A code of no list." }]
 })
 
+/** The same drawing, which warns of a node's lost reference: only a layout rule's name is told so. */
+const WarnsOfANode = Diagram.make(Model, {
+  ...options,
+  name: "toy-warns-of-a-node",
+  drawing: (model, context) =>
+    Effect.map(drawing(model, context), (scene) => {
+      const lost = { code: "dangling-ref", severity: "warning", at: "/nodes/draft", message: "names no part" } as const
+      return { ...scene, layout: [...scene.layout, lost] }
+    })
+})
+
 /** fitSound's mutant: the drawing leaves the notes out without a word. */
 const DropsNotes = Diagram.make(Model, {
   ...options,
@@ -198,6 +209,8 @@ describe("each law fails on a planted mutation", () => {
       const wrong = yield* Effect.flip(Testing.drawTotal(WrongSeverity))
       yield* fails(wrong)
       expect(wrong.message).toContain("is at info, not its code's warning")
+      const node = yield* Effect.flip(Testing.drawTotal(WarnsOfANode))
+      expect(node.message).toContain("dangling-ref at /nodes/draft is at warning, not its code's error")
       yield* Testing.drawTotal(ListsIt)
     }).pipe(Effect.provide(Testing.fixedText())))
 

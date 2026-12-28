@@ -208,10 +208,16 @@ dist/types/sequence/index.d.ts
 dist/types/sequence/index.js
 dist/types/sequence/kinds.d.ts
 dist/types/sequence/kinds.js
+dist/types/sequence/lanes.d.ts
+dist/types/sequence/lanes.js
+dist/types/sequence/list.d.ts
+dist/types/sequence/list.js
 dist/types/sequence/mermaid.d.ts
 dist/types/sequence/mermaid.js
 dist/types/sequence/model.d.ts
 dist/types/sequence/model.js
+dist/types/sequence/steps.d.ts
+dist/types/sequence/steps.js
 dist/types/state/draw.d.ts
 dist/types/state/draw.js
 dist/types/state/index.d.ts

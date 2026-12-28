@@ -96,19 +96,6 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails
   when no model it drew has two parts to give a rule, and `reducedCuts` when no edit it drew changed a drawing. Both are in
   `Testing.laws`, and a type with no parts, or models given (`models`), is not asked for either.
-
-- **A camera that zooms in no longer crashes `Png` and `Frames`, nor cuts off what is faded, clipped, filtered or
-  blended.** resvg draws each such mark or group in a layer, and keeps of it only what falls within two canvases of the
-  corner of the layer around it. One past that was cut short, or crashed resvg (its WASM threw `unreachable`, its native
-  module aborted the process). Layers are now written near the canvas, without what draws nothing on it. Turned near
-  45°, a canvas more than twice as wide as high may still lose their edges.
-- **Grain on a turned card** is as thick in a PNG or a video as on an upright one, where a card at a right angle had
-  almost none; and it no longer repeats early, with a seam, on a card partly off the canvas.
-- **An effect on a picture shown whole in its frame (`fit: "contain"`)** is no longer cut off, in an SVG or on a board
-  either: its filter's region was worked out from the frame, where a browser takes it from the picture.
-- **Every error says what went wrong in its `message`.** 19 of them had an empty one (`PngError`, `LayoutError`,
-  `DiagramError`, ...), so an uncaught one printed its name and nothing else. When resvg crashes, `PngError` says so,
-  and no longer `recursive use of an object detected`, which was only its clean-up failing after it.
 - **A model sees the picture it asked for.** Through `Agent.toolkit` and AG-UI a PNG reached it as base64 text in its
   next prompt, tens of thousands of characters. It is an image now, as over MCP, and stays one in a chat's later runs
   over AG-UI.
@@ -122,8 +109,6 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   a `palette`; it holds `light` and `dark`. `effect-diagram film` and `render` say it of a film's and a story's file.
 - **A layout rule says which of its names is no part here,** with the nearest there is (a `dangling-ref` warning), and
   is kept for the others. Where it is not kept for them, that is said beside it, with its fix.
-  a `palette`; it holds `light` and `dark`.
-- **A layout rule says which of its names is no part here,** with the nearest there is, and is kept for the others.
 - **A field gone wrong no longer takes its part out of the drawing.** A node whose `shape` is none was left out, and
   every line that names it, so a flowchart of such nodes was drawn empty. The field is left out alone, and the part only
   where the field must be there. Nor does a message go that ends an activation nobody began: a type's own fix is taken
@@ -196,6 +181,23 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.
 - A morph grew a hole from a point beside its middle. An open outline drawn back to its start bulged on its way to the
   same outline closed.
+
+## 3.0.1 — 2026-12-26
+
+### Fixed
+
+- **A camera that zooms in no longer crashes `Png` and `Frames`, nor cuts off what is faded, clipped, filtered or
+  blended.** resvg draws each such mark or group in a layer, and keeps of it only what falls within two canvases of the
+  corner of the layer around it. One past that was cut short, or crashed resvg (its WASM threw `unreachable`, its native
+  module aborted the process). Layers are now written near the canvas, without what draws nothing on it. Turned near
+  45°, a canvas more than twice as wide as high may still lose their edges.
+- **Grain on a turned card** is as thick in a PNG or a video as on an upright one, where a card at a right angle had
+  almost none; and it no longer repeats early, with a seam, on a card partly off the canvas.
+- **An effect on a picture shown whole in its frame (`fit: "contain"`)** is no longer cut off, in an SVG or on a board
+  either: its filter's region was worked out from the frame, where a browser takes it from the picture.
+- **Every error says what went wrong in its `message`.** 19 of them had an empty one (`PngError`, `LayoutError`,
+  `DiagramError`, ...), so an uncaught one printed its name and nothing else. When resvg crashes, `PngError` says so,
+  and no longer `recursive use of an object detected`, which was only its clean-up failing after it.
 
 ## 3.0.0 — 2026-12-19
 

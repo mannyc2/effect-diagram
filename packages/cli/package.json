@@ -49,6 +49,9 @@
     "@effect-diagram/scene": "workspace:*",
     "@effect-diagram/text": "workspace:*"
   },
+  "devDependencies": {
+    "@effect-diagram/types": "workspace:*"
+  },
   "peerDependencies": {
     "effect": "~4.2.2"
   }

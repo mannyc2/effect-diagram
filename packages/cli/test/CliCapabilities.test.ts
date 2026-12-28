@@ -4,13 +4,13 @@
  * here (found, missing, failing or silent). `types` says the list on stderr after its own; `doctor` says it with the
  * types served and the config read, tries a rasterizer on one pixel, and exits 0.
  */
+import * as Cli from "@effect-diagram/cli/Cli"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Assets from "@effect-diagram/render/Assets"
+import * as Png from "@effect-diagram/render/Png"
+import * as Text from "@effect-diagram/text/Text"
+import { mermaid as quadrant } from "@effect-diagram/types/types/quadrant/mermaid"
 import { describe, expect, it, layer } from "@effect/vitest"
-import * as Assets from "effect-diagram/Assets"
-import * as Cli from "effect-diagram/Cli"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Png from "effect-diagram/Png"
-import * as Text from "effect-diagram/Text"
-import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"

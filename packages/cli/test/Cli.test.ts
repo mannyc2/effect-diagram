@@ -2,12 +2,12 @@
  * Cli: each verb's subcommand is its Schema (the help read off the AST is the JSON Schema MCP serves), and runs, on real
  * files, with what it prints caught by `TestConsole`: the answer on stdout, and a failure as one line on stderr.
  */
+import * as Agent from "@effect-diagram/agent/Agent"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Png from "@effect-diagram/render/Png"
+import * as Types from "@effect-diagram/types/Types"
+import { mermaid as quadrant } from "@effect-diagram/types/types/quadrant/mermaid"
 import { expect, layer } from "@effect/vitest"
-import * as Agent from "effect-diagram/Agent"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Png from "effect-diagram/Png"
-import * as Types from "effect-diagram/Types"
-import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"

@@ -129,9 +129,10 @@ entries resolve), `bench/gates/pure.ts` (LAY-08).
   `internal/<domain>/<module>Types.ts` (`layoutTypes.ts`, `dragTypes.ts`), and the public module re-exports them. The
   implementation imports them from there, never from the public module, so the two never import each other (LAY-06).
 - A package's own tests live in `packages/<group>/test`. They import the group and those its row lists by name
-  (`@effect-diagram/scene/Scene`), never an internal module. Tests of the whole library live in
-  `packages/effect-diagram/test` and import a public module by its path there (`effect-diagram/Scene`), as a user would;
-  one of an internal module MAY import it by relative path (docs/testing.md).
+  (`@effect-diagram/scene/Scene`), never an internal module; a package that only the tests import is in the
+  `devDependencies`. The command's run on real files (`@effect/platform-bun/BunFileSystem`). Tests of the whole library
+  live in `packages/effect-diagram/test` and import a public module by its path there (`effect-diagram/Scene`), as a user
+  would; one of an internal module MAY import it by relative path (docs/testing.md).
 
 **Held by:** review; the layers test fails on a file under `src/` outside the known folders, and on what a package's own
 tests may not import.

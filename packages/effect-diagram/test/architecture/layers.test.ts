@@ -271,6 +271,10 @@ const TESTED_WITH = /^(effect\/(?!internal(\/|$))[\w./-]+|@effect\/vitest(\/util
 /** The groups whose own tests may take the laws of `testing`: the others would load every package to test one. */
 const MAY_TEST_WITH_LAWS: ReadonlyArray<Group> = ["core", "types", "board", "agent", "cli"]
 
+/** The groups whose own tests run on the platform's files: the command reads and writes them. */
+const MAY_TEST_ON_FILES: ReadonlyArray<Group> = ["cli"]
+const FILES = "@effect/platform-bun/BunFileSystem"
+
 /** The texts that Mermaid's own documentation gives of each type: the tests of the types and of the whole library read them. */
 const DOCUMENTED = /\/packages\/effect-diagram\/test\/corpus\/[\w-]+\.json$/
 
@@ -725,7 +729,9 @@ const mayTestWith = (path: Path.Path, group: Group, dir: string, file: string) =
     const at = path.resolve(path.dirname(file), s)
     return !String.startsWith(under(path, dir, at), "..") || (group === "types" && DOCUMENTED.test(at))
   }
-  if (!String.startsWith(s, SCOPE)) return isBuiltin(s) || TESTED_WITH.test(s)
+  if (!String.startsWith(s, SCOPE)) {
+    return isBuiltin(s) || TESTED_WITH.test(s) || (s === FILES && MAY_TEST_ON_FILES.includes(group))
+  }
   const [to, entry] = String.split(String.replace(s, SCOPE, ""), "/")
   return entry !== "internal" && isGroup(to) &&
     (mayImport(group, to, s) || (to === "testing" && MAY_TEST_WITH_LAWS.includes(group)))
@@ -803,9 +809,13 @@ describe("each package's own tests (docs/testing.md)", () => {
           "../src/Morph.ts",
           "../../scene/test/fixtures.ts",
           "effect/internal/core",
-          "vitest"
+          "vitest",
+          // The platform's files, which the command's own tests alone run on.
+          FILES
         ]
         for (const s of others) expect(takes(s), s).toEqual([`packages/morph/test/Morph.test.ts -> ${s}`])
+        const own = "/repo/packages/cli/test"
+        expect(refusedIn(path, "cli", own, `${own}/Cli.test.ts`, `import * as X from "${FILES}"`)).toEqual([])
         for (const call of ["mock", "doMock"]) {
           expect(refused("Morph.test.ts", `vi.${call}("node:fs")`)).toEqual([
             "packages/morph/test/Morph.test.ts mocks a module"

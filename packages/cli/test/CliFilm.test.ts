@@ -4,11 +4,11 @@
  * fake ffmpeg at the film's own rate. The film's problems are in the answer at their places, and when no line of the
  * cast can be planned, nothing is filmed.
  */
+import * as Agent from "@effect-diagram/agent/Agent"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Film from "@effect-diagram/motion/Film"
+import { mermaid as flowchart } from "@effect-diagram/types/types/flowchart/mermaid"
 import { expect, layer } from "@effect/vitest"
-import * as Agent from "effect-diagram/Agent"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Film from "effect-diagram/Film"
-import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -192,6 +192,18 @@ layer(Layer.mergeAll(host, served, environment(imports.importer)))("Cli film", (
       const fromFilm = yield* answer((yield* run("film", made, "--to", "svg")).printed)
       const problems: ReadonlyArray<{ readonly code: string; readonly at: string }> = fromFilm.problems
       expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["outside-safe-area", "/cast/0/nodes/draw"]])
+    }))
+
+  it.effect("refuses a scale that is not above zero before it reads the film", () =>
+    Effect.gen(function*() {
+      const { at } = yield* folder("cli-film-")
+      for (const scale of ["0", "-1"]) {
+        const failed = yield* run("film", at("nowhere.json"), "--scale", scale)
+        expect(failed.exit._tag).toBe("Failure")
+        expect(failed.said).toEqual([
+          "effect-diagram: 1 error, the first wrong-value at /: --scale must be a positive number"
+        ])
+      }
     }))
 
   it.effect("types --motion-skill writes the motion skill: SKILL.md, the film's Schema and a page per character", () =>

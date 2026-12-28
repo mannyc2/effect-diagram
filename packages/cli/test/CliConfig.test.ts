@@ -4,13 +4,13 @@
  * config's `override` names it. The import is the host's (`Cli.ConfigImport`): here a fake that serves each file's
  * module by its URL, as Bun would import it.
  */
+import type * as Cli from "@effect-diagram/cli/Cli"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Assets from "@effect-diagram/render/Assets"
+import * as Png from "@effect-diagram/render/Png"
+import { mermaid as quadrant } from "@effect-diagram/types/types/quadrant/mermaid"
 import { expect, layer } from "@effect/vitest"
-import * as Assets from "effect-diagram/Assets"
-import type * as Cli from "effect-diagram/Cli"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Layout from "effect-diagram/Layout"
-import * as Png from "effect-diagram/Png"
-import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"

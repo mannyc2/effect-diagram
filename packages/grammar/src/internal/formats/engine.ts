@@ -111,233 +111,309 @@ const unended = (t: string): string => {
   return CODE.test(`${bare};`) ? `${bare};` : bare
 }
 
-type Open = { readonly part: Fields; readonly block: Block; readonly at: Span; readonly seen: Array<[string, Fields]> }
-
 /** What a line of many passes over where no item starts: quotes or backticks to their end, or else a whole word. */
 const PASSED = "\"[^\"]*(?:\"|$)|`[^`]*(?:`|$)|[^\\s\"`]+"
 
-/** Reads a text into the fields of a model, with each part's span; what no line reads is a `syntax` problem. */
-export const read = (kind: Kind, form: Form) => {
-  const holderOf = holdersOf(kind, form)
+/** A form ready to read texts by: what is the same for all of them. */
+type Prepared = ReturnType<typeof prepared>
+const prepared = (kind: Kind, form: Form) => {
   const flags = `su${form.ignoreCase ? "i" : ""}`
   const compiled = new Map<Body | Statement | Form, globalThis.RegExp>()
-  const regex = (of: Body | Statement | Form, re: string): globalThis.RegExp => {
-    const many = "many" in of && of.many === true
-    const known = compiled.get(of) ??
-      new RegExp.RegExp(many ? `(?:${re})|(${PASSED})` : `^${re}$`, many ? `${flags}g` : flags)
-    compiled.set(of, known)
-    return known
-  }
-  const header = form.header ?? words("", [[undefined, form.keyword, ...(form.aliases ?? [])]])
-  const required = Array.map(Array.filter(fieldsOf(kind), (p) => !SchemaAST.isOptional(p.type)), (p) => p.name)
-  const inOrder = Array.flatMap(form.statements, (s) => (s.mention || s.asRead ? [s.coll] : []))
-  const inTurn = Array.sortWith(form.statements, (s) => s.last === true, Order.Boolean)
   const keyings = new Map(Array.map(kind.collections, (c) => [c.key, c]))
-  const keyOf = (coll: string, part: Fields): string => {
-    const { ends, id = "id" } = keyings.get(coll) ?? {}
-    return part[id] === undefined && ends ? `${str(part[ends[0]])}->${str(part[ends[1]])}` : str(part[id])
-  }
-  return (text: string, front: Fields = {}) => {
-    const problems: Array<Problem.Problem> = []
-    const colls = new Map<string, Array<Fields>>()
-    const ids = new Map<string, Fields>()
-    const spans = new Map<Fields, Span>()
-    const open: Array<Open> = []
-    const later: Array<() => void> = []
-    const model: Fields = {}
-    const readings = new Map<string, Reading>()
-    let failed = 0
-    let span: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
-    const parts = (coll: string): Array<Fields> => {
-      const known = colls.get(coll) ?? []
-      colls.set(coll, known)
+  return {
+    kind,
+    form,
+    holderOf: holdersOf(kind, form),
+    /** A line's regex, made once. */
+    regex: (of: Body | Statement | Form, re: string): globalThis.RegExp => {
+      const many = "many" in of && of.many === true
+      const known = compiled.get(of) ??
+        new RegExp.RegExp(many ? `(?:${re})|(${PASSED})` : `^${re}$`, many ? `${flags}g` : flags)
+      compiled.set(of, known)
       return known
+    },
+    header: form.header ?? words("", [[undefined, form.keyword, ...(form.aliases ?? [])]]),
+    /** The fields a model has also when they are empty. */
+    required: Array.map(Array.filter(fieldsOf(kind), (p) => !SchemaAST.isOptional(p.type)), (p) => p.name),
+    /** The collections whose parts stay in the order they are read in. */
+    inOrder: Array.flatMap(form.statements, (s) => (s.mention || s.asRead ? [s.coll] : [])),
+    /** The statements in the order a line is tried on them. */
+    inTurn: Array.sortWith(form.statements, (s) => s.last === true, Order.Boolean),
+    keyOf: (coll: string, part: Fields): string => {
+      const { ends, id = "id" } = keyings.get(coll) ?? {}
+      return part[id] === undefined && ends ? `${str(part[ends[0]])}->${str(part[ends[1]])}` : str(part[id])
     }
-    const see = (coll: string, part: Fields): Fields => {
-      open.at(-1)?.seen.push([coll, part])
-      return part
-    }
-    const leave = (): void => {
-      const top = open.pop()
-      for (const [coll, part] of top?.seen ?? []) {
-        const holder = holderOf(coll)
-        if (top && part !== top.part && holder?.to.includes(top.block.coll)) part[holder.field] ??= top.part["id"]
-      }
-    }
-    const cx: Reading = {
-      front,
-      model,
-      coll: "",
-      of: (coll) => {
-        const known = readings.get(coll) ?? { ...cx, coll }
-        readings.set(coll, known)
-        return known
-      },
-      parts,
-      find: (coll, id) => ids.get(`${coll}/${id}`),
-      add: (coll, part) => {
-        parts(coll).push(part)
-        spans.set(part, span)
-        const key = `${coll}/${keyOf(coll, part)}`
-        if (!ids.has(key)) ids.set(key, part)
-        return see(coll, part)
-      },
-      named: (coll, name) => {
-        const known = cx.find(coll, name.id)
-        const { fresh = false } = open.at(-1)?.block ?? {}
-        if (known && !fresh) see(coll, known)
-        return known ? merge(known, { ...name, label: undefined }) : cx.add(coll, merge({}, name))
-      },
-      inside: () => open.at(-1)?.part,
-      column: () => span.column,
-      drop: (coll, is) => {
-        const [gone, kept] = Array.partition(parts(coll), (p) => (is(p) ? Result.succeed(p) : Result.fail(p)))
-        for (const p of gone) if (cx.find(coll, keyOf(coll, p)) === p) ids.delete(`${coll}/${keyOf(coll, p)}`)
-        colls.set(coll, kept)
-      },
-      until: (block) => {
-        const over = (o: Open) =>
-          block.tree ? o.at.column >= span.column : o.block.close === undefined && o.block.coll === block.coll
-        for (let top = open.at(-1); top && over(top); top = open.at(-1)) leave()
-      },
-      enter: (part, block) => void open.push({ part, block, at: span, seen: [] }),
-      later: (run) => {
-        const at = span
-        later.push(() => {
-          span = at
-          run()
-        })
-      },
-      report: (p, part) => void problems.push(p.span ? p : { ...p, span: (part && spans.get(part)) ?? span }),
-      fail: (message) => {
-        failed++
-        cx.report(Problem.make("syntax", "", `line ${span.line}: ${message}`, { severity: "error" }))
-        return undefined
-      },
-      failed: () => failed
-    }
-    /** Reads a line `t`; `line` is how it was written, which a problem quotes. */
-    const step = (t: string, line = t): void => {
-      const top = open.at(-1)
-      const said = unended(t)
-      const lineOf = (s: { readonly whole?: boolean | undefined }) => (s.whole || form.whole?.test(t) ? t : said)
-      // A block's end ends the sections in it too.
-      const closes = Array.findLastIndex(open, (o) => o.block.close !== undefined).pipe(Option.getOrElse(() => 0))
-      if ((form.ignoreCase ? String.toLowerCase(said) : said) === open[closes]?.block.close) {
-        while (open.length > closes) leave()
-        return
-      }
-      for (const b of top?.block.body ?? []) {
-        const re = regex(b, b.line.re)
-        // In a line of many, a match with its last group is what is passed over.
-        const got = b.many
-          ? Array.filter([...String.matchAll(lineOf(b), re)], (g) => g.at(-1) === undefined)
-          : Array.fromNullishOr(re.exec(lineOf(b)))
-        if (top && got.length > 0) return Array.forEach(got, (g) => b.read(top.part, g.slice(1), cx))
-      }
-      for (const s of top?.block.body && !top.block.holds ? [] : inTurn) {
-        const got = regex(s, s.line.re).exec(lineOf(s))
-        if (got && s.read(got.slice(1), cx) !== false) return
-      }
-      // Where no statement holds the comment a line ends in or the `;` round it, the line is read without them.
-      const bare = String.replace(unnoted(said), /^[;\s]+/, "")
-      if (bare !== t) return step(bare, line)
-      cx.fail(
-        Array.some(form.statements, (s) => s.close === said)
-          ? `${said} closes no block`
-          : `does not read: ${brief(line)}; expected ${form.expects}`
-      )
-    }
-    let headed = false
-    for (const l of form.lines(text)) {
-      const t = String.trim(form.comments ? unnoted(l.text) : l.text)
-      if (unended(t) === "" || String.startsWith(t, "%%")) continue
-      span = spanOf(l)
-      const got = headed ? null : regex(form, header.re).exec(unended(unnoted(t)))
-      headed = true
-      if (got) header.read(model, got.slice(1), cx)
-      else step(t)
-    }
-    for (let top = open.at(-1); top; top = open.at(-1)) {
-      span = top.at
-      if (top.block.close !== undefined) cx.fail(`the block opened here has no ${top.block.close}`)
-      leave()
-    }
-    // A name that turned out to be a group's stood for no part of its own.
-    for (const { key } of kind.collections) {
-      const groups = Array.filter(holderOf(key)?.to ?? [], (c) => c !== key)
-      if (groups.length > 0) cx.drop(key, (p) => Array.some(groups, (g) => cx.find(g, idOf(p)) !== undefined))
-    }
-    for (const run of later) run()
-    const found = Array.map(
-      kind.collections,
-      ({ key }) => [key, ordered(holderOf, key, parts, inOrder.includes(key))] as const
-    )
-    for (const [key, all] of found) {
-      colls.set(key, [...all])
-      if (all.length > 0 || required.includes(key)) model[key] = all
-    }
-    for (const s of form.statements) s.done?.(cx)
-    const spanned = ({ key }: Part.Keying) =>
-      [key, Array.map(partsOf(model, key), (p) => spans.get(p) ?? span)] as const
-    return { model, problems, spans: new Map(Array.map(kind.collections, spanned)) }
   }
 }
 
-/** Writes a model's lines: the header, then each statement's lines in turn, a group's inside it. */
-export const write = (kind: Kind, form: Form) => (model: Fields, report: Writing["report"]): string => {
-  const holderOf = holdersOf(kind, form)
-  const out: Array<string> = []
-  const said = new Map<string, Array<Fields>>()
-  let depth = 0
+/** The parts read so far: each collection's in order, the first by each key, and where each was read. */
+const partsRead = ({ keyOf }: Prepared) => {
+  const colls = new Map<string, Array<Fields>>()
+  const keyed = new Map<string, Fields>()
+  const spans = new Map<Fields, Span>()
+  const of = (coll: string): Array<Fields> => {
+    const known = colls.get(coll) ?? []
+    colls.set(coll, known)
+    return known
+  }
+  const find = (coll: string, id: string) => keyed.get(`${coll}/${id}`)
+  return {
+    of,
+    find,
+    spanOf: (part: Fields) => spans.get(part),
+    add: (coll: string, part: Fields, at: Span): void => {
+      of(coll).push(part)
+      spans.set(part, at)
+      const key = `${coll}/${keyOf(coll, part)}`
+      if (!keyed.has(key)) keyed.set(key, part)
+    },
+    drop: (coll: string, is: (part: Fields) => boolean): void => {
+      const [gone, kept] = Array.partition(of(coll), (p) => (is(p) ? Result.succeed(p) : Result.fail(p)))
+      for (const p of gone) if (find(coll, keyOf(coll, p)) === p) keyed.delete(`${coll}/${keyOf(coll, p)}`)
+      colls.set(coll, kept)
+    },
+    /** Puts a collection's parts in the order of `all`. */
+    sort: (coll: string, all: ReadonlyArray<Fields>) => void colls.set(coll, [...all])
+  }
+}
+
+type Open = { readonly part: Fields; readonly block: Block; readonly at: Span; readonly seen: Array<[string, Fields]> }
+
+/** The blocks a line is in, the innermost last. */
+const openBlocks = ({ holderOf }: Prepared) => {
+  const open: Array<Open> = []
+  /** Closes the innermost block: its part holds what was seen in it and no other holds. */
+  const leave = (): void => {
+    const top = open.pop()
+    for (const [coll, part] of top?.seen ?? []) {
+      const holder = holderOf(coll)
+      if (top && part !== top.part && holder?.to.includes(top.block.coll)) part[holder.field] ??= top.part["id"]
+    }
+  }
+  return {
+    all: open,
+    leave,
+    see: (coll: string, part: Fields) => void open.at(-1)?.seen.push([coll, part]),
+    until: (block: Block, column: number): void => {
+      const over = (o: Open) =>
+        block.tree ? o.at.column >= column : o.block.close === undefined && o.block.coll === block.coll
+      for (let top = open.at(-1); top && over(top); top = open.at(-1)) leave()
+    }
+  }
+}
+
+const START: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
+
+/** A text as it is read: its parts, its open blocks, what is said of its lines, and what their own code reads into. */
+type Text = ReturnType<typeof textOf>
+const textOf = (ready: Prepared, front: Fields) => {
+  const parts = partsRead(ready)
+  const open = openBlocks(ready)
+  const readings = new Map<string, Reading>()
+  const told = {
+    /** Where the line being read is. */
+    span: START,
+    failed: 0,
+    problems: Array.empty<Problem.Problem>(),
+    /** What waits for the last line, and the line that asked for it. */
+    later: Array.empty<readonly [at: Span, run: () => void]>()
+  }
+  const cx: Reading = {
+    front,
+    model: {},
+    coll: "",
+    of: (coll) => {
+      const known = readings.get(coll) ?? { ...cx, coll }
+      readings.set(coll, known)
+      return known
+    },
+    parts: parts.of,
+    find: parts.find,
+    add: (coll, part) => {
+      parts.add(coll, part, told.span)
+      open.see(coll, part)
+      return part
+    },
+    named: (coll, name) => {
+      const known = parts.find(coll, name.id)
+      if (known && !open.all.at(-1)?.block.fresh) open.see(coll, known)
+      return known ? merge(known, { ...name, label: undefined }) : cx.add(coll, merge({}, name))
+    },
+    inside: () => open.all.at(-1)?.part,
+    column: () => told.span.column,
+    drop: parts.drop,
+    until: (block) => open.until(block, told.span.column),
+    enter: (part, block) => void open.all.push({ part, block, at: told.span, seen: [] }),
+    later: (run) => void told.later.push([told.span, run]),
+    report: (p, part) =>
+      void told.problems.push(p.span ? p : { ...p, span: (part && parts.spanOf(part)) ?? told.span }),
+    fail: (message) => {
+      told.failed++
+      cx.report(Problem.make("syntax", "", `line ${told.span.line}: ${message}`, { severity: "error" }))
+      return undefined
+    },
+    failed: () => told.failed
+  }
+  return { ready, parts, open, told, cx }
+}
+
+/** Whether the line `said` ends a block, and then the sections in it too. */
+const closes = ({ open, ready: { form } }: Text, said: string): boolean => {
+  const last = Array.findLastIndex(open.all, (o) => o.block.close !== undefined).pipe(Option.getOrElse(() => 0))
+  if ((form.ignoreCase ? String.toLowerCase(said) : said) !== open.all[last]?.block.close) return false
+  while (open.all.length > last) open.leave()
+  return true
+}
+
+/** Whether the lines of the innermost block's own body read what `lineOf` gives each. */
+const inBody = ({ cx, open, ready }: Text, lineOf: (b: Body) => string): boolean => {
+  const { block, part = {} } = open.all.at(-1) ?? {}
+  return Array.some(block?.body ?? [], (b) => {
+    const re = ready.regex(b, b.line.re)
+    // In a line of many, a match with its last group is what is passed over.
+    const got = b.many
+      ? Array.filter([...String.matchAll(lineOf(b), re)], (g) => g.at(-1) === undefined)
+      : Array.fromNullishOr(re.exec(lineOf(b)))
+    Array.forEach(got, (g) => b.read(part, g.slice(1), cx))
+    return got.length > 0
+  })
+}
+
+/** Reads a line `t`; `line` is how it was written, which a problem quotes. */
+const step = (text: Text, t: string, line = t): void => {
+  const { cx, open, ready: { form, inTurn, regex } } = text
+  const said = unended(t)
+  const lineOf = (s: { readonly whole?: boolean | undefined }) => (s.whole || form.whole?.test(t) ? t : said)
+  if (closes(text, said) || inBody(text, lineOf)) return
+  const { block } = open.all.at(-1) ?? {}
+  for (const s of block?.body && !block.holds ? [] : inTurn) {
+    const got = regex(s, s.line.re).exec(lineOf(s))
+    if (got && s.read(got.slice(1), cx) !== false) return
+  }
+  // Where no statement holds the comment a line ends in or the `;` round it, the line is read without them.
+  const bare = String.replace(unnoted(said), /^[;\s]+/, "")
+  if (bare !== t) return step(text, bare, line)
+  const closing = Array.some(form.statements, (s) => s.close === said)
+  cx.fail(closing ? `${said} closes no block` : `does not read: ${brief(line)}; expected ${form.expects}`)
+}
+
+/** Once every line is read: ends what is open, runs what waited, and puts each collection into the model in order. */
+const finish = ({ cx, open, parts, ready, told }: Text): void => {
+  const { form, holderOf, inOrder, kind, required } = ready
+  for (let top = open.all.at(-1); top; top = open.all.at(-1)) {
+    told.span = top.at
+    if (top.block.close !== undefined) cx.fail(`the block opened here has no ${top.block.close}`)
+    open.leave()
+  }
+  // A name that turned out to be a group's stood for no part of its own.
+  for (const { key } of kind.collections) {
+    const groups = Array.filter(holderOf(key)?.to ?? [], (c) => c !== key)
+    if (groups.length > 0) cx.drop(key, (p) => Array.some(groups, (g) => cx.find(g, idOf(p)) !== undefined))
+  }
+  for (const [at, run] of told.later) {
+    told.span = at
+    run()
+  }
+  const found = Array.map(
+    kind.collections,
+    ({ key }) => [key, ordered(holderOf, key, parts.of, inOrder.includes(key))] as const
+  )
+  for (const [key, all] of found) {
+    parts.sort(key, all)
+    if (all.length > 0 || required.includes(key)) cx.model[key] = all
+  }
+  for (const s of form.statements) s.done?.(cx)
+}
+
+/** Reads a text into the fields of a model, with each part's span; what no line reads is a `syntax` problem. */
+export const read = (kind: Kind, form: Form) => {
+  const ready = prepared(kind, form)
+  return (source: string, front: Fields = {}) => {
+    const text = textOf(ready, front)
+    const { cx, parts, told } = text
+    let headed = false
+    for (const l of form.lines(source)) {
+      const t = String.trim(form.comments ? unnoted(l.text) : l.text)
+      if (unended(t) === "" || String.startsWith(t, "%%")) continue
+      told.span = spanOf(l)
+      const got = headed ? null : ready.regex(form, ready.header.re).exec(unended(unnoted(t)))
+      headed = true
+      if (got) ready.header.read(cx.model, got.slice(1), cx)
+      else step(text, t)
+    }
+    finish(text)
+    const spanned = ({ key }: Part.Keying) =>
+      [key, Array.map(partsOf(cx.model, key), (p) => parts.spanOf(p) ?? told.span)] as const
+    return { model: cx.model, problems: told.problems, spans: new Map(Array.map(kind.collections, spanned)) }
+  }
+}
+
+/** The parts of a collection that a group of the model holds; with no group, those that none holds. */
+const heldIn = (kind: Kind, holderOf: Prepared["holderOf"], model: Fields) => {
   const holding = new Map(Array.map(kind.collections, ({ key }) => {
     const holder = holderOf(key)
     const ids = new Set(Array.map(Array.flatMap(holder?.to ?? [], (c) => partsOf(model, c)), (g) => g["id"]))
     const of = (p: Fields) => (holder && ids.has(p[holder.field]) ? p[holder.field] : undefined)
     return [key, grouped(partsOf(model, key), of)] as const
   }))
-  /** The parts of a collection that `group` holds; with none, those no group holds. */
-  const held = (coll: string, group: Fields | undefined): ReadonlyArray<Fields> =>
+  return (coll: string, group: Fields | undefined): ReadonlyArray<Fields> =>
     // A group with no id holds nothing: no part can name it.
     group && group["id"] === undefined ? [] : holding.get(coll)?.get(group?.["id"]) ?? []
-  const put = (coll: string, part: Fields): void => {
-    if (!Array.some(form.statements, (s) => s.coll === coll && s.part?.(part, at) === true)) return
-    const done = said.get(coll) ?? []
-    said.set(coll, done)
-    done.push(part)
-  }
-  const inTurn = Array.dedupe(Array.flatMap(form.statements, (s) => (s.asRead && s.coll ? [s.coll] : [])))
-  const place = new Map(Array.flatMap(inTurn, (c) => Array.map(partsOf(model, c), (p, i) => [p, i] as const)))
-  /** The parts and the groups that `group` holds, each group where the first part it holds comes. */
-  const mixed = ([coll = "", groups = ""]: ReadonlyArray<string>, group: Fields | undefined): void => {
-    const first = (g: Fields): number =>
-      Math.min(...Array.map(held(coll, g), (p) => place.get(p) ?? 0), ...Array.map(held(groups, g), first))
-    let rest = held(coll, group)
-    for (const g of held(groups, group)) {
-      const to = first(g)
-      const [before, after] = Array.span(rest, (p) => to < Infinity && (place.get(p) ?? 0) < to)
-      Array.forEach(before, (p) => put(coll, p))
-      put(groups, g)
-      rest = after
-    }
-    Array.forEach(rest, (p) => put(coll, p))
-  }
-  // What no section holds comes before the first of them.
-  const [early, after] = Array.span(form.statements, (s) => !s.sections)
+}
+
+/** A form's statements in the order they are written: what no section holds comes before the first of them. */
+const inPlace = ({ statements }: Form, holderOf: Prepared["holderOf"]): ReadonlyArray<Statement> => {
+  const [early, after] = Array.span(statements, (s) => !s.sections)
   const sections = Array.flatMap(after, (s) => (s.sections ? [s.coll] : []))
-  const isLoose = (s: Statement) =>
-    !s.sections && Array.some(holderOf(s.coll ?? "")?.to ?? [], (c) => sections.includes(c))
-  const inPlace = [...early, ...Array.sortWith(after, (s) => !isLoose(s), Order.Boolean)]
+  const loose = ({ coll = "", sections: own }: Statement) =>
+    !own && Array.some(holderOf(coll)?.to ?? [], (c) => sections.includes(c))
+  return [...early, ...Array.sortWith(after, (s) => !loose(s), Order.Boolean)]
+}
+
+/**
+ * The parts a statement writes of a group, each with its collection: its own collection's, or both of two that are written
+ * as they were read, each group where the first part it holds comes.
+ */
+const writtenBy = ({ statements }: Form, model: Fields, held: ReturnType<typeof heldIn>) => {
+  const asRead = Array.dedupe(Array.flatMap(statements, (s) => (s.asRead && s.coll ? [s.coll] : [])))
+  const [parts = "", groups = ""] = asRead
+  const place = new Map(Array.flatMap(asRead, (c) => Array.map(partsOf(model, c), (p, i) => [p, i] as const)))
+  const first = (g: Fields): number =>
+    Math.min(...Array.map(held(parts, g), (p) => place.get(p) ?? 0), ...Array.map(held(groups, g), first))
+  const of = (coll: string, all: ReadonlyArray<Fields>) => Array.map(all, (p) => [coll, p] as const)
+  return ({ asRead, coll = "", mention }: Statement, group: Fields | undefined) => {
+    if (!asRead) return of(coll, mention ? partsOf(model, coll) : held(coll, group))
+    let rest = coll === parts ? held(parts, group) : []
+    const before = Array.flatMap(coll === parts ? held(groups, group) : [], (g) => {
+      const to = first(g)
+      const [read, after] = Array.span(rest, (p) => to < Infinity && (place.get(p) ?? 0) < to)
+      rest = after
+      return [...of(parts, read), ...of(groups, [g])]
+    })
+    return [...before, ...of(parts, rest)]
+  }
+}
+
+/** Writes a model's lines: the header, then each statement's lines in turn, a group's inside it. */
+export const write = (kind: Kind, form: Form) => (model: Fields, report: Writing["report"]): string => {
+  const holderOf = holdersOf(kind, form)
+  const held = heldIn(kind, holderOf, model)
+  const partsBy = writtenBy(form, model, held)
+  const statements = inPlace(form, holderOf)
+  const firsts = Array.dedupeWith(form.statements, (a, b) => a.coll === b.coll)
+  const said = new Map(Array.map(firsts, ({ coll }) => [coll, Array.empty<Fields>()]))
+  const out: Array<string> = []
+  let depth = 0
+  const put = ([coll, part]: readonly [string, Fields]): void => {
+    if (Array.some(form.statements, (s) => s.coll === coll && s.part?.(part, at) === true)) said.get(coll)?.push(part)
+  }
   const scope = (group: Fields | undefined): void => {
-    for (const s of inPlace) {
+    for (const s of statements) {
       s.write?.(at, group)
-      const { coll = "", mention } = s
-      if (coll === "" || Array.findFirst(form.statements, (l) => l.coll === coll).pipe(Option.getOrUndefined) !== s) {
-        continue
-      }
+      const { coll, mention } = s
+      if (!coll || !firsts.includes(s)) continue
       if (mention && group) Array.forEach(held(coll, group), (p) => at.line(mention(p)))
-      else if (!s.asRead) Array.forEach(mention ? partsOf(model, coll) : held(coll, group), (p) => put(coll, p))
-      else if (coll === inTurn[0]) mixed(inTurn, group)
+      else Array.forEach(partsBy(s, group), put)
     }
   }
   const at: Writing = {

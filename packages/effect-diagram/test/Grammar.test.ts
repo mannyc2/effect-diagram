@@ -225,3 +225,40 @@ describe("Grammar", () => {
     expect(toy.add("notes", Grammar.line`note ${Grammar.text("text", QUOTED)}`).coll).toBe("notes")
   })
 })
+
+describe("Grammar: the block a part is in", () => {
+  it("keeps every part whose group is not there, in order, and a group with no id holds none", () => {
+    const node = toy.add("nodes", Grammar.line`node ${id}${Grammar.opt` in ${Grammar.ref("group", ID)}`}`)
+    const byId = form([node, toy.group("groups", Grammar.line`group ${id}`, { close: "end" })])
+    const { model } = readAs(byId, "node a in gone\ngroup g\nnode b\nend\nnode c")
+    expect(model["nodes"]).toEqual([{ id: "a", group: "gone" }, { id: "b", group: "g" }, { id: "c" }])
+    expect(writeAs(byId, model)).toBe("toy\n  node a in gone\n  node c\n  group g\n    node b in g\n  end")
+    const byLabel = form([node, toy.group("groups", Grammar.line`group ${label}`, { close: "end" })])
+    expect(writeAs(byLabel, { nodes: [{ id: "a" }], groups: [{ label: "G" }] })).toBe("toy\n  node a\n  group G\n  end")
+  })
+
+  it("puts a part named again into the innermost block, unless that holds only what is new in it", () => {
+    const groups = form([
+      toy.part("nodes", Grammar.line`node ${id}`),
+      toy.group("groups", Grammar.line`group ${id}`, { close: "end" }),
+      toy.group("groups", Grammar.line`fresh ${id}`, { close: "end", fresh: true })
+    ])
+    const { model } = readAs(groups, "node a\nnode b\nfresh f\nnode a\nnode c\ngroup g\nnode b\nend\nend")
+    expect(model).toEqual({
+      nodes: [{ id: "a" }, { id: "c", group: "f" }, { id: "b", group: "g" }],
+      edges: [],
+      groups: [{ id: "f" }, { id: "g", parent: "f" }]
+    })
+    // Of two lines that could say a group, the first does.
+    expect(writeAs(groups, model)).toBe(
+      "toy\n  node a\n  group f\n    node c\n    group g\n      node b\n    end\n  end"
+    )
+  })
+
+  it("puts what is wrong with a text of no lines at its start", () => {
+    const some = form([{ line: id, read: () => {}, done: (cx) => cx.fail("no node") }])
+    expect(Array.map(Grammar.read(Toy, some)("").problems, (p) => [p.message, p.span])).toEqual([
+      ["line 1: no node", { line: 1, column: 1, endLine: 1, endColumn: 1 }]
+    ])
+  })
+})

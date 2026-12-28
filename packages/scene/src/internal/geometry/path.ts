@@ -72,7 +72,8 @@ const filled = (
   if (name === "H") return [...at, here.y]
   if (name === "V") return [here.x, ...at]
   if (name !== "S" && name !== "T") return at
-  return handle?.of === PLAIN[name] ? [2 * here.x - handle.x, 2 * here.y - handle.y, ...at] : [here.x, here.y, ...at]
+  if (handle === undefined || handle.of !== PLAIN[name]) return [here.x, here.y, ...at]
+  return [2 * here.x - handle.x, 2 * here.y - handle.y, ...at]
 }
 
 /** Appends a quadratic curve to a flat chain as the cubic it equals: each handle two thirds of the way from its end. */

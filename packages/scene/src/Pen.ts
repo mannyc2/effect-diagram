@@ -57,6 +57,8 @@ export interface TextOptions extends Options {
   /** Its paint besides its colour. */
   readonly paint?: Scene.Paint
 }
+/** How a path is painted. A pen has no look to take an arrowhead from, so a head is a path of its own. */
+type PathPaint = Omit<Scene.Paint, "head" | "tail">
 /** What an image is drawn with besides its box: the mark's own fields. */
 type Picture = Partial<Omit<Scene.Image, "_tag" | "id" | "x" | "y" | "width" | "height">> & Pick<Scene.Image, "href">
 
@@ -82,7 +84,7 @@ export interface Pen {
     of: Of,
     name: string,
     path: Points | Scene.Outline,
-    paint: Scene.Paint,
+    paint: PathPaint,
     options?: PathOptions
   ) => void
   /** One path of several runs. */
@@ -90,7 +92,7 @@ export interface Pen {
     of: Of,
     name: string,
     runs: ReadonlyArray<Points>,
-    paint: Scene.Paint,
+    paint: PathPaint,
     options?: PathOptions
   ) => void
   /** Words, `at` the top of their first line; nothing for none. */

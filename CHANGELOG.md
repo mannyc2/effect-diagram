@@ -106,7 +106,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **`effect-diagram/Pen`** is the pen the kits draw with, for a drawing that is no diagram type: boxes with a radius for
   each corner, circles, paths, words, pictures, gradients, and groups that move, fade and are cut together.
   `Scene.repaint` gives its scene a look's colours by name, and `Pen.make(names)` keeps apart what two pens name in one
-  scene. Beside it are `Geometry.arc`, `Geometry.boxOutline`, `Scene.fontsOf`, `Scene.overLeading` and `Scene.piecesAt`.
+  scene. It has no look to take an arrowhead from, so a head is a path of its own. Beside it are `Geometry.arc`,
+  `Geometry.boxOutline`, `Scene.fontsOf`, `Scene.overLeading` and `Scene.piecesAt`.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
 - **A drag over state of your own goes on a page in one line:** `BoardView.make(stage)`. It is a board's view, so it

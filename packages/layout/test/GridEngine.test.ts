@@ -11,7 +11,20 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import { box } from "./fixtures.ts"
-import { crossed, graph, middles, type More, type Pair, places, placesFrom, points, run, stops } from "./smallGraphs.ts"
+import {
+  corners,
+  crossed,
+  drawn,
+  graph,
+  middles,
+  type More,
+  type Pair,
+  places,
+  placesFrom,
+  points,
+  run,
+  stops
+} from "./smallGraphs.ts"
 
 type By<A> = Record.ReadonlyRecord<string, A>
 
@@ -700,14 +713,45 @@ describe("the lines of a grid past many parts and through groups", () => {
     return { pairs, graph: page(text(at), text(pairs)) }
   }
 
-  it.effect("cross no part between any two of nine", () =>
+  // At round spacing, and with columns or rows so close that a gap has little room for a line.
+  const spaced = [
+    ["any two of nine", 3, undefined, 72],
+    ["any two of sixteen", 4, undefined, 240],
+    ["any two of sixteen, 6 px between columns", 4, { node: 6, rank: 40, edge: 10 }, 240],
+    ["any two of sixteen, 6 px between rows", 4, { node: 20, rank: 6, edge: 10 }, 240]
+  ] as const
+  for (const [name, side, spacing, lines] of spaced) {
+    it.effect(`cross no part between ${name}`, () =>
+      Effect.gen(function*() {
+        const { graph, pairs } = square(side)
+        const placed = yield* run(grid, graph, spacing)
+        expect(pairs.length).toBe(lines)
+        expect(Array.map(pairs, ({ id }) => [id, crossed(graph, placed, id)])).toEqual(
+          Array.map(pairs, ({ id }) => [id, []])
+        )
+      }))
+  }
+
+  /** How near a line comes to a point. */
+  const near = (graph: Layout.Graph, placed: Layout.Placed, id: string, [x, y]: Pair) =>
+    Array.reduce(
+      drawn(graph, placed, id, 100),
+      Infinity,
+      (least, [px, py]) => Math.min(least, Math.hypot(px - x, py - y))
+    )
+
+  it.effect("round each corner as wide as they can, 4 px clear of the parts", () =>
     Effect.gen(function*() {
-      const { graph, pairs } = square(3)
+      const { graph } = square(4)
       const placed = yield* run(grid, graph)
-      expect(pairs.length).toBe(72)
-      expect(Array.map(pairs, ({ id }) => [id, crossed(graph, placed, id)])).toEqual(
-        Array.map(pairs, ({ id }) => [id, []])
-      )
+      // Down to (30, 40), along to (230, 40), past two rows to (230, 160) and along to (270, 160).
+      expect(corners(graph, placed, "n0>n15")).toEqual([[30, 40], [230, 40], [230, 160], [270, 160]])
+      // The first and the last corner have room for the widest curve there is, to the middle of the segment between.
+      const way = stops(graph, placed, "n0>n15")
+      expect([Array.take(way, 2), Array.takeRight(way, 2)]).toEqual([[[30, 20], [130, 40]], [[250, 160], [270, 180]]])
+      // Inside the second is n6, to (220, 60), and inside the third n11, from (240, 140).
+      expect(near(graph, placed, "n0>n15", [224, 56])).toBeLessThan(0.5)
+      expect(near(graph, placed, "n0>n15", [236, 144])).toBeLessThan(0.5)
     }))
 
   it.effect("turn no more often than they must between any two of sixteen", () =>
@@ -715,13 +759,15 @@ describe("the lines of a grid past many parts and through groups", () => {
       const { graph, pairs } = square(4)
       const placed = yield* run(grid, graph)
       expect(pairs.length).toBe(240)
-      expect(Array.map(pairs, ({ id }) => [id, stops(graph, placed, id).length - 1]))
+      const turns = (id: string) =>
+        stops(graph, placed, id).length === 2 ? "one curve" : corners(graph, placed, id).length
+      expect(Array.map(pairs, ({ id }) => [id, turns(id)]))
         .toEqual(Array.map(pairs, ({ a, b, id }) => {
           const rows = Math.abs(a.row - b.row)
           const columns = Math.abs(a.column - b.column)
           // One curve to the part beside it, or to one in the next row unless it is three columns off, which a line
           // leaves by the side. Else out, along, past, along and in: four corners, however many parts are passed.
-          return [id, (rows === 1 && columns < 3) || (rows === 0 && columns === 1) ? 1 : 4]
+          return [id, (rows === 1 && columns < 3) || (rows === 0 && columns === 1) ? "one curve" : 4]
         }))
     }))
 
@@ -732,22 +778,27 @@ describe("the lines of a grid past many parts and through groups", () => {
       groups: [{ id: "g", padding: 10, ...(caption && { label: { width: caption, height: 10 } }) }],
       rules: [align(["t", "b", "u"], "x")]
     })
-  /** A line's points, from the middle of the part it leaves. */
+  /** Where the line turns, from the middle of the part it leaves. */
   const seen = (graph: Layout.Graph) =>
     Effect.map(run(grid, graph), (placed) => {
       const [x0, y0] = middles(graph, placed)["t"] ?? [NaN, NaN]
-      return Array.map(stops(graph, placed, "t>u"), ([x, y]) => [x - x0, y - y0])
+      return Array.map(corners(graph, placed, "t>u"), ([x, y]) => [x - x0, y - y0])
     })
 
   it.effect("go between the parts of a group, but round it where its caption is in the way", () =>
     Effect.gen(function*() {
       // t from 0 to 20, the gap under it at 40, the group from 60. The gap between b and c is 40 px right of b's
       // middle, the outer one 50 px left of it: half a gap outside the group.
-      expect(yield* seen(tower())).toEqual([[0, 10], [20, 30], [40, 70], [20, 110], [0, 130]])
+      expect(yield* seen(tower())).toEqual([[0, 30], [40, 30], [40, 110], [0, 110]])
       // A caption, 10 px and 4 more, makes the group 14 px higher. It starts 30 px left of b's middle and 8 px past its
       // end are kept clear: 60 px wide it ends 2 px short of the gap, and 64 px wide 2 px past it.
-      expect(yield* seen(tower(60))).toEqual([[0, 10], [20, 30], [40, 77], [20, 124], [0, 144]])
-      expect(yield* seen(tower(64))).toEqual([[0, 10], [-25, 30], [-50, 77], [-25, 124], [0, 144]])
+      expect(yield* seen(tower(60))).toEqual([[0, 30], [40, 30], [40, 124], [0, 124]])
+      expect(yield* seen(tower(64))).toEqual([[0, 30], [-50, 30], [-50, 124], [0, 124]])
+      // The line's second corner is as wide as the 60 px caption leaves room for: past its end, at the group's top.
+      const captioned = tower(60)
+      const placed = yield* run(grid, captioned)
+      const [x, y] = middles(captioned, placed)["t"] ?? [NaN, NaN]
+      expect(near(captioned, placed, "t>u", [x + 38, y + 50])).toBeLessThan(0.5)
     }))
 
   it.effect("leave and enter by the sides asked for", () =>

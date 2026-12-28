@@ -2,10 +2,13 @@
  * The grid engine. Every part takes a cell and every group a solid rectangle of cells laid out innermost first. Lines
  * with `Port` rules and `Align` rules drive relative cell placement; sets are shelf-packed; columns and rows size to
  * their parts plus group insets and captions; lines whose square route would cross a part route along the inter-cell
- * gaps with fewest turns, clear of group captions, their corners rounded. Honours Pin, Order, Align, Port, Group, Size.
+ * gaps with fewest turns, clear of group captions, their corners rounded as wide as the parts and captions leave room
+ * for. Honours Pin, Order, Align, Port, Group, Size.
  * The cells and tracks are in `grid/cells.ts`.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import { type Box4, K, overlaps, type Pt, straight } from "../geom.ts"
 import { MinHeap } from "../graphOps.ts"
 import type * as Layout from "../layoutTypes.ts"
@@ -42,8 +45,26 @@ const through = (p: Pt, q: Pt, boxes: ReadonlyArray<Box4>): boolean => {
   return Array.some(boxes, (b) => overlaps(b, x0, y0, x1, y1, 1))
 }
 
-/** A polyline as cubics, its corners rounded through each segment's midpoint. */
-const cornered = (pts: ReadonlyArray<Pt>): Float64Array => {
+/**
+ * How large a corner's curve can be to stay clear of `boxes`: 1, all of it, is a quarter of an ellipse from `a` to `b`
+ * round the corner `c`. Where a box's point nearest to `c` is `u` of the way across that quarter and `w` of the way
+ * down, the largest that passes it is `u + w + √(2uw)`. A box in line with the corner is where the line starts or ends.
+ */
+const largest = (a: Pt, c: Pt, b: Pt, boxes: ReadonlyArray<Box4>): number =>
+  Array.reduce(boxes, 1, (least, [x0, y0, x1, y1]) => {
+    const u = (Number.clamp(c[0], { minimum: x0, maximum: x1 }) - c[0]) / (a[0] + b[0] - 2 * c[0])
+    const w = (Number.clamp(c[1], { minimum: y0, maximum: y1 }) - c[1]) / (a[1] + b[1] - 2 * c[1])
+    return u > 0 && w > 0 ? Math.min(least, u + w + Math.sqrt(2 * u * w)) : least
+  })
+
+/** The point `t` of the way from `p` to `q`. */
+const between = (p: Pt, q: Pt, t: number): Pt => [Geometry.lerp(p[0], q[0], t), Geometry.lerp(p[1], q[1], t)]
+
+/**
+ * A polyline as cubics, each corner rounded from the middle of one segment to the middle of the next, or from as near to
+ * them as keeps the curve clear of `boxes`.
+ */
+const cornered = (pts: ReadonlyArray<Pt>, boxes: ReadonlyArray<Box4>): Float64Array => {
   const s = pts[0] ?? [0, 0]
   const t = pts.at(-1) ?? [0, 0]
   if (pts.length < 3) return straight(s[0], s[1], t[0], t[1])
@@ -52,15 +73,13 @@ const cornered = (pts: ReadonlyArray<Pt>): Float64Array => {
   for (let k = 1; k < pts.length - 1; k++) {
     const c = pts[k] ?? [0, 0]
     const next = pts[k + 1] ?? [0, 0]
-    const to: Pt = k === pts.length - 2 ? next : [(c[0] + next[0]) / 2, (c[1] + next[1]) / 2]
-    out.push(
-      from[0] + (c[0] - from[0]) * K,
-      from[1] + (c[1] - from[1]) * K,
-      to[0] + (c[0] - to[0]) * K,
-      to[1] + (c[1] - to[1]) * K,
-      to[0],
-      to[1]
-    )
+    const to = k === pts.length - 2 ? next : between(c, next, 0.5)
+    const size = largest(from, c, to, boxes)
+    const a = between(c, from, size)
+    const b = between(c, to, size)
+    if (size < 1) out.push(...straight(from[0], from[1], a[0], a[1]).subarray(2))
+    out.push(...between(a, c, K), ...between(b, c, K), ...b)
+    if (size < 1) out.push(...straight(b[0], b[1], to[0], to[1]).subarray(2))
     from = to
   }
   return Float64Array.from(out)
@@ -196,6 +215,12 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const dirOf = (i: number) => t.directionOf(v(t.up, i))
   const routes = P.routeAll(graph, index, x, y, size.w, size.h, undefined, dirOf)
   const gaps = [gapLines(cols, spacing.node), gapLines(rows, spacing.rank)] as const
+  // Round the parts by 4 px, or by half the way to the nearest gap line.
+  const room = Math.min(4, spacing.node / 4, spacing.rank / 4)
+  const solid = [
+    ...Array.map(boxes, ([x0, y0, x1, y1]): Box4 => [x0 - room, y0 - room, x1 + room, y1 + room]),
+    ...captions
+  ]
   const ports = P.portsOf(graph)
   Array.forEach(graph.edges, (e, k) => {
     const a = index.get(e.from)
@@ -206,7 +231,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     const simple = square(from, to)
     if (!Array.some(simple, (p, j) => j > 0 && through(simple[j - 1] ?? p, p, boxes))) return
     const way = byGaps(from, to, [cell(a), cell(b)], gaps, captions, turn)
-    if (way !== undefined) routes[k] = cornered(way)
+    if (way !== undefined) routes[k] = cornered(way, solid)
   })
   const extent = ({ after, size, start }: Tracks) => (start.at(-1) ?? 0) + (size.at(-1) ?? 0) + (after.at(-1) ?? 0)
   return {

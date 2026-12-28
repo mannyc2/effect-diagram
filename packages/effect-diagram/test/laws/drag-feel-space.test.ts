@@ -1,6 +1,6 @@
 /**
- * A mark's box as the feel laws read it (`boxOf` in `feel/space.ts`): where the scene draws it, its own transform, its
- * pose and its groups' maps applied once, for a mark of the scene (`drawnOf`, every law's measure) and for the copy
+ * A mark's box as the feel laws read it (`drawnOf` in `feel/space.ts`): where the scene draws it, its own transform, its
+ * pose and its groups' maps applied once, for a mark of the scene (every law's measure) and for the copy
  * `Drag.mainMarks` gives a press, already placed. A placed flap of Parcel's read with its map applied twice lay 172 to
  * 189 px off it, so the feel pressed beside the flap (m2-drag, 4792ba2b).
  */
@@ -13,7 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { Moving } from "../../../../examples/parcel/src/Motion.ts"
 import { offstage, type State } from "../../../../examples/parcel/src/State.ts"
-import { boxOf, drawnOf } from "../../../drag/src/internal/drag/feel/space.ts"
+import { drawnOf } from "../../../drag/src/internal/drag/feel/space.ts"
 
 /**
  * A 40 × 20 flap at the origin, moved 30 right and 10 down by its own transform, and a 10 × 10 lid at (5, 5) with none,
@@ -47,8 +47,8 @@ describe("a mark's box as the laws read it: its whole map applied once", () => {
 
   it("the copy Drag.mainMarks gives a press, placed already", () => {
     const main = Drag.mainMarks(placed)
-    expect(Option.map(Option.fromUndefinedOr(main.get("flap")), (m) => boxOf(placed, m))).toEqual(Option.some(FLAP))
-    expect(Option.map(Option.fromUndefinedOr(main.get("lid")), (m) => boxOf(placed, m))).toEqual(Option.some(LID))
+    expect(Option.map(Option.fromUndefinedOr(main.get("flap")), (m) => Scene.bounds([m]))).toEqual(Option.some(FLAP))
+    expect(Option.map(Option.fromUndefinedOr(main.get("lid")), (m) => Scene.bounds([m]))).toEqual(Option.some(LID))
   })
 
   // Parcel placed off the middle and leaning, as its feel laws start it: its box's group drawn at 0.85 and turned 8°.
@@ -64,7 +64,7 @@ describe("a mark's box as the laws read it: its whole map applied once", () => {
       for (const part of ["flaps/left", "flaps/right"]) {
         const mark = main.get(part)
         expect(mark, part).toBeDefined()
-        if (mark !== undefined) expect(boxOf(scene, mark), part).toEqual(Scene.bounds([mark]))
+        if (mark !== undefined) expect(drawnOf(scene).get(mark.id)?.box, part).toEqual(Scene.bounds([mark]))
       }
     }).pipe(Effect.provide(Testing.fixedText())))
 })

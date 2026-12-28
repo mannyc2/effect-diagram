@@ -5,7 +5,7 @@
  * when identifying and dashed when not.
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import { graph, lines, parts } from "@effect-diagram/core/kit/Table"
+import { graph, groups, lines, parts } from "@effect-diagram/core/kit/Table"
 import * as Array from "effect/Array"
 import type { ErDiagram } from "./model.ts"
 
@@ -28,23 +28,20 @@ const markers = {
 export const drawable: Diagram.Drawable<ErDiagram> = /*#__PURE__*/ graph<ErDiagram>({
   name: "er",
   kind: "entity-relationship diagram",
-  counts: (m) => [[m.entities.length, "entity", "entities"], [m.relationships.length, "relationship", "relationships"]],
-  names: (m) => m.entities,
-  parts: (m) => [
-    ...parts("entities", m.entities, ({ attributes = [], frame }) => ({
+  draws: (m) => ({
+    entities: parts(["entity", "entities"], m.entities, ({ attributes = [], frame }) => ({
       in: frame,
       sections: attributes.length === 0 ? undefined : [Array.map(attributes, ({ comment, keys = [], name, type }) => {
         const k = Array.join(keys, ", ")
         return [type, name, ...(comment === undefined ? (k === "" ? [] : [k]) : [k, comment])]
       })]
     })),
-    ...parts("frames", m.frames, () => ({ holds: true }))
-  ],
-  lines: (m) =>
-    lines("relationships", "relationship", m.relationships, (r) => ({
+    relationships: lines(["relationship", "relationships"], m.relationships, (r) => ({
       line: r.identifying === false ? "dotted" : "solid",
       head: r.toCardinality,
       tail: r.fromCardinality
     })),
+    frames: groups(m.frames)
+  }),
   markers
 })

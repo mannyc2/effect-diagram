@@ -21,8 +21,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
-import * as References from "effect/References"
-import * as Tracer from "effect/Tracer"
+import type * as Tracer from "effect/Tracer"
 import type { RebaseDecision } from "./dragTypes.ts"
 import { isFinitePoint, type Memory } from "./memory.ts"
 import { PROGRESS_MS } from "./pace.ts"
@@ -45,15 +44,16 @@ interface Spans {
   pointer: Tracer.Span | undefined
 }
 
-/** A session's trace: its sink and its spans, the clock it is timed by, and what it counted. The actor's fiber's alone. */
+/** A session's trace: its sink and its spans, the time it is timed by, and what it counted. The actor's fiber's alone. */
 export interface Trace {
   /** Where its events go: the sink in effect as the session started, when it takes any of them (`SAYS`). */
   readonly sink: Observe.Sink | undefined
   readonly spans: Spans | undefined
-  readonly clock: Clock.Clock
+  /** The `Clock`'s time in ms (`Observe.nowOf`). */
+  readonly now: () => number
   /** The session as its events name it: its span's id, or with no span its actor's fiber (`#12`), as fiber events do. */
   readonly id: string
-  /** When the session began, ms by `clock`. */
+  /** When the session began, by `now`. */
   readonly startedAt: number
   /** The session's span as a link, when there is a sink to file events under it. */
   readonly home: Observe.Link | undefined
@@ -82,23 +82,14 @@ export interface Trace {
   outcome: "dropped" | "cancelled" | "aborted" | "closed" | "died"
 }
 
-/** Whether `fiber` traces to a backend: tracing on, and a tracer other than the native one. */
-const traced = (fiber: Fiber.Fiber<unknown, unknown>): boolean =>
-  fiber.getRef(References.TracerEnabled) && fiber.getRef(Tracer.Tracer) !== Tracer.nativeTracer
-
-/** The time on `clock`, ms, finer than a millisecond where it keeps nanoseconds. */
-const millisOf = (clock: Clock.Clock): number => Number(clock.currentTimeNanosUnsafe()) / 1_000_000
-
-/** `span` as a link events are filed by: none with no sink, or for a span the tracer made off (its ids `"noop"`). */
+/** `span` as a link events are filed by: none with no sink to file them in. */
 const linkOf = (sink: Observe.Sink | undefined, span: Tracer.Span | undefined): Observe.Link | undefined =>
-  sink === undefined || span === undefined || span.traceId === "noop" || span.spanId === "noop"
-    ? undefined
-    : { trace: span.traceId, span: span.spanId }
+  sink === undefined ? undefined : Observe.linkOf(span)
 
 /** A trace that has counted nothing, of the session `id` whose span is `span`. */
 const make = (
   sink: Observe.Sink | undefined,
-  clock: Clock.Clock,
+  now: () => number,
   id: string,
   span: Tracer.Span | undefined
 ): Trace => {
@@ -106,9 +97,9 @@ const make = (
   return {
     sink,
     spans: span === undefined ? undefined : { session: span, pointer: undefined },
-    clock,
+    now,
     id,
-    startedAt: millisOf(clock),
+    startedAt: now(),
     home,
     turn: home,
     anchor: undefined,
@@ -140,12 +131,12 @@ export const session = <A, E, R>(
   self: (trace: Trace | undefined) => Effect.Effect<A, E, R>
 ): Effect.Effect<A, E, R> => {
   const sink = Observe.boundIn(fiber, SAYS)
-  const clock = fiber.getRef(Clock.Clock)
-  if (!traced(fiber)) return self(sink === undefined ? undefined : make(sink, clock, `#${fiber.id}`, undefined))
+  const now = Observe.nowOf(fiber.getRef(Clock.Clock))
+  if (!Observe.isTraced(fiber)) return self(sink === undefined ? undefined : make(sink, now, `#${fiber.id}`, undefined))
   return Effect.useSpan(
     SESSION,
     { attributes: { "drag.part": part } },
-    (span) => Effect.withParentSpan(self(make(sink, clock, span.spanId, span)), span, NO_STACK)
+    (span) => Effect.withParentSpan(self(make(sink, now, span.spanId, span)), span, NO_STACK)
   )
 }
 
@@ -184,7 +175,7 @@ export const render = <A, E, R>(
   const cause = trace.spans.pointer
   return Effect.withSpan(self, RENDER, {
     parent: trace.spans.session,
-    links: cause === undefined ? [] : [{ span: cause, attributes: { "drag.link": "pointer" } }],
+    links: cause === undefined ? [] : [{ span: cause, attributes: { "ed.link": "drag.pointer" } }],
     attributes: { "drag.render": id, "drag.epoch": epoch, "drag.job": job },
     captureStackTrace: false
   })
@@ -192,8 +183,8 @@ export const render = <A, E, R>(
 
 /** A `DragFrame` of `phase` at the pointer `at` (scene px), the renders' mean cost `ewma` and the feel's `state`. */
 const frame = (trace: Trace, phase: string, at: Scene.Point, ewma: number | undefined, state: string): void => {
-  const sink = trace.sink
-  if (sink === undefined || (sink.mask & Observe.INTERACTIVE) === 0 || !isFinitePoint(at)) return
+  const sink = Observe.taking(trace.sink, Observe.INTERACTIVE)
+  if (sink === undefined || !isFinitePoint(at)) return
   sink.emit(
     ewma === undefined
       ? { _tag: "DragFrame", session: trace.id, phase, x: at.x, y: at.y, budgetMs: PROGRESS_MS, state }
@@ -207,8 +198,8 @@ const frame = (trace: Trace, phase: string, at: Scene.Point, ewma: number | unde
  * measure that is no finite number, as the event holds only finite ones.
  */
 const round = (trace: Trace, engine: string, phase: string, n: number, value: number): void => {
-  const sink = trace.sink
-  if (sink === undefined || (sink.mask & Observe.SOLVER) === 0 || !Number.isFinite(value)) return
+  const sink = Observe.taking(trace.sink, Observe.SOLVER)
+  if (sink === undefined || !Number.isFinite(value)) return
   sink.emit({ _tag: "EngineRound", engine, phase, round: n, value }, trace.turn)
 }
 
@@ -312,8 +303,8 @@ export const died = (trace: Trace): void => {
  * turn died) or a drop's `apply` threw (`died`).
  */
 export const ended = (trace: Trace, alive: boolean, epoch: number, ewma: number | undefined): void => {
-  const sink = trace.sink
-  if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return
+  const sink = Observe.taking(trace.sink, Observe.WIDE)
+  if (sink === undefined) return
   const ok = alive && trace.outcome !== "died"
   const counted = {
     outcome: ok ? trace.outcome : "died",
@@ -335,7 +326,7 @@ export const ended = (trace: Trace, alive: boolean, epoch: number, ewma: number 
   sink.emit({
     _tag: "WideEvent",
     unit: "drag/session",
-    ms: millisOf(trace.clock) - trace.startedAt,
+    ms: trace.now() - trace.startedAt,
     ok,
     fields: ewma === undefined ? counted : { ...counted, ewmaMs: ewma }
   }, trace.home)

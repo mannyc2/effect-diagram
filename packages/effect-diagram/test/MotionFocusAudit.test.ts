@@ -47,6 +47,24 @@ const zoomIn = (zoom: number): Motion.Step => ({
   maxZoom: zoom
 })
 
+describe("A camera and the shows after it", () => {
+  it("is home from the first show on, and stays there as the next one starts", () => {
+    // On `a` at 2 from 0; the show at 300 eases the camera home by 500; the show at 700 finds it there.
+    const timeline = Motion.timeline([
+      { _tag: "Show", scene },
+      zoomIn(2),
+      { _tag: "Hold", duration: 300 },
+      { _tag: "Show", scene, transition: { duration: 200 } },
+      { _tag: "Hold", duration: 200 },
+      { _tag: "Show", scene, transition: { duration: 200 } }
+    ])
+    const across = (time: number) => Scene.extent(timeline.sample(time)).width
+    const home = Scene.extent(scene).width
+    expect(across(100)).toBeGreaterThan(home)
+    for (const time of [500, 699, 701, 800, 900]) expect(across(time), `at ${time}`).toBeCloseTo(home, 6)
+  })
+})
+
 describe("Motion.audit with a camera zoomed in on a subject", () => {
   it("leaves out text off the subject the zoom pushes past the safe area, and still checks the subject's", () => {
     const timeline = Motion.timeline([{ _tag: "Show", scene }, zoomIn(2), { _tag: "Hold", duration: 300 }])

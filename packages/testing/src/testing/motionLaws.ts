@@ -13,6 +13,8 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Part from "@effect-diagram/doc/Part"
+import * as Patch from "@effect-diagram/doc/Patch"
 import * as Curve from "@effect-diagram/morph/Curve"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as FrameClock from "@effect-diagram/motion/FrameClock"
@@ -28,10 +30,12 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -39,11 +43,10 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { leakFree } from "../internal/testing/leakFree.ts"
-import { broken, brokenIf, check, given, overModelsWith } from "../internal/testing/run.ts"
+import { broken, brokenIf, check, countedOver, given, overModelsWith } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
-import { isRect, isText } from "../internal/testing/tags.ts"
 import { edits } from "./edits.ts"
-import { arbitrary, type LawError, type LawOptions } from "./models.ts"
+import { arbitrary, type CheckOptions, type LawError, type LawOptions } from "./models.ts"
 import * as TestMotion from "./motion.ts"
 import { near, SHOWN } from "./motionClips.ts"
 
@@ -87,8 +90,9 @@ export const cameraText = <M, E>(
         { _tag: "Show", scene },
         { _tag: "Camera", frame: "all", duration: 300, minZoom: zoom, maxZoom: zoom }
       ])
-      const end = timeline.at(timeline.duration)
-      const k = zoomOf(end.camera)
+      const last = timeline.at(timeline.duration)
+      const end = Scene.placed(last)
+      const k = zoomOf(last.camera)
       if (!near(k, zoom)) return yield* broken({ model, zoom }, `the camera ends at zoom ${k}, not ${zoom}`)
       // Every id the audit's small text at the end may name, read once: a mark is said when a message starts
       // `${id} is `, so the ids are the text before each " is " in those messages.
@@ -97,11 +101,11 @@ export const cameraText = <M, E>(
       const said = (m: Scene.Mark) =>
         ids.has(m.id)
       const small = Array.findFirst(end.marks, (m) => {
-        if (!isText(m) || !Array.some(m.lines, String.isNonEmpty) || said(m)) return false
+        if (!Scene.isText(m) || !Array.some(m.lines, String.isNonEmpty) || said(m)) return false
         const size = drawnSize(end, m)
-        return globalThis.Number.isFinite(size) && size < minText && inFrame(end, drawnBox(end, m))
+        return globalThis.Number.isFinite(size) && size < minText && inFrame(end, Scene.bounds([m]))
       })
-      if (Option.isSome(small) && isText(small.value)) {
+      if (Option.isSome(small) && Scene.isText(small.value)) {
         const size = Number.round(drawnSize(end, small.value), 1)
         return yield* broken(
           { model, zoom, mark: small.value.id },
@@ -109,13 +113,6 @@ export const cameraText = <M, E>(
         )
       }
     }), options)
-}
-
-/** Where a mark is drawn in a scene: its pose, its groups' maps and the camera applied (`Scene.worldTransform`). */
-const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Scene.Box => {
-  if (m.group === undefined && m.pose === undefined && scene.camera === undefined) return Scene.bounds([m])
-  const { group: _group, pose: _pose, ...own } = m
-  return Scene.bounds([{ ...own, transform: Scene.worldTransform(scene, m) }])
 }
 
 /** Whether any of a box is inside its scene's frame: what a camera, or the scene's edge, does not crop away whole. */
@@ -128,10 +125,10 @@ const sameBox = (a: Scene.Box, b: Scene.Box): boolean =>
 /** Where each mark of a scene is drawn, by id (a scene that repeats an id has each). */
 const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, ReadonlyArray<Scene.Box>> => {
   const out = new Map<string, Array<Scene.Box>>()
-  for (const m of scene.marks) {
+  for (const m of Scene.placed(scene).marks) {
     const boxes = out.get(m.id)
-    if (boxes === undefined) out.set(m.id, [drawnBox(scene, m)])
-    else boxes.push(drawnBox(scene, m))
+    if (boxes === undefined) out.set(m.id, [Scene.bounds([m])])
+    else boxes.push(Scene.bounds([m]))
   }
   return out
 }
@@ -187,13 +184,13 @@ const slid = (
   frame: Scene.Scene
 ): Option.Option<string> => {
   const at = (box: Scene.Box, places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))
-  for (const m of frame.marks) {
+  for (const m of Scene.placed(frame).marks) {
     // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
     const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
     const was = from.get(own) ?? []
     const now = to.get(own) ?? []
     if (was.length + now.length === 0) return Option.some(`${m.id} is in neither scene`)
-    const box = drawnBox(frame, m)
+    const box = Scene.bounds([m])
     if (at(box, was) || (at(box, now) && (!String.endsWith(m.id, "~from") || stood.has(box)))) continue
     const where = Array.join(
       Array.map([box.x, box.y, box.width, box.height], (n) => `${Number.round(n, 2)}`),
@@ -218,13 +215,24 @@ const played = (motion: Transition.Transition): Effect.Effect<ReadonlyArray<Scen
     Effect.provide(TestClock.layer())
   )
 
+/** A model with one of its parts taken out, the first that can go: an edit that shows. */
+const without = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): Option.Option<M> => {
+  const apply = Patch.apply(diagram)
+  const parts = Array.flatMap(
+    diagram.collections,
+    (coll) => Array.map(Part.keyed(model, coll), ([id]) => ({ collection: coll.key, id }))
+  )
+  return Array.findFirst(parts, (part) => Result.getSuccess(apply(model, Patch.remove(diagram)(model, part))))
+}
+
 /**
  * Reduced motion cuts: a model and the model some random valid edits leave (`edits`), each drawn, joined by
  * `Motion.reduced(Transition.between(...))` and played by `TestMotion` on a TestClock, show in every frame each mark where
  * it is drawn in the one scene or the other (a mark that stays, one that fades out, one that fades in), never
- * between: every move is a cut or a cross-fade. The guide example is checked against itself first; models given
- * (`LawOptions.models`) are each checked against itself, then each against the one after it, as an edit from the one
- * to the other.
+ * between: every move is a cut or a cross-fade. The guide example is checked against itself first, then against itself
+ * without one of its parts; models given (`LawOptions.models`) are each checked against itself, then each against the
+ * one after it, as an edit from the one to the other. A lone model given has nothing to move to: give two. A run in
+ * which no edit changed what is drawn checked nothing, and fails.
  */
 export const reducedCuts = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -236,28 +244,34 @@ export const reducedCuts = <M, E>(
       edits(diagram, a, { count: 3 }),
       (list) => [a, Option.match(Array.last(list), { onNone: () => a, onSome: (e) => e.model })] as const
     ))
-  const first = given(diagram, options)
-  return check(
-    "reducedCuts",
-    options?.models === undefined ? pairs : undefined,
-    [...Array.map(first, (m) => [m, m] as const), ...Array.zip(first, Array.drop(first, 1))],
-    ([a, b]) =>
-      Effect.gen(function*() {
-        const from = yield* draw(a)
-        const to = yield* draw(b)
-        const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
-        const was = boxesOf(from)
-        const now = boxesOf(to)
-        const stood = stoodIndex(was)
-        for (const [i, frame] of frames.entries()) {
-          // The first and the last frame are the two scenes themselves.
-          if (frame === from || frame === to) continue
-          const why = slid(was, now, stood, frame)
-          yield* brokenIf({ from: a, to: b, frame: i }, why)
-        }
-      }),
-    options
-  )
+  return countedOver("reducedCuts", diagram, options, "no edit changed a drawing, so nothing could slide", (tally) => {
+    const first = given(diagram, options)
+    const edited = options?.models === undefined
+      ? Array.flatMap(first, (m) => Array.map(Option.toArray(without(diagram, m)), (less) => [m, less] as const))
+      : Array.zip(first, Array.drop(first, 1))
+    return check(
+      "reducedCuts",
+      options?.models === undefined ? pairs : undefined,
+      [...Array.map(first, (m) => [m, m] as const), ...edited],
+      ([a, b]) =>
+        Effect.gen(function*() {
+          const from = yield* draw(a)
+          const to = yield* draw(b)
+          const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
+          const was = boxesOf(from)
+          const now = boxesOf(to)
+          const stood = stoodIndex(was)
+          for (const [i, frame] of frames.entries()) {
+            // The first and the last frame are the two scenes themselves.
+            if (frame === from || frame === to) continue
+            const why = slid(was, now, stood, frame)
+            yield* brokenIf({ from: a, to: b, frame: i }, why)
+          }
+          if (!Equal.equals(from.marks, to.marks)) tally.checked += 1
+        }),
+      options
+    )
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -293,7 +307,7 @@ const HopsArbitrary = /*#__PURE__*/ Arbitrary.schema(Hops)
  * the end of the one before (`m.overlap`; a negative overlap is a gap), are placed alike grouped to the left
  * (`seq([seq([a, b]), c])`), to the right (`seq([a, seq([b, c])])`) or not at all.
  */
-export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const afterPreviousAssociative = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "afterPreviousAssociative",
     HopsArbitrary,
@@ -361,7 +375,7 @@ const FramesArbitrary = /*#__PURE__*/ Arbitrary.schema(Frames)
  * the times `Frames.stream` draws at), a seekable as long as frame `i`'s time has `i + 1` frames, its last at that time
  * and its middle one at its exact time, and one a thousandth of a ms longer `i + 2`, the last at its end.
  */
-export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const frameExactBoundaries = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "frameExactBoundaries",
     FramesArbitrary,
@@ -458,7 +472,7 @@ const ReadsArbitrary = /*#__PURE__*/ Arbitrary.schema(Reads)
  * a reverse go on as what they are built over carried on does. A loop reads the line again every `d` ms, `n` times
  * then its end; a loop of a loop of `m` and `n` reads as one of `m·n`, and a loop of an endless loop as that loop.
  */
-export const extrapolationModes = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const extrapolationModes = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "extrapolationModes",
     ReadsArbitrary,
@@ -508,7 +522,7 @@ const PaintsArbitrary = /*#__PURE__*/ Arbitrary.schema(Paints)
  * `d` ms, its props left to `auto`, measures its text as often as laying out its first frame alone does, however
  * many frames are read; its fill does change; and the timeline's manifest keeps `dynamic` false.
  */
-export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const paintOnlySignalsPrepareOnce = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "paintOnlySignalsPrepareOnce",
     PaintsArbitrary,
@@ -540,7 +554,7 @@ export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect
         for (let i = 0; i <= frames; i++) {
           const scene = timeline.sample((timeline.durationMs * i) / frames)
           for (const m of scene.marks) {
-            if (isRect(m) && typeof m.paint?.fill === "string") {
+            if (Scene.isRect(m) && typeof m.paint?.fill === "string") {
               fills.add(m.paint.fill)
             }
           }
@@ -566,12 +580,12 @@ type Plays = typeof Plays.Type
 
 const moved = (scene: Scene.Scene, x: number): Scene.Scene => ({
   ...scene,
-  marks: Array.map(scene.marks, (m) => (isRect(m) ? { ...m, x } : m))
+  marks: Array.map(scene.marks, (m) => (Scene.isRect(m) ? { ...m, x } : m))
 })
 
 /** Where the square of a frame is: its `x`. */
 const squareX = (scene: Scene.Scene | undefined): number => {
-  const a = Array.findFirst(scene?.marks ?? [], isRect)
+  const a = Array.findFirst(scene?.marks ?? [], Scene.isRect)
   return Option.match(a, { onNone: () => globalThis.Number.NaN, onSome: (m) => m.x })
 }
 
@@ -678,7 +692,7 @@ const PlaysArbitrary = /*#__PURE__*/ Arbitrary.schema(Plays)
  * closes before it settles ends `awaitSettled`; and once the scopes close, `FiberDiagnostics` finds no fiber they
  * started left.
  */
-export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<void, LawError> =>
+export const playerLifecycleAndZeroLeak = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check(
     "playerLifecycleAndZeroLeak",
     PlaysArbitrary,

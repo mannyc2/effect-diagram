@@ -23,7 +23,7 @@ import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Scope from "effect/Scope"
 import { activeSpan, Current, fiberIdOf, isSpan, linkIn } from "./current.ts"
-import { clockOf } from "./ring.ts"
+import { clockOf, taking } from "./ring.ts"
 import { subsystemOf } from "./subsystem.ts"
 import * as Types from "./types.ts"
 
@@ -99,8 +99,8 @@ const attrOf = (u: unknown): string | number | boolean =>
  */
 export const recordLogs: Logger.Logger<unknown, void> = /*#__PURE__*/ Logger.make((options) => {
   const { cause, fiber, logLevel, message } = options
-  const sink = fiber.getRef(Current)
-  if (sink === undefined || (sink.mask & Types.LOG) === 0) return
+  const sink = taking(fiber.getRef(Current), Types.LOG)
+  if (sink === undefined) return
   const annotations = fiber.getRef(References.CurrentLogAnnotations)
   sink.emit({
     _tag: "LogLine",
@@ -124,8 +124,8 @@ export const flightRecorderErrorReporter = (options?: {
   readonly freeze?: boolean | undefined
 }): ErrorReporter.ErrorReporter =>
   ErrorReporter.make(({ cause, error, fiber, severity }) => {
-    const sink = options?.sink ?? fiber.getRef(Current)
-    if (sink === undefined || (sink.mask & Types.WIDE) === 0) return
+    const sink = taking(options?.sink ?? fiber.getRef(Current), Types.WIDE)
+    if (sink === undefined) return
     sink.emit(
       {
         _tag: "Failure",
@@ -166,8 +166,8 @@ const tracked = { made: 0 }
 export const trackScope =
   (name: string) => <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | Scope.Scope> =>
     Effect.withFiber<A, E, R | Scope.Scope>((fiber) => {
-      const sink = fiber.getRef(Current)
-      if (sink === undefined || (sink.mask & Types.FIBER) === 0) return self
+      const sink = taking(fiber.getRef(Current), Types.FIBER)
+      if (sink === undefined) return self
       const link = linkIn(fiber.context)
       const now = clockOf(sink)
       return Effect.uninterruptibleMask((restore) =>

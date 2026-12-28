@@ -46,22 +46,9 @@ import {
   slotOf
 } from "./engine.ts"
 import { posesOf, type TransformOptions, transformsOf } from "./held.ts"
-import {
-  defined,
-  geometryOf,
-  isEllipse,
-  isIcon,
-  isImage,
-  isPath,
-  isRect,
-  isShape,
-  isText,
-  sameCounts,
-  type Shape,
-  tidy
-} from "./marks.ts"
+import { defined, geometryOf, type Shape, tidy } from "./marks.ts"
 import { sameList } from "./mean.ts"
-import { BLACK, type Contrast, floorsOf, guard, type Guarded, inkOf, paintsOf, type Space } from "./paint.ts"
+import { BLACK, type Contrast, floorsOf, guard, type Guarded, paintsOf, type Space } from "./paint.ts"
 import { type Kind, pair, type PairTally } from "./pair.ts"
 import type { Held } from "./text.ts"
 
@@ -166,7 +153,7 @@ type Hold = (now: Moment, weights: ReadonlyArray<number>, presence: number) => v
 
 /** How the guard is told of the text a slot draws under `id`; nothing for another mark, or when no text is guarded. */
 const holding = (slot: Slot | undefined, id: string, { min, reading }: Ctx): Hold | undefined => {
-  if (min === undefined || slot === undefined || !isText(slot.main)) return undefined
+  if (min === undefined || slot === undefined || !Scene.isText(slot.main)) return undefined
   const floor = floorsOf(min, slot.ends)
   return (now, weights, presence) => {
     const guarded = guardedAt(slot, weights, floor, reading.paints)
@@ -176,7 +163,7 @@ const holding = (slot: Slot | undefined, id: string, { min, reading }: Ctx): Hol
 
 /** A slot of one mark, of the earlier scene (0) or the later (1), for the guard to read: none when nothing guards. */
 const alone = (m: Mark, state: 0 | 1, { min, reading }: Ctx): Slot | undefined =>
-  min === undefined || !isText(m) ? undefined : slotOf([[m, 0, state]], reading)
+  min === undefined || !Scene.isText(m) ? undefined : slotOf([[m, 0, state]], reading)
 
 /** The one state a slot of one mark weighs. */
 const WHOLE = [1]
@@ -242,19 +229,18 @@ const outlined = (a: Shape, b: Shape, { outlines, plan }: Ctx): ReadonlyArray<Ma
   if (outlines !== undefined) tallied(outlines, a, b, paths)
   const [from, to] = paths ?? []
   if (from === undefined || to === undefined) return undefined
-  const same = isPath(b) &&
+  const same = Scene.isPath(b) &&
     Array.every(from.outline.contours, (c, k) => sameList(c.points, to.outline.contours[k]?.points))
   return same ? [{ ...b, paint: a.paint, transform: a.transform, pose: a.pose }, b] : paths
 }
 
 /** Whether two marks are drawn by different pictures or glyphs, which cross-fade in the box the two mix to. */
-const showsOther = (a: Mark, b: Mark): boolean =>
-  isIcon(a) ? isIcon(b) && a.name !== b.name : isImage(a) && isImage(b) && !samePicture(a, b)
+const showsOther = (a: Mark, b: Mark): boolean => (Scene.isIcon(a) || Scene.isImage(a)) && !Scene.alike(a, b)
 
 /** One pair's tween, its marks read once: drawn as one mark where a blend makes the change, else as two copies. */
 const tweenOf = (a: Mark, b: Mark, names: Names, ctx: Ctx): Tween => {
   const present: ReadonlyArray<Held> = [[a, 0, 0], [b, 0, 1]]
-  const direct = !isShape(a) || !isShape(b) || (Predicate.isTagged(b, a._tag) && !isPath(a))
+  const direct = !Scene.isShape(a) || !Scene.isShape(b) || (Predicate.isTagged(b, a._tag) && !Scene.isPath(a))
   const shapes = direct ? [a, b] : outlined(a, b, ctx)
   const slot = slotOf(present, ctx.reading, shapes ?? [a, b])
   // No outline both can be, or a slot of nothing: each fades where it stands.
@@ -290,27 +276,12 @@ const repainted = (slot: Slot, a: Mark, b: Mark) => {
   }
 }
 
-/** Whether two images show one picture the same way: the same address and fit. */
-const samePicture = (a: Scene.Image, b: Scene.Image) => a.href === b.href && (a.fit ?? "cover") === (b.fit ?? "cover")
-
-/** Whether two images show one picture alike in their box: the same picture, corners and focus. */
-const sameView = (a: Scene.Image, b: Scene.Image) =>
-  samePicture(a, b) && (a.radius ?? 0) === (b.radius ?? 0) && sameList(a.focus, b.focus)
-
-/** Whether two marks of one kind draw alike within their box: corners, points, words, glyph or picture. */
-const alike = (a: Mark, b: Mark): boolean => {
-  if (isRect(a)) return isRect(b) && (a.radius ?? 0) === (b.radius ?? 0)
-  if (isEllipse(a)) return true
-  if (isPath(a)) {
-    return isPath(b) && a.outline.fillRule === b.outline.fillRule && sameCounts(a.outline, b.outline) &&
-      Array.every(a.outline.contours, (c, k) => {
-        const d = b.outline.contours[k]
-        return d !== undefined && c.closed === d.closed && sameList(c.points, d.points)
-      })
-  }
-  if (isText(a)) return isText(b) && sameList(a.lines, b.lines) && a.anchor === b.anchor
-  if (isIcon(a)) return isIcon(b) && a.name === b.name && a.size === b.size
-  return isImage(b) && sameView(a satisfies Scene.Image, b)
+/** Whether two marks draw the same in one place: the same thing, by the same numbers. */
+const sameDrawing = (a: Mark, b: Mark): boolean => {
+  if (!Scene.alike(a, b)) return false
+  const p = Scene.numbersOf(a)
+  const q = Scene.numbersOf(b)
+  return sameList(p.sizes, q.sizes) && Array.every(p.places, (run, k) => sameList(run, q.places[k]))
 }
 
 /** Whether two marks are posed alike: a mark turned all the way round stands in its own box, but turns to get there. */
@@ -327,13 +298,6 @@ const placeOf = (transform: Scene.Matrix | undefined, b: Scene.Box): number | un
   return h
 }
 
-/** Whether two marks' boxes are the same. */
-const sameBounds = (a: Mark, b: Mark): boolean => {
-  const p = Scene.bounds([a])
-  const q = Scene.bounds([b])
-  return p.x === q.x && p.y === q.y && p.width === q.width && p.height === q.height
-}
-
 /**
  * Where a mark stands, the reduced form's pairing: its kind, transform and box hashed as a key (none with a NaN),
  * and whether two marks of one key do stand alike (their numbers equal, not only their hash) and draw alike there. A
@@ -344,9 +308,7 @@ const standing: Kind = {
     const place = placeOf(m.transform, Scene.bounds([m]))
     return place === undefined ? undefined : `${m._tag}|${place}`
   },
-  alike: (a, b) =>
-    a === b ||
-    (sameList(a.transform, b.transform) && samePose(a, b) && alike(a, b) && sameBounds(a, b))
+  alike: (a, b) => a === b || (sameList(a.transform, b.transform) && samePose(a, b) && sameDrawing(a, b))
 }
 
 // Transitions -------------------------------------------------------------------------------------------------------
@@ -398,7 +360,7 @@ const mergePalettes = (from: Scene.Scene, to: Scene.Scene) => {
   // A text or an icon that names no fill is drawn in its palette's ink: the earlier's own, named, where the later's
   // reads otherwise.
   const inked = (m: Mark): string | undefined => {
-    const ink = m.paint?.fill === undefined ? inkOf(m) : undefined
+    const ink = m.paint?.fill === undefined ? Scene.inkOf(m) : undefined
     if (ink === undefined) return undefined
     if (!Record.has(from.palette, ink)) return Record.has(to.palette, ink) ? BLACK : undefined
     return clash.has(ink) ? `${ink}~from` : undefined
@@ -503,8 +465,9 @@ interface Watch {
 }
 
 /** A watch over a build, under a sink that takes `MATCH` or `WIDE`; none under any other, which makes nothing. */
-const watching = (sink: Observe.Sink | undefined): Watch | undefined => {
-  if (sink === undefined || (sink.mask & (Observe.MATCH | Observe.WIDE)) === 0) return undefined
+const watching = (given: Observe.Sink | undefined): Watch | undefined => {
+  const sink = Observe.taking(given, Observe.MATCH | Observe.WIDE)
+  if (sink === undefined) return undefined
   const now = Observe.clockOf(sink)
   return {
     sink,

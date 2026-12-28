@@ -11,17 +11,13 @@ import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Tree from "@effect-diagram/core/kit/Tree"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import type { TreeView } from "./model.ts"
-
-const { $is: markIs } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
-const isRect = /*#__PURE__*/ markIs("Rect")
 
 type Entry = TreeView["entries"][number]
 
@@ -88,7 +84,7 @@ const drawing: Diagram.Drawing<TreeView> = (model, attempt) => {
     return { sizes: new Map(Array.map(nodes, ({ key }) => [key, [24, (notes.get(key)?.height ?? -4) + 4]])) }
   }
   return Effect.map(Kit.draw(spec, { ...attempt, look: tight }, arrange), (scene) => {
-    const rows = Array.filter(scene.marks, (k): k is Scene.Rect => isRect(k) && k.role === "node")
+    const rows = Array.filter(scene.marks, (k): k is Scene.Rect => Scene.isRect(k) && k.role === "node")
     const x = Math.max(0, ...Array.map(rows, (r) => r.x + r.width)) + 16
     const marks = [...scene.marks]
     const pen = S.painter(m, marks)

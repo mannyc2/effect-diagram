@@ -8,14 +8,13 @@
  */
 import * as Array from "effect/Array"
 import type * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Drag from "./Drag.ts"
 import type { Driver } from "./internal/drag/feel/driver.ts"
 import { feelWith } from "./internal/drag/feel/suite.ts"
 import type { Case, Law, Result } from "./internal/drag/feel/types.ts"
 import * as Nodes from "./internal/drag/nodes.ts"
-import { isBetween, isFloating, isVary } from "./internal/drag/tags.ts"
+import { isBetween, isVary } from "./internal/drag/tags.ts"
 
 export type { Case, Law, Result } from "./internal/drag/feel/types.ts"
 
@@ -26,11 +25,10 @@ export type { Case, Law, Result } from "./internal/drag/feel/types.ts"
  */
 const floats = <S, A>(spec: Drag.Spec<S, A>, matchId: string): boolean => {
   const own = Array.lastNonEmpty(String.split(matchId, ">"))
-  const under = (n: Nodes.Keyed<S, A>, floating: boolean): Option.Option<boolean> =>
-    (isVary(n) || isBetween(n)) && n.id === own
-      ? Option.some(floating)
-      : Array.findFirst(Nodes.childrenOf(n), (c) => under(c, floating || isFloating(n)))
-  return Option.getOrElse(under(Nodes.resolve(Nodes.nodeOf(spec), {}), false), () => false)
+  return Array.some(
+    Nodes.placedIn(Nodes.resolve(Nodes.nodeOf(spec), {})),
+    ({ mods, node }) => (isVary(node) || isBetween(node)) && node.id === own && mods.floating
+  )
 }
 
 /** The drag every caller gets, as the suite drives it. */

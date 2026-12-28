@@ -8,13 +8,9 @@ import * as Svg from "@effect-diagram/render/Svg"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Record from "effect/Record"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-
-const { $is: isMark } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
-const isImage = /*#__PURE__*/ isMark("Image")
 
 /**
  * A view's paints: its palette in a scheme, and what it defines, by id, for its `<defs>`.
@@ -67,7 +63,10 @@ const attributes = (p: Paints, n: Svg.Element): Record<string, string | undefine
     out[k] = typeof v === "number" ? Svg.num(v) : v === undefined ? v : Svg.safeText(v)
   }
   if (n.tag === "image") {
-    return { ...out, style: n.mark !== undefined && isImage(n.mark) ? insetOf(Scene.placeImage(n.mark)) : undefined }
+    return {
+      ...out,
+      style: n.mark !== undefined && Scene.isImage(n.mark) ? insetOf(Scene.placeImage(n.mark)) : undefined
+    }
   }
   for (const [k, def] of Record.toEntries(n.refs ?? {})) {
     if (def !== undefined) out[k] = k === "href" ? `#${define(p, def)}` : `url(#${define(p, def)})`

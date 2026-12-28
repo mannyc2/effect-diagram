@@ -11,6 +11,7 @@ import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
+import * as Random from "effect/Random"
 import { at, edge, end, fan, grouped, H, node, place, SPACING, W } from "./layout-graphs.ts"
 
 const isKernelSlice = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("KernelSlice")
@@ -123,6 +124,20 @@ describe("layout freedom: pins", () => {
       expect(Array.map(first.problems ?? [], (p) => [p.code, p.at, p.related])).toEqual([
         ["clash", "/layout/rules/0", ["/layout/rules/1"]]
       ])
+    }))
+
+  it.effect("lines an align up with the last pin across the flow, wherever a pin along the flow is", () =>
+    Effect.gen(function*() {
+      const a: Layout.Rule = { _tag: "Pin", part: "a", x: 100 }
+      const c: Layout.Rule = { _tag: "Pin", part: "c", x: 300 }
+      const down: Layout.Rule = { _tag: "Pin", part: "a", y: 0 }
+      const align: Layout.Rule = { _tag: "Align", targets: ["a", "c"], axis: "x" }
+      // c's pin is the last of the two across, so its line is the one, and a's pin across loses to the align.
+      for (const rules of [[a, c, down, align], [a, c, align, down]]) {
+        const placed = yield* place(Layout.layered, fan, rules)
+        expect([at(fan, placed, "a"), at(fan, placed, "c")[0]]).toEqual([[300, 0], 300])
+        expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["clash", "/layout/rules/0"]])
+      }
     }))
 
   it.effect("applies a pin with a form only in that form", () =>
@@ -265,6 +280,112 @@ describe("layout freedom: groups", () => {
       expect(ends("zg")).toEqual([[z[0], z[1] + 15], [z[0], z[1] + 31]])
       expect(ends("gx")).toEqual([[x[0] + 46, x[1]], [x[0] + 30, x[1]]])
       expect(placed.problems).toBeUndefined()
+    }))
+})
+
+/** How far a point is from a box's border, in px, on either side of it. */
+const offBorder = ([cx, cy, w, h]: readonly [number, number, number, number], [x, y]: readonly [number, number]) => {
+  const dx = Math.abs(x - cx) - w / 2
+  const dy = Math.abs(y - cy) - h / 2
+  return dx <= 0 && dy <= 0 ? Math.min(-dx, -dy) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0))
+}
+
+/** The lines of a placement that start or end more than half a pixel off the border of what they join. */
+const loose = (graph: Layout.Graph, placed: Layout.Placed): ReadonlyArray<string> => {
+  const boxes = new Map<string, readonly [number, number, number, number]>([
+    ...Array.map(graph.nodes, (n, i) => [n.id, [placed.x[i] ?? NaN, placed.y[i] ?? NaN, n.width, n.height]] as const),
+    ...Array.map(graph.groups, (g, i) => {
+      const [x = NaN, y = NaN, w = NaN, h = NaN] = placed.groups.slice(4 * i, 4 * i + 4)
+      return [g.id, [x + w / 2, y + h / 2, w, h]] as const
+    })
+  ])
+  const meets = (id: string, p: readonly [number, number]) => offBorder(boxes.get(id) ?? [NaN, NaN, NaN, NaN], p) <= 0.5
+  const off = Array.filter(
+    graph.edges,
+    (e) => !(meets(e.from, end(placed, graph, e.id)) && meets(e.to, end(placed, graph, e.id, true)))
+  )
+  return Array.map(off, (e) => e.id)
+}
+
+const DIRECTIONS = ["TB", "BT", "LR", "RL"] as const
+
+/** Parts in one to four groups, some of them in another and half with a direction of their own, and lines between any. */
+const tangle = Effect.gen(function*() {
+  const below = (n: number) => Effect.map(Random.next, (r) => Math.floor(r * n))
+  const any = <A>(xs: ReadonlyArray<A>, or: A) => Effect.map(below(xs.length), (i) => xs[i] ?? or)
+  const groups: Array<Layout.Graph["groups"][number]> = []
+  const rules: Array<Layout.Rule> = []
+  for (let i = yield* below(4); i >= 0; i--) {
+    const inside = groups.length > 0 && (yield* below(5)) < 2
+    const parent = inside ? (yield* any(groups, groups[0]))?.id : undefined
+    const id = `g${i}`
+    groups.push({ id, padding: 16, ...(parent !== undefined && { parent }) })
+    if ((yield* below(2)) === 0) rules.push({ _tag: "Group", group: id, direction: yield* any(DIRECTIONS, "TB") })
+  }
+  const nodes: Array<Layout.Graph["nodes"][number]> = []
+  for (let i = 2 + (yield* below(14)); i >= 0; i--) {
+    const group = (yield* below(10)) < 7 ? (yield* any(groups, groups[0]))?.id : undefined
+    const size = { width: 30 + (yield* below(120)), height: 20 + (yield* below(60)) }
+    nodes.push({ id: `n${i}`, ...size, ...(group !== undefined && { group }) })
+  }
+  const ends = Array.map([...nodes, ...groups], (x) => x.id)
+  const edges: Array<Layout.Graph["edges"][number]> = []
+  for (let i = yield* below(nodes.length * 2); i >= 0; i--) {
+    edges.push({ id: `e${i}`, from: yield* any(ends, "n0"), to: yield* any(ends, "n0") })
+  }
+  return { direction: yield* any(DIRECTIONS, "TB"), nodes, edges, groups, rules } satisfies Layout.Graph
+})
+
+describe("a line laid round a part in its way", () => {
+  const turn = (group: string, direction: Layout.Direction): Layout.Rule => ({ _tag: "Group", group, direction })
+
+  it.effect("ends on its box where a lane down the page and one across it leave the same box", () =>
+    Effect.gen(function*() {
+      // n's side has two lanes: b's runs down the page to its left edge, a's across it to its top.
+      const graph: Layout.Graph = {
+        direction: "TB",
+        nodes: [node("a", "inner"), node("b", "other"), node("c", "inner"), node("n", "outer"), node("d", "other")],
+        edges: [edge("n", "a"), edge("b", "n"), edge("a", "c")],
+        groups: [
+          { id: "outer", padding: 16 },
+          { id: "inner", padding: 16, parent: "outer" },
+          { id: "other", padding: 16 }
+        ],
+        rules: [turn("outer", "LR"), turn("inner", "RL"), turn("other", "LR")]
+      }
+      const placed = yield* place(Layout.layered, graph)
+      const [x, y] = at(graph, placed, "n")
+      expect(end(placed, graph, "bn", true)).toEqual([x - W / 2, y])
+      expect(end(placed, graph, "na")).toEqual([x, y - H / 2])
+    }))
+
+  it.effect("stands apart from another that leaves its side, where a part covers the side's middle", () =>
+    Effect.gen(function*() {
+      // Both lines go round o by a lane right of n and p. n's right side is x 230, y 150 to 250, and p covers y 175 to
+      // 225 of it, a touch of 2 px allowed. About the middle they are at 192 and 208: clear of p 31 px lower, so 32 in
+      // steps of 4. The outer lane's, two's, is the upper.
+      const box = (id: string, width: number, height: number) => ({ id, width, height })
+      const pin = (part: string, x: number, y: number): Layout.Rule => ({ _tag: "Pin", part, x, y })
+      const graph: Layout.Graph = {
+        direction: "TB",
+        nodes: [box("n", 60, 100), box("p", 40, 50), box("o", 200, 30), box("t", 60, 30)],
+        edges: [{ id: "one", from: "n", to: "t" }, { id: "two", from: "n", to: "t" }],
+        groups: [],
+        rules: [pin("n", 200, 200), pin("p", 270, 200), pin("o", 190, 320), pin("t", 200, 440)]
+      }
+      const placed = yield* place(Layout.manual, graph)
+      expect([end(placed, graph, "one"), end(placed, graph, "two")]).toEqual([[230, 240], [230, 224]])
+    }))
+
+  it.effect("ends on what it joins, whatever the groups and their directions", () =>
+    Effect.gen(function*() {
+      const found: Array<string> = []
+      for (let i = 0; i < 1_000; i++) {
+        const graph = yield* Random.withSeed(tangle, i)
+        const ids = loose(graph, yield* place(Layout.layered, graph))
+        if (ids.length > 0) found.push(`tangle ${i}: ${Array.join(ids, ", ")}`)
+      }
+      expect(found).toEqual([])
     }))
 })
 

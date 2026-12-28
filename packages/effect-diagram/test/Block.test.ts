@@ -20,6 +20,9 @@ const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
 const boxOf = (scene: Scene.Scene, id: string) => Scene.bounds(Array.filter(scene.marks, (m) => m.id === id))
+/** Whether a drawn box is inside another. */
+const isIn = (b: Scene.Box, o: Scene.Box) =>
+  b.width > 0 && b.x > o.x && b.y > o.y && b.x + b.width < o.x + o.width && b.y + b.height < o.y + o.height
 
 const SAMPLE = `block
   columns 3
@@ -189,6 +192,21 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       ])
     }))
 
+  it.effect("puts a pinned block where its pin says, and says nothing of the cell it leaves", () =>
+    Effect.gen(function*() {
+      const model = read("block\n  columns 3\n  a b c")
+      const centers = ({ points }: Scene.Scene) => Array.map(["a", "b", "c"], (id) => points[`blocks/${id}`])
+      const still = centers((yield* draw(model)).scene)
+      const both = yield* draw(model, 1440, { rules: [{ _tag: "Pin", part: "b", x: 200, y: 150 }] })
+      expect(both.problems).toEqual([])
+      // From the grid's corner, which is 16 px in from the drawing's.
+      expect(centers(both.scene)).toEqual([still[0], { x: 216, y: 166 }, still[2]])
+      // On one axis, the block keeps its cell's place on the other.
+      const down = yield* draw(model, 1440, { rules: [{ _tag: "Pin", part: "b", y: 150 }] })
+      expect(down.problems).toEqual([])
+      expect(centers(down.scene)).toEqual([still[0], { x: still[1]?.x, y: 166 }, still[2]])
+    }))
+
   it.effect("draws with each of its engines", () =>
     Effect.gen(function*() {
       const model = read(docs[0] ?? "")
@@ -200,7 +218,9 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       }
       expect(found).toEqual([["manual", 6, []], ["layered", 6, []], ["grid", 6, []]])
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("BlockDiagram: written as Mermaid", (it) => {
   it("writes a group with no id under one of its own, and says so", () => {
     const nameless: Model = {
       blocks: [{ id: "group-1" }, { kind: "group", label: "Work" }, { kind: "group" }],
@@ -250,4 +270,80 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
     }
     expect(read(write(odd).text)).toEqual(odd)
   })
+})
+
+layer(Testing.TestTextMetrics.layer())("BlockDiagram: a draft's groups in themselves", (it) => {
+  it.effect("draws a group that names itself as its parent at the top, its blocks in it", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw({
+        blocks: [{ id: "g", kind: "group", parent: "g" }, { id: "b", parent: "g" }, { id: "a" }],
+        edges: []
+      })
+      const a = boxOf(scene, "blocks/a")
+      const b = boxOf(scene, "blocks/b")
+      const g = boxOf(scene, "blocks/g")
+      expect(problems).toEqual([])
+      // The frame, two blocks and their words; `a` in the next column of the one row.
+      expect(scene.marks).toHaveLength(5)
+      expect(isIn(b, g)).toBe(true)
+      expect(a.x).toBeGreaterThan(g.x + g.width)
+    }))
+
+  it.effect("draws the first of two groups in each other at the top, the other in it", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw({
+        blocks: [
+          { id: "out", kind: "group", parent: "in" },
+          { id: "in", kind: "group", parent: "out" },
+          { id: "b", parent: "in" },
+          { id: "a" }
+        ],
+        edges: []
+      })
+      const a = boxOf(scene, "blocks/a")
+      const b = boxOf(scene, "blocks/b")
+      const inner = boxOf(scene, "blocks/in")
+      const out = boxOf(scene, "blocks/out")
+      expect(problems).toEqual([])
+      expect([isIn(inner, out), isIn(b, inner)]).toEqual([true, true])
+      expect(a.x).toBeGreaterThan(out.x + out.width)
+    }))
+})
+
+layer(Testing.TestTextMetrics.layer())("BlockDiagram: what is not drawn", (it) => {
+  it.effect("says which block it leaves out for having no id, by its place among all the blocks", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw({
+        blocks: [{ kind: "space" }, { label: "Lost" }, { id: "a" }],
+        edges: []
+      })
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/blocks/#1"]])
+      const ids = Array.map(scene.marks, (m) => m.id)
+      expect(Array.map(["blocks/#1", "blocks/a"], (part) => Array.some(ids, String.startsWith(part)))).toEqual([
+        false,
+        true
+      ])
+      expect(scene.description).toBe("A block diagram of 2 blocks and 0 edges: Lost; a.")
+    }))
+
+  it.effect("leaves out an edge that ends at a space, and says so of the edge", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        blocks: [{ id: "gap", kind: "space" }, { id: "a" }],
+        edges: [{ from: "a", to: "gap" }]
+      })
+      expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->gap"]])
+    }))
+
+  it.effect("leaves out an edge to a block that is not there, and says at its end which one", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        blocks: [{ id: "a" }],
+        edges: [{ from: "a", to: "x" }, { from: "y", to: "a" }]
+      })
+      expect(Array.map(problems, (p) => [p.code, p.at, p.message])).toEqual([
+        ["omitted", "/edges/a->x/to", "the edge a->x names x, which is no part"],
+        ["omitted", "/edges/y->a/from", "the edge y->a names y, which is no part"]
+      ])
+    }))
 })

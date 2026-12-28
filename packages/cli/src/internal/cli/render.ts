@@ -32,9 +32,19 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { isJsonText, parse, pretty, readDiagram } from "./files.ts"
-import { behind, defaultExport, deliver, MODULE, noRasterizer, notAnimation, positive, say } from "./frames.ts"
-import { invalid, refuse, sayAt, wrongValue } from "./said.ts"
+import { isJsonText, parse, pretty, readDiagram, strangeKeys } from "./files.ts"
+import {
+  defaultExport,
+  deliver,
+  drawingFlags,
+  drawnFor,
+  MODULE,
+  noRasterizer,
+  notAnimation,
+  positive,
+  say
+} from "./frames.ts"
+import { refuse, sayAt, wrong } from "./said.ts"
 
 const TO = ["png", "rgba", "mp4", "webm", "mov"] as const
 
@@ -62,7 +72,7 @@ const fromDiagram = /*#__PURE__*/ Effect.fnUntraced(function*(file: string, type
   const drawn = yield* Agent.draw({ diagram: read.input, as: "scene" })
   if (!isScene(drawn)) {
     yield* refuse(drawn.problems)
-    return yield* invalid([wrongValue("nothing was drawn")])
+    return yield* wrong("nothing was drawn")
   }
   return { timeline: Motion.build(drawn.scene), problems: drawn.problems }
 })
@@ -85,18 +95,18 @@ const frameOf = (scenes: ReadonlyArray<Scene.Scene>): Viewport.Viewport | undefi
 
 /**
  * A story file's timeline: the story read as `Story.fromSpec` reads one, for the type it names among those served, and
- * compiled (`Story.compile`), every entry drawn and played in order, in one frame (`frameOf`). Its problems are what
- * adding and drawing the entries found, then what the timeline's audit finds.
+ * compiled (`Story.compile`), every entry drawn and played in order, in one frame (`frameOf`). Its problems are the keys
+ * that a story does not have, what adding and drawing the entries found, then what the timeline's audit finds.
  */
 const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
   const spec = yield* Effect.mapError(
     storySpec(json),
-    (e) => invalid([wrongValue(`a story is a type, a base and entries (Story.SpecSchema): ${e.message}`)])
+    (e) => wrong(`a story is a type, a base and entries (Story.SpecSchema): ${e.message}`)
   )
   const diagram = Diagram.byName(yield* Diagram.Types, spec.type)
   if (Option.isNone(diagram)) {
     const none = `the story is of type "${spec.type}", which is not served`
-    return yield* invalid([Problem.make("wrong-value", "/type", none, { severity: "error" })])
+    return yield* Problem.invalid([Problem.make("wrong-value", "/type", none, { severity: "error" })])
   }
   const story = Story.fromSpec(diagram.value, spec)
   if (Result.isFailure(story)) return yield* story.failure
@@ -104,7 +114,11 @@ const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
   const frame = frameOf(compiled.scenes)
   return {
     timeline: frame === undefined ? compiled.timeline : Motion.inViewport(compiled.timeline, frame),
-    problems: [...compiled.problems, ...Array.map(compiled.audit, (found) => found.problem)]
+    problems: [
+      ...strangeKeys(Story.SpecSchema, json),
+      ...compiled.problems,
+      ...Array.map(compiled.audit, (found) => found.problem)
+    ]
   }
 })
 
@@ -139,30 +153,19 @@ export const command = () =>
         )
       ),
       fps: Flag.withDefault(Flag.withDescription(Flag.Finite("fps"), "Frames a second"), 30),
-      scale: Flag.withDefault(Flag.withDescription(Flag.Finite("scale"), "Device pixels per CSS pixel"), 1),
-      background: Flag.optional(
-        Flag.withDescription(
-          Flag.String("background"),
-          "What shows behind the marks: a colour, canvas or transparent (the default, but canvas for mp4)"
-        )
-      ),
+      ...drawingFlags(),
       type: Flag.optional(Flag.withDescription(Flag.String("type"), "A JSON model's type, when it names none"))
     },
     Effect.fn("effect-diagram/Cli/render")(function*({ input, to, out, fps, scale, background, type }) {
-      if (!positive(fps)) return yield* invalid([wrongValue("--fps must be a positive number")])
-      if (!positive(scale)) return yield* invalid([wrongValue("--scale must be a positive number")])
+      if (!positive(fps)) return yield* wrong("--fps must be a positive number")
+      if (!positive(scale)) return yield* wrong("--scale must be a positive number")
       const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
       if (Option.isNone(rasterizer)) return yield* noRasterizer()
       const { timeline, problems } = MODULE.test(input)
         ? yield* sayAt(input)(fromModule(input))
         : yield* sayAt(input)(fromFile(input, Option.getOrUndefined(type)))
       const frames = Stream.provideService(
-        Frames.stream(timeline, {
-          fps,
-          scale,
-          format: to === "png" ? "png" : "rgba",
-          background: behind(to, background)
-        }),
+        Frames.stream(timeline, { ...drawnFor(to, scale, background), fps }),
         Png.Rasterizer,
         rasterizer.value
       )

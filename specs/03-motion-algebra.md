@@ -300,24 +300,25 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
 ## 5. Acceptance Criteria
 
 - [x] `@effect-diagram/morph` (Layer 2) extracted with `Curve` (smoothstep residual + `Extrapolate`), non-snapping per-channel `Spring` + `isSettled`, and `Morph` (`blend`/`blendInto`/`between` with union marks, polar transforms, premultiplied OKLab, winding-normalized corner-preserving `bestTurn`, contrast guard).
-  - **Proved (M6).** Tests are under `packages/effect-diagram/test/`; the laws are `MorphLaws`
+  - **Proved (M6).** Tests are under `packages/morph/test/` and, where they need more than morph,
+    `packages/effect-diagram/test/`; the laws are `MorphLaws`
     (`packages/testing/src/testing/morphLaws.ts`), run by [`laws/morph.test.ts`](../packages/effect-diagram/test/laws/morph.test.ts).
   - **Layer 2, and nothing sideways (§1.6, §2):** [`architecture/layers.test.ts`](../packages/effect-diagram/test/architecture/layers.test.ts)
     holds `morph` to doc, text and scene, `motion` to those and `morph`, and `drag` to scene and `morph` alone. Since M6
     drag's clock helpers fail with drag's own `Drag.Unreachable` ([`DragClock.test.ts`](../packages/effect-diagram/test/DragClock.test.ts)),
-    and `@effect-diagram/drag` no longer lists motion. [`types/morph.type.test.ts`](../packages/effect-diagram/test/types/morph.type.test.ts)
+    and `@effect-diagram/drag` no longer lists motion. [`types/motion.type.test.ts`](../packages/effect-diagram/test/types/motion.type.test.ts)
     holds that motion keeps none of v1's blending helpers.
   - **`Curve` (§3.1):** `curveStartVelocityLaw` (the smoothstep residual: `y'(0) = T·v0`, `y(1) === 1`);
     [`MotionSteps.test.ts`](../packages/effect-diagram/test/MotionSteps.test.ts) (names, Beziers, steps, springs, and
-    `SpecSchema`); [`MorphM6.test.ts`](../packages/effect-diagram/test/MorphM6.test.ts) (the four `Extrapolate` modes
-    either side, and a spring as physics read as the same spring in Hz).
-  - **`Spring` (§3.2):** `stepSemigroupLaw`, `retargetC1Law`; [`Spring.test.ts`](../packages/effect-diagram/test/Spring.test.ts)
-    (closed form, `isSettled` by its unit's rest with no snap, `retarget`); `MorphM6.test.ts` (the five rests).
+    `SpecSchema`); [`Curve.test.ts`](../packages/morph/test/Curve.test.ts) (the four `Extrapolate` modes either side, and a spring as
+    physics read as the same spring in Hz).
+  - **`Spring` (§3.2):** `stepSemigroupLaw`, `retargetC1Law`; [`Spring.test.ts`](../packages/morph/test/Spring.test.ts)
+    (closed form, the five rests, `isSettled` by its unit's rest with no snap, `retarget`).
   - **`Morph` (§3.3):** `unionContinuityLaw` (union marks), `noCollapseLaw` (polar transforms), `noBowTieLaw`
-    (windings and corners), `contrastNeverBelowLaw` (the guard); [`Morph.test.ts`](../packages/effect-diagram/test/Morph.test.ts)
-    (texts, groups, tokens, `match`); [`MorphM5.test.ts`](../packages/effect-diagram/test/MorphM5.test.ts) (the guard
-    reads tokens); `MorphM6.test.ts` (`blendInto`'s buffer, `between` as `blend` of two, `rotation`, `transform`,
-    `anchor`, `pinnedPoses`, the `resample` floor, OKLCH two-way, and a transition's token colours blended in one mark).
+    (windings and corners), `contrastNeverBelowLaw` (the guard); [`Morph.test.ts`](../packages/morph/test/Morph.test.ts) (groups, tokens,
+    `match`, `blendInto`'s buffer, `between` as `blend` of two, `rotation`, `transform`, `anchor`, `pinnedPoses`, the
+    `resample` floor, OKLCH two-way); [`TextAndContrast.test.ts`](../packages/morph/test/TextAndContrast.test.ts) (texts, and the guard
+    reads tokens); [`Transition.test.ts`](../packages/morph/test/Transition.test.ts) (a transition's token colours blended in one mark).
     Premultiplied OKLab is `Color.mixMany`, held by spec 02's `mixOklabAgrees` and `mixContinuous`.
   - **Deferred to v2.1:** what "Landed" below records as differing (`match: "shape"`, a zero-alloc `blendInto`, N-way
     OKLCH, `pinnedPoses` blended toward).
@@ -374,12 +375,12 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   contrast guard now holds such a text. A colour that reads as none (`none`, a gradient) still fades as two copies.
 - Closed in 3.0: one morph engine. `Transition.between` and `Morph.between` read a key's marks into the same slot
   (`internal/morph/engine.ts`) and draw it by the same arithmetic, so at one share they draw a pair alike
-  ([`morph/engine.test.ts`](../packages/effect-diagram/test/morph/engine.test.ts)). A transition's texts whose words
+  ([`Transition.test.ts`](../packages/morph/test/Transition.test.ts)). A transition's texts whose words
   change are now laid in the box the two mix to, as a blend's are. A transition still pairs marks its own way, draws the
   later mark throughout, and draws a `~from` copy for a change no blend makes (a dash, a head, an effect, a gradient, a
   clip): those frames are pinned by name (the `reducedCuts` law among them) and did not change.
 - Closed in 3.0: `Morph.blend` and `Transition` blend a mark's and a group's `pose`, number by number, by weight
-  ([`morph/pose.test.ts`](../packages/effect-diagram/test/morph/pose.test.ts)). A turn goes as it is written, so a spin
+  ([`Morph.test.ts`](../packages/morph/test/Morph.test.ts)). A turn goes as it is written, so a spin
   past a half turn stays one; a pose one side lacks goes from or to none; the origin moves with it, between two shares
   of the box or two points (a share and a point have no middle without the box: the base's). A pinned pose still
   replaces the blend. A transition blends a group's pose alone: the group's `transform` is the later scene's from the
@@ -402,7 +403,7 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   opacity over its presence. It holds the colour there when the fill under it turns too dark or light on the way, and
   never touches the opacity. Its floor is `min`, or its one end's own contrast when that is under it, so a text never
   pops at its end. A text that ends under 4.5:1 is not hidden by this: `Scene.lint` reports it, and G2's check reads
-  it whole on every frame ([`MorphFading.test.ts`](../packages/effect-diagram/test/MorphFading.test.ts),
+  it whole on every frame ([`TextAndContrast.test.ts`](../packages/morph/test/TextAndContrast.test.ts),
   [`golden/g2.test.ts`](../packages/effect-diagram/test/golden/g2.test.ts)). A text on both ends is still read as
   drawn, at its opacity (`contrastNeverBelowLaw`). Since 3.0 a `Transition` text drawn as two copies (a change no blend
   makes) has each copy read whole too.

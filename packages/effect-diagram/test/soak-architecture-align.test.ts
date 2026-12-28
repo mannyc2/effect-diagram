@@ -65,6 +65,39 @@ describe("the fresh soak's architecture failures, each at its cause", () => {
         }
       }).pipe(Effect.provide(Testing.fixedText())))
 
+    it.effect("a name that is no part here hides neither the rule said unmet nor, from the law, one left unsaid", () =>
+      Effect.gen(function*() {
+        const row: ArchitectureModel = {
+          layout: { rules: [{ _tag: "Align", targets: ["a", "j", "nowhere"], axis: "y", at: "start" }] },
+          services: [{ id: "a", label: "Alpha" }],
+          junctions: [{ id: "j" }],
+          edges: []
+        }
+        const { problems } = yield* Diagram.drawTotal(ArchitectureDiagram, row)
+        expect(Array.filter(problems, (p) => p.at === "/layout/rules/0")).toEqual([
+          expect.objectContaining({ code: "dangling-ref", message: "the Align rule names nowhere: no part here" }),
+          expect.objectContaining({ code: "unmet" })
+        ])
+        yield* Testing.layoutHonest(ArchitectureDiagram, { models: [row] })
+        // A mutant that says only the wrong name: the dot is still 19 px off the service's top, and nothing says so.
+        const Silent = Diagram.make(ArchitectureDiagram.schema, {
+          name: "architecture-silent",
+          drawing: (m, ctx) =>
+            Effect.map(
+              ArchitectureDiagram.drawing(m, ctx),
+              (drawn) =>
+                Scene.isScene(drawn)
+                  ? { ...drawn, layout: Array.filter(drawn.layout, (p) => p.code !== "unmet") }
+                  : drawn
+            ),
+          forms: ArchitectureDiagram.forms,
+          engines: ArchitectureDiagram.engines,
+          guide: ArchitectureDiagram.guide
+        })
+        const broke = yield* Effect.flip(Testing.layoutHonest(Silent, { models: [row] }))
+        expect(broke.message).toContain("rule 0, Align on y, is 19.")
+      }).pipe(Effect.provide(Testing.fixedText())))
+
     it.effect("centres, and ends among junctions alone, are met as drawn: nothing is said", () =>
       Effect.gen(function*() {
         for (

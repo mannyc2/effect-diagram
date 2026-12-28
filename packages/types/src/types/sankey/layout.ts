@@ -6,6 +6,7 @@
  *
  * @since 1.0.0
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 
@@ -139,9 +140,9 @@ const scaleOf = (
     const s = Array.reduce(c, 0, (t, i) => t + (flow[i] ?? 0))
     return s > 0 ? [(o.height - (c.length - 1) * gap) / s] : []
   })
-  let scale = Math.max(0, Number.ReducerMin.combineAll(sums))
-  if (!globalThis.Number.isFinite(scale)) scale = 0
-  let claim = Math.max(0, o.labelHeight - gap)
+  const most = Math.max(0, Number.ReducerMin.combineAll(sums))
+  const scale = globalThis.Number.isFinite(most) ? most : 0
+  const claim = Math.max(0, o.labelHeight - gap)
   // pattern-exception: PAT-04 — whether the flows fit at a scale, for each of the bisection's 40 steps (bench: sankey draw 1.016 with Effect's every and reduce here, 1.009 native, 41 pairs)
   /* oxlint-disable effecttsgo/prefer-effect-array */
   const fits = (s: number) =>
@@ -149,19 +150,8 @@ const scaleOf = (
       c.reduce((e, i) => e + Math.max((flow[i] ?? 0) * s, claim), (c.length - 1) * gap) <= o.height + 1e-6
     )
   /* oxlint-enable effecttsgo/prefer-effect-array */
-  if (claim > 0 && !fits(scale)) {
-    if (!fits(0)) claim = 0
-    else {
-      let low = 0
-      for (let k = 0; k < 40; k++) {
-        ;[low, scale] = fits((low + scale) / 2)
-          ? [(low + scale) / 2, scale]
-          : [low, (low + scale) / 2]
-      }
-      scale = low
-    }
-  }
-  return [scale, claim]
+  if (claim === 0 || fits(scale)) return [scale, claim]
+  return fits(0) ? [Geometry.farthest(0, scale, fits, 40), claim] : [scale, 0]
 }
 
 /**

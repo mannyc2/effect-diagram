@@ -91,7 +91,7 @@ const fresh = () =>
 /** The engine's next render with the pointer still, a state's: none once every state is drawn. */
 const nextLeaf = (m: ReturnType<typeof fresh>): Leaf | undefined => {
   const job = Land.next(m, undefined)
-  return isLeafJob(job) ? job.leaf : undefined
+  return isLeafJob(job) ? job : undefined
 }
 
 // The real engine with a ticker: the longest wait a frame would see while every state is drawn.

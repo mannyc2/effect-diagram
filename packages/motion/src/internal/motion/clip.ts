@@ -5,9 +5,10 @@
  * decoded by `SpecSchema`), and each is a node as it is; the rest carry code (an overlay's function, a curve, a ref, a
  * timeline's steps). The constructors make nodes; `compile.ts` compiles them, with one switch.
  */
+import type * as Part from "@effect-diagram/doc/Part"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
-import type * as Visual from "@effect-diagram/scene/Visual"
+import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import type * as Duration from "effect/Duration"
 import * as Match from "effect/Match"
@@ -212,6 +213,30 @@ export const nameOf: (node: Node) => string = /*#__PURE__*/ Match.type<Node>().p
   /*#__PURE__*/ Match.orElse((node) => String.toLowerCase(node._tag))
 )
 
+/** A target that names what it acts on itself: all but a selection, which only a scene answers. */
+type Named = Visual.Ref | Part.Ref | string | ReadonlyArray<Visual.Ref | Part.Ref | string>
+
+const isMany = (t: Target): t is ReadonlyArray<Visual.Ref | Part.Ref | string> => Array.isArray(t)
+
+/** Whether a target is a selection. */
+export const isSelect = (t: Target): t is Part.Select =>
+  !Predicate.isString(t) && !isMany(t) && !Predicate.hasProperty(t, Visual.RefTypeId) &&
+  !(Predicate.hasProperty(t, "collection") && Predicate.hasProperty(t, "id"))
+
+/** The names a target gives itself, each once: ids of marks, parts and groups. */
+export const namesIn = (target: Named): ReadonlyArray<string> =>
+  Predicate.isString(target)
+    ? [target]
+    : isMany(target)
+    ? Array.dedupe(Array.flatMap(target, namesIn))
+    : Predicate.hasProperty(target, Visual.RefTypeId)
+    ? [target.id]
+    : [`${target.collection}/${target.id}`]
+
+/** How far apart a reveal's or a hide's targets start, in ms: its stagger, or that share of its length. */
+export const apartOf = ({ duration, stagger }: Extract<Node, { readonly _tag: "Reveal" | "Hide" }>): number =>
+  stagger === undefined ? 0 : Predicate.isNumber(stagger) ? ms(stagger) : Math.max(0, stagger.lagRatio) * ms(duration)
+
 /** The delays of a stagger's clips, in ms from its start. */
 export const delaysOf = (node: Stagger): ReadonlyArray<number> =>
   delays(node.clips.length, {
@@ -222,8 +247,9 @@ export const delaysOf = (node: Stagger): ReadonlyArray<number> =>
   })
 
 /**
- * A clip's length in ms, alone; its times checked as they are read. `All` and `Seq` share a node, its `_tag` either
- * name: a pattern on the tag (`Match.when`) narrows to each, where `Match.tag` on one name narrows to nothing.
+ * A clip's length in ms, alone; its times checked as they are read. A selection counts as one target: only a scene says
+ * how many it picks. `All` and `Seq` share a node, its `_tag` either name: a pattern on the tag (`Match.when`) narrows
+ * to each, where `Match.tag` on one name narrows to nothing.
  */
 export const lengthOf: (node: Node) => number = /*#__PURE__*/ Match.type<Node>().pipe(
   /*#__PURE__*/ Match.tag("Show", (node) => (node.duration === undefined ? DURATION : ms(node.duration))),
@@ -237,6 +263,10 @@ export const lengthOf: (node: Node) => number = /*#__PURE__*/ Match.type<Node>()
   }),
   // Made in code alone, their lengths given as they are (a signal's may be endless).
   /*#__PURE__*/ Match.tag("Steps", "Overlay", (node) => Math.max(0, node.duration)),
+  /*#__PURE__*/ Match.tag("Reveal", "Hide", (node) => {
+    const targets = isSelect(node.target) ? 1 : namesIn(node.target).length
+    return ms(node.duration) + Math.max(0, targets - 1) * apartOf(node)
+  }),
   /*#__PURE__*/ Match.orElse((node) => ms(node.duration))
 )
 

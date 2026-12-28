@@ -80,22 +80,10 @@ score bar still awaits a larger sample and user sign-off.
 
 ## The test standard
 
-A test earns its place when:
-
-1. It states a behaviour someone relies on: a user, a golden program, or a spec MUST.
-2. Its expected answer doesn't come from the code under test. The answer is worked by hand, a closed form, or an
-   independent oracle. A helper shared with the code (like `Color.ratio` in both the guard and its law) doesn't count,
-   and neither does a counter the code reports about itself.
-3. Its generators reach the hard cases: degenerate, extreme, coalesced, interrupted, scope closed mid-flight.
-4. It is shown to fail on broken code: every law ships planted mutants that it must reject.
-
-Working rules:
-
-- Every bug fix comes with a test that fails without it. Through M2, the red test was its own commit, before the fix.
-  From M3 on, the fix and its test are committed together (see "Lane process").
-- A law that checked nothing fails. Zero cases, zero edits or zero moves is a failure, not a pass.
-- A spec box is ticked only with a link to the law or golden test that proves it.
-- A milestone first turns red the audited bugs its work stands on, and fixes them before building on top.
+What a test must do to earn its place, and the rules for a fix, a law and a spec box, are in
+[docs/testing.md](../docs/testing.md), which also says where a test lives and how to tell whether the tests are good. A
+milestone first turns red the audited bugs its work stands on, and fixes them before building on top. Through M2, the red
+test was its own commit, before the fix; from M3 on, the fix and its test are committed together (see "Lane process").
 
 ## Test infrastructure (built in M0)
 

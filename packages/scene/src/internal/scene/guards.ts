@@ -5,7 +5,7 @@
  */
 import * as Data from "effect/Data"
 import * as Predicate from "effect/Predicate"
-import type { ClipShape, EffectDef, FillDef, Mark } from "./sceneTypes.ts"
+import type { ClipShape, EffectDef, FillDef, Icon, Image, Mark, Text } from "./sceneTypes.ts"
 
 const { $is: isMark, $match: markMatch } = /*#__PURE__*/ Data.taggedEnum<Mark>()
 
@@ -25,12 +25,17 @@ export const isIcon = /*#__PURE__*/ isMark("Icon")
 /** An image mark. */
 export const isImage = /*#__PURE__*/ isMark("Image")
 
+/** A mark drawn as a shape, by an outline: a rectangle, an ellipse or a path. */
+export const isShape = (m: Mark): m is Exclude<Mark, Text | Icon | Image> => isRect(m) || isEllipse(m) || isPath(m)
 /** A mark drawn by its box, a rectangle's or a picture's, with its round corners. */
 export const isBoxed = /*#__PURE__*/ Predicate.or(isRect, isImage)
 /** Words or an icon: a mark drawn as glyphs in its box, with no outline of its own. */
 export const isGlyph = /*#__PURE__*/ Predicate.or(isText, isIcon)
 
-const { $is: isFill } = /*#__PURE__*/ Data.taggedEnum<FillDef>()
+const { $is: isFill, $match: fillMatch } = /*#__PURE__*/ Data.taggedEnum<FillDef>()
+
+/** A fill's matcher: one case per gradient or pattern. */
+export const matchFill: Data.TaggedEnum.Constructor<FillDef>["$match"] = fillMatch
 
 /** A pattern fill, not a gradient. */
 export const isPattern = /*#__PURE__*/ isFill("Pattern")

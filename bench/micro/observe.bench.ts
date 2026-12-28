@@ -35,11 +35,14 @@
  * What instrumenting cost when off is "off" against the code before it. `ED_BENCH_CHECKOUTS` adds checkouts to the
  * stages' rounds, each a mode under its label (`baseOf` says how a checkout is set up). A checkout's code runs as a
  * second copy of the packages beside this one's, and a second copy runs slower than the first (about 30% on
- * flowchart): so set the code before against a checkout of this commit, never against "off", and check the two copies
- * of one commit against each other first.
+ * flowchart): so set the code before against a second checkout of this commit, never against "off". This checkout
+ * itself is refused as one (`checkoutsOf`). Of the two, the one loaded first may still have the better of the other:
+ * run them in both orders, a process each, and take the middle of the two overheads. What the order gives a copy in
+ * one run, it takes from it in the other. With two modes alone, each round turns the order they are timed in.
  *
- *   ED_BENCH_CHECKOUTS=a=<this commit>,b=<this commit> ED_BENCH_AGAINST=a bash -lc 'bunx vitest bench ... observe'
- *   ED_BENCH_CHECKOUTS=head=<this commit>,base=<the commit before> ED_BENCH_AGAINST=head bash -lc '...'
+ *   export ED_BENCH_AGAINST=before ED_BENCH_MODES=before,after
+ *   ED_BENCH_CHECKOUTS=before=<the commit before>,after=<this commit> bash -lc 'bunx vitest bench ... -t overhead'
+ *   ED_BENCH_CHECKOUTS=after=<this commit>,before=<the commit before> bash -lc 'bunx vitest bench ... -t overhead'
  *
  * `ED_BENCH_TYPES` names the types (`all` for every built-in one; flowchart, architecture, c4, packet and sequence unless
  * set), `ED_BENCH_MS` how long each benchmark samples (1000), `ED_BENCH_ROUNDS` the overhead rounds that count (40, one
@@ -54,6 +57,7 @@ import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Observe from "effect-diagram/Observe"
 import * as Testing from "effect-diagram/testing"
+import type * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -70,6 +74,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import { afterAll, describe, test } from "vitest"
 import * as Draw from "../../packages/core/src/internal/run/draw.ts"
+import { checkoutsOf } from "../lib/checkouts.ts"
 
 const DEFAULT_TYPES = ["flowchart", "architecture", "c4", "packet", "sequence"]
 
@@ -110,6 +115,24 @@ const captureOf = (mask: number) =>
 
 type Codec = (typeof Types.all)[number]
 
+/** The plain stages of one draw by a checkout's own `draw.ts`, this one's or another's: how many marks it made. */
+const stagesOf = (
+  draw: typeof Draw,
+  diagram: Diagram.Diagram<unknown, unknown>,
+  model: unknown,
+  look: Look.Look,
+  measure: Text.Measure
+) =>
+(sink: Observe.Sink | undefined) =>
+(): number => {
+  const prepared = draw.ready(diagram, model, undefined, { look, measure, engines: [] })
+  const drawn = Effect.flatMap(
+    draw.laid(diagram, model, prepared, prepared.width),
+    (fitted) => draw.painting(diagram, model, prepared, fitted, sink)
+  )
+  return Effect.runSync(Effect.provideService(drawn, Observe.Current, sink)).scene.marks.length
+}
+
 /**
  * One model's runs in each mode, with recorders and runtimes of their own: what they need is made here, outside the
  * timing, and each recorder is kept across the calls of the test, as a host keeps its own. `dispose` lets them go.
@@ -128,14 +151,7 @@ const runsOf = (codec: Codec, model: unknown) =>
       capture: over(captureOf(Observe.ALL)),
       capflight: over(captureOf(Observe.FLIGHT))
     }
-    const stages = (sink: Observe.Sink | undefined) => () => {
-      const prepared = Draw.ready(diagram, model, undefined, { look, measure, engines: [] })
-      const drawn = Effect.flatMap(
-        Draw.laid(diagram, model, prepared, prepared.width),
-        (fitted) => Draw.painting(diagram, model, prepared, fitted, sink)
-      )
-      return Effect.runSync(Effect.provideService(drawn, Observe.Current, sink)).scene.marks.length
-    }
+    const stages = stagesOf(Draw, diagram, model, look, measure)
     const draw = Diagram.drawTotal(diagram, model, { look })
     return {
       marks: stages(undefined)(),
@@ -157,12 +173,13 @@ const runsOf = (codec: Codec, model: unknown) =>
  * the corpus input itself. Its modules are reached by path and typed loosely, as a probe reaches a worktree's
  * (`bench/probe.ts`).
  */
-const CHECKOUTS = Array.filterMap(
-  Array.filter(String.split(process.env["ED_BENCH_CHECKOUTS"] ?? "", ","), String.isNonEmpty),
-  (pair) => {
-    const [label, at] = String.split(pair, "=")
-    return label === undefined || at === undefined ? Result.failVoid : Result.succeed([label, at] as const)
-  }
+const CHECKOUTS = Result.getOrThrowWith(
+  checkoutsOf(
+    process.env["ED_BENCH_CHECKOUTS"] ?? "",
+    path.resolve(import.meta.dirname, "../.."),
+    (at) => fs.realpathSync(at)
+  ),
+  (why) => new Error(why)
 )
 /** The mode every other is set against. */
 const AGAINST = process.env["ED_BENCH_AGAINST"] ?? "off"
@@ -177,23 +194,10 @@ const picked = (modes: Record.ReadonlyRecord<string, () => unknown>): Record.Rea
   MODES.length === 0 ? modes : Record.filter(modes, (_, mode) => mode === AGAINST || Array.contains(MODES, mode))
 
 interface BaseModules {
-  readonly types: { readonly all: ReadonlyArray<{ readonly diagram: { readonly name: string } }> }
-  readonly mermaid: {
-    readonly read: (codecs: ReadonlyArray<unknown>) => (text: string) => Result.Result<{ model: unknown }, unknown>
-  }
-  readonly look: { readonly standard: unknown }
-  readonly kernel: {
-    readonly limits: () => { readonly maxUnits: number }
-    readonly drain: (run: unknown, units: number) => Option.Option<unknown>
-  }
-  readonly draw: { readonly measureFor: (look: unknown) => Effect.Effect<unknown, never, never> }
-  readonly pipeline: {
-    readonly prepare: (diagram: unknown, model: unknown, options: unknown) => unknown
-    readonly fit: (diagram: unknown, model: unknown, prepared: unknown) => unknown
-    readonly finish: (diagram: unknown, model: unknown, prepared: unknown, fitted: unknown) => {
-      readonly scene: { readonly marks: ReadonlyArray<unknown> }
-    }
-  }
+  readonly types: typeof Types
+  readonly mermaid: typeof Mermaid
+  readonly look: typeof Look
+  readonly draw: typeof Draw
 }
 
 /** A checkout's stages for type `name`, under its label: none when it has no such type or its input does not read. */
@@ -204,30 +208,20 @@ const baseOf = async (
   text: string
 ): Promise<Record.ReadonlyRecord<string, () => number>> => {
   const at = (file: string): Promise<unknown> => import(path.join(base, file))
-  const [types, mermaid, look, kernel, draw, pipeline] = await Promise.all([
+  const [types, mermaid, look, draw] = await Promise.all([
     at("packages/effect-diagram/src/Types.ts"),
     at("packages/effect-diagram/src/Mermaid.ts"),
     at("packages/effect-diagram/src/Look.ts"),
-    at("packages/effect-diagram/src/Kernel.ts"),
-    at("packages/core/src/internal/run/draw.ts"),
-    at("packages/core/src/internal/run/told.ts")
+    at("packages/core/src/internal/run/draw.ts")
   ])
-  const m = { types, mermaid, look, kernel, draw, pipeline } as BaseModules
+  const m = { types, mermaid, look, draw } as BaseModules
   const codec = Array.findFirst(m.types.all, (c) => c.diagram.name === name)
   if (Option.isNone(codec)) return {}
   const read = m.mermaid.read([codec.value])(text)
   if (Result.isFailure(read)) return {}
-  const model = read.success.model
-  const diagram = codec.value.diagram
   const measure = await runtime.runPromise(m.draw.measureFor(m.look.standard))
-  const units = m.kernel.limits().maxUnits
-  return {
-    [label]: () => {
-      const prepared = m.pipeline.prepare(diagram, model, { look: m.look.standard, measure })
-      const fitted = Option.getOrThrow(m.kernel.drain(m.pipeline.fit(diagram, model, prepared), units))
-      return m.pipeline.finish(diagram, model, prepared, fitted).scene.marks.length
-    }
-  }
+  const stages = stagesOf(m.draw, codec.value.diagram, read.success.model, m.look.standard, measure)
+  return { [label]: stages(undefined) }
 }
 
 /** The overhead rounds that count, the warm-up rounds before them, and the calls a batch. */

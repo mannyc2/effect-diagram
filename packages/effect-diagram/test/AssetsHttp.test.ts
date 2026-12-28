@@ -1,8 +1,9 @@
 /**
  * `Assets.layerHttp`'s security contract (spec 07 §2.2) over a web of the test's own, which never reaches the network:
  * the client is handed the addresses checked for the host it connects to, an address that carries a private one in any
- * form a URL or a resolver may write is refused, every response is released (its request aborted or its body read)
- * whatever it answered, and a data URL is held to the same caps as a picture from the web.
+ * form a URL or a resolver may write is refused, a redirect is checked and asked for as an address of its own, every
+ * response is released (its request aborted or its body read) whatever it answered, and a data URL is held to the same
+ * caps as a picture from the web.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Assets from "effect-diagram/Assets"
@@ -12,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -99,13 +101,20 @@ const web = (answers: Readonly<Record<string, Answer>>) => {
   return { exchanges, layer }
 }
 
-/** What `resolve` makes of `href` through `layerHttp(options)` over `answers`: its media type or why it was refused. */
+/**
+ * What `resolve` makes of `href` through `layerHttp(options)` over `answers`, asked by the client `prepare` makes of
+ * the web's: its media type or why it was refused.
+ */
 const through = (
   href: string,
   options: Partial<Assets.HttpAssetsOptions>,
-  answers: Readonly<Record<string, Answer>> = {}
+  answers: Readonly<Record<string, Answer>> = {},
+  prepare: (client: HttpClient.HttpClient) => HttpClient.HttpClient = (client) => client
 ) => {
   const { exchanges, layer } = web(answers)
+  const client = Layer.effect(HttpClient.HttpClient, Effect.map(HttpClient.HttpClient, prepare)).pipe(
+    Layer.provide(layer)
+  )
   return Effect.gen(function*() {
     const assets = yield* Assets.Assets
     const outcome = yield* Effect.match(assets.resolve(href), {
@@ -113,7 +122,7 @@ const through = (
       onSuccess: (r) => r.mime
     })
     return { outcome, exchanges }
-  }).pipe(Effect.provide(Assets.layerHttp({ allow: () => true, ...options }).pipe(Layer.provide(layer))))
+  }).pipe(Effect.provide(Assets.layerHttp({ allow: () => true, ...options }).pipe(Layer.provide(client))))
 }
 
 /** A resolver of the test's own: each name the addresses the table gives it, any other name a public address. */
@@ -121,6 +130,19 @@ const resolver = (table: Readonly<Record<string, ReadonlyArray<string>>>) => (ho
   Effect.succeed(table[hostname] ?? ["93.184.216.34"])
 
 describe("Assets.layerHttp: the connection", () => {
+  it.effect("asks for an address as it is written, its query's spelling kept: a signed one is refused otherwise", () =>
+    Effect.gen(function*() {
+      const query = "?sig=a%20b~c%2Fd&flag&x=(1)"
+      const signed = `https://cdn.test/dot.png${query}`
+      const { exchanges, outcome } = yield* through(`https://a.test/moved.png${query}`, {}, {
+        [`https://a.test/moved.png${query}`]: { status: 302, headers: { location: signed }, body: DOT }
+      })
+      expect([outcome, Array.map(exchanges, (e) => e.href)]).toEqual([
+        "image/png",
+        [`https://a.test/moved.png${query}`, signed]
+      ])
+    }))
+
   it.effect("tells an outside host nothing of the trace it is fetched in, on any hop", () =>
     Effect.gen(function*() {
       const { exchanges, outcome } = yield* Effect.withSpan(
@@ -255,6 +277,125 @@ describe("Assets.layerHttp: responses", () => {
         )
       }))
   }
+})
+
+describe("Assets.layerHttp: redirects", () => {
+  const to = (status: number, location?: string): Answer => ({
+    status,
+    headers: location === undefined ? {} : { location },
+    body: "endless"
+  })
+  const answers: Readonly<Record<string, Answer>> = {
+    "https://cdn.test/300.png": to(300, "/dot.png"),
+    "https://cdn.test/301.png": to(301, "/dot.png"),
+    "https://cdn.test/303.png": to(303, "https://other.test/dot.png"),
+    "https://cdn.test/308.png": to(308, "dot.png"),
+    "https://cdn.test/twice.png": to(302, "/301.png"),
+    "https://cdn.test/nowhere.png": to(302),
+    "https://cdn.test/lost.png": to(302, "/nowhere.png")
+  }
+
+  it.effect("follows a redirect to the address it names, read against the one it came from, and no other 3xx", () =>
+    Effect.gen(function*() {
+      const other = "https://other.test/dot.png"
+      const dot = "https://cdn.test/dot.png"
+      for (const [from, last] of [["301", dot], ["303", other], ["308", dot]] as const) {
+        const { exchanges, outcome } = yield* through(`https://cdn.test/${from}.png`, {}, answers)
+        expect([from, outcome, ...Array.map(exchanges, (e) => e.href)]).toEqual(
+          [from, "image/png", `https://cdn.test/${from}.png`, last]
+        )
+      }
+      // A 300 offers a choice of addresses. fetch does not follow it either.
+      const choice = yield* through("https://cdn.test/300.png", {}, answers)
+      expect([choice.outcome, choice.exchanges.length]).toEqual(["refused: it answered 300", 1])
+    }))
+
+  it.effect("says why it stops: too many, or an answer that names no address, also at the last one allowed", () =>
+    Effect.gen(function*() {
+      const why = (name: string, maxRedirects: number) =>
+        Effect.map(through(`https://cdn.test/${name}.png`, { maxRedirects }, answers), (r) => r.outcome)
+      expect(yield* why("twice", 2)).toBe("image/png")
+      expect(yield* why("twice", 1)).toBe("refused: it redirects more than 1 times")
+      expect(yield* why("twice", 0)).toBe("refused: it redirects more than 0 times")
+      expect(yield* why("nowhere", 5)).toBe("refused: it answered 302 with no Location")
+      expect(yield* why("lost", 1)).toBe("refused: it answered 302 with no Location")
+    }))
+
+  it.effect("refuses a redirect to an address it would not ask for itself, and sends nothing there", () =>
+    Effect.gen(function*() {
+      const table = [
+        ["http://169.254.169.254/latest/meta-data", "169.254.169.254 is not a public address"],
+        // 127.0.0.1 carried in IPv6: 127.0 is 7f00 in hex, and 0.1 is 1.
+        ["http://[::ffff:127.0.0.1]/dot.png", "[::ffff:7f00:1] is not a public address"],
+        ["https://inner.test/dot.png", "inner.test resolves to 10.0.0.5, which is not a public address"],
+        ["http://localhost/dot.png", "localhost is this machine"],
+        ["https://me:secret@cdn.test/dot.png", "it carries credentials"],
+        ["file:///etc/hosts", "file: is not fetched: only http and https are"],
+        ["https://closed.test/dot.png", "closed.test is not allowed"]
+      ] as const
+      const options: Partial<Assets.HttpAssetsOptions> = {
+        allow: (url) => url.hostname !== "closed.test",
+        resolveHost: resolver({ "inner.test": ["10.0.0.5"] })
+      }
+      for (const [location, why] of table) {
+        const moved = "https://cdn.test/moved.png"
+        const { exchanges, outcome } = yield* through(moved, options, { [moved]: to(302, location) })
+        expect([location, outcome, ...Array.map(exchanges, (e) => e.href)]).toEqual(
+          [location, `refused: ${why}`, moved]
+        )
+      }
+    }))
+
+  it.effect("asks each address with a request of its own: a key the program adds for one host reaches no other", () =>
+    Effect.gen(function*() {
+      const keyed = HttpClient.mapRequest((request) =>
+        String.startsWith("https://cdn.test/")(request.url)
+          ? HttpClientRequest.setHeader(request, "x-api-key", "secret")
+          : request
+      )
+      const chain = {
+        "https://cdn.test/first.png": to(302, "https://b.test/second.png"),
+        "https://b.test/second.png": to(302, "https://cdn.test/dot.png")
+      }
+      const { exchanges, outcome } = yield* through("https://cdn.test/first.png", {}, chain, keyed)
+      expect(outcome).toBe("image/png")
+      expect(Array.map(exchanges, (e) => [e.href, e.response.request.headers["x-api-key"]])).toEqual([
+        ["https://cdn.test/first.png", "secret"],
+        ["https://b.test/second.png", undefined],
+        ["https://cdn.test/dot.png", "secret"]
+      ])
+    }))
+
+  it.effect("goes by the address asked for, not by the one the program's own client sends it through", () =>
+    Effect.gen(function*() {
+      // The program chose a proxy inside its own network: https://cdn.test/x is asked of it as /cdn.test/x.
+      const proxied = HttpClient.mapRequest((request) =>
+        HttpClientRequest.setUrl(request, String.replace(request.url, "https://", "http://10.0.0.2/"))
+      )
+      const allow = (url: Assets.WebAddress) => url.hostname === "cdn.test"
+      const moved = { "http://10.0.0.2/cdn.test/moved.png": to(302, "/dot.png") }
+      const { exchanges, outcome } = yield* through("https://cdn.test/moved.png", { allow }, moved, proxied)
+      expect([outcome, ...Array.map(exchanges, (e) => e.href)]).toEqual([
+        "image/png",
+        "http://10.0.0.2/cdn.test/moved.png",
+        "http://10.0.0.2/cdn.test/dot.png"
+      ])
+    }))
+
+  it.effect("asks allow and resolveHost as methods of the options they were given in", () =>
+    Effect.gen(function*() {
+      const options = {
+        own: "cdn.test",
+        allow(url: Assets.WebAddress) {
+          return url.hostname === this.own
+        },
+        resolveHost(hostname: string) {
+          return Effect.succeed(hostname === this.own ? ["93.184.216.34"] : [])
+        }
+      }
+      expect((yield* through("https://cdn.test/dot.png", options)).outcome).toBe("image/png")
+      expect((yield* through("https://b.test/dot.png", options)).outcome).toBe("refused: b.test is not allowed")
+    }))
 })
 
 describe("Assets.layerHttp: data URLs", () => {

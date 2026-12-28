@@ -269,14 +269,7 @@ const route = ({ blocks, cx, cy, middles, rx, ry }: Plan, from: Name, to: Name, 
     let step = Math.ceil(start * 48)
     while (step <= 48 && !met(step / 48)) step++
     if (step > 48) return undefined
-    let lo = (step - 1) / 48
-    let hi = step / 48
-    for (let n = 0; n < 16; n++) {
-      const mid = (lo + hi) / 2
-      if (met(mid)) hi = mid
-      else lo = mid
-    }
-    return hi
+    return Geometry.farthest(step / 48, (step - 1) / 48, met, 16)
   }
   const leaves = from === to ? undefined : cross(1 / 48, from, false)
   if (leaves === undefined) return undefined

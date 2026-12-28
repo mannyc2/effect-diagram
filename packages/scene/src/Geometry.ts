@@ -24,7 +24,7 @@ export {
   translation
 } from "./internal/geometry/affine.ts"
 export type { MixOptions, Polar } from "./internal/geometry/affine.ts"
-export { boxOfFlat, center, inflate, isFiniteBox, overlaps, spot, union } from "./internal/geometry/box.ts"
+export { boxOfFlat, center, contains, inflate, isFiniteBox, overlaps, spot, union } from "./internal/geometry/box.ts"
 export {
   bernstein,
   closeExplicitly,
@@ -43,5 +43,5 @@ export { markerLength, placeMarker } from "./internal/geometry/marker.ts"
 export { parsePath } from "./internal/geometry/path.ts"
 export type { SubPath } from "./internal/geometry/path.ts"
 export { rayRings } from "./internal/geometry/ray.ts"
-export { deg, dist, lerp, rad, unit } from "./internal/geometry/vec.ts"
+export { deg, dist, farthest, lerp, rad, unit } from "./internal/geometry/vec.ts"
 export type { Vec } from "./internal/geometry/vec.ts"

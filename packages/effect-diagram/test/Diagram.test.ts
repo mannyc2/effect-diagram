@@ -4,13 +4,17 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Kernel from "effect-diagram/Kernel"
 import * as KitDraw from "effect-diagram/kit/Draw"
+import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
+import * as Types from "effect-diagram/Types"
+import { C4Diagram } from "effect-diagram/types/c4"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -19,8 +23,12 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 import { hand, spend } from "./hand.ts"
 import { mermaid } from "./toy-mermaid.ts"
@@ -47,6 +55,67 @@ describe("Diagram.make", () => {
         yield* encodeJson(input)
       )
     }))
+})
+
+describe("a key that holds undefined", () => {
+  const nodes = [{ id: "a" }]
+  it("is a key left out, wherever it is, as the model's type and JSON have it", () => {
+    const given = { title: undefined, nodes: [{ id: "a", label: undefined }], edges: [], layout: { engine: undefined } }
+    const checked = Diagram.check(Flowchart, given)
+    expect(checked).toEqual(Result.succeed({ nodes, edges: [], layout: {} }))
+    expect(Diagram.problems(Flowchart, given)).toEqual([])
+  })
+
+  it("is still a fault as an item of a list, and beside another fault only that one is told", () => {
+    expect(Array.map(Diagram.problems(Flowchart, { nodes: [undefined], edges: [] }), (p) => p.code)).toEqual([
+      "wrong-value"
+    ])
+    const given = { nodes: [{ id: "a", label: undefined }], edges: [{ from: "a", to: "b" }] }
+    expect(Array.map(Diagram.problems(Flowchart, given), (p) => p.code)).toEqual(["dangling-ref"])
+  })
+
+  it("is no reason for salvage to remove the part that has it", () => {
+    const edges = [{ from: "a", to: "b" }]
+    const layout = { engine: undefined, direction: "LR" }
+    const given = { nodes: [{ id: "a", label: undefined }, { id: "b" }], edges, layout }
+    const { applied, model, problems } = Diagram.salvage(Flowchart, given)
+    expect(model).toEqual({ nodes: [{ id: "a" }, { id: "b" }], edges, layout: { direction: "LR" } })
+    expect([applied, problems]).toEqual([[], []])
+  })
+
+  it("is a key that is there where its Schema takes undefined, whatever else the model has", () => {
+    const Item = Schema.Struct({
+      id: Schema.String,
+      note: Schema.UndefinedOr(Schema.String),
+      size: Schema.optionalKey(Schema.Finite)
+    })
+    const Own = Diagram.make(Schema.Struct({ items: Schema.Array(Item) }), {
+      name: "own",
+      drawing: () => Effect.succeed(Scene.empty(10, 10)),
+      forms: [],
+      engines: [],
+      guide: { use: "", avoid: "", example: { items: [] } }
+    })
+    const told = (model: unknown) => Array.map(Diagram.problems(Own, model), ({ at, code }) => `${code} ${at}`)
+    const kept = (model: unknown) => Diagram.salvage(Own, model).model
+    const items = [{ id: "a", note: undefined }, { id: "b", note: "y" }]
+    expect(told({ items })).toEqual([])
+    expect(kept({ items })).toStrictEqual({ items })
+    // Beside a strange key, and beside a key that may not hold undefined.
+    expect(told({ items, extra: 1 })).toEqual(["unknown-field /extra"])
+    expect(told({ items: [{ id: "a", note: undefined, size: undefined }] })).toEqual([])
+    expect(kept({ items: [{ id: "a", note: undefined, size: undefined }], extra: 1 })).toStrictEqual({
+      items: [{ id: "a", note: undefined }]
+    })
+    // Beside another fault, only that one is told.
+    expect(told({ items: [{ id: "a", note: undefined, size: "big" }] })).toEqual(["wrong-value /items/0/size"])
+  })
+
+  it("is looked for only where the Schema finds fault, so a strange key may hold anything, however deep", () => {
+    const junk = Array.reduce(Array.range(1, 100_000), [] as ReadonlyArray<unknown>, (inner) => [inner])
+    const given = { nodes: [{ id: "a", label: undefined }], edges: [], junk }
+    expect(Array.map(Diagram.problems(Flowchart, given), (p) => `${p.code} ${p.at}`)).toEqual(["unknown-field /junk"])
+  })
 })
 
 describe("Diagram.register", () => {
@@ -225,6 +294,33 @@ describe("Diagram.check and Diagram.problems", () => {
       ])
     }))
 
+  it("lists the twenty ids nearest a name that is none, the nearest first; all in turn when there are no more", () => {
+    const nodes = Array.map(["db", ...Array.makeBy(40, (i) => `worker-${i}`), "authentication"], (id) => ({ id }))
+    const expectedOf = (nodes: ReadonlyArray<{ readonly id: string }>) =>
+      Diagram.problems(Flowchart, { nodes, edges: [{ from: "db", to: "auth-service" }] })[0]?.expected
+    // By hand: auth-service is 9 edits from authentication, 10 or more from a worker and all 12 of its letters from db.
+    const listed = expectedOf(nodes)
+    expect(Array.isArray(listed) ? [listed.length, listed[0], listed.includes("db")] : listed)
+      .toEqual([20, "authentication", false])
+    expect(expectedOf([{ id: "db" }, { id: "authentication" }])).toEqual(["db", "authentication"])
+  })
+
+  it("compares only so many letters for the nearest ids: a name that takes more is told with no ids and no fix", () => {
+    // Ten thousand letters against as many are a hundred million pairs, some 0.3 s; the short name after them is found.
+    const as = String.repeat("a", 10_000)
+    const bs = String.repeat("b", 10_000)
+    const [long, short] = Diagram.problems(Flowchart, {
+      nodes: [{ id: "check" }, { id: as }],
+      edges: [{ from: "check", to: bs }, { from: "check", to: "chekc" }]
+    })
+    expect([long?.code, long?.expected, long?.fix]).toEqual(["dangling-ref", undefined, undefined])
+    expect(short).toMatchObject({
+      code: "dangling-ref",
+      expected: ["check", as],
+      fix: [{ op: "replace", value: "check" }]
+    })
+  })
+
   it("offers a one-letter name no retarget: one edit is the whole of it, so its fix removes the edge (G6's input)", () => {
     // c is one edit from a and from b alike, and that edit is all of c: a misspelling of neither. Its fix was
     // "retargets c to a, the nearest id", and every fix applied left an edge b → a that nobody wrote.
@@ -283,6 +379,13 @@ describe("Diagram.check and Diagram.problems", () => {
     expect(line?.fix).toBeUndefined()
     const [legend] = Diagram.problems(Pie, { slices: [{ label: "a", value: 1 }], legend: "lft" })
     expect(fixOf(legend)).toEqual([["/legend", "left"]])
+    // Of many choices the message names eight, as `expected` holds them all, and of a long value its first letters.
+    const shapes = [{ id: "a", shape: "rectangle" }, { id: "b", shape: String.repeat("x", 500) }]
+    const [far, long] = Diagram.problems(Flowchart, { nodes: shapes, edges: [] })
+    const eight = "box, round, stadium, diamond, hexagon, circle, cylinder, parallelogram and 46 more"
+    expect(far?.message).toBe(`"rectangle" is not one of ${eight}`)
+    expect(long?.message).toBe(`"${String.repeat("x", 78)}… is not one of ${eight}`)
+    expect(far?.expected).toHaveLength(54)
   })
 
   it.effect("fails too-large past maxParts and checks no further", () =>
@@ -361,6 +464,60 @@ describe("Diagram.draw and the budget", () => {
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
+describe("the faces a draw prepares", () => {
+  /** A text service that keeps what it is asked for, and refuses to load `missing`. */
+  const asking = (missing?: string) => {
+    const asked: Array<ReadonlyArray<string>> = []
+    const layer = Layer.succeed(
+      Text.TextMetrics,
+      Text.TextMetrics.of({
+        prepare: (fonts) => {
+          const families = Array.map(fonts, (f) => f.family)
+          asked.push(families)
+          return missing !== undefined && Array.contains(families, missing)
+            ? Effect.fail(new Text.FontError({ family: missing, reason: "not found" }))
+            : Effect.succeed(Text.measureBuiltin)
+        }
+      })
+    )
+    return { asked, layer }
+  }
+  const { font, mono } = Look.standard.metrics
+
+  it.effect("are the look's two, its label face alone where the mono one cannot be loaded", () =>
+    Effect.gen(function*() {
+      const both = asking()
+      yield* Effect.provide(Diagram.draw(Toy, example), both.layer)
+      expect(both.asked).toEqual([[font.family, mono.family]])
+      const one = asking(mono.family)
+      yield* Effect.provide(Diagram.draw(Toy, example), one.layer)
+      expect(one.asked).toEqual([[font.family, mono.family], [font.family]])
+    }))
+
+  it.effect("leave a mono one out once it could not be loaded; a label face that could not is asked for again", () =>
+    Effect.gen(function*() {
+      const both = [font.family, mono.family]
+      const draw = Diagram.draw(Toy, example)
+      const noMono = asking(mono.family)
+      yield* Effect.provide(Effect.all([draw, draw, draw], { concurrency: 1 }), noMono.layer)
+      expect(noMono.asked).toEqual([both, [font.family], [font.family], [font.family]])
+      const noLabel = asking(font.family)
+      yield* Effect.provide(Effect.all([draw, draw], { concurrency: 1 }), noLabel.layer)
+      expect(noLabel.asked).toEqual([both, [font.family], both, [font.family]])
+    }))
+
+  it.effect("are the model's own where its look names them, its type's over them", () =>
+    Effect.gen(function*() {
+      const own = asking()
+      const look = {
+        metrics: { font: { ...font, family: "Own" }, mono: { ...mono, family: "Other" } },
+        types: { flowchart: { metrics: { mono: { ...mono, family: "Own Mono" } } } }
+      }
+      yield* Effect.provide(Diagram.draw(Flowchart, { nodes: [{ id: "a" }], edges: [], look }), own.layer)
+      expect(own.asked).toEqual([["Own", "Own Mono"]])
+    }))
+})
+
 describe("a host's text service that dies", () => {
   const broken = new Error("the text service is down")
   const dying = Layer.succeed(Text.TextMetrics, Text.TextMetrics.of({ prepare: () => Effect.die(broken) }))
@@ -387,6 +544,22 @@ describe("a host's text service that dies", () => {
 })
 
 const isScene = Schema.is(Scene.Schema)
+
+/** An encoded model with each field of each of its parts in turn left out, and of the wrong kind. */
+const fieldByField = (diagram: Diagram.Any, model: unknown) =>
+  Array.flatMap(diagram.catalog.collections, ({ key }) => {
+    const held = Predicate.isObject(model) ? model[key] : undefined
+    const parts: ReadonlyArray<unknown> = Array.isArray(held) ? held : []
+    return Array.flatMap(parts, (part, index) => {
+      if (!Predicate.isObject(model) || !Predicate.isObject(part)) return []
+      const put = (next: object) => ({ ...model, [key]: Array.map(parts, (p, i) => (i === index ? next : p)) })
+      return Array.map(Record.toEntries(part), ([field, value]) => ({
+        at: `${key}/${index}/${field}`,
+        without: put(Struct.omit(part, [field])),
+        wrong: put({ ...part, [field]: typeof value === "string" ? 5 : "x" })
+      }))
+    })
+  })
 
 describe("Diagram.salvage", () => {
   it.effect("keeps the largest drawable model: a dangling edge removed, a duplicate id renamed, every problem kept", () =>
@@ -432,15 +605,97 @@ describe("Diagram.salvage", () => {
     expect(Array.map(fromNull.problems, (p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
   })
 
+  it("leaves a wrong value out and keeps its part; what must be there takes what holds it", () => {
+    // By hand: a shape and a head no list has and a label that is no text may be left out, an edge's end may not.
+    const salvaged = Diagram.salvage(Flowchart, {
+      nodes: [{ id: "a", label: 5, shape: "rectangle" }, { id: "b", label: "End" }],
+      edges: [{ from: "a", to: "b", label: "yes", head: "sharp" }, { from: "a", to: 5 }],
+      layout: { direction: "sideways" }
+    })
+    expect(salvaged.model).toEqual({
+      nodes: [{ id: "a" }, { id: "b", label: "End" }],
+      edges: [{ from: "a", to: "b", label: "yes" }],
+      layout: {}
+    })
+    // All in two rounds: the wrong values, then the edge whose end was one of them.
+    expect(Array.map(salvaged.applied, (op) => `${op.op} ${op.path}`)).toEqual([
+      "remove /nodes/a/shape",
+      "remove /nodes/a/label",
+      "remove /layout/direction",
+      "remove /edges/#1/to",
+      "remove /edges/a->b/head",
+      "remove /edges/#1"
+    ])
+    expect(Array.map(salvaged.problems, (p) => `${p.code} ${p.at}`).sort()).toEqual([
+      "wrong-value /edges/#1/to",
+      "wrong-value /edges/a->b/head",
+      "wrong-value /layout/direction",
+      "wrong-value /nodes/a/label",
+      "wrong-value /nodes/a/shape"
+    ])
+  })
+
+  it.effect("keeps every part that is right without the one field gone wrong, in every type", () =>
+    Effect.gen(function*() {
+      const isWrong = (diagram: Diagram.Any, input: unknown) =>
+        Array.some(Diagram.problems(diagram, input), Problem.isError)
+      let spoilt = 0
+      for (const { diagram } of Types.all) {
+        const encodeModel = Schema.encodeUnknownEffect(diagram.schema)
+        for (const { at, without, wrong } of fieldByField(diagram, yield* encodeModel(diagram.guide.example))) {
+          if (isWrong(diagram, without) || !isWrong(diagram, wrong)) continue
+          spoilt++
+          const kept = yield* encodeModel(Diagram.salvage(diagram, wrong).model)
+          expect(kept, `${diagram.name} ${at}`).toEqual(without)
+        }
+      }
+      expect(spoilt).toBeGreaterThan(150)
+    }))
+
+  it("takes a type's own fix where a check on the whole model fails: the part stays", () => {
+    // Bob is ended with no activation begun, and is made though he took part: both messages were left out whole.
+    const steps = [
+      { type: "message", from: "ann", to: "bob", text: "one" },
+      { type: "message", from: "bob", to: "ann", text: "two", deactivate: true },
+      { type: "message", from: "ann", to: "bob", text: "three", create: true }
+    ]
+    const talk = Diagram.salvage(Sequence, { participants: [{ id: "ann" }, { id: "bob" }], steps })
+    expect(Array.map(talk.problems, (p) => p.code)).toEqual(["sequence/inactive", "sequence/created-twice"])
+    expect(talk.model.steps).toEqual(Array.map(steps, ({ from, text, to, type }) => ({ type, from, to, text })))
+    // Every loop at once: each group in itself, and each then in none.
+    const groups = Array.makeBy(300, (i) => ({ id: `g${i}`, parent: `g${i}` }))
+    const flat = Diagram.salvage(Flowchart, { nodes: [], edges: [], groups })
+    expect(flat.model.groups).toEqual(Array.map(groups, ({ id }) => ({ id })))
+  })
+
+  it("takes no fix that puts a value in another's place: a step of a block that has ended goes", () => {
+    // Three says loop1, which ended where alt1 began. The check's fix puts it in alt1, under a condition not its own.
+    const message = (text: string, within: string) => ({ type: "message", from: "ann", to: "bob", text, in: within })
+    const steps = [
+      { type: "loop", id: "loop1" },
+      message("one", "loop1"),
+      { type: "alt", id: "alt1" },
+      message("two", "alt1"),
+      message("three", "loop1"),
+      message("four", "alt1")
+    ]
+    const talk = Diagram.salvage(Sequence, { participants: [{ id: "ann" }, { id: "bob" }], steps })
+    expect(Array.map(talk.problems, (p) => [p.code, p.at, p.fix?.[0]?.op])).toEqual([
+      ["sequence/split-block", "/steps/ann->bob#3/in", "replace"]
+    ])
+    expect(talk.model.steps).toEqual(Array.remove(steps, 4))
+  })
+
   it("removes newly dangling edges after repair drops an invalid node", () => {
+    // A C4 element must say its kind, so one with a wrong kind goes, and the relation that names it after it.
     const broken = {
-      nodes: [{ id: "bad", label: 123 }, { id: "ok" }],
-      edges: [{ from: "bad", to: "ok" }]
+      elements: [{ id: "bad", kind: 5 }, { id: "ok", kind: "person" }],
+      relations: [{ from: "bad", to: "ok" }]
     }
-    const salvaged = Diagram.salvage(Toy, broken)
-    expect(Array.map(salvaged.model.nodes, (n) => n.id)).toEqual(["ok"])
-    expect(salvaged.model.edges).toEqual([])
-    expect(Array.filter(Diagram.problems(Toy, salvaged.model), Problem.isError)).toEqual([])
+    const salvaged = Diagram.salvage(C4Diagram, broken)
+    expect(Array.map(salvaged.model.elements, (n) => n.id)).toEqual(["ok"])
+    expect(salvaged.model.relations).toEqual([])
+    expect(Array.filter(Diagram.problems(C4Diagram, salvaged.model), Problem.isError)).toEqual([])
   })
 
   it("stops numeric part id '2' from hijacking duplicate-id index-fallback fixes", () => {

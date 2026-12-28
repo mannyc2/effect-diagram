@@ -14,6 +14,8 @@ import * as Result from "effect/Result"
 import * as String from "effect/String"
 import type * as Part from "../../Part.ts"
 import * as Keys from "../model/keys.ts"
+import type * as Plain from "../model/patch.ts"
+import * as Ref from "../model/ref.ts"
 
 const BARE = /^[A-Za-z_][\w.-]*$/
 const FIELD = /^([A-Za-z_$][\w$-]*)=([\s\S]*)$/
@@ -61,12 +63,16 @@ export const tokenize = (s: string): Array<string> => {
   return out
 }
 
+/** The lines of a text that are neither blank nor a `#` comment, trimmed, each with its number. */
+export const saidIn = (text: string) =>
+  Array.filter(
+    Array.map(String.split(text, /\r\n?|\n/), (raw, i) => ({ line: String.trim(raw), n: i + 1 })),
+    ({ line }) => line !== "" && !String.startsWith(line, "#")
+  )
+
 /** The first line that is neither blank nor a `#` comment, trimmed. */
 export const firstLine = (text: string): Option.Option<string> =>
-  Array.findFirst(String.split(text, /\r\n?|\n/), (raw) => {
-    const line = String.trim(raw)
-    return line === "" || String.startsWith(line, "#") ? Option.none() : Option.some(line)
-  })
+  Option.map(Array.head(saidIn(text)), ({ line }) => line)
 
 /** First non-blank, non-`#` line's type name when it matches a line-form header (name, optional title or `k=v`). */
 export const headerName = (text: string): Option.Option<string> =>
@@ -105,11 +111,19 @@ const shape = (catalog: Part.Catalog) => {
   const first = (ends: boolean) => Array.findFirst(colls, (c) => (c.ends !== undefined) === ends)
   return { colls, labelOf, main: first(false), edge: first(true) }
 }
+type Shape = ReturnType<typeof shape>
+
+/** A part as a line says it. */
+interface Said {
+  readonly c: Keys.Coll
+  readonly e: Record<string, unknown>
+}
+
 /** The fields a line says by their places, at its start: the ends, `from -> to`, or the id. */
 const placed = (c: Keys.Coll): ReadonlyArray<string> => c.ends ?? [c.id]
 
 /** One part's line: its ends or its id, its label quoted, its other fields as `key=value`. */
-const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): string => {
+const partLine = (s: Shape, c: Keys.Coll, e: Keys.Rec): string => {
   const at = Array.map(placed(c), (k) => own(e, k))
   const led = Array.every(at, bare) && (c.ends !== undefined || !Array.some(s.colls, (k) => k.key === at[0]))
   const label = s.labelOf(c)
@@ -140,51 +154,105 @@ export const print = (catalog: Part.Catalog, name: string) => (doc: unknown): st
   return `${Array.join(out, "\n")}\n`
 }
 
+/** Tokens read into `e`, one in quotes as its `label`, the others as `key=value`: why each that does not read does not. */
+const fill = (e: Record<string, unknown>, label: string | undefined, said: ReadonlyArray<string>) =>
+  Array.flatMap(said, (t): ReadonlyArray<string> => {
+    const [, named, given = t] = FIELD.exec(t) ?? []
+    const quoted = String.startsWith(t, "\"") && label !== undefined && !Record.has(e, label) ? label : undefined
+    const key = named ?? quoted
+    if (key === undefined) return [`${t} is not a quoted label or a key=value`]
+    const v = value(given)
+    if (Result.isFailure(v)) return [`${key} does not read: ${v.failure.message}`]
+    set(e, key, v.success)
+    return []
+  })
+
+/** The collection a line speaks of, by its key or, without one, by its form (`from -> to`, or a part), and the rest. */
+const speaksOf = (s: Shape, t: ReadonlyArray<string>) => {
+  const arrow = t[1] === "->"
+  const keyed = arrow ? Option.none() : Array.findFirst(s.colls, (c) => c.key === t[0])
+  return Option.match(keyed, {
+    onSome: (c) => Option.some([c, t.slice(1)] as const),
+    onNone: () => Option.map(arrow ? s.edge : s.main, (c) => [c, t] as const)
+  })
+}
+
+/** Reads a part's line, or says all that keeps it from being read. */
+const partOf = (s: Shape, line: string): Result.Result<Said, ReadonlyArray<string>> => {
+  const found = speaksOf(s, tokenize(line))
+  if (Option.isNone(found)) return Result.fail([`no collection takes ${line}`])
+  const [c, rest] = found.value
+  const [first = "", arrow, to] = rest
+  const joined = c.ends !== undefined && arrow === "->"
+  if (joined && (to === undefined || String.startsWith(to, "\"") || FIELD.test(to))) {
+    return Result.fail(["missing edge target after ->"])
+  }
+  // The ends, or the id, said by their places.
+  const at = joined ? [first, to] : c.ends === undefined && BARE.test(first) ? [first] : []
+  const e: Record<string, unknown> = {}
+  Array.forEach(at, (v, i) => set(e, placed(c)[i] ?? "", v))
+  const why = fill(e, s.labelOf(c), rest.slice(joined ? 3 : at.length))
+  return why.length === 0 ? Result.succeed({ c, e }) : Result.fail(why)
+}
+
 /** Reads the line form into a model's encoded form, or the lines it cannot read. */
 export const read =
   (catalog: Part.Catalog, name: string) =>
   (text: string): Result.Result<Record<string, unknown>, { readonly message: string }> => {
     const s = shape(catalog)
     const doc: Record<string, unknown> = {}
-    const problems: Array<string> = []
-    let headed = false
-    Array.forEach(String.split(text, /\r\n?|\n/), (raw, i) => {
-      const fail = (message: string) => void problems.push(`line ${i + 1}: ${message}`)
-      const fields = (e: Record<string, unknown>, label: string | undefined, said: ReadonlyArray<string>) => {
-        for (const t of said) {
-          const [, named, given = t] = FIELD.exec(t) ?? []
-          const key = named ?? (String.startsWith(t, "\"") && label !== undefined && !Record.has(e, label) ? label : "")
-          const v = value(given)
-          if (key === "") fail(`${t} is not a quoted label or a key=value`)
-          else if (Result.isFailure(v)) fail(`${key} does not read: ${v.failure.message}`)
-          else set(e, key, v.success)
-        }
+    const [head = { line: "", n: 1 }, ...parts] = saidIn(text)
+    const [first, ...said] = tokenize(head.line)
+    const at = (n: number, why: ReadonlyArray<string>) => Array.map(why, (w) => `line ${n}: ${w}`)
+    const problems = at(head.n, [
+      ...(first === undefined ? [`expected header naming the type, ${name}`] : []),
+      ...(first === undefined || first === name ? [] : [`the first line names the type, ${name}`]),
+      ...fill(doc, "title", said)
+    ])
+    for (const { line, n } of parts) {
+      const part = partOf(s, line)
+      if (Result.isFailure(part)) {
+        problems.push(...at(n, part.failure))
+        continue
       }
-      const t = tokenize(String.trim(raw))
-      const [first, second] = t
-      if (first === undefined || String.startsWith(first, "#")) return
-      if (!headed) {
-        headed = true
-        if (first !== name) fail(`the first line names the type, ${name}`)
-        return fields(doc, "title", t.slice(1))
-      }
-      const keyed = second === "->" ? Option.none() : Array.findFirst(s.colls, (c) => c.key === first)
-      const found = Option.orElse(keyed, () => second === "->" ? s.edge : s.main)
-      if (Option.isNone(found)) return fail(`no collection takes ${String.trim(raw)}`)
-      const c = found.value
-      const rest = Option.isSome(keyed) ? t.slice(1) : t
-      const joined = c.ends !== undefined && rest[1] === "->"
-      if (joined && (rest[2] === undefined || String.startsWith(rest[2], "\"") || FIELD.test(rest[2]))) {
-        return fail("missing edge target after ->")
-      }
-      const led = joined || (c.ends === undefined && BARE.test(rest[0] ?? ""))
-      const e: Record<string, unknown> = {}
-      if (led) Array.forEach(placed(c), (k, n) => set(e, k, rest[2 * n]))
-      fields(e, s.labelOf(c), rest.slice(joined ? 3 : led ? 1 : 0))
+      const { c, e } = part.success
       const list = own(doc, c.key)
       if (Array.isArray(list)) list.push(e)
       else set(doc, c.key, [e])
-    })
-    if (!headed) problems.push(`line 1: expected header naming the type, ${name}`)
+    }
     return problems.length === 0 ? Result.succeed(doc) : Result.fail({ message: Array.join(problems, "; ") })
   }
+
+/** A token as the text it stands for: what its quotes hold, else itself. */
+const textOf = (t = ""): string =>
+  String.startsWith(t, "\"") ? Result.getOrElse(Result.map(value(t), globalThis.String), () => t) : t
+
+/**
+ * What one edit line asks of a document: `-key` (`-from -> to`, either after its collection's key) takes a part away,
+ * any other line puts its part in place of the one with its key, or adds it. It fails with why the line does not read.
+ */
+export const edit = (catalog: Part.Catalog) => (doc: unknown, line: string): Result.Result<Plain.Patch, string> => {
+  const s = shape(catalog)
+  if (String.startsWith(line, "-")) {
+    const t = tokenize(String.trim(String.slice(line, 1)))
+    // A collection's key alone is a part's id.
+    const [c, [from, arrow, to]] = Option.getOrElse(
+      Option.filter(speaksOf(s, t), ([, rest]) => rest.length > 0),
+      () => [Option.getOrUndefined(s.main), t] as const
+    )
+    const id = arrow === "->" ? `${textOf(from)}->${textOf(to)}` : textOf(from)
+    return Result.succeed([{ op: "remove", path: Ref.pointer([c?.key ?? "", id]) }])
+  }
+  return Result.mapBoth(partOf(s, line), {
+    onFailure: (why) => `${line}: ${Array.join(why, "; ")}`,
+    onSuccess: ({ c, e }): Plain.Patch => {
+      const [key = "#"] = Keys.keysOf([e], c)
+      const known = !String.startsWith(key, "#") && Keys.indexOf(s.colls, doc, c.key, key) >= 0
+      const list = Ref.pointer([c.key])
+      return [
+        ...(Keys.isRec(doc) && !Record.has(doc, c.key) ? [{ op: "add", path: list, value: [] } as const] : []),
+        { op: known ? "replace" : "add", path: Ref.pointer([c.key, known ? key : "-"]), value: Keys.toJson(e) }
+      ]
+    }
+  })
+}

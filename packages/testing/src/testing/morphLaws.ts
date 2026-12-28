@@ -31,9 +31,8 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { approx, dist } from "../internal/testing/measure.ts"
 import { linearOf } from "../internal/testing/oklab.ts"
-import { broken, check } from "../internal/testing/run.ts"
+import { broken, brokenIf, check } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
-import { isPath } from "../internal/testing/tags.ts"
 import type { CheckOptions, LawError } from "./models.ts"
 
 const four = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s])
@@ -184,7 +183,8 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<void, 
     const moved = Number.sumAll(Array.map(Array.zip(shares(one), shares(two)), ([p, q]) => Math.abs(p - q)))
     const a = opacities(Morph.blend(states, one))
     const b = opacities(Morph.blend(states, two))
-    const jump = Array.findFirst(IDS, (id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > moved + 1e-9)
+    // Each asks for what must hold, so an opacity that is no number breaks the law too.
+    const jump = Array.findFirst(IDS, (id) => !(Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) <= moved + 1e-9))
     if (Option.isSome(jump)) {
       const id = jump.value
       return broken(u, `${id} went from opacity ${a.get(id) ?? 0} to ${b.get(id) ?? 0} for weights ${moved} apart`)
@@ -193,7 +193,7 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<void, 
       IDS,
       (id, i) =>
         !Array.some(Array.take(u.states, u.count), (h, k) => h.holds[i] === true && (one[k] ?? 0) > 0) &&
-        (a.get(id) ?? 0) > 1e-9
+        !((a.get(id) ?? 0) <= 1e-9)
     )
     return Option.match(unheld, {
       onNone: () => Effect.void,
@@ -328,7 +328,7 @@ export const noBowTieLaw = (options?: CheckOptions): Effect.Effect<void, LawErro
     const to = sceneOf([starMark(cornersOf(s.b, s.radius, 200 + s.dx, 150 + s.dy))])
     const bad = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => {
       const m = markOf(Morph.between(from, to, k / (SAMPLES - 1)), "star")
-      if (m === undefined || !isPath(m)) return true
+      if (m === undefined || !Scene.isPath(m)) return true
       return Array.some(m.outline.contours, (c) => Option.isSome(selfCrossing(cornersOfContour(c))))
     })
     return Option.match(bad, {
@@ -430,7 +430,7 @@ const cardScene = (c: typeof Card.Type, tokened: boolean): Scene.Scene => {
 
 /**
  * The text's contrast on its card in a scene, at its opacity, read through the scene's palette, and the most black or
- * white text at that opacity would read there: none when either is unread.
+ * white text at that opacity would read there: none when either is unread, or the opacity is no number.
  */
 const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, best: number]> => {
   const read = (fill: string | undefined) =>
@@ -440,7 +440,7 @@ const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, 
   const back = read(card?.paint?.fill)
   const ink = read(label?.paint?.fill)
   const op = label?.paint?.opacity ?? 1
-  return back === undefined || ink === undefined
+  return back === undefined || ink === undefined || !globalThis.Number.isFinite(op)
     ? Option.none()
     : Option.some([
       contrastOf(ink, back, op),
@@ -454,7 +454,8 @@ const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, 
  * blended with `contrast: { min: 4.5, policy: "hold" }` by `Morph.between` and (written out) by a `Transition`, stands
  * on the card, composited at its opacity and read by WCAG 2's maths worked here, at the floor or over it at 64 shares
  * of the way from 0 to 1: 4.5, or the lower end's own contrast when that is under it; or, where a text that faint can
- * reach no floor so high on the card under it, at the most black or white would read there.
+ * reach no floor so high on the card under it, at the most black or white would read there. A frame with no text on a
+ * card, or either with no colour to read, breaks the law too: nothing can be said of it.
  */
 export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<void, LawError> =>
   check("contrastNeverBelow", Arbitrary.schema(Cards), [cardsExample], (c) => {
@@ -462,31 +463,34 @@ export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<voi
     const to = cardScene(c.to, c.tokened)
     const contrast = { min: MIN, policy: "hold" } as const
     const tr = Transition.between(from, to, { duration: 1000, contrast, curve: "linear" })
-    const shown = (s: Scene.Scene): readonly [number, number] => Option.getOrElse(contrastIn(s), () => [0, 0] as const)
-    const told = (s: Scene.Scene) => Array.join(Array.map(shown(s), (r) => r.toFixed(4)), " of at most ")
-    const floor = Math.min(MIN, shown(from)[0], shown(to)[0])
-    const scenesAt = (k: number) => {
+    const floor = Array.reduce(
+      Array.getSomes([contrastIn(from), contrastIn(to)]),
+      MIN,
+      (low, [shown]) => Math.min(low, shown)
+    )
+    /** Why a scene on the way breaks the law: its text stands under the floor, or nothing of it can be read. */
+    const wrong = (name: string, scene: Scene.Scene): Option.Option<string> =>
+      Option.match(contrastIn(scene), {
+        onNone: () => Option.some(`the ${name} shows no text on a card in colours to read`),
+        onSome: ([shown, best]) =>
+          shown < Math.min(floor, best) - SLACK
+            ? Option.some(
+              `the ${name}'s text stands at ${shown.toFixed(4)} of at most ${best.toFixed(4)}, under ${floor}`
+            )
+            : Option.none()
+      })
+    const why = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => {
       const t = k / (SAMPLES - 1)
-      // A transition draws a token changed as two copies fading, card and text (spec 03, open): only written colours.
-      return [Morph.between(from, to, t, { contrast }), c.tokened ? to : tr.sample(t * 1000)] as const
-    }
-    const under = (s: Scene.Scene) => {
-      const [now, best] = shown(s)
-      return now < Math.min(floor, best) - SLACK
-    }
-    const low = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => Array.some(scenesAt(k), under))
-    return Option.match(low, {
-      onNone: () => Effect.void,
-      onSome: (k) => {
-        const [blend, transition] = scenesAt(k)
-        return broken(
-          c,
-          `${k} of ${SAMPLES - 1} of the way the text stands at ${told(blend)} (blend), ${
-            told(transition)
-          } (transition), under ${floor}`
-        )
-      }
+      return Option.map(
+        Option.orElse(
+          wrong("blend", Morph.between(from, to, t, { contrast })),
+          // A transition draws a token changed as two copies fading, card and text (spec 03, open): only written colours.
+          () => c.tokened ? Option.none() : wrong("transition", tr.sample(t * 1000))
+        ),
+        (said) => `${k} of ${SAMPLES - 1} of the way ${said}`
+      )
     })
+    return brokenIf(c, why)
   }, options)
 
 // ---------------------------------------------------------------------------------------------------------------

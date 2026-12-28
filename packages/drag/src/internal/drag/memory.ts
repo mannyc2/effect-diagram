@@ -5,15 +5,26 @@
  * (the feel's screen px over the camera's zoom). Plain, and owned by the actor's fiber alone (`engine.ts`): nothing
  * else reads or writes it.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import type { Choice, FeelConfig, Grab, Preview } from "./dragTypes.ts"
+import type { Choice, FeelConfig, Grab } from "./dragTypes.ts"
 import { type Zone, zoneRound } from "./hull.ts"
-import { fitsConstraint, type Join, type Keyed, nudged, type Params, type VaryNode, type WrittenNode } from "./nodes.ts"
+import {
+  fitsConstraint,
+  type Join,
+  type Keyed,
+  type Mods,
+  nudged,
+  type Params,
+  unmodified,
+  type VaryNode,
+  type WrittenNode
+} from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
-import { isChecked, isDrawnStatus, isEndGrab, isLeaf, isPathMark, isRefused } from "./tags.ts"
+import { isChecked, isDrawnStatus, isEndGrab, isLeaf, isRefused } from "./tags.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -80,6 +91,7 @@ export type LeafStatus<M> =
 
 /** One discrete state of the spec, with what is known of its target. */
 export interface Leaf<M, A> {
+  readonly _tag: "Leaf"
   readonly key: string
   readonly choice: Choice<A>
   readonly geom: LeafTarget
@@ -115,6 +127,7 @@ export const leafModel = <M, A>(leaf: Leaf<M, A>): M | undefined => {
 
 /** A `vary` as the drag solves it: its numbers, and what the renders so far say of where its grabbed point sits. */
 export interface VaryMemory<A> {
+  readonly _tag: "Vary"
   /** The vary's own id, its place in the spec: its match id, whatever its numbers. */
   readonly id: string
   readonly node: VaryNode<Choice<A>>
@@ -180,15 +193,12 @@ export interface BlendMemory<A> {
 }
 
 /** One state a `between` weighs: a discrete leaf, or a `vary` solved first, at its solution's point. */
-export type Member<M, A> =
-  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M, A> }
-  | { readonly _tag: "Vary"; readonly vary: VaryMemory<A> }
+export type Member<M, A> = Leaf<M, A> | VaryMemory<A>
 
 /** What the match shows: nothing (the start), one leaf, a vary, or a `between`'s blend. */
 export type Active<M, A> =
   | { readonly _tag: "Empty" }
-  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M, A> }
-  | { readonly _tag: "Vary"; readonly vary: VaryMemory<A> }
+  | Member<M, A>
   | {
     readonly _tag: "Blended"
     /** The between's own id: its match id, whatever its weights. */
@@ -216,28 +226,17 @@ export type Active<M, A> =
 
 export const EMPTY_ACTIVE: Extract<Active<never, never>, { readonly _tag: "Empty" }> = { _tag: "Empty" }
 
-/** What a frame shows, before its scene is composed: the match, and the modifiers in force over it. */
+/** What a frame shows, before its scene is composed: the match, and the modifiers over the state it shows. */
 export interface Shown<M, A> {
   readonly active: Active<M, A>
-  readonly floating: boolean
-  readonly snap?: number | undefined
-  readonly during: ReadonlyArray<(scene: Scene.Scene, preview: Preview<A>) => Scene.Scene>
-  readonly onDrop: ReadonlyArray<(choice: Choice<A>, model: M) => Choice<A>>
-  readonly chaining: boolean
-  /** Which `whenFar` backgrounds are on, by path: part of the match, so adopting a target never flips one. */
+  readonly mods: Mods<M, A, Choice<A>>
+  /** Which `whenFar` backgrounds are on, by id: part of the match, so adopting a target never flips one. */
   readonly far: ReadonlySet<string>
   /** The least stickiness of the `closest`s whose pick changed in the match that made this, if any did. */
   readonly within?: number | undefined
 }
 
-export const emptyShown = <M, A>(): Shown<M, A> => ({
-  active: EMPTY_ACTIVE,
-  floating: false,
-  during: [],
-  onDrop: [],
-  chaining: false,
-  far: new Set()
-})
+export const emptyShown = <M, A>(): Shown<M, A> => ({ active: EMPTY_ACTIVE, mods: unmodified, far: new Set() })
 
 /**
  * A scene as a frame showed it (before a rebase's reflow and the spec's `during`): the parts drawn with the held part
@@ -290,7 +289,7 @@ export interface Memory<M, A> {
   readonly list: Array<Leaf<M, A>>
   /** Each `vary` by its id. */
   readonly varies: Map<string, VaryMemory<A>>
-  /** Each `closest`'s and `custom`'s pick, by its path. */
+  /** Each `closest`'s and `custom`'s pick, by its id. */
   readonly winners: Map<string, number>
   /** Each `between`'s blend by its join, by its id. */
   readonly blends: Map<string, BlendMemory<A>>
@@ -379,41 +378,21 @@ export const huddled = (points: ReadonlyArray<Point>, r: number): boolean =>
 
 export const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scene.bounds([m]))
 
-const applyMatrix = (p: Point, t: Scene.Matrix | undefined): Point =>
-  t === undefined ? p : { x: t[0] * p.x + t[2] * p.y + t[4], y: t[1] * p.x + t[3] * p.y + t[5] }
-
 const mainMarkCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Mark>>()
-
-const IDENTITY: Scene.Matrix = [1, 0, 0, 1, 0, 0]
-
-/**
- * A mark where it is drawn, in the scene's space, as `Scene.hit` sees it: one inside a group with a map, posed, or
- * under a camera carries its whole map (`Scene.worldTransform`) as its transform, with no pose or group left to apply.
- * Any other mark is itself, so it reads as it always did.
- */
-export const placedMark = (scene: Scene.Scene, m: Mark): Mark => {
-  if (m.group === undefined && m.pose === undefined && scene.camera === undefined) return m
-  const world = Scene.worldTransform(scene, m)
-  const own = m.transform ?? IDENTITY
-  if (Array.every(world, (n, i) => n === own[i])) return m
-  const { group: _group, pose: _pose, ...rest } = m
-  return { ...rest, transform: world }
-}
 
 /**
  * Every part's main mark, cached per scene in the scene's order: the mark named as the part, else its first node or
- * series mark (a commit's dot, a bar), each where it is drawn (`placedMark`), so a grab, a state's target and a zone
+ * series mark (a commit's dot, a bar), each where it is drawn (`Scene.placed`), so a grab, a state's target and a zone
  * are in the pointer's space even inside a group with a map.
  */
 export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
   const cached = mainMarkCache.get(scene)
   if (cached !== undefined) return cached
   const out = new Map<string, Mark>()
-  for (const m of scene.marks) {
+  for (const m of Scene.placed(scene).marks) {
     if (m.part === undefined) continue
     if (m.id === m.part || ((m.role === "node" || m.role === "series") && !out.has(m.part))) out.set(m.part, m)
   }
-  for (const [part, m] of out) out.set(part, placedMark(scene, m))
   mainMarkCache.set(scene, out)
   return out
 }
@@ -425,7 +404,7 @@ const zoneCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Zone | unde
 
 /**
  * A part's zone, kept per scene: the hull round every mark that draws the part or shows it (`Scene.ofPart`), each where
- * it is drawn (`placedMark`); none where no mark does. A Kanban column's is its lane with its heading; a Cynefin
+ * it is drawn (`Scene.placed`); none where no mark does. A Kanban column's is its lane with its heading; a Cynefin
  * domain, which has no main mark, has its region's with its words.
  */
 export const zoneOf = (scene: Scene.Scene, part: string): Zone | undefined => {
@@ -435,7 +414,7 @@ export const zoneOf = (scene: Scene.Scene, part: string): Zone | undefined => {
     zoneCache.set(scene, cached)
   }
   if (cached.has(part)) return cached.get(part)
-  const zone = zoneRound(Array.map(Scene.ofPart(scene, part), (m) => placedMark(scene, m)))
+  const zone = zoneRound(Scene.ofPart(Scene.placed(scene), part))
   cached.set(part, zone)
   return zone
 }
@@ -449,10 +428,10 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
   const m = mainMark(scene, part)
   if (m === undefined) return undefined
   if (isEndGrab(grab)) {
-    if (isPathMark(m) && pointsOf(m.outline).length >= 2) {
+    if (Scene.isPath(m) && pointsOf(m.outline).length >= 2) {
       const p = pointsOf(m.outline)
       const i = grab.end === "from" ? 0 : p.length - 2
-      return applyMatrix({ x: p[i] ?? 0, y: p[i + 1] ?? 0 }, m.transform)
+      return Geometry.applyXY(m.transform, p[i] ?? 0, p[i + 1] ?? 0)
     }
     const b = Scene.bounds([m])
     return { x: b.x + 0.5 * b.width, y: b.y + 0.5 * b.height }
@@ -477,14 +456,11 @@ const END_ZONE = 12
 export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true, body = false): Grab => {
   const finite = isFinitePoint(at)
   const m = mainMark(scene, part)
-  if (
-    m !== undefined && isPathMark(m) && Array.every(m.outline.contours, (c) => !c.closed) && ends &&
-    pointsOf(m.outline).length >= 2
-  ) {
+  if (m !== undefined && Scene.isLine(m) && ends && pointsOf(m.outline).length >= 2) {
     if (!finite) return { _tag: "End", end: "from" }
     const p = pointsOf(m.outline)
-    const from = hyp(at, applyMatrix({ x: p[0] ?? 0, y: p[1] ?? 0 }, m.transform))
-    const to = hyp(at, applyMatrix({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }, m.transform))
+    const from = hyp(at, Geometry.applyXY(m.transform, p[0] ?? 0, p[1] ?? 0))
+    const to = hyp(at, Geometry.applyXY(m.transform, p[p.length - 2] ?? 0, p[p.length - 1] ?? 0))
     if (!body || Math.min(from, to) <= END_ZONE / (scene.fit.scale || 1)) {
       return { _tag: "End", end: from <= to ? "from" : "to" }
     }
@@ -523,6 +499,7 @@ const startOffset = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): Po
 }
 
 export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): VaryMemory<A> => ({
+  _tag: "Vary",
   id: node.id,
   node,
   params: node.params,
@@ -556,17 +533,14 @@ export const joinedChoice = <M, A>(
 ): Choice<A> | undefined => {
   const shares = Array.map(weights, ([member, w]) => [member, Number.round(w, 4)] as const)
   const models = Array.flatMap(shares, ([member, w]) => {
-    const next = isLeaf(member)
-      ? leafModel(member.leaf)
-      : m.check(m.model, member.vary.choice.action)?.next
+    const next = isLeaf(member) ? leafModel(member) : m.check(m.model, member.choice.action)?.next
     return next === undefined ? [] : [[next, w] as const]
   })
   if (models.length !== weights.length) return undefined
-  const named = (member: Member<M, A>) => isLeaf(member) ? member.leaf.key : member.vary.id
-  const worded = (member: Member<M, A>) => isLeaf(member) ? member.leaf.choice.label : member.vary.choice.label
+  const named = (member: Member<M, A>) => (isLeaf(member) ? member.key : member.id)
   return {
     key: `${id}@${Array.join(Array.map(shares, ([member, w]) => `${named(member)}:${w}`), "+")}`,
-    label: Array.join(Array.map(shares, ([member, w]) => `${worded(member)} ${Number.round(w * 100, 0)}%`), ", "),
+    label: Array.join(Array.map(shares, ([member, w]) => `${member.choice.label} ${Number.round(w * 100, 0)}%`), ", "),
     action: join(m.model, Array.filter(models, ([, w]) => w > 0))
   }
 }

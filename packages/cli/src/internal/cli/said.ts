@@ -14,22 +14,18 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { messageOf, oneLine } from "./cliTypes.ts"
 
-/** A refusal: the problems, the first error first, as the failure that exits 1. */
-export const invalid = (problems: ReadonlyArray<Problem.Problem>): Problem.DiagramError => {
-  const [first = Problem.make("wrong-value", "", "invalid input", { severity: "error" }), ...rest] = problems
-  return new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [first, ...rest] }) })
-}
-
 /** A flag or a path the command can't use, as an error problem. */
 export const wrongValue = (message: string): Problem.Problem =>
   Problem.make("wrong-value", "", message, { severity: "error" })
+/** The same as the failure that stops the command. */
+export const wrong = (message: string): Problem.DiagramError => Problem.invalid([wrongValue(message)])
 
 /** Fails, so the command exits 1, when problems hold errors. */
 export const refuse = (
   problems: ReadonlyArray<Problem.Problem> | undefined
 ): Effect.Effect<void, Problem.DiagramError> => {
   const errs = Array.filter(problems ?? [], Problem.isError)
-  return errs.length === 0 ? Effect.void : Effect.fail(invalid(errs))
+  return errs.length === 0 ? Effect.void : Effect.fail(Problem.invalid(errs))
 }
 
 const isDiagramError = /*#__PURE__*/ Schema.is(Problem.DiagramError)
@@ -44,8 +40,6 @@ const isPermissionDenied = /*#__PURE__*/ isReason("PermissionDenied")
 /** Why the system failed on a path: in words where its tag has some, else its own description, else its tag. */
 const whyOf = (r: PlatformError.SystemError): string =>
   isNotFound(r) ? "no such file or folder" : isPermissionDenied(r) ? "permission denied" : r.description ?? r._tag
-/** Whether a diagram failed for going past its budget, rather than for its problems. */
-const isTooLarge = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>().$is("TooLarge")
 
 /**
  * A failure as one line: its own message when it has one (the config's, render's), what can't be read or written and
@@ -61,11 +55,8 @@ export const said = (e: unknown, at: string | undefined): string => {
   }
   const where = at === undefined ? "" : `${at}: `
   if (isDiagramError(e)) {
-    const r = e.reason
-    if (isTooLarge(r)) return where + r.message
-    const first = r.problems[0]
-    const n = r.problems.length
-    return `${where}${n} ${n === 1 ? "error" : "errors"}, the first ${Problem.oneLine(first)}`
+    const n = e.problems.length
+    return `${where}${n} ${n === 1 ? "error" : "errors"}, the first ${Problem.oneLine(e.problems[0])}`
   }
   return where + oneLine(messageOf(e))
 }

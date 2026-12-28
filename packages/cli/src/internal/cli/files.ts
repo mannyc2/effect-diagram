@@ -22,7 +22,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import type { After, Read } from "./cliTypes.ts"
-import { invalid, isBadArgument, wrongValue } from "./said.ts"
+import { isBadArgument, wrong, wrongValue } from "./said.ts"
 
 /** JSON text to a value. */
 export const parse = /*#__PURE__*/ Schema.decodeUnknownEffect(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
@@ -31,16 +31,37 @@ export const pretty = /*#__PURE__*/ Schema.encodeEffect(
   /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown, { space: 2 })
 )
 
+/** The keys in data that its Schema does not have, a warning at each: reading the data passes over them. */
+export const strangeKeys = <M, E>(schema: Schema.Codec<M, E>, data: unknown): ReadonlyArray<Problem.Problem> =>
+  Array.filter(Data.problems(schema, data).problems, (p) => p.code === "unknown-field")
+
 /** Whether text is JSON rather than Mermaid or the line form. */
 export const isJsonText = (text: string): boolean => /^\s*[[{]/.test(text)
 
-/** The served type a bare model fits best: the fewest errors, the first served on a tie. */
+/** Whether a problem is at a key of the model itself, not at one further in: its pointer has one name. */
+const isAtTop = ({ at }: Problem.Problem): boolean => String.split(at, "/").length === 2
+
+/**
+ * The served type a bare model is written for, told by its keys and not by its faults: the type that knows the most of
+ * the model's own keys, then of those further in. Of types that know the same, the one with the fewest errors, then the
+ * fewest problems of any kind, and the first served on a tie.
+ */
 const bestFit = (served: ReadonlyArray<Diagram.Any>, json: unknown): string =>
   Option.match(
     Array.head(
       Array.sort(
-        Array.map(served, (d) => ({ d, n: Array.countBy(Diagram.problems(d, json), Problem.isError) })),
-        Order.mapInput(Order.Number, (x: { readonly n: number }) => x.n)
+        Array.map(served, (d) => {
+          const problems = Diagram.problems(d, json)
+          const unknown = Array.filter(problems, (p) => p.code === "unknown-field")
+          return {
+            d,
+            top: Array.countBy(unknown, isAtTop),
+            unknown: unknown.length,
+            errors: Array.countBy(problems, Problem.isError),
+            all: problems.length
+          }
+        }),
+        Order.Struct({ top: Order.Number, unknown: Order.Number, errors: Order.Number, all: Order.Number })
       )
     ),
     { onNone: () => "", onSome: ({ d }) => d.name }
@@ -220,18 +241,18 @@ export const writeSkill = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeSkill
   skillOf: (served: ReadonlyArray<Diagram.Any>) => Skill.Skill,
   flag: string
 ) {
-  if (!String.hasNonWhitespace(dir)) return yield* invalid([wrongValue(`${flag} requires a non-empty directory path`)])
+  if (!String.hasNonWhitespace(dir)) return yield* wrong(`${flag} requires a non-empty directory path`)
   const bad = Array.findFirst(
     served,
     (d) => d.name === "" || d.name === "." || d.name === ".." || UNSAFE_NAME.test(d.name)
   )
-  if (Option.isSome(bad)) return yield* invalid([wrongValue(`unsafe diagram name for skill file: ${bad.value.name}`)])
+  if (Option.isSome(bad)) return yield* wrong(`unsafe diagram name for skill file: ${bad.value.name}`)
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = path.resolve(dir)
   for (const [name, content] of Record.toEntries(Skill.toFiles(skillOf(served)))) {
     const target = path.resolveWithin(root, name)
-    if (Option.isNone(target)) return yield* invalid([wrongValue(`refusing to write outside skill directory: ${name}`)])
+    if (Option.isNone(target)) return yield* wrong(`refusing to write outside skill directory: ${name}`)
     yield* fs.makeDirectory(path.dirname(target.value), { recursive: true })
     yield* writeFile(target.value, content)
   }

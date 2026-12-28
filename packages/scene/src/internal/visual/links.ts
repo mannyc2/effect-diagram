@@ -68,7 +68,7 @@ const targetOf = (live: Live, l: Laid, back?: Scene.Matrix): Anchors.Target => {
   const own = live.matrices.get(l)
   return {
     box: live.boxes.get(l) ?? { x: 0, y: 0, width: 0, height: 0 },
-    shape: Anchors.shapeOf(l),
+    mark: Anchors.tracedAs(l),
     matrix: back === undefined ? own : times(back, own ?? ID)
   }
 }
@@ -78,7 +78,7 @@ const lookupIn = (live: Live, d: Drawn) => {
   return (ref: Ref): Anchors.Target => {
     const t = d.l.targets?.get(ref.id)
     return t === undefined
-      ? { box: { x: 0, y: 0, width: 0, height: 0 }, shape: { _tag: "Box" } }
+      ? { box: { x: 0, y: 0, width: 0, height: 0 } }
       : targetOf(live, t, back)
   }
 }
@@ -263,11 +263,7 @@ const callout = <S extends Sink>(
   const y = centre.y - content.height / 2
   const kind = node.options.leader ?? "straight"
   if (kind !== "none") {
-    const s = Anchors.trace(
-      { box: { x, y, width: content.width, height: content.height }, shape: { _tag: "Box" } },
-      t,
-      true
-    )
+    const s = Anchors.trace({ box: { x, y, width: content.width, height: content.height } }, t, true)
     const { curved, pts } = leaderOf(kind, s, t)
     const paint = paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
     const head = node.options.arrow === "target" ? { head: "arrow" } : {}

@@ -51,6 +51,14 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     expect(read("gitGraph\n  branch root\n  commit").branches[1]).toEqual({ id: "root" })
   })
 
+  it.effect("draws a graph of nothing as an empty sheet that has a size", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ branches: [], commits: [] }, 390)
+      expect(scene.marks).toEqual([])
+      // The narrow margin on each side, 16 px.
+      expect([scene.width, scene.height]).toEqual([32, 32])
+    }))
+
   it("renames main for mainBranchName, and sorts lanes by order, mainBranchOrder, then Mermaid's 0.1, 0.2", () => {
     const metro = read(corpus[14] ?? "")
     expect(metro.branches[0]).toEqual({ id: "MetroLine1" })

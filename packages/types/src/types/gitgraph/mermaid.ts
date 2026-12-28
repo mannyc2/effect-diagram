@@ -11,6 +11,7 @@ import * as F from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { GitGraph } from "./index.ts"
@@ -92,7 +93,7 @@ const readCommit = (kind: string, words: ReadonlyArray<Word>, cx: F.Reading): vo
     else if (picks && (key === "id" || key === "parent")) {
       commit[key === "id" ? "pick" : key] = refTo(cx, "commits", "label", value)
     } else if (key === "id") Object.assign(commit, idOf(cx, "commits", "label", value))
-    else if (!picks && key === "type" && value in KINDS) F.merge(commit, { kind: KINDS[value] })
+    else if (!picks && key === "type" && Record.has(KINDS, value)) F.merge(commit, { kind: KINDS[value] })
     else if (kind === "commit" && (key === "msg" || (key === "" && quoted))) commit["message"] = value
     else return cx.fail(`${kind} takes no ${key === "" ? value : `${key}: ${value}`}`)
   }

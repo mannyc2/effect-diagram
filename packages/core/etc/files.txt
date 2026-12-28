@@ -58,8 +58,6 @@ dist/internal/kits/graphSpec.d.ts
 dist/internal/kits/graphSpec.js
 dist/internal/kits/rules.d.ts
 dist/internal/kits/rules.js
-dist/internal/kits/tags.d.ts
-dist/internal/kits/tags.js
 dist/internal/run/actor.d.ts
 dist/internal/run/actor.js
 dist/internal/run/cuts.d.ts
@@ -78,8 +76,6 @@ dist/internal/run/network.d.ts
 dist/internal/run/network.js
 dist/internal/run/parts.d.ts
 dist/internal/run/parts.js
-dist/internal/run/prefix.d.ts
-dist/internal/run/prefix.js
 dist/internal/run/range.d.ts
 dist/internal/run/range.js
 dist/internal/run/responsive.d.ts
@@ -114,6 +110,8 @@ dist/kit/Sheet.d.ts
 dist/kit/Sheet.js
 dist/kit/Table.d.ts
 dist/kit/Table.js
+dist/kit/Tracks.d.ts
+dist/kit/Tracks.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
 package.json

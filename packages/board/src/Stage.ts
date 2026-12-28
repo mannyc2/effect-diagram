@@ -1,12 +1,12 @@
 /**
  * The generic interactive runtime (contract C4: `packages/effect-diagram/test/contracts/stage.ts`; specs/04 §3.3,
- * specs/curation/04 §3.2): any state `S` a `Drag.Target` draws, a camera, a mailbox of inputs read in order, the page's
- * tools beside it, and a player for clips; no diagram. A press holds the part under it and starts its drag; the moves
+ * specs/curation/04 §3.2): any state `S` a `Drag.Target` draws, a camera, inputs handled in order, the page's tools
+ * beside it, and a player for clips; no diagram. A press holds the part under it and starts its drag; the moves
  * show the drag's previews; a release lands the drop's action through `Target.apply`; a cancel or Escape puts the state
  * back. The board shares its input, its camera options, its tools and its interaction (`Board.Input` is `Input`).
  *
- * One fiber owns a stage and reads its mailbox in order: `input` and `setState` complete once handled. A press on a
- * part (the mark under the pointer, on the scene on screen) holds it and starts its drag (`Drag.start`) from that
+ * A stage does one thing at a time, in the order it was asked: `input` and `setState` complete once handled. A press on
+ * a part (the mark under the pointer, on the scene on screen) holds it and starts its drag (`Drag.start`) from that
  * scene, one at a time, in a scope forked from the stage's; its previews show on `frames`, `scene` and `interaction`
  * (`Dragging`). The
  * release lands the drop's action through `Target.apply` and draws it; `Cancel`, or Escape, puts the state's drawing

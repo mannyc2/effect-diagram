@@ -150,7 +150,7 @@ const list = (s: S.Sheet, model: Packet) => {
       s.rect(part, `bar-${nth}`, [left * unit, y, Math.max(2, bits * unit), BAR], tint, { radius: 4 })
       y += BAR + 2
     }
-    s.press(part, [0, top - 2, inner, y - top + 2])
+    s.press(part, [0, top - 2, inner, y - top + 2], "node", { fill: "none" })
     s.put(part, [inner / 2, (top + y) / 2])
     y += 10
   }

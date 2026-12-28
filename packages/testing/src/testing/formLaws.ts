@@ -30,8 +30,7 @@ import {
   undeclared
 } from "../internal/testing/run.ts"
 import { Pick255 } from "../internal/testing/schemas.ts"
-import { isTooLarge } from "../internal/testing/tags.ts"
-import { arbitrary, type LawError, type LawOptions } from "./models.ts"
+import { arbitrary, type CheckOptions, type LawError, type ModelOptions } from "./models.ts"
 import { TestTextMetrics } from "./text.ts"
 
 /**
@@ -41,7 +40,7 @@ import { TestTextMetrics } from "./text.ts"
 export const roundTrip = <M>(
   codec: Schema.Codec<M, string>,
   models: Arbitrary.Arbitrary<M>,
-  options?: LawOptions
+  options?: CheckOptions
 ): Effect.Effect<void, LawError> => {
   const write = Schema.encodeUnknownResult(codec)
   const read = Schema.decodeResult(codec)
@@ -69,7 +68,7 @@ const PickArbitrary = /*#__PURE__*/ Arbitrary.schema(Pick)
  */
 export const patchInverse = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  options?: LawOptions
+  options?: ModelOptions
 ): Effect.Effect<void, LawError> => {
   const apply = Patch.apply(diagram)
   const same = (a: M, b: M) => Patch.same(encode(diagram, a), encode(diagram, b))
@@ -124,13 +123,14 @@ export const patchInverse = <M, E>(
 
 /** A read's problems, whether it read or not. */
 const raised = (r: ReturnType<ReturnType<typeof Mermaid.read>>): ReadonlyArray<Problem.Problem> =>
-  Result.isSuccess(r) ? r.success.problems : isTooLarge(r.failure.reason) ? [] : r.failure.reason.problems
+  Result.isSuccess(r) ? r.success.problems : r.failure.problems
 
 /**
  * Reads each example through `Mermaid.read([codec])`, so a codec whose `keyword` is not Mermaid's fails, then
  * writes it, reads it back, and draws what it read. Every problem on the way has a built-in code or one of the type's
- * `codes`, at its row's severity (exempting only `unsupported` at `error` from a write refusal and `omitted` at `error`
- * from a drawing that threw). Every example is read, and those that do not hold fail together.
+ * `codes`, at its row's severity (exempting only `unsupported` at `error` from a write refusal, `omitted` at `error`
+ * from a drawing that threw, and `dangling-ref` at `warning` for a name of a layout rule that is no part). Every
+ * example is read, and those that do not hold fail together.
  */
 export const corpus = <M>(
   codec: Mermaid.Codec<M>,

@@ -15,7 +15,6 @@
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import { isImage, isText } from "./tags.ts"
 
 type Box = Scene.Box
 type Matrix = Scene.Matrix
@@ -123,7 +122,7 @@ const meet = (a: Box, b: Box): Box => {
 
 /** A mark as its element's own box tells it: a picture where it is placed, and nothing cut off it. */
 export const uncut = (m: Scene.Mark): Scene.Mark =>
-  isImage(m)
+  Scene.isImage(m)
     ? { ...m, ...Scene.placeImage(m).rect, radius: undefined, clip: undefined }
     : m.clip === undefined
     ? m
@@ -131,7 +130,7 @@ export const uncut = (m: Scene.Mark): Scene.Mark =>
 
 /** A mark as what shows of it tells it: a picture where it is placed, cropped to its box. */
 export const cropped = (m: Scene.Mark): Scene.Mark =>
-  isImage(m) ? { ...m, ...meet(Scene.placeImage(m).rect, m), radius: undefined } : m
+  Scene.isImage(m) ? { ...m, ...meet(Scene.placeImage(m).rect, m), radius: undefined } : m
 
 /**
  * What a mark's element draws where it is written, its lines `stroke` wide; none when none of it may show. It may when
@@ -139,7 +138,7 @@ export const cropped = (m: Scene.Mark): Scene.Mark =>
  * is not finite is taken to. Text draws as far as half its size past its lines' box.
  */
 export const drawnAt = (p: Place, m: Scene.Mark, stroke: number): Drawn | undefined => {
-  const past = stroke / 2 + (isText(m) ? m.font.size / 2 : 0) + 1
+  const past = stroke / 2 + (Scene.isText(m) ? m.font.size / 2 : 0) + 1
   const own = (of: Scene.Mark): Box => Geometry.inflate(Scene.bounds([{ ...of, transform: undefined }]), past)
   const at = (box: Box): Box => m.transform === undefined ? box : through(box, m.transform)
   const seen = own(cropped(m))
@@ -152,10 +151,6 @@ export const drawnAt = (p: Place, m: Scene.Mark, stroke: number): Drawn | undefi
   }
   return { whole: at(own(uncut(m))), seen: at(seen) }
 }
-
-/** Whether a box lies in another. */
-const within = (a: Box, b: Box): boolean =>
-  a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height
 
 /**
  * What to cut a layer to, in the space it is written in; none when it may be written as it is. It may when it ends by
@@ -170,14 +165,14 @@ export const cutOf = (p: Place, drawn: Drawn): Box | undefined => {
   const ends = nested ? 1 : 2
   if (at.x + at.width <= ends * width && at.y + at.height <= ends * height) {
     const near = nested ? around(p, Infinity).view : undefined
-    if (near === undefined || within(drawn.whole, near)) return undefined
+    if (near === undefined || Geometry.contains(near, drawn.whole)) return undefined
   }
   return meet(drawn.seen, p.view)
 }
 
 /** Whether a line of a text is so tall that its glyphs may start past what resvg keeps, where its box does not. */
 export const isGiant = (p: Place, m: Scene.Mark): boolean => {
-  if (!isText(m)) return false
+  if (!Scene.isText(m)) return false
   const line = measured(p.maps, { x: 0, y: 0, width: 0, height: m.font.size * (m.font.lineHeight ?? 1.25) })
   return Math.hypot(line.width, line.height) > Math.min(p.canvas.width, p.canvas.height) / 2
 }

@@ -504,10 +504,10 @@ export const timeline = (
     return { ...c, scene, home, to: viewOf(c.step, scene, home), ease: curveOf(c.step.easing, c.end - c.start) }
   })
   const still = (scene: Scene.Scene): View => ({ box: into ?? whole(scene), rotate: 0, minZoom: 0, maxZoom: Infinity })
-  /** The last show after `from`, up to `to`, that starts a fresh camera. */
+  /** The first show after `from`, up to `to`, that starts a fresh camera: any later one finds it home already. */
   const resetIn = (from: number, to: number): Window | undefined => {
-    const reset = startedBy(resets, to)
-    return reset !== undefined && reset.start > from ? reset : undefined
+    const reset = resets[countWhile(resets, (r) => r.start <= from)]
+    return reset !== undefined && reset.start <= to ? reset : undefined
   }
   const views = Array.map(targets, (c, i) => {
     const before = targets[i - 1]

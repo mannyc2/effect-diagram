@@ -104,6 +104,64 @@ describe("layerBuiltin's measure", () => {
     }))
 })
 
+describe("wrap without spaces", () => {
+  /** Lines at `maxWidth`, a character one wide. */
+  const lines = (text: string, maxWidth: number) =>
+    Text.wrap({ text, font, maxWidth }, (s) => Array.fromIterable(s).length)
+
+  it("breaks Chinese and Japanese between any two characters, with no hyphen", () => {
+    expect(lines("春眠不觉晓处处闻啼鸟", 5)).toEqual(["春眠不觉晓", "处处闻啼鸟"])
+    expect(lines("データを読み込んで", 5)).toEqual(["データを読", "み込んで"])
+    // Beside a Latin word, which stays whole.
+    expect(lines("打开Settings页面", 8)).toEqual(["打开", "Settings", "页面"])
+  })
+
+  it("starts no line with a closing mark and ends none with an opening one", () => {
+    expect(lines("你好，世界。", 3)).toEqual(["你好，", "世界。"])
+    expect(lines("他说「好」", 4)).toEqual(["他说", "「好」"])
+    for (let max = 2; max <= 12; max++) {
+      for (const line of lines("你好，世界。他说「再见」、然后走了！", max)) {
+        expect(line, `at ${max}`).not.toMatch(/^[，。」、！]|「$|-$/)
+      }
+    }
+  })
+
+  it("breaks after an ideographic space, not before it", () => {
+    expect(lines("東京\u3000太郎", 3)).toEqual(["東京\u3000", "太郎"])
+  })
+
+  it("starts no line with a mark on the character before it, a voiced one or a variation selector", () => {
+    expect(lines("か\u3099き\u3099く\u3099", 3)).toEqual(["か\u3099", "き\u3099", "く\u3099"])
+    expect(lines("ｶ\uff9eｷ\uff9e", 3)).toEqual(["ｶ\uff9e", "ｷ\uff9e"])
+    expect(lines("葛\u{e0100}城\u{e0100}", 3)).toEqual(["葛\u{e0100}", "城\u{e0100}"])
+    // Drawn over its character, a combining voiced mark takes no room of its own: が in two characters is as wide.
+    const width = (text: string) => Text.measureBuiltin({ text, font }).width
+    expect(width("か\u3099")).toBe(width("が"))
+  })
+
+  it("takes no Latin word for Chinese by its middle dot, which a newer Unicode gives to Han too", () => {
+    expect(lines("N·m", 2)).toEqual(["N·m"])
+  })
+
+  it("keeps Korean words whole, as its spaces end its lines, and cuts one too wide with no hyphen", () => {
+    expect(lines("안녕하세요 세계 여러분", 5)).toEqual(["안녕하세요", "세계", "여러분"])
+    expect(Array.join(lines("데이터베이스관리시스템", 6), "")).toBe("데이터베이스관리시스템")
+  })
+
+  it("measures a long word by its length, not by its square", () => {
+    const measured = (n: number): number => {
+      let total = 0
+      Text.wrap({ text: String.repeat("a", n), font, maxWidth: 30 }, (s) => {
+        total += s.length
+        return s.length
+      })
+      return total
+    }
+    // Eight times the letters: eight times the work, where cutting the rest anew for each line took 64 times.
+    expect(measured(8000) / measured(1000)).toBeLessThan(12)
+  })
+})
+
 describe("Text layers", () => {
   it.effect("layerTables over layerFontsBuiltin measures as layerBuiltin does", () =>
     Effect.gen(function*() {

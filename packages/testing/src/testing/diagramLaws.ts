@@ -74,7 +74,10 @@ const sameScene = (a: Scene.Scene, b: Scene.Scene): boolean =>
 const envOf = /*#__PURE__*/ Effect.gen(function*() {
   const look = yield* Look.Current
   const metrics = yield* Text.TextMetrics
-  const measure = yield* Effect.orElseSucceed(metrics.prepare([look.metrics.font]), () => Text.measureBuiltin)
+  const { font, mono } = look.metrics
+  const measure = yield* Effect.catch(metrics.prepare([font, mono]), () => metrics.prepare([font])).pipe(
+    Effect.orElseSucceed(() => Text.measureBuiltin)
+  )
   const engines = Array.filter(
     Record.values((yield* Layout.Engines).engines),
     (e): e is Layout.Engine => "run" in e
@@ -202,8 +205,9 @@ export const diagramUsesPublicVisualLaw = <M, E>(
         Equal.equals(Visual.evaluate(compiled.value), scene)
       ],
       [
-        `the visual reaches every part by its key, at its marks; not ${Array.join(missed, ", ")}`,
-        missed.length === 0
+        "the visual reaches every part by its key, at its marks",
+        missed.length === 0,
+        `not ${Array.join(missed, ", ")}`
       ],
       ["the drawing holds its model", drawn.value.model === model],
       [

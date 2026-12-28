@@ -264,10 +264,17 @@ export const moving: {
     build(self.schema, self, { motion })
 )
 
-/** Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. */
+/**
+ * Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. The
+ * diagram first or last. Here and below, an input typed `any` with options has a call of its own, as in `draw`.
+ */
 export const check: {
-  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
+  <A>(
+    input: 0 extends 1 & A ? A : never,
+    options: Data.Checking | undefined
+  ): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Result.Result<M, Problem.DiagramError>
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Result.Result<M, Problem.DiagramError>
 } = /*#__PURE__*/ dual(
   first,
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking) => Data.check(self.schema, input, options)
@@ -275,8 +282,12 @@ export const check: {
 
 /** Every problem in unknown input, warnings included; past `maxParts` it reports `too-large` and checks no further. */
 export const problems: {
-  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
+  <A>(
+    input: 0 extends 1 & A ? A : never,
+    options: Data.Checking | undefined
+  ): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): ReadonlyArray<Problem.Problem>
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => ReadonlyArray<Problem.Problem>
 } = /*#__PURE__*/ dual(first, <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking) => {
   const { model, problems: found } = Data.problems(self.schema, input, options)
   return model === undefined ? found : [...found, ...Array.flatMap(self.lint, (lint) => lint(model))]
@@ -291,12 +302,17 @@ export interface Salvaged<M> {
 
 /**
  * The largest drawable model in unknown input: certain fixes applied (a dangling edge removed, a duplicate id
- * renamed), every problem kept; past `maxParts` it keeps the first `maxParts` parts in document order and reports
- * `too-large`. Agents and editors see the picture and the problems together (d4).
+ * renamed, a wrong value left out and its part kept, a type's own fix where it only takes something away), every
+ * problem kept; past `maxParts` it keeps the first `maxParts` parts in document order and reports `too-large`. Agents
+ * and editors see the picture and the problems together (d4).
  */
 export const salvage: {
-  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Salvaged<M>
+  <A>(
+    input: 0 extends 1 & A ? A : never,
+    options: Data.Checking | undefined
+  ): <M, E>(self: Diagram<M, E>) => Salvaged<M>
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Salvaged<M>
+  (input: unknown, options?: Data.Checking): <M, E>(self: Diagram<M, E>) => Salvaged<M>
 } = /*#__PURE__*/ dual(
   first,
   <M, E>(self: Diagram<M, E>, input: unknown, options?: Data.Checking): Salvaged<M> =>
@@ -385,11 +401,15 @@ const drawUnknownWith = <M, E>(
 
 /** Salvages unknown input within `Kernel.Budget`, then draws it; the problems include what salvage did. */
 export const drawUnknown: {
+  <A>(
+    input: 0 extends 1 & A ? A : never,
+    options: DrawOptions | undefined
+  ): <M, E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+  <M, E>(self: Diagram<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
   (
     input: unknown,
     options?: DrawOptions
   ): <M, E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
-  <M, E>(self: Diagram<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual(first, drawUnknownWith)
 
 /**

@@ -52,8 +52,6 @@ export interface Context extends Extract<ReturnType<typeof contextOf>, object> {
 export const fixed = <M>(choice: Choice, guess?: Point): Drag.Spec<M, Choice> =>
   Drag.fixed<M, Choice>(choice, { key: choice.key, label: choice.label, guess })
 
-export const center = (b: Scene.Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
-
 export const boxSize = (b: Scene.Box, axis: Axis) => (axis === "x" ? b.width : b.height)
 
 export const boxMid = (b: Scene.Box, axis: Axis) => b[axis] + boxSize(b, axis) / 2

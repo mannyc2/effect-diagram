@@ -104,6 +104,9 @@ const unended = (t: string): string =>
 
 type Open = { readonly part: Fields; readonly block: Block; readonly at: Span; readonly seen: Array<[string, Fields]> }
 
+/** What a line of many passes over where no item starts: quotes or backticks to their end, or else a whole word. */
+const PASSED = "\"[^\"]*(?:\"|$)|`[^`]*(?:`|$)|[^\\s\"`]+"
+
 /** Reads a text into the fields of a model, with each part's span; what no line reads is a `syntax` problem. */
 export const read = (kind: Kind, form: Form) => {
   const holderOf = holdersOf(kind, form)
@@ -111,7 +114,8 @@ export const read = (kind: Kind, form: Form) => {
   const compiled = new Map<Body | Statement | Form, globalThis.RegExp>()
   const regex = (of: Body | Statement | Form, re: string): globalThis.RegExp => {
     const many = "many" in of && of.many === true
-    const known = compiled.get(of) ?? new RegExp.RegExp(many ? re : `^${re}$`, many ? `${flags}g` : flags)
+    const known = compiled.get(of) ??
+      new RegExp.RegExp(many ? `(?:${re})|(${PASSED})` : `^${re}$`, many ? `${flags}g` : flags)
     compiled.set(of, known)
     return known
   }
@@ -215,7 +219,10 @@ export const read = (kind: Kind, form: Form) => {
       }
       for (const b of top?.block.body ?? []) {
         const re = regex(b, b.line.re)
-        const got = b.many ? [...String.matchAll(lineOf(b), re)] : Array.fromNullishOr(re.exec(lineOf(b)))
+        // In a line of many, a match with its last group is what is passed over.
+        const got = b.many
+          ? Array.filter([...String.matchAll(lineOf(b), re)], (g) => g.at(-1) === undefined)
+          : Array.fromNullishOr(re.exec(lineOf(b)))
         if (top && got.length > 0) return Array.forEach(got, (g) => b.read(top.part, g.slice(1), cx))
       }
       for (const s of top?.block.body && !top.block.holds ? [] : inTurn) {

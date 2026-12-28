@@ -269,16 +269,21 @@ export const dayIndex = (t: number): number => Math.floor(t / DAY)
 
 const wdOfDay = (day: number): number => ((day % 7) + 11) % 7
 
-const lowerBound = (xs: ReadonlyArray<number>, target: number): number => {
-  let lo = 0
-  let hi = xs.length
+/** The first whole number from `from` that `holds`, by halving, `to` where none before it does: all after it hold too. */
+const firstWhere = (from: number, to: number, holds: (n: number) => boolean): number => {
+  let lo = from
+  let hi = to
   while (lo < hi) {
-    const mid = (lo + hi) >>> 1
-    if ((xs[mid] ?? 0) < target) lo = mid + 1
-    else hi = mid
+    const mid = lo + Math.floor((hi - lo) / 2)
+    if (holds(mid)) hi = mid
+    else lo = mid + 1
   }
   return lo
 }
+
+/** The index of the first of some sorted numbers that is no less than `target`. */
+const lowerBound = (xs: ReadonlyArray<number>, target: number): number =>
+  firstWhere(0, xs.length, (i) => (xs[i] ?? 0) >= target)
 
 const hasSorted = (xs: ReadonlyArray<number>, target: number): boolean => {
   if (xs.length === 0) return false
@@ -388,27 +393,13 @@ export const calendar = (options: CalendarOptions = {}): Calendar => {
     const d0 = dayIndex(start)
     const maxM = n + limit
     if (countExcludedDays(d0 + 1, d0 + maxM) > limit) return undefined
-    let lo = n
-    let hi = maxM
-    while (lo < hi) {
-      const mid = lo + Math.floor((hi - lo) / 2)
-      if (mid - countExcludedDays(d0 + 1, d0 + mid) >= n) hi = mid
-      else lo = mid + 1
-    }
-    const m = lo
+    const m = firstWhere(n, maxM, (k) => k - countExcludedDays(d0 + 1, d0 + k) >= n)
     const pushed = m - n
     const finalEnd = end + pushed * DAY
-    let streak = 0
-    if (m > 1 && isExcludedDay(d0 + m - 1)) {
-      let rLo = 1
-      let rHi = Math.min(m - 1, pushed)
-      while (rLo < rHi) {
-        const mid = rLo + Math.ceil((rHi - rLo) / 2)
-        if (countExcludedDays(d0 + m - mid, d0 + m - 1) === mid) rLo = mid
-        else rHi = mid - 1
-      }
-      streak = rLo
-    }
+    // How many days in a row right before the last are excluded: one day more would take in a working one.
+    const streak = m > 1 && isExcludedDay(d0 + m - 1)
+      ? firstWhere(1, Math.min(m - 1, pushed), (r) => countExcludedDays(d0 + m - 1 - r, d0 + m - 1) <= r)
+      : 0
     return { end: finalEnd, shownEnd: finalEnd - streak * DAY, pushed }
   }
 

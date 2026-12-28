@@ -278,6 +278,17 @@ describe("Part & Keys regressions", () => {
     expect(Keys.errorMessage(new Error("boom"))).toBe("boom")
     expect(Keys.errorMessage(42)).toBe("42")
   })
+
+  it("finds near names within so many letters read, and reads none of an id whose length alone is too far", () => {
+    const found = (reads: number, ids: ReadonlyArray<string>) =>
+      Option.getOrUndefined(Keys.finder(1, 100, reads)("ac", ids))
+    // ab is one edit from ac, so what comes after it is nearer only as ac itself: a thousand letters are not.
+    const long = String.repeat("a", 1_000)
+    expect(found(2, ["ab", long, long])).toEqual(["ab"])
+    // cd may be ac by its length, so its two letters are read after the two of ab.
+    expect(found(4, ["ab", "cd"])).toEqual(["ab"])
+    expect(found(3, ["ab", "cd"])).toBeUndefined()
+  })
 })
 
 describe("Part keys, mark ids and id-pointers as text", () => {

@@ -33,7 +33,7 @@ import {
   weightsOf
 } from "./engine.ts"
 import { type Holding, holdingOf, type TransformOptions, transformsOf } from "./held.ts"
-import { defined, isText } from "./marks.ts"
+import { defined } from "./marks.ts"
 import { type Contrast, floorsOf, guard, type Guarded, namer, paintsOf, type Space } from "./paint.ts"
 import { asCopy, asMain, type Held } from "./text.ts"
 
@@ -367,7 +367,7 @@ const blendMarks = (
     const m = drawn.has(held.id) ? { ...held, id: next(held.id) } : held
     drawn.add(m.id)
     out.push(m)
-    if (contrast !== undefined && isText(m)) {
+    if (contrast !== undefined && Scene.isText(m)) {
       const guarded = guardedAt(slot, weights, floorsOf(contrast.min, slot.ends), frame.paints)
       if (guarded !== undefined) texts.set(m.id, { ...guarded, presence })
     }

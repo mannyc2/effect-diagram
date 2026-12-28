@@ -6,6 +6,7 @@
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Svg from "@effect-diagram/render/Svg"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -22,15 +23,11 @@ import { boxesOf } from "../drawing/parts.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
 import { memo } from "../memo.ts"
 import { BoardViewDef, BoardViewMessage, type Placed } from "./definition.ts"
-import { TakeInput } from "./gestures.ts"
+import { claimKey, TakeInput } from "./gestures.ts"
 import { transformOf } from "./plane.ts"
 import type { Seen, Viewed } from "./seen.ts"
 
 const FADED = 0.2
-
-const contains = (outer: Scene.Box, inner: Scene.Box) =>
-  outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.width >= inner.x + inner.width &&
-  outer.y + outer.height >= inner.y + inner.height
 
 /** The parts a pin keeps lit: the part, the lines that touch it (stripping `#N` duplicate suffix, #18), its holders. */
 const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
@@ -43,7 +40,8 @@ const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
     const id = baseId(key)
     const [from, to] = String.split(id, "->")
     const touches = to !== undefined ? from === partBase || to === partBase : partEnds.includes(id)
-    if (touches || ((role === "group" || role === "lane") && box !== undefined && contains(b, box))) keep.add(key)
+    const holds = (role === "group" || role === "lane") && box !== undefined && Geometry.contains(b, box)
+    if (touches || holds) keep.add(key)
   }
   for (const key of [...keep]) {
     const [from, to] = String.split(baseId(key), "->")
@@ -183,11 +181,13 @@ const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
     role: "application",
     "aria-roledescription": "diagram board",
     "aria-label": titleOf(seen.onScreen, label)
-  }).on(
-    "focus",
-    ({ focusVisible }) =>
-      focusVisible && moves() ? BoardViewMessage.Said({ words: `Arrow keys choose a part. ${PICKED}` }) : undefined
-  )
+  })
+    .on("keydown", () => claimKey(h.props.adapter))
+    .on(
+      "focus",
+      ({ focusVisible }) =>
+        focusVisible && moves() ? BoardViewMessage.Said({ words: `Arrow keys choose a part. ${PICKED}` }) : undefined
+    )
     .onMount(TakeInput(h.props))
     .children(
       drawingOf(h, v, seen, o, plugins),

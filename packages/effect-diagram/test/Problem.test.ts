@@ -57,6 +57,24 @@ describe("Problem.fixes", () => {
   })
 })
 
+describe("a DiagramError's problems", () => {
+  const one = Problem.make("overlap", "/nodes/a", "overlaps")
+  const two = Problem.make("dangling-ref", "/edges/0/to", "names no part")
+
+  it("are those found, or, where a limit was passed, one that names it", () => {
+    const { DiagramError, TooLarge, Unreadable } = Problem
+    expect(new DiagramError({ reason: new Unreadable({ problems: [one, two] }) }).problems).toEqual([one, two])
+    expect(Problem.invalid([two, one]).problems).toEqual([two, one])
+    expect(new DiagramError({ reason: new TooLarge({ limit: "parts", max: 3, actual: 5 }) }).problems).toEqual([
+      Problem.make("too-large", "", "5 parts, past the budget of 3", { expected: 3 })
+    ])
+  })
+
+  it("are never none: a failure made of no problem says that something does not read", () => {
+    expect(Array.map(Problem.invalid([]).problems, (p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
+  })
+})
+
 describe("Problem.oneLine and Problem.summary", () => {
   const error: Problem.Problem = {
     code: "dangling-ref",

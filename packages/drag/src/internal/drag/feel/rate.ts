@@ -27,7 +27,7 @@ import type { Seen } from "./drive.ts"
 import { type Shown, shownFrom, type Starts } from "./epochs.ts"
 import { screenAnchors } from "./look.ts"
 import { toSegment } from "./paths.ts"
-import { type Changed, changeOf, drawnOf, hyp, idsOf, isTextMark, type Point, toScreen } from "./space.ts"
+import { type Changed, changeOf, drawnOf, hyp, idsOf, type Point, toScreen } from "./space.ts"
 
 /** How much a mark changes from one drawing to another, in screen px; or per screen px of the pointer, as a rate. */
 export interface Change {
@@ -64,7 +64,7 @@ const either = (a: Changes, b: Changes): Changes => {
 
 /** A scene's texts, by id (once a scene: scenes are immutable). */
 const textsOf = /*#__PURE__*/ memoize((scene: Scene.Scene): ReadonlyMap<string, Scene.Text> =>
-  new Map(Array.map(Array.filter(scene.marks, isTextMark), (m) => [m.id, m]))
+  new Map(Array.map(Array.filter(scene.marks, Scene.isText), (m) => [m.id, m]))
 )
 
 /** Each mark's outline by its id: each contour's points, flat (`x0, y0, …`). */
@@ -95,12 +95,6 @@ const pointsMoved = (a: Listing, b: Listing, id: string): number => {
   return Math.max(0, ...Array.flatMap(p, (c, k) => Array.map(c, (v, i) => Math.abs(v - (q[k]?.[i] ?? 0)))))
 }
 
-/** Whether two texts draw the same words in the same face: their lines, and their font but for its size. */
-const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
-  a.font.family === b.font.family && (a.font.weight ?? 400) === (b.font.weight ?? 400) &&
-  (a.font.style ?? "normal") === (b.font.style ?? "normal") && a.font.src === b.font.src &&
-  a.lines.length === b.lines.length && Array.every(a.lines, (line, i) => line === b.lines[i])
-
 /** How much each mark two listings draw changes from one to the other, `per` px. */
 const changesBetween = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Listing, b: Listing, per = 1): Changes =>
   new Map(Array.map(idsOf(a.scene, b.scene), (id) => {
@@ -109,7 +103,7 @@ const changesBetween = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Listing, b: Listing
     const was = textsOf(a.scene).get(id)
     const now = textsOf(b.scene).get(id)
     const { fade, move } = changeOf(ctx, p, q)
-    const words = was === undefined || now === undefined || sameWords(was, now)
+    const words = was === undefined || now === undefined || Scene.alike(was, now)
       ? 0
       : Math.max(p?.opacity ?? 0, q?.opacity ?? 0) * ctx.diag
     return [

@@ -12,14 +12,13 @@ import * as Png from "@effect-diagram/render/Png"
 import * as Svg from "@effect-diagram/render/Svg"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import type {
+import {
   CheckParams,
   CheckResult,
   DiffParams,
@@ -31,9 +30,7 @@ import type {
   GuideParams,
   GuideResult,
   MovesParams,
-  MovesResult,
-  Refs,
-  Requirements
+  MovesResult
 } from "./agentTypes.ts"
 import { capabilities, describeCapabilities } from "./capabilities.ts"
 import type { Capabilities } from "./capabilities.ts"
@@ -42,17 +39,16 @@ import {
   decoderOf,
   dedupeProblems,
   encoded,
-  isRead,
   linesOf,
-  linesPatch,
-  problemsOf,
   putRef,
   read,
   replyField,
   said,
   sheet,
-  sizeOf
+  sizeOf,
+  tooLong
 } from "./read.ts"
+import { verb } from "./verb.ts"
 
 /** The loop an agent is told to follow, in the server instructions and the skill. */
 export const instructions = `Draw diagrams with effect-diagram:
@@ -60,7 +56,8 @@ export const instructions = `Draw diagrams with effect-diagram:
 in the line form and the problem codes.
 2. Write the diagram as line-form text (like the example), Mermaid, or {type, model} JSON.
 3. check it. Mistakes come back as problems, never errors: each has \`at\` (an id-pointer such as
-/edges/a->b/to) and often a \`fix\` patch to send through edit.
+/edges/a->b/to), \`related\` where the same is wrong at more places, and often a \`fix\` patch for all of
+them to send through edit.
 4. draw it as a png and look at it; \`widths\` shows how it re-forms in narrow rooms.
 5. edit with JSON Patch or line-form lines (one part per line, -key removes); send {ref} rather than the
 whole diagram again, and keep \`undo\` to step back.`
@@ -76,75 +73,89 @@ const STOP = /*#__PURE__*/ new Set([
   "also", "only", "more", "most", "other", "some", "any", "but", "about", "each"
 ])
 
-export const guide: (params: GuideParams) => Effect.Effect<GuideResult> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Agent/guide"
-)(function*(params) {
-  const served = yield* Diagram.Types
-  const types = Array.map(served, (t) => {
-    const d = Diagram.typeOf(t)
-    return { type: d.name, use: d.guide.use, avoid: d.guide.avoid }
-  })
-  const advice = instructionsFor(yield* capabilities)
-  if (params.type !== undefined) {
-    const name = params.type
-    return Option.match(Diagram.byName(served, name), {
-      onNone: (): GuideResult => ({
+export const guide = /*#__PURE__*/ verb({
+  verb: "guide",
+  description:
+    "Which diagram type fits a need (no diagram is an answer), or one type's JSON Schema, example and codes.",
+  params: GuideParams,
+  result: GuideResult,
+  refused: (problems) => ({ _tag: "Refused", advice: Problem.summary(problems) }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    const served = yield* Diagram.Types
+    const types = Array.map(served, (t) => {
+      const d = Diagram.typeOf(t)
+      return { type: d.name, use: d.guide.use, avoid: d.guide.avoid }
+    })
+    const advice = instructionsFor(yield* capabilities)
+    if (params.type !== undefined) {
+      const name = params.type
+      return Option.match(Diagram.byName(served, name), {
+        onNone: (): GuideResult => ({
+          _tag: "Types",
+          types,
+          advice: `No type here is named ${name}: pick one of these.`
+        }),
+        onSome: (d): GuideResult => ({
+          _tag: "Type",
+          type: d.name,
+          advice,
+          schema: Diagram.toJsonSchema(d),
+          example: linesOf(d, d.guide.example),
+          codes: [...Problem.codes, ...d.codes]
+        })
+      })
+    }
+    if (params.need === undefined) return { _tag: "Types", types, advice }
+    const words = (s: string) =>
+      new Set(
+        Array.filter(
+          Option.getOrElse(String.match(String.toLowerCase(s), /[a-z][a-z0-9]+/g), (): ReadonlyArray<string> => []),
+          (w) => !STOP.has(w)
+        )
+      )
+    const df = new Map<string, number>()
+    for (const t of types) for (const w of words(t.use)) df.set(w, (df.get(w) ?? 0) + 1)
+    const idf = (w: string) => Math.log((types.length + 1) / (df.get(w) ?? 1))
+    const need = words(params.need)
+    const sum = (ws: ReadonlySet<string>) => Array.reduce([...ws], 0, (s, w) => s + (need.has(w) ? idf(w) : 0))
+    const score = (t: (typeof types)[number]) =>
+      sum(words(t.use)) - sum(words(t.avoid)) +
+      (need.has(String.toLowerCase(t.type)) ? 3 * Math.log(types.length + 1) : 0)
+    const ranked = Array.filter(Array.map(types, (t) => ({ t, s: score(t) })), (x) => x.s > 0).sort((a, b) => b.s - a.s)
+    const best = ranked[0]?.t
+    return best === undefined
+      ? {
         _tag: "Types",
         types,
-        advice: `No type here is named ${name}: pick one of these.`
-      }),
-      onSome: (d): GuideResult => ({
-        _tag: "Type",
-        type: d.name,
-        advice,
-        schema: Diagram.toJsonSchema(d),
-        example: linesOf(d, d.guide.example),
-        codes: [...Problem.codes, ...d.codes]
-      })
-    })
-  }
-  if (params.need === undefined) return { _tag: "Types", types, advice }
-  const words = (s: string) =>
-    new Set(
-      Array.filter(
-        Option.getOrElse(String.match(String.toLowerCase(s), /[a-z][a-z0-9]+/g), (): ReadonlyArray<string> => []),
-        (w) => !STOP.has(w)
-      )
-    )
-  const df = new Map<string, number>()
-  for (const t of types) for (const w of words(t.use)) df.set(w, (df.get(w) ?? 0) + 1)
-  const idf = (w: string) => Math.log((types.length + 1) / (df.get(w) ?? 1))
-  const need = words(params.need)
-  const sum = (ws: ReadonlySet<string>) => Array.reduce([...ws], 0, (s, w) => s + (need.has(w) ? idf(w) : 0))
-  const score = (t: (typeof types)[number]) =>
-    sum(words(t.use)) - sum(words(t.avoid)) +
-    (need.has(String.toLowerCase(t.type)) ? 3 * Math.log(types.length + 1) : 0)
-  const ranked = Array.filter(Array.map(types, (t) => ({ t, s: score(t) })), (x) => x.s > 0).sort((a, b) => b.s - a.s)
-  const best = ranked[0]?.t
-  return best === undefined
-    ? {
-      _tag: "Types",
-      types,
-      advice: "No type fits these words: no diagram is an answer, and prose or a table may say it better."
-    }
-    : { _tag: "Types", types: Array.map(ranked.slice(0, 3), (x) => x.t), advice: `${best.type} fits best: ${best.use}` }
+        advice: "No type fits these words: no diagram is an answer, and prose or a table may say it better."
+      }
+      : {
+        _tag: "Types",
+        types: Array.map(ranked.slice(0, 3), (x) => x.t),
+        advice: `${best.type} fits best: ${best.use}`
+      }
+  })
 })
 
-export const check: (params: CheckParams) => Effect.Effect<CheckResult, never, Refs> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Agent/check"
-)(function*(params) {
-  const r = yield* read(params.diagram)
-  if (!isRead(r)) return { ok: false, problems: r, summary: Problem.summary(r) }
-  const problems = [...r.problems, ...Diagram.problems(r.diagram, r.model, { budget: r.budget })]
-  const { model } = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
-  const shared = {
-    type: r.diagram.name,
-    problems,
-    ...replyField(r.diagram, model, params.reply),
-    summary: `${r.diagram.name}, ${sizeOf(r.diagram, encoded(r.diagram, model))}: ${Problem.summary(problems)}`,
-    ref: yield* putRef(r.diagram, r.model)
-  }
-  return Array.some(problems, Problem.isError) ? { ok: false, ...shared } : { ok: true, ...shared }
+export const check = /*#__PURE__*/ verb({
+  verb: "check",
+  description: "Checks a diagram: problems with their fixes, the salvaged diagram and a one-line summary.",
+  params: CheckParams,
+  result: CheckResult,
+  refused: (problems) => ({ ok: false, problems, summary: Problem.summary(problems) }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    const r = yield* read(params.diagram)
+    const problems = [...r.problems, ...Diagram.problems(r.diagram, r.model, { budget: r.budget })]
+    const { model } = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
+    const shared = {
+      type: r.diagram.name,
+      problems,
+      ...replyField(r.diagram, model, params.reply),
+      summary: `${r.diagram.name}, ${sizeOf(r.diagram, encoded(r.diagram, model))}: ${Problem.summary(problems)}`,
+      ref: yield* putRef(r.diagram, r.model)
+    }
+    return Array.some(problems, Problem.isError) ? { ok: false, ...shared } : { ok: true, ...shared }
+  })
 })
 
 /** A `missing-image` problem for each picture nothing resolves, at the first part showing it. */
@@ -187,8 +198,6 @@ export type Written =
 
 /** Whether a scene was written as neither. */
 export const isRefused = /*#__PURE__*/ Data.taggedEnum<Written>().$is("Refused")
-/** Whether a mark is a picture, read through `Assets`. */
-const isImage = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Image")
 
 const NO_RASTERIZER = "PNG drawing unavailable: no rasterizer provided, so this is the SVG; provide Png.layerWasm or" +
   " Png.layerNative to draw PNGs"
@@ -203,7 +212,7 @@ export const write = /*#__PURE__*/ Effect.fnUntraced(function*(
   as: "png" | "svg",
   options: { readonly scheme?: "light" | "dark" | undefined; readonly look?: Look.Look | undefined }
 ) {
-  const images = Array.filter(scene.marks, isImage)
+  const images = Array.filter(scene.marks, Scene.isImage)
   const found = yield* Assets.findAll(Array.dedupe(Array.map(images, (m) => m.href)))
   const missing = missingImages(images, found)
   const failed = (kind: string, more: ReadonlyArray<Problem.Problem>) => (e: { readonly reason: string }): Written => ({
@@ -224,114 +233,138 @@ export const write = /*#__PURE__*/ Effect.fnUntraced(function*(
   return yield* Effect.provideService(written, Assets.Assets, settled(found))
 })
 
-export const draw: (params: DrawParams) => Effect.Effect<DrawResult, never, Requirements> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Agent/draw"
-)(function*(params) {
-  const r = yield* read(params.diagram)
-  if (!isRead(r)) return { _tag: "Refused", problems: r, words: Problem.summary(r) }
-  const ref = yield* putRef(r.diagram, r.model)
-  const look = params.look === undefined ? undefined : Look.merge(Look.standard, params.look)
-  const widths = params.widths !== undefined && params.widths.length > 0 ? params.widths.slice(0, 6) : [params.width]
-  const drawn = yield* Effect.forEach(widths, (width) => Diagram.drawUnknown(r.diagram, r.model, { width, look }), {
-    concurrency: 1
-  })
-  const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
-  // A served type whose drawing says nothing is described from its catalog.
-  const words = scene.description ||
-    Diagram.describe(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
-  const base = { problems: dedupeProblems([...r.problems, ...Array.flatMap(drawn, (d) => d.problems)]), words, ref }
-  const as = params.as ?? "png"
-  if (as === "words") return { _tag: "Words", ...base }
-  if (as === "scene") return { _tag: "Scene", ...base, scene }
-  if (as === "parts") {
-    const parts = Array.map(Scene.parts(scene), (p) => {
-      const tokens = Option.match(String.indexOf(p.part, "/"), {
-        onNone: () => [p.part],
-        onSome: (cut) => [String.slice(p.part, 0, cut), String.slice(p.part, cut + 1)]
-      })
-      const box: readonly [number, number, number, number] = [p.box.x, p.box.y, p.box.width, p.box.height]
-      return {
-        at: Part.pointer(tokens),
-        role: p.role,
-        label: p.label,
-        box
-      }
-    })
-    return { _tag: "Parts", ...base, parts }
-  }
-  const written = yield* write(sheet(Array.map(drawn, (d) => d.scene)), as, { scheme: params.scheme, look })
-  return { ...base, ...written, problems: [...base.problems, ...written.problems] }
-})
-
-export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Agent/edit"
-)(function*(params) {
-  const r = yield* read(params.diagram)
-  const refused = (ps: ReadonlyArray<Problem.Problem>) => ({
-    ok: false as const,
-    problems: ps,
-    changes: `nothing changed: ${Problem.summary(ps)}`,
-    undo: [] as const
-  })
-  if (!isRead(r)) return refused(r)
-  const failWith = (ps: ReadonlyArray<Problem.Problem>) =>
-    Effect.map(putRef(r.diagram, r.model), (id): EditResult => ({
-      ...refused([...r.problems, ...ps]),
-      ...replyField(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model, params.reply),
-      ref: id
-    }))
-  if (params.ops !== undefined && params.lines !== undefined) {
-    return yield* failWith([said("wrong-value", "pass either ops or lines, not both")])
-  }
-  const ops = params.ops ?? linesPatch(r.diagram, r.model, params.lines ?? "", Kernel.limits(r.budget).maxSource)
-  if ("code" in ops) return yield* failWith([ops])
-  const next = Patch.applyUnknown(r.diagram)(r.model, ops, { budget: r.budget })
-  if (Result.isFailure(next)) return yield* failWith(problemsOf(next.failure))
-  const decoded = decoderOf(r.diagram.schema)(r.model)
-  const undo = Result.isSuccess(decoded)
-    ? Patch.diff(r.diagram)(next.success, decoded.success)
-    : Result.getOrElse(Patch.invert(r.diagram)(r.model, ops), () => [])
-  return {
-    ok: true,
-    problems: [...r.problems, ...Diagram.problems(r.diagram, encoded(r.diagram, next.success), { budget: r.budget })],
-    ...replyField(r.diagram, next.success, params.reply),
-    changes: changesOf(r.diagram, ops),
-    undo,
-    ref: yield* putRef(r.diagram, next.success)
-  }
-})
-
-export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requirements> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Agent/diff"
-)(function*(params) {
-  const a = yield* read(params.before)
-  const b = yield* read(params.after)
-  if (!isRead(a) || !isRead(b)) {
-    const problems = [...(isRead(a) ? [] : a), ...(isRead(b) ? [] : b)]
-    return { problems, words: Problem.summary(problems), patch: [] }
-  }
-  if (a.diagram !== b.diagram) {
-    const p = said("wrong-value", `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`)
-    return { problems: [p], words: p.message, patch: [] }
-  }
-  const sx = Diagram.salvage(a.diagram, a.model, { budget: a.budget })
-  const sy = Diagram.salvage(b.diagram, b.model, { budget: b.budget })
-  const patch = Patch.diff(a.diagram)(sx.model, sy.model)
-  const result: DiffResult = {
-    problems: [...a.problems, ...sx.problems, ...b.problems, ...sy.problems],
-    words: changesOf(a.diagram, patch),
-    patch
-  }
-  if (params.as !== "png") return result
-  const sides = yield* Effect.forEach([sx.model, sy.model], (m) => Diagram.drawTotal(a.diagram, m), { concurrency: 1 })
-  const { _tag: _, problems, ...picture } = yield* write(sheet(Array.map(sides, (s) => s.scene)), "png", {})
-  return { ...result, ...picture, problems: [...result.problems, ...problems] }
-})
-
-export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =
-  /*#__PURE__*/ Effect.fn("effect-diagram/Agent/moves")(function*(params) {
+export const draw = /*#__PURE__*/ verb({
+  verb: "draw",
+  description: "Draws a diagram: a PNG to look at, SVG, the scene, the parts with their boxes, or words.",
+  params: DrawParams,
+  result: DrawResult,
+  pictured: true,
+  refused: (problems) => ({ _tag: "Refused", problems, words: Problem.summary(problems) }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
     const r = yield* read(params.diagram)
-    if (!isRead(r)) return { problems: r, choices: [] }
+    const ref = yield* putRef(r.diagram, r.model)
+    const look = params.look === undefined ? undefined : Look.merge(Look.standard, params.look)
+    const widths = params.widths !== undefined && params.widths.length > 0 ? params.widths.slice(0, 6) : [params.width]
+    const drawn = yield* Effect.forEach(widths, (width) => Diagram.drawUnknown(r.diagram, r.model, { width, look }), {
+      concurrency: 1
+    })
+    const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
+    // A served type whose drawing says nothing is described from its catalog.
+    const words = scene.description ||
+      Diagram.describe(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
+    const base = { problems: dedupeProblems([...r.problems, ...Array.flatMap(drawn, (d) => d.problems)]), words, ref }
+    const as = params.as ?? "png"
+    if (as === "words") return { _tag: "Words", ...base }
+    if (as === "scene") return { _tag: "Scene", ...base, scene }
+    if (as === "parts") {
+      const parts = Array.map(Scene.parts(scene), (p) => {
+        const tokens = Option.match(String.indexOf(p.part, "/"), {
+          onNone: () => [p.part],
+          onSome: (cut) => [String.slice(p.part, 0, cut), String.slice(p.part, cut + 1)]
+        })
+        const box: readonly [number, number, number, number] = [p.box.x, p.box.y, p.box.width, p.box.height]
+        return {
+          at: Part.pointer(tokens),
+          role: p.role,
+          label: p.label,
+          box
+        }
+      })
+      return { _tag: "Parts", ...base, parts }
+    }
+    const written = yield* write(sheet(Array.map(drawn, (d) => d.scene)), as, { scheme: params.scheme, look })
+    return { ...base, ...written, problems: [...base.problems, ...written.problems] }
+  })
+})
+
+const unedited = (problems: ReadonlyArray<Problem.Problem>) =>
+  ({ ok: false, problems, changes: `nothing changed: ${Problem.summary(problems)}`, undo: [] }) as const
+
+export const edit = /*#__PURE__*/ verb({
+  verb: "edit",
+  description: "Edits a diagram with JSON Patch or line-form lines: the new diagram, its problems and the undo.",
+  params: EditParams,
+  result: EditResult,
+  refused: unedited,
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    const { budget, diagram, model, problems } = yield* read(params.diagram)
+    const edited = Result.gen(function*() {
+      if (params.ops !== undefined && params.lines !== undefined) {
+        return yield* Result.fail(Problem.invalid([said("wrong-value", "pass either ops or lines, not both")]))
+      }
+      const { maxSource } = Kernel.limits(budget)
+      const { lines = "" } = params
+      if (lines.length > maxSource) return yield* Result.fail(tooLong(lines.length, maxSource))
+      const ops = params.ops ?? (yield* Patch.fromLines(diagram)(model, lines))
+      return { ops, next: yield* Patch.applyUnknown(diagram)(model, ops, { budget }) }
+    })
+    if (Result.isFailure(edited)) {
+      return {
+        ...unedited([...problems, ...edited.failure.problems]),
+        ...replyField(diagram, Diagram.salvage(diagram, model, { budget }).model, params.reply),
+        ref: yield* putRef(diagram, model)
+      }
+    }
+    const { next, ops } = edited.success
+    const decoded = decoderOf(diagram.schema)(model)
+    return {
+      ok: true,
+      problems: [...problems, ...Diagram.problems(diagram, encoded(diagram, next), { budget })],
+      ...replyField(diagram, next, params.reply),
+      changes: changesOf(diagram, ops),
+      undo: Result.isSuccess(decoded)
+        ? Patch.diff(diagram)(next, decoded.success)
+        : Result.getOrElse(Patch.invert(diagram)(model, ops), () => []),
+      ref: yield* putRef(diagram, next)
+    }
+  })
+})
+
+export const diff = /*#__PURE__*/ verb({
+  verb: "diff",
+  description: "Compares two diagrams of one type by key: in words, as a patch, or as a picture.",
+  params: DiffParams,
+  result: DiffResult,
+  pictured: true,
+  refused: (problems) => ({ problems, words: Problem.summary(problems), patch: [] }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    const before = yield* Effect.result(read(params.before))
+    const after = yield* Effect.result(read(params.after))
+    if (Result.isFailure(before) || Result.isFailure(after)) {
+      return yield* Problem.invalid(Array.flatMap(Array.getFailures([before, after]), (e) => e.problems))
+    }
+    const a = before.success
+    const b = after.success
+    if (a.diagram !== b.diagram) {
+      const words = `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`
+      const answer: DiffResult = { problems: [said("wrong-value", words)], words, patch: [] }
+      return answer
+    }
+    const sx = Diagram.salvage(a.diagram, a.model, { budget: a.budget })
+    const sy = Diagram.salvage(b.diagram, b.model, { budget: b.budget })
+    const patch = Patch.diff(a.diagram)(sx.model, sy.model)
+    const result: DiffResult = {
+      problems: [...a.problems, ...sx.problems, ...b.problems, ...sy.problems],
+      words: changesOf(a.diagram, patch),
+      patch
+    }
+    if (params.as !== "png") return result
+    const sides = yield* Effect.forEach([sx.model, sy.model], (m) => Diagram.drawTotal(a.diagram, m), {
+      concurrency: 1
+    })
+    const { _tag: _, problems, ...picture } = yield* write(sheet(Array.map(sides, (s) => s.scene)), "png", {})
+    return { ...result, ...picture, problems: [...result.problems, ...problems] }
+  })
+})
+
+export const moves = /*#__PURE__*/ verb({
+  verb: "moves",
+  description: "The states a drag of one part can reach, each with its patch.",
+  params: MovesParams,
+  result: MovesResult,
+  refused: (problems) => ({ problems, choices: [] }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    const r = yield* read(params.diagram)
     const { model, problems } = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
     const { scene } = yield* Diagram.drawTotal(r.diagram, model)
     const keys = Array.map(Scene.parts(scene), (p) => p.part)
@@ -344,7 +377,7 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
     const found = [...r.problems, ...problems]
     const drawn = Option.filter(named, (k) => Array.contains(keys, k))
     if (Option.isNone(drawn)) {
-      return { problems: [...found, said("dangling-ref", `no part here is ${params.part}`)], choices: [] }
+      return yield* Problem.invalid([...found, said("dangling-ref", `no part here is ${params.part}`)])
     }
     const key = drawn.value
     // Every choice the part's drags reach (`Diagram.moves`): a line pressed at each end, as the board grabs it there
@@ -357,3 +390,4 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
     )
     return { problems: found, choices }
   })
+})

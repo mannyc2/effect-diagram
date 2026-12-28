@@ -40,10 +40,14 @@ interface Sent {
 
 /**
  * A resolver that answers each name as `table` does (a name it lacks resolves to no address), and a transport that
- * answers every request with a 1×1 PNG, but those to an address in `down`, which it cannot reach: each keeps what it
- * was asked.
+ * answers every request with a 1×1 PNG, but those to an address in `down`, which it cannot reach, and those for a path
+ * in `moved`, which it redirects: each keeps what it was asked.
  */
-const fakes = (table: Readonly<Record<string, ReadonlyArray<string>>>, down: ReadonlyArray<string> = []) => {
+const fakes = (
+  table: Readonly<Record<string, ReadonlyArray<string>>>,
+  down: ReadonlyArray<string> = [],
+  moved: Readonly<Record<string, string>> = {}
+) => {
   const sent: Array<Sent> = []
   const looked: Array<string> = []
   const transport = HttpClient.make((request, url, _signal, fiber) =>
@@ -62,9 +66,11 @@ const fakes = (table: Readonly<Record<string, ReadonlyArray<string>>>, down: Rea
         const reason = new HttpClientError.TransportError({ request, description: "connection refused" })
         return Effect.fail(new HttpClientError.HttpClientError({ reason }))
       }
-      return Effect.succeed(
-        HttpClientResponse.fromWeb(request, new Response(DOT, { headers: { "content-type": "image/png" } }))
-      )
+      const location = moved[url.pathname]
+      const answer = location === undefined
+        ? new Response(DOT, { headers: { "content-type": "image/png" } })
+        : new Response(null, { status: 302, headers: { location } })
+      return Effect.succeed(HttpClientResponse.fromWeb(request, answer))
     })
   )
   const resolve = (hostname: string) =>
@@ -83,9 +89,13 @@ const through = (
   href: string,
   table: Readonly<Record<string, ReadonlyArray<string>>>,
   resolveHost?: (hostname: string) => Effect.Effect<ReadonlyArray<string>>,
-  o: { readonly down?: ReadonlyArray<string>; readonly retries?: number } = {}
+  o: {
+    readonly down?: ReadonlyArray<string>
+    readonly moved?: Readonly<Record<string, string>>
+    readonly retries?: number
+  } = {}
 ) => {
-  const { sent, looked, transport, resolve } = fakes(table, o.down)
+  const { sent, looked, transport, resolve } = fakes(table, o.down, o.moved)
   const client = Layer.merge(Layer.succeed(HttpClient.HttpClient, transport), Layer.succeed(Http.Resolver, resolve))
   return Effect.gen(function*() {
     const assets = yield* Assets.Assets
@@ -202,6 +212,31 @@ describe("the host's client", () => {
       expect([none.outcome, sentTo(none)]).toEqual([
         "refused: it did not load: Transport: connection refused (GET https://93.184.216.36/a.png)",
         ["https://93.184.216.34/a.png", "https://93.184.216.35/a.png", "https://93.184.216.36/a.png"]
+      ])
+    }))
+
+  it.effect("follows a redirect under the name asked for, not the IP the request went to, each hop looked up", () =>
+    Effect.gen(function*() {
+      const table = { "cdn.test": ["93.184.216.34"], "inner.test": ["10.0.0.5"] }
+      const cdn = (path: string) => ({
+        href: `https://93.184.216.34${path}`,
+        host: "cdn.test",
+        serverName: "cdn.test",
+        redirect: "manual"
+      })
+      const from = (location: string) =>
+        through("https://cdn.test/moved.png", table, undefined, { moved: { "/moved.png": location } })
+      const relative = yield* from("/dot.png")
+      expect([relative.outcome, relative.sent, relative.looked]).toEqual([
+        "image/png",
+        [cdn("/moved.png"), cdn("/dot.png")],
+        ["cdn.test", "cdn.test"]
+      ])
+      // To a name that resolves to a private address: refused, nothing sent to it.
+      const inner = yield* from("https://inner.test/a.png")
+      expect([inner.outcome, inner.sent]).toEqual([
+        refusal("inner.test", "resolves to 10.0.0.5, which is not a public address"),
+        [cdn("/moved.png")]
       ])
     }))
 

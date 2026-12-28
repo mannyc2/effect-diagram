@@ -83,6 +83,10 @@ describe("dual", () => {
       expect(pipe(scene, Scene.group({ id: "g", opacity: 0.5 }, [mark]))).toStrictEqual(grouped)
       expect(pipe(grouped, Scene.groupBounds("g"))).toStrictEqual(Scene.groupBounds(grouped, "g"))
       expect(pipe(mark, Scene.move({ x: 5, y: -5 }))).toStrictEqual(Scene.move(mark, { x: 5, y: -5 }))
+      const moved = Scene.move(mark, { x: 5, y: -5 })
+      const { places } = Scene.numbersOf(moved)
+      expect(pipe(mark, Scene.drawnBy({ places }))).toStrictEqual(Scene.drawnBy(mark, { places }))
+      expect(pipe(mark, Scene.alike(moved))).toBe(Scene.alike(mark, moved))
       const keep = (m: Scene.Mark) => m.part === "a"
       expect(pipe(scene, Scene.filter(keep))).toStrictEqual(Scene.filter(scene, keep))
     }))

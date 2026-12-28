@@ -1,10 +1,11 @@
 /**
- * The verbs served: one table gives each verb's description, request and answer Schemas, handler and refusal, and
- * from it come `Verb`, the `RpcGroup` (`Verbs`) with its handlers, and the effect/ai `Toolkit` with its handlers for
- * MCP and any LanguageModel.
+ * The verbs served: from the one table of them come `Verb`, the `RpcGroup` (`Verbs`) with its handlers, and the
+ * effect/ai `Toolkit` with its handlers for MCP and any LanguageModel.
  */
-import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Data from "@effect-diagram/doc/Data"
+import * as Problem from "@effect-diagram/doc/Problem"
 import * as Text from "@effect-diagram/text/Text"
+import * as Prompt from "effect/ai/Prompt"
 import * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
@@ -13,41 +14,20 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import type * as JsonSchema from "effect/JsonSchema"
 import type * as Layer from "effect/Layer"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Rpc from "effect/rpc/Rpc"
 import * as RpcGroup from "effect/rpc/RpcGroup"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import {
-  CheckParams,
-  CheckResult,
-  DiffParams,
-  DiffResult,
-  DrawParams,
-  DrawResult,
-  EditParams,
-  EditResult,
-  GuideParams,
-  GuideResult,
-  MovesParams,
-  MovesResult,
-  Refs
-} from "./agentTypes.ts"
-import type { Requirements } from "./agentTypes.ts"
-import { animate, AnimateParams, AnimateResult, previewed, refusedAnimate } from "./animate.ts"
-import type { Preview } from "./animate.ts"
-import {
-  CastParams,
-  CastResult,
-  FilmPlanParams,
-  FilmPlanResult,
-  FilmSheetParams,
-  FilmSheetResult
-} from "./filmTypes.ts"
+import { Refs, type Requirements, writeJson } from "./agentTypes.ts"
+import { animate, type Preview, previewed } from "./animate.ts"
 import { cast, filmPlan, filmSheet } from "./filmVerbs.ts"
-import { said } from "./read.ts"
+import { told } from "./read.ts"
+import type { Request, Sent, Verb as Described } from "./verb.ts"
 import { check, diff, draw, edit, guide, moves } from "./verbs.ts"
 
 /** A tool's handler: the input as the model sent it, and the call's id (AG-UI's) when there is one. */
@@ -56,59 +36,102 @@ type Handle<A> = (
   context?: { readonly toolCallId?: string | undefined }
 ) => Effect.Effect<A, never, never>
 
-/**
- * A verb as the table holds it: its description, its handler and its refusal of a request, and from them its Rpc, its
- * tool and the tool's handler over a host's services.
- */
-const spec = <const Name extends string, P extends Schema.Codec<unknown, unknown>, A extends Schema.Top>(
-  name: Name,
-  description: string,
-  params: P,
-  success: A,
-  run: (params: P["Type"]) => Effect.Effect<A["Type"], never, Requirements>,
-  refused: (problem: Problem.Problem) => A["Type"]
-) => {
+/** A request's problem as an answer says it, with no fix: a fix is a patch of a diagram, for `edit` to apply. */
+const unfixed: (problem: Problem.Problem) => Problem.Problem = /*#__PURE__*/ Struct.omit(["fix"])
+
+const hasSummary = /*#__PURE__*/ Schema.is(
+  /*#__PURE__*/ Schema.Struct({ problems: /*#__PURE__*/ Schema.Array(Problem.Problem), summary: Schema.String })
+)
+
+/** An answer whose `summary` ends in what its own problems come to: in what they and those `found` first come to. */
+const counted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A => {
+  if (!hasSummary(answer)) return answer
+  const own = Problem.summary(answer.problems)
+  if (!String.endsWith(answer.summary, own)) return answer
+  const all = Problem.summary([...found, ...answer.problems])
+  return { ...answer, summary: `${String.slice(answer.summary, 0, -own.length)}${all}` }
+}
+
+/** An answer as a model reads it, first what was `found` in its request: among its problems, or in `guide`'s advice. */
+const noted = <A>(answer: A, found: ReadonlyArray<Problem.Problem>): A =>
+  found.length === 0
+    ? told(answer)
+    : Predicate.hasProperty(answer, "problems")
+    ? told(counted(answer, found), found)
+    : Predicate.hasProperty(answer, "advice") && Predicate.isString(answer.advice)
+    ? { ...answer, advice: `${Problem.summary(found)}\n\n${answer.advice}` }
+    : answer
+
+/** What serves a verb (`run`): its Rpc, its tool, and the tool's handler over a host's services. */
+const served = <
+  const Name extends string,
+  P extends Request,
+  A extends Schema.Codec<unknown, unknown>,
+  R extends Requirements
+>(run: Described<Name, P, A, R>) => {
+  const { description, params, pictured, refused, result: success, verb: name } = run
   const doc = Schema.toJsonSchemaDocument(params)
   const parameters: JsonSchema.JsonSchema = Record.isEmptyRecord(doc.definitions)
     ? doc.schema
     : { ...doc.schema, $defs: doc.definitions }
-  const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(params))
+  const request = Schema.toCodecJson(params)
+  /** An answer as a model reads it: its picture, if any, and the rest as JSON text, `{}` where it does not encode. */
+  const shown = (answer: unknown): { readonly png?: Uint8Array | undefined; readonly text: string } => {
+    const { json, png } = Result.getOrElse(run.sent(answer), (): Sent => ({ json: {} }))
+    return { png, text: Result.getOrElse(writeJson(json), () => "{}") }
+  }
   return {
-    description,
     run,
+    shown,
     rpc: Rpc.make(name, { payload: params, success }),
-    // `Tool.dynamic` keeps the input's validation in our handler, so a bad input is an answer with a `wrong-value`
-    // problem (`isError: false`), not McpServer's own refusal: JSON-RPC `InvalidParams` before protocol 2025-11-25,
-    // and a tool result with `isError: true` and no problem codes from it on.
-    tool: Tool.dynamic(name, { description, parameters, success, failureMode: "return" }),
-    /** The tool's handler: `go` (the verb by default) in the request's own context over `host`'s services. */
+    // `Tool.dynamic` keeps the input's validation in our handler, so a bad input is an answer with its problems
+    // (`isError: false`), not McpServer's own refusal: JSON-RPC `InvalidParams` before protocol 2025-11-25, and a tool
+    // result with `isError: true` and no problem codes from it on.
+    tool: Tool.dynamic(name, {
+      description,
+      parameters,
+      success,
+      failureMode: "return",
+      ...(pictured && {
+        toModelOutput: (answer: A["Type"]) => {
+          const { png, text } = shown(answer)
+          const words = Prompt.textPart({ text })
+          return png === undefined ? [words] : [Prompt.filePart({ mediaType: "image/png", data: png }), words]
+        }
+      })
+    }),
+    /**
+     * The tool's handler: `go` (the verb by default) in the request's own context over `host`'s services. The request
+     * is checked as a model is, so a key it does not have is said beside the answer, and what it needs refuses it.
+     */
     handle: (
       host: Context.Context<Requirements>,
       go: (params: P["Type"], toolCallId?: string) => Effect.Effect<A["Type"], never, Requirements> = run
     ): Handle<A["Type"]> =>
     (input, context) =>
-      Effect.flatMap(Effect.result(decode(input)), (r) =>
-        Result.isSuccess(r)
-          ? Effect.updateContext(
-            go(r.success, context?.toolCallId),
-            (call: Context.Context<never>) => Context.merge(host, call)
-          )
-          : Effect.succeed(refused(said("wrong-value", r.failure.message))))
+      Effect.suspend(() => {
+        const { model, problems } = Data.problems(request, input)
+        const found = Array.map(problems, unfixed)
+        return model === undefined ? Effect.succeed(noted(refused(found), [])) : go(model, context?.toolCallId).pipe(
+          Effect.map((answer) => noted(answer, found)),
+          Effect.updateContext((call: Context.Context<never>) => Context.merge(host, call))
+        )
+      })
   }
 }
 
-// dprint-ignore
-const TABLE = /*#__PURE__*/ (() => ({
-  guide: spec("guide", "Which diagram type fits a need (no diagram is an answer), or one type's JSON Schema, example and codes.", GuideParams, GuideResult, guide, (p): GuideResult => ({ _tag: "Refused", advice: p.message })),
-  check: spec("check", "Checks a diagram: problems with their fixes, the salvaged diagram and a one-line summary.", CheckParams, CheckResult, check, (p): CheckResult => ({ ok: false, problems: [p], summary: p.message })),
-  draw: spec("draw", "Draws a diagram: a PNG to look at, SVG, the scene, the parts with their boxes, or words.", DrawParams, DrawResult, draw, (p): DrawResult => ({ _tag: "Refused", problems: [p], words: p.message })),
-  edit: spec("edit", "Edits a diagram with JSON Patch or line-form lines: the new diagram, its problems and the undo.", EditParams, EditResult, edit, (p): EditResult => ({ ok: false, problems: [p], changes: p.message, undo: [] })),
-  diff: spec("diff", "Compares two diagrams of one type by key: in words, as a patch, or as a picture.", DiffParams, DiffResult, diff, (p): DiffResult => ({ problems: [p], words: p.message, patch: [] })),
-  moves: spec("moves", "The states a drag of one part can reach, each with its patch.", MovesParams, MovesResult, moves, (p): MovesResult => ({ problems: [p], choices: [] })),
-  cast: spec("cast", "The characters: every type served is one. With a type, its state's and script's JSON Schemas, facts and poses.", CastParams, CastResult, cast, (p): CastResult => ({ _tag: "Refused", problems: [p], advice: p.message })),
-  film_plan: spec("film_plan", "Plans a film written as JSON: each line's moments, contacts and spans on their frames, and its problems.", FilmPlanParams, FilmPlanResult, filmPlan, (p): FilmPlanResult => ({ problems: [p], summary: p.message, lines: [] })),
-  film_sheet: spec("film_sheet", "Draws a line of a film as stills of its key states on a contact sheet: a PNG to look at, or SVG.", FilmSheetParams, FilmSheetResult, filmSheet, (p): FilmSheetResult => ({ _tag: "Refused", problems: [p], words: p.message })),
-  animate: spec("animate", "Sets a diagram in motion, a story of its states or a motion spec: how long it runs, its labels, what the audit finds and when, and keyframes if asked.", AnimateParams, AnimateResult, animate, (p): AnimateResult => refusedAnimate([p]))
+/** The verbs by name, in the order they are listed, each with what serves it. */
+export const TABLE = /*#__PURE__*/ (() => ({
+  guide: served(guide),
+  check: served(check),
+  draw: served(draw),
+  edit: served(edit),
+  diff: served(diff),
+  moves: served(moves),
+  cast: served(cast),
+  film_plan: served(filmPlan),
+  film_sheet: served(filmSheet),
+  animate: served(animate)
 }))()
 
 type Table = typeof TABLE
@@ -116,21 +139,21 @@ type Table = typeof TABLE
 /** A verb's name. */
 export type Verb = keyof Table
 
-const SPECS = /*#__PURE__*/ Record.values(TABLE)
+const SERVED = /*#__PURE__*/ Record.values(TABLE)
 
 /** One sentence per verb: the MCP tool description, the CLI help and the docs table. */
-export const descriptions: Readonly<Record<Verb, string>> = /*#__PURE__*/ Record.map(TABLE, (s) => s.description)
+export const descriptions: Readonly<Record<Verb, string>> = /*#__PURE__*/ Record.map(TABLE, (s) => s.run.description)
 
 /**
  * The contract.
  * @stability unstable
  */
-export const Verbs = /*#__PURE__*/ (() => RpcGroup.make(...Array.map(SPECS, (s) => s.rpc)))()
+export const Verbs = /*#__PURE__*/ (() => RpcGroup.make(...Array.map(SERVED, (s) => s.rpc)))()
 /** @stability unstable */
 export type Verbs = RpcGroup.Rpcs<typeof Verbs>
 
 interface RunOf extends Struct.Lambda {
-  <S extends { readonly run: unknown }>(spec: S): S["run"]
+  <S extends { readonly run: unknown }>(served: S): S["run"]
   readonly "~lambda.out": this["~lambda.in"] extends { readonly run: infer R } ? R : never
 }
 
@@ -152,10 +175,10 @@ export type VerbTool<Name extends Verb> = Tools[Name]
  * The verbs as a Toolkit, derived from the table: what MCP serves and any LanguageModel can call.
  * @stability unstable
  */
-export const toolkit: Toolkit.Toolkit<Tools> = /*#__PURE__*/ (() => Toolkit.make(...Array.map(SPECS, (s) => s.tool)))()
+export const toolkit: Toolkit.Toolkit<Tools> = /*#__PURE__*/ (() => Toolkit.make(...Array.map(SERVED, (s) => s.tool)))()
 
 interface HandleOf extends Struct.Lambda {
-  <S extends Table[Verb]>(spec: S): ReturnType<S["handle"]>
+  <S extends Table[Verb]>(served: S): ReturnType<S["handle"]>
   readonly "~lambda.out": this["~lambda.in"] extends { readonly handle: (...args: never) => infer H } ? H : never
 }
 

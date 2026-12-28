@@ -112,6 +112,16 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
       ])
     }))
 
+  it.effect("says nothing of the rules it asks for itself, under any engine", () =>
+    Effect.gen(function*() {
+      const m = read(docs[9] ?? "")
+      for (const engine of ["layered", "manual"]) {
+        const { scene } = yield* draw({ ...m, layout: Struct.assign(m.layout ?? {}, { engine }) })
+        // One of its own would be said at `/layout`, one of the author's under `/layout/rules`.
+        expect(Array.filter(scene.layout, (p) => String.startsWith("/layout")(p.at))).toEqual([])
+      }
+    }))
+
   it.effect("fits four lanes of real words in 390 px, each lane as narrow as its words allow, every word kept", () =>
     Effect.gen(function*() {
       // RFC 2026's path to publication, the author's revision a branch back: four lanes scrolled at 390.

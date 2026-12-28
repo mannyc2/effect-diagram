@@ -17,7 +17,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import * as Json from "../../core/src/internal/run/prefix.ts"
+import * as Json from "../../doc/src/internal/formats/prefix.ts"
 import { example, type Model, Model as ToyModel, options, Toy } from "./toy.ts"
 
 /** Units a slow drawing counts before its scene: several slices. */
@@ -111,7 +111,7 @@ describe("the JSON reader prefixes reads with", () => {
       const text = yield* write(example)
       const read = Json.reader(parse)
       const answers = Array.flatMap(Array.fromIterable(text), (c) => read(c))
-      expect(answers.at(-1)).toEqual({ value: example, problems: [] })
+      expect(answers.at(-1)).toEqual({ value: example, open: 0, problems: [] })
       expect(
         new Set(
           yield* Effect.forEach(answers, (a) => Effect.map(write(a.value), (w) => `${w} ${a.problems.length}`), {
@@ -132,6 +132,22 @@ describe("the JSON reader prefixes reads with", () => {
       []
     ])
   })
+
+  it("gives a text still open by its whole lines, in a list too, and says how much is open", () => {
+    const opens = (text: string) => Array.map(Json.reader(parse)(text), (r) => [r.value, r.open])
+    // The text and the object round it; and a list between the two.
+    expect(opens("{\"title\":\"one\\ntwo")).toEqual([[{ title: "one\n" }, 2]])
+    expect(opens("{\"tags\":[\"one\\ntw")).toEqual([[{ tags: ["one\n"] }, 3]])
+    // No line has ended: none written yet, a backslash and then an n, and a key's.
+    expect(opens("{\"title\":\"one")).toEqual([[{}, 1]])
+    expect(opens("{\"title\":\"one\\\\ntwo")).toEqual([[{}, 1]])
+    expect(opens("{\"one\\ntwo")).toEqual([[{}, 1]])
+  })
+
+  it("reads the first object in the text, and nothing that is in none", () => {
+    expect(reads("[{\"a\":1}", ",{\"a\":2}]")).toEqual([[[{ a: 1 }, ["omitted warning"]]], []])
+    expect(reads("[1, 2]", " \"one\"", " 3")).toEqual([[], [], []])
+  })
 })
 
 describe("Diagram.prefixes", () => {
@@ -149,5 +165,12 @@ describe("Diagram.prefixes", () => {
       const streamed = yield* Stream.runCollect(Diagram.prefixes(Toy)(Stream.fromIterable(chunks)))
       expect(streamed.at(-1)).toEqual(yield* Diagram.drawUnknown(Toy, example))
       expect(Result.isSuccess(Diagram.check(Toy, example))).toBe(true)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("draws a text still being written as far as its last whole line", () =>
+    Effect.gen(function*() {
+      const drawn = yield* Stream.runCollect(Diagram.prefixes(Toy)(Stream.make("{\"title\":\"One\\nTwo\\nThr")))
+      expect(Array.map(drawn, ({ model }) => model.title)).toEqual(["One\nTwo\n"])
+      expect(drawn[0]?.problems[0]).toMatchObject({ code: "omitted", severity: "warning" })
     }).pipe(Effect.provide(Testing.fixedText())))
 })

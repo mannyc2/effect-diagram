@@ -8,6 +8,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as EcosystemLaws from "effect-diagram/testing/Ecosystem"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -49,6 +50,17 @@ const WrongSeverity = Diagram.make(Model, {
   ...raisesUnlisted,
   name: "toy-wrong-severity",
   codes: [...(options.codes ?? []), { code: "toy/unlisted", severity: "warning", summary: "A code of no list." }]
+})
+
+/** The same drawing, which warns of a node's lost reference: only a layout rule's name is told so. */
+const WarnsOfANode = Diagram.make(Model, {
+  ...options,
+  name: "toy-warns-of-a-node",
+  drawing: (model, context) =>
+    Effect.map(drawing(model, context), (scene) => {
+      const lost = { code: "dangling-ref", severity: "warning", at: "/nodes/draft", message: "names no part" } as const
+      return { ...scene, layout: [...scene.layout, lost] }
+    })
 })
 
 /** fitSound's mutant: the drawing leaves the notes out without a word. */
@@ -198,6 +210,8 @@ describe("each law fails on a planted mutation", () => {
       const wrong = yield* Effect.flip(Testing.drawTotal(WrongSeverity))
       yield* fails(wrong)
       expect(wrong.message).toContain("is at info, not its code's warning")
+      const node = yield* Effect.flip(Testing.drawTotal(WarnsOfANode))
+      expect(node.message).toContain("dangling-ref at /nodes/draft is at warning, not its code's error")
       yield* Testing.drawTotal(ListsIt)
     }).pipe(Effect.provide(Testing.fixedText())))
 
@@ -259,5 +273,47 @@ describe("a law that checks nothing fails", () => {
       const result = yield* Effect.flip(Testing.drawTotal(Diagram.make(Model, options), { models: [], runs: 0 }))
       yield* fails(result)
       expect(result.message).toContain("checked nothing")
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("layoutHonest fails when no model it drew has two parts to give a rule; a model given is its caller's", () =>
+    Effect.gen(function*() {
+      const alone: Model = { nodes: [{ id: "alone" }], edges: [] }
+      const Alone = Diagram.make(Model, { ...options, guide: { ...options.guide, example: alone } })
+      const result = yield* Effect.flip(Testing.layoutHonest(Alone, { runs: 0 }))
+      expect(result.message).toContain("checked nothing: no model it drew has a rule, or two parts in one frame")
+      yield* Testing.layoutHonest(Alone, { models: [alone] })
+      // The toy's own example has two nodes in one group, which is enough to ask.
+      yield* Testing.layoutHonest(Diagram.make(Model, options), { runs: 0 })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("layoutHonest holds for a type whose parts have no ids, once a model has two of them", () =>
+    Effect.gen(function*() {
+      const Rows = Schema.Struct({
+        rows: Part.collection(Schema.Struct({ name: Schema.String }), { role: "node", label: "name" })
+      })
+      const listing = (...names: ReadonlyArray<string>) =>
+        Diagram.make(Rows, {
+          name: "listing",
+          drawing: () => Effect.succeed({ ...Scene.empty(100, 100), type: "listing", title: "Rows" }),
+          guide: { use: "Rows.", avoid: "Else.", example: { rows: Array.map(names, (name) => ({ name })) } }
+        })
+      yield* Testing.layoutHonest(listing("one", "two"), { runs: 0 })
+      const result = yield* Effect.flip(Testing.layoutHonest(listing("one"), { runs: 0 }))
+      expect(result.message).toContain("checked nothing")
+      // Of the 50 it draws by itself some have two rows.
+      yield* Testing.layoutHonest(listing("one"))
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("reducedCuts fails on a drawing that no edit changes, and needs the guide example alone to see one", () =>
+    Effect.gen(function*() {
+      const Still = Diagram.make(Model, {
+        ...options,
+        name: "toy-still",
+        drawing: (_model, context) => drawing(example, context)
+      })
+      const result = yield* Effect.flip(Testing.reducedCuts(Still, { runs: 5 }))
+      expect(result.message).toBe("checked nothing: no edit changed a drawing, so nothing could slide")
+      // Without its first node, "draft", the toy's example loses that box: an edit that shows, with none drawn.
+      yield* Testing.reducedCuts(Diagram.make(Model, options), { runs: 0 })
     }).pipe(Effect.provide(Testing.fixedText())))
 })

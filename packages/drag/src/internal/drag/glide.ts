@@ -56,7 +56,7 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
 /** The vary shown whose held part goes where its numbers put it: none where the part floats, drawn at the pointer. */
 const heldVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
   const a = m.shown.active
-  return a._tag === "Vary" && !m.shown.floating ? a.vary : undefined
+  return a._tag === "Vary" && !m.shown.mods.floating ? a : undefined
 }
 
 /**
@@ -93,7 +93,7 @@ export const glideHeld = <M, A>(m: Memory<M, A>, d: number, from: Point = heldAt
  */
 export const heldGlides = <M, A>(m: Memory<M, A>): boolean => {
   const a = m.shown.active
-  if (a._tag === "Vary" && a.vary.aim !== undefined) return true
+  if (a._tag === "Vary" && a.aim !== undefined) return true
   const v = heldVary(m)
   return v?.drawn !== undefined && hyp(v.drawn, missedAt(m, v) ?? heldAt(m)) > 0
 }
@@ -104,10 +104,9 @@ export const heldGlides = <M, A>(m: Memory<M, A>): boolean => {
  */
 const restVary = <M, A>(m: Memory<M, A>, paid: number): void => {
   const a = m.shown.active
-  const aim = a._tag === "Vary" ? a.vary.aim : undefined
-  if (a._tag !== "Vary" || aim === undefined) return
-  const q = paceTo(m, a.vary, aim, paid)
-  showNumbers(a.vary, q, sameNumbers(a.vary, q, aim) ? undefined : aim, heldAt(m))
+  if (a._tag !== "Vary" || a.aim === undefined) return
+  const q = paceTo(m, a, a.aim, paid)
+  showNumbers(a, q, sameNumbers(a, q, a.aim) ? undefined : a.aim, heldAt(m))
 }
 
 /**
@@ -127,9 +126,11 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
 
 /** Whether a floating part snaps to its place in the state shown: its grabbed point, where held, within the radius. */
 export const snappedOf = <M, A>(m: Memory<M, A>, s: Shown<M, A>): boolean => {
-  if (s.snap === undefined) return false
+  const { snap } = s.mods
+  if (snap === undefined) return false
   const leaf = activeLeaf(s.active)
-  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined && hyp(leaf.geom.eff, heldAt(m)) <= s.snap
+  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined &&
+    hyp(leaf.geom.eff, heldAt(m)) <= snap * m.feel.scale
 }
 
 const sameFar = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
@@ -248,9 +249,8 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
  * next solve; any other lets go of it and of the numbers it was on its way to, its next solve a switch's first.
  */
 const heldWhere = <M, A>(m: Memory<M, A>): void => {
-  const a = m.shown.active
   for (const v of m.varies.values()) {
-    if (a._tag === "Vary" && a.vary === v) v.at = heldAt(m)
+    if (v === m.shown.active) v.at = heldAt(m)
     else {
       v.at = undefined
       v.aim = undefined

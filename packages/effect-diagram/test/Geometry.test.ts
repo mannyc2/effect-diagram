@@ -1,7 +1,8 @@
 /**
  * Geometry: the plain primitives every package that draws shares. Maps undone only when they can be (a NaN map is not),
  * path data read with relative commands, its reads kept but bounded, ends' tangents that walk back past a handle on
- * the endpoint, ends drawn back with their handles, and the scene's line ends drawn on them.
+ * the endpoint, ends drawn back with their handles, the scene's line ends drawn on them, and a halving search that ends
+ * on a number that holds.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Geometry from "effect-diagram/Geometry"
@@ -141,6 +142,22 @@ describe("Geometry paths", () => {
   })
 })
 
+describe("Geometry numbers", () => {
+  it("halves to the farthest number that still holds, toward either side", () => {
+    const edge = Math.SQRT1_2
+    const up = Geometry.farthest(0, 2, (at) => at <= edge, 20)
+    expect(up).toBeLessThanOrEqual(edge)
+    expect(edge - up).toBeLessThanOrEqual(2 / 2 ** 20)
+    const down = Geometry.farthest(2, 0, (at) => at >= edge, 20)
+    expect(down).toBeGreaterThanOrEqual(edge)
+    expect(down - edge).toBeLessThanOrEqual(2 / 2 ** 20)
+    // One halving asks for the middle and keeps it only if it holds; none asks for nothing.
+    expect(Geometry.farthest(0, 2, (at) => at <= 1, 1)).toBe(1)
+    expect(Geometry.farthest(0, 2, (at) => at < 1, 1)).toBe(0)
+    expect(Geometry.farthest(0, 2, () => true, 0)).toBe(0)
+  })
+})
+
 describe("Geometry boxes, rays and markers", () => {
   it("unions finite boxes, grows them and tests overlap", () => {
     const a = { x: 0, y: 0, width: 2, height: 2 }
@@ -158,6 +175,20 @@ describe("Geometry boxes, rays and markers", () => {
     expect(Geometry.boxOfFlat([0, 0, NaN, 1, 2, 2])).toEqual({ x: 0, y: 0, width: 2, height: 2 })
     expect(boxOfAll([{ points: [0, 0, NaN, 1] }, { points: [2, 2] }])).toEqual({ x: NaN, y: 0, width: NaN, height: 2 })
     expect(boxOfAll([])).toEqual({ x: NaN, y: NaN, width: NaN, height: NaN })
+  })
+
+  it("holds a point, or a box whole: on its edges too, and past them by no more than the slack", () => {
+    const b = { x: 0, y: 0, width: 4, height: 2 }
+    expect(Geometry.contains(b, { x: 4, y: 2 })).toBe(true)
+    expect(Geometry.contains(b, { x: 4.5, y: 1 })).toBe(false)
+    expect(Geometry.contains(b, { x: 4.5, y: 1 }, 0.5)).toBe(true)
+    expect(Geometry.contains(b, { x: 1, y: NaN })).toBe(false)
+    expect(Geometry.contains(b, b)).toBe(true)
+    // Each side is asked: a box that starts inside may end outside, across or down, and one round `b` is not in it.
+    expect(Geometry.contains(b, { x: 1, y: 1, width: 3.5, height: 1 })).toBe(false)
+    expect(Geometry.contains(b, { x: 1, y: 1, width: 3, height: 1.5 })).toBe(false)
+    expect(Geometry.contains(b, { x: 1, y: 1, width: 3.5, height: 1.5 }, 0.5)).toBe(true)
+    expect(Geometry.contains(b, { x: -1, y: -1, width: 9, height: 9 })).toBe(false)
   })
 
   it("casts a ray at rings: the nearest crossing ahead, Infinity for none", () => {

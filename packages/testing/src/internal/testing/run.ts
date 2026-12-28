@@ -10,10 +10,10 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
+import * as Layout from "@effect-diagram/layout/Layout"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -23,11 +23,15 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Schema from "effect/Schema"
-import { arbitrary, LawError, type LawOptions } from "../../testing/models.ts"
-import { isTooLarge, isWideEvent } from "./tags.ts"
+import * as String from "effect/String"
+import { arbitrary, type CheckOptions, LawError, type ModelOptions } from "../../testing/models.ts"
+import { isWideEvent } from "./tags.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
-export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
+export const given = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options: ModelOptions | undefined
+): ReadonlyArray<M> => {
   if (options?.models !== undefined) return Array.map(options.models, (m) => Diagram.salvage(diagram, m).model)
   const example = diagram.guide.example
   return Schema.is(diagram.schema)(example) ? [example] : []
@@ -39,7 +43,7 @@ export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions 
  */
 export const samples = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  options: LawOptions | undefined
+  options: ModelOptions | undefined
 ): Effect.Effect<ReadonlyArray<M>, Arbitrary.SampleError> => {
   const first = given(diagram, options)
   if (options?.models !== undefined) return Effect.succeed(first)
@@ -73,9 +77,19 @@ export const outcome = (law: string, broke: string | undefined, counterexample?:
 export const failed = (law: string, counterexample: unknown, message: string): Effect.Effect<never, LawError> =>
   Effect.fail(new LawError({ law, message, counterexample }))
 
-/** A law of plain checks: it fails with the first of `checks` that does not hold. */
-export const checklist = (law: string, checks: ReadonlyArray<readonly [string, boolean]>) =>
-  outcome(law, Option.getOrUndefined(Array.findFirst(checks, ([, ok]) => !ok))?.[0])
+/** What a law claims, whether that holds, and what was found where that says more than the claim. */
+export type Claim = readonly [claim: string, holds: boolean, found?: string]
+
+/** The first of `claims` that does not hold, and what was found in its place. */
+export const refuted = (claims: ReadonlyArray<Claim>): Option.Option<string> =>
+  Option.map(
+    Array.findFirst(claims, ([, holds]) => !holds),
+    ([claim, , found]) => `does not hold: ${claim}${found === undefined ? "" : ` (${found})`}`
+  )
+
+/** A law of plain claims: it fails with the first that does not hold. */
+export const checklist = (law: string, claims: ReadonlyArray<Claim>) =>
+  outcome(law, Option.getOrUndefined(refuted(claims)))
 
 const isLawError = /*#__PURE__*/ Schema.is(LawError)
 
@@ -113,15 +127,32 @@ export const countedBy = <K extends string, R>(
     const tally: Tally<K> = Record.map(whys, () => 0)
     return Effect.andThen(
       run(tally),
-      Effect.suspend(() =>
-        checklist(law, Array.map(Record.keys(whys), (k) => [`checked nothing: ${whys[k]}`, tally[k] > 0]))
-      )
+      Effect.suspend(() => {
+        const none = Array.findFirst(Record.keys(whys), (k) => tally[k] === 0)
+        return outcome(law, Option.getOrUndefined(Option.map(none, (k) => `checked nothing: ${whys[k]}`)))
+      })
     )
   })
 
 /** A law that counts the cases it reaches (`tally.checked`): one that reached none checked nothing, saying `why`. */
 export const counted = <R>(law: string, why: string, run: (tally: Tally) => Effect.Effect<void, LawError, R>) =>
   countedBy(law, { checked: why }, run)
+
+/**
+ * As `counted`, for a law over a type's models that needs more of a model than that it draws: two parts to give a rule,
+ * an edit that shows. It answers for the models it draws itself. Those given, or named by a replay, are its caller's,
+ * and a type with no collection has no parts to ask for.
+ */
+export const countedOver = <M, E, R>(
+  law: string,
+  diagram: Diagram.Diagram<M, E>,
+  options: ModelOptions | undefined,
+  why: string,
+  run: (tally: Tally) => Effect.Effect<void, LawError, R>
+): Effect.Effect<void, LawError, R> =>
+  options?.models === undefined && options?.replay === undefined && diagram.collections.length > 0
+    ? counted(law, why, run)
+    : Effect.suspend(() => run({ checked: 0 }))
 
 /** A thrown value in one line. */
 export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : globalThis.String(e))
@@ -148,10 +179,8 @@ const told = <R>(
   check: Effect.Effect<boolean, Broken, R>
 ): Effect.Effect<boolean, Broken, R> =>
   Effect.withFiber((fiber) => {
-    const sink = fiber.getRef(Observe.Current)
-    if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return check
-    const clock = fiber.getRef(Clock.Clock)
-    const start = clock.currentTimeNanosUnsafe()
+    const sink = Observe.boundIn(fiber, Observe.WIDE)
+    if (sink === undefined) return check
     const named = type ?? fiber.getRef(References.TracerSpanAnnotations)["type"]
     let draws = 0
     const counter: Observe.Sink = {
@@ -160,22 +189,25 @@ const told = <R>(
         if (isWideEvent(event) && event.unit === "draw") draws += 1
       }
     }
-    return Effect.onExit(Effect.provideService(check, Observe.Current, Observe.tee([sink, counter])), (exit) => {
-      const ms = Number(clock.currentTimeNanosUnsafe() - start) / 1_000_000
-      const why = Exit.isSuccess(exit) ? undefined : Option.match(Cause.findErrorOption(exit.cause), {
-        onNone: () => Cause.pretty(exit.cause),
-        onSome: (broke) => broke.message
-      })
-      const fields = () => ({
-        law,
-        ...(Predicate.isString(named) && { type: named }),
-        seed,
-        run,
-        draws,
-        ...(why !== undefined && { message: why })
-      })
-      return Observe.wide("law/model", fields, { ms, ok: why === undefined })
-    })
+    return Observe.told(
+      Effect.provideService(check, Observe.Current, Observe.tee([sink, counter])),
+      sink,
+      (exit, ms) => {
+        const why = Exit.isSuccess(exit) ? undefined : Option.match(Cause.findErrorOption(exit.cause), {
+          onNone: () => Cause.pretty(exit.cause),
+          onSome: (broke) => broke.message
+        })
+        const fields = {
+          law,
+          ...(Predicate.isString(named) && { type: named }),
+          seed,
+          run,
+          draws,
+          ...(why !== undefined && { message: why })
+        }
+        return { _tag: "WideEvent", unit: "law/model", ms, ok: why === undefined, fields }
+      }
+    )
   })
 
 const { $is: isResult } = /*#__PURE__*/ Data.taggedEnum<Arbitrary.CheckResult<unknown, Broken>>()
@@ -200,7 +232,7 @@ export const check = <A, R>(
   models: Arbitrary.Arbitrary<A> | undefined,
   first: ReadonlyArray<A>,
   holds: Holds<A, R>,
-  options: LawOptions | undefined,
+  options: CheckOptions | undefined,
   type?: string
 ): Effect.Effect<void, LawError, R> => {
   const { replay, runs = 50, seed = 1 } = options ?? {}
@@ -225,9 +257,10 @@ export const check = <A, R>(
       )
     }
     if (models === undefined || (runs <= 0 && replay === undefined)) {
-      return yield* checklist(law, [
-        ["checked nothing: no model was given or decoded, and none was drawn", first.length > 0]
-      ])
+      return yield* outcome(
+        law,
+        first.length > 0 ? undefined : "checked nothing: no model was given or decoded, and none was drawn"
+      )
     }
     const result = yield* Arbitrary.checkEffect(models, property, {
       runs,
@@ -248,14 +281,14 @@ export const check = <A, R>(
 }
 
 /**
- * A law over a type's models: those given (`LawOptions.models`), salvaged; else its guide example, then the models
+ * A law over a type's models: those given (`ModelOptions.models`), salvaged; else its guide example, then the models
  * `arbitrary` draws.
  */
 export const overModels = <M, E, R>(
   law: string,
   diagram: Diagram.Diagram<M, E>,
   holds: Holds<M, R>,
-  options: LawOptions | undefined
+  options: ModelOptions | undefined
 ): Effect.Effect<void, LawError, R> =>
   check(
     law,
@@ -276,7 +309,7 @@ export const overModelsWith = <M, E, A, R>(
   extra: Arbitrary.Arbitrary<A>,
   first: A,
   holds: Holds<readonly [M, A], R>,
-  options: LawOptions | undefined
+  options: ModelOptions | undefined
 ): Effect.Effect<void, LawError, R> =>
   check<readonly [M, A], R>(
     law,
@@ -289,20 +322,22 @@ export const overModelsWith = <M, E, A, R>(
 
 /** A failure's problems in one line. */
 export const explain = (e: Problem.DiagramError): string =>
-  isTooLarge(e.reason)
-    ? `${e.reason.actual} ${e.reason.limit}, past ${e.reason.max}`
-    : Array.join(Array.map(e.reason.problems, (p) => `${p.code} at ${p.at || "/"}: ${p.message}`), "; ")
+  Array.join(Array.map(e.problems, (p) => `${p.code} at ${p.at || "/"}: ${p.message}`), "; ")
 
 /** What a door reports for a drawing that threw. */
 export const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
+/** A name in a layout rule that is no part, where the rule is kept for the others it names: the drawing lacks nothing. */
+const ruleName = (p: Problem.Problem) =>
+  p.code === "dangling-ref" && p.severity === "warning" && String.startsWith(p.at, Layout.RULES)
 const allowed = (p: Problem.Problem, writing: boolean) =>
-  threw(p) || (writing && p.code === "unsupported" && p.severity === "error")
+  threw(p) || ruleName(p) || (writing && p.code === "unsupported" && p.severity === "error")
 
 /**
  * The first problem whose code is neither one of the built-in codes nor one the type declares in its `codes`, or that
  * comes at another severity than its code's row: a type raises only codes the docs, the agent guide and `guide` can
- * list, each at its row's severity. Exempts only the two declared refusals that carry a warning code at `error`:
- * `unsupported` from a write refusal (`writing: true`, e.g. `Mermaid.write`) and `omitted` from a drawing that threw.
+ * list, each at its row's severity. Exempts only the two declared refusals that carry a warning code at `error`,
+ * `unsupported` from a write refusal (`writing: true`, e.g. `Mermaid.write`) and `omitted` from a drawing that threw,
+ * and `dangling-ref` at `warning` for a layout rule's name (`ruleName`).
  */
 export const undeclared = <M, E>(diagram: Diagram.Diagram<M, E>) => {
   const rows = new Map(Array.map([...Problem.codes, ...diagram.codes], (c) => [c.code, c.severity] as const))

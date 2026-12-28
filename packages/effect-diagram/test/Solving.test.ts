@@ -8,6 +8,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
 import * as Solver from "effect-diagram/Solver"
+import { ClassDiagram } from "effect-diagram/types/class"
 import * as Flowchart from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -173,5 +174,26 @@ describe("Solving", () => {
       yield* Diagram.draw(Flowchart.Flowchart, largeModel).pipe(Effect.provide([Layers.headless, hybrid]))
       expect(seen.length).toBeGreaterThan(0)
       expect(Array.every(seen, (r) => r.nodes.length > 40)).toBe(true)
+    }))
+
+  it.effect("says a rule of the author's that a solver could not meet, and none the library asks for itself", () =>
+    Effect.gen(function*() {
+      // A stacked form asks for an Order along the flow and an Align of its own. A request carries neither, nor the
+      // author's Align, so the solver behind the route meets none of the three.
+      const seen: Array<Solver.LayoutRequest> = []
+      const hybrid = Layout.route([{ when: (r) => r.kind === "layered", layer: spying(seen) }], Layout.layerBuiltins)
+      const said = (rules: ReadonlyArray<Layout.Rule>) =>
+        Effect.gen(function*() {
+          const { scene } = yield* Diagram.draw(ClassDiagram, {
+            classes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+            relations: [{ from: "a", to: "b" }, { from: "a", to: "c" }],
+            layout: { forms: ["stacked"], rules }
+          })
+          expect(scene.fit.form).toBe("stacked")
+          return Array.map(scene.layout, (p) => [p.code, p.at])
+        }).pipe(Effect.provide([Layers.headless, hybrid]))
+      expect(yield* said([])).toEqual([])
+      expect(yield* said([{ _tag: "Align", targets: ["b", "c"], axis: "y" }])).toEqual([["unmet", "/layout/rules/0"]])
+      expect(seen.length).toBeGreaterThan(0)
     }))
 })

@@ -10,6 +10,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -56,7 +57,10 @@ export const Problem = /*#__PURE__*/ Schema.Struct({
   severity: Severity,
   at: Schema.String,
   message: Schema.String,
-  /** What would fit: a JSON Schema fragment, an engine name, a width; for `scrolls`, `{ room, needs, overflow }` px. */
+  /**
+   * What would fit: a JSON Schema fragment, the choices there are, the ids nearest a name that is none (twenty at most),
+   * an engine name, a width; for `scrolls`, `{ room, needs, overflow }` px.
+   */
   expected: /*#__PURE__*/ Schema.optionalKey(Schema.Json),
   fix: /*#__PURE__*/ Schema.optionalKey(PatchSchema.Patch),
   /** Where in source text, when the model came from text. */
@@ -241,4 +245,18 @@ export class DiagramError extends /*#__PURE__*/ Schema.TaggedError<
   override get message(): string {
     return this.reason.message
   }
+  /** What went wrong as problems, whatever the reason: those found, or the one that says which limit was passed. */
+  get problems(): Array.NonEmptyReadonlyArray<Problem> {
+    const { reason } = this
+    return isTooLarge(reason) ? [make("too-large", "", reason.message, { expected: reason.max })] : reason.problems
+  }
+}
+
+/** Whether a failure's reason is a limit passed, rather than problems found. */
+const isTooLarge = /*#__PURE__*/ Data.taggedEnum<DiagramError["reason"]>().$is("TooLarge")
+
+/** The failure that says `problems` (`Invalid`), its reason the first of them first. */
+export const invalid = (problems: ReadonlyArray<Problem>): DiagramError => {
+  const [first = make("wrong-value", "", "it does not read"), ...rest] = problems
+  return new DiagramError({ reason: new Invalid({ problems: [first, ...rest] }) })
 }

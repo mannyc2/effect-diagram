@@ -16,7 +16,6 @@
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import { isShape } from "../svg/tags.ts"
 
 /** The scene without its marks drawn at no opacity; the same scene when it has none. */
 const dropUnseen = (scene: Scene.Scene): Scene.Scene => {
@@ -55,7 +54,9 @@ const mapped = (outline: Scene.Outline, m: Matrix): Scene.Outline => ({
 /** A mark whose line keeps its width drawn so that resvg draws it so, in a scene drawn `fit` times its size. */
 const bakeMark = (scene: Scene.Scene, alone: Scene.Scene, m: Scene.Mark): Scene.Mark => {
   const paint = m.paint
-  if (paint?.strokeScaling !== "fixed" || paint.stroke === undefined || !isShape(m) || m.clip !== undefined) return m
+  if (paint?.strokeScaling !== "fixed" || paint.stroke === undefined || !Scene.isShape(m) || m.clip !== undefined) {
+    return m
+  }
   const fit = scene.fit.scale
   const world = Scene.worldTransform(scene, m)
   const even = evenScale(world)

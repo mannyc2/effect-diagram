@@ -13,8 +13,8 @@ import * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
-import type * as Layout from "@effect-diagram/layout/Layout"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
@@ -24,7 +24,6 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
-import { isPin, isText } from "./internal/kits/tags.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import type { DrawAttempt, Form, Need } from "./internal/run/diagramTypes.ts"
 import { metered, meterIn, rested } from "./internal/run/meter.ts"
@@ -49,7 +48,7 @@ export interface Options {
 const smallest = (scene: Scene.Scene): number => {
   let small: number | undefined
   for (const m of scene.marks) {
-    if (isText(m) && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
+    if (Scene.isText(m) && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
   }
   return small ?? 0
 }
@@ -124,35 +123,6 @@ interface Rung<M> {
   readonly turn: boolean
 }
 
-/** A problem's paths with each rule index moved back to the rule's place before some were left out. */
-type Remap = (problems: ReadonlyArray<Problem.Problem>) => ReadonlyArray<Problem.Problem>
-
-/**
- * The rules a form draws with (a `Pin` for another form left out), and the remap that moves each kept rule's index
- * in a problem's path back to its place among all the rules.
- */
-const formRules = (rules: ReadonlyArray<Layout.Rule>, formName: string) => {
-  const reads = (r: Layout.Rule) => !isPin(r) || !r.form || r.form === formName
-  const from = Array.flatMap(rules, (r, i) => (reads(r) ? [i] : []))
-  const remapPath = (p: string): string =>
-    // pattern-exception: PAT-04 — a moved rule's index in a problem's path (no Effect form: String.replace takes no replacer function)
-    // oxlint-disable-next-line effecttsgo/prefer-effect-string
-    p.replace(/^\/layout\/rules\/(\d+)(?=\/|$)/, (m, i) => {
-      const orig = from[Number(i)]
-      return orig === undefined ? m : `/layout/rules/${orig}`
-    })
-  const remap: Remap = (ps) =>
-    from.length === rules.length
-      ? ps
-      : Array.map(ps, (p) => ({
-        ...p,
-        at: remapPath(p.at),
-        ...(p.related && { related: Array.map(p.related, remapPath) }),
-        ...(p.fix && { fix: Array.map(p.fix, (op) => ({ ...op, path: remapPath(op.path) })) })
-      }))
-  return { kept: Array.filter(rules, reads), remap }
-}
-
 /**
  * The settings an attempt draws with: the author's, with each key the form wants and the author left out (or, turned,
  * the direction) added, each a change; the rules for the form; and tighter spacing on a tight rung. Says the keys the
@@ -171,8 +141,7 @@ const settingsFor = <M>(authored: Layout.Settings, wanted: Layout.Settings, { fo
       changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value: Patch.toJson(value) })
     } else if (!Patch.same(mine, value)) blocked.push(key)
   }
-  const { kept, remap } = formRules([...(authored.rules ?? []), ...(wanted.rules ?? [])], form.name)
-  settings["rules"] = kept
+  settings["rules"] = [...Layout.asked(authored.rules ?? [], form.name), ...(wanted.rules ?? [])]
   if (tight) {
     const spacing = tighterOf(wanted.spacing)
     settings["spacing"] = spacing
@@ -182,7 +151,7 @@ const settingsFor = <M>(authored: Layout.Settings, wanted: Layout.Settings, { fo
     )
     changes[i] = { op: "add", path: "/layout/spacing", value: spacing }
   }
-  return { settings, changes, remap, blocked }
+  return { settings, changes, blocked }
 }
 
 /** What one attempt draws: its rung, the settings and changes it draws with, and the model. */
@@ -294,9 +263,8 @@ const say = <M>(
   drawn: number,
   scale = 1,
   changes: Patch.Patch = []
-): void => {
-  if (sink === undefined || (sink.mask & Observe.PASS) === 0) return
-  sink.emit({
+): void =>
+  Observe.taking(sink, Observe.PASS)?.emit({
     _tag: "FitRung",
     rung: k,
     form: rung.form.name,
@@ -305,15 +273,15 @@ const say = <M>(
     ...(scale === 1 ? {} : { scale }),
     ...(changes.length === 0 ? {} : { patch: patchOf(changes) })
   })
-}
 
 /**
  * Says whether an attempt laid out starts from the last drawing (`CacheOp` of `fit/previous`: a hit when it drew it),
  * when there is one and the sink takes `CACHE`.
  */
 const sayPrevious = <M>({ options, sink }: Ladder<M>, { name, previous }: Attempt<M>): void => {
-  if (sink === undefined || (sink.mask & Observe.CACHE) === 0 || options.previous === undefined) return
-  sink.emit({ _tag: "CacheOp", cache: "fit/previous", op: previous === undefined ? "miss" : "hit", key: name })
+  if (options.previous === undefined) return
+  const op = previous === undefined ? "miss" : "hit"
+  Observe.taking(sink, Observe.CACHE)?.emit({ _tag: "CacheOp", cache: "fit/previous", op, key: name })
 }
 
 /**
@@ -343,7 +311,7 @@ const fitted = <M>(
   scale: number,
   lost: ReadonlyArray<Problem.Problem>
 ): Scene.Scene => {
-  const { name, patch, remap, rung } = at
+  const { name, patch, rung } = at
   const message = `drawn in the ${name} form to fit ${ladder.width} px`
   const changed = [...(rung.index > 0 || rung.turn ? [{ op: "form", path: "/layout" }] : []), ...(patch ?? [])]
   const moved = Array.map(changed, (op): Problem.Problem => {
@@ -354,7 +322,6 @@ const fitted = <M>(
   say(ladder, at, "chosen", scene.width, scale, changes)
   return {
     ...scene,
-    layout: remap(scene.layout),
     fit: {
       form: rung.form.name,
       tried: ladder.tried,
@@ -363,7 +330,7 @@ const fitted = <M>(
       scale,
       smallestText: smallest(scene) * scale,
       changes,
-      problems: [...moved, ...lost, ...remap(scene.fit.problems)]
+      problems: [...moved, ...lost, ...scene.fit.problems]
     }
   }
 }
@@ -371,14 +338,14 @@ const fitted = <M>(
 /** Attempt `k` of the ladder: what its rung draws with, the authored keys it wanted otherwise kept in `blocked`. */
 const attemptAt = <M>(ladder: Ladder<M>, rung: Rung<M>, k: number): Attempt<M> => {
   const { model, options, width } = ladder
-  const { blocked, changes, remap, settings } = settingsFor(ladder.authored, ladder.wants(rung.form), rung)
+  const { blocked, changes, settings } = settingsFor(ladder.authored, ladder.wants(rung.form), rung)
   for (const key of blocked) ladder.blocked.add(key)
   const previous = previousFor(options, rung, changes)
   const patch = width === undefined ? undefined : rung.form.restate?.(model, width)
   if (patch) changes.push(...patch)
   const drawn = patch?.length ? restated(model, patch) : model
   const name = rung.form.name + (rung.tight ? " (tight)" : "") + (rung.turn ? " (turned)" : "")
-  return { k, rung, name, settings, changes, remap, patch, drawn, previous }
+  return { k, rung, name, settings, changes, patch, drawn, previous }
 }
 
 /**

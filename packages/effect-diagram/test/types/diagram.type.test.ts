@@ -63,6 +63,38 @@ describe("draw is a dual, never curried twice (D3)", () => {
     expectTypeOf(Diagram.check(Flowchart, raw)).toEqualTypeOf(Flowchart.pipe(Diagram.check(raw)))
     expect(curried).toBeTypeOf("function")
   })
+
+  it("takes a model whose type says nothing, as JSON.parse gives it, and gives the diagram's own", () => {
+    const untyped = () => {
+      const parsed = JSON.parse("{}")
+      expectTypeOf(Diagram.draw(Flowchart, parsed)).toEqualTypeOf(Diagram.draw(Flowchart, model))
+      expectTypeOf(Diagram.drawTotal(Flowchart, parsed)).toEqualTypeOf(Diagram.drawTotal(Flowchart, model))
+      expectTypeOf(Diagram.drawUnknown(Flowchart, {})).toEqualTypeOf(Diagram.drawUnknown(Flowchart, raw))
+      expectTypeOf(Diagram.check(Flowchart, {})).toEqualTypeOf(Diagram.check(Flowchart, raw))
+      expectTypeOf(Diagram.problems(Flowchart, {})).toEqualTypeOf(Diagram.problems(Flowchart, raw))
+      expectTypeOf(Diagram.salvage(Flowchart, {})).toEqualTypeOf(Diagram.salvage(Flowchart, raw))
+    }
+    expect(untyped).toBeTypeOf("function")
+  })
+
+  it("takes such a model with options and the diagram last too, as 3.0 did", () => {
+    const untyped = () => {
+      const parsed = JSON.parse("{}")
+      const budget = { maxParts: 9 }
+      expectTypeOf(Flowchart.pipe(Diagram.draw(parsed, { width: 400 }))).toEqualTypeOf<
+        Effect.Effect<Diagram.Drawn<typeof parsed>, Diagram.DrawError | Solver.LayoutError, Text.TextMetrics>
+      >()
+      expectTypeOf(Flowchart.pipe(Diagram.drawTotal(parsed, { width: 400 }))).toEqualTypeOf<
+        Effect.Effect<Diagram.Drawn<typeof parsed>, never, Text.TextMetrics>
+      >()
+      expectTypeOf(Flowchart.pipe(Diagram.drawUnknown(parsed, { width: 400 })))
+        .toEqualTypeOf(Diagram.drawUnknown(Flowchart, raw))
+      expectTypeOf(Flowchart.pipe(Diagram.check(parsed, { budget }))).toEqualTypeOf(Diagram.check(Flowchart, raw))
+      expectTypeOf(Flowchart.pipe(Diagram.problems(parsed, { budget }))).toEqualTypeOf(Diagram.problems(Flowchart, raw))
+      expectTypeOf(Flowchart.pipe(Diagram.salvage(parsed, { budget }))).toEqualTypeOf(Diagram.salvage(Flowchart, raw))
+    }
+    expect(untyped).toBeTypeOf("function")
+  })
 })
 
 describe("draw says what it needs and how it fails (D4, T3)", () => {

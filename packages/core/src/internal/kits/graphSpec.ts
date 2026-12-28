@@ -115,6 +115,8 @@ export interface Spec {
   readonly markers?: Readonly<Record<string, Look.MarkerDef>> | undefined
   /** What the type found before drawing (a line to no node), listed first. */
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
+  /** Whether an id is of a part of the model it leaves out, which a layout rule may name: a step in a closed flow. */
+  readonly leaves?: ((id: string) => boolean) | undefined
   /**
    * Narrow, in px (swimlane's lanes in its narrow form, each its share of the room): each node's words and each
    * group's caption wrap at this width, or at their longest word where that is wider, never inside one; a node pads

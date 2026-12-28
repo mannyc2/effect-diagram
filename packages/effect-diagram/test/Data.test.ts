@@ -15,9 +15,10 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
-import * as Json from "../../core/src/internal/run/prefix.ts"
 import * as Lines from "../../doc/src/internal/formats/lines.ts"
+import * as Json from "../../doc/src/internal/formats/prefix.ts"
 import { example, fields, type Model, options, Toy } from "./toy.ts"
 
 const isUnreadable = /*#__PURE__*/ EffectData.taggedEnum<Problem.DiagramError["reason"]>().$is("Unreadable")
@@ -210,6 +211,92 @@ describe("Data", () => {
     }
     const refused = Schema.encodeUnknownResult(codec)({ ...base, weight: null })
     expect(Result.isFailure(refused) && refused.failure.message).toContain("TOML has no null (at /weight)")
+  })
+})
+
+describe("Data.problems, at a value of several kinds", () => {
+  const Kinds = Schema.Struct({
+    of: Schema.Union([
+      Schema.Struct({ type: Schema.String, model: Schema.Unknown }),
+      Schema.String,
+      Schema.Struct({ ref: Schema.String })
+    ]),
+    width: Schema.optional(Schema.Finite),
+    curve: Schema.optional(Schema.Union([
+      Schema.Literals(["ease", "linear"]),
+      Schema.TaggedStruct("Spring", { mass: Schema.Finite }),
+      Schema.TaggedStruct("Steps", { steps: Schema.Finite })
+    ]))
+  })
+  const said = (input: unknown) =>
+    Array.map(Data.problems(Kinds, input).problems, (p) => `${p.severity} ${p.at}: ${p.message}`)
+
+  it("says what keeps the value from the kind it comes nearest to", () => {
+    expect(said({ of: { type: "er", model: {}, note: "mine" } })).toEqual(["warning /of/note: note is not a field"])
+    expect(said({ of: { type: "er", modle: {} } })).toEqual([
+      "warning /of/modle: modle is not a field; did you mean model?",
+      "error /of/model: model is required"
+    ])
+    // A field that may be left out has one kind.
+    expect(said({ of: "er", width: "390" })).toEqual([expect.stringMatching(/^error \/width: Expected number/)])
+    expect(said({ of: "er", curve: { _tag: "Sprng" } })).toEqual([
+      "error /curve/_tag: \"Sprng\" is not one of Spring, Steps; the nearest is Spring"
+    ])
+  })
+
+  it("names none where two kinds are as near, or none has a field of the value's", () => {
+    const none = ["error /of: matches none of the 3 kinds here, such as {type, model} or {ref}"]
+    expect([said({ of: { type: "er", ref: 2 } }), said({ of: {} })]).toEqual([none, none])
+    expect(said({ of: 4 })).toEqual(["error /of: Expected object | string"])
+  })
+})
+
+describe("Data.salvage", () => {
+  it("is the example where a list that may not be empty has nothing right, after a few rounds", () => {
+    const Row = Schema.Struct({ id: Part.Id, value: Schema.optionalKey(Schema.Finite) })
+    const schema = Schema.Struct({ rows: Part.collection(Row, { role: "node" }).check(Schema.isMinLength(1)) })
+    const salvage = (input: unknown) => Data.salvage(schema, input, { rows: [{ id: "eg" }] })
+    expect(salvage({ rows: [{ id: "a", value: "x" }] }).model).toEqual({ rows: [{ id: "a" }] })
+    // The list goes, an empty one is given in its place once, that one goes, and the example is what is left.
+    for (const input of [{ rows: [] }, { rows: 5 }]) {
+      const { applied, model } = salvage(input)
+      expect(model).toEqual({ rows: [{ id: "eg" }] })
+      expect(Array.map(applied, (op) => `${op.op} ${op.path}`)).toEqual([
+        "remove /rows",
+        "add /rows",
+        "remove /rows",
+        "replace "
+      ])
+    }
+  })
+
+  it("takes no more than a type's own checks need: the field that closes a loop, and of parts that clash all but one", () => {
+    const Row = Schema.Struct({
+      id: Part.Id,
+      after: Schema.optionalKey(Schema.String),
+      seat: Schema.optionalKey(Schema.Finite)
+    })
+    const check = Schema.makeFilter(({ rows }: { readonly rows: ReadonlyArray<typeof Row.Type> }) => {
+      const said = (i: number, field: string, code: string) => ({
+        path: ["rows", i, field],
+        issue: new SchemaIssue.InvalidValue({ message: code, "diagram/code": code })
+      })
+      const issues = Array.flatMap(rows, ({ after, id, seat }, i) => [
+        ...(after === id ? [said(i, "after", "cycle")] : []),
+        ...(seat !== undefined && Array.some(rows, (o, j) => j !== i && o.seat === seat)
+          ? [said(i, "seat", "rows/taken")]
+          : [])
+      ])
+      return issues.length === 0 ? undefined : issues
+    })
+    const schema = Schema.Struct({ rows: Part.collection(Row, { role: "node" }) }).check(check)
+    const kept = (rows: ReadonlyArray<typeof Row.Type>) => Data.salvage(schema, { rows }, { rows: [] }).model.rows
+    expect(kept([{ id: "a", after: "a", seat: 1 }, { id: "b" }])).toEqual([{ id: "a", seat: 1 }, { id: "b" }])
+    // Each pair keeps its second: with the first gone nothing is wrong with it.
+    const pairs = [{ id: "a", seat: 1 }, { id: "b", seat: 1 }, { id: "c", seat: 2 }, { id: "d", seat: 2 }]
+    expect(kept(pairs)).toEqual([{ id: "b", seat: 1 }, { id: "d", seat: 2 }])
+    // Forty in one seat: ten go one by one, then 15 of 30, 8 of 15, 4 of 7, 2 of 3.
+    expect(kept(Array.makeBy(40, (i) => ({ id: `r${i}`, seat: 1 })))).toEqual([{ id: "r39", seat: 1 }])
   })
 })
 

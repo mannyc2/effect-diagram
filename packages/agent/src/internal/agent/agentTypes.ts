@@ -12,8 +12,7 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
-/** JSON text to a value, and a value to JSON text, as every verb and the MCP server read and write it. */
-export const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+/** A value to JSON text, as every verb and the MCP server write it. */
 export const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 const opt = Schema.optional
@@ -117,7 +116,7 @@ export const DrawParams = /*#__PURE__*/ Schema.Struct({
     /*#__PURE__*/ Schema.Array(Schema.Finite),
     "Up to six widths side by side in one image, to see how the diagram re-forms"
   ),
-  look: /*#__PURE__*/ field(Look.OverrideSchema, "A look override: palette, metrics and rules"),
+  look: /*#__PURE__*/ field(Look.OverrideSchema, "A look override: light and dark colours, metrics and rules"),
   scheme: /*#__PURE__*/ field(/*#__PURE__*/ Schema.Literals(["light", "dark"]), "light or dark")
 })
 export type DrawParams = typeof DrawParams.Type
@@ -128,9 +127,6 @@ const DrawParts = /*#__PURE__*/ Schema.Array(
 )
 const drawVariant = <const T extends string, F extends Schema.Struct.Fields>(tag: T, extra: F) =>
   Schema.TaggedStruct(tag, { problems, words: Schema.String, ref, ...extra })
-
-/** A PNG answer without its bytes: what MCP writes as text beside the image. */
-export const DrawPngMeta = /*#__PURE__*/ drawVariant("Png", {})
 
 export const DrawResult = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ drawVariant("Png", { png: Schema.Uint8Array }),

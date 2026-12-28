@@ -8,9 +8,10 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import type * as Look from "../look/lookTypes.ts"
-import { boxOf, flatten, polyline } from "../scene/outline.ts"
+import { isEllipse, isIcon, isPath, isText } from "../scene/guards.ts"
+import { boxOf, flatten, move, polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { fit, type Laid, laid, type Leaf, leafIs } from "./laid.ts"
+import { fit, isMarkLeaf, type Laid, laid, type Leaf } from "./laid.ts"
 import type * as N from "./node.ts"
 import {
   isCircleNode,
@@ -82,25 +83,28 @@ const endsOf = (node: N.Node): Scene.Paint => {
   return { ...(head === undefined ? {} : { head }), ...(tail === undefined ? {} : { tail }) }
 }
 
-const isPathLeaf = /*#__PURE__*/ leafIs("Path")
-const isImageLeaf = /*#__PURE__*/ leafIs("Image")
-
-/** A leaf that carries its paint as it is: a rectangle's, an ellipse's, a text's or an icon's. */
-const isPaintedLeaf = /*#__PURE__*/ Predicate.or(
-  /*#__PURE__*/ Predicate.or(/*#__PURE__*/ leafIs("Rect"), /*#__PURE__*/ leafIs("Ellipse")),
-  /*#__PURE__*/ Predicate.or(/*#__PURE__*/ leafIs("Text"), /*#__PURE__*/ leafIs("Icon"))
-)
-
 /** A leaf as Stage 1 laid it, painted as `node` (alike but for its paint) paints it. */
 export const repaintLeaf = (leaf: Leaf, node: N.Node, look: Look.Look): Leaf => {
   const paint = paintFor(node, look)
-  if (isPaintedLeaf(leaf)) return { ...leaf, paint: paint ?? {} }
-  if (isPathLeaf(leaf)) return { ...leaf, paint: { ...paint, ...endsOf(node) } }
-  if (isImageLeaf(leaf)) {
-    const { paint: _, ...image } = leaf.image
-    return { ...leaf, image: paint === undefined ? image : { ...image, paint } }
-  }
-  return leaf
+  return paint === undefined || !isMarkLeaf(leaf)
+    ? leaf
+    : { ...leaf, mark: { ...leaf.mark, paint: { ...paint, ...endsOf(node) } } }
+}
+
+/** How far along a box words are set from: its left, its middle or its right, by their anchor. */
+const setAt = (anchor: Scene.Text["anchor"], width: number): number =>
+  anchor === "middle" ? width / 2 : anchor === "end" ? width : 0
+
+/**
+ * A leaf's mark in its node's box: made to its size, but for a path, whose points stay as far apart as they are, and
+ * words, which hang from their anchor.
+ */
+export const inBox = (m: Scene.Mark, id: string, { height, width, x, y }: Scene.Box): Scene.Mark => {
+  if (isPath(m)) return { ...move(m, x, y), id }
+  if (isEllipse(m)) return { ...m, id, cx: x + width / 2, cy: y + height / 2, rx: width / 2, ry: height / 2 }
+  if (isIcon(m)) return { ...m, id, x, y, size: Math.min(width, height) }
+  if (isText(m)) return { ...m, id, x: x + setAt(m.anchor, width), y: y + m.y }
+  return { ...m, id, x, y, width, height }
 }
 
 const TYPE_STEPS = ["caption", "body", "label", "heading", "title"] as const
@@ -116,8 +120,14 @@ export const fontOf = (o: TextOptions, m: Look.Metrics): Text.Font => {
   return { ...base, size, lineHeight, weight: o.weight ?? own?.weight ?? t.weight }
 }
 
-const leafOf = (node: N.Node, who: Named, width: number, height: number, leaf: Leaf, shape?: Laid["shape"]): Laid =>
-  laid(node, { ...who, width, height, leaf, shape })
+const leafOf = (node: N.Node, who: Named, width: number, height: number, leaf: Leaf): Laid =>
+  laid(node, { ...who, width, height, leaf })
+
+/** A leaf that draws one mark: its node names it. */
+const drawn = (node: N.Node, who: Named, width: number, height: number, mark: Scene.Mark): Laid =>
+  leafOf(node, who, width, height, { _tag: "Mark", mark })
+/** A leaf's mark has no id of its own: its node's is given it as it is drawn (`inBox`). */
+const id = ""
 
 const role = (o: ShapePaintOptions, fallback: Scene.Role): Scene.Role => o.role ?? fallback
 
@@ -129,15 +139,18 @@ export const rect = (node: N.RectNode, c: BoxConstraints, who: Named, look: Look
     o.width ?? Number.max(o.minWidth ?? 0, c.minW),
     o.height ?? Number.max(o.minHeight ?? 0, c.minH)
   )
-  const radius = o.radius ?? 0
-  const leaf: Leaf = {
+  return drawn(node, who, w, h, {
     _tag: "Rect",
-    radius,
-    paint: paintFor(node, look) ?? {},
+    id,
     role: role(o, "node"),
+    x: 0,
+    y: 0,
+    width: w,
+    height: h,
+    radius: o.radius ?? 0,
+    paint: paintFor(node, look) ?? {},
     label: o.ariaLabel
-  }
-  return leafOf(node, who, w, h, leaf, { _tag: "Rect", radius })
+  })
 }
 
 /** A circle or an ellipse, in the box of its diameters. */
@@ -147,8 +160,9 @@ export const ellipse = (node: N.CircleNode | N.EllipseNode, c: BoxConstraints, w
     ? [node.options.radius, node.options.radius]
     : [node.options.rx, node.options.ry]
   const [w, h] = fit(c, 2 * Number.max(0, rx), 2 * Number.max(0, ry))
-  const leaf: Leaf = { _tag: "Ellipse", paint: paintFor(node, look) ?? {}, role: role(o, "node"), label: o.ariaLabel }
-  return leafOf(node, who, w, h, leaf, { _tag: "Ellipse" })
+  const at = { cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2 }
+  const paint = paintFor(node, look) ?? {}
+  return drawn(node, who, w, h, { _tag: "Ellipse", id, role: role(o, "node"), ...at, paint, label: o.ariaLabel })
 }
 
 /** An outline moved so that its box starts at the origin, and that box. */
@@ -180,16 +194,15 @@ export const path = (
     ? polyline([node.from, node.to])
     : polyline(node.points, { closed: true })
   const n = normalized(outline)
-  const lineLike = isLineNode(node)
   const [w, h] = fit(c, n.box.width, n.box.height)
-  const leaf: Leaf = {
+  return drawn(node, who, w, h, {
     _tag: "Path",
+    id,
+    role: role(node.options, isLineNode(node) ? "edge" : "node"),
     outline: n.outline,
     paint: { ...paintFor(node, look), ...endsOf(node) },
-    role: role(node.options, lineLike ? "edge" : "node"),
     label: node.options.ariaLabel
-  }
-  return leafOf(node, who, w, h, leaf, { _tag: "Poly", outline: n.outline })
+  })
 }
 
 /** Text measured at the look's type scale, wrapped at the widest it may be. */
@@ -204,29 +217,42 @@ export const text = (
   const limit = o.maxWidth ?? (globalThis.Number.isFinite(c.maxW) ? c.maxW : undefined)
   const box = env.measure({ text: node.content, font, maxWidth: limit, maxLines: o.maxLines })
   const [w, h] = fit(c, box.width, box.height)
+  const { ascent, lines, widths } = box
+  const anchor = o.align ?? "start"
+  const at = { x: setAt(anchor, w), y: ascent }
   const paint = paintFor(node, env.look) ?? {}
-  const leaf: Leaf = { _tag: "Text", box, font, anchor: o.align ?? "start", paint, role: o.role ?? "label" }
-  return leafOf(node, who, w, h, leaf)
+  return drawn(node, who, w, h, {
+    _tag: "Text",
+    id,
+    role: o.role ?? "label",
+    ...at,
+    lines,
+    widths,
+    font,
+    anchor,
+    paint
+  })
 }
 
 /** A picture in its box. */
 export const image = (node: N.ImageNode, c: BoxConstraints, who: Named): Laid => {
   const o = node.options
   const [w, h] = fit(c, o.width, o.height)
-  const leaf: Leaf = {
+  return drawn(node, who, w, h, {
     _tag: "Image",
-    image: {
-      _tag: "Image",
-      role: "node",
-      href: node.href,
-      ...(o.fit === undefined ? {} : { fit: o.fit }),
-      ...(o.focus === undefined ? {} : { focus: o.focus }),
-      ...(o.radius === undefined ? {} : { radius: o.radius }),
-      ...(o.alt === undefined ? {} : { alt: o.alt }),
-      ...(o.opacity === undefined ? {} : { paint: faded(o.opacity) })
-    }
-  }
-  return leafOf(node, who, w, h, leaf, { _tag: "Rect", radius: o.radius ?? 0 })
+    role: "node",
+    href: node.href,
+    ...(o.fit === undefined ? {} : { fit: o.fit }),
+    ...(o.focus === undefined ? {} : { focus: o.focus }),
+    ...(o.radius === undefined ? {} : { radius: o.radius }),
+    ...(o.alt === undefined ? {} : { alt: o.alt }),
+    ...(o.opacity === undefined ? {} : { paint: faded(o.opacity) }),
+    id,
+    x: 0,
+    y: 0,
+    width: w,
+    height: h
+  })
 }
 
 /** An icon, square. */
@@ -235,7 +261,8 @@ export const icon = (node: N.IconNode, c: BoxConstraints, who: Named): Laid => {
   const side = o.size ?? 20
   const [w, h] = fit(c, side, side)
   const paint: Scene.Paint = { fill: o.color ?? "text", ...faded(o.opacity) }
-  return leafOf(node, who, w, h, { _tag: "Icon", name: node.name, paint })
+  const size = Math.min(w, h)
+  return drawn(node, who, w, h, { _tag: "Icon", id, role: "node", x: 0, y: 0, size, name: node.name, paint })
 }
 
 /**

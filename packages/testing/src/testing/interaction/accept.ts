@@ -32,7 +32,7 @@ import {
 import { broken, counted, type Tally } from "../../internal/testing/run.ts"
 import { isDragging, isRefused } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawError, LawOptions } from "../models.ts"
+import type { LawError, ModelOptions } from "../models.ts"
 /** How a change ended, as a law says it. */
 const ending = (exit: Exit.Exit<unknown, unknown>): string =>
   Exit.isSuccess(exit)
@@ -206,7 +206,7 @@ const refusedCleanly =
 export const acceptEffectServicesLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   make: BoardMaker<M, R>,
-  options?: LawOptions
+  options?: ModelOptions
 ): Effect.Effect<void, LawError, R> =>
   counted("acceptEffectServicesLaw", "no change reached the page's accept", (tally) =>
     overModelsDrawn(

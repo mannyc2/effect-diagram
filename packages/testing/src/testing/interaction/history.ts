@@ -35,10 +35,10 @@ import { broken, counted } from "../../internal/testing/run.ts"
 import { int, Pick255 } from "../../internal/testing/schemas.ts"
 import { isDragging, isKey, isPinch, isWheel } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawError, LawOptions } from "../models.ts"
+import type { LawError, ModelOptions } from "../models.ts"
 
 /** The laws' options: the chart a pointer's drag is checked against, `ToolState.pointer` unless given. */
-export interface ChartOptions extends LawOptions {
+export interface ChartOptions extends ModelOptions {
   readonly chart?: ToolState.ToolState<ToolState.PointerContext> | undefined
 }
 

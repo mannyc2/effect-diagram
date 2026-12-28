@@ -2,8 +2,9 @@
  * Each morph law (`MorphLaws`) fails on a mutant planted in the part of `@effect-diagram/morph` it speaks for, and
  * holds on the module as it is. A mutant is a bug such a module could ship: a blend that averages a map's entries, a
  * mark that fades by the states that hold it alone, a polygon morph that pairs corners by index, a contrast guard left
- * off between the ends, a spring stepped by Euler, a retarget that drops the velocity, a sprung curve that forgets the
- * motion's length. Each is planted by a wrapper that gives the module's own export unless the switch names it.
+ * off between the ends, a blend that loses its text's colour, an opacity that is no number, a spring stepped by Euler,
+ * a retarget that drops the velocity, a sprung curve that forgets the motion's length. Each is planted by a wrapper
+ * that gives the module's own export unless the switch names it.
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Morph from "effect-diagram/Morph"
@@ -15,12 +16,12 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { vi } from "vitest"
-import { isPath } from "../tags.ts"
+import { isPath, isText } from "../tags.ts"
 
 /** The mutant planted, by name: none when empty. */
 const mutant = vi.hoisted(() => ({ on: "" }))
 
-type Mutant = "matrix" | "holders" | "index" | "endsOnly" | "euler" | "still" | "seconds"
+type Mutant = "matrix" | "holders" | "index" | "endsOnly" | "unread" | "nan" | "euler" | "still" | "seconds"
 
 // ---------------------------------------------------------------------------------------------------------------
 // The mutants, each as the module would compute it
@@ -108,6 +109,18 @@ const euler = (self: Spring.Channel, dtMs: number): Spring.Channel => {
   return { ...self, value, velocity }
 }
 
+/** `unread`: a scene's texts with no colour of their own, as a blend that lost it would draw them. */
+const colourless = (scene: Scene.Scene): Scene.Scene => ({
+  ...scene,
+  marks: Array.map(scene.marks, (m) => (isText(m) ? { ...m, paint: { opacity: m.paint?.opacity } } : m))
+})
+
+/** `nan`: a scene whose marks' opacity is no number, as a blend that divides nothing by nothing would draw it. */
+const immeasurable = (scene: Scene.Scene): Scene.Scene => ({
+  ...scene,
+  marks: Array.map(scene.marks, (m) => ({ ...m, paint: { ...m.paint, opacity: NaN } }))
+})
+
 vi.mock(import("@effect-diagram/morph/Morph"), async (importOriginal) => {
   const real = await importOriginal()
   return {
@@ -118,6 +131,8 @@ vi.mock(import("@effect-diagram/morph/Morph"), async (importOriginal) => {
         ? real.blend(states, weights, { ...options, transform: "matrix" })
         : mutant.on === "holders"
         ? byHolders(real.blend(states, weights, options), states, weights)
+        : mutant.on === "nan"
+        ? immeasurable(real.blend(states, weights, options))
         : real.blend(states, weights, options),
     blendTransforms: (transforms, weights, options) =>
       real.blendTransforms(transforms, weights, mutant.on === "matrix" ? { ...options, transform: "matrix" } : options),
@@ -129,6 +144,12 @@ vi.mock(import("@effect-diagram/morph/Morph"), async (importOriginal) => {
       if (mutant.on === "endsOnly" && progress > 0 && progress < 1) {
         const { contrast: _contrast, ...rest } = options ?? {}
         return real.between(from, to, progress, rest)
+      }
+      if (mutant.on === "unread" && progress > 0 && progress < 1) {
+        return colourless(real.between(from, to, progress, options))
+      }
+      if (mutant.on === "nan" && progress > 0 && progress < 1) {
+        return immeasurable(real.between(from, to, progress, options))
       }
       return real.between(from, to, progress, options)
     }
@@ -211,7 +232,24 @@ describe("each morph law fails on a planted mutant of the morph module", () => {
     rejects(MorphLaws.noBowTieLaw, "index", "the morph crosses itself"))
 
   it.effect("contrastNeverBelowLaw: a contrast guard asked only of the ends lets the text fade under its floor", () =>
-    rejects(MorphLaws.contrastNeverBelowLaw, "endsOnly", "of the way the text stands at"))
+    rejects(MorphLaws.contrastNeverBelowLaw, "endsOnly", "of the way the blend's text stands at"))
+
+  it.effect("contrastNeverBelowLaw: a frame whose text has no colour to read is no pass", () =>
+    rejects(
+      MorphLaws.contrastNeverBelowLaw,
+      "unread",
+      "of the way the blend shows no text on a card in colours to read"
+    ))
+
+  it.effect("unionContinuityLaw and contrastNeverBelowLaw: an opacity that is no number is no pass", () =>
+    Effect.gen(function*() {
+      yield* rejects(MorphLaws.unionContinuityLaw, "nan", "went from opacity NaN")
+      yield* rejects(
+        MorphLaws.contrastNeverBelowLaw,
+        "nan",
+        "of the way the blend shows no text on a card in colours to read"
+      )
+    }))
 
   it.effect("stepSemigroupLaw: a spring stepped by Euler substeps is not one step of the sum", () =>
     rejects(MorphLaws.stepSemigroupLaw, "euler", "stepped twice it is"))

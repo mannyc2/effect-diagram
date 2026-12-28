@@ -1,6 +1,6 @@
 /**
- * What `render` and `film` share: a module's default export, imported through the host's `ConfigImport`, and where
- * the frames go once filmed:
+ * What `render` and `film` share: a module's default export, imported through the host's `ConfigImport`, how frames are
+ * drawn, and where they go once filmed:
  * - numbered files in a folder (PNG, or `film`'s SVG), written whole or not at all;
  * - raw RGBA on stdout for the user's own pipe, never to a terminal, the answer then on stderr;
  * - a video through the host's `Video.Encoder`, else ffmpeg on PATH (`Video.makeFfmpeg`).
@@ -9,6 +9,7 @@ import type * as Frames from "@effect-diagram/render/Frames"
 import * as Video from "@effect-diagram/render/Video"
 import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
+import * as Flag from "effect/cli/Flag"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -25,7 +26,8 @@ import { type CliFailure, failure, importFile } from "./cliTypes.ts"
 import { beside, writeAtomic } from "./files.ts"
 
 /** Where frames go: files in a folder (`png`, `svg`), raw RGBA on stdout (`rgba`), or a video. */
-export type To = "png" | "svg" | "rgba" | "mp4" | "webm" | "mov"
+export const TO = ["png", "svg", "rgba", "mp4", "webm", "mov"] as const
+export type To = typeof TO[number]
 
 /** What the frames came to: how many, and their size in device pixels. */
 export interface Shape {
@@ -115,7 +117,7 @@ const videoFailed = (e: Video.VideoError): CliFailure =>
 const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   frames: Stream.Stream<Frames.Frame, E, R>,
   target: string,
-  format: "mp4" | "webm" | "mov",
+  format: Video.Format,
   fps: Units.Fps
 ) {
   const [first, rest] = yield* Stream.peel(frames, Sink.head())
@@ -151,10 +153,24 @@ export const noRasterizer = (): CliFailure =>
 /** Whether a flag's number can be a rate or a scale: finite, and above 0. */
 export const positive = (n: number): boolean => Number.isFinite(n) && n > 0
 
-/** What shows behind the marks: the colour asked for, else none, but the canvas for mp4, which holds no alpha. */
-export const behind = (to: To, background: Option.Option<string>): string =>
-  // A transparent canvas would come out black in an mp4.
-  Option.getOrElse(background, () => (to === "mp4" ? "canvas" : "transparent"))
+/** The flags that say how frames are drawn. */
+export const drawingFlags = () => ({
+  scale: Flag.withDefault(Flag.withDescription(Flag.Finite("scale"), "Device pixels per CSS pixel"), 1),
+  background: Flag.optional(
+    Flag.withDescription(
+      Flag.String("background"),
+      "What shows behind the marks: a colour, canvas or transparent (the default, but canvas for mp4)"
+    )
+  )
+})
+
+/** How frames are drawn for where they go: as PNG for a folder, as raw pixels for a pipe or an encoder. */
+export const drawnFor = (to: To, scale: number, background: Option.Option<string>): Frames.Options => ({
+  scale,
+  format: to === "png" ? "png" : "rgba",
+  // An mp4 holds no alpha: what is transparent would come out black in it.
+  background: Option.getOrElse(background, () => (to === "mp4" ? "canvas" : "transparent"))
+})
 
 /** Where the frames go, and what the command is called in what it says about a folder it won't replace. */
 export interface Delivery {

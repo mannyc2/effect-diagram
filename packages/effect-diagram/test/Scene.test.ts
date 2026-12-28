@@ -406,3 +406,206 @@ describe("scene geometry & security regressions", () => {
     ]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
   })
 })
+
+describe("what a mark is", () => {
+  // One mark of each kind, with none of the fields it may leave out.
+  const box: Scene.Rect = { _tag: "Rect", id: "box", role: "node", x: 10, y: 20, width: 30, height: 40 }
+  const oval: Scene.Ellipse = { _tag: "Ellipse", id: "oval", role: "node", cx: 50, cy: 60, rx: 7, ry: 8 }
+  const upper = [0, 0, 1, 0, 2, 0, 3, 0]
+  const lower = [0, 5, 1, 5, 2, 5, 3, 5]
+  const way: Scene.Path = {
+    _tag: "Path",
+    id: "way",
+    role: "edge",
+    outline: Scene.cubicOutline([{ points: upper, closed: false }, { points: lower, closed: false }])
+  }
+  const words: Scene.Text = {
+    _tag: "Text",
+    id: "words",
+    role: "label",
+    x: 5,
+    y: 6,
+    lines: ["one two", "three"],
+    widths: [60, 40],
+    font: { family: "Geist", size: 12 },
+    anchor: "start"
+  }
+  const glyph: Scene.Icon = { _tag: "Icon", id: "glyph", role: "node", x: 1, y: 2, size: 16, name: "server" }
+  const picture: Scene.Image = {
+    _tag: "Image",
+    id: "picture",
+    role: "node",
+    x: 3,
+    y: 4,
+    width: 90,
+    height: 60,
+    href: "asset:cat"
+  }
+  const kinds: ReadonlyArray<Scene.Mark> = [box, oval, way, words, glyph, picture]
+
+  it("is told by one guard of six, and a shape or a line by its outline", () => {
+    const that = (is: (m: Scene.Mark) => boolean) => Array.map(Array.filter(kinds, (m) => is(m)), (m) => m.id)
+    expect(that(Scene.isRect)).toEqual(["box"])
+    expect(that(Scene.isEllipse)).toEqual(["oval"])
+    expect(that(Scene.isPath)).toEqual(["way"])
+    expect(that(Scene.isText)).toEqual(["words"])
+    expect(that(Scene.isIcon)).toEqual(["glyph"])
+    expect(that(Scene.isImage)).toEqual(["picture"])
+    expect(that(Scene.isShape)).toEqual(["box", "oval", "way"])
+    expect(that(Scene.isLine)).toEqual(["way"])
+    // One contour that closes makes it a shape with an inside.
+    const closed = Scene.cubicOutline([{ points: upper, closed: false }, { points: lower, closed: true }])
+    expect(Scene.isLine({ ...way, outline: closed })).toBe(false)
+  })
+
+  it("is matched by a case for each kind", () => {
+    const told = Scene.matchMark({
+      Rect: (m) => m.width,
+      Ellipse: (m) => m.rx,
+      Path: (m) => m.outline.fillRule,
+      Text: (m) => m.anchor,
+      Icon: (m) => m.name,
+      Image: (m) => m.href
+    })
+    expect(Array.map(kinds, (m) => told(m))).toEqual([30, 7, "nonzero", "start", "server", "asset:cat"])
+  })
+
+  it("is drawn by its numbers: where it is, then its sizes, with the plain one for each it leaves out", () => {
+    expect(Array.map(kinds, (m) => Scene.numbersOf(m))).toEqual([
+      { places: [[10, 20]], sizes: [30, 40, 0] },
+      { places: [[50, 60]], sizes: [7, 8] },
+      { places: [upper, lower], sizes: [] },
+      // A line is 1.25 times the size below the last: 15.
+      { places: [[5, 6]], sizes: [12, 15, 60, 40] },
+      { places: [[1, 2]], sizes: [16] },
+      { places: [[3, 4]], sizes: [90, 60, 0, 0.5, 0.5] }
+    ])
+    expect(Scene.numbersOf({ ...box, radius: 4 }).sizes).toEqual([30, 40, 4])
+    expect(Scene.numbersOf({ ...words, font: { ...words.font, lineHeight: 1.5 } }).sizes).toEqual([12, 18, 60, 40])
+    expect(Scene.numbersOf({ ...picture, radius: 5, focus: [0, 1] }).sizes).toEqual([90, 60, 5, 0, 1])
+    expect(Scene.numbersOf({ ...way, outline: Scene.cubicOutline([]) })).toEqual({ places: [], sizes: [] })
+  })
+
+  it("comes back from its own numbers key for key: a field left out stays out, one it names stays", () => {
+    const again = (marks: ReadonlyArray<Scene.Mark>) => Array.map(marks, (m) => Scene.drawnBy(m, Scene.numbersOf(m)))
+    expect(again(kinds)).toStrictEqual(kinds)
+    const named: ReadonlyArray<Scene.Mark> = [
+      { ...box, radius: 0 },
+      { ...words, font: { ...words.font, lineHeight: 1.25 } },
+      { ...picture, radius: 0, focus: [0.5, 0.5] }
+    ]
+    expect(again(named)).toStrictEqual(named)
+  })
+
+  it("is drawn by other numbers, all but its numbers kept", () => {
+    const places = [[1, 2]]
+    expect(Scene.drawnBy(box, { places, sizes: [3, 4, 5] }))
+      .toStrictEqual({ ...box, x: 1, y: 2, width: 3, height: 4, radius: 5 })
+    expect(Scene.drawnBy(oval, { places, sizes: [3, 4] })).toStrictEqual({ ...oval, cx: 1, cy: 2, rx: 3, ry: 4 })
+    // A contour given no place stays where it is.
+    expect(Scene.drawnBy(way, { places: [lower] })).toStrictEqual({
+      ...way,
+      outline: Scene.cubicOutline([{ points: lower, closed: false }, { points: lower, closed: false }])
+    })
+    // Lines 20 px apart at a size of 10 are 2 sizes high.
+    expect(Scene.drawnBy(words, { places, sizes: [10, 20, 30, 25] }))
+      .toStrictEqual({ ...words, x: 1, y: 2, widths: [30, 25], font: { family: "Geist", size: 10, lineHeight: 2 } })
+    expect(Scene.drawnBy(glyph, { places, sizes: [8] })).toStrictEqual({ ...glyph, x: 1, y: 2, size: 8 })
+    expect(Scene.drawnBy(picture, { places, sizes: [3, 4, 5, 0, 1] }))
+      .toStrictEqual({ ...picture, x: 1, y: 2, width: 3, height: 4, radius: 5, focus: [0, 1] })
+    // With no sizes it only moves.
+    expect(Scene.drawnBy(words, { places })).toStrictEqual({ ...words, x: 1, y: 2 })
+    expect(Scene.drawnBy(oval, { places })).toStrictEqual({ ...oval, cx: 1, cy: 2 })
+  })
+
+  it("has no size under 0", () => {
+    const shrunk = (m: Scene.Mark, sizes: ReadonlyArray<number>) =>
+      Scene.drawnBy(m, { places: Scene.numbersOf(m).places, sizes })
+    expect(shrunk(box, [-1, -2, -3])).toStrictEqual({ ...box, width: 0, height: 0 })
+    expect(shrunk(oval, [-1, -2])).toStrictEqual({ ...oval, rx: 0, ry: 0 })
+    expect(shrunk(words, [-1, -2, -3, 4]))
+      .toStrictEqual({ ...words, widths: [0, 4], font: { family: "Geist", size: 0 } })
+    expect(shrunk(glyph, [-1])).toStrictEqual({ ...glyph, size: 0 })
+    expect(shrunk(picture, [-1, -2, -3, 0.5, 0.5])).toStrictEqual({ ...picture, width: 0, height: 0 })
+  })
+
+  it("is like any of its kind that shows the same, wherever and however large it is, and like no other kind", () => {
+    const elsewhere: ReadonlyArray<Scene.Mark> = [
+      { ...box, id: "other", x: 0, width: 300, radius: 9 },
+      { ...oval, id: "other", cx: 0, rx: 70 },
+      { ...way, id: "other", outline: Scene.cubicOutline([way.outline.contours[1]!, way.outline.contours[0]!]) },
+      { ...words, id: "other", x: 0, widths: [120, 80], font: { family: "Geist", size: 24, lineHeight: 2 } },
+      { ...glyph, id: "other", x: 0, size: 64 },
+      { ...picture, id: "other", x: 0, width: 9, focus: [0, 0] }
+    ]
+    expect(Array.map(kinds, (a) => Array.map(elsewhere, (b) => Scene.alike(a, b))))
+      .toEqual(Array.map(kinds, (a) => Array.map(kinds, (b) => a === b)))
+  })
+
+  it("is like another only where the words, the face, the outline, the icon and the picture are the same", () => {
+    const face = (more: Partial<Scene.Text["font"]>): Scene.Text => ({ ...words, font: { ...words.font, ...more } })
+    expect(Scene.alike(words, face({ weight: 400, style: "normal" }))).toBe(true)
+    expect(Scene.alike(words, face({ weight: 700 }))).toBe(false)
+    expect(Scene.alike(words, face({ style: "italic" }))).toBe(false)
+    expect(Scene.alike(words, face({ family: "Inter" }))).toBe(false)
+    expect(Scene.alike(words, { ...words, lines: ["one two", "four"] })).toBe(false)
+    // One line is the same from whichever side it is set; two lines lie otherwise under each other.
+    const short: Scene.Text = { ...words, lines: ["one"], widths: [20] }
+    expect(Scene.alike(short, { ...short, anchor: "end" })).toBe(true)
+    expect(Scene.alike(words, { ...words, anchor: "end" })).toBe(false)
+    const [first] = way.outline.contours
+    expect(Scene.alike(way, { ...way, outline: Scene.cubicOutline([first!]) })).toBe(false)
+    expect(Scene.alike(way, { ...way, outline: Scene.cubicOutline(way.outline.contours, "evenodd") })).toBe(false)
+    expect(Scene.alike(way, { ...way, outline: Scene.cubicOutline([first!, { points: lower, closed: true }]) }))
+      .toBe(false)
+    expect(Scene.alike(glyph, { ...glyph, name: "disk" })).toBe(false)
+    expect(Scene.alike(picture, { ...picture, fit: "cover" })).toBe(true)
+    expect(Scene.alike(picture, { ...picture, fit: "contain" })).toBe(false)
+    expect(Scene.alike(picture, { ...picture, href: "asset:dog" })).toBe(false)
+  })
+
+  it("is drawn in its own fill, else in its kind's ink, black where the palette has none", () => {
+    const palette = { text: { light: "#111111" }, text2: { light: "#555555" } }
+    const inks = [undefined, undefined, undefined, "text", "text2", undefined]
+    expect(Array.map(kinds, (m) => Scene.inkOf(m))).toEqual(inks)
+    expect(Array.map(kinds, (m) => Scene.fillOf(m, palette))).toEqual(inks)
+    // SVG draws words and icons with no fill in black. A shape with none is left unfilled, whatever the palette.
+    expect(Array.map(kinds, (m) => Scene.fillOf(m, {})))
+      .toEqual([undefined, undefined, undefined, "#000000", "#000000", undefined])
+    expect(Array.map(kinds, (m) => Scene.fillOf({ ...m, paint: { fill: "accent" } }, {})))
+      .toEqual(Array.map(kinds, () => "accent"))
+  })
+
+  it("has its lines 1.25 sizes apart, or its font's line height", () => {
+    expect(Scene.leading({ family: "Geist", size: 12 })).toBe(15)
+    expect(Scene.leading({ family: "Geist", size: 12, lineHeight: 1.5 })).toBe(18)
+  })
+
+  it("is placed by its groups: one map, one opacity, and no group left to apply", () => {
+    const placed = (marks: ReadonlyArray<Scene.Mark>) =>
+      Scene.placed(
+        Scene.group(Scene.empty(100, 100), { id: "g", transform: [2, 0, 0, 2, 10, 0], opacity: 0.5 }, marks)
+      )
+    const all = placed(kinds)
+    expect(all).toStrictEqual({
+      ...Scene.empty(100, 100),
+      marks: Array.map(kinds, (m) => ({ ...m, paint: { opacity: 0.5 }, transform: [2, 0, 0, 2, 10, 0] }))
+    })
+    expect(Scene.placed(all)).toBe(all)
+    // Its own opacity times the group's, 0.5 × 0.5; its own 5 px right, doubled, then the group's 10.
+    expect(placed([{ ...box, paint: { opacity: 0.5 }, transform: [1, 0, 0, 1, 5, 0] }]).marks)
+      .toStrictEqual([{ ...box, paint: { opacity: 0.25 }, transform: [2, 0, 0, 2, 20, 0] }])
+  })
+
+  it("is placed by its pose and the camera, and as it is where nothing but its transform places it", () => {
+    const of = (marks: ReadonlyArray<Scene.Mark>): Scene.Scene => ({ ...Scene.empty(100, 100), marks })
+    const plain = of([box, { ...oval, transform: [1, 0, 0, 1, 5, 0] }])
+    expect(Scene.placed(plain)).toBe(plain)
+    // Twice as large about the box's middle, (25, 40), then 10 px right: 2 (x - 25) + 25 + 10, and 2 (y - 40) + 40.
+    expect(Scene.placed(of([{ ...box, pose: { x: 10, scale: 2 } }])).marks)
+      .toStrictEqual([{ ...box, transform: [2, 0, 0, 2, -15, -40] }])
+    // A group the scene does not have places nothing, and is not left on the mark.
+    const seen = Scene.placed({ ...of([box, { ...oval, group: "none" }]), camera: [2, 0, 0, 2, 0, 0] })
+    expect(seen).toStrictEqual(of(Array.map([box, oval], (m): Scene.Mark => ({ ...m, transform: [2, 0, 0, 2, 0, 0] }))))
+  })
+})

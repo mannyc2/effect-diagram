@@ -200,7 +200,7 @@ export const make: (
   function*(initial, options) {
     const clock = yield* FrameClock
     const sink = yield* Observe.bound(Observe.INTERACTIVE | Observe.WIDE)
-    const meter = sink === undefined ? undefined : Meter.playMeter(sink, yield* Clock.Clock, clock.fps)
+    const meter = sink === undefined ? undefined : Meter.playMeter(sink, Observe.nowOf(yield* Clock.Clock), clock.fps)
     const preferences = yield* Effect.serviceOption(Preferences)
     const { presets } = yield* Presets
     const extra: Motion.TimelineOptions = {
@@ -230,7 +230,7 @@ export const make: (
     )
     // Run after the ticks' fiber stops (finalizers run last first): a play under way ends as the scope closes.
     if (meter !== undefined) {
-      yield* Effect.addFinalizer(() => Effect.sync(() => Meter.end(meter, Meter.millisOf(meter.clock), "closed")))
+      yield* Effect.addFinalizer(() => Effect.sync(() => Meter.end(meter, meter.now(), "closed")))
     }
     const reducedNow = Option.match(preferences, {
       onNone: () => Effect.succeed(false),
@@ -268,7 +268,7 @@ export const make: (
     ) => Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now), kind))
     const started = yield* Clock.currentTimeMillis
     if (first.status === "playing") yield* SynchronizedRef.set(model, { ...first, last: started })
-    if (meter !== undefined && first.status === "playing") Meter.begin(meter, Meter.millisOf(meter.clock))
+    if (meter !== undefined && first.status === "playing") Meter.begin(meter, meter.now())
     yield* PubSub.publish(frames, draw(first, yield* reducedNow))
     // The timeline plays to each tick's own time (when it was due); the meter times the frame as it is drawn. The clock is
     // read while it plays and let go at the first tick that finds it stopped; played on, it is read afresh, from the

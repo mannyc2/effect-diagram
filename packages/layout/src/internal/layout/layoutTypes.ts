@@ -88,6 +88,11 @@ const RuleSchema = /*#__PURE__*/ Schema.TaggedUnion({
 export type Rule = typeof RuleSchema.Type
 export const Rule: Schema.Codec<Rule, Rule> = RuleSchema
 export type Tag = Rule["_tag"]
+/**
+ * A rule as a drawing reads it, with where it was written: a JSON pointer into the model (`/layout/rules/2`), kept
+ * when the rule's parts are put in other words. Absent, its place in the list it is in says it.
+ */
+export type Asked = Rule & { readonly pointer?: string | undefined }
 
 /** What a model, a file or a draw may ask of layout. Absent keys are the library's to decide, per width. */
 export interface Settings {
@@ -144,7 +149,7 @@ export interface Graph {
     readonly label?: { readonly width: number; readonly height: number } | undefined
   }>
   /** Rules with selectors already expanded to ids. */
-  readonly rules: ReadonlyArray<Rule>
+  readonly rules: ReadonlyArray<Asked>
   /** Where parts sat before this edit: engines start from it, so an edit moves only what it must. */
   readonly previous?: ReadonlyMap<string, { readonly x: number; readonly y: number }> | undefined
   /** The form being drawn (`Fit`): a `Pin` with another `form` is left out. */
@@ -170,16 +175,15 @@ export interface Placed {
   /** Per edge: the label centre (x, y) the engine chose, when it places labels (layered puts them on a half rank). */
   readonly labels?: Float64Array | undefined
   /** Rules the engine honours but could not meet: what it says itself, and what the composer finds the placement misses. */
-  readonly unmet: ReadonlyArray<Rule>
+  readonly unmet: ReadonlyArray<Asked>
   /**
    * Where the content starts when it passes the top or left edge and stays there (an engine that honours `Pin` keeps a
    * box pinned past it where it is pinned): the least x and y, the one below 0 or 0. Absent, the content starts at 0.
    */
   readonly origin?: { readonly x: number; readonly y: number } | undefined
   /**
-   * What the composer found on the way, each `at` a rule's place in the graph's `rules` (`/layout/rules/2`), which
-   * a drawing maps to the model's: a rule a group's engine does not honour, a clash, a pin against the flow, a rule
-   * that names no part.
+   * What the composer found on the way, each `at` where its rule was written (`Asked.pointer`): a rule a group's
+   * engine does not honour, a clash, a pin against the flow, a rule that names no part.
    */
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
 }

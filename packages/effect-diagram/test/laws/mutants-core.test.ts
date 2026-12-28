@@ -192,7 +192,7 @@ const few = { runs: 5 }
 
 describe("EffectLaws: each law fails on a planted mutation", () => {
   it.effect("typeIdGuardLaw: Scene.isScene telling a scene by its marks, not its brand", () =>
-    plantedFails("isScene", EffectLaws.typeIdGuardLaw, "Scene.isScene takes { marks: [] }"))
+    plantedFails("isScene", EffectLaws.typeIdGuardLaw, "does not hold: Scene.isScene refuses { marks: [] }"))
 
   it.effect("pipeableAndDualParityLaw: a piped Scene.repaint that hands its scene back unpainted", () =>
     plantedFails("repaint", EffectLaws.pipeableAndDualParityLaw(Toy, example), "Scene.repaint").pipe(

@@ -394,6 +394,18 @@ describe("a board, driven by TestSession", () => {
       expect((yield* s.state).version).toBe(4)
     })))
 
+  it.effect("says why it refuses a change that goes past the budget of parts", () =>
+    scoped(Effect.gen(function*() {
+      const model = { nodes: [{ id: "a", label: "A" }], edges: [] } as FlowModel
+      const s = yield* TestSession.make(Flowchart)(model, { animate: false })
+      const nodes = Array.makeBy(2_001, (i) => ({ id: `n${i}`, label: "N" }))
+      yield* Effect.flip(s.board.edit([{ op: "replace", path: "/nodes", value: nodes }], { base: 0 }))
+      const said = Array.flatMap(yield* s.events, (e) => (isRefused(e) ? e.problems : []))
+      expect(Array.map(said, (p) => [p.code, p.at, p.message])).toEqual([
+        ["too-large", "", "2001 parts, past the budget of 2000"]
+      ])
+    })))
+
   // Feature 67 (today's BoardUpdate:450): each card at least as big as the page measured it.
   it.effect("draws each card at least as big as the page measured it", () =>
     scoped(Effect.gen(function*() {

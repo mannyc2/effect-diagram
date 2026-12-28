@@ -210,6 +210,39 @@ describe("edits", () => {
     }))
 })
 
+describe("snapshot's palette", () => {
+  it("writes the gradient a line is drawn in, and the colours in it, as it does a fill's", () => {
+    const scene: Scene.Scene = {
+      ...Scene.empty(40, 20),
+      palette: { edge: { light: "#565e69" }, text: { light: "#1a2028", dark: "#eceff2" } },
+      defs: {
+        fills: {
+          fade: {
+            _tag: "LinearGradient",
+            angle: 0,
+            stops: [{ offset: 0, color: "text" }, { offset: 1, color: "#fff" }]
+          }
+        }
+      },
+      marks: [{
+        _tag: "Rect",
+        id: "box",
+        role: "node",
+        x: 0,
+        y: 0,
+        width: 40,
+        height: 20,
+        paint: { fill: "none", stroke: "fade" }
+      }]
+    }
+    expect(Array.drop(String.split(Testing.snapshot(scene), "\n"), 1)).toEqual([
+      "text #1a2028 #eceff2",
+      "def fill fade LinearGradient angle=0 stops=(color=text offset=0),(color=#fff offset=1)",
+      "box Rect 0 0 40 20 fill=none stroke=fade strokeWidth=1"
+    ])
+  })
+})
+
 describe("snapshot", () => {
   const flowchart = draw(Flowchart, flow)
   /** A mark said another way: what it is for, and paint and font as they are drawn anyway. */

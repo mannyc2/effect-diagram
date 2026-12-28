@@ -5,13 +5,15 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as Ref from "effect/Ref"
 import * as String from "effect/String"
 import { apply, mutantsOf, sample } from "../lib/mutants.ts"
-import { instrument, statements } from "../lib/mutate-cover.ts"
-import { staged } from "../lib/mutate-run.ts"
+import { instrument, starts } from "../lib/mutate-cover.ts"
+import { type Outcome, outcomes, staged, statusOf, unmatched } from "../lib/mutate-run.ts"
 import { typescript } from "../lib/ts.ts"
 import { ROOT } from "../lib/workspace.ts"
 
@@ -81,20 +83,37 @@ layer(Services)("bun run mutate", (it) => {
       const sf = ts.createSourceFile("x.ts", FIXTURE, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
       const line = (start: number) => `${sf.getLineAndCharacterOfPosition(start).line + 1}`
       // The type on line 2 is no statement a test runs; line 6 has the `while`, `a -= 1;` and the `return`.
-      expect(Array.map(statements(ts, sf), line)).toEqual(["3", "4", "5", "6", "6", "6", "7"])
+      expect(Array.map(starts(ts, sf), line)).toEqual(["3", "4", "5", "6", "6", "6", "7"])
       const found = yield* mutantsOf("x.ts", FIXTURE)
-      const byStatement = Array.map(found, (m) => `${m.line}:${m.column} ${line(m.statement)}`)
+      const byStatement = Array.map(found, (m) => `${m.line}:${m.column} ${line(m.place)}`)
       expect(Array.filter(byStatement, (s) => String.startsWith(s, "5:"))).toEqual(
         Array.map(["5:7", "5:7", "5:9", "5:9", "5:13", "5:16", "5:36", "5:38", "5:40", "5:40"], (s) => `${s} 5`)
       )
-      const [whileAt, decrementAt, returnAt] = Array.filter(statements(ts, sf), (s) => line(s) === "6")
-      expect(Array.map(Array.filter(found, (m) => m.line === 6), (m) => m.statement)).toEqual([
+      const [whileAt, decrementAt, returnAt] = Array.filter(starts(ts, sf), (s) => line(s) === "6")
+      expect(Array.map(Array.filter(found, (m) => m.line === 6), (m) => m.place)).toEqual([
         ...Array.replicate(whileAt, 6),
         decrementAt,
         decrementAt,
         decrementAt,
         returnAt
       ])
+    }))
+
+  it.effect("ties what a one-line arrow does to its body, which runs only when the arrow is called", () =>
+    Effect.gen(function*() {
+      const ts = yield* typescript()
+      const text = "const add = (a) => (b) => a + b\nconst one = () => ({ n: 1 })\n"
+      const sf = ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+      // The first statement, its arrow's body (an arrow again) and that one's; the second statement and its object.
+      expect(starts(ts, sf)).toEqual([0, 19, 26, 32, 50])
+      const found = yield* mutantsOf("x.ts", text)
+      expect(Array.map(found, (m) => [m.original, m.place])).toEqual([["+", 26], ["1", 50], ["1", 50]])
+      const [body] = String.split(instrument(ts, "p/x.ts", text), "\n\nfunction ")
+      expect(body).toBe(
+        "__effectDiagramMutateHit(0);const add = (a) => (__effectDiagramMutateHit(19),(b) => " +
+          "(__effectDiagramMutateHit(26),a + b))\n" +
+          "__effectDiagramMutateHit(32);const one = () => (__effectDiagramMutateHit(50),({ n: 1 }))"
+      )
     }))
 
   it.effect("puts a hit before each listed statement and declares the hit's function", () =>
@@ -116,6 +135,53 @@ layer(Services)("bun run mutate", (it) => {
     expect(Array.sort(a, Order.Number)).toEqual(a)
     expect(sample(all, 10, 8)).not.toEqual(a)
     expect(sample(all, 100, 7)).toBe(all)
+  })
+
+  it.effect("runs a mutant that timed out once more, alone, after the others and with more patience", () =>
+    Effect.gen(function*() {
+      const runs: Array<string> = []
+      const open = yield* Ref.make(0)
+      const alone: Array<boolean> = []
+      // `slow` ends when it gets more time, as on a busy machine; `loop` never does.
+      const run = (name: string, index: number, patience: number) =>
+        Effect.gen(function*() {
+          runs.push(`${index} ${name} ${patience}`)
+          alone.push((yield* Ref.updateAndGet(open, Number.increment)) === 1)
+          yield* Effect.yieldNow
+          yield* Ref.update(open, Number.decrement)
+          const status = name === "loop" || (name === "slow" && patience === 1) ? "timeout" : "survived"
+          return { status, ms: patience, tests: 1 } satisfies Outcome
+        })
+      const found = yield* outcomes(["slow", "quick", "loop"], run, 3)
+      expect(Array.map(found, (o) => o.status)).toEqual(["survived", "survived", "timeout"])
+      // Each run took as many ms as its patience: one that ran twice took 1 and 3.
+      expect(Array.map(found, (o) => o.ms)).toEqual([4, 1, 4])
+      expect(runs).toEqual(["0 slow 1", "1 quick 1", "2 loop 1", "0 slow 3", "2 loop 3"])
+      expect(alone).toEqual([true, false, false, true, true])
+    }))
+
+  it("counts a mutant as killed by a failing test file, and by no other failure", () => {
+    const file = (name: string, status: string) => ({ name: `${ROOT}/${name}`, status, startTime: 0, endTime: 1 })
+    const ended = (code: number, success: boolean, testResults: ReadonlyArray<ReturnType<typeof file>>) =>
+      statusOf({ code, report: Option.some({ success, testResults }), ms: 7 })
+    const passed = file("a.test.ts", "passed")
+    expect(ended(0, true, [passed])).toEqual({ status: "survived", ms: 7, tests: 0 })
+    expect(ended(1, false, [passed, file("b.test.ts", "failed")])).toEqual({
+      status: "killed",
+      ms: 7,
+      tests: 0,
+      killedBy: "b.test.ts"
+    })
+    // No file found; an error outside the files; no report at all.
+    expect(ended(1, false, []).status).toBe("error")
+    expect(ended(1, true, [passed]).status).toBe("error")
+    expect(statusOf({ code: 1, report: Option.none(), ms: 7 }).status).toBe("error")
+  })
+
+  it("names each part of --tests that is in no test file's path", () => {
+    const files = ["/r/packages/morph/test/Curve.test.ts", "/r/packages/morph/test/Spring.test.ts"]
+    expect(unmatched(["packages/morph/test/", "Curve"], files)).toEqual([])
+    expect(unmatched(["Curve", "Curves"], files)).toEqual(["Curves"])
   })
 
   it.effect("removes a run's folder, and the mutant in it, when the run fails or is interrupted", () =>

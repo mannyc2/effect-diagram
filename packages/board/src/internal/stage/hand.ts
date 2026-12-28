@@ -47,7 +47,6 @@ const isKey = /*#__PURE__*/ isInput("Key")
 const isWheel = /*#__PURE__*/ isInput("Wheel")
 const isPinch = /*#__PURE__*/ isInput("Pinch")
 const isAbort = /*#__PURE__*/ Data.taggedEnum<Drag.RebaseDecision>().$is("Abort")
-const isPath = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Path")
 
 /** A state and a drawing of it: what a part's drag is asked of. */
 interface Drawn<S> {
@@ -256,7 +255,7 @@ const pressedAt = (scene: Scene.Scene, at: Scene.Point, plate: number): string |
     if (
       (Math.abs(at.x - b.x - b.width / 2) <= Math.max(b.width / 2, r) &&
         Math.abs(at.y - b.y - b.height / 2) <= Math.max(b.height / 2, r)) ||
-      (isPath(mark) && Array.every(mark.outline.contours, (c) => !c.closed))
+      Scene.isLine(mark)
     ) return mark.part
   }
   return undefined

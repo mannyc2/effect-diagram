@@ -1,8 +1,8 @@
 /**
  * Motion, used badly (curation sheet 02 §5, the motion rows): a player needs a scope (M3), a stagger's `each` and
- * `lagRatio` are one or the other (M4), a signal's `map` infers alike called either way (M5), and `Motion.live` is gone,
- * not aliased (M6). Each `@ts-expect-error` fails the types gate if the line it covers compiles. M1, M2 and the rest of
- * M6 (`Motion.lerp`, `Motion.mixMarks`) are the morph package's: its own file checks them.
+ * `lagRatio` are one or the other (M4), a signal's `map` infers alike called either way (M5), and `Motion.live` and the
+ * v1 blending helpers are gone, not aliased (M6). Each `@ts-expect-error` fails the types gate if the line it covers
+ * compiles. M1 and M2 are the morph package's: its own tests check them.
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Motion from "effect-diagram/Motion"
@@ -41,5 +41,16 @@ describe("Motion", () => {
     // @ts-expect-error TS2339 Motion.live is Motion.player, in a scope
     expect(Motion.live).toBeUndefined()
     expect(Motion.player).toBeTypeOf("function")
+  })
+
+  it("keeps none of the v1 blending helpers (M6)", () => {
+    expectTypeOf<typeof Motion>().not.toHaveProperty("lerp")
+    expectTypeOf<typeof Motion>().not.toHaveProperty("mixMarks")
+    expectTypeOf<typeof Motion>().not.toHaveProperty("between")
+    expectTypeOf<typeof Motion>().not.toHaveProperty("curve")
+    expectTypeOf<typeof Motion>().not.toHaveProperty("spring")
+    expectTypeOf<typeof Motion>().not.toHaveProperty("reducedTransition")
+    expect(Motion).not.toHaveProperty("lerp")
+    expect(Motion).not.toHaveProperty("mixMarks")
   })
 })

@@ -8,7 +8,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { fixed, fontStack, num, safeCssValue } from "./escape.ts"
-import { isImage, isText, matchDrawn } from "./tags.ts"
+import { matchDrawn } from "./tags.ts"
 
 /**
  * A colour an element paints: the property it sets, and a palette token, a CSS colour or `none`.
@@ -52,6 +52,14 @@ export const rectOf = (b: Scene.Box, radius = 0): Element["attrs"] => {
   const height = Math.max(0, b.height)
   return { x: b.x, y: b.y, width, height, rx: radius > 0 ? Math.min(radius, width / 2, height / 2) : undefined }
 }
+
+/** An ellipse as its element takes it: no radius under 0. */
+export const ellipseOf = (e: Pick<Scene.Ellipse, "cx" | "cy" | "rx" | "ry">): Element["attrs"] => ({
+  cx: e.cx,
+  cy: e.cy,
+  rx: Math.max(0, e.rx),
+  ry: Math.max(0, e.ry)
+})
 
 /** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
 const part = /*#__PURE__*/ fixed(6)
@@ -104,12 +112,7 @@ const pictureOf = (d: Drawing, m: Scene.Image): Shape => {
 /** Each mark but a picture: a matcher, as every mark drawn goes through it. */
 const shapeOf: (m: Exclude<Scene.Mark, Scene.Image>) => Shape = /*#__PURE__*/ matchDrawn({
   Rect: (m): Shape => ({ tag: "rect", attrs: rectOf(m, m.radius), paint: m.paint, fill: "none" }),
-  Ellipse: (m): Shape => ({
-    tag: "ellipse",
-    attrs: { cx: m.cx, cy: m.cy, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) },
-    paint: m.paint,
-    fill: "none"
-  }),
+  Ellipse: (m): Shape => ({ tag: "ellipse", attrs: ellipseOf(m), paint: m.paint, fill: "none" }),
   Path: (m): Shape => ({
     tag: "path",
     attrs: { d: pathData(m.outline), "fill-rule": m.outline.fillRule === "evenodd" ? "evenodd" : undefined },
@@ -137,7 +140,7 @@ const shapeOf: (m: Exclude<Scene.Mark, Scene.Image>) => Shape = /*#__PURE__*/ ma
       children: Array.map(m.lines, (text, i): Element => {
         const w = m.widths[i] ?? 0
         const fit = w > 0 ? { textLength: w, lengthAdjust: "spacingAndGlyphs" } : {}
-        return { tag: "tspan", attrs: { x: m.x, y: m.y + i * (f.lineHeight ?? 1.25) * size, ...fit }, children: [text] }
+        return { tag: "tspan", attrs: { x: m.x, y: m.y + i * Scene.leading({ ...f, size }), ...fit }, children: [text] }
       })
     }
   }
@@ -145,7 +148,7 @@ const shapeOf: (m: Exclude<Scene.Mark, Scene.Image>) => Shape = /*#__PURE__*/ ma
 
 /** The face a text asks for when it is not the drawing's: a style, as the drawing's own rule outranks an attribute. */
 const faceOf = (d: Drawing, m: Scene.Mark): string | undefined =>
-  !isText(m) || m.font.family === d.face || m.font.family === ""
+  !Scene.isText(m) || m.font.family === d.face || m.font.family === ""
     ? undefined
     : `font-family:${String.replaceAll(fontStack(m.font.family), "\"", "'")}`
 
@@ -195,7 +198,7 @@ const strokeDef = (def: Element, m: Scene.Mark, width: number): Element => {
 
 /** A mark's own element: its shape, its colours and lines, its map. A stroke whose colour is refused has no width. */
 export const markOf = (d: Drawing, m: Scene.Mark): Element => {
-  const { attrs, children, fill, paint: p = {}, refs, tag } = isImage(m) ? pictureOf(d, m) : shapeOf(m)
+  const { attrs, children, fill, paint: p = {}, refs, tag } = Scene.isImage(m) ? pictureOf(d, m) : shapeOf(m)
   const own = p.fill ?? (fill === "none" || (fill !== undefined && Record.has(d.palette, fill)) ? fill : undefined)
   const stroke = p.stroke === undefined || p.stroke === "none" || !isInk(d, p.stroke) ? undefined : p.stroke
   const width = stroke === undefined ? undefined : p.strokeWidth ?? 1

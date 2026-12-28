@@ -6,12 +6,11 @@
  * palette and the dark. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import { isIcon, isText } from "./marks.ts"
 
 type Mark = Scene.Mark
 
@@ -51,7 +50,7 @@ const mixLabs = (labs: ReadonlyArray<Color.Oklab>, weights: ReadonlyArray<number
   if (labs.length === 0 || labs.length !== weights.length) return Option.none()
   let total = 0
   for (const w of weights) total += w
-  if (!(total > 0 && globalThis.Number.isFinite(total))) return Option.none()
+  if (!(total > 0 && Number.isFinite(total))) return Option.none()
   let L = 0
   let a = 0
   let b = 0
@@ -108,12 +107,6 @@ const hashOf = (text: string): number => {
 /** What a text or an icon is filled with where its palette has no ink for it: black, SVG's own fill. */
 export const BLACK = "#000000"
 const WHITE = "#ffffff"
-
-/**
- * The ink a mark is filled with where it names no fill, as the writers draw it (`describeMark`): its palette's `text`
- * for a text, `text2` for an icon; none for any other mark, which is filled with nothing there.
- */
-export const inkOf = (mark: Mark): string | undefined => isText(mark) ? "text" : isIcon(mark) ? "text2" : undefined
 
 /** An ink as a state draws it: its palette's token, or black where that palette lacks it. */
 export const inkIn = (ink: string, state: number, paints: Pick<Paints, "swatchIn">): string =>
@@ -208,20 +201,15 @@ export const background = (
 ): string | undefined => {
   const t = marks[i]
   if (t === undefined) return undefined
-  const b = Scene.bounds([t])
-  const x = b.x + b.width / 2
-  const y = b.y + b.height / 2
+  const middle = Geometry.center(Scene.bounds([t]))
   // The nearest shape below is the first found walking back from the text.
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
     const fill = m?.paint?.fill
-    if (m === undefined || isText(m) || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
+    if (m === undefined || Scene.isText(m) || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
       continue
     }
-    const c = Scene.bounds([m])
-    const inside = Number.between(x, { minimum: c.x, maximum: c.x + c.width }) &&
-      Number.between(y, { minimum: c.y, maximum: c.y + c.height })
-    if (inside) return fill
+    if (Geometry.contains(Scene.bounds([m]), middle)) return fill
   }
   return undefined
 }
@@ -294,22 +282,12 @@ const extremeOf = (colour: string, bg: string, floor: number, opacity: number): 
  * keeps its side, so a held text darkens or lightens as the fill under it changes.
  */
 const legible = (colour: string, bg: string, floor: number, opacity: number): string => {
-  if (seen(colour, bg, opacity) >= floor) return colour
+  const stands = (c: string) => seen(c, bg, opacity) >= floor
+  if (stands(colour)) return colour
   const extreme = extremeOf(colour, bg, floor, opacity)
-  if (seen(extreme, bg, opacity) < floor) return extreme
-  let lo = 0
-  let hi = 1
-  let best = extreme
-  // A bisection: each step halves the share toward the extreme that still reads.
-  for (let k = 0; k < 24; k++) {
-    const mid = (lo + hi) / 2
-    const c = Option.getOrUndefined(Color.mix(colour, extreme, mid))
-    if (c !== undefined && seen(c, bg, opacity) >= floor) {
-      hi = mid
-      best = c
-    } else lo = mid
-  }
-  return best
+  if (!stands(extreme)) return extreme
+  const toward = (share: number) => Option.getOrElse(Color.mix(colour, extreme, share), () => extreme)
+  return toward(Geometry.farthest(1, 0, (share) => stands(toward(share)), 24))
 }
 
 /** Names under none of `taken`: `id~1`, `id~2` and on, each the first no mark has and none given before it. */
@@ -367,15 +345,7 @@ const sharesOf = (
     seen(stacked(Array.map(colours, (c) => c[side]), shares), bg[side], opacity) >=
       Math.min(least, seen(alone[side], bg[side], opacity))
   const legibly = (shares: ReadonlyArray<number>) => reads(0, floor.light, shares) && reads(1, floor.dark, shares)
-  if (legibly(own)) return own
-  let lo = 0
-  let hi = 1
-  for (let k = 0; k < HALVINGS; k++) {
-    const mid = (lo + hi) / 2
-    if (legibly(toward(mid))) hi = mid
-    else lo = mid
-  }
-  return toward(hi)
+  return legibly(own) ? own : toward(Geometry.farthest(1, 0, (q) => legibly(toward(q)), HALVINGS))
 }
 
 /** How a guarded text stands in a frame: its opacity there, the one its contrast is read at, and the fill under it. */
@@ -445,13 +415,13 @@ export const guard = (
   let fresh: ((id: string) => string) | undefined
   const tokens = (k: string) => paints.isToken(k) || paints.swatchOf(k) !== undefined
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
-    const g = isText(m) ? texts.get(m.id) : undefined
+    const g = Scene.isText(m) ? texts.get(m.id) : undefined
     // A text the frame does not draw yet (or any more) reads as nothing: no colour to hold.
     if (g === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
     const fill = background(marks, i, tokens)
     if (fill === undefined) return [m]
     const under = bothOf(fill, paints)
-    const ink = inkOf(m) ?? BLACK
+    const ink = Scene.inkOf(m) ?? BLACK
     const [light, dark] = bothOf(m.paint?.fill ?? (paints.swatchOf(ink) === undefined ? BLACK : ink), paints)
     const drawn = m.paint?.opacity ?? 1
     const opacity = steadyOf(drawn, g.presence)

@@ -1,6 +1,6 @@
 /**
  * A model drawn, in steps every way of drawing shares: `measured` takes what the host gives (the look, a measure for its
- * font, the engines it offers), `ready` settles what the drawing reads, `laid` lays it out in the form that fits
+ * faces, the engines it offers), `ready` settles what the drawing reads, `laid` lays it out in the form that fits
  * (`Fit.run`) within the budget, and `painted` paints it in the look and gathers every problem found. In a module of
  * its own so that the streaming forms (`./streams.ts`), which `Diagram` re-exports, draw without importing `Diagram`.
  */
@@ -17,11 +17,12 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual, identity, memoize } from "effect/Function"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Fit from "../../Fit.ts"
 import { spaced } from "../kits/density.ts"
@@ -101,24 +102,45 @@ const rulesOf = (name: string, mine: Look.Override | undefined) => {
   ]
 }
 
-/** What the host gives a draw: its look, a measure for the look's font, and the engines it offers by name. */
+/** What the host gives a draw: its look, a measure for the faces drawn with, and the engines it offers by name. */
 type Host = Pick<DrawAttempt, "look" | "measure" | "engines">
 
-/** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */
-export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
-  Effect.flatMap(
-    Text.TextMetrics,
-    (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Text.measureBuiltin)
-  )
+/** The mono faces a text service could not load: each would be asked for, and fail, again at every draw. */
+const unloadedBy = /*#__PURE__*/ memoize((_metrics: typeof Text.TextMetrics.Service) => new Set<string>())
 
 /**
- * What the host gives a draw, its measure as a span. A text service that dies dies here, before the drawing runs, so no
- * caller takes it for the drawing's defect.
+ * The text measure for a look: the host's `TextMetrics` prepared for its two faces, for its label face alone where the
+ * other cannot be loaded (from then on that service is asked for the label face alone), else the built-in widths.
  */
-export const measured = (options: DrawOptions | undefined): Effect.Effect<Host, never, Text.TextMetrics> =>
+export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
+  Effect.flatMap(Text.TextMetrics, (m) => {
+    const { font, mono } = look.metrics
+    const unloaded = unloadedBy(m)
+    const face = mono.src ?? mono.family
+    // Kept only once the label face loads without it: where neither loads, the next draw asks for both again.
+    const prepared = unloaded.has(face)
+      ? m.prepare([font])
+      : Effect.catch(
+        m.prepare([font, mono]),
+        () => Effect.tap(m.prepare([font]), () => Effect.sync(() => unloaded.add(face)))
+      )
+    return Effect.orElseSucceed(prepared, () => Text.measureBuiltin)
+  })
+
+/**
+ * What the host gives a draw, its measure as a span, for the faces of the look the model is drawn in: its own may name
+ * others than the host's. A text service that dies dies here, before the drawing runs, so no caller takes it for the
+ * drawing's defect; a model's look that cannot be merged is the drawing's to say, so here the host's stands for it.
+ */
+export const measured = (
+  name: string,
+  model: unknown,
+  options: DrawOptions | undefined
+): Effect.Effect<Host, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const look = options?.look ?? (yield* Look.Current)
-    const measure = yield* Effect.withSpan(measureFor(look), "effect-diagram/measure", SPAN)
+    const own = Result.getOrElse(Result.try(() => lookOf(name, model, look).look), () => look)
+    const measure = yield* Effect.withSpan(measureFor(own), "effect-diagram/measure", SPAN)
     return { look, measure, engines: Record.values((yield* Layout.Engines).engines) }
   })
 
@@ -363,7 +385,7 @@ const drawing = <M, E>(
   observing(
     self.name,
     (sink, tally) =>
-      Effect.flatMap(measured(options), (host) =>
+      Effect.flatMap(measured(self.name, model, options), (host) =>
         leave(tally)(Effect.gen(function*() {
           const { sliceMs } = Kernel.limits(yield* Kernel.Budget)
           const p = ready(self, model, options, host)
@@ -430,11 +452,17 @@ export const isDrawable = (u: unknown): u is Drawable<unknown> =>
 /**
  * Draws a model (`drawWith`), the diagram first or last: `Diagram.draw(Flowchart, model)` or
  * `Flowchart.pipe(Diagram.draw(model))`. Past the budget it fails with `DrawError`; a drawing that throws is a
- * defect. `drawTotal` draws untrusted input.
+ * defect. `drawTotal` draws untrusted input. A model typed `any` fits every place of these calls, so their order tells
+ * them apart: the diagram last takes one with options in a call of its own (`0 extends 1 & M` only when `M` is `any`),
+ * and the diagram first comes before the rest.
  */
 export const draw: {
-  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
+  <M>(
+    model: 0 extends 1 & M ? M : never,
+    options: DrawOptions | undefined
+  ): (self: Drawable<M>) => Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
   <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
+  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, Failure, Text.TextMetrics>
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), drawWith)
 
 /**
@@ -443,6 +471,10 @@ export const draw: {
  * `draw`.
  */
 export const drawTotal: {
-  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+  <M>(
+    model: 0 extends 1 & M ? M : never,
+    options: DrawOptions | undefined
+  ): (self: Drawable<M>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
   <M>(self: Drawable<M>, model: M, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
+  <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), totalWith)

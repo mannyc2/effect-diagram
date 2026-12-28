@@ -25,7 +25,7 @@ const inRanges = (cp: number, rs: ReadonlyArray<number>): boolean => {
   return false
 }
 // dprint-ignore: zero-width controls/marks/ZWJ and East Asian Wide/Fullwidth/emoji fallback pairs
-const ZERO = [0, 8, 10, 31, 127, 127, 0x0300, 0x036f, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200d, 0xfe00, 0xfe0f, 0xfeff, 0xfeff]
+const ZERO = [0, 8, 10, 31, 127, 127, 0x0300, 0x036f, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200d, 0x3099, 0x309a, 0xfe00, 0xfe0f, 0xfeff, 0xfeff]
 // dprint-ignore
 const WIDE = [0x1100, 0x115f, 0x2329, 0x232a, 0x2e80, 0x303e, 0x3040, 0xa4cf, 0xa960, 0xa97c, 0xac00, 0xd7a3, 0xf900, 0xfaff, 0xfe10, 0xfe19, 0xfe30, 0xfe6f, 0xff01, 0xff60, 0xffe0, 0xffe6, 0x1f300, 0x1faff, 0x20000, 0x3fffd]
 
@@ -83,8 +83,30 @@ interface Seg {
   readonly space: boolean
 }
 
-/** Where a word may break: after a dash, a slash, an underscore, `:`, `,`, `;` or `|`; never at a full stop (`Britain.Some`). */
-const BREAK_AFTER = /(?<=[-/–—_:,;|])(?=\S)/
+/**
+ * The characters of Chinese and Japanese, their marks among them, as a regular expression's class: by script, and the
+ * marks by range, never by script extension, which a newer Unicode widens (`·` is Han's too since 16), so that lines
+ * break alike in every engine.
+ */
+const HAN = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\u3001-\\u303f\\u3099-\\u30ff\\u3190-\\u33ff\\uff01-\\uff9f"
+/** What no line ends after, and what none starts with: a mark on the character before it (`か` + U+3099) among them. */
+const OPENS = "(\\[{<\"'«‘“〈《「『【（"
+const CLOSES = "!\"'),./:;?\\]}«»–‘’“”…、。々〉》」』】・！），．：；？\\p{M}\\u200d\\u2060\\uff9e\\uff9f"
+
+/**
+ * Where a word may break: after a dash, a slash, an underscore, `:`, `,`, `;`, `|` or an ideographic space; never at a
+ * full stop (`Britain.Some`).
+ */
+const BREAK_AFTER = /(?<=[-/–—_:,;|\u3000])(?=\S)/
+const HAS_HAN = /*#__PURE__*/ (() => new RegExp(`[${HAN}]`, "u"))()
+/** In a text with Chinese or Japanese, also beside each of their characters: not after what opens, nor before what closes. */
+const BREAK_BESIDE = /*#__PURE__*/ (() =>
+  new RegExp(
+    `${BREAK_AFTER.source}|(?<=(?![${OPENS}])[${HAN}])(?=[^\\s${CLOSES}-])|(?<=[^\\s${OPENS}])(?=(?![${CLOSES}])[${HAN}])`,
+    "u"
+  ))()
+/** The scripts a cut word takes no hyphen in: Chinese, Japanese, and Korean, whose lines end at its spaces as Latin's do. */
+const UNHYPHENATED = /*#__PURE__*/ (() => new RegExp(`[${HAN}\\p{sc=Hangul}]`, "u"))()
 /**
  * Where a word too wide for its line breaks first: before a full stop or an opening bracket (`network` `.ts`,
  * `RejectPromise` `(reason)`), or before a capital after a small letter (`Ordered` `Collection`).
@@ -108,26 +130,52 @@ const lastFit = (lo: number, hi: number, ok: (n: number) => boolean): Option.Opt
   return Option.fromUndefinedOr(best)
 }
 
-/**
- * A word's lines at `max`: cut at the last natural boundary that fits, else with a hyphen after as many code points
- * as fit (by halving, never splitting a surrogate pair), never leaving a line one or two code points.
- */
-const cut = (s: string, max: number, width: (s: string) => number): Array.NonEmptyArray<string> => {
-  if (width(s) <= max + SLACK) return [s]
-  const cps = Array.fromIterable(s)
-  if (cps.length < 6) return [s]
-  const head = (n: number, end = "") => cps.slice(0, n).join("") + end
-  const fits = (n: number, end = "") => n >= 3 && cps.length - n >= 3 && width(head(n, end)) <= max + SLACK
-  // The last natural break that fits, walking code points along the matches' UTF-16 offsets.
-  let natural: number | undefined
+/** Where a word breaks of itself (`INSIDE`), in code points from its start: walked along the matches' UTF-16 offsets. */
+const naturalOf = (s: string, cps: ReadonlyArray<string>): ReadonlyArray<number> => {
+  const out: Array<number> = []
   let k = 0
   let u = 0
   for (const m of s.matchAll(INSIDE)) {
     while (k < cps.length && u < m.index) u += (cps[k++] ?? "").length
-    if (u === m.index && fits(k)) natural = k
+    if (u === m.index) out.push(k)
   }
-  const at = natural ?? Option.getOrUndefined(lastFit(3, cps.length - 3, (n) => fits(n, "-")))
-  return at === undefined ? [s] : [head(at, at === natural ? "" : "-"), ...cut(cps.slice(at).join(""), max, width)]
+  return out
+}
+
+/**
+ * A word's lines at `max`: each cut at the last natural boundary that fits, else after as many code points as fit (by
+ * halving, never splitting a surrogate pair), with a hyphen where the script takes one, never leaving a line one or two
+ * code points. Each line measures little more of the word than it holds, so a word takes time by its length.
+ */
+const cut = (s: string, max: number, width: (s: string) => number): Array.NonEmptyArray<string> => {
+  if (width(s) <= max + SLACK) return [s]
+  const cps = Array.fromIterable(s)
+  const natural = naturalOf(s, cps)
+  const lines: Array<string> = []
+  const said = (from: number, to: number, end = "") => cps.slice(from, to).join("") + end
+  const holds = (from: number, to: number, end = "") => width(said(from, to, end)) <= max + SLACK
+  const hyphen = (at: number) => (UNHYPHENATED.test(cps[at - 1] ?? "") ? "" : "-")
+  let from = 0
+  let i = 0
+  while (cps.length - from >= 6) {
+    const start = from
+    // As much of the rest as may fit: doubled until it does not.
+    let room = 8
+    while (start + room < cps.length && holds(start, start + room)) room *= 2
+    if (start + room >= cps.length && holds(start, cps.length)) break
+    const last = Math.min(start + room, cps.length - 3)
+    let at: number | undefined
+    for (let k = natural[i]; k !== undefined && k <= last; k = natural[++i]) {
+      if (k - start < 3) continue
+      if (!holds(start, k)) break
+      at = k
+    }
+    const end = at ?? Option.getOrUndefined(lastFit(start + 3, last, (n) => holds(start, n, hyphen(n))))
+    if (end === undefined) break
+    lines.push(said(start, end, at === undefined ? hyphen(end) : ""))
+    from = end
+  }
+  return Array.append(lines, said(from, cps.length))
 }
 
 /** Lines filled in turn at `max`; a segment wider than `max` is cut where `cut` says, else keeps a line to itself. */
@@ -183,8 +231,9 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
       out.push(paragraph)
       continue
     }
+    const breaks = HAS_HAN.test(paragraph) ? BREAK_BESIDE : BREAK_AFTER
     const segs = paragraph.split(" ").filter((word) => word !== "").flatMap((word, i) =>
-      word.split(BREAK_AFTER).map((part, j): Seg => ({ text: part, w: width(part), space: j === 0 && i > 0 }))
+      word.split(breaks).map((part, j): Seg => ({ text: part, w: width(part), space: j === 0 && i > 0 }))
     )
     out.push(...(Array.isReadonlyArrayNonEmpty(segs) ? balanced(segs, max, spaceW, width) : [""]))
   }

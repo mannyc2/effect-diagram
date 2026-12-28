@@ -11,14 +11,14 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { Input, RefId, type Requirements } from "./agentTypes.ts"
-import { dedupeProblems, encoded, isRead, putRef, read, said } from "./read.ts"
+import { Input, RefId } from "./agentTypes.ts"
+import { dedupeProblems, encoded, putRef, read, said } from "./read.ts"
+import { verb } from "./verb.ts"
 import { write } from "./verbs.ts"
 
 const opt = Schema.optional
@@ -79,7 +79,7 @@ export const AnimateResult = /*#__PURE__*/ Schema.Struct({
 export type AnimateResult = typeof AnimateResult.Type
 
 /** The answer to a request that could not be animated. */
-export const refusedAnimate = (problems: ReadonlyArray<Problem.Problem>): AnimateResult => ({
+const unanimated = (problems: ReadonlyArray<Problem.Problem>): AnimateResult => ({
   ok: false,
   durationMs: 0,
   labels: [],
@@ -108,11 +108,14 @@ const keysOf = (timeline: Motion.Timeline): ReadonlyArray<number> =>
 /** A story over the diagram's model, compiled. */
 const fromStory = (d: Diagram.Any, model: unknown, entries: ReadonlyArray<Story.EntrySpec>) =>
   Effect.gen(function*() {
-    const built = Story.fromSpec(d, { type: d.name, base: { id: "base", model }, entries })
-    if (Result.isFailure(built)) return Problem.make("wrong-value", "/story", built.failure.message)
-    const compiled = yield* Effect.exit(Story.compile(built.success))
-    if (Exit.isFailure(compiled)) return said("unsupported", "the story did not draw")
-    const { timeline, problems } = compiled.value
+    const story = yield* Effect.mapError(
+      Effect.fromResult(Story.fromSpec(d, { type: d.name, base: { id: "base", model }, entries })),
+      (e) => Problem.invalid([Problem.make("wrong-value", "/story", e.message)])
+    )
+    const { problems, timeline } = yield* Effect.catchCause(
+      Story.compile(story),
+      () => Effect.fail(Problem.invalid([said("unsupported", "the story did not draw")]))
+    )
     return { timeline, problems, keys: keysOf(timeline) } satisfies Compiled
   })
 
@@ -123,18 +126,16 @@ const fromStory = (d: Diagram.Any, model: unknown, entries: ReadonlyArray<Story.
 const fromMotion = (d: Diagram.Any, model: unknown, spec: typeof Motion.SpecSchema.Type | undefined) =>
   Effect.gen(function*() {
     const drawn = yield* Diagram.drawUnknown(d, model)
-    const built = yield* Effect.result(
-      Effect.try({
-        try: () =>
-          spec === undefined
-            ? Motion.build(drawn.scene)
-            : Motion.fromSpec({ ...spec, clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.clips] }),
-        catch: (cause) =>
-          Problem.make("wrong-value", "/motion", Predicate.isError(cause) ? cause.message : globalThis.String(cause))
-      })
-    )
-    if (Result.isFailure(built)) return built.failure
-    const timeline = built.success
+    const timeline = yield* Effect.try({
+      try: () =>
+        spec === undefined
+          ? Motion.build(drawn.scene)
+          : Motion.fromSpec({ ...spec, clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.clips] }),
+      catch: (cause) => {
+        const why = Predicate.isError(cause) ? cause.message : globalThis.String(cause)
+        return Problem.invalid([Problem.make("wrong-value", "/motion", why)])
+      }
+    })
     return { timeline, problems: [...drawn.problems, ...timeline.problems], keys: keysOf(timeline) } satisfies Compiled
   })
 
@@ -171,27 +172,24 @@ export interface Previewed {
   readonly preview: Preview | undefined
 }
 
-const refusing = (problems: ReadonlyArray<Problem.Problem>, ref?: AnimateResult["ref"]): Previewed => ({
-  answer: ref === undefined ? refusedAnimate(problems) : { ...refusedAnimate(problems), ref },
-  preview: undefined
-})
-
 /** One compile of a request: its answer, and with `preview`, its keyframes whatever `as` asked for. */
-const animated = /*#__PURE__*/ Effect.fn("effect-diagram/Agent/animate")(function*(
-  params: AnimateParams,
-  preview: boolean
-) {
+const animated = /*#__PURE__*/ Effect.fnUntraced(function*(params: AnimateParams, preview: boolean) {
   const r = yield* read(params.diagram)
-  if (!isRead(r)) return refusing(r)
   if (params.story !== undefined && params.motion !== undefined) {
-    return refusing([said("wrong-value", "give a story or a motion spec, not both")])
+    return yield* Problem.invalid([said("wrong-value", "give a story or a motion spec, not both")])
   }
   const ref = yield* putRef(r.diagram, r.model)
   const model = encoded(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
-  const compiled = params.story !== undefined
-    ? yield* fromStory(r.diagram, model, params.story)
-    : yield* fromMotion(r.diagram, model, params.motion)
-  if (!("timeline" in compiled)) return refusing([...r.problems, compiled], ref)
+  const made = yield* Effect.result(
+    params.story !== undefined
+      ? fromStory(r.diagram, model, params.story)
+      : fromMotion(r.diagram, model, params.motion)
+  )
+  if (Result.isFailure(made)) {
+    const answer: AnimateResult = { ...unanimated([...r.problems, ...made.failure.problems]), ref }
+    return { answer, preview: undefined } satisfies Previewed
+  }
+  const compiled = made.success
   const audit = Motion.audit(compiled.timeline, {
     ...(params.fps === undefined ? {} : { fps: Math.min(params.fps, MOST_FPS) }),
     ...(params.minText === undefined ? {} : { minText: params.minText })
@@ -233,12 +231,27 @@ const animated = /*#__PURE__*/ Effect.fn("effect-diagram/Agent/animate")(functio
  * Compiles, audits and (with `as: "frames"`) draws an animation an agent wrote: a story after the diagram, or a
  * motion spec over it. Neither given: the diagram's build, its parts revealed in reading order.
  */
-export const animate = (params: AnimateParams): Effect.Effect<AnimateResult, never, Requirements> =>
-  Effect.map(animated(params, false), (r) => r.answer)
+export const animate = /*#__PURE__*/ verb({
+  verb: "animate",
+  description: "Sets a diagram in motion, a story of its states or a motion spec: how long it runs, its labels, " +
+    "what the audit finds and when, and keyframes if asked.",
+  params: AnimateParams,
+  result: AnimateResult,
+  refused: unanimated,
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    return (yield* animated(params, false)).answer
+  })
+})
 
 /**
  * `animate`, compiled once for its answer and for a page's preview: the keyframes are drawn whatever `as` asked for,
  * and the answer is what `animate` gives. A refused request has no preview.
  */
-export const previewed = (params: AnimateParams): Effect.Effect<Previewed, never, Requirements> =>
-  animated(params, true)
+export const previewed = /*#__PURE__*/ Effect.fn("effect-diagram/Agent/animate")(
+  function*(params: AnimateParams) {
+    return yield* animated(params, true)
+  },
+  /*#__PURE__*/ Effect.catch(({ problems }) =>
+    Effect.succeed<Previewed>({ answer: unanimated(problems), preview: undefined })
+  )
+)

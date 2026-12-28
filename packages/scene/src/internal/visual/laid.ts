@@ -32,49 +32,14 @@ export type Laying<A> = Generator<Effect.Effect<LayoutResult, Solver.LayoutError
 /** A node laid out afresh within constraints. */
 export type Relay = (node: Node, c: BoxConstraints) => Laying<Laid>
 
-/** The shape a node's outline has, in its own box: what anchors and connectors trace. */
-export type Shape =
-  | { readonly _tag: "Box" }
-  | { readonly _tag: "Rect"; readonly radius: number }
-  | { readonly _tag: "Ellipse" }
-  /** A path's or polygon's outline, every contour of it, moved so that its box starts at the node's origin. */
-  | { readonly _tag: "Poly"; readonly outline: Scene.Outline }
-  /** A backdrop's: the node is traced as its backdrop is. */
-  | { readonly _tag: "Like"; readonly index: number }
-
 /** What a leaf draws, in its own box. */
 export type Leaf =
   | { readonly _tag: "None" }
-  | {
-    readonly _tag: "Rect"
-    readonly radius: number
-    readonly paint: Scene.Paint
-    readonly role: Scene.Role
-    readonly label?: string | undefined
-  }
-  | {
-    readonly _tag: "Ellipse"
-    readonly paint: Scene.Paint
-    readonly role: Scene.Role
-    readonly label?: string | undefined
-  }
-  | {
-    readonly _tag: "Path"
-    readonly outline: Scene.Outline
-    readonly paint: Scene.Paint
-    readonly role: Scene.Role
-    readonly label?: string | undefined
-  }
-  | {
-    readonly _tag: "Text"
-    readonly box: Text.Box
-    readonly font: Text.Font
-    readonly anchor: "start" | "middle" | "end"
-    readonly paint: Scene.Paint
-    readonly role: Scene.Role
-  }
-  | { readonly _tag: "Image"; readonly image: Omit<Scene.Image, "x" | "y" | "width" | "height" | "id"> }
-  | { readonly _tag: "Icon"; readonly name: string; readonly paint: Scene.Paint }
+  /**
+   * One mark, drawn from the origin and named by its node: `leaf.ts`'s `inBox` sets it in the node's box, whatever size
+   * that ends up. A line's paint names its ends.
+   */
+  | { readonly _tag: "Mark"; readonly mark: Scene.Mark }
   /**
    * Marks as they are (a scene's, a bulk encoder's, a custom layout's routes), ids their own, or with `scope` under the
    * node's id.
@@ -86,11 +51,11 @@ export type Leaf =
     readonly scope?: boolean | undefined
   }
 
-const { $is: shapeIs } = /*#__PURE__*/ Data.taggedEnum<Shape>()
 const { $is: leafIs } = /*#__PURE__*/ Data.taggedEnum<Leaf>()
-
-/** A shape's guard and a leaf's, by kind (each narrows). */
-export { leafIs, shapeIs }
+/** A leaf that draws one mark of its own. */
+export const isMarkLeaf = /*#__PURE__*/ leafIs("Mark")
+/** A leaf that draws marks as they are. */
+export const isMarksLeaf = /*#__PURE__*/ leafIs("Marks")
 
 /** A connector's or callout's ends and options, resolved after every relation has run. */
 export type Link =
@@ -138,7 +103,8 @@ export interface Laid {
   height: number
   children: Array<Laid>
   readonly leaf: Leaf
-  shape: Shape
+  /** Whether anchors and connectors trace it as its first child: a backdrop, a surround's frame. */
+  tracedAsFirst: boolean
   /** The constraints it was laid out in. */
   c: BoxConstraints
   /** Who owns each of its places and sizes, and by which dimension: a container's label or a relation's id. */
@@ -170,7 +136,6 @@ export const laid = (
     readonly height: number
     readonly children?: Array<Laid> | undefined
     readonly leaf?: Leaf | undefined
-    readonly shape?: Shape | undefined
     readonly sealed?: boolean | undefined
     readonly link?: Link | undefined
   }
@@ -186,7 +151,7 @@ export const laid = (
   height: fields.height,
   children: fields.children ?? [],
   leaf: fields.leaf ?? { _tag: "None" },
-  shape: fields.shape ?? { _tag: "Box" },
+  tracedAsFirst: false,
   c: { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity },
   owner: {},
   sealed: fields.sealed ?? false,

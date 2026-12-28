@@ -76,7 +76,8 @@ export const guide: Guide = {
         note(
           "salvage-safe",
           "Salvage makes only the fixes that can't be wrong. Above, it removed the edge to `chek`. It did not guess " +
-            "that you meant `check`: that guess is the problem's fix, for you, an agent or `check --fix` to apply."
+            "that you meant `check`: that guess is the problem's fix, for you, an agent or `check --fix` to apply. " +
+            "A field gone wrong is left out and its part kept: a node whose shape is none is drawn as a box."
         ),
         section("fix", "A fix is a patch"),
         text(
@@ -98,11 +99,11 @@ export const guide: Guide = {
           "The answer has two mistakes, and `drawUnknown` reports both: `wrong-value` at `/nodes/review/shape` " +
             "(`diamnd` is no shape; its fix replaces it with `diamond`, the nearest) and `dangling-ref` at " +
             "`/edges/review->merg/to` (its fix retargets the edge to `merge`). The drawing it hands back is of what " +
-            "salvage kept: two nodes and no edge.\n\n" +
+            "salvage kept: three nodes, `review` a plain box, and one edge.\n\n" +
             "`Problem.fixes(problems)` adds every fix up into one JSON Patch, and " +
             "`Patch.applyUnknown(Flowchart)(input, patch)` applies it and checks what it leaves, answering a " +
             "`Result`: the checked model, or the problems still there. The patch goes onto the input as it was " +
-            "given. Applied to `first.model` it would fail, since salvage has already dropped the node and the " +
+            "given. Applied to `first.model` it would fail, since salvage has already dropped the shape and the " +
             "edge the fixes point at.\n\n" +
             "The second drawing has no problems: three nodes, `review` a diamond, and both edges between nodes " +
             "that exist. A problem with no fix, or a patch that does not apply, leaves the first drawing and its " +

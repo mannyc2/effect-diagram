@@ -33,7 +33,10 @@ export interface SessionOptions {
   /** Device pixels per CSS pixel. */
   readonly scale: number
   readonly format: Format
-  /** TrueType or OpenType files the frames' text names, beside the default face. */
+  /**
+   * TrueType or OpenType files the frames' text names, beside the default face, their bytes not changed after they were
+   * given (`RasterizeOptions.fonts`).
+   */
   readonly fonts?: ReadonlyArray<Uint8Array> | undefined
   /**
    * The bytes of each picture the frames name by an http(s) address they cannot load themselves (one on a domain that
@@ -73,7 +76,8 @@ export interface RasterizeOptions {
   readonly images?: ReadonlyMap<string, Uint8Array> | undefined
   /**
    * TrueType or OpenType files beside the default face. Without them, the faces the SVG embeds as TrueType or
-   * OpenType data URLs inside its `<style>` are read.
+   * OpenType data URLs inside its `<style>` are read. Their bytes are not changed after they were given: a rasterizer
+   * may keep what it made of them, as `Png.layerNative` does, and takes the same arrays for the same fonts.
    */
   readonly fonts?: ReadonlyArray<Uint8Array> | undefined
 }

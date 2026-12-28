@@ -131,6 +131,14 @@ agentflow-beta LR
       expect(said).toEqual(["Processing", "2 steps"])
     }))
 
+  it.effect("a layout rule may name a step or a line that a folded flow hides: each is a part, so nothing is said", () =>
+    Effect.gen(function*() {
+      const { model } = read(docs[7] ?? "")
+      const rules = [{ _tag: "Size", targets: ["receive", "validate", "lines/validate->enrich"], width: 200 }] as const
+      const { problems } = yield* td.drawing().succeedEffect(model, { width: 1440, layout: { rules } })
+      expect(Array.filter(problems, (p) => String.startsWith(p.at, "/layout"))).toEqual([])
+    }))
+
   it.effect("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () =>
     Effect.gen(function*() {
       const { scene, problems } = yield* draw(

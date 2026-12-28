@@ -7,16 +7,15 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import { constFalse, constTrue } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { isLayoutError, LayoutError } from "../../Solver.ts"
+import { contains } from "../geometry/box.ts"
 import type * as Look from "../look/lookTypes.ts"
 import { boxed, finite } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
@@ -25,7 +24,7 @@ import * as Anchors from "./anchors.ts"
 import * as Cache from "./cache.ts"
 import * as Emit from "./emit.ts"
 import { name } from "./ids.ts"
-import { boxIn, type Env, type Laid, type Laying, type Leaf, link, reach, walk } from "./laid.ts"
+import { boxIn, type Env, isMarkLeaf, type Laid, type Laying, link, reach, walk } from "./laid.ts"
 import { type Ctx, lay } from "./layout.ts"
 import { fontOf } from "./leaf.ts"
 import { isCallout, isConnect, isNode, isRelations, isTextNode, layoutChildren } from "./node.ts"
@@ -93,20 +92,6 @@ const anchorsOf = (node: N.Node): ReadonlyArray<Ref> => {
   return [...Anchors.refsOf(node.target), ...(Anchors.isAnchor(a) ? Anchors.refsOf(a) : [])]
 }
 
-const { $match: matchLeaf } = /*#__PURE__*/ Data.taggedEnum<Leaf>()
-
-/** Whether a leaf draws a mark of its own, which a connector routes around: not nothing, nor marks as they are. */
-const isObstacle: (leaf: Leaf) => boolean = /*#__PURE__*/ matchLeaf({
-  None: constFalse,
-  Rect: constTrue,
-  Ellipse: constTrue,
-  Path: constTrue,
-  Text: constTrue,
-  Image: constTrue,
-  Icon: constTrue,
-  Marks: constFalse
-})
-
 /** Each link's nodes resolved as seen from where it is, and each connector routed at rest. */
 const links = (root: Laid): void => {
   const indexes = new Map<Laid | undefined, Names.Index>()
@@ -114,7 +99,8 @@ const links = (root: Laid): void => {
   const obstacles: Array<Scene.Box> = []
   walk(root, (l) => {
     if (l.link !== undefined) found.push(l)
-    if (isObstacle(l.leaf)) obstacles.push(boxIn(l, undefined))
+    // A connector routes around what draws a mark of its own: not nothing, nor marks as they are.
+    if (isMarkLeaf(l.leaf)) obstacles.push(boxIn(l, undefined))
   })
   for (const l of found) {
     const seal = sealedAbove(l)
@@ -126,19 +112,10 @@ const links = (root: Laid): void => {
     const targets = l.targets
     const lookup = (ref: Ref): Anchors.Target => {
       const t = targets.get(ref.id) ?? root
-      return { box: boxIn(t, undefined), shape: Anchors.shapeOf(t) }
+      return { box: boxIn(t, undefined), mark: Anchors.tracedAs(t) }
     }
     const ends = [Anchors.point(l.node.from, lookup, "box"), Anchors.point(l.node.to, lookup, "box")]
-    const clear = Array.filter(
-      obstacles,
-      (b) =>
-        !Array.some(
-          ends,
-          (p) =>
-            Number.between(p.x, { minimum: b.x - 1, maximum: b.x + b.width + 1 }) &&
-            Number.between(p.y, { minimum: b.y - 1, maximum: b.y + b.height + 1 })
-        )
-    )
+    const clear = Array.filter(obstacles, (b) => !Array.some(ends, (p) => contains(b, p, 1)))
     l.route = route(l.node.from, l.node.to, l.node.options, lookup, clear)
   }
 }
@@ -201,9 +178,8 @@ const staged = function*(node: N.Node, { env, options, retain, sink }: Input): L
   const taken = name(root)
   links(root)
   const out = make(root, env.look, cache, taken)
-  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
-    sink.emit({ _tag: "PassSnapshot", stage: "visual/prepare", pass: 0, boxes: boxesOf(out.scene) })
-  }
+  Observe.taking(sink, Observe.PASS)
+    ?.emit({ _tag: "PassSnapshot", stage: "visual/prepare", pass: 0, boxes: boxesOf(out.scene) })
   return out
 }
 

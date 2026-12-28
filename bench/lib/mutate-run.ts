@@ -5,10 +5,11 @@
  * (`staged`), so it goes when its run ends, fails or is interrupted, and an interrupted run's processes go with it
  * (the child leads its own process group, which the spawner kills).
  *
- * The clean run runs every test file once with each module's statements counted (bench/lib/mutate-cover.ts): it gives
- * each passing file's time and, for each statement, the files that ran it. A mutant's run is the passing files that
- * ran its statement, quickest first, ended by the first failure or by a timeout three times the estimate of its
- * clean run.
+ * The clean run runs every test file, or those asked for, once with each module's statements and one-line arrows
+ * counted (bench/lib/mutate-cover.ts): it gives each passing file's time and, for each place counted, the files that
+ * ran it. A mutant's run is the passing files that ran its place, quickest first, ended by the first failure or by a
+ * timeout three times the estimate of its clean run. A mutant that timed out runs once more when the others are done,
+ * alone and with three times that timeout (`outcomes`): what else the machine does can slow a run as much as a mutant.
  */
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -38,6 +39,9 @@ const STARTUP_MS = 10_000
 
 /** No mutant's run times out before this. */
 const LEAST_TIMEOUT_MS = 30_000
+
+/** How many times its timeout a mutant gets when it runs again. */
+const PATIENCE = 3
 
 /** What vitest's JSON reporter says of a run's files. */
 const Report = Schema.fromJsonString(Schema.Struct({
@@ -125,12 +129,12 @@ const vitest = Effect.fn("bench/mutate-run/vitest")(
   }
 )
 
-/** The clean run: each passing file's time, the failing files, and for each module's statement the files that ran it. */
+/** The clean run: each passing file's time, the failing files, and for each place in a module the files that ran it. */
 export interface Clean {
   /** Each passing test file (absolute path) and its time, in ms. */
   readonly passed: ReadonlyMap<string, number>
   readonly failed: ReadonlyArray<string>
-  /** Module path (from the root), then statement start, then the test files (absolute paths) that ran it. */
+  /** Module path (from the root), then where a place starts, then the test files (absolute paths) that ran it. */
   readonly covers: ReadonlyMap<string, ReadonlyMap<number, ReadonlyArray<string>>>
 }
 
@@ -146,8 +150,15 @@ const covered = (all: ReadonlyArray<Schema.Schema.Type<typeof Hits>>): Clean["co
   return covers
 }
 
-/** Runs every test file once with each statement's hits counted, on at most `threads` workers. */
-export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(scratch: string, threads: number) {
+/**
+ * Runs the test files whose path holds one of `only` (every one when it is empty) once with each place's hits counted,
+ * on at most `threads` workers.
+ */
+export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(
+  scratch: string,
+  threads: number,
+  only: ReadonlyArray<string>
+) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const hits = path.join(scratch, "hits")
@@ -158,10 +169,13 @@ export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(scratch
       "clean",
       (dir) => ({ root: ROOT, mutant: null, hits, order: [], cacheDir: path.join(dir, "vite") })
     ),
-    (dir) => vitest(dir, [], threads)
+    (dir) => vitest(dir, only, threads)
   ))
   const report = yield* Option.match(ran.report, {
-    onNone: () => Effect.die(new Error(`the clean run wrote no report (vitest exited ${ran.code})`)),
+    onNone: () => {
+      const kept = only.length === 0 ? "" : `, kept to ${Array.join(only, ", ")}`
+      return Effect.die(new Error(`the clean run wrote no report (vitest exited ${ran.code}${kept})`))
+    },
     onSome: Effect.succeed
   })
   const passing = Array.filter(report.testResults, (t) => t.status === "passed")
@@ -178,10 +192,14 @@ export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(scratch
   } satisfies Clean
 })
 
-/** A mutant's test files: the passing files that ran its statement, quickest first. */
+/** The parts of `only` that are in no path of `files`: a mistyped one would score fewer tests than were asked for. */
+export const unmatched = (only: ReadonlyArray<string>, files: ReadonlyArray<string>): ReadonlyArray<string> =>
+  Array.filter(only, (part) => !Array.some(files, (file) => String.includes(file, part)))
+
+/** A mutant's test files: the passing files that ran its place, quickest first. */
 export const testsOf = (clean: Clean, m: Mutant): ReadonlyArray<string> => {
   const ran = Option.getOrElse(
-    Option.fromUndefinedOr(clean.covers.get(m.file)?.get(m.statement)),
+    Option.fromUndefinedOr(clean.covers.get(m.file)?.get(m.place)),
     () => Array.empty<string>()
   )
   const timed = Array.getSomes(
@@ -209,31 +227,41 @@ export interface Outcome {
   readonly killedBy?: string | undefined
 }
 
-/** The status of a finished run: killed on a failing file (or any failure vitest reports), else survived. */
-const statusOf = (ran: Vitest): Outcome => {
+/**
+ * The status of a finished run: survived when all of it passed, killed on a failing file. A run that failed with no
+ * failing file (it found none, or something threw outside them) says nothing of the mutant.
+ */
+export const statusOf = (ran: Vitest): Outcome => {
   const base = { ms: ran.ms, tests: 0 }
-  return Option.match(ran.report, {
-    onNone: () => ({ ...base, status: "error" as const }),
-    onSome: (report) => {
-      const failed = Array.findFirst(report.testResults, (t) => t.status === "failed")
-      if (ran.code === 0 && report.success) return { ...base, status: "survived" as const }
-      if (Option.isNone(failed) && report.success) return { ...base, status: "error" as const }
-      return {
-        ...base,
-        status: "killed" as const,
-        killedBy: Option.getOrUndefined(Option.map(failed, (t) => String.slice(t.name, ROOT.length + 1)))
-      }
-    }
-  })
+  const failed = Option.flatMap(
+    ran.report,
+    (report) => Array.findFirst(report.testResults, (t) => t.status === "failed")
+  )
+  if (Option.isSome(failed)) {
+    return { ...base, status: "killed", killedBy: String.slice(failed.value.name, ROOT.length + 1) }
+  }
+  const passed = ran.code === 0 && Option.exists(ran.report, (report) => report.success)
+  return { ...base, status: passed ? "survived" : "error" }
 }
 
-/** Runs one mutant (the `index`th) of `text` on its test files, on at most `threads` workers. */
+/**
+ * Runs one mutant (the `index`th) of `text` on its test files, on at most `threads` workers, for `patience` times its
+ * timeout.
+ */
 export const runMutant = Effect.fn("bench/mutate-run/runMutant")(
-  function*(scratch: string, index: number, m: Mutant, text: string, clean: Clean, threads: number) {
+  function*(
+    scratch: string,
+    index: number,
+    m: Mutant,
+    text: string,
+    clean: Clean,
+    threads: number,
+    patience: number
+  ) {
     const path = yield* Path.Path
     const tests = testsOf(clean, m)
     if (!Array.isReadonlyArrayNonEmpty(tests)) return { status: "no-test", ms: 0, tests: 0 } satisfies Outcome
-    const timeout = timeoutOf(clean, tests, threads)
+    const timeout = patience * timeoutOf(clean, tests, threads)
     const setup = (dir: string): Setup => ({
       root: ROOT,
       mutant: { target: path.join(ROOT, m.file), source: apply(text, m) },
@@ -251,3 +279,28 @@ export const runMutant = Effect.fn("bench/mutate-run/runMutant")(
     })
   }
 )
+
+/**
+ * What became of each item: `run` on `workers` items at a time, then again, one at a time and with more patience, on
+ * each that timed out. So a timeout is a mutant that does not end, and not a machine that was busy. The time of one
+ * that ran twice is that of both runs.
+ */
+export const outcomes = Effect.fn("bench/mutate-run/outcomes")(function*<A, B extends Outcome, E, R>(
+  items: ReadonlyArray<A>,
+  run: (item: A, index: number, patience: number) => Effect.Effect<B, E, R>,
+  workers: number
+) {
+  const first = yield* Effect.forEach(
+    items,
+    (item, i) => Effect.map(run(item, i, 1), (outcome) => [item, outcome] as const),
+    { concurrency: workers }
+  )
+  return yield* Effect.forEach(
+    first,
+    ([item, outcome], i) =>
+      outcome.status === "timeout"
+        ? Effect.map(run(item, i, PATIENCE), (again) => ({ ...again, ms: outcome.ms + again.ms }))
+        : Effect.succeed(outcome),
+    { concurrency: 1 }
+  )
+})

@@ -4,7 +4,7 @@
  * frame (the title, numbered notes, points and problems).
  */
 import * as S from "@effect-diagram/core/kit/Sheet"
-import * as Problem from "@effect-diagram/doc/Problem"
+import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
@@ -12,7 +12,6 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as String from "effect/String"
 import { type Box } from "./dodge.ts"
 import * as D from "./draw.ts"
 import type { Placed } from "./graphArrange.ts"
@@ -22,9 +21,9 @@ import type { Prepared } from "./graphPrepare.ts"
 import type { GroupSpec } from "./graphSpec.ts"
 const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number => D.strokeWidth(m, s.strokeWidth, fallback)
 
-/** Two problems that say the same thing at the same place. */
-const sameProblem = (q: Problem.Problem, o: Problem.Problem): boolean =>
-  q.code === o.code && q.at === o.at && q.message === o.message
+/** Two problems of one kind at the same place, and two that say the same thing there. */
+const sameKind = (q: Problem.Problem, o: Problem.Problem): boolean => q.code === o.code && q.at === o.at
+const sameProblem = (q: Problem.Problem, o: Problem.Problem): boolean => sameKind(q, o) && q.message === o.message
 
 /** Groups outermost first, with captions; then lines and their ends. */
 export const paintGroupsAndLines = (p: Prepared, at: Placed, c: Canvas) => {
@@ -182,7 +181,7 @@ const ROUNDING = 2
 
 /** The frame: the title above, the notes below, points and problems; a mark past the margin shifts everything. */
 export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
-  const { arranged, authored, graph: { rules }, margin, room, spec, title, top, wrap } = p
+  const { margin, room, spec, title, top, wrap } = p
   const placed = at.placed
   const all = [...c.marks, ...c.over]
   // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
@@ -224,50 +223,18 @@ export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
   Array.forEach(p.nodes, (n, i) => {
     points[n.key] = { x: v(at.x, i) + dx - give, y: v(at.y, i) + dy }
   })
-  /** Where a rule of the graph's is the author's: a problem of the type's own is every rule's, one of the form's not said. */
-  const authorsAt = (i: number) => {
-    const k = i - arranged
-    return k < 0 || i >= rules.length ? "/layout/rules" : k < authored ? Layout.ruleAt(k) : undefined
-  }
-  const warn = (at: string, message: string): Problem.Problem =>
-    at === "/layout/rules" ? Problem.make("unmet", at, message) : Problem.removable("unmet", at, message)
-  const unmet = Array.flatMap(placed.unmet, (r) => {
-    const at = authorsAt(rules.indexOf(r))
-    return at === undefined ? [] : [warn(at, `the engine could not meet a ${r._tag} rule`)]
-  })
-  /** A composer's pointer into the graph's rules, moved to the author's. */
-  const moved = (at: string) => {
-    const [rule, i] = /^\/layout\/rules\/(\d+)/.exec(at) ?? []
-    if (rule === undefined) return at
-    const to = authorsAt(globalThis.Number(i))
-    return to === undefined ? undefined : `${to}${String.slice(at, rule.length)}`
-  }
-  const composed = Array.flatMap(placed.problems ?? [], ({ fix, related, ...q }): Array<Problem.Problem> => {
-    const at = moved(q.at)
-    if (at === undefined) return []
-    const ops = Array.flatMap(fix ?? [], (op) => {
-      const path = moved(op.path) ?? "/layout/rules"
-      return op.op === "remove" && path === "/layout/rules" ? [] : [{ ...op, path }]
-    })
-    return [{
-      ...q,
-      at,
-      ...(related && { related: Array.map(related, (r) => moved(r) ?? "/layout/rules") }),
-      ...(ops.length > 0 ? { fix: ops } : {})
-    }]
-  })
+  const missed = ({ pointer = Layout.RULES }: Layout.Asked, message: string) =>
+    Layout.refused("unmet", pointer, message)
+  // A rule the library asks for itself, as a stacked form does, is not the author's to mend: nothing is said of it.
+  const unmet = Array.filter(placed.unmet, (r) => r.pointer !== Layout.OWN)
   // A nudge moves nodes and line labels: a group it names stays where it is, said.
-  const still = Array.flatMap(
-    p.nudges,
-    ({ i, keys }) =>
-      Array.some(keys, (k) => Array.some(p.groups, (g) => g.key === k))
-        ? [warn(Layout.ruleAt(i), "a nudge moves no group")]
-        : []
-  )
-  const layout = Array.dedupeWith(
-    [...p.picked.problems, ...composed, ...unmet, ...still],
-    (q, o) => q.code === o.code && q.at === o.at
-  )
+  const still = Array.filter(p.nudges, ({ keys }) => Array.some(p.groups, (g) => keys.includes(g.key)))
+  const layout = Array.dedupeWith([
+    ...p.picked.problems,
+    ...(placed.problems ?? []),
+    ...Array.map(unmet, (r) => missed(r, `the engine could not meet a ${r._tag} rule`)),
+    ...Array.map(still, ({ rule }) => missed(rule, "a nudge moves no group"))
+  ], sameKind)
   const base = Scene.empty(width, bottom + margin)
   return {
     ...base,

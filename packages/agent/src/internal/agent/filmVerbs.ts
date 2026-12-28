@@ -11,7 +11,6 @@ import type * as Page from "@effect-diagram/motion/Page"
 import * as Script from "@effect-diagram/motion/Script"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -23,17 +22,18 @@ import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
 import { film } from "./film.ts"
-import type {
+import {
   CastParams,
   CastResult,
-  Character,
+  type Character,
   FilmPlanParams,
   FilmPlanResult,
   FilmSheetParams,
   FilmSheetResult,
-  Still
+  type Still
 } from "./filmTypes.ts"
 import { encoded } from "./read.ts"
+import { verb } from "./verb.ts"
 import { isRefused, write } from "./verbs.ts"
 
 /**
@@ -101,16 +101,26 @@ export const characterInFull = (d: Diagram.Any): Extract<CastResult, { readonly 
  * `cast`: the characters served; with a type, its state's and script's JSON Schemas and an example first state.
  * @stability unstable
  */
-export const cast: (params: CastParams) => Effect.Effect<CastResult> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Agent/cast"
-)(function*(params) {
-  const served = yield* Diagram.Types
-  const characters = Array.map(served, (t) => characterOf(Diagram.typeOf(t)))
-  if (params.type === undefined) return { _tag: "Cast", cast: characters, advice: motionInstructions }
-  const name = params.type
-  return Option.match(Diagram.byName(served, name), {
-    onNone: (): CastResult => ({ _tag: "Cast", cast: characters, advice: `No type here is named ${name}: pick one.` }),
-    onSome: characterInFull
+export const cast = /*#__PURE__*/ verb({
+  verb: "cast",
+  description:
+    "The characters: every type served is one. With a type, its state's and script's JSON Schemas, facts and poses.",
+  params: CastParams,
+  result: CastResult,
+  refused: (problems) => ({ _tag: "Refused", problems, advice: Problem.summary(problems) }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    const served = yield* Diagram.Types
+    const characters = Array.map(served, (t) => characterOf(Diagram.typeOf(t)))
+    if (params.type === undefined) return { _tag: "Cast", cast: characters, advice: motionInstructions }
+    const name = params.type
+    return Option.match(Diagram.byName(served, name), {
+      onNone: (): CastResult => ({
+        _tag: "Cast",
+        cast: characters,
+        advice: `No type here is named ${name}: pick one.`
+      }),
+      onSome: characterInFull
+    })
   })
 })
 
@@ -122,8 +132,14 @@ const rateText = (rate: Rational.Rational): string =>
  * `film_plan`: a film planned; each line's moments, contacts and spans, and every Problem at its place.
  * @stability unstable
  */
-export const filmPlan: (params: FilmPlanParams) => Effect.Effect<FilmPlanResult, never, Text.TextMetrics> =
-  /*#__PURE__*/ Effect.fn("effect-diagram/Agent/film_plan")(function*(params) {
+export const filmPlan = /*#__PURE__*/ verb({
+  verb: "film_plan",
+  description:
+    "Plans a film written as JSON: each line's moments, contacts and spans on their frames, and its problems.",
+  params: FilmPlanParams,
+  result: FilmPlanResult,
+  refused: (problems) => ({ problems, summary: Problem.summary(problems), lines: [] }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
     const { film: made, lines, problems } = yield* film(params.film)
     const { duration, height, width } = made
     const shape = { width, height, rate: rateText(made.rate), duration, frames: Film.length(made) }
@@ -136,6 +152,7 @@ export const filmPlan: (params: FilmPlanParams) => Effect.Effect<FilmPlanResult,
       lines: Array.map(lines, ({ keys: _, ...line }) => line)
     }
   })
+})
 
 /** The most stills a sheet shows. */
 const MOST = 32
@@ -148,8 +165,7 @@ const outlines = (page: Page.Snapshot, crop: Page.Box): ReadonlyArray<Scene.Mark
   Array.flatMap(
     HashMap.toEntries(page.parts),
     ([part, { box }]): ReadonlyArray<Scene.Mark> =>
-      box.x >= crop.x && box.y >= crop.y && box.x + box.width <= crop.x + crop.width &&
-        box.y + box.height <= crop.y + crop.height
+      Geometry.contains(crop, box)
         ? [{
           _tag: "Rect",
           id: `page/${part}`,
@@ -196,59 +212,58 @@ const sheetOf = (
  * `film_sheet`: a line's key states as stills on a contact sheet, PNG where the host draws PNGs, else SVG.
  * @stability unstable
  */
-export const filmSheet: (
-  params: FilmSheetParams
-) => Effect.Effect<FilmSheetResult, never, Text.TextMetrics | Text.Fonts> = /*#__PURE__*/ Effect.fn(
-  "effect-diagram/Agent/film_sheet"
-)(function*(params) {
-  const planned = yield* film(params.film)
-  const refused = (more: ReadonlyArray<Problem.Problem>): FilmSheetResult => {
-    const problems = [...planned.problems, ...more]
-    return { _tag: "Refused", problems, words: Problem.summary(problems) }
-  }
-  // The line named, else the cast's first.
-  const line = Option.getOrUndefined(
-    Array.findFirst(
-      planned.lines,
-      (l) => params.line === undefined ? String.startsWith("/cast/")(l.at) : l.name === params.line
+export const filmSheet = /*#__PURE__*/ verb({
+  verb: "film_sheet",
+  description: "Draws a line of a film as stills of its key states on a contact sheet: a PNG to look at, or SVG.",
+  params: FilmSheetParams,
+  result: FilmSheetResult,
+  pictured: true,
+  refused: (problems) => ({ _tag: "Refused", problems, words: Problem.summary(problems) }),
+  run: /*#__PURE__*/ Effect.fnUntraced(function*(params) {
+    const planned = yield* film(params.film)
+    // The line named, else the cast's first.
+    const line = Option.getOrUndefined(
+      Array.findFirst(
+        planned.lines,
+        (l) => params.line === undefined ? String.startsWith("/cast/")(l.at) : l.name === params.line
+      )
     )
-  )
-  const drawn = Array.findFirst(planned.film.cast, (c) => c.name === line?.name)
-  if (line === undefined || Option.isNone(drawn)) {
-    return refused([
-      params.line === undefined
+    const drawn = Array.findFirst(planned.film.cast, (c) => c.name === line?.name)
+    if (line === undefined || Option.isNone(drawn)) {
+      const none = params.line === undefined
         ? Problem.make("dangling-ref", "/film/cast", "the film has no line to draw")
         : Problem.make("dangling-ref", "/line", `no line of the cast is named ${params.line}`)
-    ])
-  }
-  const { rate } = planned.film
-  // Where the line starts, then each key of its moves.
-  const all: ReadonlyArray<Still> = [
-    { time: Duration.zero, frame: Film.indexOf(rate, 0) },
-    ...Array.map(line.keys, ({ fact, name, time }): Still => ({
-      time,
-      frame: Film.indexOf(rate, time),
-      ...Option.match(name, { onNone: () => ({}), onSome: (name) => ({ name }) }),
-      fact
-    }))
-  ]
-  const stills = Array.take(all, MOST)
-  const scenes = yield* Effect.forEach(stills, (s) => drawn.value.scene(Duration.toMillis(s.time)), { concurrency: 1 })
-  const named = Array.flatMap(
-    line.spans,
-    ({ part }) =>
-      Option.match(HashMap.get(planned.page.parts, part ?? ""), { onNone: () => [], onSome: (shape) => [shape.box] })
-  )
-  const sheet = Array.isReadonlyArrayNonEmpty(scenes)
-    ? sheetOf(scenes, { columns: params.columns ?? Math.ceil(Math.sqrt(scenes.length)), page: planned.page, named })
-    : Scene.empty(0, 0)
-  const written = yield* write(sheet, params.as ?? "png", { scheme: params.scheme })
-  const cut = all.length > stills.length
-    ? [Problem.make("omitted", "/line", `the sheet shows the first ${stills.length} of ${all.length} stills`)]
-    : []
-  const found = [...cut, ...written.problems]
-  if (isRefused(written)) return refused(found)
-  // The picture last: an agent reads the answer's words before its bytes.
-  const said = { problems: [...planned.problems, ...found], line: line.name, stills }
-  return { ...said, ...written, problems: said.problems }
+      return yield* Problem.invalid([...planned.problems, none])
+    }
+    const { rate } = planned.film
+    // Where the line starts, then each key of its moves.
+    const all: ReadonlyArray<Still> = [
+      { time: Duration.zero, frame: Film.indexOf(rate, 0) },
+      ...Array.map(line.keys, ({ fact, name, time }): Still => ({
+        time,
+        frame: Film.indexOf(rate, time),
+        ...Option.match(name, { onNone: () => ({}), onSome: (name) => ({ name }) }),
+        fact
+      }))
+    ]
+    const stills = Array.take(all, MOST)
+    const scenes = yield* Effect.forEach(stills, (s) => drawn.value.scene(Duration.toMillis(s.time)), {
+      concurrency: 1
+    })
+    const named = Array.flatMap(
+      line.spans,
+      ({ part }) =>
+        Option.match(HashMap.get(planned.page.parts, part ?? ""), { onNone: () => [], onSome: (shape) => [shape.box] })
+    )
+    const sheet = Array.isReadonlyArrayNonEmpty(scenes)
+      ? sheetOf(scenes, { columns: params.columns ?? Math.ceil(Math.sqrt(scenes.length)), page: planned.page, named })
+      : Scene.empty(0, 0)
+    const written = yield* write(sheet, params.as ?? "png", { scheme: params.scheme })
+    const cut = all.length > stills.length
+      ? [Problem.make("omitted", "/line", `the sheet shows the first ${stills.length} of ${all.length} stills`)]
+      : []
+    const problems = [...planned.problems, ...cut, ...written.problems]
+    if (isRefused(written)) return yield* Problem.invalid(problems)
+    return { line: line.name, stills, ...written, problems }
+  })
 })

@@ -29,6 +29,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Lines from "./internal/formats/lines.ts"
+import * as Prefix from "./internal/formats/prefix.ts"
 import * as Check from "./internal/model/check.ts"
 import * as Keys from "./internal/model/keys.ts"
 import type * as Kernel from "./Kernel.ts"
@@ -48,6 +49,18 @@ type Op<A, B> = (a: A) => Result.Result<B, { readonly message: string }>
 const stripBom = (s: string): string => (String.startsWith(s, "\uFEFF") ? String.slice(s, 1) : s)
 const decodeJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 const readJson: Op<string, unknown> = (s) => decodeJson(stripBom(s))
+
+/**
+ * A reader of the first object in JSON text as it streams in: fed each chunk, it answers the value the object so far
+ * reads as, when that changed, and nothing for a list, a text or a number that is in no object. An object half written
+ * in a list is left for a later chunk, a text still open is given by its whole lines, and what is still open (`open` of
+ * them: lists, objects and a text) is closed. An `omitted` warning says that some of the text lies outside the value,
+ * be it before the object or after it. Text that does not read gives a `syntax` error with the last value that did, and
+ * nothing after it is read.
+ *
+ * @stability unstable
+ */
+export const partialJson = () => Prefix.reader(readJson)
 
 const tooLong = (text: string, maxSource = Infinity): Result.Result<never, Problem.DiagramError> | undefined => {
   const max = Math.round(Math.max(0, maxSource))
@@ -311,9 +324,9 @@ export const inspect = <M, E>(
 
 /**
  * The largest model in a document that decodes: past `maxParts` its first parts in document order, duplicate ids
- * renamed, references that name nothing unset or their holders removed, then whatever still fails dropped, the
- * smallest holder first; `example` when nothing is left. Every problem found is kept, and `applied` is the patch
- * that made the model. `Diagram.salvage` is this with the type's guide example.
+ * renamed, references that name nothing unset or their holders removed, then each value that still fails dropped, with
+ * what holds it only where it must be there; `example` when nothing is left. Every problem found is kept, and `applied`
+ * is the patch that made the model. `Diagram.salvage` is this with the type's guide example.
  */
 export const salvage = <M, E>(
   schema: Schema.Codec<M, E>,

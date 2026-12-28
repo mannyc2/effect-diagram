@@ -8,7 +8,6 @@ import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as Fiber from "effect/Fiber"
-import * as Number from "effect/Number"
 import type * as Layout from "./layoutTypes.ts"
 
 type Graph = Layout.Graph
@@ -22,7 +21,7 @@ const { $match: matchRule } = /*#__PURE__*/ Data.taggedEnum<Rule>()
 export { matchRule }
 
 /** The rule of one tag. */
-type RuleOf<T extends Layout.Tag> = Extract<Rule, { readonly _tag: T }>
+export type RuleOf<T extends Layout.Tag> = Extract<Rule, { readonly _tag: T }>
 
 // A guard per rule tag, for the engines' and the composer's loops over a graph's rules, several a layout. Through
 // `$is` each test is `Predicate.isTagged`, which every tagged value in a program shares; here each compares its tag.
@@ -98,10 +97,12 @@ export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): 
 }
 
 /** Puts `t`'s members in the slots they hold in `seq`, in `t`'s order (an `Order` rule over a sequence). */
-export const reorder = (seq: Array<number>, t: ReadonlyArray<number>): void => {
-  const present = Array.filter(t, (x) => seq.includes(x))
-  const slots = Array.map(present, (x) => seq.indexOf(x)).sort(Number.Order)
-  Array.forEach(slots, (slot, i) => (seq[slot] = present[i] ?? 0))
+export const reorder = <A>(seq: Array<A>, t: ReadonlyArray<A>): void => {
+  const held = new Set(seq)
+  const wanted = new Set(Array.filter(t, (x) => held.has(x)))
+  const next = [...wanted]
+  let k = 0
+  Array.forEach(seq, (x, i) => (seq[i] = wanted.has(x) ? next[k++] ?? x : x))
 }
 
 /** Node order with every `Order` rule applied. */
@@ -218,10 +219,10 @@ export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Fl
   return { w, h }
 }
 
-/** Each part's pin, the last rule winning. */
+/** Each part's pin: on each axis where the last rule that places the part there puts it. */
 export const pinsOf = (graph: Graph): Map<string, Pin> => {
   const out = new Map<string, Pin>()
-  for (const r of graph.rules) if (isPin(r)) out.set(r.part, r)
+  for (const r of graph.rules) if (isPin(r)) out.set(r.part, { ...out.get(r.part), ...r })
   return out
 }
 
@@ -347,16 +348,14 @@ export const finishPlaced = (
 }
 
 /** An engine's one round said to the sink (`done`, the nodes it placed) when it takes `SOLVER`. */
-const saidOnce = (sink: Observe.Sink | undefined, engine: string, graph: Graph): void => {
-  if (sink === undefined || (sink.mask & Observe.SOLVER) === 0) return
-  sink.emit({
+const saidOnce = (sink: Observe.Sink | undefined, engine: string, graph: Graph): void =>
+  Observe.taking(sink, Observe.SOLVER)?.emit({
     _tag: "EngineRound",
     engine: `layout/${engine}`,
     phase: "done",
     round: 1,
     value: graph.nodes.length
   })
-}
 
 /**
  * An engine that places in one step, `place`. Under a sink that takes `SOLVER`, read where the run starts, the step

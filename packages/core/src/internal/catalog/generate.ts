@@ -50,17 +50,16 @@ export const generate = <M>(
   const value = cx && valueOf<M>(cx)
   const some = (specs: Specs) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from
-  // all of them the part floats where it was, or moves freely (a pin, a value). Far is the feel's: past its `farPx`,
-  // back inside that less its stickiness, read from the feel in effect at the press, as `whenFar` reads a gap left out
-  // (D6), so a host's `Drag.layerFeel` reaches it.
+  // all of them the part is where it was, or moves freely (a pin, a value), floating either way. Far is the feel's:
+  // past its `farPx`, back inside that less its stickiness, read from the feel in effect at the press, as `whenFar`
+  // reads a gap left out (D6), so a host's `Drag.layerFeel` reaches it.
   const discrete = [...into, ...order, ...places, ...end]
   const roaming = free ?? value
-  const near = Drag.withFloating(Drag.closest([stay, ...discrete]))
   const all = cx === undefined
     ? stay
     : discrete.length === 0 && roaming !== undefined
     ? roaming
-    : Drag.whenFar(near, roaming ?? Drag.withFloating(stay), {})
+    : Drag.withFloating(Drag.whenFar(Drag.closest([stay, ...discrete]), roaming ?? stay, {}))
   return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
 }
 

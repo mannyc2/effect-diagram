@@ -12,8 +12,9 @@ import { type Extent, grow, growBox } from "./geom.ts"
 import { crosses, inset, type K, type Level, metaOf } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
+import * as R from "./rules.ts"
 
-type Rule = Layout.Rule
+type Rule = Layout.Asked
 type Graph = Layout.Graph
 type Placed = Layout.Placed
 
@@ -156,7 +157,8 @@ const normalise = (k: K, out: Out, kept: boolean): Placed & { readonly labels: F
     ext[3] = ext[3] + sy
   }
   const origin = past && kept ? { origin: { x: ext[0], y: ext[1] } } : {}
-  return { width: ext[2], height: ext[3], x: X, y: Y, routes, groups: G, unmet: out.unmet, labels, ...origin }
+  const unmet = Array.filter(out.unmet, (r) => r.pointer !== R.OWN)
+  return { width: ext[2], height: ext[3], x: X, y: Y, routes, groups: G, unmet, labels, ...origin }
 }
 
 /**
@@ -181,5 +183,5 @@ export const finish = (k: K, sink?: Observe.Sink) => {
     })
   }
   if (!k.recursive && metaOf(k.engine).obstacleDetour) around(k, out, sink)
-  return { placed: normalise(k, out, kept), problems: k.problems }
+  return { placed: normalise(k, out, kept), problems: Array.filter(k.problems, (q) => q.at !== R.OWN) }
 }

@@ -41,6 +41,7 @@ export { rounded } from "./internal/layout/geom.ts"
 export { flowOrder } from "./internal/layout/graphOps.ts"
 export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layout/layoutTypes.ts"
 export type {
+  Asked,
   Engine,
   EngineInfo,
   EngineMeta,
@@ -51,12 +52,21 @@ export type {
   Tag
 } from "./internal/layout/layoutTypes.ts"
 export { best, pick, quality } from "./internal/layout/pick.ts"
-export { indexOf as nodeIndex, sizes, targetIds } from "./internal/layout/place.ts"
+export {
+  indexOf as nodeIndex,
+  isAlign,
+  isGap,
+  isGroup,
+  isNudge,
+  isPin,
+  isPort,
+  isSize,
+  sizes,
+  targetIds
+} from "./internal/layout/place.ts"
+export { asked, namesOf, OWN, pointerOf, refused, renamed, ruleAt, RULES } from "./internal/layout/rules.ts"
 export { capabilitiesOf, isBuiltins, singlePass, solveAll } from "./internal/layout/solver.ts"
 export { visualGraph, visualTrack } from "./internal/layout/visual.ts"
-
-/** Where the layout rule at `index` sits in a model, for a problem about it or a fix that removes it. */
-export const ruleAt = (index: number): string => `/layout/rules/${index}`
 
 /** `base` with each field `patch` sets, to anything but `undefined`, put over it. */
 const defined = <T extends object>(base: T, patch: T): T => {

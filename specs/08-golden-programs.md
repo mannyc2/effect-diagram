@@ -469,7 +469,7 @@ export const agentDrawAndRepair = (untrustedInput: unknown, width: number) =>
     if (first.problems.length === 0) return first
 
     // Every problem's deterministic fix, as one RFC 6902 patch, applied to the input as it was given: the salvaged
-    // `first.model` has already dropped what the fixes repair (a node of an unknown shape, an edge to a missing node)
+    // `first.model` has already dropped what the fixes repair (a shape that is none, an edge to a missing node)
     const repaired = Patch.applyUnknown(Flowchart.Flowchart)(untrustedInput, Problem.fixes(first.problems))
     if (Result.isFailure(repaired)) return first
 

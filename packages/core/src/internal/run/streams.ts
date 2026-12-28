@@ -10,14 +10,10 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
-import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import { lookOf, totalWith } from "./draw.ts"
 import { drawnOf } from "./drawn.ts"
-import * as Json from "./prefix.ts"
-
-const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 /**
  * One model's drawing as a stream: each better scene the drawing shows on its way (`Kernel.Provisional`: what a
@@ -55,9 +51,10 @@ export const scenes = <M, E>(self: Diagram<M, E>) =>
 
 /**
  * Draws the complete parts of JSON text as it streams in (an LLM writing a model): after each chunk that completes a
- * part, the text so far from its first `{`, a part half written left for a later chunk and the open lists and objects
- * closed, salvaged and drawn as `scenes` draws a model. While any of the text lies outside what is drawn, an `omitted`
- * warning says how much is; text that does not read leaves the drawing where it last read, with a `syntax` error.
+ * part, or a line of a text still open, the text so far from its first `{`, a part half written left for a later chunk
+ * and the open texts, lists and objects closed, salvaged and drawn as `scenes` draws a model. While any of the text
+ * lies outside what is drawn, an `omitted` warning says how much is; text that does not read leaves the drawing where
+ * it last read, with a `syntax` error.
  */
 export const prefixes = <M, E>(self: Diagram<M, E>) =>
 <R, Err>(
@@ -65,7 +62,7 @@ export const prefixes = <M, E>(self: Diagram<M, E>) =>
   options?: DrawOptions
 ): Stream.Stream<Drawn<M>, Err, R | Text.TextMetrics> =>
   text.pipe(
-    Stream.mapAccum(() => Json.reader(readJson), (read, chunk: string) => [read, read(chunk)] as const),
+    Stream.mapAccum(Data.partialJson, (read, chunk: string) => [read, read(chunk)] as const),
     Stream.switchMap(({ problems, value }) =>
       Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
         const salvaged = Data.salvage(self.schema, value, self.guide.example, { budget })

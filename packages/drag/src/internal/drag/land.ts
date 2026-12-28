@@ -53,7 +53,7 @@ type ZoneTarget = Extract<LeafTarget, { readonly _tag: "Zone" }>
 
 /** A render to run: a leaf's state, a vary's numbers, a blend by its join. */
 export type Job<M, A> =
-  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M, A> }
+  | Leaf<M, A>
   | { readonly _tag: "Vary"; readonly vary: VaryMemory<A>; readonly params: Params }
   | { readonly _tag: "Blend"; readonly blend: BlendMemory<A>; readonly choice: Choice<A> }
 
@@ -98,14 +98,12 @@ export const nextModel = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): M | undefine
 /** Whether a job is the one running: the same leaf, the same vary at the same numbers, the same blend. */
 const sameJob = <M, A>(a: Job<M, A>, b: Job<M, A> | undefined): boolean => {
   if (b === undefined) return false
-  if (isLeaf(a)) return isLeaf(b) && a.leaf === b.leaf
   if (isVary(a)) return isVary(b) && a.vary === b.vary && a.params === b.params
   if (isBlend(a)) return isBlend(b) && a.blend === b.blend && a.choice === b.choice
-  return a satisfies never
+  return a === b
 }
 
-const open = <M, A>(leaf: Leaf<M, A>, running: Job<M, A> | undefined): boolean =>
-  undrawn(leaf) && !(running !== undefined && isLeaf(running) && running.leaf === leaf)
+const open = <M, A>(leaf: Leaf<M, A>, running: Job<M, A> | undefined): boolean => undrawn(leaf) && running !== leaf
 
 /**
  * The nearest leaf undrawn and not running to the grabbed point where held, by the press's spatial index over the
@@ -125,10 +123,7 @@ const nearest = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Leaf<M,
 const urgent = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job<M, A> | undefined => {
   // The shown state's render, also where its scene was let go past `keep`.
   const shown = activeLeaf(m.shown.active)
-  const runs = running !== undefined && isLeaf(running) && running.leaf === shown
-  if (shown !== undefined && !isBad(shown) && leafScene(shown) === undefined && !runs) {
-    return { _tag: "Leaf", leaf: shown }
-  }
+  if (shown !== undefined && !isBad(shown) && leafScene(shown) === undefined && running !== shown) return shown
   for (const vary of m.varies.values()) {
     const job: Job<M, A> | undefined = vary.wanted === undefined
       ? undefined
@@ -136,7 +131,7 @@ const urgent = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job<M, A
     if (job !== undefined && !sameJob(job, running)) return job
   }
   const member = Array.findFirst(m.list, (l) => l.blended && open(l, running))
-  if (Option.isSome(member)) return { _tag: "Leaf", leaf: member.value }
+  if (Option.isSome(member)) return member.value
   for (const blend of m.blends.values()) {
     const job: Job<M, A> | undefined = blend.wanted === undefined
       ? undefined
@@ -154,9 +149,9 @@ export const next = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job
   for (;;) {
     const job = urgent(m, running)
     if (job !== undefined && !isLeaf(job)) return job
-    const leaf = job?.leaf ?? nearest(m, running)
+    const leaf = job ?? nearest(m, running)
     if (leaf === undefined) return undefined
-    if (nextModel(m, leaf) !== undefined && leafScene(leaf) === undefined) return { _tag: "Leaf", leaf }
+    if (nextModel(m, leaf) !== undefined && leafScene(leaf) === undefined) return leaf
   }
 }
 
@@ -176,7 +171,7 @@ const keepsModel = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean =>
 /** Whether the match shows a leaf: as the state shown, or as a member of the blend shown. */
 const shows = <M, A>(a: Active<M, A>, leaf: Leaf<M, A>): boolean =>
   activeLeaf(a) === leaf ||
-  (isBlended(a) && Array.some(a.weights, ([member]) => isLeaf(member) && member.leaf === leaf))
+  (isBlended(a) && Array.some(a.weights, ([member]) => member === leaf))
 
 /**
  * A state refused (its render failed): out. Where the match shows it, the match is made again at once without it,
@@ -357,12 +352,11 @@ const later = <A>(_before: A, after: A): A => after
 const goingOnFrom = <M, A>(
   m: Memory<M, A>
 ): { readonly leaf: Leaf<M, A>; readonly model: M; readonly scene: Scene.Scene } | undefined => {
-  const a = m.shown.active
-  if (!isLeaf(a)) return undefined
-  const leaf = a.leaf
+  const leaf = m.shown.active
+  if (!isLeaf(leaf)) return undefined
   const st = leaf.status
   if (leaf.same || !isDrawnStatus(st) || st.scene === undefined || st.next === undefined) return undefined
-  if (leaf.follow === undefined && !m.shown.chaining) return undefined
+  if (leaf.follow === undefined && !m.shown.mods.chaining) return undefined
   if (mainMark(st.scene, leaf.part) !== undefined) return { leaf, model: st.next, scene: st.scene }
   refuse(m, leaf)
   return goingOnFrom(m)

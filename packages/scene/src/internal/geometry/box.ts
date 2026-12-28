@@ -1,6 +1,7 @@
 /**
  * Plain axis-aligned boxes (`x`, `y`, `width`, `height`): finite or not, the box round flat points and round boxes,
- * grown, tested for overlap, and their centre and named spots. No Effect and no Schema: these run in hot loops.
+ * grown, tested for overlap and for what they hold, and their centre and named spots. No Effect and no Schema: these
+ * run in hot loops.
  */
 import type * as Scene from "../scene/sceneTypes.ts"
 
@@ -79,6 +80,11 @@ export const inflate = (b: Box, by: number): Box => ({
 export const overlaps = (a: Box, b: Box, slack = 0): boolean =>
   a.x < b.x + b.width - slack && b.x < a.x + a.width - slack && a.y < b.y + b.height - slack &&
   b.y < a.y + a.height - slack
+
+/** Whether a box holds a point, or another box whole: on its edges too, and past them by no more than `slack`. */
+export const contains = (b: Box, it: Point & Partial<Box>, slack = 0): boolean =>
+  it.x >= b.x - slack && it.y >= b.y - slack && it.x + (it.width ?? 0) <= b.x + b.width + slack &&
+  it.y + (it.height ?? 0) <= b.y + b.height + slack
 
 /** A box's centre. */
 export const center = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })

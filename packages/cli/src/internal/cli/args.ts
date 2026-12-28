@@ -3,19 +3,16 @@
  * arguments and flags read back: diagram files as inputs, JSON flags inline or from a file, and the answer as JSON.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
-import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Flag from "effect/cli/Flag"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
-import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
-import type { Given, Read } from "./cliTypes.ts"
+import type { After, Given, Read } from "./cliTypes.ts"
 import { parse, pretty, readDiagram } from "./files.ts"
 import { sayAt } from "./said.ts"
 
@@ -107,24 +104,12 @@ export const collect = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/collect")(fun
   return { raw, reads }
 })
 
-/** A verb's answer as JSON for stdout: a dropped PNG not in base64, a `writeBack` refusal's problems merged. */
-export const formatAnswer = /*#__PURE__*/ Effect.fnUntraced(function*<A>(
-  encode: (value: A) => Effect.Effect<unknown, Schema.SchemaError>,
-  answer: A,
-  drop: ReadonlyArray<string>,
-  wrote: string | undefined,
-  extraProblems: ReadonlyArray<Problem.Problem> | undefined
-) {
-  const light = Predicate.isObject(answer) && answer["png"] instanceof Uint8Array
-    ? { ...answer, png: new Uint8Array(0) }
-    : answer
-  const encoded = yield* encode(light)
-  const out = Predicate.isObject(encoded)
-    ? Record.fromEntries(Array.filter(Record.toEntries(encoded), ([k]) => !drop.includes(k)))
-    : {}
-  if (extraProblems !== undefined && extraProblems.length > 0) {
-    out["problems"] = [...(Array.isArray(out["problems"]) ? out["problems"] : []), ...extraProblems]
-  }
-  if (wrote !== undefined) out["wrote"] = wrote
-  return yield* pretty(out)
-})
+/** A verb's answer as the command prints it: its JSON, the problems found writing it to a file, and that file. */
+export const printed = (json: Readonly<Record<string, unknown>>, { extraProblems = [], wrote }: After) => {
+  const found = Array.isArray(json["problems"]) ? json["problems"] : []
+  return pretty({
+    ...json,
+    ...(extraProblems.length > 0 && { problems: [...found, ...extraProblems] }),
+    ...(wrote !== undefined && { wrote })
+  })
+}

@@ -107,19 +107,19 @@ export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): S
   return Morph.blend(Array.map(weights, ([s]) => s), Array.map(weights, ([, w]) => w), { match: "id" })
 }
 
+/** A leaf's or a vary's newest render. */
 const memberScene = <M, A>(member: Member<M, A>): Scene.Scene | undefined =>
-  isLeaf(member) ? leafScene(member.leaf) : member.vary.scene
+  isLeaf(member) ? leafScene(member) : member.scene
 
-/** A member's own state; undefined is the start. */
-const memberChoice = <M, A>(member: Member<M, A>): Choice<A> | undefined =>
-  isVary(member) ? member.vary.choice : member.leaf.same ? undefined : member.leaf.choice
+/** The part held in it. */
+const memberPart = <M, A>(m: Memory<M, A>, member: Member<M, A>): string =>
+  isLeaf(member) ? member.part : partAfter(m, m.part, member.choice)
 
-/** The state a drop on the shown match lands on: a vary's newest, a blend's by its join, else the leaf's. */
+/** The state a drop on a match lands on: a blend's by its join, else its heaviest member's; undefined is the start. */
 const landsOn = <M, A>(a: Active<M, A>): Choice<A> | undefined => {
-  if (isVary(a)) return a.vary.choice
-  if (isBlended(a)) return a.blend?.choice ?? (a.heaviest === undefined ? undefined : memberChoice(a.heaviest))
-  if (isLeaf(a)) return a.leaf.same ? undefined : a.leaf.choice
-  return isEmpty(a) ? undefined : a satisfies never
+  if (isEmpty(a)) return undefined
+  if (isBlended(a)) return a.blend?.choice ?? (a.heaviest === undefined ? undefined : landsOn(a.heaviest))
+  return isLeaf(a) && a.same ? undefined : a.choice
 }
 
 /** A state with the start a switch moved folded in; undefined is the start. */
@@ -154,10 +154,8 @@ export interface Framed extends Drawn {
 /** The render the match draws whole, where it draws one: the shown leaf's, a vary's newest, a blend's by its join. */
 export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
   const a = m.shown.active
-  if (isLeaf(a)) return leafScene(a.leaf)
-  if (isVary(a)) return a.vary.scene
-  if (isBlended(a)) return a.blend?.scene
-  return isEmpty(a) ? undefined : a satisfies never
+  if (isEmpty(a)) return undefined
+  return isBlended(a) ? a.blend?.scene : memberScene(a)
 }
 
 /**
@@ -188,11 +186,7 @@ const blendedOf = <M, A>(
     ? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
     : a.blend.scene
   const first = a.weights[0]?.[0]
-  const part = first === undefined
-    ? m.part
-    : isLeaf(first)
-    ? first.leaf.part
-    : partAfter(m, m.part, first.vary.choice)
+  const part = first === undefined ? m.part : memberPart(m, first)
   return scene === undefined ? standIn : { scene, part, standIn: false }
 }
 
@@ -200,17 +194,10 @@ const blendedOf = <M, A>(
 const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn => {
   const standIn: Drawn = { scene: kept ?? m.scene, part: m.part, standIn: true }
   const a = m.shown.active
+  if (isEmpty(a)) return { scene: m.scene, part: m.part, standIn: false }
   if (isBlended(a)) return blendedOf(m, a, kept, standIn)
-  if (isLeaf(a)) {
-    const sc = leafScene(a.leaf)
-    return sc === undefined ? standIn : { scene: sc, part: a.leaf.part, standIn: false }
-  }
-  if (isVary(a)) {
-    return a.vary.scene === undefined
-      ? standIn
-      : { scene: a.vary.scene, part: partAfter(m, m.part, a.vary.choice), standIn: false }
-  }
-  return isEmpty(a) ? { scene: m.scene, part: m.part, standIn: false } : a satisfies never
+  const scene = memberScene(a)
+  return scene === undefined ? standIn : { scene, part: memberPart(m, a), standIn: false }
 }
 
 /**
@@ -223,7 +210,7 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
  */
 const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: boolean } => {
   const a = m.shown.active
-  const at = m.shown.floating || !isVary(a) ? undefined : a.vary.drawn ?? missedAt(m, a.vary)
+  const at = m.shown.mods.floating || !isVary(a) ? undefined : a.drawn ?? missedAt(m, a)
   return at === undefined ? { at: heldAt(m), on: true } : { at, on: false }
 }
 
@@ -234,7 +221,7 @@ const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: 
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
-  const g = s.floating || isVary(s.active) ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
+  const g = s.mods.floating || isVary(s.active) ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
   if (g === undefined || snappedOf(m, s)) {
     return {
       ...drawn,
@@ -281,21 +268,24 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   }
 }
 
-/** A vary's render at its newest numbers, once it has landed: drawn at numbers no solve tells from them. */
-const varyLanded = <A>(v: VaryMemory<A>): Scene.Scene | undefined =>
-  v.sceneParams !== undefined && sameNumbers(v, v.sceneParams, v.params) ? v.scene : undefined
+/** A member's render of the state it is at: a vary's once one has landed at numbers no solve tells from its newest. */
+const memberLanded = <M, A>(member: Member<M, A>): Scene.Scene | undefined => {
+  if (isLeaf(member)) return leafScene(member)
+  return member.sceneParams !== undefined && sameNumbers(member, member.sceneParams, member.params)
+    ? member.scene
+    : undefined
+}
 
 /**
  * The render of the state a drop on a continuous match lands on, once it has landed: a vary's at its newest numbers, a
  * blend's by its join at its newest state, else its heaviest member's own. None for a discrete match.
  */
 const landedOf = <M, A>(a: Active<M, A>): Scene.Scene | undefined => {
-  if (isVary(a)) return varyLanded(a.vary)
+  if (isVary(a)) return memberLanded(a)
   if (!isBlended(a)) return undefined
   const b = a.blend
   if (b?.choice !== undefined) return b.sceneChoice === b.choice ? b.scene : undefined
-  const h = a.heaviest
-  return h === undefined ? undefined : isLeaf(h) ? leafScene(h.leaf) : varyLanded(h.vary)
+  return a.heaviest === undefined ? undefined : memberLanded(a.heaviest)
 }
 
 /**
@@ -308,7 +298,7 @@ export const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
   const landed = landedOf(m.shown.active)
   const back = landed !== undefined && unseen(m.scene, landed, 1 / m.feel.scale, m.feel.fade / m.feel.scale)
   const base = back ? undefined : landsOn(m.shown.active)
-  return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.onDrop, base, (c, f) => f(c, m.model)))
+  return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.mods.onDrop, base, (c, f) => f(c, m.model)))
 }
 
 /** The scene a frame shows as on screen (`OnScreen`): the match it draws, where the pointer is. */
@@ -338,9 +328,8 @@ const following = <M, A>(m: Memory<M, A>, onScreen: OnScreen, framed: Framed): S
 
 /** A member's render and where it puts the grabbed point, once both are known. */
 const placedMember = <M, A>(member: Member<M, A>): { readonly scene: Scene.Scene; readonly at: Point } | undefined => {
-  const [scene, at] = isLeaf(member)
-    ? [leafScene(member.leaf), isPointTarget(member.leaf.geom) ? member.leaf.geom.target : undefined]
-    : [member.vary.scene, member.vary.grab]
+  const scene = memberScene(member)
+  const at = isVary(member) ? member.grab : isPointTarget(member.geom) ? member.geom.target : undefined
   return scene === undefined || at === undefined ? undefined : { scene, at }
 }
 
@@ -480,7 +469,7 @@ export const previewOf = <M, A>(
     drawn: Array.countBy(m.list, isDrawn) + Iterable.countBy(m.varies.values(), (v) => v.scene !== undefined),
     states: m.list.length + m.varies.size
   }
-  return Array.reduce(s.during, p, (q, f) => ({ ...q, scene: f(q.scene, q) }))
+  return Array.reduce(s.mods.during, p, (q, f) => ({ ...q, scene: f(q.scene, q) }))
 }
 
 /** What the keyboard reads off a frame, plain and immutable: the targets on screen, or a vary's nudges. */
@@ -500,7 +489,7 @@ const leafCenter = <M, A>(l: Leaf<M, A>): Point | undefined => {
 /** The vary the keyboard nudges: the one shown, or the spec's only state. */
 const keyedVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
   const a = m.shown.active
-  if (isVary(a)) return a.vary
+  if (isVary(a)) return a
   return m.list.length === 0 && m.varies.size === 1 ? m.varies.values().next().value : undefined
 }
 

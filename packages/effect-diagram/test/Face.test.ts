@@ -163,6 +163,11 @@ it.effect("the face has every character a type writes of its own: its catalog wo
           ["♥", "©", "®", "™", "°", "÷", "←", "↑", "↓", "↔", "•", "€", "£", "¥", "¢", "✓", "☆"],
           said("internal/formats/mermaid/text.ts")
         ),
+        // Read: the marks a line of Chinese or Japanese may not start or end with, the author's to draw, not the type's.
+        ...Array.map(
+          Array.fromIterable("‘、。々〈〉《》「」『』【】・！（），．：；？"),
+          said("internal/scene/text.ts")
+        ),
         // Read: the ER reader's placeholders for quoted text, never drawn.
         ...Array.map(["", ""], said("types/er/mermaid.ts")),
         // Shown in the page's font, never drawn: the zoom HUD's button that zooms out (`effect-diagram/BoardView`).

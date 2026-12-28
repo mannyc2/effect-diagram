@@ -16,17 +16,15 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import type * as RcMap from "effect/RcMap"
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
+import * as Record from "effect/Record"
 import * as Scope from "effect/Scope"
 import type * as Stdio from "effect/Stdio"
 import * as String from "effect/String"
-import { DiffResult, DrawPngMeta, DrawResult, Refs, writeJson } from "./agentTypes.ts"
+import { Refs } from "./agentTypes.ts"
 import type { Requirements } from "./agentTypes.ts"
 import { capabilities } from "./capabilities.ts"
-import { FilmSheetPngMeta, FilmSheetResult } from "./filmTypes.ts"
 import { refs } from "./refs.ts"
-import { toolkit, toolkitLayer } from "./toolkit.ts"
+import { TABLE, toolkit, toolkitLayer } from "./toolkit.ts"
 import type { Verb } from "./toolkit.ts"
 import { instructions, instructionsFor } from "./verbs.ts"
 
@@ -37,53 +35,17 @@ export interface McpOptions {
   readonly verbs?: ReadonlyArray<Verb> | undefined
 }
 
-/** An encoded answer as JSON text; `{}` where it does not encode. */
-const jsonText = (encoded: Result.Result<unknown, unknown>): string =>
-  Result.getOrElse(Result.flatMap(encoded, writeJson), () => "{}")
-
-/** Formats a result that may carry a PNG as `[image, text]` without base64-encoding the PNG inside the JSON side. */
-const pictured = <A>(
-  encodeMeta: (value: A) => Result.Result<unknown, unknown>,
-  bytesOf: (value: A) => Uint8Array | undefined
-) =>
-(result: A) => {
-  const bytes = bytesOf(result)
-  const rest = { type: "text" as const, text: jsonText(encodeMeta(result)) }
-  return bytes === undefined ? [rest] : [{ type: "image" as const, data: bytes, mimeType: "image/png" }, rest]
-}
-
-const encodeDraw = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DrawResult))
-const encodePngMeta = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DrawPngMeta))
-const encodeDiff = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(DiffResult))
-const encodeSheet = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(FilmSheetResult))
-const encodeSheetMeta = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.toCodecJson(FilmSheetPngMeta))
-
-/** Whether a drawing is a PNG, sent as an image beside its text. */
-const isDrawnPng = /*#__PURE__*/ Data.taggedEnum<DrawResult>().$is("Png")
-/** Whether a contact sheet is a PNG, sent as an image beside its text. */
-const isSheetPng = /*#__PURE__*/ Data.taggedEnum<FilmSheetResult>().$is("Png")
 /** Whether a session store's map is shut: it keeps no sessions to drop. */
 const isClosed = /*#__PURE__*/ Data.taggedEnum<RcMap.State<unknown, unknown, unknown>>().$is("Closed")
 
-const drawContent = /*#__PURE__*/ pictured<DrawResult>(
-  (r) =>
-    isDrawnPng(r)
-      ? encodePngMeta({ _tag: r._tag, problems: r.problems, words: r.words, ref: r.ref })
-      : encodeDraw(r),
-  (r) => (isDrawnPng(r) ? r.png : undefined)
-)
-
-const diffContent = /*#__PURE__*/ pictured<DiffResult>(
-  (r) => encodeDiff(r.png === undefined ? r : { problems: r.problems, words: r.words, patch: r.patch }),
-  (r) => r.png
-)
-
-const sheetContent = /*#__PURE__*/ pictured<FilmSheetResult>(
-  (r) =>
-    isSheetPng(r)
-      ? encodeSheetMeta({ _tag: r._tag, problems: r.problems, line: r.line, stills: r.stills })
-      : encodeSheet(r),
-  (r) => (isSheetPng(r) ? r.png : undefined)
+/** What each verb whose answer may hold a picture sends: the picture as an image, and the rest as text after it. */
+const content = /*#__PURE__*/ Record.map(
+  /*#__PURE__*/ Record.filter(TABLE, (s) => s.run.pictured === true),
+  ({ shown }) => (answer: unknown) => {
+    const { png, text } = shown(answer)
+    const words = { type: "text" as const, text }
+    return png === undefined ? [words] : [{ type: "image" as const, data: png, mimeType: "image/png" }, words]
+  }
 )
 
 const PROTOCOLS = [
@@ -94,30 +56,25 @@ const PROTOCOLS = [
 ] as const
 
 /** The verbs MCP serves unless told otherwise. */
-const VERBS: ReadonlyArray<Verb> = ["guide", "check", "draw", "edit"]
+export const mcpVerbs: ReadonlyArray<Verb> = ["guide", "check", "draw", "edit"]
 
 /** The package's version, what the server says it is (`serverInfo`); a test holds it to package.json's. */
 export const VERSION = "3.0.0"
-
-const mcpBase = (options: McpOptions | undefined) => {
-  const chosen = Toolkit.make(...Array.map(options?.verbs ?? VERBS, (v) => toolkit.tools[v]))
-  return {
-    name: options?.name ?? "effect-diagram",
-    version: options?.version ?? VERSION,
-    instructions,
-    protocols: PROTOCOLS,
-    registrations: Layer.provide(
-      McpServer.toolkit(chosen, { content: { draw: drawContent, diff: diffContent, film_sheet: sheetContent } }),
-      toolkitLayer
-    )
-  }
-}
 
 /**
  * The MCP server registrations and protocol configuration, ready for `effect/ai/McpTest.makeClient` or custom transports.
  * @stability unstable
  */
-export const mcp = (options?: McpOptions) => mcpBase(options)
+export const mcp = (options?: McpOptions) => {
+  const chosen = Toolkit.make(...Array.map(options?.verbs ?? mcpVerbs, (v) => toolkit.tools[v]))
+  return {
+    name: options?.name ?? "effect-diagram",
+    version: options?.version ?? VERSION,
+    instructions,
+    protocols: PROTOCOLS,
+    registrations: Layer.provide(McpServer.toolkit(chosen, { content }), toolkitLayer)
+  }
+}
 
 /**
  * The MCP server over stdio (`effect-diagram mcp`). Its instructions say what the host can do (`capabilities`), and
@@ -128,7 +85,7 @@ export const mcpStdio = (options?: McpOptions): Layer.Layer<never, never, Stdio.
   Layer.unwrap(
     Effect.map(
       capabilities,
-      (can) => Layer.orDie(McpServer.layerStdio({ ...mcpBase(options), instructions: instructionsFor(can) }))
+      (can) => Layer.orDie(McpServer.layerStdio({ ...mcp(options), instructions: instructionsFor(can) }))
     )
   ).pipe(Layer.provide(Layer.succeed(Logger.LogToStderr, true)))
 
@@ -197,7 +154,7 @@ export const mcpHttp = (
     readonly maxSessions?: number | "unbounded" | undefined
   }
 ): Layer.Layer<never, never, HttpRouter.HttpRouter | Requirements> => {
-  const base = mcpBase(options)
+  const base = mcp(options)
   const most = options?.maxSessions === "unbounded" ? Infinity : options?.maxSessions ?? MOST_SESSIONS
   return Layer.unwrap(Effect.map(capabilities, (can) =>
     Layer.orDie(McpServer.layerHttp({

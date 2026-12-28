@@ -205,8 +205,7 @@ describe("Gantt schedule", () => {
       read("gantt\n  excludes monday tuesday wednesday thursday friday saturday sunday\n  a :a, 2024-01-01, 2d")
     )
     expect(codes(always.problems)).toEqual(["gantt/excluded-always"])
-    // Millennia are stepped a day at a time, each day told by its number and not by its written date.
-    const t0 = performance.now()
+    // Millennia are stepped a day at a time; how fast is the bench's to say (bench/micro/gantt.bench.ts).
     const longOneHoliday = plan({
       excludes: ["2024-01-03"],
       tasks: [{ id: "a", name: "a", start: "2024-01-01", duration: "5000y" }]
@@ -215,7 +214,6 @@ describe("Gantt schedule", () => {
       excludes: ["weekends"],
       tasks: [{ id: "a", name: "a", start: "2024-01-01", duration: "5000y" }]
     })
-    expect(performance.now() - t0).toBeLessThan(100)
     expect(day(longOneHoliday.tasks[0]?.end)).toBe("7024-01-02T00:00")
     expect(codes(longWeekends.problems)).toEqual(["gantt/excluded-always"])
   })
@@ -348,6 +346,18 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       ]])
       expect(Array.filter(scene.marks, (k) => isText(k) && Array.some(k.lines, (l) => String.endsWith(l, "…"))))
         .toEqual([])
+    }))
+
+  it.effect("lays under a task and under a line down a box with no paint, 24 px at least each way, to press", () =>
+    Effect.gen(function*() {
+      const m = read("gantt\n  a :a, 2024-01-01, 10d\n  b :b, 2024-01-02, 1h\n  v :vert, v, 2024-01-04, 1d")
+      for (const width of [320, 640]) {
+        const { scene } = yield* draw(m, width)
+        const areas = Array.filter(Array.filter(scene.marks, isRect), (k) => /^tasks\/[abv]$/.test(k.id))
+        expect(Array.map(areas, (k) => [k.id, k.part, k.role, k.width >= 24, k.height >= 24, "paint" in k])).toEqual(
+          Array.map(["tasks/a", "tasks/b", "tasks/v"], (id) => [id, id, "node", true, true, false])
+        )
+      }
     }))
 
   it.effect("draws a link, the today line, excluded days and vert lines, and says what it leaves out", () =>

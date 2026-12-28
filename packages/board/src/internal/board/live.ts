@@ -60,8 +60,7 @@ export const IDLE: Interaction = { _tag: "Idle" }
 const isIdle = /*#__PURE__*/ isInteraction("Idle")
 
 export const issue = (message: string, at = ""): Problem.Problem => Problem.make("wrong-value", at, message)
-export const invalid = (message: string, at = "") =>
-  new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [issue(message, at)] }) })
+export const invalid = (message: string, at = "") => Problem.invalid([issue(message, at)])
 
 export const presentParts = (scene: Scene.Scene): Set<string> => {
   const out = new Set<string>()

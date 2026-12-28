@@ -20,7 +20,7 @@ import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import docs from "./corpus/flowchart-docs.json" with { type: "json" }
 import real from "./corpus/flowchart-real.json" with { type: "json" }
-import { isEllipse, isPath, isText } from "./tags.ts"
+import { isEllipse, isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Flowchart, mermaid)
@@ -277,7 +277,9 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
       expect(Array.filter(scene.marks, (k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Flowchart: the rules of its layout", (it) => {
   it.effect("says a rule a group's own engine does not honour, and a rule that names no part", () =>
     Effect.gen(function*() {
       const model = read(`flowchart TB
@@ -307,6 +309,70 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       }])
     }))
 
+  it.effect("says which of a rule's names is no part here, with the nearest there is, and keeps it for the others", () =>
+    Effect.gen(function*() {
+      const model = read("flowchart TB\n  review --> ship\n  ship --> done")
+      const rules: ReadonlyArray<Layout.Rule> = [
+        { _tag: "Size", targets: ["reviw", "ship"], width: 200 },
+        { _tag: "Size", targets: ["review", "nodes/done"], width: 90 },
+        { _tag: "Align", targets: ["ship", "zz"], axis: "x" }
+      ]
+      const { problems, scene } = yield* td.drawing().succeedEffect(model, { width: 1440, layout: { rules } })
+      expect(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules"))).toEqual([
+        // A name put right mends the rule: no fix takes it away.
+        {
+          code: "dangling-ref",
+          severity: "warning",
+          at: "/layout/rules/0",
+          message: "the Size rule names reviw (did you mean review?): no part here"
+        },
+        {
+          code: "dangling-ref",
+          severity: "warning",
+          at: "/layout/rules/2",
+          message: "the Align rule names zz: no part here"
+        }
+      ])
+      const widths = Array.map(
+        ["review", "ship", "done"],
+        (id) => Option.getOrUndefined(Array.findFirst(scene.marks, (m) => isRect(m) && m.part === `nodes/${id}`))
+      )
+      expect(widths).toMatchObject([{ width: 90 }, { width: 200 }, { width: 90 }])
+    }))
+
+  it.effect("says an empty name of a rule in quotes and once, and holds drawTotal with it", () =>
+    Effect.gen(function*() {
+      const model = read("flowchart TB\n  review --> ship")
+      const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Nudge", targets: ["", "review", ""], dx: 1 }]
+      const ruled: Model = { ...model, layout: Struct.assign(model.layout ?? {}, { rules }) }
+      const { problems } = yield* draw(ruled)
+      expect(Array.filter(problems, (p) => String.startsWith(p.at, "/layout"))).toEqual([{
+        code: "dangling-ref",
+        severity: "warning",
+        at: "/layout/rules/0",
+        message: "the Nudge rule names \"\": no part here"
+      }])
+      yield* Testing.drawTotal(Flowchart, { models: [ruled] })
+    }))
+
+  it.effect("says a rule it does not keep for the parts it names beside the name that is no part here", () =>
+    Effect.gen(function*() {
+      const model = read("flowchart TB\n  subgraph box\n    a\n  end\n  a --> b")
+      const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Nudge", targets: ["box", "zz"], dx: 1 }]
+      const { problems } = yield* td.drawing().succeedEffect(model, { width: 1440, layout: { rules } })
+      const at = "/layout/rules/0"
+      expect(Array.filter(problems, (p) => p.at === at)).toEqual([
+        { code: "dangling-ref", severity: "warning", at, message: "the Nudge rule names zz: no part here" },
+        {
+          code: "unmet",
+          severity: "warning",
+          at,
+          message: "a nudge moves no group",
+          fix: [{ op: "remove", path: at }]
+        }
+      ])
+    }))
+
   it.effect("holds layoutHonest on a pin against the flow, which the drawing says at the rule's pointer", () =>
     Effect.gen(function*() {
       // a and c pinned to one line across a chain that runs a, b, c down: the ranks keep c two below a, and say so.
@@ -320,6 +386,21 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
           ["pin-against-flow", "/layout/rules/1"]
         ])
       yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
+    }))
+
+  it.effect("holds a pin that names the form drawn as one that names none, and leaves out one for another form", () =>
+    Effect.gen(function*() {
+      const m = read("flowchart TB\n  a --> b\n  a --> c")
+      const pinned = (form: string | undefined) => {
+        const pin = { _tag: "Pin", part: "b", x: 400, y: 300, ...(form !== undefined && { form }) } as const
+        return draw({ ...m, layout: Struct.assign(m.layout ?? {}, { rules: [pin] }) })
+      }
+      const place = (scene: Scene.Scene) => scene.points["nodes/b"]
+      const held = (yield* pinned(undefined)).scene
+      const free = (yield* draw(m)).scene
+      expect(place(held)).not.toEqual(place(free))
+      expect(place((yield* pinned(held.fit.form)).scene)).toEqual(place(held))
+      expect(place((yield* pinned("another")).scene)).toEqual(place(free))
     }))
 
   it.effect("breaks a word wider than its box at a case change, never leaving a line one or two characters", () =>

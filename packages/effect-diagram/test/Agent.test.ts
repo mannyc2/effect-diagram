@@ -18,6 +18,7 @@ import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Pie } from "effect-diagram/types/pie"
 import { mermaid as pie } from "effect-diagram/types/pie/mermaid"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
+import { Sequence } from "effect-diagram/types/sequence"
 import { mermaid as timeline } from "effect-diagram/types/timeline/mermaid"
 import * as McpTest from "effect/ai/McpTest"
 import * as Skill from "effect/ai/Skill"
@@ -30,10 +31,14 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as RpcTest from "effect/rpc/RpcTest"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import agentPackage from "../../agent/package.json" with { type: "json" }
+import { once } from "../../agent/src/internal/agent/read.ts"
 import { boards, host, isPng, sizeOf } from "./host.ts"
 import * as Toy from "./toy.ts"
 
@@ -45,6 +50,8 @@ const isPngDrawn = /*#__PURE__*/ drawnIs("Png")
 const isSvg = /*#__PURE__*/ drawnIs("Svg")
 const isScene = /*#__PURE__*/ drawnIs("Scene")
 const isParts = /*#__PURE__*/ drawnIs("Parts")
+
+const readProblems = Schema.decodeUnknownEffect(Schema.Struct({ problems: Schema.Array(Problem.Problem) }))
 
 const live = Agent.handlers.pipe(Layer.provideMerge(host))
 const client = RpcTest.makeClient(Agent.Verbs)
@@ -242,7 +249,11 @@ layer(live)("Agent", (it) => {
       expect(diff.words).toMatch(/ship/)
       expect(isPng(diff.png)).toBe(true)
       expect((yield* verbs.diff({ before: example, after: example })).words).toBe("no change")
-      expect((yield* verbs.diff({ before: example, after: PIE })).problems[0]?.code).toBe("wrong-value")
+      const other = yield* verbs.diff({ before: example, after: PIE })
+      expect([other.problems[0]?.code, other.words]).toEqual([
+        "wrong-value",
+        "before is a flowchart and after a pie: diff takes one type"
+      ])
       const salvaged = yield* verbs.diff({ before: BAD, after: example })
       expect(Array.some(salvaged.problems, (p) => p.code === "dangling-ref")).toBe(true)
     }))
@@ -475,6 +486,147 @@ layer(host)("Agent.mcp via McpTest", (it) => {
       // A first word that names no type served, or a line form its type does not read, is Mermaid's to read.
       expect(yield* Agent.classify("kanban\ntodo")).toEqual({ form: "mermaid" })
       expect(yield* Agent.classify("flowchart LR\n  A --> B")).toEqual({ form: "mermaid" })
+    }))
+
+  it.effect("a tool says a key its request does not have, beside the answer; what a request lacks refuses it", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      const lines = "flowchart\na \"Start\"\nb \"End\"\na -> b"
+      const draws = (request: Record.ReadonlyRecord<string, unknown>) =>
+        tools.handle("draw", { as: "words", ...request }).pipe(
+          Effect.flatMap(Stream.runCollect),
+          Effect.map((answers) => answers[0]?.result)
+        )
+      // No fix: an agent sends each through `edit`, and this one is a patch of the request, not of the diagram.
+      expect(yield* draws({ diagram: lines, widht: 390 })).toEqual({
+        _tag: "Words",
+        problems: [{
+          code: "unknown-field",
+          severity: "warning",
+          at: "/widht",
+          message: "widht is not a field; did you mean width?",
+          expected: ["diagram", "as", "width", "widths", "look", "scheme"]
+        }],
+        words: expect.any(globalThis.String),
+        ref: expect.any(globalThis.String)
+      })
+      const { model } = { model: { nodes: [{ id: "a", labl: "Start" }], edges: [] } }
+      expect(yield* draws({ diagram: { type: "flowchart", model, note: "mine" } })).toMatchObject({
+        _tag: "Words",
+        problems: [{ at: "/diagram/note" }, { at: "/nodes/a/labl", fix: [{ op: "remove" }, { op: "add" }] }]
+      })
+      expect(yield* draws({ diagram: { type: "flowchart", modle: model }, width: "390" })).toMatchObject({
+        _tag: "Refused",
+        problems: [
+          { code: "unknown-field", at: "/diagram/modle" },
+          { code: "missing-field", at: "/diagram/model" },
+          { code: "wrong-value", at: "/width" }
+        ]
+      })
+      const [guided] = yield* Stream.runCollect(yield* tools.handle("guide", { typ: "flowchart" }))
+      expect(guided?.result).toMatchObject({
+        advice: expect.stringMatching(/^0 errors, 1 warning .*\/typ.*mean type\?/)
+      })
+      // A summary counts what is listed beside it: the request's own problem too.
+      const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram: lines, rply: "json" }))
+      expect(checked?.result).toMatchObject({
+        ok: true,
+        problems: [{ code: "unknown-field", at: "/rply" }],
+        summary: "flowchart, 2 nodes, 1 edges, 0 groups: 0 errors, 1 warning " +
+          "(first: unknown-field at /rply: rply is not a field; did you mean reply?)"
+      })
+    }).pipe(Effect.provide(host)))
+
+  it.effect("a tool tells a mistake made at many places once, with its other places and every fix", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      // Fifty nodes of a shape that is none, half of them a misspelling, and two lines to a part that is not there.
+      const nodes = Array.makeBy(50, (i) => ({ id: `n${i}`, shape: i % 2 === 0 ? "rectangle" : "circl" }))
+      const edges = [{ from: "n0", to: "n1" }, { from: "n0", to: "zz" }, { from: "n1", to: "zz" }]
+      const diagram = { type: "flowchart", model: { nodes, edges } }
+      const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram }))
+      const at = (i: number) => `/nodes/n${i}/shape`
+      expect(checked?.result).toMatchObject({
+        ok: false,
+        summary: expect.stringMatching(/: 52 errors, 0 warnings /),
+        problems: [
+          {
+            code: "wrong-value",
+            at: at(0),
+            message: expect.stringMatching(/^"rectangle" is not one of .*; the same at 24 more places$/),
+            related: Array.makeBy(24, (i) => at(2 * i + 2))
+          },
+          {
+            code: "wrong-value",
+            at: at(1),
+            message: expect.stringMatching(/; the nearest is circle; the same at 24 more places$/),
+            related: Array.makeBy(24, (i) => at(2 * i + 3))
+          },
+          {
+            code: "dangling-ref",
+            at: "/edges/n0->zz/to",
+            message: "to names zz, which is no part of nodes or groups; the same at 1 more place",
+            related: ["/edges/n1->zz/to"]
+          }
+        ]
+      })
+      // One call of `edit` with a mistake's fix mends it at every place.
+      const { problems } = yield* readProblems(checked?.result)
+      const [edited] = yield* Stream.runCollect(yield* tools.handle("edit", { diagram, ops: Problem.fixes(problems) }))
+      expect(edited?.result).toMatchObject({ problems: [{ at: at(0), related: { length: 24 } }] })
+      // The verb gives one problem a place, as an editor marks them; what is sent of its answer tells it once.
+      const answer = yield* Agent.check({ diagram })
+      expect(answer.problems).toHaveLength(52)
+      expect(Result.getOrThrow(Agent.check.sent(answer)).json["problems"]).toHaveLength(3)
+    }).pipe(Effect.provide(host)))
+
+  it.effect("a mistake's one fix lands whole where a mend renames the parts after it", () =>
+    Effect.gen(function*() {
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      /** What `edit` answers to the fix of the one problem that `check` tells of these steps. */
+      const mended = (steps: ReadonlyArray<Schema.Json>) =>
+        Effect.gen(function*() {
+          const diagram = { type: "sequence", model: { participants: [{ id: "client" }, { id: "db" }], steps } }
+          const [checked] = yield* Stream.runCollect(yield* tools.handle("check", { diagram }))
+          const { problems } = yield* readProblems(checked?.result)
+          expect(problems).toHaveLength(1)
+          const ops = Problem.fixes(problems)
+          const [edited] = yield* Stream.runCollect(yield* tools.handle("edit", { diagram, ops, reply: "json" }))
+          return edited?.result
+        })
+      const message = (to: string, text: string) => ({ type: "message", from: "client", to, text })
+      const note = (text: string) => ({ type: "note", side: "over", at: "warehouse", text })
+      // Three messages to dbb, a misspelt db: with the first mended, the second is the first to dbb, and #3 is none.
+      const misspelt = [message("dbb", "one"), message("dbb", "two"), message("dbb", "three")]
+      expect(yield* mended(misspelt)).toMatchObject({
+        ok: true,
+        problems: [],
+        diagram: { steps: [message("db", "one"), message("db", "two"), message("db", "three")] }
+      })
+      // A note is named by its place, and warehouse is far from any name: with the first gone, every step is one up.
+      const lost = [note("wrong"), message("db", "right"), note("wrong too"), message("db", "right too")]
+      expect(yield* mended(lost)).toMatchObject({
+        ok: true,
+        problems: [],
+        diagram: { steps: [message("db", "right"), message("db", "right too")] }
+      })
+    }).pipe(Effect.provide([host, Diagram.register([Sequence])])))
+
+  it.effect("reads each place a few times to tell a mistake once, however many there are", () =>
+    Effect.sync(() => {
+      const places = 2_000
+      let reads = 0
+      const wrong = Array.makeBy(places, (i): Problem.Problem => ({
+        ...Problem.make("wrong-value", "", "expected a number"),
+        get at() {
+          reads++
+          return `/values/${i}`
+        }
+      }))
+      const [told, ...more] = once(wrong)
+      expect([told?.at, told?.related?.length, more]).toEqual(["/values/0", places - 1, []])
+      // Looked for in a list of those before it, each would be read some two thousand times.
+      expect(reads).toBeLessThanOrEqual(5 * places)
     }))
 
   it.effect("lists default and requested verbs and runs draw/check/moves in memory", () =>

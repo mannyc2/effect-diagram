@@ -57,7 +57,6 @@ import {
   drawnScene,
   emit,
   invalid,
-  issue,
   isWithin,
   type Live,
   logged,
@@ -161,15 +160,15 @@ interface Plan<M> {
 }
 
 /** A refusal in the board's own words. */
-const refusal = (message: string, at = ""): Refusal => ({ problems: [issue(message, at)], error: invalid(message, at) })
+const refusal = (message: string, at = ""): Refusal => ({ error: invalid(message, at) })
 
 /** Tells a change refused, and fails with why. */
 const refuse = <M, E>(
   live: Live<M, E>,
   { by, patch }: Pick<Plan<M>, "patch" | "by">,
-  { error, problems }: Refusal
+  { error }: Refusal
 ): Effect.Effect<never, Problem.DiagramError> =>
-  Effect.andThen(tell(live, { _tag: "Refused", patch, problems, by }), Effect.fail(error))
+  Effect.andThen(tell(live, { _tag: "Refused", patch, problems: error.problems, by }), Effect.fail(error))
 
 /** The most rounds bindings react in after one edit: a rule set that never settles stops there. */
 export const ROUNDS = 8
@@ -199,7 +198,7 @@ type Reacted<M> = Applied<M> & { readonly patch: Patch.Patch }
  * or the two together are refused too.
  */
 const mended = <M, E>(live: Live<M, E>, s: On<M>, patch: Patch.Patch, refused: Refusal): Reacted<M> | Refusal => {
-  const dangling = refused.problems.length > 0 && Array.every(refused.problems, (p) => p.code === "dangling-ref")
+  const dangling = Array.every(refused.error.problems, (p) => p.code === "dangling-ref")
   if (!dangling || live.bindings.length === 0) return refused
   const raw = Patch.applyUnchecked(live.diagram)(encoded(live.diagram, s.model), patch)
   const loose = Result.isSuccess(raw) ? Schema.decodeUnknownResult(live.diagram.schema)(raw.success) : undefined

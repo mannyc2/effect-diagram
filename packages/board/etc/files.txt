@@ -106,6 +106,8 @@ dist/ui/board/plugins/snapGuides.d.ts
 dist/ui/board/plugins/snapGuides.js
 dist/ui/board/plugins/zoomHud.d.ts
 dist/ui/board/plugins/zoomHud.js
+dist/ui/board/presses.d.ts
+dist/ui/board/presses.js
 dist/ui/board/seen.d.ts
 dist/ui/board/seen.js
 dist/ui/board/view.d.ts

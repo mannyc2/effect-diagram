@@ -127,11 +127,7 @@ const entryOptions = (spec: Omit<EntrySpec, "_tag" | "model" | "patch">): EntryO
 
 /** A spec of another type: refused before any model is read, saying which type it is for. */
 const otherType = (spec: Spec, name: string): Problem.DiagramError =>
-  new Problem.DiagramError({
-    reason: new Problem.Invalid({
-      problems: [Problem.make("wrong-value", "/type", `this story is for "${spec.type}", not "${name}"`)]
-    })
-  })
+  Problem.invalid([Problem.make("wrong-value", "/type", `this story is for "${spec.type}", not "${name}"`)])
 
 /** A story from data already known to be of this type. */
 const fromChecked = <M, E>(diagram: Diagram<M, E>, spec: Spec): Result.Result<Story<M, E>, Problem.DiagramError> =>

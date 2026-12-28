@@ -18,8 +18,8 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Color from "../../Color.ts"
+import { lies } from "../scene/ground.ts"
 import { isGlyph, isImage, isPath, isText } from "../scene/guards.ts"
-import { lies } from "../scene/lint.ts"
 import { isOpen } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { ordered, styled, suits } from "./look.ts"
@@ -152,7 +152,8 @@ export const paint = (
   sink?: Observe.Sink
 ): Scene.Scene => {
   if (styles.rules.length === 0 && !styles.owned) return scene
-  if (sink !== undefined && (sink.mask & Observe.MATCH) !== 0) traceRules(sink, scene.marks, styles, look, draws)
+  const told = Observe.taking(sink, Observe.MATCH)
+  if (told !== undefined) traceRules(told, scene.marks, styles, look, draws)
   const skip = Array.filter(draws, (f) => !Array.some(SHAPING, (k) => k === f))
   const own = (m: Scene.Mark): Look.Style => {
     const s = styles(m.part, m.role)

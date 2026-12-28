@@ -28,6 +28,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
@@ -55,8 +56,6 @@ const apart = (a: Png.Raster, b: Png.Raster): number => {
   for (let i = 0; i < a.data.length; i++) most = Math.max(most, Math.abs((a.data[i] ?? 0) - (b.data[i] ?? 0)))
   return most
 }
-
-const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((v, i) => v === b[i])
 
 const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi
 
@@ -109,7 +108,7 @@ export const pngLiteralParity = (
       const r = yield* Png.Rasterizer
       const written = yield* Png.write(scene, { scale, scheme })
       const direct = yield* r.rasterize(literal, { scale, fonts: yield* Png.faces(scene) })
-      if (!sameBytes(written, direct)) return yield* outcome(law, "Png.write's bytes are not the literal SVG's")
+      if (!Equal.equals(written, direct)) return yield* outcome(law, "Png.write's bytes are not the literal SVG's")
       const variables = Svg.write(scene, { scheme, font: "none", background: "canvas" })
       const diff = apart(yield* pixelsOf(literal, scale), yield* pixelsOf(resolveVariables(variables), scale))
       return yield* outcome(law, diff <= 1 ? undefined : `literal and custom-property colours differ by ${diff}`)

@@ -2,15 +2,19 @@
  * Mutation scores (FINISH T6): how many generated mutants of a package's source its tests kill. On demand, outside
  * the gate, on gpu for a long run.
  *
- *   bun run mutate <package...> | --all  [--sample 40] [--seed 1] [--workers 4] [--threads 3] [--out <file>]
+ *   bun run mutate <package...> | --all  [--tests <part,part>] [--sample 40] [--seed 1] [--workers 4] [--threads 3]
+ *                                        [--out <file>]
  *
  * A package is a folder of packages/ (`scale`, `core`). Its mutants are made from `src/**\/*.ts` (bench/lib/mutants.ts,
  * which lists the operators); `--sample` takes that many of each package's, the same ones for the same `--seed`, and
- * all of them when it is left out. One clean run first runs every test file with each statement's hits counted
- * (bench/lib/mutate-cover.ts), on `--workers` × `--threads` vitest workers. Then `--workers` mutants run at a time,
- * each on `--threads` workers, on the passing test files that ran its statement, quickest first, until one fails or a
- * timeout of three times their clean estimate (bench/lib/mutate-run.ts). A mutant is served to vitest in place of its
- * file and never written into the workspace.
+ * all of them when it is left out. One clean run first runs every test file with the hits of each statement and
+ * one-line arrow counted (bench/lib/mutate-cover.ts), on `--workers` × `--threads` vitest workers; `--tests` keeps it,
+ * and so the whole score, to the test files whose path holds one of its parts (`packages/morph/test/`). Then
+ * `--workers` mutants run at a time, each on `--threads` workers, on the passing test files that ran its code, quickest
+ * first, until one fails or a timeout of three times their clean estimate; those that timed out run once more at the
+ * end, alone and for three times as long, since a busy machine is slow too (bench/lib/mutate-run.ts): a mutant that
+ * never ends costs two minutes or more. A mutant is served to vitest in place of its file and never written into the
+ * workspace.
  *
  * The report: per package, mutants killed, survived, timed out (counted as killed), with no test that runs them
  * (counted as survived) and errors (left out), the score with its 95% interval, and the workers' time; then each
@@ -34,13 +38,14 @@ import * as Host from "./lib/host.ts"
 import * as Json from "./lib/json.ts"
 import { type Mutant, mutantsOf, sample } from "./lib/mutants.ts"
 import { type Result, survivorLine, table, tally } from "./lib/mutate-report.ts"
-import { cleanRun, runMutant } from "./lib/mutate-run.ts"
+import { cleanRun, outcomes, runMutant, unmatched } from "./lib/mutate-run.ts"
 import { folders, ROOT } from "./lib/workspace.ts"
 
-const USAGE = "bun run mutate <package...> | --all  [--sample N] [--seed S] [--workers W] [--threads T] [--out <file>]"
+const USAGE = "bun run mutate <package...> | --all  [--tests <part,part>] [--sample N] [--seed S] [--workers W] " +
+  "[--threads T] [--out <file>]"
 
 /** The options that take a value, so a value is never read as a package. */
-const VALUED = ["--sample", "--seed", "--workers", "--threads", "--out"]
+const VALUED = ["--tests", "--sample", "--seed", "--workers", "--threads", "--out"]
 
 const count = (name: string, fallback: number): number => {
   const given = globalThis.Number(flag(name) ?? globalThis.Number.NaN)
@@ -64,6 +69,16 @@ const chosen = Effect.fn("bench/mutate/chosen")(function*() {
     return yield* new Host.Stop({ code: 2 })
   }
   return picked
+})
+
+/** The parts of `--tests`: none keeps every test file, so a `--tests` with nothing after it stops the run. */
+const asked = Effect.gen(function*() {
+  const parts = Array.filter(String.split(flag("--tests") ?? "", ","), String.isNonEmpty)
+  if (hasFlag("--tests") && parts.length === 0) {
+    yield* Console.error(`mutate: --tests names no test file\nusage: ${USAGE}`)
+    return yield* new Host.Stop({ code: 2 })
+  }
+  return parts
 })
 
 /** A package's source files with their text, in path order. */
@@ -107,6 +122,7 @@ Host.main(
     const seed = count("--seed", 1)
     const workers = count("--workers", 4)
     const threads = count("--threads", 3)
+    const only = yield* asked
     const sources = yield* Effect.forEach(pkgs, sourceOf, { concurrency: 1 })
     const runs = Array.flatMap(
       sources,
@@ -117,25 +133,34 @@ Host.main(
       `mutate: ${runs.length} mutants of ${pkgs.length} packages (seed ${seed}), ${workers} at a time on ${threads} workers each`
     )
     const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "ed-mutate-" })
-    const [cleanTook, clean] = yield* Effect.timed(cleanRun(scratch, workers * threads))
+    const [cleanTook, clean] = yield* Effect.timed(cleanRun(scratch, workers * threads, only))
     yield* Console.log(
       `mutate: clean run ${Duration.format(cleanTook)}, ${clean.passed.size} test files passed` +
         (clean.failed.length === 0
           ? ""
           : `, ${clean.failed.length} failed and left out: ${Array.join(clean.failed, ", ")}`)
     )
+    const unknown = unmatched(only, [...clean.passed.keys(), ...clean.failed])
+    if (unknown.length > 0) {
+      yield* Console.error(`mutate: no test file's path holds ${Array.join(unknown, " or ")}`)
+      return yield* new Host.Stop({ code: 2 })
+    }
+
     const done = yield* Ref.make(0)
-    const [took, results] = yield* Effect.timed(Effect.forEach(runs, ({ mutant, source }, i) =>
-      Effect.gen(function*() {
-        const outcome = yield* runMutant(scratch, i, mutant, source.texts.get(mutant.file) ?? "", clean, threads)
-        const n = yield* Ref.updateAndGet(done, Number.increment)
-        yield* Effect.logInfo(
-          `[${n}/${runs.length}] ${outcome.status} ${mutant.file}:${mutant.line} ${mutant.operator} (${
-            (outcome.ms / 1000).toFixed(0)
-          } s)`
-        )
-        return { pkg: source.pkg, mutant, ...outcome } satisfies Result
-      }), { concurrency: workers }))
+    const [took, results] = yield* Effect.timed(
+      outcomes(runs, ({ mutant, source }, i, patience) =>
+        Effect.gen(function*() {
+          const text = source.texts.get(mutant.file) ?? ""
+          const outcome = yield* runMutant(scratch, i, mutant, text, clean, threads, patience)
+          const n = yield* patience > 1 ? Effect.succeed("again") : Ref.updateAndGet(done, Number.increment)
+          yield* Effect.logInfo(
+            `[${n}/${runs.length}] ${outcome.status} ${mutant.file}:${mutant.line} ${mutant.operator} (${
+              (outcome.ms / 1000).toFixed(0)
+            } s)`
+          )
+          return { pkg: source.pkg, mutant, ...outcome } satisfies Result
+        }), workers)
+    )
     const tallies = Array.map(sources, (s) =>
       tally(
         s.pkg,
@@ -156,6 +181,7 @@ Host.main(
     yield* Json.write(out, {
       seed,
       sample: flag("--sample") ?? null,
+      tests: only,
       workers,
       threads,
       cleanMs: Duration.toMillis(cleanTook),

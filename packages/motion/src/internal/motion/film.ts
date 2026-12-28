@@ -352,13 +352,11 @@ export const record = <R>(film: Film<R>) =>
 
 // ── the audit of a film ──────────────────────────────────────────────────────────────────────────────
 
-const isText = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Text")
-
 /** What a frame shows wrong: the text a viewer sees of each line, linted, each problem at its line (`/cast/<i>`). */
 const looked = <R>(film: Film<R>, scene: Scene.Scene, lint: Scene.LintOptions) =>
   Array.flatMap(film.cast, (c, i) => {
     const own = (group = "") => group === c.name || String.startsWith(group, `${c.name}/`)
-    const kept = Scene.filter(scene, (m) => isText(m) && own(m.group) && Scene.effectiveOpacity(scene, m) > 0)
+    const kept = Scene.filter(scene, (m) => Scene.isText(m) && own(m.group) && Scene.effectiveOpacity(scene, m) > 0)
     return Array.map(Scene.lint(kept, lint), (p) => ({ ...p, at: `/cast/${i}${p.at}` }))
   })
 

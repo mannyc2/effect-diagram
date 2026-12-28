@@ -28,6 +28,8 @@ dist/internal/agent/skill.d.ts
 dist/internal/agent/skill.js
 dist/internal/agent/toolkit.d.ts
 dist/internal/agent/toolkit.js
+dist/internal/agent/verb.d.ts
+dist/internal/agent/verb.js
 dist/internal/agent/verbs.d.ts
 dist/internal/agent/verbs.js
 package.json

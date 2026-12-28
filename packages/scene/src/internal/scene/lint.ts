@@ -11,12 +11,12 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import * as Color from "../../Color.ts"
-import { center, inflate, overlaps, spot, union } from "../geometry/box.ts"
-import { isBoxed, isEllipse, isImage, isPath, isText } from "./guards.ts"
+import { center, contains, overlaps, spot, union } from "../geometry/box.ts"
+import { covers, filled, groundAt, reading, schemesOf, shade, shown } from "./ground.ts"
+import { isImage, isPath, isText } from "./guards.ts"
 import { safeImageHref } from "./image.ts"
 import { boxesOf, lookupOf, search } from "./marks.ts"
-import { finite, flat, ID, inside, isOpen, loose, meet } from "./outline.ts"
+import { finite, flat, ID, isOpen, loose, meet } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { cameraFor, groupsOf } from "./space.ts"
 
@@ -36,12 +36,13 @@ const LOCATED = 16
  * checked, how many problems it found in all and by code, and where the first of them are.
  */
 export const told = <A extends { readonly problems: ReadonlyArray<Problem.Problem> }>(
-  sink: Observe.Sink | undefined,
+  given: Observe.Sink | undefined,
   unit: string,
   run: () => A,
   checked: (a: A) => Readonly<Record<string, number>>
 ): A => {
-  if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return run()
+  const sink = Observe.taking(given, Observe.WIDE)
+  if (sink === undefined) return run()
   const now = Observe.clockOf(sink)
   const t0 = now()
   const out = run()
@@ -81,60 +82,6 @@ const crosses = (p: ReadonlyArray<number>, { height, width, x, y }: Box): boolea
   }
   return false
 }
-
-export const filled = (f: string | undefined): boolean => f !== undefined && f !== "none" && f !== "transparent"
-
-/** Whether a point lies on a mark's area, as drawn. */
-const on = (m: Mark, at: Point): boolean => {
-  if (m.transform === undefined && isBoxed(m)) {
-    const dx = Math.min(at.x - m.x, m.x + m.width - at.x)
-    const dy = Math.min(at.y - m.y, m.y + m.height - at.y)
-    // Only in a corner, which may be round, is its outline asked.
-    if (dx < 0 || dy < 0 || dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0)) return dx >= 0 && dy >= 0
-  }
-  if (isEllipse(m) && m.transform === undefined) return ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
-  const { box, closed, fillRule, rings } = flat(m)
-  return closed && overlaps(box, { ...at, width: 0, height: 0 }, -1e-9) && inside(rings, fillRule, at.x, at.y)
-}
-
-/** Whether a mark's fill hides what is under it at a point: any but words' and pictures', whose colours are not one. */
-export const covers = (m: Mark | undefined, at: Point): boolean =>
-  m !== undefined && filled(m.paint?.fill) && !isText(m) && !isImage(m) && on(m, at)
-
-/** Whether a mark's middle lies on one of `shapes`' fills. */
-export const lies = (m: Mark, shapes: ReadonlyArray<Mark>): boolean =>
-  Array.some(shapes, (o) => covers(o, center(loose(m))))
-
-/**
- * Whether what shows at a point, of `under` in drawing order, has colours that are not known: an image, or a fill
- * that names one of `fills` (a gradient or a pattern), with no opaque fill of one colour drawn over it there.
- */
-export const pictured = (under: ReadonlyArray<Mark>, at: Point, fills: Scene.Defs["fills"]): boolean =>
-  Array.reduce(under, false, (seen, o) => {
-    if (isImage(o) || Record.has(fills ?? {}, o.paint?.fill ?? "")) return seen || on(o, at)
-    return seen && !((o.paint?.opacity ?? 1) >= 1 && covers(o, at))
-  })
-
-/** The colour under a point: each fill of `under` laid over the last, from the canvas up. */
-export const groundOn = (under: ReadonlyArray<Mark>, colour: (c: string) => string): string =>
-  Array.reduce(under, colour("canvas"), (ground, o) => {
-    const fill = colour(o.paint?.fill ?? "canvas")
-    if (Option.isSome(Color.rgba(ground))) return Color.over(fill, ground, o.paint?.opacity)
-    // On a ground that is no colour, only an opaque fill gives one.
-    const opacity = o.paint?.opacity ?? 1
-    const alpha = globalThis.Number.isFinite(opacity) ? opacity : 1
-    return Option.exists(Color.rgba(fill), (f) => alpha * f[3] >= 1) ? fill : ground
-  })
-
-export type Scheme = "light" | "dark"
-
-/** The palettes a scene's colours come in: the dark one when some colour has a dark value of its own. */
-export const schemesOf = (palette: Scene.Scene["palette"]): ReadonlyArray<Scheme> =>
-  Array.some(Record.values(palette), (s) => s.dark !== undefined) ? ["light", "dark"] : ["light"]
-
-/** A swatch's colour in a scheme; a name that has no swatch is read as the CSS colour it may be. */
-export const shade = (swatch: Scene.Swatch | undefined, name: string, scheme: Scheme): string =>
-  (scheme === "dark" ? swatch?.dark : undefined) ?? swatch?.light ?? name
 
 // ── Overlaps ─────────────────────────────────────────────────────────────────
 
@@ -298,12 +245,6 @@ interface Checked {
   readonly safeArea: Box | undefined
 }
 
-/** Whether one box holds another, each side to within `slack`. */
-const holds = (outer: Box, b: Box, slack: number): boolean => {
-  const { height, width, x, y } = inflate(outer, slack)
-  return b.x >= x && b.y >= y && b.x + b.width <= x + width && b.y + b.height <= y + height
-}
-
 /** Whether a box is large enough to press, as the scene is shown. */
 const roomy = (b: Box, scene: Scene.Scene): boolean => Math.min(b.width, b.height) * scene.fit.scale >= 24
 
@@ -329,7 +270,7 @@ const OF_MARKS = {
   bounds: ({ authored, drawn, out }: Checked) => (m: Mark, b: Box, i: number) => {
     if (!finite(b)) report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`)
     else if (
-      !holds({ x: 0, y: 0, width: drawn.width, height: drawn.height }, b, 1) &&
+      !contains({ x: 0, y: 0, width: drawn.width, height: drawn.height }, b, 1) &&
       cameraFor(authored, groupsOf(authored, authored.marks[i] ?? m)[0]) === undefined
     ) report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`)
   },
@@ -356,28 +297,24 @@ const OF_TEXTS = {
     if (size < minText) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under ${minText}`)
   },
   "outside-safe-area": ({ out, safeArea }: Checked) => (m: Scene.Text, b: Box) => {
-    if (safeArea !== undefined && !holds(safeArea, b, 0.5)) {
+    if (safeArea !== undefined && !contains(safeArea, b, 0.5)) {
       report(out, "outside-safe-area", m, `${m.id} runs outside the safe area`)
     }
   },
   /** Words under 4.5:1 on what shows behind their middle; on a picture the ground is not known, nor is the contrast. */
   contrast: ({ authored, drawn, out }: Checked) => {
     const schemes = schemesOf(drawn.palette)
-    const colour = (name: string, scheme: Scheme) =>
-      shade(Option.getOrUndefined(Record.get(drawn.palette, name)), name, scheme)
     return (m: Scene.Text, b: Box, i: number) => {
-      const centre = center(b)
-      const below = Array.getSomes(
-        Array.map(search(authored, b), (k) => k < i ? Array.get(drawn.marks, k) : Option.none())
-      )
-      if (pictured(below, centre, drawn.defs?.fills)) return
-      const under = Array.filter(below, (o) => covers(o, centre))
-      for (const scheme of schemes) {
-        const bg = groundOn(under, (c) => colour(c, scheme))
-        const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
-        const r = Option.getOrElse(Color.ratio(fg, bg), () => Infinity)
-        if (!(r < 4.5)) continue
-        const message = `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`
+      const ground = Option.getOrUndefined(groundAt(authored, i, center(b)))
+      for (const scheme of ground === undefined ? [] : schemes) {
+        const colour = (name: string) => shade(Option.getOrUndefined(Record.get(drawn.palette, name)), name, scheme)
+        const { ink, on, ratio } = reading(
+          colour(m.paint?.fill ?? "text"),
+          shown(ground ?? [], colour),
+          m.paint?.opacity
+        )
+        if (!(ratio < 4.5)) continue
+        const message = `${m.id} (${ink}) on ${on} in ${scheme} is ${ratio.toFixed(2)}:1, under 4.5:1`
         report(out, "low-contrast", m, message, { expected: 4.5 })
       }
     }

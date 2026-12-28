@@ -8,7 +8,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { applyXY, det, invertOver } from "../geometry/affine.ts"
-import { isFiniteBox } from "../geometry/box.ts"
+import { center, isFiniteBox } from "../geometry/box.ts"
 import { bernstein, slope } from "../geometry/cubic.ts"
 import { closedPoints, flatDistance, flatOf, inside, outlineOf } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
@@ -258,7 +258,7 @@ const originOf = (
   back: Matrix | undefined
 ): Point =>
   from === "anchor"
-    ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    ? center(box)
     : from === "polylabel"
     ? polylabel(own, box)
     : applyXY(back, from.x, from.y)

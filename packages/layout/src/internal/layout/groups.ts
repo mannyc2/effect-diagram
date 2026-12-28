@@ -11,8 +11,9 @@ import { growGraph } from "./detour.ts"
 import type { Extent } from "./geom.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
+import * as R from "./rules.ts"
 
-type Rule = Layout.Rule
+type Rule = Layout.Asked
 type Graph = Layout.Graph
 type Placed = Layout.Placed
 type Engine = Layout.Engine
@@ -56,7 +57,7 @@ export const unhonored = (
     Array.findFirst(available, (e) => e.honors.includes(rule._tag) && e.name !== engine.name)
   )
   const msg = `the ${engine.name} engine does not honour ${rule._tag}${group === undefined ? "" : ` in group ${group}`}`
-  if (other === undefined) return Problem.removable("unhonored", at, msg)
+  if (other === undefined) return R.refused("unhonored", at, msg)
   const description = group === undefined
     ? `lays out with ${other.name}, which honours ${rule._tag}`
     : `lays out group ${group} with ${other.name}`
@@ -70,23 +71,13 @@ export const unhonored = (
 export const unknownEngine = (at: string, msg: string, expected: ReadonlyArray<string>, value: string, path = at) =>
   Problem.make("unknown-engine", at, msg, { expected, fix: [{ op: "replace", path, value }] })
 
-/** Every part, group and line id a rule names. */
-const ruleIds = (r: Rule): ReadonlyArray<string> => [
-  ...("part" in r ? [r.part] : []),
-  ...("group" in r ? [r.group] : []),
-  ...("from" in r ? [r.from, r.to] : []),
-  ...("targets" in r ? P.targetIds(r.targets) : []),
-  ...("lines" in r ? P.targetIds(r.lines) : [])
-]
-
 /** Keeps the parts of a rule that name what a level holds; undefined when nothing is left. */
 const narrow = (r: Rule, holds: (id: string) => boolean, line: (id: string) => boolean): Rule | undefined => {
   if (P.isGroup(r) || P.isNudge(r)) return undefined
-  if (P.isPin(r) || P.isGap(r)) return Array.every(ruleIds(r), holds) ? r : undefined
-  const all = ruleIds(r)
-  const kept = Array.filter(all, P.isPort(r) ? line : holds)
-  if (kept.length === all.length) return kept.length === 0 ? undefined : r
-  return kept.length === 0 ? undefined : P.isPort(r) ? { ...r, lines: kept } : { ...r, targets: kept }
+  const names = R.namesOf(r)
+  const kept = Array.filter(names, P.isPort(r) ? line : holds)
+  if (kept.length === 0 || kept.length === names.length) return kept.length === 0 ? undefined : r
+  return P.isPin(r) || P.isGap(r) ? undefined : R.renamed(r, () => kept)
 }
 
 /**
@@ -94,12 +85,9 @@ const narrow = (r: Rule, holds: (id: string) => boolean, line: (id: string) => b
  * built-ins (the composer's `poolOf`).
  */
 export const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing, pool: ReadonlyArray<Engine>) => {
-  const rules = Array.filter(given.rules, (r) => !P.isPin(r) || r.form === undefined || r.form === given.form)
+  const rules = Array.filter(given.rules, (r) => R.isFor(r, given.form))
   const graph: Graph = { ...given, rules }
-  const pointer = (r: Rule) => {
-    const i = given.rules.indexOf(r)
-    return i < 0 ? "/layout/rules" : `/layout/rules/${i}`
-  }
+  const pointer = (r: Rule) => R.pointerOf(r, given.rules.indexOf(r))
   const nodeIx = P.indexOf(graph)
   const gt = P.groupTree(graph, nodeIx)
   const { wholeGraph: whole = false } = metaOf(engine)
@@ -121,9 +109,9 @@ export const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing,
       ? []
       : Array.map([...gt.groupRules.values()], (r) => unhonored(r, pointer(r), engine, pool))),
     ...Array.flatMap(rules, (r) =>
-      Array.some(ruleIds(r), (id) => known(id) || lines.has(id))
+      Array.some(R.namesOf(r), (id) => known(id) || lines.has(id))
         ? []
-        : [Problem.removable("unmet", pointer(r), `the ${r._tag} rule names no part`)])
+        : [R.refused("unmet", pointer(r), `the ${r._tag} rule names no part`)])
   ]
   const levelOfEdge = Array.map(graph.edges, (e) => {
     if (!known(e.from) || !known(e.to)) return undefined
@@ -257,7 +245,7 @@ export const build = (k: K, id: string): Level => {
 /** Whether a rule its engine honours names parts of more than one level: no level can keep it. A `Port` names lines. */
 export const crosses = (k: K, r: Rule): boolean =>
   k.recursive && flat(k.engine).honors.includes(r._tag) && !isAlways(r) && !P.isPort(r) &&
-  new Set(Array.map(Array.filter(ruleIds(r), k.known), k.containerOf)).size > 1
+  new Set(Array.map(Array.filter(R.namesOf(r), k.known), k.containerOf)).size > 1
 
 type Group = Graph["groups"][number]
 

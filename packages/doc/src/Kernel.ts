@@ -117,8 +117,8 @@ const paced = (per: number, sliceMs: number, ms: number): number =>
  * span the fiber is in; none when no sink takes `Observe.KERNEL`.
  */
 const tellerIn = (fiber: Fiber.Fiber<unknown, unknown>, name: string | undefined, sliceMs: number) => {
-  const sink = fiber.getRef(Observe.Current)
-  if (sink === undefined || (sink.mask & Observe.KERNEL) === 0) return undefined
+  const sink = Observe.taking(fiber.getRef(Observe.Current), Observe.KERNEL)
+  if (sink === undefined) return undefined
   const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
   const link = linkOf(span)
   const run = name ?? (isSpan(span) ? span.name : "kernel/sliced")

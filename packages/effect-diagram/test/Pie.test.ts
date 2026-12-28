@@ -203,6 +203,12 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       expect(Math.hypot((p[0] ?? 0) - c.x, (p[1] ?? 0) - c.y)).toBeCloseTo(14, 6)
       const gapped = (yield* rules({ _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 })).scene
       expect(box(gapped, "slices/a#swatch").x - box(plain, "slices/a#swatch").x).toBeCloseTo(80 - 32, 0)
+      // Two gaps between the same two are both kept: the larger holds, whichever is written first.
+      const both = (yield* rules(
+        { _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 40 },
+        { _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 }
+      )).scene
+      expect(box(both, "slices/a#swatch").x).toBeCloseTo(box(gapped, "slices/a#swatch").x, 6)
     }))
 })
 
@@ -233,6 +239,44 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
           ["unmet", "/layout/rules/0"],
           ["unmet", "/layout/rules/2"]
         ])
+    }))
+
+  it.effect("says which of a rule's names is no slice, with the nearest there is", () =>
+    Effect.gen(function*() {
+      const model = read("pie\n  \"Dogs\" : 3\n  \"Cats\" : 2").model
+      const rules = [{ _tag: "Nudge", targets: ["Dogs", "Cat"], dx: 1 }, {
+        _tag: "Nudge",
+        targets: ["pie", "slices/Cats"],
+        dx: 1
+      }] as const
+      const { problems } = yield* td.drawing().succeedEffect(model, { width: 768, layout: { rules } })
+      expect(Array.map(problems, (p) => [p.at, p.message])).toEqual([
+        ["/layout/rules/0", "the Nudge rule names Cat (did you mean Cats?): no part here"]
+      ])
+    }))
+
+  it.effect("says a rule held short for the slices it names beside the name that is no slice", () =>
+    Effect.gen(function*() {
+      const model = read("pie\n  \"Dogs\" : 3\n  \"Cats\" : 2").model
+      const rules = [{ _tag: "Nudge", targets: ["Dogs", "Cat"], dx: 80 }] as const
+      const { problems } = yield* td.drawing().succeedEffect(model, { width: 768, layout: { rules } })
+      const at = "/layout/rules/0"
+      // A nudge goes up to 50 either way. The fix takes away the rule that is not kept, and stays with that problem.
+      expect(Array.filter(problems, (p) => p.at === at)).toEqual([
+        {
+          code: "dangling-ref",
+          severity: "warning",
+          at,
+          message: "the Nudge rule names Cat (did you mean Cats?): no part here"
+        },
+        {
+          code: "unmet",
+          severity: "warning",
+          at,
+          message: "the Nudge rule is not met: 80 is held to 50",
+          fix: [{ op: "remove", path: at }]
+        }
+      ])
     }))
 
   it.effect("never writes a slice that is there as 0%: one decimal under 1%, <0.1% under 0.05%", () =>

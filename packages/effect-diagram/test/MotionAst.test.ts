@@ -32,6 +32,22 @@ const counted = () => {
   return { scene, reads: () => reads }
 }
 
+describe("A clip's length", () => {
+  it("is a staggered reveal's or hide's whole: its last target's start and its own duration", () => {
+    const stagger = { duration: 300, stagger: 100 }
+    expect(Motion.reveal(["a", "b", "c"], stagger).durationMs).toBe(500)
+    expect(Motion.hide(["a", "b", "c"], stagger).durationMs).toBe(500)
+    expect(Motion.reveal(["a", "b", "c"], { duration: 300, stagger: { lagRatio: 0.5 } }).durationMs).toBe(600)
+    // A name said twice is one target, and a selection counts as one: only a scene says how many it picks.
+    expect(Motion.reveal(["a", "a"], stagger).durationMs).toBe(300)
+    expect(Motion.reveal({ role: "node" }, stagger).durationMs).toBe(300)
+    const windows = Motion.windows(
+      Motion.empty.pipe(Motion.add(Motion.show(two)), Motion.add(Motion.reveal(["a", "b"], stagger)))
+    )
+    expect(Array.map(windows, (w) => w.end - w.start)).toEqual([0, 400])
+  })
+})
+
 describe("Building a timeline clip by clip", () => {
   it("compiles once, when first read: a selection is resolved once a clip, not once a clip per add", () => {
     const run = (n: number, readEach: boolean) => {

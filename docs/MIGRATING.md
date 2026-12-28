@@ -30,22 +30,108 @@ library's own code.
 
 `Diagram.Ranged`, `Diagram.Widths` and `Diagram.Salvaged` are new types.
 
+`ReturnType` and `Parameters` read the last of a function's calls. For `Diagram.draw`, `drawTotal`, `drawUnknown`,
+`check`, `problems` and `salvage` and for `Board.make` that was the call with the diagram first, and is now the one that
+waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Name the type itself: `Diagram.Drawn`,
+`Diagram.Salvaged`, `Diagram.DrawOptions`, `Data.Checking`, `Board.Board` or `Board.Options`.
+
 ### What is drawn or written differently
 
 - **A pin is held.** The layered engine put many parts beside their `Pin`, most of them with no problem said. Now every
   pin is met, and a drawing with a pin keeps its engine's own frame.
 - **A line between a part and its own group is drawn.** It was left out, with a problem. A drag offers to connect a part
   to the group around it, too. A `Port` on such a line is not kept.
+- **A line to a part that is not there** is reported with that part's id: "the edge a->x names x, which is no part". A
+  block diagram's is at the end of the edge (`/edges/a->x/to`), as in the other graph types, where it was at the edge
+  (`/edges/a->x`).
+- **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
+  the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
+  It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,
+  Ishikawa, journey, mind map, requirement, state, swimlane, use case and xy chart; a block diagram did it before.
 - **A rule that is not kept is said, whatever the engine.** It is read off the finished drawing. A rule that names a part
-  twice takes it once. Of two pins on one part, the last is taken and the other said to be unmet.
+  twice takes it once. Two pins on one part, one for each axis, are both held; of two for one axis the later is, and the
+  other is said to clash.
+- **A `Pin` with a `form` is held in that form** on the graph types. A model that has one, and was drawn as if it had
+  not, is drawn with it now.
+- **A `Pin` on one axis** moves a block or a C4 part on that axis only. It took the part out of its cell on the other
+  axis too.
+- **Several `Size` rules on one chart, or one part of it,** are read in turn, as on a graph's parts: a later `width`
+  drops the `minWidth` before it, and a later `aspect` makes the height anew from the width. The last rule alone
+  counted. To keep a drawing as it was, leave the others out.
+- **Lines round a part**: the ends on one side of a box spread about the middle of the side.
+- **A rule that names some parts and something that is none** says so, a `dangling-ref` warning with no fix: "the Size
+  rule names reviw (did you mean review?): no part here". It is kept for the parts it names, as before, when it said
+  nothing. What was said of a rule that is not kept for those (`unmet`, with its fix) is still said, beside it.
+- **A tool's request** (`Agent.draw` and the other verbs, as an MCP server takes them) is answered with a warning for
+  each key it does not know, with the nearest name. The key was dropped with no word. A request that does not read is
+  refused with a problem at each wrong place, where it was one text for the whole.
+- **A film's or a story's file** (`effect-diagram film` and `render`) is answered with a warning for each key that a film
+  or a story does not have. The key was dropped with no word.
+- **A value that may be of several kinds with no `_tag`,** in a type of your own, may hold a key that its kind does not
+  have: `check` and `problems` warn of it, as of one in any other object, and give the model without it. They refused
+  the value ("matches none of the 3 kinds here"). The library's own types take and refuse the models they did.
+- **A part with a field gone wrong is drawn without that field.** `Diagram.salvage`, and so `drawUnknown`, the tools and
+  the command, left the whole part out, with every line that names it: a flowchart whose nodes all have the shape
+  "rectangle" was drawn empty. Where a type's own check finds a mistake and its fix only takes something away (a
+  message ends an activation nobody began, and then ends none), the fix is taken and the part stays. A fix that puts in
+  another value is a guess and yours to apply: a step in a block that has ended, while another is open, is left out, as
+  before. The problems are the same. A top field gone wrong is left out too, where it took the value of the type's
+  example.
+- **Problems are shorter.** Where a model has more than twenty ids, the `expected` of a name that is no part
+  (`dangling-ref`) holds the twenty nearest it, the nearest first; it held them all. A message quotes a value that is
+  none of the choices by its first 80 characters, and names eight of more than 16 choices, as `expected` holds them all.
+  Where a model has so many long names that are none, or so many long ids to look for them in, that finding the nearest
+  would take seconds, the last of them have neither `expected` nor `fix`, and get them once the others are mended.
+- **A tool's answer and the command's** tell a mistake made at many places once. Its problem is at the first of them,
+  says how many more there are, and holds their places in `related` and all their fixes in `fix`, the last place
+  first, so that they apply as one patch. A script that marks each `at` reads `related` too. `Agent.check` and the other
+  verbs as functions, the RPCs and `Diagram.problems` give one problem a place, as before, and `summary` counts every
+  one.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
   groups and effects of each.
+- **The words for a diagram past its budget** are the same wherever it is refused: read from a text, in a story, in an
+  actor's `InvalidState`, on a board or by the command. They are `2001 parts, past the budget of 2000`. For JSON and the
+  line form they were `the model has 2001 parts, past the budget's 2000`, in a story
+  `the patch makes the model too large: parts past 2000`, for an actor `past the parts limit`. The command's line for a
+  story past it begins like every other refusal, `story.json: 1 error, the first too-large at /: 2001 parts, …`. It was
+  `story.json: 2001 parts, …`.
+- **A font's bytes changed in place** after `Png.layerNative` was given them (`fonts` of `rasterize` and of a session)
+  are not seen: it draws with the first ones. It read them anew for each PNG. Give another font as an array of its own.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
 - **A live cut** leaves one frame sooner.
+- **A label beside a clipped shape** keeps its colour. The part of a shape that its clip, or its group's, cuts away was
+  still taken for the label's ground, so white words were painted on a white canvas. `Scene.overlaps` reads a shape's own
+  clip too, and may say of such a drawing that words lie over a line, or no longer say that they lie over the shape.
+- **`Testing.snapshot`** has a `def` line for a gradient or pattern that only a line is drawn in: store such a snapshot
+  anew.
+- **A law's complaint about a `Nudge`** names the part's key where the rule names its bare id.
 - **Gantt** gives up past 2,000,000 steps of work on one chart, where it took 4,000,000.
 - **`Time.offset`** by months or years stops at the month's last day: a month from 31 January is 29 February.
   `Time.utc` is NaN past the dates JavaScript has.
+- **Chinese and Japanese text** breaks between any two characters and after an ideographic space, but not before a
+  closing mark or after an opening one, and takes no hyphen. Korean keeps its words whole. The room a chart or a narrow
+  graph makes for a label still counts a sentence as one word.
+- **A look's own fonts** are the ones its words are measured in: its monospace one (`metrics.mono`), and both of a
+  model's own `look`. Boxes round such words change their size. Only the label font of the look a draw is given was asked
+  for, and words in any other were measured in the bundled face.
+- **A staggered `Motion.reveal` or `Motion.hide`** is as long as it plays, its stagger with it. One placed by its own
+  length (`Position.percent("self", ...)`) starts by the new one, and `Motion.stagger(clips, { lagRatio })` sets such
+  clips further apart: for the old times give a smaller share, or `each` in ms. One on a selection (`{ role: "node" }`)
+  still says its length without the stagger, as how many it finds is not known before it is drawn.
+- **A transition for less motion** (`Transition.reduced`) fades a text whose face changed also where its box did not. It
+  showed the new one at once.
+- **`Drag.mainMarks`** gives each mark as it is drawn: its groups' maps and opacity are in its own, and no `group` is
+  left on it. The scene's own mark is `Scene.find(scene, mark.id)`.
+- **`Diagram.prefixes`** draws a text still being written as far as its last whole line: `{"title":"One\nTw` has the
+  title `One` and its line end, where it had none until the text closed. A text in a list is an element of it from its
+  first whole line on. The drawing of the whole text is the same.
+- **An agent's refusal** is worded by `Problem.summary`, the same for every verb. A refused edit names the first line
+  that does not read, without the number `line 2` that belonged to no text of the caller's.
+- **A PNG over AG-UI** (`AgUi.handler`) is an image to the model. In the chat's later runs, where the page sends a tool's
+  result back as text, the result has no `png`, and the image follows the results of its round in a user message.
+- **A `PROVISIONAL` event of a diagram written as text** has the `omitted` warning until the text closes, as one of a
+  `{ type, model }` had. The warning counts the characters of the call's arguments, not of the model alone.
 
 ### The drawings
 
@@ -106,7 +192,9 @@ inside the margin. `kit/Table` writes a graph type as what each of its collectio
 | packet's `rows` and pie's `wedge`, in their `draw` modules                                                                                     | Parts of their own drawing now. `kit/Chart`'s `arc` draws a wedge's rim                                                                                                                                                             |
 
 New beside them: `kit/Sectioned` (cards in runs of sections, across or down), `kit/Tree`'s `engines` and `spec`, and
-`Layout.rounded`.
+`Layout.rounded`. A `kit/Graph` spec says with `leaves` which parts of the model its drawing leaves out, so that a rule
+that names one is not told that it is no part; `kit/Table` says it by itself. `kit/Draw`'s `misnamed` is that check of a
+rule's names, for a drawing that answers its rules on its own.
 
 ### Mermaid
 
@@ -124,6 +212,8 @@ says what the text does not keep:
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
 - A `;` or a `%%` comment at a line's end is read as Mermaid reads it: it ends the line, and is no part of the last word.
+- An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
+  left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
 
 ### Boards and drags
@@ -133,6 +223,8 @@ says what the text does not keep:
   `Board.makeRecorded` keeps what a board was told and showed.
 - **`TestBoard.answer`** speaks for a plugin's mount. The board's own mount takes the view's props and reports only words,
   so a test uses `down`, `move`, `up`, `key` and the rest.
+- **`TestBoard`'s `wheel` and `scroll`** turn at the view's point they are given, also after `scrollPage`. They turned
+  as far from it as the page had scrolled: a test that allowed for that must stop. Its fingers need no DOM now.
 - **A film's board** (`Board.cast`) is a board like the one it was made from, on a clock the film steps. It gives the same
   frames. Its bindings react now, and what it commits is told to the `Observe` sink in effect. A time between two of its
   frames shows the earlier one: give `rate` for more of them.
@@ -141,6 +233,22 @@ says what the text does not keep:
 - **A stage** shows a drag's previews while a slow `setState` still draws.
 - **Less motion**, asked for in the middle of a character's drag, holds at once. It waited for the next drag.
 - `Session.rebase` on a drag that has ended lists the choices it held. The list was empty.
+- **A drag's modifier acts on what it is written round**, where `onDrop`, `during`, `withFloating`, `withSnapRadius` and
+  `withChaining` round one choice acted on every other too. Code that wrote one round the first choice of a `closest` or
+  a `custom` and relied on it for all writes it round the `closest` or the `custom`. In a `between` it holds while its
+  state is the heaviest, or with a `join` while that state weighs anything. The two transitions are still the whole
+  drag's, wherever the spec names them.
+
+  One round the spec of a `whenFar` no longer holds over its background, so a part that is to follow the pointer there
+  too floats round both:
+
+  ```ts
+  // 3.0
+  Drag.whenFar(Drag.withFloating(near), background, gaps)
+
+  // 4.0
+  Drag.withFloating(Drag.whenFar(near, background, gaps))
+  ```
 
 ### Checking your own types
 
@@ -160,15 +268,29 @@ yield * Testing.laws(Parcel)
 `Testing.laws` runs every law and fails with all that do not hold, a reason each. `contrast` and `geometry` are plain
 functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
 
+A run of `layoutHonest` or `reducedCuts` (both are in `Testing.laws`) that checked nothing fails, where it passed: no
+model drawn had two parts in one frame, or no edit changed the drawing. The message says so. With few `runs`, draw
+more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
+
+A law takes the options it reads. `LawOptions` holds all of them, for `laws` and each law of a type's drawing; a law that
+reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a story's, most of `InteractionLaws`) takes
+`ModelOptions`, without `look`, `widths` and `drawn`; one that draws values of its own (`roundTrip`, `SceneLaws`,
+`MotionLaws`) takes `CheckOptions`: `runs`, `seed` and `replay`. In 3.0 these took every option and ignored the rest.
+
 ### Recordings and logs
 
 - Text logs are in Effect's own formats, with the trace's ids after the line, and `fiberId` for `fiber_id`.
 - `freezeOnP99` compares with the exact 99th percentile, worked out every 32 events. `onFreeze` may be given no entry.
 - A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
 - `scene/overlaps` counts in `pairs` the marks behind each text whose boxes meet it.
+- The link from a drag's render to the pointer it answers is `ed.link: "drag.pointer"`, as other links are named. It was
+  `drag.link: "pointer"`: a saved query or a dashboard that reads it needs the new name.
 
 ### Fixed
 
+- `Diagram.draw(type, model)` with a model typed `any`, as `JSON.parse` gives it, was taken for the call that waits for
+  its diagram: its type was a function. So were `check`, `problems`, `salvage`, `drawTotal`, `drawUnknown` and
+  `Board.make`.
 - `Mermaid.write` never ended on a block diagram with a group that has no id. Six of the docs' own texts were written in
   a form Mermaid refuses.
 - `Scene.Schema` refused every C4 drawing, and every drawing in a look with no dark palette.
@@ -181,6 +303,20 @@ functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationVali
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
 - The host of a picture's web address is sent no trace headers.
+- After a rebase that makes a new spec, `Session.spec` was still the old one.
+- In a film, every scene after a camera move started zoomed in again.
+- A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
+  survive.
+- A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,
+  and `salvage` and `drawUnknown` removed the part that had it. A key whose Schema takes `undefined` keeps it.
+- A word of many thousand letters took time by the square of its length.
+- The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
+  Most were taken for an `info` diagram, because a key that a type does not know is only a warning. Where two types know
+  the same keys and find as little wrong, the first served is taken, so a swimlane's model is read as a flowchart:
+  `--type swimlane` says what it is, and so does `{ "type": ..., "model": ... }`.
+- A morph grows a hole that one shape lacks from its middle. It grew from a point beside it, as the closing edge was left
+  out. An open outline drawn back to its start meets a closed one as the loop it is; it bulged on its way to the same
+  outline closed.
 
 ## 3.0: one Effect pipeline
 
@@ -955,8 +1091,9 @@ Mermaid `styles` entries now sit under look rules too (previously `styles` took 
 groups. `Look.sketch` is gone, as nothing drew it
 (`{ ...Look.standard, name: "sketch" }` names a look of your own), and so is a rule's presenter `state`, as nothing
 styled one; the live board still marks a part's state as `data-state`, for a page's CSS. A rule that names a state
-now applies at all times (a model's own look reports the field as `unknown-field`; the `--look` flag refuses it; the
-MCP/`Agent.draw` schema strips the unknown field), so delete it. A layout rule's id that names no part is kept as written, so a type's own line (xychart's `plot`) takes a
+now applies at all times (a model's own look and a tool's `look` report the field as `unknown-field`; the `--look` flag
+refuses it; a request over RPC drops it), so delete it. A layout rule's id that names no part is kept as written, so a
+type's own line (xychart's `plot`) takes a
 nudge; a timeline or journey section's id names every run of the section; a selector picks gitgraph's implicit
 lanes. Unhonoured and unmet layout rules now carry the fix that removes them where no engine switch applies (charts,
 self-placed nudges, graph-kit `unmet`, and engine-level `unhonored` rules). Pie,

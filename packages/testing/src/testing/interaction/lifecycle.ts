@@ -50,7 +50,7 @@ import { broken, check, counted, type Tally } from "../../internal/testing/run.t
 import { int } from "../../internal/testing/schemas.ts"
 import { isDragging } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawError, LawOptions } from "../models.ts"
+import type { CheckOptions, LawError, ModelOptions } from "../models.ts"
 
 /** A stage a law plays a film on and presses: made afresh for each case, in the scope the law gives it. */
 export type StageMaker<S, A, R = never> = Effect.Effect<Stage.Stage<S, A>, never, Scope.Scope | R>
@@ -195,7 +195,7 @@ const owned = <S, A>(stage: Stage.Stage<S, A>, film: Motion.Timeline, c: Handoff
  */
 export const stagePlayToInteractHandoffLaw = <S, A, R>(
   make: StageMaker<S, A, R>,
-  options?: LawOptions
+  options?: CheckOptions
 ): Effect.Effect<void, LawError, R> =>
   counted("stagePlayToInteractHandoffLaw", "no press came while the film showed its part away", (tally) =>
     check(
@@ -286,7 +286,7 @@ const closedMidway = <M, R>(make: BoardMaker<M, R>, tally: Tally) => ([model, dr
 export const boardScopeZeroLeakLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   make: BoardMaker<M, R>,
-  options?: LawOptions
+  options?: ModelOptions
 ): Effect.Effect<void, LawError, R> =>
   counted(
     "boardScopeZeroLeakLaw",

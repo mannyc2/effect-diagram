@@ -4,11 +4,28 @@
  * lifelines and message rows, gantt rows, kanban columns, timeline periods, journey stages, ER attribute rows and
  * table columns are all tracks, honouring `Order`, `Size`, `Gap` and `Nudge`; others come back as `unhonored`.
  *
+ * Two steps: every rule is read once into what it asks of the lines and the items (`solve`), then each axis is solved on
+ * its own by one function (`along`), as the two never meet but in an item's box.
+ *
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import type * as Layout from "./internal/layout/layoutTypes.ts"
-import { clampSize, isGap, isNudge, isOrder, isSize, resize, type SizeRule } from "./internal/layout/place.ts"
+import {
+  clampSize,
+  isGap,
+  isNudge,
+  isOrder,
+  isSize,
+  pushMap,
+  reorder,
+  resize,
+  type RuleOf,
+  type SizeRule,
+  targetIds,
+  v
+} from "./internal/layout/place.ts"
 
 /** Where an item sits on one axis: on a line (centred, or beside it) or between two lines. */
 export type Span =
@@ -56,202 +73,182 @@ export interface Solved {
   readonly unmet: ReadonlyArray<{ readonly rule: Layout.Rule; readonly index: number }>
 }
 
-type Axis = "x" | "y"
+/** The side of a box along each axis. */
+const SIDE = { x: "width", y: "height" } as const
+const AXES = ["x", "y"] as const
+
+/** Room asked for between two lines, by their places in the order: at least `length` px from `a` to `b`. */
 interface Need {
   readonly a: number
   readonly b: number
-  readonly w: number
+  readonly length: number
 }
 
-const safeGap = (g: number): number => (Number.isFinite(g) && g > 0 ? g : 0)
-const hasSpan = (span: Span, lines: ReadonlySet<string>): boolean =>
-  "on" in span ? lines.has(span.on) : lines.has(span.from) && lines.has(span.to)
-
-/** Positions for one axis: each line as far along as its neighbours' reaches and the spans across it need. */
-const place = (
-  lines: ReadonlyArray<string>,
-  gap: number,
-  items: ReadonlyArray<readonly [Span, number]>,
-  extra: ReadonlyArray<Need>
-) => {
-  const index = new Map(Array.map(lines, (name, i) => [name, i] as const))
-  const n = lines.length
-  const before = new Float64Array(n)
-  const after = new Float64Array(n)
-  const reach = (i: number, b: number, a: number) => {
-    before[i] = Math.max(before[i] ?? 0, b)
-    after[i] = Math.max(after[i] ?? 0, a)
-  }
-  const spans: Array<Need> = [...extra]
-  for (const [span, w] of items) {
-    if ("on" in span) {
-      const i = index.get(span.on)
-      const g = (span.gap ?? 0) + w
-      const [b, a] = span.side === "before" ? [g, 0] : span.side === "after" ? [0, g] : [w / 2, w / 2]
-      if (i !== undefined) reach(i, b, a)
-      continue
-    }
-    const i = index.get(span.from)
-    const j = index.get(span.to)
-    if (i === undefined || j === undefined) continue
-    if (i === j) reach(i, w / 2, w / 2)
-    else spans.push({ a: Math.min(i, j), b: Math.max(i, j), w })
-  }
-  const pos = new Float64Array(n)
-  for (let j = 0; j < n; j++) pos[j] = (pos[j - 1] ?? 0) + (after[j - 1] ?? 0) + (before[j] ?? 0) + (j && gap)
-  Array.forEach(spans.sort((p, q) => p.b - q.b || q.a - p.a), (s) => {
-    const short = s.w - ((pos[s.b] ?? 0) - (pos[s.a] ?? 0))
-    if (short <= 0) return
-    for (let k = s.a + 1; k < n; k++) pos[k] = (pos[k] ?? 0) + (short * Math.min(k - s.a, s.b - s.a)) / (s.b - s.a)
-  })
-  return { pos, index, size: (pos[n - 1] ?? 0) + (after[n - 1] ?? 0) }
+/** An item along one axis, its lines found: on one (`a` is `b`), `start` px past it; or between two, by `align`. */
+interface Seat extends Need {
+  readonly start: number
+  readonly side?: "center" | "before" | "after" | undefined
+  readonly align?: "start" | "center" | "end" | "stretch" | undefined
 }
 
-/** Where an item's box starts on one axis, and how long it is. */
-const extent = (
-  span: Span,
-  w: number,
-  pos: Float64Array,
-  index: ReadonlyMap<string, number>
-): readonly [number, number] | undefined => {
+/** An item's seat on an axis; undefined where a line it names is not there. */
+const seatOf = (span: Span, length: number, index: ReadonlyMap<string, number>): Seat | undefined => {
   if ("on" in span) {
-    const i = index.get(span.on)
-    if (i === undefined) return undefined
-    const p = pos[i] ?? 0
-    const g = span.gap ?? 0
-    return [span.side === "after" ? p + g : span.side === "before" ? p - g - w : p - w / 2, w]
+    const a = index.get(span.on)
+    const { gap = 0, side } = span
+    const start = side === "after" ? gap : side === "before" ? -gap - length : -length / 2
+    return a === undefined ? undefined : { a, b: a, length, start, side }
   }
   const i = index.get(span.from)
   const j = index.get(span.to)
   if (i === undefined || j === undefined) return undefined
-  const pi = pos[i] ?? 0
-  const pj = pos[j] ?? 0
-  if (i === j) return [pi - w / 2, w]
-  const a = Math.min(pi, pj)
-  const b = Math.max(pi, pj)
-  const align = span.align
-  return [
-    align === "center" ? (a + b - w) / 2 : align === "end" ? b - w : a,
-    align === "stretch" ? Math.max(w, b - a) : w
-  ]
+  return { a: Math.min(i, j), b: Math.max(i, j), length, start: -length / 2, align: span.align }
 }
 
-const finiteOr = (v: number | undefined, scale = 1, fallback = 0): number =>
-  v !== undefined && Number.isFinite(v) ? v * scale : fallback
+/** Each of `n` lines as far along as its neighbours' reaches and the room across it need, and where the last ends. */
+const spread = (n: number, gap: number, seats: ReadonlyArray<Seat | undefined>, needs: ReadonlyArray<Need>) => {
+  const before = new Float64Array(n)
+  const after = new Float64Array(n)
+  const wide = [...needs]
+  for (const s of seats) {
+    if (s === undefined) continue
+    // An item beside a line takes room on that side alone, though a gap below 0 pulls it back over the line.
+    if (s.a !== s.b) wide.push(s)
+    else if (s.side !== "after") before[s.a] = Math.max(v(before, s.a), -s.start)
+    if (s.a === s.b && s.side !== "before") after[s.a] = Math.max(v(after, s.a), s.start + s.length)
+  }
+  const pos = new Float64Array(n)
+  for (let j = 0; j < n; j++) pos[j] = v(pos, j - 1) + v(after, j - 1) + v(before, j) + (j && gap)
+  // Room too short is widened evenly over the steps in it, and every line past it moves on by the whole of it.
+  for (const { a, b, length } of wide.sort((p, q) => p.b - q.b || q.a - p.a)) {
+    const short = length - (v(pos, b) - v(pos, a))
+    for (let k = a + 1; short > 0 && k < n; k++) pos[k] = v(pos, k) + (short * Math.min(k - a, b - a)) / (b - a)
+  }
+  return { pos, size: v(pos, n - 1) + v(after, n - 1) }
+}
 
-/** Solves tracks with 2-pass `Order` before `Gap`. Plain; linear in items and lines plus crossed spans. */
+/** Where a seated item starts once its lines are placed, and how long it is there. */
+const extentOf = (
+  { a, align, b, length, start }: Seat,
+  pos: Float64Array
+): readonly [start: number, length: number] => {
+  if (a === b) return [v(pos, a) + start, length]
+  const lo = Math.min(v(pos, a), v(pos, b))
+  const hi = Math.max(v(pos, a), v(pos, b))
+  if (align === "stretch") return [lo, Math.max(length, hi - lo)]
+  return [align === "center" ? (lo + hi - length) / 2 : align === "end" ? hi - length : lo, length]
+}
+
+const finiteOr = (n: number | undefined, or: number): number =>
+  n !== undefined && globalThis.Number.isFinite(n) ? n : or
+
+/** Solves tracks: rules read once, every `Order` before a `Gap`. Plain; linear in items and lines plus crossed spans. */
 export const solve = (
   tracks: Tracks,
   items: ReadonlyArray<Item>,
   rules: ReadonlyArray<Layout.Rule> = [],
   options: Options = {}
 ): Solved => {
-  const names = options.names ?? ((t: Layout.Targets) => ("length" in t ? t : t.ids ?? []))
-  const em = finiteOr(options.em, 1, 16)
-  const flow = options.flow ?? "x"
-  const unhonored: Array<{ rule: Layout.Rule; index: number }> = []
-  const unmet: Array<{ rule: Layout.Rule; index: number }> = []
-  const axes: Record<Axis, Array<string>> = { x: [...new Set(tracks.x)], y: [...new Set(tracks.y)] }
-  const lineSet: Record<Axis, ReadonlySet<string>> = { x: new Set(axes.x), y: new Set(axes.y) }
-  const placedIds = new Set(
-    Array.map(Array.filter(items, (it) => hasSpan(it.x, lineSet.x) && hasSpan(it.y, lineSet.y)), (it) => it.id)
-  )
-  const sized = new Map<string, Array<SizeRule>>()
-  const needs: Record<Axis, Array<Need>> = { x: [], y: [] }
-  const nudges: Array<{ readonly names: ReadonlyArray<string>; readonly dx: number; readonly dy: number }> = []
-  // Pass 1: resolve all `Order` rules before `Gap` reads numeric line indices.
-  Array.forEach(rules, (rule, index) => {
-    if (!isOrder(rule) || rule.by !== undefined) return
-    const named = names(rule.targets)
-    const which: ReadonlyArray<Axis> = rule.axis === undefined
-      ? ["x", "y"]
-      : [rule.axis === "flow" ? flow : flow === "x" ? "y" : "x"]
-    let used = false
-    for (const axis of which) {
-      const wanted = [...new Set(Array.filter(named, (n) => lineSet[axis].has(n)))]
-      if (wanted.length < 2) continue
-      const pick = new Set(wanted)
-      let k = 0
-      axes[axis] = Array.map(axes[axis], (n) => (pick.has(n) ? wanted[k++] ?? n : n))
-      used = true
-    }
-    if (!used) unmet.push({ rule, index })
-  })
-  // Pass 2: Size (merged), Gap (against final line order), Nudge (deduped), and unhonored rules.
-  Array.forEach(rules, (rule, index) => {
-    if (isOrder(rule) && rule.by === undefined) return
-    const named = "targets" in rule ? names(rule.targets) : []
-    const entry = { rule, index }
-    if (isSize(rule)) {
-      const hit = [...new Set(Array.filter(named, (n) => placedIds.has(n)))]
-      if (hit.length === 0) unmet.push(entry)
-      for (const n of hit) sized.set(n, [...(sized.get(n) ?? []), rule])
-    } else if (isGap(rule)) {
-      const list = axes[rule.axis]
-      const at = (id: string) => list.indexOf(names([id])[0] ?? id)
-      const a = at(rule.from)
-      const b = at(rule.to)
-      if (a < 0 || b <= a || !Number.isFinite(rule.min) || rule.min < 0) unmet.push(entry)
-      else needs[rule.axis].push({ a, b, w: rule.min })
-    } else if (isNudge(rule)) {
-      const hit = [...new Set(Array.filter(named, (n) => placedIds.has(n) || lineSet.x.has(n) || lineSet.y.has(n)))]
-      if (hit.length === 0) unmet.push(entry)
-      else nudges.push({ names: hit, dx: finiteOr(rule.dx, em), dy: finiteOr(rule.dy, em) })
-    } else unhonored.push(entry)
-  })
-  unmet.sort((p, q) => p.index - q.index)
-  // Each item's `Size` rules in turn, as the engines apply them (`resize`: a later rule wins, a height over an aspect).
-  const dims = Array.map(items, (item): readonly [number, number] => {
-    const natural = { width: clampSize(item.width), height: clampSize(item.height) }
-    const size = Array.reduce(sized.get(item.id) ?? [], natural, (at, rule) => resize(rule, at))
-    return [size.width, size.height]
-  })
-  const X = place(
-    axes.x,
-    safeGap(tracks.gap.x),
-    Array.map(items, (it, i) => [it.x, dims[i]?.[0] ?? 0] as const),
-    needs.x
-  )
-  const Y = place(
-    axes.y,
-    safeGap(tracks.gap.y),
-    Array.map(items, (it, i) => [it.y, dims[i]?.[1] ?? 0] as const),
-    needs.y
-  )
-  const itemShift = new Map<string, [number, number]>()
-  for (const { dx, dy, names: hit } of nudges) {
-    for (const name of hit) {
-      const ix = X.index.get(name)
-      const iy = Y.index.get(name)
-      if (ix !== undefined) X.pos[ix] = (X.pos[ix] ?? 0) + dx
-      if (iy !== undefined) Y.pos[iy] = (Y.pos[iy] ?? 0) + dy
-      if ((ix === undefined || iy === undefined) && placedIds.has(name)) {
-        const cur = itemShift.get(name) ?? [0, 0]
-        if (ix === undefined) cur[0] += dx
-        if (iy === undefined) cur[1] += dy
-        itemShift.set(name, cur)
-      }
-    }
+  const { flow = "x", names = targetIds } = options
+  const em = finiteOr(options.em, 16)
+  const on = { x: new Set(tracks.x), y: new Set(tracks.y) }
+  const lines = { x: [...on.x], y: [...on.y] }
+  const isOn = (span: Span, axis: Layout.Axis) =>
+    "on" in span ? on[axis].has(span.on) : on[axis].has(span.from) && on[axis].has(span.to)
+  const placed = new Set(Array.map(Array.filter(items, (it) => isOn(it.x, "x") && isOn(it.y, "y")), (it) => it.id))
+  /** What a rule names, each once, of what `has` it. */
+  const named = (targets: Layout.Targets, has: (name: string) => boolean) => [
+    ...new Set(Array.filter(names(targets), has))
+  ]
+
+  // What the rules ask: the lines' order, each item's sizes, room between lines, and moves in px. Each reader says
+  // whether its rule named what it can use.
+  const sizes = new Map<string, Array<SizeRule>>()
+  const needs: Record<Layout.Axis, Array<Need>> = { x: [], y: [] }
+  const nudges: Array<{ readonly name: string; readonly x: number; readonly y: number }> = []
+  const order = ({ axis, targets }: RuleOf<"Order">): boolean => {
+    const asked = Array.filter(AXES, (a) => axis === undefined || (axis === "flow") === (a === flow))
+    const found = Array.filter(asked, (a) => named(targets, (name) => on[a].has(name)).length > 1)
+    for (const a of found) reorder(lines[a], names(targets))
+    return found.length > 0
   }
+  const size = (rule: SizeRule): boolean => {
+    const found = named(rule.targets, (name) => placed.has(name))
+    for (const name of found) pushMap(sizes, name, rule)
+    return found.length > 0
+  }
+  const gap = ({ axis, from, min, to }: RuleOf<"Gap">): boolean => {
+    const [a = -1, b = -1] = Array.map([from, to], (id) => lines[axis].indexOf(names([id])[0] ?? id))
+    const met = a >= 0 && b > a && min >= 0 && min < Infinity
+    if (met) needs[axis].push({ a, b, length: min })
+    return met
+  }
+  const nudge = ({ dx, dy, targets }: RuleOf<"Nudge">): boolean => {
+    const found = named(targets, (name) => placed.has(name) || on.x.has(name) || on.y.has(name))
+    for (const name of found) nudges.push({ name, x: finiteOr(dx, 0) * em, y: finiteOr(dy, 0) * em })
+    return found.length > 0
+  }
+  // Every order first: a gap reads the lines' places once they are final.
+  const ordered = Array.map(rules, (r) => (isOrder(r) && r.by === undefined ? order(r) : undefined))
+  const met = Array.map(
+    rules,
+    (r, i) => ordered[i] ?? (isSize(r) ? size(r) : isGap(r) ? gap(r) : isNudge(r) ? nudge(r) : undefined)
+  )
+  const said = (how: boolean | undefined) =>
+    Array.flatMap(rules, (rule, index) => (met[index] === how ? [{ rule, index }] : []))
+
+  const dims = Array.map(
+    items,
+    ({ height, id, width }) =>
+      Array.reduce(
+        sizes.get(id) ?? [],
+        { width: clampSize(width), height: clampSize(height) },
+        (at, r) => resize(r, at)
+      )
+  )
+  /** One axis solved: where its lines are, how far it reaches, and where each item starts there and how long it is. */
+  const along = (axis: Layout.Axis) => {
+    const index = new Map(Array.map(lines[axis], (name, i) => [name, i] as const))
+    const seats = Array.map(items, (it, i) => seatOf(it[axis], dims[i]?.[SIDE[axis]] ?? 0, index))
+    const { pos, size } = spread(index.size, Math.max(0, finiteOr(tracks.gap[axis], 0)), seats, needs[axis])
+    // A nudge moves the line of its name, with what is on it; an item that is no line here moves alone.
+    const alone = new Map<string, number>()
+    for (const { name, [axis]: by } of nudges) {
+      const i = index.get(name)
+      if (i === undefined) alone.set(name, (alone.get(name) ?? 0) + by)
+      else pos[i] = v(pos, i) + by
+    }
+    const at = new Map(Array.map(lines[axis], (name, i) => [name, v(pos, i)] as const))
+    const extents = Array.map(seats, (s, i) => {
+      if (s === undefined) return undefined
+      const [start, length] = extentOf(s, pos)
+      return { start: start + (alone.get(items[i]?.id ?? "") ?? 0), length }
+    })
+    return { at, extents, size }
+  }
+  const x = along("x")
+  const y = along("y")
   const boxes = new Map<string, { x: number; y: number; width: number; height: number }>()
-  Array.forEach(items, (it, i) => {
-    const [w, h] = dims[i] ?? [0, 0]
-    const ex = extent(it.x, w, X.pos, X.index)
-    const ey = extent(it.y, h, Y.pos, Y.index)
-    if (ex === undefined || ey === undefined) return
-    const sh = itemShift.get(it.id)
-    boxes.set(it.id, { x: ex[0] + (sh?.[0] ?? 0), y: ey[0] + (sh?.[1] ?? 0), width: ex[1], height: ey[1] })
+  Array.forEach(items, ({ id }, i) => {
+    const h = x.extents[i]
+    const k = y.extents[i]
+    if (h && k) boxes.set(id, { x: h.start, y: k.start, width: h.length, height: k.length })
   })
-  let width = X.size
-  let height = Y.size
-  if (nudges.length > 0) {
-    width = Math.max(0, ...X.pos)
-    height = Math.max(0, ...Y.pos)
-    for (const b of boxes.values()) {
-      width = Math.max(width, b.x + b.width)
-      height = Math.max(height, b.y + b.height)
-    }
+  /** How far an axis reaches: as solved, or read again off its lines and the boxes once a nudge moved some. */
+  const reach = (axis: Layout.Axis, { at, size }: ReturnType<typeof along>) =>
+    nudges.length === 0
+      ? size
+      : Number.ReducerMax.combineAll([
+        0,
+        ...at.values(),
+        ...Array.map([...boxes.values()], (b) => b[axis] + b[SIDE[axis]])
+      ])
+  return {
+    lines: { x: x.at, y: y.at },
+    boxes,
+    width: reach("x", x),
+    height: reach("y", y),
+    unhonored: said(undefined),
+    unmet: said(false)
   }
-  const lineMap = (axis: Axis, pos: Float64Array) => new Map(Array.map(axes[axis], (n, i) => [n, pos[i] ?? 0] as const))
-  return { lines: { x: lineMap("x", X.pos), y: lineMap("y", Y.pos) }, boxes, width, height, unhonored, unmet }
 }

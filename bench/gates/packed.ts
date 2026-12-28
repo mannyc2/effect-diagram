@@ -95,6 +95,31 @@ const scratch = (prefix: string, keep: boolean) =>
     )
   })
 
+/**
+ * Where the consumers' installs keep what they unpack, from the root. Bun's own cache is the user's, and bun never
+ * lets go of a tarball it unpacked from a file: one a package each run, under a path no later run has. In a cache of
+ * their own those go with the run (`installs`), and what came from npm (some 116 MB) stays for the next. Each checkout
+ * has its own, so the first run in a new worktree downloads all of it and needs the network.
+ */
+const CACHE = "node_modules/.cache/check-packed"
+
+/** The installs' cache, made for the run: the tarballs unpacked into it (`@T@…`) are removed as the scope closes. */
+const installs = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const dir = path.join(ROOT, CACHE)
+  yield* Effect.acquireRelease(
+    fs.makeDirectory(dir, { recursive: true }),
+    () =>
+      Effect.ignore(Effect.flatMap(fs.readDirectory(dir), (names) =>
+        Effect.forEach(
+          Array.filter(names, String.startsWith("@T@")),
+          (name) => fs.remove(path.join(dir, name), { recursive: true, force: true }),
+          { concurrency: AT_ONCE, discard: true }
+        )))
+  )
+})
+
 /** 1. The tarball's file list, against the package folder's etc/files.txt (rewritten with --local). */
 const fileList = Effect.fnUntraced(function*(pkg: Package, tgz: string, work: string, local: boolean, found: Found) {
   const fs = yield* FileSystem.FileSystem
@@ -308,7 +333,7 @@ const consume = Effect.fnUntraced(function*(
   // bun extracts each tarball it installs in a temp folder and leaves it there: this one, removed with the consumer.
   const tmp = path.join(work, "tmp")
   yield* fs.makeDirectory(tmp)
-  const installing = { TMPDIR: tmp, BUN_TMPDIR: tmp }
+  const installing = { TMPDIR: tmp, BUN_TMPDIR: tmp, BUN_INSTALL_CACHE_DIR: path.join(ROOT, CACHE) }
   const added = yield* run(
     [process.execPath, "add", "--silent", tgz, ...Array.map(siblings, ([, file]) => file), `effect@${effect}`],
     consumer,
@@ -410,6 +435,7 @@ Host.main(Effect.gen(function*() {
   const found: Found = { failures: [], notes: [] }
   yield* Effect.scoped(Effect.gen(function*() {
     const packs = yield* scratch("ed-packs-", keep)
+    yield* installs
     // 1. Every tarball first, since a package's consumer installs those of the packages it depends on.
     const tarballs = yield* tarballsOf(published, given, packs, found, built)
     const each = yield* Effect.forEach(published, (pkg) => {

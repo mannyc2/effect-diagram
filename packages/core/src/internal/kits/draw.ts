@@ -150,7 +150,10 @@ export interface Says {
   readonly within?: Count | undefined
   /** What else the head says, as given after the counts (", from 2024-01-02 to 2024-02-01"). */
   readonly detail?: string | undefined
-  /** Its parts by name, after a colon: the first `most` of them, the rest counted ("A; B; C; D and 2 more"). */
+  /**
+   * Its parts by name, after a colon: the first `most` of them, the rest counted ("A; B; C; D and 2 more"). One whose
+   * name is empty is left out of both.
+   */
   readonly items?: ReadonlyArray<string> | undefined
   /** How many `items` it names, 4 unless given (`Infinity`: all, as a chart says each of its values). */
   readonly most?: number | undefined
@@ -182,7 +185,7 @@ export const says = (s: Says): string => {
     ? ""
     : ` of ${listed(Array.map(s.counts, ([n, one, many]) => counted(n, one, many)))}`
   const within = s.within === undefined ? "" : ` in ${counted(...s.within)}`
-  const items = s.items ?? []
+  const items = Array.filter(s.items ?? [], String.isNonEmpty)
   const most = s.most ?? 4
   const more = items.length > most ? ` and ${items.length - most} more` : ""
   const named = items.length === 0 ? "" : `: ${Array.join(items.slice(0, most), "; ")}${more}`

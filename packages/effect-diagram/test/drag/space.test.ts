@@ -10,6 +10,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -19,6 +20,18 @@ const point = (x: number, y = 50) => ({ x, y })
 const RIGHT = point(1, 0)
 const LEFT = point(-1, 0)
 const DOWN = point(0, 1)
+
+describe("Drag.mainMarks", () => {
+  it("gives a part's mark as it is drawn: its group's map and opacity its own, and no group left", () => {
+    const box: Scene.Rect = { _tag: "Rect", id: "a", part: "a", role: "node", x: 0, y: 0, width: 30, height: 40 }
+    const empty = Scene.empty(100, 100)
+    const grouped = Scene.group(empty, { id: "g", transform: [1, 0, 0, 1, 10, 5], opacity: 0.5 }, [box])
+    expect(Drag.mainMarks(grouped).get("a"))
+      .toStrictEqual({ ...box, paint: { opacity: 0.5 }, transform: [1, 0, 0, 1, 10, 5] })
+    // Nothing but itself places this one: it is the scene's own.
+    expect(Drag.mainMarks({ ...empty, marks: [box] }).get("a")).toBe(box)
+  })
+})
 
 describe("Drag session: the keyboard", () => {
   it.effect("goes to the nearest state within 45° of the direction, in screen px, or nowhere", () =>

@@ -9,14 +9,13 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type { BoardDoc } from "./boardTypes.ts"
-import { invalid, issue, type Landed } from "./live.ts"
+import { invalid, type Landed } from "./live.ts"
 import { applyPlain, encoded, type On } from "./positions.ts"
 
 type Rec = { readonly [key: string]: unknown }
@@ -37,14 +36,10 @@ export interface Applied<M> {
   readonly undo: Patch.Patch
 }
 
-/** Why a patch is refused: its problems, and the error the change fails with. */
+/** Why a patch is refused: the error the change fails with, whose problems say it. */
 export interface Refusal {
-  readonly problems: ReadonlyArray<Problem.Problem>
   readonly error: Problem.DiagramError
 }
-
-/** Whether a change was refused for going past a limit, with no problem of its own to say. */
-const isTooLarge = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>().$is("TooLarge")
 
 /** The next model or look and its inverse, or the problems that refuse it. */
 export const apply = <M, E>(
@@ -55,18 +50,14 @@ export const apply = <M, E>(
 ): Applied<M> | Refusal => {
   if (target === "model") {
     const applied = Patch.apply(diagram)(s.model, patch)
-    if (Result.isFailure(applied)) {
-      const reason = applied.failure.reason
-      return { problems: isTooLarge(reason) ? [] : reason.problems, error: applied.failure }
-    }
+    if (Result.isFailure(applied)) return { error: applied.failure }
     const undo = Result.getOrElse(Patch.invert(diagram)(s.model, patch), () => [])
     return { model: applied.success, look: s.look, undo }
   }
   const r = applyPlain(s.look, patch)
   const look = Result.isSuccess(r) && isLook(r.success) ? r.success : undefined
   if (look === undefined || !Predicate.isObject(look) || !Predicate.isObject(s.look)) {
-    const msg = "the look patch does not apply"
-    return { problems: [issue(msg)], error: invalid(msg) }
+    return { error: invalid("the look patch does not apply") }
   }
   return { model: s.model, look, undo: lookBack(s.look, look) }
 }

@@ -207,6 +207,14 @@ layer(Layer.merge(host, types))("Agent's motion tools over MCP", (it) => {
       const planned = yield* mcp.callTool({ name: "film_plan", arguments: { film } })
       expect(planned.isError).toBe(false)
       expect(planned.structuredContent).toMatchObject({ problems: [], film: { frames: 49 } })
+      // A key the film does not have is said beside the plan, and counted in its summary.
+      const misspelt = yield* mcp.callTool({ name: "film_plan", arguments: { film: { ...film, widht: 390 } } })
+      expect(misspelt.structuredContent).toMatchObject({
+        problems: [{ code: "unknown-field", at: "/film/widht" }],
+        summary: expect.stringMatching(
+          /^2 lines, 1\.6 s at 30 fps \(49 frames\): 0 errors, 1 warning \(first: unknown-field at \/film\/widht: /
+        )
+      })
       const bad = yield* mcp.callTool({ name: "film_plan", arguments: { film: { cast: 5 } } })
       expect(bad.structuredContent).toMatchObject({ problems: [{ code: "wrong-value" }], lines: [] })
       const sheet = yield* mcp.callTool({ name: "film_sheet", arguments: { film, line: "dot" } })

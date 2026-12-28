@@ -27,7 +27,6 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
@@ -35,14 +34,6 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type { ArchitectureDiagram } from "./model.ts"
-
-const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
-const isAlign = /*#__PURE__*/ ruleIs("Align")
-const isGap = /*#__PURE__*/ ruleIs("Gap")
-const isPin = /*#__PURE__*/ ruleIs("Pin")
-const isPort = /*#__PURE__*/ ruleIs("Port")
-const { $is: markIs } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
-const isPath = /*#__PURE__*/ markIs("Path")
 
 const ICON = 48
 // dprint-ignore: a table, the glyphs on a 24 px grid; `shapes` sets each in a square, inset by a seventh
@@ -177,15 +168,19 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt
   }
   const dir = context.settings.direction
   const tb = dir === undefined || dir === "TB" || dir === "BT"
-  const along = Array.filter(ports, (r) => isPort(r) && (r.side === "top" || r.side === "bottom") === tb)
+  const along = Array.filter(ports, (r) => Layout.isPort(r) && (r.side === "top" || r.side === "bottom") === tb)
   const services = Array.map(model.services, (s) => ["services", s.id, s, `services/${s.id}`] as const)
-  const named = new Set(Array.flatMap(context.settings.rules ?? [], (r) => {
-    const ids = isPin(r) ? [r.part] : isGap(r) ? [r.from, r.to] : "targets" in r ? r.targets : []
-    return targetsOf(ids, services, "architecture")
-  }))
+  // A rule of lines or of a group names no service, whatever else its ids or its selector would pick.
+  const named = new Set(
+    Array.flatMap(context.settings.rules ?? [], (r) =>
+      Layout.isPort(r) || Layout.isGroup(r)
+        ? []
+        : Layout.namesOf(r, (t) => targetsOf(t, services, "architecture")))
+  )
   const joined = new Set(Array.flatMap(model.edges, (e) => [e.from, e.to]))
   const alone = Array.filter(model.services, (s) => !joined.has(s.id) && !named.has(`services/${s.id}`))
-  const order: Layout.Rule = { _tag: "Order", targets: Array.map(alone, (s) => `services/${s.id}`), axis: "flow" }
+  const targets = Array.map(alone, (s) => `services/${s.id}`)
+  const order: Layout.Asked = { _tag: "Order", targets, axis: "flow", pointer: Layout.OWN }
   return Kit.draw(spec, context, () => ({ rules: [...along, ...(alone.length > 1 ? [order] : [])] }))
 }
 
@@ -226,7 +221,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
     Array.map(model.edges, (e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
   )
   const parts = Array.flatMap(scene.marks, (m) =>
-    isPath(m) && m.role === "node" && m.part !== undefined
+    Scene.isPath(m) && m.role === "node" && m.part !== undefined
       ? [{ part: m.part, box: corners(m.outline.contours[0]?.points ?? []) }]
       : [])
   const crosses = (q: ReadonlyArray<number>, a: number, b: number, c: number, d: number): boolean => {
@@ -247,7 +242,7 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
   const said: Array<Problem.Problem> = []
   for (const line of scene.marks) {
     const joins = line.part === undefined ? undefined : ends.get(line.part)
-    if (!isPath(line) || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
+    if (!Scene.isPath(line) || line.role !== "edge" || String.includes(line.id, "#") || joins === undefined) continue
     const q = line.outline.contours[0]?.points ?? []
     const [x0, y0, x1, y1] = corners(q)
     for (const { part, box: [a, b, c, d] } of parts) {
@@ -291,8 +286,8 @@ const inset = (model: ArchitectureDiagram, rules: ReadonlyArray<Layout.Rule>, sc
       (p) => REPORTS.includes(p.code) && (p.at === at || String.startsWith(p.at, `${at}/`))
     )
   const missed = Array.flatMap(rules, (r, i): Array<Problem.Problem> => {
-    const at = Layout.ruleAt(i)
-    if (!isAlign(r) || r.at === undefined || r.at === "center" || said(at)) return []
+    const at = Layout.pointerOf(r, i)
+    if (!Layout.isAlign(r) || r.at === undefined || r.at === "center" || said(at)) return []
     const [lo, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
     const ends = Array.flatMap(targetsOf(r.targets, parts, "architecture"), (k) => {
       const b = nodes.has(k) ? boxOf(k) : undefined

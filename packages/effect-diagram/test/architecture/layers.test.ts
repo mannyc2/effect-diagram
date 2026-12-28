@@ -2,12 +2,12 @@
  * The layers of docs/layout.md, checked. Each group is a package, `packages/<group>`, published as
  * `@effect-diagram/<group>`, and every file under its `src/` belongs to that group (LAY-02, LAY-04). A group imports
  * only the groups its row lists, or a single module of another group its row names (`MAY_MODULES`), by package name and
- * never their `internal/` modules (LAY-02, LAY-05). Each package's
- * package.json declares the workspace packages its code imports, and the code imports nothing the package.json doesn't
- * declare; so does each example's (examples/), and an example imports only `effect-diagram/<entry>`, `effect/<module>`
- * and its own files. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every `pattern-exception` comment
- * names a rule and gives a reason. Lint holds every file to one config, whose root turns a rule off only by a ruling,
- * and to 500 code lines (LAY-07).
+ * never their `internal/` modules (LAY-02, LAY-05). Each package's package.json declares the workspace packages its
+ * code imports, and the code imports nothing the package.json doesn't declare; so does each example's (examples/), and
+ * an example imports only `effect-diagram/<entry>`, `effect/<module>` and its own files. A package's own tests
+ * (`packages/<group>/test`) keep to the same rows. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every
+ * `pattern-exception` comment names a rule and gives a reason. Lint holds every file to one config, whose root turns a
+ * rule off only by a ruling, and to 500 code lines (LAY-07).
  *
  * The violations there are today are listed in `KNOWN`, each with the plan phase that removes it. The list only
  * shrinks: a violation not on it fails the test, and so does an entry that no longer occurs, until it is deleted.
@@ -84,13 +84,13 @@ type Group =
 /** Where each file goes, first match wins: the "Public modules" and "Internal folders" columns of LAY-02. */
 const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["doc", /^(Part|Problem|Patch|Order|Data|GraphView|Kernel|Digest|Observe)\.ts$/],
-  ["doc", /^internal\/(model\/[^/]+|observe\/[^/]+|formats\/lines\.ts)$/],
+  ["doc", /^internal\/(model\/[^/]+|observe\/[^/]+|formats\/(lines|prefix)\.ts)$/],
   ["grammar", /^(Grammar\.ts|internal\/formats\/(engine|pieces|statements)\.ts)$/],
   ["scale", /^(Scale|Time)\.ts$/],
   ["text", /^(Text\.ts|FontFiles\.ts|fonts\/[^/]+|internal\/scene\/(text|textTypes|geist)\.ts)$/],
   [
     "scene",
-    /^(Scene\.ts|Look\.ts|Color\.ts|Viewport\.ts|Camera\.ts|Units\.ts|Solver\.ts|Visual\.ts|Geometry\.ts|internal\/visual\/[^/]+|internal\/geometry\/[^/]+|internal\/scene\/(scene|sceneTypes|guards|outline|marks|trace|lint|legible|space|image|place|recent|color|camera|manifest|ids)\.ts|internal\/look\/[^/]+)$/
+    /^(Scene\.ts|Look\.ts|Color\.ts|Viewport\.ts|Camera\.ts|Units\.ts|Solver\.ts|Visual\.ts|Geometry\.ts|internal\/visual\/[^/]+|internal\/geometry\/[^/]+|internal\/scene\/(scene|sceneTypes|guards|kinds|outline|marks|trace|lint|legible|ground|space|image|place|recent|color|camera|manifest|ids)\.ts|internal\/look\/[^/]+)$/
   ],
   ["layout", /^(Layout\.ts|Track\.ts|Elk\.ts|internal\/layout\/.+)$/],
   [
@@ -225,17 +225,20 @@ const code = (text: string): string =>
   )
 
 /**
- * The specifiers a file imports: static, type-only, re-exported and dynamic imports alike. A `${...}` makes the text
+ * The specifiers a text imports: static, type-only, re-exported and dynamic imports alike. A `${...}` makes the text
  * a template's, not an import (Png.ts writes its worker's `import { run } from "${worker.href}"`).
  */
+const specifiersIn = (text: string): ReadonlyArray<string> =>
+  Array.filter(
+    Array.map([...String.matchAll(code(text), /(?:\bfrom\s+|\bimport\s*\(\s*|^import\s+)"([^"]+)"/gm)], (m) => m[1]!),
+    (s) => !String.includes(s, "${")
+  )
+
+/** The specifiers a file imports. */
 const specifiersOf = (file: string) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const text = code(yield* fs.readFileString(file))
-    return Array.filter(
-      Array.map([...String.matchAll(text, /(?:\bfrom\s+|\bimport\s*\(\s*|^import\s+)"([^"]+)"/gm)], (m) => m[1]!),
-      (s) => !String.includes(s, "${")
-    )
+    return specifiersIn(yield* fs.readFileString(file))
   })
 
 /** The source files of every group's package, each with what it imports. */
@@ -260,6 +263,12 @@ const packageName = (specifier: string): string =>
  * of Effect, `effect/<module>`, and no internal module of either. Its tests may import their runner, @effect/vitest.
  */
 const PUBLIC = /^(effect-diagram|effect)\/(?!internal(\/|$))[\w./-]+$/
+
+/** What a package's own tests may import besides packages of its row: Effect, and what they are run with. */
+const TESTED_WITH = /^(effect\/(?!internal(\/|$))[\w./-]+|@effect\/vitest(\/utils)?|fast-check)$/
+
+/** The groups whose own tests may take the laws of `testing`: the others would load every package to test one. */
+const MAY_TEST_WITH_LAWS: ReadonlyArray<Group> = ["core", "types", "board", "agent", "cli"]
 
 /** A platform's own modules, which no package.json declares. */
 const isBuiltin = (specifier: string): boolean =>
@@ -614,5 +623,102 @@ describe("a single module a group may import of another (`MAY_MODULES`)", () => 
     }
     // It is the drag's alone: a group with no row for doc still may not.
     expect(keysOf("text", `${SCOPE}doc/Observe`)).toEqual(["LAY-02 text -> doc"])
+  })
+})
+
+/** Whether `file`, one of `group`'s own tests under `dir`, may import a module: its own files, or a package of its row. */
+const mayTestWith = (path: Path.Path, group: Group, dir: string, file: string) => (s: string): boolean => {
+  if (String.startsWith(s, ".")) return !String.startsWith(under(path, dir, path.resolve(path.dirname(file), s)), "..")
+  if (!String.startsWith(s, SCOPE)) return isBuiltin(s) || TESTED_WITH.test(s)
+  const [to, entry] = String.split(String.replace(s, SCOPE, ""), "/")
+  return entry !== "internal" && isGroup(to) &&
+    (mayImport(group, to, s) || (to === "testing" && MAY_TEST_WITH_LAWS.includes(group)))
+}
+
+/** What the rule refuses in `file`, one of `group`'s own tests under `dir`, whose code is `text`. */
+const refusedIn = (
+  path: Path.Path,
+  group: Group,
+  dir: string,
+  file: string,
+  text: string
+): ReadonlyArray<string> => {
+  const at = `packages/${group}/test/${under(path, dir, file)}`
+  const wrong = Array.filter(specifiersIn(text), (s) => !mayTestWith(path, group, dir, file)(s))
+  return [
+    ...Array.map(wrong, (s) => `${at} -> ${s}`),
+    ...(/\bvi\.(mock|doMock)\(/.test(code(text)) ? [`${at} mocks a module`] : []),
+    ...(/(M|Stage|Phase|Round)\d+(\.type)?\.test\.ts$/.test(file) ? [`${at} is named after a milestone`] : [])
+  ]
+}
+
+describe("each package's own tests (docs/testing.md)", () => {
+  layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
+    it.effect("import what the package may, mock nothing, are named after what they test, and are type-checked", () =>
+      Effect.gen(function*() {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const { packages } = yield* places
+        const read = yield* Effect.forEach(GROUPS, (group) =>
+          Effect.gen(function*() {
+            const dir = path.join(packages, group, "test")
+            const files = yield* walk(dir)
+            const bad = yield* Effect.forEach(
+              files,
+              (file) => Effect.map(fs.readFileString(file), (text) => refusedIn(path, group, dir, file, text)),
+              { concurrency: 8 }
+            )
+            // The gate type-checks a test folder by its own tsconfig.json, and leaves out one that has none.
+            const typed = files.length === 0 || (yield* fs.exists(path.join(dir, "tsconfig.json")))
+            return [group, files.length, [
+              ...Array.flatten(bad),
+              ...(typed ? [] : [`packages/${group}/test has no tsconfig.json`])
+            ]] as const
+          }), { concurrency: 1 })
+        expect(Array.flatMap(read, ([, , bad]) => bad)).toEqual([])
+        // Morph's moved first: a run that finds no file of theirs checked nothing.
+        expect(Array.flatMap(read, ([group, files]) => (files > 0 ? [group] : []))).toContain("morph")
+      }))
+
+    it.effect("are refused what the rule names, and that alone (planted)", () =>
+      Effect.gen(function*() {
+        const path = yield* Path.Path
+        const dir = "/repo/packages/morph/test"
+        const refused = (file: string, text: string) => refusedIn(path, "morph", dir, `${dir}/${file}`, text)
+        const takes = (specifier: string) => refused("Morph.test.ts", `import * as X from "${specifier}"`)
+        const allowed = [
+          `${SCOPE}morph/Morph`,
+          `${SCOPE}scene/Scene`,
+          `${SCOPE}doc/Observe`,
+          "./fixtures.ts",
+          "effect/Array",
+          "@effect/vitest",
+          "fast-check",
+          "node:fs"
+        ]
+        for (const s of allowed) expect(takes(s), s).toEqual([])
+        const others = [
+          // A group above morph, the laws, which load every package, and the umbrella.
+          `${SCOPE}motion/Motion`,
+          `${SCOPE}testing/testing`,
+          "effect-diagram/Morph",
+          // A module's inside, its own package's too, by name or by path.
+          `${SCOPE}morph/internal/morph/pair`,
+          "../src/Morph.ts",
+          "../../scene/test/fixtures.ts",
+          "effect/internal/core",
+          "vitest"
+        ]
+        for (const s of others) expect(takes(s), s).toEqual([`packages/morph/test/Morph.test.ts -> ${s}`])
+        for (const call of ["mock", "doMock"]) {
+          expect(refused("Morph.test.ts", `vi.${call}("node:fs")`)).toEqual([
+            "packages/morph/test/Morph.test.ts mocks a module"
+          ])
+        }
+        expect(refused("Morph.test.ts", "// not vi.mock(")).toEqual([])
+        for (const file of ["MorphM5.test.ts", "MorphStage2.test.ts", "deep/Phase5.type.test.ts"]) {
+          expect(refused(file, "")).toEqual([`packages/morph/test/${file} is named after a milestone`])
+        }
+      }))
   })
 })

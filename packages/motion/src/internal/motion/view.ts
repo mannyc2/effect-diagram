@@ -102,12 +102,8 @@ export const matrix = (view: View, scroll: number, frame: Size): Scene.Matrix =>
 export const shows = (view: View, scroll: number, frame: Size, box: Box, area?: Box): boolean => {
   const c = crop(view, scroll, frame)
   const z = view.zoom
-  const x0 = (box.x - c.x) * z
-  const y0 = (box.y - scroll - c.y) * z
-  const a = area ?? { x: 0, y: 0, width: frame.width, height: frame.height }
-  const slop = 0.5
-  return x0 >= a.x - slop && y0 >= a.y - slop && x0 + box.width * z <= a.x + a.width + slop &&
-    y0 + box.height * z <= a.y + a.height + slop
+  const at = { x: (box.x - c.x) * z, y: (box.y - scroll - c.y) * z, width: box.width * z, height: box.height * z }
+  return Geometry.contains(area ?? { x: 0, y: 0, width: frame.width, height: frame.height }, at, 0.5)
 }
 
 // ── moves ────────────────────────────────────────────────────────────────────────────────────────────

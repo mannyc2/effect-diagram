@@ -24,6 +24,10 @@
  * and no wheel. With no DOM, the hands answer the mount, whose reading they cannot run: the board hears no hover before
  * a press, one pinch, and every wheel.
  *
+ * A point given to a hand is the view's, wherever the page has scrolled the box: with the page 40 px down the box is
+ * at the screen's -40, and the docs' point (128, 94) at the screen's (128, 54), where the wheel's event is; the board
+ * is told of a wheel at (128, 94). In 3.0 the event was at the screen's (128, 94), and the board was told (128, 134).
+ *
  * Planted in `gestures.ts` for the check (not kept): the mount's release as it was before m2-interaction's round 5,
  * which took the `lostpointercapture` after a release as a cancel, gives the board a `Cancel` after the press's `Up`
  * and after each finger's lift, and the press's and the pinch's checks fail.
@@ -42,6 +46,7 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { inputsOf } from "./inputs.ts"
 
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
@@ -119,5 +124,15 @@ describe("TestBoard's hands, with a DOM: the board gets what the gesture mount m
       expect(left.given).toEqual(["Move 1"])
       const still = left.t.camera()
       expect([still.x, still.y, still.zoom]).toEqual([234, 86, 1])
+    })))
+
+  it.effect("the wheel on a page that has scrolled: at the view's point it was given", () =>
+    run(Effect.gen(function*() {
+      const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640, camera: { wheelBehavior: "pan" } })
+      const { adapter, given } = inputsOf(recorded.board)
+      const t = yield* TestBoard.mount(recorded, BoardView.make(adapter))
+      yield* t.scrollPage({ x: 0, y: 40 })
+      yield* t.scroll(docs, { x: 30, y: 0 })
+      expect(Array.flatMap(given, (g) => "deltaX" in g ? [g.at] : [])).toEqual([docs])
     })))
 })

@@ -26,7 +26,8 @@ Every module is free of side effects (`sideEffects: false`); `internal/` is not 
 ## `Agent`
 
 The verbs. A diagram mistake is never a tool error: every verb succeeds with `problems`, so a model reads them as data
-and fixes them in its next call.
+and fixes them in its next call. A tool and the command tell a mistake made at many places once: at the first, with the
+others in `related` and the fixes of all in `fix`. A verb called as a function, or over RPC, gives one problem a place.
 
 | Verb         | What it does                                                                                        |
 | ------------ | --------------------------------------------------------------------------------------------------- |
@@ -112,7 +113,8 @@ a type served reads it so, and otherwise Mermaid.
 ## `AgUi`
 
 The verbs over AG-UI (`effect/ai/AgUi`): `AgUi.handler(options?)` gives a handler whose `run` answers a run of any
-`LanguageModel` as AG-UI events, from `RUN_STARTED` to `RUN_FINISHED` or `RUN_ERROR`. The provider is the program's.
+`LanguageModel` as AG-UI events, from `RUN_STARTED` to `RUN_FINISHED` or `RUN_ERROR`. The provider is the program's. A
+PNG that a run drew is a picture to the model in the chat's later runs too.
 
 ```ts
 const agUi = yield * AgUi.handler()

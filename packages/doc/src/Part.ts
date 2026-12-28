@@ -45,7 +45,7 @@ export type {
   ValueField
 } from "./internal/model/ref.ts"
 
-export { elementsOf, indexOf, keysOf, tokensOf, valueAt } from "./internal/model/keys.ts"
+export { elementsOf, indexOf, keysOf, references, tokensOf, valueAt } from "./internal/model/keys.ts"
 
 // Parts as text, each form with one codec: a part key (`collection/id`), a mark id (`nodes/review#label`) and an
 // id-pointer (`/nodes/review/label`), with the index test every pointer reader shares (`"01"` is no index); and the

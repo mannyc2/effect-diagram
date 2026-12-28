@@ -7,7 +7,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Kit from "@effect-diagram/core/kit/Graph"
-import { graph, lines, parts } from "@effect-diagram/core/kit/Table"
+import { graph, groups, lines, parts } from "@effect-diagram/core/kit/Table"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -39,41 +39,39 @@ const named = (e: { readonly id: string; readonly label?: string; readonly stere
 export const drawable: Diagram.Drawable<UseCaseDiagram> = /*#__PURE__*/ graph<UseCaseDiagram>({
   name: "usecase",
   kind: "use case diagram",
-  counts: (m) => [
-    [m.actors?.length ?? 0, "actor", "actors"],
-    [m.useCases.length, "use case", "use cases"],
-    [m.relationships.length, "relationship", "relationships"]
-  ],
-  names: (m) => m.useCases,
-  parts: (m) => [
-    ...parts("actors", m.actors, (a) => ({
+  draws: (m) => ({
+    actors: parts(["actor", "actors"], m.actors, (a) => ({
       in: a.boundary,
       label: named(a),
       shape: a.kind ?? (a.business === true ? "business-actor" : "actor"),
       figure: [28, 44],
       style: a.kind === "awesome" ? { fill: "strong" } : undefined
     })),
-    ...parts("useCases", m.useCases, (u) => ({
+    useCases: parts(["use case", "use cases"], m.useCases, (u) => ({
       in: u.boundary,
       label: named(u),
       shape: u.shape === "rect" ? "round" : u.business === true ? "business-ellipse" : "ellipse"
     })),
-    ...parts("data", m.data, ({ json }) => {
+    data: parts(undefined, m.data, ({ json }) => {
       const rows = Array.map(Record.toEntries(json), ([k, v]) => [k, show(v, true)])
       return { sections: rows.length === 0 ? undefined : [rows] }
     }),
-    ...parts("boundaries", m.boundaries, () => ({ holds: true }))
-  ],
-  lines: (m) =>
-    lines("relationships", "relationship", m.relationships, ({ head = "arrow", label, tail, type }) => {
-      const said = type === "include" || type === "extend"
-      return {
-        line: said ? "dotted" : "solid",
-        head: type === "generalization" ? "triangle" : head,
-        tail: tail ?? "none",
-        label: said ? Array.join([`«${type}»`, ...(label ? [label] : [])], " ") : label
+    boundaries: groups(m.boundaries),
+    relationships: lines(
+      ["relationship", "relationships"],
+      m.relationships,
+      ({ head = "arrow", label, tail, type }) => {
+        const said = type === "include" || type === "extend"
+        return {
+          line: said ? "dotted" : "solid",
+          head: type === "generalization" ? "triangle" : head,
+          tail: tail ?? "none",
+          label: said ? Array.join([`«${type}»`, ...(label ? [label] : [])], " ") : label
+        }
       }
-    }),
+    )
+  }),
+  names: (m) => m.useCases,
   shapes: {
     actor: { path: STICK },
     "business-actor": { path: `${STICK}M0.3 0.3L0.7 0.02` },

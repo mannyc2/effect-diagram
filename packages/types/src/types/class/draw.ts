@@ -6,7 +6,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Kit from "@effect-diagram/core/kit/Graph"
-import { graph, lines, parts } from "@effect-diagram/core/kit/Table"
+import { graph, groups, lines, parts } from "@effect-diagram/core/kit/Table"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 import type { ClassDiagram } from "./model.ts"
@@ -19,31 +19,28 @@ const generic = (s: string): string => String.replace(String.replace(s, /~(?=[\p
 export const drawable: Diagram.Drawable<ClassDiagram> = /*#__PURE__*/ graph<ClassDiagram>({
   name: "class",
   kind: "class diagram",
-  counts: (m) => [[m.classes.length, "class", "classes"], [m.relations.length, "relation", "relations"]],
-  names: (m) => m.classes,
-  parts: (m) => [
-    ...parts("classes", m.classes, (c) => {
+  draws: (m) => ({
+    classes: parts(["class", "classes"], m.classes, (c) => {
       const { annotations = [], generic: of, id, kind, label: name = id, members = [], namespace } = c
       if (kind === "lollipop") return { in: namespace, shape: "sm-circ", style: { fill: "surface" } }
       const rows = (methods: boolean) =>
         Array.map(Array.filter(members, (m) => String.includes(m, "(") === methods), (m) => [generic(m)])
       const words = [...Array.map(annotations, (a) => `«${a}»`), generic(of === undefined ? name : `${name}~${of}~`)]
-      return {
-        in: namespace,
-        label: Array.join(words, "\n"),
-        sections: [rows(false), rows(true)]
-      }
+      return { in: namespace, label: Array.join(words, "\n"), sections: [rows(false), rows(true)] }
     }),
-    ...parts("namespaces", m.namespaces, () => ({ holds: true }))
-  ],
-  lines: (m) =>
-    lines("relations", "relation", m.relations, ({ fromLabel, head = "none", line, tail = "none", toLabel }) => ({
-      line: line === "dashed" ? "dotted" : "solid",
-      head,
-      tail,
-      fromLabel,
-      toLabel
-    })),
+    relations: lines(
+      ["relation", "relations"],
+      m.relations,
+      ({ fromLabel, head = "none", line, tail = "none", toLabel }) => ({
+        line: line === "dashed" ? "dotted" : "solid",
+        head,
+        tail,
+        fromLabel,
+        toLabel
+      })
+    ),
+    namespaces: groups(m.namespaces)
+  }),
   markers: {
     triangle: Kit.TRIANGLE,
     diamond: { path: DIAMOND, size: 13, filled: false },

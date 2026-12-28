@@ -97,6 +97,12 @@ describe("Draw.wrapWhole", () => {
     expect(lines("a abcdef b c", 3 * 8)).toEqual(["a", "abcdef", "b c"])
   })
 
+  it("breaks no word at its hyphen to fill its lines, or to even them out", () => {
+    // "ab-" and "cd e" would be a character narrower.
+    expect(lines("ab-cd e", 5 * 8)).toEqual(["ab-cd", "e"])
+    expect(lines("abcd-efg h", 3 * 8)).toEqual(["abcd-efg", "h"])
+  })
+
   it("keeps a word alone in one line, however narrow", () => {
     expect(lines("abcdef", 8)).toEqual(["abcdef"])
   })

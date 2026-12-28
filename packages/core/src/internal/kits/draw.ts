@@ -59,12 +59,12 @@ export const strokeWidth = (m: Look.Metrics, w: Look.Style["strokeWidth"], fallb
 /** Measures `text` wrapped at `maxWidth` without breaking any individual whitespace-delimited word. */
 export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, maxWidth?: number): Text.Box => {
   const max = maxWidth !== undefined && globalThis.Number.isFinite(maxWidth) ? maxWidth : undefined
-  const t = measure({ text, font, maxWidth: max })
+  const t = measure({ text, font, maxWidth: max, whole: true })
   if (max === undefined || t.lines.length < 2) return t
   const widest = Number.ReducerMax.combineAll(
     Array.map(String.split(text, /\s+/), (w) => measure({ text: w, font }).width)
   )
-  return widest <= max ? t : measure({ text, font, maxWidth: widest })
+  return widest <= max ? t : measure({ text, font, maxWidth: widest, whole: true })
 }
 
 const lineTo = Geometry.lineTo

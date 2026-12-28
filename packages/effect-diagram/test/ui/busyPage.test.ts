@@ -11,7 +11,6 @@ import * as Layers from "effect-diagram/Layers"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import { BrowserHost, Html } from "effect/ui/html"
 
@@ -32,4 +31,4 @@ it.live("shows each board of a page, one mounted after the other", () =>
       }), { concurrency: 1 })
     yield* Effect.sleep("50 millis")
     expect(Array.map(boxes, (at) => at.querySelectorAll("svg [data-mark]").length > 0)).toEqual([true, true, true])
-  }).pipe(Effect.scoped, Effect.provide(Layer.merge(Layers.browser, BrowserHost.layer()))))
+  }).pipe(Effect.scoped, Effect.provide(Layers.browser)))

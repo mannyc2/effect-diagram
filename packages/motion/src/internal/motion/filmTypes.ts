@@ -26,10 +26,10 @@ export interface Cast<R = never> {
   readonly spans: ReadonlyArray<Span>
   /** Whether it is drawn in the frame's own space, not riding the page's scroll: a caption, a title. */
   readonly fixed?: boolean | undefined
-  /** Its drawing at a time, in the page's space. */
-  readonly scene: (time: number) => Effect.Effect<Scene.Scene, never, R>
-  /** Its named point at a time, in the page's space: what a held part is carried by. */
-  readonly point: (time: number, name: string) => Effect.Effect<Option.Option<Point>, never, R>
+  /** Its drawing at a time in ms, in the page's space. */
+  readonly scene: (ms: number) => Effect.Effect<Scene.Scene, never, R>
+  /** Its named point at a time in ms, in the page's space: what a held part is carried by. */
+  readonly point: (ms: number, name: string) => Effect.Effect<Option.Option<Point>, never, R>
 }
 
 /** A contact of a film: whose line made it. */
@@ -63,10 +63,10 @@ export interface Film<R = never> extends Pipeable.Pipeable {
   readonly duration: Duration.Duration
   /** Drawn in order, the first underneath. */
   readonly cast: ReadonlyArray<Cast<R>>
-  /** The page's scroll at a time (document px from its top); none when the page doesn't scroll. */
-  readonly scroll: Option.Option<(time: number) => Effect.Effect<number, never, R>>
-  /** The camera's map from the frame to the screen at a time, the page scrolled; the identity with no camera. */
-  readonly camera: Option.Option<(time: number, scroll: number) => Effect.Effect<Scene.Matrix, never, R>>
+  /** The page's scroll at a time in ms (document px from its top); none when the page doesn't scroll. */
+  readonly scroll: Option.Option<(ms: number) => Effect.Effect<number, never, R>>
+  /** The camera's map from the frame to the screen at a time in ms, the page scrolled; the identity with no camera. */
+  readonly camera: Option.Option<(ms: number, scroll: number) => Effect.Effect<Scene.Matrix, never, R>>
   /** Every contact, in order of its frame. */
   readonly cues: ReadonlyArray<Cue>
 }

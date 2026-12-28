@@ -131,10 +131,6 @@ describe("Diagram.register", () => {
     }).pipe(Effect.provide(Diagram.register([again, Pie]).pipe(Layer.provide(Diagram.register([Flowchart, Toy, Pie])))))
   })
 
-  it("is `types` by its first name", () => {
-    expect(Diagram.types).toBe(Diagram.register)
-  })
-
   it.effect("serves a type or its codec: typeOf gives the type each entry is, isCodec finds the codecs", () =>
     Effect.gen(function*() {
       const served = yield* Diagram.Types

@@ -8,8 +8,10 @@
  *
  * Both give the faces and the measure that reads them, so text is measured in the face it is drawn in:
  * `Layer.merge(Layers.render, FontFiles.layer({ Inter: "Inter.ttf" }))`. Text is drawn in the family its look names, so
- * the look names yours: `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`. Of two such layers the
- * later one's faces are taken, so give all your families in one call.
+ * the look names yours: `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`. A PNG finds a face by
+ * the family name inside its file (`fc-scan` shows it), so name the family as the file does: under another name a PNG's
+ * text is measured in it and drawn in the default face, where an SVG is right. Of two such layers the later one's faces
+ * are taken, so give all your families in one call.
  *
  * @stability unstable
  * @since 1.0.0

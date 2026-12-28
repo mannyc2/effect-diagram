@@ -20,10 +20,10 @@ import { drawnWith } from "./parts.ts"
 /** How a drawing's parts are given to a page. */
 export interface PartsOptions {
   /**
-   * The name a part is pressed by, none for one a reader can't press. `label` is the part's own, or its key where it
-   * has none. By default every part with a label of its own is pressed by it.
+   * The name a part is pressed by, none for one a reader can't press: by default its own label, which a line with no
+   * words has none of. To name one more: `(part, label) => part === "edges/a->b" ? "Pays for" : label`.
    */
-  readonly press?: ((part: string, label: string) => string | undefined) | undefined
+  readonly press?: ((part: string, label: string | undefined) => string | undefined) | undefined
   /**
    * What stays lit while a part is pinned, as `GraphView.tied(diagram)(model)` says it. What the drawing itself ties to
    * the part stays lit too: the groups round it, and the marks drawn for it.
@@ -85,6 +85,13 @@ const clearAlong = (d: string, width: number, more: Readonly<Record<string, stri
     "pointer-events": "stroke"
   }
 })
+
+/** A part's own words, said by one of its marks: `Scene.parts` gives the key of a part that has none. */
+const wordsOf = (scene: Scene.Scene, { label, part }: { readonly label: string; readonly part: string }) => {
+  const says = (m: Scene.Mark) =>
+    m.label === label || (Predicate.isTagged(m, "Text") && Array.join(m.lines, " ") === label)
+  return /\S/.test(label) && Array.some(Scene.ofPart(scene, part), says) ? label : undefined
+}
 
 /** A line's clear shape, along it and mapped as it is; none for one as wide or on its own part's shape (`inside`). */
 const clearOf = (n: Svg.Element, width: number, inside: ReadonlySet<string>): ReadonlyArray<Shape> => {
@@ -236,7 +243,8 @@ export const partsOf: {
         ? []
         : Array.map(Option.toArray(Svg.safeHref(link)), (href) => [part, href] as const)))
     const named: Record<string, Pressed> = Record.fromEntries(Array.flatMap(all, (a) => {
-      const name = press === undefined ? (a.label === a.part ? undefined : a.label) : press(a.part, a.label)
+      const own = wordsOf(scene, a)
+      const name = press === undefined ? own : press(a.part, own)
       if (name === undefined || !/\S/.test(name)) return []
       const near = new Set([...(tied?.(a.part) ?? []), ...drawnWith(scene, a.part)])
       const kept = Array.filter([...near], (key) => key !== a.part && keys.has(key))

@@ -224,9 +224,11 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
       if (!onward) drawn = next - 1
       const found = plan.problems.splice(0)
       yield* PubSub.publishAll(problems, found)
-      const reason = found.at(-1)?.message ?? "the fact can't happen"
       for (const [k, { done }] of told.entries()) {
-        if (Option.isNone(ownOf(plan, k))) yield* Deferred.fail(done, new LiveError({ reason }))
+        if (Option.isSome(ownOf(plan, k))) continue
+        const why = Array.findLast(found, ({ at }) => at === `/${k}`)
+        const reason = Option.match(why, { onNone: () => "the fact can't happen", onSome: ({ message }) => message })
+        yield* Deferred.fail(done, new LiveError({ reason }))
       }
       const did: Meter.Replan = {
         mode: onward ? "append" : "again",

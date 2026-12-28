@@ -14,11 +14,12 @@ import * as ToolState from "effect-diagram/ToolState"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Data from "effect/Data"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FiberDiagnostics from "effect/FiberDiagnostics"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
@@ -269,6 +270,35 @@ describe("Stage: a drag", () => {
       yield* leaves(stageOf())
       // Mutant: a stage that forks a fiber of its own past its scope.
       yield* rejects(leaves(Effect.tap(stageOf(), () => Effect.forkDetach(Effect.never))))
+    }))
+
+  it.live("what waits as the scope closes is answered as done, and so is what is asked after", () =>
+    Effect.gen(function*() {
+      const scope = yield* Scope.make()
+      const drawing = yield* Deferred.make<void>()
+      const target = slider({ spec: () => stops() })
+      const stage = yield* Scope.provide(scope)(Stage.make({
+        state: { value: 50 },
+        target: {
+          ...target,
+          // The drawing of 60 never comes, so the stage's one turn is held.
+          render: (state, from) =>
+            state.value === 60
+              ? Effect.andThen(Deferred.succeed(drawing, undefined), Effect.never)
+              : target.render(state, from)
+        }
+      }))
+      const asked = yield* Effect.forEach(
+        [stage.setState({ value: 60 }), stage.setState({ value: 70 }), stage.input(down(50, 0))],
+        (work) => Effect.forkChild(work, { startImmediately: true }),
+        { concurrency: 1 }
+      )
+      yield* Deferred.await(drawing)
+      yield* Scope.close(scope, Exit.void)
+      const ends = yield* Effect.timeout(Effect.forEach(asked, Fiber.await, { concurrency: 1 }), "2 seconds")
+      expect(ends).toEqual([Exit.void, Exit.void, Exit.void])
+      yield* Effect.timeout(stage.input(down(50, 0)), "2 seconds")
+      expect([yield* valueOf(stage), yield* SubscriptionRef.get(stage.interaction)]).toEqual([50, { _tag: "Idle" }])
     }))
 })
 

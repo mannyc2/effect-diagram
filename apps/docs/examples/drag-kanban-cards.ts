@@ -36,7 +36,7 @@ export default Example.make({
   level: 1,
   source: { from: "own", cite: value.command, command: "bun apps/docs/scripts/features.ts", at: value.at },
   story:
-    `The rewrite's ${lanes.length} lanes, open or merged. A card can go to any column and any place in it, because the Schema says cards have a column and an order; the page is asked to keep each drop.`,
+    `The rewrite's ${lanes.length} lanes, open or merged. A card can go to any column, and to any place in its own, because the Schema says cards have a column and an order; the page is asked to keep each drop.`,
   format: "mermaid",
   text: Array.join([
     "kanban",

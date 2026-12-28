@@ -444,10 +444,10 @@ export const register = (engines: ReadonlyArray<Engine>): Layer.Layer<never> =>
   )
 ```
 
-`Diagram.register` follows it (`Diagram.types` is its first name, kept as an alias): an outer type of the same name
-gives way to the inner one. A config file (PAT-02) asks first: its `types` or `engines` slot fails (`clash`) where it
-would replace a type or an engine the host serves, unless the config's `override` names it, as in
-`override: { types: ["flowchart"] }`, or `true` for every name. A name served as the very same thing is no clash.
+`Diagram.register` follows it: an outer type of the same name gives way to the inner one. A config file (PAT-02) asks
+first: its `types` or `engines` slot fails (`clash`) where it would replace a type or an engine the host serves, unless
+the config's `override` names it, as in `override: { types: ["flowchart"] }`, or `true` for every name. A name served as
+the very same thing is no clash.
 
 Layout's composer keeps no registry of its own. The built-in engines are a fixed list (`Layout.builtins`), so importing
 layout registers nothing; what the composer knows of an engine is on the engine (`Layout.EngineMeta`), where a copy keeps

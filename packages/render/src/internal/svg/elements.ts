@@ -209,8 +209,11 @@ const tilesOf = (tile: NonNullable<ElementOptions["noise"]>): Noise => {
   }
 }
 
-/** A scene as elements: what shows behind it, if anything, and its nodes. */
-interface Elements {
+/**
+ * A scene as elements: what shows behind it, if anything, and its nodes.
+ * @stability unstable
+ */
+export interface Elements {
   readonly backing: Element | undefined
   readonly nodes: ReadonlyArray<Element>
 }

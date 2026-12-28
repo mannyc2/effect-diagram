@@ -164,6 +164,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Observe.cache` makes an `effect/Cache` that tells an observer its hits and misses, by a name and a key you choose.
   The layout solvers' cache and the pictures' use it. A picture's hit is now told once its lookup ends, as a solver's
   was; it was told as the lookup began.
+- **The `problems` a layout engine gives** with its places are among the drawing's, also when it places one group
+  alone. A draw left them out.
 - `Png.layerNative` reads each font given to it once for a PNG, not twice, and not at all when it is given the same
   arrays again. So a font's bytes must not be changed in place once a rasterizer has them: it draws with the first ones.
 - Developed and tested on Effect 4.2.2.
@@ -185,6 +187,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   box's lines away with it had the box's delete refused where two of them had one key, and one that adds twelve lines
   got eight of them.
 - `Agent.draw` of a type whose `describe` throws gives the drawing without words, as `Diagram.draw` does. It died.
+- Facts told to a `Script.live` together that can't happen each fail with their own reason. They all gave the last one's.
 - **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
   the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
   `AtomRegistry.layer`.

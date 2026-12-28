@@ -31,6 +31,11 @@ application on 4.2.0 or 4.2.1 raises Effect first.
 | `Film.Frame.poses`, `Film.ElementPose`                                                                                                                                                                                             | `Morph.poses`                                                                                                                       |
 | `Fit.runWith`, `Fit.Shot`                                                                                                                                                                                                          | `Fit.run`                                                                                                                           |
 | `Svg.describeMark`, `markFilter`, `groupFilter`, `fillNode`, `clipNode`, `styledMark`, `writeNode`, `DescribedMark`, `DefNode`, `DefColour`                                                                                        | `Svg.elements(scene)`: the drawing as a tree of SVG elements, which `Svg.write` and a board's view both draw from                   |
+| `Diagram.types(types)`                                                                                                                                                                                                             | `Diagram.register(types)`, the same function                                                                                        |
+| `Drag.onDropModel(spec, f)`                                                                                                                                                                                                        | `Drag.onDrop(spec, f)`. An `f` kept outside the pipe names the type of both its arguments                                           |
+| `Scene.extent(scene)`                                                                                                                                                                                                              | `Scene.boundsOf(scene)`; in a `map`, `(scene) => Scene.boundsOf(scene)`, as it takes ids too                                        |
+| `Story.stepAt(story, id, optic, f)`                                                                                                                                                                                                | `Story.step(story, id, optic.modify(f))`                                                                                            |
+| `Motion.PlayerTypeId`                                                                                                                                                                                                              | `Player.TypeId`                                                                                                                     |
 | `Observe.BreadcrumbRecord`                                                                                                                                                                                                         | A breadcrumb is a `SpanData`                                                                                                        |
 | `Observe`'s `PoolSample`, and the wide events `png`, `frames/batch`, `video` and `video/attempt`                                                                                                                                   | Attributes of the span each stood beside                                                                                            |
 | `Assets.ResolveImage`                                                                                                                                                                                                              | Gone: pictures are kept in one `Cache`                                                                                              |
@@ -83,6 +88,26 @@ make whole, as a test of a `drag` does, needs it: `valueSpec: DragTarget.valueSp
 waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Name the type itself: `Diagram.Drawn`,
 `Diagram.Salvaged`, `Diagram.DrawOptions`, `Data.Checking`, `Board.Board` or `Board.Options`.
 
+`Svg.elements(scene)` takes the whole scene, where `Svg.describeMark` took one mark. It gives an `Svg.Elements`: the
+`backing` behind the drawing, and its `nodes`, a tree of `Svg.Element` in the order it is painted. An element that draws
+a mark has it as its `mark`. A group, a layer and the camera are each a `<g>` with its transform and opacity, and the
+marks are among its `children`. `attrs` holds the geometry and the paint's width, dash and opacity, numbers as numbers
+(`Svg.num` writes one). `colours` holds the fill and the stroke, each a token of the palette or a CSS colour. The lines
+of a text are its `children`, a `tspan` each.
+
+```ts
+// 3.0
+for (const mark of scene.marks) {
+  const { attrs, paint, spans, tag } = Svg.describeMark(mark, scene.palette)
+}
+
+// 4.0
+const drawn = (nodes: ReadonlyArray<Svg.Element | string>): ReadonlyArray<Svg.Element> =>
+  nodes.flatMap((n) => (typeof n === "string" ? [] : n.mark ? [n] : drawn(n.children ?? [])))
+
+for (const { attrs, children, colours, mark, tag } of drawn(Svg.elements(scene).nodes)) {}
+```
+
 ### What is drawn or written differently
 
 - **`Png.write` asks for its rasterizer in its type,** as `Frames.stream` does. A program with none compiled, and failed at
@@ -99,7 +124,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 - **A path with no segment is reported**, `omitted` at its part: an outline is a start and then three points a segment,
   so one given a line's two ends draws nothing. `Scene.polyline` makes an outline through points.
 - **A drawing of a type of your own has an alt text** where it wrote none: its `describe`'s words, or general ones. So
-  its SVG has a `<desc>`, and a stored one changes.
+  its SVG has a `<desc>`, and a stored one changes. A type of `Diagram.network` is called by its own name there: "a
+  route diagram of 3 stops", where it was "a network diagram of 3 stops".
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, and one of
   the four that are named: "A flowchart of 2 steps and 0 lines: ; B." is now "A flowchart of 2 steps and 0 lines: B."
   It is still counted. This is so in agent flow, architecture, C4, class, ER, event model, flowchart, git graph,
@@ -182,7 +208,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
   (`Text.layerCanvas`), merge yours after it, since the later of two is taken. So give all your families in one call.
   For TrueType or OpenType fonts that are no file, `FontFiles.layerBytes({ Inter: bytes })` needs no `FileSystem`. As
   before, text is drawn in the family its look names, so name yours there too:
-  `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`.
+  `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`. For a PNG the name is the family inside the
+  file: under any other, its text is drawn in the default face.
 - **A staggered `Motion.reveal` or `Motion.hide`** is as long as it plays, its stagger with it. One placed by its own
   length (`Position.percent("self", ...)`) starts by the new one, and `Motion.stagger(clips, { lagRatio })` sets such
   clips further apart: for the old times give a smaller share, or `each` in ms. One on a selection (`{ role: "node" }`)
@@ -230,6 +257,10 @@ types not named kept theirs.
   alone now, `rules/digit#1` with its words `rules/digit#1.label`, on a line `#track` from `#start` to `#end`.
   A part's own mark still goes by the part's key. Code that finds a mark by its id
   (a test, a clip's target, CSS) needs the new one; a `Target` that names a part does not.
+- **`scene.marks` has another order** in event models, gantt, gitgraph, ishikawa, kanban, pie, quadrant, sequence,
+  timeline, wardley and xychart. In gantt, pie, sequence and timeline the parts come in another order too: a sequence's
+  note stands between the steps it is written between, where it came after them all. The drawings look the same. Code that goes by a
+  mark's place in the list, and a stored list or page, sees the difference.
 - **An axis label wider than the room widens an xychart.** It was cut at the drawing's edge.
 - **A venn's circles** stand in the middle under a wider title. **A pie** with a slice under 0 takes nothing from the whole
   for it, and starts at its highest mark when a slice is pulled out.
@@ -542,6 +573,7 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 // How an id and a label look in a line, how each is read, and how each is written.
 const ID: Grammar.Names = { re: "[\\w.-]+", read: (id) => ({ id }), write: (id) => id }
 const REST: Grammar.As = { re: ".+", read: (s) => s.trim(), write: (s) => s }
+const LABEL = Grammar.opt` : ${Grammar.text("label", REST)}`
 const { add, on } = Grammar.of(Flowchart)
 
 const grammar: Form = {
@@ -550,7 +582,7 @@ const grammar: Form = {
   lines,
   statements: [
     on("nodes", Grammar.line`${Grammar.name(ID)} = ${Grammar.text("label", REST)}`),
-    add("edges", Grammar.line`${Grammar.ref("from", ID, "nodes")} -> ${Grammar.ref("to", ID, "nodes")}`)
+    add("edges", Grammar.line`${Grammar.ref("from", ID, "nodes")} -> ${Grammar.ref("to", ID, "nodes")}${LABEL}`)
   ]
 }
 ```
@@ -560,7 +592,7 @@ const grammar: Form = {
   `chain` for `a --> b --> c`, and `own` for fields of the model.
 - In a `line` a piece stands for a field: `name` for the part's own id, `ref` for another part's, which it makes in the
   collection you name when no line has named it before, and `text`, `num`, `words`, `choice` or `list` for the others. What
-  stands in an `opt` may be left out.
+  stands in an `opt`, a template of its own as `line` is, may be left out: the arrow above may end in `: yes`.
 - The first line is the `keyword` and needs no pattern. `expects` ends what is said of a line that does not read.
 - The lines are written in the order of the statements, with two spaces before each but the first, and two more in a group.
   3.0 wrote what `write` said, so a text you keep or compare may change by its spaces.
@@ -899,7 +931,8 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
 - The host of a picture's web address is sent no trace headers.
 - After a rebase that makes a new spec, `Session.spec` was still the old one.
-- In a film, every scene after a camera move started zoomed in again.
+- In a film or a timeline, a scene shown or morphed to after a camera move started zoomed in again, so the picture
+  jumped. Such a film has other frames than in 3.0.
 - A picture's web address is asked for as it is written. Its query was written anew, which a signed address does not
   survive.
 - A key that holds `undefined` is a key left out, as the types and `Diagram.draw` have it. `Diagram.check` refused it,

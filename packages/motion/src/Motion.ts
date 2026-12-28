@@ -273,9 +273,6 @@ const isSeekable = (u: unknown): u is Timeline | Transition => isTimeline(u) || 
 
 // ── Clips, positions and timelines of clips (spec 03 §3.5) ─────────────────────────────────────────────────────────
 
-/** The brand every player carries (`Player.TypeId`). */
-export const PlayerTypeId: Players.TypeId = Players.TypeId
-
 /** Whether a value is a clip. Total: any value may be asked. */
 export const isClip: (u: unknown) => u is Clip = Clips.isClip
 

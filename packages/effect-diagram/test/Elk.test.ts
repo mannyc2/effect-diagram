@@ -372,6 +372,28 @@ describe("Elk's labels, room between lines, and lines to a group", () => {
       ]
     }))))
 
+  it.effect("draws a line between a part and a group round it under an algorithm that takes none, to the near border", () =>
+    Effect.gen(function*() {
+      // a, 80 by 80, is alone in h, 8 px from each border of it, and h alone in g, 16 px from each: all four ways are as
+      // long, and the one down is taken.
+      const lines = [{ id: "ag", from: "a", to: "g" }, { id: "ha", from: "h", to: "a" }]
+      const port: Layout.Asked = { _tag: "Port", lines: ["ag"], end: "to", side: "left" }
+      const groups = [{ id: "g", padding: 16 }, { id: "h", parent: "g", padding: 8 }]
+      for (const kind of ["tree", "grid", "radial", "stress"]) {
+        const request: Solver.Request = { ...asking("TB", [square("a", "h")], lines, [port]), kind, groups }
+        const placed = yield* Solver.solve(request)
+        expect([local(request, placed, "ag", "a"), local(request, placed, "ag", "g", true)]).toEqual([[40, 80], [
+          64,
+          128
+        ]])
+        expect([local(request, placed, "ha", "h"), local(request, placed, "ha", "a", true)]).toEqual([[48, 96], [
+          40,
+          80
+        ]])
+        expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/0"]])
+      }
+    }).pipe(Effect.provide(Elk.layerElk)))
+
   it.effect("brings a line with a port rule to a group all the same, and says the rule is not kept", () =>
     Effect.gen(function*() {
       const request: Solver.Request = {

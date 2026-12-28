@@ -323,11 +323,12 @@ const mine: Layer.Layer<Solver.Solver> = Layout.layerEngine(Layout.engine({ name
 
 **Drawings under ELK change.** A group has its padding and its caption's room. A line that ELK gives no way (in a tree, a
 stress layout or a grid) is drawn all the same, and one that ends at a group with a side asked for no longer fails the whole
-drawing: ELK brings it to the group by the side it likes, and that is said. A line's label has room between the parts, and
-ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block
-or a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than
-`Port`, `Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one
-part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.
+drawing: ELK brings it to the group by the side it likes, and that is said. Nor does a line between a part and a group round
+it, which ELK takes in no layout but a layered one: it goes straight to the near border. A line's label has room between the
+parts, and ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block or
+a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than `Port`,
+`Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one part on
+another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.
 
 ### Mermaid
 

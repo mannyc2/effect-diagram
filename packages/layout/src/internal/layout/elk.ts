@@ -14,6 +14,7 @@ import * as Exit from "effect/Exit"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Solver from "../../Solver.ts"
+import { waysOut } from "./detour.ts"
 import { straight } from "./geom.ts"
 import { around, inset, isAlways, unhonored } from "./groups.ts"
 import * as P from "./place.ts"
@@ -100,9 +101,24 @@ const clockwise = (ports: ReadonlyArray<readonly [string, P.Port]>, direction: S
   return [...on(), ...on("NORTH"), ...on("EAST"), ...Array.reverse(on("SOUTH")), ...Array.reverse(on("WEST"))]
 }
 
-/** A request as ELK's JSON graph: groups nested, every edge at the root, coordinates absolute. */
+/**
+ * The lines ELK is not given, those between a part and a group round it: any algorithm but layered lays each group out
+ * by itself, and refuses a graph with one. By id, whether each goes out, from the part to the group.
+ */
+const enclosed = (request: Solver.Request): ReadonlyMap<string, boolean> => {
+  const { chainOf } = P.groupTree(request, P.indexOf(request))
+  const lines = algorithmOf(request) === "layered" ? [] : request.edges
+  return new Map(Array.flatMap(lines, ({ from, id, to }) => {
+    const out = chainOf(from).includes(to)
+    return out || chainOf(to).includes(from) ? [[id, out] as const] : []
+  }))
+}
+
+/** A request as ELK's JSON graph: groups nested, every edge at the root but the `enclosed`, coordinates absolute. */
 export const graphOf = (request: Solver.Request): unknown => {
-  const { direction, edges, groups, nodes, previous, spacing } = request
+  const { direction, groups, nodes, previous, spacing } = request
+  const apart = enclosed(request)
+  const edges = Array.filter(request.edges, (e) => !apart.has(e.id))
   const algorithm = algorithmOf(request)
   const index = P.indexOf(request)
   const { h, w } = P.sizes(request, index)
@@ -250,7 +266,7 @@ const routeOf = (line: Line | undefined): Float64Array => {
 /**
  * ELK's answer as the graph's placement: middles, group boxes, label middles (`NaN` for a line with none, or whose
  * label ELK did not place), and routes, its own or, from an algorithm that draws no lines (`rectpacking`, `fixed`),
- * between the parts and groups it placed.
+ * between the parts and groups it placed; a line it was not given (`enclosed`) goes straight to the near border.
  */
 export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
   const { edges, groups, nodes, rules } = request
@@ -271,6 +287,7 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
   const down = (of: ReadonlyArray<{ readonly id: string }>) =>
     Float64Array.from(of, ({ id }) => middle(shapes.get(id))[1])
   const drew = (id: string): boolean => (lines.get(id)?.sections ?? []).length > 0
+  const apart = enclosed(request)
   const labelling = LABELLING.has(algorithmOf(request))
   const boxes = Array.map(groups, (g) => shapes.get(g.id))
   const placed: Solver.Placed = {
@@ -284,7 +301,7 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
       Array.flatMap(edges, ({ id }) => middle(labelling && drew(id) ? lines.get(id)?.labels?.[0] : undefined, NaN))
     ),
     unmet: [],
-    problems: unsaid(request, drew)
+    problems: unsaid(request, (id) => drew(id) || apart.has(id))
   }
   // A line may end at a group: to draw the lines ELK gave no way, groups are parts too, each of the size ELK gave.
   const parts = Array.map([...nodes, ...groups], ({ id }) => {
@@ -292,7 +309,21 @@ export const placedOf = (request: Solver.Request, out: Out): Solver.Placed => {
     return { id, width: shape?.width ?? 0, height: shape?.height ?? 0 }
   })
   const ends = { ...request, nodes: parts, groups: [], rules: Array.filter(rules, P.isPort) }
-  return { ...placed, routes: P.withRoutes(ends, { ...placed, x: across(parts), y: down(parts) }).routes }
+  const { routes } = P.withRoutes(ends, { ...placed, x: across(parts), y: down(parts) })
+  const boxOf = (id: string): P.Box => {
+    const shape = shapes.get(id)
+    return [...middle(shape), shape?.width ?? 0, shape?.height ?? 0]
+  }
+  return {
+    ...placed,
+    routes: Array.map(edges, ({ from, id, to }, k) => {
+      const out = apart.get(id)
+      const route = out === undefined
+        ? routes[k]
+        : waysOut(boxOf(out ? from : to), boxOf(out ? to : from), out)[0]?.route
+      return route ?? P.NONE
+    })
+  }
 }
 
 /**

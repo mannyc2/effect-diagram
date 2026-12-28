@@ -1,5 +1,5 @@
 // A drag on a board, as a hand makes it. The kanban's Schema marks cards as a collection with an order and a ref to
-// their column, so the moves follow: into any column, to any place in it. The page keeps a drop by answering
+// their column, so the moves follow: into any column, and to any place in its own. The page keeps a drop by answering
 // `accept`; here it keeps every drop and writes down what it was asked.
 import * as Board from "effect-diagram/Board"
 import * as Testing from "effect-diagram/testing"

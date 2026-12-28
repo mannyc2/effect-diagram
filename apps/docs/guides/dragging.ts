@@ -25,7 +25,8 @@ export const guide: Guide = {
           "schema-what",
           "A board is a drawing whose parts move. Which parts, and where to, comes from the type's Schema: a " +
             "kanban's cards are a collection with an order and a reference to their column, so a card can go into " +
-            "any column, at any place in it. The page keeps a drop by answering `accept`; this one keeps every drop."
+            "any column, and to any place in its own. In another column it lands where the list of cards puts it. The " +
+            "page keeps a drop by answering `accept`; this one keeps every drop."
         ),
         shows("kanban", "drag-kanban-cards"),
         section("accept", "Check a drop before it lands"),

@@ -42,10 +42,6 @@ const said = (code: Problem.Problem["code"], message: string): Problem.Problem =
   message
 })
 
-/** The problems inside a failed Mermaid read, or one problem saying why the text did not read. */
-const failed = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
-  "problems" in e.reason ? e.reason.problems : [said("syntax", e.message)]
-
 /** JSON text to a value, failing as a Result rather than throwing. */
 const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 
@@ -152,7 +148,7 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
   const read = (format: Format, text: string, key?: Key): Outcome => {
     if (format === "mermaid") {
       const r = Mermaid.read(all)(text)
-      if (Result.isFailure(r)) return Result.fail(failed(r.failure))
+      if (Result.isFailure(r)) return Result.fail(r.failure.problems)
       const found = keyOf(r.success.type)
       if (found === undefined) return Result.fail([said("unsupported", `no docs page draws ${r.success.type}`)])
       return Result.succeed({

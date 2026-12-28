@@ -74,6 +74,21 @@ const STOP = /*#__PURE__*/ new Set([
   "also", "only", "more", "most", "other", "some", "any", "but", "about", "each"
 ])
 
+/** What a word and its plural share: `date` and `dates`, `box` and `boxes`, `category` and `categories`. */
+const stem = (word: string): string => String.replace(String.replace(word, /ies$/, "y"), /(?:(?<!s)s|es|e)$/, "")
+
+/** The words of a text that say what it's about, by their stems. */
+const wordsOf = (text: string): ReadonlySet<string> =>
+  new Set(
+    Array.map(
+      Array.filter(
+        Option.getOrElse(String.match(String.toLowerCase(text), /[a-z][a-z0-9]+/g), (): ReadonlyArray<string> => []),
+        (word) => !STOP.has(word)
+      ),
+      stem
+    )
+  )
+
 export const guide = /*#__PURE__*/ verb({
   verb: "guide",
   description:
@@ -107,21 +122,17 @@ export const guide = /*#__PURE__*/ verb({
       })
     }
     if (params.need === undefined) return { _tag: "Types", types, advice }
-    const words = (s: string) =>
-      new Set(
-        Array.filter(
-          Option.getOrElse(String.match(String.toLowerCase(s), /[a-z][a-z0-9]+/g), (): ReadonlyArray<string> => []),
-          (w) => !STOP.has(w)
-        )
-      )
     const df = new Map<string, number>()
-    for (const t of types) for (const w of words(t.use)) df.set(w, (df.get(w) ?? 0) + 1)
+    for (const t of types) for (const w of wordsOf(t.use)) df.set(w, (df.get(w) ?? 0) + 1)
     const idf = (w: string) => Math.log((types.length + 1) / (df.get(w) ?? 1))
-    const need = words(params.need)
-    const sum = (ws: ReadonlySet<string>) => Array.reduce([...ws], 0, (s, w) => s + (need.has(w) ? idf(w) : 0))
-    const score = (t: (typeof types)[number]) =>
-      sum(words(t.use)) - sum(words(t.avoid)) +
-      (need.has(String.toLowerCase(t.type)) ? 3 * Math.log(types.length + 1) : 0)
+    const need = wordsOf(params.need)
+    // A word both sentences have, as gantt's `dates`, is what the type is for.
+    const score = (t: (typeof types)[number]) => {
+      const use = wordsOf(t.use)
+      const avoid = wordsOf(t.avoid)
+      const named = need.has(stem(String.toLowerCase(t.type))) ? 3 * Math.log(types.length + 1) : 0
+      return Array.reduce([...need], named, (s, w) => s + (use.has(w) ? idf(w) : avoid.has(w) ? -idf(w) : 0))
+    }
     const ranked = Array.filter(Array.map(types, (t) => ({ t, s: score(t) })), (x) => x.s > 0).sort((a, b) => b.s - a.s)
     const best = ranked[0]?.t
     return best === undefined

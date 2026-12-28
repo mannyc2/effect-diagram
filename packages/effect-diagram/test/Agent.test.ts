@@ -100,6 +100,18 @@ layer(live)("Agent", (it) => {
       expect(isTypes(c4) && c4.types[0]?.type).toBe("c4")
       const glue = yield* Agent.guide({ need: "the and with that from to be or" })
       expect(glue.advice).toMatch(/^No type fits/)
+      // One date or many, and a word that the type's other sentence has too.
+      for (
+        const [need, type] of [
+          ["a plan with a date for each task", "gantt"],
+          ["project plan with dates", "gantt"],
+          ["share of a budget", "pie"],
+          ["the steps of a refund", "flowchart"]
+        ] as const
+      ) {
+        const found = yield* Agent.guide({ need })
+        expect([need, isTypes(found) && found.types[0]?.type]).toEqual([need, type])
+      }
     }).pipe(Effect.provide(Types.layer)))
 
   it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>

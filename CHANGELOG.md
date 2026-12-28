@@ -67,6 +67,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, as in
   `: ; B`, in agent flow, architecture, C4, class, ER, event model, flowchart, git graph, Ishikawa, journey, mind map,
   requirement, state, swimlane, use case and xy chart.
+- A value that its field refuses is told what the field takes: `Expected a number from 0`, for
+  `Expected a valid value`.
 - A graph type's line to a part that is not there is reported with that part's id, and a block diagram's at the end of
   the edge (`/edges/a->x/to`), as in the other graph types.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,

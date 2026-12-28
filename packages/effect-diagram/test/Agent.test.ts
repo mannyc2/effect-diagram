@@ -135,7 +135,7 @@ layer(live)("Agent", (it) => {
       const refused = {
         "quadrantChart\n  title Reach\n  Campaign A: [1.5, 0.6]\n": "or a point (a name, then [x, y] from 0 to 1)",
         "gitGraph\n  commit\n  branch a\n  branch a\n": "branch a exists already",
-        "pie\n  \"Dogs\" : -1\n": "Expected a valid value",
+        "pie\n  \"Dogs\" : -1\n": "Expected a number from 0",
         "timeline\n  title History\n  : an event\n": "events need a period before them"
       }
       for (const [text, says] of Record.toEntries(refused)) {

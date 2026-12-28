@@ -258,6 +258,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored,
   under less motion too.
+- What leaves a picture fades where it was drawn, in front of what it covered. It went under all that stays on the first
+  frame, so a card taken off an opaque ground, or out of a kanban column, was gone at once.
 - Under less motion a mark that stays in its place took its group's new opacity, clip, effect or blend on the first
   frame. It cross-fades.
 - `Transition.reduced` dropped the transition's `contrast`, so a text could pass through the colour of what it stands on.

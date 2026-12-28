@@ -503,6 +503,22 @@ describe("Transition: what cannot be blended", () => {
 })
 
 describe("Transition: names, groups and the reduced form", () => {
+  it("fades a mark that leaves where it was drawn: in front of what it covered, and under what covered it", () => {
+    const marks = (...ids: ReadonlyArray<string>) => scene(Array.map(ids, (id) => rect(id)))
+    const order = (from: Scene.Scene, to: Scene.Scene) => {
+      const tr = Transition.between(from, to, linear)
+      return Array.map(
+        [tr, Transition.reduced(tr)],
+        (way) => Array.map(way.sample(50).marks, (m) => (m.paint?.opacity === undefined ? m.id : `${m.id} fading`))
+      )
+    }
+    const covered = ["ground", "card fading", "lid"]
+    expect(order(marks("ground", "card", "lid"), marks("ground", "lid"))).toEqual([covered, covered])
+    // Under all that stay when nothing that stays was under it, and over what now stands where it stood.
+    const first = ["back fading", "ground", "card fading", "tag fading", "new fading", "lid"]
+    expect(order(marks("back", "ground", "card", "tag", "lid"), marks("ground", "new", "lid"))).toEqual([first, first])
+  })
+
   describe("when both scenes give one name to different things", () => {
     const gradient = (angle: number, first: string, last: string) => ({
       _tag: "LinearGradient" as const,

@@ -159,7 +159,7 @@ const groupedAlike = (from: Scene.Scene, to: Scene.Scene) => {
 const MOVES = ["opacity", "pose", "transform"] as const
 
 /**
- * The earlier scene and what leaves it, in its groups as they were: each the later scene has otherwise is kept for it
+ * The earlier scene, with what leaves it in its groups as they were: each the later scene has otherwise is kept for it
  * under a name no group has (`g~1`). In the full form that is otherwise than a transition moves (`MOVES`), so a mark
  * goes with its group, and is not cut to a clip that only the later has. The reduced form (`soft`) moves none: it keeps
  * each for what leaves, and draws no other of the earlier's that the later has too.
@@ -169,9 +169,9 @@ const groupsKept = (
   to: Scene.Scene,
   leaving: ReadonlyArray<Scene.Mark>,
   soft: boolean
-): { readonly earlier: Scene.Scene; readonly left: ReadonlyArray<Scene.Mark> } => {
+): Scene.Scene => {
   const { groups = [] } = from
-  if (groups.length === 0) return { earlier: from, left: leaving }
+  if (groups.length === 0) return from
   const chain = chainIn(from)
   const theirs = new Map(Array.map(to.groups ?? [], (g) => [g.id, g] as const))
   const told = (g: Scene.Group) => (soft ? g : Struct.omit(g, MOVES))
@@ -193,12 +193,32 @@ const groupsKept = (
     return id === undefined ? [] : [{ ...g, id, parent: named(g.parent) }]
   })
   const own = new Map(Array.map(leaving, (m) => [m, { ...m, group: named(m.group) }] as const))
-  const ownOf = (m: Scene.Mark): Scene.Mark => own.get(m) ?? m
   const drawn = soft ? Array.filter(groups, (g) => !theirs.has(g.id)) : groups
-  return {
-    earlier: { ...from, groups: [...drawn, ...kept], marks: Array.map(from.marks, ownOf) },
-    left: Array.map(leaving, ownOf)
+  return { ...from, groups: [...drawn, ...kept], marks: Array.map(from.marks, (m) => own.get(m) ?? m) }
+}
+
+/**
+ * What a transition draws, in order, each with the mark it is in either scene: the later's marks as it has them, and one
+ * that leaves right over the one it was drawn after, so that it fades where it was, in front of what it covered.
+ */
+const inOrder = (
+  earlier: Scene.Scene,
+  pairs: ReadonlyArray<readonly [Scene.Mark, ReadonlyArray<Scene.Mark>]>
+): ReadonlyArray<ReadonlyArray<Held>> => {
+  const places = new Map(Array.flatMap(pairs, ([, of], i) => Array.map(of, (a) => [a, i + 1] as const)))
+  const leaves = Array.makeBy(pairs.length + 1, (): Array<ReadonlyArray<Held>> => [])
+  let under = 0
+  for (const m of earlier.marks) {
+    const place = places.get(m)
+    if (place === undefined) leaves[under]?.push([[m, 0]])
+    else under = place
   }
+  const kept = Array.map(
+    pairs,
+    ([m, of]): ReadonlyArray<ReadonlyArray<Held>> =>
+      of.length === 0 ? [[[m, 1]]] : Array.map(of, (a) => [[a, 0], [m, 1]])
+  )
+  return Array.flatMap(leaves, (over, i) => [...(kept[i - 1] ?? []), ...over])
 }
 
 /** The earlier scene, each gradient and effect the later has otherwise under a name of its own (`~from`). */
@@ -269,19 +289,11 @@ const sampleOf = (
   const apart = apartFrom(from, to)
   const grouped = soft ? groupedAlike(from, to) : undefined
   const { leaving, matched, sources } = pair(apart.marks, to.marks, plan, grouped, watched)
-  const { earlier, left } = groupsKept(apart, to, leaving, soft)
+  const earlier = groupsKept(apart, to, leaving, soft)
   const pairs = Array.zip(to.marks, sources)
   const entering = Array.flatMap(pairs, ([m, of]) => (of.length === 0 ? [m] : []))
-  const keys = [
-    ...Array.map(left, (m): ReadonlyArray<Held> => [[m, 0]]),
-    ...Array.flatMap(
-      pairs,
-      ([m, of]): ReadonlyArray<ReadonlyArray<Held>> =>
-        of.length === 0 ? [[[m, 1]]] : Array.map(of, (a) => [[a, 0], [m, 1]])
-    )
-  ]
   const reading = { anchor, resample, guarded: contrast !== undefined, settled: true }
-  const lineup = lineUp([earlier, to], keys, [1, 0], [1, 0], reading)
+  const lineup = lineUp([earlier, to], inOrder(earlier, pairs), [1, 0], [1, 0], reading)
   const enterAt = entry(entering, plan)
   if (watched !== undefined && (watched.mask & Observe.WIDE) !== 0) {
     const fields = {

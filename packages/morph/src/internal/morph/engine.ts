@@ -80,7 +80,8 @@ const fadedPaint = (
 }
 
 /** The weights of `states` at a frame, a curve past its end taking none under 0. */
-const heldBy = (states: ReadonlyArray<number>, { ws }: Frame) => Array.map(states, (i) => Math.max(0, ws[i] ?? 0))
+export const heldBy = (states: ReadonlyArray<number>, { ws }: Pick<Frame, "ws">): ReadonlyArray<number> =>
+  Array.map(states, (i) => Math.max(0, ws[i] ?? 0))
 
 /** The options a key's marks are read by; every other is read by the frame. */
 export interface Shaping {
@@ -306,19 +307,15 @@ const hasEnds = (m: Mark, marks: ReadonlyArray<Mark>): boolean =>
   (m.paint?.head !== undefined || m.paint?.tail !== undefined ||
     Array.some(marks, ({ id }) => String.startsWith(id, m.id) && AT_END.test(String.slice(id, m.id.length))))
 
-/**
- * `m` with its lines run to meet the anchor's, where it is another line than that (`oneLine`) and neither is `fixed`.
- * One line keeps its direction in every state, however it turns.
- */
-const asRunBy = (a: Mark, m: Shape, fixed: () => boolean): Shape =>
-  !Scene.isPath(a) || !Scene.isPath(m) || oneLine(a, m) || fixed()
-    ? m
-    : { ...m, outline: turnedTo(a.outline, m.outline) }
+/** `m` with its lines run to meet the anchor's, where both are paths. */
+const asRunBy = (a: Mark, m: Shape): Shape =>
+  Scene.isPath(a) && Scene.isPath(m) ? { ...m, outline: turnedTo(a.outline, m.outline) } : m
 
 /**
  * Shapes of different kinds or counts as paths of one outline, each fitted to the anchor's, none where they cannot be;
- * the marks as they are otherwise. `drawnIn` is the state each is in. A blend turns no line that has a head or a tail
- * (`hasEnds`); a transition turns each, and brings one line to as many points without turning it.
+ * the marks as they are otherwise. `drawnIn` is the state each is in. One line keeps its direction in every state,
+ * however it turns, and one that becomes another line is run to meet it: a blend leaves it where either has a head or a
+ * tail (`hasEnds`), a transition does not.
  */
 const shaped = (
   held: ReadonlyArray<Mark>,
@@ -329,13 +326,13 @@ const shaped = (
   const first = held[0]
   if (first === undefined || held.length < 2 || !Array.every(held, Scene.isShape)) return held
   const lead = held[anchor] ?? first
-  const ended = (j: number) => hasEnds(held[j] ?? lead, states[drawnIn[j] ?? -1]?.marks ?? [])
-  const marks = Array.map(held, (m, j) => asRunBy(lead, m, () => !options.settled && (ended(anchor) || ended(j))))
+  const ended = (j: number) => !options.settled && hasEnds(held[j] ?? lead, states[drawnIn[j] ?? -1]?.marks ?? [])
+  const keeps = Array.map(held, (m, j) => oneLine(lead, m) || ended(anchor) || ended(j))
+  const marks = Array.map(held, (m, j) => (keeps[j] === true ? m : asRunBy(lead, m)))
   const alike = Array.every(marks, (m) => Predicate.isTagged(m, first._tag)) &&
     (!Scene.isPath(first) || Array.every(marks, (m) => Scene.isPath(m) && sameCounts(m.outline, first.outline))) &&
     inOrder(marks, anchor)
   if (alike) return marks
-  const keeps = Array.map(marks, (m) => options.settled && oneLine(lead, m))
   const outlines = alignMany(Array.map(marks, Scene.outline), anchor, options.resample, keeps)
   return outlines && Array.map(marks, (m, i) => ({
     ...identity(m),

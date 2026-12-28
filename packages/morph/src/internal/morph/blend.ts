@@ -29,6 +29,7 @@ import {
   frameOf,
   type FrameOptions,
   guardedAt,
+  heldBy,
   markAt,
   placeOf,
   type Shaping,
@@ -90,7 +91,10 @@ const groupSlots = (
   })
 }
 
-/** A group's transform, pose and opacity mixed across the states that draw it, by their weights. */
+/**
+ * A group's transform, pose and opacity mixed across the states that draw it, by their weights. A curve past its end
+ * moves the group on, and draws no more of it than that end does, as of a mark.
+ */
 const mixedGroup = (
   { fades, groups: [first, ...others], held, states }: GroupSlot,
   ws: ReadonlyArray<number>,
@@ -98,7 +102,8 @@ const mixedGroup = (
 ): Scene.Group => {
   const weights = Array.map(states, (i) => ws[i] ?? 0)
   if (others.length === 0 || !(Number.sumAll(weights) > 0)) return first
-  return { ...first, ...held?.(weights, options), ...(fades && { opacity: meanAt(fades, weights)[0] ?? 1 }) }
+  const opacity = fades && (meanAt(fades, heldBy(states, { ws }))[0] ?? 1)
+  return { ...first, ...held?.(weights, options), ...(opacity !== undefined && { opacity }) }
 }
 
 /** The options a blend reads, of two states or any number. */
@@ -344,7 +349,7 @@ export const frameAt = (
     }
   }
   // The canvas holds its size between the states: only what is drawn runs past a curve's end.
-  const [width = 0, height = 0] = meanAt(size, Array.map(live, (i) => Math.max(0, ws[i] ?? 0)))
+  const [width = 0, height = 0] = meanAt(size, heldBy(live, { ws }))
   const guarded = contrast === undefined ? marks : guard(marks, texts, contrast, frame.paints)
   return {
     ...top,

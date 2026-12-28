@@ -16,7 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { KNOB, knobAt, moveTo, pressAt, sample, type Slider, slider, TAG, taggedAt } from "./slider.ts"
+import { KNOB, knobAt, moveTo, pressAt, sample, type Slider, slider, stops, TAG, taggedAt } from "./slider.ts"
 
 /** Where a line's from-end is drawn along y = 50 (its to-end 100 px right of it), and a node it does not hold. */
 interface Line {
@@ -213,5 +213,23 @@ describe("Drag session: a floating part", () => {
           height: expect.closeTo(10, 6)
         }))
       )
+    }))
+
+  it.effect("leaves a mark of its own where it is, though it is named as a blend names a copy of the part", () =>
+    Effect.gen(function*() {
+      // Two marks of no part held with none: `knob~1` and the tag. The knob goes 10 px right and 20 px down.
+      const drawnAt = ({ value }: Slider): Scene.Scene => {
+        const scene = taggedAt({ value, tag: 200 })
+        const mark: Scene.Mark = { _tag: "Rect", id: `${KNOB}~1`, role: "node", x: 20, y: 80, width: 10, height: 10 }
+        return { ...scene, marks: [...scene.marks, mark] }
+      }
+      const target = slider({
+        spec: () => Drag.withFloating(stops()),
+        render: (state) => Effect.succeed(drawnAt(state))
+      })
+      const s = yield* Drag.start(target, { ...pressAt(50), scene: drawnAt({ value: 50 }) })
+      const { scene } = yield* moveTo(s, 60, 70, 1)
+      const at = Array.map(scene.marks, (mark) => [mark.id, Scene.bounds([mark]).x, Scene.bounds([mark]).y])
+      expect(at).toEqual([[TAG, 195, 15], [`${KNOB}~1`, 20, 80], [KNOB, 55, 65]])
     }))
 })

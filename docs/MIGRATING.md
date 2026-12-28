@@ -435,9 +435,9 @@ and the last frame are as they were. What is between looks different here:
 | A group's transform or opacity, in a transition                                        | Is at its end from the first frame                                  | Moves and fades                                              |
 | A mark that leaves a group that moves                                                  | Stays where it was                                                  | Goes with its group while it fades                           |
 | A fill or a stroke that appears, or goes, in a transition                              | Two copies cross-fade, and the rest of the mark turns pale half way | Fades on the one mark                                        |
-| A line whose two ends change places, in a transition                                   | Its ends are matched by nearness, so it comes off its parts         | Keeps its direction                                          |
+| A line whose ends change places, in a transition, or a blend with more or fewer bends  | Its ends are matched by nearness, so it comes off its parts         | Keeps its direction                                          |
 | A line with no head or tail that becomes another one (by `match`), in a blend          | Keeps its direction, and can shrink to a point                      | Is run the way round that moves it least, as in a transition |
-| A mark whose group moved, under less motion                                            | Is at its new place at once                                         | Cross-fades                                                  |
+| A mark whose group moved or is drawn otherwise (a clip, an opacity), under less motion | Is as the group is at once                                          | Cross-fades                                                  |
 | A blend's canvas, past a curve's end                                                   | Runs past its size as the marks do                                  | Stops at its size                                            |
 
 - **Two marks that cross-fade in a blend** are both drawn in the colours the two mix to, or each in its own where one is

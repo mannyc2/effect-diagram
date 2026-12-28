@@ -3,19 +3,18 @@
  * else the members' marks mixed), a floating part on the pointer as it was pressed, what a drop there does and the
  * match's id. Also where the keyboard goes next, as a snapshot a session reads without the actor. Plain.
  */
-import * as Morph from "@effect-diagram/morph/Morph"
 import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Iterable from "effect/Iterable"
 import * as Option from "effect/Option"
 import { onSegment } from "./between.ts"
+import { blendOf, drawing, withMarks } from "./copies.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
 import { missedAt, snappedOf } from "./glide.ts"
 import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
 import {
   type Active,
-  copiedId,
   type Display,
   grabIn,
   heldAt,
@@ -72,21 +71,11 @@ const movedBy = (scene: Scene.Scene, mk: Mark, d: Point): Mark => {
   return own === undefined ? mk : Scene.move(mk, own)
 }
 
-/**
- * Which of a scene's marks draw one of some parts: those of that part, and the copies a blend made of them, which draw
- * no part of their own (`copiedId`).
- */
-const drawing = (scene: Scene.Scene, parts: ReadonlyArray<string>): (mk: Mark) => boolean => {
-  const own = (mk: Mark) => mk.part !== undefined && parts.includes(mk.part)
-  const ids = new Set(Array.map(Array.filter(scene.marks, own), (mk) => mk.id))
-  return (mk) => own(mk) || (mk.part === undefined && ids.has(copiedId(mk.id)))
-}
-
 /** Moves some parts' marks (their labels and heads too) so each is drawn a delta further on (`movedBy`). */
 const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene => {
   if ((d.x === 0 && d.y === 0) || parts.length === 0) return scene
   const draws = drawing(scene, parts)
-  return { ...scene, marks: Array.map(scene.marks, (mk) => (draws(mk) ? movedBy(scene, mk, d) : mk)) }
+  return withMarks(scene, Array.map(scene.marks, (mk) => (draws(mk) ? movedBy(scene, mk, d) : mk)))
 }
 
 /**
@@ -101,7 +90,7 @@ const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene 
   for (const mk of scene.marks) (draws(mk) ? over : marks).push(mk)
   if (over.length === 0) return scene
   for (const mk of over) marks.push(mk)
-  return { ...scene, marks }
+  return withMarks(scene, marks)
 }
 
 /**
@@ -111,7 +100,7 @@ const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene 
 export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): Scene.Scene | undefined => {
   const heaviest = heaviestOf(weights)
   if (heaviest === undefined || weights.length === 1) return heaviest?.[0]
-  return Morph.blend(Array.map(weights, ([s]) => s), Array.map(weights, ([, w]) => w), { match: "id" })
+  return blendOf(Array.map(weights, ([s]) => s), Array.map(weights, ([, w]) => w))
 }
 
 /** A leaf's or a vary's newest render. */
@@ -267,7 +256,7 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const follows = Array.union(d.from.follows, placed.follows)
   return {
     ...placed,
-    scene: d.fade <= 0 ? from : overAll(Morph.between(from, placed.scene, d.fade, { match: "id" }), follows),
+    scene: d.fade <= 0 ? from : overAll(blendOf([from, placed.scene], [1 - d.fade, d.fade]), follows),
     follows,
     // Where the match places the held part no more, it stays where the scene faded from drew it.
     off: placed.held === undefined ? d.from.off : placed.off

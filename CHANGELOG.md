@@ -135,6 +135,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
   `pointerOf` and `refused`.
 - `Part.references`: every reference a document holds, with where it stands.
+- The feel laws `blend` and `jitter` let a mark that a blend cross-fades (another dash, head, effect, gradient, clip or
+  picture) fade as fast as that takes, as they let a text whose words change.
 
 ### Fixed
 
@@ -237,6 +239,11 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - In a transition a group's transform and opacity jumped to their end on the first frame, and `pinnedPoses` was ignored,
   under less motion too.
+- Under less motion a mark that stays in its place took its group's new opacity, clip, effect or blend on the first
+  frame. It cross-fades.
+- `Transition.reduced` dropped the transition's `contrast`, so a text could pass through the colour of what it stands on.
+- In a blend or a drag that gave a line more bends or fewer, a line whose ends changed places ran backwards, with its
+  head at its start until it landed. It keeps its direction.
 - `Morph.blend`, `blendInto` and `between` took `splits` and did nothing with it. A whole now turns into its pieces
   there, and they into it, as in a transition, among any number of drawings.
 - Where an edit from elsewhere changed the words of the part a drag holds, the old words faded out over the new ones.

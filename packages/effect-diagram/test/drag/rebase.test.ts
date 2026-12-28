@@ -273,6 +273,36 @@ describe("Drag session: what a rebase shows", () => {
       })))
     }))
 
+  it.effect("fades out a mark the edit takes away, though it is named as a blend names a copy of the held part", () =>
+    Effect.gen(function*() {
+      // A mark of no part, `knob~1`, is drawn beside the knob till the edit moves the tag to 275.
+      const namesake = `${KNOB}~1`
+      const besideAt = (state: Tagged): Scene.Scene => {
+        const scene = taggedAt(state)
+        const mark: Scene.Mark = { _tag: "Rect", id: namesake, role: "node", x: 20, y: 80, width: 10, height: 10 }
+        return state.tag === 275 ? scene : { ...scene, marks: [...scene.marks, mark] }
+      }
+      const target = tagged({ render: (state) => Effect.succeed(besideAt(state)) })
+      const s = yield* Drag.start(target, { ...pressed, scene: besideAt(pressed.state) })
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      yield* restAt(s, 150, 2)
+      yield* s.rebase(edited, besideAt(edited))
+      yield* s.awaitSettled
+      // It fades from 1 to 0 over the 150 ms the tag eases, as any mark an edit takes away: 16 / 150 less a tick.
+      const drawn = (p: Drag.Preview<Tagged>) =>
+        Array.flatMap(
+          p.scene.marks,
+          (mark) => (mark.id === namesake ? [Number.round(mark.paint?.opacity ?? 1, 6)] : [])
+        )
+      const faded = [drawn(yield* s.latest)]
+      for (let tick = 1; tick <= 10; tick++) {
+        yield* TestClock.adjust(16)
+        faded.push(drawn(yield* s.latest))
+      }
+      expect(faded).toEqual([...Array.map(Array.range(0, 9), (tick) => [Number.round(1 - (16 * tick) / 150, 6)]), []])
+    }))
+
   it.effect("keeps a between's blend on screen till its members' fresh renders carry it, never the edit's scene", () =>
     Effect.gen(function*() {
       // The slider between its stops; a render drawn from the edit's scene (the knob at 250) waits on the gate.

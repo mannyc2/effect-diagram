@@ -2,6 +2,7 @@
  * A transition is a blend of two drawings: what both draw of a change neither mixes, of groups that move, of lines,
  * palettes, pinned poses and names. Before 4.0 each of these differed between the two, or was lost in one of them.
  */
+import * as Curve from "@effect-diagram/morph/Curve"
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -9,7 +10,23 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Record from "effect/Record"
-import { groupOf, image, isPath, isRect, isText, markOf, poly, rect, round6, scene, text, turnDeg } from "./fixtures.ts"
+import {
+  contrastCard,
+  groupOf,
+  image,
+  isPath,
+  isRect,
+  isText,
+  markOf,
+  poly,
+  rect,
+  resolveRgb,
+  round6,
+  scene,
+  text,
+  turnDeg,
+  wcagContrast
+} from "./fixtures.ts"
 
 const linear = { duration: 100, curve: "linear" } as const
 
@@ -82,6 +99,17 @@ describe("a group that moves and fades", () => {
   it("goes by the weights, in a transition as in a blend", () => {
     for (const frame of Record.values(both(held(0, 1), held(80, 0.5), 0.25))) {
       expect(frame.groups).toEqual([{ id: "g", transform: [1, 0, 0, 1, 20, 0], opacity: 0.875 }])
+    }
+  })
+
+  it("goes on where a curve runs past an end, and is drawn no more than that end draws it", () => {
+    // Half as far again past either end: 120 and -40 px, at the end's own opacity.
+    for (const [share, x, opacity] of [[1.5, 120, 0.5], [-0.5, -40, 1]] as const) {
+      const curve = Curve.custom(() => share)
+      const past = Transition.between(held(0, 1), held(80, 0.5), { duration: 100, curve }).sample(50)
+      for (const frame of [past, Morph.between(held(0, 1), held(80, 0.5), share)]) {
+        expect(frame.groups).toEqual([{ id: "g", transform: [1, 0, 0, 1, x, 0], opacity }])
+      }
     }
   })
 
@@ -158,10 +186,42 @@ describe("a transition for less motion", () => {
     expect(Array.map(marks, (m) => m.paint?.opacity)).toEqual([0.5, 0.5])
   })
 
+  const looks: ReadonlyArray<readonly [string, Partial<Scene.Group>]> = [
+    ["another opacity", { opacity: 0.2 }],
+    ["a clip", { clip: { _tag: "Rect", x: 0, y: 0, width: 10, height: 10 } }],
+    ["an effect", { effect: "soft" }],
+    ["a blend", { blend: "multiply" }]
+  ]
+  for (const [name, look] of looks) {
+    it(`cross-fades a mark that stays where its group gets ${name}, or loses it`, () => {
+      const plain = inGroup("g")
+      const other = scene([box({ group: "g" })], { groups: [{ id: "g", ...look }] })
+      const quarter = (from: Scene.Scene, to: Scene.Scene) => {
+        const frame = Transition.reduced(Transition.between(from, to, linear)).sample(25)
+        return Array.map(frame.marks, (m) => [groupOf(frame, m.group ?? ""), m.paint?.opacity])
+      }
+      expect(quarter(plain, other)).toEqual([[{ id: "g~1" }, 0.75], [{ id: "g", ...look }, 0.25]])
+      expect(quarter(other, plain)).toEqual([[{ id: "g~1", ...look }, 0.75], [{ id: "g" }, 0.25]])
+    })
+  }
+
   it("holds a pinned pose, on what fades out as on what fades in", () => {
     const pinnedPoses = new Map([["a", { x: 12 }]])
     const tr = Transition.between(scene([box()]), scene([box({ x: 60 })]), { ...linear, pinnedPoses })
     expect(Array.map(Transition.reduced(tr).sample(50).marks, (m) => m.pose)).toEqual([{ x: 12 }, { x: 12 }])
+  })
+
+  it("keeps a text legible, as the transition it is made from does", () => {
+    // Half way from black on white to white on black both are one grey, #636363: the guard alone tells them apart. Its
+    // search stops within a byte of 4.5, which is 0.06 there.
+    const tr = Transition.between(contrastCard("#ffffff", "#000000"), contrastCard("#000000", "#ffffff"), {
+      ...linear,
+      contrast: { min: 4.5, policy: "hold" }
+    })
+    const frame = Transition.reduced(tr).sample(50)
+    const read = (id: string) => resolveRgb(frame, markOf(frame, id)?.paint?.fill) ?? [0, 0, 0]
+    expect(read("card")).toEqual([0x63, 0x63, 0x63])
+    expect(wcagContrast(read("lbl"), read("card"))).toBeGreaterThan(4.44)
   })
 
   it("pairs as the transition it is made from does, and as a copy of one does, which keeps its length", () => {
@@ -190,8 +250,9 @@ describe("a line", () => {
     expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[25, 10], [25, 10]])
   })
 
-  it("keeps its direction in a transition that gives it another bend too", () => {
-    expect(startOf(both(from, line("e", [100, 40], [50, 60], [0, 40]), 0.25).transition)).toEqual([25, 10])
+  it("keeps its direction where it gets another bend too, in a blend as in a transition", () => {
+    const frames = both(from, line("e", [100, 40], [50, 60], [0, 40]), 0.25)
+    expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[25, 10], [25, 10]])
   })
 
   it("that becomes another line runs the way round that moves it least, in a blend too", () => {
@@ -214,11 +275,14 @@ describe("a line", () => {
       expect(markOf(mid, "e#head0")).toMatchObject({ x: 73, y: 8 })
     })
 
-    it("keeps the head its paint names at its end", () => {
+    it("keeps the head its paint names at its end, where it gets another bend too", () => {
       const headed = (s: Scene.Scene) =>
         scene(Array.map(s.marks, (m): Scene.Mark => ({ ...m, paint: { ...m.paint, head: "arrow" } })))
-      const mid = Morph.between(headed(from), headed(line("f", [100, 40], [0, 40])), 0.25, { match: "row" })
-      expect(endOf(mid)).toEqual([75, 10])
+      const ends = Array.map(
+        [line("f", [100, 40], [0, 40]), line("f", [100, 40], [50, 60], [0, 40])],
+        (to) => endOf(Morph.between(headed(from), headed(to), 0.25, { match: "row" }))
+      )
+      expect(ends).toEqual([[75, 10], [75, 10]])
     })
   })
 })

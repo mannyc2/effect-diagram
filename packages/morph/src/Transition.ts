@@ -122,25 +122,36 @@ const chainIn = ({ groups = [] }: Scene.Scene) => {
   }
 }
 
-/** What places a group, each default written out. */
-const placeOf = ({ parallax = 1, pose, space = "world", transform = Geometry.ID }: Scene.Group) => ({
-  parallax,
-  pose,
-  space,
-  transform
-})
-
-/** The place of a group that moves nothing. */
-const STILL = /*#__PURE__*/ placeOf({ id: "" })
-
-/** Whether the groups two marks are in, one of each scene, place them alike: by what they do, whatever their names. */
-const groupedAlike = (from: Scene.Scene, to: Scene.Scene) => {
-  const placesIn = (scene: Scene.Scene) => {
-    const chain = chainIn(scene)
-    return ({ group }: Scene.Mark) => Array.filter(Array.map(chain(group), placeOf), (at) => !Patch.same(at, STILL))
+/** What a group does to what is in it, where it goes and how it is drawn: each default written out. */
+const doesOf = (group: Scene.Group) => {
+  const { parallax = 1, space = "world", transform = Geometry.ID } = group
+  const { blend = "normal", effect = [], opacity = 1 } = group
+  return {
+    blend,
+    clip: group.clip,
+    effect: Array.ensure(effect),
+    opacity,
+    parallax,
+    pose: group.pose,
+    space,
+    transform
   }
-  const was = placesIn(from)
-  const now = placesIn(to)
+}
+
+/** What a group does that changes nothing. */
+const NOTHING = /*#__PURE__*/ doesOf({ id: "" })
+
+/**
+ * Whether the groups two marks are in, one of each scene, place and draw them alike: by what they do, whatever their
+ * names.
+ */
+const groupedAlike = (from: Scene.Scene, to: Scene.Scene) => {
+  const doneIn = (scene: Scene.Scene) => {
+    const chain = chainIn(scene)
+    return ({ group }: Scene.Mark) => Array.filter(Array.map(chain(group), doesOf), (at) => !Patch.same(at, NOTHING))
+  }
+  const was = doneIn(from)
+  const now = doneIn(to)
   return (a: Scene.Mark, b: Scene.Mark): boolean => Patch.same(was(a), now(b))
 }
 
@@ -341,10 +352,10 @@ export const between = (
 ): Transition => new TransitionImpl(sceneOf(from), sceneOf(to), options ?? {}, undefined, sink)
 
 /**
- * A transition's form for `prefers-reduced-motion`: marks that stay where they stood and draw alike stay, everything
- * else cross-fades evenly over `fade` (150 ms unless given, the whole transition when it is shorter), keeping how its
- * marks pair and the poses pinned in it. Its length is the transition's. Subject first, or piped. Given `sink`, how its
- * marks paired is told as it is built (`MATCH`, `WIDE`).
+ * A transition's form for `prefers-reduced-motion`: marks that stay where they stood and draw alike, in groups that do,
+ * stay, everything else cross-fades evenly over `fade` (150 ms unless given, the whole transition when it is shorter),
+ * keeping how its marks pair, the poses pinned in it and its texts' contrast. Its length is the transition's. Subject
+ * first, or piped. Given `sink`, how its marks paired is told as it is built (`MATCH`, `WIDE`).
  */
 export const reduced: {
   (options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): (self: Transition) => Transition
@@ -352,8 +363,8 @@ export const reduced: {
 } = /*#__PURE__*/ dual(
   (args) => isTransition(args[0]),
   (self: Transition, options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): Transition => {
-    const { match, pinnedPoses, splits }: TransitionOptions = isMade(self) ? self.options : {}
-    const kept = { match, pinnedPoses, splits, duration: self.durationMs }
+    const { contrast, match, pinnedPoses, splits }: TransitionOptions = isMade(self) ? self.options : {}
+    const kept = { contrast, match, pinnedPoses, splits, duration: self.durationMs }
     return new TransitionImpl(self.from, self.to, kept, msOf(options?.fade, FADE), sink)
   }
 )

@@ -23,7 +23,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A pin is held by every engine,** a line between a part and its own group is drawn, and a rule that is not kept is
   always said.
 - **A law that does not hold fails** with a `LawError`: `yield* Testing.laws(Type)` is the whole test. In 3.0 it gave
-  results to read.
+  results to read, as `ScriptTesting.laws` and `DragTesting.feel` still do.
 - **A board's view sends one message, `Said`.** A press, a move, a key, a wheel or a pinch goes from the page straight
   to the board, so Effect UI's log and a replay of it no longer hold them. `Board.makeRecorded` keeps what a board was
   told and showed.

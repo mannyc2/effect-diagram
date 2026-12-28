@@ -530,6 +530,9 @@ yield * Testing.laws(Parcel)
 `Testing.laws` runs every law and fails with all that do not hold, a reason each. `contrast` and `geometry` are plain
 functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
 
+The laws of an actor and of a drag, `ScriptTesting.laws` and `DragTesting.feel`, are not in `effect-diagram/testing` and do
+not fail: each still gives a list of results, so a test of them goes on reading `ok`.
+
 A run of `layoutHonest` or `reducedCuts` (both are in `Testing.laws`) that checked nothing fails, where it passed: no
 model drawn had two parts in one frame, or no edit changed the drawing. The message says so. With few `runs`, draw
 more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.

@@ -4,12 +4,12 @@
  * rasterizer, which is optional, render fails before it reads anything. A story's JSON (`Story.SpecSchema`) is filmed
  * entry by entry (spec 05 §2.4: a film verb takes a story).
  */
+import * as Agent from "@effect-diagram/agent/Agent"
+import * as Story from "@effect-diagram/core/Story"
+import type * as Frames from "@effect-diagram/render/Frames"
+import * as Video from "@effect-diagram/render/Video"
+import * as Flowchart from "@effect-diagram/types/types/flowchart"
 import { expect, layer } from "@effect/vitest"
-import * as Agent from "effect-diagram/Agent"
-import type * as Frames from "effect-diagram/Frames"
-import * as Story from "effect-diagram/Story"
-import * as Flowchart from "effect-diagram/types/flowchart"
-import * as Video from "effect-diagram/Video"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Data from "effect/Data"

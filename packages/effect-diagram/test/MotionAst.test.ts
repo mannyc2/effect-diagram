@@ -440,8 +440,8 @@ describe("Two animations of one mark", () => {
 
 describe("A frame at a time that is no number", () => {
   it("is the one a timeline starts with: what it reveals later is not seen", () => {
-    const reveal = Motion.reveal("a", { duration: 100, start: Position.at(100) })
-    const tl = Motion.empty.pipe(Motion.add(Motion.show(two)), Motion.add(reveal))
+    const reveal = Motion.add(Motion.reveal("a", { duration: 100 }), Position.at(100))
+    const tl = Motion.empty.pipe(Motion.add(Motion.show(two)), reveal)
     expect(Array.map(tl.sample(NaN).marks, (m) => m.id)).toEqual(["b"])
     expect(tl.sample(NaN)).toEqual(tl.sample(0))
   })

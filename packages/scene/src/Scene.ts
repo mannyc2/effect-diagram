@@ -342,8 +342,9 @@ export const parts: (
   Plain.parts
 
 /**
- * The box around some marks plus padding, as drawn: what a camera frames or a note points at. Each id names a mark, a
- * part, or a group (all it holds); with no ids, every mark. None (all zero, then padded) when nothing is named.
+ * The box around some marks plus padding, as drawn, each through its groups, its pose and the camera: what a camera
+ * frames or a note points at. Each id names a mark, a part, or a group (all it holds); with no ids, every mark. None
+ * (all zero, then padded) when nothing is named or drawn.
  */
 export const boundsOf: {
   (ids?: ReadonlyArray<string>, padding?: number): (self: Scene) => Box
@@ -574,13 +575,6 @@ export const isLine = (mark: Mark): mark is Path => isPath(mark) && Outlines.isO
  * scene. What to read a drawing's boxes, outlines and points from.
  */
 export const placed: (scene: Scene) => Scene = Space.placed
-
-/**
- * The box around everything a scene draws, as drawn: each mark through its groups and its pose, and the camera.
- * None (all zero) when it draws nothing. Where an actor is, for a camera to frame.
- * @stability unstable
- */
-export const extent = (scene: Scene): Box => Outlines.bounds(Space.placed(scene).marks)
 
 /** The scene with only the marks `keep` passes. */
 export const filter: {

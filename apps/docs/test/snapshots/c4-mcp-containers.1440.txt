@@ -42,7 +42,7 @@ boundaries/needs#label Text 38 557 start "What every verb needs,\nwhich the bin 
 elements/agent#label Text 113 81 middle "«person»\nAgent\nAn MCP host with effect-\ndiagram mcp as a server" widths=59.9 39.1 165.9 159.1 font=14/400 leading=20 "Geist ED" fill=textOnAccent
 elements/server#label Text 129 337 middle "«container»\nMCP server\n[Agent.mcpStdio]\nServes guide, check,\ndraw and edit; diff\nand moves on --verbs" widths=76.7 75.8 114.1 132.9 119.5 141.8 font=14/400 leading=20 "Geist ED" fill=text
 elements/verbs#label Text 464.2 347 middle "«container»\nVerbs\n[Agent.Verbs, an RpcGroup]\nTwo Schemas each; problems\nare data, never tool errors" widths=76.7 38.1 180.3 194.2 167.9 font=14/400 leading=20 "Geist ED" fill=text
-elements/types#label Text 794.3 357 middle "«container»\nTypes\n[Diagram.types]\nThe 33 types served" widths=76.7 38.7 103.5 132 font=14/400 leading=20 "Geist ED" fill=text
+elements/types#label Text 794.3 357 middle "«container»\nTypes\n[Diagram.Types]\nThe 33 types served" widths=76.7 38.7 105.7 132 font=14/400 leading=20 "Geist ED" fill=text
 elements/refs#label Text 158.5 680 middle "«container database»\nRefs\n[Agent.refs, in memory]\nDiagrams by ref; past 64,\nthe least recently used goes" widths=140.6 30.1 152.3 163 184.1 font=14/400 leading=20 "Geist ED" fill=text
 elements/text#label Text 500.2 648.5 middle "«container»\nText\n[Text.layerTables,\nlayerFontsBuiltin]\nMeasures words in the\nbuiltin face, embedded" widths=76.7 29.3 114.5 115.9 147.5 148.3 font=14/400 leading=20 "Geist ED" fill=text
 elements/png#label Text 796.8 668.5 middle "«container»\nPNG writer\n[Png.layerWasm]\nresvg in WASM" widths=76.7 71.6 110.7 98.6 font=14/400 leading=20 "Geist ED" fill=text

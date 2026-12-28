@@ -60,7 +60,7 @@ package cycle (`PAT-19`):
 | `start`                                                                                                                                                                                                                                           | `board`, `core`, `bench`                             | **Upgrade → `dual` + Polymorphic `R`**                              | Replaces double-curried `start(t)(m, ...)` and drops hardcoded `TextMetrics` from `R`.                                                                                                                                                                                                                                     |
 | `fixed`, `vary`, `dropTarget`, `closest`, `between`, `whenFar`, `switchToStateAndFollow`, `withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`, `withDropTransition`, `withBranchTransition`, `reach`, `transitions`, `mainMarks` | `board`, `types`, `testing`, `docs`                  | **Keep & Upgrade (Polymorphic `<S, A>`)**                           | `between`: convex hull + Delaunay/natural-neighbor evaluating `vary` children; `whenFar`: hysteresis `{ gapIn, gapOut }`; `closest`: `{ stickiness?, lockPast? }`; `withDropTransition`/`withBranchTransition`: Layer 2 `Transition.TransitionOptions`; `withChaining`: true frame stack; `during`: receives `Preview<A>`. |
 | `DragTesting` (`Case`, `Law`, `Result`, `feel`)                                                                                                                                                                                                   | `testing`, `effect-diagram`                          | **Upgrade (Black-Box, 18 Laws)**                                    | Zero `Started.memory` white-box reads; `Case<S>` uses `{ state: S, scene }`; runs all 18 black-box laws over `Preview` stream across any swapped `VarySolver` / engine (`PAT-20`).                                                                                                                                         |
-| _(new)_                                                                                                                                                                                                                                           | —                                                    | **Add**                                                             | `state`, `target` (`S4`), `custom` (open operator), `onDropModel`, `FeelConfig`, `Feel` (`Context.Reference`, screen px), `layerFeel`, `PointerSample`, `tolerance` (`1e-6`), `VaryProblem`, `VarySolver` (`Context.Service`), `layerLevenbergMarquardt`, `layerCobyla`, `isSpec`.                                         |
+| _(new)_                                                                                                                                                                                                                                           | —                                                    | **Add**                                                             | `state`, `target` (`S4`), `custom` (open operator), `FeelConfig`, `Feel` (`Context.Reference`, screen px), `layerFeel`, `PointerSample`, `tolerance` (`1e-6`), `VaryProblem`, `VarySolver` (`Context.Service`), `layerLevenbergMarquardt`, `layerCobyla`, `isSpec`.                                                        |
 
 ### 2.2 `@effect-diagram/board` (24 v1 exports: 13 `Board` + 9 `ui` + 2 `ui/testing`)
 
@@ -359,11 +359,6 @@ export const withSnapRadius: {
 export const onDrop: {
   <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A>
-}
-/** Only where actions are states: mapping states means nothing when a drop commits an `A`. */
-export const onDropModel: {
-  <S>(f: (next: S, prev: S) => S): (self: Spec<S, S>) => Spec<S, S>
-  <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S>
 }
 export const during: {
   <S, A>(f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): (self: Spec<S, A>) => Spec<S, A>

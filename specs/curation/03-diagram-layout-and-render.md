@@ -598,22 +598,6 @@ export declare namespace Story {
     readonly problems: ReadonlyArray<Problem.Problem>
     readonly audit: ReadonlyArray<Motion.Finding>
   }
-  /** The next beat as a change of one part (`diagram.at`'s optic) of the model the step before it holds. */
-  export const stepAt: {
-    <M, A>(
-      id: string,
-      optic: Optic.Optional<M, A>,
-      f: (a: A) => A,
-      options?: EntryOptions
-    ): <E>(self: Story<M, E>) => Story<M, E>
-    <M, E, A>(
-      self: Story<M, E>,
-      id: string,
-      optic: Optic.Optional<M, A>,
-      f: (a: A) => A,
-      options?: EntryOptions
-    ): Story<M, E>
-  }
   export const entry: {
     (id: string): <M, E>(self: Story<M, E>) => Option.Option<Entry<M>>
     <M, E>(self: Story<M, E>, id: string): Option.Option<Entry<M>>
@@ -1042,7 +1026,7 @@ stays a failure until it is built or the user strikes it.
 
 | Module          | Names                                                                                                                                                                                    | Why                                                                                       |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `core/Diagram`  | `AnyCodec`, `Choice`, `DragTarget`, `Drawable`, `Members`, `Served`, `Types`, `fields`, `isCodec`, `network`, `prefixes`, `scenes`, `typeOf`, `types`                                    | Named in the sheets outside the blocks                                                    |
+| `core/Diagram`  | `AnyCodec`, `Choice`, `DragTarget`, `Drawable`, `Members`, `Served`, `Types`, `fields`, `isCodec`, `network`, `prefixes`, `scenes`, `typeOf`                                             | Named in the sheets outside the blocks                                                    |
 | `core/Diagram`  | `DragTargetOptions`, `Generated`, `Gesture`, `Join`, `Motion`, `Moving`, `Override`, `Placeless`, `Played`, `Salvaged`, `SelectOptions`, `Unmarked`, `ValueAxis`, `isDrawable`, `moving` | In no sheet: as built (M0–M5), not reviewed                                               |
 | `core/Mermaid`  | `Read`, `Written`, `read`, `write`                                                                                                                                                       | Named in the sheets outside the blocks                                                    |
 | `layout/Elk`    | `capabilities`, `layerElkOrBuiltin`, `layerElkWorker`, `planElkThenBuiltin`                                                                                                              | Named in the sheets outside the blocks                                                    |

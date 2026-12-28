@@ -289,7 +289,10 @@ export const withSnapRadius: {
   <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A> => modified(self, { floating: true, snap: radiusPx })
 )
 
-/** Maps the action a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. */
+/**
+ * Maps the action a drop lands on (one more edit: a label, a tidy-up), from the state the drag started on; still checked
+ * when it lands.
+ */
 export const onDrop: {
   <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A>
@@ -298,12 +301,6 @@ export const onDrop: {
   <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A> =>
     modified(self, { onDrop: [(w, s) => ({ action: f(w.action, s) })] })
 )
-
-/** Maps the state a drop makes, from the state the drag started on, where a drag's actions are its states. */
-export const onDropModel: {
-  <S>(f: (next: S, prev: S) => S): (self: Spec<S, S>) => Spec<S, S>
-  <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S>
-} = /*#__PURE__*/ dual(2, <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S> => onDrop(self, f))
 
 /** Maps what the drag shows (a highlighted target, a measuring line), never what a drop does. */
 export const during: {

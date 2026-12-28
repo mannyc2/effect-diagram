@@ -14,7 +14,6 @@ import * as Array from "effect/Array"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Inspectable from "effect/Inspectable"
-import type * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
@@ -167,15 +166,6 @@ export const step = <M, E>(
   change: Change<M>,
   options?: EntryOptions
 ): Story<M, E> => inherited(self, lastStep(self), id, "step", change, options)
-
-/** The next step, a change of one part of the model the step before it holds. */
-export const stepAt = <M, E, A>(
-  self: Story<M, E>,
-  id: string,
-  optic: Optic.Optional<M, A>,
-  f: (a: A) => A,
-  options?: EntryOptions
-): Story<M, E> => step(self, id, optic.modify(f), options)
 
 /** An entry by id. */
 export const entry = <M, E>(self: Story<M, E>, id: string): Option.Option<Entry<M>> =>

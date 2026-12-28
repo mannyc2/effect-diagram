@@ -186,7 +186,10 @@ const sheetOf = (
   options: { readonly columns: number; readonly page: Page.Snapshot; readonly named: ReadonlyArray<Page.Box> }
 ): Scene.Scene => {
   const first = Array.headNonEmpty(scenes)
-  const shown = Array.filter([...Array.map(scenes, Scene.extent), ...options.named], (b) => b.width > 0 || b.height > 0)
+  const shown = Array.filter(
+    [...Array.map(scenes, (scene) => Scene.boundsOf(scene)), ...options.named],
+    (b) => b.width > 0 || b.height > 0
+  )
   const crop = Geometry.inflate(
     Geometry.union(shown) ??
       { x: MARGIN, y: MARGIN, width: first.width - 2 * MARGIN, height: first.height - 2 * MARGIN },

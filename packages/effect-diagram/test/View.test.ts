@@ -200,14 +200,14 @@ layer(Page.layerOf(page))("the camera", (it) => {
       // One view a landing, each settling `lag` after it: the actor where it landed, and the part it acts on next.
       for (const [i, span] of lead.spans.entries()) {
         const view = yield* camera.at(Duration.toMillis(span.end) + lag)
-        expect(View.shows(view, 0, frame, Scene.extent(yield* lead.scene(Duration.toMillis(span.end))))).toBe(true)
+        expect(View.shows(view, 0, frame, Scene.boundsOf(yield* lead.scene(Duration.toMillis(span.end))))).toBe(true)
         const next = lead.spans[i + 1]?.part
         if (next !== undefined) expect(View.shows(view, 0, frame, boxOf(next))).toBe(true)
       }
       // The first view, at the shot's time, shows the actor and the command box it hops to next.
       const first = yield* camera.at(500)
       expect(View.shows(first, 0, frame, boxOf("command"))).toBe(true)
-      expect(View.shows(first, 0, frame, Scene.extent(yield* lead.scene(500)))).toBe(true)
+      expect(View.shows(first, 0, frame, Scene.boundsOf(yield* lead.scene(500)))).toBe(true)
       // After the press on the copy icon, the view holds the play button the actor goes to next.
       const pressed = Option.getOrThrow(Array.findFirst(lead.spans, (s) => s.part === "copy"))
       const afterPress = yield* camera.at(Duration.toMillis(pressed.end) + lag)

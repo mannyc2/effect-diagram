@@ -209,6 +209,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   starts, and its own presets and `reveal` are found. Its words were looked for in the player's narration, and a preset
   only it knew was drawn as the default. One built a step at a time keeps its labels and its named groups, so the player
   tells them.
+- `Motion.audit` tells a word no narration says where a label or a group without a name starts on it, as
+  `timeline.problems` does; it told a step's and a named group's alone.
 - A player at its end plays back once its rate is negative; it stayed where it was.
 - A timeline sampled at `NaN` gives its first frame; it showed what steps still hold back. Turns spread by a curve that
   goes below 0 start with their group at the soonest, where they started before it.

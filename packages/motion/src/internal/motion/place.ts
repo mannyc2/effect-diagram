@@ -50,10 +50,18 @@ export interface Spot<out S = Step> extends Window {
   readonly options: TimelineOptions
 }
 
+/** A step that starts on a word nothing says, a label or a group too: where it is written, and when it starts instead. */
+interface Unsaid {
+  readonly path: string
+  readonly start: number
+  readonly message: string
+}
+
 /** Steps placed: each leaf and named group once, the labels, and what placing them found. */
 export interface Plan {
   readonly spots: ReadonlyArray<Spot>
   readonly labels: ReadonlyMap<string, number>
+  readonly unsaid: ReadonlyArray<Unsaid>
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
@@ -200,6 +208,7 @@ export const place = (steps: ReadonlyArray<Step>, options: TimelineOptions): Pla
   const shows: Array<{ readonly start: number; readonly scene: Scene.Scene }> = []
   const labels = new Map<string, number>()
   const problems: Array<Problem.Problem> = []
+  const unsaid: Array<Unsaid> = []
   let written: Written = { options, from: 0 }
   /** The next spot's id. */
   const idOf = (step: Step): string => `${spots.length}:${nameOf(step)}`
@@ -229,7 +238,9 @@ export const place = (steps: ReadonlyArray<Step>, options: TimelineOptions): Pla
         const { time, wrong } = Cues.find(written.options.narration ?? [], cue, Equivalence.String)
         const code = time === undefined ? "motion/unknown-cue" : "motion/ambiguous-cue"
         if (wrong !== undefined) say(code, wrong.message, wrong.expected)
-        return time === undefined ? prev.tail : written.from + time + finite(offset)
+        if (time !== undefined) return written.from + time + finite(offset)
+        if (wrong !== undefined) unsaid.push({ path, start: prev.tail, message: wrong.message })
+        return prev.tail
       }
     })
   }
@@ -280,5 +291,5 @@ export const place = (steps: ReadonlyArray<Step>, options: TimelineOptions): Pla
     return { start: origin, end, tail: waits === undefined ? prev.tail : end, label: false }
   }
   walk(steps, 0, undefined, "/steps")
-  return { spots, labels, problems: [...problems, ...overlaps(spots)] }
+  return { spots, labels, unsaid, problems: [...problems, ...overlaps(spots)] }
 }

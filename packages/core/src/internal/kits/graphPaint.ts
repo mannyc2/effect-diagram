@@ -229,12 +229,15 @@ export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
   const unmet = Array.filter(placed.unmet, (r) => r.pointer !== Layout.OWN)
   // A nudge moves nodes and line labels: a group it names stays where it is, said.
   const still = Array.filter(p.nudges, ({ keys }) => Array.some(p.groups, (g) => keys.includes(g.key)))
-  const layout = Array.dedupeWith([
+  const found = Array.dedupeWith([
     ...p.picked.problems,
     ...(placed.problems ?? []),
     ...Array.map(unmet, (r) => missed(r, `the engine could not meet a ${r._tag} rule`)),
     ...Array.map(still, ({ rule }) => missed(rule, "a nudge moves no group"))
   ], sameKind)
+  // A rule that is not honoured is said to be that alone, though what is made over the engine leaves it unmet as well.
+  const unhonored = new Set(Array.flatMap(found, ({ at, code }) => (code === "unhonored" ? [at] : [])))
+  const layout = Array.filter(found, ({ at, code }) => code !== "unmet" || !unhonored.has(at))
   const base = Scene.empty(width, bottom + margin)
   return {
     ...base,

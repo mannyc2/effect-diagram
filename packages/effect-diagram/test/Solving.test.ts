@@ -353,6 +353,29 @@ describe("Rules under a solver of one's own", () => {
       }
     }))
 
+  it.effect("a rule that is not honoured is said to be that alone, though a swimlane's lanes leave it unmet as well", () =>
+    Effect.gen(function*() {
+      // Parts of two lanes are never level across them, and a rule on lanes names no part of the flow.
+      const model: Swimlane.Model_ = {
+        nodes: [{ id: "a", group: "l1" }, { id: "b", group: "l2" }],
+        edges: [{ from: "a", to: "b" }],
+        groups: [{ id: "l1" }, { id: "l2" }],
+        layout: {
+          rules: [
+            { _tag: "Align", targets: ["a", "b"], axis: "across" },
+            { _tag: "Order", targets: ["l2", "l1"] }
+          ]
+        }
+      }
+      const under = (solver: Layer.Layer<Solver.Solver>) =>
+        Effect.map(
+          Diagram.draw(Swimlane.Swimlane, model, { width: 900 }).pipe(Effect.provide([Layers.headless, solver])),
+          (d) => missed(d.problems).sort()
+        )
+      expect(yield* under(Layout.layerBuiltins)).toEqual([["unmet", "/layout/rules/0"], ["unmet", "/layout/rules/1"]])
+      expect(yield* under(lining([]))).toEqual([["unhonored", "/layout/rules/0"], ["unhonored", "/layout/rules/1"]])
+    }))
+
   it.effect("a rule the author did not write is not said to be missed: the library's own, or one of the type's", () =>
     Effect.gen(function*() {
       // Eight classes side by side pass 390 px, so the form that stacks them is drawn, by two rules of the library.

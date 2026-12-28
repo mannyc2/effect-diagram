@@ -61,11 +61,14 @@ const answered = (honoured: Honoured, { rules }: Layout.Graph, placed: Layout.Pl
 }
 
 /**
- * The first part or line of a graph that an answer gives no place, or one that is no number: it would be drawn at the
- * drawing's corner, or not at all, without a word. An empty route is a line left out, which the drawing says.
+ * What an answer places by no number, and why it is none: the first part or line that has no place, or one that is no
+ * number; the first line whose route is no line; or the drawing, by its engine's name, where a side of it has no size or
+ * no end. It would be drawn at the drawing's corner, cut off, or not at all, without a word. An empty route is a line
+ * left out, which the drawing says.
  */
-const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed) => {
+const unplaced = ({ edges, groups, kind, nodes }: Solver.Request, placed: Layout.Placed) => {
   const at = (numbers: ArrayLike<number>, i: number) => globalThis.Number.isFinite(numbers[i])
+  const because = (detail: string) => Option.map(({ id }: { readonly id: string }) => ({ node: id, detail }))
   return pipe(
     Array.findFirst(nodes, (_, i) => !at(placed.x, i) || !at(placed.y, i)),
     Option.orElse(() =>
@@ -73,6 +76,21 @@ const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed)
     ),
     Option.orElse(() =>
       Array.findFirst(edges, (_, i) => Array.some(placed.routes[i] ?? [], (n) => !globalThis.Number.isFinite(n)))
+    ),
+    because("the solver gave it no place, or one that is no number"),
+    Option.orElse(() =>
+      pipe(
+        Array.findFirst(edges, (_, i) => {
+          const { length } = placed.routes[i] ?? []
+          return length > 0 && length % 6 !== 2
+        }),
+        because("its route is not where it starts, x and y, and then six numbers for each curve")
+      )
+    ),
+    Option.orElse(() =>
+      placed.width < Infinity && placed.height < Infinity
+        ? Option.none()
+        : Option.some({ node: kind, detail: "the solver gave the drawing no size, or one that is no number" })
     )
   )
 }
@@ -80,9 +98,9 @@ const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed)
 /**
  * An engine as a draw's drawing meets it. Under a `solver`, one of a built-in's name has its graphs placed by that
  * solver and the answer read as `answered` says, unless the solver would send the graph to the built-ins anyway or lose
- * its pins (`losesPins`): then the engine runs itself. An answer with a part it gives no place (`unplaced`) fails by that
- * part's name. An engine of any other name runs itself always. Each graph the solver or such an engine places is told to
- * `placed`, and timed as a span; a built-in's own run is part of the layout's.
+ * its pins (`losesPins`): then the engine runs itself. An answer that no picture can be drawn from (`unplaced`) fails by
+ * the name of what it does not place. An engine of any other name runs itself always. Each graph the solver or such an
+ * engine places is told to `placed`, and timed as a span; a built-in's own run is part of the layout's.
  */
 export const engineIn = (
   solver: Shape | undefined,
@@ -108,18 +126,10 @@ export const engineIn = (
           : Effect.flatMap(
             timed(() => solver.solve(request), placed, "solver"),
             (it) =>
-              Option.match(unplaced(graph, it), {
+              Option.match(unplaced(request, it), {
                 onNone: () => Effect.succeed(answered(honoured, graph, it)),
-                onSome: ({ id }) =>
-                  Effect.fail(
-                    new Solver.LayoutError({
-                      reason: "Unresolved",
-                      node: id,
-                      dimensions: [],
-                      owners: [],
-                      detail: "the solver gave it no place, or one that is no number"
-                    })
-                  )
+                onSome: (why) =>
+                  Effect.fail(new Solver.LayoutError({ reason: "Unresolved", dimensions: [], owners: [], ...why }))
               })
           )
       }

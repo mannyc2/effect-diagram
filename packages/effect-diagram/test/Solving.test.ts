@@ -273,44 +273,63 @@ const lining = (
 const missed = (problems: ReadonlyArray<{ readonly code: string; readonly at: string }>) =>
   Array.flatMap(problems, ({ at, code }) => (code === "unhonored" || code === "unmet" ? [[code, at]] : []))
 
-describe("A solver's answer that no picture can be drawn from", () => {
+describe("A solver's answer that is not whole", () => {
+  const model: Flowchart.Model_ = {
+    nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
+    edges: [{ from: "a", to: "b", label: "to b" }],
+    groups: [{ id: "g", label: "G" }]
+  }
+  type Spoil = (placed: Solver.Placed) => Partial<Solver.Placed>
+  /** The drawing under a solver that answers as the built-in engines do, with one field spoilt. */
+  const draw = (spoil: Spoil) =>
+    Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(Effect.provide([
+      Layers.headless,
+      Layer.effect(
+        Solver.Solver,
+        Effect.map(Effect.service(Solver.Solver), (inner) =>
+          Solver.Solver.of({
+            capabilities: inner.capabilities,
+            solve: (request) => Effect.map(inner.solve(request), (placed) => ({ ...placed, ...spoil(placed) }))
+          }))
+      ).pipe(Layer.provide(Layout.layerBuiltins))
+    ]))
+
   it.effect("fails the draw by the name of the part or line it gives no place, or a place that is no number", () =>
     Effect.gen(function*() {
-      const model: Flowchart.Model_ = {
-        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", group: "g" }],
-        edges: [{ from: "a", to: "b" }],
-        groups: [{ id: "g", label: "G" }]
-      }
-      /** The built-in engines' answer with one field spoilt. */
-      const spoiling = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
-        Layer.effect(
-          Solver.Solver,
-          Effect.map(Effect.service(Solver.Solver), (inner) =>
-            Solver.Solver.of({
-              capabilities: inner.capabilities,
-              solve: (request) => Effect.map(inner.solve(request), (placed) => ({ ...placed, ...spoil(placed) }))
-            }))
-        ).pipe(Layer.provide(Layout.layerBuiltins))
-      const draw = (spoil: (placed: Solver.Placed) => Partial<Solver.Placed>) =>
-        Diagram.draw(Flowchart.Flowchart, model, { width: 900 }).pipe(
-          Effect.provide([Layers.headless, spoiling(spoil)])
-        )
-      const spoils: ReadonlyArray<readonly [string, (placed: Solver.Placed) => Partial<Solver.Placed>]> = [
-        ["nodes/b", ({ x }) => ({ x: x.slice(0, 1) })],
-        ["nodes/a", ({ y }) => ({ y: y.map(() => NaN) })],
-        ["nodes/b", ({ x }) => ({ x: x.map((at, i) => (i === 1 ? Infinity : at)) })],
-        ["groups/g", ({ groups }) => ({ groups: groups.slice(0, 3) })],
-        ["edges/a->b", ({ routes }) => ({ routes: Array.map(routes, (r) => r.map(() => NaN)) })]
+      const place = "the solver gave it no place"
+      const size = "the solver gave the drawing no size"
+      const curves = "six numbers for each curve"
+      const spoils: ReadonlyArray<readonly [node: string, why: string, Spoil]> = [
+        ["nodes/b", place, ({ x }) => ({ x: x.slice(0, 1) })],
+        ["nodes/a", place, ({ y }) => ({ y: y.map(() => NaN) })],
+        ["nodes/b", place, ({ x }) => ({ x: x.map((at, i) => (i === 1 ? Infinity : at)) })],
+        ["groups/g", place, ({ groups }) => ({ groups: groups.slice(0, 3) })],
+        ["edges/a->b", place, ({ routes }) => ({ routes: Array.map(routes, (r) => r.map(() => NaN)) })],
+        // A line written as the two points it joins, one a number short, and one that says not where it starts.
+        ["edges/a->b", curves, () => ({ routes: [Float64Array.of(0, 0, 0, 40)] })],
+        ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(0, -1)) })],
+        ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(2)) })],
+        ["layered", size, () => ({ width: NaN })],
+        ["layered", size, () => ({ height: Infinity })]
       ]
-      for (const [node, spoil] of spoils) {
+      for (const [node, why, spoil] of spoils) {
         const error = yield* Effect.flip(draw(spoil))
         expect(error).toMatchObject({ _tag: "LayoutError", reason: "Unresolved", node })
-        expect(error.message).toContain("the solver gave it no place")
+        expect(error.message).toContain(why)
       }
       // Left as it is, the same answer draws; a line with an empty route is left out, and said to be.
       expect((yield* draw(() => ({}))).problems).toEqual([])
       const { problems } = yield* draw(() => ({ routes: [new Float64Array(0)] }))
       expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->b"]])
+    }))
+
+  it.effect("puts a label at its line when half its place is missing, as one that is given none", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw(() => ({ labels: undefined }))
+      expect(Array.some(scene.marks, (m) => m._tag === "Text" && m.part === "edges/a->b")).toBe(true)
+      for (const labels of [[40, NaN], [NaN, 40], [40], [Infinity, 40]]) {
+        expect((yield* draw(() => ({ labels: Float64Array.from(labels) }))).scene).toEqual(scene)
+      }
     }))
 })
 

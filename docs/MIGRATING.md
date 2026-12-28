@@ -296,6 +296,7 @@ What to know when you write one:
 - `x` and `y` are the middles of the nodes, where a `box` had its corner. `groups` has four numbers for each group: its
   corner, its width and its height. The solver above gives its groups no box.
 - A node or a group with no place, or one that is no number, fails the draw with a `LayoutError`, `Unresolved` at its id.
+  So does a route of another length than the next point says, and a `width` or a `height` that is no number.
 - A route of several stretches has six more numbers for each. One left empty is a line not drawn, and is said to be left out.
 - A label with no place of its own is `NaN`, twice, not 0: it is then put on its line. `labels` may be left out whole.
 - `honours` names the rules the solver keeps. A draw tells the author of each rule of theirs that is not in it, unless the

@@ -148,8 +148,8 @@ export const placeLabels = (p: Prepared, at: Placed, c: Canvas) => {
     const h = e.text.height + 4
     const boxes: Array<Box> = []
     const spot = (x: number, y: number) => boxes.push([x - w / 2, y - h / 2, w, h])
-    const own = at.labels[k * 2] ?? NaN
-    if (!globalThis.Number.isNaN(own)) spot(own, v(at.labels, k * 2 + 1))
+    const [lx, ly] = [at.labels[k * 2] ?? NaN, at.labels[k * 2 + 1] ?? NaN]
+    if (globalThis.Number.isFinite(lx + ly)) spot(lx, ly)
     const loop = e.from === e.to
     for (const t of loop ? [0.5] : [0.5, 0.35, 0.65, 0.2, 0.8]) {
       const [px, py] = along(r, t)

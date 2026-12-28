@@ -29,6 +29,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   `Layout.Graph` with a `kind` and its `spacing`, and `Solver.Placed` is `Layout.Placed`, for `LayoutRequest`, `LayoutNode`,
   `LayoutEdge`, `LayoutRule`, `PortSpec`, `PlacedNode` and `PlacedEdge`. `effect-diagram/Solver` is
   `@effect-diagram/layout/Solver` now. A draw still tells the author of each rule that the solver does not say it honours.
+  An answer with no place for a part, or with a place, a size or a line that is not whole, fails the draw by that part's
+  name.
   Drawings under ELK change.
 - `Svg.elements(scene)` is the drawing as a tree of SVG elements, for `Svg.describeMark`, `writeNode` and eight names
   beside them.

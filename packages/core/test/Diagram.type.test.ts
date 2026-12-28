@@ -54,7 +54,7 @@ describe("select is typed by the collection's element (D2, T4)", () => {
 describe("draw is a dual, never curried twice (D3)", () => {
   it("takes the diagram first or last", () => {
     const curried = () =>
-      // @ts-expect-error TS2345 D3: the v1 double-curried call
+      // @ts-expect-error TS2739 D3: the v1 double-curried call
       Diagram.draw(Toy)(example)
     expectTypeOf(Diagram.draw(Toy, example)).toEqualTypeOf(Toy.pipe(Diagram.draw(example)))
     expectTypeOf(Diagram.drawTotal(Toy, example)).toEqualTypeOf(Toy.pipe(Diagram.drawTotal(example)))

@@ -4,8 +4,8 @@
  * is cut short, out of place or smuggled past a marker is no size at all, never a small one. Each fixture is written
  * byte by byte from its format's specification; the sizes expected are the ones written into it.
  */
+import * as Assets from "@effect-diagram/render/Assets"
 import { describe, expect, it } from "@effect/vitest"
-import * as Assets from "effect-diagram/Assets"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 

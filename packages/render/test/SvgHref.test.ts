@@ -1,6 +1,6 @@
 /** What the SVG writer keeps out of an attribute: a number that is not finite, and an address that could run a script. */
+import * as Svg from "@effect-diagram/render/Svg"
 import { describe, expect, it } from "@effect/vitest"
-import * as Svg from "effect-diagram/Svg"
 import * as Option from "effect/Option"
 
 describe("Svg.num", () => {

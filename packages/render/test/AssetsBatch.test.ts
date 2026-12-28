@@ -2,22 +2,24 @@
  * What an `Assets` layer keeps and how it reads: a picture's size read once, sizes asked at once one read, a failure
  * never kept, and many pictures read in bounded batches, each read in its own caller's context.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
+import * as Assets from "@effect-diagram/render/Assets"
+import * as Svg from "@effect-diagram/render/Svg"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Assets from "effect-diagram/Assets"
-import * as Observe from "effect-diagram/Observe"
-import * as Scene from "effect-diagram/Scene"
-import * as Svg from "effect-diagram/Svg"
-import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Fiber from "effect/Fiber"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import { make, refuse } from "../../render/src/internal/render/assets.ts"
 
 /** A 1×1 PNG. */
 const DOT = Result.getOrThrow(
@@ -26,7 +28,29 @@ const DOT = Result.getOrThrow(
   )
 )
 
-const hrefs = (n: number) => Array.makeBy(n, (i) => `asset:${i}`)
+/** The address of a picture called `name`. */
+const at = (name: string | number) => `https://cdn.test/${name}`
+const hrefs = (n: number) => Array.makeBy(n, (i) => at(i))
+
+/** What `load` gives for an address: its bytes, or the status it is refused with. */
+type Load = (href: string) => Effect.Effect<Uint8Array | number>
+
+/** The web layer's service over a client that answers with `load`; it keeps `cacheCapacity` pictures. */
+const make = (load: Load, cacheCapacity?: number) => {
+  const client = HttpClient.make((request, url) =>
+    Effect.map(load(url.href), (answer) =>
+      HttpClientResponse.fromWeb(
+        request,
+        typeof answer === "number" ? new Response(null, { status: answer }) : new Response(new Uint8Array(answer))
+      ))
+  )
+  return Effect.map(
+    Layer.build(Assets.layerHttp({ allow: () => true, cacheCapacity })).pipe(
+      Effect.provideService(HttpClient.HttpClient, client)
+    ),
+    (context) => Context.get(context, Assets.Assets)
+  )
+}
 
 /** A reader that takes a few turns, counting its reads and how many ran at once. */
 const reader = () => {
@@ -58,9 +82,9 @@ describe("Assets.probe", () => {
       const { load, told } = reader()
       // One picture kept: reading `b` drops `a`'s bytes, and not its size.
       const assets = yield* make(load, 1)
-      expect(yield* assets.probe("asset:a")).toEqual({ width: 1, height: 1 })
-      yield* assets.resolve("asset:b")
-      expect(yield* assets.probe("asset:a")).toEqual({ width: 1, height: 1 })
+      expect(yield* assets.probe(at("a"))).toEqual({ width: 1, height: 1 })
+      yield* assets.resolve(at("b"))
+      expect(yield* assets.probe(at("a"))).toEqual({ width: 1, height: 1 })
       expect(told.reads).toBe(2)
     }))
 
@@ -77,10 +101,10 @@ describe("Assets.probe", () => {
           return DOT
         })
       )
-      const first = yield* Effect.forkChild(assets.probe("asset:a"))
+      const first = yield* Effect.forkChild(assets.probe(at("a")))
       yield* Deferred.await(asked)
       const rest = yield* Effect.forkChild(
-        Effect.forEach(Array.range(1, 10), () => assets.probe("asset:a"), { concurrency: 10 }),
+        Effect.forEach(Array.range(1, 10), () => assets.probe(at("a")), { concurrency: 10 }),
         { startImmediately: true }
       )
       yield* Fiber.interrupt(first)
@@ -92,12 +116,10 @@ describe("Assets.probe", () => {
   it.effect("tries again after a failure", () =>
     Effect.gen(function*() {
       const told = { reads: 0 }
-      const assets = yield* make((href) =>
-        Effect.suspend(() => (++told.reads === 1 ? Effect.fail(refuse(href, "offline")) : Effect.succeed(DOT)))
-      )
-      expect((yield* Effect.flip(assets.probe("asset:a"))).reason).toBe("offline")
-      expect(yield* assets.probe("asset:a")).toEqual({ width: 1, height: 1 })
-      yield* assets.probe("asset:a")
+      const assets = yield* make(() => Effect.sync(() => (++told.reads === 1 ? 404 : DOT)))
+      expect((yield* Effect.flip(assets.probe(at("a")))).reason).toBe("it answered 404")
+      expect(yield* assets.probe(at("a"))).toEqual({ width: 1, height: 1 })
+      yield* assets.probe(at("a"))
       expect(told.reads).toBe(2)
     }))
 
@@ -105,11 +127,11 @@ describe("Assets.probe", () => {
     Effect.gen(function*() {
       const r = yield* Observe.make({ mask: Observe.ALL, capacity: 256 })
       const assets = yield* make(() => Effect.succeed(DOT))
-      yield* Effect.andThen(assets.probe("asset:a"), assets.probe("asset:a")).pipe(Observe.withSink(r))
+      yield* Effect.andThen(assets.probe(at("a")), assets.probe(at("a"))).pipe(Observe.withSink(r))
       expect(cacheOf(r)).toEqual([
-        "render/probes miss asset:a",
-        "render/assets miss asset:a",
-        "render/probes hit asset:a"
+        `render/probes miss ${at("a")}`,
+        `render/assets miss ${at("a")}`,
+        `render/probes hit ${at("a")}`
       ])
     }))
 })
@@ -151,9 +173,9 @@ describe("Assets.resolve, for many pictures", () => {
   it.effect("answers each lookup as its read ends: one that fails or never ends holds up none beside it", () =>
     Effect.gen(function*() {
       const assets = yield* make((href) =>
-        href === "asset:0" ? Effect.never : href === "asset:1" ? Effect.fail(refuse(href, "gone")) : Effect.succeed(DOT)
+        href === at(0) ? Effect.never : href === at(1) ? Effect.succeed(404) : Effect.succeed(DOT)
       )
-      const stuck = yield* Effect.forkChild(assets.resolve("asset:0"), { startImmediately: true })
+      const stuck = yield* Effect.forkChild(assets.resolve(at(0)), { startImmediately: true })
       const rest = yield* Effect.forEach(hrefs(30).slice(1), (href) => Effect.result(assets.resolve(href)), {
         concurrency: 30
       })
@@ -174,9 +196,9 @@ describe("Assets.resolve, for many pictures", () => {
       )
       const r = yield* Observe.make({ mask: Observe.ALL, capacity: 256 })
       yield* Effect.all([
-        assets.resolve("asset:a").pipe(Observe.withSink(r)),
-        assets.resolve("asset:b")
+        assets.resolve(at("a")).pipe(Observe.withSink(r)),
+        assets.resolve(at("b"))
       ], { concurrency: 2 })
-      expect(heard).toEqual(["asset:a told", "asset:b none"])
+      expect(heard).toEqual([`${at("a")} told`, `${at("b")} none`])
     }))
 })

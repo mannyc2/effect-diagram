@@ -366,9 +366,18 @@ describe("Signal's constructors and combinators (spec 03 §3.4)", () => {
   })
 })
 
-describe("Positions and clips (spec 03 §3.5)", () => {
-  const windows = (tl: Motion.Timeline) => Array.map(Motion.windows(tl), (w) => [w.start, w.end])
+const windows = (tl: Motion.Timeline) => Array.map(Motion.windows(tl), (w) => [w.start, w.end])
 
+/** A clip on a cue, over words said at some times: where it starts, and what is told of it. */
+const cued = (words: ReadonlyArray<Motion.NarrationCue>) => (cue: Position.Cue) => {
+  const body = Motion.gen(function*(m) {
+    yield* m.onCue(cue, Motion.hold(50))
+  })
+  const tl = Motion.withNarration(body, words)
+  return { start: windows(tl)[0]?.[0], problems: tl.problems }
+}
+
+describe("Positions and clips (spec 03 §3.5)", () => {
   it("places a clip by each position of GSAP's grammar", () => {
     const tl = Motion.empty.pipe(
       // [0, 100], the first.
@@ -419,15 +428,7 @@ describe("Positions and clips (spec 03 §3.5)", () => {
       { line: "L02", word: "label", at: 2000 },
       { line: "L02", word: "service", at: "3 seconds" }
     ]
-    const on = (cue: Position.Cue) => {
-      const tl = Motion.withNarration(
-        Motion.gen(function*(m) {
-          yield* m.onCue(cue, Motion.hold(50))
-        }),
-        cues
-      )
-      return { start: windows(tl)[0]?.[0], problems: tl.problems }
-    }
+    const on = cued(cues)
     const word = "service"
     const clear: ReadonlyArray<readonly [Position.Cue, number]> = [
       ["label", 2000],
@@ -468,6 +469,20 @@ describe("Positions and clips (spec 03 §3.5)", () => {
     })
     expect(windows(Motion.fromSpec(spec(2)))).toEqual([[900, 950]])
     for (const nth of [0, 1.5]) expect(() => Motion.fromSpec(spec(nth))).toThrow(/nth/)
+  })
+
+  it("a cue counts a word's uses whatever their case, and a bare word is on the first in its own letters", () => {
+    const on = cued([{ word: "Order", at: 1000 }, { word: "order", at: 4000 }, { word: "order", at: 5000 }])
+    const clear: ReadonlyArray<readonly [Position.Cue, number]> = [
+      [{ word: "order", nth: 1 }, 1000],
+      [{ word: "Order", nth: 2 }, 4000],
+      [{ word: "order", nth: 3 }, 5000],
+      ["Order", 1000]
+    ]
+    for (const [cue, start] of clear) expect(on(cue)).toEqual({ start, problems: [] })
+    const lower = ["nth 2, at 4000 ms", "nth 3, at 5000 ms"]
+    expect(on("order")).toMatchObject({ start: 4000, problems: [{ expected: lower }] })
+    expect(on("ORDER")).toMatchObject({ start: 1000, problems: [{ expected: ["nth 1, at 1000 ms", ...lower] }] })
   })
 
   const played = (clip: Motion.Clip) =>

@@ -141,12 +141,16 @@ const unexpectedKey = (ast: SchemaAST.AST, name: string, parent: unknown, at: st
   })
 }
 
-/** A failed filter's problem: the code, message, fix and related parts its annotations give, else `wrong-value`. */
-const invalidValue = (node: SchemaIssue.InvalidValue, at: string): Problem.Problem => {
+/**
+ * A failed filter's problem: the code, message, fix and related parts its annotations give, else `wrong-value` and what
+ * the filter expects, where it says that.
+ */
+const invalidValue = (node: SchemaIssue.InvalidValue, at: string, expected?: string): Problem.Problem => {
   const a: Keys.Rec = node.annotations ?? {}
   const { "diagram/code": c, "diagram/fix": f, "diagram/related": r, message: m } = a
   const more = { ...(isPatch(f) ? { fix: f } : {}), ...(Keys.isStrings(r) ? { related: r } : {}) }
-  return error(isCode(c) ? c : "wrong-value", at, typeof m === "string" ? m : format(node), more)
+  const words = expected === undefined || a["expected"] !== undefined ? format(node) : `Expected ${expected}`
+  return error(isCode(c) ? c : "wrong-value", at, typeof m === "string" ? m : words, more)
 }
 
 /** A value that is none of a union's `kinds`, in words: Effect's own, or the fields of the objects it may be. */
@@ -208,7 +212,10 @@ const fromIssue = (
     return matchIssue(node, {
       Pointer: (n) => walk(n.issue, [...path, ...n.path]),
       Composite: (n) => Array.flatMap(n.issues, (i) => walk(i, path)),
-      Filter: (n) => walk(n.issue, path),
+      Filter: (n) =>
+        Predicate.isTagged(n.issue, "InvalidValue")
+          ? [invalidValue(n.issue, at(path), n.filter.annotations?.expected)]
+          : walk(n.issue, path),
       Encoding: (n) => walk(n.issue, path),
       AnyOf: (n) => anyOf(n, path),
       MissingKey: () => [error("missing-field", at(path), `${last} is required`)],

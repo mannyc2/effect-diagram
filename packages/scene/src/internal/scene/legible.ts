@@ -139,6 +139,13 @@ const coloursOf = (scene: Scene.Scene, look: Look.Look) => {
 
 // ── The pass ─────────────────────────────────────────────────────────────────
 
+/** A paint in the colours given, with no key for one that it has not. */
+const inColours = (paint: Scene.Paint | undefined, { fill, stroke }: Pick<Scene.Paint, "fill" | "stroke">) => ({
+  ...paint,
+  ...(fill !== undefined && { fill }),
+  ...(stroke !== undefined && { stroke })
+})
+
 /** Draws a mark in `to`, and a line's heads, its part's marks right after it, where they were in the same colour. */
 const redraw = (marks: Array<Mark>, i: number, m: Mark, from: string, to: string): void => {
   marks[i] = { ...m, paint: isText(m) ? { ...m.paint, fill: to } : { ...m.paint, stroke: to } }
@@ -147,7 +154,7 @@ const redraw = (marks: Array<Mark>, i: number, m: Mark, from: string, to: string
   for (let j = i + 1; marks[j]?.part === m.part; j++) {
     const o = marks[j]
     if (o?.paint === undefined || isText(o)) continue
-    marks[j] = { ...o, paint: { ...o.paint, fill: taking(o.paint.fill), stroke: taking(o.paint.stroke) } }
+    marks[j] = { ...o, paint: inColours(o.paint, { fill: taking(o.paint.fill), stroke: taking(o.paint.stroke) }) }
   }
 }
 
@@ -184,7 +191,7 @@ const legibleIn = (scene: Scene.Scene, look: Look.Look) => {
   }
   const painted = Array.map(scene.marks, (m, i) => {
     const now = marks[i]?.paint
-    return now === drawn.marks[i]?.paint ? m : { ...m, paint: { ...m.paint, fill: now?.fill, stroke: now?.stroke } }
+    return now === undefined || now === drawn.marks[i]?.paint ? m : { ...m, paint: inColours(m.paint, now) }
   })
   return { scene: { ...scene, marks: painted, palette }, problems: Array.fromIterable(problems.values()) }
 }

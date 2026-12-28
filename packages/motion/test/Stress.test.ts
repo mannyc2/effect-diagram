@@ -96,6 +96,9 @@ describe("an emphasis", () => {
     expect(drawnAs(at("pulse", 3, 300), "a")?.size).toEqual([52, 26])
     expect(drawnAs(at("tilt", 0.5, 300), "a")?.turn).toBe(3)
     expect(drawnAs(at("tilt", 0, 300), "a")).toEqual(rest)
+    // Five swings in 600 ms, the first furthest out after 30, a twentieth of its 12 px gone; one bob, up at 150.
+    expect(drawnAs(at("shake", 2, 30), "a")?.at).toEqual([41.4, 40])
+    expect(drawnAs(at("float", 0.5, 150), "a")?.at).toEqual([30, 36])
     expect(opacityOf(at("highlight", 0.5, 300), "b")).toBeCloseTo(0.65)
     expect(opacityOf(at("highlight", 2, 300), "b")).toBeCloseTo(0.1)
   })

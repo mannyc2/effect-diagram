@@ -196,6 +196,13 @@ describe("a timeline is asked", () => {
       expect(yield* pulled({ fps: 8 })).toEqual([30, 155, 280, 330])
       // Sixty a second unless told: 18 of them in 300 ms, and the first.
       expect((yield* pulled({})).length).toBe(19)
+      // One a second.
+      const slow = Motion.timeline([
+        { _tag: "Show", scene: left },
+        { _tag: "Show", scene: right, transition: { duration: 2000, ...even } }
+      ])
+      const seconds = yield* Stream.runCollect(Motion.frames(slow, { paced: false, fps: 1 }))
+      expect(Array.map(seconds, where)).toEqual([30, 180, 330])
     }))
 
   it.effect("for the times of any stream, in the order they come", () =>

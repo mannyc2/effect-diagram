@@ -85,6 +85,18 @@ describe("a speed given at a cut", () => {
       expect([opacityOf(at(frames, 1), "a"), opacityOf(at(frames, 1), "b")]).toEqual([0, 1])
     }))
 
+  it.effect("leaves the group its mark is in, and what else that holds, as they were", () =>
+    Effect.gen(function*() {
+      const faint: Scene.Scene = {
+        ...uneven,
+        groups: [{ id: "g", opacity: 0.5 }],
+        marks: Array.map(uneven.marks, (m) => (m.id === "c" ? m : { ...m, group: "g" }))
+      }
+      const now = at(yield* cut(faint, [["a", [1000, 0]]]), 1)
+      expect(Array.map(["a", "b", "c"], (id) => opacityOf(now, id))).toEqual([0.5, 0.5, 1])
+      expect(drawnAs(now, "a")?.at[0]).toBeCloseTo(30 + 1000 * share(100, 400), 2)
+    }))
+
   it.effect("colours it on in OKLab: lightness and both axes, each by its own", () =>
     Effect.gen(function*() {
       const grey = Color.fromOklab(0.5, 0.02, 0.03, 1)
@@ -138,18 +150,39 @@ describe("how long a cut is felt", () => {
     }))
 })
 
+/** `a` 100 px to the right in a second at an even pace. */
+const moving = Motion.timeline([{ _tag: "Show", scene: uneven }, {
+  _tag: "Animate",
+  targets: ["a"],
+  duration: 1000,
+  curve: "linear",
+  keyframes: [{ pose: { x: 100 } }]
+}])
+
+describe("a scene shown where a clip is cut", () => {
+  it.effect("begins with its marks where they were seen to be, and ends with them in their places", () =>
+    Effect.gen(function*() {
+      // Half-way through its move `a` is seen at (80, 40); its new place is (200, 100), 400 ms on, and `b` stays.
+      const next = Scene.overlay(Scene.empty(400, 200), [box("a", 180, 90, 40, 20), box("b", 100, 70, 60, 30)])
+      const player = yield* Motion.player(moving, { autoplay: false }).pipe(Effect.provide(FrameClock.layerFixed(10)))
+      yield* player.seek(500)
+      yield* player.interrupt(Motion.show(next, { transition: { duration: 400, curve: "linear" } }))
+      const seen: Array<Scene.Scene> = []
+      yield* Effect.forkScoped(Stream.runForEach(player.frames, (s) => Effect.sync(() => seen.push(s))))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(400)
+      const middles = (id: string) => Array.map(seen, (s) => drawnAs(s, id)?.at)
+      const a = middles("a")
+      expect([a.length, a[0], a[4]]).toEqual([5, [80, 40], [200, 100]])
+      expect(middles("b")).toEqual(Array.makeBy(5, () => [130, 85]))
+    }))
+})
+
 describe("a speed that is not given", () => {
-  /** `a` 100 px to the right in a second at an even pace, cut into at 500 ms by a hold; how far on it is after. */
+  /** How far on `a` is 100 ms after its move is cut into at 500 ms by a hold. */
   const after = (before: (player: Motion.Player) => Effect.Effect<void>) =>
     Effect.gen(function*() {
-      const tl = Motion.timeline([{ _tag: "Show", scene: uneven }, {
-        _tag: "Animate",
-        targets: ["a"],
-        duration: 1000,
-        curve: "linear",
-        keyframes: [{ pose: { x: 100 } }]
-      }])
-      const player = yield* Motion.player(tl)
+      const player = yield* Motion.player(moving)
       yield* TestClock.adjust(500)
       yield* before(player)
       const across = Effect.map(Stream.runHead(player.frames), (s) =>

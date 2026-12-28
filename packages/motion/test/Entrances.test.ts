@@ -146,17 +146,24 @@ describe("a pose of one's own", () => {
 
   it("turns and moves every other target the other way, where it says so: across, not down, and no smaller", () => {
     const from = { x: 10, y: 6, rotate: 4, scale: 0.5 }
+    // `d` is 30 by 10, its middle at (335, 105).
+    const scene = Scene.overlay(uneven, [box("d", 320, 100, 30, 10)])
+    const four = ["a", "b", "c", "d"]
     const tl = (alternate: boolean) =>
-      entering({ targets: ["a", "b", "c"], preset: { _tag: "Pose", from, alternate }, curve: "linear" }).sample(0)
-    const all = (scene: Scene.Scene) =>
-      Array.map(["a", "b", "c"], (id) => {
-        const m = drawnAs(scene, id)
+      Motion.timeline([
+        { _tag: "Show", scene },
+        { _tag: "Reveal", targets: four, duration: 400, preset: { _tag: "Pose", from, alternate }, curve: "linear" }
+      ]).sample(0)
+    const all = (drawn: Scene.Scene) =>
+      Array.map(four, (id) => {
+        const m = drawnAs(drawn, id)
         return [m?.at, m?.size, m?.turn]
       })
     expect(all(tl(true))).toEqual([
       [[40, 46], [20, 10], 4],
       [[120, 91], [30, 15], -4],
-      [[275, 61], [25, 35], 4]
+      [[275, 61], [25, 35], 4],
+      [[325, 111], [15, 5], -4]
     ])
     expect(all(tl(false))[1]).toEqual([[140, 91], [30, 15], 4])
   })

@@ -772,16 +772,17 @@ export const extended = (
 
 /**
  * A timeline as one step, named `timeline`: the steps of one written as a whole as they are written, those of one built
- * a step at a time where they play in it.
+ * a step at a time where they play in it, with its labels.
  */
 export const stepOf = (tl: Motion.Timeline): Motion.Step => {
   const own = implOf(tl)
   if (own.whole) return asOne(own.steps, "timeline")
-  const leaves = Array.filter(own.score.spots, ({ step }) => !isGroup(step))
-  return asOne(
-    Array.map(leaves, ({ start, step }): Motion.Step => ({ ...step, start: { _tag: "At", time: start } })),
-    "timeline"
-  )
+  const { labels, spots } = own.score
+  const leaves = Array.filter(spots, ({ step }) => !isGroup(step))
+  return asOne([
+    ...Array.map([...labels], ([name, time]): Motion.Step => ({ _tag: "Label", name, start: { _tag: "At", time } })),
+    ...Array.map(leaves, ({ start, step }): Motion.Step => ({ ...step, start: { _tag: "At", time: start } }))
+  ], "timeline")
 }
 
 /** The timeline for less motion: its moves cuts, or fades of `fade` ms (`FADE` unless given). */

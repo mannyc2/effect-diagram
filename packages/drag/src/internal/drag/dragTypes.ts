@@ -137,7 +137,7 @@ export interface Target<S, A = S, R = never, E = never> {
 
 // ── Constructors' options ─────────────────────────────────────────────────────
 
-/** The words a state goes by, where the target's own (`keyOf`, `labelOf`) would not do. */
+/** The words a state goes by: a key where the target gives none (`keyOf`), and a label said before its `labelOf`. */
 export interface Words {
   readonly key?: string | undefined
   readonly label?: string | undefined
@@ -152,7 +152,10 @@ export interface VaryOptions<A> {
   readonly constraints?: ReadonlyArray<(params: ReadonlyArray<number>) => number> | undefined
   /** The grabbed point for some numbers, when it is known without drawing. */
   readonly guess?: ((params: ReadonlyArray<number>) => Scene.Point) | undefined
-  /** The keyboard's nudge per number (8; 40 with Shift). */
+  /**
+   * The keyboard's nudge per number (8; 40 with Shift). Give one where 8 is past the constraints, as for a share from 0
+   * to 1: the keys pass a part by that they cannot move.
+   */
   readonly step?: ReadonlyArray<number> | undefined
 }
 
@@ -197,6 +200,11 @@ export interface Preview<A> {
    * no edit).
    */
   readonly choice: Option.Option<A>
+  /**
+   * What a drop now lands on, in words: its place's own (`Words.label`), else the target's for its action (`labelOf`).
+   * `""` where neither gives any, and where a drop puts the part back.
+   */
+  readonly label: string
   /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */
   readonly shown: Option.Option<A>
   /** The shown state follows the pointer (a `vary`, a `between`'s blend): no branch transition plays for it. */
@@ -315,8 +323,8 @@ export interface Written<A> {
 }
 
 /**
- * One reachable state as the engine holds it: its key (one state per key), its words, and the action a drop there
- * commits. Internal: a preview hands out the action.
+ * One reachable state as the engine holds it: its key (one state per key), its words (`""` for none), and the action a
+ * drop there commits. Internal: a preview hands out the action and the words.
  */
 export interface Choice<A> {
   readonly key: string

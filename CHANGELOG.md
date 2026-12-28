@@ -51,6 +51,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   refuses a key no step has, so that a name of 3.0 left in a stored spec is refused, not left out.
 - `Fit.runWith`, `Assets.ResolveImage`, `Observe.BreadcrumbRecord`, `Observe`'s `PoolSample` and `Drag.between`'s
   `outside` are gone. A recording made by 3.0 that holds a breadcrumb or a `PoolSample` cannot be read.
+- **A plugin of a board's view names the adapter it reads:** `BoardPlugin<Stage.ViewAdapter<Model_>>`, where it was
+  `BoardPlugin<Model_>`. One that reads no model has no type argument, nor do the six in `BoardView.plugins`.
 
 ### Added & Changed
 
@@ -80,6 +82,13 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   the edge (`/edges/a->x/to`), as in the other graph types.
 - `Geometry.contains` (whether a box holds a point or a box), `Geometry.farthest` (the farthest number that still holds,
   by halving), `kit/Draw`'s `misnamed` and the `leaves` of a `kit/Graph` spec.
+- **A drag over state of your own goes on a page in one line:** `BoardView.make(stage)`. It is a board's view, so it
+  takes the mouse, touch, the wheel and the keys, says each step to a screen reader, and has the same plugins. A plugin
+  that reads no model needs no type argument
+  ([docs/MIGRATING.md, "Boards and drags"](docs/MIGRATING.md#boards-and-drags)).
+- **`GraphView.tied(type)(model)(part)`** is what stays lit when a reader picks a part: what it names in the model and
+  what names it, as a box's lines and the boxes they lead to, its group, its notes; and of a group, all that is in it. A
+  board dims the rest by it, and a page with its own picks can.
 - A film's board (`Board.cast`) is a board like the one it was made from, on a clock the film steps.
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
@@ -127,6 +136,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 
 ### Fixed
 
+- A path with no segment draws nothing, and is reported now, `omitted` at its part. The guide to a type of your own and
+  the transit line example made theirs so: their lines are drawn, through `Scene.polyline`.
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails
@@ -194,6 +205,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - Under ELK the `width` and `height` that a solve of a tree gives reach as far as its groups do. They could end short of
   one. A draw took its size from what it drew, as it does now.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
+- **A picked line keeps its two boxes lit, an id of its own or not.** A board read a line's ends off its name, so a line
+  with an id was drawn beside two faint boxes, and a sequence's participant beside its own faint messages.
 - **A label beside a clipped shape keeps its colour.** The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground: `Scene.legible` painted white words on a white canvas, and `Scene.lint` said they
   did not read. `Scene.overlaps` reads a shape's own clip too: what it cuts away hides no line and lies under no words.

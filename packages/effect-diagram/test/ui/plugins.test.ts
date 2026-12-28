@@ -47,7 +47,7 @@ type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope
 const play = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
 
-type Plugin = BoardView.BoardPlugin<KanbanModel>
+type Plugin = BoardView.BoardPlugin<Board.ViewAdapter<KanbanModel>>
 type State = Board.State<KanbanModel>
 
 /** A page with nothing in it but a view. */
@@ -220,6 +220,7 @@ describe("plugins.snapGuides", () => {
       epoch: 0,
       matchId: "",
       choice: Option.none(),
+      label: "",
       shown: Option.none(),
       continuous: false,
       scene,

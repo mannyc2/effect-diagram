@@ -194,7 +194,7 @@ export declare const target: <S, R = never, E = never>(options: {
 
 // ── Constructors ──────────────────────────────────────────────────────────────
 
-/** The words a state goes by, where the target's own (`keyOf`, `labelOf`) would not do. */
+/** The words a state goes by: a key where the target gives none (`keyOf`), and a label said before its `labelOf`. */
 export interface Words {
   readonly key?: string | undefined
   readonly label?: string | undefined
@@ -334,6 +334,8 @@ export interface Preview<A> {
   readonly matchId: string
   /** What a drop now lands on; `None` at the start, where a drop puts the part back. */
   readonly choice: Option.Option<A>
+  /** That in words: its place's own (`Words.label`), else the target's `labelOf`; `""` for none, and at the start. */
+  readonly label: string
   /**
    * The state the scene stands for, before `onDrop`'s maps. Why kept (with `continuous`): a branch transition, or a
    * character's move, plays a change of the shown state, which `choice` is not under `onDrop` (`handoff`).
@@ -450,6 +452,8 @@ export declare const start: {
 
 /** Every action a spec reaches, each key once (by `target.keyOf` where given), in the keyboard's order. Plain. */
 export declare const reach: <S, A>(spec: Spec<S, A>, target?: Pick<Target<S, A>, "keyOf">) => ReadonlyArray<A>
+/** Whether a spec holds a `vary`, which takes its part through numbers that no list of actions holds. Plain. */
+export declare const varies: <S, A>(spec: Spec<S, A>) => boolean
 export declare const transitions: <S, A>(spec: Spec<S, A>) => {
   readonly drop?: Transition.TransitionOptions | undefined
   readonly branch?: Transition.TransitionOptions | undefined

@@ -1,12 +1,13 @@
 /**
- * `viewAdapterProxyLaw` (spec 04 §4.2 item 6, PAT-19): a board's view reads the board only through its adapter's
- * members (`Board.ViewAdapter`), so over a proxy that forwards those members, or over a spread copy, it behaves as it
- * does over the adapter itself: the test host shows the same content after each event, and the board is given the
- * same inputs. A board's reading of itself kept in a `WeakMap` keyed by the value it handed out would miss a copy or a
- * proxy. A memo that keeps state per adapter splits the same way, once a second view is mounted over a new wrapper of
- * the same board. The law loads no Effect UI: the run it is given mounts the view and drives it.
+ * `viewAdapterProxyLaw` (spec 04 §4.2 item 6, PAT-19): a view reads its board, or its stage, only through its adapter's
+ * members (`Board.ViewAdapter`, `Stage.ViewAdapter`), so over a proxy that forwards those members, or over a spread
+ * copy, it behaves as it does over the adapter itself: the test host shows the same content after each event, and the
+ * board is given the same inputs. A board's reading of itself kept in a `WeakMap` keyed by the value it handed out would
+ * miss a copy or a proxy. A memo that keeps state per adapter splits the same way, once a second view is mounted over a
+ * new wrapper of the same board. The law loads no Effect UI: the run it is given mounts the view and drives it.
  */
 import type * as Board from "@effect-diagram/board/Board"
+import type * as Stage from "@effect-diagram/board/Stage"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -21,11 +22,11 @@ import type { LawError } from "../models.ts"
 const LAW = "viewAdapterProxy"
 
 /**
- * How a run gives its view the board's adapter: the law passes the adapter as it is, a proxy that forwards its
- * members, or a spread copy. Each call makes a new proxy or copy, so a run that mounts a second view over the same board
- * gives it a wrapper of its own.
+ * How a run gives its view the adapter of its board or stage: the law passes the adapter as it is, a proxy that
+ * forwards its members, or a spread copy. Each call makes a new proxy or copy, so a run that mounts a second view over
+ * the same board gives it a wrapper of its own.
  */
-export type Over = <M>(adapter: Board.ViewAdapter<M>) => Board.ViewAdapter<M>
+export type Over = <A extends Stage.ViewAdapter>(adapter: A) => A
 
 /** What a view did in a run: what the law compares between the ways the view was given its adapter. */
 export interface Run {
@@ -35,8 +36,8 @@ export interface Run {
   readonly given: ReadonlyArray<unknown>
 }
 
-/** Every member of `Board.ViewAdapter`, as its type requires: what the law's proxy forwards. */
-const MEMBERS: { readonly [K in keyof Board.ViewAdapter<unknown>]: true } = {
+/** Every member of `Board.ViewAdapter`, a stage's among them, as its type requires: what the law's proxy forwards. */
+const MEMBERS: { readonly [K in keyof Board.ViewAdapter<unknown>]-?: true } = {
   state: true,
   frames: true,
   onScreen: true,
@@ -44,7 +45,7 @@ const MEMBERS: { readonly [K in keyof Board.ViewAdapter<unknown>]: true } = {
   resize: true,
   snapshot: true,
   moves: true,
-  pin: true,
+  tied: true,
   shown: true,
   changes: true,
   forms: true,
@@ -118,8 +119,8 @@ const partingOf = (itself: Run, held: Run): Option.Option<Parting> =>
   )
 
 /**
- * A board's view over a forwarding proxy of its adapter, or over a spread copy, behaves as it does over the adapter
- * itself. `run` makes a board afresh, mounts the view under test over `over` of its adapter, drives the same events
+ * A view over a forwarding proxy of its adapter, or over a spread copy, behaves as it does over the adapter itself.
+ * `run` makes a board or a stage afresh, mounts the view under test over `over` of its adapter, drives the same events
  * through it, and answers what the test host showed after each and what the view gave the board. The law runs it twice
  * over the adapter itself, then over a proxy, then over a copy, and fails at the first of: the two runs over the
  * adapter part (nothing could be compared); the run showed nothing or gave the board nothing; the view read nothing

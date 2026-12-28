@@ -86,6 +86,8 @@ export interface BetweenNode<M, A, L> {
   /** Weighed within the hull by Sibson's natural neighbours: else by the Delaunay triangles. */
   readonly natural: boolean
   readonly join?: Join<M, A> | undefined
+  /** The target's words for an action (`resolve` sets it): what a joined state, no place of its own, goes by. */
+  readonly labelOf?: ((action: A) => string) | undefined
 }
 
 /** What modifiers ask of the states under them. */
@@ -252,11 +254,15 @@ export const placedIn = <M, A, L>(root: Node<M, A, L>): ReadonlyArray<Placed<M, 
 /** How a target keys and words an action: what `resolve` reads of a target. */
 export type Keys<A> = Pick<Target<unknown, A, unknown, unknown>, "keyOf" | "labelOf">
 
-/** A written state keyed: the target's key, else the author's, else `fallback` (its place in the spec). */
-export const choiceOf = <A>(keys: Keys<A>, w: Written<A>, fallback: string): Choice<A> => {
-  const key = keys.keyOf?.(w.action) ?? w.key ?? fallback
-  return { key, label: keys.labelOf?.(w.action) ?? w.label ?? key, action: w.action }
-}
+/**
+ * A written state keyed: the target's key, so one action has one key, else the author's, else `fallback` (its place in
+ * the spec). Its words are the author's, who wrote this place, else the target's, else none.
+ */
+export const choiceOf = <A>(keys: Keys<A>, w: Written<A>, fallback: string): Choice<A> => ({
+  key: keys.keyOf?.(w.action) ?? w.key ?? fallback,
+  label: w.label ?? keys.labelOf?.(w.action) ?? "",
+  action: w.action
+})
 
 /**
  * A written spec keyed for the engine: every state's key and words read off the target. A state with no key of its
@@ -265,7 +271,10 @@ export const choiceOf = <A>(keys: Keys<A>, w: Written<A>, fallback: string): Cho
 export const resolve = <S, A>(root: WrittenNode<S, A>, keys: Keys<A>): Keyed<S, A> => {
   const dropped = (f: Mods<S, A, Written<A>>["onDrop"][number]) => (c: Choice<A>, model: S) => {
     const next = f({ action: c.action, key: c.key, label: c.label }, model)
-    return next.action === c.action ? c : choiceOf(keys, next, `${c.key}:dropped`)
+    if (next.action === c.action) return c
+    // The place's words stand for an action mapped from its own, unless the target words the action itself.
+    const made = choiceOf(keys, next, `${c.key}:dropped`)
+    return made.label === "" ? { ...made, label: c.label } : made
   }
   const go = (n: WrittenNode<S, A>, path: string): Keyed<S, A> => {
     const under = (child: WrittenNode<S, A>, i: number) => go(child, `${path}.${i}`)
@@ -275,7 +284,9 @@ export const resolve = <S, A>(root: WrittenNode<S, A>, keys: Keys<A>): Keyed<S, 
       const id = `vary:${path}`
       return { ...n, id, state: (q) => choiceOf(keys, n.state(q), id) }
     }
-    if (isBetween(n)) return { ...n, id: `between:${path}`, nodes: Array.map(n.nodes, under) }
+    if (isBetween(n)) {
+      return { ...n, id: `between:${path}`, labelOf: keys.labelOf, nodes: Array.map(n.nodes, under) }
+    }
     if (isChoosing(n)) return { ...n, id: path, nodes: Array.map(n.nodes, under) }
     if (isWhenFar(n)) return { ...n, id: path, node: under(n.node, 0), background: under(n.background, 1) }
     return { ...n, node: under(n.node, 0), mods: { ...n.mods, onDrop: Array.map(n.mods.onDrop, dropped) } }

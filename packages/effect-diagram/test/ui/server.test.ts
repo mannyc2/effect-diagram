@@ -238,6 +238,16 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(doc.querySelector("svg")?.getAttribute("style")).toContain("color-scheme:light dark")
     })))
 
+  it.effect("calls a scene made by hand by its title, or a drawing where it has none", () =>
+    run(Effect.gen(function*() {
+      const named = (title = "") =>
+        Effect.map(
+          server((h) => DiagramView(h, { ...Scene.empty(10, 10), title })),
+          (html) => parse(html).querySelector("svg")?.getAttribute("aria-label")
+        )
+      expect([yield* named(), yield* named("The lab")]).toEqual(["drawing", "The lab"])
+    })))
+
   it.effect("ships every form of a drawing under container queries, with no script", () =>
     run(Effect.gen(function*() {
       const forms = yield* Diagram.responsive(Flowchart, branching(12), { min: 320, max: 1440 })

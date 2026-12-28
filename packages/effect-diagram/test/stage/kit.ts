@@ -5,15 +5,18 @@
  * the real one.
  */
 import { expect } from "@effect/vitest"
-import type * as Drag from "effect-diagram/Drag"
+import * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
 import * as Stage from "effect-diagram/Stage"
+import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { sample, type Slider, slider, stops } from "../drag/slider.ts"
+import { sample, sceneAt, type Slider, slider, stops } from "../drag/slider.ts"
 
 /** `Stage.Interaction` over any action, so its guards narrow one over the action at hand. */
 interface InteractionOf extends Data.TaggedEnum.WithGenerics<1> {
@@ -22,6 +25,47 @@ interface InteractionOf extends Data.TaggedEnum.WithGenerics<1> {
 
 /** Whether the stage's pointer drags a part. */
 const isDragging = /*#__PURE__*/ Data.taggedEnum<InteractionOf>().$is("Dragging")
+
+/** Whether the stage's pointer or keys are on a part. */
+export const isHover = /*#__PURE__*/ Data.taggedEnum<InteractionOf>().$is("Hover")
+
+/** A slider that may be locked. */
+export interface Lock extends Slider {
+  readonly locked: boolean
+}
+
+const LOCKED = sceneAt(50)
+
+/**
+ * A lock whose drawing says nothing of whether it is locked: at 50 it is one scene, either way. Locked, its knob's drag
+ * leads back to where it is; unlocked, to 50 and 150.
+ */
+export const lock: Drag.Target<Lock> = Drag.target({
+  render: ({ value }) => value === 50 ? LOCKED : sceneAt(value),
+  specAt: (state) =>
+    Drag.closest(Array.map(state.locked ? [state.value] : [50, 150], (value) => Drag.state({ ...state, value })))
+})
+
+/** Cards in a row by their names, each at its x. */
+export type Cards = Readonly<Record<string, number>>
+
+/** Cards drawn 10 × 10 about (x, 50), each its own part. */
+export const cardsAt = (cards: Cards): Scene.Scene => ({
+  ...Scene.empty(300, 100),
+  marks: Array.map(
+    Record.toEntries(cards),
+    ([part, x]) => ({ _tag: "Rect", id: part, part, role: "node", x: x - 5, y: 45, width: 10, height: 10 })
+  )
+})
+
+/** Cards that go 40 right, by a target that throws of a card its state has not, as a page's own may. */
+export const cards: Drag.Target<Cards> = Drag.target({
+  render: cardsAt,
+  specAt: (state: Cards, _, part) => {
+    const x = Option.getOrThrow(Record.get(state, part))
+    return Drag.closest([Drag.state(state), Drag.state<Cards>({ ...state, [part]: x + 40 })])
+  }
+})
 
 type PointerTag = "Down" | "Move" | "Up" | "Cancel"
 type Key = Extract<Stage.Input, { readonly _tag: "Key" }>["key"]

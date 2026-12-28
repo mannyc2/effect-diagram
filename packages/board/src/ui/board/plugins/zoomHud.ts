@@ -10,15 +10,16 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Schema from "effect/Schema"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import type { ViewAdapter } from "../../../internal/stage/stageTypes.ts"
 import { memo } from "../../memo.ts"
 import type { BoardPlugin } from "../definition.ts"
-import { Seen, type Viewed, ViewedSchema } from "../seen.ts"
+import { AdapterSchema, Seen } from "../seen.ts"
 
 const Step = /*#__PURE__*/ Schema.Literals(["-", "+", "0"])
 
 const Message = /*#__PURE__*/ UiSchema.TaggedEnum({ PressedStep: { key: Step } })
 
-const stepFor = (adapter: Viewed) =>
+const stepFor = (adapter: ViewAdapter) =>
   Command.make(
     "effect-diagram/BoardView/zoomHud/Step",
     { args: { key: Step } },
@@ -26,14 +27,14 @@ const stepFor = (adapter: Viewed) =>
   )
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache and makes a
 // Command that sends to the same board.
-const steps = /*#__PURE__*/ new WeakMap<Viewed, ReturnType<typeof stepFor>>()
+const steps = /*#__PURE__*/ new WeakMap<ViewAdapter, ReturnType<typeof stepFor>>()
 
 /** A zoom in the toolbar's words: the camera's zoom in percent, rounded. */
 export const zoomWords = (zoom: number): string => `${Math.round(zoom * 100)}%`
 
 const ZoomHudDef = /*#__PURE__*/ Html.component({
   name: "BoardZoomHud",
-  props: /*#__PURE__*/ Schema.Struct({ adapter: ViewedSchema }),
+  props: /*#__PURE__*/ Schema.Struct({ adapter: AdapterSchema }),
   model: Schema.Null,
   message: Message,
   reads: { board: { provider: Seen, select: (_model, props) => props.adapter } }
@@ -62,11 +63,11 @@ const ZoomHud = /*#__PURE__*/ Component.provide(
 )
 
 // One for every call, so `zoomHud()` again is the same plugin to `BoardView.make`'s memo.
-const toolbar = <Msg>(h: Html.H<Msg>, adapter: Viewed) => ZoomHud(h, { props: { adapter } })
+const toolbar = <Msg>(h: Html.H<Msg>, adapter: ViewAdapter) => ZoomHud(h, { props: { adapter } })
 
 /**
  * The board's zoom in its toolbar, in percent, with buttons that zoom out, in and back to 1 as the keys `-`, `+` and
  * `0` do on the board.
  * @stability experimental
  */
-export const zoomHud = <M>(): BoardPlugin<M> => ({ id: "zoomHud", toolbar })
+export const zoomHud = (): BoardPlugin => ({ id: "zoomHud", toolbar })

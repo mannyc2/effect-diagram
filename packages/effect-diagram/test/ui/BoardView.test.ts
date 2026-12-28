@@ -172,6 +172,19 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
       expect((yield* state(t)).selection).toEqual([])
     })))
 
+  it.effect("pins a line that has an id of its own, and the two boxes it joins stay lit", () =>
+    run(Effect.gen(function*() {
+      const [first, second] = flow.edges
+      const named: FlowModel = { ...flow, edges: [{ ...first!, id: "review" }, second!] }
+      const t = yield* TestBoard.make(Flowchart)(named, { width: 640, pin: true })
+      const line = Option.getOrUndefined(Array.findFirst((yield* state(t)).scene.marks, (m) => m.id === "edges/review"))
+      if (!isPath(line)) return expect.unreachable()
+      yield* t.press(Scene.pointAt(line.outline, { share: 0.5 }).point)
+      expect((yield* state(t)).selection).toEqual(["edges/review"])
+      expect([opacity(t, "edges/review"), opacity(t, "nodes/write"), opacity(t, "nodes/check")]).toEqual([1, 1, 1])
+      expect([opacity(t, "nodes/draw"), opacity(t, "edges/check->draw")]).toEqual([0.2, 0.2])
+    })))
+
   it.effect("pins a pie's slice, a type that marks nothing pressable, its share and legend lit with it", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Pie)(pie, { width: 640, pin: true })
@@ -479,7 +492,7 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
   it.effect("evaluates a plugin's chord handler at most once per handled keypress", () =>
     run(Effect.gen(function*() {
       let calls = 0
-      const once: BoardView.BoardPlugin<typeof flow> = {
+      const once: BoardView.BoardPlugin = {
         id: "once",
         chord: (key) => {
           calls++

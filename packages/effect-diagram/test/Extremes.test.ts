@@ -259,6 +259,28 @@ describe("extreme looks", () => {
       }
     }))
 
+  it.effect("keep a path with no segment, which draws nothing, and report it at its part", () =>
+    Effect.gen(function*() {
+      const path = (outline: Scene.Outline) => ({ _tag: "Path", id: "nodes/a", role: "node", part: "nodes/a", outline })
+      const omitted = (outline: Scene.Outline, more?: { readonly paint: Scene.Paint }) =>
+        Effect.map(draw(given([{ ...path(outline), ...more }]), undefined), ({ problems, scene }) => {
+          expect(scene.marks).toEqual([{ ...path(outline), ...more }])
+          return Array.filter(problems, (p) => p.code === "omitted")
+        })
+      // A line's two ends are a start and a third of a segment.
+      expect(yield* omitted(Scene.cubicOutline([{ points: [0, 0, 10, 0], closed: false }]))).toEqual([{
+        code: "omitted",
+        severity: "warning",
+        at: "/nodes/a",
+        message: "nodes/a is not drawn: its outline has no segment; Scene.polyline makes one through points"
+      }])
+      expect(yield* omitted(Scene.polyline([{ x: 0, y: 0 }, { x: 10, y: 0 }]))).toEqual([])
+      // SVG draws a closed point as a dot under a round or square cap, and not under a flat one.
+      const dot = Scene.polyline([{ x: 5, y: 5 }], { closed: true })
+      expect(yield* omitted(dot, { paint: { stroke: "ink", cap: "round" } })).toEqual([])
+      expect((yield* omitted(dot, { paint: { stroke: "ink" } })).length).toBe(1)
+    }))
+
   it.effect("keep the scene's own numbers within the range: a size past it is the marks kept's, a point past it dropped", () =>
     Effect.gen(function*() {
       const box = { _tag: "Rect", id: "nodes/b", role: "node", part: "nodes/b", x: 1, y: 2, width: 10, height: 20 }

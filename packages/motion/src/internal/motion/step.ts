@@ -19,6 +19,7 @@ import * as Data from "effect/Data"
 import type * as Duration from "effect/Duration"
 import * as Inspectable from "effect/Inspectable"
 import * as Pipeable from "effect/Pipeable"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -306,20 +307,23 @@ export type StepSpec = LeafSpec | Parallel<StepSpec, typeof StaggerSchema.Type> 
 /** The step of a tag. */
 export type Of<T extends Step["_tag"]> = Extract<Step, { readonly _tag: T }>
 
-const StepSchema: Schema.Codec<StepSpec, unknown> = /*#__PURE__*/ Schema.Union([
-  Leaves,
-  /*#__PURE__*/ Schema.TaggedStruct("Parallel", {
-    name,
-    start,
-    steps: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend(() => StepSchema)),
-    stagger
-  }),
-  /*#__PURE__*/ Schema.TaggedStruct("Sequence", {
-    name,
-    start,
-    steps: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.suspend(() => StepSchema))
-  })
-])
+/** Every step in one union, a group's beside the others: told apart by tag, so a fault in a group's step is told there. */
+const stepSchema = (): Schema.Codec<StepSpec, unknown> =>
+  Schema.Union([
+    ...Record.values(Leaves.cases),
+    Schema.TaggedStruct("Parallel", {
+      name,
+      start,
+      steps: Schema.Array(Schema.suspend(() => StepSchema)),
+      stagger
+    }),
+    Schema.TaggedStruct("Sequence", {
+      name,
+      start,
+      steps: Schema.Array(Schema.suspend(() => StepSchema))
+    })
+  ])
+const StepSchema = /*#__PURE__*/ stepSchema()
 
 /** A timeline as data: its steps, its viewport and its narration. */
 export interface Spec {

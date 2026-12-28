@@ -16,6 +16,7 @@ import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
+import type { Cue } from "./cue.ts"
 import type { Join, Length } from "./mix.ts"
 
 export type { Length } from "./mix.ts"
@@ -136,7 +137,7 @@ export const { $is: isFact } = /*#__PURE__*/ Data.taggedEnum<Fact>()
 /** A fact on a time (ms in JSON), on a narrated word, or (with neither) after the fact before it. */
 export interface Entry<F> {
   readonly at?: Duration.Duration | undefined
-  readonly word?: string | undefined
+  readonly word?: Cue | undefined
   readonly fact: F
 }
 

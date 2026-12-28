@@ -8,10 +8,12 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
+import * as Equivalence from "effect/Equivalence"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
+import * as Cues from "./cue.ts"
 import type { Spot } from "./place.ts"
 import { presetOf } from "./presets.ts"
 import type * as Motion from "./step.ts"
@@ -177,7 +179,7 @@ const missing = (
   { narration = [], presets }: Motion.TimelineOptions
 ): ReadonlyArray<Problem.Problem> => {
   const preset = isReveal(step) || isHide(step) ? step.preset : undefined
-  const cue = step.start !== undefined && isCue(step.start) ? step.start.word : undefined
+  const cue = step.start !== undefined && isCue(step.start) ? Cues.find(narration, step.start, Equivalence.String) : {}
   return [
     ...(typeof preset === "string" && presetOf(preset, presets) === undefined
       ? [Problem.make("unknown-preset", `${path}/preset`, `no preset is named ${preset}`)]
@@ -193,8 +195,8 @@ const missing = (
             `nothing is named ${name}`
           )
         ]),
-    ...(cue !== undefined && !Array.some(narration, (w) => w.word === cue)
-      ? [Problem.make("dangling-ref", `${path}/start/word`, `the narration never says ${cue}`)]
+    ...(cue.wrong !== undefined && cue.time === undefined
+      ? [Problem.make("dangling-ref", `${path}/start/word`, cue.wrong.message)]
       : [])
   ]
 }

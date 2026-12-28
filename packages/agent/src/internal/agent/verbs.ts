@@ -337,8 +337,9 @@ export const diff = /*#__PURE__*/ verb({
     const a = before.success
     const b = after.success
     if (a.diagram !== b.diagram) {
-      const why = `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`
-      return yield* Problem.invalid([said("wrong-value", why)])
+      const words = `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`
+      const answer: DiffResult = { problems: [said("wrong-value", words)], words, patch: [] }
+      return answer
     }
     const sx = Diagram.salvage(a.diagram, a.model, { budget: a.budget })
     const sy = Diagram.salvage(b.diagram, b.model, { budget: b.budget })

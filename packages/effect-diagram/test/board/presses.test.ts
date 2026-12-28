@@ -130,6 +130,15 @@ describe("what the board is told of two fingers", () => {
       .toEqual(["Down 2 0,0", "Move 2 10,0", "Cancel 2 0,0", "Pinch 110,0 ×2"])
   })
 
+  it("is nothing of a finger that landed elsewhere and comes onto the box, till one of the two lifts", () => {
+    const pinch = [down(2, 0, 0), down(3, 100, 0)]
+    expect(told(...pinch, move(4, 50, 50), up(4, 50, 50), leave(4, 50, 50))).toEqual([])
+    expect(told(...pinch, move(4, 50, 50), cancel(4, 50, 50), leave(4, 50, 50))).toEqual([])
+    expect(told(...pinch, up(3, 100, 0), move(4, 50, 50))).toEqual(["Move 4 50,50"])
+    // The mouse is no finger: it hovers beside a pinch.
+    expect(told(...pinch, move(1, 5, 5))).toEqual(["Move 1 5,5"])
+  })
+
   it("is nothing more from a finger left over, till it lifts and presses again", () => {
     const pinched = [down(2, 0, 0), down(3, 100, 0), up(3, 100, 0), leave(3, 100, 0), move(2, 30, 0), up(2, 30, 0)]
     expect(told(...pinched)).toEqual([])

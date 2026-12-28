@@ -310,7 +310,8 @@ export const turnedTo = (a: Scene.Outline, b: Scene.Outline): Scene.Outline => (
 /** A contour of as many points, all in the middle of `c`'s corners: a hole that grows from nothing. */
 const collapsed = (c: Scene.Contour): Scene.Contour => {
   const p = c.closed ? closeExplicitly(c.points) : c.points
-  const [x, y] = centroid(p, c.closed ? Math.max(1, segmentsOf(p)) : segmentsOf(p) + 1)
+  // A loop ends where it starts, so that corner counts once.
+  const [x, y] = centroid(p, isLine(c) ? segmentsOf(p) + 1 : Math.max(1, segmentsOf(p)))
   return { closed: c.closed, points: Array.map(c.points, (_, i) => (i % 2 === 0 ? x : y)) }
 }
 

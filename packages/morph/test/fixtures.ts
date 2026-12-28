@@ -3,6 +3,7 @@
  * slope, whether a polygon crosses itself) is worked out here, never by the library.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
+import { expect } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Number from "effect/Number"
@@ -306,4 +307,12 @@ export const selfCrossing = (pts: ReadonlyArray<Scene.Point>): Option.Option<rea
     }
   }
   return Option.none()
+}
+
+/** Expects a map to be `want`, each of its six numbers to `digits` decimals. */
+export const approxMatrix = (actual: Scene.Matrix | undefined, want: Scene.Matrix, digits = 6) => {
+  expect(actual).toBeDefined()
+  for (let i = 0; i < 6; i++) {
+    expect(actual?.[i], `entry ${i}`).toBeCloseTo(want[i] ?? 0, digits)
+  }
 }

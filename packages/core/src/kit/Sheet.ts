@@ -321,9 +321,9 @@ export const sheet = <M extends { readonly title?: string; readonly description?
   const boxOf = (marks: ReadonlyArray<Scene.Mark>, groups: ReadonlyArray<Scene.Group>) =>
     groups.length === 0 ? Scene.bounds(marks) : Scene.boundsOf({ ...Scene.empty(0, 0), marks, groups })
   /** Whether a mark counts for the box what is drawn takes: a halo or an empty press target may reach into the margin. */
-  const counts = ({ id, paint }: Scene.Mark) => {
-    const { fill, stroke = "none" } = paint ?? {}
-    return !String.endsWith(id, "#back") && (fill !== "none" || stroke !== "none")
+  const counts = (mark: Scene.Mark) => {
+    const { fill = Scene.isRect(mark) ? "none" : undefined, stroke = "none" } = mark.paint ?? {}
+    return !String.endsWith(mark.id, "#back") && (fill !== "none" || stroke !== "none")
   }
   return {
     ...answers,
@@ -352,11 +352,14 @@ export const sheet = <M extends { readonly title?: string; readonly description?
     ...pen,
     under,
     over,
-    /** What a pointer finds of a part besides its marks: an empty box over `box`, 24 px at least each way. */
-    press: (of: Of, [x, y, w, h]: Box, role: Scene.Role = "node") => {
+    /**
+     * What a pointer finds of a part besides its marks: an empty box over `box`, 24 px at least each way, with no paint
+     * or with a `paint` that says so.
+     */
+    press: (of: Of, [x, y, w, h]: Box, role: Scene.Role = "node", paint?: Scene.Paint) => {
       const wide = Math.max(24, w)
       const tall = Math.max(24, h)
-      under.rect(of, "", [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall], { fill: "none" }, { role })
+      under.rect(of, "", [x + (w - wide) / 2, y + (h - tall) / 2, wide, tall], paint, { role })
     },
     /** Words one under another in a padded box: its size, and what draws it in a box of at least that. */
     card: (lines: ReadonlyArray<readonly [name: string, words: Words, of?: Of]>, [px, py]: At = [3 * g, 2 * g]) => {

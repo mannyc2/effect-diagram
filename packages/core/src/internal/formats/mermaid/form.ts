@@ -90,7 +90,7 @@ export const heading = (...words: Array.NonEmptyReadonlyArray<string>): F.Piece<
   re: `(${Array.join(words, "|")})(?:\\s+(\\S.*?))?`,
   read: (model, [, d], cx) => {
     if (d === undefined) return
-    if (DIRECTIONS[d] === undefined) return cx.fail(`${d} is not a direction (TB, TD, BT, LR or RL)`)
+    if (!Record.has(DIRECTIONS, d)) return cx.fail(`${d} is not a direction (TB, TD, BT, LR or RL)`)
     model["layout"] = { ...layoutOf(model), direction: DIRECTIONS[d] }
   },
   write: (model) => Array.join([words[0], ...Array.fromNullishOr(layoutOf(model).direction)], " ")
@@ -404,12 +404,17 @@ export const setting = (kind: F.Kind, { config }: Form) => {
       ? String.replace(String.replace(read.failure.message, /^Expected /, ""), /^boolean/, "true or false")
       : undefined
   }
-  return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
+  /** What the form has for the leaf at `path`, by its section's own keys or by the top ones, and the path past it. */
+  const heldAt = (path: string) => {
     const [, section, key = "", ...rest] = String.split(path, ".")
     const own = section !== undefined && (section === config?.section || section === config?.also)
-    const as = own ? config?.keys[key] : config?.top?.[section ?? path]
+    const as = Record.get((own ? config?.keys : config?.top) ?? {}, own ? key : section ?? path)
+    return { as: Option.getOrUndefined(as), rest: Array.join(rest, ".") }
+  }
+  return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
+    const { as, rest } = heldAt(path)
     if (as === undefined) return undefined
-    if (typeof as === "object" && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
+    if (typeof as === "object" && "read" in as) return as.read(m, v, report, rest)
     const { field, line } = keyed(as)
     const said = toModel(keyed(as), v)
     if (said === undefined || said.length === 0) return said && m

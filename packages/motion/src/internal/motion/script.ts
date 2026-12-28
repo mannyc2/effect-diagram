@@ -14,6 +14,7 @@ import * as Metric from "effect/Metric"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Cues from "./cue.ts"
 import * as Lines from "./line.ts"
 import type { Point } from "./pageTypes.ts"
 import { begin, onto, type PlanOptions } from "./plan.ts"
@@ -31,14 +32,14 @@ export const at = <F>(time: Duration.Input, fact: F): Entry<F> => ({ at: Duratio
 /** A fact after the one before it, once that change is done and its state has held for the actor's least hold. */
 export const after = <F>(fact: F): Entry<F> => ({ fact })
 
-/** A fact on a word of the narration: the time the narration says the word. */
-export const onWord = <F>(word: string, fact: F): Entry<F> => ({ word, fact })
+/** A fact on a word of the narration, or on one of its uses: the time the narration says it. */
+export const onWord = <F>(word: Cues.Cue, fact: F): Entry<F> => ({ word, fact })
 
 /** One entry as JSON: `at` in ms, or `word`, or neither. */
 export const entrySchema = <F>(facts: Schema.Codec<F, unknown>) =>
   Schema.Struct({
     at: Schema.optionalKey(Schema.DurationFromMillis),
-    word: Schema.optionalKey(Schema.String),
+    word: Schema.optionalKey(Cues.Cue),
     fact: facts
   })
 
@@ -141,7 +142,8 @@ const ROWS: ReadonlyArray<readonly [code: `script/${string}`, summary: string]> 
   ["script/unknown-fact", "The actor doesn't understand the fact: it isn't one of the actor's facts, or the actor takes no fact of its kind. The fact doesn't happen."],
   ["script/unreachable", "The state the fact asks for can't be reached, for the reason given: the fact doesn't happen, or its move is the plain blend."],
   ["script/invalid-state", "The fact makes a state that doesn't hold (a patch the actor's Schema refuses): the fact doesn't happen."],
-  ["script/unknown-word", "A fact is on a word the narration never says: it follows the fact before it instead."],
+  ["script/unknown-word", "A fact is on a word the narration never says, or on a use of it that it doesn't have: it follows the fact before it instead."],
+  ["script/ambiguous-word", "A fact is on a word the narration says more than once, and doesn't say which: it lands on the first. Give its line, its nth use, or both (`expected`)."],
   ["script/pin-order", "A fact is pinned to a time before the fact before it: its time is dropped, and it follows that fact instead."],
   ["script/no-room", "The move can't fit before the time its fact pins: its moment lands late, by `expected.late` ms. Give it more room, or pin another of its moments (`expected.keys`)."],
   ["script/late", "A live fact told `within` a time can't land by then: its moment lands late, by `expected.late` ms, and a host waiting on it (a presenter's lead) sends its input first. Tell it sooner, or give it longer."],

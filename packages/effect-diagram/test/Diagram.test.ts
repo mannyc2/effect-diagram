@@ -83,6 +83,40 @@ describe("a key that holds undefined", () => {
     expect(model).toEqual({ nodes: [{ id: "a" }, { id: "b" }], edges, layout: { direction: "LR" } })
     expect([applied, problems]).toEqual([[], []])
   })
+
+  it("is a key that is there where its Schema takes undefined, whatever else the model has", () => {
+    const Item = Schema.Struct({
+      id: Schema.String,
+      note: Schema.UndefinedOr(Schema.String),
+      size: Schema.optionalKey(Schema.Finite)
+    })
+    const Own = Diagram.make(Schema.Struct({ items: Schema.Array(Item) }), {
+      name: "own",
+      drawing: () => Effect.succeed(Scene.empty(10, 10)),
+      forms: [],
+      engines: [],
+      guide: { use: "", avoid: "", example: { items: [] } }
+    })
+    const told = (model: unknown) => Array.map(Diagram.problems(Own, model), ({ at, code }) => `${code} ${at}`)
+    const kept = (model: unknown) => Diagram.salvage(Own, model).model
+    const items = [{ id: "a", note: undefined }, { id: "b", note: "y" }]
+    expect(told({ items })).toEqual([])
+    expect(kept({ items })).toStrictEqual({ items })
+    // Beside a strange key, and beside a key that may not hold undefined.
+    expect(told({ items, extra: 1 })).toEqual(["unknown-field /extra"])
+    expect(told({ items: [{ id: "a", note: undefined, size: undefined }] })).toEqual([])
+    expect(kept({ items: [{ id: "a", note: undefined, size: undefined }], extra: 1 })).toStrictEqual({
+      items: [{ id: "a", note: undefined }]
+    })
+    // Beside another fault, only that one is told.
+    expect(told({ items: [{ id: "a", note: undefined, size: "big" }] })).toEqual(["wrong-value /items/0/size"])
+  })
+
+  it("is looked for only where the Schema finds fault, so a strange key may hold anything, however deep", () => {
+    const junk = Array.reduce(Array.range(1, 100_000), [] as ReadonlyArray<unknown>, (inner) => [inner])
+    const given = { nodes: [{ id: "a", label: undefined }], edges: [], junk }
+    expect(Array.map(Diagram.problems(Flowchart, given), (p) => `${p.code} ${p.at}`)).toEqual(["unknown-field /junk"])
+  })
 })
 
 describe("Diagram.register", () => {

@@ -60,7 +60,8 @@ const writeJson = /*#__PURE__*/ Schema.encodeResult(/*#__PURE__*/ Schema.fromJso
  * Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width: the
  * last are each model's JSON text cut at each quarter, drawn by `Diagram.prefixes`, and the parts it reads, cut short.
  * Every problem on the way has a built-in code or one of the type's `codes`, at its row's severity (exempting only
- * `omitted` at `error` from a drawing that threw, which `verdict` still fails).
+ * `omitted` at `error` from a drawing that threw, which `verdict` still fails, and `dangling-ref` at `warning` for a
+ * name of a layout rule that is no part).
  */
 export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,

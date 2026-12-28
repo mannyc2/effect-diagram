@@ -409,6 +409,65 @@ describe("Positions and clips (spec 03 §3.5)", () => {
     expect(Array.map(body.problems, (p) => p.code)).toEqual(["motion/unknown-cue"])
   })
 
+  it("places a clip on the use of a word that its cue names, by line, by place or by both", () => {
+    // "service" in line L01 at 500 and 900 ms, and in L02 at 3000.
+    const cues: ReadonlyArray<Motion.NarrationCue> = [
+      { line: "L01", word: "service", at: 500 },
+      { line: "L01", word: "service", at: 900 },
+      { line: "L02", word: "label", at: 2000 },
+      { line: "L02", word: "service", at: "3 seconds" }
+    ]
+    const on = (cue: Position.Cue) => {
+      const tl = Motion.withNarration(
+        Motion.gen(function*(m) {
+          yield* m.onCue(cue, Motion.hold(50))
+        }),
+        cues
+      )
+      return { start: windows(tl)[0]?.[0], problems: tl.problems }
+    }
+    const word = "service"
+    const clear: ReadonlyArray<readonly [Position.Cue, number]> = [
+      ["label", 2000],
+      [{ line: "L02", word }, 3000],
+      [{ word, nth: 1 }, 500],
+      [{ word, nth: 3 }, 3000],
+      [{ line: "L01", word, nth: 2 }, 900],
+      [{ line: "L02", word, nth: 1 }, 3000]
+    ]
+    for (const [cue, start] of clear) expect(on(cue)).toEqual({ start, problems: [] })
+    // Said more than once, with nothing to say which: the first, and a problem that lists each.
+    expect(on(word)).toMatchObject({
+      start: 500,
+      problems: [{
+        code: "motion/ambiguous-cue",
+        at: "/steps/0/start",
+        message: "the narration says service 3 times, and the first is taken: say which by its line or nth",
+        expected: ["line L01, nth 1, at 500 ms", "line L01, nth 2, at 900 ms", "line L02, nth 1, at 3000 ms"]
+      }]
+    })
+    expect(on({ line: "L01", word })).toMatchObject({
+      start: 500,
+      problems: [{ code: "motion/ambiguous-cue", expected: { length: 2 } }]
+    })
+    // A line that doesn't say it, and a use there is none of.
+    const missing: ReadonlyArray<readonly [Position.Cue, string]> = [
+      [{ line: "L03", word }, "the narration never says service in line L03"],
+      [{ line: "L02", word, nth: 2 }, "the narration says service in line L02 once, not 2"],
+      [{ word, nth: 4 }, "the narration says service 3 times, not 4"]
+    ]
+    for (const [cue, message] of missing) {
+      expect(on(cue)).toMatchObject({ start: 0, problems: [{ code: "motion/unknown-cue", message }] })
+    }
+    // As data: the same places, and a use that is no whole number from 1 is refused.
+    const spec = (nth: number): Motion.Spec => ({
+      steps: [{ _tag: "Hold", duration: 50, start: { _tag: "Cue", line: "L01", word, nth } }],
+      narration: [{ line: "L01", word, time: 500 }, { line: "L01", word, time: 900 }]
+    })
+    expect(windows(Motion.fromSpec(spec(2)))).toEqual([[900, 950]])
+    for (const nth of [0, 1.5]) expect(() => Motion.fromSpec(spec(nth))).toThrow(/nth/)
+  })
+
   const played = (clip: Motion.Clip) =>
     Motion.gen(function*() {
       yield* Motion.show(base)

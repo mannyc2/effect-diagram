@@ -297,6 +297,40 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       })
   )
 
+  it.effect("leaves services joined to nothing in their ranks under a rule of lines or of a group, which names none", () =>
+    Effect.gen(function*() {
+      // A group of a service's id, and a selector that picks every part, for the lines of a port.
+      const model: Model = {
+        services: [{ id: "a", group: "c" }, { id: "b", group: "c" }, { id: "c" }, { id: "d" }],
+        groups: [{ id: "c" }],
+        edges: [{ from: "a", fromSide: "right", to: "b", toSide: "left" }]
+      }
+      const ranks = ({ scene }: { readonly scene: Scene.Scene }) =>
+        Array.map(["c", "d"], (id) => centre(scene, `services/${id}`)[1])
+      const free = ranks(yield* draw(model, 1440, { engine: "layered" }))
+      expect(free[1]).toBeGreaterThan(free[0] ?? NaN)
+      const port = yield* draw(model, 1440, {
+        engine: "layered",
+        rules: [{ _tag: "Port", lines: {}, end: "from", side: "after" }]
+      })
+      const group = yield* draw(model, 1440, {
+        engine: "layered",
+        rules: [{ _tag: "Group", group: "c", direction: "TB" }]
+      })
+      expect([ranks(port), ranks(group)]).toEqual([free, free])
+    }))
+
+  it.effect("says nothing of the order it gives services joined to nothing, where a group keeps one out of it", () =>
+    Effect.gen(function*() {
+      // b's rank is the group's too, so the three do not follow one another; and no rule was written.
+      const model: Model = {
+        services: [{ id: "a", group: "g" }, { id: "b" }, { id: "c" }],
+        groups: [{ id: "g" }],
+        edges: []
+      }
+      expect((yield* draw(model, 1440, { engine: "layered" })).problems).toEqual([])
+    }))
+
   it.effect("draws with each of its engines, the sides handed only to those that read them", () =>
     Effect.gen(function*() {
       const model = read(docs[1] ?? "")

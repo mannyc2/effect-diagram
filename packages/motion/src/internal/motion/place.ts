@@ -8,13 +8,15 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
+import * as Equivalence from "effect/Equivalence"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import type { Position } from "../../Position.ts"
+import * as Cues from "./cue.ts"
 import { nonNeg } from "./curve.ts"
 import { delays, type KeyframeChannel, keyframeChannels } from "./presets.ts"
-import { isGroup, isStep, type Leaf, type Narration, type Of, type Step, type Targets } from "./step.ts"
+import { isGroup, isStep, type Leaf, type Of, type Step, type Targets } from "./step.ts"
 import { durationOf } from "./tween.ts"
 
 export interface Window {
@@ -160,7 +162,7 @@ const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> =>
  * Every leaf where it starts and ends, in the order the steps give them, with what placing them found. A named group has
  * only its start: it ends with its steps, some of which are shows, as long as their transitions turn out (`score`).
  */
-export const place = (steps: ReadonlyArray<Step>, narration: Narration): Plan => {
+export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Plan => {
   const spots: Array<Spot> = []
   const shows: Array<{ readonly start: number; readonly scene: Scene.Scene }> = []
   const labels = new Map<string, number>()
@@ -173,10 +175,8 @@ export const place = (steps: ReadonlyArray<Step>, narration: Narration): Plan =>
 
   /** When a step with a place of its own starts; a word or a label nothing has is told, and where it would have. */
   const startOf = (step: Step, start: Position, { end, origin, prev }: Cursor, path: string): number => {
-    const missing = (code: "motion/unknown-label" | "motion/unknown-cue", message: string, at: number) => {
-      problems.push(Problem.make(code, `${path}/start`, message))
-      return at
-    }
+    const say = (code: `motion/${string}`, message: string, expected?: ReadonlyArray<string>) =>
+      problems.push(Problem.make(code, `${path}/start`, message, expected && { expected }))
     return matchStart(start, {
       After: ({ offset }) => prev.tail + finite(offset),
       With: ({ offset }) => prev.start + finite(offset),
@@ -188,15 +188,15 @@ export const place = (steps: ReadonlyArray<Step>, narration: Narration): Plan =>
           : prev.tail + (finite(lengthOf(step)) * finite(percent)) / 100,
       AtLabel: ({ label, offset }) => {
         const time = labels.get(label)
-        return time === undefined
-          ? missing("motion/unknown-label", `no label is named ${label}`, end)
-          : time + finite(offset)
+        if (time === undefined) say("motion/unknown-label", `no label is named ${label}`)
+        return time === undefined ? end : time + finite(offset)
       },
-      Cue: ({ offset, word }) =>
-        Option.match(Array.findFirst(narration, (w) => w.word === word), {
-          onNone: () => missing("motion/unknown-cue", `the narration never says ${word}`, prev.tail),
-          onSome: (said) => said.time + finite(offset)
-        })
+      Cue: ({ offset, ...cue }) => {
+        const { time, wrong } = Cues.find(narration, cue, Equivalence.String)
+        const code = time === undefined ? "motion/unknown-cue" : "motion/ambiguous-cue"
+        if (wrong !== undefined) say(code, wrong.message, wrong.expected)
+        return time === undefined ? prev.tail : time + finite(offset)
+      }
     })
   }
 

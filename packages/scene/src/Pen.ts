@@ -69,7 +69,7 @@ export interface Drawn {
 }
 
 export interface Pen {
-  readonly rect: (of: Of, name: string, box: Box, paint: Scene.Paint, options?: RectOptions) => void
+  readonly rect: (of: Of, name: string, box: Box, paint: Scene.Paint | undefined, options?: RectOptions) => void
   /** A circle, or an ellipse with an `ry` of its own. */
   readonly circle: (
     of: Of,
@@ -156,7 +156,7 @@ export const make = (names = ""): Pen => {
         : paths(of, name, [shape], paint, o)
     const rect: Pen["rect"] = (of, name, [x, y, width, height], paint, o) => {
       const { radius = 0 } = o ?? {}
-      const base = { ...named(of, name, "node", o), paint }
+      const base = { ...named(of, name, "node", o), ...(paint && { paint }) }
       if (Predicate.isNumber(radius)) return put({ _tag: "Rect", ...base, x, y, width, height, radius })
       const points = Geometry.boxOutline(x, y, width, height, radius)
       put({ _tag: "Path", ...base, outline: Scene.cubicOutline([{ points, closed: true }]) })

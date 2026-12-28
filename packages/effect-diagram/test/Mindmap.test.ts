@@ -170,6 +170,12 @@ a second line\`"]`)
       }
     }))
 
+  it.effect("says nothing of the sides it gives its lines, where the engine gives lines none", () =>
+    Effect.gen(function*() {
+      const m = model("mindmap\n  root\n    a\n    b")
+      expect((yield* draw({ ...m, layout: { engine: "manual" } })).problems).toEqual([])
+    }))
+
   it.effect(
     "passes its two-sided form by unlaid where it can neither fit nor scale, drawing what the full ladder draws",
     () =>

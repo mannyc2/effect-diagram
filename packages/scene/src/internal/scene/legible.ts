@@ -30,6 +30,8 @@ type Point = Scene.Point
 interface Ask {
   /** The colour it is drawn in; `ink` for words that take any that reads. */
   readonly own: string
+  /** Whether that is a colour of the look's, which reads on the look's own: only an author's fill is asked about. */
+  readonly looks: boolean
   /** The colours it may take, the first that reads: only its own when its author chose that. */
   readonly tries: Array.NonEmptyReadonlyArray<string>
   readonly floor: number
@@ -58,12 +60,13 @@ const asks = (m: Mark, named: (c: string) => boolean): Ask | undefined => {
   const { fill, stroke = "none", strokeWidth = 1 } = m.paint ?? {}
   const asked = (own: string, { floor, tries }: typeof WORDS | typeof LINES) => ({
     own,
+    looks: named(own),
     floor,
     tries: [own, ...(named(own) ? tries : [])] as const
   })
   if (isText(m)) {
     const at = Array.every(m.lines, String.isEmpty) ? [] : [center(loose(m))]
-    return fill === "ink" ? { own: fill, ...WORDS, at } : { ...asked(fill ?? "text", WORDS), at }
+    return fill === "ink" ? { own: fill, looks: false, ...WORDS, at } : { ...asked(fill ?? "text", WORDS), at }
   }
   if (isIcon(m) || isImage(m) || m.role === "grid" || !(strokeWidth > 0)) return undefined
   if (stroke === "none" || stroke === "canvas" || stroke === fill) return undefined
@@ -169,8 +172,7 @@ const legibleIn = (scene: Scene.Scene, look: Look.Look) => {
   for (const [i, m] of marks.entries()) {
     const ask = asks(m, named)
     if (ask === undefined) continue
-    // A look's colour reads on the look's own, so only an author's fill is asked about.
-    const grounds = groundsOf(scene, i, m, ask, named(ask.own) ? authored : undefined)
+    const grounds = groundsOf(scene, i, m, ask, ask.looks ? authored : undefined)
     const choices = Array.isReadonlyArrayNonEmpty(grounds)
       ? Array.map(schemes, (scheme) => ({ scheme, ...choose(m, ask, grounds, (c) => colour(c, scheme)) }))
       : []

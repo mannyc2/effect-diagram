@@ -15,6 +15,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import {
+  approxMatrix,
   contourCorners,
   ellipse,
   fixedMeasure,
@@ -36,8 +37,7 @@ import {
   round6,
   scene,
   selfCrossing,
-  text,
-  turnDeg
+  text
 } from "./fixtures.ts"
 
 const rectX = (s: Scene.Scene, id: string): number => {
@@ -45,22 +45,17 @@ const rectX = (s: Scene.Scene, id: string): number => {
   return m !== undefined && isRect(m) ? m.x : -1
 }
 
-const approxMatrix = (actual: Scene.Matrix | undefined, want: Scene.Matrix, digits = 6) => {
-  expect(actual).toBeDefined()
-  for (let i = 0; i < 6; i++) {
-    expect(actual?.[i], `entry ${i}`).toBeCloseTo(want[i] ?? 0, digits)
-  }
-}
-
 const cloneScene = (s: Scene.Scene): Scene.Scene => ({ ...s, marks: Array.map(s.marks, (m) => ({ ...m })) })
 
-const squareContours = () => {
+/** A square, and the same with a square hole: a closed one, or one written open and drawn back to its start. */
+const squareContours = (written: "closed" | "open") => {
   const outer = Scene.polyline([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }], {
     closed: true
   }).contours[0]!
-  const hole = Scene.polyline([{ x: 30, y: 30 }, { x: 70, y: 30 }, { x: 70, y: 70 }, { x: 30, y: 70 }], {
-    closed: true
-  }).contours[0]!
+  const start = { x: 30, y: 30 }
+  const around = [start, { x: 70, y: 30 }, { x: 70, y: 70 }, { x: 30, y: 70 }]
+  const hole = Scene.polyline(written === "open" ? [...around, start] : around, { closed: written === "closed" })
+    .contours[0]!
   return [
     scene([path("h", { contours: [outer], fillRule: "nonzero" })]),
     scene([path("h", { contours: [outer, hole], fillRule: "nonzero" })])
@@ -189,52 +184,9 @@ describe("Morph: blend(), blendInto(), between(), and PreparedVisual", () => {
         measure: fixedMeasure
       })
       const mid = Morph.between(a, b, 0.5)
-      expect(mid.marks.length).toBeGreaterThan(0)
+      expect(Scene.bounds(mid.marks).width).toBeCloseTo(60, 9)
       expect(Morph.blend([a, b], [0.5, 0.5])).toEqual(mid)
     }))
-})
-
-describe("Morph: blendTransforms()", () => {
-  it("turns the shortest way round by default and averages raw angles under rotation: literal", () => {
-    approxMatrix(Morph.blendTransforms([turnDeg(350), turnDeg(10)], [0.75, 0.25]), turnDeg(-5), 9)
-    approxMatrix(Morph.blendTransforms([turnDeg(170), turnDeg(190)], [0.5, 0.5]), turnDeg(180), 9)
-    approxMatrix(
-      Morph.blendTransforms([turnDeg(170), turnDeg(190)], [0.5, 0.5], { rotation: "literal" }),
-      turnDeg(0),
-      9
-    )
-  })
-
-  it("preserves area on a half-turn in polar form while matrix mode collapses linear entries to zero", () => {
-    const halfPolar = Morph.blendTransforms([turnDeg(0), turnDeg(180)], [0.5, 0.5])
-    approxMatrix(halfPolar, turnDeg(90), 9)
-    expect(Geometry.det(halfPolar)).toBeCloseTo(1, 9)
-    approxMatrix(Morph.blendTransforms([turnDeg(0), turnDeg(180)], [0.5, 0.5], { transform: "matrix" }), [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ], 9)
-  })
-
-  it("unwraps multi-way rotations about the chosen anchor index", () => {
-    const turns = [turnDeg(170), turnDeg(-170), turnDeg(0)]
-    const thirds = [1 / 3, 1 / 3, 1 / 3]
-    approxMatrix(Morph.blendTransforms(turns, thirds), turnDeg(120), 9)
-    approxMatrix(Morph.blendTransforms(turns, thirds, { anchor: 2 }), turnDeg(0), 9)
-  })
-
-  it("normalizes sub-unit weights, falls back to matrix average on reflections, and handles empty or zero weights", () => {
-    const m0 = rotationMatrix(0, 10, 20)
-    const m180 = rotationMatrix(Math.PI, 30, 60)
-    approxMatrix(Morph.blendTransforms([m0, m180], [0.2, 0.2]), Morph.blendTransforms([m0, m180], [0.5, 0.5]), 9)
-    approxMatrix(Morph.blendTransforms([Geometry.ID, [-1, 0, 0, 1, 0, 0]], [0.5, 0.5]), [0, 0, 0, 1, 0, 0], 9)
-    expect(Morph.blendTransforms([m0, m180], [0, 0])).toEqual(m0)
-    expect(Morph.blendTransforms([], [])).toEqual(Geometry.ID)
-    expect(Morph.blendTransforms([m0, m180], [0, 1])).toEqual(m180)
-  })
 })
 
 describe("Morph: poses() and posed marks/groups", () => {
@@ -264,6 +216,10 @@ describe("Morph: poses() and posed marks/groups", () => {
       x: 3,
       rotate: 5,
       origin: "top-left"
+    }],
+    ["origins given as shares of the box", { scale: 2, origin: [0, 0.5] }, { scale: 2, origin: [1, 0] }, {
+      scale: 2,
+      origin: [0.25, 0.375]
     }]
   ]
   for (const [name, fromPose, toPose, quarter] of poseCases) {
@@ -277,6 +233,22 @@ describe("Morph: poses() and posed marks/groups", () => {
     })
   }
 
+  it("draws a turned pose as it is written at either end", () => {
+    const from: Scene.Pose = { x: 10, rotate: 30 }
+    const to: Scene.Pose = { rotate: 90, origin: "top" }
+    const at = (share: number) => markOf(Morph.between(posed(from), posed(to), share), "a")?.pose
+    expect([at(0), at(1)]).toEqual([from, to])
+  })
+
+  it("takes a group without a pose for one that stands still, in both", () => {
+    const grouped = (group: Scene.Group) => scene([rect("r", { group: "g" })], { groups: [group] })
+    const from = grouped({ id: "g" })
+    const to = grouped({ id: "g", pose: { x: 80, scale: 2 } })
+    for (const frame of [Morph.between(from, to, 0.25), Transition.between(from, to, linear).sample(25)]) {
+      expect(groupOf(frame, "g")?.pose).toEqual({ x: 20, scale: 1.25 })
+    }
+  })
+
   it("gives no pose for no states, and the pose itself when all are the same", () => {
     expect(Morph.poses([])([1])).toEqual({})
     const same: Scene.Pose = { x: 10, rotate: 30 }
@@ -288,6 +260,12 @@ describe("Morph: poses() and posed marks/groups", () => {
   it("mixes the poses of three states by their weights", () => {
     const three = Array.map([{ x: 0 }, { x: 10 }, { x: 40, rotate: 60 }], (p) => posed(p))
     expect(markOf(Morph.blend(three, [0.5, 0.25, 0.25]), "a")?.pose).toEqual({ x: 12.5, rotate: 15 })
+  })
+
+  it("weighs the points that poses turn about by the poses that turn", () => {
+    const mixed = Morph.poses([{ x: 4 }, { rotate: 20, origin: "top-left" }, { rotate: 40, origin: "bottom-right" }])
+    // Of the two that turn, the second has 0.2 of 0.5.
+    expect(mixed([0.5, 0.3, 0.2])).toEqual({ x: 2, rotate: 14, origin: [0.4, 0.4] })
   })
 
   it("takes the last origin when one is a point and the other a named corner", () => {
@@ -320,12 +298,13 @@ describe("Morph: poses() and posed marks/groups", () => {
   it("gives both copies of a text whose words change the one pose, mixed or pinned", () => {
     const from = scene([text("a", ["Ready"], { x: 100, y: 50, widths: [30], pose: { x: 20 } })])
     const to = scene([text("a", ["Done"], { x: 100, y: 50, widths: [30], pose: { x: 60 } })])
-    const mid = Morph.between(from, to, 0.5)
-    expect(mid.marks).toHaveLength(2)
-    for (const m of mid.marks) {
-      expect(m.pose).toEqual({ x: 40 })
-      // The place is mixed as it is before the pose.
-      expect(isText(m) ? m.x : undefined).toBeCloseTo(100, 9)
+    for (const { marks } of [Morph.between(from, to, 0.5), Transition.between(from, to, linear).sample(50)]) {
+      expect(marks).toHaveLength(2)
+      for (const m of marks) {
+        expect(m.pose).toEqual({ x: 40 })
+        // The place is mixed as it is before the pose.
+        expect(isText(m) ? m.x : undefined).toBeCloseTo(100, 9)
+      }
     }
     const pinned = Morph.between(from, to, 0.5, { pinnedPoses: new Map([["a", { y: 5 }]]) })
     expect(Array.map(pinned.marks, (m) => m.pose)).toEqual([{ y: 5 }, { y: 5 }])
@@ -401,10 +380,7 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
       const corners = contourCorners(mid.outline.contours[0]!)
       expect(Option.isNone(selfCrossing(corners))).toBe(true)
       // Since quadB is the exact same shape reversed+rotated, every corner must stay fixed in place
-      expect(round6(corners[0]?.x ?? -99)).toBe(0)
-      expect(round6(corners[1]?.x ?? -99)).toBe(100)
-      expect(round6(corners[2]?.x ?? -99)).toBe(120)
-      expect(round6(corners[3]?.x ?? -99)).toBe(-10)
+      expect(Array.map(corners, (p) => [round6(p.x), round6(p.y)])).toEqual([[0, 0], [100, 0], [120, 80], [-10, 60]])
     }
   })
 
@@ -448,6 +424,14 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
     }
   })
 
+  it("keeps the way an open line runs where both have as many points, so its head stays at its end", () => {
+    const from = poly("o", [[0, 0], [100, 0]], { closed: false })
+    const to = poly("o", [[100, 50], [0, 50]], { closed: false })
+    const mid = markOf(Morph.between(scene([from]), scene([to]), 0.25), "o")
+    const ends = mid && isPath(mid) ? contourCorners(mid.outline.contours[0]!) : []
+    expect(Array.map(ends, (p) => [round6(p.x), round6(p.y)])).toEqual([[25, 12.5], [75, 12.5]])
+  })
+
   it("weighs both ends of an open line when it chooses the way round", () => {
     // The start alone is nearer to the other's end.
     const from = poly("o", [[0, 0], [100, 0]], { closed: false })
@@ -460,10 +444,12 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
   it("cuts a line of one segment to the three of the line it becomes", () => {
     const one = poly("s", [[0, 0], [100, 0]], { closed: false })
     const three = poly("s", [[0, 0], [30, 40], [70, 40], [100, 0]], { closed: false })
-    const mid = markOf(Morph.between(scene([one]), scene([three]), 0.5, { resample: 500 }), "s")
+    const mid = markOf(Morph.between(scene([one]), scene([three]), 0.5), "s")
     expect(mid && isPath(mid) ? mid.outline.contours[0]?.points.length : 0).toBe(2 + 6 * 3)
   })
+})
 
+describe("Morph: lines that become loops, and which way a loop winds", () => {
   it("retraces open lines into translated closed loops preserving loop winding and centroid-relative corners", () => {
     const lineMark = poly("ln", [[0, 50], [100, 50]], { closed: false })
     // Corner 0 starts at the right vertical edge so naive [0, 1] corner pairing collapses horizontal extent
@@ -484,16 +470,40 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
     }
   })
 
-  it("grows a line into the same shape wherever the box it becomes begins", () => {
-    const line = scene([poly("ln", [[0, 50], [100, 50]], { closed: false })])
-    const corners = [[0, 0], [100, 0], [100, 100], [0, 100]] as const
-    const shapes = Array.map([0, 1, 2, 3], (first) => {
-      const box = poly("ln", Array.map([0, 1, 2, 3], (i) => corners[(first + i) % 4] ?? corners[0]))
-      const mid = markOf(Morph.between(line, scene([box]), 0.5), "ln")!
-      const { height, width, x, y } = Scene.bounds([mid])
-      return Array.map([x, y, width, height], Number.round(3))
+  for (
+    const [name, ends, bounds] of [
+      ["lying", [[0, 50], [100, 50]], [0, 25, 100, 50]],
+      ["standing", [[50, 0], [50, 100]], [25, 0, 50, 100]]
+    ] as const
+  ) {
+    it(`grows a ${name} line into the same shape wherever the box it becomes begins`, () => {
+      const line = scene([poly("ln", ends, { closed: false })])
+      const corners = [[0, 0], [100, 0], [100, 100], [0, 100]] as const
+      const shapes = Array.map([0, 1, 2, 3], (first) => {
+        const box = poly("ln", Array.map([0, 1, 2, 3], (i) => corners[(first + i) % 4] ?? corners[0]))
+        const mid = markOf(Morph.between(line, scene([box]), 0.5), "ln")!
+        const { height, width, x, y } = Scene.bounds([mid])
+        return Array.map([x, y, width, height], Number.round(3))
+      })
+      expect(shapes).toEqual(Array.makeBy(4, () => bounds))
     })
-    expect(shapes).toEqual(Array.makeBy(4, () => [0, 25, 100, 50]))
+  }
+
+  it("winds every loop one way, whether a loop or a line weighs most", () => {
+    const square = [[0, 0], [100, 0], [100, 100], [0, 100]] as const
+    const states = Array.map(
+      [poly("s", [[0, 0], [100, 100]], { closed: false }), poly("s", square), poly("s", Array.reverse(square))],
+      (m) => scene([m])
+    )
+    const area = (weights: ReadonlyArray<number>) => {
+      const m = markOf(Morph.blend(states, weights), "s")
+      // `signedArea` is twice the area.
+      return m !== undefined && isPath(m) ? Math.abs(Geometry.signedArea(m.outline.contours[0]!.points)) / 2 : 0
+    }
+    // The line is the square's diagonal, there and back. A fifth of it brings the corners beside it, (100, 0) and
+    // (0, 100), to (90, 10) and (10, 90), and two fifths of it to (80, 20) and (20, 80).
+    expect(area([0.2, 0.4, 0.4])).toBeCloseTo(8000, 3)
+    expect(area([0.4, 0.3, 0.3])).toBeCloseTo(6000, 3)
   })
 
   const segmentsOf = (mark: Scene.Mark | undefined): number =>
@@ -513,7 +523,10 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
     })
     const mid = markOf(Morph.between(scene([line]), scene([loop]), 0.5, { resample: 5 }), "ln")
     expect(mid && isPath(mid) && mid.outline.contours[0]?.closed === true).toBe(true)
-    expect(segmentsOf(mid)).toBeGreaterThanOrEqual(2)
+    // The line's ends meet the loop's start, (0, 0), and its middle, (37.5, 0).
+    const corners = mid && isPath(mid) ? contourCorners(mid.outline.contours[0]!) : []
+    const drawnAt = (x: number, y: number) => Array.some(corners, (p) => Math.hypot(p.x - x, p.y - y) < 1e-6)
+    expect([drawnAt(0, 25), drawnAt(68.75, 25)]).toEqual([true, true])
   })
 
   it("takes an open contour that ends where it began for a loop", () => {
@@ -530,17 +543,19 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
     }
   })
 
-  it("grows a missing hole from the middle of the one it becomes", () => {
-    const [withoutHole, withHole] = squareContours()
-    const mid = markOf(Morph.between(withoutHole, withHole, 0.5), "h")
-    expect(mid && isPath(mid) && mid.outline.contours.length === 2).toBe(true)
-    if (mid && isPath(mid)) {
-      const { height, width, x, y } = Scene.bounds([
-        path("hole", { ...mid.outline, contours: [mid.outline.contours[1]!] })
-      ])
-      expect(Array.map([x, y, width, height], round6)).toEqual([40, 40, 20, 20])
-    }
-  })
+  for (const written of ["closed", "open"] as const) {
+    it(`grows a missing hole from the middle of the one it becomes, written ${written}`, () => {
+      const [withoutHole, withHole] = squareContours(written)
+      const mid = markOf(Morph.between(withoutHole, withHole, 0.5), "h")
+      expect(mid && isPath(mid) && mid.outline.contours.length === 2).toBe(true)
+      if (mid && isPath(mid)) {
+        const { height, width, x, y } = Scene.bounds([
+          path("hole", { ...mid.outline, contours: [mid.outline.contours[1]!] })
+        ])
+        expect(Array.map([x, y, width, height], round6)).toEqual([40, 40, 20, 20])
+      }
+    })
+  }
 })
 
 describe("Morph: matching and colours", () => {
@@ -601,6 +616,21 @@ describe("Morph: matching and colours", () => {
     expect(Array.map(mid.marks, (m) => (isRect(m) ? round6(m.x) : -1))).toEqual([50, 60, 70])
   })
 
+  it("keeps apart two marks that have no part to match by", () => {
+    const two = (x: number) => scene([rect("x", { x }), rect("y", { x: x + 100 })])
+    const mid = Morph.between(two(0), two(10), 0.5, { match: "part" })
+    expect([rectX(mid, "x"), rectX(mid, "y"), mid.marks.length]).toEqual([5, 105, 2])
+  })
+
+  it("matches the same scenes anew when it is asked to try the ways in another order", () => {
+    const from = scene([rect("x", { part: "p", x: 0 }), rect("y", { part: "q", x: 100 })])
+    const to = scene([rect("x", { part: "q", x: 10 }), rect("y", { part: "p", x: 20 })])
+    const places = (match: ReadonlyArray<Morph.Match>) =>
+      Array.map(Morph.between(from, to, 0.5, { match }).marks, (m) => (isRect(m) ? m.x : NaN))
+    expect(places(["part", "id"])).toEqual([10, 55])
+    expect(places(["id", "part"])).toEqual([5, 60])
+  })
+
   it("finds the partner of a mark without a part by its id", () => {
     const mid = Morph.between(scene([rect("x", { x: 0 })]), scene([rect("x", { x: 100 })]), 0.5, { match: "part" })
     expect(rectX(mid, "x")).toBeCloseTo(50, 9)
@@ -610,6 +640,16 @@ describe("Morph: matching and colours", () => {
     const kindAt = (share: number) =>
       markOf(Morph.between(scene([text("x", ["Hi"])]), scene([image("x", "pic.png")]), share), "x")?._tag
     expect([kindAt(0.25), kindAt(0.75)]).toEqual(["Text", "Image"])
+  })
+
+  it("mixes a mark with those of its own kind alone", () => {
+    const states = Array.map(
+      [text("m", ["Hi"]), image("m", "pic.png", { x: 0 }), image("m", "pic.png", { x: 100 })],
+      (m) => scene([m])
+    )
+    const { marks } = Morph.blend(states, [0.2, 0.2, 0.6])
+    // Of the two pictures' 0.8, the second has 0.6.
+    expect(Array.map(Array.filter(marks, isImage), (m) => round6(m.x))).toEqual([75])
   })
 
   it("finds a mark's partner by a function of one's own", () => {
@@ -709,6 +749,24 @@ describe("Morph: matching and colours", () => {
     expect(Array.map([0, 1], (t) => Morph.between(slice("a"), slice("b"), t).marks[0]?.paint?.fill)).toEqual(["a", "b"])
   })
 
+  it("names the token at the end of a fill that comes in from none", () => {
+    // Past the end too, as a curve that overshoots goes.
+    const fills = Array.map([1, 1.5], (share) => Morph.between(slice("none"), slice("b"), share).marks[0]?.paint?.fill)
+    expect(fills).toEqual(["b", "b"])
+  })
+
+  it("draws a token whose colour cannot be read as the one that weighs more", () => {
+    const filled = (fill: string) =>
+      scene([rect("c", { paint: { fill } })], {
+        palette: { brand: { light: "var(--brand)" }, white: { light: "#ffffff" } }
+      })
+    const fills = Array.map(
+      [0.25, 0.75],
+      (share) => Morph.between(filled("brand"), filled("white"), share).marks[0]?.paint?.fill
+    )
+    expect(fills).toEqual(["brand", "white"])
+  })
+
   it("does not take a name every object has for one of the palette's", () => {
     expect(Morph.between(slice("constructor"), slice("#000000"), 0.5).marks[0]?.paint?.fill).toBe("constructor")
     const card = scene([
@@ -759,6 +817,22 @@ describe("Morph: what a scene holds beside its marks", () => {
     expect(Morph.between(here, faded, 1).groups).toEqual(faded.groups)
   })
 
+  it("mixes the opacity of a group that has one, and gives none to a group that has none", () => {
+    const grouped = (opacity: number) =>
+      scene([rect("r", { group: "faded" }), rect("s", { group: "plain" })], {
+        groups: [{ id: "faded", opacity }, { id: "plain" }]
+      })
+    expect(Morph.between(grouped(0.2), grouped(0.6), 0.25).groups).toStrictEqual([
+      { id: "faded", opacity: expect.closeTo(0.3, 9) },
+      { id: "plain" }
+    ])
+  })
+
+  it("has no groups, camera or definitions where its scenes have none", () => {
+    const mid = Morph.between(scene([rect("r", { x: 0 })]), scene([rect("r", { x: 100 })]), 0.5)
+    for (const key of ["groups", "camera", "defs"]) expect(mid).not.toHaveProperty(key)
+  })
+
   it("mixes a group's pose, and turns the camera without squeezing the drawing", () => {
     const seen = (camera: Scene.Matrix, pose: Scene.Pose) => scene([rect("r")], { camera, groups: [{ id: "g", pose }] })
     const mid = Morph.between(
@@ -767,7 +841,8 @@ describe("Morph: what a scene holds beside its marks", () => {
       0.25
     )
     expect(groupOf(mid, "g")?.pose).toEqual({ x: 20, scale: 1.25 })
-    expect(mid.camera && Geometry.det(mid.camera)).toBeCloseTo(1, 6)
+    // A quarter of the turn, 22.5°, and of the shift.
+    approxMatrix(mid.camera, [0.92387953, 0.38268343, -0.38268343, 0.92387953, 2.5, 5])
   })
 
   it("keeps the fills of one state and the effects of the other", () => {

@@ -271,6 +271,9 @@ const TESTED_WITH = /^(effect\/(?!internal(\/|$))[\w./-]+|@effect\/vitest(\/util
 /** The groups whose own tests may take the laws of `testing`: the others would load every package to test one. */
 const MAY_TEST_WITH_LAWS: ReadonlyArray<Group> = ["core", "types", "board", "agent", "cli"]
 
+/** The texts that Mermaid's own documentation gives of each type: the tests of the types and of the whole library read them. */
+const DOCUMENTED = /\/packages\/effect-diagram\/test\/corpus\/[\w-]+\.json$/
+
 /** A platform's own modules, which no package.json declares. */
 const isBuiltin = (specifier: string): boolean =>
   String.startsWith(specifier, "node:") || specifier === "bun" || String.startsWith(specifier, "bun:")
@@ -718,7 +721,10 @@ describe("what a drawing loads (docs/layout.md, LAY-02)", () => {
 
 /** Whether `file`, one of `group`'s own tests under `dir`, may import a module: its own files, or a package of its row. */
 const mayTestWith = (path: Path.Path, group: Group, dir: string, file: string) => (s: string): boolean => {
-  if (String.startsWith(s, ".")) return !String.startsWith(under(path, dir, path.resolve(path.dirname(file), s)), "..")
+  if (String.startsWith(s, ".")) {
+    const at = path.resolve(path.dirname(file), s)
+    return !String.startsWith(under(path, dir, at), "..") || (group === "types" && DOCUMENTED.test(at))
+  }
   if (!String.startsWith(s, SCOPE)) return isBuiltin(s) || TESTED_WITH.test(s)
   const [to, entry] = String.split(String.replace(s, SCOPE, ""), "/")
   return entry !== "internal" && isGroup(to) &&

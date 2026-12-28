@@ -4,6 +4,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
+import { VERSION } from "effect-diagram/types/info"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -13,6 +14,7 @@ import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import pkg from "../../types/package.json" with { type: "json" }
 import { files } from "./host.ts"
 
 /** The folders under src/types, sorted: a file there has a dot in its name, a folder none. */
@@ -26,6 +28,8 @@ const listed = Effect.gen(function*() {
 const readScene = Schema.decodeUnknownResult(Scene.Schema)
 
 describe("Types", () => {
+  it("says the version that is published, which an info diagram draws", () => expect(VERSION).toBe(pkg.version))
+
   it.effect("holds every folder under src/types, in order: a type that lands is registered", () =>
     Effect.gen(function*() {
       const folders = yield* listed

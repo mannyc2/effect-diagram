@@ -337,7 +337,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   - **Clips and `Motion.gen` (§3.5):** `cameraScopeAndFollow` (a fresh camera per `show`, `preserveCamera`, `follow`),
     `paintOnlySignalsPrepareOnce` (prop-classified `visualSignal`), `specSchemaRoundTrip` (`Motion.SpecSchema`);
     [`Motion.test.ts`](../packages/motion/test/Motion.test.ts), [`MotionSteps.test.ts`](../packages/motion/test/MotionSteps.test.ts),
-    [`MotionFaults.test.ts`](../packages/effect-diagram/test/MotionFaults.test.ts) and, for whole diagrams,
+    [`MotionFaults.test.ts`](../packages/motion/test/MotionFaults.test.ts) and, for whole diagrams,
     [`MotionOfDiagrams.test.ts`](../packages/effect-diagram/test/MotionOfDiagrams.test.ts) (show, morph, reveal, hide,
     animate, emphasis, stagger, camera, along, overlay, `visualSignal`, audit); [`motion.type.test.ts`](../packages/motion/test/motion.type.test.ts)
     (`lagRatio` or `each`, never both); [`MotionClips.test.ts`](../packages/motion/test/MotionClips.test.ts) (`passingFlash`,
@@ -352,7 +352,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
     velocity is asserted, `awaitSettled` ended by its scope's close, no fiber left); `Motion.test.ts` (events, an
     interrupt from the scene on screen); `MotionFaults.test.ts` and [`PlayerInterrupt.test.ts`](../packages/motion/test/PlayerInterrupt.test.ts)
     (position and opacity carried through holder groups, at a rate; turn, scale and colour carried);
-    [`stage/browser.test.ts`](../packages/effect-diagram/test/stage/browser.test.ts) (`Preferences` fed by a media
+    [`stage/browser.test.ts`](../packages/board/test/stage/browser.test.ts) (`Preferences` fed by a media
     query, a `FrameClock` on animation frames).
   - **Deferred to v2.1:** what "Landed" below records as differing (`composite: "accumulate"` as `"add"`,
     `props: "local-geometry"` as `"layout"`, a `Part.Select`'s `where` and `type` in clips, `along` with no `curve`),
@@ -401,7 +401,7 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
 - Closed in 3.0: motion blends partial poses (`Pose.blend`, its fields read off the Schema once): a field one pose
   leaves unset goes from or to the rest's, an additive one from or to adding nothing. A clip's keyframes and
   `Signal.pose` move the origin too, where it changed at once
-  ([`pose.test.ts`](../packages/effect-diagram/test/motion/pose.test.ts)). An `animate` that replaces an earlier
+  ([`PoseBlend.test.ts`](../packages/motion/test/PoseBlend.test.ts)). An `animate` that replaces an earlier
   one's pose still starts from the target as drawn, as documented.
 - Closed in 3.0: `"crossfade"` draws its texts one over another at shares that stand at the floor together, as opaque as
   the one text is, where it could reach 1:1 before. `"hold"` takes a text toward the extreme on its own side of the

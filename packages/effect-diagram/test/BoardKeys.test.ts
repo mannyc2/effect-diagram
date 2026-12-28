@@ -11,6 +11,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as DragTarget from "effect-diagram/DragTarget"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
+import { Cynefin } from "effect-diagram/types/cynefin"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
@@ -101,6 +102,27 @@ describe("a board's keys, driven by TestSession", () => {
       yield* s.key("Enter")
       const dropped = yield* s.state
       expect([dragOf(dropped), dropped.version, columnOf(dropped.model, "docs")]).toEqual([undefined, 1, "done"])
+    })))
+
+  it.effect("an arrow carries an item into a domain that is full, where the drawing only counts it", () =>
+    scoped(Effect.gen(function*() {
+      // Confusion shows its first three items and counts the rest: Test, moved into it, is its fourth.
+      const item = (id: string, domain: string) => ({ id, domain, text: id })
+      const full: Cynefin = {
+        domains: [{ id: "x", name: "confusion" }, { id: "c", name: "complex" }],
+        items: [item("one", "x"), item("two", "x"), item("three", "x"), item("Test", "c")],
+        moves: []
+      }
+      const s = yield* TestSession.make(Cynefin)(full, { animate: false })
+      const shown: Array<string | undefined> = []
+      for (const arrow of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] as const) {
+        yield* s.board.select(["items/Test"])
+        yield* s.key("Space")
+        yield* s.key(arrow)
+        shown.push(choiceOf(yield* s.state)?.key)
+        yield* s.key("Escape")
+      }
+      expect(shown).toContain("into:domain:domains/x")
     })))
 
   // Feature 47's nudge: a part that moves freely (a pin, `Drag.vary` over its middle) is nudged a step of the pin's

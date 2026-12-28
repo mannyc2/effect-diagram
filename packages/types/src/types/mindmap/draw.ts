@@ -16,7 +16,7 @@ import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import type * as Kit from "@effect-diagram/core/kit/Graph"
 import { graph, parts } from "@effect-diagram/core/kit/Table"
 import * as Tree from "@effect-diagram/core/kit/Tree"
-import type * as Layout from "@effect-diagram/layout/Layout"
+import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -162,11 +162,11 @@ export const drawable: Diagram.Drawable<Mindmap> = /*#__PURE__*/ graph<Mindmap>(
   },
   // The type's ports go ahead of the author's rules, which win, and whose problems keep their pointers.
   arrange: (model, p) => ({
-    rules: Array.flatMap(beforeOf(model, p), (back): ReadonlyArray<Layout.Rule> => {
+    rules: Array.flatMap(beforeOf(model, p), (back): ReadonlyArray<Layout.Asked> => {
       const lines = Array.map(back, (id) => `lines/${id}`)
       return lines.length === 0 ? [] : [
-        { _tag: "Port", lines, end: "from", side: "before" },
-        { _tag: "Port", lines, end: "to", side: "after" }
+        { _tag: "Port", lines, end: "from", side: "before", pointer: Layout.OWN },
+        { _tag: "Port", lines, end: "to", side: "after", pointer: Layout.OWN }
       ]
     })
   }),

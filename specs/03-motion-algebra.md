@@ -352,7 +352,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
     velocity is asserted, `awaitSettled` ended by its scope's close, no fiber left); `Motion.test.ts` (events, an
     interrupt from the scene on screen); `MotionFaults.test.ts` and [`PlayerInterrupt.test.ts`](../packages/motion/test/PlayerInterrupt.test.ts)
     (position and opacity carried through holder groups, at a rate; turn, scale and colour carried);
-    [`stage/browser.test.ts`](../packages/effect-diagram/test/stage/browser.test.ts) (`Preferences` fed by a media
+    [`stage/browser.test.ts`](../packages/board/test/stage/browser.test.ts) (`Preferences` fed by a media
     query, a `FrameClock` on animation frames).
   - **Deferred to v2.1:** what "Landed" below records as differing (`composite: "accumulate"` as `"add"`,
     `props: "local-geometry"` as `"layout"`, a `Part.Select`'s `where` and `type` in clips, `along` with no `curve`),

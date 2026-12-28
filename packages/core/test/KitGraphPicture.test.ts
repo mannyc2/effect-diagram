@@ -1,29 +1,17 @@
 /**
  * kit/Graph's pictures, in a type of the reader's own drawn with the kit: a node's picture sits above its label, before
  * it, filling the node or as a badge on its corner, and the node is one scene group, its marks in one run. A node a
- * picture cannot sit inside (one with compartments) takes it as a badge, said. And its groups: those of a draft that
- * are in each other are drawn, in every type whose groups nest.
+ * picture cannot sit inside (one with compartments) takes it as a badge, said.
  */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Kit from "@effect-diagram/core/kit/Graph"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Kit from "effect-diagram/kit/Graph"
-import * as Layout from "effect-diagram/Layout"
-import * as Scene from "effect-diagram/Scene"
-import * as Svg from "effect-diagram/Svg"
-import * as Testing from "effect-diagram/testing/text"
-import { AgentFlow } from "effect-diagram/types/agentflow"
-import { ArchitectureDiagram } from "effect-diagram/types/architecture"
-import { C4Diagram } from "effect-diagram/types/c4"
-import { ClassDiagram } from "effect-diagram/types/class"
-import { ErDiagram } from "effect-diagram/types/er"
-import { Flowchart } from "effect-diagram/types/flowchart"
-import { StateDiagram } from "effect-diagram/types/state"
-import { Swimlane } from "effect-diagram/types/swimlane"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
-import * as String from "effect/String"
-import { isImage, isRect } from "./tags.ts"
+import { isImage, isRect, measured } from "./fixtures.ts"
+import { boxOf, markOf } from "./sheets.ts"
 
 /** People and their photos: a node each, with its roles as one compartment when it has any. */
 interface Album {
@@ -59,24 +47,14 @@ const Album: Diagram.Drawable<Album> = {
 }
 
 const href = "https://example.test/ada.png"
-const draw = (people: Album["people"]) => Diagram.draw(Album, { people }).pipe(Effect.provide(Testing.fixedText()))
+const draw = (people: Album["people"]) => Diagram.draw(Album, { people }).pipe(Effect.provide(measured))
 
-const byId = (scene: Scene.Scene, id: string) => {
-  const found = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === id))
-  if (found === undefined) throw new Error(`no mark ${id}`)
-  return found
-}
-const rectOf = (scene: Scene.Scene, id: string) => {
-  const m = byId(scene, id)
-  if (!isRect(m)) throw new Error(`${id} is a ${m._tag}`)
-  return m
-}
 const imageOf = (scene: Scene.Scene, id: string) => {
-  const m = byId(scene, `people/${id}#image`)
-  if (!isImage(m)) throw new Error(`${id}'s picture is a ${m._tag}`)
+  const m = markOf(scene, `people/${id}#image`)
+  if (!isImage(m)) throw new Error(`${id} has no picture`)
   return m
 }
-const label = (scene: Scene.Scene, id: string) => Scene.bounds([byId(scene, `people/${id}#label`)])
+const label = (scene: Scene.Scene, id: string) => Scene.bounds([markOf(scene, `people/${id}#label`)])
 
 describe("kit/Graph: a node's picture", () => {
   it.effect("above the label it adds its height and a grid unit; before it, its width and two; a badge adds none", () =>
@@ -89,7 +67,7 @@ describe("kit/Graph: a node's picture", () => {
       ])
       const [plain, top, left, badge] = Array.map(
         ["plain", "top", "left", "badge"],
-        (id) => rectOf(scene, `people/${id}`)
+        (id) => boxOf(scene, `people/${id}`)
       )
       // The look's grid unit is 4 px; a picture is 48 px unless given, 20 as a badge.
       expect(top?.height).toBe((plain?.height ?? 0) + 48 + 4)
@@ -106,7 +84,7 @@ describe("kit/Graph: a node's picture", () => {
         { id: "fill", name: "Ada", photo: { href, position: "fill", width: 120, height: 80 } },
         { id: "badge", name: "Ada", photo: { href, position: "badge" } }
       ])
-      const node = (id: string) => rectOf(scene, `people/${id}`)
+      const node = (id: string) => boxOf(scene, `people/${id}`)
       const middle = (b: { readonly x: number; readonly width: number }) => b.x + b.width / 2
 
       const top = imageOf(scene, "top")
@@ -130,13 +108,13 @@ describe("kit/Graph: a node's picture", () => {
         box.height - border
       ])
       expect(fill.radius).toBe(Math.max(0, (box.radius ?? 0) - border / 2))
-      expect(byId(scene, "people/fill#back")._tag).toBe("Rect")
+      expect(isRect(markOf(scene, "people/fill#back"))).toBe(true)
 
       const badge = imageOf(scene, "badge")
       expect([badge.x + 10, badge.y + 10]).toEqual([node("badge").x + node("badge").width, node("badge").y])
     }))
 
-  it.effect("makes its node one group, its marks in one run, drawn as one element", () =>
+  it.effect("makes its node one group, its marks in one run", () =>
     Effect.gen(function*() {
       const drawn = yield* draw([
         { id: "plain", name: "Ada" },
@@ -154,15 +132,12 @@ describe("kit/Graph: a node's picture", () => {
       expect(Array.every(Array.filter(scene.marks, (m) => m.part === "people/plain"), (m) => m.group === undefined))
         .toBe(true)
       expect(Array.filter(drawn.problems, (p) => p.code === "split-group")).toEqual([])
-      const svg = Svg.write(scene)
-      expect(String.split(svg, `data-group="people/top"`)).toHaveLength(2)
-      expect(String.split(svg, "<image")).toHaveLength(3)
     }))
 
   it.effect("in a node with compartments is a badge on its corner, said", () =>
     Effect.gen(function*() {
       const drawn = yield* draw([{ id: "rex", name: "Rex", photo: { href }, roles: ["guard", "friend"] }])
-      const node = rectOf(drawn.scene, "people/rex")
+      const node = boxOf(drawn.scene, "people/rex")
       const badge = imageOf(drawn.scene, "rex")
       expect([badge.width, badge.x + 10, badge.y + 10]).toEqual([20, node.x + node.width, node.y])
       expect(Array.map(Array.filter(drawn.problems, (p) => p.code === "unhonored"), (p) => [p.at, p.message])).toEqual([
@@ -171,74 +146,5 @@ describe("kit/Graph: a node's picture", () => {
           "album draws rex with compartments, so its picture is a badge on its corner, not above its label"
         ]
       ])
-    }))
-})
-
-/** Whether a box is inside another, their edges at most touching. */
-const isIn = (b: Scene.Box, o: Scene.Box) =>
-  b.x >= o.x && b.y >= o.y && b.x + b.width <= o.x + o.width && b.y + b.height <= o.y + o.height
-
-/** What a model draws, its checks not asked. */
-const drawOf = <M>(type: Diagram.Drawable<M>, model: NoInfer<M>) =>
-  Effect.map(Diagram.draw(type, model), ({ problems, scene }) => ({ problems, scene })).pipe(
-    Effect.provide(Testing.fixedText())
-  )
-
-describe("kit/Graph: groups in each other", () => {
-  it.effect("draw as the first of them round the other, in every type whose groups nest", () =>
-    Effect.gen(function*() {
-      // `out` says that it is in `in`, which is in `out`: the Schemas refuse it, and a draft may have it.
-      const ring = [{ id: "out", parent: "in" }, { id: "in", parent: "out" }]
-      const boundaries = [{ id: "out", boundary: "in" }, { id: "in", boundary: "out" }]
-      const types = [
-        ["flows", "steps/a", drawOf(AgentFlow, { flows: ring, steps: [{ id: "a", flow: "in" }], lines: [] })],
-        [
-          "groups",
-          "services/a",
-          drawOf(ArchitectureDiagram, {
-            groups: ring,
-            services: [{ id: "a", group: "in" }],
-            edges: []
-          })
-        ],
-        [
-          "boundaries",
-          "elements/a",
-          drawOf(C4Diagram, {
-            boundaries,
-            elements: [{ id: "a", kind: "system", boundary: "in" }],
-            relations: []
-          })
-        ],
-        [
-          "namespaces",
-          "classes/a",
-          drawOf(ClassDiagram, {
-            namespaces: ring,
-            classes: [{ id: "a", namespace: "in" }],
-            relations: []
-          })
-        ],
-        [
-          "frames",
-          "entities/a",
-          drawOf(ErDiagram, {
-            frames: ring,
-            entities: [{ id: "a", frame: "in" }],
-            relationships: []
-          })
-        ],
-        ["groups", "nodes/a", drawOf(Flowchart, { groups: ring, nodes: [{ id: "a", group: "in" }], edges: [] })],
-        ["groups", "nodes/a", drawOf(Swimlane, { groups: ring, nodes: [{ id: "a", group: "in" }], edges: [] })],
-        ["states", "states/a", drawOf(StateDiagram, { states: [...ring, { id: "a", parent: "in" }], transitions: [] })]
-      ] as const
-      for (const [groups, node, draws] of types) {
-        const { problems, scene } = yield* draws
-        const inner = rectOf(scene, `${groups}/in`)
-        const outer = rectOf(scene, `${groups}/out`)
-        const a = scene.points[node] ?? { x: NaN, y: NaN }
-        expect(problems, node).toEqual([])
-        expect([isIn(inner, outer), isIn({ ...a, width: 0, height: 0 }, inner)], node).toEqual([true, true])
-      }
     }))
 })

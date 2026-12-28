@@ -15,6 +15,7 @@
  * a time where tremor rests (item 11, `marksNear`): tremor may move a mark 4 px times the larger of 1 and its own rate
  * (`outrunEach`). Plain, apart from the renders `marksAt` draws.
  */
+import * as Morph from "@effect-diagram/morph/Morph"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -24,7 +25,6 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import type * as Drag from "../../../Drag.ts"
-import { blendOf, copiesOf } from "../copies.ts"
 import { type Ctx, heldAt, listedFrom } from "./context.ts"
 import type { Seen } from "./drive.ts"
 import { type Shown, shownFrom, type Starts } from "./epochs.ts"
@@ -89,11 +89,16 @@ interface Listing {
   readonly crossing: Scene.Scene
 }
 
-/** Which marks a blend of some scenes draws twice, by id. */
-const twiceIn = (scenes: ReadonlyArray<Scene.Scene>): ReadonlySet<string> =>
-  Array.every(scenes, (s) => s.marks.length === 0)
-    ? new Set()
-    : new Set(copiesOf(blendOf(scenes, Array.map(scenes, () => 1))).values())
+/** What `Morph.blend` adds to a mark's id to name a copy of it. */
+const COPY = /~\d+$/
+
+/** Which marks a blend of some scenes draws twice, by id: each copy in it is one's, under a name none of them has. */
+const twiceIn = (scenes: ReadonlyArray<Scene.Scene>): ReadonlySet<string> => {
+  const own = new Set(Array.flatMap(scenes, ({ marks }) => Array.map(marks, ({ id }) => id)))
+  if (own.size === 0) return own
+  const blended = Morph.blend(scenes, Array.map(scenes, () => 1), { match: "id" })
+  return new Set(Array.flatMap(blended.marks, ({ id }) => (own.has(id) ? [] : [String.replace(id, COPY, "")])))
+}
 
 /** Listings of some renders. All are blended once, whole, so that each two are blended in the marks that cross alone. */
 const listingsOf = (drawn: ReadonlyArray<Omit<Listing, "crossing">>): ReadonlyArray<Listing> => {
@@ -134,7 +139,7 @@ const changesBetween = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Listing, b: Listing
 /** What a mark of a frame changes: a copy a blend made (`id~1`), which no listed render draws, what its mark does. */
 const changeIn = (changes: Changes, id: string): Change => {
   const own = changes.get(id)
-  const of = String.replace(id, /~\d+$/, "")
+  const of = String.replace(id, COPY, "")
   return own ?? (of === id ? STILL : changeIn(changes, of))
 }
 

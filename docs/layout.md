@@ -90,8 +90,8 @@ runs: these modules, and all that they load, take only types from the three (`im
 checks and draws a state (`apply`, `render`), and `DragTarget.make` makes one of a diagram. A board and an agent
 drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read an engine
 through `Drag` alone, its session and its previews, never its memory, so the real engine and a planted one are checked
-alike (`test/architecture/feel-blind.test.ts` holds their imports to Effect, the scene, their own modules and `Drag`'s
-types). They stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
+alike (`test/architecture/feel-blind.test.ts` holds their imports to Effect, the scene, `Morph`, their own modules and
+`Drag`'s types). They stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
 
 The layers test lists today's violations (its `KNOWN` table), each with the plan phase that removes it. Each is a reach
 into another group's internal modules (LAY-05): `ui/testing.ts` (board) makes its board with `Board.makeRecorded`, as

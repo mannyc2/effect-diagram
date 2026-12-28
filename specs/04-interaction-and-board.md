@@ -378,8 +378,8 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
   - **Proved (M6, from M2's evidence).** [`laws/drag-feel-real.test.ts`](../packages/effect-diagram/test/laws/drag-feel-real.test.ts) runs each of the 18 on the real engine
     once per solver, with no known failure: on a slider between stops, continuous, blended and unguessed, and on a
     two-link arm, a vary of two numbers not linear in them, so the two solvers take different paths.
-    [`architecture/feel-blind.test.ts`](../packages/effect-diagram/test/architecture/feel-blind.test.ts) holds "zero reads": every module of the feel imports Effect, the scene, its
-    own modules and `Drag`'s types alone, and a session is its nine members.
+    [`architecture/feel-blind.test.ts`](../packages/effect-diagram/test/architecture/feel-blind.test.ts) holds "zero reads": every module of the feel imports Effect, the scene,
+    `Morph`, its own modules and `Drag`'s types alone, and a session is its nine members.
   - **Known on the drags the repo ships.** The built-in types, the docs and Parcel run the laws under the default
     solver alone. A law that finds a bug there is an `it.fails` naming it (`laws/drag-feel.ts`,
     `laws/drag-feel-diagram.test.ts`, `examples/parcel/test/feel-laws.ts`).

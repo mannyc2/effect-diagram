@@ -59,6 +59,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Patch.fromLines` turns edits in the line form into a patch: `ship "Ship"` puts a part in, `-ship` takes one away. Only
   an agent could apply such an edit.
 - `Data.partialJson` reads a JSON object while it streams in, and says how much of it is still open.
+- A keyframe of a stored spec (`Motion.SpecSchema`, an agent's `animate`) takes the whole pose, as code does: an
+  `origin`, so that a limb turns about its joint, a `skew`, and a `scale` across and down. It took `x`, `y`, `rotate`
+  and one `scale`.
 - `Diagram.prefixes` draws a text still being written as far as its last whole line, in a list too. It waited for the
   text's end.
 - Mermaid text is drawn while a model writes it, as JSON and the line form are.

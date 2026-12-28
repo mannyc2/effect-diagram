@@ -110,6 +110,34 @@ const StaggerSchema = /*#__PURE__*/ Schema.Union([
 ])
 const stagger = /*#__PURE__*/ Schema.optional(StaggerSchema)
 
+const pair = /*#__PURE__*/ Schema.Tuple([Schema.Finite, Schema.Finite])
+
+/** `Scene.Pose` in finite numbers alone: a scene's own takes the others, which its JSON has as words. */
+const PoseSchema = /*#__PURE__*/ Schema.Struct({
+  x: number,
+  y: number,
+  rotate: number,
+  scale: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Union([Schema.Finite, pair])),
+  skew: /*#__PURE__*/ Schema.optional(pair),
+  origin: /*#__PURE__*/ Schema.optional(
+    /*#__PURE__*/ Schema.Union([
+      /*#__PURE__*/ Schema.Literals([
+        "center",
+        "top-left",
+        "top",
+        "top-right",
+        "left",
+        "right",
+        "bottom-left",
+        "bottom",
+        "bottom-right"
+      ]),
+      pair,
+      /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite })
+    ])
+  )
+})
+
 /**
  * A moment of an `Animate`, relative to how the target is drawn: posed (`Scene.Pose`, about the target's box), at a
  * share of its opacity, blurred by px, its open lines drawn to a share of their length. `at` is its share of the
@@ -117,9 +145,7 @@ const stagger = /*#__PURE__*/ Schema.optional(StaggerSchema)
  */
 const KeyframeSchema = /*#__PURE__*/ Schema.Struct({
   at: number,
-  pose: /*#__PURE__*/ Schema.optional(
-    /*#__PURE__*/ Schema.Struct({ x: number, y: number, rotate: number, scale: number })
-  ),
+  pose: /*#__PURE__*/ Schema.optional(PoseSchema),
   opacity: number,
   blur: number,
   trim: number,
@@ -170,8 +196,8 @@ const Leaves = /*#__PURE__*/ Schema.TaggedUnion({
   Hide: entering,
   /**
    * Targets moved, faded, blurred or drawn through keyframes, from how they are drawn or how one it replaces has them;
-   * the last holds after, and one that comes when it is over adds to it unless told to replace it (`composite`). `curve` goes between keyframes that give none (`ease-in-out`
-   * unless given).
+   * the last holds after, and one that comes when it is over adds to it unless told to replace it (`composite`).
+   * `curve` goes between keyframes that give none (`ease-in-out` unless given).
    */
   Animate: /*#__PURE__*/ writing({ keyframes: /*#__PURE__*/ Schema.Array(KeyframeSchema) }),
   /** Targets stressed and back (`amount` scales how much, 1 unless given). */
@@ -215,7 +241,7 @@ const Leaves = /*#__PURE__*/ Schema.TaggedUnion({
 type LeafSpec = typeof Leaves.Type
 export type KeyframeSpec = typeof KeyframeSchema.Type
 
-/** A keyframe in code: any pose, along a curve itself or one as data. */
+/** A keyframe in code: along a curve itself or one as data. */
 export interface Keyframe extends Omit<KeyframeSpec, "pose" | "curve"> {
   readonly pose?: Scene.Pose | undefined
   readonly curve?: Curve | undefined
@@ -226,7 +252,7 @@ export type Stagger =
   | number
   | Omit<Exclude<typeof StaggerSchema.Type, number>, "curve"> & { readonly curve?: Curve | undefined }
 
-/** What a step says in code where data says less: a curve itself, any pose, any of a transition's options. */
+/** What a step says in code where data says less: a curve itself, any of a transition's options. */
 interface InCode {
   readonly curve: Curve | undefined
   readonly stagger: Stagger | undefined

@@ -139,17 +139,17 @@ export const takesKey = (
   return Option.isSome(key)
 }
 
-/** Whether the key on its way through the page is a box's own, which no board has taken yet. */
-let claimed = false
+/** The board the key on its way through the page is for, until its box has heard it. */
+const claimed = /*#__PURE__*/ new WeakSet<Viewed>()
 
 /**
- * The box's handler of a key, which sends nothing and says that the key is the box's own. Effect UI gives a key to the
- * innermost element with a handler for it, before the box's listeners hear it: so a plugin's part with a handler keeps
- * its keys, and a page's handler around the board hears none.
+ * The handler of a key on the box of `adapter`'s board, which sends nothing and says that the key is that board's.
+ * Effect UI gives a key to the innermost element with a handler for it, before the box's listeners hear it: so a
+ * plugin's part with a handler keeps its keys, and a page's handler around the board hears none.
  * @stability unstable
  */
-export const claimKey = (): undefined => {
-  claimed = true
+export const claimKey = (adapter: Viewed): undefined => {
+  claimed.add(adapter)
   return undefined
 }
 
@@ -173,7 +173,7 @@ export const TakeInput = /*#__PURE__*/ Mount.makeStream(
       yield* Effect.forkScoped(Stream.runForEach(changes, (now) => Effect.sync(() => (props = now))))
       const clock = yield* Clock.Clock
       yield* Effect.acquireRelease(
-        Effect.sync(() => listen(node, () => props.adapter.wheelBehavior, told, clock)),
+        Effect.sync(() => listen(node, () => props.adapter, told, clock)),
         (stop) => Effect.sync(stop)
       )
     }))
@@ -304,7 +304,7 @@ const pointed = (e: PointerEvent, view: (screen: Scene.Point) => Scene.Point, cl
  * The box's events, till the stop it answers: each pointer's read into what `presses.ts` hears, whose answer is told;
  * the wheels the board takes (`takes`, by `behavior` now); the keys; and the box's sizes.
  */
-const listen = (node: HTMLElement, behavior: () => WheelBehavior, told: Told, clock: Clock.Clock) => {
+const listen = (node: HTMLElement, adapter: () => Viewed, told: Told, clock: Clock.Clock) => {
   const page = node.ownerDocument
   const listening = new AbortController()
   const { signal } = listening
@@ -373,7 +373,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, told: Told, cl
     // A wheel is the mouse's, which Chrome numbers 1.
     const at = screenOf(e)
     presses = { ...presses, mouse: owned(e) ? undefined : { pointer: presses.mouse?.pointer ?? 1, at } }
-    if (!takes(behavior(), e.ctrlKey || e.metaKey)) return
+    if (!takes(adapter().wheelBehavior, e.ctrlKey || e.metaKey)) return
     e.preventDefault()
     const { deltaX, deltaY } = pxOf(e, node)
     if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return
@@ -382,11 +382,10 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, told: Told, cl
     told.input({ _tag: "Wheel", at: view(at), deltaX, deltaY, ctrl: e.ctrlKey, ...meta })
   }
   node.addEventListener("wheel", wheel, { passive: false, signal })
-  // A key enters the page as no box's, then is claimed or not, and the innermost box hears it first on its way up.
-  page.addEventListener("keydown", () => (claimed = false), { capture: true, signal })
+  // A key enters the page as no board's, then is claimed or not, and its box hears it on its way up.
+  page.addEventListener("keydown", () => claimed.delete(adapter()), { capture: true, signal })
   node.addEventListener("keydown", (e) => {
-    const own = claimed && !isField(e.composedPath()[0])
-    claimed = false
+    const own = claimed.delete(adapter()) && !isField(e.composedPath()[0])
     // Enter on a link in the drawing is the link's.
     const linked = e.key === "Enter" && !e.ctrlKey && !e.metaKey && document.activeElement?.closest("a[href]") != null
     if (own && !linked && takesKey(told, e)) e.preventDefault()

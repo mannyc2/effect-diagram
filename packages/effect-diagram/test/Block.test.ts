@@ -218,7 +218,9 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       }
       expect(found).toEqual([["manual", 6, []], ["layered", 6, []], ["grid", 6, []]])
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("BlockDiagram: written as Mermaid", (it) => {
   it("writes a group with no id under one of its own, and says so", () => {
     const nameless: Model = {
       blocks: [{ id: "group-1" }, { kind: "group", label: "Work" }, { kind: "group" }],

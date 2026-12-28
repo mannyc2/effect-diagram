@@ -111,6 +111,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
 - **A font's bytes changed in place** after `Png.layerNative` was given them (`fonts` of `rasterize` and of a session)
   are not seen: it draws with the first ones. It read them anew for each PNG. Give another font as an array of its own.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
+- **A look's own shape or line end** (`shapes`, `markers`) may use every command of SVG path data. `S`, `Q`, `T` and `A`
+  were read as straight lines through their numbers, so a round corner written with `Q` was a point; now it is round.
 - **A live cut** leaves one frame sooner.
 - **A label beside a clipped shape** keeps its colour. The part of a shape that its clip, or its group's, cuts away was
   still taken for the label's ground, so white words were painted on a white canvas. `Scene.overlaps` reads a shape's own

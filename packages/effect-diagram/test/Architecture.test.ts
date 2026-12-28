@@ -303,7 +303,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       const model: Model = {
         services: [{ id: "a", group: "c" }, { id: "b", group: "c" }, { id: "c" }, { id: "d" }],
         groups: [{ id: "c" }],
-        edges: [{ from: "a", to: "b" }]
+        edges: [{ from: "a", fromSide: "right", to: "b", toSide: "left" }]
       }
       const ranks = ({ scene }: { readonly scene: Scene.Scene }) =>
         Array.map(["c", "d"], (id) => centre(scene, `services/${id}`)[1])

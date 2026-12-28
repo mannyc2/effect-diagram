@@ -15,6 +15,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import {
+  approxMatrix,
   contourCorners,
   ellipse,
   fixedMeasure,
@@ -36,20 +37,12 @@ import {
   round6,
   scene,
   selfCrossing,
-  text,
-  turnDeg
+  text
 } from "./fixtures.ts"
 
 const rectX = (s: Scene.Scene, id: string): number => {
   const m = markOf(s, id)
   return m !== undefined && isRect(m) ? m.x : -1
-}
-
-const approxMatrix = (actual: Scene.Matrix | undefined, want: Scene.Matrix, digits = 6) => {
-  expect(actual).toBeDefined()
-  for (let i = 0; i < 6; i++) {
-    expect(actual?.[i], `entry ${i}`).toBeCloseTo(want[i] ?? 0, digits)
-  }
 }
 
 const cloneScene = (s: Scene.Scene): Scene.Scene => ({ ...s, marks: Array.map(s.marks, (m) => ({ ...m })) })
@@ -194,49 +187,6 @@ describe("Morph: blend(), blendInto(), between(), and PreparedVisual", () => {
       expect(Scene.bounds(mid.marks).width).toBeCloseTo(60, 9)
       expect(Morph.blend([a, b], [0.5, 0.5])).toEqual(mid)
     }))
-})
-
-describe("Morph: blendTransforms()", () => {
-  it("turns the shortest way round by default and averages raw angles under rotation: literal", () => {
-    approxMatrix(Morph.blendTransforms([turnDeg(350), turnDeg(10)], [0.75, 0.25]), turnDeg(-5), 9)
-    approxMatrix(Morph.blendTransforms([turnDeg(170), turnDeg(190)], [0.5, 0.5]), turnDeg(180), 9)
-    approxMatrix(
-      Morph.blendTransforms([turnDeg(170), turnDeg(190)], [0.5, 0.5], { rotation: "literal" }),
-      turnDeg(0),
-      9
-    )
-  })
-
-  it("preserves area on a half-turn in polar form while matrix mode collapses linear entries to zero", () => {
-    const halfPolar = Morph.blendTransforms([turnDeg(0), turnDeg(180)], [0.5, 0.5])
-    approxMatrix(halfPolar, turnDeg(90), 9)
-    expect(Geometry.det(halfPolar)).toBeCloseTo(1, 9)
-    approxMatrix(Morph.blendTransforms([turnDeg(0), turnDeg(180)], [0.5, 0.5], { transform: "matrix" }), [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ], 9)
-  })
-
-  it("unwraps multi-way rotations about the chosen anchor index", () => {
-    const turns = [turnDeg(170), turnDeg(-170), turnDeg(0)]
-    const thirds = [1 / 3, 1 / 3, 1 / 3]
-    approxMatrix(Morph.blendTransforms(turns, thirds), turnDeg(120), 9)
-    approxMatrix(Morph.blendTransforms(turns, thirds, { anchor: 2 }), turnDeg(0), 9)
-  })
-
-  it("normalizes sub-unit weights, falls back to matrix average on reflections, and handles empty or zero weights", () => {
-    const m0 = rotationMatrix(0, 10, 20)
-    const m180 = rotationMatrix(Math.PI, 30, 60)
-    approxMatrix(Morph.blendTransforms([m0, m180], [0.2, 0.2]), Morph.blendTransforms([m0, m180], [0.5, 0.5]), 9)
-    approxMatrix(Morph.blendTransforms([Geometry.ID, [-1, 0, 0, 1, 0, 0]], [0.5, 0.5]), [0, 0, 0, 1, 0, 0], 9)
-    expect(Morph.blendTransforms([m0, m180], [0, 0])).toEqual(m0)
-    expect(Morph.blendTransforms([], [])).toEqual(Geometry.ID)
-    expect(Morph.blendTransforms([m0, m180], [0, 1])).toEqual(m180)
-  })
 })
 
 describe("Morph: poses() and posed marks/groups", () => {
@@ -497,7 +447,9 @@ describe("Morph: six mark kinds, shape outlines, holes, and open/closed retracin
     const mid = markOf(Morph.between(scene([one]), scene([three]), 0.5), "s")
     expect(mid && isPath(mid) ? mid.outline.contours[0]?.points.length : 0).toBe(2 + 6 * 3)
   })
+})
 
+describe("Morph: lines that become loops, and which way a loop winds", () => {
   it("retraces open lines into translated closed loops preserving loop winding and centroid-relative corners", () => {
     const lineMark = poly("ln", [[0, 50], [100, 50]], { closed: false })
     // Corner 0 starts at the right vertical edge so naive [0, 1] corner pairing collapses horizontal extent

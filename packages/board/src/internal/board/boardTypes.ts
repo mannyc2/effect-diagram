@@ -4,7 +4,6 @@
  * and its `Interaction` is the stage's over a diagram's drag action (`Diagram.Choice`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Camera from "@effect-diagram/scene/Camera"
@@ -127,15 +126,12 @@ export interface ViewAdapter<M> extends Stage.ViewAdapter<M> {
 }
 
 /**
- * A rule that keeps two parts in step: after an edit, `react` says what to change so it holds again, or none. The
- * board lands each reaction with the edit, in the same commit and the same undo step.
+ * A rule the document keeps: what else must change so that it holds on `model`, or none where it does. The board asks
+ * each after an edit, and lands what they answer with it, in the same commit and the same undo step, round by round
+ * until none asks for more, eight rounds at most.
  */
 export interface Binding<M> {
-  readonly type: string
-  readonly from: Part.Ref
-  readonly to: Part.Ref
-  readonly gap?: number | undefined
-  readonly react: (model: M, changed: Part.Ref) => Option.Option<Patch.Patch>
+  (model: M): Option.Option<Patch.Patch>
 }
 
 export interface Options<M, R = never> {

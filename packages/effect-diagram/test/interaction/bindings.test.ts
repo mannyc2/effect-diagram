@@ -30,29 +30,17 @@ const towards = (model: Flowchart, next: Flowchart): Option.Option<Patch.Patch> 
 /** The first node's label, where it has one. */
 const firstLabel = (model: Flowchart) => Option.flatMap(Array.head(model.nodes), (n) => Option.fromUndefinedOr(n.label))
 
-const FIRST = { collection: "nodes", id: "write" }
-const TITLE = { collection: "model", id: "title" }
-
 /** The first node's label is written in capitals. */
-const capitals: Board.Binding<Flowchart> = {
-  type: "capitals",
-  from: FIRST,
-  to: FIRST,
-  react: (model) =>
-    Option.flatMap(firstLabel(model), (label) =>
-      towards(model, {
-        ...model,
-        nodes: Array.map(model.nodes, (n, i) => (i === 0 ? { ...n, label: String.toUpperCase(label) } : n))
-      }))
-}
+const capitals: Board.Binding<Flowchart> = (model) =>
+  Option.flatMap(firstLabel(model), (label) =>
+    towards(model, {
+      ...model,
+      nodes: Array.map(model.nodes, (n, i) => (i === 0 ? { ...n, label: String.toUpperCase(label) } : n))
+    }))
 
 /** The title is the first node's label. */
-const titled: Board.Binding<Flowchart> = {
-  type: "titled",
-  from: FIRST,
-  to: TITLE,
-  react: (model) => Option.flatMap(firstLabel(model), (label) => towards(model, { ...model, title: label }))
-}
+const titled: Board.Binding<Flowchart> = (model) =>
+  Option.flatMap(firstLabel(model), (label) => towards(model, { ...model, title: label }))
 
 const bindings = [capitals, titled]
 

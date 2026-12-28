@@ -68,8 +68,10 @@ interface Checked extends Capability {
  * one is looked at.
  */
 const tried = /*#__PURE__*/ Effect.fnUntraced(function*(list: ReadonlyArray<Capability>) {
-  if (!Array.some(list, (c) => c.id === "png" && c.active)) return list
-  const made = yield* Effect.exit(Png.write(Scene.empty(1, 1), { scale: 1 }))
+  const rasterizer = yield* Effect.serviceOption(Png.Rasterizer)
+  if (Option.isNone(rasterizer)) return list
+  const pixel = Effect.provideService(Png.write(Scene.empty(1, 1), { scale: 1 }), Png.Rasterizer, rasterizer.value)
+  const made = yield* Effect.exit(pixel)
   if (Exit.isSuccess(made)) return list
   if (Cause.hasInterruptsOnly(made.cause)) return yield* Effect.interrupt
   const fails = oneLine(messageOf(Cause.squash(made.cause)))

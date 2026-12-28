@@ -21,17 +21,11 @@ import { made, type Model, move, named } from "./kit.ts"
 const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
 
 /** The card docs, once in Done, is assigned to "shipped". */
-const shipped = (model: Model): Option.Option<Patch.Patch> => {
+const shipped: Board.Binding<Model> = (model) => {
   const { assigned, column } = named(model)
   return column === "done" && assigned !== "shipped"
     ? Option.some([{ op: "replace", path: "/cards/docs/assigned", value: "shipped" }])
     : Option.none()
-}
-const binding: Board.Binding<Model> = {
-  type: "shipped",
-  from: { collection: "cards", id: "docs" },
-  to: { collection: "columns", id: "done" },
-  react: (model) => shipped(model)
 }
 
 /** How a test makes an edit on a board that keeps the binding: its bindings, and the edit. */
@@ -40,7 +34,7 @@ interface Keeping {
   readonly edit: (board: Board.Board<Model>, patch: Patch.Patch) => Effect.Effect<number, Problem.DiagramError>
 }
 
-const own: Keeping = { bindings: [binding], edit: (board, patch) => board.edit(patch) }
+const own: Keeping = { bindings: [shipped], edit: (board, patch) => board.edit(patch) }
 
 /** `v2/p4-board`'s: the edit, then its reaction, on the model it left, as a commit of its own, one undo step for both. */
 const p4: Keeping = {

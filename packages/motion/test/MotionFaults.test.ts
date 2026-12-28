@@ -63,7 +63,7 @@ describe("A player cut into, and one whose scope closes", () => {
       expect(Option.isSome(yield* Fiber.join(ended))).toBe(true)
     }))
 
-  it.effect("carries a fade onto a group that shows nothing: it still shows nothing, and no opacity is not a number", () =>
+  it.effect("carries a fade onto a group on its way out: it ends showing nothing, and no opacity is not a number", () =>
     Effect.gen(function*() {
       const scene = (opacity: number): Scene.Scene => ({
         ...Scene.overlay(Scene.empty(40, 40), [
@@ -82,11 +82,15 @@ describe("A player cut into, and one whose scope closes", () => {
       const seen: Array<Scene.Scene> = []
       yield* Effect.forkScoped(Stream.runForEach(player.frames, (s) => Effect.sync(() => seen.push(s))))
       yield* Effect.yieldNow
-      yield* TestClock.adjust(100)
-      const last = seen.at(-1)
-      expect(last?.groups?.[0]?.opacity).toBe(0)
-      const own = Array.map(last?.marks ?? [], (m) => m.paint?.opacity ?? 1)
-      expect(own.length).toBe(2)
+      // The group fades with its marks, half way at the first frame and gone at the second.
+      for (let k = 0; k < 2; k++) yield* TestClock.adjust(100)
+      const shown = Array.map(seen, (s) => s.groups?.[0]?.opacity ?? 1)
+      expect(shown.length).toBe(3)
+      expect(shown[0]).toBe(1)
+      expect(Number.between(shown[1] ?? 0, { minimum: 0.5, maximum: 0.6 })).toBe(true)
+      expect(shown[2]).toBe(0)
+      const own = Array.flatMap(seen, (s) => Array.map(s.marks, (m) => m.paint?.opacity ?? 1))
+      expect(own.length).toBe(6)
       for (const o of own) expect(Number.between(o, { minimum: 0, maximum: 1 })).toBe(true)
     }))
 })

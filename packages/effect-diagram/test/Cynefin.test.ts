@@ -6,7 +6,6 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Cynefin } from "effect-diagram/types/cynefin"
-import type { Model_ as Model } from "effect-diagram/types/cynefin"
 import { mermaid } from "effect-diagram/types/cynefin/mermaid"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -25,9 +24,9 @@ const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragg
 const td = new TestDiagram.Asserts(Cynefin, mermaid)
 const reading = td.reading()
 const read = reading.succeed
-const model = (text: string): Model => read(text).model
+const model = (text: string): Cynefin => read(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width?: number) => td.drawing().succeedEffect(m, { width })
+const draw = (m: Cynefin, width?: number) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
@@ -93,12 +92,12 @@ cynefin-beta
       // counted: drawn at the "+1 more" that counts it. Pressed at its middle, its place is that box's middle, as the
       // moved model draws it; and an arrow from the press reaches it.
       const item = (id: string, domain: string) => ({ id, domain, text: id })
-      const full: Model = {
+      const full: Cynefin = {
         domains: [{ id: "x", name: "confusion" }, { id: "c", name: "complex" }],
         items: [item("one", "x"), item("two", "x"), item("three", "x"), item("Test", "c")],
         moves: []
       }
-      const moved: Model = { ...full, items: [...full.items.slice(0, 3), item("Test", "x")] }
+      const moved: Cynefin = { ...full, items: [...full.items.slice(0, 3), item("Test", "x")] }
       const { scene } = yield* Diagram.drawTotal(Cynefin, full)
       const after = yield* Diagram.drawTotal(Cynefin, moved)
       const more = Array.findFirst(after.scene.marks, (k) => k.id === "more.confusion")

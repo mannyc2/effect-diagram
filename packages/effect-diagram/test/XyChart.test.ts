@@ -6,7 +6,6 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { resolve, XyChart } from "effect-diagram/types/xychart"
-import type { Model_ as Model } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -20,7 +19,7 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(XyChart, mermaid)
 const read = td.reading().succeed
 const write = td.writing().succeed
-const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const draw = (model: XyChart, width = 768) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { box, codes, mark } = TestDiagram.Asserts
 const models = Array.map(docs, (text) => read(text).model)
@@ -85,7 +84,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   })
 
   it("writes what the model holds back as Mermaid and config", () => {
-    const model: Model = {
+    const model: XyChart = {
       orientation: "vertical",
       title: "A \"quoted\" title",
       showValues: false,
@@ -163,7 +162,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
 
   it.effect("lists a point label with no room by its point under the chart, and says so", () =>
     Effect.gen(function*() {
-      const model: Model = {
+      const model: XyChart = {
         series: [{ kind: "line" }],
         rows: Array.map(
           months(12),
@@ -178,7 +177,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   it.effect("sizes the plot and bars, sets gaps, orders rows and nudges with layout rules", () =>
     Effect.gen(function*() {
       const base = { series: [{ kind: "bar" as const }], rows: months(3) }
-      const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) =>
+      const rules = (...r: NonNullable<NonNullable<XyChart["layout"]>["rules"]>) =>
         draw({ ...base, layout: { rules: r } })
       const bar = (s: Scene.Scene, row: string) => box(s, `rows/${row}#0`)
       expect(bar((yield* rules({ _tag: "Size", targets: ["m2"], width: 10 })).scene, "m2").width).toBeCloseTo(10, 6)
@@ -266,7 +265,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
         words(across.scene, "axis.category.").length
       ])
       // Siblings: one with no values and no range shares nothing; a numeric axis across written 10 to 0 shares 0 to 10.
-      const line = (values: ReadonlyArray<number>, x?: Model["x"]): Model => ({
+      const line = (values: ReadonlyArray<number>, x?: XyChart["x"]): XyChart => ({
         ...(x === undefined ? {} : { x }),
         series: [{ kind: "line" }],
         rows: Array.map(values, (v, i) => ({ label: `r${i}`, values: [v] }))
@@ -298,7 +297,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   it.effect("keeps each bar's value clear of its neighbours', taking a narrower form where the columns leave no room", () =>
     Effect.gen(function*() {
       const values = [[1200, 1250, 1180], [1300, 1280, 1310], [1400, 1410, 1390], [1500, 1490, 1520]]
-      const model: Model = {
+      const model: XyChart = {
         showValues: true,
         series: [{ kind: "bar" }, { kind: "bar" }, { kind: "bar" }],
         rows: Array.map(values, (v, i) => ({ label: `Q${i + 1}`, values: v }))
@@ -332,7 +331,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
     }))
 
   it("writes to Mermaid only what it holds, says what it drops, and never writes a gap as a value", () => {
-    const model: Model = {
+    const model: XyChart = {
       series: [{ id: "annual", kind: "line", title: "Annual" }, { id: "decade", kind: "line" }, { kind: "bar" }, {
         kind: "line"
       }],
@@ -364,7 +363,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   it.effect("drags a single-series bar or line point along the value axis, keeping multi-series rows untouched", () =>
     Effect.gen(function*() {
       /** A row's mark pressed at its middle and moved by (dx, dy) in twelve steps, every render landed after each. */
-      const dragRow = (model: Model, row: string, dx: number, dy: number) =>
+      const dragRow = (model: XyChart, row: string, dx: number, dy: number) =>
         Effect.scoped(Effect.gen(function*() {
           const { scene } = yield* draw(model, 768)
           const b = box(scene, `rows/${row}#0`)
@@ -388,7 +387,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       }
       const gesture = (drop: Option.Option<Diagram.Choice>) => Option.map(drop, (c) => c.gesture)
       // Single-series bar on a fixed axis: pulling up raises the value; pulling far past stops at y.max.
-      const bars: Model = {
+      const bars: XyChart = {
         y: { min: 0, max: 100 },
         series: [{ kind: "bar" }],
         rows: [{ label: "Q1", values: [25] }, { label: "Q2", values: [50] }, { label: "Q3", values: [75] }]
@@ -400,7 +399,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       const capped = yield* dragRow(bars, "Q1", 0, -600)
       expect(valOf(capped.drop, "/rows/Q1/values/0")).toBe(100)
       // Single-series dense line (bare dots): pulling up raises that point's value.
-      const line: Model = {
+      const line: XyChart = {
         x: { min: 0, max: 49 },
         series: [{ kind: "line" }],
         rows: globalThis.Array.from({ length: 50 }, (_, i) => ({ label: globalThis.String(i), values: [315 + i * 2] }))
@@ -410,7 +409,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       expect(valOf(pulled.drop, "/rows/25/values/0")).toBeGreaterThan(365)
       // Multi-series chart: a row holds one value per series, so no single-value drag is offered: the row's drags reach
       // only where it is (C2's generated `stay`), and a drop changes nothing.
-      const multi: Model = {
+      const multi: XyChart = {
         series: [{ kind: "bar" }, { kind: "line" }],
         rows: [{ label: "Q1", values: [25, 30] }, { label: "Q2", values: [45, 40] }]
       }

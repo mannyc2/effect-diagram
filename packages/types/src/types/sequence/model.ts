@@ -156,5 +156,13 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Sequence", title: "Sequence" }).check(Part.acyclic("steps", "in"), stepChecks))()
 
 export interface Sequence extends M.Of<typeof _Model> {}
+export type Participant = typeof Participant.Type
+export type Box = typeof Box.Type
+export type Message = typeof Message.Type
+export type Note = typeof Note.Type
+export type Branch = typeof Branch.Type
+export type Activation = typeof Activation.Type
+export type Numbering = typeof Numbering.Type
+export type Options = typeof Options.Type
 export type Step = Sequence["steps"][number]
 export const Model: Schema.Codec<Sequence, unknown> = _Model

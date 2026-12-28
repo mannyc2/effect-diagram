@@ -18,7 +18,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { AgentFlow as Model_ } from "./model.ts"
+
+/** The model `AgentFlow` draws. */
+export type AgentFlow = typeof Model.Type
 
 export const AgentFlow = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { EventModeling as Model_ } from "./model.ts"
+
+/** The model `EventModeling` draws. */
+export type EventModeling = typeof Model.Type
 
 export const EventModeling = /*#__PURE__*/ Diagram.define(Model, drawable, {
   // dprint-ignore: a table, one row per code

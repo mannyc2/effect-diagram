@@ -40,7 +40,7 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -53,7 +53,7 @@ const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragg
 
 const { TestSession } = Testing
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },
@@ -68,11 +68,11 @@ const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
 /** Broken: a line taken by its nearer end wherever it is pressed, as the engine and the catalog read a press before. */
-const nearerEnd: Diagram.DragTarget<Model> = {
+const nearerEnd: Diagram.DragTarget<Sequence> = {
   ...DragTarget.make(Sequence),
   specAt: (state, scene, part, at) =>
     Option.match(Part.fromKey(part), {
-      onNone: () => Drag.closest<Model, Diagram.Choice>([]),
+      onNone: () => Drag.closest<Sequence, Diagram.Choice>([]),
       onSome: (ref) =>
         DragTarget.generate(Sequence, state, scene, ref, { at, grab: Drag.grabOf(scene, part, at, true) }).all
     })
@@ -80,7 +80,7 @@ const nearerEnd: Diagram.DragTarget<Model> = {
 const broken = { ...nearerEnd, hasBody: () => false }
 
 /** The key the board's drag shows now, "none" where it shows no edit. */
-const shown = (s: Board.State<Model>) =>
+const shown = (s: Board.State<Sequence>) =>
   isDragging(s.interaction)
     ? Option.getOrElse(
       Option.map(Option.filter(s.interaction.preview.choice, (c) => c.patch.length > 0), (c) => c.key),
@@ -94,7 +94,7 @@ const shown = (s: Board.State<Model>) =>
  * words.
  */
 const carried = (
-  options: Board.Options<Model>,
+  options: Board.Options<Sequence>,
   part: string,
   shifts: ReadonlyArray<boolean>,
   arrow: "ArrowDown" | "ArrowRight" | "ArrowUp"

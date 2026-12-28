@@ -77,4 +77,9 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "C4Diagram", title: "C4 diagram" }).check(Part.acyclic("boundaries", "boundary")))()
 
 export interface C4Diagram extends M.Of<typeof _Model> {}
+export type Level = typeof Level.Type
+export type Kind = typeof Kind.Type
+export type Element = typeof Element.Type
+export type Boundary = typeof Boundary.Type
+export type Relation = typeof Relation.Type
 export const Model: Schema.Codec<C4Diagram, unknown> = _Model

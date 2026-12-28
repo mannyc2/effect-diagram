@@ -5,7 +5,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { Kanban, move, placesIn } from "effect-diagram/types/kanban"
-import type { Model_ as Model } from "effect-diagram/types/kanban"
 import { drawable } from "effect-diagram/types/kanban/draw"
 import { mermaid } from "effect-diagram/types/kanban/mermaid"
 import * as Array from "effect/Array"
@@ -19,9 +18,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Kanban, mermaid)
 const reading = td.reading()
 const readAll = reading.all
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): Kanban => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+const draw = (model: Kanban, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const { box, codes, lines } = TestDiagram.Asserts
@@ -75,7 +74,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
   })
 
   it("writes columns with their cards under them, data quoted, and back", () => {
-    const m: Model = {
+    const m: Kanban = {
       ticketBaseUrl: "https://t/#TICKET#",
       columns: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }],
       cards: [{ name: "Say \"hi\"", column: "done", assigned: "O'Neil" }, { id: "a", name: "A", column: "todo" }]
@@ -114,7 +113,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
     () =>
       Effect.gen(function*() {
         const name = "Pneumonoultramicroscopicsilicovolcanoconiosis, again"
-        const m: Model = { columns: [{ id: "c", name: "Words" }], cards: [{ id: "u", name, column: "c" }] }
+        const m: Kanban = { columns: [{ id: "c", name: "Words" }], cards: [{ id: "u", name, column: "c" }] }
         const { scene, problems } = yield* draw(m, 1440)
         const words = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "cards/u"))
         expect(isText(words) && String.endsWith(words.lines[0] ?? "", "-")).toBe(true)
@@ -139,7 +138,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
 
   it.effect("sorts columns by an Order rule and reports a rule it does not honour", () =>
     Effect.gen(function*() {
-      const m: Model = { columns: [{ id: "a", name: "A" }, { id: "b", name: "B" }], cards: [] }
+      const m: Kanban = { columns: [{ id: "a", name: "A" }, { id: "b", name: "B" }], cards: [] }
       const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["b", "a"] }] })).scene
       expect(box(ordered, "columns/b").x).toBeLessThan(box(ordered, "columns/a").x)
       expect(codes((yield* draw(m, 1440, { rules: [{ _tag: "Pin", part: "a", x: 0 }] })).problems)).toContain(
@@ -149,7 +148,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
 
   it.effect("paints by the look's rules: a card and its words, a column's lane, a card hidden; a shape is unhonored", () =>
     Effect.gen(function*() {
-      const m: Model = {
+      const m: Kanban = {
         columns: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }],
         cards: [{ id: "c1", name: "Write", column: "todo" }, { id: "c2", name: "Ship", column: "done" }]
       }
@@ -190,11 +189,11 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
         { id: "b", name: "Bravo", column: "todo" },
         { id: "c", name: "Charlie", column: "done" }
       ]
-      const model: Model = { columns, cards }
+      const model: Kanban = { columns, cards }
       // Unkeyed: the list's order. Moving c to the top of todo keys todo first, then c before a.
       expect(placesIn(cards, "todo")).toEqual([0, 1])
       const moved = move(model, 2, { column: "todo", index: 0 })
-      const shown = (m: Model) => Array.map(placesIn(m.cards, "todo"), (i) => m.cards[i]?.id)
+      const shown = (m: Kanban) => Array.map(placesIn(m.cards, "todo"), (i) => m.cards[i]?.id)
       expect(shown(moved)).toEqual(["c", "a", "b"])
       // The list keeps its order: only keys and c's column changed.
       expect(Array.map(moved.cards, (c) => c.id)).toEqual(["a", "b", "c"])
@@ -210,7 +209,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
       // And Mermaid keeps them: written with `order`, read back the same.
       const back = read(write(again).text)
       expect(shown(back)).toEqual(["a", "c", "b"])
-      const keyOf = (m: Model, id: string) =>
+      const keyOf = (m: Kanban, id: string) =>
         Array.findFirst(m.cards, (c) => c.id === id).pipe(Option.map((c) => c.order))
       expect(Array.map(["a", "b", "c"], (id) => keyOf(back, id))).toEqual(
         Array.map(["a", "b", "c"], (id) => keyOf(again, id))
@@ -223,7 +222,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
     // the middle of no bounds, V (digit 31 of 62), b between V and the end, l (31 + 62 over 2, 46.5, taken up to 47).
     // Then c between a and b: 31 + 47 over 2, 39, d.
     const V = OrderKey.make("V")
-    const model: Model = {
+    const model: Kanban = {
       columns: [{ id: "todo", name: "Todo" }, { id: "done", name: "Done" }],
       cards: [
         { id: "a", name: "Alpha", column: "todo", order: V },

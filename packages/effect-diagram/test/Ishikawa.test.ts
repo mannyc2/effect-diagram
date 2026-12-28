@@ -1,7 +1,6 @@
 import { expect, layer } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
 import { Ishikawa } from "effect-diagram/types/ishikawa"
-import type { Model_ as Model } from "effect-diagram/types/ishikawa"
 import { mermaid } from "effect-diagram/types/ishikawa/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -12,9 +11,9 @@ import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Ishikawa, mermaid)
-const model = (text: string): Model => td.reading().succeed(text).model
+const model = (text: string): Ishikawa => td.reading().succeed(text).model
 const write = td.writing().succeed
-const draw = (m: Model, width = 1440) => td.drawing().succeedEffect(m, { width })
+const draw = (m: Ishikawa, width = 1440) => td.drawing().succeedEffect(m, { width })
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
@@ -35,7 +34,7 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
   })
 
   it("writes the effect and the causes indented under theirs, and reads them back", () => {
-    const m: Model = {
+    const m: Ishikawa = {
       title: "Delays",
       effect: "Late deliveries",
       causes: [{ id: "People" }, { id: "drivers", label: "Too few drivers", parent: "People" }, { id: "Process" }]
@@ -80,7 +79,7 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
       Effect.gen(function*() {
         // The fish reported every layout rule unhonored and ignored the look's rules silently.
         const bare = model(docs[0] ?? "")
-        const m: Model = {
+        const m: Ishikawa = {
           ...bare,
           layout: {
             rules: [{ _tag: "Nudge", targets: ["Out_of_focus"], dx: 2, dy: -1 }, {

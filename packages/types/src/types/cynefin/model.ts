@@ -41,4 +41,8 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "Cynefin", title: "Cynefin framework" }))()
 
 export interface Cynefin extends M.Of<typeof _Model> {}
+export type Name = typeof Name.Type
+export type Domain = typeof Domain.Type
+export type Item = typeof Item.Type
+export type Move = typeof Move.Type
 export const Model: Schema.Codec<Cynefin, unknown> = _Model

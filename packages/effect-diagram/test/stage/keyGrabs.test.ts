@@ -22,7 +22,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as DragTarget from "effect-diagram/DragTarget"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing/text"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -32,7 +32,7 @@ import { answered, key, move, rejects, rewriting } from "./kit.ts"
 /** Whether an input is a key. */
 const isKey = /*#__PURE__*/ Data.taggedEnum<Stage.Input>().$is("Key")
 
-const ABC: Model = {
+const ABC: Sequence = {
   participants: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }],
   steps: [
     { type: "message", from: "a", to: "b", text: "one" },
@@ -42,7 +42,7 @@ const ABC: Model = {
 }
 
 /** One hovered, picked up with Shift+Space, carried right and dropped with Enter. */
-const byEnd = (stage: Stage.Stage<Model, Diagram.Choice>) =>
+const byEnd = (stage: Stage.Stage<Sequence, Diagram.Choice>) =>
   Effect.gen(function*() {
     yield* stage.input(move(87.95, 0, 1, 121))
     expect(yield* SubscriptionRef.get(stage.interaction)).toEqual({ _tag: "Hover", part: "steps/a->b" })
@@ -60,7 +60,7 @@ const byEnd = (stage: Stage.Stage<Model, Diagram.Choice>) =>
   })
 
 /** One hovered, picked up with Shift+Space by its start, then by its end with Shift+Space again, carried right, dropped. */
-const byTo = (stage: Stage.Stage<Model, Diagram.Choice>) =>
+const byTo = (stage: Stage.Stage<Sequence, Diagram.Choice>) =>
   Effect.gen(function*() {
     yield* stage.input(move(87.95, 0, 1, 121))
     yield* stage.input(key("Space", true))

@@ -3,7 +3,6 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { Journey } from "effect-diagram/types/journey"
-import type { Model_ as Model } from "effect-diagram/types/journey"
 import { drawable } from "effect-diagram/types/journey/draw"
 import { mermaid } from "effect-diagram/types/journey/mermaid"
 import * as Array from "effect/Array"
@@ -15,14 +14,14 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Journey, mermaid)
 const reading = td.reading()
 const readAll = reading.all
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): Journey => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+const draw = (model: Journey, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const { box, codes, lines } = TestDiagram.Asserts
 const day = read(docs[0] ?? "")
-const many: Model = {
+const many: Journey = {
   title: "A longer day",
   sections: [{ id: "a", name: "Morning" }, { id: "b", name: "Afternoon and a long evening at home" }],
   tasks: globalThis.Array.from({ length: 9 }, (_, i) => ({
@@ -61,7 +60,7 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
   })
 
   it("writes sections where they start and says what Mermaid cannot hold", () => {
-    const m: Model = {
+    const m: Journey = {
       title: "T",
       sections: [{ id: "a", name: "A" }],
       tasks: [{ name: "x: y", score: 4, actors: ["Me, too"] }, { name: "z", section: "a", score: 1 }]
@@ -109,7 +108,7 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
 
   it.effect("sorts tasks by an Order rule and reports a rule it does not honour", () =>
     Effect.gen(function*() {
-      const m: Model = { tasks: [{ id: "a", name: "A", score: 3 }, { id: "b", name: "B", score: 4 }] }
+      const m: Journey = { tasks: [{ id: "a", name: "A", score: 3 }, { id: "b", name: "B", score: 4 }] }
       const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["b", "a"] }] })).scene
       expect(box(ordered, "tasks/b#box").x).toBeLessThan(box(ordered, "tasks/a#box").x)
       expect(codes((yield* draw(m, 1440, { rules: [{ _tag: "Pin", part: "a", x: 0 }] })).problems)).toContain(
@@ -119,7 +118,7 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
 
   it.effect("reports a score outside 1 to 5 with its fix, and a section with no tasks", () =>
     Effect.gen(function*() {
-      const m: Model = { sections: [{ id: "s", name: "S" }], tasks: [{ id: "t", name: "T", score: 7 }] }
+      const m: Journey = { sections: [{ id: "s", name: "S" }], tasks: [{ id: "t", name: "T", score: 7 }] }
       const { problems } = yield* draw(m, 1440)
       expect(
         Array.map(
@@ -135,7 +134,7 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
 
   it.effect("paints by the look's rules: a task's card and words, a section's box, a task hidden; a font is unhonored", () =>
     Effect.gen(function*() {
-      const m: Model = {
+      const m: Journey = {
         sections: [{ id: "s", name: "Shop" }],
         tasks: [
           { id: "t1", name: "Browse", score: 5, section: "s" },

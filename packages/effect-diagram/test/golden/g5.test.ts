@@ -42,7 +42,7 @@ const resilientPlan = ExecutionPlan.make(
   { provide: Layout.layerBuiltins }
 )
 
-export const drawAndExport = (model: Flowchart.Model_) =>
+export const drawAndExport = (model: Flowchart.Flowchart) =>
   Diagram.draw(Flowchart.Flowchart, model).pipe(
     Effect.withExecutionPlan(resilientPlan),
     Effect.flatMap((drawn) => Png.write(drawn.scene, { scale: 2 })),
@@ -92,7 +92,7 @@ const spyWorker = Layer.succeed(
 )
 
 /** 41 steps in a chain: one more than `smartSolverLayer`'s threshold, so its rule sends the model to ELK. */
-const model41: Flowchart.Model_ = {
+const model41: Flowchart.Flowchart = {
   nodes: Array.makeBy(41, (i) => ({ id: `s${i}`, label: `Step ${i}` })),
   edges: Array.makeBy(40, (i) => ({ from: `s${i}`, to: `s${i + 1}` }))
 }

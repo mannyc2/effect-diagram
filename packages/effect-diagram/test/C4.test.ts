@@ -3,7 +3,6 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import { C4Diagram } from "effect-diagram/types/c4"
-import type { Model_ as Model } from "effect-diagram/types/c4"
 import { mermaid } from "effect-diagram/types/c4/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,9 +14,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(C4Diagram, mermaid)
 const reading = td.reading()
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): C4Diagram => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440, layout?: Model["layout"]) =>
+const draw = (model: C4Diagram, width = 1440, layout?: C4Diagram["layout"]) =>
   td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
 const laws = td.laws()
 const { box } = TestDiagram.Asserts
@@ -172,7 +171,7 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
     const written = write(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
-    const odd: Model = {
+    const odd: C4Diagram = {
       boundariesInRow: 3,
       elements: [
         { id: "a.b", label: "say \"hi\"\nthere", kind: "person", technology: "Java", external: true },

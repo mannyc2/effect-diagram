@@ -19,8 +19,8 @@ import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing"
 import * as Types from "effect-diagram/Types"
-import { Flowchart, type Model_ as FlowModel } from "effect-diagram/types/flowchart"
-import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 
@@ -37,7 +37,7 @@ const everyReached = <M, E>(diagram: Diagram.Diagram<M, E>): Testing.Interaction
 }
 
 /** Broken: a line's `to` end offered onto `nowhere`, a node no model has, beside the moves offered. */
-const toNowhere: Testing.InteractionLaws.Moves<FlowModel> = (model, scene, part) => [
+const toNowhere: Testing.InteractionLaws.Moves<Flowchart> = (model, scene, part) => [
   ...DragTarget.moves(Flowchart, model, scene, part),
   ...(part.collection === "edges"
     ? [{
@@ -51,11 +51,11 @@ const toNowhere: Testing.InteractionLaws.Moves<FlowModel> = (model, scene, part)
 ]
 
 /** Broken: the guide example's else offered nothing, every other part what `DragTarget.moves` offers it. */
-const dropsElse: Testing.InteractionLaws.Moves<SequenceModel> = (model, scene, part) =>
+const dropsElse: Testing.InteractionLaws.Moves<Sequence> = (model, scene, part) =>
   Part.key(part) === "steps/#3" ? [] : DragTarget.moves(Sequence, model, scene, part)
 
 /** `DragTarget.moves`, the look of each scene it is asked on kept in `looks`. */
-const lookingAt = (looks: Array<string>): Testing.InteractionLaws.Moves<FlowModel> => (model, scene, part) => {
+const lookingAt = (looks: Array<string>): Testing.InteractionLaws.Moves<Flowchart> => (model, scene, part) => {
   looks.push(scene.look)
   return DragTarget.moves(Flowchart, model, scene, part)
 }
@@ -78,7 +78,7 @@ describe("InteractionLaws, suite 5: every move offered is one the model takes", 
   it.effect("offeredMovesApplyLaw fails on what offers the model's refusals: every move reached, or a dangling end", () =>
     Effect.gen(function*() {
       const refused = /^\S+ is offered \S+, which the model refuses \(.+\)$/
-      const reached = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw<SequenceModel, unknown>(Sequence, {
+      const reached = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw<Sequence, unknown>(Sequence, {
         moves: everyReached(Sequence),
         runs: 0
       }))
@@ -91,7 +91,7 @@ describe("InteractionLaws, suite 5: every move offered is one the model takes", 
 
   it.effect("offeredMovesApplyLaw fails on what offers a part that is no line nothing, where its drags reach moves", () =>
     Effect.gen(function*() {
-      const dropped = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw<SequenceModel, unknown>(Sequence, {
+      const dropped = yield* Effect.flip(InteractionLaws.offeredMovesApplyLaw<Sequence, unknown>(Sequence, {
         moves: dropsElse,
         runs: 0
       }))

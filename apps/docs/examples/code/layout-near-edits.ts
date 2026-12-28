@@ -4,7 +4,7 @@
 // moves of the nodes an edit leaves alone are measured on screen (each scene's points, times its fit's scale).
 import type * as Scene from "effect-diagram/Scene"
 import * as Transition from "effect-diagram/Transition"
-import type { Model_ } from "effect-diagram/types/flowchart"
+import type { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { at, prepare } from "../../src/draw.ts"
@@ -27,9 +27,9 @@ export const narrow = drawn(390)
 
 /** The nodes edit `k` (1 to 5) leaves alone: in the text before it and after, with the same label and shape. */
 export const untouched = (k: number): ReadonlyArray<string> => {
-  const nodes = (i: number) => (texts[i]?.checked as Model_ | undefined)?.nodes ?? []
+  const nodes = (i: number) => (texts[i]?.checked as Flowchart | undefined)?.nodes ?? []
   const before = new Map(Array.map(nodes(k - 1), (n) => [n.id, n]))
-  const same = (n: Model_["nodes"][number]) => {
+  const same = (n: Flowchart["nodes"][number]) => {
     const was = before.get(n.id)
     return was !== undefined && was.label === n.label && was.shape === n.shape
   }

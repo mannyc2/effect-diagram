@@ -24,7 +24,7 @@ import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Stage from "effect-diagram/Stage"
 import * as Testing from "effect-diagram/testing"
-import { Journey, type Model_ as Day } from "effect-diagram/types/journey"
+import { Journey } from "effect-diagram/types/journey"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -98,8 +98,8 @@ describe("what a stage holds", () => {
     })))
 })
 
-const task = (name: string): NonNullable<Day["tasks"]>[number] => ({ name, score: 3, actors: [] })
-const day: Day = { title: "A day", tasks: [task("Wake"), task("Wash"), task("Eat")] }
+const task = (name: string): NonNullable<Journey["tasks"]>[number] => ({ name, score: 3, actors: [] })
+const day: Journey = { title: "A day", tasks: [task("Wake"), task("Wash"), task("Eat")] }
 
 /** The label of the part keyed `part` in a scene. */
 const labelIn = (scene: Scene.Scene, part: string | undefined) =>

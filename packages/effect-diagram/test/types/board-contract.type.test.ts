@@ -23,7 +23,7 @@ import type * as Contract from "../contracts/board.ts"
 const holds = (...checks: ReadonlyArray<(...args: never) => unknown>) =>
   expect(Array.every(checks, (c) => typeof c === "function")).toBe(true)
 
-type M = Flow.Model_
+type M = Flow.Flowchart
 declare const model: M
 declare const board: Board.Board<M>
 declare const contract: Contract.Board<M>

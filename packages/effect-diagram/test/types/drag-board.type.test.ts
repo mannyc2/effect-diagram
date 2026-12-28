@@ -52,14 +52,14 @@ type ViewOf = <Msg>(h: Html.H<Msg>) => View.Content<Msg>
 declare const scene: Scene.Scene
 declare const at: Scene.Point
 declare const slider: Slider
-declare const model: Flow.Model_
+declare const model: Flow.Flowchart
 declare const sample: Drag.PointerSample
 declare const sliderSpec: Drag.Spec<Slider>
 declare const toggleSpec: Drag.Spec<Toggle>
 declare const labelledSpec: Drag.Spec<Labelled>
-declare const session: Drag.Session<Flow.Model_, Diagram.Choice>
+declare const session: Drag.Session<Flow.Flowchart, Diagram.Choice>
 declare const preview: Drag.Preview<Diagram.Choice>
-declare const board: Board.Board<Flow.Model_>
+declare const board: Board.Board<Flow.Flowchart>
 declare const measured: Drag.Target<Slider, Slider, Text.TextMetrics, Solver.LayoutError>
 declare const edit: Effect.Effect<number, Problem.DiagramError, Text.TextMetrics>
 declare const scoped: Effect.Effect<number, never, Scope.Scope>
@@ -258,12 +258,14 @@ describe("the catalog's drags are core's (B7)", () => {
   it("B7: Diagram has them, over its own action", () => {
     const part = Flowchart.part("nodes", "start")
     const generated = () =>
-      expectTypeOf(DragTarget.generate(Flowchart, model, scene, part)).toEqualTypeOf<Diagram.Generated<Flow.Model_>>()
+      expectTypeOf(DragTarget.generate(Flowchart, model, scene, part)).toEqualTypeOf<
+        Diagram.Generated<Flow.Flowchart>
+      >()
     const offered = () =>
       expectTypeOf(Flowchart.pipe(DragTarget.moves(model, scene, part))).toEqualTypeOf<ReadonlyArray<Diagram.Choice>>()
     const value = () =>
-      expectTypeOf(DragTarget.valueSpec<Flow.Model_>([{ path: "/x", value: 0, step: 1 }], () => "x")).toEqualTypeOf<
-        Drag.Spec<Flow.Model_, Diagram.Choice>
+      expectTypeOf(DragTarget.valueSpec<Flow.Flowchart>([{ path: "/x", value: 0, step: 1 }], () => "x")).toEqualTypeOf<
+        Drag.Spec<Flow.Flowchart, Diagram.Choice>
       >()
     expect(part).toEqual({ collection: "nodes", id: "start" })
     holds(generated, offered, value)
@@ -272,11 +274,12 @@ describe("the catalog's drags are core's (B7)", () => {
 
 describe("a diagram is a drag target over its Choice", () => {
   it("dragTarget is a Drag.Target over Choice, the diagram first or last", () => {
-    const target = () => expectTypeOf(DragTarget.make(Flowchart)).toEqualTypeOf<Diagram.DragTarget<Flow.Model_>>()
-    const piped = () => expectTypeOf(Flowchart.pipe(DragTarget.make())).toEqualTypeOf<Diagram.DragTarget<Flow.Model_>>()
+    const target = () => expectTypeOf(DragTarget.make(Flowchart)).toEqualTypeOf<Diagram.DragTarget<Flow.Flowchart>>()
+    const piped = () =>
+      expectTypeOf(Flowchart.pipe(DragTarget.make())).toEqualTypeOf<Diagram.DragTarget<Flow.Flowchart>>()
     const isTarget = () =>
-      expectTypeOf<Diagram.DragTarget<Flow.Model_>>().toExtend<
-        Drag.Target<Flow.Model_, Diagram.Choice, Text.TextMetrics>
+      expectTypeOf<Diagram.DragTarget<Flow.Flowchart>>().toExtend<
+        Drag.Target<Flow.Flowchart, Diagram.Choice, Text.TextMetrics>
       >()
     const patch = () => expectTypeOf<Diagram.Choice["patch"]>().toEqualTypeOf<Patch.Patch>()
     holds(target, piped, isTarget, patch)
@@ -290,16 +293,16 @@ describe("a diagram is a drag target over its Choice", () => {
     const states = () =>
       Board.make(Flowchart, model, {
         // @ts-expect-error TS2322 a target whose drops are models has no patch for accept, history or rebase
-        target: Drag.target({ render: () => scene, specAt: (m: Flow.Model_) => Drag.state(m) })
+        target: Drag.target({ render: () => scene, specAt: (m: Flow.Flowchart) => Drag.state(m) })
       })
     const page = () =>
       Board.make(Flowchart, model, {
         // @ts-expect-error TS2353 v1's Options.drag: a page's drags are dragTarget's `drag`
-        drag: (generated: Diagram.Generated<Flow.Model_>) => generated.all
+        drag: (generated: Diagram.Generated<Flow.Flowchart>) => generated.all
       })
     const made = () =>
       expectTypeOf(Board.make(Flowchart, model)).toEqualTypeOf<
-        Effect.Effect<Board.Board<Flow.Model_>, never, Scope.Scope | Text.TextMetrics>
+        Effect.Effect<Board.Board<Flow.Flowchart>, never, Scope.Scope | Text.TextMetrics>
       >()
     const dual = () => expectTypeOf(Flowchart.pipe(Board.make(model))).toEqualTypeOf(Board.make(Flowchart, model))
     holds(own, states, page, made, dual)

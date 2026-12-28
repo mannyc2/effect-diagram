@@ -7,7 +7,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -25,9 +24,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Flowchart, mermaid)
 const reading = td.reading()
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): Flowchart => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const draw = (model: Flowchart, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 const { codes } = TestDiagram.Asserts
 const marks = (scene: Scene.Scene, part: string) => Array.filter(scene.marks, (m) => m.part === part)
@@ -158,7 +157,10 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("passes by unlaid a form its groups or its rows cannot fit, drawing what the full ladder draws", () =>
     Effect.gen(function*() {
       let laid = 0
-      const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.DrawAttempt) => (laid++, Flowchart.drawing(m, c)) }
+      const counted = {
+        ...Flowchart,
+        drawing: (m: Flowchart, c: Diagram.DrawAttempt) => (laid++, Flowchart.drawing(m, c))
+      }
       const bare = { ...counted, forms: Array.map(Flowchart.forms, ({ needs: _, ...f }) => f) }
       const grouped = read(`flowchart LR\n  subgraph one [The first]\n    a --> b --> c\n  end\n  c --> d --> e`)
       const rows = read(`flowchart TB\n  r --> a & b & c & d & e & f`)
@@ -196,7 +198,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
     () =>
       Effect.gen(function*() {
         // Its parts' sizes rounded up laid it out 391.28 px wide, scaled 0.997 (lane fixes-e): the margins take that.
-        const m: Model = {
+        const m: Flowchart = {
           nodes: [{ id: "write", label: "Write the model" }, { id: "check", label: "Check", shape: "diamond" }, {
             id: "draw",
             label: "Draw"
@@ -245,7 +247,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
 
   it.effect("gives parallel lines and self loops each their own label place, in every engine and form", () =>
     Effect.gen(function*() {
-      const m: Model = {
+      const m: Flowchart = {
         nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }],
         edges: [
           { from: "a", to: "b", label: "one" },
@@ -344,7 +346,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart: the rules of its layout", (it
     Effect.gen(function*() {
       const model = read("flowchart TB\n  review --> ship")
       const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Nudge", targets: ["", "review", ""], dx: 1 }]
-      const ruled: Model = { ...model, layout: Struct.assign(model.layout ?? {}, { rules }) }
+      const ruled: Flowchart = { ...model, layout: Struct.assign(model.layout ?? {}, { rules }) }
       const { problems } = yield* draw(ruled)
       expect(Array.filter(problems, (p) => String.startsWith(p.at, "/layout"))).toEqual([{
         code: "dangling-ref",
@@ -379,7 +381,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart: the rules of its layout", (it
       // (layoutHonest measures pins against each other, so one pin alone is always met.)
       const model = read("flowchart TB\n  a --> b --> c")
       const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Pin", part: "a", y: 0 }, { _tag: "Pin", part: "c", y: 0 }]
-      const ruled: Model = { ...model, layout: Struct.assign(model.layout ?? {}, { rules }) }
+      const ruled: Flowchart = { ...model, layout: Struct.assign(model.layout ?? {}, { rules }) }
       const { problems } = yield* draw(ruled)
       expect(Array.map(Array.filter(problems, (p) => String.startsWith(p.at, "/layout/rules")), (p) => [p.code, p.at]))
         .toEqual([

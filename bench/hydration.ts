@@ -16,7 +16,6 @@ import * as Board from "../packages/effect-diagram/src/Board.ts"
 import * as BoardView from "../packages/effect-diagram/src/BoardView.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
-import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import { branching } from "../packages/effect-diagram/test/drag-models.ts"
 import * as Host from "./lib/host.ts"
 import * as Json from "./lib/json.ts"
@@ -30,7 +29,7 @@ const CASES: ReadonlyArray<{ readonly name: string; readonly nodes: number; read
 
 const one = (nodes: number, width: number | undefined) =>
   Effect.gen(function*() {
-    const board = yield* Board.make(Flowchart, branching(nodes) as Model_, width === undefined ? {} : { width })
+    const board = yield* Board.make(Flowchart, branching(nodes) as Flowchart, width === undefined ? {} : { width })
     const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
       update: ($) => $.model,

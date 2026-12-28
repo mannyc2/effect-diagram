@@ -56,4 +56,8 @@ const _Model = /*#__PURE__*/ (() =>
   }, { identifier: "AgentFlow", title: "Agent flow" }).check(Part.acyclic("flows", "parent")))()
 
 export interface AgentFlow extends M.Of<typeof _Model> {}
+export type Kind = typeof Kind.Type
+export type Step = typeof Step.Type
+export type Flow = typeof Flow.Type
+export type Line = typeof Line.Type
 export const Model: Schema.Codec<AgentFlow, unknown> = _Model

@@ -31,7 +31,7 @@ import { isRect, isText } from "../tags.ts"
 
 // ── The program, as spec 08 writes it ─────────────────────────────────────────
 
-const baseModel: Flowchart.Model_ = {
+const baseModel: Flowchart.Flowchart = {
   layout: { direction: "LR" },
   nodes: [
     { id: "client", label: "Client" },
@@ -46,7 +46,7 @@ const baseModel: Flowchart.Model_ = {
 
 // D2-style Story: `step` inherits the previous step cleanly
 const scalingStory = Story.make(Flowchart.Flowchart, baseModel).pipe(
-  Story.step("add-cache", (m: Flowchart.Model_): Flowchart.Model_ => ({
+  Story.step("add-cache", (m: Flowchart.Flowchart): Flowchart.Flowchart => ({
     ...m,
     nodes: [...m.nodes, { id: "cache", label: "Redis" }],
     edges: [...m.edges, { id: "e3", from: "api", to: "cache", label: "Hit" }]

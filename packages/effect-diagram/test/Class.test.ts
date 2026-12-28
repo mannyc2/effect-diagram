@@ -3,7 +3,6 @@ import type * as Layout from "effect-diagram/Layout"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { ClassDiagram } from "effect-diagram/types/class"
-import type { Model_ as Model } from "effect-diagram/types/class"
 import { mermaid } from "effect-diagram/types/class/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,9 +14,9 @@ import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(ClassDiagram, mermaid)
-const read = (text: string): Model => td.reading().succeed(text).model
+const read = (text: string): ClassDiagram => td.reading().succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const draw = (model: ClassDiagram, width = 1440) => td.drawing().succeedEffect(model, { width })
 const laws = td.laws()
 
 layer(Testing.TestTextMetrics.layer())("ClassDiagram", (it) => {

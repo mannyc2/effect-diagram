@@ -18,7 +18,7 @@ import * as Option from "effect/Option"
 
 const key = (s: string): Ordered.OrderKey => Ordered.OrderKey.make(s)
 
-export const initial: Kanban.Model_ = {
+export const initial: Kanban.Kanban = {
   columns: [{ id: "todo", name: "Todo" }, { id: "doing", name: "Doing" }, { id: "done", name: "Done" }],
   cards: [
     { id: "a", name: "Draft the spec", column: "todo", order: key("V") },
@@ -30,7 +30,7 @@ export const initial: Kanban.Model_ = {
 }
 
 /** Where both boards end, worked by hand from the edits in time order. */
-export const expected: Kanban.Model_ = {
+export const expected: Kanban.Kanban = {
   ...initial,
   cards: [
     { id: "a", name: "Draft the spec", column: "doing", order: key("l") },
@@ -41,19 +41,19 @@ export const expected: Kanban.Model_ = {
   ]
 }
 
-const indexOf = (model: Kanban.Model_, id: string): number =>
+const indexOf = (model: Kanban.Kanban, id: string): number =>
   Option.getOrElse(Array.findFirstIndex(model.cards, (c) => c.id === id), () => -1)
 
-const moved = (id: string, to: Kanban.MoveTo) => (model: Kanban.Model_): Kanban.Model_ =>
+const moved = (id: string, to: Kanban.MoveTo) => (model: Kanban.Kanban): Kanban.Kanban =>
   Kanban.move(model, indexOf(model, id), to)
 
-const renamed = (id: string, name: string) => (model: Kanban.Model_): Kanban.Model_ => ({
+const renamed = (id: string, name: string) => (model: Kanban.Kanban): Kanban.Kanban => ({
   ...model,
   cards: Array.map(model.cards, (c) => (c.id === id ? { ...c, name } : c))
 })
 
 /** The page's rule: Doing holds two cards at most. */
-export const accept = (change: Board.Change<Kanban.Model_>): Board.AcceptResult =>
+export const accept = (change: Board.Change<Kanban.Kanban>): Board.AcceptResult =>
   change.target === "model"
     ? Board.acceptWhen(
       Array.filter(change.next.cards, (c) => c.column === "doing").length <= 2,
@@ -61,7 +61,7 @@ export const accept = (change: Board.Change<Kanban.Model_>): Board.AcceptResult 
     )
     : Board.accepted
 
-export const scenario: EcosystemLaws.Convergence<Kanban.Model_> = {
+export const scenario: EcosystemLaws.Convergence<Kanban.Kanban> = {
   model: initial,
   edits: [
     [moved("a", { column: "doing", index: 1 }), moved("e", { column: "todo", index: 0 })],

@@ -19,7 +19,6 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Radar as Model_ } from "./model.ts"
 
 /** A name as an id: what an id cannot hold becomes `-`. */
 const idOf = (name: string, i: number) =>
@@ -37,6 +36,9 @@ const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<
     (r, i) => ({ ...part(r[0] ?? "", i), values: Array.map(header.slice(1), (_, k) => csvNumber(r[k + 1])) })
   )
 })
+
+/** The model `Radar` draws. */
+export type Radar = typeof Model.Type
 
 export const Radar = /*#__PURE__*/ Diagram.define(Model, drawable, {
   table,

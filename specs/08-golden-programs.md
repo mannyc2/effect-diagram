@@ -22,7 +22,7 @@ Specs `00`–`07` prove the **architecture** bottom-up (Layer 0 → Layer 5). Th
 
 _Text corrected 2026-12-14, against the code. The first text didn't compile even where the API existed:_
 
-- _`Flowchart.diagram` is `Flowchart.Flowchart`, and the model type is `Flowchart.Model_`._
+- _`Flowchart.diagram` is `Flowchart.Flowchart`, and the model type is `Flowchart.Flowchart` too (4.0)._
 - _A flowchart's direction is `layout.direction`._
 - _A look override changes `light` colours, not `palette`, and density under `metrics`. In 2.0 a density is kept and
   merged but nothing reads it, so G4's `compact` draws as `regular` does (M7)._
@@ -33,7 +33,7 @@ _Built 2026-12-14 as golden tests (`packages/effect-diagram/test/golden/`: G1, G
 - _G1 draws its gRPC connector in the accent (`stroke: "accent"`): nothing in the first text was drawn in it, and a
   scene's palette and its SVG hold only the tokens its marks use, so the override could not show. The override
   reaching the scene waits on `Visual.prepare` reading `Look.Current` (M4)._
-- _G5 imports ELK from `effect-diagram/Elk`, types its model `Flowchart.Model_`, drops the unused `Solver` import, and
+- _G5 imports ELK from `effect-diagram/Elk`, types its model `Flowchart.Flowchart`, drops the unused `Solver` import, and
   gives its two layers in one `Effect.provide([...])` (Effect's language service fails a chain of provides).
   `PngError` gained its `cause`. Its spy solver sees nothing until `Diagram.draw` reads the `Solver` (M4)._
 - _`effect-diagram/Layers` is built (curation/04); `Layers.headless` provides `Text.Fonts` too, so G5's PNG needs no
@@ -41,7 +41,7 @@ _Built 2026-12-14 as golden tests (`packages/effect-diagram/test/golden/`: G1, G
 
 _Built 2026-12-15 as a golden test (`g4.test.ts`, M3), over the real `Board/EventLog`:_
 
-- _G4: `BoardView` is its own module, `effect-diagram/BoardView`; the model type is `Flowchart.Model_` here too;
+- _G4: `BoardView` is its own module, `effect-diagram/BoardView`; the model type is `Flowchart.Flowchart` here too;
   `react`'s unused `changed` is `_changed`, and it maps and filters with `effect/Array` (the lint's
   `prefer-effect-array`). The delete it leaves to its reader may be a plain remove: `Patch.apply` alone refuses a
   model whose edge names a node that is gone (`dangling-ref`), and the board mends such a refusal with its bindings
@@ -141,7 +141,7 @@ import * as Video from "effect-diagram/Video"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Effect from "effect/Effect"
 
-const baseModel: Flowchart.Model_ = {
+const baseModel: Flowchart.Flowchart = {
   layout: { direction: "LR" },
   nodes: [
     { id: "client", label: "Client" },
@@ -319,7 +319,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 
-const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
+const keepEdgesAttached: Board.Binding<Flowchart.Flowchart> = {
   type: "edge-follows-node-delete",
   from: Flowchart.Flowchart.part("edges", "*"),
   to: Flowchart.Flowchart.part("nodes", "*"),
@@ -332,7 +332,7 @@ const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
   }
 }
 
-export const makeInteractiveBoard = (initial: Flowchart.Model_) =>
+export const makeInteractiveBoard = (initial: Flowchart.Flowchart) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Flowchart.Flowchart, initial, {
       target: DragTarget.make(Flowchart.Flowchart),
@@ -419,7 +419,7 @@ const resilientPlan = ExecutionPlan.make(
   { provide: Layout.layerBuiltins }
 )
 
-export const drawAndExport = (model: Flowchart.Model_) =>
+export const drawAndExport = (model: Flowchart.Flowchart) =>
   Diagram.draw(Flowchart.Flowchart, model).pipe(
     Effect.withExecutionPlan(resilientPlan),
     Effect.flatMap((drawn) => Png.write(drawn.scene, { scale: 2 })),

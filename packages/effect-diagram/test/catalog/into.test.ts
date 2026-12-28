@@ -34,18 +34,18 @@ import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Patch from "effect-diagram/Patch"
 import * as Testing from "effect-diagram/testing/text"
-import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
-const PEOPLE: Model["participants"] = [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, {
+const PEOPLE: Sequence["participants"] = [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, {
   id: "bank",
   label: "Bank"
 }]
 
 /** POST /orders, Audit, alt1 holding Authorise, Invoice later and the else, then 201 Created. */
-const NOTES: Model = {
+const NOTES: Sequence = {
   participants: PEOPLE,
   steps: [
     { type: "message", from: "web", to: "api", text: "POST /orders", activate: true },
@@ -59,7 +59,7 @@ const NOTES: Model = {
 }
 
 /** outer holding Pay, inner (holding Check), the else and Done. */
-const NESTED: Model = {
+const NESTED: Sequence = {
   participants: PEOPLE,
   steps: [
     { type: "alt", id: "outer", label: "card" },
@@ -75,13 +75,13 @@ const target = DragTarget.make(Sequence)
 const BODY = { _tag: "Body", u: 0.5, v: 0.5 } as const
 
 /** A step as the answers name it: its text, else its id, else its type; and the block it is in. */
-const named = (step: Model["steps"][number]): string => {
+const named = (step: Sequence["steps"][number]): string => {
   const name = "text" in step ? step.text : ("id" in step ? step.id : undefined) ?? step.type
   return "in" in step && step.in !== undefined ? `${name} in ${step.in}` : name
 }
 
 /** The into moves `DragTarget.moves` offers a part: key, label, the steps once it lands, the part's key and its drawing. */
-const intoMoves = (model: Model, part: Part.Ref) =>
+const intoMoves = (model: Sequence, part: Part.Ref) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Sequence, model)
     const offered = Array.filter(DragTarget.moves(Sequence, model, scene, part), (c) => c.gesture === "into")
@@ -112,7 +112,7 @@ const choiceOf = (patch: Patch.Patch): Diagram.Choice => ({
  * Broken: the move writing the part's `in` alone where it stands, as the catalog wrote it (added where it had none,
  * removed to take the part out): whether the model refuses it.
  */
-const refusedAlone = (model: Model, part: Part.Ref, to: string | undefined) => {
+const refusedAlone = (model: Sequence, part: Part.Ref, to: string | undefined) => {
   const path = Part.pointer(["steps", part.id, "in"])
   const op: Patch.Operation = to === undefined ? { op: "remove", path } : { op: "add", path, value: to }
   return Option.isNone(target.apply(model, choiceOf([op])))

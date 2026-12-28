@@ -6,7 +6,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Testing from "effect-diagram/testing/text"
 import { resolve, XyChart } from "effect-diagram/types/xychart"
-import type { Model_ as Model } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 
@@ -14,11 +13,11 @@ const PAST = [1e9, -1e9, 1e301]
 const ROWS = [[20, 30], [null, 45], [72, 60]]
 
 const chart = (
-  series: Model["series"],
+  series: XyChart["series"],
   orientation: "vertical" | "horizontal",
-  y: Model["y"],
+  y: XyChart["y"],
   extra: ReadonlyArray<number>
-): Model => ({
+): XyChart => ({
   orientation,
   series,
   ...(y === undefined ? {} : { y }),
@@ -51,8 +50,8 @@ describe("xychart: values past the series", () => {
   }
 
   it("a chart whose only values are past its series shares no axis: it has no data of its own", () => {
-    const none: Model = { series: [{ kind: "line" }], rows: [{ label: "a", values: [null, 1e9] }] }
-    const filled: Model = { series: [{ kind: "line" }], rows: [{ label: "a", values: [40] }] }
+    const none: XyChart = { series: [{ kind: "line" }], rows: [{ label: "a", values: [null, 1e9] }] }
+    const filled: XyChart = { series: [{ kind: "line" }], rows: [{ label: "a", values: [40] }] }
     expect(resolve([none, filled])).toEqual([none, ...resolve([filled])])
   })
 })

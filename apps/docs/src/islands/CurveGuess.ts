@@ -4,12 +4,11 @@
  * after 2015 so the reader drags 2017–2025 into place, and dropping 2025 reveals the measured curve beside the guess.
  */
 import { XyChart } from "effect-diagram/types/xychart"
-import type { Model_ as XyModel } from "effect-diagram/types/xychart"
 import { guess, unplaced } from "../../examples/code/drag-xychart-draw-guess.ts"
 import * as Board from "./Board.ts"
 
 const own: Board.Own = (props) => {
-  const truth = props.model as XyModel
+  const truth = props.model as XyChart
   return { props: { ...props, model: unplaced(truth) }, drag: guess(truth) }
 }
 

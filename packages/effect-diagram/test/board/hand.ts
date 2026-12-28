@@ -15,7 +15,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
@@ -27,7 +26,7 @@ import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
-export type Model = KanbanModel
+export type Model = Kanban
 
 export const kanban = Kanban.guide.example as Model
 

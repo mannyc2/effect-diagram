@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Treemap as Model_ } from "./model.ts"
+
+/** The model `Treemap` draws. */
+export type Treemap = typeof Model.Type
 
 export const Treemap = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

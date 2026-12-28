@@ -4,7 +4,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import { Timeline } from "effect-diagram/types/timeline"
-import type { Model_ as Model } from "effect-diagram/types/timeline"
 import { drawable } from "effect-diagram/types/timeline/draw"
 import { mermaid } from "effect-diagram/types/timeline/mermaid"
 import * as Array from "effect/Array"
@@ -18,9 +17,9 @@ import * as TestDiagram from "./TestDiagram.ts"
 const td = new TestDiagram.Asserts(Timeline, mermaid)
 const reading = td.reading()
 const readAll = reading.all
-const read = (text: string): Model => reading.succeed(text).model
+const read = (text: string): Timeline => reading.succeed(text).model
 const write = td.writing().succeed
-const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+const draw = (model: Timeline, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
   td.drawing().succeedEffect(model, { width, layout })
 const laws = td.laws()
 const { box, codes, lines } = TestDiagram.Asserts
@@ -72,7 +71,7 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
   })
 
   it("writes what no section holds, then the sections, line breaks as <br>, and says what Mermaid cannot hold", () => {
-    const m: Model = {
+    const m: Timeline = {
       title: "T",
       layout: { direction: "TB" },
       sections: [{ id: "a", name: "A: one" }, { id: "b", name: "Empty" }],
@@ -138,7 +137,7 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
 
   it.effect("sorts periods by an Order rule, sets them apart by a Gap rule, and reports a rule it does not honour", () =>
     Effect.gen(function*() {
-      const m: Model = { periods: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }] }
+      const m: Timeline = { periods: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }] }
       const x = (s: Scene.Scene, id: string) => box(s, `periods/${id}#box`).x
       const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["c", "b", "a"] }] })).scene
       expect(x(ordered, "c")).toBeLessThan(x(ordered, "b"))
@@ -151,7 +150,7 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
 
   it.effect("reports a section with no periods, which it does not draw", () =>
     Effect.gen(function*() {
-      const m: Model = { sections: [{ id: "s", name: "S" }], periods: [{ name: "x" }] }
+      const m: Timeline = { sections: [{ id: "s", name: "S" }], periods: [{ name: "x" }] }
       const { scene, problems } = yield* draw(m, 1440)
       expect(Array.map(Array.filter(problems, (p) => p.code === "omitted"), (p) => p.at)).toEqual(["/sections/s"])
       expect(Array.some(scene.marks, (k) => String.startsWith(k.id, "sections/"))).toBe(false)
@@ -161,7 +160,7 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
     "paints by the look's rules: a period's box and words, a period hidden; a weight it measures before is unhonored",
     () =>
       Effect.gen(function*() {
-        const m: Model = {
+        const m: Timeline = {
           sections: [{ id: "s", name: "Early" }],
           periods: [{ id: "p1", name: "2001", section: "s", events: ["one"] }, { id: "p2", name: "2002", section: "s" }]
         }

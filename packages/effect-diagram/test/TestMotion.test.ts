@@ -13,10 +13,8 @@ import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import type { Flowchart as FlowchartModel } from "effect-diagram/types/flowchart/model"
 import { Pie } from "effect-diagram/types/pie"
 import { Sequence } from "effect-diagram/types/sequence"
-import type { Model_ as SequenceModel } from "effect-diagram/types/sequence"
 import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
 import { XyChart } from "effect-diagram/types/xychart"
-import type { Model_ as XyChartModel } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -60,7 +58,7 @@ const halfway = (a: Scene.Box, b: Scene.Box): Scene.Box => ({
 })
 
 describe("TestMotion", () => {
-  const chart: XyChartModel = {
+  const chart: XyChart = {
     series: [{ kind: "bar" }],
     rows: [{ label: "a", values: [1] }, { label: "b", values: [2] }, { label: "c", values: [3] }]
   }
@@ -132,7 +130,7 @@ describe("TestMotion", () => {
     run(Effect.gen(function*() {
       const talk = (note: string) =>
         read(
-          sequence as Mermaid.Codec<SequenceModel>,
+          sequence as Mermaid.Codec<Sequence>,
           `sequenceDiagram\n${note}  Alice->>Bob: Hi\n  Bob-->>Alice: Hello`
         )
       const before = yield* draw(Sequence, talk(""))

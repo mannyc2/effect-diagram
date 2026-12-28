@@ -12,12 +12,12 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing/text"
-import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
-type Model = Model_
+type Model = Flowchart
 
 const LAYERED: Model = {
   nodes: [{ id: "n", label: "In", group: "g" }, { id: "k", label: "Deep", group: "h" }, { id: "m", label: "Out" }],

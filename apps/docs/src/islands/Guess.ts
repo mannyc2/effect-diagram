@@ -4,12 +4,11 @@
  * from it with the language at the middle, and the drop shows the survey's figure.
  */
 import { QuadrantChart } from "effect-diagram/types/quadrant"
-import type { Model_ as Quadrant } from "effect-diagram/types/quadrant"
 import { guess, unplaced } from "../../examples/code/drag-quadrant-guess.ts"
 import * as Board from "./Board.ts"
 
 const own: Board.Own = (props) => {
-  const survey = props.model as Quadrant
+  const survey = props.model as QuadrantChart
   return { props: { ...props, model: unplaced(survey) }, drag: guess(survey) }
 }
 

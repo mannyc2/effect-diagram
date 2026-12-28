@@ -19,7 +19,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Wardley as Model_ } from "./model.ts"
+
+/** The model `Wardley` draws. */
+export type Wardley = typeof Model.Type
 
 export const Wardley = /*#__PURE__*/ Diagram.define(Model, drawable, {
   placeless,

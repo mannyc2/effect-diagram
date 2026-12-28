@@ -13,7 +13,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
-import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { DiagramView, Figure, Responsive } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
@@ -35,7 +34,7 @@ import { branching } from "../drag-models.ts"
 /** Whether a test host's node is an element. */
 const isElement = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Element")
 
-const flow = Flowchart.guide.example as FlowModel
+const flow = Flowchart.guide.example as Flowchart
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
   f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
@@ -52,7 +51,7 @@ const parse = (html: string) => new DOMParser().parseFromString(`<body>${html}</
 const drawn = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, width?: number) =>
   Effect.map(Diagram.draw(diagram, model, { width }), (d) => d.scene)
 /** A flowchart's forms from 320 to 1440 px, drawn by the host under its own measure: what a `Figure` is handed. */
-const formsOf = (model: FlowModel) => Diagram.responsive(Flowchart, model, { min: 320, max: 1440 })
+const formsOf = (model: Flowchart) => Diagram.responsive(Flowchart, model, { min: 320, max: 1440 })
 
 describe("BoardView on the server and in hydration", () => {
   // Feature 64 (today's Presenters:257, s1 board-ssr.test.ts:34).

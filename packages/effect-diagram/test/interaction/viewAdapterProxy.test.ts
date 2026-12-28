@@ -12,7 +12,6 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
@@ -37,9 +36,9 @@ const isTextNode = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Text"
 
 const { InteractionLaws } = Testing
 
-const kanban = Kanban.guide.example as KanbanModel
-type Adapter = Board.ViewAdapter<KanbanModel>
-type Driven = TestBoard.TestBoard<KanbanModel>
+const kanban = Kanban.guide.example as Kanban
+type Adapter = Board.ViewAdapter<Kanban>
+type Driven = TestBoard.TestBoard<Kanban>
 
 /** A view of the board, as a page makes one over the adapter it is given, and what its board does when made. */
 interface Viewing {

@@ -467,13 +467,13 @@ const replica = (id: string) =>
   })
 
 /** Waits till a board's model is `model`, as its state tells each change. */
-const reaches = (r: Board.Recorded<Kanban.Model_>, model: Kanban.Model_) =>
+const reaches = (r: Board.Recorded<Kanban.Kanban>, model: Kanban.Kanban) =>
   Effect.asVoid(
     Stream.runHead(Stream.filter(SubscriptionRef.changes(r.board.state), (s) => Equal.equals(s.model, model)))
   )
 
 /** Waits till both boards' models are `model`, then till both are idle. */
-const both = (a: Board.Recorded<Kanban.Model_>, b: Board.Recorded<Kanban.Model_>, model: Kanban.Model_) =>
+const both = (a: Board.Recorded<Kanban.Kanban>, b: Board.Recorded<Kanban.Kanban>, model: Kanban.Kanban) =>
   Effect.andThen(Effect.andThen(reaches(a, model), reaches(b, model)), Effect.andThen(a.settle, b.settle))
 
 /**

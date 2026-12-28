@@ -15,7 +15,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Mindmap as Model_ } from "./model.ts"
+
+/** The model `Mindmap` draws. */
+export type Mindmap = typeof Model.Type
 
 export const Mindmap = /*#__PURE__*/ Diagram.define(Model, drawable, {
   guide: {

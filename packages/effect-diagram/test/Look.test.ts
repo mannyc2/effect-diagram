@@ -5,7 +5,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Look from "effect-diagram/Look"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
-import { GitGraph, type Model_ as GitGraphModel } from "effect-diagram/types/gitgraph"
+import { GitGraph } from "effect-diagram/types/gitgraph"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -270,7 +270,7 @@ describe("categorical colours", () => {
   // over it snapped its ring away at rest (the `still` law on GitGraph).
   it.effect("paint a GitGraph's every lane from a short override's colours", () =>
     Effect.gen(function*() {
-      const model: GitGraphModel = {
+      const model: GitGraph = {
         look: { light: { categorical: ["red"] } },
         branches: [{ id: "a" }, { id: "b", from: "a" }, { id: "c", from: "a" }, { id: "d", from: "a" }],
         commits: [{ branch: "a" }, { branch: "b" }, { branch: "c" }, { branch: "d", merge: "a" }]

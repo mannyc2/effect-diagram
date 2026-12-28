@@ -20,7 +20,9 @@ import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
-export type { Swimlane as Model_ } from "./model.ts"
+
+/** The model `Swimlane` draws. */
+export type Swimlane = typeof Model.Type
 
 export const Swimlane = /*#__PURE__*/ Diagram.define(Model, drawable, {
   placeless,

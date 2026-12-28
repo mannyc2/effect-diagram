@@ -1,5 +1,5 @@
+import * as Grid from "@effect-diagram/core/kit/Grid"
 import { describe, expect, it } from "@effect/vitest"
-import * as Grid from "effect-diagram/kit/Grid"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 

@@ -3,12 +3,12 @@
  * into the preparation a form's `needs` and its draw share (B13): a drawing drawn again over the same preparation says
  * each problem once, and leaves the problems of a scene drawn before as they were.
  */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Kit from "@effect-diagram/core/kit/Graph"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Kit from "effect-diagram/kit/Graph"
-import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { measured } from "./fixtures.ts"
 import { Model as ToyModel, options } from "./toy.ts"
 
 /** Two nodes and a line between them whose head the look has no marker for. */
@@ -56,5 +56,5 @@ describe("Kit.draw over a kept preparation", () => {
       const again = yield* Diagram.draw(Redrawn, { nodes: [], edges: [] })
       expect(said(again.scene.fit.problems)).toEqual(before)
       expect(said(first.scene.fit.problems)).toEqual(before)
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 })

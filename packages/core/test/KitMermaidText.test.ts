@@ -1,8 +1,8 @@
 /**
  * kit/Mermaid's quoting helpers (`replaceWith`, `unescape`, `unquote`, `metaOf`): what each reads.
  */
+import * as K from "@effect-diagram/core/kit/Mermaid"
 import { describe, expect, it } from "@effect/vitest"
-import * as K from "effect-diagram/kit/Mermaid"
 
 describe("kit/Mermaid text", () => {
   it("replaceWith: each match through the replacer, with its groups", () => {

@@ -575,6 +575,8 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - A clip with a position of its own inside `Motion.all` or `Motion.stagger` is placed there, and a timeline used as a clip
   plays its steps at their own times. What a flash, a circle or a camera's reset acts on no longer depends on the order in
   which clips are written.
+- A move timed by its start that starts late for want of room (`script/no-room`) is not `pinned` in its line's `moments`. It
+  said that it was, and an actor with such moves could fail the `frames` law of `ScriptTesting.laws`.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
 - The host of a picture's web address is sent no trace headers.

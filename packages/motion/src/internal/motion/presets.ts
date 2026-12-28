@@ -130,6 +130,35 @@ export const entering = (e: Entrance, x: number): State => {
   }
 }
 
+const sides = (s: Scene.Pose["scale"]): readonly [number, number] => (typeof s === "number" ? [s, s] : s ?? [1, 1])
+
+/** A pose held in another: moves and turns added, scales multiplied. Exact where both are about the middle of the box. */
+const posedIn = (outer: Scene.Pose, inner: Scene.Pose): Scene.Pose => {
+  const [ax, ay] = sides(outer.scale)
+  const [bx, by] = sides(inner.scale)
+  const [ak, al] = outer.skew ?? [0, 0]
+  const [bk, bl] = inner.skew ?? [0, 0]
+  return {
+    x: (outer.x ?? 0) + (inner.x ?? 0),
+    y: (outer.y ?? 0) + (inner.y ?? 0),
+    rotate: (outer.rotate ?? 0) + (inner.rotate ?? 0),
+    scale: [ax * bx, ay * by],
+    skew: [ak + bk, al + bl],
+    origin: outer.origin ?? inner.origin
+  }
+}
+
+/** How a target looks held in one state inside another, as two animations of it that add up hold it. */
+export const heldIn = (outer: State, inner: State): State => ({
+  pose: outer.pose === undefined || inner.pose === undefined
+    ? outer.pose ?? inner.pose
+    : posedIn(outer.pose, inner.pose),
+  opacity: outer.opacity * inner.opacity,
+  blur: Math.hypot(outer.blur, inner.blur),
+  wipe: outer.wipe ?? inner.wipe,
+  trim: outer.trim === undefined || inner.trim === undefined ? outer.trim ?? inner.trim : outer.trim * inner.trim
+})
+
 /** What keyframes animate, in the order a step names them. */
 export const KEYFRAME_CHANNELS = ["pose", "opacity", "blur", "trim"] as const
 export type KeyframeChannel = (typeof KEYFRAME_CHANNELS)[number]
@@ -139,54 +168,76 @@ export const keyframeChannels = (frames: ReadonlyArray<Motion.Keyframe>): Readon
   Array.filter(KEYFRAME_CHANNELS, (c) => Array.some(frames, (k) => k[c] !== undefined))
 
 /**
- * One channel of an animation from `rest`: its value at each keyframe (what one leaves out carried from the one before,
- * by `next`), and the way (`mix`) from the value before the `i`th to it.
+ * One channel of an animation: its value at each keyframe (what one leaves out carried from the one before, by `next`),
+ * and the way (`mix`) from the value before the `i`th to it. Before the first keyframe that gives it, it is what it
+ * starts `from`; one no keyframe gives is at `rest`.
  */
 const track = <A, B>(
   frames: ReadonlyArray<Motion.Keyframe>,
   rest: A,
-  next: (before: A, k: Motion.Keyframe) => A,
+  next: (before: A | undefined, k: Motion.Keyframe) => A | undefined,
   mix: (a: A, b: A) => (p: number) => B
-): (i: number, p: number) => B => {
-  const values = Array.scan(frames, rest, next)
-  const ways = Array.map(values, (b, i) => mix(values[i - 1] ?? b, b))
-  return (i, p) => (ways[i] ?? mix(rest, rest))(p)
+): (i: number, p: number, from: A) => B => {
+  const values = Array.scan(frames, undefined, next)
+  const way = (i: number, from: A) => mix(values[i - 1] ?? from, values[i] ?? from)
+  const ways = Array.map(values, (_, i) => way(i, rest))
+  const given = values[frames.length] !== undefined
+  return (i, p, from) => (given && from !== rest ? way(i, from) : ways[i] ?? way(i, rest))(p)
 }
 
+/** A pose that moves nothing. */
+const STILL: Scene.Pose = {}
+
 /**
- * An animation's keyframes made ready: from how the target is drawn (unless the first is at 0) through each, at its
- * share of the step or spread evenly; the last holds after.
+ * An animation's keyframes made ready: from how the target is by then (`from`, as it is drawn unless given), or from the
+ * first where it is at 0, through each, at its share of the step or spread evenly; the last holds after.
  */
 export const keyframes = (
   frames: ReadonlyArray<Motion.Keyframe>,
   duration: number,
   curve: Motion.Curve | undefined
-): (x: number) => State => {
+): (x: number, from?: State) => State => {
   const n = frames.length
   const first = frames[0]?.at === 0
   const spread = (i: number) => (first ? (n > 1 ? i / (n - 1) : 1) : (i + 1) / n)
   const ats = Array.scan(frames.entries(), 0, (before, [i, k]) => Math.max(before, clamp01(k.at ?? spread(i))))
   const eases = Array.map(frames, (k) => curveOf(k.curve ?? curve, duration))
-  const pose = track(frames, {}, (before: Scene.Pose, k) => ({ ...before, ...k.pose }), between)
+  const pose = track(
+    frames,
+    STILL,
+    (before: Scene.Pose | undefined, k) => (k.pose === undefined ? before : { ...before, ...k.pose }),
+    between
+  )
   const opacity = track(
     frames,
     REST.opacity,
-    (before, k) => k.opacity ?? before,
+    (before: number | undefined, k) => k.opacity ?? before,
     (a, b) => (p) => clamp01(lerp(a, b, clamp01(p)))
   )
-  const blur = track(frames, REST.blur, (before, k) => k.blur ?? before, (a, b) => (p) => Math.max(0, lerp(a, b, p)))
+  const blur = track(
+    frames,
+    REST.blur,
+    (before: number | undefined, k) => k.blur ?? before,
+    (a, b) => (p) => Math.max(0, lerp(a, b, p))
+  )
   const trim = track(
     frames,
     1,
-    (before, k) => k.trim ?? before,
+    (before: number | undefined, k) => k.trim ?? before,
     (a, b) => (p) => a === 1 && b === 1 ? undefined : clamp01(lerp(a, b, p))
   )
-  return (x) => {
+  return (x, from = REST) => {
     const i = Option.getOrElse(Array.findFirstIndex(ats, (at, j) => j > (first ? 1 : 0) && at >= x), () => n)
-    const from = ats[i - 1] ?? 0
-    const to = ats[i] ?? 0
-    const p = to > from && x <= to ? (eases[i - 1] ?? clamp01)(clamp01((x - from) / (to - from))) : 1
-    return { ...REST, pose: pose(i, p), opacity: opacity(i, p), blur: blur(i, p), trim: trim(i, p) }
+    const start = ats[i - 1] ?? 0
+    const end = ats[i] ?? 0
+    const p = end > start && x <= end ? (eases[i - 1] ?? clamp01)(clamp01((x - start) / (end - start))) : 1
+    return {
+      ...REST,
+      pose: pose(i, p, from.pose ?? STILL),
+      opacity: opacity(i, p, from.opacity),
+      blur: blur(i, p, from.blur),
+      trim: trim(i, p, from.trim ?? 1)
+    }
   }
 }
 

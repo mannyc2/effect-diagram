@@ -446,6 +446,9 @@ const after = {
   ends 40 to the right and 20 down. Clips replace in turn too, as before: `Motion.animate` writes `composite: "replace"`
   into its step unless told. An `Animate` in a stored spec of 3.0 did the same with no `composite`, so write
   `composite: "replace"` into its step.
+- **An animation that replaces another** (each clip of `Motion.animate`, unless told) goes on from where that one has the mark
+  by then, and ends where it did. It started from how the mark is drawn, so a turn to 90 degrees and then one to 120 jumped
+  back to 0 first. To start from there, say so: `[{ at: 0, pose: {} }, { pose: { rotate: 120 } }]`.
 - **A step placed `At` a time inside a `Parallel` or a `Sequence`** counts from the start of that group. It counted from the
   start of the timeline.
 - **`Motion.windows` and a player's `Started`** have an entry for each step, those inside a group too, under

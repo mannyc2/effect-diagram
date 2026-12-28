@@ -433,6 +433,81 @@ describe("Two animations of one mark", () => {
   })
 })
 
+describe("An animation that replaces another", () => {
+  type Options = Partial<Parameters<typeof Motion.animate>[2]>
+  const to = (keyframe: Motion.Keyframe | ReadonlyArray<Motion.Keyframe>, options: Options = {}) =>
+    Motion.animate("a", Array.ensure(keyframe), { duration: 100, curve: "linear", ...options })
+  const played = (...clips: ReadonlyArray<Motion.Clip>) =>
+    Array.reduce(clips, Motion.add(Motion.empty, Motion.show(two)), (tl, clip) => Motion.add(tl, clip))
+  const rounded = (n: number) => Math.round(n * 1e6) / 1e6
+  /** How `a` is drawn: how far its middle is right of and below its own place, its turn, its size and its opacity. */
+  const drawnAt = (tl: Motion.Timeline, time: number) => {
+    const scene = tl.sample(time)
+    const mark = Option.getOrThrow(Array.findFirst(scene.marks, (m) => m.id === "a"))
+    const [a, b, c, d, e, f] = Scene.worldTransform(scene, mark)
+    return {
+      x: rounded(5 * a + 5 * c + e - 5),
+      y: rounded(5 * b + 5 * d + f - 5),
+      turn: rounded((Math.atan2(b, a) * 180) / Math.PI),
+      size: rounded(Math.hypot(a, b)),
+      opacity: rounded(Scene.effectiveOpacity(scene, mark))
+    }
+  }
+
+  it("goes on from where that one has the mark, and ends as its own last keyframe says", () => {
+    const turns = played(Motion.seq([to({ pose: { rotate: 90 } }), to({ pose: { rotate: 120 } })]))
+    expect(Array.map([50, 100, 150, 200, 900], (t) => drawnAt(turns, t).turn)).toEqual([45, 90, 105, 120, 120])
+    // A frame is of its time alone: sought back to, it is what it was.
+    expect([drawnAt(turns, 150).turn, drawnAt(turns, 50).turn]).toEqual([105, 45])
+    // A move that leaves out what the one before gave goes back from it, and does not drop it at once.
+    const corner = played(to({ pose: { x: 40 } }), to({ pose: { y: 20 } }))
+    expect(Array.map([100, 125, 200], (t) => [drawnAt(corner, t).x, drawnAt(corner, t).y])).toEqual(
+      [[40, 0], [30, 5], [0, 20]]
+    )
+    const fades = played(to({ opacity: 0.2 }), to({ opacity: 1 }))
+    expect(Array.map([100, 150, 200], (t) => drawnAt(fades, t).opacity)).toEqual([0.2, 0.6, 1])
+    // For less motion a move is a cut, and a fade still a fade.
+    const less = Motion.reduced(fades)
+    expect(Array.map([100, 150, 200], (t) => drawnAt(less, t).opacity)).toEqual([0.2, 0.6, 1])
+  })
+
+  it("starts where its first keyframe says when that is at 0", () => {
+    const again = played(to({ pose: { rotate: 90 } }), to([{ at: 0, pose: {} }, { pose: { rotate: 120 } }]))
+    expect(Array.map([99, 100, 150], (t) => drawnAt(again, t).turn)).toEqual([89.1, 0, 60])
+    // It says nothing of the opacity there, so that goes on.
+    const half = played(to({ opacity: 0.5 }), to([{ at: 0, pose: {} }, { pose: { x: 10 }, opacity: 1 }]))
+    expect([drawnAt(half, 150).x, drawnAt(half, 150).opacity]).toEqual([5, 0.75])
+  })
+
+  it("goes on from one still playing, as that one is by then, when it is meant to win", () => {
+    // The first goes right by 100 over 200 ms; halfway, the second takes it to 20: at 150 ms it is between 75 and 20.
+    const over = played(Motion.all([
+      to({ pose: { x: 100 } }, { duration: 200 }),
+      Motion.seq([Motion.hold(100), to({ pose: { x: 20 } }, { overwrite: "auto" })])
+    ]))
+    expect(Array.map([99, 100, 150, 200], (t) => drawnAt(over, t).x)).toEqual([49.5, 50, 47.5, 20])
+    // `all` cuts the others' channels too, and those are at rest from its start.
+    const all = played(to({ pose: { x: 40 } }), to({ opacity: 0.5 }, { overwrite: "all" }))
+    expect([drawnAt(all, 150).x, drawnAt(all, 150).opacity]).toEqual([0, 0.75])
+  })
+
+  it("goes on from all that hold the mark together; one that adds starts from none of them", () => {
+    const both = [
+      to({ pose: { x: 10, scale: 2 }, opacity: 0.5 }),
+      to({ pose: { x: 5, scale: 1.5, rotate: 90 }, opacity: 0.4 }, { composite: "add" })
+    ]
+    // Together: 15 to the right, three times the size, a quarter turn, at a fifth of its opacity.
+    const all = played(...both, to({ pose: { x: 25, scale: 1 }, opacity: 1 }))
+    expect(drawnAt(all, 200)).toEqual({ x: 15, y: 0, turn: 90, size: 3, opacity: 0.2 })
+    expect(drawnAt(all, 250)).toEqual({ x: 20, y: 0, turn: 45, size: 2, opacity: 0.6 })
+    expect(drawnAt(all, 300)).toEqual({ x: 25, y: 0, turn: 0, size: 1, opacity: 1 })
+    expect(
+      Array.map([200, 250, 300], (t) => drawnAt(played(...both, to({ pose: { x: 8 } }, { composite: "add" })), t).x)
+    )
+      .toEqual([15, 19, 23])
+  })
+})
+
 describe("Typed channels and copy ids", () => {
   it("names the channels two replacing clips both write", () => {
     const tl = Motion.empty.pipe(

@@ -25,6 +25,7 @@ import {
   BUILTIN,
   emphasis,
   entrance,
+  heldIn,
   HIGHLIGHT_DIM,
   KEYFRAME_CHANNELS,
   type KeyframeChannel,
@@ -101,7 +102,8 @@ interface Anim extends Window {
   readonly _tag: "Anim"
   readonly name: string
   readonly id: string
-  readonly at: (x: number) => State
+  /** How it is at a share of its window, going on `from` how the ones it cuts have it. */
+  readonly at: (x: number, from: State) => State
   readonly hold: boolean
   /** Its step, by its spot's id. */
   readonly by: string
@@ -291,7 +293,9 @@ const lessened = (fade: number): (act: Act) => ReadonlyArray<Act> =>
         ? [{ ...v, end: v.start + Math.min(fade, dur), entrance: entrance(BUILTIN.fade, dur, 0, undefined) }]
         : [{ ...v, entrance: { ...v.entrance, draw: false } }]
     },
-    Anim: (a) => (a.hold ? [{ ...a, at: (x: number) => ({ ...a.at(1), opacity: a.at(x).opacity }) }] : []),
+    Anim: (a) => (a.hold
+      ? [{ ...a, at: (x: number, from: State) => ({ ...a.at(1, from), opacity: a.at(x, from).opacity }) }]
+      : []),
     Dim: (d) => [d],
     Over: (o) => [{ ...o, at: o.reduced }],
     Sent: (s) => [atOnce(s)]
@@ -312,17 +316,28 @@ const cutBy = (later: Anim, a: Anim): ReadonlyArray<KeyframeChannel> => {
   return later.unsaid && !told ? [] : later.cuts
 }
 
-/** How each animation holds its target at a time, less the channels a later one of that target cuts. */
+/**
+ * How each animation holds its target at a time, less the channels a later one of that target cuts. That one goes on
+ * from what it cuts, as it is at that very time, so a frame needs no other frame.
+ */
 const movedAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyArray<Wrap> => {
   const on = Array.filter(anims, (a) => a.start <= time && (a.hold || time < a.end))
-  const after = new Map<string, ReadonlyArray<Anim>>()
-  const lastFirst = Array.map(Array.reverse(on), (a): Wrap => {
-    const later = after.get(a.name) ?? []
-    after.set(a.name, [...later, a])
-    const cut = Array.flatMap(later, (b) => cutBy(b, a))
-    return { name: a.name, id: a.id, state: { ...a.at(share(a, time)), ...Struct.pick(REST, cut) } }
-  })
-  return Array.reverse(lastFirst)
+  const states = new Map<Anim, State>()
+  const before = new Map<string, ReadonlyArray<Anim>>()
+  for (const b of on) {
+    const earlier = before.get(b.name) ?? []
+    let from = REST
+    for (const a of earlier) {
+      const cut = cutBy(b, a)
+      const was = states.get(a)
+      if (was === undefined || cut.length === 0) continue
+      from = heldIn({ ...REST, ...Struct.pick(was, cut) }, from)
+      states.set(a, { ...was, ...Struct.pick(REST, cut) })
+    }
+    before.set(b.name, [...earlier, b])
+    states.set(b, b.at(share(b, time), from))
+  }
+  return Array.map(on, (a): Wrap => ({ name: a.name, id: a.id, state: states.get(a) ?? REST }))
 }
 
 /** Reveals and hides, then what moves held in groups made for it, then dimming. */

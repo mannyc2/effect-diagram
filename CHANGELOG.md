@@ -66,6 +66,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A cue can say which use of a repeated word it means: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
   same in `Script.onWord` and a film's JSON. `Motion.withNarration` takes the `line` a word is in. A word said more than
   once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
+- **An animation that replaces another goes on from where that one has the mark,** as in CSS: `Motion.seq([to(90),
+  to(120)])` turns from 90 to 120. It jumped back to how the mark is drawn and turned from there. A first keyframe at 0
+  still says where it starts.
 - **`Motion.along` sends a group or a part as one thing,** its middle on the path. By a group's name it moved nothing, and
   by a part's key nothing or one mark of it, and said nothing of it. Marks named one by one each go there, as before. A
   path can go through a group by name too, and through what a posed group holds where it is drawn.

@@ -399,6 +399,27 @@ describe("Two animations of one mark", () => {
     ])
   })
 
+  it("follow each other in time, in whatever order they are written", () => {
+    // Written last, the move by 20 plays first, from 0 to 200 ms; the one by 100 from 500 to 700.
+    const move = (x: number, time: number, more: object = {}): Motion.Step => ({
+      _tag: "Animate",
+      targets: ["a"],
+      keyframes: [{ pose: { x } }],
+      duration: 200,
+      curve: "linear",
+      composite: "replace",
+      start: { _tag: "At", time },
+      ...more
+    })
+    const tl = Motion.timeline([{ _tag: "Show", scene: two }, move(100, 500), move(20, 0)])
+    expect(Array.map([100, 200, 499, 700], (t) => middleAt(tl, t)[0])).toEqual([15, 25, 25, 105])
+    // At once, it is the one that starts later that has to say it is meant to win.
+    const said = Motion.timeline([{ _tag: "Show", scene: two }, move(100, 100, { overwrite: "auto" }), move(20, 0)])
+    expect([middleAt(said, 300)[0], codes(said)]).toEqual([105, []])
+    const unsaid = Motion.timeline([{ _tag: "Show", scene: two }, move(100, 100), move(20, 0, { overwrite: "auto" })])
+    expect(Array.map(unsaid.problems, (p) => p.at)).toEqual(["/steps/1"])
+  })
+
   it("replace each other in turn where the second says so, as a clip does unless told", () => {
     expect(middleAt(moves({ composite: "replace" }), 200)).toEqual([5, 25])
     const clips = (options: { readonly duration: number; readonly composite?: Motion.Composite }) =>

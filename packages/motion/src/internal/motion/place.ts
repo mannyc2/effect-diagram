@@ -135,15 +135,15 @@ const writesOf = (step: Step) => {
 }
 
 /**
- * The steps that replace what an earlier one replaces of the same target at the same time, and don't say they mean to:
- * the time of a target is its own turn, not all of its step's.
+ * The steps that replace what one that started before them replaces of the same target at the same time, and don't say
+ * they mean to: the time of a target is its own turn, not all of its step's.
  */
 const overlaps = (spots: ReadonlyArray<Spot>): ReadonlyArray<Problem.Problem> => {
   const replacing = Array.flatMap(spots, (spot) => {
     const writes = writesOf(spot.step)
     if (writes?.replaces !== true) return []
     return Array.map(spot.names, (name, i) => ({ ...spot, ...spot.turns[i], ...writes, name }))
-  })
+  }).sort((a, b) => a.start - b.start)
   const before = new Map<string, typeof replacing>()
   return Array.flatMap(replacing, (b) => {
     const earlier = before.get(b.name) ?? []

@@ -328,7 +328,7 @@ const movedAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyArray<Wrap> 
 /** Reveals and hides, then what moves held in groups made for it, then dimming. */
 const acting = (acts: ReadonlyArray<Act>): Layer => {
   const vis = Array.filter(acts, isAct("Vis"))
-  const anims = Array.filter(acts, isAct("Anim"))
+  const anims = Array.filter(acts, isAct("Anim")).sort(byStart)
   const dims = Array.filter(acts, isAct("Dim"))
   const byName = Record.toEntries(Array.groupBy(Array.copy(vis).sort(byTurn), (v) => v.name))
   const turns = new Map<string, ReadonlyArray<Vis>>(byName)

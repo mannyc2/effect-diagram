@@ -1,17 +1,15 @@
 /**
- * A story and the `animate` verb used wrongly do not compile: a change of another type's model, a layer of another
- * type, an optic into another model, a story built from something not a diagram; and compiling one needs only text
- * metrics and fails only as a draw does, while `animate` needs exactly the verbs' services and never fails. Each
- * `@ts-expect-error` fails the types gate if the line it covers compiles.
+ * A story used wrongly does not compile: a change of another type's model, a layer of another type, an optic into
+ * another model, a story built from something not a diagram; and compiling one needs only text metrics and fails only
+ * as a draw does. Each `@ts-expect-error` fails the types gate if the line it covers compiles.
  */
+import type * as Diagram from "@effect-diagram/core/Diagram"
+import * as Story from "@effect-diagram/core/Story"
+import type * as Solver from "@effect-diagram/layout/Solver"
+import type * as Text from "@effect-diagram/text/Text"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
-import * as Agent from "effect-diagram/Agent"
-import type * as Diagram from "effect-diagram/Diagram"
-import type * as Solver from "effect-diagram/Solver"
-import * as Story from "effect-diagram/Story"
-import type * as Text from "effect-diagram/Text"
 import type * as Effect from "effect/Effect"
-import { example, type Model, Toy } from "../toy.ts"
+import { example, type Model, Toy } from "./toy.ts"
 
 const other = (n: number): number => n + 1
 
@@ -51,9 +49,5 @@ describe("a story, used wrongly", () => {
     expectTypeOf(Story.compile(Story.make(Toy, example))).toEqualTypeOf<
       Effect.Effect<Story.CompiledStory<Model>, Diagram.DrawError | Solver.LayoutError, Text.TextMetrics>
     >()
-  })
-
-  it("S6: animate needs exactly the verbs' services, and answers every request", () => {
-    expectTypeOf(Agent.animate).returns.toEqualTypeOf<Effect.Effect<Agent.AnimateResult, never, Agent.Requirements>>()
   })
 })

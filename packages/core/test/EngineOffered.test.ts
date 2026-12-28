@@ -2,11 +2,11 @@
  * An engine a host offers by name (`Layout.register`) reaches a group of a drawing: a type's drawing is handed it beside
  * the type's own, and the group whose `Group` rule names it is placed by it.
  */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Layout from "effect-diagram/Layout"
-import * as Scene from "effect-diagram/Scene"
-import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"

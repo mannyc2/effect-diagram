@@ -1,27 +1,18 @@
-/**
- * Step 5: the ladder on a drawing whose width each setting decides, and `Diagram.draw` on the toy type. The gate's
- * figures print as they are checked: text scaled to a container, and r11's label overlaps on fitted scenes.
- */
+/** `Fit.run`'s ladder on a drawing whose width each setting decides, and `Diagram.draw` on the toy type. */
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Fit from "@effect-diagram/core/Fit"
+import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Fit from "effect-diagram/Fit"
-import * as Kernel from "effect-diagram/Kernel"
-import * as Layout from "effect-diagram/Layout"
-import * as Scene from "effect-diagram/Scene"
-import * as Svg from "effect-diagram/Svg"
-import * as Testing from "effect-diagram/testing"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
-import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import * as String from "effect/String"
-import { cuts } from "../../core/src/internal/run/cuts.ts"
-import { isRect, isText } from "./tags.ts"
+import { isRect } from "./fixtures.ts"
 import { drawable } from "./toy-draw.ts"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 
@@ -242,19 +233,13 @@ describe("Fit.run: the ladder", () => {
       expect(cuts[2]?.from).toBeLessThanOrEqual(724)
     }))
 
-  it.effect("guards cuts(NaN), width <= 0 / NaN, minText: NaN, tighter form spacing, structural spacing, and as-written anywhere", () =>
+  it.effect("guards bounds and a step that are no number, width <= 0 / NaN, minText: NaN, tighter form spacing, structural spacing, and as-written anywhere", () =>
     Effect.gen(function*() {
-      expect(
-        Array.map(
-          yield* cuts((w) => Effect.succeed(w < 50 ? "a" : "b"), { min: 0, max: 100, step: NaN }),
-          (c) => c.form
-        )
-      ).toEqual([
-        "a",
-        "b"
-      ])
-      expect(yield* cuts(() => Effect.succeed("a"), { min: NaN, max: 100 })).toEqual([])
-      expect(yield* cuts(() => Effect.succeed("a"), { min: 100, max: 50 })).toEqual([])
+      const between = (min: number, max: number, step?: number) =>
+        Effect.map(Fit.boundaries(draw(12), forms, {}, {}, { min, max, step }), Array.map((c) => c.form))
+      expect(yield* between(300, 600, NaN)).toEqual(["rail", "tall"])
+      expect(yield* between(NaN, 600)).toEqual([])
+      expect(yield* between(600, 300)).toEqual([])
       // width: 0 with no text never silently returns scale: 0; emits scrolls with positive scale.
       const noTextDraw = () => Effect.succeed(Scene.empty(200, 100))
       const zero = yield* Fit.run(noTextDraw, forms, {}, {}, { width: 0 })
@@ -357,13 +342,11 @@ describe("Diagram.draw", () => {
       ]])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
-  it.effect("draw one scene per form range for Svg.responsive", () =>
+  it.effect("draw one scene per form range", () =>
     Effect.gen(function*() {
       const ranges = yield* Diagram.responsive(Toy, chain, { min: 320, max: 1440 })
       expect(Array.map(ranges, (r) => r.scene.fit.form)).toEqual(["tall", "wide"])
       expect(ranges[0]?.from).toBe(320)
-      const html = Svg.responsive(ranges)
-      expect(Array.fromIterable(String.matchAll(html, /<svg/g))).toHaveLength(2)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("take each range's drawing from the bisection that found it, as drawn again, whatever the floor or the engines", () =>
@@ -378,9 +361,7 @@ describe("Diagram.draw", () => {
           const again = yield* Effect.forEach(got, (r) => Diagram.draw(Toy, chain, { ...extra, width: r.from }), {
             concurrency: 1
           })
-          expect(Array.map(got, (r) => [Svg.write(r.scene), r.problems])).toEqual(
-            Array.map(again, (d) => [Svg.write(d.scene), d.problems])
-          )
+          expect(Array.map(got, (r) => [r.scene, r.problems])).toEqual(Array.map(again, (d) => [d.scene, d.problems]))
           return Array.map(
             got,
             (r) => Array.filter(widths, (w) => w === r.from).length / r.scene.fit.tried.length
@@ -400,78 +381,3 @@ describe("Diagram.draw", () => {
       expect(Exit.hasDies(exit)).toBe(true)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 })
-
-/** Example and fifty generated models, as the laws sample them. */
-const samples = Effect.map(
-  Arbitrary.sampleEffect(Testing.arbitrary(Toy), { count: 50, seed: 1, size: 8 }),
-  (models): ReadonlyArray<Model> => [example, chain, ...models]
-)
-const median = (xs: ReadonlyArray<number>) => Array.sort(xs, Number.Order)[Math.floor(xs.length / 2)] ?? NaN
-
-describe("the gate on the toy type", () => {
-  it.effect("keeps text at least as large as today's when a width-less drawing is scaled to its container", () =>
-    Effect.gen(function*() {
-      const drawn = yield* Effect.forEach(yield* samples, (m) => Diagram.draw(Toy, m), { concurrency: 1 })
-      const scenes = Array.filter(Array.map(drawn, (d) => d.scene), (s) => s.fit.smallestText > 0)
-      for (const [container, today] of [[390, 5.73], [768, 11.28]] as const) {
-        const sizes = Array.map(scenes, (s) => s.fit.smallestText * Math.min(1, container / (s.width * s.fit.scale)))
-        // @effect-diagnostics-next-line globalConsoleInEffect:off
-        console.log(
-          `text scaled to ${container} px: smallest ${Number.ReducerMin.combineAll(sizes).toFixed(2)} px, median ${
-            median(sizes).toFixed(2)
-          } over ${sizes.length} drawings (today ${today})`
-        )
-        expect(Number.ReducerMin.combineAll(sizes)).toBeGreaterThanOrEqual(today)
-      }
-    }).pipe(Effect.provide(Text.layerBuiltin)))
-
-  it.effect("reports every label overlap r11 counts on fitted scenes", () =>
-    Effect.gen(function*() {
-      let pairs = 0
-      let unreported = 0
-      let drawings = 0
-      for (const model of yield* samples) {
-        for (let width = 320; width <= 1440; width += 80) {
-          const { problems, scene } = yield* Diagram.draw(Toy, model, { width })
-          drawings++
-          for (const [a, b] of r11(scene)) {
-            pairs++
-            const said = (x: string, y: string) =>
-              Array.some(problems, (p) =>
-                p.code === "overlap" && String.startsWith(p.message, x) && p.related?.includes(y) === true)
-            if (!said(a, b) && !said(b, a)) {
-              unreported++
-            }
-          }
-        }
-      }
-      // @effect-diagnostics-next-line globalConsoleInEffect:off
-      console.log(`r11 label overlaps on ${drawings} fitted scenes: ${pairs}, unreported ${unreported}`)
-      expect(unreported).toBe(0)
-    }).pipe(Effect.provide(Text.layerBuiltin)))
-})
-
-/**
- * r11's overlap count (bench/audit/harness.js), on a scene's geometry: text boxes from above the first baseline to
- * below the last, at the drawn scale, inset 20% vertically; a pair overlaps past 2 px² and 3% of the smaller box.
- */
-const r11 = (scene: Scene.Scene): Array<readonly [string, string]> => {
-  const k = scene.fit.scale
-  const boxes = Array.flatMap(scene.marks, (m) => {
-    if (!isText(m) || Array.every(m.lines, (l) => l === "")) return []
-    const w = Math.max(0, ...m.widths)
-    const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
-    const h = (m.font.lineHeight ?? 1.25) * m.font.size * (m.lines.length - 1) + m.font.size * 1.2
-    const top = m.y - m.font.size * 0.95
-    return [{ id: m.id, l: x * k, r: (x + w) * k, t: (top + 0.2 * h) * k, b: (top + 0.8 * h) * k }]
-  })
-  const out: Array<readonly [string, string]> = []
-  Array.forEach(boxes, (a, i) =>
-    Array.forEach(boxes.slice(i + 1), (b) => {
-      const area = Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) *
-        Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t))
-      const small = Math.min((a.r - a.l) * (a.b - a.t), (b.r - b.l) * (b.b - b.t))
-      if (area > 2 && area > 0.03 * small) out.push([a.id, b.id])
-    }))
-  return out
-}

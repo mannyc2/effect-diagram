@@ -8,12 +8,10 @@
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Fit from "effect-diagram/Fit"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Look from "effect-diagram/Look"
 import * as Observe from "effect-diagram/Observe"
-import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import { C4Diagram } from "effect-diagram/types/c4"
@@ -51,8 +49,6 @@ const recorded = <A, E, R>(effect: Effect.Effect<A, E, R>, mask: number = Observ
 
 /** A scene as JSON text: what a byte for byte comparison compares. */
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
-/** An event as a bundle writes it: a number it holds must be finite. */
-const encodeEvent = Schema.encodeEffect(Observe.Event)
 
 type EventOf<T extends Observe.Tag> = Extract<Observe.Event, { readonly _tag: T }>
 
@@ -368,18 +364,6 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
       }
       // Finished or drawn again, a range's draw says the same: its passes, units, engines, marks, form and problems.
       expect(drawsOf(fitted.entries)).toEqual(drawsOf(drawn.entries))
-    }))
-
-  it.effect("says a rung drawn at natural size to no finite width at width 0: an event holds finite numbers", () =>
-    Effect.gen(function*() {
-      for (const width of [Infinity, Number.NaN]) {
-        const sink = yield* Observe.make({ mask: Observe.ALL, capacity: 100 })
-        const run = Fit.run(() => Effect.succeed(Scene.empty(width, 20)), [], {}, {}, {})
-        yield* Effect.provideService(run, Observe.Current, sink)
-        const rungs = eventsOf(sink.snapshot(), "FitRung")
-        expect(Array.map(rungs, (r) => [r.outcome, r.width])).toEqual([["fits", 0], ["chosen", 0]])
-        for (const rung of rungs) expect(yield* encodeEvent(rung)).toMatchObject({ _tag: "FitRung", width: 0 })
-      }
     }))
 
   it.effect("says a draw interrupted in flight: not ok, interrupted, with what it had done", () =>

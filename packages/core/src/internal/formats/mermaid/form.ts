@@ -404,14 +404,17 @@ export const setting = (kind: F.Kind, { config }: Form) => {
       ? String.replace(String.replace(read.failure.message, /^Expected /, ""), /^boolean/, "true or false")
       : undefined
   }
-  return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
+  /** What the form has for the leaf at `path`, by its section's own keys or by the top ones, and the path past it. */
+  const heldAt = (path: string) => {
     const [, section, key = "", ...rest] = String.split(path, ".")
     const own = section !== undefined && (section === config?.section || section === config?.also)
-    const as = Option.getOrUndefined(
-      Record.get((own ? config?.keys : config?.top) ?? {}, own ? key : section ?? path)
-    )
+    const as = Record.get((own ? config?.keys : config?.top) ?? {}, own ? key : section ?? path)
+    return { as: Option.getOrUndefined(as), rest: Array.join(rest, ".") }
+  }
+  return (m: F.Fields, path: string, v: unknown, report: F.Reading["report"]): F.Fields | undefined => {
+    const { as, rest } = heldAt(path)
     if (as === undefined) return undefined
-    if (typeof as === "object" && "read" in as) return as.read(m, v, report, Array.join(rest, "."))
+    if (typeof as === "object" && "read" in as) return as.read(m, v, report, rest)
     const { field, line } = keyed(as)
     const said = toModel(keyed(as), v)
     if (said === undefined || said.length === 0) return said && m

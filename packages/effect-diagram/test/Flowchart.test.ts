@@ -277,7 +277,9 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
       expect(Array.filter(scene.marks, (k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Flowchart: the rules of its layout", (it) => {
   it.effect("says a rule a group's own engine does not honour, and a rule that names no part", () =>
     Effect.gen(function*() {
       const model = read(`flowchart TB

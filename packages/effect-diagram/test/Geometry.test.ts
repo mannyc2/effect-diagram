@@ -1,6 +1,6 @@
 /**
  * Geometry: the plain primitives every package that draws shares. Maps undone only when they can be (a NaN map is not),
- * path data read with relative commands, its reads kept but bounded, ends' tangents that walk back past a handle on
+ * path data read with every command SVG has, its reads kept but bounded, ends' tangents that walk back past a handle on
  * the endpoint, ends drawn back with their handles, the scene's line ends drawn on them, and a halving search that ends
  * on a number that holds.
  */
@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Geometry from "effect-diagram/Geometry"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import { boxOfAll } from "../../scene/src/internal/geometry/box.ts"
 import * as Anchors from "../../scene/src/internal/visual/anchors.ts"
@@ -74,6 +75,84 @@ describe("Geometry paths", () => {
     expect(Geometry.parsePath("m0 0 c1 0 1 1 0 1")).toEqual([{ points: [0, 0, 1, 0, 1, 1, 0, 1], closed: false }])
     // A second subpath moves from where the first closed: its start.
     expect(Geometry.parsePath("M1 1L3 1Z m1 0 l1 0")[1]?.points.slice(0, 2)).toEqual([2, 1])
+  })
+
+  it("reads a quadratic curve as the cubic it equals, and a smooth one from the handle before it mirrored", () => {
+    // Each handle is two thirds of the way from its end to the control point: (3, 6), then its mirror (9, -6).
+    const hump = [0, 0, 2, 4, 4, 4, 6, 0, 8, -4, 10, -4, 12, 0]
+    close(Geometry.parsePath("M0 0Q3 6 6 0T12 0")[0]?.points ?? [], hump)
+    close(Geometry.parsePath("m0 0q3 6 6 0t6 0")[0]?.points ?? [], hump)
+    close(Geometry.parsePath("M0 0Q3 6 6 0 9 -6 12 0")[0]?.points ?? [], hump)
+    const bend = [0, 0, 0, 1, 1, 2, 2, 2, 3, 2, 4, 3, 4, 4]
+    expect(Geometry.parsePath("M0 0C0 1 1 2 2 2S4 3 4 4")).toEqual([{ points: bend, closed: false }])
+    expect(Geometry.parsePath("m0 0c0 1 1 2 2 2s2 1 2 2")).toEqual([{ points: bend, closed: false }])
+    // With no curve of its own kind right before it there is nothing to mirror: the handle is on the point.
+    const plain = [1, 1, 1, 1, 2, 3, 3, 3]
+    expect(Geometry.parsePath("M1 1S2 3 3 3")[0]?.points).toEqual(plain)
+    expect(Geometry.parsePath("M-2 1Q0 9 1 1S2 3 3 3")[0]?.points.slice(-8)).toEqual(plain)
+    expect(Geometry.parsePath("M1 1C0 5 3 9 1 1ZS2 3 3 3")[1]?.points).toEqual(plain)
+    close(Geometry.parsePath("M0 0C0 1 1 2 2 2T5 5")[0]?.points.slice(-8) ?? [], [2, 2, 2, 2, 3, 3, 5, 5])
+    // A round corner: two straight sides and the curve between them.
+    close(Geometry.parsePath("M176 352H262Q270 352 270 360V448")[0]?.points.slice(6, 14) ?? [], [
+      262,
+      352,
+      262 + 16 / 3,
+      352,
+      270,
+      360 - 16 / 3,
+      270,
+      360
+    ])
+  })
+
+  it("reads an arc as a cubic for each quarter turn, its flags choosing one of the four that fit", () => {
+    const ends = (d: string) => {
+      const p = Geometry.parsePath(d)[0]?.points ?? []
+      return Array.flatMap(Array.range(1, Geometry.segmentsOf(p)), (i) => p.slice(6 * i, 6 * i + 2))
+    }
+    const h = (10 * 4 * (Math.SQRT2 - 1)) / 3
+    // A quarter turn round (0, 10), and the other way, round (10, 0).
+    close(Geometry.parsePath("M0 0A10 10 0 0 1 10 10")[0]?.points ?? [], [0, 0, h, 0, 10, 10 - h, 10, 10])
+    close(Geometry.parsePath("M0 0A10 10 0 0 0 10 10")[0]?.points ?? [], [0, 0, 0, h, 10 - h, 10, 10, 10])
+    // The long way: three quarters round (10, 0), and round (0, 10).
+    close(ends("M0 0A10 10 0 1 1 10 10"), [10, -10, 20, 0, 10, 10])
+    close(ends("M0 0A10 10 0 1 0 10 10"), [-10, 10, 0, 20, 10, 10])
+    // A half turn; radii too short to reach grow until they do, and a radius below 0 is one above it.
+    close(ends("M0 0A5 5 0 0 1 10 0"), [5, -5, 10, 0])
+    close(ends("M0 0A1 1 0 0 1 10 0"), [5, -5, 10, 0])
+    close(ends("M0 0A-5 -5 0 0 1 10 0"), [5, -5, 10, 0])
+    // An ellipse a quarter turned is the one with its radii changed over.
+    close(
+      Geometry.parsePath("M0 0A10 5 90 0 1 5 10")[0]?.points ?? [],
+      Geometry.parsePath("M0 0A5 10 0 0 1 5 10")[0]?.points ?? [NaN]
+    )
+    // Three quarters of an ellipse round (0, 0) turned by 30 degrees, from its first axis: over each axis, and on it all
+    // the way.
+    const c = Math.cos(Math.PI / 6)
+    const s = Math.sin(Math.PI / 6)
+    const d = `M${6 * c} ${6 * s}A6 3 30 1 1 ${3 * s} ${-3 * c}`
+    close(ends(d), [-3 * s, 3 * c, -6 * c, -6 * s, 3 * s, -3 * c])
+    const flat = Geometry.flatten(Geometry.parsePath(d)[0]?.points ?? [])
+    expect(flat.length).toBe(2 * 25)
+    for (let i = 0; i < flat.length; i += 2) {
+      const [x = 0, y = 0] = flat.slice(i, i + 2)
+      expect(Math.hypot((c * x + s * y) / 6, (c * y - s * x) / 3)).toBeCloseTo(1, 3)
+    }
+  })
+
+  it("reads an arc with no radius as a line, one that goes nowhere as nothing, and flags written together", () => {
+    expect(Geometry.parsePath("M0 0A0 5 0 0 1 3 0")).toEqual(Geometry.parsePath("M0 0L3 0"))
+    expect(Geometry.parsePath("M1 1A5 5 0 0 1 1 1L2 2")).toEqual(Geometry.parsePath("M1 1L2 2"))
+    const apart = Geometry.parsePath("M0 0a10 10 0 0 1 10 10 10 10 0 0 1 -10 10")
+    expect(Geometry.segmentsOf(apart[0]?.points ?? [])).toBe(2)
+    expect(Geometry.parsePath("M0 0a10 10 0 0110 10 10 10 0 01-10 10")).toEqual(apart)
+    expect(Geometry.parsePath("m0,0a10,10,0,0,1,10,10,10,10,0,0,1,-10,10")).toEqual(apart)
+    // Two half turns end where they began, so closing them adds no segment.
+    const disc = Geometry.parsePath("M0 0A5 5 0 0 1 10 0A5 5 0 0 1 0 0Z")
+    expect(Array.map(disc, (sub) => [sub.closed, Geometry.segmentsOf(sub.points)])).toEqual([[true, 4]])
+    for (const d of ["M0 0A", "M0 0A1e-320 1 0 0 1 3 0", "M0 0A1e300 1e300 0 0 1 3 0", "M0 0A5 5 0 0 1 0 0Z"]) {
+      expect(Array.every(Geometry.parsePath(d), (sub) => Array.every(sub.points, Number.isFinite))).toBe(true)
+    }
   })
 
   it("reads a leading ! as stroked only: its closed subpaths come back open", () => {

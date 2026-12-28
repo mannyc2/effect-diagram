@@ -73,6 +73,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A cue can say which use of a repeated word it means: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
   same in `Script.onWord` and a film's JSON. `Motion.withNarration` takes the `line` a word is in. A word said more than
   once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
+- `Geometry.parsePath` reads every command of SVG path data: `S`, `Q`, `T` and `A` too, which were read as straight lines
+  through their numbers. So a look's own shapes and line ends may use them.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,

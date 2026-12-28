@@ -88,7 +88,7 @@ describe("a key that holds undefined", () => {
     const Item = Schema.Struct({
       id: Schema.String,
       note: Schema.UndefinedOr(Schema.String),
-      size: Schema.optionalKey(Schema.Number)
+      size: Schema.optionalKey(Schema.Finite)
     })
     const Own = Diagram.make(Schema.Struct({ items: Schema.Array(Item) }), {
       name: "own",

@@ -176,7 +176,7 @@ export const place = (steps: ReadonlyArray<Step>, narration: Cues.Narration): Pl
   /** When a step with a place of its own starts; a word or a label nothing has is told, and where it would have. */
   const startOf = (step: Step, start: Position, { end, origin, prev }: Cursor, path: string): number => {
     const say = (code: `motion/${string}`, message: string, expected?: ReadonlyArray<string>) =>
-      problems.push(Problem.make(code, `${path}/start`, message, { expected }))
+      problems.push(Problem.make(code, `${path}/start`, message, expected && { expected }))
     return matchStart(start, {
       After: ({ offset }) => prev.tail + finite(offset),
       With: ({ offset }) => prev.start + finite(offset),

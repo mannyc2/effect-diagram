@@ -71,7 +71,10 @@ const unplaced = ({ edges, groups, nodes }: Layout.Graph, placed: Layout.Placed)
       Array.findFirst(groups, (_, i) => !Array.every([0, 1, 2, 3], (k) => at(placed.groups, 4 * i + k)))
     ),
     Option.orElse(() =>
-      Array.findFirst(edges, (_, i) => Array.some(placed.routes[i] ?? [], (n) => !globalThis.Number.isFinite(n)))
+      Array.findFirst(edges, (_, i) => {
+        const route = placed.routes[i] ?? []
+        return Array.some(Array.fromIterable<number>(route), (_, k) => !at(route, k))
+      })
     )
   )
 }

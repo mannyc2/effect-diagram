@@ -348,6 +348,18 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
         .toEqual([])
     }))
 
+  it.effect("lays under a task and under a line down a box with no paint, 24 px at least each way, to press", () =>
+    Effect.gen(function*() {
+      const m = read("gantt\n  a :a, 2024-01-01, 10d\n  b :b, 2024-01-02, 1h\n  v :vert, v, 2024-01-04, 1d")
+      for (const width of [320, 640]) {
+        const { scene } = yield* draw(m, width)
+        const areas = Array.filter(Array.filter(scene.marks, isRect), (k) => /^tasks\/[abv]$/.test(k.id))
+        expect(Array.map(areas, (k) => [k.id, k.part, k.role, k.width >= 24, k.height >= 24, "paint" in k])).toEqual(
+          Array.map(["tasks/a", "tasks/b", "tasks/v"], (id) => [id, id, "node", true, true, false])
+        )
+      }
+    }))
+
   it.effect("draws a link, the today line, excluded days and vert lines, and says what it leaves out", () =>
     Effect.gen(function*() {
       const m = read(

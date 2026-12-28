@@ -182,7 +182,7 @@ const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
     "aria-roledescription": "diagram board",
     "aria-label": titleOf(seen.onScreen, label)
   })
-    .on("keydown", claimKey)
+    .on("keydown", () => claimKey(h.props.adapter))
     .on(
       "focus",
       ({ focusVisible }) =>

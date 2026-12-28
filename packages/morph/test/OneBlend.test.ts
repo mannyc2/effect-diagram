@@ -255,6 +255,46 @@ describe("a line", () => {
     expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[25, 10], [25, 10]])
   })
 
+  /** An arrow of one name between parts of a group, each part a box 20 px wide at its place across. */
+  const arrow = (parts: Record<string, number>, [start, end]: readonly [number, number]) =>
+    scene([
+      box({ x: -20, y: -20, width: 400, height: 80, role: "group", part: "g" }, "g"),
+      ...Array.map(Record.toEntries(parts), ([part, x]) => box({ x, y: 0, width: 20, height: 20, part }, part)),
+      poly("e", [[start, 10], [end, 10]], {
+        closed: false,
+        extra: { role: "edge", part: "e", paint: { stroke: "#111111" } }
+      }),
+      box({ x: end - 2, y: 8, width: 4, height: 4, role: "edge", part: "e" }, "e#head0")
+    ])
+  /** Each of the arrow's marks half way: its name, how far it is in, and where across. */
+  const half = (one: Scene.Scene, other: Scene.Scene) =>
+    Array.flatMap(Transition.between(one, other, linear).sample(50).marks, (m) => {
+      const { width, x } = Scene.bounds([m])
+      return m.role === "edge" ? [[m.id, m.paint?.opacity ?? 1, x, x + width]] : []
+    })
+
+  it("turned round between parts that stay fades out as it was and in as it is, with its head", () => {
+    const parts = { a: 0, b: 100 }
+    expect(half(arrow(parts, [20, 100]), arrow(parts, [100, 20]))).toEqual([
+      ["e~1", 0.5, 20, 100],
+      ["e#head0~1", 0.5, 98, 102],
+      ["e", 0.5, 20, 100],
+      ["e#head0", 0.5, 18, 22]
+    ])
+  })
+
+  it("stays one with its head where its parts trade places, and where one of its ends goes to another part", () => {
+    expect(half(arrow({ a: 0, b: 100 }, [20, 100]), arrow({ a: 100, b: 0 }, [100, 20]))).toEqual([
+      ["e", 1, 60, 60],
+      ["e#head0", 1, 58, 62]
+    ])
+    const parts = { a: 100, b: 200, c: 0 }
+    expect(half(arrow(parts, [120, 200]), arrow(parts, [100, 20]))).toEqual([
+      ["e", 1, 110, 110],
+      ["e#head0", 1, 108, 112]
+    ])
+  })
+
   it("that becomes another line runs the way round that moves it least, in a blend too", () => {
     const frames = both(from, line("f", [100, 40], [0, 40]), 0.25, { match: "row" })
     expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[0, 10], [0, 10]])

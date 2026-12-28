@@ -12,7 +12,6 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { type Holding, holdingOf, type TransformOptions } from "./held.ts"
 import { type Geometry, geometryOf, identity, piecesOf, refilled, sameCounts, type Shape, tidy } from "./marks.ts"
@@ -33,6 +32,7 @@ import {
   type Space,
   standsOn
 } from "./paint.ts"
+import { isAtEndOf } from "./pair.ts"
 import { boxesOf, type Held, kindsOf, laidIn, mixedBox } from "./text.ts"
 
 type Mark = Scene.Mark
@@ -298,14 +298,10 @@ const inOrder = (marks: ReadonlyArray<Mark>, anchor: number): boolean => {
 /** Whether two marks are one line, of one id or part: its start answers to one part and its end to another. */
 const oneLine = (a: Mark, m: Mark): boolean => m.id === a.id || (m.part !== undefined && m.part === a.part)
 
-/** What a mark drawn at a line's end adds to the line's id: `e1.head0`, `edges/a->b#head`, `edges/a->b#tail1`. */
-const AT_END = /^[.#](?:head|tail)\d*$/
-
 /** Whether a line has a head or a tail, in its paint or as one of `marks`: turned round, it would come off it. */
 const hasEnds = (m: Mark, marks: ReadonlyArray<Mark>): boolean =>
   Scene.isLine(m) &&
-  (m.paint?.head !== undefined || m.paint?.tail !== undefined ||
-    Array.some(marks, ({ id }) => String.startsWith(id, m.id) && AT_END.test(String.slice(id, m.id.length))))
+  (m.paint?.head !== undefined || m.paint?.tail !== undefined || Array.some(marks, isAtEndOf(m)))
 
 /** `m` with its lines run to meet the anchor's, where both are paths. */
 const asRunBy = (a: Mark, m: Shape): Shape =>

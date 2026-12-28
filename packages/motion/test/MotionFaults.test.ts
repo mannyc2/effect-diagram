@@ -3,14 +3,14 @@
  * it, the last filmed frame's overlays, `visualSignal`'s five, and `awaitSettled` once its player's scope closes.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as FrameClock from "effect-diagram/FrameClock"
-import * as Frames from "effect-diagram/Frames"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
-import * as Solver from "effect-diagram/Solver"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
+import * as FrameClock from "@effect-diagram/motion/FrameClock"
+import * as Frames from "@effect-diagram/render/Frames"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Signal from "@effect-diagram/motion/Signal"
+import * as Solver from "@effect-diagram/layout/Solver"
+import * as Text from "@effect-diagram/text/Text"
+import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -22,7 +22,7 @@ import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 import { carried } from "../../motion/src/internal/motion/carry.ts"
 import { rasterizer } from "./host.ts"
-import { isRect } from "./tags.ts"
+import { isRect } from "./fixtures.ts"
 
 const box: Scene.Mark = { _tag: "Rect", id: "b", role: "node", x: 0, y: 0, width: 10, height: 10 }
 const markOf = (scene: Scene.Scene | undefined, id: string) =>

@@ -3,11 +3,11 @@
  * unset among them; and a clip's and a signal's pose, the point it turns about moving with it, never in a jump.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Mix from "effect-diagram/Mix"
-import * as Motion from "effect-diagram/Motion"
-import * as Pose from "effect-diagram/Pose"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
+import * as Mix from "@effect-diagram/motion/Mix"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Pose from "@effect-diagram/motion/Pose"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Signal from "@effect-diagram/motion/Signal"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"

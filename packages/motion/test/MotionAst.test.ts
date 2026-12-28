@@ -3,11 +3,11 @@
  * describes, so a decoded spec draws what the constructors draw; and overlapping writes name their typed channels.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
-import * as Position from "effect-diagram/Position"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
-import * as Viewport from "effect-diagram/Viewport"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Position from "@effect-diagram/motion/Position"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Signal from "@effect-diagram/motion/Signal"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as Number from "effect/Number"
@@ -15,7 +15,7 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
-import { isRect } from "./tags.ts"
+import { isRect } from "./fixtures.ts"
 
 const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
 const strictly = Schema.decodeUnknownExit(Motion.SpecSchema, { onExcessProperty: "error" })

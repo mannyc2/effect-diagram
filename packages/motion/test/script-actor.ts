@@ -3,13 +3,13 @@
  * and wears a face on a layer of its own. Nothing here is a character the library knows; it is written from the
  * public modules alone, as any actor is.
  */
-import * as Manner from "effect-diagram/Manner"
-import * as Mix from "effect-diagram/Mix"
-import * as Move from "effect-diagram/Move"
-import * as Page from "effect-diagram/Page"
-import * as Pose from "effect-diagram/Pose"
-import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
+import * as Manner from "@effect-diagram/motion/Manner"
+import * as Mix from "@effect-diagram/motion/Mix"
+import * as Move from "@effect-diagram/motion/Move"
+import * as Page from "@effect-diagram/motion/Page"
+import * as Pose from "@effect-diagram/motion/Pose"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Script from "@effect-diagram/motion/Script"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"

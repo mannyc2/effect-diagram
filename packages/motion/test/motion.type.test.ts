@@ -5,8 +5,8 @@
  * compiles. M1 and M2 are the morph package's: its own tests check them.
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
-import * as Signal from "effect-diagram/Signal"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Signal from "@effect-diagram/motion/Signal"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 

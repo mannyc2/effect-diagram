@@ -8,11 +8,11 @@
  * every contact's frame, one at a line's very end too.
  */
 import { expect, layer } from "@effect/vitest"
-import * as Film from "effect-diagram/Film"
-import * as HostTesting from "effect-diagram/HostTesting"
-import * as Page from "effect-diagram/Page"
-import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
+import * as Film from "@effect-diagram/motion/Film"
+import * as HostTesting from "@effect-diagram/motion/HostTesting"
+import * as Page from "@effect-diagram/motion/Page"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Script from "@effect-diagram/motion/Script"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"

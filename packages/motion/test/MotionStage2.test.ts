@@ -3,11 +3,11 @@
  * says; the turns a target's reveals and hides take; and the contacts and holds a film finds by halving.
  */
 import { expect, it } from "@effect/vitest"
-import * as Film from "effect-diagram/Film"
-import * as Mix from "effect-diagram/Mix"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Script from "effect-diagram/Script"
+import * as Film from "@effect-diagram/motion/Film"
+import * as Mix from "@effect-diagram/motion/Mix"
+import * as Motion from "@effect-diagram/motion/Motion"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Script from "@effect-diagram/motion/Script"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"

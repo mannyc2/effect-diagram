@@ -127,6 +127,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Layout` says what a rule is and where it was written: `isPin` and the other guards, `namesOf`, `renamed`, `asked`,
   `pointerOf` and `refused`.
 - `Part.references`: every reference a document holds, with where it stands.
+- The feel laws `blend` and `jitter` let a mark that a blend cross-fades (another dash, head, effect, gradient, clip or
+  picture) fade as fast as that takes, as they let a text whose words change.
 
 ### Fixed
 

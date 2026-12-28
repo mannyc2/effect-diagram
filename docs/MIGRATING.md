@@ -415,6 +415,7 @@ A form is a list of statements, so what `kit/Mermaid` had for patterns, states a
 | `warn`, `unsupported`, `expected`                                                                                 | `report` and `fail` of the `Reading`                                                                                |
 | `splitComma`, `csvRow`                                                                                            | `Grammar.list`, or a pattern of the line's own, as sankey's cells have                                              |
 | `Mut`, `opt`, `arr`, `groupBy`, `tail`                                                                            | Gone: a form keeps no state while it reads                                                                          |
+
 ### Transitions and blends
 
 `Transition.between`, `Morph.blend`, `blendInto` and `between` are called as before, with the same options. A transition is

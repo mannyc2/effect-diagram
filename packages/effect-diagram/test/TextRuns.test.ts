@@ -108,7 +108,7 @@ describe("where a line ends", () => {
 
   it("starts no line with an ideographic space or a half-width closing sign, in a label or a paragraph", () => {
     for (const wrap of ["balance", "fill"] as const) {
-      // 東京　太郎 at two characters a line: the space stays with 京, so 東 has a line to itself.
+      // 東京 + space + 太郎 at two characters a line: the space stays with 京, so 東 has a line to itself.
       expect(linesOf("東京\u{3000}太郎", 20, { wrap })).toEqual(["東", "京\u{3000}", "太郎"])
       // ｱ｢ｲ｣､ｳ｡ at four: ｲ with all three of its signs, and ｳ with its full stop.
       expect(linesOf("ｱ｢ｲ｣､ｳ｡", 40, { wrap })).toEqual(["ｱ", "｢ｲ｣､", "ｳ｡"])

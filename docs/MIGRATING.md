@@ -575,6 +575,9 @@ it is.
 
   A stage with no `A11y.Announcer` in context says its steps in its view's live region. It said nothing. `TestBoard`
   drives a board's view only: test a stage by its `input`.
+- **A page that mounts a board on layers of its own provides an `AtomRegistry`.** `Layers.browser` holds one now. Without
+  it, a board mounted while the page is busy stays empty, the second of two nearly always. Add `AtomRegistry.layer`, from
+  `effect/reactivity/AtomRegistry`, to what the program that mounts the view runs on.
 - **A plugin that reads no model has no type argument.** `BoardView.BoardPlugin` fits a board of any model and a stage,
   and so do the six in `BoardView.plugins`. One of your own that reads the model names the adapter it reads it from. Over
   a board's, its body stays as it was:

@@ -14,7 +14,8 @@
  *   query, followed as it changes; and an `A11y.Announcer` that speaks through live regions in its document. These
  *   three are platform code, kept with the views (`ui/browser.ts` and `ui/announcer.ts`: the
  *   curation's `FrameClock.layerUi`, `Preferences.layerUi` and `A11y.layerUi`, the last public as `A11y.layerUi`). The
- *   window is read as the layer is built, and a build with none dies saying so.
+ *   window is read as the layer is built, and a build with none dies saying so. And an `AtomRegistry`, which a board's
+ *   view reads its board through while the page has not built the view's own.
  * - `test`: `headless`: its text measure is the same on every machine, and the frame clock a program reads by default
  *   is paced on Effect's `Clock`, so a `TestClock` drives it.
  *
@@ -30,6 +31,7 @@ import * as Text from "@effect-diagram/text/Text"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as A11y from "./A11y.ts"
 import * as Browser from "./ui/browser.ts"
 
@@ -60,10 +62,17 @@ export const render: Layer.Layer<
 /**
  * A page's preset: `headless`'s measure (the one server and browser share, so their first scenes agree), fonts and
  * solvers, with the page's own frame clock (the window's animation frames), motion preferences (its
- * `prefers-reduced-motion` query, followed) and announcer (live regions in its document). It needs a window to build.
+ * `prefers-reduced-motion` query, followed) and announcer (live regions in its document), and the `AtomRegistry` a
+ * board's view reads through. It needs a window to build.
  */
 export const browser: Layer.Layer<
-  Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences | A11y.Announcer
+  | Text.TextMetrics
+  | Text.Fonts
+  | Solver.Solver
+  | Drag.VarySolver
+  | Preferences.Preferences
+  | A11y.Announcer
+  | AtomRegistry.AtomRegistry
 > = /*#__PURE__*/ Layer.merge(shared, Browser.layer)
 
 /**

@@ -3,6 +3,9 @@
  * from its `prefers-reduced-motion` query, and the announcer's live regions in its document. Motion holds no platform
  * code, so the first two live here (curation/04's `FrameClock.layerUi` and `Preferences.layerUi`). The window is read as
  * the layer is built, and a build with none dies saying so.
+ *
+ * With them an `AtomRegistry`: a board's view brings its own, but a page that has used up its slice of time as it mounts
+ * the view (`HtmlScheduler`) builds that a turn later, and the view's first read fails where nothing above it has one.
  */
 import { FrameClock } from "@effect-diagram/motion/FrameClock"
 import * as Preferences from "@effect-diagram/motion/Preferences"
@@ -10,6 +13,7 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Queue from "effect/Queue"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type * as A11y from "../internal/board/a11y.ts"
@@ -63,11 +67,14 @@ const preferences = (window: Window): Layer.Layer<Preferences.Preferences> =>
     })
   )
 
-/** The page's frame clock, motion preferences and announcer, on the window the layer is built in. */
-export const layer: Layer.Layer<Preferences.Preferences | A11y.Announcer> = /*#__PURE__*/ Layer.unwrap(
-  /*#__PURE__*/ Effect.suspend(() => {
-    const window = globalThis.window
-    if (window === undefined) return Effect.die("Layers.browser is a page's preset: it needs a window")
-    return Effect.succeed(Layer.mergeAll(frames(window), preferences(window), Announcer.layerOn(window.document)))
-  })
-)
+/** The page's frame clock, motion preferences and announcer, on the window the layer is built in, and its registry. */
+export const layer: Layer.Layer<Preferences.Preferences | A11y.Announcer | AtomRegistry.AtomRegistry> =
+  /*#__PURE__*/ Layer.unwrap(
+    /*#__PURE__*/ Effect.suspend(() => {
+      const window = globalThis.window
+      if (window === undefined) return Effect.die("Layers.browser is a page's preset: it needs a window")
+      return Effect.succeed(
+        Layer.mergeAll(frames(window), preferences(window), Announcer.layerOn(window.document), AtomRegistry.layer)
+      )
+    })
+  )

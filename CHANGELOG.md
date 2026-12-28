@@ -158,6 +158,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   box's lines away with it had the box's delete refused where two of them had one key, and one that adds twelve lines
   got eight of them.
 - `Agent.draw` of a type whose `describe` throws gives the drawing without words, as `Diagram.draw` does. It died.
+- **Every board of a page shows.** One mounted while the page was busy stayed empty, the second of two nearly always, and
+  the console said that no `AtomRegistry` was provided. `Layers.browser` holds one now; a page on layers of its own adds
+  `AtomRegistry.layer`.
 - **Laws that could pass without seeing:** `MorphLaws.contrastNeverBelowLaw` fails on a frame whose text or card has no
   colour to read, and `StoryLaws.storyInheritanceProperty` on a model whose story does not draw; both were passed over. A
   law of plain claims says "does not hold: …" and what it found, where it printed the claim alone. `layoutHonest` fails

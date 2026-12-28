@@ -4,9 +4,9 @@
  * emoji and lone surrogates, newlines, wrapping at `maxWidth` and cutting at `maxLines` with an ellipsis. And its
  * `prepare` gives one measure, made once.
  */
+import * as Testing from "@effect-diagram/testing/testing/text"
+import type * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Testing from "effect-diagram/testing/text"
-import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"

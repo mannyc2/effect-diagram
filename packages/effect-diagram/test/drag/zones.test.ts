@@ -83,7 +83,7 @@ describe("a zone over a part drawn with no main mark: a Cynefin domain, by its r
 })
 
 describe("a zone also takes the pointer where its move draws the part, as a state there does", () => {
-  /** `../interaction/keyboard.test.ts`'s first flowchart: a in g1, b in g2, c alone, no lines. */
+  /** `../laws/interaction/keyboard.test.ts`'s first flowchart: a in g1, b in g2, c alone, no lines. */
   const grouped: Flowchart = {
     nodes: [{ id: "a", label: "Write", group: "g1" }, { id: "b", label: "Check", group: "g2" }, {
       id: "c",

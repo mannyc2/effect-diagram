@@ -8,7 +8,7 @@ import * as Drag from "effect-diagram/Drag"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
-import { sceneAt } from "../drag/slider.ts"
+import { sceneAt } from "../../drag/slider.ts"
 import { app, type AppState, casesOf } from "./app.ts"
 
 const { InteractionLaws } = Testing

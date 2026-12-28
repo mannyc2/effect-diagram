@@ -29,10 +29,10 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
-import { within } from "../board/kit.ts"
-import { sceneAt, type Slider } from "../drag/slider.ts"
-import { rejects, stageOf } from "../stage/kit.ts"
+import type { ByTag } from "../../../../board/src/internal/stage/stageTypes.ts"
+import { within } from "../../board/kit.ts"
+import { sceneAt, type Slider } from "../../drag/slider.ts"
+import { rejects, stageOf } from "../../stage/kit.ts"
 
 /** Whether an input presses a pointer. */
 const isDown = /*#__PURE__*/ Data.taggedEnum<ByTag<Stage.Input>>().$is("Down")
@@ -55,7 +55,7 @@ const detached = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, opt
     ({ board }) => Effect.forkDetach(Stream.runDrain(SubscriptionRef.changes(board.camera)))
   )
 
-/** The slider's stage (`../stage/kit.ts`): a 10 × 10 knob centred at (50, 50) on a 300 × 100 track. */
+/** The slider's stage (`../../stage/kit.ts`): a 10 × 10 knob centred at (50, 50) on a 300 × 100 track. */
 const slider = stageOf()
 
 /**

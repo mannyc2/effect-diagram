@@ -4,7 +4,7 @@
  * (`./diagnosed.test.ts`).
  *
  * - PLACELESS (no law sees it, but `keyboardDragLaw` meets it on Wardley, Treemap and Swimlane: the keys land such a
- *   move, and `Drag.targetOf` finds no place for it, `../interaction/keyboard.test.ts`): a state whose render draws no
+ *   move, and `Drag.targetOf` finds no place for it, `../laws/interaction/keyboard.test.ts`): a state whose render draws no
  *   held part, as a Wardley link's end moved onto its own other end (the map draws no loop), a treemap's node moved out
  *   of its section with under a pixel of room, or a swimlane's line moved onto an empty lane (no route reaches it). A
  *   state keeps its guess as its target, and a zone holds the pointer over its box with no reach, so a pointer shows

@@ -4,7 +4,7 @@
  * each of its modes, the blended knob's included (m2-drag's fixes emptied `test/laws/drag-feel-real.test.ts`'s KNOWN
  * list, and this suite's with it), but `follow`, which reads the continuous knob past its reach as it reads the
  * slider (`KNOWN`). Then four faults planted in the drag (drag-semantics.md;
- * `../drag/plant.ts`), each rejected by the law on the mode its feel law is aimed at, which the real drag passes. A
+ * `../../drag/plant.ts`), each rejected by the law on the mode its feel law is aimed at, which the real drag passes. A
  * target that measures text is refused by the law's type (`polymorphic.type.test.ts`).
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -13,14 +13,14 @@ import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { vi } from "vitest"
-import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
-import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
-import { type Faults, planted } from "../drag/plant.ts"
+import { feelWith } from "../../../../drag/src/internal/drag/feel/suite.ts"
+import { laws } from "../../../../drag/src/internal/drag/feel/types.ts"
+import { type Faults, planted } from "../../drag/plant.ts"
 import { app, casesOf, type Mode, MODES } from "./app.ts"
 
 vi.mock(
-  "../../../drag/src/internal/drag/pace.ts",
-  async (real) => (await import("../drag/rules.ts")).broken(await real<object>())
+  "../../../../drag/src/internal/drag/pace.ts",
+  async (real) => (await import("../../drag/rules.ts")).broken(await real<object>())
 )
 
 const { InteractionLaws } = Testing

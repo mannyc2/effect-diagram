@@ -29,7 +29,7 @@ import type { Html } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import type { Play } from "effect/ui/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
+import type { ByTag } from "../../../../board/src/internal/stage/stageTypes.ts"
 
 /** Whether a test host's node is text. */
 const isTextNode = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Text")

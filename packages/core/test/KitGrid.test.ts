@@ -30,6 +30,18 @@ describe("kit/Grid's fitted tracks", () => {
     expect(widths[1]).toBeCloseTo(180, 9)
   })
 
+  it("leave a column alone that no spanning part is over", () => {
+    const one = Array.map([10, 30, 50], (w, col) => ({ col, span: 1, w }))
+    // The first two are short 60: a quarter to the first, three quarters to the second.
+    expect(Grid.fitTracks(3, [...one, { col: 0, span: 2, w: 100 }], 0).widths).toEqual([25, 75, 50])
+  })
+
+  it("grow for a part that is short by less than a pixel", () => {
+    const one = Array.map([10, 30], (w, col) => ({ col, span: 1, w }))
+    const { widths } = Grid.fitTracks(2, [...one, { col: 0, span: 2, w: 40.5 }], 0)
+    expect(Number.sumAll(widths)).toBeCloseTo(40.5, 9)
+  })
+
   it("repeat while overlapping spans short each other, and stop with every part fitting", () => {
     const cells: ReadonlyArray<Cell> = [
       { col: 0, span: 1, w: 10 },

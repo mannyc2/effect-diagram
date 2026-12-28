@@ -65,6 +65,11 @@ describe("a Nudge", () => {
         ["unmet", "/layout/rules/1", "the Nudge rule is not met: -50.5 is held to -50"]
       ])
     }))
+
+  it("goes 50 em at most to the left and down as well", () => {
+    const s = sheet(model, { rules: [nudge({ dx: -60, dy: 60 }), nudge({ dx: -50, dy: 50 }, "b")] })
+    expect(Array.map(["items/a", "items/b"], (part) => s.nudge(part))).toEqual([[-700, 700], [-700, 700]])
+  })
 })
 
 describe("a Size", () => {
@@ -108,6 +113,11 @@ describe("a Size", () => {
       [20, 400],
       [100, 20]
     ])
+  })
+
+  it("is held to 4000 where the drawing says no most", () => {
+    const s = sheet(model, { honors: ["Size"], rules: [size({ width: 5000, height: 4000 })] })
+    expect(s.size("items/a", [100, 50])).toEqual([4000, 4000])
   })
 
   it("makes a height by an aspect of the width that is drawn, not of the one asked", () => {

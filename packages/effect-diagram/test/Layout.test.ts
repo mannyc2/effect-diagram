@@ -126,6 +126,20 @@ describe("layout freedom: pins", () => {
       ])
     }))
 
+  it.effect("lines an align up with the last pin across the flow, wherever a pin along the flow is", () =>
+    Effect.gen(function*() {
+      const a: Layout.Rule = { _tag: "Pin", part: "a", x: 100 }
+      const c: Layout.Rule = { _tag: "Pin", part: "c", x: 300 }
+      const down: Layout.Rule = { _tag: "Pin", part: "a", y: 0 }
+      const align: Layout.Rule = { _tag: "Align", targets: ["a", "c"], axis: "x" }
+      // c's pin is the last of the two across, so its line is the one, and a's pin across loses to the align.
+      for (const rules of [[a, c, down, align], [a, c, align, down]]) {
+        const placed = yield* place(Layout.layered, fan, rules)
+        expect([at(fan, placed, "a"), at(fan, placed, "c")[0]]).toEqual([[300, 0], 300])
+        expect(Array.map(placed.problems ?? [], (p) => [p.code, p.at])).toEqual([["clash", "/layout/rules/0"]])
+      }
+    }))
+
   it.effect("applies a pin with a form only in that form", () =>
     Effect.gen(function*() {
       const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Pin", part: "c", x: 300, form: "wide" }]

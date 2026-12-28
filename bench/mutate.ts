@@ -2,12 +2,13 @@
  * Mutation scores (FINISH T6): how many generated mutants of a package's source its tests kill. On demand, outside
  * the gate, on gpu for a long run.
  *
- *   bun run mutate <package...> | --all  [--tests <part,part>] [--sample 40] [--seed 1] [--workers 4] [--threads 3]
- *                                        [--out <file>]
+ *   bun run mutate <package...> | --all  [--in <part,part>] [--tests <part,part>] [--sample 40] [--seed 1] [--workers 4]
+ *                                        [--threads 3] [--out <file>]
  *
  * A package is a folder of packages/ (`scale`, `core`). Its mutants are made from `src/**\/*.ts` (bench/lib/mutants.ts,
  * which lists the operators); `--sample` takes that many of each package's, the same ones for the same `--seed`, and
- * all of them when it is left out. One clean run first runs every test file with the hits of each statement and
+ * all of them when it is left out. `--in` plants only in the source files whose path holds one of its parts
+ * (`scene/src/Color.ts,internal/look/`), for a large package's tests written part by part. One clean run first runs every test file with the hits of each statement and
  * one-line arrow counted (bench/lib/mutate-cover.ts), on `--workers` × `--threads` vitest workers; `--tests` keeps it,
  * and so the whole score, to the test files whose path holds one of its parts (`packages/morph/test/`). Then
  * `--workers` mutants run at a time, each on `--threads` workers, on the passing test files that ran its code, quickest
@@ -41,11 +42,11 @@ import { type Result, survivorLine, table, tally } from "./lib/mutate-report.ts"
 import { cleanRun, outcomes, runMutant, unmatched } from "./lib/mutate-run.ts"
 import { folders, ROOT } from "./lib/workspace.ts"
 
-const USAGE = "bun run mutate <package...> | --all  [--tests <part,part>] [--sample N] [--seed S] [--workers W] " +
-  "[--threads T] [--out <file>]"
+const USAGE = "bun run mutate <package...> | --all  [--in <part,part>] [--tests <part,part>] [--sample N] [--seed S] " +
+  "[--workers W] [--threads T] [--out <file>]"
 
 /** The options that take a value, so a value is never read as a package. */
-const VALUED = ["--tests", "--sample", "--seed", "--workers", "--threads", "--out"]
+const VALUED = ["--in", "--tests", "--sample", "--seed", "--workers", "--threads", "--out"]
 
 const count = (name: string, fallback: number): number => {
   const given = globalThis.Number(flag(name) ?? globalThis.Number.NaN)
@@ -71,24 +72,24 @@ const chosen = Effect.fn("bench/mutate/chosen")(function*() {
   return picked
 })
 
-/** The parts of `--tests`: none keeps every test file, so a `--tests` with nothing after it stops the run. */
-const asked = Effect.gen(function*() {
-  const parts = Array.filter(String.split(flag("--tests") ?? "", ","), String.isNonEmpty)
-  if (hasFlag("--tests") && parts.length === 0) {
-    yield* Console.error(`mutate: --tests names no test file\nusage: ${USAGE}`)
+/** The parts of `--in` or `--tests`: none keeps every file, so the option with nothing after it stops the run. */
+const asked = Effect.fn("bench/mutate/asked")(function*(option: "--in" | "--tests") {
+  const parts = Array.filter(String.split(flag(option) ?? "", ","), String.isNonEmpty)
+  if (hasFlag(option) && parts.length === 0) {
+    yield* Console.error(`mutate: ${option} names no file\nusage: ${USAGE}`)
     return yield* new Host.Stop({ code: 2 })
   }
   return parts
 })
 
-/** A package's source files with their text, in path order. */
+/** A package's source files with their text, in path order, and the faults of those that `--in` keeps. */
 interface Source {
   readonly pkg: string
   readonly texts: ReadonlyMap<string, string>
   readonly mutants: ReadonlyArray<Mutant>
 }
 
-const sourceOf = Effect.fn("bench/mutate/sourceOf")(function*(pkg: string) {
+const sourceOf = Effect.fn("bench/mutate/sourceOf")(function*(pkg: string, within: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const files = Array.sort(
@@ -103,7 +104,11 @@ const sourceOf = Effect.fn("bench/mutate/sourceOf")(function*(pkg: string) {
       const text = yield* fs.readFileString(file)
       return [path.relative(ROOT, file), text] as const
     }), { concurrency: 8 })
-  const mutants = yield* Effect.forEach(read, ([file, text]) => mutantsOf(file, text), { concurrency: 1 })
+  const kept = Array.filter(
+    read,
+    ([file]) => within.length === 0 || Array.some(within, (part) => String.includes(part)(file))
+  )
+  const mutants = yield* Effect.forEach(kept, ([file, text]) => mutantsOf(file, text), { concurrency: 1 })
   return { pkg, texts: new Map(read), mutants: Array.flatten(mutants) } satisfies Source
 })
 
@@ -122,8 +127,9 @@ Host.main(
     const seed = count("--seed", 1)
     const workers = count("--workers", 4)
     const threads = count("--threads", 3)
-    const only = yield* asked
-    const sources = yield* Effect.forEach(pkgs, sourceOf, { concurrency: 1 })
+    const within = yield* asked("--in")
+    const only = yield* asked("--tests")
+    const sources = yield* Effect.forEach(pkgs, (pkg) => sourceOf(pkg, within), { concurrency: 1 })
     const runs = Array.flatMap(
       sources,
       (s) =>
@@ -181,6 +187,7 @@ Host.main(
     yield* Json.write(out, {
       seed,
       sample: flag("--sample") ?? null,
+      in: within,
       tests: only,
       workers,
       threads,

@@ -4,15 +4,14 @@
  * the endpoint, ends drawn back with their handles, the scene's line ends drawn on them, and a halving search that ends
  * on a number that holds.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
 import { describe, expect, it } from "@effect/vitest"
-import * as Geometry from "effect-diagram/Geometry"
-import * as Look from "effect-diagram/Look"
-import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import { boxOfAll } from "../../scene/src/internal/geometry/box.ts"
-import * as Anchors from "../../scene/src/internal/visual/anchors.ts"
-import { marked } from "../../scene/src/internal/visual/markers.ts"
+import { isPath, measure } from "./fixtures.ts"
 
 const close = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
   expect(a.length).toBe(b.length)
@@ -27,7 +26,6 @@ describe("Geometry affine", () => {
     close(Geometry.times(m, back ?? Geometry.ID), Geometry.ID)
     expect(Geometry.invert([1, 2, 2, 4, 0, 0])).toBeUndefined()
     expect(Geometry.invert([NaN, 0, 0, 1, 0, 0])).toBeUndefined()
-    expect(Anchors.invert([NaN, 0, 0, 1, 0, 0])).toBeUndefined()
     expect(Geometry.applyXY(m, 1, 1)).toEqual({ x: 12, y: 24 })
     expect(Geometry.apply(undefined, { x: 3, y: 4 })).toEqual({ x: 3, y: 4 })
     expect(Geometry.mapFlat(m, [0, 0, 1, 1])).toEqual([10, 20, 12, 24])
@@ -250,10 +248,17 @@ describe("Geometry boxes, rays and markers", () => {
     expect(Geometry.spot(a, 1, 0.5)).toEqual({ x: 2, y: 1 })
     expect(Geometry.boxOfFlat([3, 1, 0, 2])).toEqual({ x: 0, y: 1, width: 3, height: 1 })
     expect(Geometry.boxOfFlat([])).toBeUndefined()
-    // A mark's own box is not a number where its outline is not, so it is told from one that can be drawn.
+    // What is not a number is passed over.
     expect(Geometry.boxOfFlat([0, 0, NaN, 1, 2, 2])).toEqual({ x: 0, y: 0, width: 2, height: 2 })
-    expect(boxOfAll([{ points: [0, 0, NaN, 1] }, { points: [2, 2] }])).toEqual({ x: NaN, y: 0, width: NaN, height: 2 })
-    expect(boxOfAll([])).toEqual({ x: NaN, y: NaN, width: NaN, height: NaN })
+  })
+
+  it("gives a mark whose outline has a point that is not a number no box, so nothing finds it", () => {
+    const path = (id: string, points: ReadonlyArray<number>): Scene.Mark => //
+    ({ _tag: "Path", id, role: "edge", outline: Scene.cubicOutline([{ points, closed: false }]) })
+    const marks = [path("drawn", [0, 0, 1, 1, 2, 2, 3, 3]), path("not", [0, 0, NaN, 1, 2, 2, 3, 3])]
+    const index = Scene.index({ ...Scene.empty(10, 10), marks })
+    expect(index.search({ x: 0, y: 0, width: 10, height: 10 })).toEqual(["drawn"])
+    expect(index.kNearest({ x: 0, y: 0 }, 5)).toEqual(["drawn"])
   })
 
   it("holds a point, or a box whole: on its edges too, and past them by no more than the slack", () => {
@@ -284,15 +289,14 @@ describe("Geometry boxes, rays and markers", () => {
     expect(Geometry.placeMarker([1, 0.5, 0, 0], 10, 20, 0, 1, 4)).toEqual([10, 20, 12, 16])
   })
 
-  it("draws a scene line's filled end back with its last handle", () => {
-    const outline: Scene.Outline = {
-      contours: [{ points: [0, 0, 0, 10, 0, 20, 0, 30], closed: false }],
-      fillRule: "nonzero"
-    }
-    const drawn = marked("l", outline, { head: "arrow" }, Look.standard, { color: "edge", width: 1 }, { role: "edge" })
-    const points = drawn.outline.contours[0]?.points ?? []
-    const cut = Geometry.markerLength(Look.standard.markers["arrow"]?.size, 1) * 0.8
-    close(points, [0, 0, 0, 10, 0, 20 - cut, 0, 30 - cut])
-    expect(drawn.marks.length).toBe(1)
-  })
+  it.effect("draws a scene line's filled end back with its last handle", () =>
+    Effect.gen(function*() {
+      const line = Visual.line({ x: 0, y: 0 }, { x: 0, y: 30 }, { head: "arrow", strokeWidth: 1 })
+      const { marks } = yield* Visual.compile(line, { measure })
+      const [drawn, ...ends] = Array.map(Array.filter(marks, isPath), (m) => m.outline.contours[0]?.points ?? [])
+      // The line's handles are at its thirds; the arrow is 6 long on a line this thin, and hides 0.8 of itself.
+      const cut = 6 * 0.8
+      close(drawn ?? [], [0, 0, 0, 10, 0, 20 - cut, 0, 30 - cut])
+      expect(ends.length).toBe(1)
+    }))
 })

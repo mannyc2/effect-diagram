@@ -3,8 +3,8 @@
  * deleted or renamed (`mixMatrix`, `lineTo`, `frame`, `schema`) are gone, not aliased (V10). Each `@ts-expect-error`
  * fails the types gate if the line it covers compiles.
  */
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
-import * as Scene from "effect-diagram/Scene"
 import * as Option from "effect/Option"
 
 describe("Scene", () => {

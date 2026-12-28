@@ -3,11 +3,10 @@
  * (specs/08 §3: T3, T8). Each bad use is a `@ts-expect-error` in a function no test calls: the type checker runs
  * them, and a line that stops failing to type-check fails the types stage.
  */
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expectTypeOf, it } from "@effect/vitest"
-import type * as Scene from "effect-diagram/Scene"
-import type * as Solver from "effect-diagram/Solver"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
 import * as Effect from "effect/Effect"
 
 const measure = Text.measureBuiltin
@@ -26,7 +25,7 @@ const rejected = [
   // V3 / T3: compile needs Text.TextMetrics, so it is no Effect that needs nothing (the Effect language service
   // reports the same missing service, which the expected error stands for here).
   // @effect-diagnostics missingEffectContext:off
-  (): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
+  (): Effect.Effect<Scene.Scene, Visual.LayoutError> =>
     // @ts-expect-error TS2375 Text.TextMetrics is required
     Visual.compile(Visual.text("hi")),
   // @effect-diagnostics missingEffectContext:error
@@ -66,19 +65,19 @@ describe("Visual types", () => {
 
   it("needs no service given a measure", () => {
     expectTypeOf(Visual.prepare(asyncLayout, { measure })).toEqualTypeOf<
-      Effect.Effect<Visual.PreparedVisual, Solver.LayoutError>
+      Effect.Effect<Visual.PreparedVisual, Visual.LayoutError>
     >()
-    expectTypeOf(Visual.compile(sync, { measure })).toEqualTypeOf<Effect.Effect<Scene.Scene, Solver.LayoutError>>()
+    expectTypeOf(Visual.compile(sync, { measure })).toEqualTypeOf<Effect.Effect<Scene.Scene, Visual.LayoutError>>()
     expectTypeOf(Visual.prepare(sync, { measure })).toEqualTypeOf(sync.pipe(Visual.prepare({ measure })))
     expectTypeOf(Visual.compile(sync, { measure })).toEqualTypeOf(sync.pipe(Visual.compile({ measure })))
   })
 
   it("needs TextMetrics to compile (T3)", () => {
     expectTypeOf(Visual.compile(sync)).toEqualTypeOf<
-      Effect.Effect<Scene.Scene, Solver.LayoutError, Text.TextMetrics>
+      Effect.Effect<Scene.Scene, Visual.LayoutError, Text.TextMetrics>
     >()
     expectTypeOf(Visual.prepare(asyncLayout)).toEqualTypeOf<
-      Effect.Effect<Visual.PreparedVisual, Solver.LayoutError, Text.TextMetrics>
+      Effect.Effect<Visual.PreparedVisual, Visual.LayoutError, Text.TextMetrics>
     >()
   })
 

@@ -1,18 +1,15 @@
 /**
  * The ids a visual's marks and groups are drawn with (`Visual`'s naming): a mark numbered under the nearest id above
- * it, no id drawn twice; and a paint-only `Motion.visualSignal`, which finds each node's marks by naming them as
- * `Visual` does.
+ * it, no id drawn twice.
  */
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
-import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
-import * as Testing from "effect-diagram/testing/text"
-import * as Text from "effect-diagram/Text"
-import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { isPath, isRect } from "./tags.ts"
+import { isPath } from "./fixtures.ts"
+import { draw } from "./visuals.ts"
 
 const sync = (v: Visual.Visual) => Visual.compile(v, { measure: Text.measureBuiltin })
 
@@ -195,59 +192,61 @@ describe("Visual: ids (a mark numbered under the id above it, no id drawn twice)
         [["c", "accent"], ["c#2", "accent"]],
         [["c", "border"], ["c#2", "accent"]]
       ])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
-describe("Motion.visualSignal: the ids it repaints by are Visual's", () => {
-  it.effect("a signal that only repaints repaints the marks inside a node given an id, and inside one given it again", () =>
-    Effect.gen(function*() {
-      const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
-      const card = (fill: string) => Visual.column([box(fill), box(fill)], { gap: 4 }).pipe(Visual.withId("card"))
-      const clip = yield* Motion.visualSignal(
-        Signal.color("#d03030", "#3050d0", { duration: 400 }),
-        (fill) => Visual.row([box(fill), card(fill), card(fill)], { gap: 8 }),
-        { props: "paint-only" }
-      )
-      const timeline = Motion.gen(function*() {
-        yield Motion.show(Scene.empty(200, 100))
-        yield clip
-      })
-      const fills = (t: number) =>
-        Array.flatMap(timeline.sample(t).marks, (m) => (isRect(m) ? [[m.id, m.paint?.fill]] : []))
-      const all = (fill: string) => Array.map(["v.0", "card.0", "card.1", "card#2.0", "card#2.1"], (id) => [id, fill])
-      expect(fills(0)).toEqual(all("#d03030"))
-      expect(fills(timeline.durationMs)).toEqual(all("#3050d0"))
-    }))
+describe("the id a mark is drawn under", () => {
+  const leaf = Visual.rect({ width: 5, height: 5 })
+  const named = (id: string) => leaf.pipe(Visual.withId(id))
+  const mark = (id: string): Scene.Mark => ({ _tag: "Rect", id, role: "node", x: 0, y: 0, width: 1, height: 1 })
+  const scene = (id: string, group?: string): Visual.Visual =>
+    Visual.fromScene({
+      ...Scene.empty(5, 5),
+      marks: [group === undefined ? mark(id) : { ...mark(id), group }],
+      groups: group === undefined ? [] : [{ id: group }]
+    })
+  const own = Visual.customLayout({
+    key: "k",
+    version: 1,
+    children: [{ id: "x", visual: leaf }],
+    solve: () => ({
+      size: { width: 9, height: 9 },
+      positions: new Map([["x", { x: 0, y: 0 }]]),
+      routes: new Map([["r", [{ x: 0, y: 0 }, { x: 9, y: 0 }]]])
+    })
+  })
+  const bulk = Visual.marks({ key: "k", version: 1, size: { width: 5, height: 5 }, data: ["d"], encode: mark })
+  const a = Visual.ref("a")
+  const cases: ReadonlyArray<readonly [string, Visual.Visual, ReadonlyArray<string>]> = [
+    // The first would be numbered v.0 under the root.
+    ["a number gives way to an id given after it", Visual.row([leaf, named("v.0")]), ["v.0#2", "v.0"]],
+    ["an id given again skips one that is given", Visual.row([named("a"), named("a"), named("a#2")]), [
+      "a",
+      "a#3",
+      "a#2"
+    ]],
+    ["an id given a third time is the third", Visual.row([named("a"), named("a"), named("a")]), ["a", "a#2", "a#3"]],
+    ["a scene's one mark, brought in twice", Visual.row([scene("m"), scene("m")]), ["m", "m#2"]],
+    // The row is v.0 under the relations, with its frame or without.
+    [
+      "a frame, drawn first, takes no number from what it frames",
+      Visual.row([leaf.pipe(Visual.bind(a)), leaf]).pipe(Visual.withRelations([Visual.surround([a])])),
+      ["surround(a)", "a", "v.0.1"]
+    ],
+    ["a route of a layout of one's own, under that layout", own.pipe(Visual.withId("k")), ["k.0/r", "k.1"]],
+    ["a datum's mark under a prefix", Visual.qualify(bulk, "p"), ["p.d"]]
+  ]
+  for (const [name, visual, ids] of cases) {
+    it.effect(name, () =>
+      Effect.gen(function*() {
+        expect(Array.map((yield* draw(visual)).marks, (m) => m.id)).toEqual(ids)
+      }))
+  }
 
-  it.effect("repaints a box under the id Visual draws it with beside a scene that brings its number, and one given v", () =>
+  it.effect("stays a scene's own though its group's is taken", () =>
     Effect.gen(function*() {
-      const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
-      /** A scene of one black mark, v.0: the number of the row's first box. */
-      const spelled: Scene.Scene = {
-        ...Scene.empty(20, 10),
-        marks: [{
-          _tag: "Rect",
-          id: "v.0",
-          role: "node",
-          x: 0,
-          y: 0,
-          width: 20,
-          height: 10,
-          paint: { fill: "#000000" }
-        }]
-      }
-      const clip = yield* Motion.visualSignal(
-        Signal.color("#d03030", "#3050d0", { duration: 400 }),
-        (fill) => Visual.row([box(fill), box(fill).pipe(Visual.withId("v")), Visual.fromScene(spelled)], { gap: 8 }),
-        { props: "paint-only" }
-      )
-      const timeline = Motion.gen(function*() {
-        yield Motion.show(Scene.empty(200, 100))
-        yield clip
-      })
-      const fills = (t: number) =>
-        Array.flatMap(timeline.sample(t).marks, (m) => (isRect(m) ? [[m.id, m.paint?.fill]] : []))
-      // The first box is drawn v.0#2, the scene keeping v.0; the box given v is v#2, the root keeping v.
-      expect(fills(timeline.durationMs)).toEqual([["v.0#2", "#3050d0"], ["v#2", "#3050d0"], ["v.0", "#000000"]])
+      const { groups = [], marks } = yield* draw(Visual.row([scene("m", "g"), scene("n", "g")]))
+      expect(Array.map(marks, (m) => [m.id, m.group])).toEqual([["m", "g"], ["n", "g#2"]])
+      expect(Array.map(groups, (g) => g.id)).toEqual(["g", "g#2"])
     }))
 })

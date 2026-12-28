@@ -3,8 +3,8 @@
  * is, does not compile (each `@ts-expect-error` fails the types gate if the line it covers compiles), and the wrapping
  * costs nothing when running.
  */
+import * as Units from "@effect-diagram/scene/Units"
 import { describe, expect, it } from "@effect/vitest"
-import * as Units from "effect-diagram/Units"
 
 const onScreen = (length: Units.ScreenPx): number => Units.ScreenPx.get(length)
 const after = (span: Units.Ms): number => Units.Ms.get(span)

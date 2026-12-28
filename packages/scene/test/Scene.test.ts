@@ -1,14 +1,13 @@
 /** Scene: hit-testing to the drawn curve, distances, outlines, arc length, placements, page boxes, parts, deform, lint. */
+import * as Camera from "@effect-diagram/scene/Camera"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Scene from "@effect-diagram/scene/Scene"
 import { describe, expect, it } from "@effect/vitest"
-import * as Camera from "effect-diagram/Camera"
-import * as Look from "effect-diagram/Look"
-import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import { num, safeHref } from "../../render/src/internal/svg/escape.ts"
 
 const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -370,7 +369,7 @@ describe("scene geometry & security regressions", () => {
     expect(Math.abs(vast.zoom / 1e-5 - 1)).toBeLessThan(1e-9)
   })
 
-  it("propagates NaN cubics and guards zero/singular transforms, empty text, infinite outline, num, safeHref", () => {
+  it("propagates NaN cubics and guards zero/singular transforms, empty text, infinite outline", () => {
     const bad: Scene.Path = {
       _tag: "Path",
       id: "bad",
@@ -389,21 +388,6 @@ describe("scene geometry & security regressions", () => {
     expect(Scene.distance(flatEllipse, { x: 20, y: 10 })).toBeCloseTo(10, 1)
     expect(Scene.outline(rect("r", 0, 0), globalThis.Number.POSITIVE_INFINITY).contours[0]?.points.length)
       .toBeGreaterThan(0)
-    expect([
-      num(globalThis.Number.POSITIVE_INFINITY),
-      num(globalThis.Number.NEGATIVE_INFINITY),
-      num(globalThis.Number.NaN)
-    ]).toEqual(["0", "0", "0"])
-    expect(safeHref("my file.pdf")).toBe("my file.pdf")
-    expect(safeHref("  my file.pdf  ")).toBe("my file.pdf")
-    expect([
-      safeHref(""),
-      safeHref("   "),
-      safeHref("//evil.test"),
-      safeHref("/\\evil.test"),
-      safeHref("\\evil.test"),
-      safeHref("java\tscript:alert(1)")
-    ]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
   })
 })
 
@@ -540,6 +524,7 @@ describe("what a mark is", () => {
     ]
     expect(Array.map(kinds, (a) => Array.map(elsewhere, (b) => Scene.alike(a, b))))
       .toEqual(Array.map(kinds, (a) => Array.map(kinds, (b) => a === b)))
+    for (const m of kinds) expect(Scene.alike(m, m), m.id).toBe(true)
   })
 
   it("is like another only where the words, the face, the outline, the icon and the picture are the same", () => {

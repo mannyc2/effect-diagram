@@ -182,7 +182,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
   (`Text.layerCanvas`), merge yours after it, since the later of two is taken. So give all your families in one call.
   For TrueType or OpenType fonts that are no file, `FontFiles.layerBytes({ Inter: bytes })` needs no `FileSystem`. As
   before, text is drawn in the family its look names, so name yours there too:
-  `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`.
+  `Look.merge(Look.standard, { metrics: { font: { family: "Inter" } } })`. For a PNG the name is the family inside the
+  file: under any other, its text is drawn in the default face.
 - **A staggered `Motion.reveal` or `Motion.hide`** is as long as it plays, its stagger with it. One placed by its own
   length (`Position.percent("self", ...)`) starts by the new one, and `Motion.stagger(clips, { lagRatio })` sets such
   clips further apart: for the old times give a smaller share, or `each` in ms. One on a selection (`{ role: "node" }`)

@@ -50,7 +50,7 @@ export interface PartsViewOptions<Msg> {
   readonly pinned?: string | undefined
   /**
    * A part was pressed, by a click, a tap, Enter or Space; or, while one is pinned, none was (`undefined`): a press
-   * beside the parts, or Escape on one.
+   * in the drawing beside its parts, or Escape in it. A press elsewhere on the page is the page's own to hear.
    */
   readonly onPress: (part: string | undefined) => Msg
   /** A mouse came over a part, or left it (`undefined`). A finger says nothing: it presses. */

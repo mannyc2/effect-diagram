@@ -210,7 +210,8 @@ describe("partsOf", () => {
   it("names what a reader may press: the parts with words of their own, or those `press` names", () => {
     const named = (parts: Parts) => Array.map(Record.toEntries(parts.pressed), ([part, { name }]) => [part, name])
     expect(named(partsOf(sceneOf()))).toEqual([[A, "Draft"], [B, "Check"], [LINE, "then"], [DOT, "Note"]])
-    const press = (part: string, label: string) => part === A ? `Step: ${label}` : part === B ? " " : undefined
+    const press = (part: string, label: string | undefined) =>
+      part === A ? `Step: ${label}` : part === B ? " " : undefined
     expect(named(partsOf(sceneOf(), { press }))).toEqual([[A, "Step: Draft"]])
   })
 

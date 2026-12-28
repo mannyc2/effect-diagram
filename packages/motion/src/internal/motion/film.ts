@@ -120,9 +120,9 @@ export interface FilmOptions<R> {
   readonly scroll?: Line<number, R> | undefined
   /**
    * The camera: its line of views (`View.plan`), drawn as the crop each view takes of the frame, kept inside the
-   * picture; or a map from the frame to the screen at a time.
+   * picture; or a map from the frame to the screen at a time in ms.
    */
-  readonly camera?: Line<View, R> | ((time: number) => Effect.Effect<Scene.Matrix, never, R>) | undefined
+  readonly camera?: Line<View, R> | ((ms: number) => Effect.Effect<Scene.Matrix, never, R>) | undefined
   /** The rate, when it is not the lines' own. */
   readonly rate?: Rational.Rational | undefined
 }

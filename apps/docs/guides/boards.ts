@@ -192,7 +192,10 @@ export const guide: Guide = {
           "import { Html } from \"effect/ui/html\"\nimport * as Schema from \"effect/Schema\"\n\n" +
             "// A page with nothing in it but the board's view.\n" +
             "const Page = Html.component({ name: \"Page\", model: Schema.Null, message: Schema.Never }).make({\n" +
-            "  init: () => null,\n  update: ($) => $.model,\n  view: viewOf(board)\n})"
+            "  init: () => null,\n  update: ($) => $.model,\n  view: viewOf(board)\n})\n\n" +
+            "// In the program that makes the board: both live as long as its scope. `BrowserHost` is `effect/ui/html`'s.\n" +
+            "yield* BrowserHost.mountEffect(Page, {}, document.getElementById(\"board\")!)\n" +
+            "return yield* Effect.never // and the whole runs on `Effect.scoped` and `Layers.browser`"
         ),
         text(
           "view-test",
@@ -222,8 +225,9 @@ export const guide: Guide = {
           "press-more",
           "Each part with words of its own is a button, to a mouse, a finger, the keys and a screen reader. " +
             "`partsOf`'s `press` names others, such as a line with no words, and leaves out what is not to be " +
-            "pressed. A thin line and a small dot take a press from beside them too, as a finger is wide.",
-          "While a part is pinned, a press beside the parts, or Escape on one, tells `onPress` `undefined`, to let " +
+            "pressed: `press: (part, label) => part === \"edges/a->b\" ? \"Pays for\" : label`. A thin line and a " +
+            "small dot take a press from beside them too, as a finger is wide.",
+          "While a part is pinned, a press in the drawing beside its parts, or Escape, tells `onPress` `undefined`, to let " +
             "the pin go, and `onPoint` says which part a mouse is over. Each part is drawn in a `<g data-part>` " +
             "whose `data-state` is `pinned` or `faded`, for the page's own CSS. A drawing's colours are CSS " +
             "variables, so `[data-state=pinned] { --ed-border: teal }` gives the pinned part a border of its own, " +

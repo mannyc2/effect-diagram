@@ -212,7 +212,10 @@ export interface Preview<A> {
   readonly scene: Scene.Scene
   /** The pointer in the scene's space. */
   readonly pointer: Scene.Point
-  /** Screen px per ms: a degree-2 least-squares fit over the last 20 samples or 100 ms, zero after a 40 ms rest. */
+  /**
+   * Screen px per ms, where a spring takes its `velocity` per second (1,000 times as much): a degree-2 least-squares fit
+   * over the last 20 samples or 100 ms, zero after a 40 ms rest.
+   */
   readonly velocity: Scene.Point
   readonly drawn: number
   readonly states: number

@@ -211,6 +211,13 @@ const FIGURES: {
   entity: [[0, 14, 11], [-12, 30, 12, 30]]
 }
 
+/** What a card's kind adds to its width and height. */
+const MORE: { readonly [K in string]?: S.At } = {
+  database: [0, 2 * BOW],
+  queue: [2 * BOW, 0],
+  collections: [STACK, STACK]
+}
+
 /** A drum's outline and its lid, standing or on its side. */
 const drum = ([x, y, w, h]: S.Box, side: boolean) => {
   const [long, deep] = side ? [h, w] : [w, h]
@@ -227,13 +234,7 @@ export const headed = (s: S.Sheet, key: string, kind: Participant["kind"], words
   const w = Math.max(48, words.width + 2 * pad)
   const h = words.height + PILL
   const figure = FIGURES[kind ?? ""]
-  const [more, taller] = kind === "database"
-    ? [0, 2 * BOW]
-    : kind === "queue"
-    ? [2 * BOW, 0]
-    : kind === "collections"
-    ? [STACK, STACK]
-    : [0, 0]
+  const [more, taller] = MORE[kind ?? ""] ?? [0, 0]
   const size: S.At = figure === undefined ? [w + more, h + taller] : [Math.max(44, words.width), FIGURE + words.height]
   const card = { fill: "surface", stroke: "border", strokeWidth: stroke.border }
   const line = { stroke: "edge", strokeWidth: stroke.edge }

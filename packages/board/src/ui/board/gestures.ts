@@ -157,6 +157,12 @@ export const claimKey = (adapter: Viewed): undefined => {
 const isField = (target: EventTarget | undefined): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))
 
+/** Whether a key presses what has the focus: Enter a link or a button, Space a button. */
+const pressesFocused = (e: KeyboardEvent): boolean => {
+  if (e.ctrlKey || e.metaKey || (e.key !== "Enter" && e.key !== " ")) return false
+  return document.activeElement?.closest(e.key === " " ? "button, summary" : "a[href], button, summary") != null
+}
+
 /**
  * The board's input, on its box: what the box hears goes to the board's adapter (`telling`), by the view's props as they
  * change, and it reports a chord's words, which the live region says.
@@ -386,9 +392,7 @@ const listen = (node: HTMLElement, adapter: () => Viewed, told: Told, clock: Clo
   page.addEventListener("keydown", () => claimed.delete(adapter()), { capture: true, signal })
   node.addEventListener("keydown", (e) => {
     const own = claimed.delete(adapter()) && !isField(e.composedPath()[0])
-    // Enter on a link in the drawing is the link's.
-    const linked = e.key === "Enter" && !e.ctrlKey && !e.metaKey && document.activeElement?.closest("a[href]") != null
-    if (own && !linked && takesKey(told, e)) e.preventDefault()
+    if (own && !pressesFocused(e) && takesKey(told, e)) e.preventDefault()
   }, { signal })
   return () => listening.abort()
 }

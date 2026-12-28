@@ -170,7 +170,9 @@ types not named kept theirs.
 - **A mark's id is its part, `#`, and what it is of the part**, in every type: `slices/a#rim`, `tasks/1#bar`,
   `points/a#label`, `steps/a->b#number#label`. It was `.` in the charts, sequence and quadrant, and `/` in gantt, gitgraph,
   journey, kanban, timeline and event models. The box behind a label is `#label#back` (it was `halo`), a commit's crossing
-  is `#cross`, an actor's body `#figure`. A part's own mark still goes by the part's key. Code that finds a mark by its id
+  is `#cross`, an actor's body `#figure`. A railroad numbered whatever came next (`rules/digit#4`); it numbers its boxes
+  alone now, `rules/digit#1` with its words `rules/digit#1.label`, on a line `#track` from `#start` to `#end`.
+  A part's own mark still goes by the part's key. Code that finds a mark by its id
   (a test, a clip's target, CSS) needs the new one; a `Target` that names a part does not.
 - **An axis label wider than the room widens an xychart.** It was cut at the drawing's edge.
 - **A venn's circles** stand in the middle under a wider title. **A pie** with a slice under 0 takes nothing from the whole
@@ -312,7 +314,8 @@ What to know when you write one:
 - `x` and `y` are the middles of the nodes, where a `box` had its corner. `groups` has four numbers for each group: its
   corner, its width and its height. The solver above gives its groups no box.
 - A node or a group with no place, or one that is no number, fails the draw with a `LayoutError`, `Unresolved` at its id.
-  So does a route of another length than the next point says, and a `width` or a `height` that is no number.
+  So does a route of another length than the next point says, a `width` or a `height` that is no number, and an answer
+  that lacks one of its lists (`x`, `y`, `routes`, `groups`, `unmet`), as a busy service's does.
 - A route of several stretches has six more numbers for each. One left empty is a line not drawn, and is said to be left out.
 - A label with no place of its own is `NaN`, twice, not 0: it is then put on its line. `labels` may be left out whole.
 - `honours` names the rules the solver keeps. A draw tells the author of each rule of theirs that is not in it, unless the
@@ -352,6 +355,10 @@ to none.
 Mermaid itself reads everything written from the library's 522 sample texts. The writer reads its own text back, and
 says what the text does not keep:
 
+- **The same model is laid out otherwise** in 17 types: lines two spaces in, and four in a section (pie, xychart, Venn,
+  radar, quadrant, event model, gantt, journey, timeline), a line for each axis of a radar, `Idle` for `state Idle`, a
+  class on a `class` line at the end, a sequence's links after its messages. So a `.mmd` file that is written again, by
+  `edit --write` or `Mermaid.write`, differs in most of its lines the first time, and so does a stored snapshot of one.
 - A difference is a `lossy` problem at the model's own path, and more of them are said. What Mermaid would refuse is an
   error: a class member with a brace, a state note with no text, a name that is a word of the grammar and takes no
   quotes.
@@ -562,9 +569,9 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
 - A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A word it says more
   than once is one too, `script/ambiguous-word`, and `motion/ambiguous-cue` in a timeline: the cue is on the first, as
-  before, and each use is listed. Say which one is meant: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
+  before, and each use is listed. Say which one is meant: `m.onCue({ line: "intro", word: "order", nth: 2 }, clip)`, and the
   same for `Script.onWord` and a film's JSON, by the `line` that `Motion.withNarration` may give each word, by `nth`
-  (1 the first), or by both.
+  (1 the first, whatever its case), or by both.
 - A fact told and taken back within one frame is not played, and every `tell` still waiting when its line ends gets an
   answer.
 - `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.

@@ -1,12 +1,17 @@
 /** The registry: every folder under src/types, once and in order, each by that folder's own Mermaid module. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Scene from "effect-diagram/Scene"
+import * as Text from "effect-diagram/Text"
 import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { files } from "./host.ts"
 
@@ -17,6 +22,8 @@ const listed = Effect.gen(function*() {
   const names = yield* fs.readDirectory(path.join(import.meta.dirname, "../src/types"))
   return Array.filter(names, (name) => !String.includes(name, ".")).sort()
 }).pipe(Effect.provide(Layer.merge(files, Path.layer)))
+
+const readScene = Schema.decodeUnknownResult(Scene.Schema)
 
 describe("Types", () => {
   it.effect("holds every folder under src/types, in order: a type that lands is registered", () =>
@@ -37,6 +44,18 @@ describe("Types", () => {
       }
       expect(new Set(Array.map(Types.all, (codec) => codec.diagram.name)).size).toBe(folders.length)
     }))
+
+  it.effect("each type draws its example as a scene that Scene.Schema takes as it is, at any width", () =>
+    Effect.gen(function*() {
+      for (const { diagram } of Types.all) {
+        const model = yield* Schema.encodeUnknownEffect(diagram.schema)(diagram.guide.example)
+        for (const options of [{}, { width: 320 }, { width: 640 }]) {
+          const { scene } = yield* Diagram.drawUnknown(diagram, model, options)
+          const wrong = Option.map(Result.getFailure(readScene(scene)), String.String)
+          expect([diagram.name, options, wrong]).toEqual([diagram.name, options, Option.none()])
+        }
+      }
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("layer serves every codec, in folder order", () =>
     Effect.gen(function*() {

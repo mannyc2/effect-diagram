@@ -312,7 +312,13 @@ describe("A solver's answer that is not whole", () => {
         ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(0, -1)) })],
         ["edges/a->b", curves, ({ routes }) => ({ routes: Array.map(routes, (r) => r.slice(2)) })],
         ["layered", size, () => ({ width: NaN })],
-        ["layered", size, () => ({ height: Infinity })]
+        ["layered", size, () => ({ height: Infinity })],
+        // A service's answer, as JSON has it: without one of its lists, and with none for a line.
+        ...Array.map(
+          ["x", "y", "routes", "groups", "unmet"],
+          (name) => ["layered", `no list \`${name}\``, () => JSON.parse(`{ "${name}": null }`)] as const
+        ),
+        ["edges/a->b", "no list of numbers", () => JSON.parse(`{ "routes": [null] }`)]
       ]
       for (const [node, why, spoil] of spoils) {
         const error = yield* Effect.flip(draw(spoil))
@@ -409,7 +415,7 @@ describe("Rules under a solver of one's own", () => {
         groups: [{ id: "l1" }, { id: "l2" }],
         layout: {
           rules: [
-            { _tag: "Align", targets: ["a", "b"], axis: "across" },
+            { _tag: "Align", targets: ["a", "b"], axis: "y" },
             { _tag: "Order", targets: ["l2", "l1"] }
           ]
         }

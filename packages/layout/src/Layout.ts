@@ -64,7 +64,7 @@ export {
   targetIds
 } from "./internal/layout/place.ts"
 export { asked, namesOf, OWN, pointerOf, refused, renamed, ruleAt, RULES } from "./internal/layout/rules.ts"
-export { capabilitiesOf, isBuiltins, singlePass, solveAll } from "./internal/layout/solver.ts"
+export { answerOf, capabilitiesOf, isBuiltins, singlePass, solveAll } from "./internal/layout/solver.ts"
 export { visualGraph, visualTrack } from "./internal/layout/visual.ts"
 
 /** `base` with each field `patch` sets, to anything but `undefined`, put over it. */

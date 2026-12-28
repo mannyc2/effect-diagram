@@ -8,7 +8,6 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
-import * as Equivalence from "effect/Equivalence"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
@@ -235,7 +234,7 @@ export const place = (steps: ReadonlyArray<Step>, options: TimelineOptions): Pla
         return time === undefined ? end : time + finite(offset)
       },
       Cue: ({ offset, ...cue }) => {
-        const { time, wrong } = Cues.find(written.options.narration ?? [], cue, Equivalence.String)
+        const { time, wrong } = Cues.find(written.options.narration ?? [], cue, true)
         const code = time === undefined ? "motion/unknown-cue" : "motion/ambiguous-cue"
         if (wrong !== undefined) say(code, wrong.message, wrong.expected)
         if (time !== undefined) return written.from + time + finite(offset)

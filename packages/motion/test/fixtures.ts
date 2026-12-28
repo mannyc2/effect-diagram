@@ -25,7 +25,7 @@ export const isImage = /*#__PURE__*/ markIs("Image")
 /** An icon. */
 export const isIcon = /*#__PURE__*/ markIs("Icon")
 
-/** The font `half` measures: at size 16 each character is 8 wide, and a line is 16 high. */
+/** The font `half` measures: at size 16 each character is 8 wide and a line 20 high. */
 export const font: Text.Font = { family: "half", size: 16 }
 
 /** A table of half the font's size a character, with no kerning. */

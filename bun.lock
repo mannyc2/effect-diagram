@@ -307,6 +307,10 @@
         "@effect-diagram/scene": "workspace:*",
         "@effect-diagram/text": "workspace:*",
       },
+      "devDependencies": {
+        "@effect-diagram/drag": "workspace:*",
+        "@effect-diagram/testing": "workspace:*",
+      },
       "peerDependencies": {
         "effect": "~4.2.2",
       },

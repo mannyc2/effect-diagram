@@ -121,7 +121,7 @@ them, when they decide to.
 
 1. Set the new version in every `packages/*/package.json`, in `apps/cli/package.json` (the bin's `--version` reads
    it), in `VERSION` in `packages/types/src/types/info/draw.ts` (the info diagram draws it under its title as
-   `effect-diagram v<version>` and says it in words; `packages/effect-diagram/test/Info.test.ts` holds the two the
+   `effect-diagram v<version>` and says it in words; `packages/effect-diagram/test/Types.test.ts` holds the two the
    same), and in `VERSION` in `packages/agent/src/internal/agent/mcp.ts` (re-exported as `Agent.VERSION`, what the MCP
    server reports in `serverInfo`; `packages/effect-diagram/test/Agent.test.ts` holds `Agent.VERSION` and
    `Agent.mcp().version` to `packages/agent/package.json`). Then refresh the version-bearing docs data and snapshots:

@@ -971,7 +971,7 @@ export declare namespace BoardView {
 // ── One-Line Layer Presets (`effect-diagram/Layers` = `@effect-diagram/board/Layers` — Layer 5) ─────────────
 // Built 2026-12-14 (FINISH.md M1, contract C3), the drag's solver and the page's own services added in M2; pinned by
 // packages/effect-diagram/test/types/layers.type.test.ts, the page's services built in happy-dom by
-// packages/effect-diagram/test/stage/browser.test.ts.
+// packages/board/test/stage/browser.test.ts.
 
 export declare namespace Layers {
   /**

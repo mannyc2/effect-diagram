@@ -6,6 +6,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Tracer from "effect/Tracer"
 
 /** The names a solver is asked by (a request's `kind`): the built-in engines', as data, so none is loaded. */
@@ -42,7 +43,9 @@ const isAuthors = ({ pointer = Layout.RULES }: Layout.Asked): boolean =>
  * free port, which asks for no side: none is said.
  */
 const answered = (honoured: Honoured, { rules }: Layout.Graph, placed: Layout.Placed): Layout.Placed => {
-  const { problems = [], unmet } = placed
+  const { unmet } = placed
+  // JSON has `null` for what is left out.
+  const problems = placed.problems ?? []
   const honours = (r: Layout.Asked) => honoured.has(r._tag)
   const asks = (r: Layout.Asked) => !Layout.isSize(r) && !Layout.isNudge(r) && r.free !== true
   const heard = new Set([...Array.map(unmet, (r) => r.pointer), ...Array.map(problems, (p) => p.at)])
@@ -69,6 +72,8 @@ const answered = (honoured: Honoured, { rules }: Layout.Graph, placed: Layout.Pl
 const unplaced = ({ edges, groups, kind, nodes }: Solver.Request, placed: Layout.Placed) => {
   const at = (numbers: ArrayLike<number>, i: number) => globalThis.Number.isFinite(numbers[i])
   const because = (detail: string) => Option.map(({ id }: { readonly id: string }) => ({ node: id, detail }))
+  // `null` is JSON's word for the size of nothing, `-Infinity`, which draws.
+  const sized = (size: unknown) => (Predicate.isNumber(size) ? size < Infinity : size === null)
   return pipe(
     Array.findFirst(nodes, (_, i) => !at(placed.x, i) || !at(placed.y, i)),
     Option.orElse(() =>
@@ -91,7 +96,7 @@ const unplaced = ({ edges, groups, kind, nodes }: Solver.Request, placed: Layout
       )
     ),
     Option.orElse(() =>
-      placed.width < Infinity && placed.height < Infinity
+      sized(placed.width) && sized(placed.height)
         ? Option.none()
         : Option.some({ node: kind, detail: "the solver gave the drawing no size, or one that is no number" })
     )

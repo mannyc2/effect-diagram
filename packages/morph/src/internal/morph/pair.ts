@@ -151,7 +151,8 @@ const endOfEach = (line: Scene.Path, marks: ReadonlyArray<Mark>): ReadonlyMap<st
 const turnedRound = (from: ReadonlyArray<Mark>, to: ReadonlyArray<Mark>): ReadonlySet<Mark> => {
   const lines = new Map(Array.map(Array.filter(from, Scene.isLine), (m) => [m.id, m] as const))
   const apart = (p: Scene.Point, q: Scene.Point) => Math.hypot(p.x - q.x, p.y - q.y)
-  return new Set(Array.flatMap(Array.filter(to, Scene.isLine), (now) => {
+  const later = Array.filter(to, Scene.isLine)
+  return new Set(Array.flatMap(later, (now): ReadonlyArray<Mark> => {
     const was = lines.get(now.id)
     if (was === undefined) return []
     const [a, b] = endsOf(was)

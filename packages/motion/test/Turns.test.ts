@@ -109,7 +109,7 @@ describe("a shuffled turn", () => {
       const turns = order(seed, 3)
       const first = turns.indexOf(0)
       firsts[first] = (firsts[first] ?? 0) + 1
-      orders.add(turns.join(" "))
+      orders.add(Array.join(Array.map(turns, globalThis.String), " "))
     }
     // 100 each; a fair draw is within 30 of it but once in some thousands.
     for (const n of firsts) expect(Math.abs(n - 100)).toBeLessThan(30)

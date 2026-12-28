@@ -106,8 +106,10 @@ describe("a scene drawn over another", () => {
   })
 
   it("brings the colours and effects the host does not have; one both have is the host's", () => {
-    expect(drawn.palette?.ink).toEqual({ light: "#111111", dark: "#eeeeee" })
-    expect(drawn.palette?.sea).toEqual({ light: "#0000aa", dark: "#aaaaff" })
+    expect(drawn.palette).toEqual({
+      ink: { light: "#111111", dark: "#eeeeee" },
+      sea: { light: "#0000aa", dark: "#aaaaff" }
+    })
     expect(drawn.defs?.effects).toEqual({ soft: { _tag: "Blur", radius: 2 }, hard: { _tag: "Blur", radius: 1 } })
   })
 

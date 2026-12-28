@@ -22,7 +22,12 @@ const sequence = (...steps: ReadonlyArray<Motion.Step>) => Motion.timeline([{ _t
 
 describe("in a sequence", () => {
   it("a clip follows the one before it from where the sequence starts, and what comes after follows its last", () => {
-    const tl = pipe(Motion.empty, Motion.add(hold(100)), Motion.add(Motion.seq([hold(200), hold(50)])), Motion.add(hold(7)))
+    const tl = pipe(
+      Motion.empty,
+      Motion.add(hold(100)),
+      Motion.add(Motion.seq([hold(200), hold(50)])),
+      Motion.add(hold(7))
+    )
     expect(windows(tl)).toEqual([[0, 100], [100, 300], [300, 350], [350, 357]])
   })
 

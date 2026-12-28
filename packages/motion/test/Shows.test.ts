@@ -50,9 +50,14 @@ describe("a show", () => {
   })
 
   it("cuts to its scene where its transition takes no time", () => {
-    const tl = pipe(Motion.empty, Motion.add(Motion.show(left)), Motion.add(Motion.hold(100)), Motion.add(
-      Motion.show(right, { duration: 0 })
-    ))
+    const tl = pipe(
+      Motion.empty,
+      Motion.add(Motion.show(left)),
+      Motion.add(Motion.hold(100)),
+      Motion.add(
+        Motion.show(right, { duration: 0 })
+      )
+    )
     expect(across(tl, 99.9, 100)).toEqual([30, 330])
   })
 
@@ -155,7 +160,11 @@ describe("a timeline is asked", () => {
   const where = (scene: Scene.Scene) => middleOf(scene, "a")?.[0]
 
   it("for a duration by at, for ms by sample, and for a whole frame at an exact rate by atFrame", () => {
-    expect([where(tl.at(100)), where(tl.at("0.2 seconds")), where(tl.at(Duration.millis(150)))]).toEqual([130, 230, 180])
+    expect([where(tl.at(100)), where(tl.at("0.2 seconds")), where(tl.at(Duration.millis(150)))]).toEqual([
+      130,
+      230,
+      180
+    ])
     expect(where(tl.sample(75))).toBe(105)
     // Frame 6 at 30 a second is at 200 ms; at 30000/1001 it is at 200.2.
     expect(where(tl.atFrame(6, 30))).toBe(230)

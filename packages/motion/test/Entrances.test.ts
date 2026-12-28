@@ -10,7 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import { box, drawnAs, holderOf, lengthOf, line, markOf, middleOf, opacityOf, uneven } from "./boxes.ts"
 
-type Entering = Partial<Extract<Motion.Step, { readonly _tag: "Reveal" }>>
+type Entering = Partial<Omit<Extract<Motion.Step, { readonly _tag: "Reveal" }>, "_tag">>
 
 /** `uneven` and a line, `a` revealed over the first 400 ms unless told otherwise. */
 const entering = (more: Entering, options?: Motion.TimelineOptions) =>
@@ -122,13 +122,12 @@ describe("a pose of one's own", () => {
     const tl = entering({ preset: { _tag: "Pose", blur: 10 }, curve: "linear" })
     const blurAt = (time: number) => {
       const scene = tl.sample(time)
-      const effect = holderOf(scene, "a")?.effect
-      return effect === undefined ? undefined : scene.defs?.effects?.[effect]
+      return Array.map(Array.ensure(holderOf(scene, "a")?.effect ?? []), (name) => scene.defs?.effects?.[name])
     }
-    expect(blurAt(0)).toEqual({ _tag: "Blur", radius: 10 })
+    expect(blurAt(0)).toEqual([{ _tag: "Blur", radius: 10 }])
     // At 350 of 400 ms an eighth of it is left.
-    expect(blurAt(350)).toEqual({ _tag: "Blur", radius: 1.25 })
-    expect(blurAt(400)).toBeUndefined()
+    expect(blurAt(350)).toEqual([{ _tag: "Blur", radius: 1.25 }])
+    expect(blurAt(400)).toEqual([])
     // The rest of the drawing is sharp.
     expect(holderOf(tl.sample(0), "b")).toBeUndefined()
   })

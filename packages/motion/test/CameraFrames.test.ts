@@ -51,7 +51,13 @@ describe("a camera frames", () => {
     ["at the zoom it is given, or less near", { focus: "c", zoom: 1.5 }, [265, 55], 1.5],
     // Lying on its side 70 across and 50 down; on its corner (50 + 70) / √2 each way.
     ["turned a quarter, as near as it fits lying down", { focus: "c", rotate: 90 }, [265, 55], 4, 90],
-    ["turned by any angle, as near as its corners fit", { focus: "c", rotate: 45 }, [265, 55], 200 * Math.SQRT2 / 120, 45],
+    [
+      "turned by any angle, as near as its corners fit",
+      { focus: "c", rotate: 45 },
+      [265, 55],
+      200 * Math.SQRT2 / 120,
+      45
+    ],
     ["turned the other way", { focus: "c", rotate: -90 }, [265, 55], 4, -90]
   ]
   for (const [name, options, middle, zoom, turn = 0] of cases) {
@@ -62,7 +68,9 @@ describe("a camera frames", () => {
 
   it("the whole scene when what it names is not there, or has no height or no width", () => {
     const at = (focus: CameraOptions["focus"]) =>
-      view(Motion.add(Motion.add(Motion.empty, Motion.show(Scene.overlay(uneven, [line]))), onto({ focus })).sample(400))
+      view(
+        Motion.add(Motion.add(Motion.empty, Motion.show(Scene.overlay(uneven, [line]))), onto({ focus })).sample(400)
+      )
     expect(at("nobody")).toEqual(home)
     expect(at({ x: 10, y: 10, width: 0, height: 50 })).toEqual(home)
     // A line from side to side; with room around it, it is a box.
@@ -113,7 +121,10 @@ describe("into a viewport", () => {
 
   it("holds a scene of another size by its fit, in the middle", () => {
     // Twice as wide and four times as high as the scene. `a` is about (30, 40), 170 left of and 60 above its middle.
-    const held: ReadonlyArray<readonly [Viewport.Fit, k: number]> = [["contain", 2], ["cover", 4], ["none", 1]]
+    const held: ReadonlyArray<readonly [fit: NonNullable<Viewport.Viewport["fit"]>, k: number]> = [["contain", 2], [
+      "cover",
+      4
+    ], ["none", 1]]
     for (const [fit, k] of held) {
       const tl = Motion.inViewport(shown, Viewport.make({ width: 800, height: 800, fit }))
       expect(drawnAs(tl.sample(0), "a"), fit).toEqual({

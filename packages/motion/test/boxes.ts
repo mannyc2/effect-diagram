@@ -5,6 +5,7 @@
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { isRect } from "./fixtures.ts"
 
@@ -64,7 +65,7 @@ export const opacityOf = (scene: Scene.Scene, id: string) => {
 }
 
 /** To a thousandth, and never −0. */
-export const rounded = (v: number) => Math.round(v * 1000) / 1000 + 0
+export const rounded = (v: number) => Number.round(v, 3) + 0
 
 /** How a frame draws a box: where its middle is, its width and height, its turn in degrees and how much of it shows. */
 export const drawnAs = (scene: Scene.Scene, id: string) => {

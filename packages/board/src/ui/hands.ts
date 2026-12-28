@@ -306,7 +306,7 @@ export const make = (
       (box) => Effect.sync(() => box.remove())
     )
     // A key is given to the box's own handler before its listeners hear it, as Effect UI gives it to the view's box.
-    node.addEventListener("keydown", claimKey, { capture: true })
+    node.addEventListener("keydown", () => claimKey(props().adapter), { capture: true })
     const given = yield* SubscriptionRef.make(props())
     yield* Effect.forkScoped(
       Mount.run(TakeInput, {

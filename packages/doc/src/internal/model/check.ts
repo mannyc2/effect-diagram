@@ -413,11 +413,24 @@ export const encode = <M>(schema: Codec<M>, value: unknown): unknown =>
   Result.getOrElse(Schema.encodeUnknownResult(schema)(value), () => value)
 
 /** Where a model holds a value its Schema refuses: in a union, by every kind the value may be. */
-const places = (node: SchemaIssue.Issue, path: PropPath = []): ReadonlyArray<PropPath> => {
-  if (node._tag === "MissingKey") return []
-  const at = node._tag === "Pointer" ? [...path, ...node.path] : path
-  const inner = "issues" in node ? node.issues : "issue" in node ? [node.issue] : []
-  return inner.length === 0 ? [at] : Array.flatMap(inner, (i) => places(i, at))
+const places = (issue: SchemaIssue.Issue): ReadonlyArray<PropPath> => {
+  const each = (issues: ReadonlyArray<SchemaIssue.Issue>) => Array.flatMap(issues, places)
+  const here = () => [[]]
+  const inner = (node: { readonly issues: ReadonlyArray<SchemaIssue.Issue> }) =>
+    node.issues.length === 0 ? here() : each(node.issues)
+  return matchIssue(issue, {
+    Pointer: (n) => Array.map(places(n.issue), (path) => [...n.path, ...path]),
+    Encoding: (n) => places(n.issue),
+    Filter: (n) => places(n.issue),
+    Composite: inner,
+    AnyOf: inner,
+    MissingKey: () => [],
+    UnexpectedKey: here,
+    InvalidType: here,
+    InvalidValue: here,
+    Forbidden: here,
+    OneOf: here
+  })
 }
 
 /**
@@ -550,7 +563,8 @@ const CAREFUL = 10
 const repair = (w: Writer, issue: SchemaIssue.Issue, empty: Keys.Rec, round: number): boolean => {
   const doc = w.doc()
   const errors = fromIssue(issue, doc, [], ALL)
-  const [checks, values] = [Array.filter(errors, (p) => !isValue(p)), Array.filter(errors, isValue)]
+  const checks = Array.filter(errors, (p) => !isValue(p))
+  const values = Array.filter(errors, isValue)
   const fixes = Problem.fixes(Array.filter(checks, (p) => round < CAREFUL && isSure(p)))
   if (Array.filter(fixes, (op) => w.push(op)).length > 0) return true
   const due = [...values, ...Array.take(checks, round < CAREFUL ? 1 : Math.ceil(checks.length / 2))]

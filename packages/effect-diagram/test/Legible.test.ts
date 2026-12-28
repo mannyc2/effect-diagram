@@ -316,7 +316,9 @@ describe("legible lines", () => {
     expect(out.palette["ink-565e6903060d"]).toEqual({ light: "#565e69", dark: "#03060d" })
     expect(problems).toEqual([])
   })
+})
 
+describe("legible words", () => {
   it("words of fill 'ink' read on the look's own fill too, when the palette has a colour of that name", () => {
     const palette = {
       canvas: { light: "#ffffff" },

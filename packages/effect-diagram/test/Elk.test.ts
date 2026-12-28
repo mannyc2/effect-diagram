@@ -372,6 +372,21 @@ describe("Elk's labels, room between lines, and lines to a group", () => {
       ]
     }))))
 
+  it.effect("keeps the side a line is to leave by, or says that it does not, as in a tree, which takes no sides", () =>
+    Effect.gen(function*() {
+      const port: Layout.Asked = { _tag: "Port", lines: ["ab"], end: "from", side: "left" }
+      const flat = asking("TB", [square("a"), square("b")], [{ id: "ab", from: "a", to: "b" }], [port])
+      for (const kind of ["layered", "grid", "radial"]) {
+        const placed = yield* Solver.solve({ ...flat, kind })
+        expect(local(flat, placed, "ab", "a")).toEqual([0, 40])
+        expect(placed.problems).toEqual([])
+      }
+      // b is under a in a tree, and the line leaves a by its foot.
+      const tree = yield* Solver.solve({ ...flat, kind: "tree" })
+      expect(local(flat, tree, "ab", "a")).toEqual([40, 80])
+      expect(Array.map(tree.problems ?? [], (p) => [p.code, p.at])).toEqual([["unhonored", "/layout/rules/0"]])
+    }).pipe(Effect.provide(Elk.layerElk)))
+
   it.effect("draws a line between a part and a group round it under an algorithm that takes none, to the near border", () =>
     Effect.gen(function*() {
       // a, 80 by 80, is alone in h, 8 px from each border of it, and h alone in g, 16 px from each: all four ways are as

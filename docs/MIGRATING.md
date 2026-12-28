@@ -327,8 +327,9 @@ drawing: ELK brings it to the group by the side it likes, and that is said. Nor 
 it, which ELK takes in no layout but a layered one: it goes straight to the near border. A line's label has room between the
 parts, and ELK is told how far apart lines go. A swimlane keeps its lanes. A drawing made of pins (a free layout, a block or
 a C4 diagram) is drawn by the built-in engine, since ELK keeps none. What ELK does not do is said: a rule other than `Port`,
-`Size` and `Nudge`, and a line asked to be longer than its ends need. Among 836 drawings of all types, those with one part on
-another went from 125 to 28 (8 without ELK), and those that lost a line from 28 to none.
+`Size` and `Nudge`, a `Port` whose side a line does not take, and a line asked to be longer than its ends need. Among 836
+drawings of all types, those with one part on another went from 125 to 28 (8 without ELK), and those that lost a line from 28
+to none.
 
 ### Mermaid
 

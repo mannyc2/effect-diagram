@@ -6,6 +6,7 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as S from "@effect-diagram/core/kit/Sheet"
 import * as Part from "@effect-diagram/doc/Part"
+import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Track from "@effect-diagram/layout/Track"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -95,15 +96,8 @@ const leftFirst = /*#__PURE__*/ Order.mapInput(Order.Number, (c: Column) => c.i)
 const reach = ({ head: { size: [w] }, side }: Column, way: "before" | "after") =>
   side === undefined ? w / 2 : side === way ? w - INSET : INSET
 
-/** What the lanes are drawn on: the sheet and its pen, a column to each participant, and the tracks so far. */
-const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap<string, number>) => {
-  const s = S.sheet("sequence", model, attempt, {
-    honors: ["Order", "Size", "Gap"],
-    engines: ["lanes", "list"],
-    collections
-  })
-  const { m, room } = s
-  const { edgeLabels, engine, spacing } = attempt.settings
+/** Says what the settings ask that lanes have no way to do. */
+const unasked = (s: S.Sheet, { edgeLabels, engine }: Layout.Settings) => {
   if (engine !== undefined && engine !== "lanes") {
     const fix = [{ op: "remove" as const, path: "/layout/engine" }]
     const message = `sequence has no arrangement ${engine}; drawn as lanes`
@@ -115,37 +109,46 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
       fix
     })
   }
+}
+
+/** The room there is: whether the lifelines share it (narrow), how far heads stand apart, and how wide words may be. */
+const roomOf = (s: S.Sheet, { settings: { edgeLabels, routes, spacing }, width }: Diagram.DrawAttempt) => {
+  const { m, room } = s
   const narrow = edgeLabels === "beside" && room < Infinity
   const tight = !narrow && spacing !== undefined
-  const full = narrow ? Math.max(120, room - 2 * START) : Infinity
-  const wrapEm = m.label.wrap * m.type.body.size
-  const people = peopleOf(s, model)
-  const { creates, numbers, roots } = stepsOf(s, model, people)
-
-  /** Says that words wrap where nobody asked them to. */
-  const wrapped = (words: S.Words, text: string | undefined, at: string, what: string) => {
-    const lines = words.box.lines.length
-    if (!narrow || lines <= String.split(text ?? "", "\n").length) return
-    s.say("wrapped", at, `${what} wraps to ${lines} lines to fit ${attempt.width} px`)
+  return {
+    s,
+    narrow,
+    /** A message's room before its words and after them, and how its line turns a corner. */
+    start: tight ? 12 : START,
+    end: tight ? 16 : 28,
+    bend: routes === "orthogonal" || routes === "straight" ? 0 : 6,
+    gap: D.clamp(narrow || tight ? Math.min(8, spacing?.node ?? 8) : spacing?.node ?? 24, 0, 240),
+    full: narrow ? Math.max(120, room - 2 * START) : Infinity,
+    wrapEm: m.label.wrap * m.type.body.size,
+    /** Says that words wrap where nobody asked them to. */
+    wrapped: (words: S.Words, text: string | undefined, at: string, what: string) => {
+      const lines = words.box.lines.length
+      if (!narrow || lines <= String.split(text ?? "", "\n").length) return
+      s.say("wrapped", at, `${what} wraps to ${lines} lines to fit ${width} px`)
+    }
   }
-  /** A step's words, wrapped as it asks, or to the room when narrow. */
-  const wordsOf = ({ id, key, q }: Node<Message | Kinded<"note">>, weight: number) => {
-    const width = wraps.get(key) ?? Math.min(q.wrap === true ? wrapEm : Infinity, full)
-    const words = s.words(q.text, "body", { weight, width })
-    if (q.wrap !== true) wrapped(words, q.text, `/${key}/text`, `the ${q.type} ${id}`)
-    return words
-  }
+}
 
-  // The columns: each participant's head over its line. Narrow, the outer heads are set to one side of theirs.
+/** Each participant's head over its line. Narrow, the outer heads are set to one side of theirs. */
+const columnsOf = (
+  { gap, narrow, s, wrapEm, wrapped }: ReturnType<typeof roomOf>,
+  people: ReadonlyArray<Participant>,
+  creates: ReadonlyMap<string, string>
+) => {
   const pad = narrow ? 10 : START
   const width = (text: string) => s.words(text, "label", { weight: 600 }).width
   const names = Array.map(people, (q) => q.label ?? q.id)
-  const gap = D.clamp(narrow || tight ? Math.min(8, spacing?.node ?? 8) : spacing?.node ?? 24, 0, 240)
   const own = shares(
     Array.map(names, (t) => [Math.max(0, ...Array.map(String.split(t, /\s+/), width)), width(t)]),
-    room - (people.length - 1) * gap - 2 * pad * people.length
+    s.room - (people.length - 1) * gap - 2 * pad * people.length
   )
-  const cols = Array.map(people, (q, i): Column => {
+  return Array.map(people, (q, i): Column => {
     const key = `participants/${q.id}`
     const name = names[i]
     const made = creates.get(q.id)
@@ -157,6 +160,21 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
     const side = outer && i === 0 ? "after" : outer && i === people.length - 1 ? "before" : undefined
     return { i, key, q, head, made, side, bars: [], open: [], x: 0, box: [0, 0, 0, 0] }
   })
+}
+
+/** What the lanes are drawn on: the sheet and its pen, a column to each participant, and the tracks so far. */
+const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap<string, number>) => {
+  const s = S.sheet("sequence", model, attempt, {
+    honors: ["Order", "Size", "Gap"],
+    engines: ["lanes", "list"],
+    collections
+  })
+  unasked(s, attempt.settings)
+  const own = roomOf(s, attempt)
+  const { gap, narrow } = own
+  const people = peopleOf(s, model)
+  const { creates, numbers, roots } = stepsOf(s, model, people)
+  const cols = columnsOf(own, people, creates)
 
   // The tracks: what stands on them, and the rows so far. A head stands over its line but one a message creates.
   const items: Array<Track.Item> = []
@@ -180,28 +198,19 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
   const bottom = () => box("end")[1] - 6
   const mirrored = (c: Column) => model.options?.mirror === true && c.dies === undefined
   return {
-    s,
+    ...own,
     p: pen(s, attempt.look, numbers),
     model,
     wraps,
     numbers,
     roots,
     cols,
-    narrow,
-    full,
-    wrapEm,
-    wrapped,
-    wordsOf,
     /** What draws the steps once the tracks are solved, blocks after what they hold. */
     later: Array.empty<() => void>(),
     bands: Array.empty<() => void>(),
     /** The boxes of words that lifelines and bars are cut round, and the words that run out of a narrow room. */
     cuts: Array.empty<S.Box>(),
     again: new Map<string, number>(),
-    /** A message's room before its words and after them, and how its line turns a corner. */
-    start: tight ? 12 : START,
-    end: tight ? 16 : 28,
-    bend: attempt.settings.routes === "orthogonal" || attempt.settings.routes === "straight" ? 0 : 6,
     known: new Map(Array.map(cols, (c) => [c.q.id, c] as const)),
     last,
     put,
@@ -222,7 +231,7 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
       const y = ["boxes", "heads", ...rows, "end"]
       box = s.solve({ x: Array.map(cols, (c) => c.key), y, gap: { x: gap, y: 0 } }, items, false)
       const taken = Math.max(0, ...Array.map(items, ({ id }) => box(id)[0] + box(id)[2]))
-      const spare = narrow && cols.length > 1 ? Math.max(0, room - taken) / (cols.length - 1) : 0
+      const spare = narrow && cols.length > 1 ? Math.max(0, s.room - taken) / (cols.length - 1) : 0
       for (const c of cols) {
         const [left, y, w, h] = box(c.key)
         const line = box(`${c.key}/line`)[0]
@@ -235,6 +244,14 @@ const stage = (model: Sequence, attempt: Diagram.DrawAttempt, wraps: ReadonlyMap
   }
 }
 type Stage = ReturnType<typeof stage>
+
+/** A step's words, wrapped as it asks, or to the room when narrow. */
+const wordsOf = (t: Stage, { id, key, q }: Node<Message | Kinded<"note">>, weight: number) => {
+  const width = t.wraps.get(key) ?? Math.min(q.wrap === true ? t.wrapEm : Infinity, t.full)
+  const words = t.s.words(q.text, "body", { weight, width })
+  if (q.wrap !== true) t.wrapped(words, q.text, `/${key}/text`, `the ${q.type} ${id}`)
+  return words
+}
 
 /** The boxes round participants who stand side by side: room for each on the tracks, and its frame. */
 const boxes = ({ cols, foot, later, model, narrow, put, s, top, wrapEm }: Stage) =>
@@ -286,23 +303,35 @@ const turns = (t: Stage, { key, q }: Node<Message>, a: Column, b: Column, at: (d
   for (const c of gone) c.dies ??= at(12)
 }
 
-const message = (t: Stage, node: Node<Message>, a: Column, b: Column): Taken => {
-  const { again, cuts, last, model, narrow, numbers, p, put, row, s, start, top, wraps } = t
+/** A message as it is measured before its row is there: its words, its number, and the bars open at its ends. */
+const measured = (t: Stage, node: Node<Message>, a: Column, b: Column) => {
   const { i, key, q } = node
   const self = a === b
-  const words = t.wordsOf(node, q.line === "dotted" ? 400 : 500)
-  const [w, h] = b.head.size
+  const words = wordsOf(t, node, q.line === "dotted" ? 400 : 500)
+  const [, h] = b.head.size
   const made = !self && b.made === key
   const over = words.height === 0 ? 8 : words.height + 7
-  const down = made ? Math.max(over, h / 2 + 4) : over
-  const badge = numbers.get(key)?.width ?? 0
   // The receiver's activations right after it start at its arrival, so its line stops at their bars.
-  const after = Array.takeWhile(Array.drop(model.steps, i + 1), (n) => "participant" in n || n.type === "autonumber")
+  const after = Array.takeWhile(Array.drop(t.model.steps, i + 1), (n) => "participant" in n || n.type === "autonumber")
   const starting = Array.countBy(after, (n) => n.type === "activate" && n.participant === q.to)
-  const out = a.open.length
-  const into = b.open.length + starting + (q.activate === true ? 1 : 0)
-  const wide = start + (narrow ? 0 : words.width)
-  const under = self ? LOOP[1] + 20 : made ? Math.max(20, h / 2 + 12) : 20
+  const own = { node, a, b, self, made, words }
+  return {
+    ...own,
+    badge: t.numbers.get(key)?.width ?? 0,
+    out: a.open.length,
+    into: b.open.length + starting + (q.activate === true ? 1 : 0),
+    /** What its row takes over its line, and under it. */
+    down: made ? Math.max(over, h / 2 + 4) : over,
+    under: self ? LOOP[1] + 20 : made ? Math.max(20, h / 2 + 12) : 20
+  }
+}
+type Sent = ReturnType<typeof measured>
+
+/** A message's row on the tracks, and on it the head of a participant it creates. */
+const putMessage = (t: Stage, { a, b, badge, down, into, made, node: { key }, self, under, words }: Sent) => {
+  const { narrow, put, row } = t
+  const [w, h] = b.head.size
+  const wide = t.start + (narrow ? 0 : words.width)
   if (self) {
     const loop = BAR / 2 + into * BAR_STEP + LOOP[0] + 8 + badge / 2
     row(key, down + under, { on: a.key, side: "after" }, narrow ? loop : Math.max(wide + 8, loop))
@@ -311,49 +340,70 @@ const message = (t: Stage, node: Node<Message>, a: Column, b: Column): Taken => 
     row(key, down + under, span, wide + badge + (made ? w / 2 + 12 : t.end))
   }
   if (made) put(b.key, { on: b.key }, { on: key, side: "after", gap: down - h / 2 }, w, h)
-  const at = (dy: number) => () => top(key) + down + dy
-  last.foot = at(self ? LOOP[1] : 0)
+}
+
+/** Where a message's words sit: from the left lifeline, or as `options.align` asks; narrow, within the room. */
+const wordsAt = ({ model, narrow, s, start, top }: Stage, { a, b, down, node: { key }, self, words }: Sent): S.At => {
+  const align = self ? "left" : model.options?.align ?? "left"
+  const l = Math.min(a.x, b.x) + start
+  const r = Math.max(a.x, b.x) - start - words.width
+  const x = align === "left" ? l : align === "center" ? (l + r) / 2 : r
+  const [dx, dy] = s.nudge(key)
+  return [(narrow ? D.clamp(x, 0, s.room - words.width) : x) + dx, top(key) + down + (-7 - words.height + dy)]
+}
+
+/** Where a line meets a lifeline: at it, or at the side of its bar that faces `side`. */
+const atBar = (x: number, depth: number, side: number) =>
+  depth <= 0 ? x : side < 0 ? x - BAR / 2 : x + BAR / 2 + (depth - 1) * BAR_STEP
+
+/** Which way a message's line runs, whether an end of it has a ring, and where it starts and ends. */
+const endsOf = ({ a, b, into, made, node: { q: { connect } }, out, self }: Sent) => {
+  const dir = self || b.x >= a.x ? 1 : -1
+  const back = self ? 1 : -dir
+  const from = connect === "sender" || connect === "both"
+  const to = connect === "receiver" || connect === "both"
+  const x0 = from ? a.x + 4 * dir : atBar(a.x, out, dir)
+  const x1 = to ? b.x + 4 * back : made ? b.x + back * (b.box[2] / 2 + 1) : atBar(b.x, into, back)
+  return { dir, from, to, x0, x1 }
+}
+
+/** A message's line and what stands on it: the rings of its ends, its number, its words. */
+const drawMessage = (t: Stage, sent: Sent) => {
+  const { again, cuts, narrow, p, s } = t
+  const { a, b, badge, down, node, self, words } = sent
+  const { key } = node
+  const { dir, from, to, x0, x1 } = endsOf(sent)
+  const y = t.top(key) + down
+  const ring = { fill: "canvas", stroke: "edge", strokeWidth: s.m.stroke.edge }
+  if (from) s.over.circle(key, "from", [a.x, y, 4], ring, { role: "edge" })
+  if (to) s.over.circle(key, "to", [b.x, self ? y + LOOP[1] : y, 4], ring, { role: "edge" })
+  p.number(key, [dir > 0 ? x0 : x0 - badge, y])
+  const right = Math.max(x0, x1) + LOOP[0] + badge / 2
+  const start: S.At = [x0 + dir * badge, y]
+  p.line(node, self ? [start, [right, y], [right, y + LOOP[1]], [x1, y + LOOP[1]]] : [start, [x1, y]], t.bend)
+  const [x, ty] = wordsAt(t, sent)
+  s.over.text(key, "label", words, [x, ty])
+  cuts.push([x, ty, words.width, words.height])
+  const left = s.room - Math.min(a.x, b.x) - START
+  const runsOut = narrow && t.wraps.size === 0 && words.width > left + 0.5
+  if (runsOut && left >= 4 * s.m.type.body.size) again.set(key, left)
+}
+
+const message = (t: Stage, node: Node<Message>, a: Column, b: Column): Taken => {
+  const sent = measured(t, node, a, b)
+  const { down, self, words } = sent
+  putMessage(t, sent)
+  const at = (dy: number) => () => t.top(node.key) + down + dy
+  t.last.foot = at(self ? LOOP[1] : 0)
   turns(t, node, a, b, at)
-  /** Where its words sit: from the left lifeline, or as `options.align` asks; narrow, within the room. */
-  const place = (): S.At => {
-    const align = self ? "left" : model.options?.align ?? "left"
-    const l = Math.min(a.x, b.x) + start
-    const r = Math.max(a.x, b.x) - start - words.width
-    const x = align === "left" ? l : align === "center" ? (l + r) / 2 : r
-    const [dx, dy] = s.nudge(key)
-    return [(narrow ? D.clamp(x, 0, s.room - words.width) : x) + dx, at(-7 - words.height + dy)()]
-  }
-  t.later.push(() => {
-    const y = at(0)()
-    const dir = self || b.x >= a.x ? 1 : -1
-    // Where a line meets a lifeline: at it, or at the side of its bar that faces `side`.
-    const edge = (x: number, depth: number, side: number) =>
-      depth <= 0 ? x : side < 0 ? x - BAR / 2 : x + BAR / 2 + (depth - 1) * BAR_STEP
-    const back = self ? 1 : -dir
-    const ringA = q.connect === "sender" || q.connect === "both"
-    const ringB = q.connect === "receiver" || q.connect === "both"
-    const x0 = ringA ? a.x + 4 * dir : edge(a.x, out, dir)
-    const x1 = ringB ? b.x + 4 * back : made ? b.x + back * (b.box[2] / 2 + 1) : edge(b.x, into, back)
-    const ring = { fill: "canvas", stroke: "edge", strokeWidth: s.m.stroke.edge }
-    if (ringA) s.over.circle(key, "from", [a.x, y, 4], ring, { role: "edge" })
-    if (ringB) s.over.circle(key, "to", [b.x, self ? y + LOOP[1] : y, 4], ring, { role: "edge" })
-    p.number(key, [dir > 0 ? x0 : x0 - badge, y])
-    const right = Math.max(x0, x1) + LOOP[0] + badge / 2
-    const from: S.At = [x0 + dir * badge, y]
-    p.line(node, self ? [from, [right, y], [right, y + LOOP[1]], [x1, y + LOOP[1]]] : [from, [x1, y]], t.bend)
-    const [x, ty] = place()
-    s.over.text(key, "label", words, [x, ty])
-    cuts.push([x, ty, words.width, words.height])
-    const left = s.room - Math.min(a.x, b.x) - START
-    if (narrow && wraps.size === 0 && words.width > left + 0.5 && left >= 4 * s.m.type.body.size) again.set(key, left)
-  })
-  return { ...plain(a, b), ends: () => (words.width === 0 ? NONE : [Infinity, place()[0] + words.width + 8]) }
+  t.later.push(() => drawMessage(t, sent))
+  return { ...plain(a, b), ends: () => (words.width === 0 ? NONE : [Infinity, wordsAt(t, sent)[0] + words.width + 8]) }
 }
 
 const note = (t: Stage, node: Node<Kinded<"note">>, a: Column, b: Column): Taken => {
   const { later, narrow, row, s, top } = t
   const { key, q } = node
-  const words = t.wordsOf(node, 400)
+  const words = wordsOf(t, node, 400)
   const w = words.width + 24
   const h = words.height + 16
   const [lo, hi] = a.i < b.i ? [a, b] : [b, a]

@@ -19,12 +19,12 @@ application on 4.2.0 or 4.2.1 raises Effect first.
 
 | 3.0                                                                                                                                                                                                                                | 4.0                                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `Grammar.make`, `Grammar.Pattern`, `Grammar.Values`, `Grammar.isGrammar`                                                                                                                                                           | A form is written once and read both ways: `Grammar.of(Schema)` with `line`, `text` and the pieces beside them (below)              |
+| `Grammar.make`, `Grammar.Pattern`, `Grammar.Values`, `Grammar.isGrammar`                                                                                                                                                           | A form is written once and read both ways: `Grammar.of(Type)` with `line` and its pieces. An example is under [Mermaid](#mermaid)   |
 | `Grammar.Grammar`, `Spec`, `BaseSpec`, `ModelSpec`, `StateSpec`, `Slot`, `Value`, `Open`, `Scoped`, `NoScope`, `Context`, `Report`, `FailOptions`, `Writer`, `TypeId`                                                              | `Grammar.Form`: plain data with no brand, made of `Statement`s and `Piece`s, which read into a `Reading` and write from a `Writing` |
 | `Grammar.print`, `ReadOptions`, `ReadOut`, `PrintOut`; `Grammar.withKeyword(grammar, word)`                                                                                                                                        | `Grammar.read(type, form)` and `Grammar.write(type, form)`; `{ ...form, keyword: word }`                                            |
 | `Grammar.FrontSpec`, `FrontField`                                                                                                                                                                                                  | `config` of `kit/Mermaid`'s `Form`                                                                                                  |
 | `kit/Mermaid`'s helpers of the old grammar                                                                                                                                                                                         | `kit/Mermaid`'s form pieces, name by name under [Mermaid](#mermaid)                                                                 |
-| `Time.fields(t).month` from 0                                                                                                                                                                                                      | `Time.fields(t)` has `effect/DateTime`'s names, and `month` counts from 1                                                           |
+| `y`, `mo` from 0, `d`, `h`, `mi`, `s`, `ms`, `wd` of `Time.fields(t)`                                                                                                                                                              | `effect/DateTime`'s names, `month` from 1. `Time.utc` and `Time.MONTHS` still count months from 0: give them `month - 1`            |
 | `Film.Frame.poses`, `Film.ElementPose`                                                                                                                                                                                             | `Morph.poses`                                                                                                                       |
 | `Fit.runWith`, `Fit.Shot`                                                                                                                                                                                                          | `Fit.run`                                                                                                                           |
 | `Svg.describeMark`, `markFilter`, `groupFilter`, `fillNode`, `clipNode`, `styledMark`, `writeNode`, `DescribedMark`, `DefNode`, `DefColour`                                                                                        | `Svg.elements(scene)`: the drawing as a tree of SVG elements, which `Svg.write` and a board's view both draw from                   |
@@ -101,7 +101,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
   one.
 - **SVG text** has its attributes in another order (id and `data-mark`, geometry, class and colours, references), and
   names its clips and filters by what they hold. A stroke can name a gradient; a sheet of several drawings keeps the
-  groups and effects of each.
+  groups and effects of each. A mark filled with a gradient or a pattern says so in its `fill` attribute, where it had a
+  class, so a page's own CSS that sets `fill` now wins over it. A gradient or pattern that no mark uses is left out.
 - **The words for a diagram past its budget** are the same wherever it is refused: read from a text, in a story, in an
   actor's `InvalidState`, on a board or by the command. They are `2001 parts, past the budget of 2000`. For JSON and the
   line form they were `the model has 2001 parts, past the budget's 2000`, in a story
@@ -110,6 +111,8 @@ waits for its diagram, so `ReturnType<typeof Diagram.salvage>` is a function. Na
   `story.json: 2001 parts, …`.
 - **A font's bytes changed in place** after `Png.layerNative` was given them (`fonts` of `rasterize` and of a session)
   are not seen: it draws with the first ones. It read them anew for each PNG. Give another font as an array of its own.
+- **PNGs that 3.0.0 drew** may differ in single pixels of what is faded, clipped, filtered or blended: since 3.0.1 such
+  layers are written near the canvas. To compare pictures pixel by pixel, draw the old ones with 3.0.1.
 - **A circle drawn round something** (`Script`'s and `Motion`'s) is a true ellipse.
 - **A look's own shape or line end** (`shapes`, `markers`) may use every command of SVG path data. `S`, `Q`, `T` and `A`
   were read as straight lines through their numbers, so a round corner written with `Q` was a point; now it is round.
@@ -153,19 +156,21 @@ Every type but the graph types is drawn on one sheet (`kit/Sheet`). Colours, eng
 each width are the same. In the docs' 1,957 drawings, natural size and 320 to 1,440 px wide, these changed size; the
 types not named kept theirs.
 
-| Type              | Width                                                                | Height                                    |
-| ----------------- | -------------------------------------------------------------------- | ----------------------------------------- |
-| cynefin           | up to 0.4 px more                                                    | up to 0.7 px more                         |
-| eventmodeling     | up to 16 px less                                                     | 8 to 24 px less                           |
-| gantt             | the same                                                             | up to 5 px less, 32 px less with no tasks |
-| info              | 0.4 px more                                                          | 3 px less                                 |
-| ishikawa          | up to 0.4 px more                                                    | the same                                  |
-| journey, timeline | the same                                                             | 4 px less                                 |
-| packet, pie       | the same                                                             | up to 3 px, up to 1 px less               |
-| railroad          | 2 px less to 6 px more                                               | 1 px less                                 |
-| sequence          | up to 1 px less                                                      | 6 px less to 12 px more                   |
-| wardley           | up to 62 px less: words that reached past the room are inside it now | 15 px less to 27 px more                  |
-| xychart           | the same                                                             | up to 4 px more                           |
+| Type          | Width                                                                | Height                                                        |
+| ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| cynefin       | up to 0.4 px more                                                    | up to 0.7 px more                                             |
+| eventmodeling | up to 16 px less                                                     | 8 to 24 px less                                               |
+| gantt         | the same                                                             | up to 5 px less, 32 px less with no tasks                     |
+| info          | 0.4 px more                                                          | 3 px less                                                     |
+| ishikawa      | up to 0.4 px more                                                    | the same                                                      |
+| journey       | the same                                                             | 4 px less, or 20 px for each score under the lowest one drawn |
+| timeline      | the same                                                             | 4 px less                                                     |
+| packet        | the same                                                             | up to 3 px less                                               |
+| pie           | the same; elsewhere up to 41 px less, with many slices or long names | up to 1 px less                                               |
+| railroad      | 2 px less to 6 px more                                               | 1 px less                                                     |
+| sequence      | up to 1 px less                                                      | 6 px less to 12 px more                                       |
+| wardley       | up to 62 px less: words that reached past the room are inside it now | 15 px less to 27 px more                                      |
+| xychart       | the same                                                             | up to 4 px more                                               |
 
 - **A mark's id is its part, `#`, and what it is of the part**, in every type: `slices/a#rim`, `tasks/1#bar`,
   `points/a#label`, `steps/a->b#number#label`. It was `.` in the charts, sequence and quadrant, and `/` in gantt, gitgraph,
@@ -238,6 +243,7 @@ inside the margin. `kit/Table` writes a graph type as what each of its collectio
 | `kit/Draw`: `sayOn`, `honorsNone`, `nudge`; `kit/Chart`: `rules`, `Rules`, `sizeRule`, `gapOf`, `nudges`, `applyNudges`                        | `s.say`; the reason as the sheet's `honors`; `s.size`, `s.gap`, `s.order`, `s.nudge`, `s.put`                                                                                                                                       |
 | `kit/Chart`: `legend`, `legendFlow`, `LegendItem`                                                                                              | `s.legend`                                                                                                                                                                                                                          |
 | `kit/Chart`: `room`, `settleAxis`, `Settled`, `Named`, `pieces`                                                                                | `s.room`, `s.past`; `s.words` with `keep: "pieces"`                                                                                                                                                                                 |
+| `kit/Graph`: the fourth argument of `draw`, a graph that `prepare` measured                                                                    | `drawPrepared(prepared, arrange)`                                                                                                                                                                                                   |
 | `kit/Graph`: `addNotes`, `missingEnd`                                                                                                          | `kit/Table` joins notes to their parts and says a missing end                                                                                                                                                                       |
 | `kit/Graph`: `PreparedNode`, `PreparedEdge`, `PreparedGroup`, `PreparedPicture`, `PreparedNudge`                                               | Read off `Prepared`: `Prepared["nodes"][number]`, `Prepared["edges"][number]` and so on; a node's picture is its `picture`, `{ at, box, image }`, with `box` as `[x, y, width, height]` from the node's `spot` and none for a badge |
 | A type's `draw` module: `describe`, `drawing`, `forms`, `engines`, `lint`                                                                      | `drawable`, which every type has, holds them; a few types still give one apart                                                                                                                                                      |
@@ -405,7 +411,9 @@ says what the text does not keep:
 - Items outside a section are written before the sections, and a title that a line cannot hold goes in front matter.
 - A name that Mermaid refuses is an error when it is written (`Mermaid reads no id "graph" in nodes`), or is quoted where
   quotes help. 3.0 wrote it with no word. A few state ids with a `-` that Mermaid would take are refused too.
-- A `;` or a `%%` comment at a line's end is read as Mermaid reads it: it ends the line, and is no part of the last word.
+- A `;` ends a line in every type. In a timeline it is part of the words, as Mermaid has it, and as in a state's label and
+  a class's member. A `%%` comment may end a line where Mermaid takes one: 3.0 refused it in class, pie, quadrant and xy
+  charts, git graph, kanban, packet, block, C4, architecture and radar.
 - An ER attribute's line needs a type and a name, as in Mermaid. `float` alone is a `syntax` error at its line, where 3.0
   left the attribute out with no word.
 - Writing takes about three times as long as in 3.0, under a millisecond for each sample.
@@ -413,6 +421,80 @@ says what the text does not keep:
 A form is a list of statements. Tell it what they write, or front matter says it a second time: `titled: true` with
 `meta("line")`, `directed: true` with `heading` or `direction`, and `styled` with what `styles` is given. Without `styled`, a
 model that is written and read has each look rule twice.
+
+A format of your own, in 3.0 and in 4.0. Its text begins with `arrows`; then `a -> b` is an edge of a flowchart and
+`a = Start` a node's label. Either `grammar` goes to `Mermaid.make(Flowchart, grammar)`:
+
+```ts
+// 3.0
+import * as Grammar from "effect-diagram/Grammar"
+import type { Model_ } from "effect-diagram/types/flowchart"
+
+const node = (m: Model_, id: string): Model_ =>
+  m.nodes.some((n) => n.id === id) ? m : { ...m, nodes: [...m.nodes, { id }] }
+
+const grammar = Grammar.make<Model_>({
+  keyword: "arrows",
+  empty: () => ({ nodes: [], edges: [] }),
+  patterns: [
+    { pattern: "arrows", slots: {}, read: (m) => m },
+    {
+      pattern: "{id:Id} = {label:Rest}",
+      slots: {},
+      read: (m, v) => {
+        const [id, label] = [String(v["id"]), String(v["label"]).trim()]
+        return { ...m, nodes: node(m, id).nodes.map((n) => (n.id === id ? { ...n, label } : n)) }
+      }
+    },
+    {
+      pattern: "{from:Id} -> {to:Id}",
+      slots: {},
+      read: (m, v) => {
+        const [from, to] = [String(v["from"]), String(v["to"])]
+        const both = node(node(m, from), to)
+        return { ...both, edges: [...both.edges, { from, to }] }
+      }
+    }
+  ],
+  write: (m, w) => {
+    w.line("arrows")
+    for (const n of m.nodes) if (n.label !== undefined) w.line(`${n.id} = ${n.label}`)
+    for (const e of m.edges) w.line(`${e.from} -> ${e.to}`)
+  }
+})
+```
+
+```ts
+// 4.0
+import * as Grammar from "effect-diagram/Grammar"
+import { type Form, lines } from "effect-diagram/kit/Mermaid"
+import { Flowchart } from "effect-diagram/types/flowchart"
+
+// How an id and a label look in a line, how each is read, and how each is written.
+const ID: Grammar.Names = { re: "[\\w.-]+", read: (id) => ({ id }), write: (id) => id }
+const REST: Grammar.As = { re: ".+", read: (s) => s.trim(), write: (s) => s }
+const { add, on } = Grammar.of(Flowchart)
+
+const grammar: Form = {
+  keyword: "arrows",
+  expects: "an arrow such as a -> b, or a name such as a = Start",
+  lines,
+  statements: [
+    on("nodes", Grammar.line`${Grammar.name(ID)} = ${Grammar.text("label", REST)}`),
+    add("edges", Grammar.line`${Grammar.ref("from", ID, "nodes")} -> ${Grammar.ref("to", ID, "nodes")}`)
+  ]
+}
+```
+
+- `Grammar.of(Type)` makes the statements, and the compiler checks each against the type's fields: `add` for a line that
+  is a new part, `part` for a part by its id, `on` for one more line of a part, `group` for a line that opens a group,
+  `chain` for `a --> b --> c`, and `own` for fields of the model.
+- In a `line` a piece stands for a field: `name` for the part's own id, `ref` for another part's, which it makes in the
+  collection you name when no line has named it before, and `text`, `num`, `words`, `choice` or `list` for the others. What
+  stands in an `opt` may be left out.
+- The first line is the `keyword` and needs no pattern. `expects` ends what is said of a line that does not read.
+- The lines are written in the order of the statements, with two spaces before each but the first, and two more in a group.
+  3.0 wrote what `write` said, so a text you keep or compare may change by its spaces.
 
 What `kit/Mermaid` had for patterns, states and writers is said by statements:
 
@@ -432,6 +514,11 @@ What `kit/Mermaid` had for patterns, states and writers is said by statements:
 | `warn`, `unsupported`, `expected`                                                                                 | `report` and `fail` of the `Reading`                                                                                |
 | `splitComma`, `csvRow`                                                                                            | `Grammar.list`, or a pattern of the line's own, as sankey's cells have                                              |
 | `Mut`, `opt`, `arr`, `groupBy`, `tail`                                                                            | Gone: a form keeps no state while it reads                                                                          |
+
+Five helpers of `kit/Mermaid` keep their names and are called in another way. `direction(groups)` is a statement.
+`lossy(message, at)` gives the problem and no longer reports it: `cx.report(lossy(…))`. `ruleLine(model, styled)` gives the
+function that writes one rule. `metaOf` and `unquote` read double quotes only, and `unquote(text, true)` leaves each `\` as
+it is.
 
 ### Transitions and blends
 
@@ -611,6 +698,9 @@ yield * Testing.laws(Parcel)
 `Testing.laws` runs every law and fails with all that do not hold, a reason each. `contrast` and `geometry` are plain
 functions, as before, and give a `LawResult`. `typeIdGuardLaw` and `durationValidationLaw` are Effects.
 
+The laws of an actor and of a drag, `ScriptTesting.laws` and `DragTesting.feel`, are not in `effect-diagram/testing` and do
+not fail: each still gives a list of results, so a test of them goes on reading `ok`.
+
 A run of `layoutHonest` or `reducedCuts` (both are in `Testing.laws`) that checked nothing fails, where it passed: no
 model drawn had two parts in one frame, or no edit changed the drawing. The message says so. With few `runs`, draw
 more. A type whose models can hold no such pair gives its own with `models`, which are checked as they are.
@@ -644,13 +734,16 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
   than once is one too, `script/ambiguous-word`, and `motion/ambiguous-cue` in a timeline: the cue is on the first, as
   before, and each use is listed. Say which one is meant: `m.onCue({ line: "intro", word: "order", nth: 2 }, clip)`, and the
   same for `Script.onWord` and a film's JSON, by the `line` that `Motion.withNarration` may give each word, by `nth`
-  (1 the first, whatever its case), or by both.
+  (1 the first, whatever its case), or by both. A bare word in code that is said in other letters alone (`order`, where
+  the narration has `Order`) is found now; it was `motion/unknown-cue`, and its clip came after the one before.
 - A fact told and taken back within one frame is not played, and every `tell` still waiting when its line ends gets an
   answer.
 - `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.
 - A clip with a position of its own inside `Motion.all` or `Motion.stagger` is placed there, and a timeline used as a clip
   plays its steps at their own times. What a flash, a circle or a camera's reset acts on no longer depends on the order in
   which clips are written.
+- A move timed by its start that starts late for want of room (`script/no-room`) is not `pinned` in its line's `moments`. It
+  said that it was, and an actor with such moves could fail the `frames` law of `ScriptTesting.laws`.
 - A drag closed before its first turn left whoever read its `previews` or waited on `awaitSettled` waiting for ever.
 - A plugin's chord or a new size that died took the board's view down with it. It is logged, and the view goes on.
 - The host of a picture's web address is sent no trace headers.

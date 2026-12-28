@@ -207,7 +207,8 @@ export const read = (kind: Kind, form: Form) => {
       },
       failed: () => failed
     }
-    const step = (t: string): void => {
+    /** Reads a line `t`; `line` is how it was written, which a problem quotes. */
+    const step = (t: string, line = t): void => {
       const top = open.at(-1)
       const said = unended(t)
       const lineOf = (s: { readonly whole?: boolean | undefined }) => (s.whole || form.whole?.test(t) ? t : said)
@@ -229,10 +230,13 @@ export const read = (kind: Kind, form: Form) => {
         const got = regex(s, s.line.re).exec(lineOf(s))
         if (got && s.read(got.slice(1), cx) !== false) return
       }
+      // Where no statement holds the `;` or the comment a line ends in, the line is read without them.
+      const bare = String.replace(said, NOTED, "$1")
+      if (bare !== t) return step(bare, line)
       cx.fail(
         Array.some(form.statements, (s) => s.close === said)
           ? `${said} closes no block`
-          : `does not read: ${brief(t)}; expected ${form.expects}`
+          : `does not read: ${brief(line)}; expected ${form.expects}`
       )
     }
     let headed = false

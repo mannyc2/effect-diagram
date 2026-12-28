@@ -4,6 +4,7 @@ import * as Kit from "effect-diagram/kit/Mermaid"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
+import * as Types from "effect-diagram/Types"
 import { mermaid as agentflow } from "effect-diagram/types/agentflow/mermaid"
 import { mermaid as block } from "effect-diagram/types/block/mermaid"
 import { mermaid as c4 } from "effect-diagram/types/c4/mermaid"
@@ -307,6 +308,32 @@ describe("Mermaid", () => {
       _tag: "Unreadable",
       problems: [{ code: "syntax", span: { line: 1, column: 1, endLine: 3, endColumn: 4 } }]
     })
+  })
+
+  it.each([
+    "classDiagram\n  A <|-- B",
+    "pie\n  \"a\" : 1",
+    "quadrantChart\n  A: [0.3, 0.6]",
+    "xychart-beta\n  bar [1, 2]",
+    "gitGraph\n  commit id: \"a\"",
+    "kanban\n  todo[Todo]\n    a[Task]",
+    "packet-beta\n  0-15: \"Source\"",
+    "block-beta\n  a b",
+    "C4Context\n  Person(p, \"User\")",
+    "architecture-beta\n  service db(database)[DB]",
+    "radar-beta\n  axis a, b\n  curve c{1,2}",
+    "sankey-beta\n  a,b,3",
+    "treemap-beta\n  \"a\"\n    \"b\": 3"
+  ])("reads the same with a `;`, a comment or both at the end of its last line: %j", (text) => {
+    for (const end of [";", " %% note", "; %% note"]) {
+      expect(ok(text + end, Types.all).model).toEqual(ok(text, Types.all).model)
+    }
+  })
+
+  it("keeps a `;` that is a word of the line, and quotes a line that does not read as it is written", () => {
+    expect(ok("timeline\n  2002 : LinkedIn;", Types.all).model).toMatchObject({ periods: [{ events: ["LinkedIn;"] }] })
+    const refused = Mermaid.read(Types.all)("pie\n  slices %% note;")
+    expect(Result.isFailure(refused) && refused.failure.message).toContain("does not read: slices %% note;")
   })
 
   it("fails too-large past maxSource before parsing, and past maxParts after", () => {

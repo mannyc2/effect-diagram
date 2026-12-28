@@ -163,7 +163,7 @@ describe("A player cut into", () => {
           yield* player.interrupt(nudge, { initialVelocity: new Map() })
           yield* TestClock.adjust(100)
           const scene = Option.getOrThrow(yield* Stream.runHead(player.frames))
-          return [Scene.boundsOf(scene, ["b"]).x, scene.groups.length]
+          return [Scene.boundsOf(scene, ["b"]).x, (scene.groups ?? []).length]
         }), { concurrency: 1 })
       // 5 more to the right each time, held in one group for all that came before and one for its own.
       expect(seen).toEqual(Array.makeBy(10, (i) => [5 * (i + 1), i === 0 ? 1 : 2]))

@@ -54,7 +54,9 @@ export const find = (narration: Narration, cue: Cue, letters = false): Found => 
   if (found === undefined) return { wrong: { message: `the narration says ${word}${where} ${times}, not ${nth}` } }
   if (nth !== undefined || said.length === 1) return { time: found.time }
   const expected = Array.map(said, (w) => {
-    const before = Array.filter(Array.takeWhile(uses, (other) => other !== w), (other) => other.line === w.line)
+    // Without a line, `nth` counts every use, those in lines too.
+    const counts = (other: Narration[number]) => w.line === undefined || other.line === w.line
+    const before = Array.filter(Array.takeWhile(uses, (other) => other !== w), counts)
     return `${w.line === undefined ? "" : `line ${w.line}, `}nth ${before.length + 1}, at ${w.time} ms`
   })
   return {

@@ -112,6 +112,7 @@ export const grammar: K.Form = /*#__PURE__*/ (() => ({
   titled: true,
   expects: "an axis, a quadrant's name, a classDef, or a point (a name, then [x, y] from 0 to 1)",
   lines: K.lines,
+  comments: true,
   statements: [
     K.meta("line"),
     axis("x-axis", "xAxis"),

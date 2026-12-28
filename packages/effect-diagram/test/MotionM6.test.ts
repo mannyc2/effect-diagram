@@ -485,6 +485,16 @@ describe("Positions and clips (spec 03 §3.5)", () => {
     expect(on("ORDER")).toMatchObject({ start: 1000, problems: [{ expected: ["nth 1, at 1000 ms", ...lower] }] })
   })
 
+  it("lists the uses of a word by names that find them, where only some of its words are in a line", () => {
+    const word = "ask"
+    const on = cued([{ line: "L1", word, at: 1000 }, { word, at: 2000 }, { line: "L1", word, at: 3000 }])
+    expect(on(word)).toMatchObject({
+      problems: [{ expected: ["line L1, nth 1, at 1000 ms", "nth 2, at 2000 ms", "line L1, nth 2, at 3000 ms"] }]
+    })
+    expect(on({ word, nth: 2 })).toEqual({ start: 2000, problems: [] })
+    expect(on({ line: "L1", word, nth: 2 })).toEqual({ start: 3000, problems: [] })
+  })
+
   const played = (clip: Motion.Clip) =>
     Motion.gen(function*() {
       yield* Motion.show(base)

@@ -29,7 +29,7 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - **A pin is held by every engine,** a line between a part and its own group is drawn, and a rule that is not kept is
   always said.
 - **A law that does not hold fails** with a `LawError`: `yield* Testing.laws(Type)` is the whole test. In 3.0 it gave
-  results to read.
+  results to read, as `ScriptTesting.laws` and `DragTesting.feel` still do.
 - **A transition is a blend of its two drawings,** by the code `Morph.blend` runs, so a drag, a timeline's `Show` and a
   board's change move alike. The first and the last frame are as they were; some of what is between looks different
   ([docs/MIGRATING.md, "Transitions and blends"](docs/MIGRATING.md#transitions-and-blends)). A fading copy is `id~1`, not
@@ -75,6 +75,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Diagram.prefixes` draws a text still being written as far as its last whole line, in a list too. It waited for the
   text's end.
 - Mermaid text is drawn while a model writes it, as JSON and the line form are.
+- Mermaid text may have a `%%` comment at a line's end wherever Mermaid takes one. It was refused in eleven types, such as
+  pie, class, git graph and C4. A `;` ends a line in every type but a timeline.
 - `Agent.read`, `Agent.mcpVerbs`, and the types `Agent.Read`, `Agent.VerbOf` and `Agent.Request`.
 - **An alt text names only parts that have a name.** One with an empty label was an empty word in the list, as in
   `: ; B`, in agent flow, architecture, C4, class, ER, event model, flowchart, git graph, Ishikawa, journey, mind map,

@@ -122,8 +122,9 @@ export const patchInverse = <M, E>(
 }
 
 /** A read's problems, whether it read or not. */
-const raised = (r: ReturnType<ReturnType<typeof Mermaid.read>>): ReadonlyArray<Problem.Problem> =>
-  Result.isSuccess(r) ? r.success.problems : r.failure.problems
+const raised = (
+  r: Result.Result<Pick<Mermaid.Read<unknown>, "problems">, Problem.DiagramError>
+): ReadonlyArray<Problem.Problem> => Result.isSuccess(r) ? r.success.problems : r.failure.problems
 
 /**
  * Reads each example through `Mermaid.read([codec])`, so a codec whose `keyword` is not Mermaid's fails, then

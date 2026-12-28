@@ -58,8 +58,7 @@ const sizes = (forms: ReturnType<typeof read>) => Array.map(forms, ([from, width
 const responsive = (board: Board.Board<FlowModel>, m: FlowModel) =>
   Effect.gen(function*() {
     const { look } = yield* SubscriptionRef.get(board.state)
-    const all = yield* Diagram.responsive(Flowchart, m, { look, min: 320, max: 1440 })
-    return read(Array.map(all, (d) => ({ from: d.from, scene: d.drawn.scene })))
+    return read(yield* Diagram.responsive(Flowchart, m, { look, min: 320, max: 1440 }))
   })
 
 describe("a board given no width keeps its forms, drawn where its document changes", () => {

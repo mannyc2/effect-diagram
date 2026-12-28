@@ -293,7 +293,7 @@ export const drawing: Diagram.Drawing<Gantt> = (model, attempt) => {
       s.text(undefined, `axis/foot/${n}`, words, [cx, foot], { role: "axis", anchor: "middle" })
     }
   })
-  return s.done(describe(model), { least: room })
+  return s.done({ least: room })
 }
 
 export const drawable: Diagram.Drawable<Gantt> = {

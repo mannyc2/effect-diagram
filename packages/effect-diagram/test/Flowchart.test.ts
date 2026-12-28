@@ -182,10 +182,10 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
       const other = read(`flowchart LR\n  a --> d & c & b`)
       const previous = (yield* draw(other)).scene
       const ranges = yield* Diagram.responsive(Flowchart, model, { min: 320, max: 1440, previous })
-      for (const { from, drawn } of ranges) {
+      for (const { from, problems, scene } of ranges) {
         const near = yield* Diagram.draw(Flowchart, model, { width: from, previous })
-        expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])
-        expect(drawn.scene, `${from}`).not.toEqual((yield* draw(model, from)).scene)
+        expect([scene, problems], `${from}`).toEqual([near.scene, near.problems])
+        expect(scene, `${from}`).not.toEqual((yield* draw(model, from)).scene)
       }
     }))
 })

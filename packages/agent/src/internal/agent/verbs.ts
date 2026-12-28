@@ -250,7 +250,7 @@ export const draw = /*#__PURE__*/ verb({
       concurrency: 1
     })
     const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
-    // A served type whose drawing says nothing is described from its catalog.
+    // A drawing that failed is an empty scene, which says nothing: the words are the model's all the same.
     const words = scene.description ||
       Diagram.describe(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
     const base = { problems: dedupeProblems([...r.problems, ...Array.flatMap(drawn, (d) => d.problems)]), words, ref }

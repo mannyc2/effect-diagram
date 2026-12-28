@@ -287,9 +287,9 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       const plain = yield* ranges
       const { entries, value: drawn } = yield* recorded(ranges)
       expect(Array.map(drawn, (r) => r.from)).toEqual(Array.map(plain, (r) => r.from))
-      expect(Array.map(drawn, (r) => r.drawn.form)).toEqual(Array.map(plain, (r) => r.drawn.form))
-      expect(yield* encodeJson(Array.map(drawn, (r) => r.drawn.scene))).toBe(
-        yield* encodeJson(Array.map(plain, (r) => r.drawn.scene))
+      expect(Array.map(drawn, (r) => r.form)).toEqual(Array.map(plain, (r) => r.form))
+      expect(yield* encodeJson(Array.map(drawn, (r) => r.scene))).toBe(
+        yield* encodeJson(Array.map(plain, (r) => r.scene))
       )
       expect(Array.some(eventsOf(entries, "FitRung"), (r) => r.outcome === "chosen")).toBe(true)
     }))
@@ -351,7 +351,8 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
       const drawn = yield* recorded(
         Effect.forEach(
           fitted.value,
-          ({ from }) => Effect.map(Diagram.drawTotal(Flowchart, model, { width: from }), (drawn) => ({ from, drawn })),
+          ({ from }) =>
+            Effect.map(Diagram.drawTotal(Flowchart, model, { width: from }), (drawn) => ({ ...drawn, from })),
           { concurrency: 1 }
         )
       )
@@ -359,7 +360,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
         const wides = drawsOf(entries)
         expect(wides).toHaveLength(value.length)
         expect(Array.map(wides, (w) => [w.ok, w.fields["width"], w.fields["form"], w.fields["marks"]])).toEqual(
-          Array.map(value, (r) => [true, r.from, r.drawn.form, r.drawn.scene.marks.length])
+          Array.map(value, (r) => [true, r.from, r.form, r.scene.marks.length])
         )
         const painted = Array.filter(eventsOf(entries, "PassSnapshot"), (s) => s.stage === "draw/paint")
         expect(painted).toHaveLength(value.length)

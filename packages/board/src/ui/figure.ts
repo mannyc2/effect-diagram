@@ -156,8 +156,8 @@ const shownAs = /*#__PURE__*/ keyed<Drawing>()
 
 /**
  * A static diagram that re-forms (and animates) when its box resizes, from the forms the host drew
- * (`Diagram.responsive`'s, each as `{ from, scene }`; one drawing from 0 for a figure of one form): the view draws
- * none and runs no Effect, so a draw that waits (a face to load, a solver elsewhere) stays in the host's own Effect.
+ * (`Diagram.responsive`'s as they are, or one drawing from 0 for a figure of one form): the view draws none and runs
+ * no Effect, so a draw that waits (a face to load, a solver elsewhere) stays in the host's own Effect.
  * @stability experimental
  */
 export const Figure = <Msg>(h: Html.H<Msg>, forms: Forms, options?: FigureOptions): View.Content<Msg> => {

@@ -21,8 +21,7 @@ import type * as Diagram from "./diagramTypes.ts"
 export const draw = (
   catalog: Part.Catalog,
   model: unknown,
-  context: Diagram.DrawAttempt,
-  description: string
+  context: Diagram.DrawAttempt
 ): Effect.Effect<Scene.Scene, Solver.LayoutError | Kernel.BudgetExceeded> => {
   const colls = Part.keyings(catalog)
   const problems: Array<Problem.Problem> = []
@@ -70,7 +69,6 @@ export const draw = (
   return Kit.draw({
     type: "network",
     title: typeof title === "string" ? title : undefined,
-    description,
     nodes: Array.map(
       Array.filter(boxes, (p) => !holds.has(p.key)),
       (p) => ({ ...box(p), shape: "box", group: parent.get(p.key) })

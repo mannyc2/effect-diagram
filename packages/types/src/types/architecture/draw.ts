@@ -135,7 +135,6 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt
   const spec: Kit.Spec = {
     type: "architecture",
     title: model.title,
-    description: model.description ?? describe(model),
     nodes,
     edges,
     groups: Array.map(model.groups ?? [], (g) => {

@@ -332,7 +332,7 @@ export const drawable: Diagram.Drawable<Cynefin> = {
       s.say("omitted", `/${part}`, `${said}: ${String.slice(part, 6)} is counted, not written`)
     }
     moves(s, model, p, taken)
-    return s.done(describe(model), { gap: 4 * s.g, plot: [0, 0, 2 * p.cx, 2 * p.cy] })
+    return s.done({ gap: 4 * s.g, plot: [0, 0, 2 * p.cx, 2 * p.cy] })
   },
   // A quarter takes at most half the room and grows taller instead, so it is laid out once.
   forms: [{ name: "quarters", settings: () => ({}), tight: false }],

@@ -189,7 +189,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, attempt) => {
     s.over.text(d.of, "label", d.words, [spot[0], spot[1]], { halo: haloOf(spot, discs, g) })
   })
   const middles = Array.map(tiles, ({ box: [bx, by, bw, bh], q }) => [q, { x: bx + bw / 2, y: by + bh / 2 }] as const)
-  return s.done(describe(model), { plot: [0, -above, x + w, h + row], points: Record.fromEntries(middles) })
+  return s.done({ plot: [0, -above, x + w, h + row], points: Record.fromEntries(middles) })
 }
 
 export const drawable: Diagram.Drawable<QuadrantChart> = {

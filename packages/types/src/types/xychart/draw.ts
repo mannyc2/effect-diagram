@@ -632,7 +632,7 @@ const drawing: Diagram.Drawing<XyChart> = (model, attempt) => {
     if (Array.some(series, (x) => shown(row, x))) continue
     s.say("omitted", `/rows/${JsonPointer.escapeToken(row.label)}`, `${row.label} has no value to draw`)
   }
-  return s.done(describe(model), {
+  return s.done({
     gap: s.gap("title", "legend", s.gap("title", "plot", 4 * g)),
     plot: [0, 0, laid.width, height]
   })

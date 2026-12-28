@@ -72,7 +72,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     })
   }
   const width = 100 + Math.max(0, model.stops.length - 1) * gap
-  return Effect.succeed({ ...Scene.empty(width, 70), type: "line", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(width, 70), marks })
 }
 
 export const Line = Diagram.make(Model, {

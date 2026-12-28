@@ -244,7 +244,6 @@ export const frame = (p: Prepared, at: Placed, c: Canvas): Scene.Scene => {
     ...base,
     type: spec.type,
     title: spec.title ?? "",
-    description: spec.description,
     marks,
     ...(c.groups.length === 0 ? {} : { groups: c.groups }),
     engine: p.picked.engine.name,

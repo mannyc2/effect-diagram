@@ -218,7 +218,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, attempt) => {
     right += beside ? gap + legendW : 0
     low = Math.max(low, spot[1] + height)
   }
-  const scene = s.done(describe(model), {
+  const scene = s.done({
     gap: s.gap("radar", "title", 6 * g),
     plot: [x0, y0, right - x0, low - y0],
     points: { center: { x: 0, y: 0 } }

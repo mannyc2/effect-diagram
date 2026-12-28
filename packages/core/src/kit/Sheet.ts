@@ -326,7 +326,7 @@ const answered = (
 }
 
 /** The sheet of one draw of a `type`. */
-export const sheet = <M extends { readonly title?: string; readonly description?: string }>(
+export const sheet = <M extends { readonly title?: string }>(
   type: string,
   model: M,
   { look, measure, settings, width: given }: DrawAttempt,
@@ -481,7 +481,6 @@ export const sheet = <M extends { readonly title?: string; readonly description?
      * or with a width it has at `least`, keeps that in place: what reaches past it takes the margin first.
      */
     done: (
-      describe: string,
       o: {
         readonly gap?: number
         readonly least?: number
@@ -512,13 +511,10 @@ export const sheet = <M extends { readonly title?: string; readonly description?
         const base = Scene.empty(taken, whole(top(gap) + low - y + margin))
         const named = { ...base, marks, points: { ...points, ...o.points } }
         const moved = Scene.translate(named, { x: margin - x, y: top(gap) - y })
-        const description = model.description ?? describe
         const layout = [...problems, ...tints.problems]
         const said = {
           type,
           engine: own.engines?.[0] ?? type,
-          title: model.title ?? "",
-          description,
           layout,
           palette: tints.palette
         }

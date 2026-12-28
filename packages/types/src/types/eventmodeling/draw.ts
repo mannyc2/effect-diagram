@@ -205,7 +205,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, attempt) => {
       : [[outX, ay], [bx, ay], [bx, inY]]
     s.under.arrow(cards[b]?.part, `from/${keys[a]}`, points)
   })
-  return s.done(describe(model))
+  return s.done()
 }
 
 export const drawable: Diagram.Drawable<EventModeling> = {

@@ -86,7 +86,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, attempt) => {
   })
   const edge = { stroke: "edge", strokeWidth: m.stroke.edge }
   if (tasks.length > 1) s.under.path(undefined, "line", D.poly(line), edge)
-  return s.done(describe(model))
+  return s.done()
 }
 
 export const drawable: Diagram.Drawable<Journey> = {

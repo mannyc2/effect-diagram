@@ -101,20 +101,15 @@ const ringsOf = (scene: Scene.Scene, parts: ReadonlyArray<string>): ReadonlyArra
 const RING = "stroke-width:2;stroke-dasharray:5 3"
 
 /**
- * A scene as an `svg` element: its title, description, defs, canvas and marks, in its viewBox.
+ * What a scene's `svg` element is given: its viewBox, its size, its face and its colours' scheme, and its name.
  * @stability experimental
  */
-export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
-  const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light", defined: new Map() }
-  const live = o.live
-  const { backing, nodes } = Svg.elements(scene)
-  const marks = drawn(h, p, nodes, markedBy(o))
+export const rootOf = (scene: Scene.Scene, o: Options) => {
   const face = Svg.fontStack(Svg.faceOf(scene))
   const width = scene.width * scene.fit.scale
   const height = scene.height * scene.fit.scale
   const scrolls = scene.fit.given !== undefined && width > scene.fit.given + 0.5
   const fill = o.fill === true
-  const title = titleOf(scene, o.label)
   const sizing = fill
     ? `;max-width:${Svg.num(width)}px;${scrolls ? `min-width:${Svg.num(width)}px;` : ""}height:auto;display:block`
     : ""
@@ -125,8 +120,8 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
       attribute: `;color-scheme:${ATTRIBUTE_SCHEME}`,
       light: "",
       dark: ""
-    }[p.scheme]
-  return h.svg.attrs({
+    }[o.scheme ?? "light"]
+  return {
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",
     viewBox: `0 0 ${Svg.num(scene.width)} ${Svg.num(scene.height)}`,
@@ -135,10 +130,23 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     style: `font-family:${face};stroke-linejoin:round;paint-order:stroke${schemeCss}${sizing}${
       o.uncut === true ? ";overflow:visible" : ""
     }`,
-    role: "img",
-    "aria-label": title
-  }).children(
-    h.el("title").children(title),
+    role: "img" as const,
+    "aria-label": titleOf(scene, o.label)
+  }
+}
+
+/**
+ * A scene as an `svg` element: its title, description, defs, canvas and marks, in its viewBox.
+ * @stability experimental
+ */
+export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
+  const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light", defined: new Map() }
+  const live = o.live
+  const { backing, nodes } = Svg.elements(scene)
+  const marks = drawn(h, p, nodes, markedBy(o))
+  const root = rootOf(scene, o)
+  return h.svg.attrs(root).children(
+    h.el("title").children(root["aria-label"]),
     o.desc !== false && scene.description !== "" && h.el("desc").children(Svg.safeText(scene.description)),
     drawn(h, p, backing === undefined ? [] : [backing]),
     live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform: live.transform })

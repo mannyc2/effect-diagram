@@ -23,12 +23,11 @@
  * `wheelBehavior` (`ViewAdapter.wheelBehavior`), every plain wheel the page's; and, for a board given none, a view that
  * reads it as the stage's default, "zoom".
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardView from "@effect-diagram/board/BoardView"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardView from "effect-diagram/BoardView"
-import type * as Scene from "effect-diagram/Scene"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -41,6 +40,7 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 
 const kanban = Kanban.guide.example as Kanban
 type Adapter = Board.ViewAdapter<Kanban>

@@ -4,12 +4,10 @@
  * as it landed, and the link is a flow arrow in a Perfetto trace. A commit made in no span, or in one the tracer made
  * off, is linked to by none, and a sync links to no other document's.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardEventLog from "@effect-diagram/board/EventLog"
+import * as Observe from "@effect-diagram/doc/Observe"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardEventLog from "effect-diagram/Board/EventLog"
-import * as Observe from "effect-diagram/Observe"
-import * as Testing from "effect-diagram/testing/text"
-import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as EventJournal from "effect/eventlog/EventJournal"
@@ -20,7 +18,9 @@ import * as Redacted from "effect/Redacted"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Tracer from "effect/Tracer"
-import { initial } from "../laws/kanbanSync.ts"
+import { measured } from "./fixtures.ts"
+import * as Kanban from "./kanban.ts"
+import { initial } from "./two-boards.ts"
 
 const log = EventLog.layerEventLog.pipe(
   Layer.provide(EventJournal.layerMemory),
@@ -63,7 +63,7 @@ const traceOf = <E>(
       }
     })
     return Effect.gen(function*() {
-      yield* Effect.scoped(effect(spans)).pipe(Effect.provide(Layer.merge(log, Testing.fixedText())))
+      yield* Effect.scoped(effect(spans)).pipe(Effect.provide(Layer.merge(log, measured)))
       return { spans, bundle: (yield* Observe.Captures).bundle() }
     }).pipe(Effect.provide(Observe.layerCapture({ service: "test" })), Effect.withTracer(tracer))
   })

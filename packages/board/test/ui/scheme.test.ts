@@ -20,13 +20,12 @@
  * found it), a view that ships no rule for a dark `data-theme`, and drawings with no scheme of their own, which take
  * the page's.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardView from "@effect-diagram/board/BoardView"
+import { DiagramView, Figure, Responsive } from "@effect-diagram/board/ui"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardView from "effect-diagram/BoardView"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
-import { DiagramView, Figure, Responsive } from "effect-diagram/ui"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -37,6 +36,7 @@ import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 
 const kanban = Kanban.guide.example as Kanban
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics

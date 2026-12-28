@@ -17,10 +17,9 @@
  * `overflow-x` that is neither `visible` nor `clip`. The check is also run on three planted changes, which it must
  * reject: the box as it was (`overflow-x:auto` alone), the box `overflow:auto`, and the plane scrolling up and down.
  */
+import * as TestBoard from "@effect-diagram/board/ui/testing"
+import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
-import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -30,6 +29,7 @@ import type * as Scope from "effect/Scope"
 import * as String from "effect/String"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
+import { Kanban } from "../kanban.ts"
 
 /** Whether a test host's node is text. */
 const isTextNode = /*#__PURE__*/ Data.taggedEnum<TestHost.TestNode>().$is("Text")

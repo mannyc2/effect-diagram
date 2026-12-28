@@ -4,17 +4,15 @@
  * it to the store. A sync that ended let its replica go at once, so the board's close, which appends what is left,
  * found the replica bound to no document and held the entries for a sync that never came: the log had none of them.
  *
- * The kanban of `../laws/kanbanSync.ts`, renamed twice by board a: card a to "Draft the spec, twice", then card d to
+ * The kanban of `two-boards.ts`, renamed twice by board a: card a to "Draft the spec, twice", then card d to
  * "Ship v2". Under the TestClock every time is 0 ms, so the two commits are at counts 1 and 2 on replica a: the log
  * holds a1 then a2, each one `replace` of its card's name, the card named by its id; and a board made later from the
  * same start, on the same journal, replays both and shows both names.
  */
+import * as Board from "@effect-diagram/board/Board"
+import * as BoardEventLog from "@effect-diagram/board/EventLog"
 import * as Ordered from "@effect-diagram/doc/Order"
 import { describe, expect, it } from "@effect/vitest"
-import * as Board from "effect-diagram/Board"
-import * as BoardEventLog from "effect-diagram/Board/EventLog"
-import * as Testing from "effect-diagram/testing/text"
-import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -25,7 +23,9 @@ import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { initial } from "../laws/kanbanSync.ts"
+import { measured } from "./fixtures.ts"
+import * as Kanban from "./kanban.ts"
+import { initial } from "./two-boards.ts"
 
 const DOCUMENT = "kanban"
 
@@ -43,7 +43,7 @@ const logOver = (journal: EventJournal.EventJournal["Service"]) =>
   )
 
 /** A log of its own for each test that provides it: a new journal in memory, with the text measure the boards ask for. */
-const inMemory = Layer.merge(Layer.unwrap(Effect.map(EventJournal.makeMemory, logOver)), Testing.fixedText())
+const inMemory = Layer.merge(Layer.unwrap(Effect.map(EventJournal.makeMemory, logOver)), measured)
 
 const made = (replica: string) => Board.makeRecorded(Kanban.Kanban)(initial, { animate: false, replica })
 
@@ -119,7 +119,7 @@ describe("Board/EventLog, a scope closed straight after an edit", () => {
       yield* Effect.provide(session, logOver(journal))
       expect(yield* Effect.provide(logged, logOver(journal))).toEqual(LOGGED)
       expect(yield* Effect.provide(reopened, logOver(journal))).toEqual(renamed)
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 
   /**
    * The sync alone ended, its board living on: the edits are written as its scope closes, not held for the next sync.
@@ -170,7 +170,7 @@ describe("Board/EventLog, a scope closed straight after an edit", () => {
         yield* Fiber.join(closing)
         expect(yield* logged).toEqual(LOGGED)
       }).pipe(Effect.provide(logOver(slow)))
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 
   /**
    * The plain store never lost them: the board's close appends what its fiber has not. A store that takes a turn for
@@ -189,5 +189,5 @@ describe("Board/EventLog, a scope closed straight after an edit", () => {
         for (const edit of EDITS) yield* a.board.update(edit)
       }).pipe(Effect.scoped, Effect.provideService(Board.Persistence, store))
       expect(appended).toEqual(["a1", "a2"])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }).pipe(Effect.provide(measured)))
 })

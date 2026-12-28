@@ -5,9 +5,9 @@
  * below is worked from that by hand, on the slider's 300 × 100 drawing, whose middle (150, 50) the zoom keys hold
  * still. A play is driven by the `TestClock`. Every check is also run on a planted mutant, which it must reject.
  */
+import type * as Stage from "@effect-diagram/board/Stage"
+import * as Motion from "@effect-diagram/motion/Motion"
 import { describe, expect, it } from "@effect/vitest"
-import * as Motion from "effect-diagram/Motion"
-import type * as Stage from "effect-diagram/Stage"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -16,8 +16,8 @@ import * as Number from "effect/Number"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { sceneAt } from "../drag/slider.ts"
-import { answered, down, key, move, rejects, rewriting, stageOf, up, wheel } from "./kit.ts"
-import { TRACKPAD_PINCH } from "./trackpad.ts"
+import { answered, down, key, move, rejects, rewriting, stageOf, up, wheel } from "../stage/kit.ts"
+import { TRACKPAD_PINCH } from "../stage/trackpad.ts"
 
 /** The inputs' guards. */
 const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<Stage.Input>()

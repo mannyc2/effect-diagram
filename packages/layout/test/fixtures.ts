@@ -1,6 +1,8 @@
-/** The graphs the layout tests place (a fan, a group of three between two), the spacing, and reading a placement. */
-import type * as Layout from "effect-diagram/Layout"
+/** What this package's tests share: small graphs to place, the spacing, reading a placement. */
+import type * as Layout from "@effect-diagram/layout/Layout"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 
 export const SPACING: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
@@ -70,3 +72,15 @@ export const box = (graph: Layout.Graph, placed: Layout.Placed, id: string) => {
   const [x = NaN, y = NaN, width = NaN, height = NaN] = placed.groups.subarray(g * 4, g * 4 + 4)
   return { x, y, width, height }
 }
+
+/** A mark's guards: a test never reads a `_tag`. */
+export const { $is: markIs, $match: matchMark } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
+
+/** A box, its corners maybe round. */
+export const isRect = /*#__PURE__*/ markIs("Rect")
+
+/** Words. */
+export const isText = /*#__PURE__*/ markIs("Text")
+
+/** A line or any shape written as an outline. */
+export const isPath = /*#__PURE__*/ markIs("Path")

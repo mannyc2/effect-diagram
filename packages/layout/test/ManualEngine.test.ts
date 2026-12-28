@@ -29,15 +29,18 @@
  * put that grid right of the pinned nodes besides); on one that sizes the cells by those nodes alone; and on one that
  * moves the drawing to start at zero when anything passes the top or left edge, as the composer does an engine's that
  * honours no `Pin`.
+ *
+ * Last, the smallest graphs, in this engine and the others: no part, one, a loop with odd lines, parts of no size.
  */
+import * as Layout from "@effect-diagram/layout/Layout"
 import { describe, expect, it } from "@effect/vitest"
-import * as Layout from "effect-diagram/Layout"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
-import { at, fan, node, place } from "./layout-graphs.ts"
+import { at, fan, node, place } from "./fixtures.ts"
+import { graph, middles as byName, overlapping, run } from "./smallGraphs.ts"
 
 type Middle = readonly [number, number]
 type ById = Record.ReadonlyRecord<string, Middle>
@@ -210,4 +213,43 @@ describe("the manual engine: pinning one node moves no other", () => {
         expect((yield* pinsMoveNothing(broken)).moved).not.toEqual([])
       }
     }))
+})
+
+describe("the smallest graphs, in every engine", () => {
+  const engines = [Layout.layered, Layout.grid, Layout.tree, Layout.radial, Layout.stress, Layout.rail, Layout.manual]
+  for (const engine of engines) {
+    it.effect(`${engine.name} places nothing as nothing, and a part alone at the start, with a size or without`, () =>
+      Effect.gen(function*() {
+        const seen = (parts: string, size: Middle) => {
+          const small = graph("TB", parts, "", { sizes: { a: size } })
+          return Effect.map(run(engine, small), (placed) => [byName(small, placed), placed.width, placed.height])
+        }
+        expect(yield* seen("", [0, 0])).toEqual([{}, 0, 0])
+        expect(yield* seen("a", [60, 20])).toEqual([{ a: [30, 10] }, 60, 20])
+        expect(yield* seen("a", [0, 0])).toEqual([{ a: [0, 0] }, 0, 0])
+      }))
+
+    it.effect(`${engine.name} lays a loop with odd lines out the same twice, no part over another, every line drawn`, () =>
+      Effect.gen(function*() {
+        // A line each way between a and b, one from c to itself, and d with no size and no line.
+        for (const direction of ["TB", "BT", "LR", "RL"] as const) {
+          const odd = graph(direction, "a b c d", "a>b b>a b>c c>a c>c", { sizes: { c: [40, 50], d: [0, 0] } })
+          const placed = yield* run(engine, odd)
+          expect(yield* run(engine, odd)).toEqual(placed)
+          expect(overlapping(odd, placed)).toEqual([])
+          expect(Array.map(placed.routes, (route) => route.length >= 8)).toEqual([true, true, true, true, true])
+        }
+      }))
+  }
+
+  for (const engine of [Layout.layered, Layout.grid, Layout.tree, Layout.stress, Layout.rail, Layout.manual]) {
+    it.effect(`${engine.name} gives parts of no size a place, though no room is asked for between them`, () =>
+      Effect.gen(function*() {
+        const bare = graph("TB", "a b c", "a>b b>c c>a", { sizes: { a: [0, 0], b: [0, 0], c: [0, 0] } })
+        const { height, routes, width, x, y } = yield* run(engine, bare, { node: 0, rank: 0, edge: 0 })
+        const numbers = Array.flatMap([[width, height], x, y, ...routes], (some) => Array.fromIterable(some))
+        // Not a number is not under a hundred either.
+        expect(Array.filter(numbers, (n) => !(Math.abs(n) < 100))).toEqual([])
+      }))
+  }
 })

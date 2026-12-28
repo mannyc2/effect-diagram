@@ -3,11 +3,10 @@
  * takes layers that build a `Solver.Solver`, never a bare solver or a layer of another service, and its error and
  * requirements are its layers'. Each `@ts-expect-error` fails the types gate if the line it covers compiles.
  */
+import * as Elk from "@effect-diagram/layout/Elk"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Solver from "@effect-diagram/layout/Solver"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
-import * as Elk from "effect-diagram/Elk"
-import * as Layout from "effect-diagram/Layout"
-import * as Solver from "effect-diagram/Solver"
-import * as Text from "effect-diagram/Text"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -31,7 +30,7 @@ describe("Layout's solver layers", () => {
     // @ts-expect-error TS2739 a bare solver is not a route's layer either
     Layout.route([{ when: () => true, layer: rawShape }], Layout.layerBuiltins)
     // @ts-expect-error TS2379 a layer of another service is not a solver
-    Layout.route([], Text.layerBuiltin)
+    Layout.route([], Elk.layerBundled)
     expect(Layout.route([], Layout.layerBuiltins)).toBeDefined()
   })
 

@@ -7,11 +7,11 @@
  * on every side reported exhausted; the solver cache's miss then hit, its batches, and ELK's layout and decode. With no
  * sink, every engine places exactly as it does under one.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
+import * as Elk from "@effect-diagram/layout/Elk"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Solver from "@effect-diagram/layout/Solver"
 import { describe, expect, it } from "@effect/vitest"
-import * as Elk from "effect-diagram/Elk"
-import * as Layout from "effect-diagram/Layout"
-import * as Observe from "effect-diagram/Observe"
-import * as Solver from "effect-diagram/Solver"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -20,7 +20,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Scheduler from "effect/Scheduler"
-import { edge, fan, grouped, node, SPACING } from "./layout-graphs.ts"
+import { edge, fan, grouped, node, SPACING } from "./fixtures.ts"
 
 /** The library's events this file tells apart. */
 const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()

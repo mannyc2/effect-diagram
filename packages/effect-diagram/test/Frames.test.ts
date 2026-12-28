@@ -96,6 +96,109 @@ const planned = (frames: ReadonlyArray<Scene.Scene>, reuse: Layers.Reuse = "movi
 const pastesIn = (s: Scene.Scene) => Array.filter(s.marks, (m) => m.group === PASTES)
 const hrefOf = (m: Scene.Mark | undefined) => (isImage(m) ? m.href : undefined)
 
+/** A layer of one content drawn through `map`, as `wayOf` reads it, and a sprite of that content drawn at `map`. */
+const layerAt = (map: Scene.Matrix): Layers.Layer => ({
+  id: "card",
+  content: Scene.empty(10, 10),
+  key: "card",
+  map,
+  box: { x: 0, y: 0, width: 10, height: 10 },
+  opacity: 1,
+  blend: undefined,
+  first: 0,
+  count: 1
+})
+const spriteAt = (map: Scene.Matrix) => ({
+  address: "sprite",
+  key: "card",
+  map,
+  rect: { x: 0, y: 0, width: 10, height: 10 },
+  last: 0
+})
+const moved = (x: number, y = 0): Scene.Matrix => [1, 0, 0, 1, x, y]
+const scaled = (by: number): Scene.Matrix => [by, 0, 0, by, 0, 0]
+/** A square leaned over by half its height: it is stretched to 1.28 times its size one way, and pressed to 0.78 the other. */
+const leaned = (by: number): Scene.Matrix => [by, 0, by / 2, by, 0, 0]
+
+describe("Frames' layers: the way each is pasted", () => {
+  type Case = [
+    what: string,
+    way: string,
+    at: Scene.Matrix,
+    sprites: ReadonlyArray<Scene.Matrix>,
+    before: Scene.Matrix | undefined,
+    after: Scene.Matrix | undefined,
+    reuse?: Layers.Reuse
+  ]
+  const CASES: ReadonlyArray<Case> = [
+    ["alone, it is not drawn for one frame", "frame", moved(0), [], undefined, undefined],
+    ["it rests with the frame before", "drawn", moved(0), [], moved(0), undefined],
+    ["it rests with the frame after", "drawn", moved(0), [], undefined, moved(0)],
+    ["it moves on in the next frame", "drawn", moved(0), [], undefined, scaled(0.9)],
+    ["it was elsewhere, and is gone next", "frame", moved(0), [], scaled(0.9), undefined],
+    ["exact, it moves on by whole pixels", "drawn", moved(0), [], undefined, moved(3), "exact"],
+    ["exact, it moves on by half a pixel", "frame", moved(0), [], undefined, moved(0.5), "exact"],
+    ["a sprite some whole pixels off", "moved 7,-2", moved(7, -2), [moved(0)], undefined, undefined],
+    ["the same, where it rests, and exact", "moved 7,0", moved(7), [moved(0)], moved(7), moved(7), "exact"],
+    ["a sprite half a pixel off", "mapped 1", moved(0.5), [moved(0)], undefined, undefined],
+    ["the same, where it rests", "drawn", moved(0.5), [moved(0)], moved(0.5), undefined],
+    ["the same, exact", "frame", moved(0.5), [moved(0)], undefined, undefined, "exact"],
+    ["one scaled up by a hair", "mapped 1.05", scaled(1.05), [scaled(1)], undefined, undefined],
+    ["one scaled up by more", "frame", scaled(1.06), [scaled(1)], undefined, undefined],
+    ["one scaled down to 60%", "mapped 0.6", scaled(0.6), [scaled(1)], undefined, undefined],
+    ["one scaled down by more", "drawn", scaled(0.59), [scaled(1)], undefined, scaled(0.5)],
+    [
+      "the nearest in scale of three",
+      "mapped 0.9",
+      scaled(0.72),
+      [scaled(1), scaled(0.8), scaled(0.6)],
+      undefined,
+      undefined
+    ],
+    ["leaned, 62% where it is pressed", "mapped 0.8", leaned(0.8), [scaled(1)], undefined, undefined],
+    ["leaned, 59% where it is pressed", "frame", leaned(0.75), [scaled(1)], undefined, undefined],
+    ["a sprite pressed flat has no way back", "frame", moved(0), [[1, 0, 0, 0, 0, 0]], undefined, undefined]
+  ]
+  it.each(CASES)("%s: %s", (_, expected, at, sprites, before, after, reuse = "moving") => {
+    const way = Layers.wayOf(
+      layerAt(at),
+      Array.map(sprites, spriteAt),
+      before && layerAt(before),
+      after && layerAt(after),
+      reuse
+    )
+    const said = way === undefined
+      ? "frame"
+      : way.way === "drawn"
+      ? "drawn"
+      : way.way === "moved"
+      ? `moved ${way.by.x},${way.by.y}`
+      : `mapped ${Number.round(way.by[0], 3)}`
+    expect(said).toBe(expected)
+  })
+
+  it("draws a layer in each frame that would take more than four 4K frames' pixels as a sprite", () => {
+    /** The card at rest over two frames, its 90 by 70 or so units drawn at `scale` device pixels each. */
+    const drawn = (scale: number) => {
+      const p = Layers.planner({ scale, reuse: "moving", key: write })
+      const now = p.read(card())
+      return p.plan(card(), now, undefined, now)
+    }
+    expect(drawn(1).fresh).toHaveLength(1)
+    const { fresh, scene } = drawn(100)
+    expect(fresh).toEqual([])
+    expect(scene.marks).toEqual(card().marks)
+  })
+
+  it("leaves a scene as it is where its camera is on whole pixels, and moves it there otherwise", () => {
+    const at = (x: number): Scene.Scene => ({ ...card(), camera: [1, 0, 0, 1, x, 0] })
+    const whole = at(-3.5)
+    // Half a unit is a whole pixel at two pixels a unit, and none at one.
+    expect(Layers.snapped(whole, 2)).toBe(whole)
+    expect(Layers.snapped(whole, 1).camera).toEqual([1, 0, 0, 1, -3, 0])
+  })
+})
+
 describe("Frames' layers", () => {
   it("reads a top-level group drawn in one run that holds effects or pictures as a layer", () => {
     const p = Layers.planner({ scale: 1, reuse: "moving", key: write })
@@ -140,6 +243,18 @@ describe("Frames' layers", () => {
     expect(p.read(card({ blend: "multiply" }))).toHaveLength(1)
     // Without it, the photo mixes with the backdrop, which a sprite doesn't hold.
     expect(p.read(card({ loose: true, blend: "multiply" }))).toEqual([])
+  })
+
+  it("leaves out a group with a blend in a group inside it, unless one of the two has effects", () => {
+    const p = Layers.planner({ scale: 1, reuse: "moving", key: write })
+    const shown = card({ loose: true, blend: "multiply" })
+    const nested = (effect: string | undefined): Scene.Scene => ({
+      ...shown,
+      marks: Array.map(shown.marks, (m) => (m.id === "photo" ? { ...m, group: "inner" } : m)),
+      groups: [...(shown.groups ?? []), { id: "inner", parent: "card", ...(effect !== undefined && { effect }) }]
+    })
+    expect(p.read(nested(undefined))).toEqual([])
+    expect(p.read(nested("shadow"))).toHaveLength(1)
   })
 
   it("leaves out a group whose effects cover little of it", () => {

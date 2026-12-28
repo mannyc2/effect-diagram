@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Problem from "effect-diagram/Problem"
+import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -174,6 +175,9 @@ describe("A type of your own", () => {
     if (line === undefined) throw new Error("the type's drawing is missing")
     for (const scene of scenesOf(line)) {
       expect(partsOf(scene)).toEqual(expect.arrayContaining(["stops/check", "hops/check->measure", "stops/paint"]))
+      // A hop is drawn from its stop to the next, 110 further on.
+      const [hop] = Scene.ofPart(scene, "hops/check->measure")
+      expect(hop && Scene.isPath(hop) ? Scene.length(hop.outline) : 0).toBeCloseTo(110)
     }
   })
 })

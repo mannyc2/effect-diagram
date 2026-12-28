@@ -39,7 +39,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
       id: part,
       part,
       role: "edge",
-      outline: Scene.cubicOutline([{ points: [a, y, b, y], closed: false }]),
+      outline: Scene.polyline([{ x: a, y }, { x: b, y }]),
       paint: { stroke: "accent", strokeWidth: 4 }
     })
   }

@@ -1,6 +1,7 @@
 /**
  * What SVG draws of a scene. SVG promises single precision only (SVG 1.1, basic data types): a number past
- * ±3.4028235e38 draws in no viewer one can count on, as NaN and the infinities draw in none.
+ * ±3.4028235e38 draws in no viewer one can count on, as NaN and the infinities draw in none. A path with no segment
+ * draws nothing anywhere, but for a point closed under a round or square cap, which is a dot.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -57,18 +58,32 @@ const drawable = (s: Scene.Scene): Scene.Scene => {
   return { ...s, marks, points, width: edge(s.width, box.x + box.width), height: edge(s.height, box.y + box.height) }
 }
 
-/** A mark left out: `omitted` at each part it draws or shows (the id a pointer token), naming its field. */
-const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
-  const message = `${m.id} is not drawn: its ${outside(m)} is out of SVG's range`
+/** Whether a mark is a path that draws nothing: an outline is a start, then three points a segment, not a line's two ends. */
+const isBlank = (m: Scene.Mark): boolean => {
+  if (!Scene.isPath(m)) return false
+  const dots = (m.paint?.cap ?? "butt") !== "butt"
+  return Array.every(
+    m.outline.contours,
+    ({ closed, points }) => points.length < 8 && !(dots && closed && points.length === 2)
+  )
+}
+
+/** A mark that is not drawn, and why: `omitted` at each part it draws or shows (the id a pointer token). */
+const unseen = (why: (m: Scene.Mark) => string) => (m: Scene.Mark): Array<Problem.Problem> => {
+  const message = `${m.id} is not drawn: its ${why(m)}`
   // pattern-exception: PAT-04 — the id after a part's slash as one pointer token (no Effect form: String.replace takes no replacer function)
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
   const at = (part = "") => part && `/${part.replace(/(?<=\/).*/s, JsonPointer.escapeToken)}`
   return Array.map([m.part, ...m.parts ?? []], (part) => Problem.make("omitted", at(part), message))
 }
 
-/** A scene as SVG draws it, itself where SVG draws all of it, and a problem for each mark left out. */
+const unheld = /*#__PURE__*/ unseen((m) => `${outside(m)} is out of SVG's range`)
+const unmade = /*#__PURE__*/ unseen(() => "outline has no segment; Scene.polyline makes one through points")
+
+/** A scene as SVG draws it, itself where SVG holds all of it, and a problem for each mark left out or with no segment. */
 export const inRange = (s: Scene.Scene): readonly [Scene.Scene, ReadonlyArray<Problem.Problem>] => {
   const lost = Array.filter(s.marks, (m) => outside(m) !== "")
   const whole = lost.length === 0 && holds(s.width) && holds(s.height) && Array.every(Record.values(s.points), held)
-  return [whole ? s : drawable(s), Array.flatMap(lost, unseen)]
+  const problems = [...Array.flatMap(lost, unheld), ...Array.flatMap(Array.filter(s.marks, isBlank), unmade)]
+  return [whole ? s : drawable(s), problems]
 }

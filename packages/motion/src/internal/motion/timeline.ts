@@ -103,7 +103,7 @@ interface Anim extends Window {
   readonly name: string
   readonly id: string
   /** How it is at a share of its window, going on `from` how the ones it cuts have it. */
-  readonly at: (x: number, from: State) => State
+  readonly at: (x: number, from: () => State) => State
   readonly hold: boolean
   /** Its step, by its spot's id. */
   readonly by: string
@@ -294,7 +294,7 @@ const lessened = (fade: number): (act: Act) => ReadonlyArray<Act> =>
         : [{ ...v, entrance: { ...v.entrance, draw: false } }]
     },
     Anim: (a) => (a.hold
-      ? [{ ...a, at: (x: number, from: State) => ({ ...a.at(1, from), opacity: a.at(x, from).opacity }) }]
+      ? [{ ...a, at: (x: number, from: () => State) => ({ ...a.at(1, from), opacity: a.at(x, from).opacity }) }]
       : []),
     Dim: (d) => [d],
     Over: (o) => [{ ...o, at: o.reduced }],
@@ -316,27 +316,34 @@ const cutBy = (later: Anim, a: Anim): ReadonlyArray<KeyframeChannel> => {
   return later.unsaid && !told ? [] : later.cuts
 }
 
+/** Whether an animation leaves its target as it is drawn. */
+const resting = (state: State): boolean => Array.every(KEYFRAME_CHANNELS, (c) => state[c] === REST[c])
+
 /**
  * How each animation that plays or holds at a time, of those in order of start, has its target: less the channels a
  * later one of that target cuts. That one goes on from what it cuts, as it is at that very time, so a frame needs no
- * other frame.
+ * other frame. One that has lost all it wrote is past, so many moves in turn cost what one does.
  */
 const statesAt = (anims: ReadonlyArray<Anim>, time: number): ReadonlyMap<Anim, State> => {
   const states = new Map<Anim, State>()
-  const before = new Map<string, ReadonlyArray<Anim>>()
+  const going = new Map<string, ReadonlyArray<Anim>>()
   for (const b of anims) {
     if (b.start > time || (!b.hold && time >= b.end)) continue
-    const earlier = before.get(b.name) ?? []
-    let from = REST
-    for (const a of earlier) {
+    const on: Array<Anim> = []
+    const lost: Array<State> = []
+    for (const a of going.get(b.name) ?? []) {
       const cut = cutBy(b, a)
-      const was = states.get(a)
-      if (was === undefined || cut.length === 0) continue
-      from = heldIn({ ...REST, ...Struct.pick(was, cut) }, from)
-      states.set(a, { ...was, ...Struct.pick(REST, cut) })
+      const was = states.get(a) ?? REST
+      const now = cut.length === 0 ? was : { ...was, ...Struct.pick(REST, cut) }
+      if (now !== was) {
+        lost.push({ ...REST, ...Struct.pick(was, cut) })
+        states.set(a, now)
+      }
+      if (!resting(now)) on.push(a)
     }
-    before.set(b.name, [...earlier, b])
-    states.set(b, b.at(share(b, time), from))
+    on.push(b)
+    going.set(b.name, on)
+    states.set(b, b.at(share(b, time), () => Array.reduce(lost, REST, (inner, outer) => heldIn(outer, inner))))
   }
   return states
 }

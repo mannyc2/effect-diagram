@@ -2,6 +2,7 @@
  * A transition is a blend of two drawings: what both draw of a change neither mixes, of groups that move, of lines,
  * palettes, pinned poses and names. Before 4.0 each of these differed between the two, or was lost in one of them.
  */
+import * as Curve from "@effect-diagram/morph/Curve"
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -82,6 +83,17 @@ describe("a group that moves and fades", () => {
   it("goes by the weights, in a transition as in a blend", () => {
     for (const frame of Record.values(both(held(0, 1), held(80, 0.5), 0.25))) {
       expect(frame.groups).toEqual([{ id: "g", transform: [1, 0, 0, 1, 20, 0], opacity: 0.875 }])
+    }
+  })
+
+  it("goes on where a curve runs past an end, and is drawn no more than that end draws it", () => {
+    // Half as far again past either end: 120 and -40 px, at the end's own opacity.
+    for (const [share, x, opacity] of [[1.5, 120, 0.5], [-0.5, -40, 1]] as const) {
+      const curve = Curve.custom(() => share)
+      const past = Transition.between(held(0, 1), held(80, 0.5), { duration: 100, curve }).sample(50)
+      for (const frame of [past, Morph.between(held(0, 1), held(80, 0.5), share)]) {
+        expect(frame.groups).toEqual([{ id: "g", transform: [1, 0, 0, 1, x, 0], opacity }])
+      }
     }
   })
 

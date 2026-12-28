@@ -80,7 +80,8 @@ const fadedPaint = (
 }
 
 /** The weights of `states` at a frame, a curve past its end taking none under 0. */
-const heldBy = (states: ReadonlyArray<number>, { ws }: Frame) => Array.map(states, (i) => Math.max(0, ws[i] ?? 0))
+export const heldBy = (states: ReadonlyArray<number>, { ws }: Pick<Frame, "ws">): ReadonlyArray<number> =>
+  Array.map(states, (i) => Math.max(0, ws[i] ?? 0))
 
 /** The options a key's marks are read by; every other is read by the frame. */
 export interface Shaping {

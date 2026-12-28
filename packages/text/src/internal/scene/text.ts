@@ -100,6 +100,9 @@ const widthOf = (family: Text.Table, text: string, { size, style = "normal", wei
 
 /** A character, with what shapes it: marks, a joiner, a selector, a skin's tone. */
 const CLUSTER = /.[\p{M}\p{Default_Ignorable_Code_Point}\u{1f3fb}-\u{1f3ff}]*/gsu
+const GOES_ON = /^[\p{M}\p{Default_Ignorable_Code_Point}\u{1f3fb}-\u{1f3ff}]/u
+/** A text that ends in the first of the two letters a flag is made of. */
+const HALF_A_FLAG = /(?<!\p{RI})(?:\p{RI}{2})*\p{RI}$/u
 const EMOJI = /^(?:\p{Emoji_Presentation}|\p{Emoji}\u{fe0f})/u
 
 /** Whether a family has a glyph for all of a text with no emoji in it, the first of which past Latin-1 is U+203C. */
@@ -281,7 +284,8 @@ const PARAGRAPH = /*#__PURE__*/ ends(
   `(?<=[?–—…])(?=[^ ${CLOSES}—-])|(?<=[^ ${OPENS}—])(?=—)`,
   "(?<=[!\"#%&)*+,.:;=>\\\\\\]|}~-])(?=[(<\\[{])"
 )
-const SPACE = /(?<=\s)(?=\S)/u
+/** Where a word starts: after a space, and never after a no-break one. */
+const SPACE = /(?<=[^\S\u00a0\u202f\ufeff])(?=[\S\u00a0\u202f\ufeff])/u
 /**
  * Where a word too wide for its line breaks first: before a full stop or an opening bracket (`network` `.ts`,
  * `RejectPromise` `(reason)`), or before a capital after a small letter (`Ordered` `Collection`).
@@ -338,18 +342,29 @@ const lastFit = (lo: number, hi: number, ok: (n: number) => boolean): number | u
   return best
 }
 
-/** An offset that parts no surrogate pair. */
-const whole = (text: string, at: number): number => (/[\udc00-\udfff]/.test(text.charAt(at)) ? at - 1 : at)
+/** Whether an offset is inside a character: a letter and its marks, an emoji of several code points, a flag's two letters. */
+const inside = (text: string, at: number): boolean => {
+  const next = text.slice(at, at + 2)
+  return /^[\udc00-\udfff]/.test(next) || GOES_ON.test(next) || text.charAt(at - 1) === "\u200d" ||
+    (/^\p{RI}/u.test(next) && HALF_A_FLAG.test(text.slice(0, at)))
+}
+
+/** The offset a character after one (1), or before it (-1). */
+const step = (text: string, at: number, way: 1 | -1): number => {
+  let to = at + way
+  while (to > 0 && to < text.length && inside(text, to)) to += way
+  return to
+}
+
+/** An offset that parts no character: itself, or the last before it. */
+const whole = (text: string, at: number): number =>
+  at > 0 && at < text.length && inside(text, at) ? step(text, at, -1) : at
 
 /** A word's first line at `max`, none when it is not to be cut. */
 type Cut = (c: Copy, from: number, to: number, max: number) => Line | undefined
 
-/** The offset three characters after one, or before it: an emoji is one, though its surrogate pair is two units. */
-const three = (text: string, at: number, way: 1 | -1): number => {
-  let to = at
-  for (let i = 0; i < 3; i++) to += (text.codePointAt(way > 0 ? to : to - 2) ?? 0) > 0xffff ? 2 * way : way
-  return to
-}
+/** The offset three characters after one, or before it. */
+const three = (text: string, at: number, way: 1 | -1): number => step(text, step(text, step(text, at, way), way), way)
 
 /**
  * A label's: cut at the last natural boundary that fits, else after as many characters as fit, with a hyphen where the
@@ -371,10 +386,11 @@ const hyphenated: Cut = (c, from, to, max) => {
   return at === undefined ? undefined : { from, to: whole(c.text, at), tail: hyphen }
 }
 
-/** A paragraph's: after as many characters as fit. */
+/** A paragraph's: after as many characters as fit, one at least. */
 const anywhere: Cut = (c, from, to, max) => {
   const at = lastFit(from + 1, to - 1, (n) => c.along(from, whole(c.text, n)) <= max + SLACK)
-  return at === undefined ? undefined : { from, to: whole(c.text, at), tail: "" }
+  const end = Math.max(whole(c.text, at ?? from), step(c.text, from, 1))
+  return end < to ? { from, to: end, tail: "" } : undefined
 }
 
 /** Lines filled in turn at `max`, little more than `most` of them; a word too wide is cut, else has a line to itself. */
@@ -388,7 +404,8 @@ const filled = (c: Copy, words: ReadonlyArray<Word>, max: number, cut: Cut, most
     let start = word.from
     let w = word.w
     if (from >= 0 && x + w > max + SLACK) {
-      lines.push({ from, to, tail: "" })
+      // The spaces a text starts with are no line of their own.
+      if (to > from) lines.push({ from, to, tail: "" })
       from = -1
       x = 0
     }

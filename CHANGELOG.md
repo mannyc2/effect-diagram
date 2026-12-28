@@ -238,6 +238,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - Chinese and Japanese lines break between characters and after an ideographic space, and no longer with a hyphen in the
   middle of a sentence. The room a chart or a narrow graph makes for a label still counts a sentence as one word.
 - A word of many thousand letters took time by the square of its length.
+- A word too long for its line is no longer cut inside a letter with its accents, an emoji of several code points or a
+  flag.
 - The command takes a model that is alone in its JSON file for the type that has its keys, and says that type's faults.
   Most were taken for an `info` diagram, because a key that a type does not know is only a warning.
 - A drag's link in a trace is `ed.link: "drag.pointer"`, as other links are named, for `drag.link: "pointer"`.

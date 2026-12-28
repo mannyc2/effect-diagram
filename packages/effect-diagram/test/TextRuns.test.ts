@@ -99,6 +99,36 @@ describe("where a line ends", () => {
     expect(linesOf(three + three, 45)).toEqual([`${three}-`, three])
   })
 
+  it("cuts no character in two that is several code points: a letter and its marks, an emoji, a flag", () => {
+    const family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}"
+    const accented = "e\u{301}"
+    const french = "\u{1f1eb}\u{1f1f7}"
+    const german = "\u{1f1e9}\u{1f1ea}"
+    // Beside them a thumb with a skin's tone, and a heart told to be an emoji.
+    for (const one of [family, accented, french, "\u{1f44d}\u{1f3fd}", "\u{2764}\u{fe0f}"]) {
+      // A paragraph's line has one at least, however narrow.
+      expect(linesOf(one + one, 1, { wrap: "fill" })).toEqual([one, one])
+      // A label's has three on either side: six are cut in the middle where three and a hyphen fit, and five never.
+      const three = String.repeat(one, 3)
+      const { width } = measure({ text: `${three}-`, font })
+      expect(linesOf(three + three, width)).toEqual([`${three}-`, three])
+      expect(linesOf(String.repeat(one, 5), width)).toEqual([String.repeat(one, 5)])
+    }
+    expect(linesOf(french + german + french, 1, { wrap: "fill" })).toEqual([french, german, french])
+    // At 80 px, seven letters and a hyphen would fit; three stay on the second line.
+    expect(linesOf(`aaaaa${accented}bc`, 75)).toEqual(["aaaaa-", `${accented}bc`])
+  })
+
+  it("puts one character on each line of a paragraph that is narrower than any", () => {
+    expect(linesOf("ab c", 0, { wrap: "fill" })).toEqual(["a", "b", "c"])
+  })
+
+  it("makes no line of the spaces a paragraph starts with, and keeps them where a word fits beside them", () => {
+    // Two spaces are 10 px, and four letters 40.
+    expect(linesOf("  abcd", 45, { wrap: "fill" })).toEqual(["abcd"])
+    expect(linesOf("  abcd", 50, { wrap: "fill" })).toEqual(["  abcd"])
+  })
+
   it("cuts a label of half-width katakana between any two, with no hyphen, and keeps a Korean word whole", () => {
     // ﾊﾝｶｸｶﾀｶﾅﾃｽﾄ: eleven letters of 10 px, four a line.
     expect(linesOf("ﾊﾝｶｸｶﾀｶﾅﾃｽﾄ", 45)).toEqual(["ﾊﾝｶｸ", "ｶﾀｶﾅ", "ﾃｽﾄ"])
@@ -174,6 +204,9 @@ describe("what is left out", () => {
     const pieces = measure({ text: "a well-known b", font, maxWidth: 20, keep: "pieces" })
     // The widest piece, well- or known, is 50: a line of 50 has no room for a word beside either.
     expect(pieces).toMatchObject({ lines: ["a", "well-", "known", "b"], width: 50 })
+    // Two words with a no-break space between them are one: seven characters of 10 px.
+    expect(measure({ text: "a one\u{a0}two", font, maxWidth: 45, keep: "words" }))
+      .toMatchObject({ lines: ["a", "one\u{a0}two"], width: 70 })
     // Neither is wider than the room: it changes nothing.
     expect(linesOf("aa bb cc", 45, { keep: "words" })).toEqual(linesOf("aa bb cc", 45))
   })

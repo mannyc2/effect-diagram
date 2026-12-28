@@ -5,6 +5,7 @@
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import { around, boxesAround, fixEnd, growGraph, outward, reroute } from "./detour.ts"
@@ -66,58 +67,89 @@ const keepsFrame = (k: K): boolean =>
   k.engine.capabilities?.honours.has("Pin") === true ||
   (k.engine.honors.includes("Pin") && Array.some(k.graph.rules, (r) => P.isPin(r) && k.known(r.part)))
 
-const assemble = (k: K, kept: boolean): Out => {
-  const { graph } = k
-  const out = makeOut(graph)
-  const place = (l: Level, ox: number, oy: number) => {
-    const p = l.placed
-    const [dx, dy] = l.id === "" && kept ? [0, 0] : [ox - l.minX, oy - l.minY]
-    for (const r of new Set(Array.map(p.unmet, (r) => k.origOf.get(r) ?? r))) {
-      if (out.said.has(r)) continue
-      out.said.add(r)
-      const why = unmetAs(k, l, r)
-      if (why === undefined) out.unmet.push(r)
-      else k.problems.push(why)
-    }
-    // What the level's engine, or the solver in its stead, says of its own accord: once, though two levels say it.
-    for (const q of p.problems ?? []) {
-      if (!Array.some(k.problems, (o) => o.code === q.code && o.at === q.at)) k.problems.push(q)
-    }
-    Array.forEach(l.graph.nodes, (node, i) => {
-      const cx = P.v(p.x, i) + dx
-      const cy = P.v(p.y, i) + dy
-      if (i < l.own) {
-        const ni = k.nodeIx.get(node.id) ?? 0
-        out.X[ni] = cx
-        out.Y[ni] = cy
-        return
-      }
-      const gi = k.groupIx.get(node.id) ?? 0
-      const b = graph.groups[gi]
-      const inner = k.levels.get(node.id)
-      if (b === undefined || inner === undefined) return
-      const x = cx - node.width / 2
-      const y = cy - node.height / 2
-      out.G.set([x, y, node.width, node.height], gi * 4)
-      place(inner, x + b.padding, y + inset(b))
+/** A level, and how far its own placement moves to where it lies in the drawing. */
+interface Laid {
+  readonly level: Level
+  readonly dx: number
+  readonly dy: number
+}
+
+/** The box a level's node takes in the drawing. */
+const boxAt = ({ dx, dy, level: { graph, placed } }: Laid, i: number): Scene.Box => {
+  const { height = 0, width = 0 } = graph.nodes[i] ?? {}
+  return { x: P.v(placed.x, i) + dx - width / 2, y: P.v(placed.y, i) + dy - height / 2, width, height }
+}
+
+/** Where each level lies: the root first, and each before those in its groups' boxes. */
+const levelsAt = (k: K, kept: boolean): ReadonlyArray<Laid> => {
+  const from = (level: Level | undefined, ox: number, oy: number): ReadonlyArray<Laid> => {
+    if (level === undefined) return []
+    const fixed = level.id === "" && kept
+    const laid = { level, dx: fixed ? 0 : ox - level.minX, dy: fixed ? 0 : oy - level.minY }
+    const inner = Array.flatMap(Array.drop(level.graph.nodes, level.own), ({ id }, j) => {
+      const b = k.graph.groups[k.groupIx.get(id) ?? 0]
+      const { x, y } = boxAt(laid, level.own + j)
+      return b === undefined ? [] : from(k.levels.get(id), x + b.padding, y + inset(b))
     })
-    const own = metaOf(l.engine).ownsRoutes
-    Array.forEach(l.edges, (i, j) => {
-      const r = p.routes[j]
-      if (r === undefined) return
-      const moved = own ? r : new Float64Array(r)
-      P.moveFlat(moved, dx, dy)
-      out.routes[i] = moved
-      const lx = p.labels?.[j * 2] ?? NaN
-      const ly = p.labels?.[j * 2 + 1] ?? NaN
-      if (Number.isFinite(lx + ly)) out.labels.set([lx + dx, ly + dy], i * 2)
-    })
-    if (!k.recursive && p.groups.length === graph.groups.length * 4) {
-      for (let i = 0; i < p.groups.length; i++) out.G[i] = P.v(p.groups, i) + (i % 4 === 0 ? dx : i % 4 === 1 ? dy : 0)
-    }
+    return [laid, ...inner]
   }
-  const root = k.levels.get("")
-  if (root !== undefined) place(root, 0, 0)
+  return from(k.levels.get(""), 0, 0)
+}
+
+/** Says each rule a level did not meet, or why, and what its engine, or the solver in its stead, says of its own accord. */
+const saySkipped = (k: K, level: Level, out: Out): void => {
+  for (const r of new Set(Array.map(level.placed.unmet, (r) => k.origOf.get(r) ?? r))) {
+    if (out.said.has(r)) continue
+    out.said.add(r)
+    const why = unmetAs(k, level, r)
+    if (why === undefined) out.unmet.push(r)
+    else k.problems.push(why)
+  }
+  // Once, though two levels say it.
+  for (const q of level.placed.problems ?? []) {
+    if (!Array.some(k.problems, (o) => o.code === q.code && o.at === q.at)) k.problems.push(q)
+  }
+}
+
+const placeNodes = (k: K, laid: Laid, out: Out): void => {
+  const { dx, dy, level: { graph, own, placed } } = laid
+  Array.forEach(graph.nodes, (node, i) => {
+    if (i < own) {
+      const ni = k.nodeIx.get(node.id) ?? 0
+      out.X[ni] = P.v(placed.x, i) + dx
+      out.Y[ni] = P.v(placed.y, i) + dy
+      return
+    }
+    const { height, width, x, y } = boxAt(laid, i)
+    if (k.levels.has(node.id)) out.G.set([x, y, width, height], (k.groupIx.get(node.id) ?? 0) * 4)
+  })
+  if (k.recursive || placed.groups.length !== k.graph.groups.length * 4) return
+  for (let i = 0; i < placed.groups.length; i++) {
+    out.G[i] = P.v(placed.groups, i) + (i % 4 === 0 ? dx : i % 4 === 1 ? dy : 0)
+  }
+}
+
+const placeLines = ({ dx, dy, level: { edges, engine, placed } }: Laid, out: Out): void => {
+  const own = metaOf(engine).ownsRoutes
+  Array.forEach(edges, (i, j) => {
+    const r = placed.routes[j]
+    if (r === undefined) return
+    const moved = own ? r : new Float64Array(r)
+    P.moveFlat(moved, dx, dy)
+    out.routes[i] = moved
+    const lx = placed.labels?.[j * 2] ?? NaN
+    const ly = placed.labels?.[j * 2 + 1] ?? NaN
+    if (Number.isFinite(lx + ly)) out.labels.set([lx + dx, ly + dy], i * 2)
+  })
+}
+
+const assemble = (k: K, kept: boolean): Out => {
+  const out = makeOut(k.graph)
+  for (const laid of levelsAt(k, kept)) {
+    saySkipped(k, laid.level, out)
+    placeNodes(k, laid, out)
+    placeLines(laid, out)
+  }
   return out
 }
 

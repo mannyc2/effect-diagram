@@ -67,6 +67,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `effect-diagram/testing/text`: the text measures alone (`fixedText`, `TestTextMetrics`), for a test that needs no more
   of `effect-diagram/testing`.
 - `kit/Sectioned`, `kit/Tree`'s `engines` and `spec`, `Layout.rounded`, `Svg.elements`, `Morph.poses`.
+- `EngineMeta.moves`: a layout engine that a type of your own lists says how its parts are moved by hand, `"free"`,
+  `"ranks"` or `"sequence"`. Parts could be put anywhere only under an engine named `manual`.
 - `Patch.fromLines` turns edits in the line form into a patch: `ship "Ship"` puts a part in, `-ship` takes one away. Only
   an agent could apply such an edit.
 - `Data.partialJson` reads a JSON object while it streams in, and says how much of it is still open.

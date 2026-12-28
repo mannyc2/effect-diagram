@@ -26,16 +26,16 @@ interface Watch {
   round: number
 }
 
-/** Each pair's wanted distance and weight, the start, and the axes pins hold; and the sink the run says its rounds to. */
-const setup = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink | undefined) => {
-  const n = graph.nodes.length
-  const index = P.indexOf(graph)
-  const size = P.sizes(graph, index)
-  const ext = Float64Array.from({ length: n }, (_, i) => Math.max(P.v(size.w, i), P.v(size.h, i)))
-  const unit = ext.reduce((s, e) => s + e, 0) / n + spacing.rank
-  const near = P.adjOf(graph, index)
+/** The parts along one axis: where each is, whether a pin holds it there, and its size. */
+interface Axis {
+  readonly at: Float64Array
+  readonly fixed: Uint8Array
+  readonly size: Float64Array
+}
+
+/** How many lines each pair is apart (`D`, -1 where none lead from one to the other), and the most (`far`). */
+const linesApart = (near: ReturnType<typeof P.adjOf>, n: number) => {
   const D = new Float64Array(n * n).fill(-1)
-  const W = new Float64Array(n * n)
   let far = 1
   for (let s = 0; s < n; s++) {
     D[s * n + s] = 0
@@ -50,17 +50,30 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink 
       }
     }
   }
+  return { D, far }
+}
+
+/** Each pair's wanted distance and weight: `unit` px for each line between them, or as near as a rule says. */
+const wanted = (
+  graph: Layout.Graph,
+  index: ReadonlyMap<string, number>,
+  ext: Float64Array,
+  unit: number,
+  gap: number
+) => {
+  const n = graph.nodes.length
+  const { D, far } = linesApart(P.adjOf(graph, index), n)
+  const W = new Float64Array(n * n)
   for (let k = 0; k < n * n; k++) {
     const d = (P.v(D, k) < 0 ? far + 1 : P.v(D, k)) * unit
     D[k] = d
     W[k] = d > 0 ? 1 / (d * d) : 0
   }
-  for (const r of graph.rules) {
-    if (!P.isNear(r)) continue
+  for (const r of Array.filter(graph.rules, P.isNear)) {
     const t = P.members(r.targets, index)
     for (const i of t) {
       for (const j of t) {
-        const d = Math.min(P.v(D, i * n + j), (P.v(ext, i) + P.v(ext, j)) / 2 + (r.gap ?? spacing.node))
+        const d = Math.min(P.v(D, i * n + j), (P.v(ext, i) + P.v(ext, j)) / 2 + (r.gap ?? gap))
         if (i !== j) {
           D[i * n + j] = d
           W[i * n + j] = 4 / (d * d)
@@ -68,31 +81,49 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink 
       }
     }
   }
-  const x = new Float64Array(n)
-  const y = new Float64Array(n)
-  const fx = new Uint8Array(n)
-  const fy = new Uint8Array(n)
-  Array.forEach(P.ordered(graph, index), (i, k) => {
-    const r = unit * Math.sqrt(k) * 0.6
-    x[i] = Math.cos(k * GOLDEN) * r
-    y[i] = Math.sin(k * GOLDEN) * r
-  })
+  return { D, W }
+}
+
+/** Each pair's wanted distance and weight, the start, and the axes pins hold; and the sink the run says its rounds to. */
+const setup = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink | undefined) => {
+  const n = graph.nodes.length
+  const index = P.indexOf(graph)
+  const size = P.sizes(graph, index)
+  const ext = Float64Array.from({ length: n }, (_, i) => Math.max(P.v(size.w, i), P.v(size.h, i)))
+  const unit = ext.reduce((s, e) => s + e, 0) / n + spacing.rank
+  const order = P.ordered(graph, index)
   const pins = P.pinsOf(graph)
-  Array.forEach(graph.nodes, (node, i) => {
-    const pin = pins.get(node.id)
-    if (pin?.x !== undefined) {
-      x[i] = pin.x
-      fx[i] = 1
-    }
-    if (pin?.y !== undefined) {
-      y[i] = pin.y
-      fy[i] = 1
-    }
-  })
+  /** The parts on a spiral, but for those a pin holds. */
+  const axis = (key: "x" | "y", turn: (angle: number) => number, size: Float64Array): Axis => {
+    const at = new Float64Array(n)
+    const fixed = new Uint8Array(n)
+    Array.forEach(order, (i, k) => {
+      at[i] = turn(k * GOLDEN) * (unit * Math.sqrt(k) * 0.6)
+    })
+    Array.forEach(graph.nodes, ({ id }, i) => {
+      const pin = pins.get(id)?.[key]
+      if (pin === undefined) return
+      at[i] = pin
+      fixed[i] = 1
+    })
+    return { at, fixed, size }
+  }
   const watch: Watch | undefined = Observe.taking(sink, Observe.SOLVER) === undefined
     ? undefined
     : { seen: new Float64Array(n * 2), round: 0 }
-  return { n, index, size, D, W, x, y, fx, fy, rounds: 0, last: Infinity, unit, sink, watch }
+  return {
+    n,
+    index,
+    size,
+    ...wanted(graph, index, ext, unit, spacing.node),
+    x: axis("x", Math.cos, size.w),
+    y: axis("y", Math.sin, size.h),
+    rounds: 0,
+    last: Infinity,
+    unit,
+    sink,
+    watch
+  }
 }
 type State = ReturnType<typeof setup>
 type Seeds = { readonly x: Float64Array; readonly y: Float64Array; readonly all: boolean }
@@ -135,70 +166,81 @@ const recall = (graph: Layout.Graph, s: State): Seeds | undefined => {
 }
 
 const seed = (s: State, seeds: Seeds): void => {
-  for (let i = 0; i < s.n; i++) {
-    if (s.fx[i] === 0) s.x[i] = P.v(seeds.x, i)
-    if (s.fy[i] === 0) s.y[i] = P.v(seeds.y, i)
+  for (const key of ["x", "y"] as const) {
+    const { at, fixed } = s[key]
+    for (let i = 0; i < s.n; i++) if (fixed[i] === 0) at[i] = P.v(seeds[key], i)
   }
   s.rounds = 0
   s.last = Infinity
 }
 
 const held = (s: State, seeds: Seeds): boolean =>
-  Array.every([[s.x, seeds.x], [s.y, seeds.y]], ([p, q]) => {
+  Array.every(["x", "y"] as const, (key) => {
     let lo = Infinity
     let hi = -Infinity
     for (let i = 0; i < s.n; i++) {
-      const d = (p?.[i] ?? 0) - (q?.[i] ?? 0)
+      const d = P.v(s[key].at, i) - P.v(seeds[key], i)
       lo = Math.min(lo, d)
       hi = Math.max(hi, d)
     }
     return hi - lo <= 1e-6
   })
 
+/** Puts the parts `t` on one line: their starts (`side` -0.5), centres (0) or ends (0.5), at a pinned one or their mean. */
+const align = ({ at, fixed, size }: Axis, t: ReadonlyArray<number>, side: number): void => {
+  if (t.length === 0) return
+  const off = (i: number) => side * P.v(size, i)
+  const to = Option.match(Array.findFirst(t, (i) => fixed[i] === 1), {
+    onNone: () => Array.reduce(t, 0, (sum, i) => sum + P.v(at, i) + off(i)) / t.length,
+    onSome: (pin) => P.v(at, pin) + off(pin)
+  })
+  for (const i of t) if (fixed[i] === 0) at[i] = to - off(i)
+}
+
+/** Spaces the parts evenly from the first of them to the last. */
+const distribute = ({ at, fixed }: Axis, parts: ReadonlyArray<number>): void => {
+  const t = [...parts].sort((a, b) => P.v(at, a) - P.v(at, b))
+  if (t.length === 0) return
+  const lo = P.v(at, P.v(t, 0))
+  const hi = P.v(at, P.v(t, t.length - 1))
+  const k = Math.max(1, t.length - 1)
+  Array.forEach(t, (i, place) => fixed[i] === 0 && (at[i] = lo + ((hi - lo) * place) / k))
+}
+
+/** Moves two parts apart by `by` in all, `a` down and `b` up the axis: each half, or one all of it when a pin holds the other. */
+const spread = ({ at, fixed }: Axis, a: number, b: number, by: number): void => {
+  const ma = 1 - P.v(fixed, a)
+  const mb = 1 - P.v(fixed, b)
+  if (ma + mb === 0) return
+  // Both read before either moves: a Gap from a part to itself moves it once, by the later share.
+  const pa = P.v(at, a) - (by * ma) / (ma + mb)
+  const pb = P.v(at, b) + (by * mb) / (ma + mb)
+  at[a] = pa
+  at[b] = pb
+}
+
 /** Align, Distribute and Gap, projected: parts moved to meet them, pinned axes kept. */
 const project = (s: State, rules: ReadonlyArray<Layout.Rule>): void => {
-  const axis = (a: "x" | "y") => (a === "x" ? [s.x, s.fx, s.size.w] as const : [s.y, s.fy, s.size.h] as const)
   for (const r of rules) {
     if (P.isAlign(r)) {
-      const [p, fixed, ext] = axis(r.axis)
-      const t = P.members(r.targets, s.index)
-      const sign = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
-      if (t.length === 0) continue
-      const off = (i: number) => sign * P.v(ext, i)
-      const to = Option.match(Array.findFirst(t, (i) => fixed[i] === 1), {
-        onNone: () => Array.reduce(t, 0, (sum, i) => sum + P.v(p, i) + off(i)) / t.length,
-        onSome: (pin) => P.v(p, pin) + off(pin)
-      })
-      for (const i of t) if (fixed[i] === 0) p[i] = to - off(i)
-    } else if (P.isDistribute(r)) {
-      const [p, fixed] = axis(r.axis)
-      const t = P.members(r.targets, s.index).sort((a, b) => P.v(p, a) - P.v(p, b))
-      if (t.length === 0) continue
-      const lo = P.v(p, P.v(t, 0))
-      const hi = P.v(p, P.v(t, t.length - 1))
-      const k = Math.max(1, t.length - 1)
-      Array.forEach(t, (i, at) => fixed[i] === 0 && (p[i] = lo + ((hi - lo) * at) / k))
-    } else if (P.isGap(r)) {
-      const [p, fixed] = axis(r.axis)
+      align(s[r.axis], P.members(r.targets, s.index), r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0)
+    } else if (P.isDistribute(r)) distribute(s[r.axis], P.members(r.targets, s.index))
+    else if (P.isGap(r)) {
       const a = s.index.get(r.from)
       const b = s.index.get(r.to)
       if (a === undefined || b === undefined) continue
-      const short = r.min - (P.v(p, b) - P.v(p, a))
-      const ma = 1 - P.v(fixed, a)
-      const mb = 1 - P.v(fixed, b)
-      if (short <= 0 || ma + mb === 0) continue
-      // Both read before either moves: a Gap from a part to itself moves it once, by the later share.
-      const pa = P.v(p, a) - (short * ma) / (ma + mb)
-      const pb = P.v(p, b) + (short * mb) / (ma + mb)
-      p[a] = pa
-      p[b] = pb
+      const { at } = s[r.axis]
+      const short = r.min - (P.v(at, b) - P.v(at, a))
+      if (short > 0) spread(s[r.axis], a, b, short)
     }
   }
 }
 
 /** One round: each part to the weighted average of where its pairs want it. The most any part moved, and the stress. */
 const round = (s: State, rules: ReadonlyArray<Layout.Rule>): readonly [number, number] => {
-  const { D, W, fx, fy, n, x, y } = s
+  const { D, W, n } = s
+  const { at: x, fixed: fx } = s.x
+  const { at: y, fixed: fy } = s.y
   let moved = 0
   let stress = 0
   for (let i = 0; i < n; i++) {
@@ -244,8 +286,9 @@ const round = (s: State, rules: ReadonlyArray<Layout.Rule>): readonly [number, n
 const tellRound = (sink: Observe.Sink, s: State, watch: Watch, value: number): void => {
   let moved = 0
   for (let i = 0; i < s.n; i++) {
-    const far = Math.max(Math.abs(P.v(s.x, i) - P.v(watch.seen, i)), Math.abs(P.v(s.y, i) - P.v(watch.seen, s.n + i)))
-    if (far > STILL) moved++
+    const dx = P.v(s.x.at, i) - P.v(watch.seen, i)
+    const dy = P.v(s.y.at, i) - P.v(watch.seen, s.n + i)
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > STILL) moved++
   }
   sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "stress", round: watch.round++, value, moved })
 }
@@ -255,9 +298,9 @@ const tellRound = (sink: Observe.Sink, s: State, watch: Watch, value: number): v
  * pass until none do; each pass said to a sink that takes `SOLVER` with the pairs it pushed apart.
  */
 const separate = (s: State, gap: number): void => {
-  const { fx, fy, n, sink, size, x, y } = s
+  const { n, sink, x, y } = s
   const order = P.indices(n)
-  const left = (i: number) => P.v(x, i) - P.v(size.w, i) / 2
+  const left = (i: number) => P.v(x.at, i) - P.v(x.size, i) / 2
   for (let pass = 0, pushed = 1; pass < PASSES && pushed > 0; pass++) {
     pushed = 0
     order.sort((a, b) => left(a) - left(b))
@@ -265,23 +308,17 @@ const separate = (s: State, gap: number): void => {
       const i = P.v(order, a)
       for (let b = a + 1; b < n; b++) {
         const j = P.v(order, b)
-        if (left(j) >= left(i) + P.v(size.w, i) + gap) break
-        const dx = P.v(x, j) - P.v(x, i)
-        const dy = P.v(y, j) - P.v(y, i)
-        const ox = (P.v(size.w, i) + P.v(size.w, j)) / 2 + gap - Math.abs(dx)
-        const oy = (P.v(size.h, i) + P.v(size.h, j)) / 2 + gap - Math.abs(dy)
-        const freeX = fx[i] === 0 || fx[j] === 0
-        const freeY = fy[i] === 0 || fy[j] === 0
+        if (left(j) >= left(i) + P.v(x.size, i) + gap) break
+        const dx = P.v(x.at, j) - P.v(x.at, i)
+        const dy = P.v(y.at, j) - P.v(y.at, i)
+        const ox = (P.v(x.size, i) + P.v(x.size, j)) / 2 + gap - Math.abs(dx)
+        const oy = (P.v(y.size, i) + P.v(y.size, j)) / 2 + gap - Math.abs(dy)
+        const freeX = x.fixed[i] === 0 || x.fixed[j] === 0
+        const freeY = y.fixed[i] === 0 || y.fixed[j] === 0
         if (ox <= 0.5 || oy <= 0.5 || (!freeX && !freeY)) continue
         pushed++
-        const [p, fixed, o, d] = (ox < oy && freeX) || !freeY ? [x, fx, ox + 1, dx] : [y, fy, oy + 1, dy]
-        const mi = 1 - P.v(fixed, i)
-        const mj = 1 - P.v(fixed, j)
-        const sign = d > 0 || (d === 0 && i < j) ? 1 : -1
-        const pi = P.v(p, i) - (sign * o * mi) / (mi + mj)
-        const pj = P.v(p, j) + (sign * o * mj) / (mi + mj)
-        p[i] = pi
-        p[j] = pj
+        const [axis, over, d] = (ox < oy && freeX) || !freeY ? [x, ox, dx] : [y, oy, dy]
+        spread(axis, i, j, d > 0 || (d === 0 && i < j) ? over + 1 : -(over + 1))
       }
     }
     Observe.taking(sink, Observe.SOLVER)
@@ -292,9 +329,9 @@ const separate = (s: State, gap: number): void => {
 const finish = (graph: Layout.Graph, s: State, spacing: Layout.Spacing): Layout.Placed => {
   separate(s, spacing.node / 2)
   project(s, graph.rules)
-  if (!s.fx.includes(1)) P.shiftToOrigin(s.x, s.size.w)
-  if (!s.fy.includes(1)) P.shiftToOrigin(s.y, s.size.h)
-  return P.finishPlaced(graph, s.index, s.x, s.y, s.size)
+  if (!s.x.fixed.includes(1)) P.shiftToOrigin(s.x.at, s.x.size)
+  if (!s.y.fixed.includes(1)) P.shiftToOrigin(s.y.at, s.y.size)
+  return P.finishPlaced(graph, s.index, s.x.at, s.y.at, s.size)
 }
 
 /** A run's state: its graph and spacing, the rounds' own state, and the seeds it starts again from when it must. */
@@ -313,8 +350,8 @@ const advance = (
   if (graph.nodes.length === 0) return { units: 0, done: P.empty(graph) }
   const { sink, watch } = s
   if (watch !== undefined) {
-    watch.seen.set(s.x)
-    watch.seen.set(s.y, s.n)
+    watch.seen.set(s.x.at)
+    watch.seen.set(s.y.at, s.n)
   }
   const [moved, st] = round(s, graph.rules)
   if (sink !== undefined && watch !== undefined) tellRound(sink, s, watch, st)

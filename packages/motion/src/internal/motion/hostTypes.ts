@@ -5,7 +5,8 @@
  */
 import * as Context from "effect/Context"
 import type * as Duration from "effect/Duration"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import type { Frame } from "./filmTypes.ts"
 import type { Part, Point } from "./pageTypes.ts"
@@ -48,6 +49,20 @@ export class Input extends /*#__PURE__*/ Context.Service<Input, {
   readonly perform: (contact: Contact) => Effect.Effect<void, HostError>
   readonly move: (point: Point) => Effect.Effect<void, HostError>
 }>()("effect-diagram/Host/Input") {}
+
+/**
+ * Where the part a contact holds is carried at a time: the holder's point the contact names, else where it was gripped;
+ * none when there is neither. A film and a live line send it to `Input`'s `move` on each frame of the hold.
+ */
+export const carriedTo = <R>(
+  holder: { readonly point: (ms: number, name: string) => Effect.Effect<Option.Option<Point>, never, R> } | undefined,
+  { point, with: name }: Contact,
+  ms: number
+): Effect.Effect<Option.Option<Point>, never, R> =>
+  Effect.map(
+    holder === undefined || name === undefined ? Effect.succeedNone : holder.point(ms, name),
+    Option.orElse(() => Option.fromUndefinedOr(point))
+  )
 
 /** Holds the page's own time (its timers, animations and clock), steps it to a time, and lets it go. */
 export class PageClock extends /*#__PURE__*/ Context.Service<PageClock, {

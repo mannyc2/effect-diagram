@@ -17,6 +17,7 @@ import {
   type Line,
   merge,
   type Piece,
+  type Reading,
   type Statement,
   taken,
   unique
@@ -77,51 +78,56 @@ export const partsOf = (model: Fields, coll: string): ReadonlyArray<Fields> => {
   return Array.isArray(parts) ? Array.filter(parts, Predicate.isObject) : []
 }
 
-const statement = (coll: string, piece: Piece, o: Options, known: boolean, holds: boolean): Statement => {
-  const block = holds || o.body ? { ...o, coll, holds } : undefined
-  return {
-    line: {
-      re: piece.re + (o.open === undefined ? "" : `(?:\\s*(${RegExp.escape(o.open)}))${o.always ? "" : "?"}`)
-    },
-    read: (got, cx) => {
-      const said: Fields = {}
-      const before = cx.failed()
-      piece.read(said, got, cx.of(coll))
-      // What is wrong with the line is said; a part made of the rest of it would only add what it lacks.
-      if (cx.failed() > before && !block) return
-      if (block) cx.until(block)
-      if (o.outside && !cx.inside()) return cx.fail(o.outside(got))
-      const { id } = said
-      if (o.id && id === undefined) {
-        const before = cx.parts(coll)
-        said["id"] = unique(o.id(said, before.length, before), (x) => cx.find(coll, x) !== undefined, o.sep ?? "_")
-      }
-      const part = known && Predicate.isString(id)
-        ? merge(cx.named(coll, { id }), said)
-        : cx.add(coll, merge({}, said))
-      if (block && (o.open === undefined || got.at(-1) !== undefined) && !o.leaf?.(part)) cx.enter(part, block)
-    },
-    coll,
-    close: o.close,
-    mention: o.mention,
-    holds,
-    sections: holds && o.close === undefined && o.tree !== true,
-    asRead: o.asRead,
-    part: (part, out) => {
-      const said = piece.write(part, out)
-      if (said === undefined) return false
-      const lines = Array.flatMap(o.body ?? [], (b) => b.write(part, out))
-      if (!holds && !o.always && lines.length === 0) out.line(said, o.divides ? 1 : 0)
-      else {
-        out.block(o.open === undefined ? said : `${said} ${o.open}`, () => {
-          Array.forEach(lines, (l) => out.line(l))
-          if (holds) out.inside(part)
-        }, o.close)
-      }
-      return true
-    }
+type Read = Statement["read"]
+
+/** Reads a line into a part, a new one or, when `known`, the one of its id, and opens the part's `block`. */
+const partRead = (coll: string, piece: Piece, o: Options, known: boolean, block?: Block): Read => (got, cx) => {
+  const said: Fields = {}
+  const before = cx.failed()
+  piece.read(said, got, cx.of(coll))
+  // What is wrong with the line is said; a part made of the rest of it would only add what it lacks.
+  if (cx.failed() > before && !block) return
+  if (block) cx.until(block)
+  if (o.outside && !cx.inside()) return cx.fail(o.outside(got))
+  const { id } = said
+  if (o.id && id === undefined) {
+    const before = cx.parts(coll)
+    said["id"] = unique(o.id(said, before.length, before), (x) => cx.find(coll, x) !== undefined, o.sep ?? "_")
   }
+  const part = known && Predicate.isString(id)
+    ? merge(cx.named(coll, { id }), said)
+    : cx.add(coll, merge({}, said))
+  if (block && (o.open === undefined || got.at(-1) !== undefined) && !o.leaf?.(part)) cx.enter(part, block)
 }
+
+/** Writes a part as its line, with the lines and the parts in its block; `false` when the line cannot say the part. */
+const partWritten = (piece: Piece, o: Options, holds: boolean): Statement["part"] => (part, out) => {
+  const said = piece.write(part, out)
+  if (said === undefined) return false
+  const lines = Array.flatMap(o.body ?? [], (b) => b.write(part, out))
+  if (!holds && !o.always && lines.length === 0) out.line(said, o.divides ? 1 : 0)
+  else {
+    out.block(o.open === undefined ? said : `${said} ${o.open}`, () => {
+      Array.forEach(lines, (l) => out.line(l))
+      if (holds) out.inside(part)
+    }, o.close)
+  }
+  return true
+}
+
+const statement = (coll: string, piece: Piece, o: Options, known: boolean, holds: boolean): Statement => ({
+  line: {
+    re: piece.re + (o.open === undefined ? "" : `(?:\\s*(${RegExp.escape(o.open)}))${o.always ? "" : "?"}`)
+  },
+  read: partRead(coll, piece, o, known, holds || o.body ? { ...o, coll, holds } : undefined),
+  coll,
+  close: o.close,
+  mention: o.mention,
+  holds,
+  sections: holds && o.close === undefined && o.tree !== true,
+  asRead: o.asRead,
+  part: partWritten(piece, o, holds)
+})
 
 /** What `chain` joins: the parts of `nodes`, by links that are parts of their own with the ends `ends`. */
 interface Chain {
@@ -132,58 +138,76 @@ interface Chain {
 }
 /** The start of a text, for a message about it. */
 export const brief = (text: string): string => String.slice(String.split(text, "\n")[0], 0, 80)
-const chain = (coll: string, { ends: [from, to], link, node, nodes }: Chain): Statement => {
-  const start = (re: string) => new RegExp.RegExp(`^${re}\\s*`, "su")
-  const nodeAt = start(node.re)
-  const linkAt = start(link.re)
+
+/** A line that is read piece by piece from its start. */
+type Bits = ReturnType<typeof bitsOf>
+const bitsOf = (text: string, cx: Reading) => {
+  let rest = text
+  const eat = (re: globalThis.RegExp): Got | undefined => {
+    const got = re.exec(rest)
+    rest = String.slice(rest, got?.[0].length ?? 0)
+    return got?.slice(1)
+  }
   return {
-    line: { re: `(${node.re}.*)` },
-    last: true,
-    read: ([text = ""], cx) => {
-      let rest = text
-      const eat = (re: globalThis.RegExp): Got | undefined => {
-        const got = re.exec(rest)
-        rest = String.slice(rest, got?.[0].length ?? 0)
-        return got?.slice(1)
-      }
-      const take = (what: string, re: globalThis.RegExp, piece: Piece, coll: string): Fields | undefined => {
-        const got = eat(re)
-        if (got === undefined) return cx.fail(`expected a ${what}, found "${brief(rest)}"`)
-        return taken(piece, got, cx.of(coll))
-      }
-      const some = (): ReadonlyArray<string> => {
-        const all: Array<string> = []
-        do {
-          const said = take("name", nodeAt, node, nodes)
-          if (said === undefined) return []
-          merge(cx.named(nodes, { id: idOf(said) }), said)
-          all.push(idOf(said))
-        } while (eat(/^&\s*/))
-        return all
-      }
-      let before = some()
-      while (before.length > 0 && rest !== "") {
-        const ended = eat(/^;\s*/)
-        const joins = ended ? {} : take("link", linkAt, link, coll)
-        if (joins === undefined) return
-        const { id, ...said } = joins
-        const after = ended && rest === "" ? [] : some()
-        // The link's own id is its first line's.
-        Array.forEach(
-          ended ? [] : Array.cartesian(before, after),
-          ([a, b], i) => cx.add(coll, merge({}, { id: i === 0 ? id : undefined, ...said, [from]: a, [to]: b }))
-        )
-        before = after
-      }
-    },
-    coll,
-    part: (part, out) => {
-      const said = link.write(part, out)
-      if (said !== undefined) out.line(`${globalThis.String(part[from])} ${said} ${globalThis.String(part[to])}`)
-      return said !== undefined
+    ended: () => rest === "",
+    eat,
+    take: (what: string, re: globalThis.RegExp, piece: Piece, coll: string): Fields | undefined => {
+      const got = eat(re)
+      if (got === undefined) return cx.fail(`expected a ${what}, found "${brief(rest)}"`)
+      return taken(piece, got, cx.of(coll))
     }
   }
 }
+
+/** Reads the parts that stand next, `A & B`, each new or named before: their ids, or none when one does not read. */
+const someNodes = (line: Bits, cx: Reading, { node, nodes }: Chain, at: globalThis.RegExp): ReadonlyArray<string> => {
+  const all: Array<string> = []
+  do {
+    const said = line.take("name", at, node, nodes)
+    if (said === undefined) return []
+    merge(cx.named(nodes, { id: idOf(said) }), said)
+    all.push(idOf(said))
+  } while (line.eat(/^&\s*/))
+  return all
+}
+
+/** Reads a chain: its nodes, and a part of `coll` for each link from one before it to one after it. */
+const chainRead = (coll: string, o: Chain): Read => {
+  const { ends: [from, to], link, node } = o
+  const start = (re: string) => new RegExp.RegExp(`^${re}\\s*`, "su")
+  const nodeAt = start(node.re)
+  const linkAt = start(link.re)
+  return ([text = ""], cx) => {
+    const line = bitsOf(text, cx)
+    let before = someNodes(line, cx, o, nodeAt)
+    while (before.length > 0 && !line.ended()) {
+      const over = line.eat(/^;\s*/)
+      const joins = over ? {} : line.take("link", linkAt, link, coll)
+      if (joins === undefined) return
+      const { id, ...said } = joins
+      const after = over && line.ended() ? [] : someNodes(line, cx, o, nodeAt)
+      // The link's own id is its first line's.
+      Array.forEach(
+        over ? [] : Array.cartesian(before, after),
+        ([a, b], i) => cx.add(coll, merge({}, { id: i === 0 ? id : undefined, ...said, [from]: a, [to]: b }))
+      )
+      before = after
+    }
+  }
+}
+
+const chain = (coll: string, o: Chain): Statement => ({
+  line: { re: `(${o.node.re}.*)` },
+  last: true,
+  read: chainRead(coll, o),
+  coll,
+  part: (part, out) => {
+    const said = o.link.write(part, out)
+    const [from, to] = o.ends
+    if (said !== undefined) out.line(`${globalThis.String(part[from])} ${said} ${globalThis.String(part[to])}`)
+    return said !== undefined
+  }
+})
 
 /** A line that is read, and that another line writes. */
 export const unwritten = ({ line, read }: Statement): Statement => ({ line, read })

@@ -16,6 +16,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as HashMap from "effect/HashMap"
 import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -363,6 +364,39 @@ layer(Page.layerOf(page))("Script.live observed", (it) => {
       expect(fields).toEqual([
         { mode: "append", reason: "told", told: 1, withdrawn: 0, moves: 1, frame: 0, problems: 0 },
         { mode: "again", reason: "withdrawn", told: 0, withdrawn: 1, moves: 0, frame: 7, problems: 0 }
+      ])
+    })))
+
+  it.effect("tells why it plans again: a new reading of the page before a fact taken back, and that before one told late", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const r = yield* recorder
+      const seen = yield* SubscriptionRef.make(page)
+      const changing = Page.Page.of({ now: SubscriptionRef.get(seen), changes: SubscriptionRef.changes(seen) })
+      const live = yield* Script.live(dot, rest).pipe(Observe.withSink(r), Effect.provideService(Page.Page, changing))
+      const go = (on: string) => Effect.forkChild(live.tell(Script.Arrived.make({ on })))
+      // A hop lands 480 ms after it leaves and is over at 660.
+      yield* go("headline")
+      yield* TestClock.adjust(1000)
+      // At rest since 660, told at 1000: too late to leave as a film's would, so planned again from its frame, 60.
+      const copy = yield* go("copy")
+      yield* TestClock.adjust(200)
+      // Frame 72 is drawn at 1200, mid-hop: the fact taken back there with another told, both planned from 73.
+      yield* Fiber.interrupt(copy)
+      const play = yield* go("play")
+      yield* TestClock.adjust(200)
+      // Frame 84 is drawn at 1400, mid-hop again: the same once more, and the page has a part more.
+      yield* SubscriptionRef.update(seen, (s) => ({
+        ...s,
+        parts: HashMap.set(s.parts, "new", { box: { x: 0, y: 0, width: 10, height: 10 } })
+      }))
+      yield* Fiber.interrupt(play)
+      yield* go("command")
+      yield* TestClock.adjust(1000)
+      expect(Array.map(widesOf(r, "motion/replan"), (w) => w.fields)).toEqual([
+        { mode: "append", reason: "told", told: 1, withdrawn: 0, moves: 1, frame: 0, problems: 0 },
+        { mode: "again", reason: "late", told: 1, withdrawn: 0, moves: 1, frame: 60, problems: 0 },
+        { mode: "again", reason: "withdrawn", told: 1, withdrawn: 1, moves: 1, frame: 73, problems: 0 },
+        { mode: "again", reason: "reread", told: 1, withdrawn: 1, moves: 1, frame: 85, problems: 0 }
       ])
     })))
 

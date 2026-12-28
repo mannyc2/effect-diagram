@@ -63,6 +63,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - A timeline's steps can do what its clips could, and a spec all that data can say: flashes, circles, spotlights, labels,
   every position, curves, staggers in an order, and selections of marks (by id, role, class and collection). A
   `Parallel` or a `Sequence` with a `name` has a window in `Motion.windows` and a `Started` event of its own.
+- A cue can say which use of a repeated word it means: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
+  same in `Script.onWord` and a film's JSON. `Motion.withNarration` takes the `line` a word is in. A word said more than
+  once with nothing to say which is a problem that lists each use; the clip is on the first, as before.
 - An arrow key with a part in hand moves it on from the last place asked for, so keys pressed faster than the board
   draws are not lost.
 - `ui/testing`'s fingers (`touchDown`, `touchMove`, `touchUp`) play with no DOM, as its mouse does. After `scrollPage`,

@@ -13,6 +13,16 @@
 import * as Units from "@effect-diagram/scene/Units"
 import type * as Duration from "effect/Duration"
 import * as Schema from "effect/Schema"
+import * as Cues from "./internal/motion/cue.ts"
+
+/**
+ * A cue: a word of the narration, or which of its uses is meant where it is said more than once, by the line it is in,
+ * its place among its uses there (1 the first), or both.
+ */
+export type Cue = Cues.Cue
+
+/** A cue as data, as `PositionSchema` is a position. */
+export const CueSchema = Cues.Cue
 
 const Offset = /*#__PURE__*/ Schema.optional(Schema.Finite)
 
@@ -30,8 +40,11 @@ export const PositionSchema = /*#__PURE__*/ Schema.TaggedUnion({
   At: { time: /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0)) },
   /** A percent of a length: of the step before, from its start; of the step itself, from where that one ends. */
   Percent: { of: /*#__PURE__*/ Schema.Literals(["previous", "self"]), percent: Schema.Finite },
-  /** On a word of the narration; after the step before, with a problem, when nobody says it. */
-  Cue: { word: Schema.String, offset: Offset }
+  /**
+   * On a word of the narration, the use of it that `line` and `nth` (1 the first) say; after the step before, with a
+   * problem, when nobody says it. A word said more than once that has neither is on the first, with a problem.
+   */
+  Cue: { line: Cues.Line, word: Schema.String, nth: Cues.Nth, offset: Offset }
 })
 
 /** A step's or a clip's place on a timeline. */

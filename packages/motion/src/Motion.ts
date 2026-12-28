@@ -56,6 +56,7 @@ import type * as Stream from "effect/Stream"
 import * as Audits from "./internal/motion/audit.ts"
 import * as Clips from "./internal/motion/clip.ts"
 import * as ClipSignals from "./internal/motion/clipSignal.ts"
+import * as Cues from "./internal/motion/cue.ts"
 import * as Films from "./internal/motion/film.ts"
 import { auditFilm } from "./internal/motion/film.ts"
 import type { Film } from "./internal/motion/filmTypes.ts"
@@ -433,6 +434,8 @@ export const inViewport: {
 
 /** Words and when they are said, for clips placed on a cue (`m.onCue`). */
 export interface NarrationCue {
+  /** The line the word is in, by a name of its own, for a cue that says which use of a word it means. */
+  readonly line?: string | undefined
   readonly word: string
   readonly at: Duration.Input
 }
@@ -444,7 +447,9 @@ export const withNarration: {
 } = /*#__PURE__*/ dual(
   2,
   (self: Timeline, cues: ReadonlyArray<NarrationCue>): Timeline =>
-    Timelines.extended(self, [], { narration: Array.map(cues, (c) => ({ word: c.word, time: ms(c.at, "offset") })) })
+    Timelines.extended(self, [], {
+      narration: Array.map(cues, ({ at, ...said }) => ({ ...said, time: ms(at, "offset") }))
+    })
 )
 
 /** What a `gen` body places clips with: labels, places of their own, cues and groups. */
@@ -457,8 +462,11 @@ export interface GenCursor {
   readonly withPrev: (clip: Clip, offset?: Duration.Input) => Clip
   /** A clip overlapping the end of the one before by `offset`. */
   readonly overlap: (offset: Duration.Input, clip: Clip) => Clip
-  /** A clip on a narrated word (`withNarration`), `offset` after it. */
-  readonly onCue: (word: string, clip: Clip, offset?: Duration.Input) => Clip
+  /**
+   * A clip on a narrated word (`withNarration`), `offset` after it. Of a word said more than once, say which use:
+   * `{ line: "L06", word: "barcode", nth: 2 }`, by its line, its place among its uses there (1 the first), or both.
+   */
+  readonly onCue: (word: Positions.Cue, clip: Clip, offset?: Duration.Input) => Clip
   readonly all: (clips: ReadonlyArray<Clip>) => Clip
   readonly seq: (clips: ReadonlyArray<Clip>) => Clip
   readonly stagger: typeof stagger
@@ -472,7 +480,7 @@ const cursor: GenCursor = {
   at: (name, offset, clip) => Clips.anchored(clip, Positions.atLabel(name, offset)),
   withPrev: (clip, offset) => Clips.anchored(clip, Positions.withPrev(offset)),
   overlap: (offset, clip) => Clips.anchored(clip, Positions.after(-offsetMs(offset))),
-  onCue: (word, clip, offset) => Clips.anchored(clip, { _tag: "Cue", word, offset: offsetMs(offset) }),
+  onCue: (word, clip, offset) => Clips.anchored(clip, { _tag: "Cue", ...Cues.useOf(word), offset: offsetMs(offset) }),
   all: Clips.all,
   seq: Clips.seq,
   stagger: Clips.stagger

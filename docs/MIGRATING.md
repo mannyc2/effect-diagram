@@ -503,8 +503,13 @@ reads a type's models but not how they are drawn (`patchInverse`, `dragFeel`, a 
 - The `grid` engine never ended when a part had its group's name.
 - A stroke that named a gradient drew nothing. A board's view ignored a line's fixed width.
 - `Png.write` failed when a fading group was drawn in two runs and one of them was off the canvas.
-- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A fact told and
-  taken back within one frame is not played, and every `tell` still waiting when its line ends gets an answer.
+- A word that a film's narration never says is a problem, `script/unknown-word`: the clip played at once. A word it says more
+  than once is one too, `script/ambiguous-word`, and `motion/ambiguous-cue` in a timeline: the cue is on the first, as
+  before, and each use is listed. Say which one is meant: `m.onCue({ line: "L06", word: "barcode", nth: 2 }, clip)`, and the
+  same for `Script.onWord` and a film's JSON, by the `line` that `Motion.withNarration` may give each word, by `nth`
+  (1 the first), or by both.
+- A fact told and taken back within one frame is not played, and every `tell` still waiting when its line ends gets an
+  answer.
 - `Motion.frames` with a rate that is no rate falls back to 60 a second. It threw.
 - A clip with a position of its own inside `Motion.all` or `Motion.stagger` is placed there, and a timeline used as a clip
   plays its steps at their own times. What a flash, a circle or a camera's reset acts on no longer depends on the order in

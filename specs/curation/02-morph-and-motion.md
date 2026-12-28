@@ -530,6 +530,10 @@ export declare namespace Position {
   export const percent: (of: "previous" | "self", percent: number) => Position
   export const isPosition: (u: unknown) => u is Position
   export const PositionSchema: Schema.Codec<Position>
+  export type Cue =
+    | string
+    | { readonly line?: string | undefined; readonly word: string; readonly nth?: number | undefined }
+  export const CueSchema: Schema.Codec<Cue>
 }
 
 export interface Keyframe {
@@ -542,6 +546,7 @@ export interface Keyframe {
 }
 
 export interface NarrationCue {
+  readonly line?: string | undefined
   readonly word: string
   readonly at: Duration.Input
 }
@@ -739,7 +744,7 @@ export interface GenCursor {
   readonly at: (label: string, offset: Duration.Input, clip: Clip) => Clip
   readonly withPrev: (clip: Clip, offset?: Duration.Input) => Clip
   readonly overlap: (offset: Duration.Input, clip: Clip) => Clip
-  readonly onCue: (word: string, clip: Clip, offset?: Duration.Input) => Clip
+  readonly onCue: (word: Position.Cue, clip: Clip, offset?: Duration.Input) => Clip
   readonly all: (clips: ReadonlyArray<Clip>) => Clip
   readonly seq: (clips: ReadonlyArray<Clip>) => Clip
   readonly stagger: typeof stagger

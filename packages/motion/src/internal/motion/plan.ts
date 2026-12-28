@@ -18,6 +18,7 @@ import type * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import * as Cues from "./cue.ts"
 import { frameAt, frameLength, frameMillis, onNanos, snap } from "./frames.ts"
 import { evaluate, layerAt, type Plan, rested, type Segment } from "./line.ts"
 import * as Manners from "./manner.ts"
@@ -29,7 +30,7 @@ import { countWhile } from "./targets.ts"
 
 /** What the plan may be told besides the script: the narration's words on their times, and a seed. */
 export interface PlanOptions {
-  readonly narration?: ReadonlyArray<{ readonly word: string; readonly time: number }> | undefined
+  readonly narration?: Cues.Narration | undefined
   readonly seed?: string | undefined
 }
 
@@ -85,20 +86,20 @@ const textOf = (fact: unknown, field: string): string | undefined => {
  */
 const PART_FIELDS = ["into", "over", "near", "on", "to", "part", "toward"] as const
 
-/** When the narration says a word, whatever its case. */
-const wordAt = (word: string, options: PlanOptions | undefined): number | undefined =>
-  Option.getOrUndefined(
-    Array.findFirst(options?.narration ?? [], (w) => String.toLowerCase(w.word) === String.toLowerCase(word))
-  )?.time
+/** Whether two words are one, whatever their case. */
+const sameWord = (a: string, b: string): boolean => String.toLowerCase(a) === String.toLowerCase(b)
 
 /**
  * When a fact is said: its time, or its word's; none, after the one before it, as is one on a word never said, or out
- * of order (each a Problem).
+ * of order (each a Problem, as is a word said more than once with no word of which: it is on the first).
  */
 const saidOf = <S, F, R>(st: Plan<S, F, R>, { at, word }: Entry<F>, i: number, options: PlanOptions | undefined) => {
-  const said = at !== undefined ? Duration.toMillis(at) : word === undefined ? undefined : wordAt(word, options)
-  if (said === undefined && word !== undefined) {
-    st.problems.push(Problem.make("script/unknown-word", `/${i}`, `The narration never says "${word}".`))
+  const cue = at !== undefined || word === undefined ? {} : Cues.find(options?.narration ?? [], word, sameWord)
+  const said = at === undefined ? cue.time : Duration.toMillis(at)
+  if (cue.wrong !== undefined) {
+    const { expected, message } = cue.wrong
+    const code = said === undefined ? "script/unknown-word" : "script/ambiguous-word"
+    st.problems.push(Problem.make(code, `/${i}`, `${String.capitalize(message)}.`, { expected }))
   }
   if (said === undefined || said >= st.lastPin) return said
   st.problems.push(

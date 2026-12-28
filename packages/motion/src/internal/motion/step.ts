@@ -23,6 +23,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import { type Position, PositionSchema } from "../../Position.ts"
+import * as Cues from "./cue.ts"
 
 /**
  * How a value moves from where it was to where it goes: a curve as data (`Look.CurveSpec`: a name, a Bezier, a spring
@@ -318,9 +319,6 @@ const StepSchema: Schema.Codec<StepSpec, unknown> = /*#__PURE__*/ Schema.Union([
   })
 ])
 
-/** Words and when they are said. */
-export type Narration = ReadonlyArray<{ readonly word: string; readonly time: number }>
-
 /** A timeline as data: its steps, its viewport and its narration. */
 export interface Spec {
   readonly steps: ReadonlyArray<StepSpec>
@@ -358,7 +356,7 @@ export const SpecSchema: Schema.Codec<Spec, unknown> = /*#__PURE__*/ closed(
     steps: /*#__PURE__*/ Schema.Array(StepSchema),
     viewport: /*#__PURE__*/ Schema.optional(Viewport.Schema),
     narration: /*#__PURE__*/ Schema.optional(
-      /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Ms }))
+      /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ line: Cues.Line, word: Schema.String, time: Ms }))
     )
   })
 )

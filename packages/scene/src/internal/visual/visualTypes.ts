@@ -369,7 +369,10 @@ export interface ConnectOptions extends ShapePaintOptions {
   readonly labelSep?: number | undefined
   /** A gap where other connectors cross under this one. */
   readonly crossing?: "none" | "gap" | undefined
-  /** What an endpoint snaps to: the node's outline (default), its box, or the anchor point exactly. */
+  /**
+   * What an endpoint snaps to: the node's outline (default), its box, or the anchor point exactly. A node with no width
+   * or no height, such as a level line, has no outline to leave: an end comes to its middle, or by its box to the spot.
+   */
   readonly snapTo?: "outline" | "box" | "exact" | undefined
 }
 

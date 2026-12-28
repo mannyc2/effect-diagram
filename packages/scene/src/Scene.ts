@@ -218,12 +218,12 @@ export const index = (self: Scene): SpatialIndex => ({
  * Where a ray from inside a mark, along `direction`, meets its outline where it is drawn (its transform and pose
  * applied): the outermost crossing, unless `options.hit` asks for the first, from the centre of the mark's own box
  * unless `options.origin` says otherwise. Exact on each cubic, and worked in the mark's own space, so a mark moved,
- * turned or scaled traces the same point moved, turned or scaled. With `stroke: "outer"` it stops past the stroke's
- * outer edge, and `setback` stops that much farther. With no crossing, where the ray leaves the outline's box. A mark
- * its map flattens (a scale of 0 on one axis or on both, so the map cannot be undone) is traced where it is drawn, as
- * a line or a point, as a mark with no area is: a ray along the line leaves it at its end, and any other ray from the
- * mark where it starts. None when the direction is 0 or not a number, the mark's map is not a number, its outline has
- * no box, or the ray misses that box; never a point that is not a number.
+ * turned or scaled traces the same point moved, turned or scaled. With `stroke: "outer"` it goes on through the stroke
+ * to its far edge, the outer one for a ray from inside, and `setback` goes that much farther. With no crossing, where
+ * the ray leaves the outline's box. A mark its map flattens (a scale of 0 on one axis or on both, so the map cannot be
+ * undone) is traced where it is drawn, as a line or a point, as a mark with no area is: a ray along the line leaves it
+ * at its end, and any other ray from the mark where it starts. None when the direction is 0 or not a number, the mark's
+ * map is not a number, its outline has no box, or the ray misses that box; never a point that is not a number.
  */
 export const trace: {
   (direction: Point, options?: Traces.TraceOptions): (self: Mark) => Option.Option<Point>

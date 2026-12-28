@@ -17,7 +17,7 @@ const inRanges = (cp: number, rs: ReadonlyArray<number>): boolean => {
   return false
 }
 // dprint-ignore: zero-width controls/marks/ZWJ and East Asian Wide/Fullwidth/emoji fallback pairs
-const ZERO = [0, 8, 10, 31, 127, 127, 0xad, 0xad, 0x0300, 0x036f, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x206f, 0x3099, 0x309a, 0xfe00, 0xfe0f, 0xfeff, 0xfeff, 0xe0000, 0xe0fff]
+const ZERO = [0, 8, 10, 31, 127, 127, 0xad, 0xad, 0x0300, 0x036f, 0x0591, 0x05bd, 0x05bf, 0x05bf, 0x05c1, 0x05c2, 0x05c4, 0x05c5, 0x05c7, 0x05c7, 0x064b, 0x065f, 0x0670, 0x0670, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x206f, 0x3099, 0x309a, 0xfe00, 0xfe0f, 0xfeff, 0xfeff, 0xe0000, 0xe0fff]
 // dprint-ignore
 const WIDE = [0x1100, 0x115f, 0x2329, 0x232a, 0x2e80, 0x303e, 0x3040, 0xa4cf, 0xa960, 0xa97c, 0xac00, 0xd7a3, 0xf900, 0xfaff, 0xfe10, 0xfe19, 0xfe30, 0xfe6f, 0xff01, 0xff60, 0xffe0, 0xffe6, 0x1f300, 0x1faff, 0x20000, 0x3fffd]
 
@@ -74,6 +74,13 @@ export const builtin: Text.Table = /*#__PURE__*/ cuts(
   /*#__PURE__*/ bundled(G.w600)
 )
 
+const TONED = /\p{Emoji_Modifier_Base}\ufe0f?$/u
+
+/** Whether the sign at an offset is drawn as one with the emoji before it: what a joiner adds to that, or its skin's tone. */
+const joined = (text: string, at: number, cp: number): boolean =>
+  text.charCodeAt(at - 1) === 0x200d ||
+  (cp >= 0x1f3fb && cp <= 0x1f3ff && TONED.test(text.slice(Math.max(0, at - 3), at)))
+
 /** A string's width in px in a font, from its family's table. */
 const widthOf = (family: Text.Table, text: string, { size, style = "normal", weight = 400 }: Text.Font): number => {
   const table = family.cut?.(weight, style) ?? family
@@ -84,9 +91,11 @@ const widthOf = (family: Text.Table, text: string, { size, style = "normal", wei
     let cp = text.charCodeAt(i)
     const quick = ascii[cp]
     if (quick === undefined) {
+      const at = i
       if (cp >= 0xd800) cp = text.codePointAt(i) ?? cp
       if (cp > 0xffff) i++
-      units += cp === 9 ? 4 * table.advance(32, weight) : inRanges(cp, ZERO) ? 0 : table.advance(cp, weight)
+      const nothing = inRanges(cp, ZERO) || (cp >= 0x2190 && joined(text, at, cp))
+      units += cp === 9 ? 4 * table.advance(32, weight) : nothing ? 0 : table.advance(cp, weight)
     } else units += quick
     if (kern !== undefined) {
       if (left > 31 && cp > 31) units += kern(left, cp)

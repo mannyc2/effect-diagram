@@ -86,9 +86,9 @@ describe("where a line ends", () => {
 
   it("cuts a label's word three characters from its ends at least, an emoji of several code points among them", () => {
     const emoji = [
-      // A rainbow flag, a family of three, and three of one: 28, 42 and 42 px of the bundled face, which has none.
-      ["\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}", 24],
-      ["\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}", 30],
+      // A rainbow flag, a family of three, and three of one: 14, 14 and 42 px of the bundled face, which has none.
+      ["\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}", 10],
+      ["\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}", 10],
       ["\u{1f389}\u{1f389}\u{1f389}", 30]
     ] as const
     for (const [text, maxWidth] of emoji) {
@@ -344,9 +344,21 @@ describe("a table made by hand", () => {
   })
 
   it("gives characters that show nothing no width, whatever the face says of them", () => {
-    for (const nothing of ["\u{200d}", "\u{fe0f}", "\u{ad}", "\u{301}"]) {
+    // The last two are points of Hebrew, under a letter and in it.
+    for (const nothing of ["\u{200d}", "\u{fe0f}", "\u{ad}", "\u{301}", "\u{5b8}", "\u{5bc}"]) {
       expect(measure({ text: `a${nothing}b`, font }).width).toBe(20)
     }
+  })
+
+  it("gives an emoji of several code points the width of one, and a sign that stands alone its own", () => {
+    const widthOf = (text: string) => measure({ text, font }).width
+    // A family of four, a doctor, a thumb and a raised hand with a skin's tone.
+    expect(widthOf("\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466}")).toBe(10)
+    expect(widthOf("\u{1f469}\u{200d}\u{2695}\u{fe0f}")).toBe(10)
+    expect(widthOf("\u{1f44d}\u{1f3fd}\u{270b}\u{1f3fd}")).toBe(20)
+    // The tones by themselves, as in a palette of them, and a letter told to join.
+    expect(widthOf("\u{1f3fb}\u{1f3fc}")).toBe(20)
+    expect(widthOf("a\u{200d}b")).toBe(20)
   })
 })
 

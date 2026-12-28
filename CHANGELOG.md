@@ -15,7 +15,8 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
   checksum, in half the time.
 - **A type's text is written once and read both ways:** `Grammar.of(Schema)` with `line`, `text` and the pieces beside
   them, for `Grammar.make`, `Grammar.Pattern` and `Grammar.Values`. The writer reads its own text back and says what the
-  text does not keep (`lossy`), and what Mermaid would refuse is an error.
+  text does not keep (`lossy`), and what Mermaid would refuse is an error. In 17 types it lays the text out otherwise, so
+  a file written again differs in most of its lines the first time.
 - **Every type but the graph types is drawn on one sheet** (`kit/Sheet`), and a graph type is a table of what its
   collections draw (`kit/Table`). `kit/Order` and most of `kit/Chart` and `kit/Draw` are gone. Some drawings change by a
   few px.

@@ -170,7 +170,9 @@ types not named kept theirs.
 - **A mark's id is its part, `#`, and what it is of the part**, in every type: `slices/a#rim`, `tasks/1#bar`,
   `points/a#label`, `steps/a->b#number#label`. It was `.` in the charts, sequence and quadrant, and `/` in gantt, gitgraph,
   journey, kanban, timeline and event models. The box behind a label is `#label#back` (it was `halo`), a commit's crossing
-  is `#cross`, an actor's body `#figure`. A part's own mark still goes by the part's key. Code that finds a mark by its id
+  is `#cross`, an actor's body `#figure`. A railroad numbered whatever came next (`rules/digit#4`); it numbers its boxes
+  alone now, `rules/digit#1` with its words `rules/digit#1.label`, on a line `#track` from `#start` to `#end`.
+  A part's own mark still goes by the part's key. Code that finds a mark by its id
   (a test, a clip's target, CSS) needs the new one; a `Target` that names a part does not.
 - **An axis label wider than the room widens an xychart.** It was cut at the drawing's edge.
 - **A venn's circles** stand in the middle under a wider title. **A pie** with a slice under 0 takes nothing from the whole
@@ -353,6 +355,10 @@ to none.
 Mermaid itself reads everything written from the library's 522 sample texts. The writer reads its own text back, and
 says what the text does not keep:
 
+- **The same model is laid out otherwise** in 17 types: lines two spaces in, and four in a section (pie, xychart, Venn,
+  radar, quadrant, event model, gantt, journey, timeline), a line for each axis of a radar, `Idle` for `state Idle`, a
+  class on a `class` line at the end, a sequence's links after its messages. So a `.mmd` file that is written again, by
+  `edit --write` or `Mermaid.write`, differs in most of its lines the first time, and so does a stored snapshot of one.
 - A difference is a `lossy` problem at the model's own path, and more of them are said. What Mermaid would refuse is an
   error: a class member with a brace, a state note with no text, a name that is a word of the grammar and takes no
   quotes.

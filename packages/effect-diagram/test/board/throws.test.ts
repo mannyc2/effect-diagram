@@ -2,7 +2,7 @@
  * A page's code that throws in the board's turn fails that input alone, as the stage's does ("a defect in one ends that
  * one, not the actor"): the board leaves the input unhandled, logs the defect with its cause (no caller waits on an
  * input: `Board.input` answers once it is offered), and goes on with the inputs after it. Here the page's own drags
- * (`Diagram.dragTarget(Kanban, { drag })`) throw as the board asks them for a press's drag, once.
+ * (`DragTarget.make(Kanban, { drag })`) throw as the board asks them for a press's drag, once.
  *
  * Worked by hand on the kanban guide's board (`hand.ts`): the card docs pressed at its middle and let go, the page's
  * drags throwing as the press asks them: nothing is held or selected, the card still in Todo at version 0, and one
@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
-import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -27,7 +27,7 @@ const broken = new Error("the page's drag broke")
 /** The type's drags, the page's over them throwing the first time they are asked for a press's drag. */
 const throwingOnce = () => {
   const armed = { on: true }
-  return Diagram.dragTarget(Kanban, {
+  return DragTarget.make(Kanban, {
     drag: (generated) => {
       if (!armed.on) return generated.all
       armed.on = false
@@ -58,7 +58,7 @@ describe("Board: a page's code that throws in its turn", () => {
   // The same drags, never armed: the hand's carry lands as the checks above expect of it.
   it.effect("the page's drags, once they answer, carry the card into Done", () =>
     Effect.gen(function*() {
-      const target = Diagram.dragTarget(Kanban, { drag: (generated) => generated.all })
+      const target = DragTarget.make(Kanban, { drag: (generated) => generated.all })
       const [standing] = yield* run(
         Effect.flatMap(handOn({ target }), (hand) => Effect.andThen(hand.carry, hand.standing))
       )

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Kernel from "effect-diagram/Kernel"
 import * as KitDraw from "effect-diagram/kit/Draw"
 import * as Look from "effect-diagram/Look"
@@ -207,7 +208,8 @@ describe("Diagram.register", () => {
       value: undefined,
       end: undefined,
       all: fallback,
-      join: undefined
+      join: undefined,
+      valueSpec: DragTarget.valueSpec
     }
     const press: Drag.Press = { at: { x: 0, y: 0 }, grab: { _tag: "Body", u: 0.5, v: 0.5 } }
     expect(override(gen, { n: 5 }, { collection: "other", id: "a" }, press)).toBe(fallback)

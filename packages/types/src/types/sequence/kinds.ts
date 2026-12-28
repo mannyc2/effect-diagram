@@ -1,6 +1,6 @@
 /**
  * Sequence's block kinds and how its steps are keyed, shared by its Schema (`model.ts`, `check.ts`) and its drawing
- * (`plan.ts`): plain data, no Schema, so a page that only draws loads none.
+ * (`draw.ts`): plain data, no Schema, so a page that only draws loads none.
  */
 import type * as Part from "@effect-diagram/doc/Part"
 

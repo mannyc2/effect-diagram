@@ -107,7 +107,7 @@ export const effects: Readonly<Record<string, Scene.EffectDef>> = {
   "grain-paper": { _tag: "Grain", amount: 0.25, color: "text", seed: 7 }
 }
 
-/** The designed default (r11's tokens), light and dark. */
+/** The designed default, light and dark. */
 // dprint-ignore: palettes are tables, a few tokens per line
 export const standard: Look.Look = {
   [TypeId]: TypeId,

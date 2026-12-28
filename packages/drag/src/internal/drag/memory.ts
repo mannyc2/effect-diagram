@@ -141,7 +141,7 @@ export interface VaryMemory<A> {
   /**
    * How far the point the pointer holds (`heldAt`) lay from where the numbers put the grabbed point (`predict`) at the
    * last solve: nought, to the solve's tolerance, within the vary's reach; past it, what of the move the constraints
-   * did not allow (drag-semantics §7), or the check where it kept the numbers. None while no such point is known.
+   * did not allow, or the check where it kept the numbers. None while no such point is known.
    */
   miss: Point | undefined
   /**
@@ -327,8 +327,8 @@ export interface Memory<M, A> {
   /** A landed render still fading in; undefined once it is in. */
   display: Display | undefined
   /**
-   * The held part kept where an edit found it on screen (law 14(a)); undefined where no edit moved it, or once it is
-   * home.
+   * The held part kept where an edit found it on screen (spec 04's law 14(a)); undefined where no edit moved it, or
+   * once it is home.
    */
   hold: Hold | undefined
 }
@@ -347,7 +347,7 @@ export interface Hold {
 /**
  * A change of the match's id, whatever combinator made it: where the pointer held the grabbed point then (`heldAt`),
  * the id it changed from, and how far past it the match does not change back (`within`, the stickiness of the
- * `closest` whose pick changed, the feel's where none did): law 3's hold, `glide.ts`'s `step`.
+ * `closest` whose pick changed, the feel's where none did): the hold of spec 04's law 3, `glide.ts`'s `step`.
  */
 export interface Switched {
   readonly at: Point

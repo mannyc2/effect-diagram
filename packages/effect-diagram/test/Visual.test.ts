@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"

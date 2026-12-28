@@ -26,15 +26,15 @@
  * `render` films a diagram's build, a story's entries played in order (a JSON file as `Story.SpecSchema` writes a
  * story), or a module's `Frames.Seekable`: PNG frames into a folder (the default), raw RGBA on stdout (`--to rgba`), or
  * a video through ffmpeg on PATH (`--to mp4|webm|mov`), which is never a dependency.
- * `film` records a film on a page of its own (DESIGN-3 §15's recorded page): a film written as JSON, the film the
- * agent's `film_plan` tool plans (a cast of the types served, each with a script, on a page), or a module's film. Its
- * frames go where render's go, or as SVG into a folder (`--to svg`), which takes no rasterizer.
+ * `film` records a film on a page of its own: a film written as JSON, the film the agent's `film_plan` tool plans (a
+ * cast of the types served, each with a script, on a page), or a module's film. Its frames go where render's go, or as
+ * SVG into a folder (`--to svg`), which takes no rasterizer.
  *
  * What the command can do depends on its host (PAT-03): a rasterizer (PNG), pictures by address (assets), faces beyond
  * the default face (fonts) and ffmpeg on PATH are each optional, and none is asked of the host. `capabilities` lists
  * them, each found or not. `types` says them on stderr after its list; `doctor` says them with the types served and
  * the config file read, after trying a rasterizer on one pixel, and exits 0. Without a rasterizer, draw and diff write
- * no PNG, and render and film fail (`NoRasterizer`), unless film writes SVG.
+ * no PNG, and render and film fail (`no-rasterizer`), unless film writes SVG.
  *
  * `--config <file>`, on any subcommand, loads a file of layers (by default `./effect-diagram.config.ts`, when there is
  * one): its default export is a record of slots, `{ fonts, assets, rasterizer, engines, types }`, each one layer

@@ -352,8 +352,8 @@ const atRest = <S, A, R, E>(d: Drag<S, A, R, E>) =>
 
 /**
  * After a rebase, once the new epoch's own scene comes in (a render of what is shown landed, or the start shown): the
- * kept scene let go, the held part kept where it was on it (`Memory.hold`, law 14(a)), and where the edit moved a mark
- * the drag does not hold, a reflow from the scene on screen begun.
+ * kept scene let go, the held part kept where it was on it (`Memory.hold`, spec 04's law 14(a)), and where the edit
+ * moved a mark the drag does not hold, a reflow from the scene on screen begun.
  */
 const reflowIn = <S, A, R, E>(d: Drag<S, A, R, E>) =>
   Effect.gen(function*() {
@@ -544,7 +544,8 @@ const rebase = <S, A, R, E>(
       yield* emit(d, startPreview(d, scene))
       d.done = true
     } else {
-      // Where the held part's grabbed point is on screen, under the pointer: the drag keeps it there (law 14(a)).
+      // Where the held part's grabbed point is on screen, under the pointer: the drag keeps it there (spec 04's law
+      // 14(a)).
       d.keptGrab = keptGrabOf(m, d.framed, framedOf(m, d.kept).part)
       // A spec regenerated is asked at the drag's grab in the edit's scene, as a chained state's is.
       const spec = isRegenerate(decision) ? d.respec(state, scene, m.part) : d.spec

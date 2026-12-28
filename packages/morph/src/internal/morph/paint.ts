@@ -1,8 +1,8 @@
 /**
  * Paint blended: a colour written out blends with another in premultiplied OKLab (`Color.mixMany`), or along an OKLCH
  * hue arc when a two-way blend asks; a palette token, read through the palettes, blends as its light and its dark
- * colour apart, under a token of the mix (`tokenMix`); the ink a text or an icon is drawn in where it names no fill;
- * and the contrast guard, which keeps a text's colour legible against the fill under it while both blend, in the light
+ * colour apart, under a token of the mix (`mix-…`); the ink a text or an icon is drawn in where it names no fill; and
+ * the contrast guard, which keeps a text's colour legible against the fill under it while both blend, in the light
  * palette and the dark. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"

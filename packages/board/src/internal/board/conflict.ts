@@ -20,8 +20,7 @@
  * among its siblings (`order`). Patch has no test operations, so a choice reads nothing more. σ, what the spec read to
  * list its choices: every collection's membership, and the held part.
  *
- * Salvaged from `v2/p4-board`, which never exported it, its pointers named by ids: internal, the board's `decide` for
- * `Session.rebase` (`decider`).
+ * Internal: the board's `decide` for `Session.rebase` (`decider`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Observe from "@effect-diagram/doc/Observe"

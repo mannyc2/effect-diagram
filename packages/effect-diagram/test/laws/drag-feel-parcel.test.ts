@@ -13,6 +13,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
@@ -55,7 +56,7 @@ const onlyFlaps: Diagram.Override<State> = (generated, _model, part) =>
   part.collection === "flaps" ? generated.all : Drag.closest([])
 
 /** Parcel's flaps as a drag's target. */
-const flaps = Diagram.dragTarget(Moving, { drag: onlyFlaps })
+const flaps = DragTarget.make(Moving, { drag: onlyFlaps })
 
 /** Each start drawn, as `Testing.dragFeel` draws it. */
 const cases = Effect.forEach(

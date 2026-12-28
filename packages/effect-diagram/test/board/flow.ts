@@ -6,8 +6,8 @@
  * test drops "Move B to the rank of C, before C".
  */
 import * as Board from "effect-diagram/Board"
-import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
@@ -105,4 +105,4 @@ export const carry = (m: Made, path: ReadonlyArray<Scene.Point>) =>
   })
 
 /** The target a page passes for the flowchart's own drags. */
-export const target = Diagram.dragTarget(Flowchart)
+export const target = DragTarget.make(Flowchart)

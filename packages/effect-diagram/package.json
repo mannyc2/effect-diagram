@@ -35,6 +35,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./Actor": {
+      "@effect-diagram/source": "./src/Actor.ts",
+      "types": "./dist/Actor.d.ts",
+      "default": "./dist/Actor.js"
+    },
     "./AgUi": {
       "@effect-diagram/source": "./src/AgUi.ts",
       "types": "./dist/AgUi.d.ts",
@@ -104,6 +109,11 @@
       "@effect-diagram/source": "./src/Drag.ts",
       "types": "./dist/Drag.d.ts",
       "default": "./dist/Drag.js"
+    },
+    "./DragTarget": {
+      "@effect-diagram/source": "./src/DragTarget.ts",
+      "types": "./dist/DragTarget.d.ts",
+      "default": "./dist/DragTarget.js"
     },
     "./DragTesting": {
       "@effect-diagram/source": "./src/DragTesting.ts",
@@ -419,6 +429,11 @@
       "@effect-diagram/source": "./src/testing/Ecosystem.ts",
       "types": "./dist/testing/Ecosystem.d.ts",
       "default": "./dist/testing/Ecosystem.js"
+    },
+    "./testing/text": {
+      "@effect-diagram/source": "./src/testing/text.ts",
+      "types": "./dist/testing/text.d.ts",
+      "default": "./dist/testing/text.js"
     },
     "./ui": {
       "@effect-diagram/source": "./src/ui/BoardView.ts",

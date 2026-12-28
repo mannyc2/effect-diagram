@@ -1,6 +1,6 @@
 /**
  * The spike's probe (s5, U-drag-algebra): the drag algebra's engine under the yardstick's `drag` and `heap` measures,
- * on contract C2's engine (M2): `Drag.start` over `Diagram.dragTarget`.
+ * on contract C2's engine (M2): `Drag.start` over `DragTarget.make`.
  *
  *   DRAG_NODES=<n> DRAG_MODEL=chain|nested bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts \
  *     --only drag,heap --out <file.json>
@@ -72,6 +72,7 @@ const load = async (ctx: Context) => {
   const { Data, Effect, Layer, Option, Result } = await import(ctx.resolve("effect"))
   const Camera = await import(ctx.entry("./Camera"))
   const Diagram = await import(ctx.entry("./Diagram"))
+  const DragTarget = await import(ctx.entry("./DragTarget"))
   const Drag = await import(ctx.entry("./Drag"))
   const Patch = await import(ctx.entry("./Patch"))
   const Text = await import(ctx.entry("./Text"))
@@ -92,7 +93,7 @@ const load = async (ctx: Context) => {
   // On the event loop: a forked fiber (the drag's actor, its renders) runs only there, never inside `runSync`.
   const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
   const draw = (model: Any): Any => run<Any>(Diagram.draw(Flowchart, model)).scene
-  const target = Diagram.dragTarget(Flowchart)
+  const target = DragTarget.make(Flowchart)
   const check = Engine.checkOf(target, [])
   /** What `Drag.start` does before its actor runs: the grab, the spec for the press, the memory, the first preview. */
   const press = (model: Any, scene: Any, key: string, at: Any): Any => {

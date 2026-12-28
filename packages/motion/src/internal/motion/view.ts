@@ -1,10 +1,10 @@
 /**
- * The camera and the page's scroll, each an actor (DESIGN-3 §14). A view is solved, never written: the smallest that
- * fits what must show into the frame's focus, within the zoom limits, and kept inside the picture when it is drawn.
- * Every shot is a box of the page read at a time (`shotAt`), so `plan` directs a script by reading each shot at the
- * times it needs, once or at every landing or frame, into views on times. It plans the camera's line from those and
- * lays a shake over it: a press with force answered in closed form. Both actors move alike (`moving`): along a curve,
- * for longer the farther they go. The scroll is the page's own line.
+ * The camera and the page's scroll, each an actor. A view is solved, never written: the smallest that fits what must
+ * show into the frame's focus, within the zoom limits, and kept inside the picture when it is drawn. Every shot is a
+ * box of the page read at a time (`shotAt`), so `plan` directs a script by reading each shot at the times it needs,
+ * once or at every landing or frame, into views on times. It plans the camera's line from those and lays a shake over
+ * it: a press with force answered in closed form. Both actors move alike (`moving`): along a curve, for longer the
+ * farther they go. The scroll is the page's own line.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Geometry from "@effect-diagram/scene/Geometry"
@@ -402,9 +402,9 @@ export const plan = /*#__PURE__*/ Effect.fn("effect-diagram/View/plan")(function
 // ── scroll ───────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The page's scroll as an actor (DESIGN-3 §14): its state is how far the page has scrolled (px from its top), a
- * `Scrolled` fact the scroll that rests its part where the scroller is told to, and its move a scroll along its curve,
- * for longer the farther it goes. The actors on the page ride it; the camera crops the frame where it has scrolled to.
+ * The page's scroll as an actor: its state is how far the page has scrolled (px from its top), a `Scrolled` fact the
+ * scroll that rests its part where the scroller is told to, and its move a scroll along its curve, for longer the
+ * farther it goes. The actors on the page ride it; the camera crops the frame where it has scrolled to.
  */
 export const scroller = ({ align = "start", margin = 0, most = Infinity, pace }: ScrollerOptions = {}): Actor<
   number

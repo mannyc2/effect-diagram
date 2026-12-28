@@ -9,7 +9,7 @@
  *   series without bound.
  * - `openMetrics` and `otlpJson` print metric snapshots as the OpenMetrics text format (exemplars after `#`) and as
  *   OTLP/JSON `resourceMetrics` (exemplars on histogram points). The host serves the one and exports the other; this
- *   module only formats, and imports nothing from `effect/unstable/observability`.
+ *   module only formats, and imports nothing from `effect/observability`.
  */
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"

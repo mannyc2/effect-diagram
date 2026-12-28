@@ -2,8 +2,9 @@
  * The docs character as a diagram type (DESIGN-3 §4, §19): its state a Schema (`State.ts`), drawn by `Shapes`, moved
  * on a clock by the facts it takes. `update` says what each fact makes true on the page it reads; its manner
  * (`Manner.ts`) how it gets there, in full motion or reduced; its idle what moves while it holds; `align` which
- * moment of a move a fact's time names. `Diagram.actor` makes the actor a script or a live line moves.
+ * moment of a move a fact's time names. `Actor.make` makes the actor a script or a live line moves.
  */
+import * as Actor from "effect-diagram/Actor"
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Page from "effect-diagram/Page"
 import * as Patch from "effect-diagram/Patch"
@@ -175,12 +176,12 @@ const motion = (reduced: boolean) => ({ facts: Fact, update, manner: manner(redu
 
 /**
  * The character as a diagram type that moves by its manner: so a board's `between` blends its states by its join
- * (`Diagram.dragTarget`), and a face half way between two faces is a face.
+ * (`DragTarget.make`), and a face half way between two faces is a face.
  */
 export const Character = Drawn.pipe(Diagram.moving(motion(false)))
 
 /** The actor in full motion, and reduced: the same facts, states and moments, each move a fade in reduced. */
 export const actors = {
-  full: Diagram.actor(Character),
-  reduced: Diagram.actor(Drawn.pipe(Diagram.moving(motion(true))))
+  full: Actor.make(Character),
+  reduced: Actor.make(Drawn.pipe(Diagram.moving(motion(true))))
 }

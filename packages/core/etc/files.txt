@@ -1,7 +1,11 @@
 LICENSE
 README.md
+dist/Actor.d.ts
+dist/Actor.js
 dist/Diagram.d.ts
 dist/Diagram.js
+dist/DragTarget.d.ts
+dist/DragTarget.js
 dist/Fit.d.ts
 dist/Fit.js
 dist/Mermaid.d.ts
@@ -110,8 +114,6 @@ dist/kit/Sheet.d.ts
 dist/kit/Sheet.js
 dist/kit/Table.d.ts
 dist/kit/Table.js
-dist/kit/Tracks.d.ts
-dist/kit/Tracks.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
 package.json

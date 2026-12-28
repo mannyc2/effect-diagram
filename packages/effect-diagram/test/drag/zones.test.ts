@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Cynefin, type Model_ as CynefinModel } from "effect-diagram/types/cynefin"
@@ -43,14 +44,14 @@ const shownAlong = <M>(
 const stepsTo = (from: Scene.Point, to: Scene.Point, n: number): ReadonlyArray<Scene.Point> =>
   Array.makeBy(n + 1, (k) => ({ x: from.x + ((to.x - from.x) * k) / n, y: from.y + ((to.y - from.y) * k) / n }))
 
-/** A choice `Diagram.moves` offers the part `id` of `collection`, by its key. */
+/** A choice `DragTarget.moves` offers the part `id` of `collection`, by its key. */
 const moveOf = <M>(
   type: Diagram.Diagram<M, unknown>,
   state: M,
   scene: Scene.Scene,
   [collection, id]: readonly [string, string],
   key: string
-) => Option.getOrThrow(Array.findFirst(Diagram.moves(type, state, scene, { collection, id }), (c) => c.key === key))
+) => Option.getOrThrow(Array.findFirst(DragTarget.moves(type, state, scene, { collection, id }), (c) => c.key === key))
 
 const STAY: Diagram.Choice = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }
 
@@ -74,7 +75,7 @@ describe("a zone over a part drawn with no main mark: a Cynefin domain, by its r
         Drag.dropTarget<CynefinModel, Diagram.Choice>("domains/clear", into, { in: "start" })
       ])
       const path = stepsTo({ x: 176, y: 203 }, { x: 496, y: 443 }, 6)
-      expect(yield* shownAlong(Diagram.dragTarget(Cynefin), model, scene, "items/probe", spec, path)).toEqual([
+      expect(yield* shownAlong(DragTarget.make(Cynefin), model, scene, "items/probe", spec, path)).toEqual([
         ["", "", into.key, into.key, into.key, into.key],
         into.key
       ])
@@ -109,7 +110,7 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
         Drag.dropTarget<FlowchartModel, Diagram.Choice>("groups/g2", into, { in: "start" })
       ])
       const path = stepsTo({ x: 61.5, y: 36 }, { x: 61.5, y: 198 }, 6)
-      expect(yield* shownAlong(Diagram.dragTarget(Flowchart), grouped, scene, "nodes/c", spec, path)).toEqual([
+      expect(yield* shownAlong(DragTarget.make(Flowchart), grouped, scene, "nodes/c", spec, path)).toEqual([
         ["", "", "", into.key, into.key, into.key],
         into.key
       ])
@@ -135,7 +136,7 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
         Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/alt1", into, { in: "start" })
       ])
       const path = stepsTo({ x: 129.95, y: 179 }, { x: 129.95, y: 217 }, 6)
-      expect(yield* shownAlong(Diagram.dragTarget(Sequence), model, scene, "steps/web->api", spec, path)).toEqual([
+      expect(yield* shownAlong(DragTarget.make(Sequence), model, scene, "steps/web->api", spec, path)).toEqual([
         ["", "", "", into.key, into.key, into.key],
         into.key
       ])
@@ -181,7 +182,7 @@ describe("a zone shown gives the pointer up within the stickiness of where anoth
         Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/inner", inner, { in: "start" })
       ])
       const path = stepsTo({ x: 113.95, y: 121 }, { x: 113.95, y: 244 }, 6)
-      expect(yield* shownAlong(Diagram.dragTarget(Sequence), nested, scene, "steps/hello", spec, path)).toEqual([
+      expect(yield* shownAlong(DragTarget.make(Sequence), nested, scene, "steps/hello", spec, path)).toEqual([
         [outer.key, outer.key, outer.key, outer.key, outer.key, inner.key],
         inner.key
       ])
@@ -200,7 +201,7 @@ describe("the keys go where `Drag.targetOf` puts a zone's move, as a state's", (
   it.effect("down from Hello, the keys go to where the move into outer draws it (view.ts; M2)", () =>
     Effect.scoped(Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, nested)
-      const target = Diagram.dragTarget(Sequence)
+      const target = DragTarget.make(Sequence)
       const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
       const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
       const press = { x: 113.95, y: 121 }

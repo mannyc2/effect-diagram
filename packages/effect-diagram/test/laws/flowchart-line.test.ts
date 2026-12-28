@@ -5,12 +5,12 @@
  * keeps every law.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
+import * as Actor from "effect-diagram/Actor"
 import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as ScriptTesting from "effect-diagram/ScriptTesting"
 import * as Svg from "effect-diagram/Svg"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -48,7 +48,7 @@ describe("a flowchart on a line", () => {
   it.effect("keeps the library's laws over random edits", () =>
     Effect.gen(function*() {
       const first = Flowchart.guide.example
-      const results = yield* ScriptTesting.laws(Diagram.actor(Flowchart), {
+      const results = yield* ScriptTesting.laws(Actor.make(Flowchart), {
         runs: 12,
         seed: 6,
         states: Arbitrary.Constant(first),
@@ -68,7 +68,7 @@ describe("a flowchart on a line", () => {
           Effect.gen(function*() {
             const line = yield* Script.plan(
               Script.make(Array.map(told, (fact, i) => Script.at(600 + i * 700, fact))),
-              Diagram.actor(Flowchart),
+              Actor.make(Flowchart),
               first
             )
             const end = Duration.toMillis(line.duration) + 200

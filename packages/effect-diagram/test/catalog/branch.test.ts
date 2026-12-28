@@ -1,6 +1,6 @@
 /**
  * A sequence's branch (an alt's `else`) is a step, not a line: drawn as a dashed rule, it has no ends, so it is never
- * grabbed by them, and it is offered the moves a step is offered, each one the model takes (`Diagram.moves`).
+ * grabbed by them, and it is offered the moves a step is offered, each one the model takes (`DragTarget.moves`).
  *
  * Worked by hand on the guide example. Its steps: POST /orders (a message from web to api), the alt `alt1`, Authorise
  * (api to bank, in alt1), the else (in alt1, keyed by its place, `#3`: it has no id and no ends), the note Invoice
@@ -23,7 +23,7 @@
  * Authorise and the else, so it goes before Authorise (index 2) or before the else (index 3), and out of alt1, its
  * `in` being optional; keyed `later` throughout.
  *
- * Checked on `Diagram.moves` and `Diagram.generate`, and shown failing on what offers every move the else's drags
+ * Checked on `DragTarget.moves` and `DragTarget.generate`, and shown failing on what offers every move the else's drags
  * reach, refusals and all, and on a catalog that reads a press on a step with an id as an end wherever its collection
  * holds lines, as the catalog did (it offered the else with an id nothing).
  *
@@ -48,9 +48,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -72,7 +73,7 @@ const IDS: Model = {
 }
 const OTHERWISE: Part.Ref = { collection: "steps", id: "otherwise" }
 const LATER: Part.Ref = { collection: "steps", id: "later" }
-const target = Diagram.dragTarget(Sequence)
+const target = DragTarget.make(Sequence)
 
 /** A step as the answers name it: its text, else its type. */
 const named = (step: Model["steps"][number]): string => ("text" in step ? step.text : step.type)
@@ -114,7 +115,7 @@ const ANSWERS_LATER = [
   ]
 ]
 
-const real: Moves = (model, scene, part) => Diagram.moves(Sequence, model, scene, part)
+const real: Moves = (model, scene, part) => DragTarget.moves(Sequence, model, scene, part)
 /** Broken: every move the else's drags reach that edits something, the ones the model refuses among them. */
 const everyReached: Moves = (model, scene, part) =>
   Array.filter(Drag.actionsOf(target, model, scene, Part.key(part)), (c) => c.patch.length > 0)
@@ -125,9 +126,9 @@ const PLACED = /^#\d+$/
  * the catalog's drags generated for that grab (as the catalog read a step with an id), the model's refusals left out.
  */
 const endsByKey: Moves = (model, scene, part) =>
-  Diagram.moves(Sequence, model, scene, part, {
+  DragTarget.moves(Sequence, model, scene, part, {
     drag: (_generated, state, pressed, press) =>
-      Diagram.generate(Sequence, state, scene, pressed, {
+      DragTarget.generate(Sequence, state, scene, pressed, {
         at: press.at,
         grab: Drag.grabOf(scene, Part.key(pressed), press.at, !PLACED.test(pressed.id))
       }).all
@@ -159,7 +160,7 @@ const pressesOf = (scene: Scene.Scene, key: string): ReadonlyArray<Scene.Point> 
     )
   )
 
-describe("Diagram.moves: a sequence's else is a step, pressed by its body and offered the moves the model takes", () => {
+describe("DragTarget.moves: a sequence's else is a step, pressed by its body and offered the moves the model takes", () => {
   it.effect("the guide example's else: never grabbed by ends, put before Authorise or after the note", () =>
     Effect.gen(function*() {
       expect([target.hasEnds?.("steps/#3", MODEL), target.hasEnds?.("steps/web->api", MODEL)]).toEqual([false, true])
@@ -177,9 +178,9 @@ describe("Diagram.moves: a sequence's else is a step, pressed by its body and of
       expect(ends.length).toBe(2)
       for (const at of ends) {
         const grab = Drag.grabOf(scene, Part.key(ELSE), at, target.hasEnds?.(Part.key(ELSE), MODEL) ?? false)
-        const generated = Diagram.generate(Sequence, MODEL, scene, ELSE, { at, grab })
+        const generated = DragTarget.generate(Sequence, MODEL, scene, ELSE, { at, grab })
         expect([grab._tag, generated.end]).toEqual(["Body", undefined])
-        const byEnd = Diagram.generate(Sequence, MODEL, scene, ELSE, { at, grab: { _tag: "End", end: "from" } })
+        const byEnd = DragTarget.generate(Sequence, MODEL, scene, ELSE, { at, grab: { _tag: "End", end: "from" } })
         expect(byEnd.end).toBeUndefined()
       }
     }).pipe(Effect.provide(Testing.fixedText())))

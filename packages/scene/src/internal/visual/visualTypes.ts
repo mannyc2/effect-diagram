@@ -160,7 +160,7 @@ export interface ShapePaintOptions {
   readonly stroke?: string | undefined
   /** Stroke width in world px. */
   readonly strokeWidth?: number | undefined
-  /** Whether the stroke scales with zoom; carried once `Scene.Paint` has the field. */
+  /** Whether the stroke scales with zoom. */
   readonly strokeScaling?: "scale" | "fixed" | undefined
   /** Dash lengths. */
   readonly dash?: ReadonlyArray<number> | undefined

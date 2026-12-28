@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Motion from "effect-diagram/Motion"
 import * as Patch from "effect-diagram/Patch"
 import * as Preferences from "effect-diagram/Preferences"
@@ -87,7 +88,7 @@ describe("a board, driven by TestSession", () => {
   it.effect("holds no control when the page's drags allow nothing: a press, a drag and the keys change nothing", () =>
     scoped(Effect.gen(function*() {
       const still = yield* TestSession.make(Kanban)(board, {
-        target: Diagram.dragTarget(Kanban, { drag: (g) => g.stay }),
+        target: DragTarget.make(Kanban, { drag: (g) => g.stay }),
         animate: false
       })
       const card = yield* still.at("cards/docs")
@@ -142,7 +143,7 @@ describe("a board, driven by TestSession", () => {
       }
       const s = yield* TestSession.make(Kanban)(board, {
         animate: false,
-        target: Diagram.dragTarget(Kanban, {
+        target: DragTarget.make(Kanban, {
           drag: (g) => Drag.closest([g.all, Drag.fixed<KanbanModel, Diagram.Choice>(bad)])
         }),
         accept: () => Effect.succeed(Board.rejected("no column is named nowhere"))

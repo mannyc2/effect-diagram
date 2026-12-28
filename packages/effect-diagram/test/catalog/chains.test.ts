@@ -28,7 +28,7 @@
  *
  * And order moves on a sequence whose messages repeat: A, web to api; B, api to web; C, web to api again, keyed
  * `web->api`, `api->web` and `web->api#2`. A message is grabbed by its ends where the drag reads the press; pressed by
- * its body (`Diagram.generate`'s press), it is put before each other message or after the last, and a message that
+ * its body (`DragTarget.generate`'s press), it is put before each other message or after the last, and a message that
  * passes another joining the same ends swaps `#n` with it:
  *
  * | pressed      | move            | steps   | held         |
@@ -40,7 +40,7 @@
  * | `web->api#2` | Put C before A  | C, A, B | `web->api`   |
  * | `web->api#2` | Put C before B  | A, C, B | `web->api#2` |
  *
- * Under each key the drawing shows the held part's own words. Checked on `Diagram.dragTarget` and `Drag.targetOf`, and
+ * Under each key the drawing shows the held part's own words. Checked on `DragTarget.make` and `Drag.targetOf`, and
  * shown failing on a target that reads a patch's first operation alone (as an end move's key was read, onto the held
  * line whatever line the operation named) and on one whose order move keeps a line's key (as a part not keyed by its
  * place did).
@@ -48,9 +48,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Flowchart, type Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
@@ -115,7 +116,7 @@ const ORDERS = [
 const offered = (model: FlowModel, scene: Scene.Scene, part: string, key: string) =>
   Option.flatMap(
     Part.fromKey(part),
-    (ref) => Array.findFirst(Diagram.moves(Flowchart, model, scene, ref), (c) => c.key === key)
+    (ref) => Array.findFirst(DragTarget.moves(Flowchart, model, scene, ref), (c) => c.key === key)
   )
 
 /**
@@ -174,7 +175,7 @@ const orders = (target: Diagram.DragTarget<SequenceModel>) =>
     for (const part of ["steps/web->api", "steps/api->web", "steps/web->api#2"]) {
       const ref = Option.getOrThrow(Part.fromKey(part))
       const at = Option.getOrThrow(Option.fromUndefinedOr(Drag.grabPoint(scene, part, BODY)))
-      const order = Diagram.generate(Sequence, SEQ, scene, ref, { at, grab: BODY }).order
+      const order = DragTarget.generate(Sequence, SEQ, scene, ref, { at, grab: BODY }).order
       for (const choice of order === undefined ? [] : Drag.reach(order)) {
         const next = target.apply(SEQ, choice)
         if (Option.isNone(next)) continue
@@ -187,8 +188,8 @@ const orders = (target: Diagram.DragTarget<SequenceModel>) =>
     return rows
   })
 
-const flow = Diagram.dragTarget(Flowchart)
-const sequence = Diagram.dragTarget(Sequence)
+const flow = DragTarget.make(Flowchart)
+const sequence = DragTarget.make(Sequence)
 
 /** Broken: the held key read off the patch's first operation alone, as an end move's was. */
 const firstOnly = <M>(real: Diagram.DragTarget<M>): Diagram.DragTarget<M> => ({

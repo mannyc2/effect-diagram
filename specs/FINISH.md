@@ -116,7 +116,7 @@ builds on them.
   `diagram.ts`, held by `test/types/drag-board.type.test.ts`.
   - `Target`, `Session`, `Preview` and `StartOptions`.
   - The diagram's action type `A`; core never defined it.
-  - `Diagram.dragTarget`'s signature.
+  - `Diagram.dragTarget`'s signature (from 4.0 on `DragTarget.make`'s, an entry of its own).
   - What `Session.rebase` returns, which `Conflict.decide` needs.
   - `BoardInput` carries a `PointerSample`.
   - `VarySolver` is a Service, not a Reference.

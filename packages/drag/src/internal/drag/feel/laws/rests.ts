@@ -96,7 +96,7 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
  * opacity, or its fill's or stroke's colour (OKLab, its lightness as okhsl's toe reads it: `lightness`), a whole change
  * (black to white) counted as a whole fade, each frame's colour allowed its rounding to whole bytes (`restHolds`). The
  * first stop is reached by a move past the press's tremor radius (`movedTo`), so a rest holds a match a move has made,
- * never meets the first one (drag-semantics §1).
+ * never meets the first one.
  */
 export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, {}, function*(run) {
@@ -133,11 +133,11 @@ const stillPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => 
 }
 
 /**
- * `jitter`: at a still point a move has matched (one inside the press's tremor radius reached from past it, `movedTo`:
- * drag-semantics §1), once settled, a second of tremor uniform in a `jitterPx` disk never changes the match and moves
- * no mark more than 4 px from where it was, twice the tremor's reach for a mark that moves with the pointer, times what
- * the listed renders move it per px of the pointer where it moves faster: read as `glides` reads it at the still point,
- * there and at the press, the larger, a mark at a time (`marksNear`), with no half px (`outrunEach`).
+ * `jitter`: at a still point a move has matched (one inside the press's tremor radius reached from past it, `movedTo`),
+ * once settled, a second of tremor uniform in a `jitterPx` disk never changes the match and moves no mark more than 4
+ * px from where it was, twice the tremor's reach for a mark that moves with the pointer, times what the listed renders
+ * move it per px of the pointer where it moves faster: read as `glides` reads it at the still point, there and at the
+ * press, the larger, a mark at a time (`marksNear`), with no half px (`outrunEach`).
  */
 export const jitter = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(stillPoints(ctx), (at) =>
@@ -289,11 +289,11 @@ const sameBlend = <A>(a: Drag.Preview<A>, b: Drag.Preview<A>): boolean =>
   a.continuous && b.continuous && a.matchId === b.matchId && a.epoch === b.epoch && a.drawn === b.drawn
 
 /**
- * A frame pays a third of `admitPx` at most (drag-semantics §10), so a flick never lets a landed render in whole: landed
- * just before one frame to `at` from `far` or from `near`, a blend's new member fades in alike, whatever its guess, and
- * wherever the drag showed the same blend just before, it settles the same there (its match, and every mark within 0.5
- * screen px). A blend only: the engine takes a landed leaf's target at once wherever that changes nothing shown, so
- * whether a frame still owes for it hangs on where the pointer was when it landed, which no preview says.
+ * A frame pays a third of `admitPx` at most, so a flick never lets a landed render in whole: landed just before one
+ * frame to `at` from `far` or from `near`, a blend's new member fades in alike, whatever its guess, and wherever the
+ * drag showed the same blend just before, it settles the same there (its match, and every mark within 0.5 screen px). A
+ * blend only: the engine takes a landed leaf's target at once wherever that changes nothing shown, so whether a frame
+ * still owes for it hangs on where the pointer was when it landed, which no preview says.
  */
 const paysAThird = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(entries(ctx), (e) =>

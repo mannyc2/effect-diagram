@@ -36,6 +36,7 @@ import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
@@ -68,12 +69,12 @@ const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
 
 /** Broken: a line taken by its nearer end wherever it is pressed, as the engine and the catalog read a press before. */
 const nearerEnd: Diagram.DragTarget<Model> = {
-  ...Diagram.dragTarget(Sequence),
+  ...DragTarget.make(Sequence),
   specAt: (state, scene, part, at) =>
     Option.match(Part.fromKey(part), {
       onNone: () => Drag.closest<Model, Diagram.Choice>([]),
       onSome: (ref) =>
-        Diagram.generate(Sequence, state, scene, ref, { at, grab: Drag.grabOf(scene, part, at, true) }).all
+        DragTarget.generate(Sequence, state, scene, ref, { at, grab: Drag.grabOf(scene, part, at, true) }).all
     })
 }
 const broken = { ...nearerEnd, hasBody: () => false }

@@ -26,16 +26,17 @@
  * - `c->a` (5) to D: 4 joins c to d before it, but it has an id and is keyed by it: `c->d`.
  * - `x` (4) to B: a line with an id keeps it.
  *
- * Under each key, the move's drawing shows the held line's own words. Checked on `Diagram.dragTarget(Flowchart)` and
+ * Under each key, the move's drawing shows the held line's own words. Checked on `DragTarget.make(Flowchart)` and
  * shown failing on a target whose repeat keeps no `#n` (its ends alone, as `heldAfter` with no state answered), one
  * that counts the lines after it too, and one that counts lines with an id.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -84,7 +85,7 @@ const table = (target: Diagram.DragTarget<Model>) =>
     return yield* Effect.forEach(ANSWERS, ([part, key]) =>
       Effect.gen(function*() {
         const ref = Option.getOrThrow(Part.fromKey(part))
-        const offered = Array.findFirst(Diagram.moves(Flowchart, MODEL, scene, ref), (c) => c.key === key)
+        const offered = Array.findFirst(DragTarget.moves(Flowchart, MODEL, scene, ref), (c) => c.key === key)
         if (Option.isNone(offered)) return [part, key, "not offered", "nothing"]
         const choice = offered.value
         const grab: Drag.Grab = { _tag: "End", end: String.startsWith(key, "end:from") ? "from" : "to" }
@@ -94,7 +95,7 @@ const table = (target: Diagram.DragTarget<Model>) =>
       }), { concurrency: 1 })
   })
 
-const real = Diagram.dragTarget(Flowchart)
+const real = DragTarget.make(Flowchart)
 
 /** The pressed lines' places in the list, by hand. */
 const PLACE: Record<string, number> = { "a->b": 0, "d->b": 1, "a->b#2": 2, "c->b": 3, x: 4, "c->a": 5 }

@@ -24,7 +24,8 @@ export interface Reflow {
 /**
  * Where the held part's grabbed point is drawn in the scene on screen as an edit lands, `part` the key it has there,
  * where it is under the pointer (within half a screen px of where the pointer holds it, `heldAt`): what the drag keeps
- * it at, whatever the edit does to it (law 14(a)). None where it is elsewhere, as a landing's fade draws it on its way.
+ * it at, whatever the edit does to it (spec 04's law 14(a)). None where it is elsewhere, as a landing's fade draws it
+ * on its way.
  */
 export const keptGrabOf = <M, A>(m: Memory<M, A>, scene: Scene.Scene, part: string): Scene.Point | undefined => {
   const was = grabIn(scene, part, m.grab)
@@ -32,8 +33,8 @@ export const keptGrabOf = <M, A>(m: Memory<M, A>, scene: Scene.Scene, part: stri
 }
 
 /**
- * The held part kept where an edit found it on screen (law 14(a)): its grabbed point was drawn at `was` and the new
- * scene draws it at `now`; none where either is not drawn, or where they are one point.
+ * The held part kept where an edit found it on screen (spec 04's law 14(a)): its grabbed point was drawn at `was` and
+ * the new scene draws it at `now`; none where either is not drawn, or where they are one point.
  */
 export const holdOf = (was: Scene.Point | undefined, now: Scene.Point | undefined): Hold | undefined =>
   was === undefined || now === undefined || (was.x === now.x && was.y === now.y)

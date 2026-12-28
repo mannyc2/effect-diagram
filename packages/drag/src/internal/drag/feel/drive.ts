@@ -1,8 +1,8 @@
 /**
  * Driving a session the way a law does: a press through a gate, each sample sent and its preview awaited (so every
- * sample is answered: drag-semantics §2), renders let through one at a time, settling, and commands; every preview the
- * law sees kept in order. The engine is waited for by turns of the scheduler, never by the clock, so a law runs alike
- * under the TestClock and a live one; an engine that never answers fails the law instead of hanging it.
+ * sample is answered), renders let through one at a time, settling, and commands; every preview the law sees kept in
+ * order. The engine is waited for by turns of the scheduler, never by the clock, so a law runs alike under the
+ * TestClock and a live one; an engine that never answers fails the law instead of hanging it.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -102,7 +102,7 @@ const SEQ0 = 1
 export const HZ120 = 1000 / 120
 export const HZ60 = 1000 / 60
 
-/** How the start preview differs from drag-semantics §1 (pointerSeq the press's, epoch 0, nothing shown), if it does. */
+/** How the start preview differs from what it is to be (pointerSeq the press's, epoch 0, nothing shown), if it does. */
 const startFault = <A>(p: Drag.Preview<A>, press: Point): Option.Option<string> => {
   if (p.pointerSeq !== SEQ0) return Option.some(`the start preview answers sample ${p.pointerSeq}, not the press`)
   if (p.epoch !== 0) return Option.some(`the start preview is in epoch ${p.epoch}`)
@@ -223,7 +223,7 @@ export const settle = <S, A, R, E>(run: Run<S, A, R, E>) =>
 
 /**
  * Lets every render through, waits for the drag to settle, and keeps the settled preview: the one a law may compare
- * with what the drag shows, since an unsettled preview's scene need not stand for it yet (drag-semantics §5).
+ * with what the drag shows, since an unsettled preview's scene need not stand for it yet.
  */
 export const settledPreview = <S, A, R, E>(run: Run<S, A, R, E>) =>
   Effect.gen(function*() {

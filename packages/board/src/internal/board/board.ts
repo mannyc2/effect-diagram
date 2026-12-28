@@ -5,6 +5,7 @@
  * drag's renders landed, no transition between frames), and a log of every event and frame.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as DragTarget from "@effect-diagram/core/DragTarget"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -200,7 +201,7 @@ const liveFor = <M, E, R>(
       ...(yield* Hand.make<M, Diagram.Choice>(options.tools)),
       diagram,
       options,
-      target: options.target ?? Diagram.dragTarget(diagram),
+      target: options.target ?? DragTarget.make(diagram),
       counts: (choice) => choice.patch.length > 0,
       accept: accept === undefined ? undefined : closed(accept, yield* Effect.context<R>()),
       bindings: options.bindings ?? [],

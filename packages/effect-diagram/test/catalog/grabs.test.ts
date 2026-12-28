@@ -2,7 +2,7 @@
  * Where a line is pressed says what the press takes (D7, FINISH.md): within an end's zone, the board's least target
  * (24 CSS px across: 12 of the end, as the board reads a press beside a line), that end; elsewhere on the line its
  * body, where its type moves it by its body (a sequence's message, among the steps); otherwise its nearer end, as
- * before (a flowchart's line). The engine reads a press as the catalog does, and `Diagram.moves` offers what a press
+ * before (a flowchart's line). The engine reads a press as the catalog does, and `DragTarget.moves` offers what a press
  * on the body reaches beside what each end's does.
  *
  * Worked by hand on a sequence of A, B and C, drawn at its own size (scale 1): their lifelines stand at x 56, 128 and
@@ -19,7 +19,7 @@
  *   moves: to A (one from A to A) and to C (one from A to C, its arrow drawn to (191.9, 121), 8.1 short of C's
  *   lifeline). Carried to (185, 121), as far short of that end as the press was of B's, and let go, it lands one
  *   pointed at C.
- * - `Diagram.moves` offers one each end's moves, from B and from C, to A and to C (the ends', as before), then its
+ * - `DragTarget.moves` offers one each end's moves, from B and from C, to A and to C (the ends', as before), then its
  *   body's two places, the model taking each.
  *
  * And on a flowchart of a, b and c laid out left to right: its one line, a to b, words "pays", runs from a's right
@@ -37,9 +37,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart, type Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
@@ -65,8 +66,8 @@ const PAYS: FlowModel = {
 }
 const LINE = "edges/a->b"
 
-const sequence = Diagram.dragTarget(Sequence)
-const flowchart = Diagram.dragTarget(Flowchart)
+const sequence = DragTarget.make(Sequence)
+const flowchart = DragTarget.make(Flowchart)
 
 /** The catalog's drags for a press read as `grabbed` reads it, the type's own over them as the target runs them. */
 const readAs =
@@ -74,7 +75,7 @@ const readAs =
   (state: M, scene: Scene.Scene, part: string, at: Scene.Point): Drag.Spec<M, Diagram.Choice> =>
     Option.match(Part.fromKey(part), {
       onNone: () => Drag.closest<M, Diagram.Choice>([]),
-      onSome: (ref) => Diagram.generate(diagram, state, scene, ref, { at, grab: grabbed(scene, part, at) }).all
+      onSome: (ref) => DragTarget.generate(diagram, state, scene, ref, { at, grab: grabbed(scene, part, at) }).all
     })
 
 /** Broken: a line taken by its nearer end wherever it is pressed, as the engine and the catalog read a press before. */
@@ -200,7 +201,7 @@ describe("a line pressed by its body or by an end (D7)", () => {
       expect(yield* dragged(bodyAnywhere(Flowchart, flowchart), PAYS, scene, LINE, press, there)).not.toEqual(lands)
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it.effect("Diagram.moves offers a message its body's places beside its ends' moves", () =>
+  it.effect("DragTarget.moves offers a message its body's places beside its ends' moves", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, ABC)
       const ref = Option.getOrThrow(Part.fromKey(ONE))
@@ -212,7 +213,7 @@ describe("a line pressed by its body or by an end (D7)", () => {
         ["order:1", "Put one before three"],
         ["order:2", "Put one after three"]
       ]
-      expect(Array.map(Diagram.moves(Sequence, ABC, scene, ref), (c) => [c.key, c.label])).toEqual(answer)
+      expect(Array.map(DragTarget.moves(Sequence, ABC, scene, ref), (c) => [c.key, c.label])).toEqual(answer)
       // Broken: the moves a press at each end reaches, alone, as the keyboard and an agent were offered.
       const takes = (c: Diagram.Choice) => c.patch.length > 0 && Option.isSome(sequence.apply(ABC, c))
       const byEnds = Array.filter(Drag.actionsOf(sequence, ABC, scene, ONE), takes)

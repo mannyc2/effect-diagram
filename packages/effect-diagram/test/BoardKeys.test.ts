@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -71,7 +72,7 @@ describe("a board's keys, driven by TestSession", () => {
       }
       const s = yield* TestSession.make(Flowchart)(chain, {
         animate: false,
-        target: Diagram.dragTarget(Flowchart, { drag })
+        target: DragTarget.make(Flowchart, { drag })
       })
       const press = (key: "ArrowUp" | "Home" | "End") =>
         Effect.gen(function*() {

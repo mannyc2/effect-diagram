@@ -175,8 +175,8 @@ export interface Binding<M> {
 export interface Options<M, R = never> {
   /**
    * The drags: a diagram as a drag's target, over its `Choice`s, whose drops the board lands as edits (`accept`,
-   * history and `Conflict.decide` read each one's patch). A page's own drags are `Diagram.dragTarget(type, { drag })`.
-   * Absent, `Diagram.dragTarget(diagram)`.
+   * history and `Conflict.decide` read each one's patch). A page's own drags are `DragTarget.make(type, { drag })`.
+   * Absent, `DragTarget.make(diagram)`.
    */
   readonly target?: Diagram.DragTarget<M> | undefined
   readonly bindings?: ReadonlyArray<Binding<M>> | undefined

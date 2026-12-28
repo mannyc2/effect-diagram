@@ -10,8 +10,9 @@
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
@@ -118,7 +119,7 @@ const toC = (c: Diagram.Choice) => c.key === "end:from:nodes/c"
 layer(Testing.TestTextMetrics.layer())("Drag session: the grabbed point, where it is drawn", (it) => {
   it.effect("a line pressed at its middle, carried to the place targetOf gives a port, lands that port", () =>
     Effect.gen(function*() {
-      const target = Diagram.dragTarget(Flowchart)
+      const target = DragTarget.make(Flowchart)
       const { scene } = yield* Diagram.draw(Flowchart, LONG)
       const part = "edges/a->b"
       // The line runs straight across, a's side to b's: pressed at its middle, the nearer end is its from-end (a tie

@@ -40,7 +40,7 @@ package cycle (`PAT-19`):
     users wire explicit `Context.Service` capabilities in a single `.pipe(Effect.provide(...))` call.
 - **Explicit Non-Goals:**
   - Zero `Catalog`/`Patch`/`Layout.Rule` drag generation inside `@effect-diagram/drag` (lives strictly in Layer 4
-    `@effect-diagram/core`'s `Diagram.dragTarget` — breaks `drag ↔ core` cycle).
+    `@effect-diagram/core`'s `DragTarget.make` — breaks `drag ↔ core` cycle).
   - Zero HLC `EventLog` network sync inside core `Board` (implemented as opt-in Layer 5 `@effect-diagram/board/EventLog`
     in Sheet 05).
 
@@ -762,8 +762,8 @@ export interface ViewAdapter<M> {
 export interface Options<M, R = never> {
   /**
    * The board reads each drop's `patch` (accept, history, `Conflict.decide`), so a `Diagram.DragTarget` over core's
-   * `Choice`. Replaces `Options.drag`: a page's own drags are `Diagram.dragTarget(type, { drag })`. Absent,
-   * `Diagram.dragTarget(diagram)`.
+   * `Choice`. Replaces `Options.drag`: a page's own drags are `DragTarget.make(type, { drag })`. Absent,
+   * `DragTarget.make(diagram)`.
    */
   readonly target?: Diagram.DragTarget<M> | undefined
   readonly bindings?: ReadonlyArray<Binding<M>> | undefined

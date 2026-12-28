@@ -1,9 +1,9 @@
 /**
- * How the board reaches its view and its plugins: one `UiAtom.family` over the board's view adapter (spec 04 §3.3, in
- * place of v1's change counter in the Model). A reader picks its member by the adapter in its props; the member's
- * value is what the view draws from (the state, the scene on screen and a film's picture over it), read again at every
- * change of the board (`ViewAdapter.changes`: the state's, each frame and each picture). Nothing of it is serialized:
- * a server render reads the board it is given, and hydration ships only the Models.
+ * How the board reaches its view and its plugins: one `UiAtom.family` over the board's view adapter (spec 04 §3.3). A
+ * reader picks its member by the adapter in its props; the member's value is what the view draws from (the state, the
+ * scene on screen and a film's picture over it), read again at every change of the board (`ViewAdapter.changes`: the
+ * state's, each frame and each picture). Nothing of it is serialized: a server render reads the board it is given, and
+ * hydration ships only the Models.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Effect from "effect/Effect"

@@ -636,7 +636,7 @@ const _fit = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** The form drawn ("wide", "tall", "rail"); "as-is" for types with one form. */
     form: str,
-    /** Every form tried, in order, with the width it needed: the record d2 keeps. */
+    /** Every form tried, in order, with the width it needed. */
     tried: list(Schema.Struct({ form: str, needed: num, smallestText: num })),
     /** The width given, if any, and the width this drawing needs. */
     given: Schema.UndefinedOr(num).pipe(Schema.withDecodingDefaultKey(Effect.undefined)),
@@ -719,8 +719,8 @@ export const SceneSchema: Schema.Codec<Scene, unknown> = _scene
 // ── Shapes no Schema reads ───────────────────────────────────────────────────
 
 /**
- * Where a drawing sits in another space (R-CHAR-03): its origin at `x`, `y`, scaled, then turned `rotate` degrees
- * clockwise about that origin. A drawing inside a drawing composes placements; a view's pan and zoom is one more.
+ * Where a drawing sits in another space: its origin at `x`, `y`, scaled, then turned `rotate` degrees clockwise about
+ * that origin. A drawing inside a drawing composes placements; a view's pan and zoom is one more.
  */
 export interface Placement {
   /** Where the drawing's origin lands, across. */
@@ -734,8 +734,8 @@ export interface Placement {
 }
 
 /**
- * A part of a page the library does not draw (R-CHAR-04): a heading, a code block, a button. The edge reads it (the
- * docs app, from the DOM) and passes it in as data; this shape is the contract.
+ * A part of a page the library does not draw: a heading, a code block, a button. The edge reads it (the docs app, from
+ * the DOM) and passes it in as data; this shape is the contract.
  */
 export interface PageBox {
   /** Its id: the part the scene made of it names it. */
@@ -753,8 +753,8 @@ export interface PageBox {
 }
 
 /**
- * Squash and stretch (R-CHAR-12): `scale` along the axis at `angle` degrees through `origin`, the cross axis by
- * `1 / scale` when `keep` is 1 (the area holds) and not at all when it is 0, then a `skew` in degrees.
+ * Squash and stretch: `scale` along the axis at `angle` degrees through `origin`, the cross axis by `1 / scale` when
+ * `keep` is 1 (the area holds) and not at all when it is 0, then a `skew` in degrees.
  */
 export interface Deform {
   /** The point the axis runs through, which stays put. */

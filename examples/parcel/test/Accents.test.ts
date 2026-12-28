@@ -6,12 +6,12 @@
  * with, which carry no moments, contacts or spans.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
+import * as Actor from "effect-diagram/Actor"
 import * as Film from "effect-diagram/Film"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
@@ -44,7 +44,7 @@ const isText = /*#__PURE__*/ markIs("Text")
 /** An ellipse. */
 const isEllipse = /*#__PURE__*/ markIs("Ellipse")
 const at30 = Effect.provideService(Script.FrameRate, Rational.makeUnsafe(30n, 1n))
-const parcel = Diagram.actor(Moving)
+const parcel = Actor.make(Moving)
 const first = offstage(0.85, { mittens: true })
 
 /** A frame's time at 30 a second, on the nanosecond a line keeps. */

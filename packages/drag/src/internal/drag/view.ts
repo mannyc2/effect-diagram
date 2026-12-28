@@ -203,10 +203,9 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
 /**
  * Where a held part's grabbed point is drawn, and whether that is on the pointer: a floating part's where the pointer
  * holds it, the press's offset from it (`heldAt`); a vary's where its last solve put it, under the pointer too while
- * the pointer is within the vary's reach, and past it at the nearest point the constraints allow (drag-semantics §7),
- * or where the numbers the check kept put it (`missedAt`), so far as the pointer has paid its way there (`glideHeld`).
- * A render landing since moves it nowhere: the next solve reads what it shows. On the pointer while the numbers' point
- * is not known.
+ * the pointer is within the vary's reach, and past it at the nearest point the constraints allow, or where the numbers
+ * the check kept put it (`missedAt`), so far as the pointer has paid its way there (`glideHeld`). A render landing
+ * since moves it nowhere: the next solve reads what it shows. On the pointer while the numbers' point is not known.
  */
 const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: boolean } => {
   const a = m.shown.active

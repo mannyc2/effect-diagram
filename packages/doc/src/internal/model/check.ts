@@ -53,8 +53,8 @@ const tagsOf = (ast: SchemaAST.AST): ReadonlyMap<string, ReadonlyArray<unknown>>
   }))
 
 /**
- * The member of a tagged union a value is (s2-11), or no member when its tag is none of the choices; undefined when
- * no tag tells. A tag is a literal field every member has but the names among them, which no value with fields is.
+ * The member of a tagged union a value is, or no member when its tag is none of the choices; undefined when no tag
+ * tells. A tag is a literal field every member has but the names among them, which no value with fields is.
  */
 const memberOf = (union: SchemaAST.Union, value: unknown) => {
   if (!Keys.isRec(value)) return undefined

@@ -202,11 +202,11 @@ const walks = (trail: ReadonlyArray<Point>, p: Point, jitter: number): boolean =
 /**
  * A pointer sample at `p` (the scene's space) at `t` ms: tremor within the jitter of where the pointer last moved,
  * else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
- * first, so a press held still matches nothing (drag-semantics 1). Under tremor nothing shown gives way, nor does it
- * give way back to what it changed from within the stickiness of where it changed, whichever combinator changed it
- * (law 3: a trial match finds the way back first). A vary's held part then goes as far as the sample pays toward
- * where the numbers it matched put it (`glideHeld`), and the numbers it shows as far as the rest pays
- * (`VaryMemory.rest`: tremor's time, but on a walk). Plain, O(states).
+ * first, so a press held still matches nothing. Under tremor nothing shown gives way, nor does it give way back to what
+ * it changed from within the stickiness of where it changed, whichever combinator changed it (spec 04's law 3: a trial
+ * match finds the way back first). A vary's held part then goes as far as the sample pays toward where the numbers it
+ * matched put it (`glideHeld`), and the numbers it shows as far as the rest pays (`VaryMemory.rest`: tremor's time, but
+ * on a walk). Plain, O(states).
  */
 export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   if (!isFinitePoint(p)) return

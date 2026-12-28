@@ -2,13 +2,11 @@
  * Data files in and out: JSON, JSON5, JSONC, YAML and TOML models through Effect's own parsers
  * (`effect/encoding`), CSV rows for charts, and the line form, a compact text form any type gets from its
  * catalog. The line form costs 1.11x Mermaid's tokens (265 against 239; JSON 552) and an inserted step is 28
- * tokens of line edits against 75 of JSON Patch and 273 to resend Mermaid (d4, measured).
+ * tokens of line edits against 75 of JSON Patch and 273 to resend Mermaid (measured).
  *
  * Effect 4.2.0 parses all four (`effect/encoding/Json5`, `Jsonc`, `Yaml`, `Toml`; each `parse` returns a `Result`)
  * and writes only YAML (`Yaml.stringify`, a `Result` too), so JSON5 and JSONC are written as JSON and TOML by a
  * writer here. Every format codes the model's encoded side, so the Schema checks what was read.
- *
- * Sources: d3 (`effect/encoding` replaces hand-written parsers), d4 (the line form, from roles in the catalog).
  *
  * @since 1.0.0
  */

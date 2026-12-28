@@ -465,7 +465,7 @@ above:
 - `FrameClock` offers `paced` and `layerFixed`. A clock on the browser's animation frames is platform code, so it
   lives with the views in `@effect-diagram/board/ui` and reaches a page through `Layers.browser` (M2).
 - `composite: "accumulate"` behaves as `"add"`. `visualSignal`'s `props: "local-geometry"` is treated as `"layout"`.
-- `along` takes no `curve`: a mark moves along its path at even speed (R-CHAR-08).
+- `along` takes no `curve`: a mark moves along its path at even speed.
 - A `Part.Select` target's `where` and `type` are ignored in clips, because they need the model and clips see only the
   scene. Ids, role, class and collection are matched.
 - `Motion.SpecSchema`'s encoded side is `unknown`: it checks on decode, and a spec's scenes go through `Scene.Schema`.

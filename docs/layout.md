@@ -22,7 +22,7 @@ add a violation, and fix one when you touch it.
    (`apps/cli`, the command on Bun, published as `effect-diagram-cli`; `apps/docs`, the docs site), never `packages/`.
    Every package under `packages/` is a library with no platform code (LAY-08).
 7. **A new package**: only if it passes LAY-01.
-8. **An example**, a diagram type built on the public API alone (Parcel, DESIGN-3 step 5): `examples/<name>/`, a
+8. **An example**, a diagram type built on the public API alone (Parcel): `examples/<name>/`, a
    private workspace package with its own tests. It imports only `effect-diagram/<entry>`, `effect/<module>` and its
    own files, and is held to the library's source rules.
 
@@ -57,7 +57,7 @@ public modules (LAY-05). Imports never go up a layer, and never sideways to a gr
 | 2     | `morph`   | Curve, Spring, Morph, Transition                                                                                                               | `internal/morph/*`                                                                                                                                                                                                                                                          | doc, text, scene                                              |
 | 2     | `motion`  | Motion, Signal, Position, FrameClock, Preferences, Player, Script, Move, Manner, Mix, Pose, Page, Host, Film, View, ScriptTesting, HostTesting | `internal/motion/*`                                                                                                                                                                                                                                                         | doc, text, scene, morph                                       |
 | 2     | `drag`    | Drag, DragTesting                                                                                                                              | `internal/drag/**`                                                                                                                                                                                                                                                          | scene, morph; of doc, `Observe` only                          |
-| 3     | `core`    | Diagram, Fit, Mermaid, Story, `kit/*`                                                                                                          | `internal/run/*`, `internal/catalog/*`, `internal/formats/mermaid/*`, `internal/kits/*`                                                                                                                                                                                     | doc, grammar, scale, text, scene, layout, morph, motion, drag |
+| 3     | `core`    | Actor, Diagram, DragTarget, Fit, Mermaid, Story, `kit/*`                                                                                       | `internal/run/*`, `internal/catalog/*`, `internal/formats/mermaid/*`, `internal/kits/*`                                                                                                                                                                                     | doc, grammar, scale, text, scene, layout, morph, motion, drag |
 | 4     | `types`   | `types/*`, Types                                                                                                                               | (none: a type's own modules are in its folder)                                                                                                                                                                                                                              | layers 0 to 3                                                 |
 | 5     | `board`   | A11y, Board, BoardView, EventLog, Layers, Stage, ToolState, `ui/*`                                                                             | `internal/board/*`, `internal/stage/*`, `internal/eventlog/*`                                                                                                                                                                                                               | layers 0 to 3                                                 |
 | 5     | `agent`   | Agent, AgUi                                                                                                                                    | `internal/agent/*`                                                                                                                                                                                                                                                          | layers 0 to 3                                                 |
@@ -78,12 +78,16 @@ them on a clock; drag blends a snapshot's states by weight. Neither imports the 
 sink in effect. It MUST NOT import another: a drag knows nothing of a model's parts, patches or problems (spec 04 §2).
 The layers test names the module itself (`MAY_MODULES`), so `doc` stays off the drag's row.
 
-`core` may import `motion` because every diagram type is a script's actor: `Diagram.actor` and a type's `motion`
-option name motion's types, as `Diagram.dragTarget` and the `drag` option name drag's. Motion knows nothing of a
-diagram: an actor is handed to `Script.plan`, and `Diagram.actor` makes one of a type.
+`core` may import `motion` because every diagram type is a script's actor: `Actor.make` and a type's `motion`
+option name motion's types, as `DragTarget.make` and the `drag` option name drag's. Motion knows nothing of a
+diagram: an actor is handed to `Script.plan`, and `Actor.make` makes one of a type.
+
+What a page needs to draw, `Diagram`, `kit/*` and the built-in types, MUST load no `drag`, `motion` or `morph` when it
+runs: these modules, and all that they load, take only types from the three (`import type`). `DragTarget`, `Actor` and
+`Story` are entries of their own for that.
 
 `drag` sits below `core` because the engine knows nothing of a diagram: a session is handed a `Drag.Target`, which
-checks and draws a state (`apply`, `render`), and `Diagram.dragTarget` makes one of a diagram. A board and an agent
+checks and draws a state (`apply`, `render`), and `DragTarget.make` makes one of a diagram. A board and an agent
 drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read an engine
 through `Drag` alone, its session and its previews, never its memory, so the real engine and a planted one are checked
 alike (`test/architecture/feel-blind.test.ts` holds their imports to Effect, the scene, their own modules and `Drag`'s
@@ -94,8 +98,9 @@ into another group's internal modules (LAY-05): `ui/testing.ts` (board) makes it
 `TestSession` does, so no import goes to a group the table doesn't allow.
 
 **Held by:** `packages/effect-diagram/test/architecture/layers.test.ts`, which fails on a file under a group's `src/`
-that its table places in another group, or in none, and on an import its group's row doesn't allow but for the ones
-it lists. It also fails on a listed violation that no longer occurs, so the list only shrinks.
+that its table places in another group, or in none, on a file of `drag`, `motion` or `morph` that a drawing loads, and on
+an import its group's row doesn't allow but for the ones it lists. It also fails on a listed violation that no longer
+occurs, so the list only shrinks.
 
 ## LAY-03: Exports and barrels
 

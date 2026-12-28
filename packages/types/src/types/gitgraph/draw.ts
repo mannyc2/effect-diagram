@@ -7,15 +7,18 @@
  * - `narrow` (`direction: TB`, or `BT` newest first): lanes down and a row a commit, its branch names (at each
  *   branch's tip), tags and label in a column at the right, as `git log --graph` prints it.
  */
+import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as S from "@effect-diagram/core/kit/Sheet"
-import * as T from "@effect-diagram/core/kit/Tracks"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Model from "./model.ts"
 import { lint, plan } from "./plan.ts"
+import * as T from "./tracks.ts"
+
+const collections = [{ key: "branches", id: "id" }, { key: "commits", id: "id" }]
 
 const labelOf = ({ id, label = id, message }: Model.Commit) =>
   Array.join(Array.filter([label ?? "", message ?? ""], String.isNonEmpty), " ")
@@ -35,11 +38,13 @@ const describe = ({ branches, commits, title }: Model.GitGraph): string => {
 }
 
 /** Each commit's time: its place, or with `parallel` the one after its latest parent's. */
-const timesOf = (parents: ReadonlyArray<ReadonlyArray<number>>, parallel: boolean) =>
-  Array.reduce(parents, Array.empty<number>(), (time, from, i) => [
-    ...time,
-    parallel ? 1 + Math.max(-1, ...Array.map(from, (q) => time[q] ?? -1)) : i
-  ])
+const timesOf = (parents: ReadonlyArray<ReadonlyArray<number>>, parallel: boolean) => {
+  const time: Array<number> = []
+  Array.forEach(parents, (from, i) => {
+    time.push(parallel ? 1 + Math.max(-1, ...Array.map(from, (q) => time[q] ?? -1)) : i)
+  })
+  return time
+}
 
 /** The graph as it is drawn: its times, its lanes (those with their names, unless hidden), and each commit on both. */
 const graphOf = (model: Model.GitGraph, parallel: boolean) => {
@@ -172,8 +177,10 @@ const linksOf = (commits: ReadonlyArray<Commit>, at: ReadonlyArray<S.At>) =>
       return { part: commit.part, name: `from${k}`, points, over: end[1] > other[1] ? over : undefined }
     }))
 
-const draw: T.Drawn<Model.GitGraph>["draw"] = (s, model, { settings: { direction } }) => {
+const drawing: Diagram.Drawing<Model.GitGraph> = (model, attempt) => {
+  const s = S.sheet("gitGraph", model, attempt, { honors: ["Order", "Size", "Gap"], collections })
   const { g, m } = s
+  const { direction } = attempt.settings
   const down = direction === "TB" || direction === "BT"
   const parallel = model.parallelCommits === true && !down
   const graph = graphOf(model, parallel)
@@ -202,7 +209,7 @@ const draw: T.Drawn<Model.GitGraph>["draw"] = (s, model, { settings: { direction
     Array.cartesian(ends, graph.lanes),
     ([a, lane]): S.Box => [...t.page([a, at.across(lane)]), 0, 0]
   )
-  return { gap: 4 * g, plot: S.hull([[0, 0, 0, 0], ...reach, at.hull()]) }
+  return s.done(describe(model), { gap: 4 * g, plot: S.hull([[0, 0, 0, 0], ...reach, at.hull()]) })
 }
 
 /** Names the branches that only commits name. */
@@ -215,13 +222,13 @@ const derive = (model: Model.GitGraph): Model.GitGraph => {
     : { ...model, branches: [...model.branches, ...Array.map(extra, (id) => ({ id }))] }
 }
 
-export const drawable = /*#__PURE__*/ T.drawable<Model.GitGraph>({
+export const drawable: Diagram.Drawable<Model.GitGraph> = {
   name: "gitGraph",
-  collections: [{ key: "branches", id: "id" }, { key: "commits", id: "id" }],
-  honors: ["Order", "Size", "Gap"],
-  forms: /*#__PURE__*/ S.wideNarrow(),
-  lint: [lint],
   describe,
-  derive,
-  draw
-})
+  drawing,
+  forms: /*#__PURE__*/ S.wideNarrow(),
+  engines: [],
+  lint: [lint],
+  collections,
+  derive
+}

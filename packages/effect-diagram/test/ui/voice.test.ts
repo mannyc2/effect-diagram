@@ -13,7 +13,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
 import * as TestBoard from "effect-diagram/ui/testing"

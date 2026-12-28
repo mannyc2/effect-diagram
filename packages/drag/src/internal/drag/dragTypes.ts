@@ -2,7 +2,7 @@
  * The drag vocabulary (contract C2: `packages/effect-diagram/test/contracts/drag.ts`), shared by `Drag` and its engine:
  * specs over any state `S` and the action `A` a drop commits, the target that checks and draws a state, the previews a
  * drag shows, and a session. `Drag` re-exports every public name here; `Choice` and `Written` are the engine's own.
- * Drag knows nothing of a diagram: a diagram's catalog, patches and layout are core's (`Diagram.dragTarget`).
+ * Drag knows nothing of a diagram: a diagram's catalog, patches and layout are core's (`DragTarget.make`).
  */
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -71,7 +71,7 @@ export interface PointerSample {
   readonly seq: number
   /**
    * The samples the host merged into this one (`getCoalescedEvents`): each is matched in turn, then `at`, as the
-   * samples it merges would be (law 12), and they feed the velocity.
+   * samples it merges would be (spec 04's law 12), and they feed the velocity.
    */
   readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
 }

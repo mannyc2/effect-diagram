@@ -10,7 +10,7 @@
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
-import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type * as Flow from "effect-diagram/types/flowchart"
@@ -68,9 +68,9 @@ describe("Board against contract C4", () => {
   })
 
   it("its target: the diagram's own, or a page's drags over the type's; v1's drag option is gone", () => {
-    const own = () => expectTypeOf(Diagram.dragTarget(Flowchart)).toExtend<NonNullable<Board.Options<M>["target"]>>()
+    const own = () => expectTypeOf(DragTarget.make(Flowchart)).toExtend<NonNullable<Board.Options<M>["target"]>>()
     const page = () =>
-      expectTypeOf(Diagram.dragTarget(Flowchart, { drag: (generated) => generated.stay })).toExtend<
+      expectTypeOf(DragTarget.make(Flowchart, { drag: (generated) => generated.stay })).toExtend<
         NonNullable<Board.Options<M>["target"]>
       >()
     const gone = () => expectTypeOf<Board.Options<M>>().not.toHaveProperty("drag")

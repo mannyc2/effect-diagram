@@ -21,7 +21,7 @@ type Palette = Look.Palette
 /** A palette's colour tokens, which `audit` checks and `derive` settles. */
 export type Key = Exclude<keyof Palette, "categorical" | "sequential" | "diverging" | "dash">
 
-/** The colour pairs `audit` holds to 4.5:1 (words) and 3:1 (lines that identify something), by contrast job (r11). */
+/** The colour pairs `audit` holds to 4.5:1 (words) and 3:1 (lines that identify something), by contrast job. */
 export const TEXT: ReadonlyArray<readonly [Key, ReadonlyArray<Key>]> = [
   ["text", ["canvas", "surface", "subtle", "muted", "accentTint"]],
   ["text2", ["canvas", "surface", "subtle", "muted", "accentTint"]],

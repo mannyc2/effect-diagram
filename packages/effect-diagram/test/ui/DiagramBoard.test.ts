@@ -13,6 +13,7 @@ import * as BoardView from "effect-diagram/BoardView"
 import * as Camera from "effect-diagram/Camera"
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
@@ -335,7 +336,7 @@ describe("BoardView's view, in Scenes", () => {
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
       s.shared(Seen, seen).shared(Heard, undefined).expectMount(TakeInput(props)).focus(app)
       s.expect(status).toHaveText("Arrow keys choose a part. Space picks it up.")
-      const still = yield* kanbanBoard({ target: Draw.dragTarget(Kanban, { drag: (g) => g.stay }) })
+      const still = yield* kanbanBoard({ target: DragTarget.make(Kanban, { drag: (g) => g.stay }) })
       const t = yield* HtmlScene.make(View, { adapter: still.adapter, plugins: [] })
       t.shared(Seen, still.seen).shared(Heard, undefined).expectMount(TakeInput(still.props)).focus(app).expectIgnored()
       t.expect(status).toHaveText("")

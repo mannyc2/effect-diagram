@@ -8,7 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import type * as Patch from "effect-diagram/Patch"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"

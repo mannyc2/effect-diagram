@@ -55,9 +55,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
@@ -614,14 +615,14 @@ const shownAlong = <M>(
 const stepsTo = (from: Scene.Point, to: Scene.Point, n: number): ReadonlyArray<Scene.Point> =>
   Array.makeBy(n + 1, (k) => ({ x: from.x + ((to.x - from.x) * k) / n, y: from.y + ((to.y - from.y) * k) / n }))
 
-/** A choice `Diagram.moves` offers the part `id` of `collection`, by its key. */
+/** A choice `DragTarget.moves` offers the part `id` of `collection`, by its key. */
 const moveOf = <M>(
   type: Diagram.Diagram<M, unknown>,
   state: M,
   scene: Scene.Scene,
   [collection, id]: readonly [string, string],
   key: string
-) => Option.getOrThrow(Array.findFirst(Diagram.moves(type, state, scene, { collection, id }), (c) => c.key === key))
+) => Option.getOrThrow(Array.findFirst(DragTarget.moves(type, state, scene, { collection, id }), (c) => c.key === key))
 
 const STAY: Diagram.Choice = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }
 
@@ -660,7 +661,7 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
         const zone = Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", into, { in: "start" })
         const spec = Drag.whenFar(Drag.closest([stay, zone]), stay, { gapIn: 40, gapOut: 48 })
         const path = stepsTo({ x: 77, y: 94 }, { x: 536, y: 94 }, 6)
-        expect(yield* shownAlong(Diagram.dragTarget(Kanban), release, scene, "cards/share", spec, path)).toEqual([
+        expect(yield* shownAlong(DragTarget.make(Kanban), release, scene, "cards/share", spec, path)).toEqual([
           ["", "", "", "", into.key, into.key],
           into.key
         ])
@@ -696,7 +697,7 @@ describe("NESTED_HOLDS: of two drop zones that hold the pointer, one inside the 
     "carried through outer's frame into inner's, the drag shows inner and lands there (match.ts pick; m2-diagnose, M2)",
     () =>
       Effect.gen(function*() {
-        const target = Diagram.dragTarget(Sequence)
+        const target = DragTarget.make(Sequence)
         const { scene } = yield* Diagram.drawTotal(Sequence, nested)
         const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
         const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")

@@ -346,13 +346,13 @@ const listen = (node: HTMLElement, adapter: () => Viewed, told: Told, clock: Clo
   page.addEventListener("pointerup", away("Up"), { signal })
   page.addEventListener("pointercancel", away("Cancel"), { signal })
   // A press whose box the page takes out of the document loses its capture there: the browser fires the
-  // lostpointercapture at the document, which the box no longer reaches (Chrome 151). One that comes up from the box is
-  // ended already by then.
+  // lostpointercapture at the document, which the box no longer reaches (Chrome 151, REMOVED_HELD). One that comes up
+  // from the box is ended already by then.
   page.addEventListener("lostpointercapture", hears("Lost"), { signal })
   // The page scrolled under a still mouse, which fires no move: the mouse's last point again, read against where the
   // box is now. Heard as it comes down to whatever scrolled, the page or a box the board is in, and no other. Chrome
-  // fires the box's `pointerleave` or `pointerover` before it (m2's `ui-events.md`); where no leave came and the box
-  // has left the mouse, the scroll is its leave, but under a press, whose capture keeps it on the box.
+  // fires the box's `pointerleave` or `pointerover` before it; where no leave came and the box has left the mouse, the
+  // scroll is its leave, but under a press, whose capture keeps it on the box.
   const scrolled = (e: Event) => {
     const { mouse } = presses
     if (mouse === undefined || !(e.target instanceof Node && e.target.contains(node))) return

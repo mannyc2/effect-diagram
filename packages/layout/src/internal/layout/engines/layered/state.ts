@@ -1,7 +1,7 @@
 /**
  * The state a layered run starts from and works in: ranks and dummies, a first order (depth first from the nodes in
  * rank, each rank in the rules' orders across), the rules' pins and orders across, the last scene's positions to keep
- * to, scratch arrays, and `say`, which tells the run's sink of a round (`RunOptions.sink`).
+ * to, scratch arrays, and `say`, which tells the run's sink of a round (`Observe.Current`).
  */
 import type * as Observe from "@effect-diagram/doc/Observe"
 import * as G from "../../graphOps.ts"

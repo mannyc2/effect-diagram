@@ -1,5 +1,5 @@
 /**
- * A part that holds the parts after it in its own collection moves with them (`Diagram.moves`): a sequence's block
+ * A part that holds the parts after it in its own collection moves with them (`DragTarget.moves`): a sequence's block
  * holds the steps right after it that name it in `in`, and ends at the first that does not, so a block put elsewhere
  * alone would leave its steps behind it, which the type refuses (a split block). An order move takes the block and
  * every step it holds, in their order, and puts them where the block goes.
@@ -21,8 +21,9 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -32,7 +33,7 @@ type Model = SequenceModel
 
 const MODEL: Model = Sequence.guide.example
 const ALT: Part.Ref = { collection: "steps", id: "alt1" }
-const target = Diagram.dragTarget(Sequence)
+const target = DragTarget.make(Sequence)
 
 /** A step as the answers name it: its text, else its type. */
 const named = (step: Model["steps"][number]): string => ("text" in step ? step.text : step.type)
@@ -60,7 +61,7 @@ const ANSWERS = [
 /** The moves offered alt1: each one's label, the steps it leaves, what its three steps name, its key and its marks. */
 const offered = Effect.gen(function*() {
   const { scene } = yield* Diagram.drawTotal(Sequence, MODEL)
-  return yield* Effect.forEach(Diagram.moves(Sequence, MODEL, scene, ALT), (choice) =>
+  return yield* Effect.forEach(DragTarget.moves(Sequence, MODEL, scene, ALT), (choice) =>
     Effect.gen(function*() {
       const next = Option.getOrThrow(target.apply(MODEL, choice))
       const held = target.heldAfter?.(Part.key(ALT), choice, { _tag: "Body", u: 0.5, v: 0.5 }, MODEL) ?? Part.key(ALT)
@@ -77,7 +78,7 @@ const offered = Effect.gen(function*() {
     }), { concurrency: 1 })
 })
 
-describe("Diagram.moves: a sequence's block moves with the steps it holds", () => {
+describe("DragTarget.moves: a sequence's block moves with the steps it holds", () => {
   it.effect("the guide example's alt: put before POST /orders or after 201 Created, its three steps with it", () =>
     Effect.gen(function*() {
       expect(yield* offered).toEqual(ANSWERS)

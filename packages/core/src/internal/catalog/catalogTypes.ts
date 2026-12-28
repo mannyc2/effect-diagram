@@ -1,8 +1,8 @@
 /**
  * The catalog's vocabulary (contract C2, core's side: `packages/effect-diagram/test/contracts/diagram.ts`): a diagram's
  * drag action (`Choice`), a part's generated drags and the overrides over them, a value drag's axes, and a diagram as
- * a drag's target with its own move. `Diagram` re-exports every name here; what a target draws with
- * (`DragTargetOptions`) is `target.ts`'s, beside the draw options it extends. Types only.
+ * a drag's target with its own move. `DragTarget` re-exports every name here, and `Diagram` all but `ValueSpec`; what a
+ * target draws with (`DragTargetOptions`) is `target.ts`'s, beside the draw options it extends. Types only.
  */
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
@@ -44,6 +44,17 @@ export interface Generated<M> {
   readonly all: Drag.Spec<M, Choice>
   /** The type's join, where it moves by a manner (a character): what its own `between`s pass as `join`. */
   readonly join: Join<M> | undefined
+  /** `DragTarget.valueSpec`, handed over: a type's own value drag (`kit/Draw`'s `valueDrag`) loads no drag itself. */
+  readonly valueSpec: ValueSpec
+}
+
+/** How a type varies numbers of its own along their scales (`DragTarget.valueSpec`). */
+export interface ValueSpec {
+  <M>(
+    axes: ReadonlyArray<ValueAxis>,
+    label: (shown: ReadonlyArray<number>) => string,
+    options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
+  ): Drag.Spec<M, Choice>
 }
 
 /**
@@ -70,7 +81,7 @@ export interface ValueAxis {
   readonly max?: number | undefined
 }
 
-/** A change of state played as the type's own move (a character, DESIGN-3 §17), its states on a clock. */
+/** A change of state played as the type's own move (as a character does), its states on a clock. */
 export interface Played<M> {
   readonly duration: Duration.Duration
   readonly at: (time: Duration.Input) => Effect.Effect<M, never, Text.TextMetrics>

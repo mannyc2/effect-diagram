@@ -3,7 +3,7 @@
 // the fixed-advance test font (`Testing.fixedText`), or a browser canvas on a page (`Text.layerCanvas`).
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Data from "effect/Data"

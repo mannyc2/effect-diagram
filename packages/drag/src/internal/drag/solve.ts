@@ -182,12 +182,12 @@ export const showNumbers = <A>(v: VaryMemory<A>, q: Params, aim: Params | undefi
  * A vary's numbers solved for `p`, and those it shows. The solve goes on from the numbers it is in (`VaryMemory.aim`,
  * else those shown); at a switch's first solve, where the vary was not shown at the last sample, from the numbers
  * nearest the pointer too where it leaves the grabbed point off it, the nearer of the two shown at once. Shown before,
- * the numbers shown go toward the solve's as far as the pointer pays since (`paceTo`): twice its move, as law 5 lets
- * the state shown move a vary's marks, taken to move with its grabbed point (view.ts `leverageOf`), and what its rest
- * pays by time (`VaryMemory.rest`), as law 2 lets a mark move at rest; so a move that ends the minimum of the miss the
- * solve was in sends them gliding to another, and a pointer stopped on the way lets them go on there. New numbers, in
- * whatever array a solver answers them (one may copy them), only where they put the grabbed point a ten-thousandth of
- * a px or more from the numbers before (`sameNumbers`).
+ * the numbers shown go toward the solve's as far as the pointer pays since (`paceTo`): twice its move, as spec 04's law
+ * 5 lets the state shown move a vary's marks, taken to move with its grabbed point (view.ts `leverageOf`), and what its
+ * rest pays by time (`VaryMemory.rest`), as law 2 lets a mark move at rest; so a move that ends the minimum of the miss
+ * the solve was in sends them gliding to another, and a pointer stopped on the way lets them go on there. New numbers,
+ * in whatever array a solver answers them (one may copy them), only where they put the grabbed point a ten-thousandth
+ * of a px or more from the numbers before (`sameNumbers`).
  */
 export const solveShown = <M, A>(
   m: Memory<M, A>,

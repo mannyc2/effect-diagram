@@ -5,6 +5,7 @@
  * same.
  */
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as Text from "effect-diagram/Text"
@@ -152,7 +153,7 @@ const page = Effect.fnUntraced(function*(
     drawing
   }
   const html = yield* HtmlServer.renderToHtml(SheetPage(site, input), {}, once)
-  const target = Diagram.dragTarget(p.diagram, p.look === undefined ? {} : { look: p.look })
+  const target = DragTarget.make(p.diagram, p.look === undefined ? {} : { look: p.look })
   const board = Array.contains(e.features, "drag") ? { target, model: p.checked } : undefined
   return { facts: Character.sheetFacts(e.id, drawing), html: html.html, board }
 })

@@ -24,7 +24,7 @@ Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
 - **Layer 4 — `@effect-diagram/core` (`Diagram`, `Story`, `Mermaid`, `Fit`, `kit/*`):**
   - Owns the immutable, `Pipeable` `Diagram<M, E>` struct (`.schema`, `.part`, `.at`, `.select`, `.differ`),
     `Diagram.toVisual`, `Diagram.draw` (`dual` + `Effect.fn`, `R = Text.TextMetrics`, typed `DrawError` separate from
-    defects), `Diagram.drawUnknown` / `drawTotal`, the ONE `Catalog` bridge `Diagram.dragTarget` (zero `drag ↔ core`
+    defects), `Diagram.drawUnknown` / `drawTotal`, the ONE `Catalog` bridge `DragTarget.make` (zero `drag ↔ core`
     cycle!), D2-style `Story` (`layer`/`scenario`/`step`), and backdoor-free `Mermaid` codecs (deleting `Mermaid.ts:60`
     `WeakMap`).
   - A diagram's `.schema` is both what decoding accepts and what `Testing.arbitrary` draws from. A type may narrow
@@ -63,7 +63,7 @@ Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Diagram.Context`                                                                                                                                                                                                                                   | `layout`, `scene`, `types`, `effect-diagram`        | **Rename → `DrawAttempt`**                       | Stops shadowing `effect/Context` (`Spec 01`).                                                                                                                                                                                                                                                      |
 | `Diagram.Diagram`, `Diagram.Members`, `Diagram.make`                                                                                                                                                                                                | `board`, `types`, `testing`, `docs`                 | **Upgrade (Immutable Struct)**                   | Never mutates the Schema function; exposes `.schema`, `.catalog`, `.collections`, `.guide`, `.table: Option`, `.drag: Option`, `.part`, `.at`, `.select`, `.differ`, `Pipeable`, `Inspectable`.                                                                                                    |
-| `Diagram.draggable`                                                                                                                                                                                                                                 | `board`, `drag`, `testing`, `bench`                 | **Rename & Upgrade → `Diagram.dragTarget`**      | The ONE `Catalog` bridge returning `Diagram.DragTarget<M>` (a `Drag.Target<M, Diagram.Choice, Text.TextMetrics, never>`, C2) (`PAT-19`, zero `drag ↔ core` cycle).                                                                                                                                 |
+| `Diagram.draggable`                                                                                                                                                                                                                                 | `board`, `drag`, `testing`, `bench`                 | **Rename & Upgrade → `DragTarget.make`**         | The ONE `Catalog` bridge returning `Diagram.DragTarget<M>` (a `Drag.Target<M, Diagram.Choice, Text.TextMetrics, never>`, C2) (`PAT-19`, zero `drag ↔ core` cycle).                                                                                                                                 |
 | `Diagram.draw`, `check`, `problems`, `salvage`, `describe`, `drawUnknown`, `atWidths`, `responsive`                                                                                                                                                 | `agent`, `board`, `cli`, `testing`, `types`, `docs` | **Upgrade → Predicate `dual` + `Effect.fn`**     | Eliminates manual double-currying `fn(d)(m, opts)`; `draw` separates typed `DrawError` from defects (`drawTotal`/`drawUnknown` handle untrusted input); `Drawn<M>` includes `{ model, prepared, scene, problems, form }`.                                                                          |
 | `Diagram.TypeId`, `Any`, `Drawable`, `Drawing`, `Drawn`, `DrawOptions`, `Guide`, `Lint`, `isDiagram`, `isCodec`, `register`, `typeOf`, `Types`, `types`, `AnyCodec`, `Served`, `prefixes`, `scenes`, `fields`, `Options`, `toJsonSchema`, `network` | `agent`, `cli`, `board`, `types`, `testing`, `docs` | **Keep & Upgrade**                               | `Diagram.fields.look` references `Look.OverrideSchema`; `Drawing<M>` supports `Visual.Visual` via `Diagram.toVisual`; `toJsonSchema` reads `self.schema`.                                                                                                                                          |
 | `Mermaid` (`Codec`, `make`, `read`, `write`)                                                                                                                                                                                                        | `agent`, `cli`, `testing`, `types`, `docs`          | **Upgrade (`PAT-19`)**                           | Delete module-level `WeakMap` (`Mermaid.ts:60`); carry codec internals on a public branded `TypeId` field so proxied/wrapped codecs pass the Wrapping Law.                                                                                                                                         |
@@ -422,18 +422,8 @@ export const toVisual: {
   <M>(self: Drawable<M>, model: M, env: VisualEnv): Effect.Effect<Visual.Visual, Solver.LayoutError>
 }
 
-/**
- * The ONE Catalog-to-Drag bridge (`PAT-19` — eliminates `drag ↔ core` cycle). Frozen as contract C2's core side
- * ([`test/contracts/diagram.ts`](../../packages/effect-diagram/test/contracts/diagram.ts)): the action is core's
- * `Choice` (`key`, `gesture`, `label`, `patch`, `layout`), the target a `DragTarget<M>` (a
- * `Drag.Target<M, Choice, Text.TextMetrics>` plus a character's `move`), and `drag` the page's `Override` (it replaces
- * the board's `Options.drag`). `Gesture`, `Generated`, `Override`, `ValueAxis`, `generate`, `moves` and `valueSpec`
- * move here from `Drag` (B7).
- */
-export const dragTarget: {
-  <M>(options?: DragTargetOptions<M>): <E>(self: Diagram<M, E>) => DragTarget<M>
-  <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M>): DragTarget<M>
-}
+// The one bridge from the catalog to a drag, and the actor, are entries of their own since 4.0 (`DragTarget.make`,
+// `Actor.make`), so that drawing loads no drag, motion or morph. The bridge keeps contract C2's signature.
 
 export const check: {
   (
@@ -664,6 +654,87 @@ export interface Codec<M> {
     budget?: Partial<Kernel.Limits>
   ) => Result.Result<{ readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> }, Problem.DiagramError>
   readonly printBody: (model: M) => { readonly text: string; readonly problems: ReadonlyArray<Problem.Problem> }
+}
+```
+
+### 3.2.1 `@effect-diagram/core/DragTarget` & `@effect-diagram/core/Actor` (Layer 4)
+
+Entries of their own, so that `Diagram` loads no drag, motion or morph (docs/layout.md, LAY-02).
+
+```ts
+// ── The bridge from a type's catalog to a drag (`@effect-diagram/core/DragTarget`) ─
+
+/** Contract C2's types; `valueSpec` is also a member of `Generated`, so a type's own value drag loads no drag. */
+export type {
+  Choice,
+  DragTarget,
+  DragTargetOptions,
+  Generated,
+  Gesture,
+  Join,
+  Override,
+  Placeless,
+  Played,
+  ValueAxis,
+  ValueSpec
+}
+
+export const make: {
+  <M>(options?: DragTargetOptions<M>): <E>(self: Diagram<M, E>) => DragTarget<M>
+  <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M>): DragTarget<M>
+}
+export const generate: {
+  <M>(
+    model: M,
+    scene: Scene.Scene,
+    part: Part.Ref,
+    press?: Drag.Press
+  ): <E>(self: Diagram<M, E>) => Generated<M>
+  <M, E>(self: Diagram<M, E>, model: M, scene: Scene.Scene, part: Part.Ref, press?: Drag.Press): Generated<M>
+}
+export const moves: {
+  <M>(
+    model: M,
+    scene: Scene.Scene,
+    part: Part.Ref,
+    options?: { readonly drag?: Override<M> | undefined }
+  ): <E>(self: Diagram<M, E>) => ReadonlyArray<Choice>
+  <M, E>(
+    self: Diagram<M, E>,
+    model: M,
+    scene: Scene.Scene,
+    part: Part.Ref,
+    options?: { readonly drag?: Override<M> | undefined }
+  ): ReadonlyArray<Choice>
+}
+export const valueSpec: <M>(
+  axes: ReadonlyArray<ValueAxis>,
+  label: (shown: ReadonlyArray<number>) => string,
+  options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
+) => Drag.Spec<M, Choice>
+
+// ── A type as a script's actor (`@effect-diagram/core/Actor`) ─
+
+export interface Motion<M, F = Script.Fact, R = never> {
+  readonly facts: Schema.Codec<F, unknown>
+  readonly update?: ((model: M, fact: F) => Effect.Effect<M, Script.ScriptError, Page.Page>) | undefined
+  readonly manner?: Script.Manner<M, R> | undefined
+  readonly idle?: Script.Actor<M, F, R>["idle"]
+  readonly ride?: Script.Actor<M, F, R>["ride"]
+  readonly align?: Script.Actor<M, F, R>["align"]
+  readonly points?: Script.Actor<M, F, R>["points"]
+  readonly hold?: Duration.Duration | undefined
+}
+export interface Moving<M, F, R> {
+  readonly motion: Motion<M, F, R>
+}
+export const thesis: <M, E>(self: Diagram<M, E>) => Motion<M>
+export const make: {
+  <M, E, F, R>(
+    self: Diagram<M, E> & Moving<M, F, R>,
+    options?: DrawOptions
+  ): Script.Actor<M, F, R | Text.TextMetrics>
+  <M, E>(self: Diagram<M, E>, options?: DrawOptions): Script.Actor<M, Script.Fact, Text.TextMetrics>
 }
 ```
 
@@ -939,7 +1010,7 @@ export declare namespace Assets {
 - [x] **First-Time Author:** `Diagram.draw(Flowchart.Flowchart, model)` and `Frames.stream(tl).pipe(Video.encode(opts))`
       stay in single pipelines; `Story.step` builds multi-step animations in 4 lines; `Layers.render` wires `TextMetrics`,
       `Fonts`, and `Png.layerAuto` in one line.
-- [x] **Extender / Provider Author:** `Diagram.dragTarget` isolates the `Catalog` bridge in `core` (zero `drag ↔ core`
+- [x] **Extender / Provider Author:** `DragTarget.make` isolates the `Catalog` bridge in `core` (zero `drag ↔ core`
       cycle); `Video.Encoder`, `Png.Rasterizer`, `Solver.Solver`, and `Assets` all swap in ~10 LOC (`PAT-20`); `MermaidCodec`
       is transparently wrappable.
 - [x] **AI Agent / LLM Author:** `Diagram.drawUnknown` cleanly separates untrusted LLM recovery from internal defects;
@@ -955,20 +1026,20 @@ row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is d
 none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
 stays a failure until it is built or the user strikes it.
 
-| Module          | Names                                                                                                                                                                                                                                                                        | Why                                                                                       |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `core/Diagram`  | `AnyCodec`, `Choice`, `DragTarget`, `Drawable`, `Members`, `Served`, `Types`, `fields`, `isCodec`, `network`, `prefixes`, `scenes`, `typeOf`, `types`                                                                                                                        | Named in the sheets outside the blocks                                                    |
-| `core/Diagram`  | `DragTargetOptions`, `Generated`, `Gesture`, `Join`, `Motion`, `Moving`, `Override`, `Picture`, `Placeless`, `Played`, `Ranged`, `Salvaged`, `SelectOptions`, `Unmarked`, `ValueAxis`, `Widths`, `actor`, `generate`, `isDrawable`, `moves`, `moving`, `thesis`, `valueSpec` | In no sheet: as built (M0–M5), not reviewed                                               |
-| `core/Mermaid`  | `read`, `write`                                                                                                                                                                                                                                                              | Named in the sheets outside the blocks                                                    |
-| `layout/Elk`    | `capabilities`, `layerElkOrBuiltin`, `layerElkWorker`, `planElkThenBuiltin`                                                                                                                                                                                                  | Named in the sheets outside the blocks                                                    |
-| `layout/Elk`    | `Api`, `ElkWorker`, `Elk`, `layerBundled`, `layerElk`, `layerSolver`, `layerWorker`                                                                                                                                                                                          | In no sheet: as built (M0–M5), not reviewed                                               |
-| `layout/Layout` | `best`, `flowOrder`, `layerBuiltins`, `leastWidth`, `nodeIndex`, `pick`, `quality`, `route`, `ruleAt`, `sizes`, `targetIds`, `visualTrack`                                                                                                                                   | Named in the sheets outside the blocks                                                    |
-| `layout/Layout` | `Route`, `SolveAllOptions`, `VisualGraphOptions`, `VisualTrackOptions`, `builtins`, `capabilitiesOf`, `isBuiltins`, `layerEngine`, `rounded`, `singlePass`, `solveAll`                                                                                                       | In no sheet: as built (M0–M5), not reviewed                                               |
-| `layout/Layout` | `Asked`, `OWN`, `RULES`, `asked`, `isAlign`, `isGap`, `isGroup`, `isNudge`, `isPin`, `isPort`, `isSize`, `namesOf`, `pointerOf`, `refused`, `renamed`                                                                                                                        | A layout rule read in one place, for every package                                        |
-| `render/Assets` | `PinnedHost`, `Pinned`, `WebAddress`, `isPublicAddress`                                                                                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Frames` | `isSeekable`, `metrics`                                                                                                                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Png`    | `RasterizeOptions`, `faces`, `literalSvg`                                                                                                                                                                                                                                    | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Svg`    | `Colour`, `ElementOptions`, `Element`, `containerRules`, `cssVariable`, `elements`, `faceOf`, `fontStack`, `matrix`, `num`, `safeCssValue`, `safeText`                                                                                                                       | Named in the sheets outside the blocks                                                    |
-| `render/Video`  | `Format`                                                                                                                                                                                                                                                                     | Named in the sheets outside the blocks                                                    |
-| `render/Video`  | `durationOf`                                                                                                                                                                                                                                                                 | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Video`  | `makeFfmpeg`                                                                                                                                                                                                                                                                 | Internal cross-package encoder constructor used by `packages/cli` (`@stability unstable`) |
+| Module          | Names                                                                                                                                                                                                        | Why                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `core/Diagram`  | `AnyCodec`, `Choice`, `DragTarget`, `Drawable`, `Members`, `Served`, `Types`, `fields`, `isCodec`, `network`, `prefixes`, `scenes`, `typeOf`, `types`                                                        | Named in the sheets outside the blocks                                                    |
+| `core/Diagram`  | `DragTargetOptions`, `Generated`, `Gesture`, `Join`, `Motion`, `Moving`, `Override`, `Placeless`, `Played`, `Ranged`, `Salvaged`, `SelectOptions`, `Unmarked`, `ValueAxis`, `Widths`, `isDrawable`, `moving` | In no sheet: as built (M0–M5), not reviewed                                               |
+| `core/Mermaid`  | `read`, `write`                                                                                                                                                                                              | Named in the sheets outside the blocks                                                    |
+| `layout/Elk`    | `capabilities`, `layerElkOrBuiltin`, `layerElkWorker`, `planElkThenBuiltin`                                                                                                                                  | Named in the sheets outside the blocks                                                    |
+| `layout/Elk`    | `Api`, `ElkWorker`, `Elk`, `layerBundled`, `layerElk`, `layerSolver`, `layerWorker`                                                                                                                          | In no sheet: as built (M0–M5), not reviewed                                               |
+| `layout/Layout` | `best`, `flowOrder`, `layerBuiltins`, `leastWidth`, `nodeIndex`, `pick`, `quality`, `route`, `ruleAt`, `sizes`, `targetIds`, `visualTrack`                                                                   | Named in the sheets outside the blocks                                                    |
+| `layout/Layout` | `Route`, `SolveAllOptions`, `VisualGraphOptions`, `VisualTrackOptions`, `builtins`, `capabilitiesOf`, `isBuiltins`, `layerEngine`, `rounded`, `singlePass`, `solveAll`                                       | In no sheet: as built (M0–M5), not reviewed                                               |
+| `layout/Layout` | `Asked`, `OWN`, `RULES`, `asked`, `isAlign`, `isGap`, `isGroup`, `isNudge`, `isPin`, `isPort`, `isSize`, `namesOf`, `pointerOf`, `refused`, `renamed`                                                        | A layout rule read in one place, for every package                                        |
+| `render/Assets` | `PinnedHost`, `Pinned`, `WebAddress`, `isPublicAddress`                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Frames` | `isSeekable`, `metrics`                                                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Png`    | `RasterizeOptions`, `faces`, `literalSvg`                                                                                                                                                                    | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Svg`    | `Colour`, `ElementOptions`, `Element`, `containerRules`, `cssVariable`, `elements`, `faceOf`, `fontStack`, `matrix`, `num`, `safeCssValue`, `safeText`                                                       | Named in the sheets outside the blocks                                                    |
+| `render/Video`  | `Format`                                                                                                                                                                                                     | Named in the sheets outside the blocks                                                    |
+| `render/Video`  | `durationOf`                                                                                                                                                                                                 | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Video`  | `makeFfmpeg`                                                                                                                                                                                                 | Internal cross-package encoder constructor used by `packages/cli` (`@stability unstable`) |

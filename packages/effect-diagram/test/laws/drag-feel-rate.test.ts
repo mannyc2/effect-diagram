@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
@@ -537,7 +538,7 @@ describe("jitter holds the docs face's mouth to its own rate", () => {
   it.effect("rejects the mouth's tremor tripled, past the 9.05 px its rate allows", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Character, oops)
-      const face = Diagram.dragTarget(Character, { drag: onlyFace })
+      const face = DragTarget.make(Character, { drag: onlyFace })
       const [result] = yield* feelWith(mouthTripled)(face, [{ state: oops, scene }], { laws: ["jitter"] })
       expect(result?.ok).toBe(false)
       expect(result?.message).toBe(

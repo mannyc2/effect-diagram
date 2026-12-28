@@ -1,6 +1,6 @@
 // Place a language, then see the survey's figure. The quadrant's own drag moves a point in x and y, kept inside the
 // chart, which the board solves each frame so the dot sits under the pointer. The page's drag (the board's `target`,
-// `Diagram.dragTarget(QuadrantChart, { drag })`) keeps it for the language and adds `Drag.onDrop`, which turns the drop
+// `DragTarget.make(QuadrantChart, { drag })`) keeps it for the language and adds `Drag.onDrop`, which turns the drop
 // into one more edit: the guess stays as a point of its own and the language moves to the survey's figures, a change
 // the board plays from the guess.
 import type * as Diagram from "effect-diagram/Diagram"

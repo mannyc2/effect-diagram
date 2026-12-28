@@ -5,7 +5,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Chart from "effect-diagram/kit/Chart"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Gantt, resolve as resolveGantt, timeSpan } from "effect-diagram/types/gantt"
 import type { Model_ as GanttModel } from "effect-diagram/types/gantt"
 import { resolve as resolveTimeline } from "effect-diagram/types/timeline"

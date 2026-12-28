@@ -2,8 +2,9 @@ import { expect, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { Cynefin } from "effect-diagram/types/cynefin"
 import type { Model_ as Model } from "effect-diagram/types/cynefin"
 import { mermaid } from "effect-diagram/types/cynefin/mermaid"
@@ -106,12 +107,12 @@ cynefin-beta
         return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
       })
       const into = Array.findFirst(
-        Diagram.moves(Cynefin, full, scene, { collection: "items", id: "Test" }),
+        DragTarget.moves(Cynefin, full, scene, { collection: "items", id: "Test" }),
         (c) => c.key === "into:domain:domains/x"
       )
       const press = Drag.grabPoint(scene, "items/Test", { _tag: "Body", u: 0.5, v: 0.5 }) ?? { x: 0, y: 0 }
       const place = yield* Effect.result(
-        Drag.targetOf(Diagram.dragTarget(Cynefin), full, scene, "items/Test", press, Option.getOrThrow(into))
+        Drag.targetOf(DragTarget.make(Cynefin), full, scene, "items/Test", press, Option.getOrThrow(into))
       )
       expect(place).toEqual(Result.succeed(Option.getOrThrow(middle)))
       const reached = yield* Effect.scoped(Effect.gen(function*() {

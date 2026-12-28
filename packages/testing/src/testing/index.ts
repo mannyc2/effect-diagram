@@ -35,9 +35,9 @@
  * agent verbs on a TestSession, is its own entry (`effect-diagram/testing/agent`), so only the tests that use it load
  * the verbs.
  *
- * The test kits (U-recommended): `geometry` checks where a part is drawn, on the scene shown; `edits` makes random
- * valid edits of a model, for property tests of an app's own edit handling; `TestMotion` plays a motion on the
- * TestClock and reads the scene on screen at any moment; `snapshot` writes a scene as stable text for snapshot tests.
+ * The test kits: `geometry` checks where a part is drawn, on the scene shown; `edits` makes random valid edits of a
+ * model, for property tests of an app's own edit handling; `TestMotion` plays a motion on the TestClock and reads the
+ * scene on screen at any moment; `snapshot` writes a scene as stable text for snapshot tests.
  *
  * `arbitrary`, `roundTrip` and `edits` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the
  * module are tagged unstable; the module is reached by its path, never through the root barrel.

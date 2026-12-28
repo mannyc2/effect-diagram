@@ -1,6 +1,6 @@
 /**
- * Where a part is drawn, on the scene that is shown rather than in the model (`geometry`, R-CHAR-39): near a point or
- * another part, inside a box or another part, or apart from parts, measured on outlines as drawn.
+ * Where a part is drawn, on the scene that is shown rather than in the model (`geometry`): near a point or another
+ * part, inside a box or another part, or apart from parts, measured on outlines as drawn.
  *
  * @stability unstable
  * @since 1.0.0
@@ -50,10 +50,10 @@ const least = (from: ReadonlyArray<Scene.Mark>, to: ReadonlyArray<Scene.Mark>): 
   Array.reduce(Array.flatMap(from, along), Infinity, (d, p) => Math.min(d, nearest(to, p)))
 
 /**
- * Checks where a part is drawn, on the scene that is shown rather than in the model (R-CHAR-39): `part` (a mark id
- * or part key) in `scene`, or in `timeline.at(t)` for a time, against a target within `tolerance` px (default 0.5).
- * `near`: its outline reaches a point or another part; `inside`: it lies within a box or another part; `apart`: it
- * overlaps none of the parts named. A miss reports the distance in `message`. Plain.
+ * Checks where a part is drawn, on the scene that is shown rather than in the model: `part` (a mark id or part key) in
+ * `scene`, or in `timeline.at(t)` for a time, against a target within `tolerance` px (default 0.5). `near`: its outline
+ * reaches a point or another part; `inside`: it lies within a box or another part; `apart`: it overlaps none of the
+ * parts named. A miss reports the distance in `message`. Plain.
  *
  * Outlines are measured as drawn (`Scene.distance`), at points a quarter pixel apart; a line has no inside, so it
  * overlaps a shape it runs into, never another line.

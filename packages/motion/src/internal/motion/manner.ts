@@ -17,7 +17,7 @@ import type { Join } from "./mix.ts"
 import * as Moves from "./move.ts"
 import { type Manner, type Move, type Room, UnknownWay, Unreachable } from "./scriptTypes.ts"
 
-/** How long the thesis's blend takes unless told: Motion's own default for a change. */
+/** How long the thesis's blend takes unless told. */
 export const BLEND_LENGTH = 400
 
 /** The length a manner's key is given: the one asked for, else none when its join says its own, else `otherwise`. */

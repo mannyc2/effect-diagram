@@ -2,6 +2,8 @@ LICENSE
 README.md
 dist/A11y.d.ts
 dist/A11y.js
+dist/Actor.d.ts
+dist/Actor.js
 dist/AgUi.d.ts
 dist/AgUi.js
 dist/Agent.d.ts
@@ -30,6 +32,8 @@ dist/Digest.d.ts
 dist/Digest.js
 dist/Drag.d.ts
 dist/Drag.js
+dist/DragTarget.d.ts
+dist/DragTarget.js
 dist/DragTesting.d.ts
 dist/DragTesting.js
 dist/Elk.d.ts
@@ -160,8 +164,6 @@ dist/kit/Sheet.d.ts
 dist/kit/Sheet.js
 dist/kit/Table.d.ts
 dist/kit/Table.js
-dist/kit/Tracks.d.ts
-dist/kit/Tracks.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
 dist/testing/Ecosystem.d.ts
@@ -170,6 +172,8 @@ dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/index.d.ts
 dist/testing/index.js
+dist/testing/text.d.ts
+dist/testing/text.js
 dist/types/agentflow/draw.d.ts
 dist/types/agentflow/draw.js
 dist/types/agentflow/index.d.ts

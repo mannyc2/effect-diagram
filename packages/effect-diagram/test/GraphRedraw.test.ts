@@ -6,7 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kit from "effect-diagram/kit/Graph"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { Model as ToyModel, options } from "./toy.ts"

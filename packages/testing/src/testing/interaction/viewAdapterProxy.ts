@@ -2,9 +2,9 @@
  * `viewAdapterProxyLaw` (spec 04 §4.2 item 6, PAT-19): a board's view reads the board only through its adapter's
  * members (`Board.ViewAdapter`), so over a proxy that forwards those members, or over a spread copy, it behaves as it
  * does over the adapter itself: the test host shows the same content after each event, and the board is given the
- * same inputs. v1 kept a board's reading of itself in a `WeakMap` keyed by the value the board handed out (`viewed`),
- * which a copy or a proxy misses. A memo that keeps state per adapter splits the same way, once a second view is mounted
- * over a new wrapper of the same board. The law loads no Effect UI: the run it is given mounts the view and drives it.
+ * same inputs. A board's reading of itself kept in a `WeakMap` keyed by the value it handed out would miss a copy or a
+ * proxy. A memo that keeps state per adapter splits the same way, once a second view is mounted over a new wrapper of
+ * the same board. The law loads no Effect UI: the run it is given mounts the view and drives it.
  */
 import type * as Board from "@effect-diagram/board/Board"
 import * as Array from "effect/Array"

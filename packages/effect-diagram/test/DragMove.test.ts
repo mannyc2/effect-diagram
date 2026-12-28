@@ -1,14 +1,16 @@
 /**
  * A character's changes on a board (DESIGN-3 §17), driven through `TestSession` with time on the TestClock: a switch of
  * its drag's state, a drop that lands elsewhere than the state shown and its way home play as its manner's move
- * (`Diagram.DragTarget.move`, which `Diagram.dragTarget` makes of the manner), each frame the character drawn in the state
+ * (`Diagram.DragTarget.move`, which `DragTarget.make` makes of the manner), each frame the character drawn in the state
  * the move is in, where a plain type's changes cross-fade two drawings as they did. The dial's hand that `DragClock.test.ts`
  * drags (`dial.ts`): as a character it turns, its tip on the dial on every frame; mixed, its tip cuts across the chord.
  */
 import { expect, layer } from "@effect/vitest"
+import * as Actor from "effect-diagram/Actor"
 import type * as Board from "effect-diagram/Board"
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"
@@ -54,7 +56,7 @@ const snapping: Draw.Override<Hand> = () =>
     Drag.onDrop((choice: Draw.Choice) => turned(turnOf(Option.some(choice)) > 45 ? 90 : 0))
   )
 /** The hand on a board, dragged by a page's drags. */
-const by = <E>(type: Draw.Diagram<Hand, E>, drag: Draw.Override<Hand>) => ({ target: Draw.dragTarget(type, { drag }) })
+const by = <E>(type: Draw.Diagram<Hand, E>, drag: Draw.Override<Hand>) => ({ target: DragTarget.make(type, { drag }) })
 
 /** Where a frame draws the hand's tip. */
 const tipIn = (scene: Scene.Scene | undefined): Scene.Point =>
@@ -77,7 +79,7 @@ const keyOf = (choice: Option.Option<Draw.Choice> | undefined) =>
 const planned = (from: number, to: number) =>
   Script.plan(
     Script.make([Script.after(Script.Patched.make({ patch: [{ op: "replace", path: "/turn", value: to }] }))]),
-    Draw.actor(SpringHand),
+    Actor.make(SpringHand),
     { turn: from }
   )
 
@@ -92,8 +94,8 @@ const tipsOf = <R>(line: Script.Line<Hand, R>) =>
 layer(env)("A character's changes on a board", (it) => {
   it.effect("a character's target plays a change as the plan's line of it: its length a Duration, then its states", () =>
     Effect.gen(function*() {
-      expect(Draw.dragTarget(PlainHand).move).toBeUndefined()
-      const move = Option.getOrThrow(Option.fromUndefinedOr(Draw.dragTarget(SpringHand).move))
+      expect(DragTarget.make(PlainHand).move).toBeUndefined()
+      const move = Option.getOrThrow(Option.fromUndefinedOr(DragTarget.make(SpringHand).move))
       const played = yield* move({ turn: 0 }, { turn: 90 })
       const line = yield* planned(0, 90)
       expect(Duration.equals(played.duration, line.duration)).toBe(true)

@@ -1,6 +1,6 @@
 /**
  * A diagram as an actor moves on the new drag (DESIGN-3 §10, §11, §17): a type with a manner plays its own move
- * between two hand-chosen states, as `Diagram.actor` plays the same change, and its `between`s blend by its join; a
+ * between two hand-chosen states, as `Actor.make` plays the same change, and its `between`s blend by its join; a
  * type without one has no move and its `between`s mix marks. And the drag's clock helpers an actor relies on, run on a
  * diagram target: `targetOf` reads a held line under the key its moved end gives it, `play` answers each point of a
  * path once its renders have landed, and `solve` puts a free engine's pin where the grabbed point should be.
@@ -10,15 +10,17 @@
  * generate that drops the press.
  */
 import { expect, layer } from "@effect/vitest"
+import * as Actor from "effect-diagram/Actor"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
@@ -104,12 +106,12 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
           return { ms: Duration.toMillis(played.duration), turns: [yield* at(0), yield* at(150), yield* at(300)] }
         })
       const ANSWER = { ms: 300, turns: [0, 45, 90] }
-      const target = Diagram.dragTarget(MovingHand)
+      const target = DragTarget.make(MovingHand)
       expect(yield* states(target)).toEqual(ANSWER)
       // The actor plays the same change the same way: half way through, the same half a quarter turn.
       const line = yield* Script.plan(
         Script.make([Script.at(300, Script.Patched.make({ patch: [{ op: "replace", path: "/turn", value: 90 }] }))]),
-        Diagram.actor(MovingHand),
+        Actor.make(MovingHand),
         { turn: 0 }
       )
       expect(Number.round((yield* line.at(150)).turn, 6)).toBe(45)
@@ -120,11 +122,11 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
       }
       expect(yield* states(cut)).not.toEqual(ANSWER)
       // A type with no manner has no move of its own (a board cross-fades its drawings) and no join.
-      expect(Diagram.dragTarget(PlainHand).move).toBeUndefined()
+      expect(DragTarget.make(PlainHand).move).toBeUndefined()
       const { scene } = yield* Diagram.draw(PlainHand, { turn: 0 })
       const hand = { collection: "hands", id: "tip" }
-      expect(Diagram.generate(PlainHand, { turn: 0 }, scene, hand).join).toBeUndefined()
-      expect(Diagram.generate(MovingHand, { turn: 0 }, scene, hand).join).toBeDefined()
+      expect(DragTarget.generate(PlainHand, { turn: 0 }, scene, hand).join).toBeUndefined()
+      expect(DragTarget.generate(MovingHand, { turn: 0 }, scene, hand).join).toBeDefined()
     }))
 
   it.effect("a between on a character blends by its join; on a plain type it mixes marks", () =>
@@ -146,7 +148,7 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
           return { tip: last === undefined ? undefined : tipOf(last.scene), turn: Option.map(landed, (h) => h.turn) }
         })
       // The character: the state half way is drawn, its tip on the dial at 45°, and a drop lands there.
-      const joined = yield* dragged(Diagram.dragTarget(MovingHand), halfWay)
+      const joined = yield* dragged(DragTarget.make(MovingHand), halfWay)
       expect(near(joined.tip, tipAt(45))).toBe(true)
       expect(Option.map(joined.turn, Number.round(6))).toEqual(Option.some(45))
       // Broken: a join that takes the heaviest state instead of mixing them, so the tip is at no turn or a quarter.
@@ -156,21 +158,21 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
         const [top] = Array.reduce(weighted, none, (best, next) => (next[1] > best[1] ? next : best))
         return { key: "heaviest", gesture: "custom", label: "Heaviest", patch: diff(from, top), layout: [] }
       }
-      const bad = Diagram.dragTarget(MovingHand, {
+      const bad = DragTarget.make(MovingHand, {
         drag: () => Drag.between([Drag.fixed(turned(0)), Drag.fixed(turned(90))], { join: heaviest })
       })
       expect(near((yield* dragged(bad, halfWay)).tip, tipAt(45))).toBe(false)
       // The plain type: the marks mixed, so the tip is half way along the chord; a drop nearer no turn lands there.
-      const mixed = yield* dragged(Diagram.dragTarget(PlainHand), halfWay)
+      const mixed = yield* dragged(DragTarget.make(PlainHand), halfWay)
       expect(near(mixed.tip, halfWay)).toBe(true)
-      const nearer = yield* dragged(Diagram.dragTarget(PlainHand), { x: halfWay.x + 5, y: halfWay.y - 5 })
+      const nearer = yield* dragged(DragTarget.make(PlainHand), { x: halfWay.x + 5, y: halfWay.y - 5 })
       expect(nearer.turn).toEqual(Option.some(0))
     }))
 
   it.effect("targetOf reads a held line under the key its moved end gives it, and fails where the state refuses", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Flowchart, model, { width: 480 })
-      const target = Diagram.dragTarget(Flowchart)
+      const target = DragTarget.make(Flowchart)
       const toB: Diagram.Choice = {
         key: "end:from:nodes/b",
         gesture: "end",
@@ -204,7 +206,7 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
   it.effect("play answers each point of a path once every render behind it has landed", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Flowchart, model, { width: 480 })
-      const target = Diagram.dragTarget(Flowchart)
+      const target = DragTarget.make(Flowchart)
       const c = boxOf(scene, "nodes/c")
       const b = boxOf(scene, "nodes/b")
       const path = walk({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, { x: c.x + c.width / 2, y: c.y + 4 })
@@ -273,10 +275,10 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
           if (pin === undefined) return undefined
           return Array.map(yield* Drag.solve(pin, { x: 300, y: 200 }), Number.round(3))
         })
-      const real = (p: Drag.Press) => Diagram.generate(Flowchart, free, scene, a, p)
+      const real = (p: Drag.Press) => DragTarget.generate(Flowchart, free, scene, a, p)
       expect(yield* numbers(real)).toEqual(ANSWER)
       // Broken: the press dropped, so the pin puts the middle where the grabbed point should be.
-      const dropped = () => Diagram.generate(Flowchart, free, scene, a)
+      const dropped = () => DragTarget.generate(Flowchart, free, scene, a)
       expect(yield* numbers(dropped)).not.toEqual(ANSWER)
     }))
 })

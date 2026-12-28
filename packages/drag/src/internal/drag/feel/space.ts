@@ -42,8 +42,8 @@ export const rng = (seed: number): () => number => {
 
 /**
  * The camera a law drags through at a zoom: looking at the scene's origin, unturned. A law reads it with a viewport of
- * no size (drag-semantics §7: with `Camera.identity`, screen and scene agree), so a screen point is the scene point
- * times the zoom, and every feel distance in screen px is that many over the zoom in the scene.
+ * no size (with `Camera.identity`, screen and scene agree), so a screen point is the scene point times the zoom, and
+ * every feel distance in screen px is that many over the zoom in the scene.
  */
 export const cameraAt = (zoom: number): Camera.Camera => Camera.make({ zoom })
 

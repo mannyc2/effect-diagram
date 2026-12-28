@@ -1,5 +1,5 @@
 /**
- * A scene as stable text, for snapshot tests in place of raw SVG (the test kits, U-recommended).
+ * A scene as stable text, for snapshot tests in place of raw SVG.
  *
  * @stability unstable
  * @since 1.0.0

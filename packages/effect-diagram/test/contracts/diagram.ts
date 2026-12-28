@@ -48,6 +48,17 @@ export interface Generated<M> {
   readonly all: Drag.Spec<M, Choice>
   /** The type's join, where it moves by a manner (a character): what its own `between`s pass as `join`. */
   readonly join: Join<M> | undefined
+  /** `DragTarget.valueSpec`, handed over: a type's own value drag loads no drag itself. */
+  readonly valueSpec: ValueSpec
+}
+
+/** How a type varies numbers of its own along their scales. */
+export interface ValueSpec {
+  <M>(
+    axes: ReadonlyArray<ValueAxis>,
+    label: (shown: ReadonlyArray<number>) => string,
+    options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
+  ): Drag.Spec<M, Choice>
 }
 
 /** A type's or a page's drags over the generated ones, told the press. */
@@ -82,7 +93,7 @@ export interface DragTarget<M> extends Drag.Target<M, Choice, Text.TextMetrics> 
 
 /**
  * How `dragTarget` draws (`look`, `width`, ...) and whose drags it runs. Why `drag` is here: it replaces the board's
- * `Options.drag: Override` (decided): a page with drags of its own passes `Diagram.dragTarget(type, { drag })` as the
+ * `Options.drag: Override` (decided): a page with drags of its own passes `DragTarget.make(type, { drag })` as the
  * board's `target`, so the board has one way in for drags.
  */
 export interface DragTargetOptions<M> extends Diagram.DrawOptions {

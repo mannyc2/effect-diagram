@@ -1,9 +1,10 @@
 /**
  * The feel laws of a diagram type's drags (specs/04 §4.1), with no browser: the type's models, each drawn as a drag
  * starts from it, handed to the drag group's black-box suite (`DragTesting.feel`) over the type as a drag's target
- * (`Diagram.dragTarget`), on the drag every caller gets.
+ * (`DragTarget.make`), on the drag every caller gets.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as DragTarget from "@effect-diagram/core/DragTarget"
 import * as DragTesting from "@effect-diagram/drag/DragTesting"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
@@ -12,7 +13,7 @@ import { LawError, type ModelOptions } from "./models.ts"
 
 /** What `dragFeel` checks: which models (`ModelOptions`), whose drags, and which laws at which zooms. */
 export interface DragFeelOptions<M> extends ModelOptions {
-  /** A page's drags over the type's own (`Diagram.dragTarget`'s `drag`). */
+  /** A page's drags over the type's own (`DragTarget.make`'s `drag`). */
   readonly drag?: Diagram.Override<M> | undefined
   /** The laws to check; every one unless given. */
   readonly laws?: ReadonlyArray<DragTesting.Law> | undefined
@@ -48,7 +49,7 @@ export const dragFeel = <M, E>(
           { concurrency: 1 }
         ),
         (cases) =>
-          DragTesting.feel(Diagram.dragTarget(diagram, { drag: options?.drag }), cases, {
+          DragTesting.feel(DragTarget.make(diagram, { drag: options?.drag }), cases, {
             laws: options?.laws,
             zoomLevels: options?.zoomLevels
           })

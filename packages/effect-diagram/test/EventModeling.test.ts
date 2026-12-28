@@ -1,7 +1,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import { EventModeling } from "effect-diagram/types/eventmodeling"
 import type { Model_ as Model } from "effect-diagram/types/eventmodeling"
 import { drawable } from "effect-diagram/types/eventmodeling/draw"

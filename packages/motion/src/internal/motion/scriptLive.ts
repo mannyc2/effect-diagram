@@ -1,14 +1,13 @@
 /**
- * A live line (DESIGN-3 §15, §16): a line that grows while it plays, for facts learned as they come (an agent's
- * actions, a docs tour, a reader). One fiber plans it and draws it: before each frame it takes what was told since the
- * last. A fact told before the frame its move leaves on is planned as a film plans it, so a live line told a script's
- * facts in time draws the film's frames. Told later, taken back (its `tell` interrupted before its moment is drawn), or
- * met by a new reading of the page, what is still to come is planned again from the state on the next frame, its
- * velocity kept. A `tell` completes when its fact's own moment is drawn. Frames are paced on the `Clock` on one grid
- * from the start, at the film's `FrameRate`; the contacts due on a frame go to `Host.Input` after it, when the host
- * takes input. Where a sink in effect as the line is made takes `WIDE`, each plan is one `motion/replan` wide event:
- * appended or planned again, why, and how many moves it planned; one that fails, dies (an actor's defect) or is
- * interrupted is not ok.
+ * A live line: a line that grows while it plays, for facts learned as they come (an agent's actions, a docs tour, a
+ * reader). One fiber plans it and draws it: before each frame it takes what was told since the last. A fact told before
+ * the frame its move leaves on is planned as a film plans it, so a live line told a script's facts in time draws the
+ * film's frames. Told later, taken back (its `tell` interrupted before its moment is drawn), or met by a new reading of
+ * the page, what is still to come is planned again from the state on the next frame, its velocity kept. A `tell`
+ * completes when its fact's own moment is drawn. Frames are paced on the `Clock` on one grid from the start, at the
+ * film's `FrameRate`; the contacts due on a frame go to `Host.Input` after it, when the host takes input. Where a sink
+ * in effect as the line is made takes `WIDE`, each plan is one `motion/replan` wide event: appended or planned again,
+ * why, and how many moves it planned; one that fails, dies (an actor's defect) or is interrupted is not ok.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"

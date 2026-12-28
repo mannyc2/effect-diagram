@@ -45,7 +45,7 @@ const example = (): State => ({
 
 /**
  * Parcel as a diagram type that moves: its state, its drawing, its own drags, which pose it under a pointer and save
- * what they pose by hand (DESIGN-3 §10), and its motion, which `Diagram.actor` makes a script's actor of.
+ * what they pose by hand (DESIGN-3 §10), and its motion, which `Actor.make` makes a script's actor of.
  *
  * @since 0.1.0
  */

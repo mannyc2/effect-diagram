@@ -3,9 +3,9 @@
  * only grows, and the marks, each the id the next entry would take when it was set. Every function here is pure: a
  * commit computes the history it writes inside its transaction, from the history it reads there.
  *
- * Why ids, not indices: `v2/p4-board` kept a mark as `done.length`, which trimming the oldest entries (and squashing
- * the ones before it) moved, so "since the mark" named other entries. An id names the same entries whatever was
- * trimmed or squashed before them.
+ * Why ids, not indices: a mark kept as `done.length` would move when the oldest entries are trimmed (or the ones before
+ * it squashed), and "since the mark" would name other entries. An id names the same entries whatever was trimmed or
+ * squashed before them.
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"

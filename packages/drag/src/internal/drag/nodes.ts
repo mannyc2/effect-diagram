@@ -7,7 +7,7 @@
  * A written spec holds its states as written (`Written<A>`: an action, and a key and words where the author gave
  * them); `resolve` keys them by the target before the engine runs it (`Choice<A>`): `Target.keyOf`, else the key a
  * spec gave the state, else its place in the spec. A `vary` and a `between` carry their own id, their place: a
- * continuous state's match id is its combinator's, never its numbers or weights (drag-semantics 4).
+ * continuous state's match id is its combinator's, never its numbers or weights.
  *
  * Every modifier (`withFloating`, `onDrop`, ...) is one node, `Modified`, its asks a field each of `Mods`: they hold
  * for the states under it and no other, so what a match shows, what a drop there lands and what the keyboard offers all

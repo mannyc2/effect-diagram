@@ -3,7 +3,7 @@
 import * as Board from "effect-diagram/Board"
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as BoardView from "effect-diagram/BoardView"
-import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -33,7 +33,7 @@ export const edgesFollowNodes: Board.Binding<Model_> = {
 export const make = (model: Model_) =>
   Board.make(Flowchart, model, {
     // The type's own drags, from its Schema's marks. This is also what a board runs given no target.
-    target: Diagram.dragTarget(Flowchart),
+    target: DragTarget.make(Flowchart),
     bindings: [edgesFollowNodes],
     camera: { zoomSteps: [0.25, 0.5, 1, 2, 4], wheelBehavior: "zoom" }
   })

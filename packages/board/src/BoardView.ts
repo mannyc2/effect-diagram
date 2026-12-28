@@ -53,7 +53,7 @@ export interface Options<M> {
  * A board's view, to place in a parent's view with the parent's `h`, read through the board's view adapter alone: a
  * `Board` given is read as its `viewAdapter`. Each plugin is placed over that adapter once, here, and the same plugins
  * over the same adapter again (each by its id and members: `plugins.zoomHud()` called again is the same) are the same
- * placed array, so a view that calls `make` on every render keeps its chord Command (`update.ts`'s `chordOf`).
+ * placed array, so a view that calls `make` on every render gives the view the same props.
  * @stability experimental
  */
 export const make = <M>(

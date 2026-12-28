@@ -27,7 +27,7 @@ export const attrThemeStyle = <Msg>(h: Html.H<Msg>, scheme: Look.Scheme | undefi
  * A scene as an `svg` element with title, description and a viewBox. Under the `attribute` scheme the drawing brings
  * the views' rule for a dark `data-theme` (`attrThemeStyle`), so a page that shows it alone darkens it too: the rule
  * and the `svg` sit in a `span` that draws no box of its own (`display:contents`), since a `<style>` inside the `svg`
- * fails Effect UI's hydration in happy-dom (s1 F7).
+ * fails Effect UI's hydration in happy-dom.
  * @stability experimental
  */
 export const DiagramView = <Msg>(

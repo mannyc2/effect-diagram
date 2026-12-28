@@ -24,7 +24,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as BoardView from "effect-diagram/BoardView"
-import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Layers from "effect-diagram/Layers"
 import * as Look from "effect-diagram/Look"
 import * as Patch from "effect-diagram/Patch"
@@ -63,7 +63,7 @@ const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
 export const makeInteractiveBoard = (initial: Flowchart.Model_) =>
   Effect.gen(function*() {
     const board = yield* Board.make(Flowchart.Flowchart, initial, {
-      target: Diagram.dragTarget(Flowchart.Flowchart),
+      target: DragTarget.make(Flowchart.Flowchart),
       bindings: [keepEdgesAttached],
       camera: { zoomSteps: [0.25, 0.5, 1, 1.5, 2, 4], wheelBehavior: "zoom" }
     })

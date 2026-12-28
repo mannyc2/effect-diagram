@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Frames from "effect-diagram/Frames"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
@@ -15,7 +16,7 @@ import * as Scale from "effect-diagram/Scale"
 import * as Scene from "effect-diagram/Scene"
 import * as Spring from "effect-diagram/Spring"
 import * as Svg from "effect-diagram/Svg"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Text from "effect-diagram/Text"
 import * as Transition from "effect-diagram/Transition"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
@@ -168,10 +169,10 @@ describe("dual", () => {
       // A diagram as a drag's target draws a state the same either way, at its options' width over the scene's.
       const drawnBy = (target: Diagram.DragTarget<typeof model>) =>
         target.render(model, scene).pipe(Effect.provide(Testing.fixedText()))
-      const narrow = yield* drawnBy(Diagram.dragTarget(Flowchart, { width: 320 }))
-      expect(yield* drawnBy(pipe(Flowchart, Diagram.dragTarget({ width: 320 })))).toStrictEqual(narrow)
-      const plain = yield* drawnBy(Diagram.dragTarget(Flowchart))
-      expect(yield* drawnBy(pipe(Flowchart, Diagram.dragTarget()))).toStrictEqual(plain)
+      const narrow = yield* drawnBy(DragTarget.make(Flowchart, { width: 320 }))
+      expect(yield* drawnBy(pipe(Flowchart, DragTarget.make({ width: 320 })))).toStrictEqual(narrow)
+      const plain = yield* drawnBy(DragTarget.make(Flowchart))
+      expect(yield* drawnBy(pipe(Flowchart, DragTarget.make()))).toStrictEqual(plain)
       expect([narrow.fit.given, plain.fit.given]).toEqual([320, 640])
     }).pipe(Effect.provide(Text.layerFontsBuiltin)))
 

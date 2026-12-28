@@ -18,6 +18,7 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./Part",
     "./Problem",
     "./Patch",
+    "./Order",
     "./Story",
     "./Kernel",
     "./GraphView",
@@ -29,7 +30,9 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./Scene",
     "./Visual",
     "./Look",
+    "./Pen",
     "./Color",
+    "./Geometry",
     "./Camera",
     "./Viewport",
     "./Units",
@@ -44,6 +47,7 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./BoardView",
     "./Drag",
     "./DragTesting",
+    "./DragTarget",
     "./Stage",
     "./ToolState",
     "./A11y",
@@ -62,6 +66,7 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./Mix"
   ]],
   ["Actors on a page", [
+    "./Actor",
     "./Page",
     "./Script",
     "./ScriptTesting",
@@ -79,9 +84,11 @@ const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "./Agent",
     "./AgUi",
     "./Cli",
+    "./Observe",
     "./testing",
     "./testing/agent",
     "./testing/Ecosystem",
+    "./testing/text",
     "./ui/testing"
   ]]
 ]

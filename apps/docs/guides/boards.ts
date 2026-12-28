@@ -43,8 +43,8 @@ export const guide: Guide = {
             "`effect-diagram/Layers` provides: `Layers.browser` on a page, `Layers.test` in a test, as " +
             "[the entry point](/guides/boards#shared) at the end of this page does. Its options, " +
             "all optional:\n\n" +
-            "- `target`: the drags. `Diagram.dragTarget(type)` is the type's own, read from its Schema, and " +
-            "`Diagram.dragTarget(type, { drag })` adds a page's.\n" +
+            "- `target`: the drags. `DragTarget.make(type)` is the type's own, read from its Schema, and " +
+            "`DragTarget.make(type, { drag })` adds a page's.\n" +
             "- `bindings`: rules that keep parts in step (below).\n" +
             "- `accept`: the page's veto, an Effect that answers `Board.accepted` or `Board.rejected(reason)` for " +
             "each change before it lands.\n" +

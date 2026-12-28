@@ -1,13 +1,12 @@
 /**
- * A board as one of a film's cast (DESIGN-3 §9 item 7, §11): drawn at a time as it shows then, the lines acting on
- * it gripping, carrying and dropping its parts. A board like it, made afresh as it stands on a clock the film steps,
- * is given the film's inputs through `Board.host`'s own input, and the scene it shows on each frame is kept: so the
- * film draws what recording it on the live board captures, as one runtime makes both. A frame's inputs reach the board
- * at the time of the frame before, as `Film.record` sends a page a frame's contacts before it steps the page's time to
- * the frame's, and each frame is read once every render has landed. The board's changes play on the film's own frames,
- * and past the film's end until they are over. The frames are worked out once, the first time one is asked for, so a
- * film gives the same frame for the same time in any order; a time between two is drawn as the frame showing it
- * (`Film.indexAt`).
+ * A board as one of a film's cast: drawn at a time as it shows then, the lines acting on it gripping, carrying and
+ * dropping its parts. A board like it, made afresh as it stands on a clock the film steps, is given the film's inputs
+ * through `Board.host`'s own input, and the scene it shows on each frame is kept: so the film draws what recording it
+ * on the live board captures, as one runtime makes both. A frame's inputs reach the board at the time of the frame
+ * before, as `Film.record` sends a page a frame's contacts before it steps the page's time to the frame's, and each
+ * frame is read once every render has landed. The board's changes play on the film's own frames, and past the film's
+ * end until they are over. The frames are worked out once, the first time one is asked for, so a film gives the same
+ * frame for the same time in any order; a time between two is drawn as the frame showing it (`Film.indexAt`).
  */
 import * as Film from "@effect-diagram/motion/Film"
 import * as Host from "@effect-diagram/motion/Host"

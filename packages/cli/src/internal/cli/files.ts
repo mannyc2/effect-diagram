@@ -1,7 +1,7 @@
 /**
  * Files in and out. A diagram file is read as a verb's input, in the form it is written back in (JSON, the line form
  * or Mermaid). Every file the command writes is written whole or not at all: staged in a folder beside it, given the
- * mode of what it replaces, then renamed over it (shopify's `upsertAtomic`), so a failed write never leaves half a file.
+ * mode of what it replaces, then renamed over it, so a failed write never leaves half a file.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"

@@ -3,7 +3,7 @@
  * the replica that made it. Every commit a board lands takes the next time of its replica's clock (`tick`), and a
  * replica that hears of another's edit moves its clock past it (`receive`), so times only grow and two replicas order
  * every edit the same way (`Order`): by time, then counter, then replica. What `Board.Persistence` orders its entries
- * by, in place of a version number each replica counts on its own. Salvaged from `v2/p4-board`'s `Hlc.ts`.
+ * by, in place of a version number each replica counts on its own.
  */
 import * as Order_ from "effect/Order"
 

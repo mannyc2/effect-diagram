@@ -17,7 +17,7 @@
  * holds, and on a mutant planted in `input.ts` for the check (not kept): the switch shown idle whatever it takes.
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
 import * as TestBoard from "effect-diagram/ui/testing"

@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
 import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
-import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
@@ -386,7 +386,7 @@ describe("draggable markup (feature 62, today's BoardElements:361)", () => {
     run(Effect.gen(function*() {
       const still = yield* TestBoard.make(Kanban)(kanban, {
         width: 640,
-        target: Draw.dragTarget(Kanban, { drag: (g) => g.stay })
+        target: DragTarget.make(Kanban, { drag: (g) => g.stay })
       })
       expect(Array.filter([...still.marks().values()], (m) => String.includes(m["style"] ?? "", "touch-action")))
         .toEqual([])

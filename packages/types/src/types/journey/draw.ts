@@ -31,7 +31,6 @@ export const describe = ({ sections = [], tasks, title }: Journey): string => {
 
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */
 const lint = ({ sections, tasks }: Journey): ReadonlyArray<Problem.Problem> => [
-  // keys
   ...S.unused(sections, tasks),
   ...Array.flatMap(tasks, ({ name, score }, i) => {
     if (Number.between(score, { minimum: 1, maximum: 5 })) return []

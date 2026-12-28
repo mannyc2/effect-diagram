@@ -1,8 +1,7 @@
 /**
- * The catalog's drags as specs (s1's generator, on the new drag's algebra): every state is a `fixed` with a guess read
- * from the scene on screen in one pass, or a `vary`. A part gets one spec per gesture it has, and `all`, the default.
- * Also what the target reads off the catalog for a drag's ends: whether a part is grabbed by its ends, and which part
- * is held once an end has moved. Plain.
+ * The catalog's drags as specs: every state is a `fixed` with a guess read from the scene on screen in one pass, or a
+ * `vary`. A part gets one spec per gesture it has, and `all`, the default. Also what the target reads off the catalog
+ * for a drag's ends: whether a part is grabbed by its ends, and which part is held once an end has moved. Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -15,7 +14,7 @@ import type { Choice, Generated, Join } from "./catalogTypes.ts"
 import { contextOf, fixed, recOf } from "./context.ts"
 import { endSpecs, intoSpecs, orderSpecs } from "./gestures.ts"
 import { moveSpecs } from "./moves.ts"
-import { valueOf } from "./values.ts"
+import { valueOf, valueSpec } from "./values.ts"
 
 /** A press at the middle of a part's main mark: what `generate` reads with no press. */
 export const CENTER: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
@@ -60,7 +59,17 @@ export const generate = <M>(
     : discrete.length === 0 && roaming !== undefined
     ? roaming
     : Drag.withFloating(Drag.whenFar(Drag.closest([stay, ...discrete]), roaming ?? stay, {}))
-  return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
+  return {
+    stay,
+    into: some(into),
+    order: some(order),
+    move: free ?? some(places),
+    value,
+    end: some(end),
+    all,
+    join,
+    valueSpec
+  }
 }
 
 /**

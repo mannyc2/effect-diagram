@@ -1,9 +1,9 @@
 /**
- * The grid engine, today's architecture placer ported. Every part takes a cell and every group a solid rectangle of
- * cells laid out innermost first. Lines with `Port` rules and `Align` rules drive relative cell placement; sets are
- * shelf-packed; columns and rows size to their parts plus group insets and captions; lines whose square route would
- * cross a part route along the inter-cell gaps with fewest turns, clear of group captions, their corners rounded.
- * Honours Pin, Order, Align, Port, Group, Size. The cells and tracks are in `grid/cells.ts`.
+ * The grid engine. Every part takes a cell and every group a solid rectangle of cells laid out innermost first. Lines
+ * with `Port` rules and `Align` rules drive relative cell placement; sets are shelf-packed; columns and rows size to
+ * their parts plus group insets and captions; lines whose square route would cross a part route along the inter-cell
+ * gaps with fewest turns, clear of group captions, their corners rounded. Honours Pin, Order, Align, Port, Group, Size.
+ * The cells and tracks are in `grid/cells.ts`.
  */
 import * as Array from "effect/Array"
 import { type Box4, K, overlaps, type Pt, straight } from "../geom.ts"

@@ -37,6 +37,11 @@
       "types": "./dist/testing/Ecosystem.d.ts",
       "default": "./dist/testing/Ecosystem.js"
     },
+    "./testing/text": {
+      "@effect-diagram/source": "./src/testing/text.ts",
+      "types": "./dist/testing/text.d.ts",
+      "default": "./dist/testing/text.js"
+    },
     "./internal/*": null
   },
   "files": [

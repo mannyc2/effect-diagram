@@ -14,9 +14,10 @@ import * as Board from "effect-diagram/Board"
 import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import * as DragTarget from "effect-diagram/DragTarget"
 import type * as Patch from "effect-diagram/Patch"
 import type * as Scene from "effect-diagram/Scene"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
@@ -129,7 +130,7 @@ const refused = (on: Diagram.DragTarget<Model>) =>
 const REFUSED = { asked: [["model", RANK_OF_C, "user"]], landed: [0, model, false], told: ["Refused"] }
 
 /** Broken: a target whose drop lands one more edit than the choice it showed. */
-const oneMore = Diagram.dragTarget(Flowchart, {
+const oneMore = DragTarget.make(Flowchart, {
   drag: (generated) =>
     Drag.onDrop(generated.all, (choice) => ({
       ...choice,
@@ -138,7 +139,7 @@ const oneMore = Diagram.dragTarget(Flowchart, {
 })
 
 /** Broken: a target that moves nothing, every part offered only where it stands. */
-const still = Diagram.dragTarget(Flowchart, { drag: (generated) => generated.stay })
+const still = DragTarget.make(Flowchart, { drag: (generated) => generated.stay })
 
 /** The board's interaction as b is hovered, pressed, carried along the hand path and dropped: each tag, a drag's seq. */
 const interactions = (on: Diagram.DragTarget<Model>) =>

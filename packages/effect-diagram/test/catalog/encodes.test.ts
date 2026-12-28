@@ -1,5 +1,5 @@
 /**
- * `Diagram.moves` offers only the choices the model takes (`Patch.apply` accepts each one's patch), and `Patch.apply`
+ * `DragTarget.moves` offers only the choices the model takes (`Patch.apply` accepts each one's patch), and `Patch.apply`
  * writes a patch over the model as encoded: a part's moves encode the model once, not once for each choice they try.
  *
  * Worked on the toy (`../toy.ts`), its title encoded through a transformation that counts each encode, with five nodes
@@ -11,9 +11,10 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as DragTarget from "effect-diagram/DragTarget"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
-import * as Testing from "effect-diagram/testing"
+import * as Testing from "effect-diagram/testing/text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
@@ -62,7 +63,7 @@ describe("a part's moves encode the model once", () => {
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Toy, model)
       expect(counted(() => Patch.apply(Toy)(model, []))[1]).toBe(1)
-      const [moves, n] = counted(() => Diagram.moves(Toy, model, scene, { collection: "nodes", id: "c" }))
+      const [moves, n] = counted(() => DragTarget.moves(Toy, model, scene, { collection: "nodes", id: "c" }))
       expect(Array.map(moves, (m) => m.label)).toEqual([
         "Put C before A",
         "Put C before B",

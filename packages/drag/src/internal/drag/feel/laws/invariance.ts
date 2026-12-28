@@ -179,11 +179,11 @@ const band = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Point, b: Point) =>
   })
 
 /**
- * `zoomInvariance`: every feel distance is screen px (drag-semantics §7), so at every zoom but 1, each hysteresis band
- * between an anchor and its neighbour, where the matches show their states hand over directly (`band`), is as wide on
- * the screen as at zoom 1, to `3 · FINE` px. One scene path's matches are not held equal: where a screen-px gap decides
- * them (`whenFar`'s), the path crosses it at one zoom and rightly not at another. At zoom 1 alone it has nothing to
- * compare: it checks nothing.
+ * `zoomInvariance`: every feel distance is screen px, so at every zoom but 1, each hysteresis band between an anchor
+ * and its neighbour, where the matches show their states hand over directly (`band`), is as wide on the screen as at
+ * zoom 1, to `3 · FINE` px. One scene path's matches are not held equal: where a screen-px gap decides them
+ * (`whenFar`'s), the path crosses it at one zoom and rightly not at another. At zoom 1 alone it has nothing to compare:
+ * it checks nothing.
  */
 export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
@@ -208,7 +208,7 @@ export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
  * A path at 120 Hz, an even number of points: through the anchors in a seeded order, two frames at each (a stop is a
  * sample at 60 Hz too), then on past the last in a run that speeds up to the end, its last 60 Hz frames travelling
  * past a third of `admitPx`, the most admission pays a point, up to the whole of it. A coalesced point is matched in
- * turn and pays its own admission (drag-semantics §8), so however fast a frame goes the two rates pay alike.
+ * turn and pays its own admission, so however fast a frame goes the two rates pay alike.
  */
 const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
   const press = pressAt(ctx)
@@ -260,8 +260,7 @@ const backOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, ma
  * A path at both rates, each run of one match once: they match alike, or the law fails, saying `what` does not. Of the
  * 120 Hz run, those where a 60 Hz frame ends, the press and every second point after it: a frame shows one preview, its
  * end's, and a state the pointer enters at the point a frame coalesces and leaves by that frame's end is matched in turn
- * (drag-semantics §8) and never shown at 60 Hz, whatever the engine: stops 15 px apart on the screen, in a frame that
- * travels 28 px.
+ * and never shown at 60 Hz, whatever the engine: stops 15 px apart on the screen, in a frame that travels 28 px.
  */
 const atBothRates = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, what: string) =>
   Effect.gen(function*() {
@@ -316,8 +315,8 @@ interface Landing {
 
 /**
  * Lets the renders held till the stop `at` through there one at a time, as `pick` says, a sample at the stop after
- * each, till none waits. With the pointer at rest a sample asks for no render (drag-semantics §7), so a drag that asks
- * for another each time one lands, `settleFrames` times in a row, never runs them out: the law fails there.
+ * each, till none waits. With the pointer at rest a sample asks for no render, so a drag that asks for another each
+ * time one lands, `settleFrames` times in a row, never runs them out: the law fails there.
  */
 const landAtStop = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,

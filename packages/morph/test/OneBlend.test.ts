@@ -250,8 +250,9 @@ describe("a line", () => {
     expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[25, 10], [25, 10]])
   })
 
-  it("keeps its direction in a transition that gives it another bend too", () => {
-    expect(startOf(both(from, line("e", [100, 40], [50, 60], [0, 40]), 0.25).transition)).toEqual([25, 10])
+  it("keeps its direction where it gets another bend too, in a blend as in a transition", () => {
+    const frames = both(from, line("e", [100, 40], [50, 60], [0, 40]), 0.25)
+    expect([startOf(frames.transition), startOf(frames.morph)]).toEqual([[25, 10], [25, 10]])
   })
 
   it("that becomes another line runs the way round that moves it least, in a blend too", () => {
@@ -274,11 +275,14 @@ describe("a line", () => {
       expect(markOf(mid, "e#head0")).toMatchObject({ x: 73, y: 8 })
     })
 
-    it("keeps the head its paint names at its end", () => {
+    it("keeps the head its paint names at its end, where it gets another bend too", () => {
       const headed = (s: Scene.Scene) =>
         scene(Array.map(s.marks, (m): Scene.Mark => ({ ...m, paint: { ...m.paint, head: "arrow" } })))
-      const mid = Morph.between(headed(from), headed(line("f", [100, 40], [0, 40])), 0.25, { match: "row" })
-      expect(endOf(mid)).toEqual([75, 10])
+      const ends = Array.map(
+        [line("f", [100, 40], [0, 40]), line("f", [100, 40], [50, 60], [0, 40])],
+        (to) => endOf(Morph.between(headed(from), headed(to), 0.25, { match: "row" }))
+      )
+      expect(ends).toEqual([[75, 10], [75, 10]])
     })
   })
 })

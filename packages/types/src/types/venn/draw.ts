@@ -225,14 +225,20 @@ const drawing: Diagram.Drawing<Venn> = (model, attempt) => {
     const [dx, dy] = s.nudge(part)
     const at = [x + dx, y + dy, r] as const
     const opacity = attempt.style(part, "node").opacity ?? num(style["fill-opacity"], 1) ?? 0.2
+    const said = Chart.madeOf(i, tone, tones[i]?.colour)
     const label = own && `${named(own)}: ${Chart.formatNumber(size(own))}`
-    s.circle(of, "", at, { fill: css(style["fill"]) ?? tone, opacity }, label === undefined ? {} : { label })
+    const fill = css(style["fill"])
+    s.circle(of, "", at, { fill: fill ?? tone, opacity }, {
+      ...(fill === undefined && said),
+      ...(label !== undefined && { label })
+    })
+    const stroke = css(style["stroke"])
     const outline = {
       fill: "none",
-      stroke: css(style["stroke"]) ?? tone,
+      stroke: stroke ?? tone,
       strokeWidth: num(style["stroke-width"], 20) ?? 1
     }
-    s.circle(of, "outline", at, outline)
+    s.circle(of, "outline", at, outline, stroke === undefined ? said : {})
   })
   // An overlap is drawn as its own region, filled only when a style or a rule gives it a fill: the circles show the rest.
   for (const { inside, part, row, style } of placed) {

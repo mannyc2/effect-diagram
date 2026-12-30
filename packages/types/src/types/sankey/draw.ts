@@ -243,12 +243,14 @@ const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {
       const line = [x0, sy - half, mid, sy - half, mid, ty - half, x1, ty - half]
       D.lines(line, x1, ty + half)
       line.push(mid, ty + half, mid, sy + half, x0, sy + half)
-      const fill = Chart.colourOf("bar", look, fixed, colours[linkColor === "target" ? target : source])
+      const end = linkColor === "target" ? target : source
+      const fill = Chart.colourOf("bar", look, fixed, colours[end])
       s.path({ part, key: String.slice(part, 6), row }, "", Array.map(line, (v, i) => v + (i % 2 === 0 ? dx : dy)), {
         fill,
         opacity: 0.4
       }, {
         closed: true,
+        ...Chart.madeOf(end, fill, series[end]?.colour),
         label: `${l.source} to ${l.target}: ${valueOf(model, l.value)}`
       })
     }
@@ -259,6 +261,7 @@ const drawing: Diagram.Drawing<Sankey> = (model, attempt) => {
     const [dx, dy] = s.nudge(part)
     s.rect(of, "", [x + dx, y + dy, w, h], { fill: colours[row] ?? "accent" }, {
       radius: Math.min(2, h / 2),
+      ...Chart.madeOf(row, colours[row], series[row]?.colour),
       label: `${name}: ${valueOf(model, label.value)}`
     })
     if (label.covered) {

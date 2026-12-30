@@ -133,7 +133,8 @@ const seriesOf = (s: S.Sheet, model: XyChart, style: Diagram.DrawAttempt["style"
     }
     const { dash = base[i]?.dash, opacity } = own
     // Its marks on a row are named by its key, `rows/jan#0` for the first when it has no id.
-    return { i, kind, title, part, key, name: String.replace(key, /^#/, ""), colour, dash, opacity }
+    const made = Chart.madeOf(i, colour, base[i]?.colour)
+    return { i, kind, title, part, key, name: String.replace(key, /^#/, ""), colour, dash, opacity, made }
   })
 }
 
@@ -186,10 +187,10 @@ const chartOf = (model: XyChart, attempt: Diagram.DrawAttempt) => {
     bars: Array.filter(series, (x) => x.kind === "bar"),
     lines: Array.filter(series, (x) => x.kind === "line"),
     legend: s.legend(
-      Array.map(titled, ({ colour, dash, kind, key, part, title = "" }) => {
+      Array.map(titled, ({ colour, dash, kind, key, made, part, title = "" }) => {
         const line = kind === "line"
         const paint = line ? { stroke: colour, ...(dash && { dash }) } : s.ink.outline(colour)
-        return { of: { part, key }, text: title, paint, line }
+        return { of: { part, key }, text: title, paint, line, ...made }
       }),
       inner
     ),
@@ -228,6 +229,11 @@ const paintOf = ({ s, style }: Chart_, row: Row, x: Series) => {
   const opacity = own.opacity ?? x.opacity
   const paint = s.ink.outline(Chart.colourOf(x.kind, own, undefined, x.colour))
   return opacity === undefined ? paint : { ...paint, opacity }
+}
+/** What a row's mark of a series is made of: its series, unless an author gave the row a colour of its own. */
+const madeOf = ({ style }: Chart_, row: Row, x: Series) => {
+  const { fill, stroke } = style(row.part, "series")
+  return fill === undefined && stroke === undefined ? x.made : {}
 }
 /** Bars start at 0, which a bar chart's axis holds; a line chart's axis line lies at 0 or the plot's low edge. */
 const baseOf = ({ domain: [low = 0, high = 0] }: Scale.Scale) => {
@@ -277,7 +283,7 @@ const drawAxis = (
 
 const drawBar = (c: Chart_, row: Row, x: Series, [left, top, w, h]: S.Box) => {
   const [dx, dy] = moved(c, row, x)
-  const o = { role: "series", radius: Math.min(c.s.m.radius.bar, w / 2, h / 2) } as const
+  const o = { role: "series", radius: Math.min(c.s.m.radius.bar, w / 2, h / 2), ...madeOf(c, row, x) } as const
   c.s.rect(cell(row, x), x.name, [left + dx, top + dy, w, h], paintOf(c, row, x), o)
 }
 
@@ -344,7 +350,10 @@ const drawMarks = ({ c, x, zero }: Down, row: Row, thick: number, from: number, 
       if (v === undefined) return zero
       const [dx, dy] = moved(c, row, l)
       const at = [x(v) - m.stroke.emphasis / 2 + dx, tickFrom + dy, m.stroke.emphasis, tall] as const
-      rect(cell(row, l), l.name, at, { fill: paintOf(c, row, l).fill ?? "accent" }, { role: "series" })
+      rect(cell(row, l), l.name, at, { fill: paintOf(c, row, l).fill ?? "accent" }, {
+        role: "series",
+        ...madeOf(c, row, l)
+      })
       return x(v) + m.stroke.emphasis / 2
     })
   ]
@@ -448,7 +457,7 @@ const numericAxis = ({ x }: XyChart, range: S.At) =>
 /** Each line, cut at its gaps, over a casing of the canvas's where it crosses bars. */
 const drawLines = ({ bars, lines, rows, s }: Chart_, at: (k: number) => number, y: (v: number) => number) => {
   const { border, emphasis } = s.m.stroke
-  for (const { colour, dash, key, opacity, part, ...l } of lines) {
+  for (const { colour, dash, key, made, opacity, part, ...l } of lines) {
     const [dx, dy] = s.nudge(part)
     const points = Array.map(rows, (row, k) => {
       const v = row.row.values[l.i] ?? null
@@ -464,7 +473,7 @@ const drawLines = ({ bars, lines, rows, s }: Chart_, at: (k: number) => number, 
       ...(opacity === undefined ? {} : { opacity })
     }
     if (bars.length > 0) s.paths({ part, key }, "casing", runs, casing, { role: "series" })
-    s.paths({ part, key }, "", runs, paint, { role: "series" })
+    s.paths({ part, key }, "", runs, paint, { role: "series", ...made })
   }
 }
 
@@ -584,7 +593,10 @@ const drawPoints = ({ at, c, y }: Plot, r: number) => {
       const [dx, dy] = moved(c, row, l)
       const fill = paintOf(c, row, l).fill ?? "accent"
       const paint = bare ? { fill: "none" } : { fill, stroke: "canvas", strokeWidth: s.m.stroke.border }
-      s.circle(cell(row, l), l.name, [at(k) + dx, y(v) + dy, r], paint, { role: "series" })
+      s.circle(cell(row, l), l.name, [at(k) + dx, y(v) + dy, r], paint, {
+        role: "series",
+        ...(!bare && madeOf(c, row, l))
+      })
     })
   }
 }

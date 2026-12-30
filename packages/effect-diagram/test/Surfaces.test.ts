@@ -1,10 +1,12 @@
 /**
  * What every type's surfaces say they are, so that no style has to guess. A surface says it by its colour's name where
- * that is one a style has a row for (`accent`, `subtle`, `categorical.0`), and by `made` where it is not: a tint of a
- * section's colour, or a card in the canvas's colour.
+ * that is one a style has a row for (`accent`, `subtle`, `categorical.0`), and by `made` where it is not: a chart's
+ * first series, a tint of a section's colour, or a card in the canvas's colour. A colour an author gives says more than
+ * either.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
@@ -48,13 +50,14 @@ const isClear = (m: Scene.Mark): boolean =>
 /** What a surface leaves a style to guess; nothing where it says what it is, by `made` or by its colour's name. */
 const guessed = (palette: Scene.Scene["palette"], m: Scene.Mark): string | undefined => {
   const { made, paint: { fill, opacity, stroke = "none" } = {} } = m
-  if (!isSurface(m) || !filled(fill) || opacity === 0 || made?.tone !== undefined || made?.of === "none") {
-    return undefined
-  }
-  const of = made?.of ?? fill
+  if (!isSurface(m) || !filled(fill) || opacity === 0 || made?.tone !== undefined) return undefined
+  // Only what clears a space for words is made of nothing, and what says it is made of something names it as a look does.
+  if (made?.of === "none") return fill === "canvas" ? undefined : `${fill}, made of none`
+  if (made?.of !== undefined) return SAYS.has(made.of) ? undefined : `made of ${made.of}`
+  const of = fill
   if (of === "canvas") return isClear(m) ? undefined : "a box in the canvas's colour"
   // A thing of a category, with only its border in the category's colour.
-  if (made === undefined && stroke !== fill && String.startsWith("categorical")(stroke)) return `${of} in ${stroke}`
+  if (stroke !== fill && String.startsWith("categorical")(stroke)) return `${of} in ${stroke}`
   // A colour an author picked is no name of the drawing's.
   return SAYS.has(of) || !Record.has(palette, of) ? undefined : of
 }
@@ -81,6 +84,82 @@ const modelsOf = Effect.fnUntraced(function*(folder: Types.Folder) {
   ]
 })
 
+/** What each mark says it is made of, by its id. */
+type Said = Readonly<Record<string, string>>
+const saidOf = ({ marks }: Scene.Scene): Said =>
+  Record.fromEntries(Array.flatMap(marks, ({ id, made }) => (made?.of === undefined ? [] : [[id, made.of] as const])))
+
+/** The things of a chart, each on all of its marks, as its categories in order. */
+const inOrder = (things: ReadonlyArray<string>, marks: ReadonlyArray<string>): Said =>
+  Record.fromEntries(
+    Array.flatMap(things, (id, i) => Array.map(marks, (mark) => [`${id}${mark}`, `categorical.${i}`] as const))
+  )
+
+/** What a type's own example says beside its colours' names, worked by hand from the example; the other types say none. */
+const EXAMPLES: Partial<Record<Types.Folder, Said>> = {
+  cynefin: { "items/probe": "surface", "moves/codified#back": "surface" },
+  journey: { "sections/work#box": "categorical.0", "tasks/#0#box": "categorical.0", "tasks/#1#box": "categorical.0" },
+  kanban: { "cards/docs#priority": "danger" },
+  // Leaves, which are words with no box.
+  mindmap: { "nodes/hire": "none", "nodes/budget": "none" },
+  pie: inOrder(["slices/Dogs", "slices/Cats", "slices/Rats"], ["", "#swatch"]),
+  radar: inOrder(["curves/alice", "curves/bob"], ["", "#outline", "#swatch"]),
+  // A flow is of what it comes from.
+  sankey: {
+    ...inOrder(["nodes/Coal", "nodes/Gas", "nodes/Power", "nodes/Homes", "nodes/Losses"], [""]),
+    ...inOrder(["links/Coal->Power", "links/Gas->Power", "links/Power->Homes"], [""]),
+    "links/Power->Losses": "categorical.2"
+  },
+  sequence: { "steps/#4": "surface" },
+  // 2004 is in no section.
+  timeline: {
+    "sections/early#box": "categorical.0",
+    "periods/#0#box": "categorical.0",
+    "periods/#0#events/0#box": "surface",
+    "periods/#1#box": "surface",
+    "periods/#1#events/0#box": "surface",
+    "periods/#1#events/1#box": "surface"
+  },
+  // By branch: both are of operations, and marketing is a branch of its own.
+  treemap: {
+    "nodes/salaries": "categorical.0",
+    "nodes/equipment": "categorical.0",
+    "nodes/marketing": "categorical.1"
+  },
+  treeview: { "entries/src": "none", "entries/index.ts": "none", "entries/package.json": "none" },
+  venn: inOrder(["sets/Desirable", "sets/Feasible", "sets/Viable"], ["", "#outline"]),
+  xychart: inOrder(["series/#0#swatch", "series/#1#swatch"], [""])
+}
+/** The marks of an XY chart's two series: bars, then a line with its dots. */
+const PLOTTED: Said = {
+  ...Record.fromEntries(Array.map(["Q1", "Q2", "Q3"], (at) => [`rows/${at}#0`, "categorical.0"] as const)),
+  ...Record.fromEntries(Array.map(["Q1", "Q2", "Q3"], (at) => [`rows/${at}#1`, "categorical.1"] as const)),
+  "series/#1": "categorical.1"
+}
+
+/** What no example has, as Mermaid writes it, and what one mark of it is. */
+const MORE: ReadonlyArray<readonly [what: string, folder: Types.Folder, text: string, id: string, of: string]> = [
+  [
+    "a gantt task that is done",
+    "gantt",
+    "gantt\n dateFormat YYYY-MM-DD\n Old :done, old, 2026-01-05, 3d\n New :new, 2026-01-08, 3d",
+    "tasks/old#bar",
+    "muted"
+  ],
+  [
+    "a band of a sequence",
+    "sequence",
+    "sequenceDiagram\n rect rgb(200, 220, 240)\n A->>B: hi\n end",
+    "steps/rect1",
+    "accentTint"
+  ],
+  ["the third branch of a treemap", "treemap", "treemap-beta\n\"a\": 1\n\"b\": 1\n\"c\": 1", "nodes/c", "categorical.2"]
+]
+
+const YELLOW = "#ffcc00"
+/** The standard look, with every shape and line of every part in a colour an author picked. */
+const painted = Look.merge(Look.standard, { rules: [Look.rule({}, { fill: YELLOW, stroke: YELLOW })] })
+
 describe("what a type's surfaces say they are", () => {
   it.effect.each(Types.folders)("%s leaves no style to guess", (folder) =>
     Effect.gen(function*() {
@@ -95,4 +174,33 @@ describe("what a type's surfaces say they are", () => {
           })), { concurrency: 1 })
       expect(Array.dedupe(Array.flatten(left))).toEqual([])
     }).pipe(Effect.provide(layers)))
+
+  it.effect.each(Types.folders)(
+    "%s says of its own example what its colours do not",
+    (folder) =>
+      Effect.gen(function*() {
+        const { diagram } = Types.byFolder[folder].mermaid as Mermaid.Codec<any>
+        const { scene } = yield* Diagram.drawTotal(diagram, diagram.guide.example)
+        expect(saidOf(scene)).toEqual({ ...EXAMPLES[folder], ...(folder === "xychart" && PLOTTED) })
+      }).pipe(Effect.provide(layers))
+  )
+
+  it.effect.each(MORE)("says what %s is", ([, folder, text, id, of]) =>
+    Effect.gen(function*() {
+      const { diagram, model } = yield* Effect.fromResult(Mermaid.read([Types.byFolder[folder].mermaid])(text))
+      const { scene } = yield* Diagram.drawTotal(diagram, model)
+      expect(saidOf(scene)).toMatchObject({ [id]: of })
+    }).pipe(Effect.provide(layers)))
+
+  it.effect.each(Types.folders)("%s says nothing of what an author gave a colour", (folder) =>
+    Effect.gen(function*() {
+      const { diagram } = Types.byFolder[folder].mermaid as Mermaid.Codec<any>
+      const left = yield* Effect.forEach(yield* modelsOf(folder), (model) =>
+        Effect.map(Diagram.drawTotal(diagram, model), ({ scene }) =>
+          Array.flatMap(scene.marks, ({ id, made, paint }) =>
+            made !== undefined && (filled(paint?.fill) ? paint.fill : paint?.stroke) === YELLOW
+              ? [`${id}: ${made.of}`]
+              : [])), { concurrency: 1 })
+      expect(Array.dedupe(Array.flatten(left))).toEqual([])
+    }).pipe(Effect.provideService(Look.Current, painted), Effect.provide(layers)))
 })

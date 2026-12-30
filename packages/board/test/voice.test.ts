@@ -126,7 +126,21 @@ describe("a board says of a drag by the keys", () => {
       ])
     })))
 
-  it.effect("a line taken by its start, then by its end, and what each end reaches", () =>
+  it.effect("whom a line held by its start would start from", () =>
+    run(Effect.gen(function*() {
+      const s = yield* session()
+      yield* s.board.select([ONE])
+      yield* s.after(250)
+      yield* s.key("Space", true)
+      yield* s.after(250)
+      yield* s.key("ArrowRight")
+      yield* s.after(250)
+      yield* s.key("Enter")
+      expect(Array.drop(yield* said, 2)).toEqual(["Connect one from B@500", "one dropped.@750"])
+      expect((yield* s.state).model.steps[0]).toEqual({ from: "b", to: "b", text: "one" })
+    })))
+
+  it.effect("a line taken by its start, then by its end, and what its end reaches", () =>
     run(Effect.gen(function*() {
       const s = yield* session()
       yield* s.board.select([ONE])

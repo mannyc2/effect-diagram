@@ -173,7 +173,7 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   if (look.finish !== undefined) {
     Array.forEach(scene.marks, (m) => add(m.made?.of))
     // With no tones of the finish's own, a number is drawn in the look's scale.
-    if (look.finish.tones === undefined && Array.some(scene.marks, (m) => m.made?.tone !== undefined)) {
+    if ((look.finish.tones ?? []).length === 0 && Array.some(scene.marks, (m) => m.made?.tone !== undefined)) {
       Array.forEach([1, 2, 3, 4, 5], (n) => add(`sequential.${n}`))
     }
     Array.forEach(coloursIn(look.finish), ([, colour]) => add(colour))

@@ -266,14 +266,37 @@ const wholeOf = (coats: Coats, group: string, { height, width }: Scene.Size): Re
 /** Contrast that words need of what is behind them (WCAG 1.4.3). */
 const READS = 4.5
 
-/** What a finish makes of any mark, its tables read once. */
-const reader = (given: Finish, palette: Palette) => {
-  const f = scaled(given)
+/** A finish's colours as they are read: each name's by day and by night, and what is behind words on some coats. */
+const coloursOf = (f: Finish, palette: Palette) => {
   const fills = f.defs?.fills ?? {}
   const hue = (name: string, dark: boolean): string => {
     const swatch = rowOf(f.colors, name) ?? rowOf(palette, name)
     return swatch === undefined ? name : dark ? swatch.dark ?? swatch.light : swatch.light
   }
+  /** A name's colour, light and dark. */
+  const both = (name: string): Hues => [hue(name, false), hue(name, true)]
+  /** Whether a coat is one colour: no gradient and no pattern. */
+  const isFlat = ({ fill }: Scene.Coat): boolean => filled(fill) && !Record.has(fills, fill ?? "")
+  const isBusy = ({ fill = "" }: Scene.Coat): boolean => Option.exists(Record.get(fills, fill), isPattern)
+  const isSolid = (name: string): boolean =>
+    Array.every(
+      [false, true],
+      (dark) => Option.getOrElse(Option.map(Color.rgba(hue(name, dark)), (c) => c[3] >= 0.9), () => true)
+    )
+  /** Whether a coat hides what is under it. */
+  const covers = (c: Scene.Coat): boolean => isFlat(c) && (c.opacity ?? 1) >= 0.9 && isSolid(c.fill ?? "")
+  /** The colour behind words on some coats; none on dots or hatching. A gradient over a coat is no colour of its own. */
+  const behind = (coats: Coats): Hues | undefined => {
+    const top = Array.findLast(coats, covers)
+    return Array.some(coats, isBusy) ? undefined : Option.getOrUndefined(Option.map(top, ({ fill = "" }) => both(fill)))
+  }
+  return { behind, both, covers, hue, isBusy }
+}
+
+/** What a finish makes of any mark, its tables read once. */
+const reader = (given: Finish, palette: Palette) => {
+  const f = scaled(given)
+  const { behind, both, covers, hue, isBusy } = coloursOf(f, palette)
   const light = (name: string) => Option.map(Color.rgba(hue(name, false)), (c) => Color.oklch(c)[0])
   // Dark and light are the look's own: its canvas is 0, its text 1.
   const paper = Option.getOrElse(light(palette["canvas"]?.light ?? "#ffffff"), () => 1)
@@ -288,18 +311,15 @@ const reader = (given: Finish, palette: Palette) => {
     ))
 
   const said = wordsIn(f)
-  /** Whether a coat is one colour: no gradient and no pattern. */
-  const isFlat = ({ fill }: Scene.Coat): boolean => filled(fill) && !Record.has(fills, fill ?? "")
-  const isBusy = ({ fill = "" }: Scene.Coat): boolean => Option.exists(Record.get(fills, fill), isPattern)
-  /** Whether a coat hides what is under it. */
-  const covers = (c: Scene.Coat): boolean => isFlat(c) && (c.opacity ?? 1) >= 0.9
-  const sheet = listOf(f.sheet ?? SHEET)
+  // A coat with an outline of its own is on a part of the sheet only.
+  const sheet = Array.filter(listOf(f.sheet ?? SHEET), (c) => c.outline === undefined)
   /** The sheet's own colour, the look's canvas where there is no sheet; none for one that is all gradient or pattern. */
-  const bare = Option.getOrUndefined(Array.findLast(sheet, (c) => covers(c) && c.outline === undefined))?.fill
-  /** The colour of what clears a space, a gap between two slices or a halo round words. */
-  const clear = said.plate ?? bare ?? SHEET
-  /** What words on the sheet are read against: none on one that is all dots or hatching. */
-  const under = bare ?? (Array.some(sheet, isBusy) ? undefined : clear)
+  const bare = Option.getOrUndefined(Array.findLast(sheet, (c) => covers(c) && (c.blend ?? "normal") === "normal"))
+    ?.fill
+  /** The colour of what clears a space, a gap between two slices or a halo round words: the sheet's, where it has one. */
+  const clear = bare ?? said.plate ?? SHEET
+  /** What words on the sheet are read against: none where it is dots or hatching, and there is a plate to lay on them. */
+  const under = bare ?? (said.plate !== undefined && Array.some(sheet, isBusy) ? undefined : clear)
   /** Whether a mark is drawn to clear what is under it, or as a ring with the sheet's colour in it. */
   const isClear = (m: Mark): boolean =>
     m.made === undefined && m.paint?.fill === SHEET &&
@@ -339,14 +359,6 @@ const reader = (given: Finish, palette: Palette) => {
     return inLight((deep === undefined ? undefined : stepOf(tones, deep)) ?? plain, lit)
   }
 
-  /** A name's colour, light and dark. */
-  const both = (name: string): Hues => [hue(name, false), hue(name, true)]
-  /** The colour behind words on some coats; none on dots or hatching. A gradient over a coat is no colour of its own. */
-  const behind = (coats: Coats): Hues | undefined => {
-    const top = Array.findLast(coats, covers)
-    return Array.some(coats, isBusy) ? undefined : Option.getOrUndefined(Option.map(top, ({ fill = "" }) => both(fill)))
-  }
-
   const reads = (word: string, ground: Hues): boolean =>
     Array.every(
       Array.zip(both(word), ground),
@@ -357,8 +369,12 @@ const reader = (given: Finish, palette: Palette) => {
    * Words' colour, and a plate under them where the surface they stand on would lose them. Words in a colour that says
    * something (`accentText`, `danger`) keep the finish's colour for it where that reads.
    */
-  const wordsOn = (on: Scene.Made | undefined, name: string): { readonly fill: string; readonly plate?: string } => {
-    const { fill, on: rows = {}, plate, soft: quiet } = said
+  const wordsOn = (
+    on: Scene.Made | undefined,
+    name: string,
+    plate: string | undefined
+  ): { readonly fill: string; readonly plate?: string } => {
+    const { fill, on: rows = {}, soft: quiet } = said
     const soft = name === "text2"
     const own = LINES.has(name) ? undefined : telling(name)
     const plain = Array.ensure<string>(soft ? quiet ?? fill : fill)
@@ -383,7 +399,7 @@ const reader = (given: Finish, palette: Palette) => {
       return { fill: (soft ? row.soft : undefined) ?? row.fill, ...(row.plate !== undefined && { plate: row.plate }) }
     }
     if (on.of === MIXED) return over(undefined)
-    const coats = coatsOf(on)
+    const coats = coatsOf(on.of === CANVAS ? { ...on, of: SHEET } : on)
     // Nothing laid on it: the words stand on the sheet.
     return Array.some(coats, (c) => filled(c.fill)) ? over(behind(coats)) : onSheet()
   }
@@ -416,7 +432,7 @@ const reader = (given: Finish, palette: Palette) => {
 
   const words = (m: Scene.Text): ReadonlyArray<Mark> => {
     const { drawn: _d, made: _m, on, shown: _s, ...rest } = m
-    const { fill, plate } = wordsOn(on === undefined ? undefined : madeOf(on), m.paint?.fill ?? "text")
+    const { fill, plate } = wordsOn(on === undefined ? undefined : madeOf(on), m.paint?.fill ?? "text", said.plate)
     const own: Scene.Text = {
       ...rest,
       paint: { ...m.paint, fill, ...(filled(m.paint?.stroke) && { stroke: clear }) },
@@ -447,7 +463,8 @@ const reader = (given: Finish, palette: Palette) => {
   const icon = (m: Scene.Icon): ReadonlyArray<Mark> => {
     const { drawn: _d, made: _m, on, shown: _s, ...rest } = m
     const { fill: had = "text", stroke } = m.paint ?? {}
-    const { fill } = wordsOn(on === undefined ? undefined : madeOf(on), had)
+    // No plate is laid under an icon.
+    const { fill } = wordsOn(on === undefined ? undefined : madeOf(on), had, undefined)
     const paint = { ...m.paint, ...(filled(had) && { fill }), ...(filled(stroke) && { stroke: fill }) }
     return [faded({ ...rest, paint }, restOf(m))]
   }
@@ -481,7 +498,7 @@ const reader = (given: Finish, palette: Palette) => {
     if (stroke === SHEET) {
       return laid(m, Array.some(coats, (c) => filled(c.stroke)) ? coats : [...coats, round(clear, strokeWidth ?? 1)])
     }
-    // A border an author or a type picked out says something: the finish's own line of that colour goes round it. The
+    // A border in a colour the finish has a line for says something, and that line goes round it. The
     // look's `border` is what every surface has.
     const picked = stroke === "grid" || (m.made !== undefined && stroke === "border") ? undefined : telling(stroke)
     return laid(m, picked === undefined ? coats : [...coats, round(picked, widthOf(2))])
@@ -490,8 +507,17 @@ const reader = (given: Finish, palette: Palette) => {
   const kept = new WeakMap<Mark, ReadonlyArray<Mark>>()
   return {
     defs: f.defs,
-    /** What a mark is to the words on it: what it is made of, or what clears a space where that is not the sheet's. */
-    ground: (m: Mark): Scene.Made => (isClear(m) && clear !== under ? { of: CLEAR } : ownMade(m)),
+    /** What a mark is to the words on it: what it is made of, but `canvas` only where it looks as the sheet does. */
+    ground: (m: Mark): Scene.Made => {
+      const made = ownMade(m)
+      if (made.of !== SHEET || made.tone !== undefined) return made
+      const of = isClear(m) ? CLEAR : CANVAS
+      const on = behind(coatsOf(of === CLEAR ? { of } : made))
+      const plain = under === undefined ? undefined : both(under)
+      return on !== undefined && plain !== undefined && on[0] === plain[0] && on[1] === plain[1]
+        ? made
+        : { ...made, of }
+    },
     /** Whether it lays anything over the whole of a mark: words on one that is only a line stand on what is under it. */
     fills: (m: Mark): boolean =>
       isImage(m) || isBack(m) || (!isDrawn(m) && Array.some(coatsOf(ownMade(m)), (c) => filled(c.fill))),
@@ -525,10 +551,14 @@ const unlined = (coats: Coats): Coats =>
 /** The groups that hold a finish's sheet and frame where the camera does not move them. */
 const HELD = { sheet: "~sheet", frame: "~frame" } as const
 
-/** What words stand on where nothing is behind them, where two things are, and where something cleared the space. */
+/**
+ * What words stand on where nothing is behind them, where two things are, where something cleared the space, and on what
+ * is made of `canvas` where the finish paints that otherwise than its sheet.
+ */
 const SHEET = "canvas"
 const MIXED = "~mixed"
 const CLEAR = "~clear"
+const CANVAS = "~canvas"
 
 const readers = /*#__PURE__*/ new WeakMap<Finish, WeakMap<Palette, ReturnType<typeof reader>>>()
 const readerOf = (finish: Finish, palette: Palette) => {

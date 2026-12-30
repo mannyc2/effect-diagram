@@ -112,12 +112,14 @@ it. A gradient from top to bottom is
 
 **What a surface is made of.** A shape says it in your own words (`"metal"`). A diagram uses the look's colour names, so
 a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning` and `danger`: a node that is said to be
-`accent` in the diagram takes the `accent` row. A name with no row is painted as `surface`, and `Scene.lint` says which, but
-for the look's own colour names, which a style may leave out. A
-bare colour with no row takes the tone that is as far from the look's canvas as it is.
+`accent` in the diagram takes the `accent` row. A name of your own with no row is painted as
+`surface`, and `Scene.lint` says which, unless `line.of` has it. The look's own names may be left out: `canvas` is then the
+sheet's colour, `strong` or `edge` that of a line, and any other takes the tone that is as far from the look's canvas as it
+is, as a bare colour does.
 
 **Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, the sheet or a surface, in
-light and in dark. On a pattern or a picture, or where none of them reads, `words.plate` is laid under it. To say it
+light and in dark. On a surface that is dots or hatching, on a picture, or where none of them reads, `words.plate` is laid under
+it. A sheet with a pattern over a plain colour counts as that colour. To say it
 outright, for words on one material, use `words.on: { metal: { fill: "paper" } }`.
 
 What is behind words is found when a look is put on, from all the scene holds. After you put one scene in another

@@ -226,19 +226,44 @@ describe("a finish's words, reveals and checks", () => {
       Scene.finished(Scene.repaint(scene, Look.merge(Look.standard, { finish: { ...ink, ...finish } })))
     // Words are drawn as lines are, and so is the bar: with no plate, the sheet's own colour is the one that reads.
     expect(paintOf(worn({ words: { fill: "line" } }), "on-bar")?.fill).toBe("paper")
-    // What clears a space is in the plate's colour, which is not this sheet's.
+    // What clears a space is in the sheet's colour, that of its last coat that hides the others.
     const night = worn({
       words: { fill: ["paper", "line"], plate: "paper" },
       sheet: [{ fill: "paper" }, { fill: "line" }]
     })
     expect(Array.map(["back", "on-back", "on-sheet"], (id) => paintOf(night, id)?.fill)).toEqual([
-      "paper",
       "line",
+      "paper",
       "paper"
     ])
+    // A tint is no colour of its own, and dots in a corner are not under the words.
+    const corner = Scene.outline(mark(scene, "bar"))
+    const tinted = worn({
+      sheet: [{ fill: "paper" }, { fill: "rgba(0,0,0,0.04)" }, { fill: "hatch", outline: corner }]
+    })
+    expect(Array.map(["back", "on-back", "on-sheet"], (id) => paintOf(tinted, id)?.fill)).toEqual([
+      "paper",
+      "line",
+      "line"
+    ])
+    expect(Option.isNone(Scene.find(tinted, "on-sheet#plate"))).toBe(true)
     const dotted = worn({ sheet: "hatch" })
     expect(paintOf(dotted, "on-sheet#plate")).toEqual({ fill: "paper" })
     expect(Option.isNone(Scene.find(dotted, "on-back#plate"))).toBe(true)
+  })
+
+  it("reads words on what is made of canvas against what the finish makes of that", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "card", [0, 0, 60, 30], { fill: "surface" }, { made: { of: "canvas" } })
+      pen.text(undefined, "word", words("abc"), [10, 5])
+    })
+    const finish: Scene.Finish = {
+      ...ink,
+      surfaces: { ...ink.surfaces, canvas: "line" },
+      words: { fill: ["line", "paper"] }
+    }
+    const out = Scene.finished(Scene.repaint(scene, Look.merge(Look.standard, { finish })))
+    expect([paintOf(out, "card")?.fill, paintOf(out, "word")?.fill]).toEqual(["line", "paper"])
   })
 
   it("keeps what a drawing says by a line round a thing: its dashes, a colour picked out, the gap between slices", () => {

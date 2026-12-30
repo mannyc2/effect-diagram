@@ -66,7 +66,9 @@ describe("a card in Mermaid's kanban", () => {
   }
 
   it("goes to the column before it, however deep it is", () => {
-    const { model } = read("kanban\n  todo[Todo]\n    a[A]\n        b[B]\n  [In progress]\n    c[C]\n  todo[Again]\n   d[D]")
+    const { model } = read(
+      "kanban\n  todo[Todo]\n    a[A]\n        b[B]\n  [In progress]\n    c[C]\n  todo[Again]\n   d[D]"
+    )
     expect(model?.columns).toEqual([
       todo,
       { id: "In-progress", name: "In progress" },
@@ -122,7 +124,12 @@ describe("where a card sits", () => {
   const cases: ReadonlyArray<readonly [name: string, cards: ReadonlyArray<Card>, places: ReadonlyArray<number>]> = [
     ["in the list's order without keys", [card("a", "x"), card("b", "x"), card("c", "x")], [0, 1, 2]],
     ["by key", [card("a", "x", "l"), card("b", "x", "V"), card("c", "x", "F")], [2, 1, 0]],
-    ["those with a key first", [card("a", "x"), card("b", "x", "V"), card("c", "x"), card("d", "x", "F")], [3, 1, 0, 2]],
+    ["those with a key first", [card("a", "x"), card("b", "x", "V"), card("c", "x"), card("d", "x", "F")], [
+      3,
+      1,
+      0,
+      2
+    ]],
     ["keyed alike, in the list's order", [card("a", "x", "V"), card("b", "x", "V")], [0, 1]],
     ["capitals before small letters, as strings compare", [card("a", "x", "a"), card("b", "x", "Z")], [1, 0]],
     ["only among those of its column", [card("a", "x"), card("b", "y"), card("c", "x")], [0, 2]]
@@ -141,7 +148,13 @@ describe("where a card sits", () => {
 
   const boards: ReadonlyArray<readonly [name: string, cards: ReadonlyArray<Card>]> = [
     ["with no keys", [card("a", "x"), card("b", "x"), card("c", "x"), card("m", "y"), card("n", "y")]],
-    ["with keys", [card("a", "x", "F"), card("b", "x", "V"), card("c", "x", "l"), card("m", "y", "V"), card("n", "y", "l")]],
+    ["with keys", [
+      card("a", "x", "F"),
+      card("b", "x", "V"),
+      card("c", "x", "l"),
+      card("m", "y", "V"),
+      card("n", "y", "l")
+    ]],
     ["with some keys", [card("a", "x", "V"), card("b", "x"), card("c", "x"), card("m", "y"), card("n", "y", "V")]],
     ["with keys alike", [card("a", "x", "V"), card("b", "x", "V"), card("c", "x", "V"), card("m", "y"), card("n", "y")]]
   ]
@@ -209,7 +222,9 @@ layer(Testing.TestTextMetrics.layer())("a card drawn", (it) => {
   const cases: ReadonlyArray<readonly [name: string, more: Partial<Card>, meta: ReadonlyArray<string> | undefined]> = [
     ["nothing but its words", {}, undefined],
     ["its ticket", { ticket: "T1" }, ["T1"]],
-    ["ticket, person and priority, in that order", { ticket: "T1", assigned: "me", priority: "Low" }, ["T1 · me · Low"]],
+    ["ticket, person and priority, in that order", { ticket: "T1", assigned: "me", priority: "Low" }, [
+      "T1 · me · Low"
+    ]],
     ["the two it has", { ticket: "T1", priority: "High" }, ["T1 · High"]]
   ]
   for (const [name, more, meta] of cases) {
@@ -222,7 +237,13 @@ layer(Testing.TestTextMetrics.layer())("a card drawn", (it) => {
 
   it.effect("sets what does not fit on one line each on its own", () =>
     Effect.gen(function*() {
-      const scene = yield* draw([{ id: "a", name: "A", ticket: "TICKET-123456", assigned: "somebody.long", priority: "High" }])
+      const scene = yield* draw([{
+        id: "a",
+        name: "A",
+        ticket: "TICKET-123456",
+        assigned: "somebody.long",
+        priority: "High"
+      }])
       expect(words(scene, "cards/a#meta")).toEqual(["TICKET-123456 ·", "somebody.long ·", "High"])
     }))
 
@@ -233,11 +254,14 @@ layer(Testing.TestTextMetrics.layer())("a card drawn", (it) => {
         id: "c5",
         name: "A"
       }])
-      const stripes = Array.map(Array.range(0, 5), (i) =>
-        Array.findFirst(scene.marks, (m) => m.id === `cards/c${i}#priority`).pipe(
-          Option.map((m) => m.paint?.fill),
-          Option.getOrUndefined
-        ))
+      const stripes = Array.map(
+        Array.range(0, 5),
+        (i) =>
+          Array.findFirst(scene.marks, (m) => m.id === `cards/c${i}#priority`).pipe(
+            Option.map((m) => m.paint?.fill),
+            Option.getOrUndefined
+          )
+      )
       const [urgent, high, medium, low, last, none] = stripes
       expect([high, last, medium, none]).toEqual([urgent, low, undefined, undefined])
       expect([urgent === undefined, low === undefined, urgent === low]).toEqual([false, false, false])

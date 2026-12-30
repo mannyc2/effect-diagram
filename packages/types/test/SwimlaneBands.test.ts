@@ -81,7 +81,10 @@ layer(Testing.TestTextMetrics.layer())("a swimlane diagram's lanes", (it) => {
     it.effect(`a group in a lane stays in it with its steps, when the flow reads ${direction}`, () =>
       Effect.gen(function*() {
         const model: Swimlane = {
-          nodes: [{ id: "a", group: "one" }, { id: "b", group: "in" }, { id: "c", group: "in" }, { id: "d", group: "two" }],
+          nodes: [{ id: "a", group: "one" }, { id: "b", group: "in" }, { id: "c", group: "in" }, {
+            id: "d",
+            group: "two"
+          }],
           groups: [{ id: "one", label: "One" }, { id: "two", label: "Two" }, { id: "in", label: "In", parent: "two" }],
           edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "d" }]
         }
@@ -151,8 +154,12 @@ layer(Testing.TestTextMetrics.layer())("a swimlane diagram's lanes", (it) => {
       }
       const { scene } = yield* draw(model, "LR")
       const moves = DragTarget.moves(Swimlane, model, scene, { collection: "edges", id: "e" })
-      const ends = Array.dedupe(Array.flatMap(moves, ({ patch }) =>
-        Array.flatMap(patch, (op) => ("value" in op && /\/(from|to)$/.test(op.path) ? [op.value] : []))))
+      const ends = Array.dedupe(
+        Array.flatMap(
+          moves,
+          ({ patch }) => Array.flatMap(patch, (op) => ("value" in op && /\/(from|to)$/.test(op.path) ? [op.value] : []))
+        )
+      )
       for (const id of ["c", "one", "two", "deep"]) expect(ends, id).toContain(id)
       for (const id of ["none", "hollow"]) expect(ends, id).not.toContain(id)
     }))

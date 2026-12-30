@@ -24,7 +24,11 @@ type Step = Sequence["steps"][number]
 type Message = Extract<Step, { readonly type: "message" }>
 const abc = [{ id: "a" }, { id: "b" }, { id: "c" }]
 const say = (from: string, to: string, more: Partial<Message> = {}): Message => ({ type: "message", from, to, ...more })
-const of = (steps: ReadonlyArray<Step>, more: Partial<Sequence> = {}): Sequence => ({ participants: abc, steps, ...more })
+const of = (steps: ReadonlyArray<Step>, more: Partial<Sequence> = {}): Sequence => ({
+  participants: abc,
+  steps,
+  ...more
+})
 
 /** Where a participant's lifeline is, across. */
 const lineOf = (scene: Scene.Scene, id: string) => box(scene, `participants/${id}#line`).x
@@ -132,7 +136,9 @@ layer(Testing.TestTextMetrics.layer())("a message in lanes", (it) => {
 
   it.effect("comes under the one before it, its words over its line", () =>
     Effect.gen(function*() {
-      const { scene } = yield* draw(of([say("a", "b", { id: "m", text: "one" }), say("b", "c", { id: "n", text: "two" })]))
+      const { scene } = yield* draw(
+        of([say("a", "b", { id: "m", text: "one" }), say("b", "c", { id: "n", text: "two" })])
+      )
       const [m, words, n] = [sides(scene, "steps/m"), sides(scene, "steps/n#label"), sides(scene, "steps/n")]
       expect(words.top).toBeGreaterThan(m.bottom)
       expect(words.bottom).toBeLessThan(n.top)
@@ -157,7 +163,9 @@ layer(Testing.TestTextMetrics.layer())("a message in lanes", (it) => {
   it.effect("wraps wide only when it asks to", () =>
     Effect.gen(function*() {
       const text = Array.join(Array.makeBy(40, () => "word"), " ")
-      const { scene } = yield* draw(of([say("a", "b", { id: "m", text }), say("a", "b", { id: "n", text, wrap: true })]))
+      const { scene } = yield* draw(
+        of([say("a", "b", { id: "m", text }), say("a", "b", { id: "n", text, wrap: true })])
+      )
       const lines = (id: string) => {
         const m = mark(scene, id)
         return m !== undefined && isText(m) ? m.lines.length : 0
@@ -175,7 +183,12 @@ layer(Testing.TestTextMetrics.layer())("a sequence's numbers", (it) => {
     ["1, 2 for a diagram that is numbered", of([ab, ab], { options: { numbered: true } }), ["1", "2"]],
     ["only the messages after the step that starts them", of([ab, auto(), ab, ab]), ["2", "3"]],
     ["from a start, by a step", of([auto({ start: 10, step: 5 }), ab, ab]), ["10", "15"]],
-    ["in tenths, with no rounding error", of([auto({ start: 1, step: 0.1 }), ab, ab, ab, ab]), ["1", "1.1", "1.2", "1.3"]],
+    ["in tenths, with no rounding error", of([auto({ start: 1, step: 0.1 }), ab, ab, ab, ab]), [
+      "1",
+      "1.1",
+      "1.2",
+      "1.3"
+    ]],
     [
       "none once they are off, and on again as if they had gone on",
       of([auto(), ab, auto({ off: true }), ab, auto(), ab]),
@@ -392,7 +405,10 @@ layer(Testing.TestTextMetrics.layer())("a block in lanes", (it) => {
       // Only a and b take part in it, so it ends before c.
       expect(outer.right).toBeLessThan(lineOf(scene, "c"))
       expect([wordsAt(scene, "l#tag#label"), wordsAt(scene, "l#label")]).toEqual([["loop"], ["each"]])
-      expect([contains(scene, "steps/l", "steps/l#tag"), contains(scene, "steps/l", "steps/l#label")]).toEqual([true, true])
+      expect([contains(scene, "steps/l", "steps/l#tag"), contains(scene, "steps/l", "steps/l#label")]).toEqual([
+        true,
+        true
+      ])
     }))
 
   it.effect("with no step in it frames everybody, and is as wide as its words", () =>

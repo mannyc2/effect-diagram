@@ -17,7 +17,10 @@ const { lines } = TestDiagram.Asserts
 type Edge = Flowchart["edges"][number]
 const ab = [{ id: "a" }, { id: "b" }]
 /** A model of nodes a and b and one line between them. */
-const joined = (more: Omit<Edge, "from" | "to"> = {}): Flowchart => ({ nodes: ab, edges: [{ from: "a", to: "b", ...more }] })
+const joined = (more: Omit<Edge, "from" | "to"> = {}): Flowchart => ({
+  nodes: ab,
+  edges: [{ from: "a", to: "b", ...more }]
+})
 const said = (text: string) => Array.map(read(text).problems, (p) => [p.code, p.severity, p.message])
 
 describe("a line in Mermaid's flowchart", () => {
@@ -109,7 +112,11 @@ describe("a node in Mermaid's flowchart", () => {
       model: { nodes: [{ id: "a", shape: "diamond", label: "Is it, so?" }], edges: [] },
       problems: [expect.objectContaining({ code: "lossy", message: "node a's icon is not kept" })]
     })
-    expect(read("flowchart\na[One]@{ shape: rounded }").model?.nodes).toEqual([{ id: "a", label: "One", shape: "round" }])
+    expect(read("flowchart\na[One]@{ shape: rounded }").model?.nodes).toEqual([{
+      id: "a",
+      label: "One",
+      shape: "round"
+    }])
     expect(read("flowchart\na(One)@{ shape: rect }").model?.nodes).toEqual([{ id: "a", label: "One" }])
   })
 
@@ -147,7 +154,10 @@ describe("a flowchart's header", () => {
   for (const [header, direction] of cases) {
     it(`${header} runs ${direction ?? "as its room allows"}`, () => {
       const { model, problems } = read(`${header}\na --> b`)
-      expect([model, problems]).toEqual([direction === undefined ? joined() : { ...joined(), layout: { direction } }, []])
+      expect([model, problems]).toEqual([
+        direction === undefined ? joined() : { ...joined(), layout: { direction } },
+        []
+      ])
     })
   }
 
@@ -227,7 +237,10 @@ describe("a click on a node", () => {
   }
 
   it("may name several, is lost where it calls a function, and is wrong where it names none", () => {
-    expect(read("flowchart\na --> b\nclick a,b \"/x\"").model?.nodes).toEqual([{ id: "a", link: "/x" }, { id: "b", link: "/x" }])
+    expect(read("flowchart\na --> b\nclick a,b \"/x\"").model?.nodes).toEqual([{ id: "a", link: "/x" }, {
+      id: "b",
+      link: "/x"
+    }])
     expect(said("flowchart\na\nclick a call run()")).toEqual([
       ["lossy", "info", "the click on a calls a function, which is not kept"]
     ])
@@ -237,9 +250,15 @@ describe("a click on a node", () => {
   })
 
   it("is written once for each node with a link", () => {
-    const { problems, text } = write({ nodes: [{ id: "a", link: "/x" }, { id: "b" }, { id: "c", link: "/y" }], edges: [] })
+    const { problems, text } = write({
+      nodes: [{ id: "a", link: "/x" }, { id: "b" }, { id: "c", link: "/y" }],
+      edges: []
+    })
     expect(problems).toEqual([])
-    expect(Array.filter(lines(text), (l) => l.startsWith("click"))).toEqual(["click a href \"/x\"", "click c href \"/y\""])
+    expect(Array.filter(lines(text), (l) => l.startsWith("click"))).toEqual([
+      "click a href \"/x\"",
+      "click c href \"/y\""
+    ])
   })
 })
 
@@ -308,7 +327,10 @@ describe("a flowchart's curve", () => {
 
   it("is written as config by the way the lines are drawn", () => {
     const curve = (routes?: "straight" | "orthogonal" | "curved") =>
-      Array.filter(lines(write({ ...joined(), ...(routes && { layout: { routes } }) }).text), (l) => l.startsWith("curve"))
+      Array.filter(
+        lines(write({ ...joined(), ...(routes && { layout: { routes } }) }).text),
+        (l) => l.startsWith("curve")
+      )
     expect([curve("straight"), curve("orthogonal"), curve("curved"), curve()]).toEqual([
       ["curve: linear"],
       ["curve: step"],
@@ -319,11 +341,12 @@ describe("a flowchart's curve", () => {
 })
 
 it("a flowchart says which property of a line or a subgraph it does not keep", () => {
-  expect(said("flowchart\nsubgraph one\na e1@--> b\nend\ne1@{ animate: true, curve: basis }\none@{ view: collapsed }")).toEqual([
-    ["lossy", "info", "line e1's animate is not kept"],
-    ["lossy", "info", "line e1's curve is not kept"],
-    ["lossy", "info", "group one's view is not kept"]
-  ])
+  expect(said("flowchart\nsubgraph one\na e1@--> b\nend\ne1@{ animate: true, curve: basis }\none@{ view: collapsed }"))
+    .toEqual([
+      ["lossy", "info", "line e1's animate is not kept"],
+      ["lossy", "info", "line e1's curve is not kept"],
+      ["lossy", "info", "group one's view is not kept"]
+    ])
 })
 
 it("a flowchart read aloud counts its steps, its lines and its groups, and names the steps", () => {

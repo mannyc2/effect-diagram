@@ -157,7 +157,10 @@ describe("data and notes in Mermaid's usecase-beta", () => {
   it("data is a JSON object, and a relation that named it before makes no use case of it", () => {
     const { model, problems } = read("usecase-beta\na --> d\njson d@{ \"n\": 1, \"deep\": { \"on\": [true, null] } }")
     expect(problems).toEqual([])
-    expect([model?.useCases, model?.data]).toEqual([[{ id: "a" }], [{ id: "d", json: { n: 1, deep: { on: [true, null] } } }]])
+    expect([model?.useCases, model?.data]).toEqual([[{ id: "a" }], [{
+      id: "d",
+      json: { n: 1, deep: { on: [true, null] } }
+    }]])
     expect(model && read(write(model).text)).toEqual({ model, problems: [] })
   })
 
@@ -221,7 +224,10 @@ layer(Testing.TestTextMetrics.layer())("a use case diagram drawn", (it) => {
       const types = ["include", "extend", "generalization"] as const
       const scene = yield* draw({
         useCases: [{ id: "a" }, { id: "b" }],
-        relationships: [{ id: "plain", from: "a", to: "b" }, ...Array.map(types, (type) => ({ id: type, from: "a", to: "b", type }))]
+        relationships: [
+          { id: "plain", from: "a", to: "b" },
+          ...Array.map(types, (type) => ({ id: type, from: "a", to: "b", type }))
+        ]
       })
       const dashed = Array.flatMap(
         scene.marks,
@@ -255,14 +261,20 @@ layer(Testing.TestTextMetrics.layer())("a use case diagram drawn", (it) => {
         relationships: [{ from: "a", to: "d" }, { from: "a", to: "e" }]
       })
       const said = Array.join(words(scene, "data/d"), " ")
-      for (const value of ["Ann", "[1, \"two\"]", "{ \"on\": true, \"s\": \"x\" }", "null"]) expect(said).toContain(value)
+      for (const value of ["Ann", "[1, \"two\"]", "{ \"on\": true, \"s\": \"x\" }", "null"]) {
+        expect(said).toContain(value)
+      }
       expect(said).not.toContain("\"Ann\"")
       expect(words(scene, "data/e")).toEqual(["e"])
     }))
 
   it.effect("runs left to right when there is room", () =>
     Effect.gen(function*() {
-      const scene = yield* draw({ actors: [{ id: "x" }], useCases: [{ id: "a" }], relationships: [{ from: "x", to: "a" }] })
+      const scene = yield* draw({
+        actors: [{ id: "x" }],
+        useCases: [{ id: "a" }],
+        relationships: [{ from: "x", to: "a" }]
+      })
       const [actor, use] = [box(scene, "actors/x"), box(scene, "useCases/a")]
       expect(actor.x + actor.width).toBeLessThan(use.x)
     }))

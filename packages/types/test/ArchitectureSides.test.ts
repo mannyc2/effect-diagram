@@ -196,8 +196,7 @@ describe("an alignment that names no part", () => {
 layer(Testing.TestTextMetrics.layer())("an architecture's drawing", (it) => {
   const right = (b: Scene.Box) => b.x + b.width
   const bottom = (b: Scene.Box) => b.y + b.height
-  const drawn = (model: ArchitectureDiagram) =>
-    Effect.map(td.drawing().succeedEffect(model, { width: 1440 }), (d) => d)
+  const drawn = (model: ArchitectureDiagram) => Effect.map(td.drawing().succeedEffect(model, { width: 1440 }), (d) => d)
   const icons = [{ id: "a", icon: "server", label: "A" }, { id: "b", icon: "database", label: "B" }]
   const sides: ReadonlyArray<
     readonly [from: Edge["fromSide"], to: Edge["toSide"], where: string, is: (a: Scene.Box, b: Scene.Box) => boolean]
@@ -234,7 +233,8 @@ layer(Testing.TestTextMetrics.layer())("an architecture's drawing", (it) => {
             services: icons,
             edges: [{ from: "a", to: "b", fromSide: "right", toSide: "left", ...(arrow && { arrow }) }]
           }),
-          ({ scene }) => Array.map(["tail0", "head0"], (end) => Array.some(scene.marks, (m) => m.id === `edges/a->b#${end}`))
+          ({ scene }) =>
+            Array.map(["tail0", "head0"], (end) => Array.some(scene.marks, (m) => m.id === `edges/a->b#${end}`))
         )
       expect([yield* heads(undefined), yield* heads("to"), yield* heads("from"), yield* heads("both")]).toEqual([
         [false, false],
@@ -255,7 +255,9 @@ layer(Testing.TestTextMetrics.layer())("an architecture's drawing", (it) => {
           }),
           ({ problems }) => Array.map(problems, (p) => [p.code, p.at])
         )
-      for (const icon of ["database", "server", "disk", "internet", "cloud"]) expect(yield* said(icon), icon).toEqual([])
+      for (const icon of ["database", "server", "disk", "internet", "cloud"]) {
+        expect(yield* said(icon), icon).toEqual([])
+      }
       expect(yield* said("logos:none")).toEqual(expect.arrayContaining([
         ["unknown-shape", "/services/a/icon"],
         ["unknown-shape", "/groups/g/icon"]

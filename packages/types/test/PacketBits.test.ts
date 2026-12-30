@@ -34,8 +34,16 @@ describe("a field in Mermaid's packet", () => {
     ["of one bit", ["0: \"A\"", "1: \"B\""], [1, 1]],
     ["from a bit to itself", ["0-0: \"A\""], [1], ["0: \"A\""]],
     ["after the one before it", ["0-3: \"A\"", "4: \"B\"", "5-31: \"C\""], [4, 1, 27]],
-    ["of so many bits more", ["+8: \"A\"", "+1: \"B\"", "+3: \"C\""], [8, 1, 3], ["0-7: \"A\"", "8: \"B\"", "9-11: \"C\""]],
-    ["written both ways", ["0-7: \"A\"", "+4: \"B\"", "12-13: \"C\""], [8, 4, 2], ["0-7: \"A\"", "8-11: \"B\"", "12-13: \"C\""]]
+    ["of so many bits more", ["+8: \"A\"", "+1: \"B\"", "+3: \"C\""], [8, 1, 3], [
+      "0-7: \"A\"",
+      "8: \"B\"",
+      "9-11: \"C\""
+    ]],
+    ["written both ways", ["0-7: \"A\"", "+4: \"B\"", "12-13: \"C\""], [8, 4, 2], [
+      "0-7: \"A\"",
+      "8-11: \"B\"",
+      "12-13: \"C\""
+    ]]
   ]
   for (const [name, text, bits, written = text] of cases) {
     it(name, () => {
@@ -102,14 +110,20 @@ describe("a packet's alt text", () => {
   })
 })
 
-const draw = (model: Packet, width = 1440) => Effect.map(td.drawing().succeedEffect(model, { width }), ({ scene }) => scene)
+const draw = (model: Packet, width = 1440) =>
+  Effect.map(td.drawing().succeedEffect(model, { width }), ({ scene }) => scene)
 /** A field's pieces, top down: each its left, its width and its top. */
 const pieces = (scene: Scene.Scene, id: string) =>
   Array.flatMap(scene.marks, (m) => (isRect(m) && m.part === `fields/${id}` ? [box(scene, m.id)] : []))
 /** The bit numbers written over the fields, each with where its middle is. */
 const numbers = (scene: Scene.Scene) =>
-  Array.flatMap(scene.marks, (m) =>
-    isText(m) && m.id.includes("#bit-") ? [[Array.join(m.lines, ""), box(scene, m.id).x + box(scene, m.id).width / 2] as const] : [])
+  Array.flatMap(
+    scene.marks,
+    (m) =>
+      isText(m) && m.id.includes("#bit-")
+        ? [[Array.join(m.lines, ""), box(scene, m.id).x + box(scene, m.id).width / 2] as const]
+        : []
+  )
 
 layer(Testing.TestTextMetrics.layer())("a packet's grid", (it) => {
   it.effect("each field is as wide as its bits, and starts where the bits before it end", () =>
@@ -148,7 +162,8 @@ layer(Testing.TestTextMetrics.layer())("a packet's grid", (it) => {
       const left = Math.min(...Array.map(pieces(up, "B"), (p) => p.x))
       const turned = Array.map(["A", "B"], (id) =>
         Array.map(pieces(up, id), (p) => [expect.closeTo(left + right - p.x - p.width, 6), expect.closeTo(p.width, 6)]))
-      expect(Array.map(["A", "B"], (id) => Array.map(pieces(down, id), (p) => [p.x, p.width]))).toEqual(turned)
+      expect(Array.map(["A", "B"], (id) =>
+        Array.map(pieces(down, id), (p) => [p.x, p.width]))).toEqual(turned)
     }))
 
   it.effect("the numbers over a row are each piece's first and last bit, or its one, left to right", () =>
@@ -181,8 +196,10 @@ layer(Testing.TestTextMetrics.layer())("a packet's list", (it) => {
   it.effect("each field is a line with its bits, over a bar at its place in a row, a bar to each row it is in", () =>
     Effect.gen(function*() {
       const scene = yield* draw(of([8, 40, 16]), 320)
-      const words = Array.flatMap(scene.marks, (m) =>
-        isText(m) && /#(label|bits)$/.test(m.id) ? [Array.join(m.lines, " ")] : [])
+      const words = Array.flatMap(
+        scene.marks,
+        (m) => isText(m) && /#(label|bits)$/.test(m.id) ? [Array.join(m.lines, " ")] : []
+      )
       expect(words).toEqual(["A", "0-7", "B", "8-47", "C", "48-63"])
       const bar = (id: string) => box(scene, `fields/${id}`)
       const row = bar("A#row-1")

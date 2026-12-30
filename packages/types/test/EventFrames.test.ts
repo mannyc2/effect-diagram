@@ -100,15 +100,36 @@ describe("a frame in Mermaid's eventmodeling", () => {
 
 describe("what an event model names and does not have", () => {
   const cases: ReadonlyArray<readonly [name: string, line: string, model: EventModeling, says: string]> = [
-    ["a source, the others staying", "tf 02 evt Added ->> 01 ->> 09", { frames: [ui, { ...added, sources: ["01"] }] },
-      "frame 02 is fed by 09, which is no frame, so it is dropped"],
-    ["its only source", "tf 02 evt Added ->> 09", { frames: [ui, added] },
-      "frame 02 is fed by 09, which is no frame, so it is dropped"],
-    ["a data block", "tf 02 evt Added [[none]]", { frames: [ui, added] },
-      "frame 02 shows none, which is no data block, so it is dropped"],
-    ["a note's frame", "note 09 { hm }", { frames: [ui], notes: [] }, "09 is no frame for a note on it, so it is dropped"],
-    ["a specification's frame", "gwt 09 given evt A then evt B", { frames: [ui], specifications: [] },
-      "09 is no frame for a note on it, so it is dropped"]
+    [
+      "a source, the others staying",
+      "tf 02 evt Added ->> 01 ->> 09",
+      { frames: [ui, { ...added, sources: ["01"] }] },
+      "frame 02 is fed by 09, which is no frame, so it is dropped"
+    ],
+    [
+      "its only source",
+      "tf 02 evt Added ->> 09",
+      { frames: [ui, added] },
+      "frame 02 is fed by 09, which is no frame, so it is dropped"
+    ],
+    [
+      "a data block",
+      "tf 02 evt Added [[none]]",
+      { frames: [ui, added] },
+      "frame 02 shows none, which is no data block, so it is dropped"
+    ],
+    [
+      "a note's frame",
+      "note 09 { hm }",
+      { frames: [ui], notes: [] },
+      "09 is no frame for a note on it, so it is dropped"
+    ],
+    [
+      "a specification's frame",
+      "gwt 09 given evt A then evt B",
+      { frames: [ui], specifications: [] },
+      "09 is no frame for a note on it, so it is dropped"
+    ]
   ]
   for (const [name, line, model, says] of cases) {
     it(`${name}: is dropped, and said once`, () => {
@@ -127,7 +148,10 @@ describe("a specification in Mermaid's eventmodeling", () => {
     specifications: [{ frame: "01", ...specification }]
   })
   const cases: ReadonlyArray<readonly [line: string, model: EventModeling]> = [
-    ["gwt 01 given evt A then evt B", of({ given: [{ kind: "event", name: "A" }], then: [{ kind: "event", name: "B" }] })],
+    [
+      "gwt 01 given evt A then evt B",
+      of({ given: [{ kind: "event", name: "A" }], then: [{ kind: "event", name: "B" }] })
+    ],
     [
       "gwt 01 given evt A.x cmd B when ui C pcr D then rmo E",
       of({
@@ -168,7 +192,10 @@ describe("an event model's lanes", () => {
 
   it("go screens, commands, events, each kind's own before its namespaces, each once", () => {
     const frames = Array.map(
-      [["event", "B.x"], ["event", "y"], ["command", "A.z"], ["ui", "S.a"], ["event", "B.w"], ["processor", "p"]] as const,
+      [["event", "B.x"], ["event", "y"], ["command", "A.z"], ["ui", "S.a"], ["event", "B.w"], [
+        "processor",
+        "p"
+      ]] as const,
       ([kind, entity], i): Frame => ({ id: `${i}`, kind, entity })
     )
     expect(Diagram.describe(EventModeling, { title: "Shop", frames: Array.take(frames, 5) })).toBe(
@@ -189,9 +216,17 @@ const arrows = (scene: Scene.Scene) =>
   })
 const words = (scene: Scene.Scene, id: string) =>
   Option.getOrUndefined(
-    Array.findFirst(scene.marks, (m) => isText(m) && m.id === id ? Option.some(Array.join(m.lines, " ")) : Option.none())
+    Array.findFirst(
+      scene.marks,
+      (m) => isText(m) && m.id === id ? Option.some(Array.join(m.lines, " ")) : Option.none()
+    )
   )
-const at = (id: string, kind: Frame["kind"], more: Partial<Frame> = {}): Frame => ({ id, kind, entity: `E${id}`, ...more })
+const at = (id: string, kind: Frame["kind"], more: Partial<Frame> = {}): Frame => ({
+  id,
+  kind,
+  entity: `E${id}`,
+  ...more
+})
 
 layer(Testing.TestTextMetrics.layer())("the arrows into a frame", (it) => {
   const cases: ReadonlyArray<readonly [name: string, frames: ReadonlyArray<Frame>, arrows: ReadonlyArray<string>]> = [
@@ -253,9 +288,16 @@ layer(Testing.TestTextMetrics.layer())("a frame's card", (it) => {
   it.effect("says its number, kind and namespace over its name", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw({
-        frames: [{ id: "01", kind: "readmodel", entity: "Cart.Items" }, { id: "02", kind: "processor", entity: "Mailer" }]
+        frames: [{ id: "01", kind: "readmodel", entity: "Cart.Items" }, {
+          id: "02",
+          kind: "processor",
+          entity: "Mailer"
+        }]
       })
-      expect([words(scene, "frames/01#caption"), words(scene, "frames/01")]).toEqual(["01 · read model · Cart", "Items"])
+      expect([words(scene, "frames/01#caption"), words(scene, "frames/01")]).toEqual([
+        "01 · read model · Cart",
+        "Items"
+      ])
       expect([words(scene, "frames/02#caption"), words(scene, "frames/02")]).toEqual(["02 · automation", "Mailer"])
       expect(box(scene, "frames/01#caption").y).toBeLessThan(box(scene, "frames/01").y)
     }))
@@ -263,11 +305,17 @@ layer(Testing.TestTextMetrics.layer())("a frame's card", (it) => {
   it.effect("shows the data block it names, or else its own; a block nobody shows and an empty one are said", () =>
     Effect.gen(function*() {
       const { problems, scene } = yield* draw({
-        frames: [at("1", "ui", { ref: "d", data: "own" }), at("2", "command", { data: "own" }), at("3", "event", { ref: "e" })],
+        frames: [
+          at("1", "ui", { ref: "d", data: "own" }),
+          at("2", "command", { data: "own" }),
+          at("3", "event", { ref: "e" })
+        ],
         data: [{ id: "d", value: "block" }, { id: "e", value: "" }, { id: "f", value: "lost" }]
       })
-      const shown = Array.flatMap(scene.marks, (m) =>
-        isText(m) && String.endsWith("#data")(m.id) ? [[m.part, m.id, Array.join(m.lines, " ")]] : [])
+      const shown = Array.flatMap(
+        scene.marks,
+        (m) => isText(m) && String.endsWith("#data")(m.id) ? [[m.part, m.id, Array.join(m.lines, " ")]] : []
+      )
       expect(shown).toEqual([["data/d", "frames/1#data", "block"], ["frames/2", "frames/2#data", "own"]])
       expect(Array.map(problems, (p) => [p.at, p.message])).toEqual([
         ["/data/e", expect.stringContaining("data e is empty")],

@@ -120,14 +120,26 @@ describe("a rule that does not read", () => {
     ["has no end", "railroad-ebnf-beta", "x = \"a\"", "expected ;, found the end"],
     ["closes what is not open", "railroad-ebnf-beta", "x = \"a\" ) ;", "expected ;, found )"],
     ["uses another notation's sign", "railroad-peg-beta", "x = \"a\" ;", "expected <-, found"],
-    ["calls what is no constructor", "railroad-beta", "x = loop(terminal(\"a\")) ;",
-      "loop(...) is not one of Mermaid's railroad constructors"],
-    ["makes two things optional at once", "railroad-beta", "x = optional(terminal(\"a\"), terminal(\"b\")) ;",
-      "optional(...) is not one of Mermaid's railroad constructors"]
+    [
+      "calls what is no constructor",
+      "railroad-beta",
+      "x = loop(terminal(\"a\")) ;",
+      "loop(...) is not one of Mermaid's railroad constructors"
+    ],
+    [
+      "makes two things optional at once",
+      "railroad-beta",
+      "x = optional(terminal(\"a\"), terminal(\"b\")) ;",
+      "optional(...) is not one of Mermaid's railroad constructors"
+    ]
   ]
   for (const [name, keyword, rule, says] of cases) {
     it(`since it ${name} is one error, at its line`, () => {
-      const first = keyword === "railroad-beta" ? "y = terminal(\"b\") ;" : keyword === "railroad-peg-beta" ? "y <- \"b\" ;" : "y = \"b\" ;"
+      const first = keyword === "railroad-beta"
+        ? "y = terminal(\"b\") ;"
+        : keyword === "railroad-peg-beta"
+        ? "y <- \"b\" ;"
+        : "y = \"b\" ;"
       const { model, problems } = read(`${keyword}\n${first}\n\n${rule}`)
       expect(model).toBe(undefined)
       expect(Array.map(problems, (p) => [p.code, p.span?.line])).toEqual([["syntax", 4]])
@@ -145,7 +157,9 @@ describe("a grammar's rules", () => {
   })
 
   it("come after the title, which has its quotes taken off; a rule may be called title after the first", () => {
-    const { model } = read("railroad-ebnf-beta\ntitle \"My grammar\"\naccDescr: All of it\nx = title ;\ntitle = \"a\" ;")
+    const { model } = read(
+      "railroad-ebnf-beta\ntitle \"My grammar\"\naccDescr: All of it\nx = title ;\ntitle = \"a\" ;"
+    )
     expect([model?.title, model?.description]).toEqual(["My grammar", "All of it"])
     expect(Array.map(model?.rules ?? [], (r) => r.name)).toEqual(["x", "title"])
   })
@@ -154,8 +168,7 @@ describe("a grammar's rules", () => {
     const model: Railroad = { notation: "ebnf", rules: [{ id: "x", name: "x", definition: times(b, 2, 5) }] }
     const { problems, text } = write(model)
     expect(lines(text)[1]).toBe("x = b+ ;")
-    expect(Array.every(problems, (p) => p.code === "lossy")).toBe(true)
-    expect(problems.length).toBeGreaterThanOrEqual(1)
+    expect(Array.dedupe(Array.map(problems, (p) => p.code))).toEqual(["lossy"])
     const once = write({ ...model, rules: [{ id: "x", name: "x", definition: times(b, 1, 1) }] })
     expect(lines(once.text)[1]).toBe("x = b ;")
   })
@@ -163,13 +176,16 @@ describe("a grammar's rules", () => {
   it("nest 64 deep and no deeper, and count up to no less than they count from", () => {
     const deep = (n: number): Node => (n === 0 ? b : maybe(deep(n - 1)))
     const errors = (definition: Node) =>
-      Array.filter(Diagram.problems(Railroad, { rules: [{ id: "x", name: "x", definition }] }), (p) => p.severity === "error")
+      Array.filter(
+        Diagram.problems(Railroad, { rules: [{ id: "x", name: "x", definition }] }),
+        (p) => p.severity === "error"
+      )
     expect(errors(deep(64))).toEqual([])
     expect(errors(deep(65))[0]?.message).toContain("definition exceeds maximum depth 64")
     expect(errors(all(deep(64)))[0]?.message).toContain("definition exceeds maximum depth 64")
     expect(errors(one(b, deep(64)))[0]?.message).toContain("definition exceeds maximum depth 64")
     expect(errors(times(b, 2, 2))).toEqual([])
-    expect(errors(times(b, 3, 2)).length).toBeGreaterThanOrEqual(1)
+    expect(errors(times(b, 3, 2))[0]?.message).toContain("repetition min (3) exceeds max (2)")
   })
 
   it("are said in words, each on a line", () => {

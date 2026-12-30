@@ -25,7 +25,12 @@ const say = (from: string, to: string, more: Partial<Message> = {}): Message => 
 
 /** The words of a text mark, or none when there is no such mark. */
 const words = (scene: Scene.Scene, id: string) =>
-  Option.getOrUndefined(Array.findFirst(scene.marks, (m) => (isText(m) && m.id === id ? Option.some(Array.join(m.lines, " ")) : Option.none())))
+  Option.getOrUndefined(
+    Array.findFirst(
+      scene.marks,
+      (m) => (isText(m) && m.id === id ? Option.some(Array.join(m.lines, " ")) : Option.none())
+    )
+  )
 const sides = (scene: Scene.Scene, id: string) => {
   const { height, width, x, y } = box(scene, id)
   return { left: x, right: x + width, top: y, bottom: y + height }
@@ -95,10 +100,18 @@ layer(Testing.TestTextMetrics.layer())("the other steps in the list", (it) => {
 
   it.effect("an activation says whose begins or ends, and where numbers start says nothing", () =>
     Effect.gen(function*() {
-      const { problems, scene } = yield* draw([{ type: "autonumber" }, { type: "activate", participant: "a" }, say("a", "b", {
-        id: "m"
-      }), { type: "deactivate", participant: "a" }])
-      expect([words(scene, "steps/#1#label"), words(scene, "steps/#3#label")]).toEqual(["activate Ann", "deactivate Ann"])
+      const { problems, scene } = yield* draw([
+        { type: "autonumber" },
+        { type: "activate", participant: "a" },
+        say("a", "b", {
+          id: "m"
+        }),
+        { type: "deactivate", participant: "a" }
+      ])
+      expect([words(scene, "steps/#1#label"), words(scene, "steps/#3#label")]).toEqual([
+        "activate Ann",
+        "deactivate Ann"
+      ])
       expect(sides(scene, "steps/#3#label").top).toBeGreaterThan(sides(scene, "steps/m#sender").bottom)
       expect(told(problems)).toEqual([])
     }))
@@ -163,7 +176,11 @@ layer(Testing.TestTextMetrics.layer())("a block in the list", (it) => {
   it.effect("that is only a colour has a band and no words", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw([{ type: "rect", id: "r", color: "#ff0000" }, say("a", "b", { id: "m", in: "r" })])
-      expect([has(scene, "steps/r"), has(scene, "steps/r#tag"), has(scene, "steps/r#label")]).toEqual([true, false, false])
+      expect([has(scene, "steps/r"), has(scene, "steps/r#tag"), has(scene, "steps/r#label")]).toEqual([
+        true,
+        false,
+        false
+      ])
     }))
 })
 
@@ -172,7 +189,10 @@ layer(Testing.TestTextMetrics.layer())("who takes part, over the list", (it) => 
     Effect.gen(function*() {
       const participants = [{ id: "a", label: "Ann" }, { id: "b", box: "q" }, { id: "c", box: "q" }]
       const { scene } = yield* draw([say("a", "b", { id: "m" })], { participants, boxes: [{ id: "q", label: "Team" }] })
-      const row = Array.map(["participants/a#box", "boxes/q#label", "participants/b#box", "participants/c#box"], (id) => sides(scene, id))
+      const row = Array.map(
+        ["participants/a#box", "boxes/q#label", "participants/b#box", "participants/c#box"],
+        (id) => sides(scene, id)
+      )
       Array.forEach(Array.zip(row, Array.drop(row, 1)), ([one, next]) => expect(one.right).toBeLessThan(next.left))
       expect([words(scene, "participants/a#label"), words(scene, "boxes/q#label")]).toEqual(["Ann", "Team"])
       expect(sides(scene, "steps/m#sender").top).toBeGreaterThan(sides(scene, "participants/c#box").bottom)
@@ -188,11 +208,12 @@ layer(Testing.TestTextMetrics.layer())("who takes part, over the list", (it) => 
 })
 
 layer(Testing.TestTextMetrics.layer())("what the list does not draw", (it) => {
-  const cases: ReadonlyArray<readonly [name: string, steps: ReadonlyArray<Step>, more: Partial<Sequence>, at: string]> = [
-    ["where a message meets the outside", [say("a", "b"), say("a", "b", { connect: "sender" })], {}, "/steps"],
-    ["the feet", [say("a", "b")], { options: { mirror: true } }, "/options/mirror"],
-    ["a branch in no block", [{ type: "else", in: "gone" }], {}, "/steps/#0"]
-  ]
+  const cases: ReadonlyArray<readonly [name: string, steps: ReadonlyArray<Step>, more: Partial<Sequence>, at: string]> =
+    [
+      ["where a message meets the outside", [say("a", "b"), say("a", "b", { connect: "sender" })], {}, "/steps"],
+      ["the feet", [say("a", "b")], { options: { mirror: true } }, "/options/mirror"],
+      ["a branch in no block", [{ type: "else", in: "gone" }], {}, "/steps/#0"]
+    ]
   for (const [name, steps, more, at] of cases) {
     it.effect(`is said, once: ${name}`, () =>
       Effect.gen(function*() {

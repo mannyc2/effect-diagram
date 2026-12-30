@@ -19,12 +19,16 @@ const { lines } = TestDiagram.Asserts
 const ab = [{ id: "A" }, { id: "B" }]
 
 describe("a line in Mermaid's venn-beta", () => {
-  const cases: ReadonlyArray<readonly [name: string, text: ReadonlyArray<string>, model: Venn, written?: ReadonlyArray<string>]> = [
+  const cases: ReadonlyArray<
+    readonly [name: string, text: ReadonlyArray<string>, model: Venn, written?: ReadonlyArray<string>]
+  > = [
     ["a set", ["set A"], { sets: [{ id: "A" }] }],
     ["a set's name and size", ["set A[\"Alpha\"]:12"], { sets: [{ id: "A", label: "Alpha", size: 12 }] }],
     ["a set's size alone", ["set A:0.5"], { sets: [{ id: "A", size: 0.5 }] }],
     ["a set in quotes", ["set \"My set\""], { sets: [{ id: "My set" }] }],
-    ["a name with no quotes", ["set A[Alpha one]"], { sets: [{ id: "A", label: "Alpha one" }] }, ["set A[\"Alpha one\"]"]],
+    ["a name with no quotes", ["set A[Alpha one]"], { sets: [{ id: "A", label: "Alpha one" }] }, [
+      "set A[\"Alpha one\"]"
+    ]],
     ["an overlap, its sets in order", ["set A", "set B", "union B,A[\"Both\"]:3"], {
       sets: ab,
       overlaps: [{ sets: ["A", "B"], label: "Both", size: 3 }]
@@ -97,7 +101,10 @@ describe("what a Venn diagram is warned of", () => {
       ["venn/size", "/sets/A/size"],
       ["venn/size", "/sets/B/size"]
     ]],
-    ["an overlap of no size", { sets: ab, overlaps: [{ sets: ["A", "B"], size: 0 }] }, [["venn/size", "/overlaps/#0/size"]]],
+    ["an overlap of no size", { sets: ab, overlaps: [{ sets: ["A", "B"], size: 0 }] }, [[
+      "venn/size",
+      "/overlaps/#0/size"
+    ]]],
     [
       "an overlap larger than its smallest set",
       { sets: [{ id: "A", size: 9 }, { id: "B", size: 4 }], overlaps: [{ sets: ["A", "B"], size: 5 }] },
@@ -118,11 +125,18 @@ describe("what a Venn diagram is warned of", () => {
     ["a style on nothing", {
       sets: ab,
       texts: [{ id: "t", in: ["A"] }],
-      styles: [{ on: ["A"], style: {} }, { on: ["t"], style: {} }, { on: ["A", "B"], style: {} }, { on: ["C"], style: {} }]
+      styles: [{ on: ["A"], style: {} }, { on: ["t"], style: {} }, { on: ["A", "B"], style: {} }, {
+        on: ["C"],
+        style: {}
+      }]
     }, [["venn/style", "/styles/2/on"], ["venn/style", "/styles/3/on"]]],
-    ["a style's colour that is none", { sets: ab, styles: [{ on: ["A"], style: { fill: "nocolour", stroke: "red" } }] }, [
-      ["venn/color", "/styles/0/style/fill"]
-    ]]
+    [
+      "a style's colour that is none",
+      { sets: ab, styles: [{ on: ["A"], style: { fill: "nocolour", stroke: "red" } }] },
+      [
+        ["venn/color", "/styles/0/style/fill"]
+      ]
+    ]
   ]
   for (const [name, model, at] of cases) {
     it(name, () => expect(found(model)).toEqual(Array.map(at, ([code, path]) => [code, "warning", path])))
@@ -156,10 +170,13 @@ describe("a Venn diagram's alt text", () => {
 layer(Testing.TestTextMetrics.layer())("a Venn diagram's circles", (it) => {
   /** A set's own circle; its outline is another mark of the same part. */
   const circles = (model: Venn) =>
-    Effect.map(td.drawing().succeedEffect(model, { width: 1440 }), ({ scene }) =>
-      Array.flatMap(model.sets, ({ id }) =>
-        Array.flatMap(scene.marks, (m) =>
-          isEllipse(m) && m.id === `sets/${id}` ? [{ r: m.rx, x: m.cx, y: m.cy }] : [])))
+    Effect.map(
+      td.drawing().succeedEffect(model, { width: 1440 }),
+      ({ scene }) =>
+        Array.flatMap(model.sets, ({ id }) =>
+          Array.flatMap(scene.marks, (m) =>
+            isEllipse(m) && m.id === `sets/${id}` ? [{ r: m.rx, x: m.cx, y: m.cy }] : []))
+    )
 
   it.effect("have areas as their sizes are", () =>
     Effect.gen(function*() {

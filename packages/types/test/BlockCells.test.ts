@@ -146,7 +146,10 @@ layer(Testing.TestTextMetrics.layer())("a block diagram's grid", (it) => {
   const right = (b: Scene.Box) => b.x + b.width
   const bottom = (b: Scene.Box) => b.y + b.height
   const placed = (model: BlockDiagram) =>
-    Effect.map(td.drawing().succeedEffect(model, { width: 1440 }), ({ scene }) => (id: string) => box(scene, `blocks/${id}`))
+    Effect.map(
+      td.drawing().succeedEffect(model, { width: 1440 }),
+      ({ scene }) => (id: string) => box(scene, `blocks/${id}`)
+    )
   const blocks = (...ids: ReadonlyArray<string>) => Array.map(ids, (id) => ({ id }))
 
   it.effect("is one row where it has no columns", () =>

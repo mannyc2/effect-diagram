@@ -143,13 +143,15 @@ layer(Testing.TestTextMetrics.layer())("a class's box", (it) => {
 
   it.effect("has its annotations over its name, then its attributes, then its methods, each in their order", () =>
     Effect.gen(function*() {
-      expect(yield* words({
-        id: "A",
-        label: "Shape",
-        generic: "T",
-        annotations: ["interface", "service"],
-        members: ["+area() int", "+List~int~ points", "+move(by) void", "-name"]
-      })).toEqual(["«interface»", "«service»", "Shape<T>", "+List<int> points", "-name", "+area() int", "+move(by) void"])
+      expect(
+        yield* words({
+          id: "A",
+          label: "Shape",
+          generic: "T",
+          annotations: ["interface", "service"],
+          members: ["+area() int", "+List~int~ points", "+move(by) void", "-name"]
+        })
+      ).toEqual(["«interface»", "«service»", "Shape<T>", "+List<int> points", "-name", "+area() int", "+move(by) void"])
     }))
 
   it.effect("has its id where it has no name", () =>

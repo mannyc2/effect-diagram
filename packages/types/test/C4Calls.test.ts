@@ -30,15 +30,31 @@ describe("an element's call in Mermaid's C4", () => {
     ["System(a, \"A\")", { kind: "system", label: "A" }],
     ["SystemDb(a, \"A\", \"Keeps\")", { kind: "system", variant: "database", label: "A", description: "Keeps" }],
     ["SystemQueue_Ext(a, \"A\")", { kind: "system", variant: "queue", external: true, label: "A" }],
-    ["Container(a, \"A\", \"Java\", \"Serves\")", { kind: "container", label: "A", technology: "Java", description: "Serves" }],
-    ["ContainerDb_Ext(a, \"A\", \"SQL\")", { kind: "container", variant: "database", external: true, label: "A", technology: "SQL" }],
+    ["Container(a, \"A\", \"Java\", \"Serves\")", {
+      kind: "container",
+      label: "A",
+      technology: "Java",
+      description: "Serves"
+    }],
+    ["ContainerDb_Ext(a, \"A\", \"SQL\")", {
+      kind: "container",
+      variant: "database",
+      external: true,
+      label: "A",
+      technology: "SQL"
+    }],
     ["ContainerQueue(a, \"A\")", { kind: "container", variant: "queue", label: "A" }],
     ["Component(a, \"A\", \"\", \"Checks\")", { kind: "component", label: "A", description: "Checks" }],
     ["ComponentDb(a, \"A\")", { kind: "component", variant: "database", label: "A" }],
     ["Component_Ext(a, \"A\")", { kind: "component", external: true, label: "A" }],
     ["Person(a, \"A\", $tags=\"v1\", $link=\"/a\")", { kind: "person", label: "A", tags: "v1", link: "/a" }],
     ["Person(a, \"A\", $techn=\"Java\")", { kind: "person", label: "A", technology: "Java" }],
-    ["Container(a, \"A\", \"Java\", $tags=\"v1, v2\")", { kind: "container", label: "A", technology: "Java", tags: "v1, v2" }],
+    ["Container(a, \"A\", \"Java\", $tags=\"v1, v2\")", {
+      kind: "container",
+      label: "A",
+      technology: "Java",
+      tags: "v1, v2"
+    }],
     ["Person(a, \"\")", { kind: "person" }]
   ]
   for (const [call, element] of cases) {
@@ -88,7 +104,12 @@ describe("a boundary's call in Mermaid's C4", () => {
     ["Enterprise_Boundary(b, \"B\")", { kind: "enterprise", label: "B" }],
     ["System_Boundary(b, \"B\", \"v1\")", { kind: "system", label: "B", tags: "v1" }],
     ["Container_Boundary(b, \"B\")", { kind: "container", label: "B" }],
-    ["Deployment_Node(b, \"B\", \"Linux\", \"Runs it\")", { kind: "node", label: "B", technology: "Linux", description: "Runs it" }],
+    ["Deployment_Node(b, \"B\", \"Linux\", \"Runs it\")", {
+      kind: "node",
+      label: "B",
+      technology: "Linux",
+      description: "Runs it"
+    }],
     ["Node_L(b, \"B\")", { kind: "node-left", label: "B" }],
     ["Node_R(b, \"B\", \"Linux\")", { kind: "node-right", label: "B", technology: "Linux" }]
   ]
@@ -111,7 +132,10 @@ describe("a boundary's call in Mermaid's C4", () => {
     const { model } = read(
       "C4Context\nBoundary(b, \"B\")\n{\nPerson(a, \"A\")\nNode(n, \"N\") {\nPerson(c, \"C\")\n}\n}\nPerson(d, \"D\")"
     )
-    expect(Array.map(model?.elements ?? [], (e) => [e.id, e.boundary])).toEqual([["a", "b"], ["c", "n"], ["d", undefined]])
+    expect(Array.map(model?.elements ?? [], (e) => [e.id, e.boundary])).toEqual([["a", "b"], ["c", "n"], [
+      "d",
+      undefined
+    ]])
     expect(model?.boundaries).toEqual([{ id: "b", label: "B" }, { id: "n", label: "N", kind: "node", boundary: "b" }])
   })
 })
@@ -121,7 +145,12 @@ describe("a relation's call in Mermaid's C4", () => {
   const cases: ReadonlyArray<readonly [call: string, relation: Omit<Relation, "from" | "to">]> = [
     ["Rel(a, b, \"Pays\")", { label: "Pays" }],
     ["BiRel(a, b, \"Pays\", \"HTTPS\")", { way: "both", label: "Pays", technology: "HTTPS" }],
-    ["Rel_U(a, b, \"Pays\", \"HTTPS\", \"Monthly\")", { way: "up", label: "Pays", technology: "HTTPS", description: "Monthly" }],
+    ["Rel_U(a, b, \"Pays\", \"HTTPS\", \"Monthly\")", {
+      way: "up",
+      label: "Pays",
+      technology: "HTTPS",
+      description: "Monthly"
+    }],
     ["Rel_D(a, b, \"Pays\", \"\", \"Monthly\")", { way: "down", label: "Pays", description: "Monthly" }],
     ["Rel_L(a, b, \"Pays\")", { way: "left", label: "Pays" }],
     ["Rel_R(a, b, \"Pays\")", { way: "right", label: "Pays" }],
@@ -148,10 +177,11 @@ describe("a relation's call in Mermaid's C4", () => {
   })
 
   it("changes the one before it between the same ends, and not the one the other way", () => {
-    expect(read(`C4Context\n${people}\nRel(a, b, "x", "T")\nRel(b, a, "y")\nBiRel(a, b, "z")`).model?.relations).toEqual([
-      { from: "a", to: "b", label: "z", technology: "T", way: "both" },
-      { from: "b", to: "a", label: "y" }
-    ])
+    expect(read(`C4Context\n${people}\nRel(a, b, "x", "T")\nRel(b, a, "y")\nBiRel(a, b, "z")`).model?.relations)
+      .toEqual([
+        { from: "a", to: "b", label: "z", technology: "T", way: "both" },
+        { from: "b", to: "a", label: "y" }
+      ])
   })
 
   it("is lost without words or without an end, and says so", () => {
@@ -223,7 +253,10 @@ describe("a style's call in Mermaid's C4", () => {
     }],
     ["UpdateElementStyle(a, $borderColor=\"blue\")", "elements/a", { stroke: "blue" }],
     ["UpdateElementStyle(c, $bgColor=\"red\")", "boundaries/c", { fill: "red" }],
-    ["UpdateRelStyle(a, b, $textColor=\"white\", $lineColor=\"blue\")", "relations/a->b", { color: "white", stroke: "blue" }]
+    ["UpdateRelStyle(a, b, $textColor=\"white\", $lineColor=\"blue\")", "relations/a->b", {
+      color: "white",
+      stroke: "blue"
+    }]
   ]
   for (const [call, id, set] of styles) {
     it(`${call} is a rule of the look for ${id}, and is written the same`, () => {

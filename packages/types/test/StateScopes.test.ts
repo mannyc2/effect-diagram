@@ -17,13 +17,18 @@ const read = td.reading().all
 const write = td.writing().succeed
 const { lines } = TestDiagram.Asserts
 
-const said = (text: string) => Array.map(read(`stateDiagram-v2\n${text}`).problems, (p) => [p.code, p.severity, p.message])
+const said = (text: string) =>
+  Array.map(read(`stateDiagram-v2\n${text}`).problems, (p) => [p.code, p.severity, p.message])
 
 describe("a state in Mermaid's stateDiagram", () => {
   const cases: ReadonlyArray<readonly [text: string, state: StateDiagram["states"][number]]> = [
     ["Still", { id: "Still" }],
     ["Still : It waits", { id: "Still", label: "It waits" }],
-    ["Still : It waits\nStill : long\nStill : and longer", { id: "Still", label: "It waits", details: ["long", "and longer"] }],
+    ["Still : It waits\nStill : long\nStill : and longer", {
+      id: "Still",
+      label: "It waits",
+      details: ["long", "and longer"]
+    }],
     ["Still :", { id: "Still" }],
     ["Still:::hot", { id: "Still", class: "hot" }],
     ["Still:::hot : It waits", { id: "Still", class: "hot", label: "It waits" }],
@@ -76,13 +81,14 @@ describe("a move in Mermaid's stateDiagram", () => {
 
   it("starts and ends at one point of its scope each, however many moves do", () => {
     const { model } = read("stateDiagram-v2\n[*] --> a\n[*] --> b\na --> [*]\nb --> [*]\nstate b {\n[*] --> c\n}")
-    expect(Array.map(Array.filter(model?.states ?? [], (s) => s.kind !== undefined), (s) => [s.id, s.kind, s.parent])).toEqual(
-      expect.arrayContaining([
-        ["root_start", "start", undefined],
-        ["root_end", "end", undefined],
-        ["b_start", "start", "b"]
-      ])
-    )
+    expect(Array.map(Array.filter(model?.states ?? [], (s) => s.kind !== undefined), (s) => [s.id, s.kind, s.parent]))
+      .toEqual(
+        expect.arrayContaining([
+          ["root_start", "start", undefined],
+          ["root_end", "end", undefined],
+          ["b_start", "start", "b"]
+        ])
+      )
     expect(model?.states).toHaveLength(6)
     expect(model?.transitions).toEqual(expect.arrayContaining([
       { from: "root_start", to: "a" },
@@ -106,12 +112,22 @@ describe("a state that holds others", () => {
     Array.map(read(`stateDiagram-v2\n${text}`).model?.states ?? [], (s) => `${s.id} in ${s.parent ?? "none"}`).sort()
 
   const cases: ReadonlyArray<readonly [name: string, text: string, states: ReadonlyArray<string>]> = [
-    ["holds the states its lines name", "state A {\na --> b\nc\n}\nd", ["A in none", "a in A", "b in A", "c in A", "d in none"]],
+    ["holds the states its lines name", "state A {\na --> b\nc\n}\nd", [
+      "A in none",
+      "a in A",
+      "b in A",
+      "c in A",
+      "d in none"
+    ]],
     ["takes a state named before it", "a --> b\nstate A {\na\n}", ["A in none", "a in A", "b in none"]],
     ["loses a state that a later one names", "state A {\na\n}\nstate B {\na\n}", ["A in none", "B in none", "a in B"]],
     ["keeps a state that a line outside names again", "state A {\na\n}\na --> b", ["A in none", "a in A", "b in none"]],
     ["may be in another", "state A {\nstate B {\na\n}\n}", ["A in none", "B in A", "a in B"]],
-    ["has no region for a divider with nothing after it", "state A {\na\n--\n}", ["A in none", "a in divider-id-1", "divider-id-1 in A"]],
+    ["has no region for a divider with nothing after it", "state A {\na\n--\n}", [
+      "A in none",
+      "a in divider-id-1",
+      "divider-id-1 in A"
+    ]],
     ["has a region for each part between its dividers", "state A {\na\n--\nb --> c\n--\nd\n}", [
       "A in none",
       "a in divider-id-1",
@@ -231,7 +247,10 @@ layer(Testing.TestTextMetrics.layer())("a state diagram's drawing", (it) => {
       const model = read(text).model
       if (model === undefined) return expect.fail("a model")
       const { scene } = yield* td.drawing().succeedEffect(model, { width: 1440 })
-      const words = Array.flatMap(Array.filter(scene.marks, isText), (m) => (m.part?.startsWith("states/") ? [[m.part, m.lines.join(" ")]] : []))
+      const words = Array.flatMap(
+        Array.filter(scene.marks, isText),
+        (m) => (m.part?.startsWith("states/") ? [[m.part, m.lines.join(" ")]] : [])
+      )
       expect(words.sort()).toEqual([
         ["states/A", "The first"],
         ["states/a", "It waits"],

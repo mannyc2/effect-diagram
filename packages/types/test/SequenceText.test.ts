@@ -75,7 +75,9 @@ describe("a participant in Mermaid's sequenceDiagram", () => {
 describe("a participant's addresses", () => {
   const cases: ReadonlyArray<readonly [name: string, line: string, more: Partial<Participant>]> = [
     ["one link", "link a: Wiki @ https://w.example/a", { links: { Wiki: "https://w.example/a" } }],
-    ["a link whose label has an @", "link a: me@home @ https://w.example", { links: { "me@home": "https://w.example" } }],
+    ["a link whose label has an @", "link a: me@home @ https://w.example", {
+      links: { "me@home": "https://w.example" }
+    }],
     [
       "links",
       "links a: {\"Wiki\": \"https://w.example\", \"Runs\": \"https://r.example\"}",
@@ -94,9 +96,10 @@ describe("a participant's addresses", () => {
   }
 
   it("two links on two lines are both kept", () => {
-    expect(model("participant a\nlink a: One @ https://1.example\nlink a: Two @ https://2.example")?.participants).toEqual([
-      { id: "a", links: { One: "https://1.example", Two: "https://2.example" } }
-    ])
+    expect(model("participant a\nlink a: One @ https://1.example\nlink a: Two @ https://2.example")?.participants)
+      .toEqual([
+        { id: "a", links: { One: "https://1.example", Two: "https://2.example" } }
+      ])
   })
 
   it("that are no object are an error at their line", () => {
@@ -263,7 +266,11 @@ describe("a participant a message makes or ends", () => {
   for (const [name, text, line, says] of wrong) {
     it(`${name}: an error at that message`, () => {
       const { problems } = read(`sequenceDiagram\n${text}`)
-      expect(Array.map(problems, (p) => [p.code, p.span?.line, p.message])).toEqual([["syntax", line, `line ${line}: ${says}`]])
+      expect(Array.map(problems, (p) => [p.code, p.span?.line, p.message])).toEqual([[
+        "syntax",
+        line,
+        `line ${line}: ${says}`
+      ]])
     })
   }
 
@@ -331,7 +338,7 @@ describe("a sequence diagram's other steps", () => {
 
   it("blocks are numbered by kind, in the order they open", () => {
     const text = "loop\nopt\nend\nloop\nend\nend\nopt\nend\nloop\nend"
-    expect(Array.map(model(text)?.steps ?? [], (s) => [("id" in s ? s.id : undefined), s.in])).toEqual([
+    expect(Array.map(model(text)?.steps ?? [], (s) => ["id" in s ? s.id : undefined, s.in])).toEqual([
       ["loop1", undefined],
       ["opt1", "loop1"],
       ["loop2", "loop1"],
@@ -378,7 +385,10 @@ describe("a sequence diagram's config", () => {
   const steps = "a->>b: one\na->>b: nowrap:two\nNote over a: three\nactivate a"
   const wraps = (value: string) => {
     const got = read(`---\nconfig:\n  wrap: ${value}\n---\nsequenceDiagram\n${steps}`)
-    return [Array.map(got.model?.steps ?? [], (s) => ("wrap" in s ? s.wrap : undefined)), Array.map(got.problems, (p) => p.code)]
+    return [
+      Array.map(got.model?.steps ?? [], (s) => ("wrap" in s ? s.wrap : undefined)),
+      Array.map(got.problems, (p) => p.code)
+    ]
   }
 
   it("wrap wraps every message and note that does not say itself, and no other step", () => {

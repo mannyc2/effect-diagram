@@ -64,10 +64,12 @@ describe("a relationship in Mermaid's erDiagram", () => {
     const label = (said: string) => read(`erDiagram\nA ||--|| B : ${said}`).model?.relationships[0]?.label
     expect([label("has"), label("\"is in\""), label("\"is in, too\"")]).toEqual(["has", "is in", "is in, too"])
     const written = (label: string) =>
-      lines(write({
-        entities: ab,
-        relationships: [{ from: "A", to: "B", fromCardinality: "only-one", toCardinality: "only-one", label }]
-      }).text)[3]
+      lines(
+        write({
+          entities: ab,
+          relationships: [{ from: "A", to: "B", fromCardinality: "only-one", toCardinality: "only-one", label }]
+        }).text
+      )[3]
     expect([written("has-many"), written("is in")]).toEqual(["A ||--|| B : has-many", "A ||--|| B : \"is in\""])
   })
 })
@@ -100,8 +102,20 @@ describe("an entity in Mermaid's erDiagram", () => {
 describe("an entity-relationship diagram written as Mermaid", () => {
   const texts: ReadonlyArray<readonly [name: string, text: ReadonlyArray<string>]> = [
     ["an entity's name", ["A[\"The first\"]"]],
-    ["its attributes, one a line", ["A {", "int id PK, FK \"the key\"", "varchar(99) `first name`", "string b \"as said\"", "}"]],
-    ["a frame round its entities, with a way of its own", ["A", "subgraph F [\"The frame\"]", "direction LR", "B", "end"]],
+    ["its attributes, one a line", [
+      "A {",
+      "int id PK, FK \"the key\"",
+      "varchar(99) `first name`",
+      "string b \"as said\"",
+      "}"
+    ]],
+    ["a frame round its entities, with a way of its own", [
+      "A",
+      "subgraph F [\"The frame\"]",
+      "direction LR",
+      "B",
+      "end"
+    ]],
     ["a way", ["direction LR", "A"]],
     ["an entity named by a word of the grammar in quotes", ["\"one\"", "\"end\"", "\"to\""]]
   ]
@@ -133,9 +147,19 @@ layer(Testing.TestTextMetrics.layer())("an entity-relationship diagram's drawing
         relationships: []
       }, { width: 1440 })
       const texts = Array.filter(scene.marks, isText)
-      const rows = Array.map(Array.dedupe(Array.sort(Array.map(texts, (m) => m.y), Order.Number)), (y) =>
-        Array.map(Array.sortWith(Array.filter(texts, (m) => m.y === y), (m) => m.x, Order.Number), (m) => m.lines.join(" ")))
-      expect(rows).toEqual([["Order"], ["int", "id", "PK, FK", "the key"], ["string", "word"], ["date", "day", "of sale"]])
+      const rows = Array.map(
+        Array.dedupe(Array.sort(Array.map(texts, (m) => m.y), Order.Number)),
+        (y) =>
+          Array.map(
+            Array.sortWith(Array.filter(texts, (m) => m.y === y), (m) => m.x, Order.Number),
+            (m) => m.lines.join(" ")
+          )
+      )
+      expect(rows).toEqual([["Order"], ["int", "id", "PK, FK", "the key"], ["string", "word"], [
+        "date",
+        "day",
+        "of sale"
+      ]])
       const x = (word: string) => Array.filter(texts, (m) => m.lines.join(" ") === word)[0]?.x
       expect([x("string"), x("word"), x("of sale")]).toEqual([x("int"), x("id"), x("the key")])
     }))

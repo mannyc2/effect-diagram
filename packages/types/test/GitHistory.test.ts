@@ -23,7 +23,11 @@ type Commit = GitGraph["commits"][number]
 type Branch = GitGraph["branches"][number]
 const main = { id: "main" }
 const dev = { id: "dev", from: "main" }
-const of = (branches: ReadonlyArray<Branch>, commits: ReadonlyArray<Commit>, more: Partial<GitGraph> = {}): GitGraph => ({
+const of = (
+  branches: ReadonlyArray<Branch>,
+  commits: ReadonlyArray<Commit>,
+  more: Partial<GitGraph> = {}
+): GitGraph => ({
   ...more,
   branches,
   commits
@@ -150,26 +154,38 @@ describe("a branch in Mermaid's gitGraph", () => {
       "branch dev order: 2",
       "commit"
     ]],
-    ["after the commit it starts from, then checked out again", of([main, { ...dev, at: 1 }], [
-      { branch: "main" },
-      { branch: "main" },
-      { branch: "dev" }
-    ]), ["commit", "branch dev", "checkout main", "commit", "checkout dev", "commit"]],
+    [
+      "after the commit it starts from, then checked out again",
+      of([main, { ...dev, at: 1 }], [
+        { branch: "main" },
+        { branch: "main" },
+        { branch: "dev" }
+      ]),
+      ["commit", "branch dev", "checkout main", "commit", "checkout dev", "commit"]
+    ],
     ["from nothing, before any commit", of([main, { id: "dev" }], [{ branch: "main" }]), [
       "branch dev",
       "checkout main",
       "commit"
     ]],
     ["with no commit, after its parent's last", of([main, dev], [{ branch: "main" }]), ["commit", "branch dev"]],
-    ["by a name that is a word of Mermaid's, in quotes", of([main, { id: "x", name: "merge", from: "main" }], [
-      { branch: "main" },
-      { branch: "x" },
-      { branch: "main", merge: "x" }
-    ]), ["commit", "branch \"merge\"", "commit", "checkout main", "merge \"merge\""]],
-    ["by a name with a slash and a dot, bare", of([main, { id: "x", name: "a/b.c", from: "main" }], [
-      { branch: "main" },
-      { branch: "x" }
-    ]), ["commit", "branch a/b.c", "commit"]]
+    [
+      "by a name that is a word of Mermaid's, in quotes",
+      of([main, { id: "x", name: "merge", from: "main" }], [
+        { branch: "main" },
+        { branch: "x" },
+        { branch: "main", merge: "x" }
+      ]),
+      ["commit", "branch \"merge\"", "commit", "checkout main", "merge \"merge\""]
+    ],
+    [
+      "by a name with a slash and a dot, bare",
+      of([main, { id: "x", name: "a/b.c", from: "main" }], [
+        { branch: "main" },
+        { branch: "x" }
+      ]),
+      ["commit", "branch a/b.c", "commit"]
+    ]
   ]
   for (const [name, model, text] of written) {
     it(`is written ${name}`, () => {
@@ -251,29 +267,32 @@ describe("a git graph's header and config", () => {
 describe("the commits a commit follows", () => {
   const m = (id: string): Commit => ({ id, branch: "main" })
   const d = (id: string): Commit => ({ id, branch: "dev" })
-  const cases: ReadonlyArray<readonly [name: string, model: GitGraph, parents: ReadonlyArray<ReadonlyArray<number>>]> = [
-    ["the one before it on its branch", of([main], [m("a"), m("b"), m("c")]), [[], [0], [1]]],
-    ["the last of the branch its own starts from", of([main, dev], [m("a"), m("b"), d("c"), m("e")]), [[], [0], [1], [1]]],
-    ["the one its branch starts after", of([main, { ...dev, at: 1 }], [m("a"), m("b"), d("c")]), [[], [0], [0]]],
-    ["none on a branch from nothing", of([main, { id: "dev" }], [m("a"), d("c"), d("e")]), [[], [], [1]]],
+  const cases: ReadonlyArray<readonly [name: string, model: GitGraph, parents: ReadonlyArray<ReadonlyArray<number>>]> =
     [
-      "where the parent starts, for a branch that starts at 0",
-      of([main, { ...dev, at: 1 }, { id: "x", from: "dev", at: 0 }], [m("a"), d("b"), { branch: "x" }]),
-      [[], [0], [0]]
-    ],
-    ["none, for a branch at 0 of the main one", of([main, { ...dev, at: 0 }], [m("a"), d("b")]), [[], []]],
-    [
-      "for a merge, its own branch's then the other's last",
-      of([main, dev], [m("a"), d("b"), m("c"), { branch: "main", merge: "dev" }]),
-      [[], [0], [0], [2, 1]]
-    ],
-    [
-      "for a cherry-pick, its own branch's then the one it takes",
-      of([main, dev], [m("a"), d("b"), m("c"), { branch: "dev", pick: "c" }]),
-      [[], [0], [0], [1, 2]]
-    ],
-    ["one on a branch that only commits name", of([main], [m("a"), { branch: "x" }, { branch: "x" }]), [[], [], [1]]]
-  ]
+      ["the one before it on its branch", of([main], [m("a"), m("b"), m("c")]), [[], [0], [1]]],
+      ["the last of the branch its own starts from", of([main, dev], [m("a"), m("b"), d("c"), m("e")]), [[], [0], [1], [
+        1
+      ]]],
+      ["the one its branch starts after", of([main, { ...dev, at: 1 }], [m("a"), m("b"), d("c")]), [[], [0], [0]]],
+      ["none on a branch from nothing", of([main, { id: "dev" }], [m("a"), d("c"), d("e")]), [[], [], [1]]],
+      [
+        "where the parent starts, for a branch that starts at 0",
+        of([main, { ...dev, at: 1 }, { id: "x", from: "dev", at: 0 }], [m("a"), d("b"), { branch: "x" }]),
+        [[], [0], [0]]
+      ],
+      ["none, for a branch at 0 of the main one", of([main, { ...dev, at: 0 }], [m("a"), d("b")]), [[], []]],
+      [
+        "for a merge, its own branch's then the other's last",
+        of([main, dev], [m("a"), d("b"), m("c"), { branch: "main", merge: "dev" }]),
+        [[], [0], [0], [2, 1]]
+      ],
+      [
+        "for a cherry-pick, its own branch's then the one it takes",
+        of([main, dev], [m("a"), d("b"), m("c"), { branch: "dev", pick: "c" }]),
+        [[], [0], [0], [1, 2]]
+      ],
+      ["one on a branch that only commits name", of([main], [m("a"), { branch: "x" }, { branch: "x" }]), [[], [], [1]]]
+    ]
   for (const [name, model, parents] of cases) {
     it(name, () => {
       const got = plan(model)
@@ -301,40 +320,98 @@ describe("what Mermaid refuses of a history", () => {
   const cases: ReadonlyArray<
     readonly [name: string, model: GitGraph, at: string, fix: string | undefined, says: string]
   > = [
-    ["a merge of a branch into itself", of([main], [a, { id: "x", branch: "main", merge: "main" }]), "/commits/x/merge",
-      "/commits/x/merge", "commit x merges main into main: there is nothing to merge"],
-    ["a merge of a branch with nothing new", of([main, dev], [a, { id: "x", branch: "main", merge: "dev" }]),
-      "/commits/x/merge", "/commits/x/merge", "there is nothing to merge"],
-    ["a merge into a branch with no commit", of([main, { id: "dev" }], [b, { id: "x", branch: "main", merge: "dev" }]),
-      "/commits/x/merge", "/commits/x/merge", "there is nothing to merge"],
-    ["a pick from its own branch", of([main], [a, { branch: "main", pick: "a" }]), "/commits/#1/pick", "/commits/#1/pick",
-      "commit #1 picks a, which is no earlier commit on another branch"],
-    ["a pick of a later commit", of([main, dev], [a, { branch: "main", pick: "b" }, b]), "/commits/#1/pick",
-      "/commits/#1/pick", "which is no earlier commit on another branch"],
-    ["a pick onto a branch with no commit", of([main, { id: "dev" }], [a, { branch: "dev", pick: "a" }]),
-      "/commits/#1/pick", "/commits/#1/pick", "which is no earlier commit on another branch"],
-    ["a pick of a merge with no parent named", of([main, dev], [a, b, merge, { branch: "dev", pick: "m" }]),
-      "/commits/#3", undefined, "a parent is named for a merge, and only for one"],
-    ["a pick of a plain commit with a parent", of([main, dev], [a, b, { branch: "dev", pick: "a", parent: "b" }]),
-      "/commits/#2/parent", "/commits/#2/parent", "a parent is named for a merge, and only for one"],
-    ["a parent that is none of the merge it picks", of([main, dev], [
-      a,
-      b,
-      merge,
-      { id: "c", branch: "dev" },
-      { branch: "dev", pick: "m", parent: "c" }
-    ]), "/commits/#4/parent", "/commits/#4/parent", "takes c, no parent of a commit it picks"],
-    ["a parent and no pick", of([main], [a, { branch: "main", parent: "a" }]), "/commits/#1/parent",
-      "/commits/#1/parent", "takes a, no parent of a commit it picks"],
-    ["a branch that starts after more commits than there are", of([main, { ...dev, at: 2 }], [a, b]), "/branches/dev/at",
-      "/branches/dev/at", "branch dev starts after commit 2 of main, made after its own"]
+    [
+      "a merge of a branch into itself",
+      of([main], [a, { id: "x", branch: "main", merge: "main" }]),
+      "/commits/x/merge",
+      "/commits/x/merge",
+      "commit x merges main into main: there is nothing to merge"
+    ],
+    [
+      "a merge of a branch with nothing new",
+      of([main, dev], [a, { id: "x", branch: "main", merge: "dev" }]),
+      "/commits/x/merge",
+      "/commits/x/merge",
+      "there is nothing to merge"
+    ],
+    [
+      "a merge into a branch with no commit",
+      of([main, { id: "dev" }], [b, { id: "x", branch: "main", merge: "dev" }]),
+      "/commits/x/merge",
+      "/commits/x/merge",
+      "there is nothing to merge"
+    ],
+    [
+      "a pick from its own branch",
+      of([main], [a, { branch: "main", pick: "a" }]),
+      "/commits/#1/pick",
+      "/commits/#1/pick",
+      "commit #1 picks a, which is no earlier commit on another branch"
+    ],
+    [
+      "a pick of a later commit",
+      of([main, dev], [a, { branch: "main", pick: "b" }, b]),
+      "/commits/#1/pick",
+      "/commits/#1/pick",
+      "which is no earlier commit on another branch"
+    ],
+    [
+      "a pick onto a branch with no commit",
+      of([main, { id: "dev" }], [a, { branch: "dev", pick: "a" }]),
+      "/commits/#1/pick",
+      "/commits/#1/pick",
+      "which is no earlier commit on another branch"
+    ],
+    [
+      "a pick of a merge with no parent named",
+      of([main, dev], [a, b, merge, { branch: "dev", pick: "m" }]),
+      "/commits/#3",
+      undefined,
+      "a parent is named for a merge, and only for one"
+    ],
+    [
+      "a pick of a plain commit with a parent",
+      of([main, dev], [a, b, { branch: "dev", pick: "a", parent: "b" }]),
+      "/commits/#2/parent",
+      "/commits/#2/parent",
+      "a parent is named for a merge, and only for one"
+    ],
+    [
+      "a parent that is none of the merge it picks",
+      of([main, dev], [
+        a,
+        b,
+        merge,
+        { id: "c", branch: "dev" },
+        { branch: "dev", pick: "m", parent: "c" }
+      ]),
+      "/commits/#4/parent",
+      "/commits/#4/parent",
+      "takes c, no parent of a commit it picks"
+    ],
+    [
+      "a parent and no pick",
+      of([main], [a, { branch: "main", parent: "a" }]),
+      "/commits/#1/parent",
+      "/commits/#1/parent",
+      "takes a, no parent of a commit it picks"
+    ],
+    [
+      "a branch that starts after more commits than there are",
+      of([main, { ...dev, at: 2 }], [a, b]),
+      "/branches/dev/at",
+      "/branches/dev/at",
+      "branch dev starts after commit 2 of main, made after its own"
+    ]
   ]
   for (const [name, model, at, fix, says] of cases) {
     it(name, () => {
       const problems = Diagram.problems(GitGraph, model)
       expect(Array.map(problems, (p) => [p.code, p.severity, p.at])).toEqual([["gitGraph/refused", "warning", at]])
       expect(problems[0]?.message).toContain(says)
-      expect(problems[0]?.fix).toEqual(fix === undefined ? undefined : [expect.objectContaining({ op: "remove", path: fix })])
+      expect(problems[0]?.fix).toEqual(
+        fix === undefined ? undefined : [expect.objectContaining({ op: "remove", path: fix })]
+      )
     })
   }
 
@@ -353,7 +430,12 @@ describe("what Mermaid refuses of a history", () => {
       ["gitGraph/same-id", "/commits/y", 1, "commit y has the id a b, as commit x does: Mermaid keeps only the later"]
     ])
     expect(said({ id: "x", label: "a", ...main2 }, { id: "a", ...main2 })).toEqual([
-      ["gitGraph/same-id", "/commits/a", undefined, "commit a has the id a, as commit x does: Mermaid keeps only the later"]
+      [
+        "gitGraph/same-id",
+        "/commits/a",
+        undefined,
+        "commit a has the id a, as commit x does: Mermaid keeps only the later"
+      ]
     ])
     expect(said(main2, main2)).toEqual([])
   })
@@ -386,7 +468,10 @@ const middle = (scene: Scene.Scene, id: string) => {
 const has = (scene: Scene.Scene, id: string) => Array.some(scene.marks, (m) => m.id === id)
 const words = (scene: Scene.Scene, id: string) =>
   Option.getOrUndefined(
-    Array.findFirst(scene.marks, (m) => isText(m) && m.id === id ? Option.some(Array.join(m.lines, " ")) : Option.none())
+    Array.findFirst(
+      scene.marks,
+      (m) => isText(m) && m.id === id ? Option.some(Array.join(m.lines, " ")) : Option.none()
+    )
   )
 const story = of([main, dev], [
   { id: "a", branch: "main", tags: ["v1", "v2"] },
@@ -499,15 +584,21 @@ layer(Testing.TestTextMetrics.layer())("a git graph down the page", (it) => {
   it.effect("has a row to each commit, the first at the top, or the newest there when it runs up", () =>
     Effect.gen(function*() {
       const [down, up] = [yield* rows("TB"), yield* rows("BT")]
-      expect(Array.map(Array.zip(down.y, Array.drop(down.y, 1)), ([one, next]) => one < next)).toEqual([true, true, true])
+      expect(Array.map(Array.zip(down.y, Array.drop(down.y, 1)), ([one, next]) => one < next)).toEqual([
+        true,
+        true,
+        true
+      ])
       expect(Array.map(Array.zip(up.y, Array.drop(up.y, 1)), ([one, next]) => one > next)).toEqual([true, true, true])
     }))
 
   it.effect("names a branch in the row of its last commit, before that commit's own tags", () =>
     Effect.gen(function*() {
       const { scene } = yield* rows("TB")
-      const named = Array.flatMap(scene.marks, (m) =>
-        isText(m) && (m.part === "branches/main" || m.part === "branches/dev") ? [[m.part, m.id]] : [])
+      const named = Array.flatMap(
+        scene.marks,
+        (m) => isText(m) && (m.part === "branches/main" || m.part === "branches/dev") ? [[m.part, m.id]] : []
+      )
       expect(named).toEqual([["branches/main", "commits/c#chip0"], ["branches/dev", "commits/d#chip0"]])
       expect([words(scene, "commits/a#chip0"), words(scene, "commits/a#chip1")]).toEqual(["v1", "v2"])
     }))

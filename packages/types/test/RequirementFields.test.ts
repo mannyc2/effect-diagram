@@ -88,13 +88,17 @@ describe("a relation in Mermaid's requirementDiagram", () => {
   }
 
   it("may be between names in quotes", () => {
-    const { model } = read("requirementDiagram\nrequirement \"The limit\" {\n}\nelement b {\n}\nb - traces -> \"The limit\"")
+    const { model } = read(
+      "requirementDiagram\nrequirement \"The limit\" {\n}\nelement b {\n}\nb - traces -> \"The limit\""
+    )
     expect(model?.relations).toEqual([{ from: "b", to: "The_limit", type: "traces" }])
   })
 })
 
 it("a class after three colons is of the requirement or of the element it names", () => {
-  const { model } = read("requirementDiagram\nrequirement a:::hot {\n}\nelement b {\n}\nrequirement c {\n}\nb:::cold\nc:::warm")
+  const { model } = read(
+    "requirementDiagram\nrequirement a:::hot {\n}\nelement b {\n}\nrequirement c {\n}\nb:::cold\nc:::warm"
+  )
   expect([model?.requirements, model?.elements]).toEqual([
     [{ id: "a", class: "hot" }, { id: "c", class: "warm" }],
     [{ id: "b", class: "cold" }]
@@ -133,15 +137,26 @@ layer(Testing.TestTextMetrics.layer())("a requirement diagram's drawing", (it) =
     Effect.map(td.drawing().succeedEffect(model, { width: 1440 }), ({ scene }) => {
       const own = Array.filter(Array.filter(scene.marks, isText), (m) => m.part === part)
       const ys = Array.dedupe(Array.sort(Array.map(own, (m) => m.y), Order.Number))
-      return Array.map(ys, (y) =>
-        Array.flatMap(Array.sortWith(Array.filter(own, (m) => m.y === y), (m) => m.x, Order.Number), (m) => m.lines))
+      return Array.map(
+        ys,
+        (y) =>
+          Array.flatMap(Array.sortWith(Array.filter(own, (m) => m.y === y), (m) => m.x, Order.Number), (m) => m.lines)
+      )
     })
 
   it.effect("has a requirement's kind over its name, then a row for each field it has", () =>
     Effect.gen(function*() {
       const model: RequirementDiagram = {
         requirements: [
-          { id: "a", label: "Limit", kind: "physical", number: "1.2", text: "Small", risk: "high", verification: "test" },
+          {
+            id: "a",
+            label: "Limit",
+            kind: "physical",
+            number: "1.2",
+            text: "Small",
+            risk: "high",
+            verification: "test"
+          },
           { id: "b", text: "", risk: "low" }
         ],
         elements: [{ id: "c", type: "app", reference: "c.md" }, { id: "d" }],
@@ -167,7 +182,10 @@ layer(Testing.TestTextMetrics.layer())("a requirement diagram's drawing", (it) =
       }, { width: 1440 })
       const of = (part: string) => ({
         words: Array.flatMap(Array.filter(scene.marks, isText), (m) => (m.part === part ? m.lines : [])),
-        dotted: Array.map(Array.filter(Array.filter(scene.marks, isPath), (m) => m.id === part), (m) => (m.paint?.dash?.length ?? 0) > 0)
+        dotted: Array.map(
+          Array.filter(Array.filter(scene.marks, isPath), (m) => m.id === part),
+          (m) => (m.paint?.dash?.length ?? 0) > 0
+        )
       })
       expect(of("relations/a->b")).toEqual({ words: ["«contains»"], dotted: [false] })
       expect(of("relations/b->c")).toEqual({ words: ["«refines»"], dotted: [true] })

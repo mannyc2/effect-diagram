@@ -88,7 +88,9 @@ describe("a pipeline in Mermaid's wardley-beta", () => {
   })
 
   it("has parts of one value", () => {
-    const { problems } = read("wardley-beta\ncomponent Kettle [0.45, 0.3]\npipeline Kettle {\ncomponent Gas [0.2, 0.3]\n}")
+    const { problems } = read(
+      "wardley-beta\ncomponent Kettle [0.45, 0.3]\npipeline Kettle {\ncomponent Gas [0.2, 0.3]\n}"
+    )
     expect(Array.map(problems, (p) => [p.code, p.span?.line])).toEqual([["syntax", 4]])
     expect(problems[0]?.message).toContain("a part of a pipeline has one value, its evolution: Gas [e]")
   })

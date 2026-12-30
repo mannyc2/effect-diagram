@@ -80,7 +80,11 @@ describe("a step in Mermaid's agentflow-beta", () => {
     ["a@{ shape: decision }", { id: "a", kind: "decision" }],
     ["a@{ shape: refdoc }", { id: "a", kind: "refdoc" }],
     ["a@{ shape: action }", { id: "a", kind: "action" }],
-    ["a@{ shape: tool, params: \"q\", returns: \"list\" }", { id: "a", kind: "tool", meta: { params: "q", returns: "list" } }],
+    ["a@{ shape: tool, params: \"q\", returns: \"list\" }", {
+      id: "a",
+      kind: "tool",
+      meta: { params: "q", returns: "list" }
+    }],
     ["connector a", { id: "a", kind: "connector" }],
     ["connector a[\"Mail\"]", { id: "a", label: "Mail", kind: "connector" }],
     ["connector a\na@{ protocol: \"http\" }", { id: "a", kind: "connector", meta: { protocol: "http" } }]
@@ -104,7 +108,10 @@ describe("a flow in Mermaid's agentflow-beta", () => {
   const cases: ReadonlyArray<readonly [name: string, text: string, flow: Flow]> = [
     ["with a name", "flow f[\"Team\"]\na\nend", { id: "f", label: "Team" }],
     ["collapsed", "flow f\na\nend\nf@{ view: \"collapsed\" }", { id: "f", collapsed: true }],
-    ["of another view, kept as it is written", "flow f\na\nend\nf@{ view: \"open\" }", { id: "f", meta: { view: "open" } }],
+    ["of another view, kept as it is written", "flow f\na\nend\nf@{ view: \"open\" }", {
+      id: "f",
+      meta: { view: "open" }
+    }],
     ["told what to do, a shape being none of its own", "flow f\na\nend\nf@{ instruction: \"go\", shape: \"tool\" }", {
       id: "f",
       meta: { instruction: "go", shape: "tool" }
@@ -152,7 +159,8 @@ describe("an agent flow's alt text", () => {
 })
 
 layer(Testing.TestTextMetrics.layer())("an agent flow drawn", (it) => {
-  const draw = (model: AgentFlow) => Effect.map(td.drawing().succeedEffect(model, { width: 1440 }), ({ scene }) => scene)
+  const draw = (model: AgentFlow) =>
+    Effect.map(td.drawing().succeedEffect(model, { width: 1440 }), ({ scene }) => scene)
   const words = (scene: Scene.Scene, part: string) =>
     Array.flatMap(scene.marks, (m) => (isText(m) && m.part === part ? m.lines : []))
   const parts = (scene: Scene.Scene, coll: string) =>

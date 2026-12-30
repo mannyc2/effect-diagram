@@ -93,7 +93,9 @@ describe("a mind map's alt text", () => {
       { id: "b", parent: "a" },
       { id: "c", parent: "r" }
     ]
-    expect(Diagram.describe(Mindmap, { title: "Plan", nodes })).toBe("Plan: a mind map of 4 ideas, around Trip: Book; c.")
+    expect(Diagram.describe(Mindmap, { title: "Plan", nodes })).toBe(
+      "Plan: a mind map of 4 ideas, around Trip: Book; c."
+    )
     expect(Diagram.describe(Mindmap, { nodes: [] })).toBe("A mind map of 0 ideas.")
   })
 })

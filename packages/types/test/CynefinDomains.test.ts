@@ -90,7 +90,8 @@ describe("a cause in Mermaid's ishikawa", () => {
   /** The effect, then each cause and the cause it explains, by their words. */
   const causes = (text: string) => {
     const all = read(`ishikawa-beta\n${text}`).model?.causes ?? []
-    const nameOf = (id: string | undefined) => Array.map(Array.filter(all, (c) => c.id === id), (c) => c.label ?? c.id)[0]
+    const nameOf = (id: string | undefined) =>
+      Array.map(Array.filter(all, (c) => c.id === id), (c) => c.label ?? c.id)[0]
     return Array.map(all, (c) => [c.label ?? c.id, nameOf(c.parent)])
   }
   const tree = [["People", undefined], ["Tired", "People"], ["Late nights", "Tired"], ["Tools", undefined]]

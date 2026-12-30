@@ -57,7 +57,11 @@ describe("a node in Mermaid's treemap", () => {
   it("whose size is no number is an error at its line", () => {
     const { model, problems } = read("treemap\n\"A\": 1\n\"B\": .")
     expect(model).toBe(undefined)
-    expect(Array.map(problems, (p) => [p.code, p.span?.line, p.message])).toEqual([["syntax", 3, "line 3: . is not a number"]])
+    expect(Array.map(problems, (p) => [p.code, p.span?.line, p.message])).toEqual([[
+      "syntax",
+      3,
+      "line 3: . is not a number"
+    ]])
   })
 
   const keys: ReadonlyArray<readonly [key: string, more: Partial<Treemap>]> = [
@@ -80,7 +84,10 @@ describe("a node in Mermaid's treemap", () => {
 describe("a treemap's alt text", () => {
   /** How one value is said in a format. */
   const said = (value: number, valueFormat?: string) => {
-    const text = Diagram.describe(Treemap, { nodes: [{ id: "A", value }], ...(valueFormat !== undefined && { valueFormat }) })
+    const text = Diagram.describe(Treemap, {
+      nodes: [{ id: "A", value }],
+      ...(valueFormat !== undefined && { valueFormat })
+    })
     return /- A: (.*) \(100%\)$/.exec(text)?.[1]
   }
   // As d3's format writes them.
@@ -190,7 +197,10 @@ layer(Testing.TestTextMetrics.layer())("a treemap's cells", (it) => {
   it.effect("a section's nodes are in it, under its name; one of no size is not drawn, and said", () =>
     Effect.gen(function*() {
       const { problems, scene } = yield* td.drawing().succeedEffect({
-        nodes: [{ id: "s" }, { id: "a", parent: "s", value: 3 }, { id: "b", parent: "s", value: 1 }, { id: "z", value: 0 }]
+        nodes: [{ id: "s" }, { id: "a", parent: "s", value: 3 }, { id: "b", parent: "s", value: 1 }, {
+          id: "z",
+          value: 0
+        }]
       }, { width: 1440 })
       const s = cell(scene, "s")
       for (const id of ["a", "b"]) {

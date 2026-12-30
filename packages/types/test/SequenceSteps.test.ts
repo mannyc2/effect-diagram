@@ -218,7 +218,10 @@ describe("a note", () => {
   it("beside a participant takes one, and the fix keeps the first; one over takes two", () => {
     const note = (side: string) => [{ type: "note", side, at: "a", and: "b", text: "x" }]
     for (const side of ["left", "right"]) {
-      expect(found(note(side)), side).toEqual([["sequence/note-participants", "/steps/#0/and", ["remove", "/steps/#0/and"]]])
+      expect(found(note(side)), side).toEqual([["sequence/note-participants", "/steps/#0/and", [
+        "remove",
+        "/steps/#0/and"
+      ]]])
       expect(problems(note(side))[0]?.message).toContain(`a note ${side} of a participant takes one`)
     }
     expect(found(note("over"))).toEqual([])
@@ -226,7 +229,8 @@ describe("a note", () => {
 })
 
 describe("what a sequence is only warned of", () => {
-  const warned = (steps: ReadonlyArray<object>) => Array.map(problems(steps), (p) => [p.code, p.severity, p.at, p.fix?.[0]?.op])
+  const warned = (steps: ReadonlyArray<object>) =>
+    Array.map(problems(steps), (p) => [p.code, p.severity, p.at, p.fix?.[0]?.op])
 
   it("parts that run over each other in a block that is no par", () => {
     expect(warned([open("loop", "l", { over: true })])).toEqual([

@@ -17,7 +17,8 @@ type Entry = TreeView["entries"][number]
 /** Each entry's name and the name of the directory it is in. */
 const tree = (text: string) => {
   const entries = read(`treeView-beta\n${text}`).model?.entries ?? []
-  const nameOf = (id: string | undefined) => Array.map(Array.filter(entries, (e) => e.id === id), (e) => e.name ?? e.id)[0]
+  const nameOf = (id: string | undefined) =>
+    Array.map(Array.filter(entries, (e) => e.id === id), (e) => e.name ?? e.id)[0]
   return Array.map(entries, (e) => [e.name ?? e.id, nameOf(e.parent)])
 }
 

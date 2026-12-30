@@ -56,6 +56,8 @@ describe("where a node's words lie", () => {
     ["4 under a figure", { label: "ab", figure: [30, 50] }, {}, [120, 103 + 54]],
     // 70 by 68, from 106 down: the name is in the first 40 of it.
     ["over the first compartment", { sections: [[["int", "x"]]] }, {}, [120, 106 + 10]],
+    // Grown to 120 high, from 80 down: the first compartment is 40 under that, as it was.
+    ["over the compartments of a box made higher", { sections: [[["int", "x"]]] }, sized(100, 120), [120, 80 + 10]],
     // 49 wide from 95.5, and 24 past the left side.
     ["after the dot in the rail form", {}, rail, [95.5 + 24 + 10.5, 130]],
     // Grown to 180 by 90, from 95 down, and to 100 wide, from 70.

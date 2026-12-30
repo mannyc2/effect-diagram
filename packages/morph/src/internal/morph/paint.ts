@@ -11,6 +11,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
+import { mostOf } from "./mean.ts"
 
 type Mark = Scene.Mark
 
@@ -280,7 +281,7 @@ const sharesOf = (
 ): ReadonlyArray<number> => {
   const sum = Array.reduce(weights, 0, (s, w) => s + Math.max(0, w))
   const own = Array.map(weights, (w) => (sum > 0 ? Math.max(0, w) / sum : 1 / weights.length))
-  const top = Array.reduce(own, 0, (most, w, k) => (w > (own[most] ?? 0) ? k : most))
+  const top = mostOf(own)
   const toward = (q: number) => Array.map(own, (w, k) => (1 - q) * w + (k === top ? q : 0))
   const alone = colours[top] ?? [BLACK, BLACK]
   const reads = (side: 0 | 1, least: number, shares: ReadonlyArray<number>) =>
@@ -314,7 +315,7 @@ const crossfadedIn = (
     return [legible(light, under[0], g.floor.light, opacity), legible(dark, under[1], g.floor.dark, opacity)]
   })
   const shares = sharesOf(colours, Array.map(g.colours, ([, w]) => w), under, g.floor, opacity)
-  const top = Array.reduce(shares, 0, (most, s, k) => (s > (shares[most] ?? 0) ? k : most))
+  const top = mostOf(shares)
   const out: Array<Mark> = []
   let above = 0
   // From the top down: a text under others shows through what they leave, so its own opacity makes up its share.

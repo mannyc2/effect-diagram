@@ -59,6 +59,7 @@ const filmOver = <Msg>(h: Html.H<Msg>, seen: Seen, o: Options) =>
             scheme: o.scheme,
             desc: false,
             fill: true,
+            over: true,
             live: { marking: UNMARKED, ring: [], transform: o.live?.transform }
           })
         )

@@ -6,6 +6,10 @@ import * as Array from "effect/Array"
 
 export type Numbers = ReadonlyArray<number>
 
+/** Where the most of some weights is: the earlier of two alike. */
+export const mostOf = (weights: Numbers): number =>
+  Array.reduce(weights, 0, (most, w, k) => (w > (weights[most] ?? 0) ? k : most))
+
 /** Lists of as many values alike, or both none. */
 export const sameList = <A>(a: ReadonlyArray<A> | undefined, b: ReadonlyArray<A> | undefined): boolean =>
   a === b || (a !== undefined && b !== undefined && a.length === b.length && Array.every(a, (v, i) => v === b[i]))

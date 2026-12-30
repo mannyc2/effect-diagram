@@ -493,7 +493,7 @@ const apart = (host: Scene.Scene, over: Scene.Scene): Scene.Scene => {
   }
 }
 
-/** A scene with what an overlay draws over it: marks, or a scene's marks with its groups, palette and defs. */
+/** A scene with what an overlay draws over it: marks, or a scene's marks with its groups, palette, defs and finish. */
 const drawnOver = (host: Scene.Scene, drawn: Drawn): Scene.Scene => {
   if (!Scene.isScene(drawn)) return Scene.overlay(host, drawn)
   const over = apart(host, drawn)
@@ -504,10 +504,12 @@ const drawnOver = (host: Scene.Scene, drawn: Drawn): Scene.Scene => {
     fills: { ...over.defs.fills, ...host.defs?.fills },
     effects: { ...over.defs.effects, ...host.defs?.effects }
   }
+  const finish = host.finish ?? over.finish
   return {
     ...Scene.overlay(host, over.marks),
     ...(groups === undefined ? {} : { groups }),
     palette: { ...over.palette, ...host.palette },
+    ...(finish === undefined ? {} : { finish }),
     ...(defs === undefined ? {} : { defs })
   }
 }

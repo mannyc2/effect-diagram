@@ -5,7 +5,7 @@
  */
 import * as Svg from "@effect-diagram/render/Svg"
 import type * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -64,6 +64,8 @@ export interface Options {
    * past the scene's edge.
    */
   readonly uncut?: boolean | undefined
+  /** Laid over another drawing, whose own look's finish has its sheet under them both and its frame over them. */
+  readonly over?: boolean | undefined
 }
 
 /** What the live board adds to a mark: its fade, its state, and the hand on one that moves. */
@@ -136,21 +138,44 @@ export const rootOf = (scene: Scene.Scene, o: Options) => {
 }
 
 /**
- * A scene as an `svg` element: its title, description, defs, canvas and marks, in its viewBox.
+ * The elements of a scene, its look's finish laid on it (`scene`, of `given`): the finish's sheet and its frame, each in a
+ * group that the scene given has not, apart from the marks they lie under and over.
+ */
+const layersOf = (given: Scene.Scene, scene: Scene.Scene) => {
+  const { backing, nodes } = Svg.elements(scene)
+  const own = new Set(Array.map(given.groups ?? [], (g) => g.id))
+  const isLaid = ({ attrs }: Svg.Element) => attrs["data-group"] !== undefined && !own.has(`${attrs["data-group"]}`)
+  const [sheet, rest] = Array.span(nodes, isLaid)
+  const [marks, frame] = Array.span(rest, (n) => !isLaid(n))
+  return { backing, sheet, marks, frame }
+}
+
+/**
+ * A scene as an `svg` element: its title, description, defs, canvas and marks, in its viewBox. Its look's finish is
+ * painted, its sheet and its frame where the live board's camera does not move them; what the drawing is called, its
+ * parts and its rings are the scene's as given.
  * @stability experimental
  */
 export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
-  const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light", defined: new Map() }
+  const finished = Scene.finished(scene)
+  const p: Paints = { palette: finished.palette, scheme: o.scheme ?? "light", defined: new Map() }
   const live = o.live
-  const { backing, nodes } = Svg.elements(scene)
+  const { backing, frame, marks: nodes, sheet } = layersOf(scene, finished)
   const marks = drawn(h, p, nodes, markedBy(o))
+  // A frame lies over the links of what it frames.
+  const laid = (key: string, all: ReadonlyArray<Svg.Element>) =>
+    o.over === true || all.length === 0
+      ? undefined
+      : h.g.key(key).attrs({ "pointer-events": "none" }).children(drawn(h, p, all))
   const root = rootOf(scene, o)
   return h.svg.attrs(root).children(
     h.el("title").children(root["aria-label"]),
     o.desc !== false && scene.description !== "" && h.el("desc").children(Svg.safeText(scene.description)),
     drawn(h, p, backing === undefined ? [] : [backing]),
+    laid("ed-sheet", sheet),
     live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform: live.transform })
       .children(marks, drawn(h, p, ringsOf(scene, live.ring))),
+    laid("ed-frame", frame),
     defsOf(h, p)
   )
 }

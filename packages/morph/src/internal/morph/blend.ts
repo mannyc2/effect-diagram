@@ -39,7 +39,7 @@ import {
 } from "./engine.ts"
 import { type Holding, holdingOf, type TransformOptions, transformsOf } from "./held.ts"
 import { defined } from "./marks.ts"
-import { meanAt, type Means, meansOf } from "./mean.ts"
+import { meanAt, type Means, meansOf, mostOf } from "./mean.ts"
 import { type Contrast, groundsOf, guard, type Guarded, namer, paintsOf } from "./paint.ts"
 import { isNamed, keyOf, type Matching, type Splits, turnsInto } from "./pair.ts"
 import { asCopy, asMain, type Held } from "./text.ts"
@@ -232,11 +232,29 @@ interface Lineup {
   readonly settled: boolean
   /** The heaviest state, with every state's palette and defs, a heavier's over a lighter's. */
   readonly top: Scene.Scene
+  /**
+   * Where a state's look has a finish, what each state is painted by: its finish, if it has one, and every palette, its
+   * own over the rest. A frame takes the nearer state's, so a look goes over whole, half way.
+   */
+  readonly looks: ReadonlyArray<Pick<Scene.Scene, "finish" | "palette">> | undefined
   readonly keys: ReadonlyArray<Named>
   readonly groups: ReadonlyArray<GroupSlot>
   /** Their sizes, and their cameras at any weights: none where none of them has one. */
   readonly size: Means
   readonly camera: ((weights: ReadonlyArray<number>, options: TransformOptions) => Scene.Matrix) | undefined
+}
+
+/**
+ * What each state is painted by (`Lineup.looks`). One that draws nothing, as what a drawing comes in from, has the look
+ * of the first that does. A palette that has every colour is given as it is: a finish is read once for each palette.
+ */
+const looksOf = (states: ReadonlyArray<Scene.Scene>, palette: Scene.Scene["palette"]) => {
+  const seen = Array.findFirst(states, (s) => s.marks.length > 0)
+  return Array.map(states, (s) => {
+    const own = s.marks.length > 0 ? s : Option.getOrElse(seen, () => s)
+    const whole = Record.size(own.palette) === Record.size(palette)
+    return defined({ palette: whole ? own.palette : { ...palette, ...own.palette }, finish: own.finish })
+  })
 }
 
 /**
@@ -258,7 +276,8 @@ export const lineUp = (
   // Reading names no mix, so what it would name them in is never read.
   const paints = paintsOf(states, palette, new Map())
   const grounds = options.guarded ? Array.map(states, (s) => groundsOf(s.marks, paints.isToken)) : []
-  const slots = slotsIn(keys, { states, ranked, options, paints, grounds, colours: new Map() })
+  const finished = Array.some(live, (i) => states[i]?.finish !== undefined)
+  const slots = slotsIn(keys, { states, ranked, options, paints, grounds, colours: new Map(), finished })
   const idsOf = (scenes: ReadonlyArray<Scene.Scene>) =>
     new Set(Array.flatMap(scenes, (s) => Array.map(s.marks, (m) => m.id)))
   const own = idsOf([top])
@@ -271,7 +290,13 @@ export const lineUp = (
     states,
     live,
     settled: options.settled,
-    top: defined({ ...top, palette, defs: mergeDefs(Array.map(lightest, (i) => states[i]?.defs)) }),
+    top: defined({
+      ...top,
+      palette,
+      defs: mergeDefs(Array.map(lightest, (i) => states[i]?.defs)),
+      finish: undefined
+    }),
+    looks: finished ? looksOf(states, palette) : undefined,
     keys: Array.map(slots, (slot) => {
       const { id } = slot.main
       const taken = drawn.has(id) || (own.has(id) && !slot.states.includes(heaviest))
@@ -321,11 +346,13 @@ interface Drawing extends BlendOptions {
 
 /** A frame of a lineup at weights `ws`. */
 export const frameAt = (
-  { camera, groups, keys, live, settled, size, states, top }: Lineup,
+  { camera, groups, keys, live, looks, settled, size, states, top }: Lineup,
   ws: ReadonlyArray<number>,
   options: Drawing
 ): Scene.Scene => {
-  const { contrast, enter, pinnedPoses } = options
+  const { enter, pinnedPoses } = options
+  // A finish chooses its words' colours itself, by what they stand on.
+  const contrast = looks === undefined ? options.contrast : undefined
   const mixes = new Map<string, Scene.Swatch>()
   const frame = frameOf(ws, options, paintsOf(states, top.palette, mixes))
   const texts = new Map<string, Guarded>()
@@ -353,6 +380,7 @@ export const frameAt = (
   const guarded = contrast === undefined ? marks : guard(marks, texts, contrast, frame.paints)
   return {
     ...top,
+    ...looks?.[mostOf(ws)],
     width,
     height,
     ...(mixes.size > 0 && { palette: { ...top.palette, ...Record.fromEntries(mixes) } }),

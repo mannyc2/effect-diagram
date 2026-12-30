@@ -1,28 +1,20 @@
 /**
- * Pieces of spec 04 §5's first box that no test held at runtime till m2-diagnose's phase 4, each through the public
- * `Drag`, every answer worked by hand: `closest`'s `lockPast`; `whenFar`'s band, its background on past `gapOut` and
+ * Pieces of a drag's acceptance (spec 04 §5's first box), every answer worked by hand: `closest`'s `lockPast`; `whenFar`'s band, its background on past `gapOut` and
  * off only inside `gapIn`; a `between` whose targets are off a line, weighed in their Delaunay triangles inside the
  * hull and on its nearest edge outside; the velocity's window and rest; the feel a layer gives (`Drag.layerFeel`),
- * its distances read in screen px at any zoom; the `VarySolver` a drag is given, the one it solves by, so the feel
- * laws run under `layerCobyla` (`../laws/drag-feel-real.test.ts`) run COBYLA; and `custom`, an operator of one's own,
- * held to the feel laws as the built-in ones are. On the slider (`slider.ts`), and on a puck drawn by hand on a board.
+ * its distances read in screen px at any zoom; the `VarySolver` a drag is given, the one it solves by. On the slider (`slider.ts`), and on a puck drawn by hand on a board.
  */
+import * as Drag from "@effect-diagram/drag/Drag"
+import * as Camera from "@effect-diagram/scene/Camera"
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Units from "@effect-diagram/scene/Units"
 import { describe, expect, it } from "@effect/vitest"
-import * as Camera from "effect-diagram/Camera"
-import * as Drag from "effect-diagram/Drag"
-import * as DragTesting from "effect-diagram/DragTesting"
-import * as Scene from "effect-diagram/Scene"
-import * as Units from "effect-diagram/Units"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
-import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
-import { cases } from "../feel/stops.ts"
-import { planted } from "./plant.ts"
 import { continuous, knobAt, moveTo, pressAt, sample, type Slider, slider, STOPS, stops } from "./slider.ts"
 
 /** `next` sent, once a preview answers it. */
@@ -224,44 +216,5 @@ describe("VarySolver: a drag solves a vary by the solver its context gives", () 
         fixed: yield* solvedBy(Layer.succeed(Drag.VarySolver, Drag.VarySolver.of({ solve: () => [123] })))
       }
       expect(answers).toEqual({ levenbergMarquardt: 150, cobyla: 150, fixed: 123 })
-    }))
-})
-
-/**
- * An operator of one's own over the slider's stops: the nearest, the one shown holding till another is 8 px nearer
- * (as `closest` holds by the feel's stickiness); with no `hold`, the nearest outright.
- */
-const nearest = (hold: boolean) =>
-  Drag.custom<Slider, Slider>({
-    name: "nearest",
-    specs: Array.map(STOPS, (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) })),
-    choose: ({ distancesPx: d, shown }) => {
-      const best = Array.reduce(d, -1, (b, px, i) => (px < (d[b] ?? Infinity) ? i : b))
-      if (best < 0) return Option.none()
-      const kept = Option.filter(shown, (i) => hold && (d[i] ?? Infinity) - (d[best] ?? Infinity) < 8)
-      return Option.orElse(kept, () => Option.some(best))
-    }
-  })
-
-/** The laws that read only a continuous preview (a vary's, a between's), which a drag between stops never shows. */
-const CONTINUOUS: ReadonlyArray<DragTesting.Law> = ["follow", "blend", "betweenExactAtVertices", "betweenFarField"]
-
-describe("custom: an operator of one's own is held to the feel laws as the built-in ones are", () => {
-  it.effect("the nearest stop, holding the one shown, keeps every law a drag between stops reaches; small rejects it unheld on an engine that holds nothing", () =>
-    Effect.gen(function*() {
-      const results = yield* DragTesting.feel(slider({ spec: () => nearest(true) }), cases, { laws })
-      expect(Array.map(results, (r) => ({ law: r.law, ok: r.ok, checked: r.checked > 0, message: r.message }))).toEqual(
-        Array.map(laws, (law) =>
-          CONTINUOUS.includes(law)
-            ? { law, ok: false, checked: false, message: `${law} checked nothing: no case reached it` }
-            : { law, ok: true, checked: true, message: undefined })
-      )
-      // With no hold in the operator nor in the engine, swaying across the switch between two stops turns the match
-      // back within less than the stickiness.
-      const [small] = yield* feelWith(planted({ holdless: true }))(slider({ spec: () => nearest(false) }), cases, {
-        laws: ["small"]
-      })
-      expect(small?.ok).toBe(false)
-      expect(small?.message).toContain("the match went ")
     }))
 })

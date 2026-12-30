@@ -339,13 +339,14 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
     Tests are under `packages/effect-diagram/test/`.
     - Polymorphic `Drag`: [`laws/interaction/polymorphic.test.ts`](../packages/effect-diagram/test/laws/interaction/polymorphic.test.ts) (an app's own knob, no diagram, holds every feel
       law) and [`types/drag-contract.type.test.ts`](../packages/effect-diagram/test/types/drag-contract.type.test.ts).
-    - Screen-px `Drag.Feel`: [`drag/acceptance.test.ts`](../packages/effect-diagram/test/drag/acceptance.test.ts) (a layer's 20 px stickiness, at zoom 1 and at 2) and
+    - Screen-px `Drag.Feel`: [`drag/acceptance.test.ts`](../packages/drag/test/acceptance.test.ts) (a layer's 20 px stickiness, at zoom 1 and at 2) and
       [`drag/space.test.ts`](../packages/drag/test/space.test.ts). The feel is read once, at the press's zoom (§3.1's M2 note).
     - Required `PointerSample`, least-squares velocity: [`drag/session.test.ts`](../packages/drag/test/session.test.ts) (each preview stamped with the
       sample it answers) and `drag/acceptance.test.ts` (a fit over the last 100 ms, nothing after a 40 ms rest).
     - Hull + Delaunay `between`: `drag/acceptance.test.ts` (0.25, 0.45 and 0.3 inside a triangle, 0.75 and 0.25 on
       the hull's nearest edge) and [`drag/between.test.ts`](../packages/drag/test/between.test.ts).
-    - `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`, `Drag.custom`: `drag/acceptance.test.ts`.
+    - `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`: `drag/acceptance.test.ts`; `Drag.custom`:
+      [`drag/DragTesting.test.ts`](../packages/drag/test/DragTesting.test.ts) (an operator of one's own under the feel laws).
     - Swappable `VarySolver`: `drag/acceptance.test.ts` (each layer's answer, and a solver of one's own, is the
       drag's) and [`drag/pinned.test.ts`](../packages/drag/test/pinned.test.ts) (both layers on two-number varies against a constraint).
     - Chain stack: `drag/session.test.ts`, and `chainRoundTrip` in [`laws/drag-feel-real.test.ts`](../packages/effect-diagram/test/laws/drag-feel-real.test.ts).
@@ -356,14 +357,16 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
   - **Built since (deferred to v2.1 in v2.0).** Each is proved under `packages/effect-diagram/test/`.
     - `layerCobyla` is Powell's COBYLA: linear models of the pull and of each constraint over a simplex, stepped within
       a trust region ([`drag/cobyla.test.ts`](../packages/effect-diagram/test/drag/cobyla.test.ts): his test problems reach their
-      published optima, and a vary's constraints hold). It then closes the last of the distance on the grabbed point's
+      published optima; [`drag/VarySolver.test.ts`](../packages/drag/test/VarySolver.test.ts): pulls whose answers are worked by hand;
+      [`drag/heldSolves.test.ts`](../packages/drag/test/heldSolves.test.ts): the nearest point of a polygon, each side a constraint). It then closes the last of the distance on the grabbed point's
       own two axes, which values of the distance alone cannot resolve.
     - A drop zone is the convex hull of what its part draws, through its maps and clips, not the box round it
-      ([`drag/hull-zones.test.ts`](../packages/effect-diagram/test/drag/hull-zones.test.ts)). Past it, the distance is still
+      ([`drag/dropGround.test.ts`](../packages/drag/test/dropGround.test.ts),
+      [`drag/hull-zones.test.ts`](../packages/effect-diagram/test/drag/hull-zones.test.ts)). Past it, the distance is still
       to where its state draws the grabbed point ([`drag/zones.test.ts`](../packages/effect-diagram/test/drag/zones.test.ts)). A
       concave part's zone covers its hull's hollows.
     - `between`'s `interpolation: "natural-neighbor"` weighs by Sibson's natural neighbours
-      ([`drag/natural-neighbor.test.ts`](../packages/effect-diagram/test/drag/natural-neighbor.test.ts): exact at each target,
+      ([`drag/blendShares.test.ts`](../packages/drag/test/blendShares.test.ts): exact at each target,
       never negative, summing to 1, and smooth where Delaunay triangles meet). `"delaunay"` stays the default.
     - The twins rule's first gap closes inside the targets' hull, for either interpolation: states under a screen px
       apart share what they weigh smoothly, so the thin triangles they make farther off no longer hand it from one to

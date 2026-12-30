@@ -82,6 +82,35 @@ describe("a mark that was not there a moment before a cut", () => {
     }))
 })
 
+describe("a mark that a scene shown at once has just moved", () => {
+  const at = (x: number) => Scene.overlay(Scene.empty(400, 200), [box("a", x, 30, 40, 20)])
+  const placesOf = (seen: ReadonlyArray<Scene.Scene>) => Array.map(seen, (s) => drawnAs(s, "a")?.at[0])
+  const shownAt = (time: number): ReadonlyArray<Motion.Step> => [
+    { _tag: "Show", scene: at(10) },
+    { _tag: "Show", scene: at(110), transition: { duration: 0 }, start: { _tag: "At", time } }
+  ]
+
+  it.effect.each([98, 100])(
+    "stands where it is when it is cut into at 100 ms: shown at %d ms",
+    (time) =>
+      Effect.gen(function*() {
+        const seen = yield* cutInto([...shownAt(time), { _tag: "Hold", duration: 1000 }], 100)
+        expect(placesOf(seen)).toEqual([130, 130, 130, 130, 130])
+      })
+  )
+
+  it.effect("goes on by the speed it has had since", () =>
+    Effect.gen(function*() {
+      // From 98 ms on it goes 100 px in 100 ms: 2 px by the cut, and 1000 px a second.
+      const [cut = uneven, next = uneven] = yield* cutInto(
+        [...shownAt(98), { _tag: "Show", scene: at(210), transition: { duration: 100, ...even } }],
+        100
+      )
+      expect(drawnAs(cut, "a")?.at[0]).toBeCloseTo(132, 6)
+      expect(drawnAs(next, "a")?.at[0]).toBeCloseTo(132 + 1000 * share, 2)
+    }))
+})
+
 describe("two scenes shown one after the other where a clip is cut", () => {
   it.effect("the second comes from the first, not from what was cut", () =>
     Effect.gen(function*() {

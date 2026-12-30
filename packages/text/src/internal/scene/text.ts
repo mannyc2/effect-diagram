@@ -74,6 +74,25 @@ export const builtin: Text.Table = /*#__PURE__*/ cuts(
   /*#__PURE__*/ bundled(G.w600)
 )
 
+/**
+ * A monospaced face no table is given for: the reader's own (Menlo, Roboto Mono, DejaVu Sans Mono and Courier are 0.6 em
+ * a letter, Consolas and SF Mono a little to either side), an em for a wide sign, which another face draws.
+ */
+const monospaced: Text.Table = {
+  unitsPerEm: G.unitsPerEm,
+  ascent: G.ascent,
+  descent: G.descent,
+  advance: (cp) => inRanges(cp, ZERO) ? 0 : inRanges(cp, WIDE) ? G.unitsPerEm : G.unitsPerEm * 0.6,
+  has: (cp) => builtin.has?.(cp) ?? true
+}
+
+/**
+ * The table of a family that comes with none: a monospaced face's where its name says so, as the SVG writer tells which
+ * of the system's stacks backs it (`isMonospaced` in render's `escape.ts`), and the default face's.
+ */
+export const standIn = (family: string): Text.Table =>
+  /mono(?!t)|(?<!uni)code|courier|menlo|consolas|inconsolata|monaco/i.test(family) ? monospaced : builtin
+
 /** A mark over or under a letter, as Thai and Hindi write vowels; those before Devanagari are in `ZERO`. */
 const MARK = /\p{Mn}/u
 const TONED = /\p{Emoji_Modifier_Base}\ufe0f?$/u
@@ -567,9 +586,12 @@ const measureWith = (textWidth: TextWidth, tableOf: (family: string) => Text.Tab
   }
 }
 
-/** A `Measure` over tables by family; unknown families measure with the default face's widths. */
+/**
+ * A `Measure` over tables by family; an unknown family measures with the default face's widths, or, monospaced by its
+ * name, with a monospaced face's.
+ */
 export const fromTables = (tables: ReadonlyMap<string, Text.Table>): Text.Measure => {
-  const tableOf = (family: string) => tables.get(family) ?? builtin
+  const tableOf = (family: string) => tables.get(family) ?? standIn(family)
   return measureWith((font, text) => widthOf(tableOf(font.family), text, font), tableOf)
 }
 

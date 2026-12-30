@@ -28,6 +28,27 @@ describe("a measured label's box", () => {
     expect(measure({ text: "ab ab", font }).width).toBe(44)
   })
 
+  it("sets a monospaced family it has no table for at 0.6 em a letter, thin ones too, and a wide sign at an em", () => {
+    const widthIn = (family: string, text: string) => measure({ text, font: { family, size: 15 } }).width
+    // The faces the SVG writer sends to the system's monospaced stack, by their names.
+    for (const family of ["ui-monospace", "JetBrains Mono", "Source Code Pro", "Courier", "Menlo", "Consolas"]) {
+      expect(widthIn(family, "mov eax, [price]")).toBeCloseTo(16 * 9)
+      expect(widthIn(family, "iiii")).toBeCloseTo(4 * 9)
+      expect(widthIn(family, "日本")).toBeCloseTo(2 * 15)
+    }
+    // Any other family without a table is as wide as the default face, whose `i` is thinner than its `m`.
+    for (const family of ["Somebody Sans", "Arial Unicode MS", "Monotype Corsiva"]) {
+      expect(widthIn(family, "iiii")).toBeLessThan(widthIn(family, "mmmm"))
+    }
+    // Which face draws the signs it has no glyph for is still the fallback's to say.
+    const withNoto = Text.fromTables(new Map([["Noto", { ...Text.builtin, has: () => true }]]))
+    const { pieces } = withNoto({ text: "ab 日本", font: { family: "ui-monospace", size: 15, fallback: ["Noto"] } })
+    expect(Array.map(pieces?.[0] ?? [], (p) => [p.text, p.font?.family])).toEqual([["ab ", undefined], [
+      "日本",
+      "Noto"
+    ]])
+  })
+
   it("counts a tab as four spaces", () => {
     expect(measure({ text: "a\tb", font }).width).toBe((6 + 4 * 2 + 5) * 2)
   })

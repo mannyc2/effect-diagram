@@ -8,7 +8,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { fixed, fontStack, num, safeCssValue } from "./escape.ts"
+import { fixed, fontStack, isMonospaced, num, safeCssValue } from "./escape.ts"
 import { matchDrawn } from "./tags.ts"
 
 /**
@@ -149,6 +149,8 @@ const linesOf = (d: Drawing, m: Scene.Text): Array<Element> => {
   const over = Scene.overLeading(m)
   // The first line stands at the text's own baseline, whatever room it takes above it.
   let lower = -(over[0] ?? 0)
+  // Code keeps its letters' shapes where another face stands in for its own, as in a PNG: only the gaps give.
+  const lengthAdjust = isMonospaced(font.family) ? "spacing" : "spacingAndGlyphs"
   return Array.flatMap(lines, (line, i) => {
     const whole = widths[i] ?? 0
     lower += over[i] ?? 0
@@ -156,7 +158,7 @@ const linesOf = (d: Drawing, m: Scene.Text): Array<Element> => {
     const placed = (across: number, width: number): Element["attrs"] => ({
       x: across,
       y,
-      ...(width > 0 && { textLength: width, lengthAdjust: "spacingAndGlyphs" })
+      ...(width > 0 && { textLength: width, lengthAdjust })
     })
     const own = pieces?.[i]
     // Words changed since they were measured are set one way.

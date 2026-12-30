@@ -4,6 +4,7 @@
  */
 import type * as Board from "@effect-diagram/board/Board"
 import type * as Stage from "@effect-diagram/board/Stage"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Testing from "@effect-diagram/testing/testing"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
@@ -13,6 +14,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { Boxes, boxesOf, example, faulty, measured, type Model } from "./boxes.ts"
 
@@ -175,7 +177,12 @@ describe("time", () => {
       expect(early.length).toBeGreaterThan(1)
       expect(all.length).toBeGreaterThan(early.length)
       expect(last(all)).toMatchObject({ x: 200, y: 30 })
-      expect(last(early)).not.toMatchObject({ x: 200 })
+      const across = Array.flatMap(all, (m) => (m !== undefined && Scene.isRect(m) ? [m.x] : []))
+      expect(across).toHaveLength(all.length)
+      // The box starts at 100, where the drawing before had it, and only ever goes on to the right.
+      expect(across[0]).toBeLessThan(110)
+      expect(across).toEqual(Array.sort(across, Order.Number))
+      expect(across[early.length - 1]).toBeLessThan(200)
       expect((yield* session.events)[0]).toMatchObject({ _tag: "Edited", version: 1 })
     })))
 })
@@ -185,7 +192,11 @@ describe("dragFeel", () => {
     measured(Effect.gen(function*() {
       const models = [{ nodes: [{ id: "a" }, { id: "b" }, { id: "c" }] }]
       const results = yield* Testing.dragFeel(Boxes, { models, laws: ["still", "follow"], zoomLevels: [1] })
-      expect(Array.map(results, (r) => r.law)).toEqual(["still", "follow"])
+      // The boxes only change places in their row, so no drag of theirs is the free `vary` that `follow` reads.
+      expect(Array.map(results, (r) => [r.law, r.ok, r.checked > 0])).toEqual([
+        ["still", true, true],
+        ["follow", false, false]
+      ])
       const none = yield* Testing.dragFeel(Boxes, { models: [{ nodes: [] }], laws: ["still"], zoomLevels: [1] })
       // With nothing to drag it checked nothing, which is no pass.
       expect(Array.map(none, (r) => r.ok)).toEqual([false])

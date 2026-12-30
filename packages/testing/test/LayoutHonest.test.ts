@@ -286,12 +286,22 @@ describe("the rules the law gives a model", () => {
     }
 
     it.effect("counts neither its frame, its lines nor a legend among the others", () =>
-      measured(
-        given(
-          nudged((scene) => by(0, 7, ["nodes/b"])(scene)),
-          { nodes: [{ id: "a", in: "g" }, { id: "b" }, { id: "c", in: "g" }], groups: [{ id: "g" }] }
-        ).pipe(Effect.flip, Effect.map((broke) => expect(broke.message).toBe(LEAVES)))
-      ))
+      measured(Effect.gen(function*() {
+        // Both other boxes move; the frame, the line and the legend stay where they were.
+        const framed: Model = {
+          nodes: [{ id: "a", in: "g" }, { id: "b" }, { id: "c", in: "g" }],
+          links: [{ from: "a", to: "b" }],
+          groups: [{ id: "g" }]
+        }
+        const still = { x: 0, y: 90, width: 9, height: 9 }
+        const withKey = (role: Scene.Role): Fault => (scene, model, attempt) => {
+          const next = nudged(by(0, 7, ["nodes/b", "nodes/c"]))(scene, model, attempt)
+          return { ...next, marks: [...next.marks, { _tag: "Rect", id: "key", role, part: "keys/key", ...still }] }
+        }
+        yield* given(withKey("legend"), framed)
+        // The same mark, were it no legend, is one of the others, and it stays.
+        expect((yield* Effect.flip(given(withKey("node"), framed))).message).toBe(LEAVES)
+      })))
   })
 })
 

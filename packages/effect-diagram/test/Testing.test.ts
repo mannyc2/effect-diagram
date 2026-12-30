@@ -66,6 +66,14 @@ describe("geometry", () => {
       expect(Testing.geometry(scene, "nodes/a", { near: { x: 48, y: 36 } }).ok).toBe(true)
     }))
 
+  it.effect("measures words: how deep a label lies in its box", () =>
+    Effect.gen(function*() {
+      const scene = yield* flowchart
+      expect(Testing.geometry(scene, "nodes/a#label", { apart: ["nodes/a"] }).message)
+        .toBe("nodes/a#label overlaps nodes/a by 14 px")
+      expect(Testing.geometry(scene, "nodes/a#label", { apart: ["nodes/a"] }, 15).ok).toBe(true)
+    }))
+
   it.effect("checks a chart's wedges and an order type's messages", () =>
     Effect.gen(function*() {
       const wedges = yield* draw(Pie, pie)

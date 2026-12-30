@@ -160,6 +160,16 @@ describe("a mark's line", () => {
     })
   }
 
+  it("says an icon in the colour of small words where the scene has it", () => {
+    const icon: Scene.Mark = { _tag: "Icon", id: "c", role: "decoration", x: 3, y: 4, size: 16, name: "db" }
+    const palette = { ...PALETTE, text2: { light: "#777777" } }
+    expect(Array.drop(lines(sceneOf([icon], { palette })), 1)).toEqual([
+      "canvas #ffffff #000000",
+      "text2 #777777",
+      "c Icon 3 4 16 db fill=text2"
+    ])
+  })
+
   const paints: ReadonlyArray<readonly [string, Partial<Scene.Rect>, string]> = [
     [
       "a line is 1 px wide unless it says otherwise",

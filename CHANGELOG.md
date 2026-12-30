@@ -421,6 +421,9 @@ in [docs/MIGRATING.md, "4.0: a smaller library"](docs/MIGRATING.md#40-a-smaller-
 - `Scene.lint` says a colour that is neither the scene's nor CSS (`wrong-value`, a warning), with the name nearest it: a
   misspelt one was drawn black, and nothing said so. It reads fills and lines, and what gradients, patterns and effects
   are coloured with.
+- A column of an XY chart is never drawn with a width below 0, nor the columns from right to left: a gap an author asks
+  between two, or a label of the value axis, could be wider than the chart, and what was left for the columns was less
+  than nothing. The chart asks for the width it needs.
 
 ## 3.0.1 — 2026-12-26
 

@@ -133,9 +133,9 @@ export const writeSelfContained: {
 
 /**
  * One element holding a drawing per form range, switched by container queries on its own width: every width of a page
- * from one string, with no script. A form shrunk to the width it starts at grows with its room up to its own size,
- * and is never enlarged past it, so a phone's form keeps its words' size in the widths before the next form starts. Font data given (`font`) is
- * embedded once, for every form. Plain.
+ * from one string, with no script. A form shrunk to the width it starts at grows with its room up to its own size and
+ * no further, so a phone's form keeps its words' size until the next form starts. Font data given (`font`) is embedded
+ * once, for every form. Plain.
  */
 export const responsive = (
   drawings: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>,

@@ -4,6 +4,21 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
+## Next — unreleased
+
+### Added
+
+- **A style runs last.** A look may hold a finish (`Look.finish`): what each surface becomes by what it is made of, and
+  lines, words, the sheet and the frame, as plain data. A scene in that look carries it, and what writes the scene lays it
+  on (`Scene.finished`), so one drawing goes in any style with nothing laid out again, and dragging, morphing, hit tests
+  and motion work on marks no style has touched. Words take the first of a finish's colours that reads on what is behind
+  them, in light and in dark, or a plate ([docs/styles.md](docs/styles.md)).
+- A mark says what it is made of and how it is lit (`made`), and words what they stand on (`on`).
+- `effect-diagram/Shape`, unstable: a truck or a counter drawn once and used anywhere. It names its points, so another
+  shape with the same points takes its place by a service. `Testing.shapeSound` holds one to its size, its points and its
+  names.
+- A motion that draws a thing draws the line round it, where its finish has one, and fades the rest in under it.
+
 ## 4.0.0 — unreleased
 
 A smaller library: the same diagrams, looks, films and boards from less code. What went, and what to write instead, is

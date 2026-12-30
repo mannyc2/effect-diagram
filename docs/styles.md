@@ -1,0 +1,203 @@
+# Styles and shapes
+
+A drawing says what each thing in it _is_. A style says what that looks like, and is laid on last, by whatever writes the
+drawing out. So one drawing can be seen in any style, and one style can be put on any drawing: a flowchart, a chart, a
+board, a film.
+
+- A **finish** is a style's paint: what each surface, line and word becomes. It is plain data, in a look (`Look.finish`).
+- A **shape** is something drawn once and used anywhere: a truck, a counter, a badge.
+
+A look still holds the fonts and the sizes a drawing is laid out with. A finish never moves anything.
+
+## A diagram in a style
+
+```ts
+import * as Look from "effect-diagram/Look"
+import * as Svg from "effect-diagram/Svg"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import * as Effect from "effect/Effect"
+
+const blueprint = Look.merge(Look.standard, {
+  name: "blueprint",
+  finish: {
+    colors: { sheet: { light: "#123a63", dark: "#0a2440" }, line: { light: "#e8f1fa", dark: "#c5d9ec" } },
+    surfaces: { surface: [{ fill: "sheet" }, { name: "edge", open: true, stroke: "line", strokeWidth: 1.5 }] },
+    line: { stroke: "line" },
+    words: { fill: "line" },
+    sheet: "sheet"
+  }
+})
+
+const svg = Flowchart.scene(order).pipe(
+  Effect.map((scene) => Svg.write(scene)),
+  Effect.provideService(Look.Current, blueprint)
+)
+```
+
+`Look.Current` says which style is current, for everything drawn inside it. A scene that is already drawn is put in
+another style, with nothing laid out again, by `Scene.repaint(scene, look)`. If only the finish differs,
+`Look.affects(before, after)` is `"paint"`.
+
+What writes a scene lays its finish on: `Svg`, `Png`, `Frames`, a page and a board all do. Until then the scene's marks are
+as they were drawn, so dragging, morphing, hit tests, motion and `Scene.lint` work on plain marks. To see what a writer
+sees, ask for `Scene.finished(scene)`.
+
+## Writing a finish
+
+Three parts are needed; the rest have defaults.
+
+| Part              | What it says                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `surfaces`        | what each surface becomes, by what it is made of. `surface` is every surface with no row of its own |
+| `line`            | lines and arrowheads: `stroke`, `widths` for fine, plain and bold, `of` for lines made of something |
+| `words`           | their colours, the first to try first, and the `plate` laid under words that would be lost          |
+| `colors`          | your colours by name, `{ light, dark }`                                                             |
+| `defs`            | gradients, patterns and effects by name (`fills`, `effects`)                                        |
+| `series`          | what a chart's categories become, going round                                                       |
+| `tones`           | from 0 to 1 in even steps: a number a surface tells, and any colour with no row, by how dark it is  |
+| `sheet`, `frame`  | under and over the whole drawing. Both stay still while the camera moves                            |
+| `scale`           | how big lines, dots and hatching are drawn. A small diagram wants about half of what a film wants   |
+
+A surface is one colour (`"#c9a36b"`), or a list of **coats**, the first at the bottom. A coat is a paint: `fill`,
+`stroke`, `strokeWidth`, `dash`, `opacity`, `blend`, `effect`. Two more words make a drawn look:
+
+- `open: true` lays the coat along the edge as a line of its own. A motion that draws a thing then draws that line, and
+  the rest fades in under it.
+- `shift: [3, 2]` lands the coat a little off, as a second ink does.
+
+Where the light matters, give a surface as `{ plain, lit, shade }`.
+
+```ts
+const print: Look.Override = {
+  name: "print",
+  finish: {
+    colors: { paper: { light: "#f4efe4", dark: "#1d1b18" }, ink: { light: "#22201c", dark: "#efe8da" } },
+    defs: { fills: { dots: { _tag: "Pattern", kind: "dots", size: 9, color: "ink", background: "paper" } } },
+    scale: 0.5,
+    surfaces: {
+      surface: [{ fill: "paper" }, { stroke: "ink", strokeWidth: 3 }],
+      accent: [{ fill: "#c8452d", shift: [3, 2] }, { stroke: "ink", strokeWidth: 3 }],
+      metal: { plain: "#8d9499", shade: "dots" }
+    },
+    tones: ["paper", "dots", "ink"],
+    line: { stroke: "ink", widths: [2, 3, 6], of: { accent: "#c8452d" } },
+    words: { fill: ["ink", "paper"], plate: "paper" },
+    sheet: "paper"
+  }
+}
+```
+
+**What a surface is made of.** A shape says it in your own words (`"metal"`). A diagram uses the look's colour names, so
+a diagram's rows are `surface`, `subtle`, `muted`, `accent`, `success`, `warning` and `danger`. A name with no row is
+painted as `surface`. A bare colour with no row takes the tone that is as dark as it is.
+
+**Words.** Each text takes the first of `words.fill` that has 4.5:1 against what is behind it, in light and in dark. On a
+pattern, or where none of them reads, `words.plate` is laid under it. To say it outright, for words on one material, use
+`words.on: { metal: { fill: "paper" } }`.
+
+**Names in a finish are its own.** `colors` and `defs` are found first, then the look's palette, then CSS colours. A name
+that none of them has is black, and `Scene.lint` says so.
+
+## Drawing a shape
+
+A shape has a name, a size, the points others may count on, and what draws it. It never names a colour.
+
+```ts
+import * as Shape from "effect-diagram/Shape"
+
+export const kiosk = Shape.make({
+  name: "kiosk",
+  box: { width: 160, height: 120 },
+  anchors: { counter: [80, 70], roof: [80, 0] },
+  draw: (brush) => {
+    brush.body("wall", "M10 30H150V120H10Z", "wall")
+    brush.body("hatch", "M30 45H130V70H30Z", "glass", "shade")
+    brush.line("sill", "M24 72H136", { weight: "bold" })
+    const awning = brush.part("awning")
+    awning.body("cloth", "M0 30L20 0H140L160 30Z", "cloth", "lit")
+    brush.words("sign", "Tea", [80, 84], { size: 22, anchor: "middle", strong: true })
+  }
+})
+```
+
+Forms are SVG path data, in the shape's own px, from its top left corner. The brush has:
+
+| Call                                          | What it draws                                                                       |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `body(name, form, of, light?)`                | a surface: what it is made of, and `"lit"`, `"plain"` or `"shade"`                  |
+| `tone(name, form, share)`                     | a surface that tells a number from 0 to 1                                           |
+| `line(name, form, { weight, of, dash })`      | a line: `"fine"`, `"plain"` or `"bold"`                                             |
+| `print(name, form)`                           | a flat mark in the colour of lines: bars, a sign                                    |
+| `words(name, text, at, { size, anchor, on })` | words, `at` the top of their first line. Gives back the room they take              |
+| `part(name, { pose, opacity, … })`            | a brush for a part of its own, which a motion can move, turn and fade as one        |
+| `place(name, shape, { at, scale })`           | another shape, the middle of its foot at `at`. Gives back where its points went     |
+
+Each thing's id is its name under the parts it is in: `kiosk/awning/cloth`. A motion or a test points at it by that.
+
+## A scene of shapes
+
+```ts
+const market = Shape.scene({ width: 640, height: 360 }, (brush, over) => {
+  brush.body("ground", "M0 300H640V360H0Z", "ground")
+  const stall = brush.place("stall", kiosk, { at: [320, 300], scale: 1.5 })
+  const [x, y] = stall.at("counter")
+  brush.body("cup", `M${x - 6} ${y - 14}h12v14h-12Z`, "cloth")
+  over.words("caption", "Open until six", [24, 24], { size: 28 })
+})
+```
+
+It is an Effect, drawn in the look around it, with its words measured in that look's fonts. `over` stays put while the
+camera moves, for captions. For a test or a script with no runtime, `Shape.drawn({ width, height }, draw)` gives the same
+scene at once.
+
+## One shape in another's place
+
+Two shapes that name the same points can stand in for each other. Say which one with a service, as with anything else in
+Effect:
+
+```ts
+import * as Context from "effect/Context"
+
+class Carrier extends Context.Service<Carrier, Shape.Shape<"load">>()("app/Carrier") {}
+
+const street = Effect.gen(function*() {
+  const carrier = yield* Carrier
+  return yield* Shape.scene({ width: 640, height: 360 }, (brush) => {
+    const [x, y] = brush.place("carrier", carrier, { at: [320, 300] }).at("load")
+    brush.body("parcel", `M${x - 10} ${y - 20}h20v20h-20Z`, "kraft")
+  })
+})
+
+const byTruck = Effect.provideService(street, Carrier, truck)
+const byMule = Effect.provideService(street, Carrier, mule)
+```
+
+A shape with no `load` does not compile there.
+
+## Checking a shape
+
+```ts
+import { shapeSound } from "effect-diagram/testing"
+
+expect(shapeSound(kiosk, { materials: ["wall", "glass", "cloth"] })).toMatchObject({ ok: true })
+```
+
+It holds the shape to its box and its points, to one use of each name, and to your list of materials.
+
+## Your own materials, held by the compiler
+
+Annotate the brush, and a word you have no paint for is an error where it is written:
+
+```ts
+type Material = "wall" | "glass" | "cloth" | "ground"
+
+const market = Shape.scene({ width: 640, height: 360 }, (brush: Shape.Brush<Material>) => {
+  brush.body("ground", "M0 300H640V360H0Z", "grond") // error
+})
+```
+
+## A number told by colour
+
+`fill: "sequential.3"` says a colour, and a finish that has no such row can only go by how dark it is. If the number is
+the point, say the number: `made: { tone: 0.6 }` on a mark, or `brush.tone`. A finish then takes the tone from its own
+`tones`, which may be dots or hatching.

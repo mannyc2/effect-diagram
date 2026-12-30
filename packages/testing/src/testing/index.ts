@@ -61,6 +61,7 @@ export { geometry } from "./geometry.ts"
 export { layoutHonest } from "./layoutLaws.ts"
 
 export { contrast, paintOnly } from "./lookLaws.ts"
+export { type ShapeOptions, shapeSound } from "./shapeLaws.ts"
 
 export { groupsCompose } from "./sceneLaws.ts"
 

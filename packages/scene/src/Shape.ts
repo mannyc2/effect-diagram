@@ -230,12 +230,12 @@ export const drawn = <Material extends string = string>(
   { height, look = Look.standard, measure = Text.fromTables(TABLES), width }: DrawnOptions,
   draw: Draw<Material>
 ): Scene.Scene => {
-  const pen = Pen.make()
-  // Asked for in this order, so what stays put is drawn over the rest.
-  const under = pen.group({ id: "scene" })
-  const over = pen.group({ id: "over", space: "viewport" })
-  draw(brushOf(under, "", look, measure), brushOf(over, "over", look, measure))
-  return Scene.repaint(Scene.modify(Scene.empty(width, height), pen.drawn), look)
+  // A sheet each, so what stays put lies over the rest in whatever order the two are drawn on.
+  const sheets = [Pen.make(), Pen.make()] as const
+  draw(brushOf(sheets[0], "", look, measure), brushOf(sheets[1].group({ id: "over", space: "viewport" }), "over", look, measure))
+  const [under, over] = [sheets[0].drawn(), sheets[1].drawn()]
+  const all = { marks: [...under.marks, ...over.marks], groups: [...under.groups, ...over.groups] }
+  return Scene.repaint(Scene.modify(Scene.empty(width, height), () => all), look)
 }
 
 /**

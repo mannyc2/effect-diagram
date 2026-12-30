@@ -1,0 +1,149 @@
+/**
+ * A look's finish (`Look.finish`, `Scene.finished`): what each mark becomes, what words get by what they stand on, and
+ * that the scene's own marks stay as they were drawn. Every expected value is worked by hand from `chalk` below.
+ */
+import * as Look from "@effect-diagram/scene/Look"
+import * as Pen from "@effect-diagram/scene/Pen"
+import * as Scene from "@effect-diagram/scene/Scene"
+import { describe, expect, it } from "@effect/vitest"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
+import { font, isPath, isRect, measure } from "./fixtures.ts"
+
+/** Dark ink on pale paper: a flat fill and a line round it, brick for what stands out, hatching for kraft. */
+const ink: Scene.Finish = {
+  colors: { paper: { light: "#ffffff", dark: "#000000" }, line: { light: "#111111", dark: "#eeeeee" } },
+  defs: { fills: { hatch: { _tag: "Pattern", kind: "hatch", size: 10, color: "line", background: "paper" } } },
+  surfaces: {
+    surface: [{ fill: "paper" }, { name: "edge", open: true, stroke: "line", strokeWidth: 2 }],
+    accent: "#7a1f0c",
+    kraft: { plain: [{ fill: "hatch" }], shade: "line" }
+  },
+  series: ["#aa0000", "#00aa00"],
+  tones: ["paper", "#888888", "line"],
+  line: { stroke: "line", widths: [1, 2, 4], of: { accent: "#7a1f0c" }, series: [{ stroke: "#aa0000", dash: [4, 2] }] },
+  words: { fill: ["line", "#ffffff"], plate: "paper" },
+  sheet: "paper"
+}
+const look = Look.merge(Look.standard, { name: "ink", finish: ink })
+
+const drawn = (draw: (pen: Pen.Pen) => void) => {
+  const pen = Pen.make()
+  draw(pen)
+  return Scene.repaint(Scene.modify(Scene.empty(200, 100), pen.drawn), look)
+}
+const words = (text: string, fill = "text") => ({ box: measure({ text, font, wrap: "none" }), font, fill })
+const mark = (scene: Scene.Scene, id: string): Scene.Mark => Option.getOrThrow(Scene.find(scene, id))
+const paintOf = (scene: Scene.Scene, id: string) => mark(scene, id).paint
+
+describe("Scene.finished", () => {
+  it("lays each surface's coats on by what it is made of, its colour's name where it says nothing", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "card", [10, 10, 40, 20], { fill: "surface", stroke: "border" })
+      pen.rect(undefined, "loud", [60, 10, 40, 20], { fill: "accent" })
+      pen.rect(undefined, "box", [110, 10, 40, 20], { fill: "surface" }, { made: { of: "kraft" } })
+      pen.rect(undefined, "side", [110, 40, 40, 20], { fill: "surface" }, { made: { of: "kraft", light: "shade" } })
+      // A material the finish has no row for is a surface like any other.
+      pen.rect(undefined, "odd", [10, 40, 40, 20], { fill: "surface" }, { made: { of: "velvet" } })
+    })
+    const out = Scene.finished(scene)
+    expect(paintOf(out, "card")).toEqual({ fill: "paper" })
+    expect(paintOf(out, "card#edge")).toEqual({ fill: "none", stroke: "line", strokeWidth: 2 })
+    expect(paintOf(out, "loud")).toEqual({ fill: "#7a1f0c" })
+    expect(paintOf(out, "box")).toEqual({ fill: "hatch" })
+    expect(paintOf(out, "side")).toEqual({ fill: "line" })
+    expect(paintOf(out, "odd")).toEqual({ fill: "paper" })
+    // The sheet lies under all of it and stays put when the camera moves.
+    expect(out.marks[0]).toMatchObject({ id: "~sheet#0", width: 200, height: 100, paint: { fill: "paper" } })
+    expect(Array.findFirst(out.groups ?? [], (g) => g.id === "~sheet")).toEqual(
+      Option.some({ id: "~sheet", space: "viewport" })
+    )
+  })
+
+  it("leaves the scene's own marks as they were drawn, and what it gives has nothing left to lay on", () => {
+    const scene = drawn((pen) => pen.rect(undefined, "card", [10, 10, 40, 20], { fill: "surface", stroke: "border" }))
+    expect(scene.marks).toHaveLength(1)
+    expect(paintOf(scene, "card")).toEqual({ fill: "surface", stroke: "border" })
+    const out = Scene.finished(scene)
+    expect(Scene.finished(out)).toBe(out)
+    // A mark that has not changed keeps the marks it was given: a film's frames share them.
+    expect(mark(Scene.finished({ ...scene }), "card")).toBe(mark(out, "card"))
+  })
+
+  it("puts another look's finish on, or takes it off, with no mark drawn again", () => {
+    const scene = drawn((pen) => pen.rect(undefined, "card", [10, 10, 40, 20], { fill: "surface" }))
+    const flat = Look.merge(look, { finish: { surfaces: { surface: "#abcdef" } } })
+    expect(Look.affects(look, flat)).toBe("paint")
+    expect(paintOf(Scene.finished(Scene.repaint(scene, flat)), "card")).toEqual({ fill: "#abcdef" })
+    const bare = Scene.repaint(scene, Look.standard)
+    expect(bare.finish).toBeUndefined()
+    expect(Scene.finished(bare)).toBe(bare)
+  })
+
+  it("reads a number, a category and any other colour by the finish's lists", () => {
+    const scene = drawn((pen) => {
+      const at = (i: number) => [i * 20, 10, 16, 16] as const
+      pen.rect(undefined, "none", at(0), { fill: "surface" }, { made: { tone: 0 } })
+      pen.rect(undefined, "half", at(1), { fill: "surface" }, { made: { tone: 0.5 } })
+      pen.rect(undefined, "all", at(2), { fill: "surface" }, { made: { tone: 1 } })
+      // The third category of two is the first again.
+      pen.rect(undefined, "third", at(3), { fill: "categorical.3" })
+      // No row: black is as dark as the look's text, so the last tone.
+      pen.rect(undefined, "black", at(4), { fill: "#000000" })
+      pen.path(undefined, "series", [0, 50, 10, 50, 20, 50, 30, 50], { stroke: "categorical.1", strokeWidth: 3 })
+    })
+    const out = Scene.finished(scene)
+    expect(Array.map(["none", "half", "all", "third", "black"], (id) => paintOf(out, id)?.fill)).toEqual(
+      ["paper", "#888888", "line", "#aa0000", "line"]
+    )
+    expect(paintOf(out, "series")).toEqual({ fill: "none", stroke: "#aa0000", dash: [4, 2], strokeWidth: 4 })
+  })
+
+  it("gives words the first colour that reads on what is behind them, else a plate", () => {
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "loud", [0, 0, 100, 30], { fill: "accent" })
+      pen.rect(undefined, "box", [0, 40, 100, 30], { fill: "surface" }, { made: { of: "kraft" } })
+      pen.text(undefined, "on-loud", words("abc"), [20, 5])
+      pen.text(undefined, "on-box", words("abc"), [20, 45])
+      pen.text(undefined, "on-sheet", words("abc"), [120, 5])
+      // Half on the box, half on the sheet.
+      pen.text(undefined, "across", words("abcdef"), [80, 48])
+    })
+    const out = Scene.finished(scene)
+    // #7a1f0c, in light and in dark: near-black is 1.8:1 on it, white 10:1.
+    expect(paintOf(out, "on-loud")?.fill).toBe("#ffffff")
+    expect(paintOf(out, "on-sheet")?.fill).toBe("line")
+    // Hatching eats words: 3 letters of 8 px at 20 are 24 wide, and the plate goes 0.4 em past them each side.
+    expect(mark(out, "on-box#plate")).toMatchObject({ x: 20 - 6.4, width: 24 + 12.8, paint: { fill: "paper" } })
+    expect(paintOf(out, "across#plate")).toEqual({ fill: "paper" })
+    expect(Option.isNone(Scene.find(out, "on-sheet#plate"))).toBe(true)
+  })
+
+  it("draws a surface's open coat as far as a reveal has drawn it, the rest fading in", () => {
+    const scene = drawn((pen) => pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" }))
+    const half = Scene.finished(Scene.modify(scene, (s) => ({ marks: Array.map(s.marks, (m) => ({ ...m, drawn: 0.5 })) })))
+    expect(paintOf(half, "card")?.opacity).toBe(0.5)
+    const edge = Option.getOrThrow(Option.liftPredicate(mark(half, "card#edge"), isPath))
+    // Half of 80 px round.
+    expect(Scene.length(edge.outline)).toBeCloseTo(40, 3)
+    expect(edge.paint?.opacity).toBeUndefined()
+  })
+
+  it("draws lines, dots and widths at the finish's scale, and leaves the sheet out for a clear ground", () => {
+    const small = Look.merge(look, { finish: { scale: 0.5 } })
+    const scene = Scene.repaint(drawn((pen) => pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" })), small)
+    const out = Scene.finished(scene, { sheet: false })
+    expect(paintOf(out, "card#edge")?.strokeWidth).toBe(1)
+    expect(out.defs?.fills?.["hatch"]).toMatchObject({ size: 5, strokeWidth: 0.5 })
+    expect(out.marks).toHaveLength(2)
+    expect(isRect(mark(out, "card"))).toBe(true)
+  })
+
+  it("travels: a look and a scene with a finish come back from JSON as they were", () => {
+    const scene = drawn((pen) => pen.rect(undefined, "card", [0, 0, 30, 10], { fill: "surface" }, { made: { of: "kraft" } }))
+    const sent = Schema.decodeUnknownSync(Scene.Schema)(JSON.parse(JSON.stringify(Schema.encodeSync(Scene.Schema)(scene))))
+    expect(Scene.finished(sent)).toEqual(Scene.finished(scene))
+    expect(Schema.decodeUnknownSync(Look.Schema)(JSON.parse(JSON.stringify(Schema.encodeSync(Look.Schema)(look))))).toEqual(look)
+  })
+})

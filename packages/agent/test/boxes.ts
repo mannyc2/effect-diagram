@@ -3,7 +3,7 @@
  * many in a row as the room has place for; lines between their middles; a frame of 80 by 40 for each group, under them.
  * A box with a photo is drawn as that picture. A box no line touches is a warning (`boxes/alone`), and it has a reader
  * of its own for a text Mermaid's way (`boxes: a > b`). Its text is 8 px a character, 20 a line, so a label's place is
- * counted.
+ * counted: 19.2 px high from 15.2 over the line it stands on, it is inside its box.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"
@@ -55,7 +55,7 @@ export const drawing = (model: Model, { measure, width = Infinity }: Diagram.Dra
       : { _tag: "Image", ...own, href: photo }
     if (label === undefined) return [mark]
     const { lines, widths } = measure({ text: label, font })
-    const at = { x: box.x + 20, y: box.y + 14 }
+    const at = { x: box.x + 20, y: box.y + 15.5 }
     return [mark, {
       _tag: "Text",
       id: `${part}#label`,
@@ -154,6 +154,13 @@ export const chain: Mermaid.Codec<Model> = {
 
 /** A table of half the font's size a character, with no kerning. */
 const half: Text.Table = { unitsPerEm: 2, ascent: 2, descent: 0, advance: () => 1, kern: () => 0 }
+/** The marks an SVG draws, by id, as they are named in the drawing: an attribute writes `>` as `&#62;`. */
+export const marksOf = (svg: string): ReadonlyArray<string> =>
+  Array.map(
+    [...String.matchAll(svg, /data-mark="([^"]*)"/g)],
+    ([, id = ""]) => String.replaceAll(id, "&#62;", ">")
+  )
+
 /** The measure of `half`, whatever the font. */
 export const metrics = Layer.succeed(
   Text.TextMetrics,

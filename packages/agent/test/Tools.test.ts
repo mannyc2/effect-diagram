@@ -20,12 +20,15 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
-import agentPackage from "../package.json" with { type: "json" }
 import { chain, host, LINES, named } from "./boxes.ts"
 
-const boxes = (model: unknown) => ({ type: "boxes", model })
+const boxes = (model: Schema.Json) => ({ type: "boxes", model })
+/** An answer's problems. */
+const readProblems = Schema.decodeUnknownEffect(Schema.Struct({ problems: Schema.Array(Problem.Problem) }))
+/** A text of JSON, as the fields it holds. */
+const readText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
 /** A tool's answer to an input as a model sends it. */
-const answer = (name: Agent.Verb, input: unknown) =>
+const answer = (name: Agent.Verb, input: Schema.Json) =>
   Effect.gen(function*() {
     const tools = yield* Agent.toolkit
     const [last] = yield* Stream.runCollect(yield* tools.handle(name, input))
@@ -54,7 +57,7 @@ layer(served)("a tool's request", (it) => {
     Effect.gen(function*() {
       const [problem] = (yield* Effect.flatMap(
         answer("check", { diagram: LINES, rply: "json" }),
-        Schema.decodeUnknownEffect(Schema.Struct({ problems: Schema.Array(Problem.Problem) }))
+        readProblems
       )).problems
       expect(problem?.message).toContain("did you mean reply?")
       expect(problem).not.toHaveProperty("fix")
@@ -70,7 +73,7 @@ layer(served)("a tool's request", (it) => {
       expect(yield* answer("guide", {})).toMatchObject({ advice })
     }))
 
-  const refused: ReadonlyArray<readonly [Agent.Verb, unknown, ReadonlyArray<string>, object]> = [
+  const refused: ReadonlyArray<readonly [Agent.Verb, Schema.Json, ReadonlyArray<string>, object]> = [
     ["check", { diagram: 5 }, ["/diagram"], { ok: false, summary: expect.stringMatching(/^1 error, 0 warnings/) }],
     ["draw", { diagram: LINES, width: "wide" }, ["/width"], {
       _tag: "Refused",
@@ -136,7 +139,7 @@ layer(served)("a mistake made at many places", (it) => {
     Effect.gen(function*() {
       const { problems } = yield* Effect.flatMap(
         answer("check", { diagram: lost }),
-        Schema.decodeUnknownEffect(Schema.Struct({ problems: Schema.Array(Problem.Problem) }))
+        readProblems
       )
       expect(yield* answer("edit", { diagram: lost, ops: Problem.fixes(problems), reply: "json" })).toMatchObject({
         ok: true,
@@ -174,13 +177,12 @@ describe("a picture in an answer", () => {
     Png.Rasterizer.of({ rasterize: () => Effect.succeed(new Uint8Array([1, 2, 3, 4])) })
   )
   const pictured = Agent.toolkitLayer.pipe(Layer.provideMerge(Layer.merge(host(), rasterizer)))
-  const drawn = (input: unknown) =>
+  const drawn = (input: Schema.Json) =>
     Effect.gen(function*() {
       const tools = yield* Agent.toolkit
       const [last] = yield* Stream.runCollect(yield* tools.handle("draw", input))
       return last?.modelOutput
     })
-  const readText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
 
   it.effect("is sent to a model as an image, then the rest as text without its bytes", () =>
     Effect.gen(function*() {
@@ -216,11 +218,11 @@ describe("a picture in an answer", () => {
 })
 
 layer(host())("the MCP server", (it) => {
+  // That the version is the package's: packages/effect-diagram/test/Agent.test.ts.
   it.effect("is named after the library at its version, unless told otherwise", () =>
     Effect.sync(() => {
       const { instructions, name, version } = Agent.mcp()
-      expect([name, version, instructions]).toEqual(["effect-diagram", agentPackage.version, Agent.instructions])
-      expect(Agent.VERSION).toBe(agentPackage.version)
+      expect([name, version, instructions]).toEqual(["effect-diagram", Agent.VERSION, Agent.instructions])
       expect(Agent.mcp({ name: "mine", version: "9" })).toMatchObject({ name: "mine", version: "9" })
     }))
 
@@ -257,6 +259,7 @@ const Reply = Schema.fromJsonString(Schema.Struct({
     structuredContent: Schema.optional(Schema.Record(Schema.String, Schema.Unknown))
   }))
 }))
+const readReply = Schema.decodeEffect(Reply)
 const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
 /** The server over HTTP as a web handler, for the life of the test: a session opened, and one's `check` of a diagram. */
@@ -288,7 +291,7 @@ const web = (options?: Parameters<typeof Agent.mcpHttp>[0]) =>
         const request = new Request(`http://localhost${path}`, { method: "POST", headers, body })
         const response = yield* Effect.promise(() => app.handler(request))
         const text = yield* Effect.promise(() => response.text())
-        const reply = response.ok && text !== "" ? (yield* Schema.decodeEffect(Reply)(text)).result : undefined
+        const reply = response.ok && text !== "" ? (yield* readReply(text)).result : undefined
         return { status: response.status, session: response.headers.get("mcp-session-id") ?? session, reply }
       })
     const opening = {
@@ -313,7 +316,8 @@ describe("the MCP server over HTTP", () => {
   it.effect("gives each session refs of its own", () =>
     Effect.gen(function*() {
       const { check, open } = yield* web()
-      const [a, b] = [yield* open, yield* open]
+      const a = yield* open
+      const b = yield* open
       expect(a.session).not.toBe(b.session)
       const { ref } = yield* check(a.session, LINES)
       expect(yield* check(a.session, { ref })).toMatchObject({ ok: true, type: "boxes" })

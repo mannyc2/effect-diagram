@@ -15,9 +15,11 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import { host, LINES } from "./boxes.ts"
+import * as String from "effect/String"
+import { host, LINES, marksOf } from "./boxes.ts"
 
 type Part = AiResponse.StreamPartEncoded
 type Round = ReadonlyArray<Part>
@@ -78,7 +80,7 @@ const STARTED = {
   runId: "run-1",
   protocolVersion: AgUiSchema.protocolVersion
 }
-/** What each `PROVISIONAL` event says, its drawing as the labels it shows, its problems as their codes. */
+/** What each `PROVISIONAL` event says, its drawing as the parts it shows, its problems as their codes. */
 const Shown = Schema.Struct({
   toolCallId: Schema.String,
   verb: Schema.String,
@@ -86,15 +88,16 @@ const Shown = Schema.Struct({
   svg: Schema.String,
   problems: Schema.Array(Schema.Struct({ code: Schema.String }))
 })
+const readShown = Schema.decodeUnknownEffect(Schema.Array(Shown))
 const customs = (events: ReadonlyArray<AgUiSchema.Event>, name: string) =>
   Array.flatMap(events, (e) => (e.type === "CUSTOM" && e.name === name ? [e.value] : []))
 const drawings = (events: ReadonlyArray<AgUiSchema.Event>) =>
   Effect.map(
-    Schema.decodeUnknownEffect(Schema.Array(Shown))(customs(events, AgUi.PROVISIONAL)),
+    readShown(customs(events, AgUi.PROVISIONAL)),
     (all) =>
       Array.map(all, ({ problems, svg, ...said }) => ({
         ...said,
-        parts: Array.map([...svg.matchAll(/data-mark="([^"#]*)"/g)], (m) => m[1]),
+        parts: Array.filter(marksOf(svg), (id) => !String.includes(id, "#")),
         codes: Array.map(problems, (p) => p.code)
       }))
   )
@@ -211,11 +214,15 @@ describe("a diagram being written", () => {
 
   it.effect("is drawn as each line of its text ends, wherever a piece cuts it", () =>
     Effect.gen(function*() {
-      const shown = yield* written(["{\"diagram\":\"boxes\\na\\", "nb \\\"B", "o\\\"\\na -> b\\n", "\"}"])
-      expect(Array.map(shown, (s) => s.parts)).toEqual([
-        [],
-        ["nodes/a"],
-        ["links/a->b", "nodes/a", "nodes/b"]
+      const shown = yield* written(["{\"diagram\":\"boxes\\na\\", "nb \\\"B", "o", "\\\"\\na -> b\\n", "\"}"])
+      // The first line alone has no nodes, which a model needs. The third piece ends no line. The last ends the text
+      // itself, which is no longer called unfinished.
+      const whole = ["links/a->b", "nodes/a", "nodes/b"]
+      expect(shown).toEqual([
+        drawn([], ["omitted", "missing-field"]),
+        drawn(["nodes/a"], ["omitted", "boxes/alone"]),
+        drawn(whole, ["omitted"]),
+        drawn(whole, [])
       ])
     }))
 
@@ -265,7 +272,8 @@ describe("a diagram being written", () => {
 
   it.effect("is drawn from its own call's arguments where two are written at once", () =>
     Effect.gen(function*() {
-      const [a, b] = [call("call-a", "draw", {}, []), call("call-b", "check", {}, [])]
+      const a = call("call-a", "draw", {}, [])
+      const b = call("call-b", "check", {}, [])
       const piece = (id: string, delta: string): Part => ({ type: "tool-params-delta", id, delta })
       const { events } = yield* runOf([[
         ...Array.take(a, 1),
@@ -284,6 +292,11 @@ describe("a diagram being written", () => {
       ])
     }))
 })
+
+/** How long each `ANIMATION` event says its call's runs. */
+const readLengths = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ toolCallId: Schema.String, durationMs: Schema.Finite }))
+)
 
 describe("an animation", () => {
   const animate = (id: string, params: unknown): Round => [{ type: "tool-call", id, name: "animate", params }]
@@ -316,9 +329,10 @@ describe("an animation", () => {
         ...animate("call-3", { diagram: LINES, story }),
         finish("tool-calls")
       ], DONE])
-      const Said = Schema.Array(Schema.Struct({ toolCallId: Schema.String, durationMs: Schema.Finite }))
-      const said = yield* Schema.decodeUnknownEffect(Said)(customs(events, AgUi.ANIMATION))
-      expect(Array.map(said, (s) => [s.toolCallId, s.durationMs]).sort()).toEqual([["call-1", 600], ["call-3", 1400]])
+      const said = yield* readLengths(customs(events, AgUi.ANIMATION))
+      const lengths = Record.fromEntries(Array.map(said, (s) => [s.toolCallId, s.durationMs]))
+      expect(said).toHaveLength(2)
+      expect(lengths).toEqual({ "call-1": 600, "call-3": 1400 })
     }))
 })
 

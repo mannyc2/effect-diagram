@@ -277,7 +277,8 @@ layer(host(types))("diff", (it) => {
         "replace /nodes/a/label"
       ])
       expect(words).toContain("changed nodes/a/label")
-      expect(codes(problems)).toEqual([["boxes/alone", "/nodes/a"], ["boxes/alone", "/nodes/b"]])
+      // Neither box has a line after: a type's own warnings are for `check`, `edit` and `draw` to say.
+      expect(problems).toEqual([])
       expect((yield* Agent.edit({ diagram: LINES, ops: patch, reply: "json" })).diagram).toEqual(after)
     }))
 
@@ -299,6 +300,12 @@ layer(host(types))("diff", (it) => {
       const same = yield* Agent.diff({ before: LOST, after: other })
       expect([same.words, same.patch]).toEqual(["no change", []])
       expect(codes(same.problems)).toEqual([["dangling-ref", "/links/a->zz/to"], ["dangling-ref", "/links/xx->b/from"]])
+    }))
+
+  it.effect("says what reading each text found", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* Agent.diff({ before: "boxes: odd", after: "boxes: a > odd" })
+      expect(codes(problems)).toEqual([["syntax", "/nodes/odd"], ["syntax", "/nodes/odd"]])
     }))
 
   it.effect("takes two of one type alone", () =>
@@ -339,7 +346,8 @@ layer(host(types))("moves", (it) => {
       Effect.gen(function*() {
         const { choices, problems } = yield* move(part)
         expect(choices).toEqual(INTO)
-        expect(problems).toEqual([ALONE])
+        // No line touches c, which is for `check` to say.
+        expect(problems).toEqual([])
       }))
   }
 
@@ -359,14 +367,20 @@ layer(host(types))("moves", (it) => {
       const links = [{ from: "a", to: "b" }, { from: "c", to: "zz" }]
       const { choices, problems } = yield* move("a", { ...model, links })
       expect(choices).toEqual(INTO)
-      expect(codes(problems)).toContainEqual(["dangling-ref", "/links/c->zz/to"])
+      expect(codes(problems)).toEqual([["dangling-ref", "/links/c->zz/to"]])
+    }))
+
+  it.effect("says what reading a text found", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* Agent.moves({ diagram: "boxes: a > odd", part: "a" })
+      expect(codes(problems)).toEqual([["syntax", "/nodes/odd"]])
     }))
 
   for (const part of ["zz", "/nodes/zz", "nodes"]) {
     it.effect(`refuses ${part}, which is no part of it`, () =>
       Effect.gen(function*() {
         expect(yield* move(part)).toEqual({
-          problems: [ALONE, { code: "dangling-ref", severity: "error", at: "", message: `no part here is ${part}` }],
+          problems: [{ code: "dangling-ref", severity: "error", at: "", message: `no part here is ${part}` }],
           choices: []
         })
       }))

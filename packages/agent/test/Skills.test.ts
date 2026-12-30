@@ -14,10 +14,15 @@ import { Boxes, named } from "./boxes.ts"
 import { Dot } from "./dot.ts"
 
 const readJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
+/** A skill's file, which is a text. */
+const pageOf = (files: Readonly<Record<string, string | Uint8Array>>, path: string) => {
+  const page = files[path]
+  return typeof page === "string" ? page : expect.fail(`no text at ${path}`)
+}
 /** A page's text before its last block of JSON, and what that block says. */
-const parted = (page = "") =>
+const parted = (page: string) =>
   Effect.gen(function*() {
-    const [last = "", ...before] = Array.reverse(String.split(page, "```json\n"))
+    const [last, ...before] = Array.reverse(String.split(page, "```json\n"))
     expect(last).toMatch(/\n```\n$/)
     return { before: Array.join(Array.reverse(before), "```json\n"), json: yield* readJson(String.slice(0, -5)(last)) }
   })
@@ -27,13 +32,13 @@ describe("skill", () => {
     Effect.gen(function*() {
       const files = Skill.toFiles(Agent.skill([Boxes, named("lanes", "Work by who does it.", "Dates.")]))
       expect(Array.sort(Record.keys(files), Order.String)).toEqual(["SKILL.md", "types/boxes.md", "types/lanes.md"])
-      const skill = files["SKILL.md"] ?? ""
+      const skill = files["SKILL.md"]
       expect(skill).toMatch(/^---\n"name": "effect-diagram"\n/)
       expect(skill).toContain(
         `${Agent.instructions}\n\n- boxes: Boxes and the lines between them. See types/boxes.md.\n` +
           "- lanes: Work by who does it. See types/lanes.md."
       )
-      const { before, json } = yield* parted(files["types/lanes.md"])
+      const { before, json } = yield* parted(pageOf(files, "types/lanes.md"))
       expect(before).toBe(
         "# lanes\n\nUse: Work by who does it.\n\nAvoid: Dates.\n\nExample, in the line form:\n\n" +
           "```\nlanes\na \"Hi\"\nb\na -> b\n```\n\nJSON Schema:\n\n"
@@ -66,7 +71,7 @@ describe("motionSkill", () => {
       "characters/dot.md",
       "film.schema.json"
     ])
-    const lines = String.split(files["SKILL.md"] ?? "", "\n")
+    const lines = String.split(files["SKILL.md"], "\n")
     expect(files["SKILL.md"]).toContain(`${Agent.motionInstructions}\n\n## The facts every actor understands\n\n- `)
     expect(lines).toEqual(expect.arrayContaining([
       "- Arrived {on, near?, over?, by?, id?}: The actor is on a part of the page, beside or over another. A state.",
@@ -95,10 +100,10 @@ describe("motionSkill", () => {
   for (const [name, start, first] of pages) {
     it.effect(`has a page for ${name}: how it moves, its facts and poses, a first state and its script's Schema`, () =>
       Effect.gen(function*() {
-        const { before, json } = yield* parted(files[`characters/${name}.md`])
+        const { before, json } = yield* parted(pageOf(files, `characters/${name}.md`))
         const [head, state = ""] = String.split(before, "```json\n")
         expect(head).toBe(start)
-        const [example = "", rest] = String.split(state, "\n```\n")
+        const [example, rest] = String.split(state, "\n```\n")
         expect(yield* readJson(example)).toEqual(first)
         expect(rest).toBe("\nIts script's JSON Schema:\n\n")
         expect(json).toMatchObject({ dialect: "draft-2020-12", schema: { required: ["entries"] } })
@@ -107,7 +112,7 @@ describe("motionSkill", () => {
 
   it.effect("has the Schema of a film", () =>
     Effect.gen(function*() {
-      expect(yield* readJson(files["film.schema.json"] ?? "")).toMatchObject({
+      expect(yield* readJson(pageOf(files, "film.schema.json"))).toMatchObject({
         dialect: "draft-2020-12",
         schema: { required: ["cast"], properties: { cast: { type: "array" }, rate: {}, page: {} } }
       })

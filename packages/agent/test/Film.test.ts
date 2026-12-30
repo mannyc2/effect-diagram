@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import { Boxes, example, host } from "./boxes.ts"
+import { Boxes, example, host, marksOf } from "./boxes.ts"
 import { Dot, line, page } from "./dot.ts"
 
 const isCharacter = Data.taggedEnum<Agent.CastResult>().$is("Character")
@@ -119,11 +119,11 @@ layer(types)("film_plan", (it) => {
       const cast = [script(
         { at: 100, fact: { _tag: "Nothing" } },
         { at: 1000, fact: { _tag: "Arrived", on: "button" } },
-        { at: 1200, fact: pressed }
+        { at: 1500, fact: pressed }
       )]
       const { lines, problems } = yield* Agent.filmPlan({ film: { ...film, cast } })
       expect(Array.map(problems, (p) => String.startsWith(p.at, "/cast/0/script/entries/0"))).toEqual([true])
-      expect(lines[0]?.contacts).toMatchObject([{ fact: pressed, index: 2, time: ms(1200), frame: 36 }])
+      expect(lines[0]?.contacts).toMatchObject([{ fact: pressed, index: 2, time: ms(1500), frame: 45 }])
       expect(Array.map(lines[0]?.moments ?? [], (m) => m.fact)).toEqual([1, 2])
       expect(Array.map(lines[0]?.spans ?? [], (s) => s.fact)).toContain(1)
     }))
@@ -297,7 +297,6 @@ const stillsOf = (svg: string) =>
     [...String.matchAll(svg, /data-group="(still-\d+)"[^>]*transform="matrix\(1 0 0 1 (\S+) (\S+)\)"/g)],
     (m) => m.slice(1)
   )
-const marksOf = (svg: string) => Array.map([...String.matchAll(svg, /data-mark="([^"]*)"/g)], (m) => m[1])
 
 layer(types)("film_sheet", (it) => {
   const sheet = (more: Partial<Agent.FilmSheetParams> = {}) =>

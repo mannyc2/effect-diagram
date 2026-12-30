@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import { Boxes, drawing, host, LINES, type Model, options } from "./boxes.ts"
+import { Boxes, drawing, host, LINES, marksOf, type Model, options } from "./boxes.ts"
 
 const isScene = Data.taggedEnum<Agent.DrawResult>().$is("Scene")
 const isSvg = Data.taggedEnum<Agent.DrawResult>().$is("Svg")
@@ -42,8 +42,6 @@ const Told = Diagram.make(
 const told = host([Told])
 /** An SVG's size, from its view box. */
 const sizeOf = (svg: string) => /viewBox="0 0 (\S+) (\S+)"/.exec(svg)?.slice(1)
-/** The marks an SVG draws, by id. */
-const marksOf = (svg: string) => Array.map([...String.matchAll(svg, /data-mark="([^"]*)"/g)], (m) => m[1])
 /** Where an SVG puts each of its groups: the last two numbers of its map. */
 const groupsOf = (svg: string) =>
   Array.map(
@@ -73,9 +71,15 @@ describe("draw, as data", () => {
         words: "2 boxes",
         ref: REF,
         parts: [
-          { at: "/links/a->b", role: "edge", label: expect.any(globalThis.String), box: [20, 10, 100, 0] },
+          // As they are read, from the top; one with no words is told by its key.
           { at: "/nodes/a", role: "node", label: "Hi", box: [0, 0, 40, 20] },
-          { at: "/nodes/b", role: "node", label: "b", box: [100, 0, 40, 20] }
+          { at: "/nodes/b", role: "node", label: "nodes/b", box: [100, 0, 40, 20] },
+          {
+            at: "/links/a->b",
+            role: "edge",
+            label: "links/a->b",
+            box: [20, expect.closeTo(10), 100, expect.closeTo(0)]
+          }
         ]
       })
     }).pipe(Effect.provide(told)))

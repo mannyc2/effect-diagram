@@ -69,7 +69,8 @@ export const plan: (m: GitGraph) => Plan = /*#__PURE__*/ memoize((m: GitGraph): 
   const mergeOf = (c: Commit, i: number, own: number, path: string): number => {
     if (c.merge === undefined) return -1
     const other = head(c.merge)
-    if (c.merge !== c.branch && own >= 0 && other >= 0 && other !== own) return other
+    // A branch with no commit may start after this one: it has nothing for it yet.
+    if (c.merge !== c.branch && own >= 0 && other >= 0 && other < i && other !== own) return other
     drop(`${path}/merge`, `commit ${keys[i]} merges ${c.merge} into ${c.branch}: there is nothing to merge`)
     return -1
   }

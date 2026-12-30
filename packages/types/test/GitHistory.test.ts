@@ -89,7 +89,7 @@ describe("a commit in Mermaid's gitGraph", () => {
     ["merge b msg: \"x\"", "merge takes no msg: x"],
     ["cherry-pick b", "cherry-pick takes no b"],
     ["cherry-pick id: \"a\" type: REVERSE", "cherry-pick takes no type: REVERSE"],
-    ["branch b c", "branch takes order: and a whole number"],
+    ["branch c d", "branch takes order: and a whole number, not d"],
     ["branch c order: first", "branch takes order: and a whole number, not order"],
     ["branch c order: 1.5", "branch takes order: and a whole number, not order"],
     ["branch b", "branch b exists already; check it out to go back to it"],
@@ -171,18 +171,18 @@ describe("a branch in Mermaid's gitGraph", () => {
     ["with no commit, after its parent's last", of([main, dev], [{ branch: "main" }]), ["commit", "branch dev"]],
     [
       "by a name that is a word of Mermaid's, in quotes",
-      of([main, { id: "x", name: "merge", from: "main" }], [
+      of([main, { id: "merge", from: "main" }], [
         { branch: "main" },
-        { branch: "x" },
-        { branch: "main", merge: "x" }
+        { branch: "merge" },
+        { branch: "main", merge: "merge" }
       ]),
       ["commit", "branch \"merge\"", "commit", "checkout main", "merge \"merge\""]
     ],
     [
       "by a name with a slash and a dot, bare",
-      of([main, { id: "x", name: "a/b.c", from: "main" }], [
+      of([main, { id: "a-b.c", name: "a/b.c", from: "main" }], [
         { branch: "main" },
-        { branch: "x" }
+        { branch: "a-b.c" }
       ]),
       ["commit", "branch a/b.c", "commit"]
     ]
@@ -196,11 +196,11 @@ describe("a branch in Mermaid's gitGraph", () => {
   }
 
   it("a merge and a cherry-pick are written with the names and ids they had as text", () => {
-    const model = of([main, { id: "d", name: "d/1", from: "main" }], [
+    const model = of([main, { id: "d-1", name: "d/1", from: "main" }], [
       { id: "a-b", label: "a b", branch: "main" },
-      { id: "c", branch: "d" },
-      { id: "m", branch: "main", merge: "d", kind: "highlight", tags: ["t"] },
-      { branch: "d", pick: "m", parent: "a-b", tags: ["u"] }
+      { id: "c", branch: "d-1" },
+      { id: "m", branch: "main", merge: "d-1", kind: "highlight", tags: ["t"] },
+      { branch: "d-1", pick: "m", parent: "a-b", tags: ["u"] }
     ])
     const { problems, text } = write(model)
     expect(problems).toEqual([])
@@ -330,6 +330,13 @@ describe("what Mermaid refuses of a history", () => {
     [
       "a merge of a branch with nothing new",
       of([main, dev], [a, { id: "x", branch: "main", merge: "dev" }]),
+      "/commits/x/merge",
+      "/commits/x/merge",
+      "there is nothing to merge"
+    ],
+    [
+      "a merge of a branch that starts after it",
+      of([main, dev], [a, { id: "x", branch: "main", merge: "dev" }, { id: "c", branch: "main" }]),
       "/commits/x/merge",
       "/commits/x/merge",
       "there is nothing to merge"
@@ -493,7 +500,9 @@ layer(Testing.TestTextMetrics.layer())("a git graph across the page", (it) => {
       expect([c.y, d.y]).toEqual([expect.closeTo(a.y, 6), expect.closeTo(b.y, 6)])
       expect(b.y).toBeGreaterThan(a.y)
       expect(middle(scene, "branches/main#name").x).toBeLessThan(a.x)
-      expect(middle(scene, "branches/dev#name").y).toBeCloseTo(b.y, 6)
+      // Words' boxes are their letters', so a name's middle is by its lane, not on it.
+      const name = box(scene, "branches/dev#name")
+      expect([name.y < b.y, name.y + name.height > b.y]).toEqual([true, true])
     }))
 
   it.effect("has a commit's words under its dot, and its tags over it, one over another", () =>

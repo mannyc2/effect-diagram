@@ -41,7 +41,7 @@ import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { parse, pretty, strangeKeys } from "./files.ts"
+import { folded, parse, strangeKeys } from "./files.ts"
 import {
   defaultExport,
   deliver,
@@ -199,9 +199,9 @@ export const command = () =>
         : yield* sayAt(input)(fromFile(input))
       const rate = rateText(film.rate)
       const answer = (shape: Shape, wrote: string | undefined) =>
-        pretty({ problems, to, ...shape, rate, duration: Duration.toMillis(film.duration), wrote })
+        folded({ problems, to, ...shape, rate, duration: Duration.toMillis(film.duration), wrote })
       if (!cast) {
-        yield* say(to, yield* answer(NOTHING, undefined))
+        yield* say(to, answer(NOTHING, undefined))
         yield* refuse(problems).pipe(sayAt(input))
         return yield* wrong("nothing to film: no line of the cast was planned")
       }
@@ -221,7 +221,7 @@ export const command = () =>
         fps: fpsOf(film.rate),
         command: "film"
       })
-      yield* say(to, yield* answer(shape, wrote))
+      yield* say(to, answer(shape, wrote))
     }, sayAt(undefined))
   ).pipe(
     Command.withDescription(

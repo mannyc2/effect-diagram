@@ -124,7 +124,9 @@ describe("an outline", () => {
     ["a line where both handles lie on it", [30, 0, 60, 0], "L100 0"],
     ["a line where the handles are less than a hundredth of a px off", [30, 0.009, 60, -0.009], "L100 0"],
     ["a curve where only the first handle is off it", [30, 0.02, 60, 0], "C30 0.02 60 0 100 0"],
-    ["a curve where only the second handle is off it", [30, 0, 60, 0.02], "C30 0 60 0.02 100 0"]
+    ["a curve where only the second handle is off it", [30, 0, 60, 0.02], "C30 0 60 0.02 100 0"],
+    ["a curve where the first handle is on its line but before its start", [-50, 0, 60, 0], "C-50 0 60 0 100 0"],
+    ["a curve where the second handle is on its line but past its end", [30, 0, 150, 0], "C30 0 150 0 100 0"]
   ]
   for (const [what, handles, segment] of straight) {
     it(`is ${what}`, () => {
@@ -134,6 +136,15 @@ describe("an outline", () => {
 
   it("is a line for a chord neither level nor upright whose handles lie on it", () => {
     expect(d({ points: [10, 20, 13, 24, 16, 28, 19, 32], closed: false })).toBe("M10 20L19 32")
+  })
+
+  it("is a curve where it comes back to where it began, or to a hair beside it", () => {
+    expect(d({ points: [10, 10, 50, -20, 50, 40, 10, 10], closed: false })).toBe("M10 10C50 -20 50 40 10 10")
+    expect(d({ points: [10, 10, 50, -20, 50, 40, 10.0001, 10], closed: false })).toBe("M10 10C50 -20 50 40 10 10")
+  })
+
+  it("is a line of no length where its ends and its handles are one place", () => {
+    expect(d({ points: [5, 6, 5, 6, 5, 6, 5, 6], closed: false })).toBe("M5 6L5 6")
   })
 
   it("draws nothing for a contour with no point, a move for one with no segment", () => {

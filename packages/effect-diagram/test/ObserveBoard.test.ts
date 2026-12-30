@@ -504,7 +504,7 @@ const watched = <A, E, R>(
   })
 
 /**
- * The scenario of `board/eventLog.test.ts`: a and b each make two edits before either syncs, then b syncs and a, and
+ * The scenario of `laws/kanbanSync.ts`: a and b each make two edits before either syncs, then b syncs and a, and
  * both end at the model replayed in time order (b's move refused); then the log replays, compacting the document. The
  * boards' models, and the log's entries before the replay. b's sync starts in a span of the test's.
  */

@@ -12,6 +12,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Color from "../../Color.ts"
@@ -307,19 +308,27 @@ const coloursLint = ({ drawn: { defs, finish, palette }, out }: Checked) => {
   }
 }
 
-/** Says each material the look's finish has no row for: it is painted as any other surface, or its line as any other. */
+/**
+ * Says each material the look's finish has no row for, of a mark or of what its words are said to stand on: it is
+ * painted as any other surface, or its line as any other.
+ */
 const materialsLint = ({ drawn: { finish, palette }, out }: Checked) => {
   const rows = { ...finish?.surfaces, ...finish?.line.of }
-  return (m: Mark) => {
-    const of = m.made?.of
+  const say = (m: Mark, says: string, of: string | undefined, known: Readonly<Record<string, unknown>>) => {
     if (finish === undefined || of === undefined || !filled(of)) return
-    if (Record.has(rows, of) || Record.has(palette, of)) return
-    const near = Option.toArray(Problem.suggest(of, Record.keys(rows)))
+    if (Record.has(known, of) || Record.has(palette, of)) return
+    const near = Option.toArray(Problem.suggest(of, Record.keys(known)))
     const guess = Array.join(Array.map(near, (name) => `; the nearest is ${name}`), "")
-    report(out, "wrong-value", m, `${m.id} is made of ${of}, which the look's finish has no row for${guess}`, {
+    report(out, "wrong-value", m, `${m.id} ${says} ${of}, which the look's finish has no row for${guess}`, {
       severity: "warning",
       ...(near.length > 0 && { expected: near })
     })
+  }
+  return (m: Mark) => {
+    say(m, "is made of", m.made?.of, rows)
+    const on = Predicate.isString(m.on) ? { of: m.on } : m.on
+    // What a repaint found is a surface of the drawing's, which says it itself.
+    if (on?.found !== true) say(m, "stands on", on?.of, { ...rows, ...finish?.words?.on })
   }
 }
 

@@ -39,7 +39,7 @@ export const shapeSound = <Anchor extends string>(
   if (twice.length > 0) return failed(twice, `names used twice: ${Array.join(Array.dedupe(twice), ", ")}`)
   const past = Array.filter(scene.marks, (m) => {
     const b = Scene.boundsOf(scene, [m.id])
-    return b.x < -spill || b.y < -spill || b.x + b.width > width + spill || b.y + b.height > height + spill
+    return !(b.x >= -spill && b.y >= -spill && b.x + b.width <= width + spill && b.y + b.height <= height + spill)
   })
   if (past.length > 0) {
     return failed(

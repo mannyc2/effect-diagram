@@ -95,6 +95,18 @@ describe("Scene.finished", () => {
     expect(Scene.lint(Scene.repaint(scene, part))).toEqual([])
   })
 
+  it("keeps a colour that says something where it has no list to say it by, and the others are as any surface", () => {
+    const part = Look.merge(Look.standard, {
+      finish: { colors: ink.colors ?? {}, surfaces: { surface: "paper" }, line: { stroke: "line" }, sheet: "paper" }
+    })
+    const names = ["accent", "danger", "dangerTint", "#ffcc00", "surface", "muted", "subtle"]
+    const scene = drawn((pen) => {
+      Array.forEach(names, (fill, i) => pen.rect(undefined, fill, [i * 20, 0, 16, 16], { fill }))
+    })
+    const out = Scene.finished(Scene.repaint(scene, part))
+    expect(Array.map(names, (id) => paintOf(out, id)?.fill)).toEqual([...names.slice(0, 4), "paper", "paper", "paper"])
+  })
+
   it("reads a number, a category and any other colour by the finish's lists", () => {
     const scene = drawn((pen) => {
       const at = (i: number) => [i * 20, 10, 16, 16] as const
@@ -345,6 +357,8 @@ describe("a finish's words, reveals and checks", () => {
     const scene = drawn((pen) => {
       pen.rect(undefined, "box", [0, 0, 40, 20], { fill: "surface" }, { made: { of: "krafft" } })
       pen.rect(undefined, "ok", [50, 0, 40, 20], { fill: "surface" }, { made: { of: "accent" } })
+      pen.text(undefined, "word", words("abc"), [100, 0], { on: "kraftt" })
+      pen.text(undefined, "bare", words("abc"), [100, 50], { on: "canvas" })
     })
     const typo = Look.merge(look, { finish: { surfaces: { kraft: [{ fill: "papper" }] } } })
     expect(Array.map(Scene.lint(Scene.repaint(scene, typo)), (p) => [p.code, p.severity, p.message])).toEqual([
@@ -353,12 +367,15 @@ describe("a finish's words, reveals and checks", () => {
         "warning",
         "the finish's surfaces.kraft papper is neither a colour of the scene nor a CSS colour; the nearest is paper"
       ],
-      ["wrong-value", "warning", "box is made of krafft, which the look's finish has no row for; the nearest is kraft"]
+      ["wrong-value", "warning", "box is made of krafft, which the look's finish has no row for; the nearest is kraft"],
+      ["wrong-value", "warning", "word stands on kraftt, which the look's finish has no row for; the nearest is kraft"]
     ])
   })
 })
 
 describe("what a drawing says by its lines", () => {
+  const card = (stroke: string, strokeWidth: number) => ({ fill: "surface", stroke, strokeWidth })
+
   it("keeps what a drawing says by a line round a thing: its dashes, a colour picked out, the gap between slices", () => {
     const scene = drawn((pen) => {
       pen.rect(undefined, "dashed", [0, 0, 40, 20], { fill: "surface", stroke: "border", dash: [3, 3] })
@@ -384,7 +401,6 @@ describe("what a drawing says by its lines", () => {
   it("keeps a line round a thing in a category's colour, in the look's danger, a bold one and one an author picked", () => {
     const line = { ...ink.line, of: { accent: "#7a1f0c", danger: { stroke: "#cc0000", dash: [6, 3], strokeWidth: 5 } } }
     const worn = Look.merge(look, { finish: { line } })
-    const card = (stroke: string, strokeWidth: number) => ({ fill: "surface", stroke, strokeWidth })
     const scene = drawn((pen) => {
       const at = (i: number) => [i * 25, 0, 20, 20] as const
       pen.rect(undefined, "usual", at(0), card("border", 1))
@@ -404,15 +420,82 @@ describe("what a drawing says by its lines", () => {
       ["thick", undefined, undefined, undefined],
       ["thick#border", "line", 4, undefined],
       ["strong", undefined, undefined, undefined],
-      ["strong#border", "line", 2, undefined],
+      ["strong#border", "line", 4, undefined],
       ["series", undefined, undefined, undefined],
       ["series#border", "#aa0000", 2, [4, 2]],
       ["danger", undefined, undefined, undefined],
       ["danger#border", "#cc0000", 5, [6, 3]],
       ["own", undefined, undefined, undefined],
-      ["own#border", "line", 2, undefined],
+      ["own#border", "line", 4, undefined],
       ["same", undefined, undefined, undefined]
     ])
+  })
+
+  const borderOf = (scene: Scene.Scene, id: string) => {
+    const { dash, stroke, strokeWidth } = Option.getOrUndefined(Scene.find(scene, `${id}#border`))?.paint ?? {}
+    return [stroke, strokeWidth, dash]
+  }
+
+  it("keeps a look's emphasis: a border of 2 px is a bold line, in whatever colour it is", () => {
+    const line = { ...ink.line, of: { accent: "#7a1f0c", danger: { stroke: "#cc0000", strokeWidth: 5 } } }
+    const { emphasis } = Look.standard.metrics.stroke
+    const scene = drawn((pen) => {
+      const at = (i: number) => [i * 25, 0, 20, 20] as const
+      pen.rect(undefined, "usual", at(0), card("border", emphasis))
+      pen.rect(undefined, "accent", at(1), card("accent", emphasis))
+      pen.rect(undefined, "danger", at(2), card("danger", emphasis))
+      // A strong line no wider than a usual border is one: what is outside a C4 system.
+      pen.rect(undefined, "fine", at(3), card("strong", 1))
+    })
+    const out = Scene.finished(Scene.repaint(scene, Look.merge(look, { finish: { line } })), { sheet: false })
+    expect(borderOf(out, "usual")).toEqual(["line", 4, undefined])
+    expect(borderOf(out, "accent")).toEqual(["#7a1f0c", 4, undefined])
+    // Its row's own line is wider than the bold one.
+    expect(borderOf(out, "danger")).toEqual(["#cc0000", 5, undefined])
+    expect(borderOf(out, "fine")).toEqual([undefined, undefined, undefined])
+  })
+
+  it("draws the usual border by a row of its own, on what says what it is made of too", () => {
+    const line = { ...ink.line, of: { border: { stroke: "#555555", strokeWidth: 3 } } }
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "named", [0, 0, 20, 20], card("border", 1))
+      pen.rect(undefined, "said", [30, 0, 20, 20], card("border", 1), { made: { of: "kraft" } })
+    })
+    const out = Scene.finished(Scene.repaint(scene, Look.merge(look, { finish: { line } })), { sheet: false })
+    expect(borderOf(out, "named")).toEqual(["#555555", 3, undefined])
+    expect(borderOf(out, "said")).toEqual(["#555555", 3, undefined])
+  })
+
+  it("draws a ring in the canvas's colour as wide as its row says, and whole", () => {
+    const line = { ...ink.line, series: [{ stroke: "#aa0000", dash: [4, 2], strokeWidth: 7 }] }
+    const scene = drawn((pen) =>
+      pen.circle(undefined, "merge", [60, 20, 6], { fill: "canvas", stroke: "categorical.0", strokeWidth: 3 })
+    )
+    const out = Scene.finished(Scene.repaint(scene, Look.merge(look, { finish: { line } })), { sheet: false })
+    expect(borderOf(out, "merge")).toEqual(["#aa0000", 7, undefined])
+  })
+
+  it("paints a dot on a category's line as the line, and a larger one as the category", () => {
+    const scene = drawn((pen) => {
+      pen.circle(undefined, "dot", [20, 20, 3], { fill: "accent" }, { made: { of: "categorical.0" } })
+      pen.circle(undefined, "disc", [60, 20, 9], { fill: "accent" }, { made: { of: "categorical.1" } })
+    })
+    const line = { ...ink.line, series: [{ stroke: "#0000aa" }] }
+    const out = Scene.finished(Scene.repaint(scene, Look.merge(look, { finish: { line } })), { sheet: false })
+    expect([paintOf(out, "dot")?.fill, paintOf(out, "disc")?.fill]).toEqual(["#0000aa", "#00aa00"])
+  })
+
+  it("keeps a mark's id where the finish has only a line for it, and gives each line a name of its own", () => {
+    const surfaces: Scene.Finish["surfaces"] = {
+      kraft: [{ stroke: "line", strokeWidth: 2 }],
+      metal: [{ name: "border", fill: "paper" }]
+    }
+    const scene = drawn((pen) => {
+      pen.rect(undefined, "bare", [0, 0, 20, 20], card("accent", 1), { made: { of: "kraft" } })
+      pen.rect(undefined, "named", [30, 0, 20, 20], card("accent", 1), { made: { of: "metal" } })
+    })
+    const out = Scene.finished(Scene.repaint(scene, Look.merge(look, { finish: { surfaces } })), { sheet: false })
+    expect(Array.map(out.marks, (m) => m.id)).toEqual(["bare", "bare#border", "named", "named#border"])
   })
 
   it("draws lines made of something with the dash and the width of their row, at the finish's scale", () => {
@@ -436,9 +519,14 @@ describe("what a drawing says by its lines", () => {
       pen.rect(undefined, "loud", [0, 0, 100, 30], { fill: "accent" })
       pen.rect(undefined, "words", [10, 2, 60, 26], { fill: "canvas", stroke: "none" }, { made: { of: "none" } })
       pen.text(undefined, "word", words("abc"), [20, 5])
+      pen.rect(undefined, "ringed", [0, 40, 20, 20], card("accent", 3), { made: { of: "none" } })
+      pen.path(undefined, "line", [0, 70, 10, 70, 20, 70, 30, 70], { stroke: "edge" }, { made: { of: "none" } })
     })
     const out = Scene.finished(scene, { sheet: false })
-    expect(paintOf(out, "words")).toEqual({ fill: "none" })
+    expect(Array.map(out.marks, (m) => m.id)).toEqual(["loud", "words", "word", "ringed", "line"])
+    expect(Array.map(["words", "ringed", "line"], (id) => paintOf(out, id))).toEqual(
+      Array.replicate({ fill: "none" }, 3)
+    )
     // As on `accent`: near-black is 1.8:1 there.
     expect(paintOf(out, "word")?.fill).toBe("#ffffff")
     expect(Scene.lint(scene)).toEqual([])

@@ -10,6 +10,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Color from "../../Color.ts"
 import type * as Look from "../look/lookTypes.ts"
 import { filled, topsAt } from "./ground.ts"
@@ -71,14 +72,32 @@ const stepOf = <A>(all: ReadonlyArray<A>, share: number): A | undefined =>
 
 const listOf = (coats: Scene.Coats): Coats => (Predicate.isString(coats) ? [{ fill: coats }] : coats)
 
+/** The look's colours of what is set apart and says nothing more: as any surface, where a finish has nothing for them. */
+const GROUNDS: ReadonlySet<string> = /*#__PURE__*/ new Set(["surface", "subtle", "muted"])
+
 /** The coats of what draws nothing in any finish: what only catches a press, and the box of words that stand by themselves. */
 const NOTHING: Coats = [{}]
 
-/** From how wide on a drawing's line is a finish's bold one, in px. */
+/** Whether a mark is made of nothing (`none`): no finish draws it, nor a line round it. */
+const isNothing = ({ made }: Mark): boolean => made?.of !== undefined && made.tone === undefined && !filled(made.of)
+
+/** To how wide a drawing's line is a finish's fine one, and from how wide its bold one, in px. */
+const THIN = 1.25
 const BOLD = 2.5
 
-/** A line round a surface, over its coats. */
+/** From how wide a surface's border is more than the usual one, in px: in a look it is 1 or 1.5, and 2 for emphasis. */
+const HEAVY = 2
+
+/** Whether a mark is a dot on a category's line, too small for coats to be told on it. */
+const isDot = (m: Solid): boolean => isEllipse(m) && Math.max(m.rx, m.ry) < 4 && SERIES.test(ownMade(m).of ?? "")
+
+/** A line round a surface, over its coats: the name is its own. */
 const round = (line: Stroke): Scene.Coat => ({ name: "border", open: true, ...line })
+const bordered = (coats: Coats, line: Stroke): Coats => [
+  // The mark keeps its own id where the finish has nothing but a line for it.
+  ...(coats.length === 0 ? NOTHING : Array.map(coats, (c) => (c.name === "border" ? Struct.omit(c, ["name"]) : c))),
+  round(line)
+]
 
 /** A finish's own coats for what a surface is made of; a danger is as what stands out, where it has none for one. */
 const surfaceOf = ({ surfaces }: Finish, of: string): Scene.Surface | undefined =>
@@ -319,23 +338,29 @@ const coloursOf = (f: Finish, palette: Palette) => {
   return { behind, both, covers, hue, isBusy }
 }
 
-/** What a finish makes of any mark, its tables read once. */
-const reader = (given: Finish, palette: Palette) => {
-  const f = scaled(given)
-  const { behind, both, covers, hue, isBusy } = coloursOf(f, palette)
+/**
+ * How far a colour of the look's is from its canvas (0) to its text (1), as `hue` reads the two; none for one that does
+ * not read.
+ */
+const depthIn = (palette: Palette, hue: (name: string, dark: boolean) => string) => {
   const light = (name: string) => Option.map(Color.rgba(hue(name, false)), (c) => Color.oklch(c)[0])
   // Dark and light are the look's own: its canvas is 0, its text 1.
   const paper = Option.getOrElse(light(palette["canvas"]?.light ?? "#ffffff"), () => 1)
   const ink = Option.getOrElse(light(palette["text"]?.light ?? "#111111"), () => 0.2)
   // Below 0 where the canvas is the darker of the two; never so near it that a step means nothing.
   const span = Math.abs(paper - ink) < 0.1 ? 0.1 : paper - ink
-  /** How far a colour of the look's is from its canvas (0) to its text (1); none for one that does not read. */
-  const depth = (name: string): number | undefined =>
+  return (name: string): number | undefined =>
     Option.getOrUndefined(Option.map(
       Option.map(Color.rgba(rowOf(palette, name)?.light ?? name), (c) => Color.oklch(c)[0]),
       (l) => Number.clamp((paper - l) / span, { minimum: 0, maximum: 1 })
     ))
+}
 
+/** What a finish makes of any mark, its tables read once. */
+const reader = (given: Finish, palette: Palette) => {
+  const f = scaled(given)
+  const { behind, both, covers, hue, isBusy } = coloursOf(f, palette)
+  const depth = depthIn(palette, hue)
   const said = wordsIn(f)
   // A coat with an outline of its own is on a part of the sheet only.
   const sheet = Array.filter(listOf(f.sheet ?? SHEET), (c) => c.outline === undefined)
@@ -382,9 +407,11 @@ const reader = (given: Finish, palette: Palette) => {
     if (SERIES.test(of)) return inLight(nthOf(f.series ?? [], of) ?? kept(of) ?? plain, lit)
     if (LINES.has(of)) return [{ fill: lineOf(of).stroke }]
     if (of === SHEET || of === CLEAR) return [{ fill: clear }]
-    // `surface` is what most things are; any other colour stands out as much as it is far from the canvas.
+    // `surface` is what most things are; any other colour stands out as much as it is far from the canvas. With no list
+    // to say how, one that says something (`accent`, `danger`) keeps the look's own.
     const deep = of === "surface" ? undefined : depth(of)
-    return inLight((deep === undefined ? undefined : stepOf(tones, deep)) ?? plain, lit)
+    if (deep === undefined) return inLight(plain, lit)
+    return inLight(stepOf(tones, deep) ?? (GROUNDS.has(of) ? plain : of), lit)
   }
 
   const reads = (word: string, ground: Hues): boolean =>
@@ -435,7 +462,7 @@ const reader = (given: Finish, palette: Palette) => {
   /** The width a finish draws a line in: its fine, plain or bold one, by how wide the drawing has it. */
   const widthOf = (width = 1): number => {
     const [fine, plain, bold] = f.line.widths ?? [width, width, width]
-    return width <= 1.25 ? fine : width >= BOLD ? bold : plain
+    return width <= THIN ? fine : width >= BOLD ? bold : plain
   }
 
   const line = (m: Mark): ReadonlyArray<Mark> => {
@@ -503,44 +530,51 @@ const reader = (given: Finish, palette: Palette) => {
     if (isIcon(m)) return icon(m)
     if (isImage(m)) return m.drawn === undefined ? [m] : [faded(m, restOf(m))]
     // What only catches a press draws nothing in any finish.
-    if (m.made === undefined && !filled(m.paint?.fill) && !filled(m.paint?.stroke)) return laid(m, NOTHING)
+    if (isNothing(m) || (m.made === undefined && !filled(m.paint?.fill) && !filled(m.paint?.stroke))) {
+      return laid(m, NOTHING)
+    }
     if (isDrawn(m)) return line(m)
     if (isBack(m)) return laid(m, isClear(m) ? [{ fill: clear }] : unlined(coatsOf(ownMade(m))))
     return solid(m)
   }
 
   /**
-   * The line round a surface that says something: in a category's colour or one the finish has a line for, a bold one,
+   * The line round a surface that says something: in a category's colour or one the finish has a line for, a heavy one,
    * or one in a colour an author picked. None for the usual border, or one that says again what the surface is made of.
    */
-  const borderOf = (m: Solid) => {
+  const borderOf = (m: Solid): Stroke | undefined => {
     const { stroke = "none", strokeWidth = 1 } = m.paint ?? {}
-    if (!filled(stroke) || stroke === "grid" || stroke === m.made?.of) return undefined
-    const usual = m.made !== undefined && stroke === "border"
-    const own = SERIES.test(stroke) ? lineOf(stroke) : usual ? undefined : telling(stroke)
-    if (own !== undefined) return round({ strokeWidth: widthOf(Math.max(2, strokeWidth)), ...own })
-    const bold = strokeWidth >= BOLD
-    return bold || stroke === "strong" || !Record.has(palette, stroke)
-      ? round({ stroke: f.line.stroke, strokeWidth: widthOf(bold ? BOLD : 2) })
+    if (!filled(stroke) || stroke === "grid" || stroke === ownMade(m).of) return undefined
+    const heavy = strokeWidth >= HEAVY
+    const own = SERIES.test(stroke) ? lineOf(stroke) : telling(stroke)
+    const bold = widthOf(BOLD)
+    if (own !== undefined) {
+      const width = own.strokeWidth ?? widthOf(HEAVY)
+      return { ...own, strokeWidth: heavy ? Math.max(bold, width) : width }
+    }
+    // In the one colour of the finish's lines it is told from a usual border by its width alone.
+    return heavy || (stroke === "strong" && strokeWidth > THIN) || !Record.has(palette, stroke)
+      ? { stroke: f.line.stroke, strokeWidth: bold }
       : undefined
   }
 
   /** A surface: its coats, and what the drawing says by the line round it. */
   const solid = (m: Solid): ReadonlyArray<Mark> => {
     const { stroke = "none", strokeWidth } = m.paint ?? {}
-    // A ring in the sheet's colour is its line: an ER diagram's "zero or more", a map's dot, a merge in a git graph.
+    // A ring in the sheet's colour is its line, whole: an ER diagram's "zero or more", a map's dot, a merge in a git graph.
     if (isClear(m) && filled(stroke)) {
-      return laid(m, [{ fill: clear }, round({ stroke: lineOf(stroke).stroke, strokeWidth: widthOf(strokeWidth) })])
+      const { dash: _, ...own } = lineOf(stroke)
+      return laid(m, bordered([{ fill: clear }], { strokeWidth: widthOf(strokeWidth), ...own }))
     }
-    const coats = coatsOf(ownMade(m))
+    const coats = isDot(m) ? [{ fill: lineOf(ownMade(m).of).stroke }] : coatsOf(ownMade(m))
     // A gap a type leaves between two things that touch, as between slices, unless the finish draws a line there itself.
     if (stroke === SHEET) {
       const lined = Array.some(coats, (c) => filled(c.stroke))
-      return laid(m, lined ? coats : [...coats, round({ stroke: clear, strokeWidth: strokeWidth ?? 1 })])
+      return laid(m, lined ? coats : bordered(coats, { stroke: clear, strokeWidth: strokeWidth ?? 1 }))
     }
     const border = borderOf(m)
     // It takes the place of the line the finish draws round every surface: over that, its dashes would not show.
-    return laid(m, border === undefined ? coats : [...unlined(coats), border])
+    return laid(m, border === undefined ? coats : bordered(unlined(coats), border))
   }
 
   const kept = new WeakMap<Mark, ReadonlyArray<Mark>>()

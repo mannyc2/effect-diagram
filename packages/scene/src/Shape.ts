@@ -23,7 +23,7 @@
  * ```
  *
  * @stability unstable
- * @since 4.0.0
+ * @since 4.1.0
  */
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"

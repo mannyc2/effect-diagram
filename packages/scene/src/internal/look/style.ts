@@ -112,6 +112,13 @@ const isShape = (m: Scene.Mark) => !isGlyph(m) && !isImage(m)
 const unseen = (m: Scene.Mark) =>
   m.paint?.opacity === 0 || (isShape(m) && !isLine(m) && !shown(m.paint?.fill) && !shown(m.paint?.stroke))
 
+/** A mark without what its type says it is made of: a colour an author gave it says more. */
+const unmade = (m: Scene.Mark): Scene.Mark => {
+  if (m.made === undefined) return m
+  const { made: _, ...rest } = m
+  return rest
+}
+
 /**
  * A shape or line painted from its style where it is drawn: its fill if it has one, its outline or line with the
  * stroke's width and dash, and the effects and blend of either. A line end (an edge's shape that is not the part's own
@@ -168,8 +175,10 @@ export const paint = (
     if (s === NONE || unseen(m)) return [m]
     const p: Record<string, unknown> = { ...m.paint }
     put(p, "opacity", s.opacity)
-    const mark = { ...m, paint: p }
     const body = isShape(m) && !KEPT.has(m.role) && shape(m, p, s, look.metrics)
+    // What is only a line, open or round a thing, is what its stroke is.
+    const authored = body || (!shown(p["fill"]) && s.stroke !== undefined && p["stroke"] === s.stroke)
+    const mark = { ...(authored ? unmade(m) : m), paint: p }
     if (body && m.part !== undefined) {
       const shapes = bodies.get(m.part)
       if (shapes === undefined) bodies.set(m.part, [mark])

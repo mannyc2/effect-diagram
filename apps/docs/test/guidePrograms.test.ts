@@ -100,6 +100,31 @@ describe("Drawings that fit: one page for phones and desktops", () => {
     }))
 })
 
+describe("Graphics of your own: the ferries", () => {
+  it.effect("puts each crossing at its hours, in the phone's 302 px and in the desktop's 672", () =>
+    Effect.gen(function*() {
+      const { forms } = yield* cardMain.main
+      expect(Array.map(forms, (f) => [f.from, f.scene.width])).toEqual([[0, 358], [728, 728]])
+      for (const [form, wide] of Array.zip(forms, [302, 672])) {
+        // Seven to thirteen is six hours, inside a pad of 8: Alma leaves at 7:30 for an hour and a half.
+        const alma = Scene.boundsOf(form.scene, ["Alma"])
+        expect(alma.x).toBeCloseTo(8 + 0.5 / 6 * wide, 6)
+        expect(alma.width).toBeCloseTo(1.5 / 6 * wide, 6)
+        const cora = Scene.boundsOf(form.scene, ["Cora"])
+        expect(cora.x + cora.width).toBeCloseTo(8 + 5.5 / 6 * wide, 6)
+        expect(Scene.lint(form.scene)).toEqual([])
+      }
+    }))
+
+  it.effect("is one page's figure, with a name for who doesn't see it and the letters once", () =>
+    Effect.gen(function*() {
+      const { figure } = yield* cardMain.main
+      expect(figure).toContain(">Three ferries in a morning</title>")
+      expect(figure).toContain(">Alma crosses from 7:30 to 9:00, ")
+      expect(String.split(figure, "@font-face")).toHaveLength(2)
+    }))
+})
+
 describe("Graphics of your own: the cards", () => {
   const prose = proseOf("visual")
 

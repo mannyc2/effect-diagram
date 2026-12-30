@@ -150,7 +150,7 @@ export const prepare = (given: Spec, context: DrawAttempt) => {
   const tb = direction === "TB" || direction === "BT"
   const em = m.font.size
   // Down the page nodes stand side by side in a rank, so their labels wrap sooner: at 10 em by the standard look's 14,
-  // at the same share of a wider wrap, and at a narrower one as it is.
+  // at the same share of a wider wrap, and at one under 10 as it is.
   const wrap = rail
     ? Math.max(10 * em, (room ?? 400) - 72)
     : (settings.direction === undefined || !tb

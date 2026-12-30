@@ -220,11 +220,11 @@ const isPropertyError = /*#__PURE__*/ isPropertyFailure("PropertyError")
 
 /**
  * A law as a property: `first` checked in order, then `runs` models from `models` (50 unless given, from `seed`, 1
- * unless given, growing to size 8) through `Arbitrary.checkEffect`. A `replay` token checks only the model it names. A
- * law with no model to check, none given and none drawn, fails: it would prove nothing. A draw that does not check is
- * drawn again, up to 40 for each run (the checker's own 10 runs out on a law that draws a model and its edits'
- * donors together), and a law that cannot draw its `runs` models in those fails. A throw fails the model it was thrown
- * on, so it shrinks as any failure does.
+ * unless given, growing to size 8) through `Arbitrary.checkEffect`. A `replay` token checks only the model it names;
+ * with no `models` to draw it names none, and `first` is checked as without it. A law with no model to check, none given
+ * and none drawn, fails: it would prove nothing. A draw that does not check is drawn again, up to 40 for each run (the
+ * checker's own 10 runs out on a law that draws a model and its edits' donors together), and a law that cannot draw its
+ * `runs` models in those fails. A throw fails the model it was thrown on, so it shrinks as any failure does.
  *
  * The law is a span (`effect-diagram/law`) and each model checked one under it (`effect-diagram/law/model`); every span
  * inside names the law, its seed, and which check it was (`run`, counted from 0 over the models given, those drawn, and
@@ -253,7 +253,7 @@ export const check = <A, R>(
           { run }
         )
       })
-    if (replay === undefined) {
+    if (replay === undefined || models === undefined) {
       yield* Effect.mapError(
         Effect.forEach(first, property, { concurrency: 1, discard: true }),
         ({ at, message }) => new LawError({ law, message, counterexample: at })
